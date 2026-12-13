@@ -51,15 +51,15 @@ export function RoomItemCaption({ position, title, hint, testId, open, accent }:
           borderRadius: 'var(--radius-sm)',
           fontSize: 'var(--font-size-small)',
           lineHeight: 1.4,
-          background: 'var(--surface, #1a1a1a)',
-          color: 'var(--text-primary, #f5f5f5)',
+          background: 'var(--bf-surface)',
+          color: 'var(--bf-text)',
           border: accent ? `2px solid ${accent}` : '1px solid var(--border, #333)',
           whiteSpace: 'nowrap',
         }}
       >
         <span style={{ display: 'block', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
           <strong style={{ fontWeight: 600 }}>{title}</strong>
-          <span style={{ display: 'block', color: 'var(--text-secondary, #a0a0a0)', fontSize: 'var(--font-size-eyebrow)' }}>{hint}</span>
+          <span style={{ display: 'block', color: 'var(--bf-text-secondary)', fontSize: 'var(--bf-font-ui-xs)' }}>{hint}</span>
         </span>
         {open && (
           <button
@@ -71,10 +71,10 @@ export function RoomItemCaption({ position, title, hint, testId, open, accent }:
               flex: '0 0 auto',
               minHeight: 28,
               padding: '0 10px',
-              border: '1px solid var(--accent, #6d5dfc)',
+              border: '1px solid var(--bf-accent)',
               borderRadius: 'var(--radius-sm)',
-              background: 'var(--surface, #1a1a1a)',
-              color: 'var(--text-primary, #f5f5f5)',
+              background: 'var(--bf-surface)',
+              color: 'var(--bf-text)',
               fontSize: 'var(--font-size-small)',
               fontWeight: 600,
               cursor: 'pointer',

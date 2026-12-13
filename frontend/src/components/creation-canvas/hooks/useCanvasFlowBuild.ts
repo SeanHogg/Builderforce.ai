@@ -17,26 +17,23 @@ import type { CreationNodeData } from '../types';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import type { useTranslations } from 'next-intl';
 import type { Edge } from '@xyflow/react';
+import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
+/** The board and the session are read from context; what is carried is the board model's live refs and writer. */
 export interface UseCanvasFlowBuildDeps {
   connectionKind: 'presentation' | 'data' | 'delivery' | 'control' | 'reference' | 'membership' | 'blocks' | 'verifies';
   edgesRef: RefObject<Edge[]>;
   errorText: (error: unknown) => string;
   framedBoardRef: RefObject<{ memberIdsOf: (frameId: string) => string[]; }>;
-  nodes: CanvasObject[];
   nodesRef: RefObject<CanvasObject[]>;
-  persistence: 'local' | 'server';
-  requireAccount: (action: string, title: string, description: string) => void;
-  selectedNode: CanvasObject | null;
-  sessionId: string;
-  setEdges: Dispatch<SetStateAction<Edge[]>>;
-  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
-  setNotice: (text: string) => void;
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
   updateNodeData: (nodeId: string, patch: Partial<CreationNodeData>) => void;
 }
 
-export function useCanvasFlowBuild({ connectionKind, edgesRef, errorText, framedBoardRef, nodes, nodesRef, persistence, requireAccount, selectedNode, sessionId, setEdges, setNodes, setNotice, t, updateNodeData }: UseCanvasFlowBuildDeps) {
+export function useCanvasFlowBuild({ connectionKind, edgesRef, errorText, framedBoardRef, nodesRef, t, updateNodeData }: UseCanvasFlowBuildDeps) {
+  const { nodes, setNodes, setEdges, selectedNode, setNotice } = useCanvasBoard();
+  const { sessionId, persistence, requireAccount } = useCanvasSessionFacts();
   /** Resolve which workflow node an action applies to: the one named, else the
    *  selection, else the only one on the board. Shared by build and run. */
   const resolveWorkflowNode = useCallback(

@@ -147,11 +147,6 @@
    header wraps rather than fixing a width, and the toolbar collapses to two rows before
    360px instead of overflowing. */
 .appSurfaceBody,.insightsSurfaceBody,.placeSurfaceBody { min-height:0; flex:1; display:flex; flex-direction:column; min-width:0; }
-/* The App surface's way home: the shared `.objectSurfaceExit`, right-aligned in a slim row
-   so it never competes with the session bar's own controls. Wraps nothing, fixes no width. */
-.appSurfaceHeader { flex:none; display:flex; justify-content:flex-end; padding:0 16px 8px; }
-.appSurfaceHeader .objectSurfaceExit { display:inline-flex; align-items:center; gap:6px; }
-@media (max-width:720px) { .appSurfaceHeader { padding:0 10px 6px; } }
 /* The insights body scrolls where the app surface's does not: a running app fills its
    own frame, but a widget grid is exactly as tall as however many cards are pinned —
    sometimes one, sometimes a screenful — so the surface has to be able to grow past
@@ -181,10 +176,6 @@
 .appRunButton[data-running='true'] { border-color:var(--canvas-line); background:var(--canvas-panel); color:var(--canvas-ink); }
 .appRunButton:disabled { opacity:.45; cursor:not-allowed; }
 .appRunButton:hover:not(:disabled),.appRunButton:focus-visible:not(:disabled) { filter:brightness(1.06); outline:none; }
-.appRunDot { width:7px; height:7px; flex:none; border-radius:50%; background:currentColor; }
-.appRunButton[data-running='true'] .appRunDot { background:var(--tone-success-mark); animation:appRunPulse 2s ease-in-out infinite; }
-@keyframes appRunPulse { 0%,100% { opacity:1; } 50% { opacity:.35; } }
-@media (prefers-reduced-motion: reduce) { .appRunButton[data-running='true'] .appRunDot { animation:none; } }
 
 /* Two segmented groups — the readings, and THE width switcher (`CanvasViewportSwitcher`,
    shared with the site surface, which is why the second class is not named for the app).

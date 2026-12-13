@@ -37,7 +37,6 @@
   --bf-text-secondary: var(--vscode-descriptionForeground, var(--bf-text-muted));
   --bf-danger: var(--vscode-errorForeground, #e5534b);
   --bf-link: var(--vscode-textLink-foreground, #6ea8ff);
-  --bf-error: var(--vscode-errorForeground, #e5534b);
   --bf-error-text: var(--vscode-errorForeground, #f3a39d);
   --bf-error-bg: var(--vscode-inputValidation-errorBackground, rgba(229, 83, 75, 0.12));
   --bf-success: var(--vscode-charts-green, #3fb950);
@@ -163,7 +162,7 @@ body {
 }
 /* An interrupted run: the broken ring the dedicated interrupted rows use. */
 .bf-run-marker--interrupted {
-  color: var(--bf-error);
+  color: var(--bf-danger);
 }
 
 /**
@@ -214,7 +213,7 @@ select option {
   border-radius: 6px;
   color: var(--bf-error-text);
   background: var(--bf-error-bg);
-  border: 1px solid var(--bf-error);
+  border: 1px solid var(--bf-danger);
 }
 
 /* A passive warning (not an error): a connected account the gateway couldn't use.

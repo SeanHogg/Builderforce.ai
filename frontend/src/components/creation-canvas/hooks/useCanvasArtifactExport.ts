@@ -19,19 +19,17 @@ import { type CreationDeliverable, withCreationDeliverable } from '@/lib/creatio
 import { recordCanvasActOutcomes } from '@/lib/recordCanvasActOutcome';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import type { useTranslations } from 'next-intl';
-import type { Edge } from '@xyflow/react';
+import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
+/** The board and the session are read from context; the only thing carried is the translator. */
 export interface UseCanvasArtifactExportDeps {
-  edges: Edge[];
-  nodes: CanvasObject[];
-  persistence: 'local' | 'server';
-  sessionId?: string | null;
-  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
-  setNotice: (text: string) => void;
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
 }
 
-export function useCanvasArtifactExport({ edges, nodes, persistence, sessionId, setNodes, setNotice, t }: UseCanvasArtifactExportDeps) {
+export function useCanvasArtifactExport({ t }: UseCanvasArtifactExportDeps) {
+  const { nodes, setNodes, edges, setNotice } = useCanvasBoard();
+  const { sessionId, persistence } = useCanvasSessionFacts();
   /**
    * The one export path for an authored object. The inspector's buttons, Brain's
    * `export` action, and the Files library all call this, so the file that lands

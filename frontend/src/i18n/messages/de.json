@@ -429,7 +429,8 @@
     "agentsRolesManual": "Rollen",
     "agentsExecutes": "Führt aus",
     "agentsReviews": "Prüft",
-    "agentsReviewClone": "Unabhängige BuilderForce-Prüfung",    "agentsRolesChatNote": "Der Chat antwortet nur, daher führt niemand aus und niemand prüft. Wenn du hier einen installierten Agenten wählst, geht der Chat an diesen Agenten.",
+    "agentsReviewClone": "Unabhängige BuilderForce-Prüfung",
+    "agentsRolesChatNote": "Der Chat antwortet nur, daher führt niemand aus und niemand prüft. Wenn du hier einen installierten Agenten wählst, geht der Chat an diesen Agenten.",
     "agentsOwnSubscription": "sein eigenes Abonnement",
     "agentsNoModel": "kein Modell",
     "agentsExecutesChanges": "Führt Änderungen aus",
@@ -21019,10 +21020,11 @@
   },
   "codeEditor": {
     "loading": "Editor wird geladen…",
-    "selectFile": "Wählen Sie eine Datei aus, um mit der Bearbeitung zu beginnen"
+    "selectFile": "Wählen Sie eine Datei aus, um mit der Bearbeitung zu beginnen",
+    "loadFailed": "Der Editor konnte nicht geladen werden",
+    "retry": "Erneut versuchen"
   },
   "fileChangeViewer": {
-    "loadingEditor": "Editor wird geladen…",
     "loadFailed": "Datei konnte nicht geladen werden",
     "loadingFile": "{path} wird geladen…",
     "noContent": "Kein Inhalt.",
@@ -23804,6 +23806,19 @@
     "provenanceOn": "Geprüft am {date}"
   },
   "creationCanvas": {
+    "objectPanel": {
+      "controlsLabel": "Steuerung der Website",
+      "openInNewTab": "In neuem Tab öffnen",
+      "openInNewTabUnavailable": "Es läuft noch nichts, daher gibt es keine Live-Adresse zum Öffnen. Starte zuerst die Seite.",
+      "fullScreen": "Vollbild",
+      "exitFullScreen": "Vollbild beenden",
+      "play": "Starten",
+      "stop": "Stoppen",
+      "starting": "Wird gestartet …",
+      "publish": "Veröffentlichen",
+      "publishTitle": "Diese Website veröffentlichen",
+      "running": "Läuft"
+    },
     "brainHistory": "Sitzungsverlauf",
     "promptPlacement": {
       "label": "Position der Eingabe",
@@ -29652,9 +29667,6 @@
         "enter": "Ausführen, was diese Leinwand baut",
         "active": "Du bist in der App",
         "regionLabel": "Diese Leinwand, als eine App ausgeführt",
-        "run": "Starten",
-        "restart": "Neu starten",
-        "starting": "Startet…",
         "phase": {
           "idle": "Läuft nicht",
           "starting": "Startet…",
@@ -31508,9 +31520,7 @@
       "topBar": {
         "label": "Board-Aktionen",
         "share": "Teilen",
-        "shareTitle": "Personen zu diesem Board einladen",
-        "publish": "Veröffentlichen",
-        "publishTitle": "Dieses Board veröffentlichen"
+        "shareTitle": "Personen zu diesem Board einladen"
       }
     },
     "nextSteps": {
@@ -40642,7 +40652,6 @@
       "typeUnit": "Bereitstellbare Einheit",
 
       "typeInterface": "Interface oder Trait",
-      "keyButton": "Legende: was Formen, Linien und Farben bedeuten",
       "onScreen": "Sichtbar",
       "typeClassMeaning": "Eine Klasse, eine Schnittstelle oder ein Typ, im Code deklariert.",
       "typeFunctionMeaning": "Eine Funktion oder Methode: ein Mitglied, kleiner als die Klasse, die es enthält.",

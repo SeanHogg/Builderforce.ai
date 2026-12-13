@@ -21,7 +21,7 @@ import { SHAPE_EXTENT } from '../../shapes';
 import { fixedColourUniforms, type FixedColourUniforms } from '../fixedColours';
 import { LIGHT_GLSL } from '../lighting';
 import { PALETTE_SIZE, toneIndex } from '../tones';
-import { STAGGER_MS, STAGGER_STEPS } from '../tween';
+import { STAGGER_MS, STAGGER_STEPS } from '@builderforce/stage3d/kit';
 import { ASPECT_GLSL } from './aspect';
 import { CAP_BAND, CAP_TOWARD_TOP, DRUM_LID, FORM_CODE, IFACE_ALPHA, type MarkForm } from './forms';
 import { FLAG } from '../types';

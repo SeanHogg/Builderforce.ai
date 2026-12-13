@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { NavIcon } from './NavIcon';
+import { Icon } from '@/components/ui/Icon';
 import { useInstalledCapabilityApps } from '@/lib/marketplace/useInstalledCapabilityApps';
 
 /**
@@ -33,7 +33,7 @@ export function InstalledAppsNav({ pathname, collapsed, onNavigate }: {
               aria-current={active ? 'page' : undefined}
               data-label={label}
             >
-              <span className="nav-item-icon"><NavIcon name={app.nameKey} /></span>
+              <span className="nav-item-icon"><Icon source={app.nameKey} /></span>
               <span className="nav-item-label">{label}</span>
             </Link>
           );

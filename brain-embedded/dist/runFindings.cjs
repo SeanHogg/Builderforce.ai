@@ -4419,7 +4419,7 @@ function parseViewSpec(value) {
 var failed = (error) => ({ data: { ok: false, error } });
 var visualizerShowTool = defineTool({
   name: "visualizer_show",
-  description: "Show something in the code visualizer: pick a view, optionally drill to, select or highlight node refs. Returns how much was drawn and which refs are not on the map.",
+  description: "Show something in the code visualizer: pick a view, optionally drill to, select or highlight node refs. Returns how much was drawn, which refs are not on the map (`missing`), and `pending`: refs accepted but not yet confirmed lit because the map is truncated.",
   parameters: {
     type: "object",
     properties: {

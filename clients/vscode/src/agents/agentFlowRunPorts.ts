@@ -6,13 +6,14 @@
  *  - viewerTier   the gateway's model surface (`getModels`), kept through a failed read by the shared reader;
  *  - byoIds       the models the viewer's connected accounts serve (`getModels`);
  *  - flowSettings the application-scope `builderforce.agentFlow` setting (`agentFlowSettings.ts`, `agentFlowConfigWatch.ts`);
- *  - handOff      `childRunSpawner` (bound where the spawn tool is built, `subagent/subagentTool.ts`).
+ *  - localModels  the on-device models the last probe saw;
+ * and the hand-off of a child is `childRunSpawner` (bound where the spawn tool is built, `subagent/subagentTool.ts`).
  */
 import * as vscode from "vscode";
 import {
-  buildModelItems,
-  byoModelIds,
+  byoIdsOfModelOptions,
   createViewerTierReader,
+  onDeviceModelRefs,
   readAgentFlowRun,
   withAgentFlowDirective,
   type AgentFlowPorts,
@@ -22,6 +23,7 @@ import {
 } from "@seanhogg/builderforce-brain-embedded";
 import { modelChoiceLabels } from "../models/modelChoiceLabels";
 import { getModels, SECRET_KEY } from "../gateway/gateway";
+import { lastProbedLocalModels } from "../models/localModels";
 import { hostLog } from "../host/hostLog";
 import { messageOf } from "../shared/messageOf";
 import { START_READ_BUDGET_MS } from "../shared/degradedRead";
@@ -43,14 +45,13 @@ export const readViewerTier: (secrets: vscode.SecretStorage) => Promise<ViewerTi
 
 /**
  * The model ids the viewer's own connected accounts serve - the SAME set the Agents tab plans with (`useAgentsModel`: the rows
- * `buildModelItems` files under byo, through `byoModelIds`), so a Free viewer's pin on one of them is honoured at run time too.
+ * `byoIdsOfModelOptions` derives, the one function the web composer calls too), so a Free viewer's pin on one of them is honoured at run time too.
  * A failed read is reported and answers an empty set (the pin then falls back to auto, as it does for any model the account cannot use).
  */
 export async function readByoModelIds(secrets: vscode.SecretStorage): Promise<ReadonlySet<string>> {
   try {
     const choices = await getModels(secrets, false, START_READ_BUDGET_MS);
-    const items = buildModelItems({ byo: choices.byo.models.map((model) => ({ id: model.id, vendor: model.vendor })), free: [], plan: [], paid: [] }, modelChoiceLabels());
-    return byoModelIds(items);
+    return byoIdsOfModelOptions({ byo: choices.byo.models.map((model) => ({ id: model.id, vendor: model.vendor })), free: [], plan: [], paid: [] }, modelChoiceLabels());
   } catch (error) {
     hostLog(`[agent flow] the connected-account models could not be read; a pin on one of them runs on auto (${messageOf(error)}).`);
     return new Set();
@@ -64,6 +65,9 @@ export function agentFlowPorts(ctx: vscode.ExtensionContext): AgentFlowPorts {
     viewerTier: { read: () => readViewerTier(ctx.secrets) },
     byoIds: { read: () => readByoModelIds(ctx.secrets) },
     flowSettings: { read: readAgentFlow, watch: (onChange) => watchAgentFlowSetting(onChange) },
+    // The models the last on-device probe saw (a signed-out reviewer prefers one other than the owner's).
+    // Only models this device runs: a hosted login runtime (Kimi Code) is probed here too but leaves the device (`onDeviceModelRefs`).
+    localModels: { read: async () => onDeviceModelRefs(lastProbedLocalModels().map((model) => model.ref)) },
     report: (what, error) => hostLog(`[agent flow] ${what} (${messageOf(error)}).`),
   };
 }
@@ -73,12 +77,11 @@ export function agentFlowRunFor(ctx: vscode.ExtensionContext): Promise<AgentFlow
   return readAgentFlowRun(agentFlowPorts(ctx));
 }
 
-const toldSameModel = new Set<string>();
-
-/** Tell the person, once per model, that a reviewer pinned to the executor's model is not a second opinion (their choice stands). */
+/**
+ * Tell the person a reviewer on the model that made the change is not a second opinion (their pin stands). Once per owner run is the
+ * shared flow state's rule (`createOwnerFlowState`), so this only shows the message.
+ */
 export function notifySameModelReview(model: string): void {
-  if (toldSameModel.has(model)) return;
-  toldSameModel.add(model);
   void vscode.window.showWarningMessage(vscode.l10n.t("The reviewer runs on the same model that made the change ({0}), so this review is not a second opinion.", model));
 }
 

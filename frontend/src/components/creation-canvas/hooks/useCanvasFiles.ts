@@ -7,24 +7,20 @@ import { navigableArtifactUrl } from '@/lib/creationDeliverables';
 import { type CanvasExportAction, defaultExportAction } from '@/lib/canvasExports';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
-import type { Edge, ReactFlowInstance } from '@xyflow/react';
 import type { useTranslations } from 'next-intl';
+import { useCanvasBoard } from '../canvasBoardContext';
 
+/** The board is read from context; what is carried is the export seam, the reveal ref and the surface/inspector doors. */
 export interface UseCanvasFilesDeps {
-  edges: Edge[];
   exportArtifact: (nodeId: string, action: CanvasExportAction) => Promise<string>;
-  flowRef: RefObject<ReactFlowInstance<CanvasObject, Edge> | null>;
-  nodes: CanvasObject[];
   revealObjectRef: RefObject<(objectId: string) => void>;
   setInspectorFocus: Dispatch<SetStateAction<'knowledge' | 'test' | 'evaluation' | 'delivery' | null>>;
-  setNotice: (text: string) => void;
-  setSelectedId: Dispatch<SetStateAction<string | null>>;
-  setSelectedIds: Dispatch<SetStateAction<string[]>>;
   setSurface: (next: CanvasSurfaceId, targetId?: string | null, origin?: CanvasSurfaceId | null) => void;
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
 }
 
-export function useCanvasFiles({ edges, exportArtifact, flowRef, nodes, revealObjectRef, setInspectorFocus, setNotice, setSelectedId, setSelectedIds, setSurface, t }: UseCanvasFilesDeps) {
+export function useCanvasFiles({ exportArtifact, revealObjectRef, setInspectorFocus, setSurface, t }: UseCanvasFilesDeps) {
+  const { nodes, edges, setSelectedId, setSelectedIds, setNotice, flowRef } = useCanvasBoard();
   /** Every file this session holds, derived from the objects themselves so a new
    * document, deck, diagram, or sheet appears in the library the moment Brain
    * authors it — no separate registration step to forget. */

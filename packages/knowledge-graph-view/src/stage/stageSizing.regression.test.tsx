@@ -7,13 +7,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { DEFAULT_KNOWLEDGE_GRAPH_LABELS as L } from '../labels';
 
-import { placeLabels } from './labels/runs';
-import { documentHeight, stageHeight } from './projection';
+import { placeLabels, documentHeight, stageHeight, wheelIntent, RigController } from '@builderforce/stage3d/kit';
 import type { TextPort } from './labels/LabelLayer';
 import { createWebGLStage } from './renderer';
-import { wheelIntent } from './rig/gestures';
 import { NavControl } from './rig/NavControl';
-import { RigController } from './rig/rig';
 import { panZoomOf } from './rig/useRig';
 import type { LabelRun } from './types';
 

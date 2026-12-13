@@ -3,7 +3,7 @@ import { useTranslations } from 'next-intl';
 import type { ComponentType } from 'react';
 import { useCanvas3DControls, type Canvas3DControls } from '../canvas3dControls';
 import { CanvasRailToggle } from './CanvasRailToggle';
-import { DepthIcon, DropToLayersIcon, LayerGuidesIcon, ResetViewIcon, ZoomInIcon, ZoomOutIcon } from './railIcons';
+import { DepthIcon, DropToLayersIcon, LayerGuidesIcon, ResetViewIcon, ZoomInIcon, ZoomOutIcon } from './canvasIcons';
 
 /**
  * The scene's own commands, in rail order. A command the scene does not publish

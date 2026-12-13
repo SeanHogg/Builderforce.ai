@@ -38,7 +38,7 @@ export interface PlacementReq {
     height?: BuildingHeight;
     /**
      * 0 = flat; 1 = fully tilted (Map: each station extruded into its tower, rule 7). Omitted = the resting tilt
-     * (`RESTING_DEPTH`, `stage/depth.ts`); an explicit 0 still means flat.
+     * (`RESTING_DEPTH`, `stage3d` `kit/depth.ts`); an explicit 0 still means flat.
      */
     depth?: number;
     /**

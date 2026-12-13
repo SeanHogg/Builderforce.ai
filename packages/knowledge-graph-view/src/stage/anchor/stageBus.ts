@@ -12,7 +12,7 @@
  */
 
 import { createContext, useContext } from 'react';
-import { PickIndex, type PickOptions, type Projector, type StageHit } from '../pick';
+import { PickIndex, type PickOptions, type Projector, type StageHit } from '@builderforce/stage3d/kit';
 import type { CallTrack } from '../overlay/callArcs';
 import type { SlotIncident } from '../overlay/incident';
 import type { StageRenderer } from '../renderer';

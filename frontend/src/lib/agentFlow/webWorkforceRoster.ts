@@ -10,7 +10,7 @@ import type { FlowHandOffResult, FlowRosterPort, LocalAgentOption } from '@seanh
 import { publishedWorkforceFor } from '@/lib/workforce/publishWorkforceRuns';
 
 /** How long a spawn_agent call waits for a workforce agent before it answers with what it has (the agent keeps working). */
-export const WORKFORCE_HANDOFF_WAIT_MS = 10 * 60_000;
+const WORKFORCE_HANDOFF_WAIT_MS = 10 * 60_000;
 
 /** The workforce agents of the session's room, ready to take work. Empty when no workforce is launched there. */
 export function workforceRosterPort(sessionId: string): FlowRosterPort {
@@ -23,7 +23,9 @@ export function workforceRosterPort(sessionId: string): FlowRosterPort {
   };
 }
 
-type Awaitable = Pick<Workforce, 'assign' | 'assignments'> & { events: Pick<Workforce['events'], 'subscribe'> };
+type Awaitable = Pick<Workforce, 'assign' | 'assignments' | 'cancelAgent'> & { events: Pick<Workforce['events'], 'subscribe'> };
+
+const STOPPED_BY_PERSON = 'Stopped by the person.';
 
 /** The terminal states of an assignment. */
 const settled = (status: string): boolean => status === 'finished' || status === 'failed' || status === 'cancelled';
@@ -31,6 +33,8 @@ const settled = (status: string): boolean => status === 'finished' || status ===
 /**
  * Hand `agentId` the task and wait for it to settle: its output is the answer. Refused (ok false) when the workforce refuses the
  * assignment; a wait that runs out answers `running: true` with no output (the agent keeps working; its messages reach the chat).
+ * A Stop (the signal) CANCELS the agent's work (`cancelAgent`: the workforce's own per-agent cancel; it has no per-assignment one) and
+ * answers at once; a signal already aborted never assigns at all.
  */
 export async function handOffToWorkforceAgent(
   workforce: Awaitable,
@@ -38,6 +42,7 @@ export async function handOffToWorkforceAgent(
   task: string,
   options: { signal?: AbortSignal; waitMs?: number } = {},
 ): Promise<FlowHandOffResult> {
+  if (options.signal?.aborted) return { ok: false, error: `${agentId} was not started: the run was stopped` };
   const assigned = workforce.assign(agentId, task, 'agent');
   if (!assigned.ok) return { ok: false, error: assigned.error };
   const entry = () => workforce.assignments().find((assignment) => assignment.id === assigned.assignmentId);
@@ -51,14 +56,23 @@ export async function handOffToWorkforceAgent(
   return new Promise<FlowHandOffResult>((resolve) => {
     let unsubscribe = () => {};
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const finish = () => {
+    const cleanup = () => {
       unsubscribe();
       if (timer) clearTimeout(timer);
-      options.signal?.removeEventListener('abort', finish);
+      options.signal?.removeEventListener('abort', stop);
+    };
+    const finish = () => {
+      cleanup();
       resolve(report());
     };
+    // Stop: cancel what the agent was handed (it would otherwise keep working after the person pressed Stop) and answer at once.
+    function stop() {
+      cleanup();
+      workforce.cancelAgent(agentId, STOPPED_BY_PERSON);
+      resolve({ ok: false, error: `${agentId} was stopped` });
+    }
     unsubscribe = workforce.events.subscribe(() => { const current = entry(); if (current && settled(current.status)) finish(); });
     timer = setTimeout(finish, options.waitMs ?? WORKFORCE_HANDOFF_WAIT_MS);
-    options.signal?.addEventListener('abort', finish);
+    options.signal?.addEventListener('abort', stop);
   });
 }

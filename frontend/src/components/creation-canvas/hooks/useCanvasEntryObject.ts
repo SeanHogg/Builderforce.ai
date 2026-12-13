@@ -12,7 +12,8 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { CanvasLensEntryObject } from '@/lib/canvasLens';
 import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
-import type { CreationFlowNode } from '../CreationNode';
+import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
 export interface EntryObjectFacts {
   entry: CanvasLensEntryObject | null;
@@ -31,17 +32,18 @@ export function entryObjectDecision(facts: EntryObjectFacts): { open: string | n
   return { open: null, create: facts.canEdit };
 }
 
+/** The board and the viewer's role (`canEdit`) are READ from their providers. */
 export interface UseCanvasEntryObjectDeps {
   entry: CanvasLensEntryObject | null;
   boardLoaded: boolean;
-  canEdit: boolean;
-  nodes: readonly CreationFlowNode[];
   openObject: (surface: CanvasSurfaceId, objectId: string) => void;
   /** Creates an object of the kind and returns its node id. */
   createObject: (kind: CanvasLensEntryObject['kind']) => string;
 }
 
-export function useCanvasEntryObject({ entry, boardLoaded, canEdit, nodes, openObject, createObject }: UseCanvasEntryObjectDeps): void {
+export function useCanvasEntryObject({ entry, boardLoaded, openObject, createObject }: UseCanvasEntryObjectDeps): void {
+  const { nodes } = useCanvasBoard();
+  const { canEdit } = useCanvasSessionFacts();
   // Keyed by kind, so re-entering the lens after a route change applies again.
   const appliedKindRef = useRef<string | null>(null);
   const kind = entry?.kind ?? null;

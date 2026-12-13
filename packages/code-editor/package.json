@@ -1,0 +1,24 @@
+{
+  "name": "@builderforce/code-editor",
+  "version": "2026.12.0",
+  "private": true,
+  "type": "module",
+  "description": "The ONE code surface (AE-G060): `CodeSurface` in read, edit and diff modes, and the ONE line diff every host shares (the knowledge graph's code pane, the web IDE editor, the change viewer, prompt history, the run report). Read is the light virtualized reader with symbol rails, lens rows, steps and diff marks as decorations; edit and diff are Monaco, loaded lazily through a loader the HOST hands in, so the package imports no Monaco and the VS Code webview mounts read and the light diff without it. Source-only; react is the only peer.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./diff": "./src/diff/index.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "test": "node ../../frontend/node_modules/vitest/vitest.mjs run --config vitest.config.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "peerDependencies": {
+    "react": "~19.3.1"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.3.2",
+    "jsdom": "^31.0.1",
+    "vitest": "^4.0.18"
+  }
+}

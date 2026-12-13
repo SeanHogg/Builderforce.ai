@@ -6,12 +6,11 @@ import { PLACEMENTS, type PlacementReq } from '../compute/tasks/placement';
 import { PRESETS } from '../surface/overlays';
 import { surfaceFixture } from '../testing';
 import { withSymbols } from '../surface/transit/testFixtures';
-import { fixedFontPort } from './fonts';
+import { fixedFontPort, spanOf } from '@builderforce/stage3d/kit';
 import type { LabelText, TextPort } from './labels/LabelLayer';
 import { HALL_STYLE } from './links/families';
 import { FLAG_GLSL, PULSE_PERIOD_MS } from './marks/shader';
 import { createWebGLStage, MOTION_FRAME_MS } from './renderer';
-import { spanOf } from './tween';
 import { FLAG, LINK_FAMILIES, type MarkPaint, type Placement } from './types';
 
 const graph = withSymbols(surfaceFixture());

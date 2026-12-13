@@ -51,6 +51,9 @@ export interface CanvasBrainRequestInput {
   routingMode?: 'auto' | 'byo_pool';
   /** Models the gateway routes around (an Agent Flow reviewer avoids the writer's). */
   excludeModels?: readonly string[];
+  /** The exclusion is BINDING (a reviewer): enforced where the client chooses a model, and a turn an excluded model served is reported. */
+  excludeModelsBinding?: boolean;
+  onExcludedModelServed?: (model: string) => void;
   /** The Agent Flow directive of a Work turn, appended to the system block. */
   agentFlow?: string;
   arcStage?: CanvasPhase;
@@ -120,6 +123,8 @@ export function buildCanvasBrainRequest(input: CanvasBrainRequestInput): BrainRu
     ...(input.model ? { model: input.model, modelStrict: input.modelStrict === true } : {}),
     ...(input.routingMode ? { routingMode: input.routingMode } : {}),
     ...(input.excludeModels?.length ? { excludeModels: input.excludeModels } : {}),
+    ...(input.excludeModelsBinding ? { excludeModelsBinding: true } : {}),
+    ...(input.onExcludedModelServed ? { onExcludedModelServed: input.onExcludedModelServed } : {}),
     maxTokens: effortProfile(input.effort).maxTokens,
     reasoning: reasoningForRun({ effort: input.effort, thinking: input.thinking }),
     onDeviceTasks: browserOnDeviceTasks(),

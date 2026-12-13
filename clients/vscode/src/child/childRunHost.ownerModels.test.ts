@@ -5,8 +5,11 @@ vi.mock("@seanhogg/builderforce-brain-embedded", async (importOriginal) => ({
   servedModelsOf: (key: number) => (key === 7 ? ["vendor/served", "vendor/requested"] : []),
 }));
 
-import { ownerModelsOf } from "./childRunHost";
-import { flowPickFields } from "@seanhogg/builderforce-brain-embedded";
+import { flowPickFields, reviewerExcludedModels, servedModelsOf } from "@seanhogg/builderforce-brain-embedded";
+
+// The editor's reviewer exclusion is the ONE shared function over the run store's served models (it replaced the host's `ownerModelsOf`).
+const ownerModelsOf = (requested: string | undefined, ownerKey: number, writerChildKeys: readonly number[] = []): string[] =>
+  reviewerExcludedModels(requested, servedModelsOf(ownerKey), writerChildKeys.flatMap((key) => servedModelsOf(key)));
 
 describe("ownerModelsOf", () => {
   it("regression: under auto routing the reviewer excludes the model that actually served the writer", () => {

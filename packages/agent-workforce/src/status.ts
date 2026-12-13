@@ -2,7 +2,8 @@
  * A workforce's state as data a caller that is not looking at the Agent World can read — what an agent's
  * `runtime.workforce_status` tool answers. Bounded: a summary, never the whole history or an approval's arguments.
  */
-import { clip, type WorkforceEvent } from "./events.js";
+import { clipText } from "@builderforce/spend-contract";
+import type { WorkforceEvent } from "./events.js";
 import type { WorkforceOrg } from "./org.js";
 import { MC_PER_USD, type Assignment, type AssignmentStatus, type PendingApproval } from "./workforce.js";
 
@@ -68,10 +69,10 @@ export function workforceLiveStatus(org: WorkforceOrg, workforce: Pick<Workforce
   return {
     agents: org.agents.map((agent) => {
       const current = latest.get(agent.id);
-      return { id: agent.id, role: agent.role, department: agent.department ?? null, status: current?.status ?? "idle", task: current ? clip(current.task) : null };
+      return { id: agent.id, role: agent.role, department: agent.department ?? null, status: current?.status ?? "idle", task: current ? clipText(current.task) : null };
     }),
-    approvals: workforce.approvals().map((pending) => ({ id: pending.id, agentId: pending.agentId, tool: pending.tool, reason: clip(pending.reason) })),
-    assignments: assignments.slice(-STATUS_RECENT).map((entry) => ({ id: entry.id, agentId: entry.agentId, status: entry.status, by: entry.by, task: clip(entry.task), ...(entry.error ? { error: clip(entry.error) } : {}) })),
+    approvals: workforce.approvals().map((pending) => ({ id: pending.id, agentId: pending.agentId, tool: pending.tool, reason: clipText(pending.reason) })),
+    assignments: assignments.slice(-STATUS_RECENT).map((entry) => ({ id: entry.id, agentId: entry.agentId, status: entry.status, by: entry.by, task: clipText(entry.task), ...(entry.error ? { error: clipText(entry.error) } : {}) })),
   };
 }
 

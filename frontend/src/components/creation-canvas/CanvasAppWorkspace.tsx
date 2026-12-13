@@ -16,7 +16,11 @@ import { useBuilderWorkspace } from '@/components/builder/useBuilderWorkspace';
 import { BrainModelStatus } from './chrome/BrainModelStatus';
 import { useApplyRequestedReading } from './useApplyRequestedReading';
 import { useLatestRef } from './hooks/useLatestRef';
-import type { RunPhase } from '@/components/builder/useWorkspaceRun';
+import { PreviewToolbar } from '@/components/builder/PreviewToolbar';
+import { ProblemsFootItem } from '@/components/builder/ProblemsFootItem';
+import { SiteRunControl } from './SiteRunControl';
+import { useObjectPanelOpen } from './stage/objectPanelOpen';
+import { useSiteRun } from './hooks/useSiteRun';
 import { sendWorkspaceCommand } from '@/lib/workspace/workspaceCommands';
 import { playSession } from '@/lib/workspace/workspacePlay';
 import { claimScheduledRun, runScheduledPlay, scheduledRunFrom, SCHEDULED_RUN_GLOBAL } from '@/lib/workspace/scheduledPlay';
@@ -32,21 +36,15 @@ import styles from './styles/surfaces.module.css';
 import chromeStyles from './styles/chrome.module.css';
 import shellStyles from './CreationCanvas.module.css';
 
-/** What the Run control says for each phase of the preview's life. */
-const RUN_LABEL: Record<RunPhase, 'run' | 'restart' | 'starting'> = {
-  idle: 'run',
-  starting: 'starting',
-  live: 'restart',
-  failed: 'run',
-  blocked: 'run',
-};
-
 export interface CanvasAppWorkspaceProps {
   app: SessionApp;
   initialFiles: FileEntry[];
   /** Every app on the board — the switcher appears only when there is more than one. */
   apps: readonly SessionApp[];
   onSelectApp: (nodeId: string) => void;
+  /** This site is the one shown in the object panel. A site opened earlier stays mounted (and running) behind it
+   *  and does not publish its controls into the panel's header. */
+  active: boolean;
 }
 
 /**
@@ -61,7 +59,7 @@ export interface CanvasAppWorkspaceProps {
  * The shell's colour tokens the workspace regions use are remapped onto the canvas's own
  * palette by `.appWorkspace`, so the workspace reads as part of the canvas in light and dark.
  */
-export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp }: CanvasAppWorkspaceProps) {
+export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp, active }: CanvasAppWorkspaceProps) {
   const t = useTranslations('creationCanvas.surface.app');
   const tViews = useTranslations('creationCanvas.workspaceViews');
   const ws = useBuilderWorkspace({ store: app.store, name: app.title, modality: app.modality, initialFiles });
@@ -72,7 +70,6 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp }: Can
   const { sessionId, lens, persistence } = useCanvasSessionFacts();
   const linkLens = canvasLensDefinition(lens).appSurfaceLink;
   const studioHref = linkLens ? canvasLensSessionPath(linkLens, sessionId) : null;
-  const runLabel = RUN_LABEL[runner.phase];
   const filesOpen = ws.railOpen && ws.rightTab === 'files';
   const publishes = ws.rightTabs.includes('publish');
   const publishOpen = ws.railOpen && ws.rightTab === 'publish';
@@ -90,6 +87,8 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp }: Can
   const play = useCallback(() => {
     playSession(String(store.id), startRun);
   }, [startRun, store.id]);
+  // THIS site's run state and its ONE Play/Stop, keyed by the site's own id (`useSiteRun`).
+  const siteRun = useSiteRun({ siteId: app.nodeId, phase: runner.phase, play, stop: runner.application.stop });
 
   // A SCHEDULED RUN (`?play=scheduled&run=<id>`, `scheduledPlay.ts`): the headless container's board plays through the
   // same entry, once per run, and reports on the global the container polls. The latest start is read at play time.
@@ -109,11 +108,14 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp }: Can
   }, [sessionId, startRunRef, store.id]);
 
   // The readings are the view bar's tabs (Preview · Code · Data): it asks, this answers.
-  useApplyRequestedReading(ws.centerViews, ws.selectView);
+  // Only the site on screen, in an open panel, owns the header's controls and the readings requests.
+  const panelOpen = useObjectPanelOpen();
+  const shown = active && panelOpen;
+  useApplyRequestedReading(ws.centerViews, ws.selectView, shown);
 
   useCanvasSurfaceActions(() => ({
-    // ONE Publish door: while the app is open, the bar's own Publish ships the app's site
-    // instead of a second glyph beside it (operator decision, 2026-10-04).
+    // ONE Publish door: the object panel's own Publish ships this site (`SitePublishPanel`),
+    // the same flow the Launch place opens (`useSitePublish`) — there is no Publish in the global header.
     publish: publishes ? { run: () => ws.openRail('publish'), active: publishOpen } : undefined,
     readings: ws.centerViews.length > 0 ? { available: ws.centerViews, active: ws.centerView } : undefined,
     // The preview address bar already reports the runtime state.
@@ -122,18 +124,9 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp }: Can
         {t(`phase.${runner.phase}` as 'phase.idle')}
       </span>
     ),
-    runControl: livePreview && (
-      <button
-        type="button"
-        className={styles.appRunButton}
-        data-running={runner.phase === 'live'}
-        disabled={runner.phase === 'starting'}
-        onClick={play}
-      >
-        <span className={styles.appRunDot} aria-hidden />
-        {t(runLabel)}
-      </button>
-    ),
+    runControl: livePreview && <SiteRunControl run={siteRun} />,
+    liveUrl: livePreview ? ws.previewChrome.url ?? null : null,
+    previewToolbar: livePreview && ws.centerView === 'preview' ? <PreviewToolbar chrome={ws.previewChrome} /> : undefined,
     controls: (
       <CanvasBarGroup caption={t('label')} label={t('regionLabel')}>
         <div className={styles.appBarControls}>
@@ -151,6 +144,7 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp }: Can
             )}
             <DownloadProjectButton store={store} name={app.title} variant="icon" />
           </div>
+          {livePreview && <ProblemsFootItem projectId={store.id} />}
 
           {/* The same board in Studio, in this tab; Studio's "Open on canvas" comes back. */}
           {studioHref && (
@@ -172,12 +166,12 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp }: Can
         </div>
       </CanvasBarGroup>
     ),
-  }), [runner.phase, runLabel, ws.centerView, ws.centerViews, filesOpen, publishes, publishOpen, appChoices, app.nodeId, app.title, studioHref, store.id, ws.durable, persistence, livePreview, modalityDef.showRunButton, voiceState, play, ws.selectView, ws.openRail, ws.setRailOpen, onSelectApp, t, tViews]);
+  }), [runner.phase, siteRun, ws.previewChrome, ws.centerView, ws.centerViews, filesOpen, publishes, publishOpen, appChoices, app.nodeId, app.title, studioHref, store.id, ws.durable, persistence, livePreview, modalityDef.showRunButton, voiceState, ws.selectView, ws.openRail, ws.setRailOpen, onSelectApp, t, tViews], shown);
 
   return (
     <div className={shellStyles.appWorkspace} data-testid="canvas-app-workspace">
       <WorkspaceOverlays ws={ws} />
-      <WorkspaceCenter ws={ws} hidden={ws.narrow && ws.railOpen} statusExtra={<BrainModelStatus />} />
+      <WorkspaceCenter ws={ws} hidden={ws.narrow && ws.railOpen} statusExtra={<BrainModelStatus />} hosted />
       <WorkspaceSidePanels ws={ws} visible />
     </div>
   );

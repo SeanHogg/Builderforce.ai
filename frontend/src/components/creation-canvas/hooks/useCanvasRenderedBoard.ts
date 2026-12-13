@@ -1,7 +1,9 @@
 /** The board as it is DRAWN — critical-path styling, framing, the 3D projection and zoom controls. */
-import { type Dispatch, type RefObject, type SetStateAction, useCallback, useMemo } from 'react';
+import { type RefObject, useCallback, useMemo } from 'react';
 import { analyzeDependencies, type DependencyAnalysis } from '@builderforce/creation-canvas-contract';
 import { useFramedBoard } from '../useFramedBoard';
+import { useCanvasBoard, useCanvasBoardState } from '../canvasBoardContext';
+import { useCanvasSessionFacts, useCanvasSessionState } from '../chrome/canvasSessionContext';
 import type { CreationFlowNode } from '../CreationNode';
 import { applyCanvas3DMoves, canvas3dDepthOffset, type Canvas3DDescriptor, type Canvas3DSceneInput } from '@/lib/canvas/canvas3d';
 import { creationObjectDefinition } from '../creationObjectRegistry';
@@ -10,40 +12,20 @@ import { canvasNodeDimensions, canvasPlacementUnlocked } from '../creationCanvas
 import { roomCreationsOf } from '../roomCreationsOf';
 import type { RoomCreation } from '@/lib/canvas/roomCreations';
 import type { Canvas3DMove } from '@/components/canvas/Canvas3DView';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import type { Edge, ReactFlowInstance } from '@xyflow/react';
-import type { CreationNodeData } from '../types';
-import type { CanvasTimelineMessage } from '../canvasBoardTypes';
-import type { CanvasDockPanel } from '../CanvasBoardMenuBody';
-import type { useTranslations } from 'next-intl';
-import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
 import type { Canvas3DControls } from '@/components/canvas/canvas3dControls';
 
+/** The board, the viewer's role, the panels, the timeline and the translator are READ from their providers; these are the render's own. */
 export interface UseCanvasRenderedBoardDeps {
-  activeAgentIds: Set<string>;
-  canEdit: boolean;
-  comparisonModelIds: string[];
-  dockPanel: CanvasDockPanel | null;
-  edges: Edge[];
-  evermindLiveByNodeId: Record<string, Partial<CreationNodeData>>;
-  flowRef: RefObject<ReactFlowInstance<CanvasObject, Edge> | null>;
-  frameFocus: string | null;
   framedBoardRef: RefObject<{ memberIdsOf: (frameId: string) => string[]; }>;
   minimapColor: (node: CreationFlowNode) => string;
-  nodes: CanvasObject[];
-  outlineHighlightIds: ReadonlySet<string> | null;
-  setInspectorFocus: Dispatch<SetStateAction<'knowledge' | 'test' | 'evaluation' | 'delivery' | null>>;
-  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
-  setSelectedId: Dispatch<SetStateAction<string | null>>;
-  setSelectedIds: Dispatch<SetStateAction<string[]>>;
-  setSurface: (next: CanvasSurfaceId, targetId?: string | null, origin?: CanvasSurfaceId | null) => void;
-  showHidden: boolean;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
   threeDControls: Canvas3DControls | null;
-  timeline: CanvasTimelineMessage[];
 }
 
-export function useCanvasRenderedBoard({ activeAgentIds, canEdit, comparisonModelIds, dockPanel, edges, evermindLiveByNodeId, flowRef, frameFocus, framedBoardRef, minimapColor, nodes, outlineHighlightIds, setInspectorFocus, setNodes, setSelectedId, setSelectedIds, setSurface, showHidden, t, threeDControls, timeline }: UseCanvasRenderedBoardDeps) {
+export function useCanvasRenderedBoard({ framedBoardRef, minimapColor, threeDControls }: UseCanvasRenderedBoardDeps) {
+  const { nodes, edges, setNodes, setSelectedId, setSelectedIds, flowRef } = useCanvasBoard();
+  const { canEdit } = useCanvasSessionFacts();
+  const { activeAgentIds, comparisonModelIds, evermindLiveByNodeId, frameFocus, setInspectorFocus, setSurface, showHidden, t } = useCanvasBoardState();
+  const { dockPanel, outlineHighlightIds, timeline } = useCanvasSessionState();
   /**
    * The board-level half of the `blocks` edge (see its doc comment in
    * `CREATION_CONNECTION_KINDS`): the same `analyzeDependencies` primitive the PMO

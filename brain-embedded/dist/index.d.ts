@@ -2,8 +2,8 @@ import * as react from 'react';
 import { ReactNode, SetStateAction, Dispatch } from 'react';
 import { B as BrainTraceEvent, a as BrainMessage, C as ChatInputAttachment, b as BrainChat, c as BrainChatPersona, S as SpendSavingsSummary, V as ViewKey, d as BrainModality, e as HandOffMode, f as ScopeClash, H as HandOffDecision, P as PackageDirProbe, g as ParallelSplit, U as UsageSurface } from './handOffParallelism-8KHS2MMg.js';
 export { E as EvermindLearnOutcome, h as EvermindLearnTarget, i as STEP_MESSAGE_ROLE, j as SavingsBreakdown, k as SavingsBySource, l as SavingsSourceKey, m as SpendBreakdown, n as USAGE_SURFACES, o as USAGE_SURFACE_HEADER, p as attachEvermindLearn, q as canRunInParallel, r as formatEvermindLearnStep, s as isStepMessage, t as isUsageSurface, u as serverChatIdOf } from './handOffParallelism-8KHS2MMg.js';
-import { S as ShipHold, C as ChatCompletionMessage, R as RunKey, B as BrainRunPersistence, a as BrainRunRequest, b as BrainTransport, c as BrainStreamFn, d as RunEndOutcome, e as CompletionUsage, f as StreamChatOptions, g as StreamHandlers, h as StreamChatResult, L as LocalFirstAccount, i as LocalFirstAttemptRecord, j as LocalFirstAttempt, k as LocalFirstWorkload, l as ShipMode, m as ShipPolicySource, P as ProjectMemoryRequest, n as ByoOrderQuery, o as LocalFirstAccounts, O as OnDeviceTasks, p as OnDeviceTaskKind, q as SummarizeOptions, r as RewriteOptions, W as WriteOptions, D as DetectedLanguage, T as TranslateOptions, J as JsonTaskOptions, s as OnDeviceObserver, t as ServedBy, u as JsonSchema, E as Effort, v as EvermindRunHooks, w as BrainToolSpec, x as ChatMode, y as BrainRunOpening, z as RunWindowSources, A as ReasoningIntent, F as ChatRosterAgent, G as ContentPart, H as GitPort, I as TicketToolVocabulary, K as ShipPolicy, M as BrainPersonaChoice } from './pendingWords-MHLBEUx7.js';
-export { N as AGENT_POOL_PATHS, Q as ASK_USER_TOOL, U as ASK_USER_TOOL_SPEC, V as AUTONOMY_DIRECTIVE, X as ActiveProject, Y as AnswerOriginCost, Z as AskUserMessageLike, _ as AskUserOption, $ as AskUserPayload, a0 as AskUserToolSpec, a1 as AssembledToolCall, a2 as AvoidedRunCall, a3 as BRAIN_AGENT_ASSIGNMENTS_PATH, a4 as BrainDeliveryRungs, a5 as BrainPersonaAgent, a6 as BrainRunOutcome, a7 as BrainRunSettled, a8 as CHAT_MODES, a9 as CHAT_MODE_ICON, aa as CODE_NAVIGATION_DIRECTIVE, ab as ChatWorkDirectiveOptions, ac as CompletionMetadata, ad as DEFAULT_AGENT_MODEL_SENTINEL, ae as DEFAULT_PERSONA, af as DISCOVERY_DIRECTIVE, ag as DISPATCH_STRATEGY_DIRECTIVE, ah as EditorContext, ai as EffortProfile, aj as FILE_DELIVERY_RULE, ak as FOLLOW_THROUGH_DIRECTIVE, al as GitContext, am as ImageUrlContentPart, an as LOCAL_TICKET_CREATE_TOOL, ao as LocalFirstAttemptSummary, ap as MAX_STOP_HOOK_ROUNDS, aq as MODALITY_PERSONAS, ar as MemoryAnswerOptions, as as MemoryFirstAnswer, at as MemorySurface, au as ModalityPersona, av as ModelPreflightResult, aw as ModelWindowSources, ax as NEW_CHAT_MODE, ay as NO_HANDOFF_DIRECTIVE, az as OnDeviceEngine, aA as OnDeviceTaskEvent, aB as PERSONA_MODALITY_IDS, aC as PROJECT_MEMORY_DIRECTIVE, aD as PendingAskUser, aE as PersonaModalityId, aF as PoolAgent, aG as PoolRegisteredAgentRow, aH as PoolRequest, aI as PoolWorkforceAgentRow, aJ as PrefetchResult, aK as RESTING_CHAT_MODE, aL as ReasoningLevel, aM as ReviewerPort, aN as RunLineage, aO as RunOutcomeReport, aP as RunPipelineSettings, aQ as RunStageModels, aR as RunStopHook, aS as RunStopInput, aT as SERVER_TICKET_CREATE_TOOL, aU as SERVER_TICKET_TOOLS, aV as SHELL_USE_DIRECTIVE, aW as SHIP_CLEANUP_DIRECTIVE, aX as SUBAGENT_OF_META_KEY, aY as ServedOption, aZ as ServedRead, a_ as SubagentOrigin, a$ as TextContentPart, b0 as UpstreamTurnEvidence, b1 as VerifierPort, b2 as WORKSPACE_MAP_INTRO, b3 as activeProjectDirective, b4 as agentPersonaChoice, b5 as agentPersonaPrompt, b6 as askStopHook, b7 as askUserAnchorId, b8 as askUserBlock, b9 as brainPersonaAgents, ba as chatConversationDirective, bb as chatModeDirective, bc as chatRosterFromParticipants, bd as chatWorkDirective, be as clearPendingWords, bf as coerceAskUserPayload, bg as contextWindowOf, bh as editorContextDirective, bi as effortProfile, bj as ideSystemPromptBase, bk as isChatMode, bl as isEffort, bm as isTicketWriteTool, bn as loadAgentPoolVia, bo as loadBrainPersonaAgentsVia, bp as localFallbackTrace, bq as modalityPersonaChoice, br as normalizeChatMode, bs as parseAskUser, bt as parseSubagentOrigin, bu as personaAgentOf, bv as personaModalityOf, bw as personaModel, bx as personaOverlay, by as personaSystemPrompt, bz as poolAgentsFrom, bA as projectMemoryHooks, bB as reasoningForRun, bC as resolveContextWindow, bD as savedChatOf, bE as selectPendingAskUser, bF as serializeAskUser, bG as setPendingWordsOwner, bH as streamChatCompletion, bI as stripAskUser, bJ as summarizeLocalFirstAttempt, bK as ticketToolVocabulary, bL as withWorkspaceMap } from './pendingWords-MHLBEUx7.js';
+import { S as ShipHold, C as ChatCompletionMessage, R as RunKey, B as BrainRunPersistence, a as BrainRunRequest, b as BrainTransport, c as BrainStreamFn, d as RunEndOutcome, e as CompletionUsage, f as StreamChatOptions, g as StreamHandlers, h as StreamChatResult, L as LocalFirstAccount, i as LocalFirstAttemptRecord, j as LocalFirstAttempt, k as LocalFirstWorkload, l as ShipMode, m as ShipPolicySource, P as ProjectMemoryRequest, n as ByoOrderQuery, o as LocalFirstAccounts, O as OnDeviceTasks, p as OnDeviceTaskKind, q as SummarizeOptions, r as RewriteOptions, W as WriteOptions, D as DetectedLanguage, T as TranslateOptions, J as JsonTaskOptions, s as OnDeviceObserver, t as ServedBy, u as JsonSchema, E as Effort, v as EvermindRunHooks, w as BrainToolSpec, x as ChatMode, y as BrainRunOpening, z as RunWindowSources, A as ReasoningIntent, F as ChatRosterAgent, G as ContentPart, H as GitPort, I as TicketToolVocabulary, K as ShipPolicy, M as BrainPersonaChoice } from './pendingWords-FfNMF5N3.js';
+export { N as AGENT_POOL_PATHS, Q as ASK_USER_TOOL, U as ASK_USER_TOOL_SPEC, V as AUTONOMY_DIRECTIVE, X as ActiveProject, Y as AnswerOriginCost, Z as AskUserMessageLike, _ as AskUserOption, $ as AskUserPayload, a0 as AskUserToolSpec, a1 as AssembledToolCall, a2 as AvoidedRunCall, a3 as BRAIN_AGENT_ASSIGNMENTS_PATH, a4 as BrainDeliveryRungs, a5 as BrainPersonaAgent, a6 as BrainRunOutcome, a7 as BrainRunSettled, a8 as CHAT_MODES, a9 as CHAT_MODE_ICON, aa as CODE_NAVIGATION_DIRECTIVE, ab as ChatWorkDirectiveOptions, ac as CompletionMetadata, ad as DEFAULT_AGENT_MODEL_SENTINEL, ae as DEFAULT_PERSONA, af as DISCOVERY_DIRECTIVE, ag as DISPATCH_STRATEGY_DIRECTIVE, ah as EditorContext, ai as EffortProfile, aj as FILE_DELIVERY_RULE, ak as FOLLOW_THROUGH_DIRECTIVE, al as GitContext, am as ImageUrlContentPart, an as LOCAL_TICKET_CREATE_TOOL, ao as LocalFirstAttemptSummary, ap as MAX_STOP_HOOK_ROUNDS, aq as MODALITY_PERSONAS, ar as MemoryAnswerOptions, as as MemoryFirstAnswer, at as MemorySurface, au as ModalityPersona, av as ModelPreflightResult, aw as ModelWindowSources, ax as NEW_CHAT_MODE, ay as NO_HANDOFF_DIRECTIVE, az as OnDeviceEngine, aA as OnDeviceTaskEvent, aB as PERSONA_MODALITY_IDS, aC as PROJECT_MEMORY_DIRECTIVE, aD as PendingAskUser, aE as PersonaModalityId, aF as PoolAgent, aG as PoolRegisteredAgentRow, aH as PoolRequest, aI as PoolWorkforceAgentRow, aJ as PrefetchResult, aK as RESTING_CHAT_MODE, aL as ReasoningLevel, aM as ReviewerPort, aN as RunLineage, aO as RunOutcomeReport, aP as RunPipelineSettings, aQ as RunStageModels, aR as RunStopHook, aS as RunStopInput, aT as SERVER_TICKET_CREATE_TOOL, aU as SERVER_TICKET_TOOLS, aV as SHELL_USE_DIRECTIVE, aW as SHIP_CLEANUP_DIRECTIVE, aX as SUBAGENT_OF_META_KEY, aY as ServedOption, aZ as ServedRead, a_ as SubagentOrigin, a$ as TextContentPart, b0 as UpstreamTurnEvidence, b1 as VerifierPort, b2 as WORKSPACE_MAP_INTRO, b3 as activeProjectDirective, b4 as agentPersonaChoice, b5 as agentPersonaPrompt, b6 as askStopHook, b7 as askUserAnchorId, b8 as askUserBlock, b9 as brainPersonaAgents, ba as chatConversationDirective, bb as chatModeDirective, bc as chatRosterFromParticipants, bd as chatWorkDirective, be as clearPendingWords, bf as coerceAskUserPayload, bg as contextWindowOf, bh as editorContextDirective, bi as effortProfile, bj as ideSystemPromptBase, bk as isChatMode, bl as isEffort, bm as isTicketWriteTool, bn as loadAgentPoolVia, bo as loadBrainPersonaAgentsVia, bp as localFallbackTrace, bq as modalityPersonaChoice, br as normalizeChatMode, bs as parseAskUser, bt as parseSubagentOrigin, bu as personaAgentOf, bv as personaModalityOf, bw as personaModel, bx as personaOverlay, by as personaSystemPrompt, bz as poolAgentsFrom, bA as projectMemoryHooks, bB as reasoningForRun, bC as resolveContextWindow, bD as savedChatOf, bE as selectPendingAskUser, bF as serializeAskUser, bG as setPendingWordsOwner, bH as streamChatCompletion, bI as stripAskUser, bJ as summarizeLocalFirstAttempt, bK as ticketToolVocabulary, bL as withWorkspaceMap } from './pendingWords-FfNMF5N3.js';
 import { SummaryCompletion } from '@seanhogg/builderforce-memory/working';
 export { CONSOLIDATION_MARKER_PREFIX, CONSOLIDATION_META, ConsolidationMarkerMeta, HISTORY_TOKEN_BUDGET, consolidationMarkerContent, consolidationMarkerOf, consolidationMetadata, isConsolidationMarker, lastConsolidationIndex, scopeToConsolidation } from '@seanhogg/builderforce-memory/working';
 import { b as LocalEndpoint, L as LocalRuntimeId, a as LocalRuntimeProbe, S as ServerStampedRuntimeId } from './probe-qyswQE8J.js';
@@ -757,6 +757,21 @@ interface PreparedImage {
  * re-encoded picture when one was produced.
  */
 declare function prepareImageDataUrl(file: File, opts?: ImagePrepOptions): Promise<PreparedImage | null>;
+
+/**
+ * Model roles — WHAT KIND OF CALL this is, so routing can pick a model suited to the
+ * work instead of one global provider order for every call.
+ *
+ * A closed set of CALL-PURPOSE tags, orthogonal to the arc stage (idea/make/run/
+ * measure/reach) a canvas session reports: a role changes within a single run — a
+ * coding agent that delegates a read-only investigation is still one "make"-stage
+ * session, but the delegated call is `explore`, not `code`.
+ *
+ * Lives in this zero-dependency package because every surface that declares
+ * `spawn_agent` (the cloud engine, the extension host) needs the SAME vocabulary. The
+ * api adds the objective each role implies on top (`api/src/application/llm/modelRoles.ts`).
+ */
+type ModelRole = "plan" | "code" | "review" | "verify" | "explore" | "chat" | "utility";
 
 /**
  * Runtime capabilities — the contract between a surface (where an agent runs) and
@@ -8951,6 +8966,8 @@ declare function queueRunSteering(runKey: number | string, text: string, opts?: 
 declare function requeueRunSteering(runKey: number | string, steers: readonly RunSteerMessage[]): void;
 /** Take every message queued for a run, oldest first. Empty when none are waiting. */
 declare function drainRunSteering(runKey: number | string): RunSteerMessage[];
+/** Whether messages are waiting for a run's next turn (a look, not a take: what is queued stays queued, in order). */
+declare function hasQueuedRunSteering(runKey: number | string): boolean;
 /**
  * Model-visible content for one steered message: inline images as `image_url` vision
  * parts (the same shape a normal send builds in `useBrainConversation.send`), so a
@@ -10453,6 +10470,10 @@ interface LocalAgentOption {
     available: boolean;
     /** Why it cannot run, e.g. "not installed" (host-translated). */
     detail?: string;
+    /** What kind of agent it is, when the host has more than one source: an installed ACP agent, or an agent of the app's workforce. Absent ⇒ installed. */
+    kind?: 'installed' | 'workforce';
+    /** The roles it holds (a workforce agent's role); absent ⇒ none declared. */
+    roles?: readonly string[];
 }
 /** The persona choices that name a local agent start with this prefix. */
 declare const LOCAL_AGENT_CHOICE_PREFIX = "local-agent:";
@@ -10544,6 +10565,300 @@ declare function pinAgentRole(policy: AgentFlowPolicy, plan: Pick<AgentFlowPlan,
 /** Manual mode: choose the model a BuilderForce-held role runs on (`{ mode: 'auto' }` clears the pin). */
 declare function pinRoleModel(policy: AgentFlowPolicy, role: Role, model: ChatModelSelection): AgentFlowPolicy;
 
+/** One run's resolved Agent Flow. */
+interface AgentFlowRun {
+    plan: AgentFlowPlan;
+    tier: ViewerTier;
+    /** Every agent the roster listed (ready or not): labels, and which names are LOCAL agents. */
+    agents: readonly LocalAgentOption[];
+    /** Lower-cased ids of the local agents (never BuilderForce itself) a lead may spawn: the roster plus any ready pinned role holder. */
+    spawnable: ReadonlySet<string>;
+    /** Lower-cased ids of every local agent the roster knows, ready or not. */
+    localIds: ReadonlySet<string>;
+    /** The refs of the models this device runs (`local/<runtime>/<model>`); empty when the host cannot say. A signed-out reviewer prefers one other than the owner's. */
+    localModels?: readonly string[];
+}
+/**
+ * The refs that name a model this DEVICE runs. A hosted login runtime (Kimi Code) is `local/...` in grammar (`isLocalModelRef`) but
+ * its inference leaves the device, so it never counts as an on-device model: the registry's `onDevice` decides (`runsOnDevice`),
+ * the same read the transports use. Every host binds its local-models port through this.
+ */
+declare function onDeviceModelRefs(refs: readonly string[]): string[];
+declare function createAgentFlowRun(agents: readonly LocalAgentOption[], policy: AgentFlowPolicy, tier: ViewerTier, byoIds?: ReadonlySet<string>, localModels?: readonly string[]): AgentFlowRun;
+/** The refusal for an `as_agent` naming a READY local agent that is not on this run's roster; undefined when the name may go on. */
+declare function refuseAsAgent(run: AgentFlowRun, asAgent: string): string | undefined;
+
+/** The directive a Work run carries, naming the roles. Empty when the run is not a top-level Work run. */
+declare function agentFlowDirective(run: AgentFlowRun, scope: 'run' | 'subagent', chatMode: string | undefined): string;
+/**
+ * The run's directives with the Agent Flow directive attached (`agentFlow`). `empty` is the host's directives with nothing in them
+ * (its own rules and hooks seams) that `base` is laid over, so a host whose directives have required members still gets them; a run with no directive text keeps `base` exactly as it was.
+ */
+declare function withAgentFlowDirective<D extends {
+    agentFlow?: string;
+}>(base: D | undefined, run: AgentFlowRun | undefined, scope: 'run' | 'subagent', chatMode: string | undefined, empty?: Partial<D>): D | undefined;
+
+/** What a child run is told about its model beyond the owner's pick. */
+interface ChildFlowModel {
+    /** A model the person pinned for this role (never `auto`: auto keeps the run's own pick). */
+    selection?: ChatModelSelection;
+    /** Models the child must not run on (the executor's), as the gateway's `excludeModels` hint. */
+    excludeModels?: readonly string[];
+    /** Also exclude the owner run's own model (the executor ran on it). */
+    excludeOwnerModel?: boolean;
+    /** The reviewer is pinned to the SAME model that made the change (the person's choice, kept): the review is not a second opinion. */
+    sameModelReview?: string;
+}
+type ChildFlowPlan = {
+    ok: true;
+    asAgent?: string;
+    model?: ChildFlowModel;
+} | {
+    ok: false;
+    error: string;
+};
+type FlowRoleName = 'executor' | 'reviewer';
+/** Which Agent Flow role a delegation role fills: a code slice is the executor's, a review/verify slice the reviewer's. */
+declare function flowRoleOf(role: string): FlowRoleName | undefined;
+/**
+ * The model of a reviewer's pin that ALSO wrote the change, given every model known to have written it (the owner's requested and served
+ * models and each code child's served models): the person's pin stands, but the review is no second opinion, so it is told.
+ */
+declare function sameModelReviewOf(flow: ChildFlowModel | undefined, writerModels: readonly string[]): string | undefined;
+declare function childFlowPlan(run: AgentFlowRun, role: string, asAgent: string, ownerModel?: string): ChildFlowPlan;
+/** The model fields of a child's run: the owner's pick unless the role's plan replaces it; with `excludeModels` the reviewer never runs on the executor's model. */
+declare function flowPickFields(flow: ChildFlowModel | undefined, base: {
+    model?: string;
+    modelStrict?: boolean;
+    routingMode?: 'auto' | 'byo_pool';
+}, 
+/** The owner's requested model and/or the models that actually served its turns (`servedModelsOf`): under auto routing only the latter exist. */
+ownerModels: string | readonly string[] | undefined): {
+    model?: string;
+    modelStrict?: boolean;
+    routingMode?: 'auto' | 'byo_pool';
+    excludeModels?: string[];
+};
+
+/**
+ * WHO a spawned child runs as under an Agent Flow, as ONE decision both hosts make: an agent the person turned off is refused
+ * (`refuseAsAgent`), the role's model plan is read (`childFlowPlan`), a role BuilderForce cannot hold is staffed by a roster agent (the
+ * plan's stand-in), and the host then resolves the name it is left with. A child that runs as a BuilderForce clone carries the plan's
+ * model fields (`flowModel`); a child that runs on another agent runs on that agent's own model, so it carries none.
+ */
+
+/** What a host answers for one name: the refusal, or who the child runs as and whether that is another agent (not a clone). */
+type FlowWho<T extends object> = ({
+    ok: true;
+    onOtherAgent: boolean;
+} & T) | {
+    ok: false;
+    error: string;
+};
+/** The host's resolution with the plan's model fields attached when the child is a clone. */
+type FlowChild<T extends object> = ({
+    ok: true;
+    onOtherAgent: boolean;
+    flowModel?: ChildFlowModel;
+} & T) | {
+    ok: false;
+    error: string;
+};
+declare function resolveFlowChild<T extends object>(run: AgentFlowRun, role: string, asAgentName: string, ownerModel: string | undefined, 
+/** The host's own resolution of the name the plan leaves (an installed agent, a workforce agent, a workspace persona, or none for a clone). */
+resolveWho: (name: string) => Promise<FlowWho<T>>): Promise<FlowChild<T>>;
+
+/** Whether a slice of this role may change files. An unknown role may not. */
+declare const childRoleMayEdit: (role: unknown) => boolean;
+/**
+ * Whether a child is one of its owner's WRITERS: an editing role run as a BuilderForce clone. A child that runs on another agent
+ * (an installed ACP agent, a workforce agent) has no model of ours to avoid, so it is not counted.
+ */
+declare const isWriterChild: (role: unknown, runsOnOtherAgent: boolean) => boolean;
+/** An action as far as the role rule reads it: the shared `BrainAction.mutates` classification. */
+interface RoleGatedAction {
+    mutates: boolean | ((args: never) => boolean);
+}
+/**
+ * The actions a child of `role` may be given: all of them for an editing role; for any other only the ones that declare themselves
+ * read-only (`mutates: false`). A predicate cannot be proven read-only without its arguments, so it fails closed and is left out.
+ */
+declare function actionsForChildRole<A extends RoleGatedAction>(role: unknown, actions: readonly A[]): A[];
+
+/**
+ * What an owner run knows about the models behind its change, as ONE implementation both hosts bind: which of its children are
+ * writers still in flight, which models have served the change so far, which the reviewer must avoid, and which same-model notices
+ * the person has already been told. A reviewer never runs on a model that wrote the change:
+ *
+ *  - it waits until every in-flight writer of the same owner has served a turn (or finished), so the models to avoid are KNOWN, which
+ *    matters when the owner spawns the writer and the reviewer in one batch of parallel tool calls;
+ *  - its exclusion is BINDING (`excludeModelsBinding`): failover never routes it onto an excluded model, and a turn an excluded model
+ *    served anyway is reported and raises the same-model notice;
+ *  - a reviewer pinned to a model that wrote the change keeps the person's pin and is told, once per owner run, that it is no second opinion.
+ *
+ * The state lives for ONE owner run: the host disposes it when that run ends, so a long session does not accumulate writers.
+ */
+
+/** A child run's key: a number on the editor, a string on the web. */
+type WriterKey = string | number;
+/** The models a reviewer avoids: the owner's requested model, the models that served the owner's turns, and those that served its writers'. */
+declare function reviewerExcludedModels(requested: string | undefined, ownerServed: readonly string[], writerServed: readonly string[]): string[];
+interface OwnerFlowPorts<K extends WriterKey> {
+    /** The model the owner was asked to run on (undefined under auto routing). */
+    ownerRequested(): string | undefined;
+    /** The models that actually served the owner's turns so far (`servedModelsOf`). */
+    ownerServed(): readonly string[];
+    /** The models that actually served a child's turns so far (empty until its first). */
+    servedBy(key: K): readonly string[];
+    /** Tell the person (localized by the host) a review is not a second opinion. */
+    notifySameModel(model: string): void;
+    /** Where a wait that gave up, or a model that served against the exclusion, is reported. */
+    report(what: string, error: unknown): void;
+    /** How often the wait looks at the writers (default 150 ms). */
+    pollMs?: number;
+    /** The longest a reviewer waits for a writer's first turn before it routes with what is known (default 2 minutes). */
+    maxWaitMs?: number;
+}
+/** The model fields of a child's run: the shared pick, plus the binding of a reviewer's exclusion. */
+type FlowChildPick = ReturnType<typeof flowPickFields> & {
+    excludeModelsBinding?: true;
+    onExcludedModelServed?: (model: string) => void;
+};
+interface OwnerFlowState<K extends WriterKey> {
+    /** A writer child (an editing role run as a clone) is starting: a reviewer of this owner waits for its first turn. `done` when it settles. */
+    beginWriter(key: K): {
+        done(): void;
+    };
+    /** The model fields of a child of `role`. A reviewer first waits for the in-flight writers. */
+    pickFor(role: string, flow: ChildFlowModel | undefined, base: Parameters<typeof flowPickFields>[1], signal?: AbortSignal): Promise<FlowChildPick>;
+    /** The owner run ended: forget its writers and the notices told. */
+    dispose(): void;
+}
+declare function createOwnerFlowState<K extends WriterKey>(ports: OwnerFlowPorts<K>): OwnerFlowState<K>;
+
+/**
+ * The viewer's account tier for an Agent Flow plan, read WITHOUT downgrading a paid person: the tier last read for the signed-in key is
+ * kept for the session, and a read that fails or is too slow answers with it (and says so in the log) instead of "free" - a free plan
+ * would hide the paid role models and refuse a paid person's pins on a bad network.
+ *
+ * Pure over its ports (the key, the paid read, the log), so it is tested without the editor. The paid read is the gateway's model
+ * surface (`getModels`), which already answers from the catalogue the host holds while it is fresh - no request per run start or spawn.
+ */
+
+interface ViewerTierPorts<S> {
+    /** The signed-in key, or undefined when signed out. */
+    apiKey(source: S): Promise<string | undefined>;
+    /** Whether the account is on a paid plan; rejects when the read fails or runs out of its budget. */
+    isPaid(source: S): Promise<boolean>;
+    log(message: string): void;
+    /** Words for a failed read's log line. */
+    describe(error: unknown): string;
+}
+declare function createViewerTierReader<S>(ports: ViewerTierPorts<S>): (source: S) => Promise<ViewerTier>;
+
+/**
+ * The PORTS a host binds to run Agent Flow, and the one read that turns them into a run's flow. The plan, the roles, the directive
+ * and the spawn rules are shared code; a host (VS Code, the web) supplies only what exists on its machine:
+ *
+ *  - `roster`       the agents this host can hand work to (installed ACP agents; the app's workforce agents on the web);
+ *  - `viewerTier`   the last-known account tier (the READ only; keeping it through a failed read is `createViewerTierReader`);
+ *  - `byoIds`       the model ids the viewer's own connected accounts serve (a Free viewer's pin on one of them holds);
+ *  - `flowSettings` the person's Agent Flow policy: read now, and watch for changes;
+ *  - `localModels`  (optional) the refs of the models this device runs, so a signed-out reviewer can run on one other than the owner's.
+ *
+ * Starting a child is not one of the run's ports: it is the `FlowHandOffPort` a host binds into `runSpawnAgent` (`spawnAgent.ts`).
+ *
+ * A port a host cannot bind degrades, it does not break: no roster is the Brain alone, a failed read is reported and answers its
+ * neutral value (no agents, the Free tier, no own-account models).
+ */
+
+/** Something to stop listening with. */
+interface FlowDisposable {
+    dispose(): void;
+}
+interface FlowRosterPort {
+    /** Every agent this host could hand work to, ready or not (`LocalAgentOption.available` is the readiness). */
+    list(): Promise<readonly LocalAgentOption[]>;
+}
+interface FlowViewerTierPort {
+    read(): Promise<ViewerTier>;
+}
+interface FlowByoIdsPort {
+    read(): Promise<ReadonlySet<string>>;
+}
+interface FlowLocalModelsPort {
+    read(): Promise<readonly string[]>;
+}
+interface FlowSettingsPort {
+    read(): AgentFlowPolicy;
+    /** Told when the person changes the policy; the Agents tab and a running flow then read the same new value. */
+    watch(onChange: () => void): FlowDisposable;
+}
+/** A child to start: the slice, the role it fills, and who/what it runs as. */
+interface FlowHandOffRequest {
+    label: string;
+    task: string;
+    role: string;
+    context?: string;
+    /** Host-owned fields the persona resolution decided (who the child runs as, its model plan); the host's own handOff reads them. */
+    as: Readonly<Record<string, unknown>>;
+}
+/** What starting a child answers: the tool result the model reads (a handle for a child that runs on, or the child's own report). */
+type FlowHandOffResult = ({
+    ok: true;
+} & Record<string, unknown>) | {
+    ok: false;
+    error: string;
+};
+interface FlowHandOffPort {
+    spawn(request: FlowHandOffRequest): Promise<FlowHandOffResult> | FlowHandOffResult;
+}
+interface AgentFlowPorts {
+    roster: FlowRosterPort;
+    viewerTier: FlowViewerTierPort;
+    byoIds: FlowByoIdsPort;
+    flowSettings: FlowSettingsPort;
+    /** Absent ⇒ the host cannot name its on-device models (a signed-out reviewer then runs on the owner's own). */
+    localModels?: FlowLocalModelsPort;
+    /** Where a failed read is reported (never swallowed). */
+    report(what: string, error: unknown): void;
+}
+/**
+ * This run's Agent Flow, read now. Every read is independent: one that fails is reported and answers its neutral value,
+ * so the flow still plans (the tier read never throws by contract of `createViewerTierReader`).
+ */
+declare function readAgentFlowRun(ports: AgentFlowPorts): Promise<AgentFlowRun>;
+
+/**
+ * `spawn_agent` as ONE implementation: the argument checks, the refusals and the result shape every surface shares. The schema is the
+ * shared catalog's (`spawnAgentTool`, `@builderforce/agent-tools`); what differs per host is only who a child runs AS (`resolve`) and how
+ * it is started (`handOff`): the extension starts a run beside this one and answers at once, the web runs the child in the tab and
+ * answers with its report.
+ */
+
+/** `spawn_agent` starts a run that edits and runs commands: it is a mutation on EVERY host, so it asks like one (the shared catalog's verdict). */
+declare const SPAWN_AGENT_MUTATES: boolean;
+/** The brief a child is handed: the owner's `context` (the child sees none of its conversation), then the task. */
+declare const briefOf: (task: string, context: string | undefined) => string;
+/** The agents a lead may name as `as_agent`, appended to the spawn tool's description (model-facing). Empty when none is ready. */
+declare function agentRosterNote(agents: readonly LocalAgentOption[]): string;
+/** Who a child runs as, or the refusal the owner can act on. `as` is host-owned and rides to the hand-off untouched. */
+type SpawnWho = {
+    ok: true;
+    as: Readonly<Record<string, unknown>>;
+    note?: string;
+} | {
+    ok: false;
+    error: string;
+};
+interface SpawnAgentPorts {
+    /** WHO does this slice: an unresolvable name is refused rather than run anonymously. */
+    resolve(asAgent: string, role: ModelRole): Promise<SpawnWho>;
+    handOff: FlowHandOffPort;
+}
+/** Run one `spawn_agent` call; the answer is the JSON the model reads as the tool result. */
+declare function runSpawnAgent(args: Record<string, unknown>, ports: SpawnAgentPorts): Promise<string>;
+
 /**
  * What marks a run's closing reply as NOT a settled answer — a reply the run was forced into, saved as the chat's last message so
  * the person sees why it stopped, but never something the run concluded. A reader that wants "what did this run conclude" (the
@@ -10623,6 +10938,12 @@ declare function modelGroupOf(item: ModelItem): ModelGroup;
  * `tierAllowsSelection` reads to let a free viewer pin them.
  */
 declare function byoModelIds(items: readonly ModelItem[]): Set<string>;
+/**
+ * The ids the viewer's connected accounts serve, derived from the model OPTIONS: the ONE derivation every host plans Agent Flow with
+ * (the Agents tab, the editor's run ports and the web composer), so a Free viewer's pin on an own-account model holds the same way
+ * everywhere. Labels only decorate rows, so a host with none passes none.
+ */
+declare function byoIdsOfModelOptions(options: ChatModelOptions, labels?: ModelChoiceLabels, identity?: ModelIdentityContext): Set<string>;
 /**
  * The rows this account state may be offered.
  *   paid      - everything.
@@ -11871,4 +12192,4 @@ interface ChatCreation {
 }
 declare function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }: ChatCreationOptions): ChatCreation;
 
-export { ADDRESSED_TO_META_KEY, API_VERSION_PROBE_TIMEOUT_MS, API_VERSION_TTL_MS, ASSET_MAX_BYTES, ASSET_MAX_VIDEO_BYTES, AUTHORED_BY_META_KEY, AUTO_FLOW_PREFERENCE, type AdaptiveController, type AdvancedCapabilities, type AgentDispatchActivity, type AgentFlowMode, type AgentFlowPlan, type AgentFlowPolicy, type AgentRole, type AgentRoleModel, type AllowanceState, type ArmedNewChat, type ArtifactKind, AttachmentRefusedError, BACK_TO_BACK_AT, BASE_BRANCHES, BRAIN_UPLOAD_PATH, BRAIN_UPLOAD_SIGN_PATH, BUDGET_CONTAINED_STEP, BUILDERFORCE_FLOW_AGENT_ID, BUILDERFORCE_PRODUCT_NAME, BUILT_IN_MODELS, BUILT_IN_REQUIREMENT_KEY, BfiWorkerEngineOptions, type BrainAction, type BrainActionsContextValue, BrainActionsProvider, BrainChat, BrainChatPersona, type BrainConfig, BrainContextProvider, type BrainContextValue, type BrainDiagnostics, type BrainDiagnosticsContext, BrainMessage, BrainModality, type BrainPageContext, type BrainPersistenceAdapter, BrainPersonaChoice, BrainProvider, type BrainRestInit, type BrainRestOptions, type BrainRestPersistence, type BrainRestRequest, type BrainRunActivity, type BrainRunDriver, type BrainRunEngine, BrainRunOpening, BrainRunPersistence, type BrainRunPhase, BrainRunRequest, type BrainRunSnapshot, type BrainRuntime, BrainStreamFn, BrainToolSpec, BrainTraceEvent, BrainTransport, type BriefContext, type BrowserEngineProber, type BuildBrainTriageOptions, type BuildChatDiagnosticsReportInput, type BuiltInAiVendor, type BuiltInModelIdentity, type ByoUnresolvedEntry, CHAT_DIAGNOSTICS_SCHEMA_VERSION, CHAT_STAMPED_CREATE_TOOLS, CODE_CHANGE_TOOLS, COMPOSER_COMMAND_META_KEY, CONNECT_RETRY_DELAYS_MS, type CachedRead, type CanvasFailoverFacts, type ChargePriority, type ChatActivity, type ChatActivityLabels, type ChatBindingPort, ChatCompletionMessage, type ChatCreation, type ChatCreationOptions, type ChatDiagnosticsAccount, type ChatDiagnosticsData, type ChatDiagnosticsEvermind, type ChatDiagnosticsEvermindHead, type ChatDiagnosticsHistory, type ChatDiagnosticsMessageLike, type ChatDiagnosticsMeter, type ChatDiagnosticsModelSurface, type ChatDiagnosticsPlanSnapshot, type ChatDiagnosticsProvenance, type ChatDiagnosticsReport, type ChatDiagnosticsRun, type ChatDiagnosticsRuns, type ChatDiagnosticsSources, type ChatDiagnosticsWorkspacePark, type ChatDiagnosticsWorkspaceParkReason, ChatErrorAction, ChatInputAttachment, ChatMode, type ChatModelOptions, type ChatModelSelection, ChatRosterAgent, type ChatStateGet, type ChatTicket, type ChatTurns, type ChatTurnsOptions, type ChunkedSummaryInput, type ClientFirstHost, type ClientResultEngine, type ClientResultPayload, type ClientResultProvenance, type CompatibilityKey, type CompatibilityParts, type CompletionMessage, type CompletionOnDeviceOptions, type CompletionOnDeviceTasks, type ComposerAttachmentChip, ComposerCommandChoice, type ComposerCommandContribution, type ComposerCommandContributions, type ComposerCommandExchange, ComposerCommandExecutor, type ComposerCommandOutcome, type ComposerCommandRow, type ComposerCommandRowKind, ComposerCommandsProvider, type ComposerDirectiveOptions, type ComposerDraft, type ComposerDraftStore, type ComposingActivity, type ComposingOptions, type ComposingSink, type ConfigDeltaField, type ConnectRetryOptions, ContentPart, type ContextUsage, type ControllerConfig, type ControllerModel, type ControllerRequest, type ControllerTuning, type ControllerTuningOptions, DEFAULT_AGENT_FLOW, DEFAULT_CHAT_ACTIVITY_LABELS, DEFAULT_CHAT_TITLE, DEFAULT_FAILOVER_SETTINGS, DEFAULT_HIGH_PRIORITY_RESERVE, DEFAULT_MODEL_CHOICE_LABELS, DEFAULT_MODEL_FAILOVER_TEMPLATE, DEFAULT_MODEL_FALLBACK_TEMPLATE, DEFAULT_MODEL_IDENTITY, DEFAULT_MODEL_REMAPPED_TEMPLATE, DEFAULT_QUALITY_TOLERANCE, DEFAULT_ROUTE_THRESHOLD, DEFAULT_SHOW_EXECUTION_STEPS, DEFAULT_TOOL_FAILURE_STREAK, DEFAULT_TOOL_LIMIT, DEVICE_STRATEGIES, DetectedLanguage, type DirectedGroup, type DirectedRecipient, type DraftBinding, type DraftOutcome, type DraftToken, EMPTY_GATEWAY_MODEL_OPTIONS, EXECUTION_STEPS_STORAGE_KEY, Effort, EvermindRunHooks, type ExecutionDecision, type ExecutionGraph, type ExecutionMeasurement, type ExecutionOutcome, type ExecutionPlan, type ExecutionStepsPreference, type ExecutionStepsStore, type ExecutionStrategy, type ExecutorLike, FAILURE_HARD_AT, FAILURE_NUDGE_AT, type FailoverMode, type FailoverPolicy, type FailoverPolicyInput, type FailoverSettings, FailureTally, type GateReport, type GateRouteStats, type GatewayJsonRequest, type GatewayModelOptions, type GatewayModelSurface, GitPort, type GitShortStatus, type GlobalRunState, HAND_OFF_TOOL, HAND_OFF_TOOL_SPEC, HandOffDecision, HandOffMode, type HandOffOutcome, type HandOffPlan, type HandOffPorts, type HandOffTask, type HandoffFitOptions, type HardwareProfile, HfModelStore, type HistoryEntry, type HostLocalPin, type HostModelStreamInput, INFERENCE_MODES, INJECTED_TURN_META_KEY, type IdleWatchdogOptions, type IdleWatchdogReader, type ImageEncodeDecision, type ImagePrepOptions, type IndexedDbStepDurabilityOptions, type InferenceMode, type InlinedAttachments, JUDGEMENT_SCHEMAS, JsonSchema, JsonTaskOptions, type KeyedSlot, type KvCacheRuntime, type KvCacheRuntimeOptions, type KvCacheStats, type KvGenerateRequest, type KvGenerateResult, type KvQuantization, LOCAL_AGENT_CHOICE_PREFIX, LOCAL_PICKER_GROUPS, LOCAL_SKIP_CONFIDENCE, LOCAL_SKIP_EXPLORE, LOCAL_WORKSPACE_TOOLS, type LayerNode, type Learner, type LearnerConfig, type LearningStats, type LinkedTicketToAdvance, type LocalAgentOption, type LocalAttemptFit, type LocalBrainPersistenceOptions, type LocalChatIdentity, type LocalChatMessage, type LocalFetch, type LocalFirstStreamInput, type LocalModelRow, type LocalModelState, type LocalModelStore, type LocalPickerGroup, type LocalPickerView, type LocalRatingVerdict, type LocalStreamRoute, type LocalSuccessContribution, type LocalSuccessFederation, type LocalSuccessFleetHead, type LocalSuccessSnapshot, type LocalSuccessStore, type LocalToolRouter, MAX_FAILOVER_MODELS, MAX_INLINE_TEXT_BYTES, MAX_SUMMARY_CHUNKS, MAX_TOOL_RESULT_CHARS, MESSAGE_PARTITION, MODEL_CATEGORIES, MODEL_GROUPS, type RelayDispatchToolEntry as McpToolEntry, type McpToolResultInfo, type McpToolStatus, type MentionToken, type MessageProvenance, type MessageRatings, type ModelCategory, type ModelChoiceLabels, type ModelFallbackChannel, type ModelFallbackEvent, type ModelFallbackSurface, type ModelGroup, type ModelGroupSection, type ModelIdentityContext, type ModelItem, type ModelScore, type ModelTurn, NOT_STARTED_TASK_STATUSES, type NavigatorLike, ON_DEVICE_ANSWER_THRESHOLD, ON_DEVICE_TASK_ROUTES, type ObserveResult, type ObservedTaskContext, type OnDeviceAnswerStore, type OnDeviceCompletion, OnDeviceObserver, type OnDeviceStoreScope, OnDeviceTaskKind, OnDeviceTasks, type OptimizationFlag, type OutcomeObservation, PASTE_SAFE_REPORT_CHARS, PMO_FOCUS_PARAM, PREVIEW_REVIEW_TOOL, PROJECT_EVERMIND_MODEL_PREFIX, PROVENANCE_META_KEY, type PackForModelInput, type PackForModelResult, PageEngine, type PageEngineSet, type PageEngineSetOptions, type PageOnDeviceTasksOptions, type PageRuntimePin, type ParsedXmlToolCall, type PayloadBudget, type PayloadBudgetOptions, type PayloadBudgetStats, type PayloadPriority, type PendingTurn, type PlaceholderHit, type PrefetchConfirm, type PreparedImage, ProjectMemoryRequest, type PromptApiAvailability, type PromptApiFactory, type PromptApiMessage, type PromptApiSession, PromptInput, type PromptInputProps, type ProvenanceAccount, type ProviderFailureEvent, type PublishHold, type QualityScorer, type QuantPlan, type QueuedItem, type QueuedTurns, type QueuedTurnsOptions, READ_FILE_RESULT_CHARS, RESUME_FILES, RESUME_STEPS, REVISIT_HARD_AT, REVISIT_NUDGE_AT, ROLE_GATE_REMEDIATION, RUN_REFRESH_MS, type RatableMessage, type RatedTurnContext, ReadCoverage, type ReadVisit, ReasoningIntent, type RecipientChoice, type Recommendation, type RecordAvoidedCallInput, type RepeatStreak, type RepeatedTarget, RepetitionLoopError, type RestorableTurn, type ResumeTraceEvent, RewriteOptions, type RouteReport, type RouteRunRecord, type RoutedProduct, RunEndOutcome, type RunEngineControl, RunKey, type RunMilestoneActivity, type RunMilestonePhase, type RunNoteStep, type RunOutcomeValue, type RunProgress, type RunResumeState, type RunServedBy, type RunSteerMessage, type RunTurn, type RunUsageLedger, type RunUsageValue, RunWindowSources, type RunningStat, STOPPED_TURN_META_KEY, STOPPED_TURN_STEP, STREAM_IDLE_MS, STUDIO_WORKSPACE_TOOLS, type SafeStrategy, ScopeClash, type ScoreBin, type SendContext, ServedBy, type ServedModelLabel, SpendSavingsSummary, StaffingSummary, type SteerTurn, type StepDurability, type StepOutgoingMessage, type StoppedTurnSource, StreamChatOptions, StreamChatResult, type StreamFailureDetail, StreamHandlers, StreamIdleError, StreamInterruptedError, type SubagentDiagnosticsInput, SummarizeOptions, type SummaryStreamFn, TICKET_RECORDING_TOOLS, TOOL_ROUTER_DESCRIBE, TOOL_ROUTER_FIND, TOOL_ROUTER_INVOKE, type TicketTag, type TicketToken, TicketToolVocabulary, type ToolCatalogMatch, type ToolConfirmationGate, type ToolConfirmationGateOptions, type ToolConfirmationPersistence, type ToolExposure, TranslateOptions, TransportError, type TrimOptions, type TrimmedToolResult, type TurnInterruption, UNBACKED_TICKET_CLAIM_NOTICE, UNBACKED_WRITE_CLAIM_NOTICE, UNSCOPED_MUTATION_TOOLS, USAGE_PARTITION, type UnreviewedChangeInput, type UnshippedChangeInput, type UsagePipelineRoute, UsageSurface, type UseBrainChats, type UseBrainChatsOptions, type UseBrainConversation, type UseBrainConversationOptions, type UseMcpExtensionsOptions, ViewKey, type ViewerTier, WEB_FETCH_TOOL_NAME, type WindowFitTrace, type WorkloadFingerprintInput, type WorkloadProfile, WriteOptions, XmlToolCallFilter, accountUsedInTrace, activeHashtagToken, activeMentionToken, activeModelKey, activeTicketToken, activityIcon, activityMessageCount, activityTarget, activityTone, allowanceState, announcesUntakenAction, answeredInProseInTrace, appendRunMessage, applyRemoteRun, artifactRoutePath, asProvenanceAccount, asksToShip, attemptedPublish, betweenTurnsActivity, bindChatHistoryForSync, brainUploadUrl, buildBrainTriageReport, buildChatDiagnosticsReport, buildComposerDirectives, buildModelItems, builtInModelIdentity, byoModelIds, byoReasonHint, byoUnresolvedInTrace, byoUnresolvedSummary, byoVendorLabel, callCostOrUnknown, canChangeCodeHere, canReviewInPreview, canShipHere, canvasRequestViolations, capturingServed, catalogToolNamesMentionedIn, changedPreferences, chatActivityText, chatDiagnosticsSection, chatDoorLiveness, chatReportJsonSection, chatWorkLinkingDirective, childTaskBrief, chunkedSummary, claimsMissingToolData, classifyModelFunding, clearRunError, codeChangeFile, codeChangesOf, compatibilityEquals, completeLocal, completeLocalFirst, completionOnDeviceTasks, composeEvermindHooks, composerCommandExchanges, composerCommandMetadata, computeBrainDiagnostics, computeRunProgress, configPatchFromDeltas, contextUsageOf, createAdaptiveController, createBrainRestPersistence, createBrowserEngineProber, createComposerDraftStore, createComposingActivity, createControllerTuning, createDraftBinding, createHandoffFit, createHostModelStream, createKvCacheRuntime, createLearner, createLinkedToChat, createLocalBrainPersistence, createLocalChatIdentity, createLocalFirstStream, createLocalStream, createLocalSuccessFederation, createModelFallbackChannel, createPageEngineSet, createPayloadBudget, createRunUsageLedger, cutMiddleToFit, declinesReview, declinesShipping, defaultInferenceMode, defaultQualityScorer, deferredLocalModelStore, deriveChatTitle, describeFailoverPolicy, describeLiveStep, describeNetworkError, describeStreamFailure, describeTool, detectAnnouncedButUnmadeToolCall, detectUnbackedTicketClaim, detectUnbackedWriteClaim, deviceStrategyOf, directedAgentRecipients, dirtyPathsOf, displayModelName, downloadBuiltInModel, drainRunSteering, dropRun, emptyStat, encodeCompatibilityKey, exactPrefixLength, executeHandOff, extractXmlToolCalls, failoverPickFallback, failoverPolicyFor, failureReason, fetchApiVersionVia, fetchMcpToolEntries, filterMentionCandidates, filterModelItems, filterTicketCandidates, findTools, fingerprintWorkload, foldUsageBefore, forgetResolvedModels, formatAssistantTranscriptHeading, formatBrainDiagnostics, formatBrainProvenance, formatBytes, formatChatDiagnostics, formatChatDiagnosticsReportJson, formatModelScorecard, formatModelTurnLog, formatRunProgress, formatSubagentDiagnostics, gateAcceptedSince, gatewayCanChooseModel, gatewayModelIdentity, gatewayModelWindows, gatewayPlanIsPaid, gatewayPlanModels, gatherChatDiagnostics, getGlobalRunState, getLastResolvedModel, getMcpToolStatus, getRunDriver, getRunSnapshot, getRunTrace, groupModelItems, handleRouterCall, hasEditIntent, hasPromptApi, inferenceModeForModelPick, injectedTurnIdsOf, installIndexedDbStepDurability, installRunDriver, installStepDurability, invalidateGatewayModelOptions, isActivityMessage, isBrainActionMutating, isCodeChangeTool, isCoderReask, isComposerCommandMessage, isConnectFailure, isConnectedAccountUnused, isDirectedToParticipant, isEvermindModel, isFailedToolResult, isFallbackFailure, isForcedFinishStep, isInferenceMode, isInjectedTurnMetadata, isInvalidClientResult, isLive, isLocalWorkspaceTool, isMalformedToolCall, isManagerRole, isModelReply, isMutationTool, isReadOnlyShellCall, isRepoPublishTool, isRouterTool, isRunning, isStoppedBeforeStart, isStoppedTurn, isTicketRecordingTool, isTruncatedTurn, isUnscopedMutationTool, isUnsettledAnswer, isUserConfiguredModelRef, isWorkspaceParkedRun, joinRestorableTurns, jsonClientResult, judgeClientFirstFor, lastServedModel, leftChangeUnreviewed, leftChangeUnshipped, linkedTicketsToAdvance, linkedTicketsToComplete, loadGatewayModelOptions, loadOnDeviceAnswerStore, localAgentIdOf, localAgentPersonaChoice, localFirstApplies, localFirstWorkload, localPickerView, localRatingVerdict, localStorageConfirmationPersistence, localToolsIn, localTransport, mcpActionsFrom, mentionRecipient, midRunNotice, modelCategoryLabel, modelFailoverStep, modelFailoversInTrace, modelFallbackText, modelGroupOf, modelInUse, modelScorecard, modelToolNames, modelTurnLog, modelsUsedInTrace, narratedUnadvertisedInTrace, nextFallbackModel, normalizeAgentFlow, noteRunStep, numericChatId, observationFromExecution, observeStat, observedTask, onBaseBranch, onDeviceJudgement, onDeviceMemoryHooks, onDeviceTranscriptSummary, packForModel, pageClientFirst, pageEngineCompletion, pageEnginesFetch, pageEnginesReady, pageOnDeviceTasks, pageRuntimePin, parseByoUnresolved, parseChatActivity, parseCompatibilityKey, parseComposerCommandRow, parseDirectedRecipients, parseFailoverSettings, parseGitShortStatus, parseHandOff, parseMessageAuthor, parseMessageProvenance, parsePmoFocus, parseResumeState, parseRoleGateRefusal, payloadPriority, perMillionUsd, personalitySetpoints, pinAgentRole, pinRoleModel, placeholderAdvisory, placeholdersWritten, planAgentFlow, planExecution, planMessage, planQuantization, pmoFocusDomId, pmoFocusValue, prefetchConfirmOf, premiumCostLabel, prepareImageDataUrl, previewReviewDirective, probeHardware, probePageEngines, productForPlan, productModelName, progressDuration, promptApiAvailability, promptApiFactory, promptApiInputQuota, promptApiMeasure, promptStreamDeltas, providerFailureEvent, providerFailureTrace, publishHold, publishHoldFromPersonTurns, queueRunSteering, ratedTurnContext, ratedTurnTool, readChatRunHistory, readChatTicketLinks, readStoredExecutionSteps, readWithIdleWatchdog, recordPublishRefusal, recordSilentFailover, repeatedFailureAdvisory, requeueRunSteering, resetApiVersionCache, resetBrainRunStore, resetOnDeviceStoresForTests, resolveBrainStream, resolveFailoverPolicy, resolveRecipient, resolveRunConfirm, resolveShowExecutionSteps, restoreTurn, resumeStateOf, retryOnConnectFailure, revealsModelId, revisitAdvisory, routeRunRecords, routerToolSpecs, routingModeForSelection, routingQueryForTurn, runAbortSignal, startRun as runBrainLoop, runOutcomesSince, runProgressVerdict, savePendingPrompt, servedByRef, servedModelLabel, servedModelsOf, setAgentAllowed, setLastResolvedModel, setMcpToolStatus, setPendingRunTurn, setRunServedBy, shippedToBaseBranch, shortenTarget, signedBrainFileUrl, slotKeyedRows, stableStringify, stallRecoveriesInTrace, stallUnrecoveredInTrace, stampRunChat, startEngineRun, startRun, startsRun, steerMetadata, steerModelContent, steersByDefault, stepRow, stopBeforeStart, stopRun, stoppedBeforeStartRow, stoppedTurnMetadata, streamSummaryCompletion, studioToolsIn, submitLocalTurnVerdict, subscribeRun, subscribeRunStore, subscribeToChatMessages, summarizeGateRuns, summarizeRouteRuns, takePendingPrompt, textClientResult, ticketsReviewedInPreview, tierAllowsSelection, tierModelItems, toPromptApiTurn, toolActivity, toolCallArgBytes, toolExposureInTrace, toolNamesMentionedIn, toolSchemaTokens, toolSpecsFor, transcriptSeedOf, transportRetryTrace, trimToolResult, truncateMiddle, turnAffectBlock, turnInterruption, turnOptimizationDirective, ucb1, unquotedText, unreviewedChangeNudge, usageRowsSince, useArmedNewChat, useBrainActions, useBrainChats, useBrainConfig, useBrainContext, useBrainConversation, useChatCreation, useChatTurns, useComposerCommandContributions, useComposerDraft, useComposerDraftStore, useDraftIsEmpty, useDraftSelector, useDraftText, useExecutionStepsPreference, useMcpExtensions, useOptionalBrainContext, useQueuedTurns, useRegisterBrainActions, useRegisterComposerCommands, useRunRefreshTick, useRunSnapshot, useToolConfirmationGate, utf8ByteLength, utilityUsageObserver, variance, viewerTier, viewerTierFromIdentity, watchRunStop, webStorageLocalSuccessStore, withAdvisory, withClientResult, withDirectedMetadata, withInjectedMeta, withObservedModel, withProvenanceMetadata, withRating, withReadyPageModels, withRunUsage, withUsageSurface, writeStoredExecutionSteps };
+export { ADDRESSED_TO_META_KEY, API_VERSION_PROBE_TIMEOUT_MS, API_VERSION_TTL_MS, ASSET_MAX_BYTES, ASSET_MAX_VIDEO_BYTES, AUTHORED_BY_META_KEY, AUTO_FLOW_PREFERENCE, type AdaptiveController, type AdvancedCapabilities, type AgentDispatchActivity, type AgentFlowMode, type AgentFlowPlan, type AgentFlowPolicy, type AgentFlowPorts, type AgentFlowRun, type AgentRole, type AgentRoleModel, type AllowanceState, type ArmedNewChat, type ArtifactKind, AttachmentRefusedError, BACK_TO_BACK_AT, BASE_BRANCHES, BRAIN_UPLOAD_PATH, BRAIN_UPLOAD_SIGN_PATH, BUDGET_CONTAINED_STEP, BUILDERFORCE_FLOW_AGENT_ID, BUILDERFORCE_PRODUCT_NAME, BUILT_IN_MODELS, BUILT_IN_REQUIREMENT_KEY, BfiWorkerEngineOptions, type BrainAction, type BrainActionsContextValue, BrainActionsProvider, BrainChat, BrainChatPersona, type BrainConfig, BrainContextProvider, type BrainContextValue, type BrainDiagnostics, type BrainDiagnosticsContext, BrainMessage, BrainModality, type BrainPageContext, type BrainPersistenceAdapter, BrainPersonaChoice, BrainProvider, type BrainRestInit, type BrainRestOptions, type BrainRestPersistence, type BrainRestRequest, type BrainRunActivity, type BrainRunDriver, type BrainRunEngine, BrainRunOpening, BrainRunPersistence, type BrainRunPhase, BrainRunRequest, type BrainRunSnapshot, type BrainRuntime, BrainStreamFn, BrainToolSpec, BrainTraceEvent, BrainTransport, type BriefContext, type BrowserEngineProber, type BuildBrainTriageOptions, type BuildChatDiagnosticsReportInput, type BuiltInAiVendor, type BuiltInModelIdentity, type ByoUnresolvedEntry, CHAT_DIAGNOSTICS_SCHEMA_VERSION, CHAT_STAMPED_CREATE_TOOLS, CODE_CHANGE_TOOLS, COMPOSER_COMMAND_META_KEY, CONNECT_RETRY_DELAYS_MS, type CachedRead, type CanvasFailoverFacts, type ChargePriority, type ChatActivity, type ChatActivityLabels, type ChatBindingPort, ChatCompletionMessage, type ChatCreation, type ChatCreationOptions, type ChatDiagnosticsAccount, type ChatDiagnosticsData, type ChatDiagnosticsEvermind, type ChatDiagnosticsEvermindHead, type ChatDiagnosticsHistory, type ChatDiagnosticsMessageLike, type ChatDiagnosticsMeter, type ChatDiagnosticsModelSurface, type ChatDiagnosticsPlanSnapshot, type ChatDiagnosticsProvenance, type ChatDiagnosticsReport, type ChatDiagnosticsRun, type ChatDiagnosticsRuns, type ChatDiagnosticsSources, type ChatDiagnosticsWorkspacePark, type ChatDiagnosticsWorkspaceParkReason, ChatErrorAction, ChatInputAttachment, ChatMode, type ChatModelOptions, type ChatModelSelection, ChatRosterAgent, type ChatStateGet, type ChatTicket, type ChatTurns, type ChatTurnsOptions, type ChildFlowModel, type ChildFlowPlan, type ChunkedSummaryInput, type ClientFirstHost, type ClientResultEngine, type ClientResultPayload, type ClientResultProvenance, type CompatibilityKey, type CompatibilityParts, type CompletionMessage, type CompletionOnDeviceOptions, type CompletionOnDeviceTasks, type ComposerAttachmentChip, ComposerCommandChoice, type ComposerCommandContribution, type ComposerCommandContributions, type ComposerCommandExchange, ComposerCommandExecutor, type ComposerCommandOutcome, type ComposerCommandRow, type ComposerCommandRowKind, ComposerCommandsProvider, type ComposerDirectiveOptions, type ComposerDraft, type ComposerDraftStore, type ComposingActivity, type ComposingOptions, type ComposingSink, type ConfigDeltaField, type ConnectRetryOptions, ContentPart, type ContextUsage, type ControllerConfig, type ControllerModel, type ControllerRequest, type ControllerTuning, type ControllerTuningOptions, DEFAULT_AGENT_FLOW, DEFAULT_CHAT_ACTIVITY_LABELS, DEFAULT_CHAT_TITLE, DEFAULT_FAILOVER_SETTINGS, DEFAULT_HIGH_PRIORITY_RESERVE, DEFAULT_MODEL_CHOICE_LABELS, DEFAULT_MODEL_FAILOVER_TEMPLATE, DEFAULT_MODEL_FALLBACK_TEMPLATE, DEFAULT_MODEL_IDENTITY, DEFAULT_MODEL_REMAPPED_TEMPLATE, DEFAULT_QUALITY_TOLERANCE, DEFAULT_ROUTE_THRESHOLD, DEFAULT_SHOW_EXECUTION_STEPS, DEFAULT_TOOL_FAILURE_STREAK, DEFAULT_TOOL_LIMIT, DEVICE_STRATEGIES, DetectedLanguage, type DirectedGroup, type DirectedRecipient, type DraftBinding, type DraftOutcome, type DraftToken, EMPTY_GATEWAY_MODEL_OPTIONS, EXECUTION_STEPS_STORAGE_KEY, Effort, EvermindRunHooks, type ExecutionDecision, type ExecutionGraph, type ExecutionMeasurement, type ExecutionOutcome, type ExecutionPlan, type ExecutionStepsPreference, type ExecutionStepsStore, type ExecutionStrategy, type ExecutorLike, FAILURE_HARD_AT, FAILURE_NUDGE_AT, type FailoverMode, type FailoverPolicy, type FailoverPolicyInput, type FailoverSettings, FailureTally, type FlowByoIdsPort, type FlowChild, type FlowChildPick, type FlowDisposable, type FlowHandOffPort, type FlowHandOffRequest, type FlowHandOffResult, type FlowLocalModelsPort, type FlowRosterPort, type FlowSettingsPort, type FlowViewerTierPort, type FlowWho, type GateReport, type GateRouteStats, type GatewayJsonRequest, type GatewayModelOptions, type GatewayModelSurface, GitPort, type GitShortStatus, type GlobalRunState, HAND_OFF_TOOL, HAND_OFF_TOOL_SPEC, HandOffDecision, HandOffMode, type HandOffOutcome, type HandOffPlan, type HandOffPorts, type HandOffTask, type HandoffFitOptions, type HardwareProfile, HfModelStore, type HistoryEntry, type HostLocalPin, type HostModelStreamInput, INFERENCE_MODES, INJECTED_TURN_META_KEY, type IdleWatchdogOptions, type IdleWatchdogReader, type ImageEncodeDecision, type ImagePrepOptions, type IndexedDbStepDurabilityOptions, type InferenceMode, type InlinedAttachments, JUDGEMENT_SCHEMAS, JsonSchema, JsonTaskOptions, type KeyedSlot, type KvCacheRuntime, type KvCacheRuntimeOptions, type KvCacheStats, type KvGenerateRequest, type KvGenerateResult, type KvQuantization, LOCAL_AGENT_CHOICE_PREFIX, LOCAL_PICKER_GROUPS, LOCAL_SKIP_CONFIDENCE, LOCAL_SKIP_EXPLORE, LOCAL_WORKSPACE_TOOLS, type LayerNode, type Learner, type LearnerConfig, type LearningStats, type LinkedTicketToAdvance, type LocalAgentOption, type LocalAttemptFit, type LocalBrainPersistenceOptions, type LocalChatIdentity, type LocalChatMessage, type LocalFetch, type LocalFirstStreamInput, type LocalModelRow, type LocalModelState, type LocalModelStore, type LocalPickerGroup, type LocalPickerView, type LocalRatingVerdict, type LocalStreamRoute, type LocalSuccessContribution, type LocalSuccessFederation, type LocalSuccessFleetHead, type LocalSuccessSnapshot, type LocalSuccessStore, type LocalToolRouter, MAX_FAILOVER_MODELS, MAX_INLINE_TEXT_BYTES, MAX_SUMMARY_CHUNKS, MAX_TOOL_RESULT_CHARS, MESSAGE_PARTITION, MODEL_CATEGORIES, MODEL_GROUPS, type RelayDispatchToolEntry as McpToolEntry, type McpToolResultInfo, type McpToolStatus, type MentionToken, type MessageProvenance, type MessageRatings, type ModelCategory, type ModelChoiceLabels, type ModelFallbackChannel, type ModelFallbackEvent, type ModelFallbackSurface, type ModelGroup, type ModelGroupSection, type ModelIdentityContext, type ModelItem, type ModelScore, type ModelTurn, NOT_STARTED_TASK_STATUSES, type NavigatorLike, ON_DEVICE_ANSWER_THRESHOLD, ON_DEVICE_TASK_ROUTES, type ObserveResult, type ObservedTaskContext, type OnDeviceAnswerStore, type OnDeviceCompletion, OnDeviceObserver, type OnDeviceStoreScope, OnDeviceTaskKind, OnDeviceTasks, type OptimizationFlag, type OutcomeObservation, type OwnerFlowPorts, type OwnerFlowState, PASTE_SAFE_REPORT_CHARS, PMO_FOCUS_PARAM, PREVIEW_REVIEW_TOOL, PROJECT_EVERMIND_MODEL_PREFIX, PROVENANCE_META_KEY, type PackForModelInput, type PackForModelResult, PageEngine, type PageEngineSet, type PageEngineSetOptions, type PageOnDeviceTasksOptions, type PageRuntimePin, type ParsedXmlToolCall, type PayloadBudget, type PayloadBudgetOptions, type PayloadBudgetStats, type PayloadPriority, type PendingTurn, type PlaceholderHit, type PrefetchConfirm, type PreparedImage, ProjectMemoryRequest, type PromptApiAvailability, type PromptApiFactory, type PromptApiMessage, type PromptApiSession, PromptInput, type PromptInputProps, type ProvenanceAccount, type ProviderFailureEvent, type PublishHold, type QualityScorer, type QuantPlan, type QueuedItem, type QueuedTurns, type QueuedTurnsOptions, READ_FILE_RESULT_CHARS, RESUME_FILES, RESUME_STEPS, REVISIT_HARD_AT, REVISIT_NUDGE_AT, ROLE_GATE_REMEDIATION, RUN_REFRESH_MS, type RatableMessage, type RatedTurnContext, ReadCoverage, type ReadVisit, ReasoningIntent, type RecipientChoice, type Recommendation, type RecordAvoidedCallInput, type RepeatStreak, type RepeatedTarget, RepetitionLoopError, type RestorableTurn, type ResumeTraceEvent, RewriteOptions, type RoleGatedAction, type RouteReport, type RouteRunRecord, type RoutedProduct, RunEndOutcome, type RunEngineControl, RunKey, type RunMilestoneActivity, type RunMilestonePhase, type RunNoteStep, type RunOutcomeValue, type RunProgress, type RunResumeState, type RunServedBy, type RunSteerMessage, type RunTurn, type RunUsageLedger, type RunUsageValue, RunWindowSources, type RunningStat, SPAWN_AGENT_MUTATES, STOPPED_TURN_META_KEY, STOPPED_TURN_STEP, STREAM_IDLE_MS, STUDIO_WORKSPACE_TOOLS, type SafeStrategy, ScopeClash, type ScoreBin, type SendContext, ServedBy, type ServedModelLabel, type SpawnAgentPorts, type SpawnWho, SpendSavingsSummary, StaffingSummary, type SteerTurn, type StepDurability, type StepOutgoingMessage, type StoppedTurnSource, StreamChatOptions, StreamChatResult, type StreamFailureDetail, StreamHandlers, StreamIdleError, StreamInterruptedError, type SubagentDiagnosticsInput, SummarizeOptions, type SummaryStreamFn, TICKET_RECORDING_TOOLS, TOOL_ROUTER_DESCRIBE, TOOL_ROUTER_FIND, TOOL_ROUTER_INVOKE, type TicketTag, type TicketToken, TicketToolVocabulary, type ToolCatalogMatch, type ToolConfirmationGate, type ToolConfirmationGateOptions, type ToolConfirmationPersistence, type ToolExposure, TranslateOptions, TransportError, type TrimOptions, type TrimmedToolResult, type TurnInterruption, UNBACKED_TICKET_CLAIM_NOTICE, UNBACKED_WRITE_CLAIM_NOTICE, UNSCOPED_MUTATION_TOOLS, USAGE_PARTITION, type UnreviewedChangeInput, type UnshippedChangeInput, type UsagePipelineRoute, UsageSurface, type UseBrainChats, type UseBrainChatsOptions, type UseBrainConversation, type UseBrainConversationOptions, type UseMcpExtensionsOptions, ViewKey, type ViewerTier, type ViewerTierPorts, WEB_FETCH_TOOL_NAME, type WindowFitTrace, type WorkloadFingerprintInput, type WorkloadProfile, WriteOptions, type WriterKey, XmlToolCallFilter, accountUsedInTrace, actionsForChildRole, activeHashtagToken, activeMentionToken, activeModelKey, activeTicketToken, activityIcon, activityMessageCount, activityTarget, activityTone, agentFlowDirective, agentRosterNote, allowanceState, announcesUntakenAction, answeredInProseInTrace, appendRunMessage, applyRemoteRun, artifactRoutePath, asProvenanceAccount, asksToShip, attemptedPublish, betweenTurnsActivity, bindChatHistoryForSync, brainUploadUrl, briefOf, buildBrainTriageReport, buildChatDiagnosticsReport, buildComposerDirectives, buildModelItems, builtInModelIdentity, byoIdsOfModelOptions, byoModelIds, byoReasonHint, byoUnresolvedInTrace, byoUnresolvedSummary, byoVendorLabel, callCostOrUnknown, canChangeCodeHere, canReviewInPreview, canShipHere, canvasRequestViolations, capturingServed, catalogToolNamesMentionedIn, changedPreferences, chatActivityText, chatDiagnosticsSection, chatDoorLiveness, chatReportJsonSection, chatWorkLinkingDirective, childFlowPlan, childRoleMayEdit, childTaskBrief, chunkedSummary, claimsMissingToolData, classifyModelFunding, clearRunError, codeChangeFile, codeChangesOf, compatibilityEquals, completeLocal, completeLocalFirst, completionOnDeviceTasks, composeEvermindHooks, composerCommandExchanges, composerCommandMetadata, computeBrainDiagnostics, computeRunProgress, configPatchFromDeltas, contextUsageOf, createAdaptiveController, createAgentFlowRun, createBrainRestPersistence, createBrowserEngineProber, createComposerDraftStore, createComposingActivity, createControllerTuning, createDraftBinding, createHandoffFit, createHostModelStream, createKvCacheRuntime, createLearner, createLinkedToChat, createLocalBrainPersistence, createLocalChatIdentity, createLocalFirstStream, createLocalStream, createLocalSuccessFederation, createModelFallbackChannel, createOwnerFlowState, createPageEngineSet, createPayloadBudget, createRunUsageLedger, createViewerTierReader, cutMiddleToFit, declinesReview, declinesShipping, defaultInferenceMode, defaultQualityScorer, deferredLocalModelStore, deriveChatTitle, describeFailoverPolicy, describeLiveStep, describeNetworkError, describeStreamFailure, describeTool, detectAnnouncedButUnmadeToolCall, detectUnbackedTicketClaim, detectUnbackedWriteClaim, deviceStrategyOf, directedAgentRecipients, dirtyPathsOf, displayModelName, downloadBuiltInModel, drainRunSteering, dropRun, emptyStat, encodeCompatibilityKey, exactPrefixLength, executeHandOff, extractXmlToolCalls, failoverPickFallback, failoverPolicyFor, failureReason, fetchApiVersionVia, fetchMcpToolEntries, filterMentionCandidates, filterModelItems, filterTicketCandidates, findTools, fingerprintWorkload, flowPickFields, flowRoleOf, foldUsageBefore, forgetResolvedModels, formatAssistantTranscriptHeading, formatBrainDiagnostics, formatBrainProvenance, formatBytes, formatChatDiagnostics, formatChatDiagnosticsReportJson, formatModelScorecard, formatModelTurnLog, formatRunProgress, formatSubagentDiagnostics, gateAcceptedSince, gatewayCanChooseModel, gatewayModelIdentity, gatewayModelWindows, gatewayPlanIsPaid, gatewayPlanModels, gatherChatDiagnostics, getGlobalRunState, getLastResolvedModel, getMcpToolStatus, getRunDriver, getRunSnapshot, getRunTrace, groupModelItems, handleRouterCall, hasEditIntent, hasPromptApi, hasQueuedRunSteering, inferenceModeForModelPick, injectedTurnIdsOf, installIndexedDbStepDurability, installRunDriver, installStepDurability, invalidateGatewayModelOptions, isActivityMessage, isBrainActionMutating, isCodeChangeTool, isCoderReask, isComposerCommandMessage, isConnectFailure, isConnectedAccountUnused, isDirectedToParticipant, isEvermindModel, isFailedToolResult, isFallbackFailure, isForcedFinishStep, isInferenceMode, isInjectedTurnMetadata, isInvalidClientResult, isLive, isLocalWorkspaceTool, isMalformedToolCall, isManagerRole, isModelReply, isMutationTool, isReadOnlyShellCall, isRepoPublishTool, isRouterTool, isRunning, isStoppedBeforeStart, isStoppedTurn, isTicketRecordingTool, isTruncatedTurn, isUnscopedMutationTool, isUnsettledAnswer, isUserConfiguredModelRef, isWorkspaceParkedRun, isWriterChild, joinRestorableTurns, jsonClientResult, judgeClientFirstFor, lastServedModel, leftChangeUnreviewed, leftChangeUnshipped, linkedTicketsToAdvance, linkedTicketsToComplete, loadGatewayModelOptions, loadOnDeviceAnswerStore, localAgentIdOf, localAgentPersonaChoice, localFirstApplies, localFirstWorkload, localPickerView, localRatingVerdict, localStorageConfirmationPersistence, localToolsIn, localTransport, mcpActionsFrom, mentionRecipient, midRunNotice, modelCategoryLabel, modelFailoverStep, modelFailoversInTrace, modelFallbackText, modelGroupOf, modelInUse, modelScorecard, modelToolNames, modelTurnLog, modelsUsedInTrace, narratedUnadvertisedInTrace, nextFallbackModel, normalizeAgentFlow, noteRunStep, numericChatId, observationFromExecution, observeStat, observedTask, onBaseBranch, onDeviceJudgement, onDeviceMemoryHooks, onDeviceModelRefs, onDeviceTranscriptSummary, packForModel, pageClientFirst, pageEngineCompletion, pageEnginesFetch, pageEnginesReady, pageOnDeviceTasks, pageRuntimePin, parseByoUnresolved, parseChatActivity, parseCompatibilityKey, parseComposerCommandRow, parseDirectedRecipients, parseFailoverSettings, parseGitShortStatus, parseHandOff, parseMessageAuthor, parseMessageProvenance, parsePmoFocus, parseResumeState, parseRoleGateRefusal, payloadPriority, perMillionUsd, personalitySetpoints, pinAgentRole, pinRoleModel, placeholderAdvisory, placeholdersWritten, planAgentFlow, planExecution, planMessage, planQuantization, pmoFocusDomId, pmoFocusValue, prefetchConfirmOf, premiumCostLabel, prepareImageDataUrl, previewReviewDirective, probeHardware, probePageEngines, productForPlan, productModelName, progressDuration, promptApiAvailability, promptApiFactory, promptApiInputQuota, promptApiMeasure, promptStreamDeltas, providerFailureEvent, providerFailureTrace, publishHold, publishHoldFromPersonTurns, queueRunSteering, ratedTurnContext, ratedTurnTool, readAgentFlowRun, readChatRunHistory, readChatTicketLinks, readStoredExecutionSteps, readWithIdleWatchdog, recordPublishRefusal, recordSilentFailover, refuseAsAgent, repeatedFailureAdvisory, requeueRunSteering, resetApiVersionCache, resetBrainRunStore, resetOnDeviceStoresForTests, resolveBrainStream, resolveFailoverPolicy, resolveFlowChild, resolveRecipient, resolveRunConfirm, resolveShowExecutionSteps, restoreTurn, resumeStateOf, retryOnConnectFailure, revealsModelId, reviewerExcludedModels, revisitAdvisory, routeRunRecords, routerToolSpecs, routingModeForSelection, routingQueryForTurn, runAbortSignal, startRun as runBrainLoop, runOutcomesSince, runProgressVerdict, runSpawnAgent, sameModelReviewOf, savePendingPrompt, servedByRef, servedModelLabel, servedModelsOf, setAgentAllowed, setLastResolvedModel, setMcpToolStatus, setPendingRunTurn, setRunServedBy, shippedToBaseBranch, shortenTarget, signedBrainFileUrl, slotKeyedRows, stableStringify, stallRecoveriesInTrace, stallUnrecoveredInTrace, stampRunChat, startEngineRun, startRun, startsRun, steerMetadata, steerModelContent, steersByDefault, stepRow, stopBeforeStart, stopRun, stoppedBeforeStartRow, stoppedTurnMetadata, streamSummaryCompletion, studioToolsIn, submitLocalTurnVerdict, subscribeRun, subscribeRunStore, subscribeToChatMessages, summarizeGateRuns, summarizeRouteRuns, takePendingPrompt, textClientResult, ticketsReviewedInPreview, tierAllowsSelection, tierModelItems, toPromptApiTurn, toolActivity, toolCallArgBytes, toolExposureInTrace, toolNamesMentionedIn, toolSchemaTokens, toolSpecsFor, transcriptSeedOf, transportRetryTrace, trimToolResult, truncateMiddle, turnAffectBlock, turnInterruption, turnOptimizationDirective, ucb1, unquotedText, unreviewedChangeNudge, usageRowsSince, useArmedNewChat, useBrainActions, useBrainChats, useBrainConfig, useBrainContext, useBrainConversation, useChatCreation, useChatTurns, useComposerCommandContributions, useComposerDraft, useComposerDraftStore, useDraftIsEmpty, useDraftSelector, useDraftText, useExecutionStepsPreference, useMcpExtensions, useOptionalBrainContext, useQueuedTurns, useRegisterBrainActions, useRegisterComposerCommands, useRunRefreshTick, useRunSnapshot, useToolConfirmationGate, utf8ByteLength, utilityUsageObserver, variance, viewerTier, viewerTierFromIdentity, watchRunStop, webStorageLocalSuccessStore, withAdvisory, withAgentFlowDirective, withClientResult, withDirectedMetadata, withInjectedMeta, withObservedModel, withProvenanceMetadata, withRating, withReadyPageModels, withRunUsage, withUsageSurface, writeStoredExecutionSteps };

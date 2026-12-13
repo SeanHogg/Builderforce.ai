@@ -1,45 +1,35 @@
 /** Editing the board — undo/redo, selection operations, frames, locks and visibility. */
-import { type Dispatch, type RefObject, type SetStateAction, useCallback } from 'react';
+import { type Dispatch, type RefObject, type SetStateAction, useCallback, useRef } from 'react';
 import type { CreationFlowNode } from '../CreationNode';
-import type { Edge, ReactFlowInstance } from '@xyflow/react';
+import type { Edge } from '@xyflow/react';
+import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasActionHistory } from '../canvasHistoryContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useExpandFramesOnPlacement } from '@/domains/canvas/presentation/useExpandFramesOnPlacement';
 import { toFrameBox } from '../useFramedBoard';
 import { alignCanvasNodesLeft, canvasNodeDimensions, canvasPlacementUnlocked } from '../creationCanvasLayout';
 import { CANVAS_FIT_MIN_ZOOM } from '@/components/canvas/CanvasCommands';
 import { newNode } from '../canvasNodeHelpers';
 import { type CanvasObject, canvasPlacementFlags } from '@/domains/canvas/domain/canvasObject';
-import type { CanvasJournal } from '@/lib/canvasActionJournal';
 import type { useTranslations } from 'next-intl';
 import type { CanvasNodePanelId } from '@/lib/canvasNodeAffordances';
 
+/** The board, its history and the session are read from context; what varies per call is below. */
 export interface UseCanvasEditingDeps {
-  canEdit: boolean;
-  canvasClipboardRef: RefObject<{ nodes: CreationFlowNode[]; edges: Edge[]; } | null>;
   cardsEditable: boolean;
-  edges: Edge[];
-  flowRef: RefObject<ReactFlowInstance<CanvasObject, Edge> | null>;
-  historyApplyingRef: RefObject<boolean>;
-  historyBaselineRef: RefObject<string | null>;
-  journalRef: RefObject<CanvasJournal>;
-  nodes: CanvasObject[];
   nodesRef: RefObject<CanvasObject[]>;
-  placeAppendedRef: RefObject<(current: readonly CreationFlowNode[], additions: readonly CreationFlowNode[]) => CreationFlowNode[]>;
-  redoStackRef: RefObject<string[]>;
-  selectedId: string | null;
-  selectedIds: string[];
-  setEdges: Dispatch<SetStateAction<Edge[]>>;
   setFrameFocus: Dispatch<SetStateAction<string | null>>;
   setNodePanel: Dispatch<SetStateAction<{ nodeId: string; panel: CanvasNodePanelId | null; box: { top: number; right: number; } | null; expanded: boolean; } | null>>;
-  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
-  setNotice: (text: string) => void;
   setScopeMode: Dispatch<SetStateAction<'auto' | 'canvas' | 'selection' | 'connected' | 'frame'>>;
-  setSelectedId: Dispatch<SetStateAction<string | null>>;
-  setSelectedIds: Dispatch<SetStateAction<string[]>>;
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-  undoStackRef: RefObject<string[]>;
 }
 
-export function useCanvasEditing({ canEdit, canvasClipboardRef, cardsEditable, edges, flowRef, historyApplyingRef, historyBaselineRef, journalRef, nodes, nodesRef, placeAppendedRef, redoStackRef, selectedId, selectedIds, setEdges, setFrameFocus, setNodePanel, setNodes, setNotice, setScopeMode, setSelectedId, setSelectedIds, t, undoStackRef }: UseCanvasEditingDeps) {
+export function useCanvasEditing({ cardsEditable, nodesRef, setFrameFocus, setNodePanel, setScopeMode, t }: UseCanvasEditingDeps) {
+  const { nodes, setNodes, edges, setEdges, selectedId, setSelectedId, selectedIds, setSelectedIds, setNotice, flowRef, placeAppendedRef } = useCanvasBoard();
+  const { journalRef, undoStackRef, redoStackRef, historyBaselineRef, historyApplyingRef } = useCanvasActionHistory();
+  const { canEdit } = useCanvasSessionFacts();
+  /** The copied objects live here alone: only copy and paste ever touch them. */
+  const canvasClipboardRef = useRef<{ nodes: CreationFlowNode[]; edges: Edge[] } | null>(null);
   const restoreGraphState = useCallback((serialized: string) => {
     const graph = JSON.parse(serialized) as { nodes: CreationFlowNode[]; edges: Edge[] };
     historyApplyingRef.current = true;

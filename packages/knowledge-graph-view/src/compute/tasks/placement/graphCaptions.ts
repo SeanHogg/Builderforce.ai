@@ -5,7 +5,7 @@
  * right of the mark, else left, else dropped, exactly as the 2D graph places them. A name is kept for a band only when
  * it is placed on the SAME side at both ends of the band, so the band's set is overlap-free at every zoom in it.
  * Consecutive bands that keep a name on the same side share one run (`zoomPx` spans them); the label layer shows a run
- * only inside its span (`stage/labels/runs.ts`).
+ * only inside its span (`stage3d` `kit/labels/runs.ts`).
  *
  * World geometry: a caption starts `radius` world units plus `CAPTION_GAP_EM` em from its mark's centre and is centred
  * on it vertically (troika anchors the top: offset −half a line), the 2D graph's box. Pure.
@@ -14,7 +14,7 @@
 import { bandCaption, placeCaptions, type Box, type CaptionCandidate, type PlacedCaption } from '../../../graph2d/captionPlacement';
 import type { Band, Bounds } from '../../../graph2d/layout2d';
 import { LINE_EM } from '../../../map/labelBudget';
-import { CAPTION_FONT_PX, CAPTION_GAP_EM, CAPTION_ZOOM_BANDS, type CaptionZoomBand } from '../../../stage/labels/lod';
+import { CAPTION_FONT_PX, CAPTION_GAP_EM, CAPTION_ZOOM_BANDS, type CaptionZoomBand } from '@builderforce/stage3d/kit';
 import { BG_TONE, toneIndex } from '../../../stage/tones';
 import type { Caption, LabelRun } from '../../../stage/types';
 

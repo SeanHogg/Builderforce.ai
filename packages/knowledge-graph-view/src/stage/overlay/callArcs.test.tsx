@@ -3,7 +3,7 @@ import { act, fireEvent, render } from '@testing-library/react';
 import { DEFAULT_KNOWLEDGE_GRAPH_LABELS as L } from '../../labels';
 import { toneIndex } from '../tones';
 import { StageBus, StageBusContext } from '../anchor/stageBus';
-import type { Projector } from '../pick';
+import type { Projector } from '@builderforce/stage3d/kit';
 import type { Placement } from '../types';
 import { CallBadges } from './CallBadges';
 import { badgeAt, callArc, callTrackOf, markOf, nthCallTo, ARC_SAMPLES, type CallTrack } from './callArcs';

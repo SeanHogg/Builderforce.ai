@@ -1,32 +1,28 @@
 /** Starting, queueing and stopping Brain turns — the canvas's binding of the ONE turn door (`useChatTurns`). */
-import { type Dispatch, type SetStateAction, useCallback, useEffect, useInsertionEffect, useRef } from 'react';
+import { useCallback, useEffect, useInsertionEffect, useRef } from 'react';
 import type { CanvasExportAction } from '@/lib/canvasExports';
 import { useLatestRef } from './useLatestRef';
-import { clearRunError, startsRun, useChatTurns, type BrainRunSnapshot } from '@seanhogg/builderforce-brain-embedded';
+import { clearRunError, startsRun, useChatTurns } from '@seanhogg/builderforce-brain-embedded';
 import { canvasRunKey } from '../brainTurn/canvasRunKey';
+import { useCanvasBoard, useCanvasBoardState } from '../canvasBoardContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import type { CreationTimelineMessage } from '@/lib/builderforceApi';
-import type { useTranslations } from 'next-intl';
 import type { AssessmentGate } from '@/lib/academic/assessment';
 
+/** The session, the pill, the prompt, the run and the translator are READ from their providers; these are the turn's own. */
 export interface UseCanvasTurnQueueDeps {
   appendTimeline: (role: 'user' | 'assistant' | 'system', body: string, metadata?: CreationTimelineMessage['metadata'], clientMessageId?: string) => string;
   assistantGate: AssessmentGate;
-  /** This session's run (`useRunSnapshot(canvasRunKey(sessionId))`). */
-  canvasRun: BrainRunSnapshot;
   evaluateCanvas: (promptOverride?: string) => void;
   exportArtifact: (nodeId: string, action: CanvasExportAction) => Promise<string>;
-  persistence: 'local' | 'server';
-  prompt: string;
   resolvedScopeMode: 'canvas' | 'selection' | 'connected' | 'frame';
   scopedNodeIds: Set<string>;
-  sessionId: string;
-  setActiveAgentIds: Dispatch<SetStateAction<Set<string>>>;
-  setNotice: (text: string) => void;
-  setPrompt: Dispatch<SetStateAction<string>>;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
 }
 
-export function useCanvasTurnQueue({ appendTimeline, assistantGate, canvasRun, evaluateCanvas, exportArtifact, prompt, resolvedScopeMode, scopedNodeIds, sessionId, setActiveAgentIds, setNotice, setPrompt, t }: UseCanvasTurnQueueDeps) {
+export function useCanvasTurnQueue({ appendTimeline, assistantGate, evaluateCanvas, exportArtifact, resolvedScopeMode, scopedNodeIds }: UseCanvasTurnQueueDeps) {
+  const { setNotice } = useCanvasBoard();
+  const { sessionId } = useCanvasSessionFacts();
+  const { canvasRun, prompt, setPrompt, setActiveAgentIds, t } = useCanvasBoardState();
   /**
    * Export from a card, at the identity React Flow needs.
    *

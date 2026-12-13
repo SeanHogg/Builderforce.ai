@@ -1,10 +1,10 @@
+import { useCallback, useState } from 'react';
+import type { GraphStatus, ScopesState } from './graphState';
+
 /**
  * The status of the view's graph and who owns it: the status, the root it was reached for (`statusRootId`) and where the scopes list came from
  * (`scopesState`). One setter changes the status and its root together, so a reader that waits on ONE root never takes another root's status for its own.
  */
-
-import { useCallback, useState } from 'react';
-import type { GraphStatus, ScopesState } from './graphState';
 
 export interface GraphStatusState {
     status: GraphStatus;

@@ -15,7 +15,7 @@ import { towerHeight } from '../../../surface/transit/towerHeight';
 import { layoutFloors } from './mapFloors';
 import { systemName } from '../../../surface/systems';
 import { CAMERA_WORD, wordIn } from './cameraStrings';
-import { RESTING_DEPTH } from '../../../stage/depth';
+import { RESTING_DEPTH } from '@builderforce/stage3d/kit';
 import { FORM_RISE, TYPE_FORM } from '../../../stage/marks/forms';
 import { MARK_TYPE_ORDER } from '../../../shapes';
 import { toneIndex } from '../../../stage/tones';

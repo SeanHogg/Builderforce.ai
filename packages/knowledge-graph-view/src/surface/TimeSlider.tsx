@@ -15,7 +15,7 @@ import { CONTROL, muted } from '../styles';
 import { TYPE } from './ui/type';
 import type { Commit, KnowledgeGraphSource } from '../types';
 import { QuietButton } from './ui';
-import { Glyph } from './ui/glyphs';
+import { Glyph } from '@builderforce/stage3d/stage';
 
 const MAX_DOTS = 40;
 const SHA_LENGTH = 7;

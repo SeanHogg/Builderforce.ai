@@ -1,5 +1,4 @@
-import { type Dispatch, type SetStateAction, useCallback, useMemo } from 'react';
-import type { Edge } from '@xyflow/react';
+import { useCallback, useMemo } from 'react';
 import type { useTranslations } from 'next-intl';
 import { parseResourceRef } from '@builderforce/creation-canvas-contract';
 import { ceremonySessionsApi } from '@/lib/ceremonyApi';
@@ -7,22 +6,18 @@ import { faultText } from '@/lib/apiClient';
 import { canvasProjectId, canvasProjectNodes } from '@/lib/canvasProjectRef';
 import { resolveStandupProject } from '@/lib/canvas/standupProject';
 import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
-import type { CreationFlowNode } from '../CreationNode';
-import type { useCanvasAccountGate } from './useCanvasAccountGate';
+import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
+/** The board and the session are read from context; only the translator varies per call. */
 export interface UseCanvasStandupDeps {
-  nodes: CreationFlowNode[];
-  selectedNode: CreationFlowNode | null;
-  persistence: 'local' | 'server';
-  requireAccount: ReturnType<typeof useCanvasAccountGate>['requireAccount'];
-  setNodes: Dispatch<SetStateAction<CreationFlowNode[]>>;
-  setEdges: Dispatch<SetStateAction<Edge[]>>;
-  setNotice: (text: string) => void;
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
 }
 
 /** The selected stand-up card's Start, and which project this board is about. */
-export function useCanvasStandup({ nodes, selectedNode, persistence, requireAccount, setNodes, setEdges, setNotice, t }: UseCanvasStandupDeps) {
+export function useCanvasStandup({ t }: UseCanvasStandupDeps) {
+  const { nodes, selectedNode, setNodes, setEdges, setNotice } = useCanvasBoard();
+  const { persistence, requireAccount } = useCanvasSessionFacts();
   /**
    * WHICH PROJECT this canvas is about, when it says so on the board itself.
    *

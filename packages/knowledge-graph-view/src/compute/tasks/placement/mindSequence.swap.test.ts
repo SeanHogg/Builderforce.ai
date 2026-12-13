@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { KEdge, KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import { surfaceFixture } from '../../../testing';
 import { FAIL_REF, RUN_REF, withSymbols } from '../../../surface/transit/testFixtures';
-import { fixedFontPort } from '../../../stage/fonts';
+import { fixedFontPort } from '@builderforce/stage3d/kit';
 import type { LabelText, TextPort } from '../../../stage/labels/LabelLayer';
 import { createWebGLStage } from '../../../stage/renderer';
 import type { Placement } from '../../../stage/types';

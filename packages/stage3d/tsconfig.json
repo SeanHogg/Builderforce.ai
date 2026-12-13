@@ -17,7 +17,8 @@
       "@react-three/drei": ["../../frontend/node_modules/@react-three/drei"],
       "@react-three/rapier": ["../../frontend/node_modules/@react-three/rapier"],
       "@builderforce/creation-canvas-contract": ["../creation-canvas-contract/src/index.ts"],
-      "@builderforce/stage3d": ["./src/index.ts"]
+      "@builderforce/stage3d": ["./src/index.ts"],
+      "@builderforce/design-system/tokens": ["../design-system/src/tokens.ts"]
     }
   },
   "include": ["src/**/*.ts", "src/**/*.tsx"]

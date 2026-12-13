@@ -1,28 +1,21 @@
 /** Materialising dataset views — visualise, plot, profile. */
-import { type Dispatch, type RefObject, type SetStateAction, useCallback, useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { type MaterializeResult, plotDataset as plotDatasetUseCase, profileDataset as profileDatasetUseCase, visualizeDataset as visualizeDatasetUseCase } from '@/domains/canvas/application/MaterializeDataset';
 import type { CreationObjectKind } from '../types';
 import { newNode } from '../canvasNodeHelpers';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import type { CreationFlowNode } from '../CreationNode';
-import type { Edge } from '@xyflow/react';
 import type { CanvasTextTranslator } from '@/domains/canvas/domain/canvasText';
 import type { Formatter } from '@/i18n/format';
+import { useCanvasBoard } from '../canvasBoardContext';
 
+/** The board is read from context; what varies per call is the copy and where the inspector opens. */
 export interface UseCanvasDatasetViewsDeps {
   canvasText: CanvasTextTranslator;
   fmt: Formatter;
-  nodes: CanvasObject[];
   openNodeInspector: (nodeId: string, focus?: 'knowledge' | 'test' | 'evaluation' | 'delivery' | null, rect?: DOMRect) => void;
-  placeAppendedRef: RefObject<(current: readonly CreationFlowNode[], additions: readonly CreationFlowNode[]) => CreationFlowNode[]>;
-  selectedNode: CanvasObject | null;
-  setEdges: Dispatch<SetStateAction<Edge[]>>;
-  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
-  setNotice: (text: string) => void;
-  setSelectedId: Dispatch<SetStateAction<string | null>>;
 }
 
-export function useCanvasDatasetViews({ canvasText, fmt, nodes, openNodeInspector, placeAppendedRef, selectedNode, setEdges, setNodes, setNotice, setSelectedId }: UseCanvasDatasetViewsDeps) {
+export function useCanvasDatasetViews({ canvasText, fmt, openNodeInspector }: UseCanvasDatasetViewsDeps) {
+  const { nodes, selectedNode, setNodes, setEdges, setNotice, setSelectedId, placeAppendedRef } = useCanvasBoard();
   /**
    * Apply what a materialisation use case decided.
    *

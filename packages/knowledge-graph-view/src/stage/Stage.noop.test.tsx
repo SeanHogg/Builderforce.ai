@@ -4,7 +4,7 @@ import { DEFAULT_KNOWLEDGE_GRAPH_LABELS as L } from '../labels';
 import { buildStageModel } from '../compute/tasks/stageModel';
 import { PLACEMENTS } from '../compute/tasks/placement';
 import { surfaceFixture } from '../testing';
-import { frameOf, nearestSlot, toScreen } from './pick';
+import { frameOf, nearestSlot, toScreen } from '@builderforce/stage3d/kit';
 import { createNoopStage } from './renderer';
 import { Stage } from './Stage';
 

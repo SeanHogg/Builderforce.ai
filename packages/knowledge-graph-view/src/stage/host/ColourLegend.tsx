@@ -14,7 +14,7 @@ import { OverlayMenu } from '../../surface/OverlayMenu';
 import { lineTone, PRESET_ORDER, SEVERITY_TONES, type PresetId } from '../../surface/overlays';
 import { ShapeLegend } from '../../surface/ShapeLegend';
 import type { SurfaceModel } from '../../surface/useSurface';
-import { Glyph } from '../../surface/ui/glyphs';
+import { Glyph } from '@builderforce/stage3d/stage';
 import { TYPE } from '../../surface/ui/type';
 
 type Swatch = { fill: string; text: string; wide?: boolean };

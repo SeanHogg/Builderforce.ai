@@ -8,11 +8,11 @@ import { associateBrainWithArtifacts } from '@/domains/canvas/domain/canvasBoard
 import type { CanvasJournal } from '@/lib/canvasActionJournal';
 import type { ExecutiveCanvasWorkflow, PromptUseCase } from '@/lib/templates/promptUseCases';
 import type { CreationObjectKind } from '../types';
-import type { UseCanvasBrainTurnDeps } from '../hooks/useCanvasBrainTurn';
+import type { CanvasTurnDeps } from '../hooks/useCanvasBrainTurn';
 import { modelRefusalAction } from './modelRefusal';
 
 /** What settling a turn reads: the board's live deps plus the facts this turn fixed when it began. */
-export interface CanvasTurnSettleContext extends Pick<UseCanvasBrainTurnDeps,
+export interface CanvasTurnSettleContext extends Pick<CanvasTurnDeps,
   | 'appendTimeline' | 'autoApplyRef' | 'describeTurnError' | 'effectiveSelectedIds'
   | 'nodes' | 'persistence' | 'resolvedScopeMode' | 'scopedNodeIds' | 'sessionId'
   | 'setAcceptedProposalIds' | 'setActiveAgentIds' | 'setAutoApplyPending' | 'setEdges' | 'setGuestLimit'
@@ -26,7 +26,7 @@ export interface CanvasTurnSettleContext extends Pick<UseCanvasBrainTurnDeps,
   /** `performance.now()` when the turn began. */
   promptStartedAt: number;
   /** Where a failed outcome write is reported (the board's action journal). */
-  journalRef?: UseCanvasBrainTurnDeps['journalRef'];
+  journalRef?: CanvasTurnDeps['journalRef'];
   /** Closes the turn's journal span. */
   turnDone: ReturnType<CanvasJournal['begin']>;
   /** The executive use case the prompt carried a contract for, if any. */

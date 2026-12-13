@@ -8,20 +8,18 @@ import { CREATIVE_GENERATOR_KINDS } from '@/lib/creationObjectGroups';
 import { brandForNode, brandViolationsIn } from '@/lib/canvasMarketing';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import type { useTranslations } from 'next-intl';
+import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
+/** The board and the session are read from context; what is carried is the error words and the translator. */
 export interface UseCanvasCreativeGenerationDeps {
   errorText: (error: unknown) => string;
-  nodes: CanvasObject[];
-  persistence: 'local' | 'server';
-  requireAccount: (action: string, title: string, description: string) => void;
-  selectedNode: CanvasObject | null;
-  sessionId: string;
-  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
-  setNotice: (text: string) => void;
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
 }
 
-export function useCanvasCreativeGeneration({ errorText, nodes, persistence, requireAccount, selectedNode, sessionId, setNodes, setNotice, t }: UseCanvasCreativeGenerationDeps) {
+export function useCanvasCreativeGeneration({ errorText, t }: UseCanvasCreativeGenerationDeps) {
+  const { nodes, setNodes, selectedNode, setNotice } = useCanvasBoard();
+  const { sessionId, persistence, requireAccount } = useCanvasSessionFacts();
   const generateVideo = useCallback((videoId?: string) => {
     const target = nodes.find((node) => node.id === videoId && node.data.kind === 'video')
       ?? (selectedNode?.data.kind === 'video' ? selectedNode : nodes.find((node) => node.data.kind === 'video'));

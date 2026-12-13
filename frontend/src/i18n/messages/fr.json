@@ -429,7 +429,8 @@
     "agentsRolesManual": "Rôles",
     "agentsExecutes": "Exécute",
     "agentsReviews": "Relit",
-    "agentsReviewClone": "Relecture indépendante de BuilderForce",    "agentsRolesChatNote": "Le chat ne fait que répondre : personne n'exécute ni ne relit. Choisir ici un agent installé envoie le chat à cet agent.",
+    "agentsReviewClone": "Relecture indépendante de BuilderForce",
+    "agentsRolesChatNote": "Le chat ne fait que répondre : personne n'exécute ni ne relit. Choisir ici un agent installé envoie le chat à cet agent.",
     "agentsOwnSubscription": "son propre abonnement",
     "agentsNoModel": "aucun modèle",
     "agentsExecutesChanges": "Exécute les modifications",
@@ -21019,10 +21020,11 @@
   },
   "codeEditor": {
     "loading": "Chargement de l'éditeur…",
-    "selectFile": "Sélectionnez un fichier pour commencer à éditer"
+    "selectFile": "Sélectionnez un fichier pour commencer à éditer",
+    "loadFailed": "Impossible de charger l'éditeur",
+    "retry": "Réessayer"
   },
   "fileChangeViewer": {
-    "loadingEditor": "Chargement de l'éditeur…",
     "loadFailed": "Échec du chargement du fichier",
     "loadingFile": "Chargement de {path}…",
     "noContent": "Aucun contenu.",
@@ -23804,6 +23806,19 @@
     "provenanceOn": "Revu le {date}"
   },
   "creationCanvas": {
+    "objectPanel": {
+      "controlsLabel": "Commandes du site",
+      "openInNewTab": "Ouvrir dans un nouvel onglet",
+      "openInNewTabUnavailable": "Rien ne tourne encore, il n'y a donc pas d'adresse en direct à ouvrir. Démarrez d'abord le site.",
+      "fullScreen": "Plein écran",
+      "exitFullScreen": "Quitter le plein écran",
+      "play": "Lancer",
+      "stop": "Arrêter",
+      "starting": "Démarrage…",
+      "publish": "Publier",
+      "publishTitle": "Publier ce site",
+      "running": "En cours"
+    },
     "brainHistory": "Historique de la session",
     "promptPlacement": {
       "label": "Emplacement du prompt",
@@ -29652,9 +29667,6 @@
         "enter": "Exécuter ce que ce canevas construit",
         "active": "Vous êtes dans l'app",
         "regionLabel": "Ce canevas, exécuté comme une seule app",
-        "run": "Exécuter",
-        "restart": "Redémarrer",
-        "starting": "Démarrage…",
         "phase": {
           "idle": "Arrêtée",
           "starting": "Démarrage…",
@@ -31508,9 +31520,7 @@
       "topBar": {
         "label": "Actions du tableau",
         "share": "Partager",
-        "shareTitle": "Inviter des personnes sur ce tableau",
-        "publish": "Publier",
-        "publishTitle": "Publier ce tableau"
+        "shareTitle": "Inviter des personnes sur ce tableau"
       }
     },
     "nextSteps": {
@@ -40642,7 +40652,6 @@
       "typeUnit": "Unité déployable",
 
       "typeInterface": "Interface ou trait",
-      "keyButton": "Légende : ce que signifient les formes, les lignes et les couleurs",
       "onScreen": "À l’écran",
       "typeClassMeaning": "Une classe, une interface ou un type déclaré dans le code.",
       "typeFunctionMeaning": "Une fonction ou une méthode : un membre plus petit que la classe qui le contient.",

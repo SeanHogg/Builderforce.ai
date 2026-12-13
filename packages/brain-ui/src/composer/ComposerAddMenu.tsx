@@ -5,7 +5,7 @@
  */
 import { useRef, type ChangeEvent, type ReactNode } from 'react';
 import { usePopover } from '../popover/usePopover';
-import { IconPlus } from './ComposerIcons';
+import { Icon } from '@builderforce/design-system/react';
 import type { ComposerLabels } from './labels';
 
 export interface ComposerAddMenuItem {
@@ -57,7 +57,7 @@ export function ComposerAddMenu({ labels, disabled = false, onAttachFiles, uploa
         disabled={disabled}
         onClick={toggle}
       >
-        <IconPlus />
+        <Icon name="plus" size={16} />
       </button>
       {open && (
         <div className="bf-pmenu__pop" role="menu">

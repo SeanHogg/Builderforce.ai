@@ -20,45 +20,38 @@ import type { IdeProject } from '@/lib/types';
 import { nextCanvasObjectPosition } from '../creationCanvasLayout';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import type { useTranslations } from 'next-intl';
-import type { ConfirmFn } from '@/components/ConfirmProvider';
-import type { CanvasLayoutViewport } from '@/lib/canvasGridFit';
+import { useConfirm } from '@/components/ConfirmProvider';
+import { useErrorText } from '@/i18n/useErrorMessage';
+import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { sendWorkspaceCommand } from '@/lib/workspace/workspaceCommands';
 import { useRecordAppDeployments } from './useRecordAppDeployments';
 import { useLatestRef } from './useLatestRef';
 import { reportBackgroundFailure } from '@/lib/reportError';
 
+/** The board and the session are read from context; what is carried is the ship panels' focus, the app seam and the translator. */
 export interface UseCanvasPublishingDeps {
-  /** This viewer may change the board — a publish recorded as a deployment card writes it. */
+  /** This viewer may change the board AND the selected object is not locked — a publish recorded as a deployment card writes it. */
   canEdit: boolean;
-  confirm: ConfirmFn;
   connectionKind: 'presentation' | 'data' | 'delivery' | 'control' | 'reference' | 'membership' | 'blocks' | 'verifies';
   creatingBuild: boolean;
-  edges: Edge[];
-  errorText: (error: unknown) => string;
   gameShipFocus: string | null;
-  layoutViewportRef: RefObject<() => CanvasLayoutViewport>;
-  nodes: CanvasObject[];
-  persistence: 'local' | 'server';
-  placeAppendedRef: RefObject<(current: readonly CreationFlowNode[], additions: readonly CreationFlowNode[]) => CreationFlowNode[]>;
-  requireAccount: (action: string, title: string, description: string) => void;
-  selectedNode: CanvasObject | null;
-  sessionId: string;
   /** Show a Builder object's workspace — the App surface, on that object. */
   openApp: (nodeId: string) => void;
   provisionApp: CanvasSessionAppActions['provisionApp'];
   setCreatingBuild: Dispatch<SetStateAction<boolean>>;
-  setEdges: Dispatch<SetStateAction<Edge[]>>;
   setGameShipFocus: Dispatch<SetStateAction<string | null>>;
-  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
-  setNotice: (text: string) => void;
   setPublishFocus: Dispatch<SetStateAction<string | null>>;
   setReleaseFocus: Dispatch<SetStateAction<string | null>>;
-  setSelectedId: Dispatch<SetStateAction<string | null>>;
-  setSelectedIds: Dispatch<SetStateAction<string[]>>;
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
 }
 
-export function useCanvasPublishing({ canEdit, confirm, connectionKind, creatingBuild, edges, errorText, gameShipFocus, layoutViewportRef, nodes, persistence, placeAppendedRef, requireAccount, selectedNode, sessionId, openApp, provisionApp, setCreatingBuild, setEdges, setGameShipFocus, setNodes, setNotice, setPublishFocus, setReleaseFocus, setSelectedId, setSelectedIds, t }: UseCanvasPublishingDeps) {
+export function useCanvasPublishing({ canEdit, connectionKind, creatingBuild, gameShipFocus, openApp, provisionApp, setCreatingBuild, setGameShipFocus, setPublishFocus, setReleaseFocus, t }: UseCanvasPublishingDeps) {
+  const { nodes, setNodes, edges, setEdges, selectedNode, setSelectedId, setSelectedIds, setNotice, layoutViewportRef, placeAppendedRef } = useCanvasBoard();
+  const { sessionId, persistence, requireAccount } = useCanvasSessionFacts();
+  // The two app-wide readers (the confirm dialog and the error words) are read where they are used, not carried.
+  const confirm = useConfirm();
+  const errorText = useErrorText();
   /**
    * Open the ship-to-device panel for a game object.
    *

@@ -6,7 +6,9 @@
  *  - `viewerTier`   the last-known account tier (the READ only; keeping it through a failed read is `createViewerTierReader`);
  *  - `byoIds`       the model ids the viewer's own connected accounts serve (a Free viewer's pin on one of them holds);
  *  - `flowSettings` the person's Agent Flow policy: read now, and watch for changes;
- *  - `handOff`      spawn a child as executor or reviewer (`spawnAgent.ts`).
+ *  - `localModels`  (optional) the refs of the models this device runs, so a signed-out reviewer can run on one other than the owner's.
+ *
+ * Starting a child is not one of the run's ports: it is the `FlowHandOffPort` a host binds into `runSpawnAgent` (`spawnAgent.ts`).
  *
  * A port a host cannot bind degrades, it does not break: no roster is the Brain alone, a failed read is reported and answers its
  * neutral value (no agents, the Free tier, no own-account models).
@@ -32,6 +34,10 @@ export interface FlowViewerTierPort {
 
 export interface FlowByoIdsPort {
   read(): Promise<ReadonlySet<string>>;
+}
+
+export interface FlowLocalModelsPort {
+  read(): Promise<readonly string[]>;
 }
 
 export interface FlowSettingsPort {
@@ -62,12 +68,11 @@ export interface AgentFlowPorts {
   viewerTier: FlowViewerTierPort;
   byoIds: FlowByoIdsPort;
   flowSettings: FlowSettingsPort;
+  /** Absent ⇒ the host cannot name its on-device models (a signed-out reviewer then runs on the owner's own). */
+  localModels?: FlowLocalModelsPort;
   /** Where a failed read is reported (never swallowed). */
   report(what: string, error: unknown): void;
 }
-
-/** A host with no agents to hand work to: the Brain alone. */
-export const NO_ROSTER: FlowRosterPort = { list: async () => [] };
 
 /**
  * This run's Agent Flow, read now. Every read is independent: one that fails is reported and answers its neutral value,
@@ -82,10 +87,11 @@ export async function readAgentFlowRun(ports: AgentFlowPorts): Promise<AgentFlow
       return neutral;
     }
   };
-  const [agents, tier, byoIds] = await Promise.all([
+  const [agents, tier, byoIds, localModels] = await Promise.all([
     guarded('the Agent Flow roster could not be read; the Brain works alone', () => ports.roster.list(), [] as readonly LocalAgentOption[]),
     guarded('the account tier could not be read; treating the account as free', () => ports.viewerTier.read(), 'free' as ViewerTier),
     guarded('the connected-account models could not be read; a pin on one of them runs on auto', () => ports.byoIds.read(), new Set<string>() as ReadonlySet<string>),
+    ports.localModels ? guarded('the on-device models could not be read; a signed-out reviewer runs on the owner\'s own model', () => ports.localModels!.read(), [] as readonly string[]) : Promise.resolve([] as readonly string[]),
   ]);
-  return createAgentFlowRun(agents, ports.flowSettings.read(), tier, byoIds);
+  return createAgentFlowRun(agents, ports.flowSettings.read(), tier, byoIds, localModels);
 }

@@ -429,7 +429,8 @@
     "agentsRolesManual": "Roles",
     "agentsExecutes": "Ejecuta",
     "agentsReviews": "Revisa",
-    "agentsReviewClone": "Revisión independiente de BuilderForce",    "agentsRolesChatNote": "El chat solo responde, así que nadie ejecuta ni revisa. Si eliges aquí un agente instalado, el chat se envía a ese agente.",
+    "agentsReviewClone": "Revisión independiente de BuilderForce",
+    "agentsRolesChatNote": "El chat solo responde, así que nadie ejecuta ni revisa. Si eliges aquí un agente instalado, el chat se envía a ese agente.",
     "agentsOwnSubscription": "su propia suscripción",
     "agentsNoModel": "sin modelo",
     "agentsExecutesChanges": "Ejecuta los cambios",
@@ -21019,10 +21020,11 @@
   },
   "codeEditor": {
     "loading": "Cargando editor…",
-    "selectFile": "Selecciona un archivo para empezar a editar"
+    "selectFile": "Selecciona un archivo para empezar a editar",
+    "loadFailed": "No se pudo cargar el editor",
+    "retry": "Reintentar"
   },
   "fileChangeViewer": {
-    "loadingEditor": "Cargando editor…",
     "loadFailed": "No se pudo cargar el archivo",
     "loadingFile": "Cargando {path}…",
     "noContent": "Sin contenido.",
@@ -23804,6 +23806,19 @@
     "provenanceOn": "Revisado el {date}"
   },
   "creationCanvas": {
+    "objectPanel": {
+      "controlsLabel": "Controles del sitio",
+      "openInNewTab": "Abrir en una pestaña nueva",
+      "openInNewTabUnavailable": "Todavía no hay nada en ejecución, así que no hay una dirección en vivo que abrir. Inicia primero el sitio.",
+      "fullScreen": "Pantalla completa",
+      "exitFullScreen": "Salir de pantalla completa",
+      "play": "Iniciar",
+      "stop": "Detener",
+      "starting": "Iniciando…",
+      "publish": "Publicar",
+      "publishTitle": "Publicar este sitio",
+      "running": "En ejecución"
+    },
     "brainHistory": "Historial de la sesión",
     "promptPlacement": {
       "label": "Ubicación del prompt",
@@ -29652,9 +29667,6 @@
         "enter": "Ejecuta lo que construye este lienzo",
         "active": "Estás en la app",
         "regionLabel": "Este lienzo, ejecutándose como una sola app",
-        "run": "Ejecutar",
-        "restart": "Reiniciar",
-        "starting": "Iniciando…",
         "phase": {
           "idle": "Detenida",
           "starting": "Iniciando…",
@@ -31508,9 +31520,7 @@
       "topBar": {
         "label": "Acciones del tablero",
         "share": "Compartir",
-        "shareTitle": "Invitar a personas a este tablero",
-        "publish": "Publicar",
-        "publishTitle": "Publicar este tablero"
+        "shareTitle": "Invitar a personas a este tablero"
       }
     },
     "nextSteps": {
@@ -40642,7 +40652,6 @@
       "typeUnit": "Unidad desplegable",
 
       "typeInterface": "Interfaz o trait",
-      "keyButton": "Leyenda: qué significan las formas, las líneas y los colores",
       "onScreen": "En pantalla",
       "typeClassMeaning": "Una clase, interfaz o tipo declarado en el código.",
       "typeFunctionMeaning": "Una función o método: un miembro más pequeño que la clase que lo contiene.",

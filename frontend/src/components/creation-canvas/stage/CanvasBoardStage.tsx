@@ -22,6 +22,15 @@ export interface CanvasBoardStageProps {
   children: ReactNode;
 }
 
+/**
+ * What the stylesheet reads as "the view on screen". The App surface opens in the object panel
+ * OVER the world (`CanvasObjectPanel`), so the board behind it keeps drawing as the board: opening
+ * an object never replaces the world. Every other runtime still takes the centre.
+ */
+export function boardViewFor(surface: CanvasSurfaceId): CanvasSurfaceId {
+  return surface === 'app' ? 'graph' : surface;
+}
+
 /** The board's box: what is drawn over it, the board itself and every runtime that takes its centre. */
 export function CanvasBoardStage({ boardRef, brainSide, brainOpen, surface, drawingMode, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onPointerLeave, onDragEnter, onDragLeave, onDrop, children }: CanvasBoardStageProps) {
   return <div
@@ -43,7 +52,7 @@ export function CanvasBoardStage({ boardRef, brainSide, brainOpen, surface, draw
         // The active surface, published to the stylesheet. It keys on "not the board"
         // rather than on any single id, so a new runtime suppresses the flat viewport,
         // the palette and the remote cursors without a new rule being written for it.
-        data-view={surface}
+        data-view={boardViewFor(surface)}
         data-cursor-mode={drawingMode ? 'draw' : 'pan'} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} onPointerLeave={onPointerLeave} onDragEnter={onDragEnter} onDragLeave={onDragLeave} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; }} onDrop={onDrop}>
     {children}
   </div>;

@@ -10,7 +10,8 @@
 import type { ToolExtension } from "@builderforce/agent-run";
 import { canvasAgentToolBrief, canvasAgentToolFunctionName, canvasAgentToolUnavailable, grantedCanvasAgentTools, isCanvasAgentToolKey } from "@builderforce/creation-canvas-contract";
 import type { AuditTrail } from "./actions.js";
-import { clip, type EventLog } from "./events.js";
+import { clipText } from "@builderforce/spend-contract";
+import type { EventLog } from "./events.js";
 import { untrustedEnvelope, type SourceRegistry } from "./intel.js";
 import { KNOWLEDGE_KINDS, ORG_NAMESPACE, type KnowledgeKind, type KnowledgeSourceRef, type KnowledgeStore } from "./knowledge.js";
 import type { WorkforceAgent } from "./org.js";
@@ -98,7 +99,7 @@ function provenance(ids: readonly string[], deps: WorkforceToolDeps): { refs: Kn
 /** Record a simulated external action and tell the views; the agent reads that it was simulated. */
 function simulate(tool: string, args: Record<string, unknown>, sources: string[], summary: string, call: ToolCallContext, deps: WorkforceToolDeps) {
   const { record, duplicate } = deps.audit.record({ agentId: call.agent.id, runId: call.runId, tool, args, sources });
-  deps.log.emit({ type: "action.recorded", auditId: record.id, agentId: call.agent.id, tool, simulated: true, summary: clip(summary), duplicate });
+  deps.log.emit({ type: "action.recorded", auditId: record.id, agentId: call.agent.id, tool, simulated: true, summary: clipText(summary), duplicate });
   return {
     ok: true,
     simulated: true,
@@ -182,7 +183,7 @@ export const WORKFORCE_TOOLS: readonly WorkforceTool[] = [
         train: cited.items.length > 0 && cited.items.every((item) => item.train),
         fixture: cited.fixture,
       });
-      deps.log.emit({ type: "knowledge.updated", recordId: record.id, agentId: call.agent.id, kind, title: clip(title, 120), sources: record.sources.length });
+      deps.log.emit({ type: "knowledge.updated", recordId: record.id, agentId: call.agent.id, kind, title: clipText(title, 120), sources: record.sources.length });
       if (args.private === true && call.agent.memory) deps.rememberPrivate?.(call.agent.id, { title, body, kind });
       return { ok: true, id: record.id, confidence, sources: record.sources.length, ...(record.fixture ? { fixture: true } : {}) };
     },
@@ -202,7 +203,7 @@ export const WORKFORCE_TOOLS: readonly WorkforceTool[] = [
     async run(args, call, deps) {
       const result = await deps.sources.read(str(args.source));
       if (!result.ok) {
-        deps.log.emit({ type: "source.failed", sourceId: result.sourceId, reason: clip(result.reason), ...(result.unavailable ? { unavailable: true as const } : {}), agentId: call.agent.id });
+        deps.log.emit({ type: "source.failed", sourceId: result.sourceId, reason: clipText(result.reason), ...(result.unavailable ? { unavailable: true as const } : {}), agentId: call.agent.id });
         return refuse(result.reason);
       }
       deps.log.emit({ type: "source.read", sourceId: result.sourceId, connector: result.connector, items: result.items.length, fresh: result.fresh, fixture: result.fixture, agentId: call.agent.id });

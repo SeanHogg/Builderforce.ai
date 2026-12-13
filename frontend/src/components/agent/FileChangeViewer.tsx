@@ -1,35 +1,20 @@
-import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { getLanguage } from '@/lib/utils';
 import { runtimeApi, type TaskFileContent } from '@/lib/builderforceApi';
 import { useEffect, useState } from 'react';
-import { ChunkErrorBoundary } from '@/components/ChunkErrorBoundary';
-import { loadMonacoReact } from '@/lib/monaco/bundledMonaco';
+import { CodeSurface } from '@builderforce/code-editor';
+import { loadMonaco, useCodeSurfaceLabels } from '@/lib/monaco/useCodeSurface';
 import { faultMessage } from '@/lib/apiClient';
 /**
- * Read-only Monaco viewer for one changed file in the Changes tab.
+ * Read-only viewer for one changed file in the Changes tab.
  *
  * Fetches the file's current (ticket branch) + base (fork point) contents and
- * renders them in a Monaco diff editor — modified files show a side-by-side
- * diff, created/deleted files render the single side that exists. This is the
- * same Monaco surface the in-browser IDE uses, so reviewing an agent's change
- * here reads identically to reviewing it in the editor.
+ * renders them in the ONE code surface's diff mode (`@builderforce/code-editor`):
+ * modified files show a side-by-side diff, created/deleted files render the
+ * single side that exists. It is the same surface the in-browser IDE and the
+ * knowledge view use, so reviewing an agent's change here reads identically to
+ * reviewing it in the editor.
  */
-
-/** Localized diff-editor loading placeholder (dynamic's `loading` is a component). */
-function DiffLoading() {
-  const t = useTranslations('fileChangeViewer');
-  return (
-    <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
-      {t('loadingEditor')}
-    </div>
-  );
-}
-
-const MonacoDiffEditor = dynamic(
-  () => loadMonacoReact().then((m) => m.DiffEditor),
-  { ssr: false, loading: () => <DiffLoading /> }
-);
 
 interface FileChangeViewerProps {
   taskId: number;
@@ -39,6 +24,7 @@ interface FileChangeViewerProps {
 
 export function FileChangeViewer({ taskId, path, height = 420 }: FileChangeViewerProps) {
   const t = useTranslations('fileChangeViewer');
+  const labels = useCodeSurfaceLabels();
   const [data, setData] = useState<TaskFileContent | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -72,24 +58,16 @@ export function FileChangeViewer({ taskId, path, height = 420 }: FileChangeViewe
   }
 
   return (
-    <ChunkErrorBoundary compact>
+    <>
       <div style={{ height, border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-md)', overflow: 'hidden' }}>
-        <MonacoDiffEditor
-          height="100%"
+        <CodeSurface
+          mode="diff"
+          path={path}
           language={getLanguage(path)}
-          original={data.base ?? ''}
-          modified={data.current ?? ''}
-          theme="vs-dark"
-          options={{
-            readOnly: true,
-            renderSideBySide: data.base != null && data.current != null,
-            fontSize: 13,
-            minimap: { enabled: false },
-            scrollBeyondLastLine: false,
-            automaticLayout: true,
-            wordWrap: 'on',
-            fontFamily: "'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace",
-          }}
+          before={data.base}
+          after={data.current}
+          loadMonaco={loadMonaco}
+          labels={labels}
         />
       </div>
       {(data.currentTruncated || data.baseTruncated) && (
@@ -97,6 +75,6 @@ export function FileChangeViewer({ taskId, path, height = 420 }: FileChangeViewe
           {t('truncated')}
         </div>
       )}
-    </ChunkErrorBoundary>
+    </>
   );
 }

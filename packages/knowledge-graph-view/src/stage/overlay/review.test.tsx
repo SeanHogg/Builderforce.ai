@@ -14,7 +14,7 @@ import { surfaceFixture } from '../../testing';
 import type { SymbolRecord } from '../../types';
 import { stageBus } from '../anchor/stageBus';
 import { useStageMap } from '../drill/useStageMap';
-import { frameOf, frameProjector, PickIndex } from '../pick';
+import { frameOf, frameProjector, PickIndex } from '@builderforce/stage3d/kit';
 import { createNoopStage } from '../renderer';
 import { Stage } from '../Stage';
 import type { Placement } from '../types';

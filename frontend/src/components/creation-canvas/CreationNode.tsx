@@ -28,6 +28,7 @@ import { CanvasExportActions } from './CanvasExportActions';
 import { ReadAloud } from '@/components/ReadAloud';
 import { canvasProseText } from '@/lib/canvasProse';
 import { SpecObjectBody } from './SpecObjectBody';
+import { SiteRunBadge } from './SiteRunBadge';
 import { allSpecObjectSpecs } from '@/lib/specObjects';
 // Importing a vocabulary registers it with the spec primitive, which is what makes its
 // kinds resolvable here — and in the palette, the AI contract and the empty-shell rule —
@@ -308,7 +309,7 @@ export function CreationNode({ id, data, selected, canRun = true, onRun, onOpenD
       {deleteButton}
       {affordances}
       {insertButton}
-      <span className={styles.nodeOrbName}><b>{data.title}</b>{statusText && <small>{statusText}</small>}</span>
+      <span className={styles.nodeOrbName}><b>{data.title}</b>{statusText && <small>{statusText}</small>}<SiteRunBadge nodeId={id} kind={data.kind} /></span>
       {/* A step that DECIDES draws its continuations along the bottom, one per named
           outlet (see `FlowStepOutletRail`). It gets no right-hand handle at all, because
           it has no unconditional "and then" — offering one would let an author draw an
@@ -328,6 +329,7 @@ export function CreationNode({ id, data, selected, canRun = true, onRun, onOpenD
         <span className={styles.nodeIcon}><Icon source={typeof data.toolIcon === 'string' ? data.toolIcon : creationObjectDefinition(data.kind).icon} size={18} /></span>
         <strong>{data.title}</strong>
         {statusText && <span className={styles.status}>{statusText}</span>}
+        <SiteRunBadge nodeId={id} kind={data.kind} />
         {affordances}
         {densityToggle}
         {onOpenPanel && <button

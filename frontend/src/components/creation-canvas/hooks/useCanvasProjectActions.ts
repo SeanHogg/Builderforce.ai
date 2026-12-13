@@ -15,25 +15,19 @@ import { newNode } from '../canvasNodeHelpers';
 import { type CreationDeliverable, withCreationDeliverable } from '@/lib/creationDeliverables';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import type { useTranslations } from 'next-intl';
-import type { Edge } from '@xyflow/react';
+import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
+/** The board and the session are read from context; what is carried is the error words, the inspector door and the translator. */
 export interface UseCanvasProjectActionsDeps {
   errorText: (error: unknown) => string;
-  nodes: CanvasObject[];
   openNodeInspector: (nodeId: string, focus?: 'knowledge' | 'test' | 'evaluation' | 'delivery' | null, rect?: DOMRect) => void;
-  persistence: 'local' | 'server';
-  placeAppendedRef: RefObject<(current: readonly CreationFlowNode[], additions: readonly CreationFlowNode[]) => CreationFlowNode[]>;
-  requireAccount: (action: string, title: string, description: string) => void;
-  selectedNode: CanvasObject | null;
-  sessionId: string;
-  setEdges: Dispatch<SetStateAction<Edge[]>>;
-  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
-  setNotice: (text: string) => void;
-  setSelectedId: Dispatch<SetStateAction<string | null>>;
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
 }
 
-export function useCanvasProjectActions({ errorText, nodes, openNodeInspector, persistence, placeAppendedRef, requireAccount, selectedNode, sessionId, setEdges, setNodes, setNotice, setSelectedId, t }: UseCanvasProjectActionsDeps) {
+export function useCanvasProjectActions({ errorText, openNodeInspector, t }: UseCanvasProjectActionsDeps) {
+  const { nodes, setNodes, setEdges, selectedNode, setSelectedId, setNotice, placeAppendedRef } = useCanvasBoard();
+  const { sessionId, persistence, requireAccount } = useCanvasSessionFacts();
   const expandProject = useCallback(() => {
     const project = selectedNode?.data.kind === 'project' ? selectedNode : nodes.find((node) => node.data.kind === 'project');
     if (!project) {

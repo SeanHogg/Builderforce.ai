@@ -7,24 +7,21 @@ import { TITLE_IS_CONTENT_KINDS } from '../creationObjectAuthorship';
 import { newNode } from '../canvasNodeHelpers';
 import type { useTranslations } from 'next-intl';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import type { CreationFlowNode } from '../CreationNode';
+import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
+/** The board and the session are read from context; what varies per call is the placement door and the composer. */
 export interface UseCanvasTeammatesDeps {
   addAtCenter: (kind: CreationObjectKind, data?: Partial<CreationNodeData>, size?: { width: number; height: number; }) => void;
-  canEdit: boolean;
   nodesRef: RefObject<CanvasObject[]>;
-  placeAppendedRef: RefObject<(current: readonly CreationFlowNode[], additions: readonly CreationFlowNode[]) => CreationFlowNode[]>;
   revealObjectRef: RefObject<(objectId: string) => void>;
-  sessionId: string;
-  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
-  setNotice: (text: string) => void;
   setPrompt: Dispatch<SetStateAction<string>>;
-  setSelectedId: Dispatch<SetStateAction<string | null>>;
-  setSelectedIds: Dispatch<SetStateAction<string[]>>;
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
 }
 
-export function useCanvasTeammates({ addAtCenter, canEdit, nodesRef, placeAppendedRef, revealObjectRef, sessionId, setNodes, setNotice, setPrompt, setSelectedId, setSelectedIds, t }: UseCanvasTeammatesDeps) {
+export function useCanvasTeammates({ addAtCenter, nodesRef, revealObjectRef, setPrompt, t }: UseCanvasTeammatesDeps) {
+  const { setNodes, setNotice, setSelectedId, setSelectedIds, placeAppendedRef } = useCanvasBoard();
+  const { sessionId, canEdit } = useCanvasSessionFacts();
   // The shell recorder writes through the canonical Builder workspace store, then
   // announces the durable artifact to the board that started it. Hidden cached
   // boards hear the same event but ignore a different session id.

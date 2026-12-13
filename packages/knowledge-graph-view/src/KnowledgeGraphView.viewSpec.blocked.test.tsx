@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** A viewSpec over a graph that will never be ready is answered with that state's own words, and one asked of another root waits for that root. */
+/** A viewSpec over a graph that will never be ready is answered with that state's own words, one naming an unlisted root is answered as unknown, and one asked of another listed root waits for that root. */
 import { describe, expect, it, vi } from 'vitest';
 import { render, waitFor } from '@testing-library/react';
 import { KnowledgeGraphView } from './KnowledgeGraphView';

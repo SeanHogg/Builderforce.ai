@@ -51,7 +51,7 @@ export const KG_TOKENS = {
     diffRemoved: ['--kg-diff-removed', '--bf-danger'],
     plane: ['--kg-plane', '--bf-surface-2'],
     warnBg: ['--kg-warn-bg', '--bf-warning-bg'],
-    errorText: ['--kg-error', '--bf-error'],
+    errorText: ['--kg-error', '--bf-danger'],
     // The tower camera's pipe underlay (a step above the page) and the translucent shadow under a tower.
     raise: ['--kg-raise', '--bf-border'],
     scrim: ['--kg-scrim', '--bf-border-strong'],

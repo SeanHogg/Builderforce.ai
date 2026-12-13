@@ -7,7 +7,7 @@
  */
 import { promptTrailingAction } from '../promptTrailingAction';
 import { useVoiceDictation } from '../useVoiceDictation';
-import { IconMic, IconQueue, IconSend, IconStop } from './ComposerIcons';
+import { Icon } from '@builderforce/design-system/react';
 import type { ComposerLabels } from './labels';
 
 /** The platform's spelling of the queue shortcut: `⌥+Enter` on macOS, `Alt+Enter` elsewhere. */
@@ -55,21 +55,21 @@ export function ComposerTrailingButton({ labels, canSubmit, running, disabled = 
         disabled={disabled}
         onClick={dictation.recording ? dictation.stopVoice : dictation.startVoice}
       >
-        <IconMic />
+        <Icon name="mic-filled" size={16} />
       </button>
     );
   }
   if (action === 'stop') {
     return (
       <button type="button" className="bf-cmp-iconbtn bf-cmp-iconbtn--stop" onClick={() => onStop?.()} title={labels.stop} aria-label={labels.stop}>
-        <IconStop />
+        <Icon name="stop" size={12} />
       </button>
     );
   }
   const label = running ? (sendSteers === false ? labels.queueHold : labels.queueSend) : labels.send;
   const send = (
     <button type="submit" className="bf-cmp-iconbtn bf-cmp-iconbtn--send" onClick={(e) => { e.preventDefault(); onSend(); }} disabled={!canSubmit || disabled} title={label} aria-label={label}>
-      <IconSend />
+      <Icon name="arrow-up" size={16} />
     </button>
   );
   if (!(running && onQueue && canSubmit)) return send;
@@ -77,7 +77,7 @@ export function ComposerTrailingButton({ labels, canSubmit, running, disabled = 
   return (
     <>
       <button type="button" className="bf-cmp-queuebtn" onClick={onQueue} disabled={disabled} title={queueLabel} aria-label={queueLabel}>
-        <IconQueue />
+        <Icon name="queue" size={16} />
         <span className="bf-cmp-queuebtn__text">{labels.queueAfterShort}</span>
       </button>
       {send}

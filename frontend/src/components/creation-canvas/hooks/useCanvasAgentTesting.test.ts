@@ -4,6 +4,9 @@ vi.mock('@/lib/creationCanvasAi', () => ({ runCreationCanvasAi: vi.fn() }));
 vi.mock('../canvasNodeHelpers', () => ({ newNode: vi.fn(), specBoardOf: vi.fn() }));
 vi.mock('../creationObjectRegistry', () => ({ creationObjectDefinition: vi.fn() }));
 vi.mock('../canvasAgentTest', () => ({ scoreAgentTestResponse: vi.fn() }));
+// The hook reads the board and the session from context; this test only calls the run-key helper, so the readers are inert.
+vi.mock('../canvasBoardContext', () => ({ useCanvasBoard: vi.fn() }));
+vi.mock('../chrome/canvasSessionContext', () => ({ useCanvasSessionFacts: vi.fn() }));
 
 import { agentTestRunKey } from './useCanvasAgentTesting';
 

@@ -1,3 +1,5 @@
+@import '../../../packages/design-system/src/tokens.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -237,16 +239,6 @@
   --shadow-sm: 0 8px 24px rgba(0, 0, 0, 0.2);
   --shadow-lg: 0 24px 70px rgba(0, 0, 0, 0.3);
 
-  /* Composer control metrics (the shared brain-ui `--bf-ctl-*` contract) — ONE
-     source for every button, pill and gap in the chat toolbars, so the docked Brain
-     (a ~310px column in the IDE) doesn't read as a wall of oversized circles.
-     Coarse pointers get the touch-friendly size back below; never hardcode these
-     sizes at a call site. The composer's colours are the --bf-* bridge below. */
-  --bf-ctl-size: 32px;
-  --bf-ctl-gap: 6px;
-  --bf-ctl-pad-y: 6px;
-  --bf-ctl-pad-x: 8px;
-
   /* Semantic: error / success (contrast-safe in both themes) */
   --error: #f87171;
   --error-text: #fca5a5;
@@ -435,38 +427,8 @@
      hue across the app. Same value in dark; legible on white text in both. */
   --badge-unread: #6366f1;
 
-  /* Shared Brain UI (@seanhogg/builderforce-brain-ui) theme bridge. The
-     <BrainTimeline> transcript reads `--bf-*`; we map them to the app's
-     theme-aware tokens so the SAME component (also used in the VS Code webview,
-     where these map to --vscode-* instead) inherits light/dark automatically. */
-  --bf-text: var(--text-primary);
-  --bf-text-muted: var(--text-muted);
-  --bf-text-secondary: var(--text-secondary);
-  --bf-surface: var(--bg-elevated);
-  --bf-surface-2: var(--surface-interactive);
-  --bf-border: var(--border-subtle);
-  --bf-border-strong: var(--border-accent);
-  --bf-accent: var(--coral-bright);
-  --bf-accent-soft: var(--surface-coral-soft);
-  /* The shared composer / Work panel / spend pill read these too; unmapped, their
-     fallbacks were dark-theme literals that read wrong on paper. */
-  --bf-accent-bg: var(--surface-coral-soft);
-  --bf-accent-border: var(--border-accent);
-  --bf-accent-contrast: var(--text-inverse);
-  --bf-on-accent: var(--text-inverse);
-  --bf-link: var(--cyan-bright);
-  --bf-error: var(--error);
-  --bf-danger: var(--error);
-  --bf-error-text: var(--error-text);
-  --bf-error-bg: var(--error-bg);
-  --bf-success: var(--success);
-  --bf-success-bg: var(--success-bg);
-  --bf-warning: var(--warning);
-  --bf-warning-bg: var(--warning-bg);
-  --bf-font-mono: var(--font-mono);
-  /* The input box a person types into (the composer, inline fields beside it) —
-     a lifted field on slate; the light theme sets it to paper white. */
-  --bf-field: rgba(255, 255, 255, 0.08);
+  /* The `--bf-*` bridge (brain-ui, composer, Agent World, stage) lives in the design system's
+     `tokens.css`, imported at the top of this file: ONE vocabulary, every host. */
 }
 
 /* ── Light theme overrides — BurnRateOS-inspired cool slate ──
@@ -556,9 +518,6 @@ html[data-theme='light'] {
   --chrome: rgba(248, 250, 252, 0.92);
   --chrome-strong: rgba(255, 255, 255, 0.98);
 
-  /* The input box (light): a white card on slate. */
-  --bf-field: #FFFFFF;
-
   /* Semantic: error / success on cool slate ground */
   --error: #b91c1c;
   --error-text: #991b1b;
@@ -624,17 +583,6 @@ html[data-theme='light'] {
   --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.06);
   --shadow-sm: 0 10px 28px rgba(15, 23, 42, 0.08);
   --shadow-lg: 0 28px 80px rgba(15, 23, 42, 0.12);
-}
-
-/* Touch: restore comfortable tap targets on coarse pointers. The compact metrics
-   above are for mouse/trackpad density; a finger still gets ≥44px. */
-@media (pointer: coarse) {
-  :root {
-    --bf-ctl-size: 44px;
-    --bf-ctl-gap: 8px;
-    --bf-ctl-pad-y: 8px;
-    --bf-ctl-pad-x: 10px;
-  }
 }
 
 /* Form controls: readable text in light and dark mode (IDE dropdowns, inputs).

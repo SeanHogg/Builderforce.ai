@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { drainRunSteering, queueRunSteering, steerModelContent } from './runSteering';
+import { drainRunSteering, hasQueuedRunSteering, queueRunSteering, steerModelContent } from './runSteering';
 import { resetRunSteering } from '@builderforce/agent-run';
 
 /** Direction for a LIVE run, by run key — an owner redirecting its sub-agent, a child
@@ -19,6 +19,15 @@ describe('run steering', () => {
     queueRunSteering(-2, 'for the child');
     expect(drainRunSteering(-2).map((m) => m.text)).toEqual(['for the child']);
     expect(drainRunSteering(1).map((m) => m.text)).toEqual(['for the owner']);
+  });
+
+  it('regression: hasQueuedRunSteering looks without taking: the messages stay queued, in order', () => {
+    expect(hasQueuedRunSteering(9)).toBe(false);
+    queueRunSteering(9, 'first report');
+    queueRunSteering(9, 'second report');
+    expect(hasQueuedRunSteering(9)).toBe(true);
+    expect(drainRunSteering(9).map((m) => m.text)).toEqual(['first report', 'second report']);
+    expect(hasQueuedRunSteering(9)).toBe(false);
   });
 
   it('ignores blank direction', () => {

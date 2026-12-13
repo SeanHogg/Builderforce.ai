@@ -1,12 +1,13 @@
 /** The source / revision port types (split out of `types.ts`, which re-exports every name): file text, commits, baseline and snapshot. */
 
+import type { SourceText } from '@builderforce/code-editor/diff';
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 
 /** Lines of a file, 1-based and inclusive. */
 export interface SourceRange { startLine: number; endLine: number }
 
-/** What `readSource` answers: the lines from `startLine`, and whether the host cut the range short (its line cap). */
-export interface SourceText { startLine: number; lines: string[]; truncated: boolean }
+/** What `readSource` answers: the lines from `startLine`, and whether the host cut the range short (its line cap). The code surface's own type (AE-G060). */
+export type { SourceText };
 
 /** `KnowledgeGraphSource.readSource` bound to the root on show (the view's code band reads through it). */
 export type SourceReader = (path: string, range: SourceRange) => Promise<SourceText | null>;

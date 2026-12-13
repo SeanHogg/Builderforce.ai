@@ -1,5 +1,30 @@
 import { describe, expect, it, vi } from 'vitest';
-import { runSpawnAgent, type SpawnAgentPorts } from './spawnAgent';
+import { isMutatingTool } from '@builderforce/agent-tools';
+import { agentRosterNote, briefOf, runSpawnAgent, SPAWN_AGENT_MUTATES, type SpawnAgentPorts } from './spawnAgent';
+
+describe('spawn_agent shared facts', () => {
+  it('regression: spawn_agent mutates on every host, by the shared catalog verdict', () => {
+    expect(SPAWN_AGENT_MUTATES).toBe(true);
+    expect(SPAWN_AGENT_MUTATES).toBe(isMutatingTool('spawn_agent'));
+  });
+
+  it('briefOf puts the owner context ahead of the task', () => {
+    expect(briefOf('do it', undefined)).toBe('do it');
+    expect(briefOf('do it', 'ctx')).toBe('ctx\n\ndo it');
+  });
+
+  it('agentRosterNote names only the ready agents, never BuilderForce itself, and is empty with none', () => {
+    const note = agentRosterNote([
+      { id: 'dev', label: 'Dev', available: true },
+      { id: 'gone', label: 'Gone', available: false },
+      { id: 'builderforce', label: 'BuilderForce', available: true },
+    ]);
+    expect(note).toContain('dev (Dev)');
+    expect(note).not.toContain('gone');
+    expect(note).not.toContain('BuilderForce)');
+    expect(agentRosterNote([])).toBe('');
+  });
+});
 
 function ports(over: Partial<SpawnAgentPorts> = {}): SpawnAgentPorts {
   return {

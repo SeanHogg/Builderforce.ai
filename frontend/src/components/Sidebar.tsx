@@ -15,7 +15,6 @@ import {
 import { destinationReachable } from '@/lib/shellRouting';
 import { isSeat, seatHueVar } from '@/lib/seats';
 import SessionList from './SessionList';
-import { NavIcon } from './navigation/NavIcon';
 import { isStageRoute } from '@/lib/workbenchPolicy';
 import { useNavGroups } from '@/lib/destinations/useDestinations';
 import { NavCollapseToggle } from './navigation/NavCollapseToggle';
@@ -93,7 +92,7 @@ function GroupLink({ group, active, onNavigate, t, badge = 0, locked = false, lo
   const label = t(group.labelKey);
   const body = (
     <>
-      <span className="nav-item-icon"><NavIcon name={group.id} /></span>
+      <span className="nav-item-icon"><Icon source={group.id} /></span>
       <span className="nav-item-label">{label}</span>
       {/* The seat badge, in that seat's own hue from the one declaration
           (§11.10.1). A platform-owned destination has no teammate, so no chip —

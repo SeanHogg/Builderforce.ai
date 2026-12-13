@@ -156,6 +156,7 @@ __export(src_exports, {
   SERVER_TICKET_TOOLS: () => SERVER_TICKET_TOOLS,
   SHELL_USE_DIRECTIVE: () => SHELL_USE_DIRECTIVE,
   SHIP_CLEANUP_DIRECTIVE: () => SHIP_CLEANUP_DIRECTIVE,
+  SPAWN_AGENT_MUTATES: () => SPAWN_AGENT_MUTATES,
   STEP_MESSAGE_ROLE: () => STEP_MESSAGE_ROLE,
   STOPPED_TURN_META_KEY: () => STOPPED_TURN_META_KEY,
   STOPPED_TURN_STEP: () => STOPPED_TURN_STEP,
@@ -181,6 +182,7 @@ __export(src_exports, {
   XmlToolCallFilter: () => XmlToolCallFilter,
   accountUsedInTrace: () => accountUsedInTrace,
   actionExecutor: () => actionExecutor,
+  actionsForChildRole: () => actionsForChildRole,
   activeHashtagToken: () => activeHashtagToken,
   activeMentionToken: () => activeMentionToken,
   activeModelKey: () => activeModelKey,
@@ -190,8 +192,10 @@ __export(src_exports, {
   activityMessageCount: () => activityMessageCount,
   activityTarget: () => activityTarget,
   activityTone: () => activityTone,
+  agentFlowDirective: () => agentFlowDirective,
   agentPersonaChoice: () => agentPersonaChoice,
   agentPersonaPrompt: () => agentPersonaPrompt,
+  agentRosterNote: () => agentRosterNote,
   allowanceState: () => allowanceState,
   announcesUntakenAction: () => announcesUntakenAction,
   answeredInProseInTrace: () => answeredInProseInTrace,
@@ -210,11 +214,13 @@ __export(src_exports, {
   brainPersonaAgents: () => brainPersonaAgents,
   brainRequestError: () => brainRequestError,
   brainUploadUrl: () => brainUploadUrl,
+  briefOf: () => briefOf,
   buildBrainTriageReport: () => buildBrainTriageReport,
   buildChatDiagnosticsReport: () => buildChatDiagnosticsReport,
   buildComposerDirectives: () => buildComposerDirectives,
   buildModelItems: () => buildModelItems,
   builtInModelIdentity: () => builtInModelIdentity,
+  byoIdsOfModelOptions: () => byoIdsOfModelOptions,
   byoModelIds: () => byoModelIds,
   byoReasonHint: () => byoReasonHint,
   byoUnresolvedInTrace: () => byoUnresolvedInTrace,
@@ -239,6 +245,8 @@ __export(src_exports, {
   chatRosterFromParticipants: () => chatRosterFromParticipants,
   chatWorkDirective: () => chatWorkDirective,
   chatWorkLinkingDirective: () => chatWorkLinkingDirective,
+  childFlowPlan: () => childFlowPlan,
+  childRoleMayEdit: () => childRoleMayEdit,
   childTaskBrief: () => childTaskBrief,
   chunkedSummary: () => chunkedSummary,
   claimsMissingToolData: () => claimsMissingToolData,
@@ -269,6 +277,7 @@ __export(src_exports, {
   contextWindowOf: () => contextWindowOf,
   countReconciledMemories: () => import_evermind3.countReconciledMemories,
   createAdaptiveController: () => createAdaptiveController,
+  createAgentFlowRun: () => createAgentFlowRun,
   createBfiWorkerEngine: () => createBfiWorkerEngine,
   createBrainRestPersistence: () => createBrainRestPersistence,
   createBrowserEngineProber: () => createBrowserEngineProber,
@@ -290,10 +299,12 @@ __export(src_exports, {
   createLocalStream: () => createLocalStream,
   createLocalSuccessFederation: () => createLocalSuccessFederation,
   createModelFallbackChannel: () => createModelFallbackChannel,
+  createOwnerFlowState: () => createOwnerFlowState,
   createPageEngineClient: () => createPageEngineClient,
   createPageEngineSet: () => createPageEngineSet,
   createPayloadBudget: () => createPayloadBudget,
   createRunUsageLedger: () => createRunUsageLedger,
+  createViewerTierReader: () => createViewerTierReader,
   cutMiddleToFit: () => cutMiddleToFit,
   declinesReview: () => declinesReview,
   declinesShipping: () => declinesShipping,
@@ -334,6 +345,8 @@ __export(src_exports, {
   filterTicketCandidates: () => filterTicketCandidates,
   findTools: () => findTools,
   fingerprintWorkload: () => fingerprintWorkload,
+  flowPickFields: () => flowPickFields,
+  flowRoleOf: () => flowRoleOf,
   foldUsageBefore: () => foldUsageBefore,
   forgetResolvedModels: () => forgetResolvedModels,
   formatAssistantTranscriptHeading: () => formatAssistantTranscriptHeading,
@@ -368,6 +381,7 @@ __export(src_exports, {
   handleRouterCall: () => handleRouterCall,
   hasEditIntent: () => hasEditIntent,
   hasPromptApi: () => hasPromptApi,
+  hasQueuedRunSteering: () => hasQueuedRunSteering,
   ideSystemPromptBase: () => ideSystemPromptBase,
   inferenceModeForModelPick: () => inferenceModeForModelPick,
   injectedTurnIdsOf: () => injectedTurnIdsOf,
@@ -420,6 +434,7 @@ __export(src_exports, {
   isUserConfiguredModelRef: () => isUserConfiguredModelRef,
   isWasmTrap: () => isWasmTrap,
   isWorkspaceParkedRun: () => isWorkspaceParkedRun,
+  isWriterChild: () => isWriterChild,
   joinRestorableTurns: () => joinRestorableTurns,
   jsonClientResult: () => jsonClientResult,
   judgeClientFirstFor: () => judgeClientFirstFor,
@@ -470,6 +485,7 @@ __export(src_exports, {
   onBaseBranch: () => onBaseBranch,
   onDeviceJudgement: () => onDeviceJudgement,
   onDeviceMemoryHooks: () => onDeviceMemoryHooks,
+  onDeviceModelRefs: () => onDeviceModelRefs,
   onDeviceTranscriptSummary: () => onDeviceTranscriptSummary,
   packForModel: () => packForModel,
   pageClientFirst: () => pageClientFirst,
@@ -537,6 +553,7 @@ __export(src_exports, {
   queueRunSteering: () => queueRunSteering2,
   ratedTurnContext: () => ratedTurnContext,
   ratedTurnTool: () => ratedTurnTool,
+  readAgentFlowRun: () => readAgentFlowRun,
   readChatRunHistory: () => readChatRunHistory,
   readChatTicketLinks: () => readChatTicketLinks,
   readStoredExecutionSteps: () => readStoredExecutionSteps,
@@ -544,6 +561,7 @@ __export(src_exports, {
   reasoningForRun: () => reasoningForRun,
   recordPublishRefusal: () => recordPublishRefusal,
   recordSilentFailover: () => recordSilentFailover,
+  refuseAsAgent: () => refuseAsAgent,
   repeatedFailureAdvisory: () => repeatedFailureAdvisory,
   replyFromContent: () => replyFromContent,
   replyRowOf: () => replyRowOf,
@@ -556,6 +574,7 @@ __export(src_exports, {
   resolveBrainStream: () => resolveBrainStream,
   resolveContextWindow: () => resolveContextWindow,
   resolveFailoverPolicy: () => resolveFailoverPolicy,
+  resolveFlowChild: () => resolveFlowChild,
   resolveRecipient: () => resolveRecipient,
   resolveRunConfirm: () => resolveRunConfirm,
   resolveShowExecutionSteps: () => resolveShowExecutionSteps,
@@ -563,6 +582,7 @@ __export(src_exports, {
   resumeStateOf: () => resumeStateOf,
   retryOnConnectFailure: () => retryOnConnectFailure,
   revealsModelId: () => revealsModelId,
+  reviewerExcludedModels: () => reviewerExcludedModels,
   revisitAdvisory: () => revisitAdvisory,
   routeRunRecords: () => routeRunRecords,
   routerToolSpecs: () => routerToolSpecs,
@@ -573,6 +593,8 @@ __export(src_exports, {
   runCommandLine: () => runCommandLine,
   runOutcomesSince: () => runOutcomesSince,
   runProgressVerdict: () => runProgressVerdict,
+  runSpawnAgent: () => runSpawnAgent,
+  sameModelReviewOf: () => sameModelReviewOf,
   savePendingPrompt: () => savePendingPrompt,
   savedChatOf: () => savedChatOf,
   scopeToConsolidation: () => import_working25.scopeToConsolidation,
@@ -680,6 +702,7 @@ __export(src_exports, {
   watchRunStop: () => watchRunStop,
   webStorageLocalSuccessStore: () => webStorageLocalSuccessStore,
   withAdvisory: () => withAdvisory,
+  withAgentFlowDirective: () => withAgentFlowDirective,
   withClientResult: () => withClientResult,
   withDirectedMetadata: () => withDirectedMetadata,
   withInjectedMeta: () => withInjectedMeta,
@@ -10803,6 +10826,10 @@ function requiredDelegationRole(raw) {
   const role = typeof raw === "string" ? raw.trim().toLowerCase() : raw;
   return isModelRole(role) ? role : null;
 }
+var DELEGATION_EDITING_ROLES = /* @__PURE__ */ new Set(["code", "utility"]);
+function roleMayEdit(role) {
+  return isModelRole(role) && DELEGATION_EDITING_ROLES.has(role);
+}
 
 // ../packages/agent-tools/src/agentRoleManifest.ts
 var PATH_RESOURCES = "resources";
@@ -14914,7 +14941,7 @@ function parseViewSpec(value) {
 var failed = (error) => ({ data: { ok: false, error } });
 var visualizerShowTool = defineTool({
   name: "visualizer_show",
-  description: "Show something in the code visualizer: pick a view, optionally drill to, select or highlight node refs. Returns how much was drawn and which refs are not on the map.",
+  description: "Show something in the code visualizer: pick a view, optionally drill to, select or highlight node refs. Returns how much was drawn, which refs are not on the map (`missing`), and `pending`: refs accepted but not yet confirmed lit because the map is truncated.",
   parameters: {
     type: "object",
     properties: {
@@ -17218,15 +17245,15 @@ var skillProposeTool = defineTool({
   },
   requires: ["skill.author"],
   async execute(args, ctx) {
-    const str7 = (v) => typeof v === "string" ? v.trim() : "";
-    const slug = str7(args.slug);
-    const name = str7(args.name);
-    const description = str7(args.description);
-    const body = str7(args.body);
+    const str8 = (v) => typeof v === "string" ? v.trim() : "";
+    const slug = str8(args.slug);
+    const name = str8(args.name);
+    const description = str8(args.description);
+    const body = str8(args.body);
     if (!slug || !name || !description || !body) {
       return { data: { ok: false, error: "slug, name, description and body are all required" } };
     }
-    const evidence = str7(args.evidence);
+    const evidence = str8(args.evidence);
     const r = await ctx.caps.skillAuthor.propose({
       slug,
       name,
@@ -17248,6 +17275,123 @@ var skillListTool = defineTool({
   }
 });
 var SKILL_TOOLS = [skillProposeTool, skillListTool];
+
+// ../packages/agent-tools/src/delegation-economy.ts
+var COMMAND_HEADS = /* @__PURE__ */ new Set([
+  "pnpm",
+  "npm",
+  "npx",
+  "yarn",
+  "bun",
+  "bunx",
+  "deno",
+  "node",
+  "tsc",
+  "tsgo",
+  "vitest",
+  "jest",
+  "mocha",
+  "playwright",
+  "eslint",
+  "prettier",
+  "biome",
+  "turbo",
+  "nx",
+  "vite",
+  "esbuild",
+  "vsce",
+  "pytest",
+  "python",
+  "python3",
+  "pip",
+  "uv",
+  "ruff",
+  "mypy",
+  "cargo",
+  "rustc",
+  "go",
+  "make",
+  "cmake",
+  "git",
+  "dotnet",
+  "mvn",
+  "gradle",
+  "./gradlew",
+  "bash",
+  "sh",
+  "pwsh",
+  "powershell",
+  "docker",
+  "kubectl",
+  "wrangler",
+  "terraform"
+]);
+var REASONING_VERBS = /\b(?:fix|fixes|fixing|investigat\w*|diagnos\w*|debug\w*|why|implement\w*|refactor\w*|review\w*|analy[sz]\w*|find|trace|design\w*|write|edit|change|update|add|remove|delete|migrat\w*|compare|explain|decide|plan|figure|research|explore|read|search|understand|propose|summari[sz]e|triage|rewrite|port|build\s+(?:a|an|the)\b)/i;
+var NEGATED = /\b(?:do\s+not|don'?t|dont|never|no|without|not)\s+\w+/gi;
+var PROSE_ALLOWANCE = 40;
+var TRIVIAL_MAX_COMMANDS = 3;
+function normalizeCommand(command) {
+  let c = command.replace(/\s+/g, " ").trim();
+  c = c.replace(/^\$\s+/, "");
+  for (; ; ) {
+    const next = c.replace(/^cd\s+(?:"[^"]*"|'[^']*'|\S+)\s*(?:&&|;)\s*/i, "").replace(/\s*\|\s*(?:tail|head|tee|cat|less|more)\b[^|]*$/i, "").replace(/\s*\d?>&\d\s*$/, "").replace(/\s*[;&]\s*$/, "").trim();
+    if (next === c) return c;
+    c = next;
+  }
+}
+function startsWithCommand(text2) {
+  let bare = text2.trim();
+  for (let m = LEADING_CD.exec(bare); m; m = LEADING_CD.exec(bare)) bare = bare.slice(m[0].length);
+  const head = bare.split(/\s+/, 1)[0] ?? "";
+  return COMMAND_HEADS.has(head.toLowerCase());
+}
+function bareLine(line2) {
+  return line2.trim().replace(/^(?:[-*+•]|\d+[.)])\s+/, "").replace(/^\$\s+/, "").replace(/^`([^`]+)`[.,;:]?$/, "$1").trim();
+}
+function scanBrief(brief) {
+  const commands = [];
+  const raw = [];
+  const proseParts = [];
+  const add = (text2) => {
+    const c = normalizeCommand(text2);
+    if (!c) return;
+    raw.push(text2);
+    if (!commands.includes(c)) commands.push(c);
+  };
+  let fenced2 = false;
+  for (const line2 of brief.split(/\r?\n/)) {
+    if (/^\s*```/.test(line2)) {
+      fenced2 = !fenced2;
+      continue;
+    }
+    if (fenced2) {
+      const bare2 = bareLine(line2);
+      if (bare2 && !bare2.startsWith("#")) add(bare2);
+      continue;
+    }
+    const bare = bareLine(line2);
+    if (bare && startsWithCommand(bare)) {
+      add(bare);
+      continue;
+    }
+    proseParts.push(
+      line2.replace(/`([^`]+)`/g, (span, inner) => {
+        if (!startsWithCommand(inner)) return span;
+        add(inner);
+        return " ";
+      })
+    );
+  }
+  return { commands, raw, prose: proseParts.join(" ") };
+}
+var LEADING_CD = /^cd\s+("[^"]*"|'[^']*'|\S+)\s*(?:&&|;)\s*/i;
+function trivialDelegationRefusal(brief) {
+  const { commands, prose } = scanBrief(brief);
+  if (commands.length === 0 || commands.length > TRIVIAL_MAX_COMMANDS) return null;
+  const words3 = prose.replace(NEGATED, " ").split(/\s+/).filter((w) => /\w/.test(w));
+  if (words3.length > PROSE_ALLOWANCE || REASONING_VERBS.test(words3.join(" "))) return null;
+  return `Not delegated: the brief is only ${commands.length} shell command${commands.length === 1 ? "" : "s"} with no reasoning task \u2014 run these yourself with run_command background:true: ${commands.map((c) => `\`${c}\``).join(", ")}`;
+}
 
 // ../packages/agent-tools/src/live-subagent-tools.ts
 var LIVE_DELEGATION_NOTE = "HERE the child runs IN THE BACKGROUND: the call returns its handle at once and you keep working \u2014 plan, code, or start more children \u2014 while it does its slice. Its messages appear in the chat under its own name, and its report reaches you on its own when it finishes (call wait_agents only when you cannot go on without it). Redirect it with message_agent; cancel it with stop_agent. Do not edit the files a child is working on while it runs.";
@@ -17419,17 +17563,17 @@ var spawnAgentTool = withDelegationNote(defineTool({
   },
   requires: ["orchestrate"],
   async execute(args, ctx) {
-    const str7 = (v) => typeof v === "string" ? v.trim() : "";
-    const label = str7(args.label);
-    const task = str7(args.task);
+    const str8 = (v) => typeof v === "string" ? v.trim() : "";
+    const label = str8(args.label);
+    const task = str8(args.task);
     if (!task) return { data: { ok: false, error: "task is required \u2014 the child sees none of your conversation" } };
     const role = requiredDelegationRole(args.role);
     if (!role) return { data: { ok: false, error: MISSING_ROLE_ERROR } };
-    const asAgent = str7(args.as_agent);
+    const asAgent = str8(args.as_agent);
     const r = await ctx.caps.orchestration.spawn({
       label: label || task.slice(0, 60),
       // The cloud surface keeps no owner run record here: the hand-off is the owner's `context`.
-      task: briefWithHandoff(task, ownerHandoffBlock({ context: str7(args.context) })),
+      task: briefWithHandoff(task, ownerHandoffBlock({ context: str8(args.context) })),
       role,
       ...asAgent ? { asAgent } : {}
     });
@@ -17444,23 +17588,23 @@ function parseWorkstreams(raw) {
   if (raw.length > MAX_WORKSTREAMS) {
     return `at most ${MAX_WORKSTREAMS} workstreams per call \u2014 run the rest in a second call once these are back`;
   }
-  const str7 = (v) => typeof v === "string" ? v.trim() : "";
+  const str8 = (v) => typeof v === "string" ? v.trim() : "";
   const out = [];
   for (const [i, item2] of raw.entries()) {
     const w = item2 ?? {};
-    const task = str7(w.task);
+    const task = str8(w.task);
     if (!task) return `workstream ${i + 1} has no task \u2014 each child sees none of your conversation`;
     const role = requiredDelegationRole(w.role);
     if (!role) return `workstream ${i + 1}: ${MISSING_ROLE_ERROR}`;
-    const ticket = str7(w.ticket);
-    const context = str7(w.context);
+    const ticket = str8(w.ticket);
+    const context = str8(w.context);
     out.push({
-      label: str7(w.label) || task.slice(0, 60),
+      label: str8(w.label) || task.slice(0, 60),
       task,
       ...ticket ? { ticket } : {},
       role,
       ...context ? { context } : {},
-      asAgent: str7(w.as_agent)
+      asAgent: str8(w.as_agent)
     });
   }
   return out;
@@ -32930,8 +33074,8 @@ function errorText(data) {
   if (typeof data === "string") return { error: data };
   if (!data || typeof data !== "object") return {};
   const d = data;
-  const str7 = (v) => typeof v === "string" ? v : "";
-  return { stdout: `${str7(d.stdout)} ${str7(d.stderr)}`, error: str7(d.error) };
+  const str8 = (v) => typeof v === "string" ? v : "";
+  return { stdout: `${str8(d.stdout)} ${str8(d.stderr)}`, error: str8(d.error) };
 }
 
 // ../packages/agent-run/src/runState.ts
@@ -41836,6 +41980,11 @@ function requeueRunSteering2(runKey, steers) {
 function drainRunSteering2(runKey) {
   return drainRunSteering(runKey);
 }
+function hasQueuedRunSteering(runKey) {
+  const waiting2 = drainRunSteering(runKey);
+  if (waiting2.length) requeueRunSteering(runKey, waiting2);
+  return waiting2.length > 0;
+}
 function steerModelContent(msg) {
   const imageAtts = (msg.attachments ?? []).filter((a) => a.imageUrl);
   if (imageAtts.length === 0) return msg.text;
@@ -46021,8 +46170,8 @@ function computeBrainDiagnostics(events, requestedModel, messages = [], ctx = {}
 
 // src/brainTriage.ts
 function cap(s, n2 = 2e3) {
-  const str7 = typeof s === "string" ? s : JSON.stringify(s ?? "");
-  return str7.length > n2 ? str7.slice(0, n2) + `\u2026 (+${str7.length - n2} chars)` : str7;
+  const str8 = typeof s === "string" ? s : JSON.stringify(s ?? "");
+  return str8.length > n2 ? str8.slice(0, n2) + `\u2026 (+${str8.length - n2} chars)` : str8;
 }
 var COMMAND_OUTCOME_TEXT = {
   ok: "ok",
@@ -50435,6 +50584,12 @@ function brainCompaction(run) {
       guestTurnInput: run.metadata.guestTurnInput
     }
   }) : req.stream;
+  const bound = req.excludeModelsBinding ? [...req.excludeModels ?? []] : [];
+  const summaryModel = () => {
+    const asked = run.policy.model;
+    return asked && bound.includes(asked) ? void 0 : asked;
+  };
+  const summaryStream = bound.length ? (options) => stream({ ...options, excludeModels: [...bound] }) : stream;
   let saved = 0;
   return {
     savedTokens: () => saved,
@@ -50442,7 +50597,7 @@ function brainCompaction(run) {
       state: c,
       systemPrompt,
       signal: c.abort?.signal,
-      summarize: (messages, signal) => (0, import_working21.summarizeTranscript)(streamSummaryCompletion(stream, run.policy.model, req.onDeviceTasks), messages, signal),
+      summarize: (messages, signal) => (0, import_working21.summarizeTranscript)(streamSummaryCompletion(summaryStream, summaryModel(), req.onDeviceTasks), messages, signal),
       // The state above is Brain-owned. Memory preserves its native rows and creates only plain text summary rows.
       toRunMessage: (row2) => toRunMessage(row2),
       recordFold: (fold) => recordFold(run, fold),
@@ -51549,7 +51704,42 @@ function discardAnswered(run, last, step, model) {
 // src/run/brainModelRules.ts
 function brainModelRules(model, req) {
   const { pickFallbackModel } = req;
-  return pickFallbackModel ? { ...model, pickFallback: (tried) => pickFallbackModel(tried) } : model;
+  const bound = req.excludeModelsBinding ? [...req.excludeModels ?? []] : [];
+  if (!bound.length) return pickFallbackModel ? { ...model, pickFallback: (tried) => pickFallbackModel(tried) } : model;
+  return bindExclusion(model, bound, pickFallbackModel, req.onExcludedModelServed);
+}
+function bindExclusion(model, bound, picker, onServed) {
+  const own2 = model.pickFallback?.bind(model);
+  const pick3 = own2 ? composedPick(own2, bound) : picker ?? ((tried) => nextFallbackModel(model.fallbackSurface?.(), tried));
+  const told = /* @__PURE__ */ new Set();
+  const bind = (call2) => async (request, signal) => {
+    const { model: askedModel, ...unpinned } = request;
+    const asked = askedModel && bound.includes(askedModel) && !request.strict ? unpinned : request;
+    const done = await call2(asked, signal);
+    if (done.model && bound.includes(done.model) && !told.has(done.model)) {
+      told.add(done.model);
+      onServed?.(done.model);
+    }
+    return done;
+  };
+  const summarize = model.summarize?.bind(model);
+  return {
+    ...model,
+    pickFallback: (tried) => pick3([...tried, ...bound]),
+    complete: bind(model.complete.bind(model)),
+    ...summarize ? { summarize: bind(summarize) } : {}
+  };
+}
+function composedPick(own2, bound) {
+  return (tried) => {
+    const asked = [...tried];
+    for (let attempt = 0; attempt <= bound.length; attempt += 1) {
+      const next = own2(asked);
+      if (!next || !bound.includes(next)) return next;
+      asked.push(next);
+    }
+    return void 0;
+  };
 }
 function withoutUncallableTurns(model, req) {
   if (req.runTool) return model;
@@ -54077,6 +54267,296 @@ function pinRoleModel(policy, role, model) {
   return next;
 }
 
+// src/agentFlowRuntime/flowRun.ts
+function onDeviceModelRefs(refs) {
+  return refs.filter((ref2) => runsOnDevice(ref2));
+}
+function createAgentFlowRun(agents, policy, tier2, byoIds, localModels = []) {
+  const plan = planAgentFlow(agents, policy, tier2, byoIds);
+  const isLocal = (id) => id.toLowerCase() !== BUILDERFORCE_FLOW_AGENT_ID;
+  const spawnable = new Set(plan.roster.map((agent) => agent.id.toLowerCase()));
+  for (const role of [plan.executor, plan.reviewer]) if (role && isLocal(role.agent)) spawnable.add(role.agent.toLowerCase());
+  const localIds = new Set(agents.filter((agent) => isLocal(agent.id)).map((agent) => agent.id.toLowerCase()));
+  return { plan, tier: tier2, agents, spawnable, localIds, localModels: onDeviceModelRefs(localModels) };
+}
+function refuseAsAgent(run, asAgent) {
+  const wanted = asAgent.trim().toLowerCase();
+  if (!wanted || wanted === BUILDERFORCE_FLOW_AGENT_ID || !run.localIds.has(wanted) || run.spawnable.has(wanted)) return void 0;
+  const agent = run.agents.find((entry) => entry.id.toLowerCase() === wanted);
+  if (agent && !agent.available) return void 0;
+  const allowed = [...run.spawnable];
+  return `'${asAgent.trim()}' is not on this run's Agent Flow roster (the person turned it off in the Agents tab). ${allowed.length ? `Spawn one of: ${allowed.join(", ")}, or omit as_agent for a BuilderForce clone.` : "Omit as_agent to spawn a BuilderForce clone."}`;
+}
+
+// src/agentFlowRuntime/flowDirective.ts
+function labelOf(run, id) {
+  const label = run.agents.find((agent) => agent.id === id)?.label;
+  return label && label !== id ? `${label} (${id})` : id;
+}
+function roleLine(run, name, spawnRole, role) {
+  const reviewerClone = role === null;
+  if (!reviewerClone && role.agent !== BUILDERFORCE_FLOW_AGENT_ID) {
+    return `- ${name}: ${labelOf(run, role.agent)}. Start it with spawn_agent as_agent="${role.agent}" role="${spawnRole}".`;
+  }
+  const where = reviewerClone ? "an independent BuilderForce clone on a different model" : "BuilderForce";
+  const how = name === "Executor" ? "You make the changes yourself (or delegate slices to clones of yourself)." : `Start it with spawn_agent role="${spawnRole}" and no as_agent; it must not be the model that wrote the change.`;
+  const model = role?.model;
+  const note = model === "none" ? " It cannot run on the BuilderForce pool: the person is signed out and chose no model on this device." : model && typeof model === "object" && model.mode === "model" ? ` It runs on the model the person pinned (${model.model}).` : "";
+  return `- ${name}: ${where}. ${how}${note}`;
+}
+function agentFlowDirective(run, scope, chatMode) {
+  if (scope !== "run" || normalizeChatMode(chatMode ?? "work") !== "work") return "";
+  const { plan } = run;
+  const roster = [.../* @__PURE__ */ new Set([...plan.roster.map((agent) => agent.id), ...[plan.executor, plan.reviewer].flatMap((role) => role && role.agent !== BUILDERFORCE_FLOW_AGENT_ID ? [role.agent] : [])])];
+  return [
+    `Agent Flow (${plan.mode === "manual" ? "Manual: the person chose the roles" : "Auto Flow: roles chosen from the agents that are ready"}). You coordinate; changes are made by one agent and checked by a different one.`,
+    roleLine(run, "Executor", "code", plan.executor),
+    roleLine(run, "Reviewer", "review", plan.reviewer),
+    roster.length ? `- Only these installed agents may be spawned as as_agent: ${roster.map((id) => labelOf(run, id)).join(", ")}. Any other local agent is refused.` : "- No installed agent is on the roster, so spawn only BuilderForce clones (omit as_agent).",
+    "- The reviewer must not be the executor: never ask the agent that made a change to review it."
+  ].join("\n");
+}
+function withAgentFlowDirective(base, run, scope, chatMode, empty) {
+  const text2 = run ? agentFlowDirective(run, scope, chatMode) : "";
+  if (!text2) return base;
+  return { ...empty, ...base, agentFlow: text2 };
+}
+
+// src/agentFlowRuntime/childFlowPlan.ts
+function flowRoleOf(role) {
+  if (role === "code") return "executor";
+  if (role === "review" || role === "verify") return "reviewer";
+  return void 0;
+}
+var SIGN_IN_FIX = "sign in, or choose a model on this device (a local model) for this role in the Agents tab";
+function standIn(run, role) {
+  const other = role === "reviewer" ? run.plan.executor.agent : run.plan.reviewer?.agent;
+  return run.plan.roster.find((agent) => agent.id !== other)?.id;
+}
+function refuseSameAgentBothRoles(run, role, named2, shown) {
+  const other = role === "reviewer" ? run.plan.executor : run.plan.reviewer;
+  if (!other || other.agent.toLowerCase() !== named2) return void 0;
+  const holder = role === "reviewer" ? run.plan.reviewer : run.plan.executor;
+  const mayFill = holder && holder.agent !== BUILDERFORCE_FLOW_AGENT_ID ? labelOf(run, holder.agent) : "BuilderForce itself (omit as_agent)";
+  return role === "reviewer" ? `'${shown}' is the executor in this run's Agent Flow, so it cannot review its own change. The reviewer may be: ${mayFill}.` : `'${shown}' is the reviewer in this run's Agent Flow, so it cannot make the change it reviews. The executor may be: ${mayFill}.`;
+}
+function planNamedAgent(run, flowRole, asAgent) {
+  const refusal2 = refuseSameAgentBothRoles(run, flowRole, asAgent.trim().toLowerCase(), asAgent.trim());
+  return refusal2 ? { ok: false, error: refusal2 } : { ok: true };
+}
+function signedOutLocalModel(run, flowRole, ownerModel) {
+  const ownerLocal = ownerModel && isLocalModelRef(ownerModel) ? ownerModel : void 0;
+  const other = flowRole === "reviewer" ? (run.localModels ?? []).find((ref2) => ref2 !== ownerModel && isLocalModelRef(ref2)) : void 0;
+  const chosen = other ?? ownerLocal;
+  return chosen ? { mode: "model", model: chosen } : void 0;
+}
+function sameModelReviewOf(flow, writerModels) {
+  const selection = flow?.selection;
+  return selection?.mode === "model" && writerModels.includes(selection.model) ? selection.model : void 0;
+}
+function childFlowPlan(run, role, asAgent, ownerModel) {
+  const flowRole = flowRoleOf(role);
+  const named2 = asAgent.trim().toLowerCase();
+  if (flowRole && named2 && run.localIds.has(named2)) return planNamedAgent(run, flowRole, asAgent);
+  if (!flowRole) return { ok: true };
+  const holder = run.plan[flowRole];
+  if (holder && holder.agent !== BUILDERFORCE_FLOW_AGENT_ID) return { ok: true };
+  const planned = holder ? holder.model : run.tier === "signedOut" ? "none" : { mode: "auto" };
+  const model = planned === "none" ? signedOutLocalModel(run, flowRole, ownerModel) ?? planned : planned;
+  if (model === "none") {
+    const agent = standIn(run, flowRole);
+    if (agent) return { ok: true, asAgent: agent };
+    return { ok: false, error: `BuilderForce cannot run the ${flowRole} here: it has no model (signed out, none chosen on this device) and no installed agent is on the roster. Fix: ${SIGN_IN_FIX}.` };
+  }
+  if (model === "agent-own") return { ok: true };
+  const pinned = model.mode === "auto" ? void 0 : model;
+  const exclude = flowRole === "reviewer" && run.plan.reviewDistinctModel && pinned?.mode !== "model";
+  const executorModel = run.plan.executor.model;
+  const excluded = exclude && typeof executorModel === "object" && executorModel.mode === "model" ? [executorModel.model] : [];
+  if (!pinned && !exclude) return { ok: true };
+  const executorPin = typeof executorModel === "object" && executorModel.mode === "model" ? executorModel.model : void 0;
+  const sameModel = flowRole === "reviewer" && pinned?.mode === "model" && (pinned.model === executorPin || pinned.model === ownerModel) ? pinned.model : void 0;
+  return {
+    ok: true,
+    model: {
+      ...pinned ? { selection: pinned } : {},
+      ...sameModel ? { sameModelReview: sameModel } : {},
+      ...excluded.length ? { excludeModels: excluded } : {},
+      ...exclude ? { excludeOwnerModel: true } : {}
+    }
+  };
+}
+function flowPickFields(flow, base, ownerModels) {
+  const owner2 = (typeof ownerModels === "string" ? [ownerModels] : [...ownerModels ?? []]).filter(Boolean);
+  const excluded = [.../* @__PURE__ */ new Set([...flow?.excludeModels ?? [], ...flow?.excludeOwnerModel ? owner2 : []])];
+  const selection = flow?.selection;
+  if (selection?.mode === "model") return { model: selection.model, modelStrict: true, ...excluded.length ? { excludeModels: excluded } : {} };
+  if (selection?.mode === "byo_pool") return { routingMode: "byo_pool", ...excluded.length ? { excludeModels: excluded } : {} };
+  const keep2 = !(base.model && excluded.includes(base.model));
+  return {
+    ...keep2 && base.model ? { model: base.model } : {},
+    ...keep2 && base.modelStrict != null ? { modelStrict: base.modelStrict } : {},
+    ...base.routingMode ? { routingMode: base.routingMode } : {},
+    ...excluded.length ? { excludeModels: excluded } : {}
+  };
+}
+
+// src/agentFlowRuntime/resolveFlowChild.ts
+async function resolveFlowChild(run, role, asAgentName, ownerModel, resolveWho) {
+  const refusal2 = refuseAsAgent(run, asAgentName);
+  if (refusal2) return { ok: false, error: refusal2 };
+  const plan = childFlowPlan(run, role, asAgentName, ownerModel);
+  if (!plan.ok) return { ok: false, error: plan.error };
+  const who = await resolveWho(plan.asAgent ?? asAgentName);
+  if (!who.ok) return who;
+  return plan.model && !who.onOtherAgent ? { ...who, flowModel: plan.model } : who;
+}
+
+// src/agentFlowRuntime/childRoles.ts
+var childRoleMayEdit = (role) => roleMayEdit(role);
+var isWriterChild = (role, runsOnOtherAgent) => !runsOnOtherAgent && childRoleMayEdit(role);
+function actionsForChildRole(role, actions) {
+  return childRoleMayEdit(role) ? [...actions] : actions.filter((action) => action.mutates === false);
+}
+
+// src/agentFlowRuntime/ownerFlowState.ts
+function reviewerExcludedModels(requested, ownerServed, writerServed) {
+  return [...new Set([...requested ? [requested] : [], ...ownerServed, ...writerServed].filter(Boolean))];
+}
+var sleep = (ms, signal) => new Promise((resolve2) => {
+  if (signal?.aborted) return resolve2();
+  const timer = setTimeout(done, ms);
+  function done() {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", done);
+    resolve2();
+  }
+  signal?.addEventListener("abort", done);
+});
+function createOwnerFlowState(ports) {
+  const writers = [];
+  const told = /* @__PURE__ */ new Set();
+  const noteSameModel = (model) => {
+    if (told.has(model)) return;
+    told.add(model);
+    ports.notifySameModel(model);
+  };
+  const waitForWriters = async (signal) => {
+    const startedAt = Date.now();
+    const maxWaitMs = ports.maxWaitMs ?? 12e4;
+    for (; ; ) {
+      const pending = writers.filter((writer) => !writer.settled && ports.servedBy(writer.key).length === 0);
+      if (!pending.length || signal?.aborted) return;
+      if (Date.now() - startedAt >= maxWaitMs) {
+        ports.report("a code child had not served a turn in time; the reviewer routes without its models", new Error(`waited ${maxWaitMs} ms for ${pending.map((writer) => String(writer.key)).join(", ")}`));
+        return;
+      }
+      await sleep(ports.pollMs ?? 150, signal);
+    }
+  };
+  return {
+    beginWriter(key) {
+      const writer = { key, settled: false };
+      writers.push(writer);
+      return { done: () => {
+        writer.settled = true;
+      } };
+    },
+    async pickFor(role, flow, base, signal) {
+      const reviewer = flowRoleOf(role) === "reviewer";
+      if (reviewer) await waitForWriters(signal);
+      const known = reviewer ? reviewerExcludedModels(ports.ownerRequested(), ports.ownerServed(), writers.flatMap((writer) => [...ports.servedBy(writer.key)])) : [];
+      const pick3 = flowPickFields(flow, base, known);
+      const same = reviewer ? flow?.sameModelReview ?? sameModelReviewOf(flow, known) : void 0;
+      if (same) noteSameModel(same);
+      if (!reviewer || !pick3.excludeModels?.length) return pick3;
+      return {
+        ...pick3,
+        excludeModelsBinding: true,
+        onExcludedModelServed: (model) => {
+          ports.report("the reviewer was served by a model that wrote the change", new Error(`${model} served the review although it was excluded`));
+          noteSameModel(model);
+        }
+      };
+    },
+    dispose() {
+      writers.length = 0;
+      told.clear();
+    }
+  };
+}
+
+// src/agentFlowRuntime/viewerTierRead.ts
+function createViewerTierReader(ports) {
+  let known;
+  return async (source) => {
+    const key = await ports.apiKey(source);
+    if (!key) {
+      known = void 0;
+      return "signedOut";
+    }
+    try {
+      const paid = await ports.isPaid(source);
+      known = { key, paid };
+      return viewerTier(true, paid);
+    } catch (error) {
+      if (known && known.key === key) {
+        ports.log(`[agent flow] plan unreadable (${ports.describe(error)}); keeping the last known ${known.paid ? "paid" : "free"} tier.`);
+        return viewerTier(true, known.paid);
+      }
+      ports.log(`[agent flow] plan unreadable (${ports.describe(error)}) and none read yet; treating the account as free.`);
+      return "free";
+    }
+  };
+}
+
+// src/agentFlowRuntime/flowPorts.ts
+async function readAgentFlowRun(ports) {
+  const guarded = async (what, read2, neutral) => {
+    try {
+      return await read2();
+    } catch (error) {
+      ports.report(what, error);
+      return neutral;
+    }
+  };
+  const [agents, tier2, byoIds, localModels] = await Promise.all([
+    guarded("the Agent Flow roster could not be read; the Brain works alone", () => ports.roster.list(), []),
+    guarded("the account tier could not be read; treating the account as free", () => ports.viewerTier.read(), "free"),
+    guarded("the connected-account models could not be read; a pin on one of them runs on auto", () => ports.byoIds.read(), /* @__PURE__ */ new Set()),
+    ports.localModels ? guarded("the on-device models could not be read; a signed-out reviewer runs on the owner's own model", () => ports.localModels.read(), []) : Promise.resolve([])
+  ]);
+  return createAgentFlowRun(agents, ports.flowSettings.read(), tier2, byoIds, localModels);
+}
+
+// src/agentFlowRuntime/spawnAgent.ts
+var SPAWN_AGENT_MUTATES = isMutatingTool("spawn_agent");
+var briefOf = (task, context) => context ? `${context}
+
+${task}` : task;
+function agentRosterNote(agents) {
+  const ready = agents.filter((agent) => agent.available && agent.id.toLowerCase() !== BUILDERFORCE_FLOW_AGENT_ID);
+  if (!ready.length) return "";
+  return `
+
+Installed local agents you may pass as as_agent (the slice then runs on that agent, not a clone): ${ready.map((agent) => `${agent.id} (${agent.label})`).join(", ")}.`;
+}
+var str7 = (value) => typeof value === "string" ? value.trim() : "";
+async function runSpawnAgent(args, ports) {
+  const task = str7(args.task);
+  const label = str7(args.label) || task.slice(0, 60);
+  if (!task) return JSON.stringify({ ok: false, error: "task is required \u2014 the child sees none of your conversation" });
+  const trivial = trivialDelegationRefusal(task);
+  if (trivial) return JSON.stringify({ ok: false, label, error: trivial });
+  const role = requiredDelegationRole(args.role);
+  if (!role) return JSON.stringify({ ok: false, label, error: MISSING_ROLE_ERROR });
+  const who = await ports.resolve(str7(args.as_agent), role);
+  if (!who.ok) return JSON.stringify({ ok: false, label, error: who.error });
+  const context = str7(args.context);
+  const started = await ports.handOff.spawn({ label, task, role, ...context ? { context } : {}, as: who.as });
+  return JSON.stringify({ ...started, ...who.note ? { staffing: who.note } : {} });
+}
+
 // src/modelGroups.ts
 var MODEL_GROUPS = ["builderforce", "device", "logins", "accounts", "workspace"];
 var isLocalRef = (item2) => item2.selection.mode === "model" && item2.selection.model.startsWith("local/");
@@ -54102,6 +54582,9 @@ function byoModelIds(items) {
     if (item2.category === "byo" && item2.selection.mode === "model" && !isLocalRef(item2)) ids2.add(item2.selection.model);
   }
   return ids2;
+}
+function byoIdsOfModelOptions(options, labels = DEFAULT_MODEL_CHOICE_LABELS, identity) {
+  return byoModelIds(buildModelItems(options, labels, identity));
 }
 function tierModelItems(items, tier2) {
   if (tier2 === "paid") return [...items];
@@ -55412,6 +55895,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   SERVER_TICKET_TOOLS,
   SHELL_USE_DIRECTIVE,
   SHIP_CLEANUP_DIRECTIVE,
+  SPAWN_AGENT_MUTATES,
   STEP_MESSAGE_ROLE,
   STOPPED_TURN_META_KEY,
   STOPPED_TURN_STEP,
@@ -55437,6 +55921,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   XmlToolCallFilter,
   accountUsedInTrace,
   actionExecutor,
+  actionsForChildRole,
   activeHashtagToken,
   activeMentionToken,
   activeModelKey,
@@ -55446,8 +55931,10 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   activityMessageCount,
   activityTarget,
   activityTone,
+  agentFlowDirective,
   agentPersonaChoice,
   agentPersonaPrompt,
+  agentRosterNote,
   allowanceState,
   announcesUntakenAction,
   answeredInProseInTrace,
@@ -55466,11 +55953,13 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   brainPersonaAgents,
   brainRequestError,
   brainUploadUrl,
+  briefOf,
   buildBrainTriageReport,
   buildChatDiagnosticsReport,
   buildComposerDirectives,
   buildModelItems,
   builtInModelIdentity,
+  byoIdsOfModelOptions,
   byoModelIds,
   byoReasonHint,
   byoUnresolvedInTrace,
@@ -55495,6 +55984,8 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   chatRosterFromParticipants,
   chatWorkDirective,
   chatWorkLinkingDirective,
+  childFlowPlan,
+  childRoleMayEdit,
   childTaskBrief,
   chunkedSummary,
   claimsMissingToolData,
@@ -55525,6 +56016,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   contextWindowOf,
   countReconciledMemories,
   createAdaptiveController,
+  createAgentFlowRun,
   createBfiWorkerEngine,
   createBrainRestPersistence,
   createBrowserEngineProber,
@@ -55546,10 +56038,12 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   createLocalStream,
   createLocalSuccessFederation,
   createModelFallbackChannel,
+  createOwnerFlowState,
   createPageEngineClient,
   createPageEngineSet,
   createPayloadBudget,
   createRunUsageLedger,
+  createViewerTierReader,
   cutMiddleToFit,
   declinesReview,
   declinesShipping,
@@ -55590,6 +56084,8 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   filterTicketCandidates,
   findTools,
   fingerprintWorkload,
+  flowPickFields,
+  flowRoleOf,
   foldUsageBefore,
   forgetResolvedModels,
   formatAssistantTranscriptHeading,
@@ -55624,6 +56120,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   handleRouterCall,
   hasEditIntent,
   hasPromptApi,
+  hasQueuedRunSteering,
   ideSystemPromptBase,
   inferenceModeForModelPick,
   injectedTurnIdsOf,
@@ -55676,6 +56173,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   isUserConfiguredModelRef,
   isWasmTrap,
   isWorkspaceParkedRun,
+  isWriterChild,
   joinRestorableTurns,
   jsonClientResult,
   judgeClientFirstFor,
@@ -55726,6 +56224,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   onBaseBranch,
   onDeviceJudgement,
   onDeviceMemoryHooks,
+  onDeviceModelRefs,
   onDeviceTranscriptSummary,
   packForModel,
   pageClientFirst,
@@ -55793,6 +56292,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   queueRunSteering,
   ratedTurnContext,
   ratedTurnTool,
+  readAgentFlowRun,
   readChatRunHistory,
   readChatTicketLinks,
   readStoredExecutionSteps,
@@ -55800,6 +56300,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   reasoningForRun,
   recordPublishRefusal,
   recordSilentFailover,
+  refuseAsAgent,
   repeatedFailureAdvisory,
   replyFromContent,
   replyRowOf,
@@ -55812,6 +56313,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   resolveBrainStream,
   resolveContextWindow,
   resolveFailoverPolicy,
+  resolveFlowChild,
   resolveRecipient,
   resolveRunConfirm,
   resolveShowExecutionSteps,
@@ -55819,6 +56321,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   resumeStateOf,
   retryOnConnectFailure,
   revealsModelId,
+  reviewerExcludedModels,
   revisitAdvisory,
   routeRunRecords,
   routerToolSpecs,
@@ -55829,6 +56332,8 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   runCommandLine,
   runOutcomesSince,
   runProgressVerdict,
+  runSpawnAgent,
+  sameModelReviewOf,
   savePendingPrompt,
   savedChatOf,
   scopeToConsolidation,
@@ -55936,6 +56441,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   watchRunStop,
   webStorageLocalSuccessStore,
   withAdvisory,
+  withAgentFlowDirective,
   withClientResult,
   withDirectedMetadata,
   withInjectedMeta,

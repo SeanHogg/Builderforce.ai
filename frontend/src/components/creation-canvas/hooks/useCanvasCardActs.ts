@@ -1,5 +1,5 @@
 /** Acting on a card — release gates, card acts and polls. */
-import { type Dispatch, type RefObject, type SetStateAction, useCallback, useMemo } from 'react';
+import { type RefObject, useCallback, useMemo } from 'react';
 import { releaseGateEvidence } from '../canvasReleaseEvidence';
 import { normalizeExitCriteria, planGateVerdict } from '@/lib/canvasQa';
 import { type CardActBoardBinding, useCardActRunnerFor } from '../cardActRunner';
@@ -9,30 +9,26 @@ import { pollJoinUrl, pollPublishBody } from '@/lib/pollObject';
 import type { CreationNodeData } from '../types';
 import { faultText } from '@/lib/apiClient';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import type { Edge } from '@xyflow/react';
+import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import type { useTranslations } from 'next-intl';
 import type { CanvasTextTranslator } from '@/domains/canvas/domain/canvasText';
 import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
 import { recordCanvasActOutcomes } from '@/lib/recordCanvasActOutcome';
 
+/** The board and the session are read from context; what varies per call is the copy, the surface door and the writer. */
 export interface UseCanvasCardActsDeps {
   canvasText: CanvasTextTranslator;
-  edges: Edge[];
-  nodes: CanvasObject[];
   nodesRef: RefObject<CanvasObject[]>;
-  persistence: 'local' | 'server';
-  requireAccount: (action: string, title: string, description: string) => void;
-  setEdges: Dispatch<SetStateAction<Edge[]>>;
-  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
-  setNotice: (text: string) => void;
   setSurface: (next: CanvasSurfaceId, targetId?: string | null, origin?: CanvasSurfaceId | null) => void;
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
   tPoll: ReturnType<typeof useTranslations<'poll'>>;
   updateNodeData: (nodeId: string, patch: Partial<CreationNodeData>) => void;
-  sessionId?: string | null;
 }
 
-export function useCanvasCardActs({ canvasText, edges, nodes, nodesRef, persistence, requireAccount, setEdges, setNodes, setNotice, setSurface, t, tPoll, updateNodeData, sessionId }: UseCanvasCardActsDeps) {
+export function useCanvasCardActs({ canvasText, nodesRef, setSurface, t, tPoll, updateNodeData }: UseCanvasCardActsDeps) {
+  const { nodes, edges, setNodes, setEdges, setNotice } = useCanvasBoard();
+  const { sessionId, persistence, requireAccount } = useCanvasSessionFacts();
   /**
    * Evaluate a test plan's exit criteria against the evidence ON THE BOARD.
    *

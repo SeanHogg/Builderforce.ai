@@ -3,6 +3,7 @@
  * tools enforce and which names are local agents. The directive (`flowDirective.ts`) and the per-child model plan
  * (`childFlowPlan.ts`) read this run. Pure: a host reads its roster, policy and tier through the ports (`flowPorts.ts`).
  */
+import { runsOnDevice } from '@seanhogg/builderforce-local-inference';
 import { planAgentFlow, BUILDERFORCE_FLOW_AGENT_ID, type AgentFlowPlan, type AgentFlowPolicy } from '../agentFlow';
 import type { LocalAgentOption } from '../localAgents';
 import type { ViewerTier } from '../modelIdentity';
@@ -17,16 +18,27 @@ export interface AgentFlowRun {
   spawnable: ReadonlySet<string>;
   /** Lower-cased ids of every local agent the roster knows, ready or not. */
   localIds: ReadonlySet<string>;
+  /** The refs of the models this device runs (`local/<runtime>/<model>`); empty when the host cannot say. A signed-out reviewer prefers one other than the owner's. */
+  localModels?: readonly string[];
 }
 
-export function createAgentFlowRun(agents: readonly LocalAgentOption[], policy: AgentFlowPolicy, tier: ViewerTier, byoIds?: ReadonlySet<string>): AgentFlowRun {
+/**
+ * The refs that name a model this DEVICE runs. A hosted login runtime (Kimi Code) is `local/...` in grammar (`isLocalModelRef`) but
+ * its inference leaves the device, so it never counts as an on-device model: the registry's `onDevice` decides (`runsOnDevice`),
+ * the same read the transports use. Every host binds its local-models port through this.
+ */
+export function onDeviceModelRefs(refs: readonly string[]): string[] {
+  return refs.filter((ref) => runsOnDevice(ref));
+}
+
+export function createAgentFlowRun(agents: readonly LocalAgentOption[], policy: AgentFlowPolicy, tier: ViewerTier, byoIds?: ReadonlySet<string>, localModels: readonly string[] = []): AgentFlowRun {
   const plan = planAgentFlow(agents, policy, tier, byoIds);
   const isLocal = (id: string): boolean => id.toLowerCase() !== BUILDERFORCE_FLOW_AGENT_ID;
   const spawnable = new Set(plan.roster.map((agent) => agent.id.toLowerCase()));
   // A pinned role holder was proven ready by the planner; the person chose it, so it may be spawned even if Auto Flow had it off.
   for (const role of [plan.executor, plan.reviewer]) if (role && isLocal(role.agent)) spawnable.add(role.agent.toLowerCase());
   const localIds = new Set(agents.filter((agent) => isLocal(agent.id)).map((agent) => agent.id.toLowerCase()));
-  return { plan, tier, agents, spawnable, localIds };
+  return { plan, tier, agents, spawnable, localIds, localModels: onDeviceModelRefs(localModels) };
 }
 
 /** The refusal for an `as_agent` naming a READY local agent that is not on this run's roster; undefined when the name may go on. */

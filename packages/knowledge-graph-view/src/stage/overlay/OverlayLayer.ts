@@ -16,7 +16,7 @@ import { CALL_LINK_STYLE } from '../../compute/tasks/placement/associations';
 import { polylineBatch, roundedPoints, type WorldPath } from '../../compute/tasks/placement/links';
 import { HallLayer, type HallUniforms } from '../links/HallLayer';
 import { LinkLayer } from '../links/LinkLayer';
-import { slotHalfPx } from '../markSize';
+import { slotHalfPx } from '@builderforce/stage3d/kit';
 import type { LinkUniforms } from '../links/shader';
 import type { StageStats } from '../stats';
 import { toneIndex } from '../tones';

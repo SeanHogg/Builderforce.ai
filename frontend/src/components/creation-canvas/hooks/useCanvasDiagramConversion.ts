@@ -1,26 +1,22 @@
 /** Converting a board object into a diagram in a chosen notation. */
-import { type Dispatch, type SetStateAction, useCallback } from 'react';
+import { useCallback } from 'react';
 import { convertGraphSource, diagramConvertSource, diagramConvertTargets } from '@/lib/canvasDiagramConvert';
 import { canvasDiagram } from '@/lib/canvasDocuments';
 import { appendImageToDrawioCanvas, createDrawioImageCanvas } from '@/lib/drawioImageCanvas';
 import { newNode } from '../canvasNodeHelpers';
 import { safeDownloadName } from '../canvasArtifactExport';
 import type { useTranslations } from 'next-intl';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import type { Edge } from '@xyflow/react';
+import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
+/** Reads the board and the session itself; only the translator varies per call. */
 export interface UseCanvasDiagramConversionDeps {
-  canEdit: boolean;
-  nodes: CanvasObject[];
-  setEdges: Dispatch<SetStateAction<Edge[]>>;
-  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
-  setNotice: (text: string) => void;
-  setSelectedId: Dispatch<SetStateAction<string | null>>;
-  setSelectedIds: Dispatch<SetStateAction<string[]>>;
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
 }
 
-export function useCanvasDiagramConversion({ canEdit, nodes, setEdges, setNodes, setNotice, setSelectedId, setSelectedIds, t }: UseCanvasDiagramConversionDeps) {
+export function useCanvasDiagramConversion({ t }: UseCanvasDiagramConversionDeps) {
+  const { nodes, setNodes, setEdges, setSelectedId, setSelectedIds, setNotice } = useCanvasBoard();
+  const { canEdit } = useCanvasSessionFacts();
   /**
    * Convert an object into a diagram, in any notation that can be written.
    *

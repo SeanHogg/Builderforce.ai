@@ -16,31 +16,27 @@ import type { Edge, ReactFlowInstance } from '@xyflow/react';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import type { CanvasTextTranslator } from '@/domains/canvas/domain/canvasText';
 import type { CreationFlowNode } from '../CreationNode';
-import type { CanvasJournal } from '@/lib/canvasActionJournal';
+import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasActionHistory } from '../canvasHistoryContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
 export interface UseCanvasFileIntakeDeps {
   addAtCenter: (kind: CreationObjectKind, data?: Partial<CreationNodeData>, size?: { width: number; height: number; }) => void;
   attachmentBytesStrategy: AttachmentBytesStrategy;
-  canEdit: boolean;
-  flowRef: RefObject<ReactFlowInstance<CanvasObject, Edge> | null>;
   importLabel: CanvasTextTranslator;
-  journalRef: RefObject<CanvasJournal>;
   /** Where dropped and pasted bytes go (`boardMediaSink`): this device's blob store, never the board as a data URL. */
   mediaSink: CanvasMediaSink;
   openBrainDock: () => void;
-  placeAppendedRef: RefObject<(current: readonly CreationFlowNode[], additions: readonly CreationFlowNode[]) => CreationFlowNode[]>;
   seatTeammate: (teammate: TeammatePayload, point?: { x: number; y: number; }) => void;
-  sessionId: string;
-  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
-  setNotice: (text: string) => void;
   setPrompt: Dispatch<SetStateAction<string>>;
-  setSelectedId: Dispatch<SetStateAction<string | null>>;
-  setSelectedIds: Dispatch<SetStateAction<string[]>>;
   stageActive: boolean;
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
 }
 
-export function useCanvasFileIntake({ addAtCenter, attachmentBytesStrategy, canEdit, flowRef, importLabel, journalRef, mediaSink, openBrainDock, placeAppendedRef, seatTeammate, sessionId, setNodes, setNotice, setPrompt, setSelectedId, setSelectedIds, stageActive, t }: UseCanvasFileIntakeDeps) {
+export function useCanvasFileIntake({ addAtCenter, attachmentBytesStrategy, importLabel, mediaSink, openBrainDock, seatTeammate, setPrompt, stageActive, t }: UseCanvasFileIntakeDeps) {
+  const { setNodes, setSelectedId, setSelectedIds, setNotice, flowRef, placeAppendedRef } = useCanvasBoard();
+  const { journalRef } = useCanvasActionHistory();
+  const { sessionId, canEdit } = useCanvasSessionFacts();
   // The "Translate to <locale>" offer for each imported document (PRD 42 · E2).
   const mediaT = useIntl('studio.media');
   const importTranslation = useCanvasImportTranslation(setNodes, placeAppendedRef);

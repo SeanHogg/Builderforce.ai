@@ -7,7 +7,7 @@ import { PRESETS } from '../surface/overlays';
 import { surfaceFixture } from '../testing';
 import { withSymbols } from '../surface/transit/testFixtures';
 import { createWebGLStage } from './renderer';
-import { spanOf } from './tween';
+import { spanOf } from '@builderforce/stage3d/kit';
 import type { Placement } from './types';
 
 const graph = withSymbols(surfaceFixture());

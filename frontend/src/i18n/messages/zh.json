@@ -415,7 +415,8 @@
     "agentsRolesManual": "角色",
     "agentsExecutes": "执行",
     "agentsReviews": "审查",
-    "agentsReviewClone": "BuilderForce 独立审查",    "agentsRolesChatNote": "聊天只负责回答，因此无人执行或审查。在此选择已安装的代理会把聊天交给该代理。",
+    "agentsReviewClone": "BuilderForce 独立审查",
+    "agentsRolesChatNote": "聊天只负责回答，因此无人执行或审查。在此选择已安装的代理会把聊天交给该代理。",
     "agentsOwnSubscription": "其自有订阅",
     "agentsNoModel": "无模型",
     "agentsExecutesChanges": "执行更改",
@@ -21019,10 +21020,11 @@
   },
   "codeEditor": {
     "loading": "正在加载编辑器…",
-    "selectFile": "选择一个文件开始编辑"
+    "selectFile": "选择一个文件开始编辑",
+    "loadFailed": "无法加载编辑器",
+    "retry": "重试"
   },
   "fileChangeViewer": {
-    "loadingEditor": "正在加载编辑器…",
     "loadFailed": "加载文件失败",
     "loadingFile": "正在加载 {path}…",
     "noContent": "无内容。",
@@ -23804,6 +23806,19 @@
     "provenanceOn": "审阅于 {date}"
   },
   "creationCanvas": {
+    "objectPanel": {
+      "controlsLabel": "站点控制",
+      "openInNewTab": "在新标签页中打开",
+      "openInNewTabUnavailable": "尚未运行任何内容，因此没有可打开的实时地址。请先启动网站。",
+      "fullScreen": "全屏",
+      "exitFullScreen": "退出全屏",
+      "play": "运行",
+      "stop": "停止",
+      "starting": "正在启动…",
+      "publish": "发布",
+      "publishTitle": "发布此站点",
+      "running": "运行中"
+    },
     "brainHistory": "会话历史",
     "promptPlacement": {
       "label": "提示框位置",
@@ -29646,9 +29661,6 @@
         "enter": "运行此画布所构建的内容",
         "active": "你正在应用中",
         "regionLabel": "此画布，作为一个应用运行",
-        "run": "运行",
-        "restart": "重新启动",
-        "starting": "正在启动…",
         "phase": {
           "idle": "未运行",
           "starting": "正在启动…",
@@ -31506,9 +31518,7 @@
       "topBar": {
         "label": "画布操作",
         "share": "分享",
-        "shareTitle": "邀请他人加入此画布",
-        "publish": "发布",
-        "publishTitle": "发布此画布"
+        "shareTitle": "邀请他人加入此画布"
       }
     },
     "nextSteps": {
@@ -40642,7 +40652,6 @@
       "typeUnit": "可部署单元",
 
       "typeInterface": "接口或 Trait",
-      "keyButton": "图例：形状、线条和颜色的含义",
       "onScreen": "当前可见",
       "typeClassMeaning": "代码中声明的类、接口或类型。",
       "typeFunctionMeaning": "函数或方法：比所属类更小的成员。",

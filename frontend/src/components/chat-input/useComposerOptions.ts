@@ -31,7 +31,8 @@ export function useComposerOptions(p: ComposerOptionProps): ComposerOptions {
     modelSelection, modelOptions, onModelSelectionChange, effectiveModel, modelIdentity, composerId, failover,
     chatMode, onChatModeChange, memoryEnabled, onMemoryChange, memoryUnavailableReason,
     canConsolidate = false, consolidating = false, forking = false, onConsolidate, onFork,
-    autoMode, onAutoModeChange, commands, signedIn = true,
+    // A surface that omits `signedIn` is signed out: the Agents tab never offers it the pool.
+    autoMode, onAutoModeChange, commands, signedIn = false,
   } = p;
   // Where models run (Hybrid · Local only · Specific) rides the Model tab, so it is offered
   // wherever a model is: the surfaces that run Brain turns. Signed in and never asked,

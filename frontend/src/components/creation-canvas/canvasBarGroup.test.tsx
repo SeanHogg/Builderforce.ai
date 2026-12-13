@@ -133,7 +133,8 @@ describe('the captioned groups on the bar', () => {
     expect(within(header).getByLabelText('Active collaborators')).toBeInTheDocument();
     expect(within(header).getByRole('button', { name: 'Share' })).toBeInTheDocument();
     expect(within(header).queryByRole('button', { name: 'Make it real' })).toBeNull();
-    expect(within(header).getByRole('button', { name: 'Publish' })).toBeInTheDocument();
+    // regression: Publish moved into the object panel's header; the global header carries none.
+    expect(within(header).queryByRole('button', { name: 'Publish' })).toBeNull();
   });
 
   /**

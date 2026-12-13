@@ -22,12 +22,18 @@ export function brainCompaction(run: BrainRunContext): { options: CompactionHook
       guestTurnInput: run.metadata.guestTurnInput,
     },
   }) : req.stream;
+  // A run whose exclusion is binding (a reviewer) summarizes its history on no excluded model either: the asked model is dropped and
+  // the gateway is told to route around them, like every turn (`brainModelRules.ts`).
+  const bound = req.excludeModelsBinding ? [...(req.excludeModels ?? [])] : [];
+  // Read at SUMMARY time: `run.policy` is only readable once the agent has opened the run, and this runs while the run is being built.
+  const summaryModel = (): string | undefined => { const asked = run.policy.model; return asked && bound.includes(asked) ? undefined : asked; };
+  const summaryStream: typeof stream = bound.length ? (options) => stream({ ...options, excludeModels: [...bound] }) : stream;
   let saved = 0;
   return {
     savedTokens: () => saved,
     options: { history: {
       state: c, systemPrompt, signal: c.abort?.signal,
-      summarize: (messages, signal) => summarizeTranscript(streamSummaryCompletion(stream, run.policy.model, req.onDeviceTasks), messages, signal),
+      summarize: (messages, signal) => summarizeTranscript(streamSummaryCompletion(summaryStream, summaryModel(), req.onDeviceTasks), messages, signal),
       // The state above is Brain-owned. Memory preserves its native rows and creates only plain text summary rows.
       toRunMessage: (row) => toRunMessage(row as ChatCompletionMessage),
       recordFold: (fold) => recordFold(run, fold),

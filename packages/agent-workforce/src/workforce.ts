@@ -20,7 +20,8 @@ import { canonicalJson, createAuditTrail, type AuditRecord } from "./actions.js"
 import { autonomyGates } from "./autonomy.js";
 import { createDispatch } from "./dispatch.js";
 import type { AgentConversationPort } from "./conversation.js";
-import { clip, createEventLog, type WorkforceEvent, type WorkforceEventScope } from "./events.js";
+import { clipText } from "@builderforce/spend-contract";
+import { createEventLog, type WorkforceEvent, type WorkforceEventScope } from "./events.js";
 import { BUILTIN_CONNECTORS, createSourceRegistry, type ConnectorContext, type SourceConnector, type SourceItem } from "./intel.js";
 import { createConnectedAgentMemory, type AgentMemoryClient } from "./connectedMemory.js";
 import { createHostAgentMemory, createKnowledgeStore, type AgentMemoryPort, type KnowledgeKind, type KnowledgeRecord } from "./knowledge.js";
@@ -123,7 +124,7 @@ export function createWorkforce(deps: WorkforceDeps) {
   const agents = new Map(org.agents.map((agent) => [agent.id, agent]));
   const hostMemory = createHostAgentMemory(knowledge, (agentId) => agents.get(agentId)?.memory);
   const reportMemory = (error: unknown, detail: { operation: string; agentId: string }) =>
-    log.emit({ type: "runtime.error", where: "memory", agentId: detail.agentId, reason: clip(`${detail.operation}: ${error instanceof Error ? error.message : String(error)}`) });
+    log.emit({ type: "runtime.error", where: "memory", agentId: detail.agentId, reason: clipText(`${detail.operation}: ${error instanceof Error ? error.message : String(error)}`) });
   const connectedMemory = deps.memoryClient
     ? createConnectedAgentMemory({ client: deps.memoryClient, scope: deps.memoryScope ?? deps.workforceId ?? org.name, fallback: hostMemory, report: reportMemory })
     : undefined;
@@ -162,7 +163,7 @@ export function createWorkforce(deps: WorkforceDeps) {
       const taken = snapshot();
       return () => store.save(taken);
     },
-    report: (error) => log.emit({ type: "runtime.error", where: "ledger", reason: clip(error instanceof Error ? error.message : String(error)) }),
+    report: (error) => log.emit({ type: "runtime.error", where: "ledger", reason: clipText(error instanceof Error ? error.message : String(error)) }),
   });
 
   // ── Spend: one ledger and the runs' meters (`spend.ts`); a cap reached (the day's or the month's) stops new work: the queue is cancelled and a running run stops at its next turn ──
@@ -202,7 +203,7 @@ export function createWorkforce(deps: WorkforceDeps) {
             settle({ kind: "answered", answer: "", approved: false, refusal: "timed_out" });
           }, limits.approvalTimeoutMs);
           approvals.set(id, { id, agentId: agent.id, runId, tool, reason: gate.reason ?? "", args: { ...(call?.args ?? {}) }, settle, timer });
-          log.emit({ type: "approval.requested", approvalId: id, agentId: agent.id, runId, tool, summary: clip(`${tool} ${canonicalJson(call?.args ?? {})}`) });
+          log.emit({ type: "approval.requested", approvalId: id, agentId: agent.id, runId, tool, summary: clipText(`${tool} ${canonicalJson(call?.args ?? {})}`) });
         }),
     };
   }
@@ -229,7 +230,7 @@ export function createWorkforce(deps: WorkforceDeps) {
         focus: [],
         facts: org.objectives.map((objective) => ({ key: `objective:${objective.id}`, content: objective.description })),
         recall: [
-          ...knowledge.search({ text: task.prompt, limit: 5 }).map((record) => `[${record.id}] ${record.kind}: ${record.title} — ${clip(record.body, 400)}${record.fixture ? " (fixture data)" : ""}`),
+          ...knowledge.search({ text: task.prompt, limit: 5 }).map((record) => `[${record.id}] ${record.kind}: ${record.title} — ${clipText(record.body, 400)}${record.fixture ? " (fixture data)" : ""}`),
           ...(await ownMemory(task.agentName, task.prompt)),
         ],
       }),
@@ -248,9 +249,9 @@ export function createWorkforce(deps: WorkforceDeps) {
     if (!agentId || !agents.has(agentId)) return [];
     try {
       const entries = await memory.recall(agentId, query, 5);
-      return entries.map((entry) => `[memory ${entry.id}] ${entry.title} — ${clip(entry.body, 400)}${entry.fixture ? " (fixture data)" : ""}`);
+      return entries.map((entry) => `[memory ${entry.id}] ${entry.title} — ${clipText(entry.body, 400)}${entry.fixture ? " (fixture data)" : ""}`);
     } catch (error) {
-      log.emit({ type: "runtime.error", where: "memory", agentId, reason: clip(error instanceof Error ? error.message : String(error)) });
+      log.emit({ type: "runtime.error", where: "memory", agentId, reason: clipText(error instanceof Error ? error.message : String(error)) });
       return [];
     }
   }
@@ -290,7 +291,7 @@ export function createWorkforce(deps: WorkforceDeps) {
       ...("tool" in event ? { tool: event.tool } : {}),
       ...("ok" in event ? { ok: event.ok } : {}),
       ...("gateId" in event ? { gateId: event.gateId } : {}),
-      ...("reason" in event && typeof event.reason === "string" ? { reason: clip(event.reason) } : {}),
+      ...("reason" in event && typeof event.reason === "string" ? { reason: clipText(event.reason) } : {}),
       ...(event.kind === "run.finished" ? { outcome: event.outcome } : {}),
       ...("model" in event && typeof event.model === "string" ? { model: event.model } : {}),
       ...(usage ? { tokens: (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0) } : {}),
@@ -312,7 +313,7 @@ export function createWorkforce(deps: WorkforceDeps) {
     published.add(key);
     const eventId = nextId("event");
     const woke = subscribersOf(org, event).filter((agent) => agent.id !== from).map((agent) => agent.id);
-    log.emit({ type: "message.sent", from, to: woke, event, eventId, summary: clip(summary) });
+    log.emit({ type: "message.sent", from, to: woke, event, eventId, summary: clipText(summary) });
     const refs = (payload as { refs?: string[] } | undefined)?.refs ?? [];
     for (const agentId of woke) assign(agentId, `${event}: ${summary}${refs.length > 0 ? `\nReferences: ${refs.join(", ")}` : ""}`, from, { eventId, depth });
     return { ok: true, eventId, woke };

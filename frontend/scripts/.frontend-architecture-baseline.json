@@ -15,7 +15,6 @@
     "components/ProviderKeysSettings.tsx": 1328,
     "components/TaskMgmtContent.tsx": 2657,
     "components/agent/AgentExecutionPanel.tsx": 948,
-    "components/creation-canvas/CreationCanvas.tsx": 849,
     "components/manager/ManagerContent.tsx": 976,
     "components/reliability/MonitoringSections.tsx": 953,
     "components/workforce/WorkforceAgents.tsx": 803,

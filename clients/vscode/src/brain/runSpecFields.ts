@@ -19,5 +19,7 @@ export function specRequestFields(p: RunSpec) {
     ...(p.child ? { lineage: p.child.lineage } : {}),
     ...(p.childWorkRefs?.length ? { childWorkRefs: p.childWorkRefs } : {}),
     ...(p.excludeModels?.length ? { excludeModels: p.excludeModels } : {}),
+    ...(p.excludeModelsBinding ? { excludeModelsBinding: true } : {}),
+    ...(p.onExcludedModelServed ? { onExcludedModelServed: p.onExcludedModelServed } : {}),
   };
 }

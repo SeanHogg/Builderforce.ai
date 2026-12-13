@@ -1,12 +1,10 @@
-import type { Dispatch, ReactNode, SetStateAction } from 'react';
-import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
-import { CanvasSurfaceRouter, type CanvasSurfaceNodes } from '../CanvasSurfaceRouter';
-import { CanvasChatSurface, type CanvasChatSurfaceMember } from '../CanvasChatSurface';
-import { CanvasAppSurface } from '../CanvasAppSurface';
+import { CanvasSurfaceRouter } from '../CanvasSurfaceRouter';
+import { CanvasChatSurface } from '../CanvasChatSurface';
 import { CanvasInsightsSurface } from '../CanvasInsightsSurface';
 import { CanvasVisitorsSurface } from '../CanvasVisitorsSurface';
 import { CanvasOperateSurface } from '../CanvasOperateSurface';
 import { CanvasLaunchSurface, type CanvasPlaceDoors } from '../CanvasLaunchSurface';
+import { CanvasRoomRegion } from '../regions/CanvasRoomRegion';
 import { CanvasIdeasSurface } from '../CanvasIdeasSurface';
 import { CanvasPageSurface } from '../CanvasPageSurface';
 import { CanvasPlaySurface } from '../CanvasPlaySurface';
@@ -15,75 +13,58 @@ import { CanvasFacilitateSurface } from '../CanvasFacilitateSurface';
 import { CanvasFormSurface } from '../CanvasFormSurface';
 import { CanvasCalendarSurface } from '../CanvasCalendarSurface';
 import { CanvasKnowledgeSurface, CanvasModel3dSurface, CanvasSceneGeneratorPanel, CanvasTimelineSurface, CanvasWorldView } from '../canvasLazyPanels';
-import type { CreationFlowNode } from '../CreationNode';
-import type { CreationNodeData, CreationObjectKind } from '../types';
-import type { useCanvasResumeShares } from '../hooks/useCanvasResumeShares';
-import type { CanvasSessionAppActions } from '../hooks/useCanvasSessionApp';
-import { canvasLensDefinition, canvasLensExit } from '@/lib/canvasLens';
-import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
-import type { CanvasConversationProps } from './useCanvasConversationProps';
+import type { CreationNodeData } from '../types';
 import type { SceneMovieDraft } from '@/hooks/useCloudScene';
-
-export interface CanvasSurfaceStageProps {
-  surface: CanvasSurfaceId;
-  hostSurfaces?: CanvasSurfaceNodes;
-  /** The object the active surface is about, or null. */
-  surfaceNode: CreationFlowNode | null;
-  exitSurface: () => void;
-  setSurface: (surface: CanvasSurfaceId, targetId?: string, origin?: CanvasSurfaceId) => void;
-  /** The SITE the reader arrived by opening, so the App modality shows that object. */
-  sessionApp: CanvasSessionAppActions;
-  sessionTitle: string;
-  /** The lens is creating the board's app (`useCanvasEntryApp`) — the App surface says so instead of offering a choice. */
-  entryAppPending: boolean;
-  nodes: CreationFlowNode[];
-  /** Direct edits made on a surface can land — role and lock both allow it. */
-  editable: boolean;
-  updateNodeData: (nodeId: string, patch: Partial<CreationNodeData>) => void;
-  appendAtCenter: (kind: CreationObjectKind, data?: Partial<CreationNodeData>) => CreationFlowNode;
-  revealObject: (nodeId: string) => void;
-  conversation: CanvasConversationProps;
-  /** THE ONE composer while it is docked into the Chat lens (Brain IS the surface); null
-   *  otherwise, when it floats over the board or sits in the edge dock. */
-  chatComposer: ReactNode;
-  roster: readonly CanvasChatSurfaceMember[];
-  /** The room surface, built by the host — it carries the 3D projection with it. */
-  room: ReactNode;
-  resume: Pick<ReturnType<typeof useCanvasResumeShares>, 'tailorResumeFromNode' | 'detachResumeFromNode' | 'createResumeShare' | 'listResumeShares' | 'revokeResumeShare'>;
-  openGamePanel: (gameId: string) => void;
-  setShareOpen: Dispatch<SetStateAction<boolean>>;
-  /** The doors Operate and Launch open — panels and rows the canvas already has. */
-  doors: CanvasPlaceDoors;
-  /** Put a draft in THE ONE composer (and show it) — Measure ▸ Visitors' "Apply in composer". */
-  composeDraft?: (text: string) => void;
-  /** The project this board belongs to (the knowledge surface stores per project), or null. */
-  projectId: number | null;
-}
+import { useCanvasBoard, useCanvasBoardState } from '../canvasBoardContext';
+import { useCanvasHost } from '../canvasHostContext';
+import { useCanvasRuntime } from '../canvasRuntimeContext';
+import { useCanvasActions } from '../canvasActionsContext';
+import { useCanvasChat } from '../canvasChatContext';
+import { useCanvasSites } from '../canvasSites';
+import { useCanvasSessionControls, useCanvasSessionState } from '../chrome/canvasSessionContext';
+import { useExitToBoard } from '../regions/useExitToBoard';
 
 /**
- * The runtime that takes the centre. The board itself is not in the map — it is
- * the React Flow tree above, rendered unconditionally so the viewport, the
- * selection and every node's state survive a trip through another surface and
- * back. Adding a runtime is a key here plus an entry in `canvasSurfaces.ts`.
+ * The runtime that takes the centre. The board itself is not in the map — it is the React Flow tree above, rendered
+ * unconditionally so the viewport, the selection and every node's state survive a trip through another surface and back. Adding a
+ * runtime is a key here plus an entry in `canvasSurfaces.ts`. It is handed nothing: where a surface's doors lead and what it is
+ * handed are decided here, from the board, the actions and the chat. (The App surface is NOT in this map: it opens in the object
+ * panel, `CanvasObjectPanelRegion`, over the still-visible world.)
  */
-export function CanvasSurfaceStage({
-  surface, hostSurfaces, surfaceNode, exitSurface, setSurface, sessionApp, sessionTitle, entryAppPending, nodes, editable, updateNodeData, appendAtCenter,
-  revealObject, conversation, chatComposer, roster, room, resume, openGamePanel, setShareOpen, doors, composeDraft, projectId,
-}: CanvasSurfaceStageProps) {
-  const { persistence, lens } = useCanvasSessionFacts();
-  // "Leave this surface" goes to the board — unless the lens keeps a HOME surface
-  // (`lib/canvasLens.ts`, `holdsSurface`): then leaving goes home, and leaving home is not
-  // a thing. A lens that draws no switcher would otherwise strand the reader on a bare
-  // board one Escape away from the app it opened on.
-  const exitToBoard = () => {
-    const target = canvasLensExit(canvasLensDefinition(lens), surface);
-    if (target) setSurface(target);
+export function CanvasSurfaceStage() {
+  const { hostSurfaces } = useCanvasHost();
+  const { connectedAccountGate } = useCanvasSessionControls();
+  const { nodes } = useCanvasBoard();
+  const { surface, setSurface, exitSurface, setShareOpen, setPrompt, setPromptPlacement, surfaceDef, tSocial } = useCanvasBoardState();
+  const { setDockPanel } = useCanvasSessionState();
+  const { surfaceNode, cardsEditable: editable, updateNodeData, evermindProjectId: projectId } = useCanvasRuntime();
+  const { intake, files, publishing, resume, brain, handlers } = useCanvasActions();
+  const { publishSite } = useCanvasSites();
+  const { composer, conversation, promptInBrainPanel, effectivePromptPlacement } = useCanvasChat();
+  const { appendAtCenter } = intake;
+  const { revealObject } = files;
+  const { openGamePanel } = publishing;
+  const roster = brain.rosterMembers;
+  const exitToBoard = useExitToBoard();
+  /** THE ONE composer while it is docked into the Chat lens (Brain IS the surface); null otherwise, when it floats over the board or sits in the edge dock. */
+  const chatComposer = surfaceDef.brainIsSurface && promptInBrainPanel ? composer : null;
+  /** The doors Operate and Launch open — panels and rows the canvas already has; publishing is THE ONE site publish flow. */
+  const doors: CanvasPlaceDoors = {
+    prove: handlers.prove,
+    publish: { run: () => publishSite() },
+    openListing: publishing.openPublishPanel,
+    openReleases: publishing.openReleasesPanel,
+    openSocial: () => { if (connectedAccountGate(tSocial('title'))) setDockPanel('social'); },
   };
+  /** Put a draft in THE ONE composer (and show it): a closed prompt floats open. Measure ▸ Visitors' "Apply in composer". */
+  const composeDraft = (text: string) => { setPrompt(text); if (effectivePromptPlacement === 'closed') setPromptPlacement('float'); };
+  const room = <CanvasRoomRegion />;
   /** The object-scoped runtimes' one write, offered only where the edit can land. */
   const editSurfaceNode: { onEdit?: (patch: Partial<CreationNodeData>) => void } = surfaceNode && editable
     ? { onEdit: (patch: Partial<CreationNodeData>) => updateNodeData(surfaceNode.id, patch) }
     : {};
-  return <CanvasSurfaceRouter
+  return <>
+    <CanvasSurfaceRouter
           surface={surface}
           hostSurfaces={hostSurfaces}
           surfaces={{
@@ -109,19 +90,8 @@ export function CanvasSurfaceStage({
               objectCount={nodes.length}
               participants={roster}
             />,
-            // The session read as ONE application. Board-scoped, so unlike the four
-            // below it takes the nodes rather than a single object: `backend/server.js`,
-            // `frontend/index.html` and the page they render are three cards and one
-            // artifact, and there is no card to enter it from.
-            app: <CanvasAppSurface
-              nodes={nodes}
-              session={sessionApp}
-              persistence={persistence}
-              sessionTitle={sessionTitle}
-              entryAppPending={entryAppPending}
-              onExit={exitToBoard}
-              onStartProject={editable ? (kind, title) => setSurface('timeline', appendAtCenter(kind, { title }).id, 'app') : undefined}
-            />,
+            // The App surface is NOT in this map: it opens in the object panel (below), over the
+            // still-visible world, and stays mounted behind it so a site keeps running when closed.
             // What the session is worth, read back. Board-scoped for the same reason
             // `app` is — the metrics are about the whole session, not one card.
             // What is RUNNING (from Run): deployments, releases, the app — see the component.
@@ -238,5 +208,6 @@ export function CanvasSurfaceStage({
               } : {})}
             /> : null,
           }}
-        />;
+        />
+  </>;
 }

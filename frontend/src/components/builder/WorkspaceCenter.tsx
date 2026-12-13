@@ -7,7 +7,8 @@ import { FinetuneStudioPanel } from '@/components/FinetuneStudioPanel';
 import { ChecksControl } from './ChecksControl';
 import { DatabasePanel } from './database/DatabasePanel';
 import { PaneLayer } from './PaneLayer';
-import { PreviewPane, type PreviewFraming } from './PreviewPane';
+import { PreviewPane } from './PreviewPane';
+import { previewFramingFor } from './usePreviewChrome';
 import { RunStatusItem } from './RunStatusItem';
 import { VoiceOutput } from './VoiceOutput';
 import { WorkspaceBottomPanel } from './WorkspaceBottomPanel';
@@ -22,13 +23,15 @@ import type { BuilderWorkspaceState } from './useBuilderWorkspace';
  * shows for a project type is decided once. `overlay` is the layout's own floating
  * control, drawn over the centre (Studio's "Ask AI" for types with no docked Brain).
  */
-export function WorkspaceCenter({ ws, hidden = false, overlay, statusExtra }: {
+export function WorkspaceCenter({ ws, hidden = false, overlay, statusExtra, hosted = false }: {
   ws: BuilderWorkspaceState;
   /** Hidden rather than unmounted on a narrow screen, so a running preview survives a trip to another pane. */
   hidden?: boolean;
   overlay?: ReactNode;
   /** The layout's own fact on the status bar, before the Terminal toggle (the canvas: the Brain's model line). */
   statusExtra?: ReactNode;
+  /** The layout draws the preview toolbar and the Problems count itself (the canvas: the object panel's header and foot), so the pane and the bar draw none. */
+  hosted?: boolean;
 }) {
   const { modalityDef, editor, runner, store, storageProjectId } = ws;
   const codePane = (
@@ -43,7 +46,7 @@ export function WorkspaceCenter({ ws, hidden = false, overlay, statusExtra }: {
       projectId={store.id}
     />
   );
-  const framing: PreviewFraming = modalityDef.center === 'device' ? 'bezel' : modalityDef.enableMobilePreview ? 'both' : 'frame';
+  const framing = previewFramingFor(modalityDef);
   // The phone hand-off is a QR of the PUBLISHED build, which only a durable project has.
   const canOpenDevicePanel = ws.durable && (modalityDef.center === 'device' || modalityDef.enableMobilePreview);
 
@@ -79,6 +82,8 @@ export function WorkspaceCenter({ ws, hidden = false, overlay, statusExtra }: {
                 versions={ws.rightTabs.includes('versions') ? ws.versions : undefined}
                 edit={ws.edit}
                 framing={framing}
+                chrome={ws.previewChrome}
+                hostedToolbar={hosted}
                 onOpenDevicePanel={canOpenDevicePanel ? () => ws.setDevicePanelOpen(true) : undefined}
               />
             </PaneLayer>
@@ -94,6 +99,7 @@ export function WorkspaceCenter({ ws, hidden = false, overlay, statusExtra }: {
           </div>
 
           <WorkspaceBottomPanel
+            problemsHosted={hosted}
             projectId={store.id}
             onTerminalReady={ws.logs.onTerminalReady}
             onTerminalInput={ws.handleTerminalInput}

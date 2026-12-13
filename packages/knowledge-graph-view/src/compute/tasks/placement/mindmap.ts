@@ -17,8 +17,7 @@ import { BRANCH_RADIUS, clipBranchName, MIN_BRANCH_RADIUS_PX } from '../../../ma
 import { mindMap, type PlacedBranch } from '../../../map/mindMapModel';
 import { isOne } from '../../../surface/plural';
 import { fillTemplate } from '../../../template';
-import { CAPTION_FONT_PX } from '../../../stage/labels/lod';
-import { RESTING_DEPTH } from '../../../stage/depth';
+import { CAPTION_FONT_PX, RESTING_DEPTH } from '@builderforce/stage3d/kit';
 import { BG_TONE, toneIndex } from '../../../stage/tones';
 import { DASH_SOLID, type Caption, type LabelRun, type Placement } from '../../../stage/types';
 import { dirSlotsOf } from '../markSet';

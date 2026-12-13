@@ -58,14 +58,6 @@ export type WorkforceEventType = WorkforceEvent["type"];
 
 export type WorkforceListener = (event: WorkforceEvent) => void;
 
-/** At most this many characters of free text (a task, an output, a summary) travel on an event. */
-export const EVENT_TEXT_LIMIT = 280;
-
-export function clip(value: string, limit = EVENT_TEXT_LIMIT): string {
-  const flat = value.replace(/\s+/g, " ").trim();
-  return flat.length > limit ? `${flat.slice(0, limit - 1)}…` : flat;
-}
-
 /** The stream: append-only, numbered, with live listeners. The history is what a checkpoint keeps and a late view replays. */
 export function createEventLog(options: { now?: () => number; limit?: number; seq?: number; scope?: WorkforceEventScope; onError?: (error: unknown) => void } = {}) {
   const now = options.now ?? Date.now;

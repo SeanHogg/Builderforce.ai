@@ -633,6 +633,28 @@ Last measured 2026-07-26: 6 of 767 tickets fully autonomous; 69% of 6,195 runs f
   - No production code imports `graph2d/Graph2D.tsx`, `graph2d/NodeCanvas.tsx`, `map/MindMap.tsx`, `map/MindBranches.tsx`, `surface/transit/StationMark.tsx`, `surface/transit/TowerMark.tsx` or `surface/LegendButton.tsx`; only their own tests and the perf harness do. Their helpers (`layout2d`, `edgePaths`, `captionPlacement`, `mindMapModel`, `mindLayout`, `folderTree`, `labelBudget`, `towerHeight`) are live and stay.
   - Fix: verify zero production references, delete the components and their component tests, and move any perf step that reads them (`perf/viewSteps.ts` `byDepth`/`towerBox`) onto the live helpers.
   - Fixing this unblocks P3/P8 of `AE-G082` and shrinks the package.
+- `AE-G087` **There is no single design system across the VSIX webview, the web app, the 3D packages and the Agent World mockup** (review, 2026-12-12; user: "review the overall Design System").
+  - Tokens are defined in 11 places with 5 naming dialects. Two incompatible `--bf-*` vocabularies exist (`-text-muted/-success/-warning/-danger` against `-muted/-ok/-warn/-error/-bg`). `--stage-*` is read but never defined, including the `--stage-focus` that spec §4.8 needs. Packages read the app's legacy `--surface`/`--text-primary` tokens, which mis-theme in the VSIX.
+  - Other gaps:
+    - There is one Icon component, but it lives in the frontend app; about 10 per-feature SVG icon modules duplicate it, along with 279 inline SVGs.
+    - There are two `ChipLayer.tsx` copies, about 50 chip, pill and badge components, and no Tooltip or Toolbar primitive.
+    - Type sizes range from 6 to 9 px in 289 places, with 47 distinct font sizes.
+    - Focus styling is inconsistent, with 116 `outline:none`.
+    - There are no breakpoint, motion or z-index tokens, and about 636 hard-coded colours in the world, 3D and canvas code.
+  - Fix: create a source-only `packages/design-system` (`@builderforce/design-system`) holding one token file (dark and light, `--bf-*` plus `--stage-*`), the token tables and reader moved from `stage3d/kit/tokens.ts` and `KG_TOKENS`, one framework-free icon registry, a `ds.css` class contract, and the React primitives moved from `frontend/src/components/ui`.
+  - Order of work: one vocabulary, `--stage-*`, legacy reads, icons, then Plate, Badge, Tooltip, Toolbar and the state contract, then Tabs, the type scale, motion, z-index and breakpoints, then canvas CSS literals, and last the drawers onto SlideOutPanel and raw `<button>` onto Button.
+  - Fixing this unblocks the §4.8 object handles and action bars, and makes Agent World one UI on both hosts.
+- `AE-G088` **Workforce events reach the Agent World hub through the launcher's diagnostic report channel** (P1, 2026-12-12).
+  - The launcher agents plugin runs in the launcher page and can only reach the extension host through `context.report`. So `plugin.ts` reports each `mapWorkforceEvent(event)` under `AGENT_WORLD_REPORT_SUBJECT`, and `workforceReportSink` feeds the hub.
+  - Side effect: every workforce event is also written to the launcher's diagnostics folder.
+  - Fix: add a typed message channel to `LauncherPluginContext` in the `builderforce-webcontainers` package (release it), have the plugin post world events on it, and drop the report-subject path.
+  - Fixing this unblocks clean diagnostics, and lets the launcher be one more hub source like the others.
+- `AE-G089` **Auto Flow: three edge cases in how writers are tracked are only partly closed** (review of VSIX 2026.11.263, 2026-12-12).
+  - **The approval window.** A writer is registered when its `spawn_agent` call starts running, which is after the approval prompt. On the web, every spawn asks for approval, so a reviewer approved before a writer in the same batch can route without waiting for it. The fix is a pre-approval hook on `BrainAction`, so the writer is claimed when the call is requested. On the extension, `subagentTool.ts` also resolves before `spawn`.
+  - **Unread steering.** `hasQueuedRunSteering` (`brain-embedded/src/runSteering.ts`) looks at the inbox by draining it and putting the items back, which fires inbox listeners. The fix is a real read-only peek on the steering inbox.
+  - **Owners that never end.** The native participant (`wakeable: false`), and an owner stopped with no live children, keep their per-owner flow state until the host is disposed (`childRunHost.ts` `retire()`). The fix is a chat-closed hook on `BrainRunHost` that releases it.
+  - Also: a spawn the web refuses still uses up a child ordinal (`webSpawnAction.ts` `claimWriter`).
+  - Fixing this makes the "a reviewer never runs on a writer's model" guarantee hold for parallel approved batches, and closes the remaining per-owner state leak.
 - `AE-G073` **The knowledge view's perf baseline gate still fails with 12 regressions** (2026-11-29).
   - Fixed: all 8 `view:*:main.reads.settle` (0→7186). `StageCard` rebuilt `nodeIndex` and the findings map that `useStageWiring` already builds, so it now takes both as props. Regression test: `StageCard.reads.test.tsx`.
   - Deliberate, and the baseline needs re-approving: `worker:insights:*` (generator yields, folded-finding weighting), `wire:*:placement`/`markPaint` (level descriptor, height, hidden stations), and `worker:stage:*` (Map/3D level scene).

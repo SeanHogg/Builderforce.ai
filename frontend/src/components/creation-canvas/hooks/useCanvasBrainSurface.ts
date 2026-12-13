@@ -1,8 +1,10 @@
 /** The Brain's surface on this board — placement, messages, roster, room speech and the surface context value. */
 import { canvasRunKey } from '../brainTurn/canvasRunKey';
 import { type BrainDockMode, type BrainDockPreferences, brainDockReservedWidth } from '../brainDockPreferences';
-import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect, useMemo, useState } from 'react';
-import type { BrainMessage, BrainTraceEvent } from '@seanhogg/builderforce-brain-embedded';
+import { type RefObject, useCallback, useEffect, useMemo, useState } from 'react';
+import { useCanvasBoard, useCanvasBoardState } from '../canvasBoardContext';
+import { useCanvasSessionFacts, useCanvasSessionState } from '../chrome/canvasSessionContext';
+import type { BrainMessage } from '@seanhogg/builderforce-brain-embedded';
 import { contextUsageOf, useRunSnapshot, type MessageRatings } from '@seanhogg/builderforce-brain-embedded';
 import { useTranscriptReplies } from '@/lib/brain/useTranscriptReplies';
 import type { SurfaceComposerCommands } from '@/lib/brain/composerCommands/useSurfaceComposerCommands';
@@ -20,21 +22,16 @@ import type { BrainSurfaceContextValue } from '../brainSurfaceContext';
 import { useCanvasRefusalBanner } from './useCanvasTurnGate';
 import { useWorkforceRoomRuns } from './useWorkforceRoomRuns';
 import { appManifestAgentNodes } from '@/lib/canvas/manifestAgents';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import type { CanvasSurfaceDef } from '@/lib/canvasSurfaces';
-import type { CanvasTimelineMessage } from '../canvasBoardTypes';
 import type { SharedCanvasRoom } from '@/domains/canvas/presentation/useSharedCanvasRoom';
-import type { useTranslations } from 'next-intl';
 import type { CardActBoardBinding } from '../cardActRunner';
 import type { CreationNodeData } from '../types';
 import type { CanvasPresenceState } from '@builderforce/creation-canvas-contract';
-import type { GuestLimitRefusal } from '@/lib/guestLimit';
-import type { Edge } from '@xyflow/react';
 
+/**
+ * What the surface is built from beyond what it READS from the providers — the board, the session, the run, the dock, the
+ * timeline, the guest limit and the no-model refusal are all theirs.
+ */
 export interface UseCanvasBrainSurfaceDeps {
-  activeAgentIds: Set<string>;
-  brainDock: BrainDockPreferences;
-  brainRunStartedAt: number | null;
   /** The transcript the canvas's `useBrainConversation` serves (`canvasTimelineAsBrainMessages`). */
   brainMessages: BrainMessage[];
   /** This viewer's thumbs and the press that files one: the shared conversation's `ratings` / `rateMessage` (`useCanvasBrainConversation`). */
@@ -43,14 +40,12 @@ export interface UseCanvasBrainSurfaceDeps {
   /** The person's ONE "Show execution steps" choice (account preference, default ON). */
   showExecutionSteps: boolean;
   setShowExecutionSteps: (show: boolean) => void;
-  brainTrace: BrainTraceEvent[];
   /** The board's `/` commands (`useCanvasComposerCommands`), published on the surface context for every placement. */
   composerCommands: SurfaceComposerCommands;
   cardActBoard: CardActBoardBinding;
   cardsEditable: boolean;
   currentUserId: string | null;
   deleteObjects: (ids: readonly string[]) => void;
-  edges: Edge[];
   evermindProjectId: number | null;
   /**
    * The session app, when the board has one: its workspace id (the project its run and workforce are keyed by when the
@@ -58,38 +53,25 @@ export interface UseCanvasBrainSurfaceDeps {
    * code cards).
    */
   sessionApp: { id: string; manifest: string | null } | null;
-  guestLimit: GuestLimitRefusal | null;
-  /** The last turn's no-model refusal and the composer its banner opens — rendered as
-   *  THE banner (`useCanvasRefusalBanner`) on every Brain placement. */
-  refusal: Omit<Parameters<typeof useCanvasRefusalBanner>[0], 'startCanvasTurnRef'>;
   inRoom: boolean;
   joinedCollaborator: { userId: string; role: CreationSessionSummary['role']; displayName: string | null; avatarUrl?: string | null; lastSeenAt?: string; viewport?: Record<string, unknown>; cursor?: { x?: number; y?: number; } | null; selection?: string[]; typing?: boolean; watchState?: 'all' | 'mentions' | 'muted'; followingUserId?: string | null; } | null;
   liveMembers: { userId: string; role: CreationSessionSummary['role']; displayName: string | null; avatarUrl?: string | null; lastSeenAt?: string; viewport?: Record<string, unknown>; cursor?: { x?: number; y?: number; } | null; selection?: string[]; typing?: boolean; watchState?: 'all' | 'mentions' | 'muted'; followingUserId?: string | null; }[];
   livePresence: Readonly<Record<string, LivePresenceEntry>>;
   members: { userId: string; role: CreationSessionSummary['role']; displayName: string | null; avatarUrl?: string | null; lastSeenAt?: string; viewport?: Record<string, unknown>; cursor?: { x?: number; y?: number; } | null; selection?: string[]; typing?: boolean; watchState?: 'all' | 'mentions' | 'muted'; followingUserId?: string | null; }[];
-  nodes: CanvasObject[];
   openBrainDock: () => void;
-  persistence: 'local' | 'server';
   presenceSelfId: string | null;
-  presentMode: boolean;
   sendPresence: (state: CanvasPresenceState) => void;
-  sessionId: string;
-  /** The URL this board is read at, through its lens — where the guest sign-up returns. */
-  boardPath: string;
-  setSelectedId: Dispatch<SetStateAction<string | null>>;
-  setSelectedIds: Dispatch<SetStateAction<string[]>>;
   sharedRoom: SharedCanvasRoom;
   startCanvasTurnRef: RefObject<(text?: string) => void>;
-  surfaceDef: CanvasSurfaceDef;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-  thinking: boolean;
-  timeline: CanvasTimelineMessage[];
-  title: string;
   updateBrainDock: (patch: Partial<BrainDockPreferences>, persist?: boolean) => void;
   updateNodeData: (nodeId: string, patch: Partial<CreationNodeData>) => void;
 }
 
-export function useCanvasBrainSurface({ activeAgentIds, brainDock, brainRunStartedAt, brainMessages, brainRatings, rateBrainMessage, showExecutionSteps, setShowExecutionSteps, brainTrace, composerCommands, cardActBoard, cardsEditable, currentUserId, deleteObjects, edges, evermindProjectId, sessionApp, guestLimit, inRoom, joinedCollaborator, liveMembers, livePresence, members, nodes, openBrainDock, persistence, presenceSelfId, presentMode, sendPresence, sessionId, boardPath, refusal, setSelectedId, setSelectedIds, sharedRoom, startCanvasTurnRef, surfaceDef, t, thinking, timeline, title, updateBrainDock, updateNodeData }: UseCanvasBrainSurfaceDeps) {
+export function useCanvasBrainSurface({ brainMessages, brainRatings, rateBrainMessage, showExecutionSteps, setShowExecutionSteps, composerCommands, cardActBoard, cardsEditable, currentUserId, deleteObjects, evermindProjectId, sessionApp, inRoom, joinedCollaborator, liveMembers, livePresence, members, openBrainDock, presenceSelfId, sendPresence, sharedRoom, startCanvasTurnRef, updateBrainDock, updateNodeData }: UseCanvasBrainSurfaceDeps) {
+  const { nodes, edges, setSelectedId, setSelectedIds } = useCanvasBoard();
+  const { sessionId, persistence, boardPath } = useCanvasSessionFacts();
+  const { activeAgentIds, brainRunStartedAt, brainTrace, canvasComposerId, guestLimit, modelRefusal, presentMode, setModelRefusal, surfaceDef, t, thinking, title } = useCanvasBoardState();
+  const { brainDock, timeline } = useCanvasSessionState();
   const brainNode = nodes.find((node) => node.data.kind === 'chat') ?? null;
   // The project's launched workforce lights the room's agent stations (each agent's state under `agentRunKey`).
   // Its project: the project card's, else the session app's own workspace (a board kept in this browser has no card).
@@ -243,7 +225,7 @@ export function useCanvasBrainSurface({ activeAgentIds, brainDock, brainRunStart
   // How full the model's context was on the canvas run's last turn — the composer's meter.
   const brainContextUsage = useMemo(() => contextUsageOf(brainMessages, brainTrace), [brainMessages, brainTrace]);
   // The no-model refusal as THE banner, for every placement and the conversation props.
-  const { modelRefusal, setModelRefusal, composerId: refusalComposerId } = refusal;
+  const refusalComposerId = canvasComposerId;
   const brainRefusal = useCanvasRefusalBanner({ modelRefusal, setModelRefusal, composerId: refusalComposerId, startCanvasTurnRef });
   const brainSurface = useMemo<BrainSurfaceContextValue>(() => ({
     open: brainSurfaceOpen,

@@ -10,7 +10,7 @@ import { fillTemplate, type KnowledgeGraphLabels } from '../../labels';
 import { cssVar } from '../../scene/themeColors';
 import { TYPE } from '../../surface/ui/type';
 import { useStageBus } from '../anchor/stageBus';
-import type { Projector } from '../pick';
+import type { Projector } from '@builderforce/stage3d/kit';
 import { badgeAt, nthCallTo, type CallTrack } from './callArcs';
 import { OVERLAY_LIFT } from './OverlayLayer';
 

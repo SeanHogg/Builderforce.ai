@@ -1,4 +1,6 @@
+import { createElement, type ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react';
+import { CanvasTestValues } from '../testing/CanvasTestValues';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { canvasActionOutcomes } from '@builderforce/creation-canvas-contract';
 import { canvasActOutcomeBodies } from '@/lib/recordCanvasActOutcome';
@@ -64,17 +66,15 @@ function harness(
 ) {
   const setNotice = vi.fn();
   const setNodes = vi.fn();
-  const hook = renderHook(() => useCanvasArtifactExport({
-    edges: [],
-    nodes,
-    persistence: overrides.persistence ?? 'server',
-    sessionId: Object.prototype.hasOwnProperty.call(overrides, 'sessionId')
-      ? overrides.sessionId
-      : 'ses-1',
-    setNodes,
-    setNotice,
-    t,
-  }));
+  // The board and the session are read from context, so the same values the old arguments carried are provided there.
+  const sessionId = Object.prototype.hasOwnProperty.call(overrides, 'sessionId') ? overrides.sessionId : 'ses-1';
+  const hook = renderHook(() => useCanvasArtifactExport({ t }), {
+    wrapper: ({ children }: { children: ReactNode }) => createElement(CanvasTestValues, {
+      board: { nodes: nodes as never, edges: [], setNodes: setNodes as never, setNotice },
+      session: { persistence: overrides.persistence ?? 'server', sessionId: sessionId as string },
+      children,
+    }),
+  });
   return { ...hook, setNotice, setNodes };
 }
 

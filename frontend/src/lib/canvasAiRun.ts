@@ -38,6 +38,9 @@ export type CanvasAiOptions = {
   routingMode?: 'auto' | 'byo_pool';
   /** Models the gateway routes AROUND for this run (a hint): an Agent Flow reviewer avoids the models that wrote the change. */
   excludeModels?: readonly string[];
+  /** The exclusion is BINDING (a reviewer): a failover never lands on an excluded model, and a turn one served is told to `onExcludedModelServed`. */
+  excludeModelsBinding?: boolean;
+  onExcludedModelServed?: (model: string) => void;
   /** The Agent Flow directive of a Work turn (who executes, who reviews), appended to the system block. Absent ⇒ no roles are named. */
   agentFlow?: string;
   /** The session's chosen phase - the arc stage the gateway nudges its role/cost ordering by. */

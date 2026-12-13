@@ -7,32 +7,26 @@ import { flowFromSnapshotGraph } from '../canvasBoardLoad';
 import { safeDownloadName } from '../canvasArtifactExport';
 import { downloadJson } from '@/lib/download';
 import type { useTranslations } from 'next-intl';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import type { Edge, ReactFlowInstance } from '@xyflow/react';
 import type { CanvasTimelineMessage } from '../canvasBoardTypes';
+import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
+/** The board and the session are read from context; what varies per call is the history panel's state. */
 export interface UseCanvasHistoryDeps {
-  canEdit: boolean;
   checkpointName: string;
-  edges: Edge[];
-  flowRef: RefObject<ReactFlowInstance<CanvasObject, Edge> | null>;
-  nodes: CanvasObject[];
-  persistence: 'local' | 'server';
-  sessionId: string;
   setCheckpointName: Dispatch<SetStateAction<string>>;
-  setEdges: Dispatch<SetStateAction<Edge[]>>;
   setHistory: Dispatch<SetStateAction<CreationSnapshotSummary[]>>;
   setHistoryOpen: Dispatch<SetStateAction<boolean>>;
   setLocalCheckpoints: Dispatch<SetStateAction<LocalCheckpointSummary[]>>;
-  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
-  setNotice: (text: string) => void;
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
   timeline: CanvasTimelineMessage[];
   title: string;
   viewportRef: RefObject<{ x: number; y: number; zoom: number; }>;
 }
 
-export function useCanvasHistory({ canEdit, checkpointName, edges, flowRef, nodes, persistence, sessionId, setCheckpointName, setEdges, setHistory, setHistoryOpen, setLocalCheckpoints, setNodes, setNotice, t, timeline, title, viewportRef }: UseCanvasHistoryDeps) {
+export function useCanvasHistory({ checkpointName, setCheckpointName, setHistory, setHistoryOpen, setLocalCheckpoints, t, timeline, title, viewportRef }: UseCanvasHistoryDeps) {
+  const { nodes, edges, setNodes, setEdges, setNotice, flowRef } = useCanvasBoard();
+  const { sessionId, persistence, canEdit } = useCanvasSessionFacts();
   const openHistory = useCallback(() => {
     setHistoryOpen(true);
     // A LOCAL board has a history too, now. It used to be told to sign in — on the one

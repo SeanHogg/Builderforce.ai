@@ -16,5 +16,5 @@ import type { CSSProperties } from 'react';
 
 export const nativeOptionStyle: CSSProperties = {
   background: 'var(--bf-ev-surface-solid, var(--bg-surface, var(--vscode-dropdown-background, Canvas)))',
-  color: 'var(--bf-ev-text, var(--text-primary, var(--vscode-dropdown-foreground, CanvasText)))',
+  color: 'var(--bf-ev-text, var(--bf-text, var(--vscode-dropdown-foreground, CanvasText)))',
 };

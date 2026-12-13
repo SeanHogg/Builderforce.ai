@@ -162,8 +162,8 @@
 }
 
 .bf-tl__dot--error {
-  border-color: var(--bf-error, #e5534b);
-  color: var(--bf-error, #e5534b);
+  border-color: var(--bf-danger, #e5534b);
+  color: var(--bf-danger, #e5534b);
 }
 
 .bf-tl__dot--pulse {
@@ -387,7 +387,7 @@
 }
 
 .bf-tl__role--error {
-  color: var(--bf-error, #e5534b);
+  color: var(--bf-danger, #e5534b);
 }
 
 .bf-tl__bubble {
@@ -408,7 +408,7 @@
 .bf-tl__bubble--error {
   color: var(--bf-error-text, #f3a39d);
   background: var(--bf-error-bg, rgba(229, 83, 75, 0.12));
-  border: 1px solid var(--bf-error, rgba(229, 83, 75, 0.5));
+  border: 1px solid var(--bf-danger, rgba(229, 83, 75, 0.5));
   border-radius: 8px;
   padding: 8px 10px;
   font-family: var(--bf-font-mono, ui-monospace, monospace);
@@ -619,10 +619,10 @@
 }
 .bf-tl__item--activity-bad .bf-tl__activity-line,
 .bf-tl__item--activity-bad .bf-tl__dot--activity {
-  color: var(--bf-error, #e5534b);
+  color: var(--bf-danger, #e5534b);
 }
 .bf-tl__item--activity-bad .bf-tl__dot--activity {
-  border-color: var(--bf-error, #e5534b);
+  border-color: var(--bf-danger, #e5534b);
 }
 .bf-tl__item--activity-waiting .bf-tl__activity-line,
 .bf-tl__item--activity-waiting .bf-tl__dot--activity {
@@ -907,7 +907,7 @@
 }
 .bf-tl__tool-group-failed {
   flex-shrink: 0;
-  color: var(--bf-error, #e5534b);
+  color: var(--bf-danger, #e5534b);
 }
 .bf-tl__tool-group-caret { flex-shrink: 0; }
 .bf-tl__tool-group[open] > summary > .bf-tl__tool-group-caret { transform: rotate(90deg); }
@@ -933,7 +933,7 @@
 }
 
 .bf-tl__tool--error {
-  border-color: var(--bf-error, rgba(229, 83, 75, 0.5));
+  border-color: var(--bf-danger, rgba(229, 83, 75, 0.5));
 }
 
 .bf-tl__tool-head {
@@ -957,7 +957,7 @@
 }
 
 .bf-tl__tool--error .bf-tl__tool-status {
-  color: var(--bf-error, #e5534b);
+  color: var(--bf-danger, #e5534b);
 }
 
 .bf-tl__tool-name {
@@ -1125,7 +1125,7 @@
 }
 
 .bf-tl__cmd-out--error {
-  border-color: var(--bf-error, rgba(229, 83, 75, 0.5));
+  border-color: var(--bf-danger, rgba(229, 83, 75, 0.5));
 }
 
 /* The exit code, shown only when it is non-zero — a `0` on every green step is
@@ -1136,8 +1136,8 @@
   border-radius: 999px;
   font-style: normal;
   letter-spacing: 0.04em;
-  background: color-mix(in srgb, var(--bf-error, #e5534b) 18%, transparent);
-  color: var(--bf-error, #e5534b);
+  background: color-mix(in srgb, var(--bf-danger, #e5534b) 18%, transparent);
+  color: var(--bf-danger, #e5534b);
 }
 
 /* A command that printed nothing says so, rather than leaving an empty frame that
@@ -1319,12 +1319,12 @@
   padding: 7px 9px;
   border: 1px solid var(--bf-border);
   border-radius: var(--bf-radius, 6px);
-  background: var(--bf-field-bg, var(--bf-bg));
+  background: var(--bf-field-bg, var(--bf-surface-2));
   color: var(--bf-text);
   font: inherit;
 }
 /* Native options paint with the OS palette unless told otherwise (unreadable in dark). */
-.bf-select option { background: var(--bf-field-bg, var(--bf-bg)); color: var(--bf-text); }
+.bf-select option { background: var(--bf-field-bg, var(--bf-surface-2)); color: var(--bf-text); }
 
 .bf-chip {
   display: inline-block;
@@ -1336,7 +1336,7 @@
 }
 .bf-chip--ok { background: var(--bf-success-bg); color: var(--bf-success); }
 .bf-chip--pending { background: var(--bf-warning-bg); color: var(--bf-warning); }
-.bf-chip--off { background: var(--bf-error-bg); color: var(--bf-error); }
+.bf-chip--off { background: var(--bf-error-bg); color: var(--bf-danger); }
 .bf-chip--local { background: var(--bf-accent-soft); color: var(--bf-accent); }
 
 /* The glyph-only header button (refresh ⟳) Project 360 and the project list pages share.
@@ -1616,8 +1616,8 @@
 .bf-list-group__dot.bf-list-tone--ok { background: var(--bf-success, #4ec9a3); }
 .bf-list-badge.bf-list-tone--warn { color: #d7a13b; border-color: #d7a13b; }
 .bf-list-group__dot.bf-list-tone--warn { background: #d7a13b; }
-.bf-list-badge.bf-list-tone--danger { color: var(--bf-error, #e06c75); border-color: var(--bf-error, #e06c75); }
-.bf-list-group__dot.bf-list-tone--danger { background: var(--bf-error, #e06c75); }
+.bf-list-badge.bf-list-tone--danger { color: var(--bf-danger, #e06c75); border-color: var(--bf-danger, #e06c75); }
+.bf-list-group__dot.bf-list-tone--danger { background: var(--bf-danger, #e06c75); }
 .bf-list-badge.bf-list-tone--muted { opacity: 0.75; }
 .bf-list-group__dot.bf-list-tone--muted { background: var(--bf-border-strong, #555); }
 
@@ -2041,14 +2041,14 @@
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--text-secondary, var(--bf-text-muted, #8a8a8a));
+  color: var(--bf-text-secondary, var(--bf-text-muted));
   max-width: 200px;
 }
 
 .bf-prompt-panel .bf-pmenu__trigger:hover:not(:disabled),
 .bf-prompt-panel .bf-pmenu__trigger.is-open {
   background: var(--surface-interactive, var(--bf-surface-2, rgba(128, 128, 128, 0.14)));
-  color: var(--text-primary, var(--bf-text, inherit));
+  color: var(--bf-text, inherit);
 }
 
 .bf-prompt-panel .bf-pmenu__trigger::after {
@@ -2200,7 +2200,7 @@
   border-radius: 12px;
   border: 1px solid var(--border-subtle, var(--bf-border, var(--vscode-panel-border, rgba(148, 163, 184, 0.3))));
   background: var(--bg-elevated, var(--bf-surface, var(--vscode-editorWidget-background, #1e1e1e)));
-  color: var(--text-primary, var(--bf-text, var(--vscode-foreground, inherit)));
+  color: var(--bf-text, var(--vscode-foreground, inherit));
   box-shadow: 0 8px 26px rgba(0, 0, 0, 0.28);
 }
 .bf-cmp-typeahead__panel { padding: 4px; }
@@ -2236,7 +2236,7 @@
 .bf-cmp-typeahead__item.is-active {
   background: var(--surface-coral-soft, var(--vscode-list-activeSelectionBackground, rgba(59, 130, 246, 0.18)));
   /* The foreground that belongs with that background, so high-contrast themes stay readable. */
-  color: var(--text-primary, var(--vscode-list-activeSelectionForeground, var(--bf-text, inherit)));
+  color: var(--bf-text, var(--vscode-list-activeSelectionForeground, inherit));
 }
 .bf-cmp-typeahead__item.is-active .bf-cmp-typeahead__detail,
 .bf-cmp-typeahead__item.is-active .bf-cmp-typeahead__tag { color: inherit; opacity: 0.8; }
@@ -2299,13 +2299,13 @@
 }
 .bf-cmp-iconbtn--stop {
   border-color: transparent;
-  background: var(--bf-error, #c72e2e);
+  background: var(--bf-danger, #c72e2e);
   color: var(--bf-on-accent, #fff);
 }
 .bf-cmp-iconbtn--voice { background: var(--bf-surface-2, rgba(128, 128, 128, 0.16)); }
 .bf-cmp-iconbtn.is-listening {
-  color: var(--bf-error, #e5534b);
-  border-color: var(--bf-error, #e5534b);
+  color: var(--bf-danger, #e5534b);
+  border-color: var(--bf-danger, #e5534b);
   animation: bf-cmp-pulse 1.2s ease-in-out infinite;
 }
 @keyframes bf-cmp-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
@@ -2375,10 +2375,10 @@
 }
 @keyframes bf-cmp-chip-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .bf-cmp-chip__spinner { animation: none; } }
-.bf-cmp-chip--error { max-width: min(320px, 100%); border-color: var(--bf-error, #e5534b); }
-.bf-cmp-chip__error { color: var(--bf-error, #e5534b); white-space: normal; overflow-wrap: anywhere; line-height: 1.35; padding-bottom: 2px; }
+.bf-cmp-chip--error { max-width: min(320px, 100%); border-color: var(--bf-danger, #e5534b); }
+.bf-cmp-chip__error { color: var(--bf-danger, #e5534b); white-space: normal; overflow-wrap: anywhere; line-height: 1.35; padding-bottom: 2px; }
 .bf-cmp-upload-note { font-size: 11px; color: var(--bf-text-muted, inherit); margin-top: 4px; }
-.bf-cmp-upload-note--error { color: var(--bf-error, #e5534b); }
+.bf-cmp-upload-note--error { color: var(--bf-danger, #e5534b); }
 @media (pointer: coarse) {
   .bf-cmp-chip__x, .bf-cmp-chip__open { min-height: 32px; }
   .bf-cmp-chip__x { min-width: 32px; }
@@ -2428,7 +2428,7 @@
 .bf-attp__meta { color: var(--bf-text-muted, inherit); overflow-wrap: anywhere; }
 .bf-attp__note { color: var(--bf-text-muted, inherit); overflow-wrap: anywhere; }
 .bf-attp__note:empty { display: none; }
-.bf-attp__note--error { color: var(--bf-error, #e5534b); }
+.bf-attp__note--error { color: var(--bf-danger, #e5534b); }
 .bf-attp__download {
   min-height: 32px; padding: 0 14px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 12px;
   border: 1px solid transparent;
@@ -2938,14 +2938,14 @@
 }
 .bf-chatrow__action:hover:not(:disabled) { color: var(--bf-text); background: var(--bf-surface-2); }
 .bf-chatrow__action:disabled { opacity: 0.5; cursor: default; }
-.bf-chatrow__action--danger { color: var(--bf-error, #e5534b); }
+.bf-chatrow__action--danger { color: var(--bf-danger, #e5534b); }
 @media (pointer: coarse) { .bf-chatrow__action { min-height: 40px; min-width: 40px; } }
 
 /* <InterruptedRunRow>: an interrupted run folded into the one history list. The broken-circle
    marker turns the accent warn colour and the row is tinted so it reads as "needs attention"
    against the normal (completed/live) rows it now sits beside — not a separate section. */
-.bf-chatrow--interrupted { border-left: 2px solid var(--bf-warn, var(--bf-accent)); padding-left: 8px; }
-.bf-chatrow--interrupted .bf-chatrow__marker { color: var(--bf-warn, var(--bf-accent)); }
+.bf-chatrow--interrupted { border-left: 2px solid var(--bf-warning, var(--bf-accent)); padding-left: 8px; }
+.bf-chatrow--interrupted .bf-chatrow__marker { color: var(--bf-warning, var(--bf-accent)); }
 .bf-chatrow--interrupted .bf-chatrow__title { font-weight: 600; }
 
 /* ── Inference mode — the
@@ -3080,7 +3080,7 @@
   display: block;
   margin-top: 2px;
   font-size: 0.75rem;
-  color: var(--bf-text-muted, var(--text-secondary, #8a8a8a));
+  color: var(--bf-text-muted, var(--bf-text-secondary));
   overflow-wrap: anywhere;
 }
 .bf-tr__link {
@@ -3088,11 +3088,11 @@
   border: 0;
   background: none;
   font: inherit;
-  color: var(--bf-accent, var(--accent, #9085e9));
+  color: var(--bf-accent);
   text-decoration: underline;
   cursor: pointer;
 }
-.bf-tr__link:focus-visible { outline: 2px solid var(--bf-accent, var(--accent, #9085e9)); outline-offset: 2px; }
+.bf-tr__link:focus-visible { outline: 2px solid var(--bf-accent); outline-offset: 2px; }
 
 /* A composer `/` command's answer (`ComposerCommandReply`): a host message, not a model turn.
    Theme tokens only, so it reads in light and dark; it wraps and scrolls inside a narrow panel. */
@@ -3114,7 +3114,7 @@
 .bf-command-reply--error {
   color: var(--bf-error-text, var(--bf-text));
   background: var(--bf-error-bg, var(--bf-surface-2, var(--bf-surface)));
-  border-color: var(--bf-error, var(--bf-border));
+  border-color: var(--bf-danger, var(--bf-border));
 }
 .bf-command-reply__body {
   flex: 1 1 auto;
@@ -3153,7 +3153,7 @@
 .bf-command-reply__action-command {
   font-family: var(--bf-font-mono, monospace);
   font-size: 0.85em;
-  color: var(--bf-text-muted, var(--bf-muted, inherit));
+  color: var(--bf-text-muted, var(--bf-text-muted, inherit));
   overflow-wrap: anywhere;
 }
 .bf-command-reply__dismiss {
@@ -3230,14 +3230,14 @@
   padding: 0 8px 8px;
 }
 .bf-diagram--failed {
-  border-color: var(--bf-error, #e5534b);
+  border-color: var(--bf-danger, #e5534b);
   padding: 8px;
 }
 .bf-diagram--failed .bf-md__code {
   padding: 0;
 }
 .bf-diagram__error {
-  color: var(--bf-error-text, var(--bf-error, #e5534b));
+  color: var(--bf-error-text, var(--bf-danger, #e5534b));
   font-size: 0.78rem;
   margin-bottom: 6px;
   overflow-wrap: anywhere;

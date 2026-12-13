@@ -14,11 +14,14 @@
 
 import { childWorkRefs, spawnChild } from "@builderforce/agent-run";
 import { MID_TURN_META_KEY } from "@builderforce/agent-loop";
-import { briefWithHandoff, ownerHandoffBlock, roleMayEdit } from "@builderforce/agent-tools";
+import { briefWithHandoff, ownerHandoffBlock } from "@builderforce/agent-tools";
 import {
   appendRunMessage,
+  childRoleMayEdit,
+  createOwnerFlowState,
   drainRunSteering,
-  flowPickFields,
+  hasQueuedRunSteering,
+  isWriterChild,
   requeueRunSteering,
   getRunTrace,
   savedChatOf,
@@ -26,8 +29,10 @@ import {
   stopRun,
   withDirectedMetadata,
   type BrainRunPersistence,
+  type OwnerFlowState,
   type RunLineage,
 } from "@seanhogg/builderforce-brain-embedded";
+import { messageOf } from "../shared/messageOf";
 import type { ChildRuns } from "./childRuns";
 import type { ChildOwner, ChildRequest, ChildRunHost } from "./childRunSpawner";
 import type { ChildLedger } from "./childLedger";
@@ -42,7 +47,7 @@ export interface RunSpec extends WebviewRunStart {
   /** Present when this run is someone's sub-agent. */
   child?: {
     lineage: RunLineage;
-    /** The slice's role does not change files (`roleMayEdit`): a local agent's edit requests are refused. */
+    /** The slice's role does not change files (`childRoleMayEdit`): a local agent's edit requests are refused. */
     readOnly?: boolean;
   };
   /** The prompt every run in this tree is built on — the top-level owner's. */
@@ -53,6 +58,10 @@ export interface RunSpec extends WebviewRunStart {
   childWorkRefs?: readonly string[];
   /** Models the gateway routes around for every call of this run (a reviewer child avoids the executor's model). */
   excludeModels?: readonly string[];
+  /** The exclusion is binding (a reviewer): failover never lands on an excluded model, and one that served a turn is reported. */
+  excludeModelsBinding?: boolean;
+  /** A turn was served by an excluded model despite the binding: told to the owner's flow state (report + same-model notice). */
+  onExcludedModelServed?: (model: string) => void;
 }
 
 export interface ChildRunHostDeps {
@@ -81,16 +90,6 @@ export interface ChildRunHostDeps {
   sameModelReview?(model: string): void;
 }
 
-/**
- * The models an Agent Flow reviewer avoids at spawn time: the owner's requested model (undefined under auto routing) AND the models
- * that actually served its turns - the writer is whoever served them, not whoever was asked for.
- */
-export function ownerModelsOf(requested: string | undefined, ownerKey: number, writerChildKeys: readonly number[] = []): string[] {
-  // A code-writing clone the owner spawned wrote part of the change too: its models are the writer's.
-  const served = [ownerKey, ...writerChildKeys].flatMap((key) => servedModelsOf(key));
-  return [...new Set([...(requested ? [requested] : []), ...served])];
-}
-
 /** The hand-off a child's brief carries: the owner's `context`, then the calls its run already made. */
 export function childBrief(req: Pick<ChildRequest, "task" | "context">, ownerKey: number): string {
   const block = ownerHandoffBlock({
@@ -102,8 +101,39 @@ export function childBrief(req: Pick<ChildRequest, "task" | "context">, ownerKey
 
 
 export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
-  /** Per owner: the run keys of its code-writing clones (a role that may edit, not a local agent), for the reviewer's exclusion. */
-  const writerChildren = new Map<number, number[]>();
+  /** Per owner key: its writers still counted and the notices told (`createOwnerFlowState`); kept across the owner's wake turns, dropped by `retire`. */
+  const flowStates = new Map<number, OwnerFlowState<number>>();
+  const flowStateOf = (ownerKey: number): OwnerFlowState<number> => {
+    const known = flowStates.get(ownerKey);
+    if (known) return known;
+    const created = createOwnerFlowState<number>({
+      ownerRequested: () => deps.specOf(ownerKey)?.model,
+      ownerServed: () => servedModelsOf(ownerKey),
+      servedBy: (key) => servedModelsOf(key),
+      notifySameModel: (model) => deps.sameModelReview?.(model),
+      report: (what, error) => noteChildFailure(ownerKey, "run.child_flow_models", new Error(`${what}: ${messageOf(error)}`)),
+    });
+    flowStates.set(ownerKey, created);
+    return created;
+  };
+  /** Owners whose latest run has ended: their state is dropped once nothing can need it (`retire`). */
+  const endedOwners = new Set<number>();
+  /** Owners a child's report is waking right now: the new run has not claimed the key yet. */
+  const waking = new Set<number>();
+  /** Per child: the abort Stop triggers (it ends a reviewer's wait for the writers), and whose child it is. */
+  const startAborts = new Map<number, { abort: AbortController; ownerKey: number }>();
+  /**
+   * Drop an owner's flow state (its writers, the notices told) once its run has ended AND nothing can wake it with the change in
+   * hand: no live child, no report waiting in its inbox, no wake starting. A wake turn then still excludes the writers' models, and
+   * the same-model notice stays once per flow. Called whenever one of those conditions clears.
+   */
+  const retire = (ownerKey: number): void => {
+    if (!endedOwners.has(ownerKey) || waking.has(ownerKey) || deps.isBusy(ownerKey)) return;
+    if (deps.registry.liveOf(ownerKey).length || hasQueuedRunSteering(ownerKey)) return;
+    flowStates.get(ownerKey)?.dispose();
+    flowStates.delete(ownerKey);
+    endedOwners.delete(ownerKey);
+  };
   const wake = (ownerKey: number): boolean => {
     const spec = deps.specOf(ownerKey);
     if (!spec || spec.wakeable === false) return false;
@@ -119,10 +149,14 @@ export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
     const turn = imageAtts.length
       ? [{ type: 'text' as const, text: joinedText }, ...imageAtts.map((a) => ({ type: 'image_url' as const, image_url: { url: a.imageUrl! } }))]
       : joinedText;
-    void nextTurn(spec, turn, childWorkRefs(steered)).catch((error: unknown) => {
-      if (error instanceof HostStartSetupError && !error.stopped) requeueRunSteering(ownerKey, steered);
-      deps.wakeFailed(ownerKey, error);
-    });
+    // The owner is being woken: its flow state must outlive the gap before the new run claims the key.
+    waking.add(ownerKey);
+    void nextTurn(spec, turn, childWorkRefs(steered))
+      .catch((error: unknown) => {
+        if (error instanceof HostStartSetupError && !error.stopped) requeueRunSteering(ownerKey, steered);
+        deps.wakeFailed(ownerKey, error);
+      })
+      .finally(() => { waking.delete(ownerKey); retire(ownerKey); });
     return true;
   };
 
@@ -158,62 +192,101 @@ export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
     },
 
     async startChild(key, lineage, owner, req) {
-      const spec = deps.specOf(owner.key);
-      if (!spec) throw new Error("the run that spawned this sub-agent is not known to this host");
-      const subagentModel = await deps.subagentModel?.();
-      const parent: RunSpec = subagentModel ? { ...spec, subagentModel } : spec;
-      const base = parent.basePrompt ?? parent.systemPrompt;
-      const model = modelForChildRun(parent, req.role);
-      if (req.flowModel?.sameModelReview) deps.sameModelReview?.(req.flowModel.sameModelReview);
-      const writers = writerChildren.get(owner.key) ?? [];
-      if (roleMayEdit(req.role) && !(req.runtime && deps.startLocalAgent)) writerChildren.set(owner.key, [...writers, key]);
-      /** The lineage the child's run carries, with the slice's ticket — the same on a clone and on a local agent. */
-      const childOf = (child: { workItemIds: readonly string[] }): NonNullable<RunSpec["child"]> =>
-        ({ lineage: { ...lineage, ...(child.workItemIds[0] ? { ticket: child.workItemIds[0] } : {}) } });
-      return spawnChild({
-        parentRunId: String(owner.key), entryPoint: "vscode", depth: lineage.depth,
-        owner: owner.name, task: childBrief(req, owner.key), role: req.role,
-        ...(req.ticket ? { workItemIds: [req.ticket] } : {}),
-        persona: req.persona, basePrompt: base,
-      }, {
-        openRun: (child) => req.runtime && deps.startLocalAgent
-          ? startOnLocalAgent(deps.startLocalAgent, {
+      const onLocalAgent = !!(req.runtime && deps.startLocalAgent);
+      const flow = flowStateOf(owner.key);
+      // A code-writing clone is a writer from the moment its spawn is requested (before any await): a reviewer of this owner,
+      // even one asked in the same batch, waits for its first turn, then avoids the models that served it.
+      const writer = isWriterChild(req.role, onLocalAgent) ? flow.beginWriter(key) : undefined;
+      // Stop aborts this child's wait for the writers (and its owner's Stop aborts every child's).
+      const abort = new AbortController();
+      startAborts.set(key, { abort, ownerKey: owner.key });
+      // Settled when the child's run is, or when it fails or is refused before starting: a reviewer never waits for a writer that is gone.
+      const settled = (): void => { writer?.done(); startAborts.delete(key); };
+      try {
+        const spec = deps.specOf(owner.key);
+        if (!spec) throw new Error("the run that spawned this sub-agent is not known to this host");
+        const subagentModel = await deps.subagentModel?.();
+        const parent: RunSpec = subagentModel ? { ...spec, subagentModel } : spec;
+        const base = parent.basePrompt ?? parent.systemPrompt;
+        const model = modelForChildRun(parent, req.role);
+        /** The lineage the child's run carries, with the slice's ticket — the same on a clone and on a local agent. */
+        const childOf = (child: { workItemIds: readonly string[] }): NonNullable<RunSpec["child"]> =>
+          ({ lineage: { ...lineage, ...(child.workItemIds[0] ? { ticket: child.workItemIds[0] } : {}) } });
+        const spawned = spawnChild({
+          parentRunId: String(owner.key), entryPoint: "vscode", depth: lineage.depth,
+          owner: owner.name, task: childBrief(req, owner.key), role: req.role,
+          ...(req.ticket ? { workItemIds: [req.ticket] } : {}),
+          persona: req.persona, basePrompt: base,
+        }, {
+          openRun: async (child) => {
+            if (req.runtime && deps.startLocalAgent) {
+              return startOnLocalAgent(deps.startLocalAgent, {
+                chatId: key,
+                localAgent: req.runtime.agentId,
+                systemPrompt: child.systemPrompt,
+                evermind: false,
+                userTurn: child.prompt,
+                projectId: parent.projectId ?? null,
+                chatMode: "work",
+                autoApprove: deps.autoApproveOf(owner.rootChatId),
+                child: { ...childOf(child), ...(childRoleMayEdit(req.role) ? {} : { readOnly: true }) },
+              });
+            }
+            // The owner's pick, unless this child fills an Agent Flow role with a model of its own (or must avoid the executor's).
+            // A reviewer first waits for the owner's in-flight writers to serve a turn, so the models it avoids are known (`ownerFlowState.ts`);
+            // a Stop ends that wait and the reviewer is not started.
+            const pick = await flow.pickFor(req.role, req.flowModel, { ...(model ? { model } : {}), ...(parent.modelStrict != null ? { modelStrict: parent.modelStrict } : {}), ...(parent.routingMode ? { routingMode: parent.routingMode } : {}) }, abort.signal);
+            if (abort.signal.aborted) return;
+            return deps.start({
               chatId: key,
-              localAgent: req.runtime.agentId,
               systemPrompt: child.systemPrompt,
-              evermind: false,
+              basePrompt: base,
+              // The owner's opening DATA (IDE persona, project, editor context …): the child's prompt is built from it the same way.
+              ...(parent.opening ? { opening: parent.opening } : {}),
+              ...pick,
+              ...(parent.maxTokens ? { maxTokens: parent.maxTokens } : {}),
+              ...(parent.reasoning ? { reasoning: parent.reasoning } : {}),
+              // The brief plus what the owner already established (chat #273: the child re-derived it all).
               userTurn: child.prompt,
               projectId: parent.projectId ?? null,
               chatMode: "work",
               autoApprove: deps.autoApproveOf(owner.rootChatId),
-              child: { ...childOf(child), ...(roleMayEdit(req.role) ? {} : { readOnly: true }) },
-            })
-          : deps.start({
-          chatId: key,
-          systemPrompt: child.systemPrompt,
-          basePrompt: base,
-          // The owner's opening DATA (IDE persona, project, editor context …): the child's prompt is built from it the same way.
-          ...(parent.opening ? { opening: parent.opening } : {}),
-          // The owner's pick, unless this child fills an Agent Flow role with a model of its own (or must avoid the executor's).
-          ...flowPickFields(req.flowModel, { ...(model ? { model } : {}), ...(parent.modelStrict != null ? { modelStrict: parent.modelStrict } : {}), ...(parent.routingMode ? { routingMode: parent.routingMode } : {}) }, ownerModelsOf(parent.model, owner.key, writers)),
-          ...(parent.maxTokens ? { maxTokens: parent.maxTokens } : {}),
-          ...(parent.reasoning ? { reasoning: parent.reasoning } : {}),
-          // The brief plus what the owner already established (chat #273: the child re-derived it all).
-          userTurn: child.prompt,
-          projectId: parent.projectId ?? null,
-          chatMode: "work",
-          autoApprove: deps.autoApproveOf(owner.rootChatId),
-          // A child's turns are progress inside its owner's work, not lessons of their own.
-          evermind: false,
-          ...(parent.modelSurface ? { modelSurface: parent.modelSurface } : {}),
-          child: childOf(child),
-        }),
-      });
+              // A child's turns are progress inside its owner's work, not lessons of their own.
+              evermind: false,
+              ...(parent.modelSurface ? { modelSurface: parent.modelSurface } : {}),
+              child: childOf(child),
+            });
+          },
+        });
+        return await spawned.finally(settled);
+      } catch (error) {
+        settled();
+        throw error;
+      }
     },
+
+    ownerEnded(ownerKey) {
+      // The owner's run ended, but its children may still be working and their reports will wake it on a NEW run of the same key:
+      // the writers stay until it is idle with nothing live and nothing unreported (`retire`).
+      endedOwners.add(ownerKey);
+      retire(ownerKey);
+    },
+
+    childSettled: (ownerKey) => retire(ownerKey),
 
     stop(key) {
       if (deps.registry.lineageOf(key)) deps.registry.requestStop(key);
+      for (const [child, entry] of startAborts) if (child === key || entry.ownerKey === key) entry.abort.abort();
       stopRun(key);
+    },
+
+    dispose() {
+      for (const entry of startAborts.values()) entry.abort.abort();
+      startAborts.clear();
+      for (const state of flowStates.values()) state.dispose();
+      flowStates.clear();
+      endedOwners.clear();
+      waking.clear();
     },
 
     wake,

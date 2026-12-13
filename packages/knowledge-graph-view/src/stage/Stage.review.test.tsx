@@ -7,7 +7,7 @@ import { PLACEMENTS } from '../compute/tasks/placement';
 import { useThemeColors } from '../scene/themeColors';
 import { ZoomProvider, type ZoomApi } from '../surface/zoom';
 import { surfaceFixture } from '../testing';
-import { fixedFontPort } from './fonts';
+import { fixedFontPort } from '@builderforce/stage3d/kit';
 import type { LabelText, TextPort } from './labels/LabelLayer';
 import { createNoopStage, createWebGLStage, type StageRenderer } from './renderer';
 import { Stage, type StageProps } from './Stage';

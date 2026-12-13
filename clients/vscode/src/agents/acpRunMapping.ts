@@ -14,18 +14,22 @@ export interface FinishedTool {
   label: string;
   mutating: boolean;
   ok: boolean;
-  /** The file an edit/delete/move wrote (the call's first location), for the Visualization's "Written by". */
+  /** The file an edit/delete/move wrote (see `writtenPathOf`), for the Visualization's "Written by". */
   path?: string;
 }
 
 /** Kinds whose first location is the file written (a command's location is where it ran, not what it wrote). */
 const FILE_WRITE_KINDS: ReadonlySet<ToolKind> = new Set(["edit", "delete", "move"]);
 
-/** The file path a finished ACP tool call wrote: its first non-empty location, only for an edit/delete/move kind; else undefined. */
+/**
+ * The file path a finished ACP tool call wrote, only for an edit/delete/move kind; else undefined. An edit/delete names the file
+ * in its FIRST non-empty location; a move lists the source first and the destination LAST, and the destination is the file
+ * that now exists, so a move takes the last non-empty location.
+ */
 export function writtenPathOf(kind: ToolKind | undefined, locations: ReadonlyArray<{ path?: string }> | null | undefined): string | undefined {
   if (kind === undefined || !FILE_WRITE_KINDS.has(kind)) return undefined;
-  const path = locations?.find((l) => typeof l?.path === "string" && l.path !== "")?.path;
-  return path || undefined;
+  const named = (locations ?? []).flatMap((l) => (typeof l?.path === "string" && l.path !== "" ? [l.path] : []));
+  return (kind === "move" ? named[named.length - 1] : named[0]) || undefined;
 }
 
 /** Where a run's mapped output goes. */

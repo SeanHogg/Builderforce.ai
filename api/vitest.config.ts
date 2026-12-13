@@ -33,7 +33,7 @@ const API_ROOT = fileURLToPath(new URL('.', import.meta.url));
 // frontend's guards leg (`pnpm --dir ../packages/agent-world run test`).
 // `stage3d` likewise: its DOM tests (`dom/isTypingTarget.test.ts`) need jsdom, which the API never installs; they run in the
 // frontend's guards leg (`pnpm --dir ../packages/stage3d run test`, release.yml).
-const TESTED_BY_THEIR_HOST = new Set(['knowledge-graph-view', 'run-delta', 'documents', 'agent-world', 'stage3d']);
+const TESTED_BY_THEIR_HOST = new Set(['knowledge-graph-view', 'run-delta', 'documents', 'agent-world', 'stage3d', 'code-editor']);
 const sourcePackageTests = sourcePackageRoots(REPO_ROOT)
   .filter((root) => !TESTED_BY_THEIR_HOST.has(path.basename(path.dirname(root))))
   .map(

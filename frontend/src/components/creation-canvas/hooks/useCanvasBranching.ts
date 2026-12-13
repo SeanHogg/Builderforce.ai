@@ -7,24 +7,21 @@ import { flowFromSession } from '../canvasBoardLoad';
 import type { MergeItem, MergeReview } from '../canvasBoardTypes';
 import { persistedGraphFromBoard } from '@/domains/canvas/domain/canvasBoard';
 import type { useTranslations } from 'next-intl';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import type { Edge } from '@xyflow/react';
+import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
+/** The board and the session are read from context; what varies per call is the branch review. */
 export interface UseCanvasBranchingDeps {
   branchParentId: string | null;
-  edges: Edge[];
   mergeReview: MergeReview | null;
-  nodes: CanvasObject[];
-  persistence: 'local' | 'server';
-  requireAccount: (action: string, title: string, description: string) => void;
-  sessionId: string;
   setMergeReview: Dispatch<SetStateAction<MergeReview | null>>;
-  setNotice: (text: string) => void;
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
   title: string;
 }
 
-export function useCanvasBranching({ branchParentId, edges, mergeReview, nodes, persistence, requireAccount, sessionId, setMergeReview, setNotice, t, title }: UseCanvasBranchingDeps) {
+export function useCanvasBranching({ branchParentId, mergeReview, setMergeReview, t, title }: UseCanvasBranchingDeps) {
+  const { nodes, edges, setNotice } = useCanvasBoard();
+  const { sessionId, persistence, requireAccount } = useCanvasSessionFacts();
   const createBranch = useCallback(() => {
     if (persistence !== 'server') { requireAccount('branch', 'Create an account to branch this canvas', 'Branches need durable version history so you can compare and merge safely without losing your local work.'); return; }
     setNotice(t('noticeCreatingBranch'));

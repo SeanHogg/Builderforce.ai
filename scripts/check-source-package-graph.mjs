@@ -282,7 +282,7 @@ for (const project of relevant) {
 // source: tests ran old code and `webview/vite.config.js` hid the real config.
 // Checked on disk, not just in git, because the shadowing happens before commit.
 // `.d.ts` is NOT matched: a hand-written ambient `declare module` beside the file
-// that uses it (`knowledge-graph-view/src/stage/labels/troika.d.ts`) is legitimate.
+// that uses it (`stage3d/src/labels/troika.d.ts`) is legitimate.
 const EMITTED = /^(.+?)(?:\.d\.ts\.map|\.js\.map|\.js)$/;
 const sidecarRoots = [
   ...graph.nodes.map((node) => ({ dir: node.srcDir, recursive: true })),

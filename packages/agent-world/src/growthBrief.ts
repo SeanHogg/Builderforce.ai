@@ -1,6 +1,6 @@
 import type { Dom } from "./dom.js";
 import type { WorldLabels } from "./labels.js";
-import type { WorldAgent } from "./state.js";
+import type { WorldAgent } from "./worldModel.js";
 
 export type BriefResult = { ok: true } | { ok: false; error: string };
 

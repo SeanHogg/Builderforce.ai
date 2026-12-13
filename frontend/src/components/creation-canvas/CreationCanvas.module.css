@@ -25,6 +25,12 @@
      competing with white objects. Restrained blue/violet light gives the large
      empty surface depth without reading as a colored sheet. */
   --canvas-board: #F1F5F9;
+  /* The one stage palette (`--stage-*`, read by stage3d's token reader): a plain colour, since three.js cannot parse a gradient. */
+  --stage-bg: var(--canvas-board);
+  --stage-grid: var(--canvas-line);
+  --stage-grid-section: var(--canvas-muted);
+  --stage-envelope: var(--canvas-muted);
+  --stage-accent: var(--canvas-accent);
   --canvas-board-background:
     radial-gradient(circle at 18% 12%, rgba(59, 130, 246, .035), transparent 30rem),
     radial-gradient(circle at 82% 76%, rgba(109, 78, 233, .025), transparent 34rem),
@@ -286,7 +292,6 @@
 .remoteCursor { position:absolute; top:0; left:0; z-index:12; transform-origin:0 0; display:grid; grid-template-columns:13px auto; align-items:start; pointer-events:none; filter:drop-shadow(0 2px 3px var(--canvas-shadow)); }
 .remoteCursor i { font-size:17px; line-height:1; font-style:normal; }
 .remoteCursor b { margin:12px 0 0 2px; padding:3px 6px; border-radius:var(--radius-sm); background:currentColor; color:var(--text-on-accent); font-size:8px; white-space:nowrap; }
-.appSurface { position:absolute; z-index:7; top:0; right:var(--brain-dock-right,0px); bottom:0; left:var(--brain-dock-left,0px); box-sizing:border-box; display:flex; flex-direction:column; min-width:0; padding-block:var(--canvas-top-chrome-space) max(var(--composer-space, 0px), 14px); background:var(--canvas-board-background); color:var(--canvas-ink); }
 
 /* The embedded workspace. Its regions are drawn in the app shell's tokens (they are also
    Studio's); here those tokens are re-pointed at the canvas palette, so the workspace is

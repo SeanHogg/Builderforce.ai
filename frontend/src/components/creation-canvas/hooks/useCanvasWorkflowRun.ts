@@ -13,29 +13,24 @@ import type { PsychometricProfile } from '@/lib/psychometric';
 import { coercePsychProfile } from '@builderforce/agent-tools';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import type { useTranslations } from 'next-intl';
-import type { Edge } from '@xyflow/react';
+import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasSessionControls, useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { applyLiveGraphToNodes, startCanvasWorkflowLivePoll } from '../liveGraphStatus';
 
+/** The board and the session are read from context; what is carried is the flow build's seam. */
 export interface UseCanvasWorkflowRunDeps {
   buildFlowFromFrame: (frameId: string) => Promise<string | null>;
-  canRun: boolean;
   connectionKind: 'presentation' | 'data' | 'delivery' | 'control' | 'reference' | 'membership' | 'blocks' | 'verifies';
   errorText: (error: unknown) => string;
   framedBoardRef: RefObject<{ memberIdsOf: (frameId: string) => string[] }>;
-  persistence: 'local' | 'server';
-  requireAccount: (action: string, title: string, description: string) => void;
   resolveWorkflowNode: (workflowId?: string) => CanvasObject | null;
-  selectedNode: CanvasObject | null;
-  sessionId: string;
-  setEdges: Dispatch<SetStateAction<Edge[]>>;
-  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
-  setNotice: (text: string) => void;
-  setSelectedId: Dispatch<SetStateAction<string | null>>;
-  setSelectedIds: Dispatch<SetStateAction<string[]>>;
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
 }
 
-export function useCanvasWorkflowRun({ buildFlowFromFrame, canRun, connectionKind, errorText, framedBoardRef, persistence, requireAccount, resolveWorkflowNode, selectedNode, sessionId, setEdges, setNodes, setNotice, setSelectedId, setSelectedIds, t }: UseCanvasWorkflowRunDeps) {
+export function useCanvasWorkflowRun({ buildFlowFromFrame, connectionKind, errorText, framedBoardRef, resolveWorkflowNode, t }: UseCanvasWorkflowRunDeps) {
+  const { setNodes, setEdges, selectedNode, setSelectedId, setSelectedIds, setNotice } = useCanvasBoard();
+  const { sessionId, persistence, requireAccount } = useCanvasSessionFacts();
+  const { canRun } = useCanvasSessionControls();
   /**
    * OPEN A LEGACY WORKFLOW CARD ON THE BOARD — the migration path for every workflow
    * authored before the canvas WAS the workflow.

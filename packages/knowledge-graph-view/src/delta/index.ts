@@ -7,7 +7,7 @@ export { RunDeltaPanel, groupFindings, type RunDeltaPanelProps } from './RunDelt
 export { DimensionRow, lineageCounts, type DimensionRowProps } from './DimensionRow';
 export { DeltaFindingItem, type RunDeltaCodeTarget } from './DeltaFindingItem';
 export { VerdictMark, VerdictIcon, VERDICT_TONE } from './VerdictMark';
-export { ResolveIcon, CopyIcon, DeltaIconButton, type DeltaIconButtonProps } from './DeltaActionIcons';
+export { DeltaGlyph, DeltaIconButton, type DeltaIconButtonProps } from './DeltaIconButton';
 export { runDeltaDiagnosticsText, resolveDirectiveText } from './deltaActionsText';
 export {
     blockingLabel, clauseLabel, dimensionLabel, headlineText, heldRulesText, overrideLabel, releaseConfirmText, lineageGroup, metricLabel, noteLabel, paramLabel, paramValueLabel, metricValueText, quantizedValue, reasonLabel, ruleLabel, verdictLabel,

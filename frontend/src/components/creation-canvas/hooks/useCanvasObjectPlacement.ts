@@ -16,30 +16,25 @@ import type { CanvasTimelineMessage } from '../canvasBoardTypes';
 import type { CreationFlowNode } from '../CreationNode';
 import type { useTranslations } from 'next-intl';
 import type { CreationObjectGroup } from '../creationObjectRegistry';
+import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
+/** The board and the session are read from context; what varies per call is the lens's seed, the picker and the timeline. */
 export interface UseCanvasObjectPlacementDeps {
-  canEdit: boolean;
   cardsEditable: boolean;
   connectionKind: 'presentation' | 'data' | 'delivery' | 'control' | 'reference' | 'membership' | 'blocks' | 'verifies';
-  flowRef: RefObject<ReactFlowInstance<CanvasObject, Edge> | null>;
   localizedTourDefaults: () => Partial<CreationNodeData>;
-  nodes: CanvasObject[];
   openNodeInspector: (nodeId: string, focus?: 'knowledge' | 'test' | 'evaluation' | 'delivery' | null, rect?: DOMRect) => void;
-  placeAppendedRef: RefObject<(current: readonly CreationFlowNode[], additions: readonly CreationFlowNode[]) => CreationFlowNode[]>;
-  sessionId: string;
-  setEdges: Dispatch<SetStateAction<Edge[]>>;
-  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
-  setNotice: (text: string) => void;
   setObjectPicker: Dispatch<SetStateAction<{ anchor: { x: number; y: number; }; group?: CreationObjectGroup; fromNodeId?: string; } | null>>;
   setPrompt: Dispatch<SetStateAction<string>>;
-  setSelectedId: Dispatch<SetStateAction<string | null>>;
-  setSelectedIds: Dispatch<SetStateAction<string[]>>;
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
   tStep: ReturnType<typeof useTranslations<'evermindBuild'>>;
   timeline: CanvasTimelineMessage[];
 }
 
-export function useCanvasObjectPlacement({ canEdit, cardsEditable, connectionKind, flowRef, localizedTourDefaults, nodes, openNodeInspector, placeAppendedRef, sessionId, setEdges, setNodes, setNotice, setObjectPicker, setPrompt, setSelectedId, setSelectedIds, t, tStep, timeline }: UseCanvasObjectPlacementDeps) {
+export function useCanvasObjectPlacement({ cardsEditable, connectionKind, localizedTourDefaults, openNodeInspector, setObjectPicker, setPrompt, t, tStep, timeline }: UseCanvasObjectPlacementDeps) {
+  const { nodes, setNodes, setEdges, setSelectedId, setSelectedIds, setNotice, flowRef, placeAppendedRef } = useCanvasBoard();
+  const { sessionId, canEdit } = useCanvasSessionFacts();
   /** Place a new object at the middle of the viewport. `data` lets a caller that
    *  already HAS the object's content (an editor capture) seed it in one step
    *  rather than adding an empty object and patching it afterwards. */

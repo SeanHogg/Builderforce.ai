@@ -7,7 +7,7 @@ import { DEFAULT_KNOWLEDGE_GRAPH_LABELS as L } from '../../labels';
 import type { SceneProps } from '../../surface/registry';
 import { surfaceFixture } from '../../testing';
 import { stageBus } from '../anchor/stageBus';
-import { frameProjector, PickIndex } from '../pick';
+import { frameProjector, PickIndex } from '@builderforce/stage3d/kit';
 import { createNoopStage } from '../renderer';
 import { FLAG, type Placement } from '../types';
 import { useStageWiring } from './useStageWiring';

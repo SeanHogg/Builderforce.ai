@@ -5,7 +5,7 @@ import { NAV_GROUPS } from '@/lib/navGroups';
 import { NAVIGATION_FEATURE_IDS, type NavigationFeatureId } from '@/lib/navigationFeatures';
 import { useNavigationFeatures } from '@/lib/NavigationFeaturesContext';
 import { Button } from '@/components/ui';
-import { NavIcon } from '@/components/navigation/NavIcon';
+import { Icon } from '@/components/ui/Icon';
 import { useConsumption } from '@/lib/useConsumption';
 import { usePlanSummary } from '@/lib/usePlanSummary';
 import { ConsumptionMeterCard } from '@/components/UsageMeter';
@@ -88,7 +88,7 @@ export default function NavigationFeaturesSettings() {
               }}
             >
               <input type="checkbox" checked={checked} onChange={() => select(id)} aria-label={tn(group.labelKey)} style={{ marginTop: 3 }} />
-              <span style={{ fontSize: 'var(--font-size-lede)', lineHeight: 1.2 }}><NavIcon name={id} /></span>
+              <span style={{ fontSize: 'var(--font-size-lede)', lineHeight: 1.2 }}><Icon source={id} /></span>
               <span>
                 <span style={{ display: 'block', fontSize: 'var(--font-size-small)', fontWeight: 700, color: 'var(--text-primary)' }}>{tn(group.labelKey)}</span>
                 <span style={{ display: 'block', marginTop: 4, fontSize: 'var(--font-size-eyebrow)', lineHeight: 1.45, color: 'var(--text-muted)' }}>{t(`descriptions.${id}`)}</span>

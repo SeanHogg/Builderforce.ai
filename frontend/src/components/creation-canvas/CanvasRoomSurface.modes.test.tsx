@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ComponentType, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { defaultCanvasRoomDesign } from '@builderforce/creation-canvas-contract';
 
@@ -38,10 +38,11 @@ vi.mock('@builderforce/stage3d', async () => {
   // A plain import (`/pure` is not mocked), not `vi.importActual`: importActual fetches an aliased
   // source package by its `/@fs/` URL, which fails unless another file in the run already loaded it.
   const pure = await import('@builderforce/stage3d/pure');
+  // The rig owns the orbit controls now: the stand-in stage mounts the (mocked) drei ones in orbit mode, as the real rig does.
+  const { OrbitControls: Orbit } = await import('@react-three/drei');
   return {
     ...pure,
-    StageViewport: ({ view, children }: { view: { mode: string; OrbitInput: ComponentType }; children: ReactNode }) => {
-      const Orbit = view.OrbitInput;
+    StageViewport: ({ view, children }: { view: { mode: string }; children: ReactNode }) => {
       return (
         <div data-testid="stage" data-view-mode={view.mode}>
           {view.mode === 'orbit' && <Orbit />}

@@ -117,7 +117,7 @@ function statusColor(status: PendingChangeKind): string {
     case 'untracked':
       return 'var(--bf-success, #2e9e5b)';
     case 'deleted':
-      return 'var(--bf-danger, var(--bf-error, #d64545))';
+      return 'var(--bf-danger, var(--bf-danger, #d64545))';
     case 'conflict':
       return 'var(--bf-warning, #c98a1b)';
     default:

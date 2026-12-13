@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildModelItems, DEFAULT_MODEL_CHOICE_LABELS, type ChatModelOptions } from './modelChoice';
-import { byoModelIds, groupModelItems, modelGroupOf, tierModelItems } from './modelGroups';
+import { byoIdsOfModelOptions, byoModelIds, groupModelItems, modelGroupOf, tierModelItems } from './modelGroups';
 
 const OPTIONS: ChatModelOptions = {
   local: [
@@ -33,6 +33,15 @@ describe('modelGroupOf', () => {
 describe('byoModelIds', () => {
   it('holds the connected-account models only, never a local login', () => {
     expect([...byoModelIds(items)]).toEqual(['claude-sonnet-5-5']);
+  });
+});
+
+describe('byoIdsOfModelOptions', () => {
+  it('regression: the ONE derivation from the model options equals the set the Agents tab plans with, labels or none', () => {
+    expect([...byoIdsOfModelOptions(OPTIONS)]).toEqual([...byoModelIds(items)]);
+    expect([...byoIdsOfModelOptions(OPTIONS, DEFAULT_MODEL_CHOICE_LABELS, { product: 'pro', canChoose: true })]).toEqual(['claude-sonnet-5-5']);
+    // A host that only knows its connected accounts (the editor) gets the same ids, never a local login's.
+    expect([...byoIdsOfModelOptions({ byo: OPTIONS.byo, free: [], plan: [], paid: [], local: OPTIONS.local })]).toEqual(['claude-sonnet-5-5']);
   });
 });
 

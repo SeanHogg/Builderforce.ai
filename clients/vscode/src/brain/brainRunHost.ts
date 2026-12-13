@@ -30,7 +30,6 @@ import {
   getRunSnapshot,
   isRunning,
   resolveRunConfirm,
-  runAbortSignal,
   savedChatOf,
   startRun,
   stopBeforeStart,
@@ -39,10 +38,8 @@ import {
   type BrainRunOutcome,
 } from "@seanhogg/builderforce-brain-embedded";
 import { newBrainRunRef } from "@builderforce/agent-run";
-import type { ShipPolicy } from "@builderforce/run-guards";
-import { approvalRequestFor, nativeNeedsConfirm } from "../native/nativeRunTool";
 import { runOpeningFields } from "./runOpeningFields";
-import { createHostRunTool } from "./runToolCalls";
+import { bindHostRunTools } from "./hostRunTools";
 import { chatLedgerRequest } from "../run/runUsageLedgerPorts";
 import { recordingOnly } from "@builderforce/agent-tools";
 import { createChildRuns } from "../child/childRuns";
@@ -63,7 +60,7 @@ import { composeStopHooks } from "../runDelta/codeHealthStop";
 import { createTurnQueue } from "../run/runTurnQueue";
 import { anchoredAsk, askedText } from "../run/runAsked";
 import { setupRunModel } from "./runModelSetup";
-import { bindIdentityWithin, CHAT_IDENTITY_TIMEOUT_MS, toolCatalogOpts } from "./runIdentity";
+import { bindIdentityWithin, CHAT_IDENTITY_TIMEOUT_MS } from "./runIdentity";
 import { createRunNotes } from "./runNotes";
 import { specRequestFields } from "./runSpecFields";
 
@@ -148,6 +145,8 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
       settingUp.delete(key);
       // Settled: stop pinning its cell. Before `afterRun`, whose wake re-watches the key.
       watches.release(key);
+      // The owner run ended: what its flow state kept (writers, notices told) goes with it once no child is live or unreported.
+      childHost.ownerEnded?.(key);
       // What the run held outside the loop (its background jobs) dies with it.
       ports.settleRun?.(key);
       // Settle the shared inbox for child reports and a person's direction before parked turns.
@@ -192,35 +191,8 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     // THIS run's sub-agents — and, for a sub-agent, its own (the pointer nests). Read at
     // call time: the run's abort controller is created by `startRun`, after this catalog.
     const children = childControls(childHost, ownerOf(p, OWNER_NAME));
-    // A sub-agent is a clone of its owner: the same catalog, the SAME chat identity. The chat's Memory switch
-    // (`p.evermind`) gates the memory TOOLS as well as the loop's recall: "off" = no project memory read or written.
-    const defs = await ports.tools(projectId, children, () => runAbortSignal(key), toolCatalogOpts(p, chatId, identity));
-    broadcast({ type: "run.tools", chatId: key, count: defs.length });
-    const runTool = createHostRunTool({
-      ports,
-      defs,
-      repoReady: repo.ready,
-      key,
-      chatId,
-      broadcast,
-      native: {
-        defs,
-        root,
-        ...(gates.length ? { gates } : {}),
-        ...(directives ? { hooks: directives.hooks } : {}),
-        events: { onToolStart: () => undefined, onToolResult: () => undefined },
-        labels: ports.labels,
-        defaultRepo: repo.current,
-        // The run owns the background jobs its calls start; they die when it settles.
-        runKey: key,
-      },
-    });
-    // The gate reads the LIVE flag: `nativeNeedsConfirm` is the one predicate every
-    // host surface shares, re-bound per call so a mid-run switch is honoured. The run hands
-    // it its narrowed ship policy (PRD 48): a publish that policy allows needs no card.
-    const needsConfirm = (req: { name: string; args: unknown; shipPolicy?: ShipPolicy }): boolean =>
-      nativeNeedsConfirm(defs, flag.autoApprove ? "acceptEdits" : "ask", gates)(req);
-    approvals.describeWith(key, (name, args, evidence) => approvalRequestFor(defs, gates, name, args, evidence));
+    // The run's tool surface: its catalog, the gated runner and the confirm predicate (`hostRunTools.ts`).
+    const { defs, runTool, needsConfirm } = await bindHostRunTools(ports, p, { key, chatId, projectId, root, gates, directives, repo, identity, children, flag, broadcast, approvals });
     // The run's model choice, transport and failover policy (`runModelSetup.ts`).
     const { pick, usage, stream, settings, requestFields: modelFields } = await setupRunModel(ports, p, key, chatId, projectId, broadcast);
     const runSettings = runRequestFields(settings);
@@ -391,6 +363,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     },
     dispose() {
       disposed = true;
+      childHost.dispose?.();
       turnQueue.dispose();
       offStore();
       watches.dispose();

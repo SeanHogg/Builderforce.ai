@@ -12,7 +12,8 @@
  */
 import type { createEnvAgentHost } from "@builderforce/agent-env";
 import type { TurnSize } from "@builderforce/agent-run";
-import { clip, type EventLog } from "./events.js";
+import { clipText } from "@builderforce/spend-contract";
+import type { EventLog } from "./events.js";
 import type { WorkforceAgent } from "./org.js";
 import { stoppedMessage } from "./budgetMessages.js";
 import type { Spend } from "./spend.js";
@@ -58,15 +59,15 @@ export function createDispatch(deps: DispatchDeps) {
 
   function settleAssignment(assignment: Assignment, status: AssignmentStatus, output?: string, error?: string): void {
     assignment.status = status;
-    if (output !== undefined) assignment.output = clip(output, 2_000);
-    if (error !== undefined) assignment.error = clip(error);
+    if (output !== undefined) assignment.output = clipText(output, 2_000);
+    if (error !== undefined) assignment.error = clipText(error);
     if (output || error) deps.conversation?.record(assignment.agentId, { role: "assistant", content: output || `(${status}) ${error ?? ""}`.trim() });
-    log.emit({ type: "run.settled", agentId: assignment.agentId, runId: assignment.runId ?? assignment.id, outcome: status, ...(output ? { output: clip(output) } : {}), ...(error ? { error: clip(error) } : {}) });
+    log.emit({ type: "run.settled", agentId: assignment.agentId, runId: assignment.runId ?? assignment.id, outcome: status, ...(output ? { output: clipText(output) } : {}), ...(error ? { error: clipText(error) } : {}) });
   }
 
   /** Something that could not be done is said, never dropped: the event is in the log every view reads. */
   function reportError(where: "cancel" | "checkpoint", error: unknown, agentId?: string): void {
-    log.emit({ type: "runtime.error", where, reason: clip(messageOf(error)), ...(agentId ? { agentId } : {}) });
+    log.emit({ type: "runtime.error", where, reason: clipText(messageOf(error)), ...(agentId ? { agentId } : {}) });
   }
 
   const cancelRun = (assignment: Assignment, reason: string) => {
@@ -112,7 +113,7 @@ export function createDispatch(deps: DispatchDeps) {
       }
       const { runId } = await started;
       assignment.runId = runId;
-      log.emit({ type: "task.assigned", agentId: assignment.agentId, runId, task: clip(assignment.task), by: assignment.by, ...(assignment.eventId ? { eventId: assignment.eventId } : {}) });
+      log.emit({ type: "task.assigned", agentId: assignment.agentId, runId, task: clipText(assignment.task), by: assignment.by, ...(assignment.eventId ? { eventId: assignment.eventId } : {}) });
       const outcome = await host.settled(runId);
       // A run the ledger contained (what is settled cannot pay its next turn, or a stop came between turns) did not finish its task. A
       // run that only waits on OTHER runs' holds is not contained: its kernel waits for room and carries on in the same transcript.

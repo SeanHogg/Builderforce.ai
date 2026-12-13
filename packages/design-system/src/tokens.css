@@ -1,0 +1,129 @@
+/*
+ * THE design tokens: ONE `--bf-*` vocabulary, defined here and nowhere else.
+ *
+ * Every surface reads these names: the web app (globals.css imports this file), the VS Code webview
+ * (index.css re-points the `--bf-*` colours at `--vscode-*` and defines nothing more), the Agent World
+ * (`--bfw-*` aliases these), the 3D stage (`--stage-*` below, mapped onto `--bf-*`) and the shared brain-ui.
+ *
+ * ONE dialect. The canonical names are `-text-muted`, `-success`, `-warning`, `-danger`, `-surface-2`,
+ * `-on-accent`. The retired spellings (`-muted`, `-ok`, `-warn`, `-error`, `-bg`, `-accent-text`) are
+ * guarded out of the source tree by `legacyDialect.regression.test.ts`.
+ *
+ * The colour bridge below maps onto the app's own palette (`--text-primary`, `--bg-elevated`, ...), which
+ * flips with `html[data-theme]`, so a bridge entry needs no light twin. Only values that are LITERAL
+ * (the field, the stage's room, the focus ring) are restated in the light block.
+ */
+
+:root {
+  /* ── Colour bridge ─────────────────────────────────────────────────────────────── */
+  --bf-text: var(--text-primary);
+  --bf-text-muted: var(--text-muted);
+  --bf-text-secondary: var(--text-secondary);
+  --bf-surface: var(--bg-elevated);
+  --bf-surface-2: var(--surface-interactive);
+  --bf-border: var(--border-subtle);
+  --bf-border-strong: var(--border-accent);
+  --bf-accent: var(--coral-bright);
+  --bf-accent-soft: var(--surface-coral-soft);
+  /* The shared composer / Work panel / spend pill read these too; unmapped, their
+     fallbacks were dark-theme literals that read wrong on paper. */
+  --bf-accent-bg: var(--surface-coral-soft);
+  --bf-accent-border: var(--border-accent);
+  --bf-accent-contrast: var(--text-inverse);
+  --bf-on-accent: var(--text-inverse);
+  --bf-link: var(--cyan-bright);
+  --bf-danger: var(--error);
+  --bf-error-text: var(--error-text);
+  --bf-error-bg: var(--error-bg);
+  --bf-success: var(--success);
+  --bf-success-bg: var(--success-bg);
+  --bf-warning: var(--warning);
+  --bf-warning-text: var(--warning-text);
+  --bf-warning-bg: var(--warning-bg);
+  --bf-warning-border: var(--warning-border);
+  --bf-font-mono: var(--font-mono);
+  --bf-font-sans: var(--font-sans);
+  /* The input box a person types into (the composer, inline fields beside it): a lifted field on slate. */
+  --bf-field: rgba(255, 255, 255, 0.08);
+
+  /* ── Control metrics: ONE size for every button, pill and gap in a toolbar ───────── */
+  --bf-ctl-size: 32px;
+  --bf-ctl-gap: 6px;
+  --bf-ctl-pad-y: 6px;
+  --bf-ctl-pad-x: 8px;
+
+  /* ── UI type scale ─────────────────────────────────────────────────────────────── */
+  --bf-font-ui-xs: 11px;
+  --bf-font-ui-sm: 12px;
+  --bf-font-ui-md: 13px;
+  --bf-font-ui-lg: 14px;
+
+  /* ── Motion ────────────────────────────────────────────────────────────────────── */
+  --bf-motion-fast: 120ms;
+  --bf-motion-base: 200ms;
+  --bf-motion-slow: 360ms;
+  --bf-ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* ── Stacking: ONE scale, so no surface invents a z-index ──────────────────────── */
+  --bf-z-base: 0;
+  --bf-z-raised: 10;
+  --bf-z-sticky: 100;
+  --bf-z-overlay: 1000;
+  --bf-z-modal: 1100;
+  --bf-z-popover: 1200;
+  --bf-z-toast: 1300;
+
+  /* ── The stage (3D surfaces and the Agent World) ───────────────────────────────── */
+  /* Roles that match a `--bf-*` role are mapped onto it, so the stage flips with the app. */
+  --stage-bg: var(--bf-surface);
+  --stage-text: var(--bf-text);
+  --stage-muted: var(--bf-text-muted);
+  --stage-border: var(--bf-border);
+  --stage-accent: var(--bf-accent);
+  --stage-grid: var(--bf-border);
+  --stage-grid-section: var(--bf-border-strong);
+  --stage-envelope: var(--bf-text-secondary);
+  /* The keyboard-focus ring on a stage control: the accent, lifted off the ground in each theme. */
+  --stage-focus: color-mix(in srgb, var(--bf-accent) 80%, white);
+  /* The Agent World's two tones with no `--bf-*` role: a recovering agent, and the desk it sits at. */
+  --stage-recovering: #a371f7;
+  --stage-desk: #8a6a45;
+  /* The room's palette (dark). WebGL cannot read a `var()`, so `readTokenColors` resolves these. */
+  --stage-room-sky: #141821;
+  --stage-room-floor: #1e2430;
+  --stage-room-wall: #232a37;
+  --stage-room-table: #39424f;
+  --stage-room-panel: #2b3340;
+  --stage-room-chair: #39424f;
+  --stage-room-card: #5a6578;
+  --stage-room-body: #7c83fd;
+  --stage-room-self: #34d399;
+}
+
+/* Touch: a finger still gets a comfortable target. The compact metrics above are for a mouse. */
+@media (pointer: coarse) {
+  :root {
+    --bf-ctl-size: 44px;
+    --bf-ctl-gap: 8px;
+    --bf-ctl-pad-y: 8px;
+    --bf-ctl-pad-x: 10px;
+  }
+}
+
+html[data-theme='light'] {
+  /* The input box (light): a white card on slate. */
+  --bf-field: #ffffff;
+
+  --stage-focus: color-mix(in srgb, var(--bf-accent) 80%, black);
+  --stage-recovering: #8250df;
+  --stage-desk: #8a6a45;
+  --stage-room-sky: #dbe3f0;
+  --stage-room-floor: #c9d1de;
+  --stage-room-wall: #e6ebf3;
+  --stage-room-table: #9aa6ba;
+  --stage-room-panel: #f6f8fb;
+  --stage-room-chair: #aab4c4;
+  --stage-room-card: #b6c0d0;
+  --stage-room-body: #4c6ef5;
+  --stage-room-self: #0ca678;
+}

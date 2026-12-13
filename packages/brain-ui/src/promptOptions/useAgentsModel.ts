@@ -39,6 +39,7 @@ export function useAgentsModel(
   const tier = useViewerTier(agents?.signedIn ?? true, identity);
   const installed = agents?.installed ?? NO_AGENTS;
   const items = useMemo(() => (model ? buildModelItems(model.options, labels, identity) : []), [model, labels, identity]);
+  // The same derivation `byoIdsOfModelOptions` makes, over the items built just above (one build, not two).
   const byoIds = useMemo(() => byoModelIds(items), [items]);
   const policy = agents?.flow;
   const plan = useMemo(() => (policy ? planAgentFlow(installed, policy, tier, byoIds) : null), [policy, installed, tier, byoIds]);

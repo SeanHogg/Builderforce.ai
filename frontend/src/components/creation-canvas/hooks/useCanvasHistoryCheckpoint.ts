@@ -11,22 +11,14 @@
  * current transcript, but the Brain's trace never lands on the undo stack or in the
  * journal as a person's edit.
  */
-import { type RefObject, useEffect } from 'react';
+import { useEffect } from 'react';
+import { useCanvasBoard, useCanvasBoardState } from '../canvasBoardContext';
+import { useCanvasActionHistory } from '../canvasHistoryContext';
 import type { Edge } from '@xyflow/react';
-import { type CanvasJournal, describeGraphChange } from '@/lib/canvasActionJournal';
+import { describeGraphChange } from '@/lib/canvasActionJournal';
 import { withoutBrainMirror } from '@/lib/canvasBrainMirror';
+import { reportBackgroundFailure } from '@/lib/reportError';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-
-export interface UseCanvasHistoryCheckpointDeps {
-  edges: Edge[];
-  historyApplyingRef: RefObject<boolean>;
-  historyBaselineRef: RefObject<string | null>;
-  hydratedRef: RefObject<boolean>;
-  journalRef: RefObject<CanvasJournal>;
-  nodes: CanvasObject[];
-  redoStackRef: RefObject<string[]>;
-  undoStackRef: RefObject<string[]>;
-}
 
 /** Bounded undo depth; the oldest step is dropped first. */
 const UNDO_LIMIT = 50;
@@ -34,7 +26,10 @@ const UNDO_LIMIT = 50;
 /** Board changes settle for this long before they become one step. */
 const CHECKPOINT_SETTLE_MS = 500;
 
-export function useCanvasHistoryCheckpoint({ edges, historyApplyingRef, historyBaselineRef, hydratedRef, journalRef, nodes, redoStackRef, undoStackRef }: UseCanvasHistoryCheckpointDeps): void {
+export function useCanvasHistoryCheckpoint(): void {
+  const { nodes, edges } = useCanvasBoard();
+  const { hydratedRef } = useCanvasBoardState();
+  const { historyApplyingRef, historyBaselineRef, journalRef, redoStackRef, undoStackRef } = useCanvasActionHistory();
   useEffect(() => {
     if (!hydratedRef.current || historyApplyingRef.current) return;
     const next = JSON.stringify({ nodes, edges });
@@ -42,7 +37,7 @@ export function useCanvasHistoryCheckpoint({ edges, historyApplyingRef, historyB
       const baseline = historyBaselineRef.current;
       if (baseline == null) { historyBaselineRef.current = next; return; }
       if (baseline === next) return;
-      // An unreadable baseline is still a step: the catch falls through to the push below.
+      // An unreadable baseline is still a step: the catch REPORTS it and falls through to the push below.
       try {
         const before = JSON.parse(baseline) as { nodes: CanvasObject[]; edges: Edge[] };
         if (JSON.stringify(withoutBrainMirror(before)) === JSON.stringify(withoutBrainMirror({ nodes, edges }))) {
@@ -51,7 +46,15 @@ export function useCanvasHistoryCheckpoint({ edges, historyApplyingRef, historyB
         }
         const change = describeGraphChange(before, { nodes, edges });
         if (change) journalRef.current.record({ kind: 'user', label: change.label, detail: change.detail });
-      } catch { /* the journal must never be able to break the history stack */ }
+      } catch (error) {
+        // The journal must never be able to break the history stack — but a baseline or a journal that cannot be read is a defect, not a non-event.
+        void reportBackgroundFailure({
+          title: 'CanvasHistoryCheckpointJournalFailed',
+          message: error instanceof Error ? error.message : String(error),
+          level: 'warning',
+          context: { surface: 'history-checkpoint' },
+        });
+      }
       undoStackRef.current = [...undoStackRef.current.slice(-(UNDO_LIMIT - 1)), baseline];
       historyBaselineRef.current = next;
       redoStackRef.current = [];

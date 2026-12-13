@@ -14,12 +14,11 @@
  * is to have one.
  *
  * ── AC4: WHAT "A RUN BEGAN MUTATING" MEANS ──────────────────────────────────────
- * Not a guess and not a new message: the host already relays every run frame to every
- * attached sink (`src/brainRunHostProtocol.ts`), and this panel listens for the two
- * that answer it —
- *   • `run.sync` → `snapshot.running`  → a run is live;
- *   • `run.tool` → `mutating: true`    → it is writing.
- * The FIRST `mutating: true` is the swap. See `visualizationViewState.ts` for why the
+ * Not a guess: the host's Agent World hub maps every run frame onto Protocol v1 and this panel
+ * reads the folded world (`useAgentWorld`) —
+ *   • an agent of the chat that is not idle     → a run is live;
+ *   • a `file.changed` by that chat's agent      → it is writing.
+ * The FIRST file written is the swap. See `visualizationViewState.ts` for why the
  * decision lives in a pure reducer and not in this component.
  *
  * ── AC5: THE TOGGLE OUTRANKS THE RUN ────────────────────────────────────────────
@@ -42,11 +41,10 @@
  * this is a COMPONENT in that bundle, routed by the host — the shape
  * `EvermindScreen` and `Project360Screen` take.
  */
-import { useCallback, useEffect, useMemo, useReducer, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react';
 
 import './visualization.css';
 
-import { onHostMessage } from '../bridge/bridgeTransport';
 import { getPendingChanges, onPendingChanges } from '../bridge/bridgeState';
 import { makeT } from '../chat/chatLabels';
 import { scopeChangesToChat } from '../changes/chatChangeScope';
@@ -54,7 +52,7 @@ import type { LabelBundle } from '../bridge/vscodeBridge';
 import type { PendingChange, PendingChangeSet } from '../../../src/git/gitChangeModel';
 import { parseUnifiedDiff, type FileDiff } from './diffModel';
 import { buildChangeGraph, type ChangeGraph } from './changeGraph';
-import { useRunToolCalls } from './useRunToolCalls';
+import { liveFiles, runningKeys, useAgentWorld, writtenCalls } from './useAgentWorld';
 import { ChangeTree } from './ChangeTree';
 import { ViewSwitch } from './ViewSwitch';
 import {
@@ -63,22 +61,6 @@ import {
   visualizationViewReducer,
   INITIAL_VIEW_STATE,
 } from './visualizationViewState';
-
-/** The frames `src/brainRunHostProtocol.ts` defines — read, never re-declared. */
-interface RunSyncFrame {
-  chatId: number;
-  snapshot: { running: boolean };
-}
-interface RunToolFrame {
-  chatId: number;
-  name: string;
-  mutating: boolean;
-}
-interface RunEndedFrame {
-  chatId: number;
-  /** `run.failed` only. Carried through to the action for parity, not displayed. */
-  error?: string;
-}
 
 export interface VisualizationPanelProps {
   /** Localized strings supplied by the extension host with its `init` frame. */
@@ -159,32 +141,27 @@ export function VisualizationPanel({
   // When the caller names a chat, only that chat's run drives the swap — every frame
   // carries its `chatId`, so a background chat finishing elsewhere must not yank this
   // panel off the canvas. Unnamed ⇒ any run counts.
-  const owns = useCallback((frameChatId: number) => chatId == null || frameChatId === chatId, [chatId]);
-
+  // The runs come from the Agent World (the host hub's events folded by agent-world's one reducer), not from `run.*` frames.
+  const view = useAgentWorld();
+  const world = view.world;
+  const toolCalls = useMemo(() => writtenCalls(world, chatId), [world, chatId]);
+  const running = useMemo(() => runningKeys(world, chatId), [world, chatId]);
+  const liveKeys = useRef<number[]>([]);
   useEffect(() => {
-    const offSync = onHostMessage<RunSyncFrame>('run.sync', (m) => {
-      if (!owns(m.chatId)) return;
-      dispatch({ type: 'run.sync', chatId: m.chatId, running: !!m.snapshot?.running });
-    });
-    const offTool = onHostMessage<RunToolFrame>('run.tool', (m) => {
-      if (!owns(m.chatId)) return;
-      dispatch({ type: 'run.tool', mutating: !!m.mutating });
-    });
-    // A settled and a failed run are the same event to this panel: the chat is no
-    // longer writing. The CHANGES stay on screen — that is what the user reads next.
-    const offSettled = onHostMessage<RunEndedFrame>('run.settled', (m) => {
-      if (!owns(m.chatId)) return;
-      dispatch({ type: 'run.settled', chatId: m.chatId });
-    });
-    const offFailed = onHostMessage<RunEndedFrame>('run.failed', (m) => {
-      if (!owns(m.chatId)) return;
-      dispatch({ type: 'run.settled', chatId: m.chatId, error: m.error });
-    });
-    return () => { offSync(); offTool(); offSettled(); offFailed(); };
-  }, [owns]);
+    for (const key of running) if (!liveKeys.current.includes(key)) dispatch({ type: 'run.sync', chatId: key, running: true });
+    // A settled and a failed run are the same event to this panel: the chat is no longer writing. The CHANGES stay on screen.
+    for (const key of liveKeys.current) if (!running.includes(key)) dispatch({ type: 'run.settled', chatId: key });
+    liveKeys.current = running;
+  }, [running]);
+  // Each file a scoped run wrote is one mutation (the swap to the change tree); `seq` only grows, so each counts once.
+  const seenFileSeq = useRef(0);
+  useEffect(() => {
+    const fresh = liveFiles(view, seenFileSeq.current, chatId);
+    fresh.forEach(() => dispatch({ type: 'run.tool', mutating: true }));
+    if (world.files.length > 0) seenFileSeq.current = Math.max(seenFileSeq.current, ...world.files.map((file) => file.seq));
+  }, [view, chatId]);
 
   const changes = useHostPendingChanges(pendingChanges);
-  const toolCalls = useRunToolCalls(owns);
 
   // ── The tree (AC4) ───────────────────────────────────────────────────────────
   const flat: PendingChange[] = useMemo(() => changes?.repos.flatMap((repo) => repo.changes) ?? [], [changes]);
@@ -219,7 +196,7 @@ export function VisualizationPanel({
     [scoped, diffs, toolCalls],
   );
 
-  const running = isRunActive(state);
+  const runActive = isRunActive(state);
 
   // AC5. Always mounted, in EVERY view, never disabled — including mid-run, which is exactly when a user reaches for it.
   // Memoised on the view and labels only: the run frames re-render this panel often, and a fresh switch element would re-render the whole
@@ -238,8 +215,8 @@ export function VisualizationPanel({
       {state.view !== 'knowledge' && (
         <header className="bf-viz__bar">
           <div className="bf-viz__meters" role="status">
-            <span className="bf-viz__stat" data-active={running || undefined}>
-              {running ? t('viz.running', 'Run in progress') : t('viz.idle', 'Idle')}
+            <span className="bf-viz__stat" data-active={runActive || undefined}>
+              {runActive ? t('viz.running', 'Run in progress') : t('viz.idle', 'Idle')}
             </span>
             <span className="bf-viz__stat">{t('viz.fileCount', '{n} files').replace('{n}', String(visible.fileCount))}</span>
             <span className="bf-viz__stat bf-viz__stat--add">+{visible.added}</span>

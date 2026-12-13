@@ -1,27 +1,17 @@
 import { Icon } from '@/components/ui/Icon';
 import { useEffect, useRef, useState } from 'react';
-import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { getLanguage } from '@/lib/utils';
-import { ChunkErrorBoundary } from '@/components/ChunkErrorBoundary';
-import { loadMonacoReact } from '@/lib/monaco/bundledMonaco';
+import type { OnMount } from '@monaco-editor/react';
+import { CodeSurface } from '@builderforce/code-editor';
+import { loadMonaco, useCodeSurfaceLabels } from '@/lib/monaco/useCodeSurface';
 import type * as Y from 'yjs';
 import { onEditorRevealRequested, takeEditorReveal } from '@/lib/workspace/editorReveal';
 
-/** Localized editor-loading placeholder (dynamic's `loading` must be a component). */
-function EditorLoading() {
-  const t = useTranslations('codeEditor');
-  return (
-    <div className="h-full flex items-center justify-center bg-gray-900 text-gray-500">
-      <div className="text-center"><div className="text-4xl mb-4"><Icon source="📝" size="1em" /></div><p className="text-sm">{t('loading')}</p></div>
-    </div>
-  );
-}
-
-const MonacoEditor = dynamic(
-  () => loadMonacoReact(),
-  { ssr: false, loading: () => <EditorLoading /> }
-);
+/**
+ * The web IDE's editor: the ONE code surface (`@builderforce/code-editor`) in edit mode, plus what is the IDE's own, the
+ * Yjs binding of the open file's model and "reveal this line" (a search result, a diagnostic).
+ */
 
 interface CodeEditorProps {
   filePath?: string;
@@ -36,15 +26,12 @@ interface CodeEditorProps {
   modelNamespace?: string;
 }
 
-type MonacoEditorInstance = Parameters<
-  NonNullable<React.ComponentProps<typeof MonacoEditor>['onMount']>
->[0];
-type MonacoInstance = Parameters<
-  NonNullable<React.ComponentProps<typeof MonacoEditor>['onMount']>
->[1];
+type MonacoEditorInstance = Parameters<OnMount>[0];
+type MonacoInstance = Parameters<OnMount>[1];
 
 export function CodeEditor({ filePath, content, onChange, ydoc, modelNamespace }: CodeEditorProps) {
   const t = useTranslations('codeEditor');
+  const labels = useCodeSurfaceLabels();
   const editorRef = useRef<MonacoEditorInstance | null>(null);
   const monacoRef = useRef<MonacoInstance | null>(null);
   // Bumped on every editor mount so the Yjs binding effect re-runs against the
@@ -58,7 +45,7 @@ export function CodeEditor({ filePath, content, onChange, ydoc, modelNamespace }
   const handleMount = (editor: MonacoEditorInstance, monaco: MonacoInstance) => {
     editorRef.current = editor;
     monacoRef.current = monaco;
-    setMountToken((t) => t + 1);
+    setMountToken((n) => n + 1);
   };
 
   // Bind the active file's Monaco model to its Yjs text. The editor remounts per
@@ -121,7 +108,7 @@ export function CodeEditor({ filePath, content, onChange, ydoc, modelNamespace }
     return onEditorRevealRequested((path) => { if (path === filePath) reveal(); });
   }, [filePath, mountToken]);
 
-  if (!filePath) {
+  if (!filePath || !modelPath) {
     return (
       <div className="h-full flex items-center justify-center bg-gray-900 text-gray-500">
         <div className="text-center">
@@ -132,36 +119,19 @@ export function CodeEditor({ filePath, content, onChange, ydoc, modelNamespace }
     );
   }
 
+  // ONE editor everywhere. It remounts per file (the surface keys on the model path), so each file has its own editor
+  // instance and a single model, and `value` can only ever land on its own model. onMount fires per file, which bumps
+  // mountToken and (re)binds Yjs.
   return (
-    <ChunkErrorBoundary compact>
-      <MonacoEditor
-        // Remount per file. @monaco-editor/react applies the controlled `value`
-        // to the editor's CURRENT model, but when BOTH `path` and `value` change
-        // on a file switch the value can hit the OLD model before `path` swaps it
-        // — clobbering the previous file's content (the "opening one file replaces
-        // another's content" bug). A per-path key gives each file its own editor
-        // instance + single model, so `value` can only ever land on its own model.
-        // onMount fires per file → mountToken bumps → the Yjs effect (re)binds.
-        key={modelPath}
-        height="100%"
-        path={modelPath}
-        language={getLanguage(filePath)}
-        value={content}
-        theme="vs-dark"
-        onChange={(value) => onChange(value || '')}
-        onMount={handleMount}
-        options={{
-          fontSize: 14,
-          minimap: { enabled: true },
-          scrollBeyondLastLine: false,
-          automaticLayout: true,
-          tabSize: 2,
-          wordWrap: 'on',
-          lineNumbers: 'on',
-          renderWhitespace: 'selection',
-          fontFamily: "'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace",
-        }}
-      />
-    </ChunkErrorBoundary>
+    <CodeSurface
+      mode="edit"
+      path={modelPath}
+      text={content}
+      onChange={onChange}
+      onMount={handleMount}
+      language={getLanguage(filePath)}
+      loadMonaco={loadMonaco}
+      labels={labels}
+    />
   );
 }

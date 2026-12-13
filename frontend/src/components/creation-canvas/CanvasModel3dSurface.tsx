@@ -3,12 +3,13 @@
  * imported only through `canvasLazyPanels.ts` as a `dynamic(..., { ssr: false })` import
  * (WebGL has no server-side render), under `CreationCanvas.tsx`, which declares the boundary.
  */
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { STAGE_TOKENS } from '@builderforce/stage3d/kit';
+import { useStageTokens } from '@builderforce/stage3d/stage';
 import { useTranslations } from 'next-intl';
 import styles from './styles/creativeEditors.module.css';
 import { CanvasFullscreenAction } from './CanvasFullscreenAction';
 import { CanvasObjectSurface } from './CanvasObjectSurface';
-import { useThemeColors } from './creative/useThemeColors';
 import { Model3dExportRow } from './model3d/Model3dExportRow';
 import { Model3dParts } from './model3d/Model3dParts';
 import { Model3dViewport } from './model3d/Model3dViewport';
@@ -23,15 +24,6 @@ export interface CanvasModel3dSurfaceProps {
   onEdit?: (patch: Partial<CreationNodeData>) => void;
 }
 
-const THEME_TOKENS = {
-  // A plain colour: the board's own background token is a gradient, which three.js cannot parse.
-  background: '--canvas-board',
-  grid: '--canvas-line',
-  gridSection: '--canvas-muted',
-  envelope: '--canvas-muted',
-  accent: '--canvas-accent',
-} as const;
-
 /**
  * CanvasModel3dSurface — the `model3d` surface: a model at full size, in 3D.
  *
@@ -43,7 +35,14 @@ const THEME_TOKENS = {
 export function CanvasModel3dSurface({ data, onExit, onEdit }: CanvasModel3dSurfaceProps) {
   const t = useTranslations('canvas.kinds.model3d');
   const stageRef = useRef<HTMLDivElement>(null);
-  const colors = useThemeColors(THEME_TOKENS, stageRef);
+  // The shell declares `--stage-*` (plain colours, never the board's gradient); the one token reader resolves them.
+  const [stageEl, setStageEl] = useState<Element | null>(null);
+  useEffect(() => { setStageEl(stageRef.current); }, []);
+  const tokens = useStageTokens(stageEl, STAGE_TOKENS);
+  const colors = useMemo(() => ({
+    background: tokens?.bg ?? 'gray', grid: tokens?.grid ?? 'gray', gridSection: tokens?.gridSection ?? 'gray',
+    envelope: tokens?.envelope ?? 'gray', accent: tokens?.accent ?? 'gray',
+  }), [tokens]);
   const model = useModel3dEditor(data, onEdit);
   const { state, editable, selection, setSelection, actions } = model;
   const selected = useMemo(() => new Set(selection), [selection]);

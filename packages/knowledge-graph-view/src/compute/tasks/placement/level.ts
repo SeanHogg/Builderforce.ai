@@ -10,7 +10,7 @@
  */
 
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
-import { RESTING_DEPTH } from '../../../stage/depth';
+import { RESTING_DEPTH } from '@builderforce/stage3d/kit';
 import { TYPE_FORM } from '../../../stage/marks/forms';
 import { toneIndex } from '../../../stage/tones';
 import type { LevelDescriptor, Placement, PlaneSpec } from '../../../stage/types';

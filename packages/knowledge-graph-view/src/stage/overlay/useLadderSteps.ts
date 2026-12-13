@@ -4,7 +4,7 @@
  */
 
 import { useCallback } from 'react';
-import { ZOOM_BANDS } from '../labels/lod';
+import { ZOOM_BANDS } from '@builderforce/stage3d/kit';
 import type { SemanticZoom } from '../drill/useSemanticZoom';
 
 const BAND_ORDER = ZOOM_BANDS.map((b) => b.band);

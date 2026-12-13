@@ -3,12 +3,12 @@
  *
  *   - {@link codeTargetOf}: which lines of which file a method's code is — from its record's line to the line before the
  *     next definition in the same file (records name only where a definition starts), at most {@link MAX_SPAN} lines;
- *   - {@link syntaxLight}: a syntax-LIGHT tokenizer (comments, strings, numbers, keywords; no grammar, no dependency),
- *     carrying a block comment across lines;
- *   - {@link visibleWindow}: the rows a virtualized panel renders for a scroll offset;
- *   - the editor chrome read off the records: {@link callerIndex}, {@link lensRows} and {@link codeRows} (lens lines
+ *   - the editor chrome read off the records: {@link callerIndex}, {@link lensRows} (the lens lines the reader draws
  *     between source rows, one row height), {@link railKinds} (the gutter's type rail), {@link stickyChain} and
  *     {@link refsInView} (what Follow keeps lit on the stage).
+ *
+ * The reader itself (rows, the reading line, the virtual window, the syntax-light tokenizer) is the ONE code surface's
+ * `read` mode: `@builderforce/code-editor`.
  */
 
 import type { CallSite } from '@seanhogg/builderforce-memory/knowledge';
@@ -21,24 +21,6 @@ import type { SymbolRecord } from '../../types';
 
 /** Lines asked for when no later definition bounds a method (the host caps the read too). */
 export const MAX_SPAN = 400;
-
-/** Where the reading line sits in a following panel (fraction of its height): the line the stage follows. */
-export const READING_AT = 0.3;
-
-/**
- * Scroll offset (px) that brings `line` to the reading line of a panel `viewPx` tall (the top when `viewPx` is 0) whose
- * first rendered line is `firstLine`. Selecting or stepping a mark scrolls the open code panel with this, so the panel
- * and the stage stay on the same source.
- */
-export function scrollTopForLine(line: number, firstLine: number, rowPx: number, viewPx = 0): number {
-    if (!(rowPx > 0) || !(line >= firstLine)) return 0;
-    return Math.max(0, (line - firstLine) * rowPx - viewPx * READING_AT);
-}
-
-/** The source line on the reading line of a panel `viewPx` tall scrolled to `scrollTop` (the top line when `viewPx` is 0). */
-export function readingLineAt(scrollTop: number, viewPx: number, firstLine: number, rowPx: number): number {
-    return rowPx > 0 ? firstLine + Math.floor((scrollTop + viewPx * READING_AT) / rowPx) : firstLine;
-}
 
 /** What a numbered step does to its target: a call, a read (memory's `uses`), or a call up to the class it extends. */
 export type StepKind = 'calls' | 'reads' | 'extends';
@@ -155,40 +137,6 @@ function referencesOf(ref: string, records: readonly SymbolRecord[]): number {
     return n;
 }
 
-/** A code row: a source line, or the lens line above the definition of `lens`. */
-export type Row = { line: number } | { lens: string };
-
-export interface CodeRows {
-    rows: Row[];
-    /** The row index of source `line`: its lens row when it has one (a jump to a definition shows its lens), else its own; clamped to the rows. */
-    rowOfLine(line: number): number;
-    /** The source line of row `row` (a lens row: the definition below it); clamped to the rows. */
-    lineAtRow(row: number): number;
-}
-
-/** The rows of `count` source lines from `first`, a lens row above each line in `lens`. Every row is one height, so a row index is an offset. */
-export function codeRows(count: number, first: number, lens: ReadonlyMap<number, { ref: string }> | null | undefined): CodeRows {
-    const rows: Row[] = [];
-    const rowOf = new Int32Array(Math.max(count, 0));
-    for (let n = 0; n < count; n++) {
-        const line = first + n, l = lens?.get(line);
-        rowOf[n] = rows.length;
-        if (l) rows.push({ lens: l.ref });
-        rows.push({ line });
-    }
-    const lineAt = (row: number): number => {
-        const i = Math.min(Math.max(row, 0), rows.length - 1);
-        const at = rows[i];
-        if (!at) return first;
-        return 'line' in at ? at.line : (rows[i + 1] as { line: number }).line;
-    };
-    return {
-        rows,
-        rowOfLine: (line) => count > 0 ? rowOf[Math.min(Math.max(line - first, 0), count - 1)]! : 0,
-        lineAtRow: lineAt,
-    };
-}
-
 /** The innermost symbol kind on each line (the shortest `codeTargetOf` span covering it): the gutter's type rail. */
 export function railKinds(fileSymbols: readonly SymbolRecord[], records: readonly SymbolRecord[]): Map<number, RailKind> {
     const spans = spansOf(fileSymbols, records);
@@ -300,58 +248,4 @@ export function symbolAtLine(sorted: readonly SymbolRecord[], line: number): str
     let hit: string | null = null;
     for (const r of sorted) { if (r.line > line) break; hit = r.ref; }
     return hit;
-}
-
-export type TokenKind = 'plain' | 'comment' | 'string' | 'number' | 'keyword';
-export interface Token { text: string; kind: TokenKind }
-
-const KEYWORDS = new Set([
-    'abstract', 'as', 'async', 'await', 'break', 'case', 'catch', 'class', 'const', 'continue', 'def', 'default', 'delete', 'do',
-    'elif', 'else', 'enum', 'export', 'extends', 'false', 'final', 'finally', 'fn', 'for', 'from', 'func', 'function', 'if',
-    'impl', 'implements', 'import', 'in', 'instanceof', 'interface', 'let', 'match', 'mut', 'new', 'nil', 'null', 'private',
-    'protected', 'pub', 'public', 'readonly', 'return', 'self', 'static', 'struct', 'super', 'switch', 'this', 'throw', 'trait',
-    'true', 'try', 'type', 'typeof', 'undefined', 'var', 'void', 'while', 'with', 'yield',
-]);
-
-// One pass per line: a block comment's end, a line comment, a string, a number, a word, or one other character.
-const TOKEN = /(\/\/.*$|#(?![{[]).*$)|(\/\*[\s\S]*?(?:\*\/|$))|("(?:[^"\\]|\\.)*"?|'(?:[^'\\]|\\.)*'?|`(?:[^`\\]|\\.)*`?)|(\b\d[\d_.xXa-fA-F]*\b)|([A-Za-z_$][\w$]*)|(\s+|.)/g;
-
-/** Each line's tokens; a `/* … *\/` comment left open runs on into the next lines. */
-export function syntaxLight(lines: readonly string[]): Token[][] {
-    let inBlock = false;
-    return lines.map((line) => {
-        const out: Token[] = [];
-        let rest = line;
-        if (inBlock) {
-            const end = rest.indexOf('*/');
-            if (end < 0) return [{ text: line, kind: 'comment' }];
-            out.push({ text: rest.slice(0, end + 2), kind: 'comment' });
-            rest = rest.slice(end + 2);
-            inBlock = false;
-        }
-        for (const m of rest.matchAll(TOKEN)) {
-            const [text, lineComment, block, str, num, word] = m;
-            if (lineComment) out.push({ text, kind: 'comment' });
-            else if (block) { out.push({ text, kind: 'comment' }); if (!block.endsWith('*/') || block.length < 4) inBlock = true; }
-            else if (str) out.push({ text, kind: 'string' });
-            else if (num) out.push({ text, kind: 'number' });
-            else if (word) out.push({ text, kind: KEYWORDS.has(word) ? 'keyword' : 'plain' });
-            else {
-                const last = out[out.length - 1];
-                if (last && last.kind === 'plain') last.text += text; else out.push({ text, kind: 'plain' });
-            }
-        }
-        return out;
-    });
-}
-
-/** Rendered as plain rows up to this many lines; past it the panel is virtualized. */
-export const VIRTUAL_AFTER = 200;
-const OVERSCAN = 8;
-
-/** The rows `[from, to)` a panel of `viewRows` rows renders at `scrollTop` (px) with rows `rowPx` tall; every row up to `after` rows. */
-export function visibleWindow(total: number, scrollTop: number, rowPx: number, viewRows: number, after: number = VIRTUAL_AFTER): { from: number; to: number } {
-    if (total <= after) return { from: 0, to: total };
-    const first = Math.max(0, Math.floor(scrollTop / rowPx) - OVERSCAN);
-    return { from: first, to: Math.min(total, first + viewRows + 2 * OVERSCAN) };
 }

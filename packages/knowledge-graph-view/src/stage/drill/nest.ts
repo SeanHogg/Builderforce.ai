@@ -14,7 +14,7 @@
  * Pure.
  */
 
-import { NEST_SPREAD } from '../labels/lod';
+import { NEST_SPREAD } from '@builderforce/stage3d/kit';
 import { drillKeyOf } from '../../compute/tasks/placement/request';
 import type { DrillFrame } from '../../surface/transit/drillView';
 import type { LinkBatch, MarkSet, Placement, Vec3 } from '../types';

@@ -13,7 +13,7 @@ import { BRAND_PATHS } from '../brandPaths';
 import { type IntegrationItem } from './IntegrationGrid';
 import IntegrationsView, { type IntegrationSection } from './IntegrationsView';
 import type { CustomSvg, IconSpec } from '../BrandIcon';
-import { LUCIDE } from '../lucideIcons';
+import { Icon } from '@/components/ui/Icon';
 import { pageMetadata } from '@/lib/seo';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const si = (name: keyof typeof BRAND_PATHS): IconSpec => ({ kind: 'simple', path: BRAND_PATHS[name] });
-const lc = (name: keyof typeof LUCIDE | string): IconSpec => ({ kind: 'lucide', svg: LUCIDE[name] ?? LUCIDE.bot });
+const lc = (name: string): IconSpec => ({ kind: 'lucide', svg: <Icon source={name} size="100%" /> });
 const cs = (svg: CustomSvg): IconSpec => ({ kind: 'custom', svg });
 
 const minimaxIcon: CustomSvg = {

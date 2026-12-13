@@ -58,8 +58,11 @@ export function editorRunSetupPorts(
       const symbols = root ? requestSymbolLookup(workspaceSymbolIndex(root)) : undefined;
       const { chatId, ...packInput } = input;
       const pack = (async () => {
+        // ONE deadline budget for the touched-paths read AND the pack: the pack gets what the read left, never a fresh full deadline.
+        const startedAt = Date.now();
         const touched = chatTouchedPaths ? await boundedTouchedPaths(chatTouchedPaths, chatId, CONTEXT_PACK_DEADLINE_MS, logLine) : undefined;
-        return buildContextPack(secrets, { root, ...packInput, ...(symbols ? { symbols } : {}), ...(touched ? { chatTouchedPaths: touched } : {}) });
+        const remainingMs = Math.max(0, CONTEXT_PACK_DEADLINE_MS - (Date.now() - startedAt));
+        return buildContextPack(secrets, { root, ...packInput, ...(symbols ? { symbols } : {}), ...(touched ? { chatTouchedPaths: touched } : {}) }, remainingMs);
       })();
       return withPreSearch(
         pack,

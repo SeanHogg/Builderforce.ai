@@ -12,7 +12,7 @@ import type { OverlayModel } from '../../../surface/overlays';
 import type { Station } from '../../../surface/stations';
 import { towerHeight } from '../../../surface/transit/towerHeight';
 import { fillTemplate } from '../../../template';
-import { RESTING_DEPTH } from '../../../stage/depth';
+import { RESTING_DEPTH } from '@builderforce/stage3d/kit';
 import { BG_TONE, toneIndex } from '../../../stage/tones';
 import type { A11yItem, Caption, LabelRun, LinkBatch, Placement, PlaneSpec } from '../../../stage/types';
 import type { StageModel } from '../stageModel';

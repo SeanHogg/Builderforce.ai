@@ -24,7 +24,9 @@ import {
   type FailoverPolicy,
   type UseBrainConversation,
 } from '@seanhogg/builderforce-brain-embedded';
-import type { CanvasJournal } from '@/lib/canvasActionJournal';
+import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasActionHistory } from '../canvasHistoryContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import type { ToastApi } from '@/components/ToastProvider';
 import { useTranslations } from 'next-intl';
 
@@ -39,22 +41,16 @@ export interface UseCanvasDiagnosticsDeps {
   /** The model surface the pickers already loaded — reused, never re-fetched. */
   modelSurface?: ChatDiagnosticsModelSurface | null;
   currentGraphRef: RefObject<string>;
-  edges: Edge[];
   effectiveSelectedIds: string[];
-  journalRef: RefObject<CanvasJournal>;
   lastSavedGraphRef: RefObject<string>;
-  nodes: CanvasObject[];
   pendingInvitations: CreationSessionInvitation[];
-  persistence: 'local' | 'server';
   proposedChanges: ProposedCanvasChange[];
   realtimeState: 'local' | 'connecting' | 'online' | 'reconnecting' | 'offline';
   resolvedScopeMode: 'frame' | 'selection' | 'canvas' | 'connected';
   revisionRef: RefObject<number>;
   saveInFlightRef: RefObject<boolean>;
   scopedNodes: CanvasObject[];
-  sessionId: string;
   sessionMode: 'chat' | 'work';
-  sessionRole: 'viewer' | 'commenter' | 'editor' | 'runner' | 'owner';
   setDiagnosticsOpen: Dispatch<SetStateAction<boolean>>;
   setHistoryOpen: Dispatch<SetStateAction<boolean>>;
   setOutcomeMetrics: Dispatch<SetStateAction<CreationOutcomeMetrics | null>>;
@@ -65,10 +61,12 @@ export interface UseCanvasDiagnosticsDeps {
   thinking: boolean;
   title: string;
   toast: ToastApi;
-  undoStackRef: RefObject<string[]>;
 }
 
-export function useCanvasDiagnostics({ allMembers, canvasActions, conv, currentGraphRef, edges, effectiveSelectedIds, failoverPolicy, journalRef, lastSavedGraphRef, modelSurface, nodes, pendingInvitations, persistence, proposedChanges, realtimeState, resolvedScopeMode, revisionRef, saveInFlightRef, scopedNodes, sessionId, sessionMode, sessionRole, setDiagnosticsOpen, setHistoryOpen, setOutcomeMetrics, setOutcomeMetricsError, setOutcomeMetricsLoading, setOutcomeMetricsOpen, t, thinking, title, toast, undoStackRef }: UseCanvasDiagnosticsDeps) {
+export function useCanvasDiagnostics({ allMembers, canvasActions, conv, currentGraphRef, effectiveSelectedIds, failoverPolicy, lastSavedGraphRef, modelSurface, pendingInvitations, proposedChanges, realtimeState, resolvedScopeMode, revisionRef, saveInFlightRef, scopedNodes, sessionMode, setDiagnosticsOpen, setHistoryOpen, setOutcomeMetrics, setOutcomeMetricsError, setOutcomeMetricsLoading, setOutcomeMetricsOpen, t, thinking, title, toast }: UseCanvasDiagnosticsDeps) {
+  const { nodes, edges } = useCanvasBoard();
+  const { journalRef, undoStackRef } = useCanvasActionHistory();
+  const { sessionId, persistence, role: sessionRole } = useCanvasSessionFacts();
   // The build-evidence block's words: `raw`, so the `{count}`-style placeholders reach the builder to fill.
   const evidenceText = useTranslations('buildEvidenceReport');
   /**

@@ -13,7 +13,9 @@ describe('the floating command bar', () => {
     const header = within(screen.getByTestId('studio-header'));
     expect(header.getByTestId('canvas-command-bar')).toBeVisible();
     expect(header.getByRole('button', { name: 'Share' })).toBeVisible();
-    expect(header.getAllByRole('button', { name: 'Publish' })).toHaveLength(1);
+    // regression: Publish is the object panel's, not the global header's (agent-world §4.7).
+    expect(header.queryByRole('button', { name: 'Publish' })).toBeNull();
+    expect(header.queryByRole('button', { name: /^(Stop|Restart)/ })).toBeNull();
     expect(header.queryByRole('button', { name: 'Make it real' })).toBeNull();
     expect(header.getByRole('tab', { name: 'Board' })).toBeVisible();
     expect(header.queryByRole('button', { name: 'Board' })).toBeNull();

@@ -54,7 +54,7 @@ import { useStageWiring } from '../overlay/useStageWiring';
 import type { StageRenderer } from '../renderer';
 import { legendTypesOf } from '../rig/stageLegend';
 import { Stage } from '../Stage';
-import { ZOOM_BANDS, type ZoomBand } from '../labels/lod';
+import { ZOOM_BANDS, type ZoomBand } from '@builderforce/stage3d/kit';
 import { useStageRenderer } from '../stageHooks';
 import { StageBusContext, stageBus } from '../anchor/stageBus';
 import type { PlacementCamera } from '../types';

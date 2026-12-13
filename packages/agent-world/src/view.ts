@@ -16,7 +16,8 @@ import { createGrowthBrief, type BriefResult } from "./growthBrief.js";
 import { installKeyboard } from "./keyboard.js";
 import { autonomyLabel as autonomyOf, formatLabel, resolveWorldLabels, type DeepPartial, type WorldLabels } from "./labels.js";
 import { ATTENTION_STATES } from "./runState.js";
-import { worldCounts, type WorldAgent, type WorldState, type WorldStore } from "./state.js";
+import { worldCounts, type WorldStore } from "./state.js";
+import type { WorldAgent, WorldState } from "./worldModel.js";
 import type { WorkforceEvent } from "@builderforce/agent-workforce";
 
 export interface AgentWorldActions {

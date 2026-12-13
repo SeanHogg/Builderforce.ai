@@ -9,8 +9,8 @@
  *   Connected accounts- the BYO pool and the provider accounts connected on Builderforce
  *   Workspace models  - saved workspace LLM configs
  */
-import type { ModelItem } from './modelChoice';
-import type { ViewerTier } from './modelIdentity';
+import { buildModelItems, DEFAULT_MODEL_CHOICE_LABELS, type ChatModelOptions, type ModelChoiceLabels, type ModelItem } from './modelChoice';
+import type { ModelIdentityContext, ViewerTier } from './modelIdentity';
 
 export type ModelGroup = 'builderforce' | 'device' | 'logins' | 'accounts' | 'workspace';
 
@@ -50,6 +50,19 @@ export function byoModelIds(items: readonly ModelItem[]): Set<string> {
     if (item.category === 'byo' && item.selection.mode === 'model' && !isLocalRef(item)) ids.add(item.selection.model);
   }
   return ids;
+}
+
+/**
+ * The ids the viewer's connected accounts serve, derived from the model OPTIONS: the ONE derivation every host plans Agent Flow with
+ * (the Agents tab, the editor's run ports and the web composer), so a Free viewer's pin on an own-account model holds the same way
+ * everywhere. Labels only decorate rows, so a host with none passes none.
+ */
+export function byoIdsOfModelOptions(
+  options: ChatModelOptions,
+  labels: ModelChoiceLabels = DEFAULT_MODEL_CHOICE_LABELS,
+  identity?: ModelIdentityContext,
+): Set<string> {
+  return byoModelIds(buildModelItems(options, labels, identity));
 }
 
 /**

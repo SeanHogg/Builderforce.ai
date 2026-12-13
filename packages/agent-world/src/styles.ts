@@ -6,32 +6,32 @@
  */
 export const WORLD_CSS = `
 .bfw {
-  --bfw-bg: var(--bf-bg, #f6f7f9);
+  --bfw-bg: var(--bf-surface-2, #f6f7f9);
   --bfw-surface: var(--bf-surface, #ffffff);
   --bfw-text: var(--bf-text, #1b1f24);
-  --bfw-muted: var(--bf-muted, #5b6470);
+  --bfw-muted: var(--bf-text-muted, #5b6470);
   --bfw-border: var(--bf-border, #d8dde3);
   --bfw-accent: var(--bf-accent, #1f5fd6);
-  --bfw-accent-text: var(--bf-accent-text, #ffffff);
-  --bfw-ok: var(--bf-ok, #1a7f37);
-  --bfw-warn: var(--bf-warn, #9a6700);
-  --bfw-error: var(--bf-error, #c62828);
+  --bfw-accent-text: var(--bf-on-accent, #ffffff);
+  --bfw-ok: var(--bf-success, #1a7f37);
+  --bfw-warn: var(--bf-warning, #9a6700);
+  --bfw-error: var(--bf-danger, #c62828);
   --bfw-radius: var(--bf-radius, 8px);
   --bfw-gap: var(--bf-gap, 12px);
   --bfw-tap: var(--bf-tap, 36px);
   --bfw-floor: color-mix(in srgb, var(--bfw-surface) 82%, var(--bfw-accent) 18%);
   --bfw-wall: color-mix(in srgb, var(--bfw-surface) 70%, var(--bfw-muted) 30%);
-  --bfw-desk: color-mix(in srgb, var(--bfw-surface) 55%, #8a6a45 45%);
+  --bfw-desk: color-mix(in srgb, var(--bfw-surface) 55%, var(--stage-desk) 45%);
   --bfw-idle: var(--bfw-muted);
   --bfw-thinking: var(--bfw-accent);
   --bfw-executing: var(--bfw-ok);
   --bfw-waiting: var(--bfw-warn);
   --bfw-failed: var(--bfw-error);
-  --bfw-recovering: #8250df;
+  --bfw-recovering: var(--stage-recovering);
   display: grid;
   gap: var(--bfw-gap);
   color: var(--bfw-text);
-  font-family: var(--bf-font, system-ui, sans-serif);
+  font-family: var(--bf-font-sans, system-ui, sans-serif);
   font-size: 14px;
   position: relative;
 }
@@ -114,7 +114,7 @@ export const WORLD_CSS = `
 .bfw-feed { max-height: 260px; overflow: auto; }
 .bfw-approval { border: 1px solid var(--bfw-warn); border-radius: var(--bfw-radius); padding: 8px; }
 .bfw-approval p { margin: 0 0 6px; overflow-wrap: anywhere; }
-.bfw-approval-summary { color: var(--bfw-muted); font-family: var(--bf-mono, monospace); font-size: 12px; }
+.bfw-approval-summary { color: var(--bfw-muted); font-family: var(--bf-font-mono, monospace); font-size: 12px; }
 .bfw-approval-actions { display: flex; gap: 8px; }
 .bfw-button { min-height: var(--bfw-tap); padding: 0 12px; border-radius: var(--bfw-radius); border: 1px solid var(--bfw-border); background: var(--bfw-surface); color: var(--bfw-text); font: inherit; cursor: pointer; }
 .bfw-approve, .bfw-primary { background: var(--bfw-accent); border-color: var(--bfw-accent); color: var(--bfw-accent-text); }

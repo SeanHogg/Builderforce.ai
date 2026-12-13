@@ -39,6 +39,8 @@ export interface NativeApprovalRequest {
   gateReason?: string;
   /** The ship gate's evidence line for a gated publish (PRD 45 §4.5): what was verified, what could not run, who reviewed. */
   evidence?: string;
+  /** The run key the pause belongs to, when it has one (set by the child approval relay): the Agent World keys the ONE ask by it, whether the run's cell or this prompt reports it. */
+  runKey?: number;
 }
 
 /** Prose the HOST owns, because it must be localized through `vscode.l10n.t()`. */

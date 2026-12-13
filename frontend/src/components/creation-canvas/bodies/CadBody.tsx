@@ -1,4 +1,6 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
+import { STAGE_TOKENS } from '@builderforce/stage3d/kit';
+import { useStageTokens } from '@builderforce/stage3d/stage';
 import { useTranslations } from 'next-intl';
 import styles from '../styles/creativeEditors.module.css';
 import cad from '../cad/cadEditor.module.css';
@@ -10,9 +12,6 @@ import { CadLayersPanel } from '../cad/CadLayersPanel';
 import { CadSheet } from '../cad/CadSheet';
 import { CadToolbar } from '../cad/CadToolbar';
 import { useCadEditor } from '../cad/useCadEditor';
-import { useThemeColors } from '../creative/useThemeColors';
-
-const THEME_TOKENS = { accent: '--canvas-accent' } as const;
 
 /**
  * A 2D technical drawing, drafted on the card: lines, rectangles, circles and
@@ -24,11 +23,11 @@ export function CadBody({ data }: CreationBodyProps) {
   const editor = useCadEditor(data);
   const { state, editable, selection, exporter } = editor;
   const [tool, setTool] = useState<CadTool>('select');
-  const rootRef = useRef<HTMLDivElement>(null);
-  const colors = useThemeColors(THEME_TOKENS, rootRef);
+  const [root, setRoot] = useState<HTMLDivElement | null>(null);
+  const colors = useStageTokens(root, STAGE_TOKENS);
   const imported = !data.cadState ? creativePreviewImageUrl(data) : null;
 
-  return <div className={styles.editor} ref={rootRef}>
+  return <div className={styles.editor} ref={setRoot}>
     <div className={styles.summary}>
       <span>{t('summary', { width: state.widthMm, height: state.heightMm, unit: state.unit, shapes: state.shapes.length })}</span>
       {!editable && <span>{t('viewOnly')}</span>}
@@ -53,7 +52,7 @@ export function CadBody({ data }: CreationBodyProps) {
       tool={tool}
       editable={editable}
       label={t('sheetLabel', { title: String(data.title ?? '') })}
-      selectionInk={colors.accent}
+      selectionInk={colors?.accent ?? 'currentColor'}
       paper={editor.palette.paper}
       gridInk={editor.palette.gridLine}
       onDraw={editor.draw}

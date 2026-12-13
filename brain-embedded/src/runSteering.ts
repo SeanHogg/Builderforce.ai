@@ -70,6 +70,13 @@ export function drainRunSteering(runKey: number | string): RunSteerMessage[] {
   return drainQueue(runKey) as RunSteerMessage[];
 }
 
+/** Whether messages are waiting for a run's next turn (a look, not a take: what is queued stays queued, in order). */
+export function hasQueuedRunSteering(runKey: number | string): boolean {
+  const waiting = drainQueue(runKey) as RunSteerMessage[];
+  if (waiting.length) requeueMessages(runKey, waiting);
+  return waiting.length > 0;
+}
+
 /**
  * Model-visible content for one steered message: inline images as `image_url` vision
  * parts (the same shape a normal send builds in `useBrainConversation.send`), so a

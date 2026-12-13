@@ -16,7 +16,7 @@ import styles from './styles/surfaces.module.css';
 export interface CanvasPlaceDoors {
   /** The Make-it-real "Prove it" row (`/realize` for this session). */
   prove: CanvasSessionActionHandler;
-  /** The bar's Publish — the release lifecycle, or the App surface's own publish. */
+  /** Publish a site — the ONE site publish flow (`useSitePublish`), the same one the object panel's Publish opens. */
   publish: CanvasSessionActionHandler;
   /** `CanvasPublishPanel` — list in the marketplace; an object id preselects it. */
   openListing: (objectId?: string) => void;

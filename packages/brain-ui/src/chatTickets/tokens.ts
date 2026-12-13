@@ -18,11 +18,11 @@ export const V = {
   // Form controls specifically prefer the editor's dropdown/input tokens so the
   // native <select> and its option list match VS Code's own dropdowns.
   field: 'var(--bg-base, var(--vscode-dropdown-background, var(--bf-surface, transparent)))',
-  fieldText: 'var(--text-primary, var(--vscode-dropdown-foreground, var(--bf-text, inherit)))',
-  text: 'var(--text-primary, var(--bf-text, inherit))',
-  text2: 'var(--text-secondary, var(--bf-text, inherit))',
+  fieldText: 'var(--bf-text, var(--vscode-dropdown-foreground, inherit))',
+  text: 'var(--bf-text, inherit)',
+  text2: 'var(--bf-text-secondary, var(--bf-text, inherit))',
   muted: 'var(--text-muted, var(--bf-text-muted, #6b7280))',
-  accent: 'var(--accent, var(--bf-accent, #3b82f6))',
+  accent: 'var(--bf-accent)',
   // Status colours (the sync badge, the summary's conflict / failure counts): the web app's
   // semantic tokens, then the webview's `--bf-*` theme variables, then the editor's own. No literal:
   // each host's theme owns the hue, so there is no second palette here.

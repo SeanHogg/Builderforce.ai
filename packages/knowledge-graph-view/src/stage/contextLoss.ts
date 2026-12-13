@@ -7,7 +7,7 @@
  */
 
 import type { StageRenderer } from './renderer';
-import { now } from './tween';
+import { now } from '@builderforce/stage3d/kit';
 
 /** How long a lost context may take to come back before the stage gives up on it. */
 export const CONTEXT_GIVE_UP_MS = 5000;

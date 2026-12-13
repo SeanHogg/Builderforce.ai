@@ -16,7 +16,6 @@ export interface WorkspaceViewBarProps {
   setSurface: (surface: CanvasSurfaceId) => void;
   /** The chrome is folded away: the view's status survives, its controls do not (`canvasChromeShows`). */
   collapsed: boolean;
-  includeRunControl?: boolean;
   surfaceNavigation?: ReactNode;
 }
 
@@ -31,18 +30,19 @@ export interface WorkspaceViewBarProps {
  * (ideas, knowledge, room, …) stay in the surface switcher, and while one is open no tab is lit.
  *
  * Beside the tabs it shows the open view's TOOLS — the controls and status the surface already
- * contributes through `useCanvasSurfaceActions` (the app's Run, Files, Terminal, Download; the
- * insights window). Preview's own toolbar (reload, device, open in a tab) is the preview pane's,
+ * contributes through `useCanvasSurfaceActions` (the insights window, the board's view controls).
+ * A site's own controls — Play/Stop, Publish, Files, Terminal — are the object panel's, not this
+ * bar's. Preview's own toolbar (reload, device, open in a tab) is the preview pane's,
  * drawn in the stage under this bar, not repeated here.
  *
  * A tab whose reading this app cannot show (a browser-held app has no Data) is disabled rather
  * than hidden, so the six tabs are always the same six.
  */
-export function WorkspaceViewBar({ surface, setSurface, collapsed, includeRunControl = false, surfaceNavigation }: WorkspaceViewBarProps) {
+export function WorkspaceViewBar({ surface, setSurface, collapsed, surfaceNavigation }: WorkspaceViewBarProps) {
   const t = useTranslations('creationCanvas.workspaceViews');
   const active = useActiveWorkspaceView(surface);
   const select = useSelectWorkspaceView(setSurface);
-  const { controls, status, readings, runControl } = useContributedSurfaceActions();
+  const { controls, status, readings } = useContributedSurfaceActions();
 
   const unavailable = (id: WorkspaceViewId): boolean => {
     const reading = WORKSPACE_VIEWS.find((def) => def.id === id)?.reading;
@@ -89,10 +89,9 @@ export function WorkspaceViewBar({ surface, setSurface, collapsed, includeRunCon
         </div>
         {surfaceNavigation}
       </div>
-      {(controls || status || (includeRunControl && runControl)) && (
+      {(controls || status) && (
         <div className={styles.tools} aria-label={t('toolsLabel')} role="group">
           {canvasChromeShows('surfaceStatus', collapsed) && status}
-          {includeRunControl && canvasChromeShows('surfaceControls', collapsed) && runControl}
           {canvasChromeShows('surfaceControls', collapsed) && controls}
         </div>
       )}

@@ -8,7 +8,7 @@ import { surfaceFixture } from '../../testing';
 import { proxyItems, MAX_PROXIES } from '../a11y/proxyItems';
 import { StageBus, StageBusContext, stageBus } from '../anchor/stageBus';
 import { useSlotAnchor } from '../anchor/useSlotAnchor';
-import { frameOf, frameProjector, PickIndex, type Projector } from '../pick';
+import { frameOf, frameProjector, PickIndex, type Projector } from '@builderforce/stage3d/kit';
 import { createNoopStage } from '../renderer';
 import { Stage } from '../Stage';
 import { focusProxy, StageProxies } from '../StageProxies';

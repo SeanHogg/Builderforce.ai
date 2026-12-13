@@ -3,7 +3,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { DEFAULT_KNOWLEDGE_GRAPH_LABELS as L, fillTemplate } from '../../labels';
 import type { SourceReader, SymbolRecord } from '../../types';
 import { CodeLayer, ROW_PX, type CodeLayerProps } from './CodeLayer';
-import { codeRows, VIRTUAL_AFTER, type CallStep, type CodeTarget, type Lens, type RailKind } from './codeText';
+import { codeRows, VIRTUAL_AFTER } from '@builderforce/code-editor';
+import type { CallStep, CodeTarget, Lens, RailKind } from './codeText';
 
 const target: CodeTarget = { ref: 'src:sys::order.ts#place', name: 'place', path: 'order.ts', startLine: 1, endLine: 400 };
 const readerOf = (count: number): SourceReader => async () => ({ startLine: 1, lines: Array.from({ length: count }, (_, i) => `${i % 4 === 0 ? '    ' : ''}// line ${i + 1}`), truncated: false });

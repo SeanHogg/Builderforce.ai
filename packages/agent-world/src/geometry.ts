@@ -3,7 +3,7 @@
  * agent at a desk. Plain numbers out (screen points and polygons), so the drawing stays a thin DOM layer and the layout is
  * testable on its own. A 2:1 isometric projection: a tile is `TILE.w` wide and `TILE.h` deep on screen.
  */
-import type { WorldAgent, WorldDepartment } from "./state.js";
+import type { WorldAgent, WorldDepartment } from "./worldModel.js";
 
 export const TILE = { w: 64, h: 32 } as const;
 export const WALL_HEIGHT = 46;

@@ -1,4 +1,3 @@
-import { OrbitControls } from '@react-three/drei';
 import { CuboidCollider, Physics, RigidBody } from '@react-three/rapier';
 import type { ThreeEvent } from '@react-three/fiber';
 import type { CanvasWorldProp, CanvasWorldScene } from '@builderforce/creation-canvas-contract';
@@ -10,7 +9,7 @@ import { renderPeerFace } from '../room/renderPeerFace';
 import PropMesh from './PropMesh';
 
 /**
- * Scene3D — the R3F `<Canvas>` contents. Mounts lights, sky, ground, every
+ * Scene3D — the stage viewport's scene contents. Mounts lights, sky, ground, every
  * prop, the spawn gizmo (edit mode), the walker (walk mode), and — while walking
  * — everyone else walking the same space. Stays presentational — authoring
  * mutations (place / select / move) are wired by the host through its props.
@@ -113,10 +112,6 @@ export default function Scene3D({ scene, mode, selectedPropId, onSelectProp, res
       {mode === 'walk' && peers.map((peer) => (
         <PeerAvatar key={peer.userId} position={peer.position} yaw={peer.yaw} color={peer.color} label={peer.label} avatarUrl={peer.avatarUrl} live renderFace={renderPeerFace} />
       ))}
-
-      {mode === 'edit' && (
-        <OrbitControls enableDamping dampingFactor={0.1} target={[0, 1, 0]} maxPolarAngle={Math.PI / 2 - 0.05} />
-      )}
     </>
   );
 }

@@ -6,7 +6,7 @@
  * Hidden slots (scale 0) are never a stop. Pure.
  */
 
-import type { PickIndex } from '../pick';
+import type { PickIndex } from '@builderforce/stage3d/kit';
 import type { A11yItem } from '../types';
 
 export const MAX_PROXIES = 200;

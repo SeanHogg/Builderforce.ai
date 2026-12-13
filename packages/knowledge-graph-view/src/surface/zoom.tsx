@@ -12,10 +12,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 /** What a camera's own pan/zoom offers the overlay: a zoom about the centre, and back to the fitted view (the stage's rig). */
-export interface PanZoom {
-    zoomBy(factor: number): void;
-    reset(): void;
-}
+import { ZOOM_STEP, type PanZoom } from '@builderforce/stage3d/stage';
+export type { PanZoom };
 
 export interface ZoomApi {
     zoomIn(): void;
@@ -55,8 +53,6 @@ export function useRegisterZoom(api: ZoomApi): void {
         return () => host.unregister(api);
     }, [host, api]);
 }
-
-export const ZOOM_STEP = 1.4;
 
 /** Registers a camera's own pan/zoom (the stage's rig, `stage/rig/useRig.ts`): in, out, and back to the fitted view. */
 export function usePanZoomRegistration(pan: PanZoom): void {

@@ -6,6 +6,7 @@ import { registerCanvasComposer } from '@/lib/brain/canvasComposerSeed';
 import { useDockedBrain } from '@/lib/brain/dockedBrain';
 import { CanvasProviders } from './CanvasProviders';
 import { useCanvasTurnQueue } from './hooks/useCanvasTurnQueue';
+import { CanvasTestProviders } from './testing/CanvasTestProviders';
 
 // The shared turn door and run store are the brain-embedded package's; only the hold step is faked here.
 // The rest of the package stays real: the turn queue's import chain reaches `builderforceApi`, which calls
@@ -29,27 +30,26 @@ function DockedButtons() {
   );
 }
 
-function Canvas({ closedBook, evaluate, reveal }: { closedBook: boolean; evaluate: (text?: string) => void; reveal: () => void }) {
+type CanvasProps = { closedBook: boolean; evaluate: (text?: string) => void; reveal: () => void };
+
+// The turn queue reads the session, the run, the prompt and the pill from the canvas providers, so it is mounted under them.
+function Canvas(props: CanvasProps) {
+  return <CanvasTestProviders sessionId="s1" persistence="local"><CanvasUnderTest {...props} /></CanvasTestProviders>;
+}
+
+function CanvasUnderTest({ closedBook, evaluate, reveal }: CanvasProps) {
   const { startCanvasTurn } = useCanvasTurnQueue({
     appendTimeline: vi.fn(() => 'id'),
     assistantGate: assessmentGate(closedBook ? 'closed' : 'open'),
-    canvasRun: { running: false, turn: null, pendingTurn: null, error: null } as never,
     evaluateCanvas: evaluate,
     exportArtifact: vi.fn(async () => ''),
-    persistence: 'local',
-    prompt: '',
     resolvedScopeMode: 'canvas',
     scopedNodeIds: new Set(),
-    sessionId: 's1',
-    setActiveAgentIds: vi.fn(),
-    setNotice: vi.fn(),
-    setPrompt: vi.fn(),
-    t: ((key: string) => key) as never,
   });
   return (
     <CanvasProviders
       surface={'graph' as never} runner={vi.fn() as never} boardBridge={{} as never} spacePresence={{} as never}
-      diagnostics={(() => ({})) as never} session={{} as never} openBrainDock={reveal} startCanvasTurn={startCanvasTurn}
+      diagnostics={(() => ({})) as never} openBrainDock={reveal} startCanvasTurn={startCanvasTurn}
     >
       <DockedButtons />
     </CanvasProviders>

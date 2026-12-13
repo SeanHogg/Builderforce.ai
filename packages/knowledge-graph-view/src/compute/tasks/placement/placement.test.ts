@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { surfaceFixture } from '../../../testing';
 import { withSymbols } from '../../../surface/transit/testFixtures';
-import { RESTING_DEPTH } from '../../../stage/depth';
+import { RESTING_DEPTH } from '@builderforce/stage3d/kit';
 import { SLOT_NODE, SLOT_STATION, type Placement } from '../../../stage/types';
 import { buildStageModel } from '../stageModel';
 import { anchorHidden, draftFor, show } from './anchor';

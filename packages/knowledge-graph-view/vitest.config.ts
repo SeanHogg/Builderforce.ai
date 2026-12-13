@@ -29,7 +29,7 @@ const FRONTEND = path.resolve(HERE, '../../frontend');
 const FRONTEND_IMPORTER = path.join(FRONTEND, 'package.json');
 
 const norm = (p: string): string => p.replace(/\\/g, '/').toLowerCase();
-const PEER_SOURCE_ROOTS = [HERE, path.resolve(HERE, '../stage3d')].map((root) => norm(root) + '/');
+const PEER_SOURCE_ROOTS = [HERE, path.resolve(HERE, '../stage3d'), path.resolve(HERE, '../code-editor')].map((root) => norm(root) + '/');
 const isBare = (id: string): boolean => !/^(\.|\/|\\|\0|[A-Za-z]:|virtual:|node:)/.test(id);
 
 interface ResolveContext {

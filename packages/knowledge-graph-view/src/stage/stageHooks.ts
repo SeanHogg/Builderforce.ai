@@ -12,8 +12,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import type { StageBus } from './anchor/stageBus';
 import type { StageRenderer } from './renderer';
-import type { RigController } from './rig/rig';
-import { TWEEN_MS } from './tween';
+import { type RigController, TWEEN_MS } from '@builderforce/stage3d/kit';
 import type { Placement } from './types';
 
 /**

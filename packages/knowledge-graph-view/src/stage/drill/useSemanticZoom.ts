@@ -19,10 +19,7 @@ import { folderOfKey, markOfFolderId, structuralDepth } from '../../surface/tran
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { enterKeyOf, type DrillModel } from '../../surface/transit/useDrill';
 import type { StageBus } from '../anchor/stageBus';
-import { ZOOM_BANDS, type ZoomBand } from '../labels/lod';
-import { rigOf } from '../rig/rigOfBus';
-import { bandOf, drawnPx, focusOf, sequenceLodOf, stepBand, zoomForBand } from '../rig/zoomBand';
-import { now, TWEEN_MS } from '../tween';
+import { ZOOM_BANDS, type ZoomBand, bandOf, drawnPx, focusOf, sequenceLodOf, stepBand, zoomForBand, now, TWEEN_MS, rigOf } from '@builderforce/stage3d/kit';
 import type { Placement } from '../types';
 import { codeTargetOf, type CodeTarget } from './codeText';
 import { RUNG_OF_BAND, rungOf } from './levelRung';

@@ -139,6 +139,8 @@ export function BrainComposer() {
       modelSelection={prefs.modelSelection}
       modelOptions={modelOptions}
       modelIdentity={modelIdentity}
+      // The workspace panel is a signed-in surface (the guest panel passes false): the Agents tab plans with the account's tier.
+      signedIn
       effectiveModel={effectiveModel}
       account={account}
       onModelSelectionChange={prefs.setModelSelection}

@@ -7,22 +7,18 @@
  * change confined to them, so the mirror never becomes an undo step. A re-render with
  * the same values leaves the nodes untouched (`applyBrainMirror`), and what is stored
  * and synced is the mirror as of the last SETTLED turn (`settledBrainMirror`).
+ *
+ * The board, the run and the timeline are all READ from their providers — it takes nothing.
  */
-import { type Dispatch, type SetStateAction, useEffect } from 'react';
-import type { BrainTraceEvent } from '@seanhogg/builderforce-brain-embedded';
+import { useEffect } from 'react';
 import { applyBrainMirror, brainMirrorData } from '@/lib/canvasBrainMirror';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import type { CanvasTimelineMessage } from '../canvasBoardTypes';
+import { useCanvasBoard, useCanvasBoardState } from '../canvasBoardContext';
+import { useCanvasSessionState } from '../chrome/canvasSessionContext';
 
-export interface UseBrainObjectMirrorDeps {
-  brainRunStartedAt: number | null;
-  brainTrace: BrainTraceEvent[];
-  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
-  thinking: boolean;
-  timeline: CanvasTimelineMessage[];
-}
-
-export function useBrainObjectMirror({ brainRunStartedAt, brainTrace, setNodes, thinking, timeline }: UseBrainObjectMirrorDeps): void {
+export function useBrainObjectMirror(): void {
+  const { setNodes } = useCanvasBoard();
+  const { brainRunStartedAt, brainTrace, thinking } = useCanvasBoardState();
+  const { timeline } = useCanvasSessionState();
   useEffect(() => {
     setNodes((current) => applyBrainMirror(current, (node) =>
       brainMirrorData({ timeline, trace: brainTrace, running: thinking, runStartedAt: brainRunStartedAt, priorAiResponse: node.data.aiResponse })));

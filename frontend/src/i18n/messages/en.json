@@ -415,7 +415,8 @@
     "agentsRolesManual": "Roles",
     "agentsExecutes": "Executes",
     "agentsReviews": "Reviews",
-    "agentsReviewClone": "Independent BuilderForce review",    "agentsRolesChatNote": "Chat answers only, so nobody executes or reviews. Picking an installed agent here sends the chat to that agent.",
+    "agentsReviewClone": "Independent BuilderForce review",
+    "agentsRolesChatNote": "Chat answers only, so nobody executes or reviews. Picking an installed agent here sends the chat to that agent.",
     "agentsOwnSubscription": "its own subscription",
     "agentsNoModel": "no model",
     "agentsExecutesChanges": "Executes changes",
@@ -20994,10 +20995,11 @@
   },
   "codeEditor": {
     "loading": "Loading editor…",
-    "selectFile": "Select a file to start editing"
+    "selectFile": "Select a file to start editing",
+    "loadFailed": "Could not load the editor",
+    "retry": "Retry"
   },
   "fileChangeViewer": {
-    "loadingEditor": "Loading editor…",
     "loadFailed": "Failed to load file",
     "loadingFile": "Loading {path}…",
     "noContent": "No content.",
@@ -23779,6 +23781,19 @@
     "provenanceOn": "Reviewed {date}"
   },
   "creationCanvas": {
+    "objectPanel": {
+      "controlsLabel": "Site controls",
+      "openInNewTab": "Open in new tab",
+      "openInNewTabUnavailable": "Nothing is running yet, so there is no live address to open. Start the site first.",
+      "fullScreen": "Full screen",
+      "exitFullScreen": "Exit full screen",
+      "play": "Play",
+      "stop": "Stop",
+      "starting": "Starting…",
+      "publish": "Publish",
+      "publishTitle": "Publish this site",
+      "running": "Running"
+    },
     "brainHistory": "Session history",
     "promptPlacement": {
       "label": "Prompt placement",
@@ -28910,9 +28925,6 @@
         "enter": "Run what this canvas builds",
         "active": "You are in the app",
         "regionLabel": "This canvas, running as one app",
-        "run": "Run",
-        "restart": "Restart",
-        "starting": "Starting…",
         "phase": {
           "idle": "Not running",
           "starting": "Starting…",
@@ -30770,9 +30782,7 @@
       "topBar": {
         "label": "Board actions",
         "share": "Share",
-        "shareTitle": "Invite people to this board",
-        "publish": "Publish",
-        "publishTitle": "Publish this board"
+        "shareTitle": "Invite people to this board"
       }
     },
     "nextSteps": {
@@ -39900,7 +39910,6 @@
       "typeUnit": "Deployable unit",
 
       "typeInterface": "Interface or trait",
-      "keyButton": "Legend: what the shapes, lines and colours mean",
       "onScreen": "On screen",
       "typeClassMeaning": "A class, interface or type declared in the code.",
       "typeFunctionMeaning": "A function or method: a member smaller than the class that holds it.",

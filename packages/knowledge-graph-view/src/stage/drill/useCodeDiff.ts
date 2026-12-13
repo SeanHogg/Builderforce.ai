@@ -16,7 +16,7 @@ import { movedMarks, movedModules, type MovedSpan } from '../../compute/compare'
 import { pathOf } from '../../graphModel';
 import type { CompareRevs } from '../../surface/compareModel';
 import type { SourceReader, SourceReaderAt, SourceText } from '../../types';
-import { markLines, type CodeMarks } from './codeDiff';
+import { markLines, type CodeMarks } from '@builderforce/code-editor/diff';
 
 const NO_SPANS: readonly MovedSpan[] = [];
 

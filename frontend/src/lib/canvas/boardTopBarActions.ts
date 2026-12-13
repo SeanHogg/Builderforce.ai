@@ -1,12 +1,13 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * What the board on stage lets the GLOBAL top bar do for it: Share and Publish.
+ * What the board on stage lets the GLOBAL top bar do for it: Share. (Publish and Play/Stop are the object
+ * panel's, not the global bar's.)
  *
  * The top bar is drawn by the app shell, outside the board's React tree, so it cannot read the
- * board's action handlers from context. The board on screen publishes the two it owns here
+ * board's action handlers from context. The board on screen publishes the one it owns here
  * (`useCanvasSessionActionHandlers`) and the bar's `CanvasTopBarActions` reads them — the same
- * handlers the command bar presses, so the two can never disagree about what Publish does.
+ * handlers the command bar presses, so the two can never disagree about what Share does.
  * A tiny external store rather than a provider: the shell has no provider above both.
  *
  * No 'use client' directive: a plain module imported from client boundaries.
@@ -23,7 +24,6 @@ export interface BoardTopBarAction {
 export interface BoardTopBarActions {
   sessionId: string;
   share: BoardTopBarAction;
-  publish: BoardTopBarAction;
 }
 
 let current: BoardTopBarActions | null = null;

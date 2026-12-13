@@ -14,7 +14,8 @@
     "verbatimModuleSyntax": false,
     "types": ["react", "react-dom"],
     "paths": {
-      "@builderforce/diagnostics-report": ["../diagnostics-report/src/index.ts"]
+      "@builderforce/diagnostics-report": ["../diagnostics-report/src/index.ts"],
+      "@builderforce/design-system/react": ["../design-system/src/react/index.ts"]
     }
   },
   "include": ["src"]

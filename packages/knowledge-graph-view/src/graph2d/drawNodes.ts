@@ -4,7 +4,7 @@
  * bucketing — one Path2D and one style setup per shape kind), culled against the current
  * viewBox, and painted in batches across requestAnimationFrame frames so a 15k-node graph
  * shows its first marks immediately. Pure and DOM-free where possible: the rAF loop in
- * NodeCanvas composes the transforms and calls {@link drawMark}; everything here is
+ * the caller's rAF loop composes the transforms and calls {@link drawMark}; everything here is
  * testable without a real canvas.
  */
 

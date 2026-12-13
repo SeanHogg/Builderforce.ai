@@ -17,7 +17,7 @@ import type {
 import { runtimeApi, type ProjectFileChangeRow, type ProjectFileChangesResult } from '@/lib/builderforceApi';
 import type { TaskFileContent } from '@/lib/taskWorkspaceTypes';
 import { ticketHref } from '@/lib/ticketHref';
-import { diffToHunks, tooLargeToDiff } from './changeHunks';
+import { diffToHunks, tooLargeToDiff } from '@builderforce/code-editor/diff';
 import { reportKnowledgeDegraded } from './webHost';
 
 export const POLL_RUNNING_MS = 4_000;

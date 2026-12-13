@@ -11,7 +11,6 @@ import {
   type RoomOccupant, type RoomSpeech,
 } from '@builderforce/stage3d';
 import { WalkerTouchControls, useDragLook } from '@builderforce/stage3d/walk/controls';
-import { OrbitControls } from '@react-three/drei';
 import {
   roomDesignGeometry, roomDesignSeats,
   type CanvasPresenceSpatial, type CanvasPresenceState,
@@ -299,7 +298,7 @@ export function CanvasRoomSurface<T extends Canvas3DNode>({
                 shadows
                 frameloop="always"
                 camera={roomCamera}
-                view={{ mode: walking ? 'walk' : 'orbit', OrbitInput: OrbitControls, reducedMotion, orbit: {
+                view={{ mode: walking ? 'walk' : 'orbit', reducedMotion, orbit: {
                   enabled: !dragging,
                   target: [0, ROOM_EYE_HEIGHT * 0.8, 0],
                   minDistance: 1.2,

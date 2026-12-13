@@ -11,7 +11,7 @@ import { surfaceFixture } from '../testing';
 import type { SymbolRecord } from '../types';
 import { bindContextLoss } from './contextLoss';
 import { uploadRange } from './stats';
-import { staggerAt } from './tween';
+import { staggerAt } from '@builderforce/stage3d/kit';
 import type { LabelText, TextPort } from './labels/LabelLayer';
 import { createNoopStage, createWebGLStage, type StageRenderer } from './renderer';
 import type { Placement } from './types';

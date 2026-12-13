@@ -4,13 +4,13 @@ import type { BrainRunHost } from "../brain/brainRunHostContract";
 import { localBrainApplication } from "../localFirst/localFirstStore";
 import { localAgentServices } from "./localAgentServices";
 import { LocalAgentSessions } from "./localAgentSessions";
-import { createLocalAgentRuns, type LocalAgentRuns } from "./localAgentWebviewRun";
+import { createLocalAgentRuns, type LocalAgentRunPorts, type LocalAgentRuns } from "./localAgentWebviewRun";
 
 /**
  * The webview's local-agent runs, wired to the editor: the shared agent pool, the run store the Brain loop lives in, the local-first
  * chat persistence a Brain run saves through, and the run host that relays the run to the panels.
  */
-export function createVsCodeLocalAgentRuns(ctx: vscode.ExtensionContext, runHost: BrainRunHost, hooks: { onChatsChanged: () => void }): LocalAgentRuns {
+export function createVsCodeLocalAgentRuns(ctx: vscode.ExtensionContext, runHost: BrainRunHost, hooks: Pick<LocalAgentRunPorts, "onUpdate" | "onTurnEnd"> & { onChatsChanged: () => void }): LocalAgentRuns {
   const { registry, pool } = localAgentServices(ctx);
   return createLocalAgentRuns({
     agents: registry,
@@ -22,5 +22,7 @@ export function createVsCodeLocalAgentRuns(ctx: vscode.ExtensionContext, runHost
     persistence: { sendMessages: (chatId, messages) => localBrainApplication(ctx).persistence.sendMessages(chatId, messages) },
     cwd: () => vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
     onChatsChanged: hooks.onChatsChanged,
+    ...(hooks.onUpdate ? { onUpdate: hooks.onUpdate } : {}),
+    ...(hooks.onTurnEnd ? { onTurnEnd: hooks.onTurnEnd } : {}),
   });
 }

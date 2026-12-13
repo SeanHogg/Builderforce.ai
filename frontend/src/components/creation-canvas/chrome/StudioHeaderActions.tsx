@@ -1,6 +1,5 @@
 // No 'use client' directive: rendered only inside the `CreationCanvas` client boundary.
 import type { ReactNode } from 'react';
-import { useContributedSurfaceActions } from '../canvasSurfaceActions';
 import { StudioSyncIndicator } from '@/components/studio/StudioSyncStatus';
 import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
 import { BoardActionButtons } from './CanvasTopBarActions';
@@ -30,19 +29,18 @@ export function StudioHeaderActions({ people, surface, openApp, hosted, terminal
   return <StudioPeople {...people} />;
 }
 
+/**
+ * The global header's primary actions: Share, and the way to open the board's app. It carries no
+ * Play/Stop and no Publish — those belong to the object, in the object panel's own header.
+ */
 export function StudioPrimaryActions({ handlers, inviteMenu, openApp }: {
   openApp?: () => void;
-  handlers: Record<'share' | 'publish', CanvasSessionActionHandler>;
+  handlers: Record<'share', CanvasSessionActionHandler>;
   inviteMenu: ReactNode;
 }) {
-  const { runControl } = useContributedSurfaceActions();
   return (
     <div className={styles.shareAnchor} data-testid="canvas-roster-invite">
-      <BoardActionButtons
-        share={handlers.share}
-        run={openApp ? <CanvasRunButton onRun={openApp} /> : runControl}
-        publish={handlers.publish}
-      />
+      <BoardActionButtons share={handlers.share} run={openApp ? <CanvasRunButton onRun={openApp} /> : null} />
       {inviteMenu}
     </div>
   );

@@ -23,7 +23,7 @@ import { placementLabel, planeKeyOf, type PlacementWords } from '../../../placem
 import { MAX_DRAWN_EDGES, pickEdges, rankTask, type RankedEdges } from '../../../scene/edgeBudget';
 import { NONE_PARTITION } from '../../../scene/planeOrder';
 import type { IdleTask } from '../../../useIdleSteps';
-import { CAPTION_ZOOM_BANDS } from '../../../stage/labels/lod';
+import { CAPTION_ZOOM_BANDS } from '@builderforce/stage3d/kit';
 import { toneIndex } from '../../../stage/tones';
 import type { Caption, LabelRun, Placement, PlaneSpec } from '../../../stage/types';
 import { bundleEdges, type BundleBudget, type BundledEdges } from '../bundle';

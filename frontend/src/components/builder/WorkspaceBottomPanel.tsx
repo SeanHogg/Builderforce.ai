@@ -28,7 +28,9 @@ const BAR_HEIGHT = 34;
  * for them (`tools`: the checks) on the right.
  * Every pane stays mounted so a terminal keeps its scrollback across tab changes.
  */
-export function WorkspaceBottomPanel({ projectId, onTerminalReady, onTerminalInput, onOutputReady, summary, trailing, tools }: {
+export function WorkspaceBottomPanel({ projectId, onTerminalReady, onTerminalInput, onOutputReady, summary, trailing, tools, problemsHosted = false }: {
+  /** The layout shows the Problems count itself (the object panel's foot, `ProblemsFootItem`), so the bar draws none. */
+  problemsHosted?: boolean;
   projectId: WorkspaceId;
   onTerminalReady: (write: (data: string) => void) => void;
   onTerminalInput: (data: string) => void;
@@ -103,7 +105,7 @@ export function WorkspaceBottomPanel({ projectId, onTerminalReady, onTerminalInp
         ) : (
           <>
             {summary}
-            <ProblemsStatusItem count={failures.length} onOpen={() => open('problems')} />
+            {!problemsHosted && <ProblemsStatusItem count={failures.length} onOpen={() => open('problems')} />}
           </>
         )}
         <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center' }}>{expanded ? tools : trailing}</div>

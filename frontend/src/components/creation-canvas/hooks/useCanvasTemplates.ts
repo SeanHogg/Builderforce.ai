@@ -13,35 +13,27 @@ import { creationSessionsApi, type CreationTemplate as ServerCreationTemplate } 
 import { faultText } from '@/lib/apiClient';
 import { flowFromSession } from '../canvasBoardLoad';
 import type { useTranslations } from 'next-intl';
-import type { Edge, ReactFlowInstance } from '@xyflow/react';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import type { CanvasTextTranslator } from '@/domains/canvas/domain/canvasText';
-import type { CreationFlowNode } from '../CreationNode';
+import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
+/** The board and the session are read from context; what varies per call is the revision and the template state. */
 export interface UseCanvasTemplatesDeps {
   commitRevision: (revision: number) => void;
-  canEdit: boolean;
   canvasText: CanvasTextTranslator;
-  flowRef: RefObject<ReactFlowInstance<CanvasObject, Edge> | null>;
   locale: string;
-  persistence: 'local' | 'server';
-  placeAppendedRef: RefObject<(current: readonly CreationFlowNode[], additions: readonly CreationFlowNode[]) => CreationFlowNode[]>;
   revisionRef: RefObject<number>;
-  selectedNode: CanvasObject | null;
-  sessionId: string;
-  setEdges: Dispatch<SetStateAction<Edge[]>>;
   setFramePresets: Dispatch<SetStateAction<FramePreset[]>>;
-  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
-  setNotice: (text: string) => void;
   setPersistedObjectIds: Dispatch<SetStateAction<Set<string>>>;
-  setSelectedId: Dispatch<SetStateAction<string | null>>;
   setServerTemplates: Dispatch<SetStateAction<ServerCreationTemplate[]>>;
   setTemplateOpen: Dispatch<SetStateAction<boolean>>;
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
   templateText: (template: CreationTemplate, field: 'name' | 'description') => string;
 }
 
-export function useCanvasTemplates({ commitRevision, canEdit, canvasText, flowRef, locale, persistence, placeAppendedRef, revisionRef, selectedNode, sessionId, setEdges, setFramePresets, setNodes, setNotice, setPersistedObjectIds, setSelectedId, setServerTemplates, setTemplateOpen, t, templateText }: UseCanvasTemplatesDeps) {
+export function useCanvasTemplates({ commitRevision, canvasText, locale, revisionRef, setFramePresets, setPersistedObjectIds, setServerTemplates, setTemplateOpen, t, templateText }: UseCanvasTemplatesDeps) {
+  const { selectedNode, setNodes, setEdges, setNotice, setSelectedId, flowRef, placeAppendedRef } = useCanvasBoard();
+  const { sessionId, persistence, canEdit } = useCanvasSessionFacts();
   const applyTemplate = useCallback((pack: CreationTemplate) => {
     if (!canEdit) return;
     // A pack that still authors a legacy `workflow` card is lowered to a frame of

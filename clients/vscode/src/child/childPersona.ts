@@ -9,7 +9,7 @@
  */
 
 import { DELEGATION_DELIVERY_ROLES, staffDelegation, type ModelRole } from "@builderforce/agent-tools";
-import { childFlowPlan, refuseAsAgent, type AgentFlowRun, type ChildFlowModel, type LocalAgentOption } from "@seanhogg/builderforce-brain-embedded";
+import { resolveFlowChild, type AgentFlowRun, type ChildFlowModel, type LocalAgentOption } from "@seanhogg/builderforce-brain-embedded";
 import { BUILDERFORCE_AGENT_ID } from "../agents/localAgentTypes";
 import type { ChildControls, ChildRequest, ChildRuntime } from "./childRunSpawner";
 
@@ -42,7 +42,7 @@ export interface SubagentToolDeps {
    * (`LocalAgentRegistry.list`). Absent ⇒ `as_agent` only names workspace agents.
    */
   localAgents?(): Promise<readonly LocalAgentOption[]>;
-  /** The same list, read once per run, so the spawn tools' descriptions can name it synchronously (`localAgentRosterNote`). */
+  /** The same list, read once per run, so the spawn tools' descriptions can name it synchronously (`agentRosterNote`). */
   localAgentRoster?: readonly LocalAgentOption[];
   /** This run's Agent Flow: which local agents may be spawned, and the model each role runs on. Absent ⇒ no roster limit and the owner's model. */
   agentFlow?: AgentFlowRun;
@@ -70,14 +70,12 @@ export async function resolveChildPersona(
 ): Promise<ChildPersona> {
   const flow = deps.agentFlow;
   if (!flow) return resolveWho(deps, asAgentName, role, ticket);
-  // The person's Agent Flow: an agent they turned off is refused; a BuilderForce role runs on the model they chose for it,
-  // or (no model: signed out) on a roster agent, or the child is refused with the fix.
-  const refusal = refuseAsAgent(flow, asAgentName);
-  if (refusal) return { ok: false, error: refusal };
-  const plan = childFlowPlan(flow, role, asAgentName, deps.ownerModel);
-  if (!plan.ok) return { ok: false, error: plan.error };
-  const who = await resolveWho(deps, plan.asAgent ?? asAgentName, role, ticket);
-  return who.ok && plan.model && !who.runtime ? { ...who, flowModel: plan.model } : who;
+  // The person's Agent Flow (the shared `resolveFlowChild`, the web's decision too): an agent they turned off is refused; a BuilderForce
+  // role runs on the model they chose for it, or (no model: signed out) on a roster agent, or the child is refused with the fix.
+  return resolveFlowChild<Omit<Extract<ChildPersona, { ok: true }>, "ok">>(flow, role, asAgentName, deps.ownerModel, async (name) => {
+    const who = await resolveWho(deps, name, role, ticket);
+    return who.ok ? { ...who, onOtherAgent: !!who.runtime } : who;
+  });
 }
 
 async function resolveWho(
@@ -136,13 +134,6 @@ export function childRequestOf(who: Extract<ChildPersona, { ok: true }>): Pick<C
     ...(who.asAgent ? { asAgent: who.asAgent } : {}),
     ...(who.runtime ? { runtime: who.runtime } : {}),
   };
-}
-
-/** The installed local ACP agents a lead may name as `as_agent`, appended to the spawn tools' descriptions. Empty when none is available. */
-export function localAgentRosterNote(agents: readonly LocalAgentOption[]): string {
-  const ready = agents.filter((a) => a.available && a.id.toLowerCase() !== BUILDERFORCE_AGENT_ID);
-  if (!ready.length) return "";
-  return `\n\nInstalled local agents you may pass as as_agent (the slice then runs on that agent, not a clone): ${ready.map((a) => `${a.id} (${a.label})`).join(", ")}.`;
 }
 
 async function staffChild(

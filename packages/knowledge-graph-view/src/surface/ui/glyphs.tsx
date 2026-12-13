@@ -5,14 +5,7 @@
  */
 
 import type { ReactNode } from 'react';
-
-export function Glyph({ children }: { children: ReactNode }) {
-    return (
-        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" style={{ display: 'block', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' }}>
-            {children}
-        </svg>
-    );
-}
+import { Glyph } from '@builderforce/stage3d/stage';
 
 /** One icon per switcher camera (ids from the registry, `cameras.tsx`); an unknown id keeps its text label. */
 export function cameraGlyph(id: string): ReactNode {

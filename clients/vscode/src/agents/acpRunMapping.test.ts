@@ -8,6 +8,10 @@ describe("writtenPathOf", () => {
     expect(writtenPathOf("delete", [{ path: "a.ts" }])).toBe("a.ts");
     expect(writtenPathOf("move", [{ path: "a.ts" }])).toBe("a.ts");
   });
+  it("regression: a move is attributed to its destination (the last location), not the vacated source", () => {
+    expect(writtenPathOf("move", [{ path: "old.ts" }, { path: "new.ts" }])).toBe("new.ts");
+    expect(writtenPathOf("edit", [{ path: "old.ts" }, { path: "new.ts" }])).toBe("old.ts");
+  });
   it("is undefined for execute, read, an unknown kind or no locations", () => {
     expect(writtenPathOf("execute", [{ path: "/cwd" }])).toBeUndefined();
     expect(writtenPathOf("read", [{ path: "a.ts" }])).toBeUndefined();

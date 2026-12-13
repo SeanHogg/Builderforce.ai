@@ -28,7 +28,7 @@ describe('SceneOverlay', () => {
     it('does not put zoom, Fit or the shape key in the top bar — those live on the stage', () => {
         render(<SceneOverlay {...overlayProps()} />);
         const bar = screen.getByTestId('kg-camera-row');
-        for (const name of [L.zoomIn, L.zoomOut, L.zoomReset, L.legend.keyButton ?? L.legendLabel]) {
+        for (const name of [L.zoomIn, L.zoomOut, L.zoomReset, L.legendLabel]) {
             expect(within(bar).queryByRole('button', { name })).toBeNull();
         }
         expect(screen.queryByTestId('kg-shape-legend')).toBeNull();

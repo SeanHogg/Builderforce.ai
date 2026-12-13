@@ -15,7 +15,7 @@ import { card } from '../styles';
 import { TYPE } from '../surface/ui/type';
 import { fillTemplate } from '../template';
 import { codeSizeText } from './codeSizeText';
-import { ChevronIcon, DeltaIconButton, CopyIcon, OpenDetailsIcon, ResolveIcon } from './DeltaActionIcons';
+import { DeltaGlyph, DeltaIconButton } from './DeltaIconButton';
 import { headlineText, reasonLabel } from './deltaText';
 import type { DeltaFormatProps } from './history/formatters';
 import { DimensionRow } from './DimensionRow';
@@ -63,23 +63,23 @@ export function RunDeltaCard({ delta, labels, repoLabel, onOpenDetails, held, pr
                 {repoLabel && <span style={{ ...TYPE.monoMeta, overflowWrap: 'anywhere', minWidth: 0 }}>{repoLabel}</span>}
                 {onResolve && (
                     <DeltaIconButton label={labels.resolve} title={labels.resolveHint} onClick={onResolve}>
-                        <ResolveIcon />
+                        <DeltaGlyph name="resolve" />
                     </DeltaIconButton>
                 )}
                 {onCopyDiagnostics && (
                     <DeltaIconButton label={labels.copyDiagnostics} onClick={onCopyDiagnostics}>
-                        <CopyIcon />
+                        <DeltaGlyph name="copy" />
                     </DeltaIconButton>
                 )}
                 <DeltaIconButton label={labels.openDetails} onClick={onOpenDetails}>
-                    <OpenDetailsIcon />
+                    <DeltaGlyph name="open-details" />
                 </DeltaIconButton>
                 <DeltaIconButton
                     label={expanded ? labels.collapseDetails : labels.expandDetails}
                     expanded={expanded}
                     onClick={() => setExpanded((v) => !v)}
                 >
-                    <ChevronIcon expanded={expanded} />
+                    <DeltaGlyph name="chevron-right" open={expanded} />
                 </DeltaIconButton>
             </header>
             <p style={{ ...TYPE.body, margin: 0, display: 'flex', gap: 6, alignItems: 'flex-start', overflowWrap: 'anywhere' }}>

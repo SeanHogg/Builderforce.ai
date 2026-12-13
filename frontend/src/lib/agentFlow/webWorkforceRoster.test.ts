@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { handOffToWorkforceAgent } from './webWorkforceRoster';
 
 function fakeWorkforce(settle: 'finished' | 'failed' | 'never') {
@@ -16,6 +16,36 @@ function fakeWorkforce(settle: 'finished' | 'failed' | 'never') {
     events: { subscribe: (l: () => void) => { listeners.add(l); return () => listeners.delete(l); } },
   };
 }
+
+describe('handOffToWorkforceAgent: Stop', () => {
+  it('regression: Stop while the agent works cancels its assignment and answers at once', async () => {
+    const workforce = { ...fakeWorkforce('never'), cancelAgent: vi.fn(() => true) };
+    const controller = new AbortController();
+    const pending = handOffToWorkforceAgent(workforce as never, 'dev', 'build it', { signal: controller.signal, waitMs: 60_000 });
+    controller.abort();
+    expect(await pending).toEqual({ ok: false, error: 'dev was stopped' });
+    expect(workforce.cancelAgent).toHaveBeenCalledWith('dev', expect.any(String));
+  });
+
+  it('regression: a signal already aborted never assigns, and answers at once', async () => {
+    const assign = vi.fn();
+    const workforce = { ...fakeWorkforce('never'), assign, cancelAgent: vi.fn() };
+    const controller = new AbortController();
+    controller.abort();
+    const out = await handOffToWorkforceAgent(workforce as never, 'dev', 'build it', { signal: controller.signal });
+    expect(out).toMatchObject({ ok: false });
+    expect(assign).not.toHaveBeenCalled();
+    expect(workforce.cancelAgent).not.toHaveBeenCalled();
+  });
+
+  it('an agent that settles on its own is not cancelled when Stop comes later', async () => {
+    const workforce = { ...fakeWorkforce('finished'), cancelAgent: vi.fn() };
+    const controller = new AbortController();
+    expect(await handOffToWorkforceAgent(workforce as never, 'dev', 'x', { signal: controller.signal })).toMatchObject({ ok: true, report: 'done' });
+    controller.abort();
+    expect(workforce.cancelAgent).not.toHaveBeenCalled();
+  });
+});
 
 describe('handOffToWorkforceAgent', () => {
   it('waits for the agent and answers with its output', async () => {

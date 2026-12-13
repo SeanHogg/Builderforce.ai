@@ -322,7 +322,7 @@ export { useRunSnapshot } from './useRunSnapshot';
 // mid-run through the same inbox any run has (`runSteering.ts`).
 export { parseSubagentOrigin, savedChatOf, SUBAGENT_OF_META_KEY } from './runLineage';
 export type { RunLineage, SubagentOrigin } from './runLineage';
-export { queueRunSteering, requeueRunSteering, drainRunSteering, steerModelContent } from './runSteering';
+export { queueRunSteering, requeueRunSteering, drainRunSteering, hasQueuedRunSteering, steerModelContent } from './runSteering';
 export type { RunSteerMessage } from './runSteering';
 export type { BrainRunOutcome } from './runOutcomeReport';
 export { isCoderReask } from '@builderforce/run-policy';
@@ -767,7 +767,7 @@ export {
 } from './modelIdentity';
 export { viewerTier, viewerTierFromIdentity, tierAllowsSelection } from './modelIdentity';
 // The `/` menu's model list grouped by who it belongs to (Builderforce · this device · own logins · connected accounts · workspace), per account state.
-export { MODEL_GROUPS, byoModelIds, groupModelItems, modelGroupOf, tierModelItems } from './modelGroups';
+export { MODEL_GROUPS, byoIdsOfModelOptions, byoModelIds, groupModelItems, modelGroupOf, tierModelItems } from './modelGroups';
 export type { ModelGroup, ModelGroupSection } from './modelGroups';
 export type { ModelIdentityContext, RoutedProduct, ViewerTier } from './modelIdentity';
 

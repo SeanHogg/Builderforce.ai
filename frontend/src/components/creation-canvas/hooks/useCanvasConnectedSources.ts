@@ -15,26 +15,21 @@ import type { useTranslations } from 'next-intl';
 import type { CanvasProposalStage } from '@/domains/canvas/application/CanvasProposalStage';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import type { Edge } from '@xyflow/react';
-import type { CanvasLayoutViewport } from '@/lib/canvasGridFit';
+import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasSessionControls, useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
+/** The board and the session are read from context; what is carried is the proposal stage and the translators. */
 export interface UseCanvasConnectedSourcesDeps {
-  canEdit: boolean;
-  connectedAccountGate: (source: string) => boolean;
-  layoutViewportRef: RefObject<() => CanvasLayoutViewport>;
-  nodes: CanvasObject[];
-  placeAppendedRef: RefObject<(current: readonly CreationFlowNode[], additions: readonly CreationFlowNode[]) => CreationFlowNode[]>;
-  setEdges: Dispatch<SetStateAction<Edge[]>>;
-  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
-  setNotice: (text: string) => void;
-  setSelectedId: Dispatch<SetStateAction<string | null>>;
-  setSelectedIds: Dispatch<SetStateAction<string[]>>;
   stage: CanvasProposalStage;
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
   tMiro: ReturnType<typeof useTranslations<'creationCanvas.miro'>>;
   tSocial: ReturnType<typeof useTranslations<'creationCanvas.social'>>;
 }
 
-export function useCanvasConnectedSources({ canEdit, connectedAccountGate, layoutViewportRef, nodes, placeAppendedRef, setEdges, setNodes, setNotice, setSelectedId, setSelectedIds, stage, t, tMiro, tSocial }: UseCanvasConnectedSourcesDeps) {
+export function useCanvasConnectedSources({ stage, t, tMiro, tSocial }: UseCanvasConnectedSourcesDeps) {
+  const { nodes, setNodes, setEdges, setSelectedId, setSelectedIds, setNotice, layoutViewportRef, placeAppendedRef } = useCanvasBoard();
+  const { canEdit } = useCanvasSessionFacts();
+  const { connectedAccountGate } = useCanvasSessionControls();
   /**
    * ONE credential check in front of every social tool.
    *

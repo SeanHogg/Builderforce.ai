@@ -122,6 +122,12 @@ export interface ChildRunHost {
    * workspace-relative path, or undefined when this host has nowhere to put it.
    */
   saveChildData?(rootChatId: number, handle: string, text: string): Promise<string | undefined>;
+  /** The owner run `ownerKey` ended: forget what this host kept for it (the writers its reviewers avoid, the notices told). */
+  ownerEnded?(ownerKey: number): void;
+  /** One of `ownerKey`'s children settled and its report (if any) is queued or the owner woken: a deferred `ownerEnded` may now complete. */
+  childSettled?(ownerKey: number): void;
+  /** The host is closing: drop everything kept for every owner and stop every pending child start. */
+  dispose?(): void;
   /** Every child's brief, commands and outcome — persisted with the parent run when the
    *  host wires a `persist` port (`childRunJournal.ts`). Absent ⇒ an in-memory ledger per host. */
   ledger?: ChildLedger;
@@ -254,7 +260,8 @@ export function childControls(host: ChildRunHost, owner: ChildOwner): ChildContr
         .startChild(key, lineage, owner, req)
         .catch((error: unknown) => noteChildFailure(key, "run.child_start_failed", error))
         .then(() => settle(key, lineage, req))
-        .catch((error: unknown) => noteChildFailure(key, "run.child_settle_failed", error));
+        .catch((error: unknown) => noteChildFailure(key, "run.child_settle_failed", error))
+        .finally(() => host.childSettled?.(owner.key));
       return { ok: true, handle: lineage.handle, name: lineage.agent.name, label: lineage.label };
     },
 

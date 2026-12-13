@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState, type DragEventHandler, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { Canvas } from '@react-three/fiber';
+import { StageViewport } from '@builderforce/stage3d/stage';
 import type { CanvasWorldScene } from '@builderforce/creation-canvas-contract';
 import { isTypingTarget } from '@/lib/keyboardTarget';
 import styles from '../styles/world.module.css';
@@ -17,7 +17,7 @@ import { useWalkerTouchLabels } from './useWalkerTouchLabels';
 import { useWorldPlay } from './useWorldPlay';
 
 /**
- * The 3D runtime itself — the `<Canvas>`, the scene in it, and the chrome that
+ * The 3D runtime itself — the stage viewport (one camera rig: orbit while building, walk while walking), the scene in it, and the chrome that
  * belongs to being INSIDE a space rather than to the surface around it.
  *
  * ── WHY IT WAS EXTRACTED ──────────────────────────────────────────────────
@@ -128,7 +128,13 @@ export function WorldViewport({
       {...(onDragOver ? { onDragOver } : {})}
       {...(onDrop ? { onDrop } : {})}
     >
-      <Canvas shadows camera={{ position: [12, 10, 12], fov: 60, near: 0.1, far: 500 }} tabIndex={walking ? 0 : -1}>
+      <StageViewport
+        shadows
+        frameloop="always"
+        camera={{ position: [12, 10, 12], fov: 60, near: 0.1, far: 500 }}
+        tabIndex={walking ? 0 : -1}
+        view={{ mode: walking ? 'walk' : 'orbit', orbit: { target: [0, 1, 0], maxPolarAngle: Math.PI / 2 - 0.05 } }}
+      >
         <Scene3D
           scene={play.scene}
           mode={mode}
@@ -141,7 +147,7 @@ export function WorldViewport({
           {...(presence ? { peers: presence.peers, walkerFaceUrl: presence.selfAvatarUrl, onMove: presence.onMove } : {})}
         />
         {mode === 'edit' && sceneExtras}
-      </Canvas>
+      </StageViewport>
 
       {mode === 'edit' && banner && <div className={styles.worldBanner}>{banner}</div>}
 

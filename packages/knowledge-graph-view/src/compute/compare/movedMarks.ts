@@ -9,7 +9,7 @@
 
 import { fileRefOf, type NodeRef } from '@seanhogg/builderforce-memory/knowledge';
 import { pathOf } from '../../graphModel';
-import type { CodeMarks } from '../../stage/drill/codeDiff';
+import type { CodeMarks } from '@builderforce/code-editor/diff';
 import type { SourceText, SymbolRecord } from '../../types';
 
 /** One moved top-level definition: its file's root-relative `path`, 1-based lines (`to` is Infinity for the file's last), and the module it lands in. */

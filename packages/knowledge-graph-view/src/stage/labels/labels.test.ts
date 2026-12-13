@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { fixedFontPort, monoCovers, documentFontPort, fontUrlsOf, monoFaceUrl } from '../fonts';
+import { fixedFontPort, monoCovers, documentFontPort, fontUrlsOf, monoFaceUrl, LabelFade, LABEL_FADE_MS, LABEL_LOD, minMarkPxFor, placeLabels } from '@builderforce/stage3d/kit';
 import type { LabelRun, Placement } from '../types';
-import { LabelFade, LABEL_FADE_MS } from './fade';
 import { LabelLayer, type LabelText, type TextPort } from './LabelLayer';
-import { LABEL_LOD, minMarkPxFor } from './lod';
-import { placeLabels } from './runs';
 
 const run = (slot: number, text: string, over: Partial<LabelRun> = {}): LabelRun => ({
     slot, text, offsetPx: [0, 10], font: 'mono', size: 11, weight: 500, anchor: 'middle', tone: 3, halo: { tone: 0, px: 3 }, priority: 1, scale: 'world', ...over,

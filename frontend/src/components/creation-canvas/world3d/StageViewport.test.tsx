@@ -1,6 +1,5 @@
 import { useLayoutEffect } from 'react';
 import { act, render } from '@testing-library/react';
-import { OrbitControls } from '@react-three/drei';
 import { PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { expect, it, vi } from 'vitest';
 import { StageViewport, useStageWalker, type WalkerPort } from '@builderforce/stage3d';
@@ -47,7 +46,7 @@ function registerFrame(delta: number) {
   });
 }
 
-it('drives a room walker without losing its orbit and blends back on exit', () => {
+it('drives a room walker without losing its orbit and blends back on exit', async () => {
   const camera = new PerspectiveCamera();
   camera.position.set(0, 3, 6);
   stage.camera = camera;
@@ -67,12 +66,14 @@ it('drives a room walker without losing its orbit and blends back on exit', () =
     return null;
   }
   const view = (mode: 'orbit' | 'walk', dragging = false) => (
-    <StageViewport view={{ mode, OrbitInput: OrbitControls, orbit: { ...orbit, enabled: !dragging } }}>
+    <StageViewport view={{ mode, orbit: { ...orbit, enabled: !dragging } }}>
       <div data-testid="room-scene" />
       {mode === 'walk' && <Walker />}
     </StageViewport>
   );
   const screen = render(view('orbit'));
+  // The rig loads its orbit controls lazily (so the graph's ground mode never pulls drei): wait for them to mount.
+  await vi.waitFor(() => expect(stage.orbitCamera).toBeDefined());
   const room = screen.getByTestId('room-scene');
   const parked = new Vector3(2, 4, 8);
   stage.orbitCamera!.position.copy(parked);

@@ -159,6 +159,14 @@ export interface BrainRunRequest {
   /** Models the gateway should route AROUND for every call of this run (a hint, never a veto) — a reviewer sub-agent avoids the executor's model. */
   excludeModels?: readonly string[];
   /**
+   * Make {@link excludeModels} BINDING for this run (a reviewer sub-agent): the gateway still only routes around them as a hint, so the
+   * CLIENT enforces the rest where it chooses - a failover never lands on one, a client-chosen model that is one is dropped - and a turn
+   * an excluded model served anyway is told to {@link onExcludedModelServed}.
+   */
+  excludeModelsBinding?: boolean;
+  /** A turn was served by a model the binding exclusion names (the gateway routed onto it despite the hint): report it and tell the person. */
+  onExcludedModelServed?: (model: string) => void;
+  /**
    * Pick the next model to try when the current one has burned its whole stall budget
    * without emitting a single tool call — i.e. re-prompting it is spent and only a
    * DIFFERENT model can finish the request.

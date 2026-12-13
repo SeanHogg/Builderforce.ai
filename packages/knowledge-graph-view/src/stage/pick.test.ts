@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { nearestHit, type HitCandidate } from '../hitTest';
 import { linkBatch } from '../compute/tasks/placement/links';
-import { cameraProjector, frameProjector, LINK_TARGET_PX, PICK_TARGET_PX, PickIndex, type Projector } from './pick';
-import { RigController } from './rig/rig';
+import { cameraProjector, frameProjector, LINK_TARGET_PX, PICK_TARGET_PX, PickIndex, type Projector, RigController } from '@builderforce/stage3d/kit';
 import { FLAG, type Placement } from './types';
 
 /** A seeded generator, so the fixtures are the same on every run. */

@@ -1,7 +1,9 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, type Dispatch, type SetStateAction } from 'react';
 import type { CreationSessionSummary } from '@/lib/builderforceApi';
 import type { useCanvasAccountGate } from '../hooks/useCanvasAccountGate';
 import type { CanvasLens } from '@/lib/canvasLens';
+import type { AccountGate } from '../canvasBoardTypes';
+import type { CanvasSessionState } from './CanvasSessionHost';
 
 /**
  * WHO AND WHAT THIS SESSION IS — the handful of facts every piece of chrome and every
@@ -41,5 +43,41 @@ export const CanvasSessionProvider = CanvasSessionContext.Provider;
 export function useCanvasSessionFacts(): CanvasSessionFacts {
   const value = useContext(CanvasSessionContext);
   if (!value) throw new Error('useCanvasSessionFacts must be read inside CanvasSessionProvider');
+  return value;
+}
+
+/**
+ * What the session HOST (`CanvasSessionHost`) owns beyond the facts above: the setter for the viewer's role (the loaded
+ * session decides it), what a `run` may do, and the account gate's state and doors. Read by the few components that
+ * WRITE these; everything else reads `CanvasSessionFacts`.
+ */
+export interface CanvasSessionControls extends Pick<ReturnType<typeof useCanvasAccountGate>, 'connectedAccountGate' | 'openAccountGate' | 'hasAccount' | 'claimingDraft' | 'setClaimingDraft'> {
+  setRole: Dispatch<SetStateAction<CreationSessionSummary['role']>>;
+  canRun: boolean;
+  accountGate: AccountGate | null;
+  setAccountGate: Dispatch<SetStateAction<AccountGate | null>>;
+}
+
+const CanvasSessionControlsContext = createContext<CanvasSessionControls | null>(null);
+
+export const CanvasSessionControlsProvider = CanvasSessionControlsContext.Provider;
+
+export function useCanvasSessionControls(): CanvasSessionControls {
+  const value = useContext(CanvasSessionControlsContext);
+  if (!value) throw new Error('useCanvasSessionControls must be read inside CanvasSessionHost');
+  return value;
+}
+
+/**
+ * The session's STATE — the panels, the timeline, the Brain dock, the proposals under review — owned by the host so that the one
+ * instance is what the actions write and the regions read. Changes far more often than the facts above, so it is its own context.
+ */
+const CanvasSessionStateContext = createContext<CanvasSessionState | null>(null);
+
+export const CanvasSessionStateProvider = CanvasSessionStateContext.Provider;
+
+export function useCanvasSessionState(): CanvasSessionState {
+  const value = useContext(CanvasSessionStateContext);
+  if (!value) throw new Error('useCanvasSessionState must be read inside CanvasSessionHost');
   return value;
 }

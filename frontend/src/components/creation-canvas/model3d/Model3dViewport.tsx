@@ -3,8 +3,9 @@
  * through a `dynamic(..., { ssr: false })` import, since WebGL has no server-side render.
  */
 import { useEffect, useMemo } from 'react';
-import { Canvas, useThree } from '@react-three/fiber';
-import { Grid, OrbitControls } from '@react-three/drei';
+import { useThree } from '@react-three/fiber';
+import { Grid } from '@react-three/drei';
+import { StageViewport } from '@builderforce/stage3d/stage';
 import { ownedEntityIds, type Model3dState } from '@/lib/creation/model3d/model3dState';
 import { Model3dEntityMesh } from './Model3dEntityMesh';
 import styles from './model3dEditor.module.css';
@@ -56,7 +57,7 @@ export function Model3dViewport({ state, selection, colors, label, onSelect, onC
   const roots = useMemo(() => { const owned = ownedEntityIds(state); return state.entities.filter((entity) => !owned.has(entity.id)); }, [state]);
 
   return <div className={styles.viewport} role="img" aria-label={label}>
-    <Canvas frameloop="demand" camera={{ position: start, fov: 45, near: 1, far: reach * 20 }} dpr={[1, 2]} {...(onClearSelection ? { onPointerMissed: onClearSelection } : {})}>
+    <StageViewport camera={{ position: start, fov: 45, near: 1, far: reach * 20 }} view={{ mode: 'orbit', orbit: { target } }} {...(onClearSelection ? { onPointerMissed: onClearSelection } : {})}>
       <InvalidateOn state={state} selection={selection} colors={colors} />
       <color attach="background" args={[colors.background]} />
       <ambientLight intensity={0.7} />
@@ -80,7 +81,6 @@ export function Model3dViewport({ state, selection, colors, label, onSelect, onC
         </mesh>
         {roots.map((entity) => <Model3dEntityMesh key={entity.id} entity={entity} state={state} selection={selection} accent={colors.accent} {...(onSelect ? { onSelect } : {})} />)}
       </group>
-      <OrbitControls target={target} enableDamping dampingFactor={0.08} makeDefault />
-    </Canvas>
+    </StageViewport>
   </div>;
 }

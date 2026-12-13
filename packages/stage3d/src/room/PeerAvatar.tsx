@@ -141,8 +141,8 @@ export function PeerAvatar({ position, yaw, color, label, avatarUrl, live, speec
             fontSize: 'var(--font-size-small)',
             lineHeight: 1.4,
             fontWeight: 500,
-            background: 'var(--surface, #1a1a1a)',
-            color: 'var(--text-primary, #f5f5f5)',
+            background: 'var(--bf-surface)',
+            color: 'var(--bf-text)',
             border: '1px solid var(--border, #333)',
             opacity: live ? 1 : 0.55,
           }}

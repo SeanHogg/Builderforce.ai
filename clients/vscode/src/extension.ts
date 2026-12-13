@@ -12,7 +12,7 @@ import { BoardPanel } from "./panels/boardPanel";
 import { BuilderForcePanel } from "./panels/builderforcePanel";
 import { openWorkspace } from "./workspace/openWorkspace";
 import { configureWorkspaceSurfaces, notifyChatDeleted, notifyComposerCommands, refreshWorkspaceSurfaces } from "./workspace/workspaceSurface";
-import { closeComposerLaunchers, composerCommandHost, RUN_COMPOSER_COMMAND } from "./composerCommands/host";
+import { closeComposerLaunchers, composerCommandHost, RUN_COMPOSER_COMMAND, setLauncherReportSink } from "./composerCommands/host";
 import { registerChatView } from "./panels/chatView";
 import { Project360Panel } from "./panels/project360Panel";
 import { ProjectPagePanel, projectPageChoices } from "./panels/projectPagePanel";
@@ -103,6 +103,9 @@ import { startStallMonitor } from "./run/stallMonitor";
 // differs. Used by the Visualization panel.
 import { renderWebviewHtml } from "./panels/webviewShared";
 import { VisualizationPanel } from "./panels/visualizationPanel";
+import { installAgentWorld } from "./agentWorld/installAgentWorld";
+import { workforceReportSink } from "./agentWorld/workforceAdapter";
+import { hostLog } from "./host/hostLog";
 import { registerKnowledgeCommands } from "./knowledge/knowledgeCommands";
 import { registerHeapDiagnostics } from "./diagnostics/heapDiagnosticsHost";
 import { shutdownKnowledge } from "./knowledge/folderKnowledge";
@@ -405,11 +408,17 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
   const runHost = createVsCodeRunHost(context, { onChatsChanged, onPlatformWrite, localModels: getLocalModelsConfig, localAgentRuns: () => localAgentRuns });
   activeRunHost = runHost;
   context.subscriptions.push({ dispose: () => runHost.dispose() });
+  // The Agent World's one hub: fed by the run host's relay, the local ACP agents and the approval modal; the visualization panel replays and streams it.
+  const agentWorld = installAgentWorld();
+  context.subscriptions.push({ dispose: runHost.attach(agentWorld.runSink) }, { dispose: () => agentWorld.dispose() });
+  VisualizationPanel.useAgentWorld(agentWorld.hub);
+  // A launched workforce (in the launcher page) reports its events through the launch's report channel into the same hub.
+  setLauncherReportSink(workforceReportSink(agentWorld.hub, hostLog));
   // A change in which local agents exist or are installed re-pushes init (the composer's agent picker) to every surface.
   context.subscriptions.push(localAgentServices(context).registry.onDidChange(() => refreshWorkspaceSurfaces()));
   configureWorkspaceSurfaces({
     runHost,
-    localAgentRuns: (localAgentRuns = createVsCodeLocalAgentRuns(context, runHost, { onChatsChanged })),
+    localAgentRuns: (localAgentRuns = createVsCodeLocalAgentRuns(context, runHost, { onChatsChanged, onUpdate: agentWorld.acp.update, onTurnEnd: agentWorld.acp.end })),
     // The webview's bfi model store is a view of the host's file cache — one download.
     modelFiles: hostBfi.files,
     onChatsChanged,

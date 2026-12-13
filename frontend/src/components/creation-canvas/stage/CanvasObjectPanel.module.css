@@ -1,0 +1,44 @@
+/* The object panel: a site (website, app, game…) opened over the still-visible world. Theme tokens only;
+   the palette comes from `.canvasPortal` (CreationCanvas.module.css), because the panel is portaled to <body>. */
+.park { display:none; }
+.body { display:flex; flex-direction:column; height:100%; min-height:0; min-width:0; background:var(--canvas-board-background); color:var(--canvas-ink); }
+.slot { flex:1; min-height:0; min-width:0; display:flex; flex-direction:column; }
+.host { flex:1; min-height:0; min-width:0; display:flex; flex-direction:column; }
+
+/* One mounted site. A site that was opened stays mounted (so it keeps running) and is only hidden while another is shown. */
+.siteSlot { flex:1; min-height:0; min-width:0; display:flex; flex-direction:column; }
+.siteSlot[data-active='false'] { display:none; }
+.surface { flex:1; min-height:0; min-width:0; display:flex; flex-direction:column; padding-block:8px 0; background:var(--canvas-board-background); color:var(--canvas-ink); }
+
+/* Problems / Terminal / Files — the foot of the panel. */
+.foot { flex:none; display:flex; align-items:center; min-width:0; overflow-x:auto; padding:6px 12px; border-top:1px solid var(--canvas-line); background:var(--canvas-panel); }
+
+/* The header's own controls: status, Play/Stop, Publish, Open in new tab, Full screen. */
+.actions { display:inline-flex; align-items:center; gap:8px; min-width:0; }
+.publish, .iconAction {
+  display:inline-flex; align-items:center; gap:6px; flex:none; min-height:28px; padding:5px 12px;
+  border:1px solid var(--canvas-line); border-radius:var(--radius-full);
+  background:var(--canvas-panel); color:var(--canvas-ink); font:650 11px var(--font-sans); cursor:pointer; white-space:nowrap;
+}
+.publish { border-color:var(--canvas-accent); background:var(--canvas-accent); color:var(--text-on-accent); }
+.publish:hover, .publish:focus-visible { filter:brightness(1.06); outline:none; }
+.iconAction { justify-content:center; padding:5px 8px; }
+.iconAction:hover:not(:disabled), .iconAction:focus-visible { border-color:var(--canvas-accent); background:var(--canvas-hover); outline:none; }
+.iconAction:disabled { opacity:.5; cursor:not-allowed; }
+.status { min-width:0; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@media (max-width:480px) { .status { display:none; } }
+
+/* Full screen: the object fills the viewport under a slim bar; the kept-alive host is moved in, never remounted. */
+.fullscreen { position:fixed; inset:0; z-index:1400; display:flex; flex-direction:column; background:var(--canvas-board-background); color:var(--canvas-ink); }
+.fullscreenBar { flex:none; display:flex; align-items:center; gap:10px; min-width:0; padding:6px 12px; border-bottom:1px solid var(--canvas-line); background:var(--canvas-panel); }
+.fullscreenTitle { flex:none; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:650 12px var(--font-sans); }
+.fullscreenToolbar { flex:1; min-width:0; display:flex; align-items:center; }
+
+/* The small running badge on a site's place in the world. */
+.runBadge {
+  display:inline-flex; align-items:center; gap:5px; flex:none; padding:2px 8px; border-radius:var(--radius-full);
+  background:var(--tone-success-bg); color:var(--tone-success-ink); font:650 10px var(--font-sans); white-space:nowrap;
+}
+.runBadgeDot { width:6px; height:6px; border-radius:50%; background:var(--tone-success-mark); }
+@media (prefers-reduced-motion: no-preference) { .runBadgeDot { animation:runBadgePulse 2s ease-in-out infinite; } }
+@keyframes runBadgePulse { 0%,100% { opacity:1; } 50% { opacity:.35; } }

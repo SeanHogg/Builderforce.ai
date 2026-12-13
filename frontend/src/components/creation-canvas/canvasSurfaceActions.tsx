@@ -45,13 +45,17 @@ import type { WorkspaceReading } from '@/lib/workspaceViews';
 export interface CanvasSurfaceContribution {
   /** Pressable things — hidden when the bar is folded away. */
   controls?: ReactNode;
-  /** The active runtime action displayed beside Publish in the desktop header. */
+  /** The site's ONE Play/Stop — drawn in the object panel's header, never in the global one. */
   runControl?: ReactNode;
+  /** The preview's toolbar (address, device size, Select to edit…) — drawn in the object panel's header, the one place it lives. */
+  previewToolbar?: ReactNode;
   /** What the runtime is doing — survives a collapse, because that is the point. */
   status?: ReactNode;
+  /** Where the running site is live right now, or null when nothing is running — what the panel's "Open in new tab" opens. */
+  liveUrl?: string | null;
   /**
-   * The bar's ONE Publish, when this surface ships something of its own (the App surface's
-   * site). It replaces what Publish does rather than adding a second Publish beside it.
+   * The object panel's Publish, when this surface ships something of its own (the App surface's
+   * site): the ONE site publish flow, opened from the panel header.
    */
   publish?: { run: () => void; active: boolean };
   /**
@@ -99,16 +103,18 @@ export function CanvasSurfaceActionsProvider({ children }: { children: ReactNode
  * component whose children are re-created every render would do the same work with a
  * lifecycle the caller has to reason about. `deps` is what the caller already knows.
  */
-export function useCanvasSurfaceActions(build: () => CanvasSurfaceContribution, deps: readonly unknown[]): void {
+export function useCanvasSurfaceActions(build: () => CanvasSurfaceContribution, deps: readonly unknown[], enabled = true): void {
   const context = useContext(CanvasSurfaceActionsContext);
   const publish = context?.publish;
   useEffect(() => {
-    if (!publish) return;
+    // `enabled` is false for a site that stays mounted but is not the one on screen: only the
+    // site being shown owns the panel's header, so a hidden one never publishes over it.
+    if (!publish || !enabled) return;
     publish(build());
     return () => publish(EMPTY);
     // The caller owns the dependency list; `build` is re-created every render by design.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [publish, ...deps]);
+  }, [publish, enabled, ...deps]);
 }
 
 /**

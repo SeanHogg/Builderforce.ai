@@ -20,7 +20,7 @@ import {
   type TaskFileChange,
   type TaskRepoStatus,
 } from '@/lib/builderforceApi';
-import { unifiedDiff } from '@/lib/unifiedDiff';
+import { unifiedDiff } from '@builderforce/code-editor/diff';
 import { LazyLivePreviewPanel as LivePreviewPanel } from '@/components/preview/LazyLivePreviewPanel';
 import { RoleGate } from '@/components/RoleGate';
 import { useConfirm } from '@/components/ConfirmProvider';

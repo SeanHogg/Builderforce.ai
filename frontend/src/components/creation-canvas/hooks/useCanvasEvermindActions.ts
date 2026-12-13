@@ -11,27 +11,20 @@ import { type Edge, MarkerType, type ReactFlowInstance } from '@xyflow/react';
 import { evaluateModel } from '@/lib/api';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import type { useTranslations } from 'next-intl';
-import type { CreationFlowNode } from '../CreationNode';
+import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
+/** The board and the session are read from context; what is carried is the Evermind live patch, the training door and the inspector door. */
 export interface UseCanvasEvermindActionsDeps {
-  flowRef: RefObject<ReactFlowInstance<CanvasObject, Edge> | null>;
-  nodes: CanvasObject[];
   openNodeInspector: (nodeId: string, focus?: 'knowledge' | 'test' | 'evaluation' | 'delivery' | null, rect?: DOMRect) => void;
-  persistence: 'local' | 'server';
-  placeAppendedRef: RefObject<(current: readonly CreationFlowNode[], additions: readonly CreationFlowNode[]) => CreationFlowNode[]>;
-  selectedNode: CanvasObject | null;
-  sessionId: string;
-  setEdges: Dispatch<SetStateAction<Edge[]>>;
   setEvermindLiveByNodeId: Dispatch<SetStateAction<Record<string, Partial<CreationNodeData>>>>;
-  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
-  setNotice: (text: string) => void;
-  setSelectedId: Dispatch<SetStateAction<string | null>>;
-  setSelectedIds: Dispatch<SetStateAction<string[]>>;
   setTrainingFocus: Dispatch<SetStateAction<{ nodeId: string; projectId: number | string; localOnly: boolean; } | null>>;
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
 }
 
-export function useCanvasEvermindActions({ flowRef, nodes, openNodeInspector, persistence, placeAppendedRef, selectedNode, sessionId, setEdges, setEvermindLiveByNodeId, setNodes, setNotice, setSelectedId, setSelectedIds, setTrainingFocus, t }: UseCanvasEvermindActionsDeps) {
+export function useCanvasEvermindActions({ openNodeInspector, setEvermindLiveByNodeId, setTrainingFocus, t }: UseCanvasEvermindActionsDeps) {
+  const { nodes, setNodes, setEdges, selectedNode, setSelectedId, setSelectedIds, setNotice, flowRef, placeAppendedRef } = useCanvasBoard();
+  const { sessionId, persistence } = useCanvasSessionFacts();
   const attachEvermindProject = useCallback(() => {
     if (!selectedNode || selectedNode.data.kind !== 'evermind') return;
     const evermindNodeId = selectedNode.id;

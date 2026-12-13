@@ -20,7 +20,8 @@ import type { LauncherPluginContext } from "@seanhogg/builderforce-webcontainers
 import { browserCapabilityRegistry, createWorkforceCapability, createWorkforceRuntime, loadCapabilities, workforceHostServices } from "@seanhogg/builderforce-webcontainers/agents";
 import { declaresAgents, readWorkforce, worldIsPrimary } from "@builderforce/agent-workforce";
 import { browserWorkforceEngine, createManifestFollower, relayFetchSource } from "@builderforce/agent-workforce/browser";
-import { createWorldStore, formatLabel, mountAgentWorld, type DeepPartial, type WorldLabels } from "@builderforce/agent-world";
+import { createWorldStore, formatLabel, mapWorkforceEvent, mountAgentWorld, type DeepPartial, type WorldLabels } from "@builderforce/agent-world";
+import { AGENT_WORLD_REPORT_SUBJECT } from "./worldReport";
 
 /** What the extension hands the plugin (`agentsPluginConfig.ts`). JSON only: it travels in `launch.json`. */
 export interface AgentsPluginConfig {
@@ -95,12 +96,13 @@ export async function activate(context: LauncherPluginContext): Promise<void> {
   const { org, workforce, grants } = session;
   const active = lifecycle;
   // ONE way down: the abort listener, an abort that landed during start, and a failure while mounting all use it.
-  const mounted: { store?: ReturnType<typeof createWorldStore>; world?: { destroy(): void } } = {};
+  const mounted: { store?: ReturnType<typeof createWorldStore>; world?: { destroy(): void }; unreport?: () => void } = {};
   const closeDown = () => {
     unsubscribeManifest();
     unbind();
     void active.deactivate().finally(() => {
       mounted.world?.destroy();
+      mounted.unreport?.();
       mounted.store?.close();
     });
   };
@@ -112,6 +114,11 @@ export async function activate(context: LauncherPluginContext): Promise<void> {
   try {
     // Scoped to THIS workforce and launch: an event stamped with another workforce or session changes nothing.
     mounted.store = createWorldStore(workforce.events, org, workforce.scope);
+    // The host's Agent World hub gets the same events in Protocol v1 (the one mapper), through the launch's report channel (`worldReport.ts`).
+    mounted.unreport = workforce.events.subscribe((event) => {
+      const bodies = mapWorkforceEvent(event);
+      if (bodies.length > 0) context.report({ kind: "diagnostics", subject: AGENT_WORLD_REPORT_SUBJECT, text: JSON.stringify(bodies) });
+    });
     mounted.world = mountAgentWorld(element, {
       store: mounted.store,
       labels: config.labels,

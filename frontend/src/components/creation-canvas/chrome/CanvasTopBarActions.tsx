@@ -1,6 +1,6 @@
 // No 'use client' directive: imported only from client chrome (the global top bar).
 
-import { PublishCanvasIcon, ShareCanvasIcon } from '@/components/canvas/CanvasCommands';
+import { ShareCanvasIcon } from '@/components/canvas/CanvasCommands';
 import { useTranslations } from 'next-intl';
 import { StudioSyncIndicator } from '@/components/studio/StudioSyncStatus';
 import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
@@ -9,14 +9,16 @@ import type { BoardTopBarAction } from '@/lib/canvas/boardTopBarActions';
 import styles from './CanvasTopBarActions.module.css';
 
 /**
- * The board's three top-bar actions — Saved, Share, Publish — drawn in the global top bar.
+ * The board's two top-bar actions — Saved and Share — drawn in the global top bar.
  *
  * Self-gating: nothing unless a board is on stage. Saved is the sync indicator (it used to float
- * at a fixed spot over the board); Share and Publish press the SAME handlers the command bar
- * does, published by the board on screen (`lib/canvas/boardTopBarActions`), so Publish still
- * defers to the open App surface's own site publish.
+ * at a fixed spot over the board); Share presses the SAME handler the command bar does,
+ * published by the board on screen (`lib/canvas/boardTopBarActions`).
  *
- * At 640px and below Share and Publish are hidden (the phone app bar has them) and Saved is a dot
+ * There is no Publish and no Play/Stop here: those belong to the object, in the object panel's own
+ * header (`CanvasObjectPanel`), so the global bar never says which site they would act on.
+ *
+ * At 640px and below Share is hidden (the phone app bar has it) and Saved is a dot
  * (`CanvasTopBarActions.module.css`), so the row fits beside the account menu at 360px.
  *
  * No phone Brain/App pane toggle: the canvas has no such pane concept — on a phone the Brain is a
@@ -28,19 +30,17 @@ export function CanvasTopBarActions() {
   const actions = useBoardTopBarActions();
   if (!active) return null;
   const share = actions && actions.sessionId === active.sessionId ? actions.share : null;
-  const publish = actions && actions.sessionId === active.sessionId ? actions.publish : null;
   return (
     <div role="group" aria-label={t('label')} data-testid="canvas-top-bar-actions" className={styles.actions}>
       <StudioSyncIndicator />
-      <BoardActionButtons share={share} publish={publish} />
+      <BoardActionButtons share={share} />
     </div>
   );
 }
 
-export function BoardActionButtons({ share, run, publish }: {
+export function BoardActionButtons({ share, run }: {
   run?: React.ReactNode;
   share: BoardTopBarAction | null;
-  publish: BoardTopBarAction | null;
 }) {
   const t = useTranslations('creationCanvas.workspaceViews.topBar');
   return <>
@@ -50,10 +50,5 @@ export function BoardActionButtons({ share, run, publish }: {
         </button>
       )}
       {run}
-      {publish && publish.available !== false && (
-        <button type="button" className={`ui-text-small ${styles.publish}`} disabled={publish.disabled} aria-pressed={publish.active ?? false} title={t('publishTitle')} onClick={publish.run}>
-          <PublishCanvasIcon />{t('publish')}
-        </button>
-      )}
   </>;
 }

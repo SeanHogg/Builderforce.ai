@@ -15,8 +15,7 @@ import type { Pin } from '../../surface/useSurface';
 import { TYPE } from '../../surface/ui/type';
 import { useStageBus } from '../anchor/stageBus';
 import { slotTopY } from '../anchor/useSlotAnchor';
-import { slotHalfPx } from '../markSize';
-import type { Projector } from '../pick';
+import { slotHalfPx, type Projector } from '@builderforce/stage3d/kit';
 
 const PIN = 22;
 const scratch = new Float64Array(2);

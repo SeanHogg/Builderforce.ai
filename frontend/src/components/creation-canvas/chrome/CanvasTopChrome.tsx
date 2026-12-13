@@ -89,7 +89,7 @@ export function CanvasTopChrome({ phoneViewport, topChromeRef, title, surface, s
           <div className={headerStyles.phoneWorkspaceSwitcher}>{workspaceSwitcher}</div>
         )}
         <CanvasSurfaceStrip surface={surface} onChange={setSurface} />
-        {phoneViewport && <WorkspaceViewBar includeRunControl surface={surface} setSurface={setSurface} collapsed={collapsed} />}
+        {phoneViewport && <WorkspaceViewBar surface={surface} setSurface={setSurface} collapsed={collapsed} />}
         {phoneViewport && health}
         {phoneViewport && pathInChrome && <CanvasPhasePath />}
       </div>

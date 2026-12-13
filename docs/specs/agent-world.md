@@ -273,12 +273,46 @@ Load and error states are states of the site, each with one action:
 
 ### 4.7 The shell: one left panel over the world
 
-- **Header:** project/site menu, stage strip, Views, Review chip (the site sign's compact state), search, Running/Restart, Publish, More.
+- **Header:** project/site menu, stage strip, Views, search, More. The header carries **no status chips** (user, 12 Dec 2026): no "Site: Loading…" or Review chip, and no Running/Restart or Publish. Scan and review status lives on the site sign in the world and in the left panel's site information (its Overview/Reviews tab). Run and publish controls live in the object panel.
 - **World HUD:** breadcrumb, question chip, Colour by, Height, "+N not in this view".
 - **One left slide-out panel overlaying the stage** (chevron, `[` to toggle, remembers its tab): Needs you, Chats (eye, focus), Agents, Selected, Reviews, Changes, Places, and per-place tabs (Room design, Tests, Patterns, API, Domains, Fix, Simulate, App tabs). Opening a place or clicking an object switches the tab. There is no right-hand inspector.
-- **Opening an object never replaces the world (user, 12 Dec 2026).** Clicking a website, app, game, document or other creation opens it in the same left panel in a wide, resizable **object mode** over the still-visible 3D world (its kiosk or plinth stays lit behind it). The object's controls live in that panel's own header and nowhere else: the ONE Play/Stop for that runnable object, Publish, the address bar, device switch, Select to edit, and Problems / Terminal at its foot. The global header carries no Stop or Publish; closing the panel returns to the world with the object still running if it was.
+- **The world is built from the Editor's files; there is one Editor (user, 12 Dec 2026).**
+  - On the web, a website the user creates appears in the world straight from the files in the Editor, the same as a repo does in the VSIX. There is no separate preview model.
+  - There is exactly one code editor everywhere. Opening a file from the world, from a site or from an agent's trail opens that same Editor (in the left panel). There is no second, per-surface editor.
+- **Each website is its own site (user, 12 Dec 2026).**
+  - Two or more websites in one project are separate sites in the world: separate lots, each with its own buildings and its own sign.
+  - Agents can build in either site, and their avatars walk to the site whose files they are editing.
+  - A site stays collapsed: buildings only, not running, no preview. It starts only when the user clicks it and chooses Expand / Run. That opens it in the object mode below.
+- **Opening an object never replaces the world (user, 12 Dec 2026).** Clicking a website, app, game, document or other creation opens it in the same left panel in a wide, resizable **object mode** over the still-visible 3D world (its kiosk or plinth stays lit behind it). The object's controls live in that panel's own header and nowhere else: the ONE Play/Stop for that runnable object, Publish, the address bar, device switch, Select to edit, and Problems / Terminal at its foot. The panel header also has **Open in new tab**, which opens the live URL in a browser tab, and **Full screen**. Full screen expands the object over everything; its X returns to the panel. There is no "Back to the world" control, because the world stays visible beside the panel. The panel closes with its X at every width, including 360 px. The global header carries no Stop or Publish. Closing the panel returns to the world, and the object keeps running if it was running.
 - **Bottom:** the timeline (Live / commit / range / compare), and on the web the prompt at the bottom centre.
 - **Over agents:** ask cards; compact pills outside the World view.
+
+### 4.8 Every object shows how to use it (user, 12 Dec 2026)
+
+Nothing in the world is interactive without a visible handle. One affordance grammar applies to every object.
+
+| Layer | What the person sees | Rule |
+|---|---|---|
+| Hover | A rim outline in `--stage-focus` and a pointer cursor; a tooltip with the name and the primary verb ("Open", "Enter", "Run", "Answer") | Every pickable object; never on decoration |
+| Handle | A small icon badge pinned above the object: the type icon, and the primary verb as text when there is room | It shows at mid zoom; it collapses to a dot when far and expands to the action bar when near. It goes through the same declutter as the plates |
+| Select | A ground ring and a contextual action bar (icon + text chips) anchored to the object | Examples: building: Enter, Code, Who changed, Review. Site: Run/Stop, Open, Code, Publish. Agent: Chat, Follow, Pause. Ask: Approve/Deny or Answer. Kiosk/board card: Open. Door: Enter. Elevator: floors |
+| Edit (Design mode only) | A drag grip, plus a move/rotate gizmo on furniture, board cards and placed creations | Hidden outside Design mode |
+| Navigation | On-screen controls (zoom +/−, reset view, compass, Flat↔3D) and a "?" help button | These replace the long hint line. A three-step coach overlay ("Drag to turn · Scroll to zoom · Click anything with a badge") shows once per person |
+| Touch | Tap selects, long-press opens the action bar, two fingers orbit | Hit targets are ≥ 32 px with a mouse and ≥ 44 px on touch |
+| Keyboard / a11y | Every handle is a real projected DOM button. Tab cycles the objects in view, Enter runs the primary verb, and Esc clears the selection | The List camera stays the full non-visual equivalent |
+
+Handles, action bars and panels come from the **one design system**: the same tokens, icon set, chip, button, plate and card components on the VSIX and the web. There are no world-only one-offs.
+
+### 4.9 One design system (`AE-G087`, 12 Dec 2026)
+
+`@builderforce/design-system` (a source-only package) is the only owner of these:
+- tokens: one `--bf-*` vocabulary in the brain-ui/web dialect (`-text-muted`, `-success`, `-warning`, `-danger`, `-surface-2`, `-on-accent`), plus `--stage-*` for the 3D world, a UI type scale (11/12/13/14, never below 11 px for text), spacing, radius, motion, z-index and breakpoints, all in dark and light;
+- the one icon registry;
+- the class contract (`.ds-btn`, `.ds-chip`, `.ds-plate`, `.ds-card`, `.ds-tab`, `.ds-tip`, `.ds-toolbar`);
+- the shared states: hover, selected via `aria-*`, disabled, and one outline focus ring;
+- the React primitives (Button, Badge/Chip, Icon, Surface, Tabs, Tooltip, Toolbar, Plate).
+
+The VSIX maps the tokens onto `--vscode-*`. The 3D stage reads colours through the one token reader. The mockup uses the same names and sizes, so what is designed is what ships. Controls use `--bf-ctl-size`: 32 px, or 44 px on coarse pointers.
 
 ## 5. Plan (order matters; each phase leaves everything working)
 

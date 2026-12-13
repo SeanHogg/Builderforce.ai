@@ -1,6 +1,23 @@
-import { createContext, useContext, useMemo, useRef, type ComponentType, type ReactNode, type RefObject } from 'react';
+import { Suspense, createContext, lazy, useContext, useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import type { Camera, Quaternion, Vector3 } from 'three';
+import { PerspectiveCamera, type Camera, type OrthographicCamera, type Quaternion, type Vector3 } from 'three';
+import { aimCamera } from './kit/rig/aim';
+import type { RigController, RigPose } from './kit/rig/rig';
+import { now } from './kit/tween';
+
+// drei loads only when an orbit or walk view mounts: the knowledge graph's `ground` mode never pulls it.
+const OrbitControls = lazy(() => import('./StageOrbitControls'));
+
+/**
+ * The ONE camera rig. Every surface that draws a 3D scene mounts `StageViewport` with a `view`, and this module moves its
+ * camera. Four modes, one owner:
+ *
+ * - `fixed`: the scene owns its camera.
+ * - `orbit`: free orbit around a target (the rig owns the drei `OrbitControls`; no surface imports them).
+ * - `walk`: a scene-owned walker steps its physics and returns a pose; the orbit pose stays parked and blends back on exit.
+ * - `ground`: the knowledge graph's {@link RigController} (orthographic ground view, perspective orbit, semantic zoom,
+ *   tweens between them) poses the camera every frame; the scene reads the frame through {@link useRigFrame}.
+ */
 
 export interface StageCameraPose {
   position: Vector3;
@@ -10,40 +27,72 @@ export interface StageCameraPose {
 /** A scene-owned walker steps its physics and returns a camera pose. */
 export type WalkerPort = (orientation: Quaternion) => StageCameraPose | undefined;
 
-interface StageOrbitOptions {
+export interface StageOrbitOptions {
   target: [number, number, number];
-  minDistance: number;
-  maxDistance: number;
-  minPolarAngle: number;
-  maxPolarAngle: number;
+  /** Defaults: no least distance, no greatest, the full polar sweep. */
+  minDistance?: number;
+  maxDistance?: number;
+  minPolarAngle?: number;
+  maxPolarAngle?: number;
   enabled?: boolean;
-}
-
-interface StageOrbitInputProps extends StageOrbitOptions {
-  camera: Camera;
-  enableDamping: boolean;
-  dampingFactor: number;
-  enablePan: boolean;
 }
 
 export type StageCameraView =
   | { mode: 'fixed' }
-  | { mode: 'orbit' | 'walk'; orbit: StageOrbitOptions; OrbitInput: ComponentType<StageOrbitInputProps>; reducedMotion?: boolean };
+  | { mode: 'orbit' | 'walk'; orbit: StageOrbitOptions; reducedMotion?: boolean }
+  | { mode: 'ground'; controller: RigController };
+
+/** What the ground rig did this frame, for the scene that draws after it (priority 1). */
+export interface RigFrame {
+  /** The rig is still moving: another frame is needed. */
+  moving: boolean;
+  pose: Readonly<RigPose> | null;
+  camera: Camera | null;
+  /** A failure inside the rig's frame; the scene rethrows it into its own error reporting. */
+  error: Error | null;
+}
 
 const Walker = createContext<RefObject<WalkerPort | null> | null>(null);
+const Frame = createContext<RefObject<RigFrame> | null>(null);
 
 export function useStageWalker(): RefObject<WalkerPort | null> | null {
   return useContext(Walker);
 }
 
-function StageCameraMotion({ view, walker }: { view: StageCameraView; walker: RefObject<WalkerPort | null> }) {
+/** The ground rig's last frame; null outside a `ground` view. */
+export function useRigFrame(): RefObject<RigFrame> | null {
+  return useContext(Frame);
+}
+
+function StageGroundMotion({ controller, frame }: { controller: RigController; frame: RefObject<RigFrame> }) {
+  const get = useThree((state) => state.get);
+  const set = useThree((state) => state.set);
+  // The canvas's own orthographic camera for ground views, ONE perspective camera for orbit (and cross-projection
+  // tweens); the rig says which, and the frame loop swaps the store's camera when it changes.
+  const ortho = useRef(get().camera as OrthographicCamera).current;
+  const persp = useMemo(() => new PerspectiveCamera(35, 1, 1, 1e6), []);
+  useFrame(() => {
+    const state = frame.current;
+    try {
+      state.moving = controller.tick(now());
+      state.pose = controller.pose();
+      state.camera = aimCamera(state.pose, controller.currentOrbit.distance, ortho, persp, controller);
+      state.error = null;
+      if (get().camera !== state.camera) set({ camera: state.camera });
+    } catch (error) {
+      state.error = error instanceof Error ? error : new Error(String(error));
+    }
+  });
+  return null;
+}
+
+function StageCameraMotion({ view, walker }: { view: Exclude<StageCameraView, { mode: 'fixed' | 'ground' }>; walker: RefObject<WalkerPort | null> }) {
   const camera = useThree((state) => state.camera);
   // The controls operate their own pose, which stays parked while the walker drives.
   const orbitCamera = useMemo(() => camera.clone(), [camera]);
   const previousMode = useRef(view.mode);
   const returning = useRef<{ from: StageCameraPose; fraction: number } | null>(null);
   useFrame(({ invalidate }, delta) => {
-    if (view.mode === 'fixed') return;
     if (view.mode === 'walk') {
       const pose = walker.current?.(camera.quaternion);
       if (pose) {
@@ -74,27 +123,35 @@ function StageCameraMotion({ view, walker }: { view: StageCameraView; walker: Re
     previousMode.current = view.mode;
   });
 
-  if (view.mode === 'fixed') return null;
-  const { enabled = true, ...orbit } = view.orbit;
-  const { OrbitInput } = view;
+  const { enabled = true, minDistance = 0, maxDistance = Infinity, minPolarAngle = 0, maxPolarAngle = Math.PI, target } = view.orbit;
   return (
-    <OrbitInput
-      {...orbit}
-      camera={orbitCamera}
-      enabled={view.mode === 'orbit' && enabled}
-      enableDamping
-      dampingFactor={0.1}
-      enablePan
-    />
+    <Suspense fallback={null}>
+      <OrbitControls
+        camera={orbitCamera}
+        target={target}
+        minDistance={minDistance}
+        maxDistance={maxDistance}
+        minPolarAngle={minPolarAngle}
+        maxPolarAngle={maxPolarAngle}
+        enabled={view.mode === 'orbit' && enabled}
+        enableDamping
+        dampingFactor={0.1}
+        enablePan
+      />
+    </Suspense>
   );
 }
 
 export function StageCameraRig({ view, children }: { view: StageCameraView; children?: ReactNode }) {
   const walker = useRef<WalkerPort | null>(null);
+  const frame = useRef<RigFrame>({ moving: false, pose: null, camera: null, error: null });
   return (
     <Walker.Provider value={walker}>
-      {children}
-      <StageCameraMotion view={view} walker={walker} />
+      <Frame.Provider value={frame}>
+        {children}
+        {view.mode === 'ground' && <StageGroundMotion controller={view.controller} frame={frame} />}
+        {(view.mode === 'orbit' || view.mode === 'walk') && <StageCameraMotion view={view} walker={walker} />}
+      </Frame.Provider>
     </Walker.Provider>
   );
 }

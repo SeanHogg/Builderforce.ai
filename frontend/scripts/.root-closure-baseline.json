@@ -113,7 +113,6 @@
     "components/messages/MessageHub.tsx",
     "components/messages/MessageHubContext.tsx",
     "components/navigation/NavCollapseToggle.tsx",
-    "components/navigation/NavIcon.tsx",
     "components/navigation/RailBottom.tsx",
     "components/navigation/RailTop.tsx",
     "components/navigation/TopBarArc.tsx",

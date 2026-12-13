@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { useFrame, useThree } from '@react-three/fiber';
 import { CapsuleCollider, RigidBody, useRapier, type RapierRigidBody } from '@react-three/rapier';
 import { PointerLockControls } from '@react-three/drei';
 import { Euler, Group, Quaternion, Vector3 } from 'three';
@@ -75,21 +74,13 @@ export interface PlayerControllerProps {
 
 function WalkerCamera({ step, look }: { step: WalkerPort; look: WalkerLook }) {
   const stage = useStageWalker();
-  const camera = useThree((state) => state.camera);
+  // The ONE rig (`StageViewport`'s walk mode) steps the walker and commits its pose in the same frame; a walker mounted
+  // outside a rig has no camera to drive, so it fails loudly instead of owning a second one.
   useLayoutEffect(() => {
-    if (!stage) return;
+    if (!stage) throw new Error('PlayerController must be mounted inside a StageViewport with a view');
     stage.current = step;
     return () => { if (stage.current === step) stage.current = null; };
   }, [stage, step]);
-  // The standalone world still owns its camera. Inside the shared stage, its rig
-  // steps the walker and commits the resulting pose in the same frame.
-  useFrame(() => {
-    if (stage) return;
-    const pose = step(camera.quaternion);
-    if (!pose) return;
-    camera.position.copy(pose.position);
-    camera.quaternion.copy(pose.orientation);
-  });
   return look === 'pointerLock' ? <PointerLockControls /> : null;
 }
 

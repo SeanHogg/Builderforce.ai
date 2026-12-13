@@ -10,6 +10,7 @@ import { KNOWLEDGE_VIEW_APPLIED, type KnowledgeViewAppliedFrame } from "../knowl
 import { viewBroker } from "../knowledge/dossier/viewBroker";
 import { editorFrameOf, sameFrame } from "../knowledge/knowledgeEditorFrame";
 import { messageOf } from "../shared/messageOf";
+import type { AgentWorldHub } from "../agentWorld/agentWorldHub";
 
 /** At most one `knowledge.editor` post per this window (ms): the LAST editor state in it, posted when it ends. */
 export const EDITOR_FEED_MS = 100;
@@ -42,6 +43,14 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
   private readonly surface: WorkspaceSurface;
   /** The Knowledge view's host side (PRD 38): its calls never reach the board's surface. */
   private readonly knowledge: KnowledgeBridge;
+  /** The host's Agent World hub, set once at activation (`extension.ts`). */
+  private static world: AgentWorldHub | undefined;
+  private worldDetach: (() => void) | undefined;
+
+  /** Give panels the hub whose events they show. Called at activation, before any panel opens. */
+  static useAgentWorld(hub: AgentWorldHub): void {
+    VisualizationPanel.world = hub;
+  }
 
   private constructor(ctx: vscode.ExtensionContext, session: WorkspaceCanvasSession) {
     // In the editor area, NOT beside the user's file: the chat now lives in the sidebar,
@@ -67,6 +76,8 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
     // panel closed, and re-reading `panel.webview` then throws "Webview is disposed".
     // `postAwaited`: the graph's parts are sent one post at a time and waited for, so the host never queues a whole graph ahead of the webview.
     this.knowledge = new KnowledgeBridge({ ctx, post: (msg) => this.post(msg), postAwaited: (msg) => this.postAwaited(msg) });
+    // The Agent World's event log, replayed then live (`agentWorld.event` frames). The hub is the host's one; nothing here maps a source.
+    if (VisualizationPanel.world) this.worldDetach = VisualizationPanel.world.attach({ post: (frame) => this.post(frame) });
     // The code band follows the editor only while the panel shows: hidden, it listens to nothing.
     this.followEditor(this.panel.visible);
     this.panel.onDidChangeViewState((e) => this.followEditor(e.webviewPanel.visible), undefined, this.disposables);
@@ -149,6 +160,8 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
   protected async onMessage(msg: BrainInbound): Promise<void> {
     // The view applied a ViewSpec: the ask that sent it (`visualizer.view`) is answered.
     if (msg.type === KNOWLEDGE_VIEW_APPLIED) return viewBroker.applied(msg as unknown as KnowledgeViewAppliedFrame);
+    // The Agent World hook mounted: send it the hub's whole log (the live frames it may have missed while booting).
+    if ((msg.type as string) === "agentWorld.replay") return VisualizationPanel.world?.replay({ post: (frame) => this.post(frame) });
     if (msg.type !== KNOWLEDGE_CALL) return this.surface.handle(msg);
     const { type: _type, id, ...call } = msg as unknown as KnowledgeCall & { type: string; id?: string };
     try {
@@ -160,6 +173,7 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
 
   protected onDispose(): void {
     this.stopEditorFeed();
+    this.worldDetach?.();
     this.surface.dispose();
     this.knowledge.dispose();
     if (VisualizationPanel.current === this) VisualizationPanel.current = undefined;

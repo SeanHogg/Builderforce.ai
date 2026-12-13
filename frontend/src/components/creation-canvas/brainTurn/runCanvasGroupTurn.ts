@@ -4,9 +4,9 @@
  * WHO speaks next and what each is asked, and the shared run does the rest.
  */
 import type { BrainRunSettled, RunWindowSources } from '@seanhogg/builderforce-brain-embedded';
-import { routingModeForSelection, stopRun, watchRunStop } from '@seanhogg/builderforce-brain-embedded';
+import { actionsForChildRole, briefOf, routingModeForSelection, stopRun, watchRunStop } from '@seanhogg/builderforce-brain-embedded';
 import { webFlowTurn } from '@/lib/agentFlow/webAgentFlowTurn';
-import { childModelFields, childRunKey, childServedModels, type ChildPick } from './childTurnFields';
+import { childModelFields, childRunKey, type ChildPick } from './childTurnFields';
 import type { BrainEffort } from '@/lib/brain';
 import { CanvasRunAbortedError, isCanvasRunAborted } from '@/lib/canvasAiErrors';
 import { canvasTranscriptForModel } from '@/lib/canvasTranscript';
@@ -21,14 +21,14 @@ import type { CanvasTurnState } from '@/lib/canvasTurnState';
 import { canvasRunKey } from './canvasRunKey';
 import { safeTraceJson } from '../canvasArtifactExport';
 import type { CreationFlowNode } from '../CreationNode';
-import type { UseCanvasBrainTurnDeps } from '../hooks/useCanvasBrainTurn';
+import type { CanvasTurnDeps } from '../hooks/useCanvasBrainTurn';
 import { canonicalTurnAgents } from './turnParticipants';
 import { publishedWorkforceFor } from '@/lib/workforce/publishWorkforceRuns';
 import { directMentionedAgents } from '@/lib/workforce/workforceAgentControl';
 import { directedPrompt } from './directWorkforce';
 
 /** What one group turn reads: the board's live deps plus the facts this turn fixed when it began. */
-export interface CanvasGroupTurnContext extends Pick<UseCanvasBrainTurnDeps,
+export interface CanvasGroupTurnContext extends Pick<CanvasTurnDeps,
   | 'appendTimeline' | 'autoApplyRef' | 'canvasActions' | 'canvasNotices'
   | 'describeTurnError' | 'evermindProjectId' | 'journalRef' | 'memoryEnabled'
   | 'modelSelection' | 'nodes' | 'persistence' | 'resolvedScopeMode'
@@ -201,32 +201,37 @@ async function sequenceGroupTurn(ctx: CanvasGroupTurnContext, stopSignal: AbortS
   // when it named workforce agents, that they already have it.
   const brainRequest = directed.length > 0 ? directedPrompt(request, directed) : request;
   // Auto Flow: a Work turn names who executes and who reviews, and may spawn them (the shared spawn_agent, bound to this tab). Absent ⇒ the Brain alone.
-  let children = 0;
   const flow = await webFlowTurn({
     sessionId, sessionMode, runKey,
     ownerPick: modelSelection.mode === 'model' ? { model: modelSelection.model, modelStrict: true } : { ...(routingModeForSelection(modelSelection) ? { routingMode: routingModeForSelection(modelSelection) } : {}) },
+    childKey: (n) => childRunKey(runKey, n),
     signal: stopSignal,
     onSameModelReview: (model) => appendTimeline('system', t('noticeReviewSameModel', { model }), { ...scope }, `${requestMessageId}:review-same-model:${model}`),
     runClone: async (child) => {
-      const key = childRunKey(runKey, ++children);
-      const onStop = () => stopRun(key);
+      // A Stop of the owner is the child's Stop too.
+      const onStop = () => stopRun(child.key);
       stopSignal.addEventListener('abort', onStop);
       try {
-        const report = await turn(`child:${children}`, child.context ? `${child.context}\n\n${child.task}` : child.task, {
-          author: { kind: 'agent', ref: `child-${children}`, name: child.label },
-          actions: canvasActions,
-          child: { runKey: key, pick: child.pick },
+        return await turn(`child:${child.n}`, briefOf(child.task, child.context), {
+          author: { kind: 'agent', ref: `child-${child.n}`, name: child.label },
+          // A child whose role does not edit (review, verify, plan, explore) gets only the board's read actions (the shared role rule).
+          actions: actionsForChildRole(child.role, canvasActions),
+          child: { runKey: child.key, pick: child.pick },
         });
-        return { report, models: childServedModels(key) };
       } finally {
         stopSignal.removeEventListener('abort', onStop);
       }
     },
   });
-  return turn('brain', replies.length > 0 ? synthesisPrompt(brainRequest, replies) : brainRequest, {
-    author: { kind: 'brain', ref: 'brain', name: 'Brain' },
-    actions: flow ? [...canvasActions, flow.spawn] : canvasActions,
-    ...(flow ? { agentFlow: flow.directive } : {}),
-    afterSettle: settleBrainRun,
-  });
+  try {
+    return await turn('brain', replies.length > 0 ? synthesisPrompt(brainRequest, replies) : brainRequest, {
+      author: { kind: 'brain', ref: 'brain', name: 'Brain' },
+      actions: flow ? [...canvasActions, flow.spawn as (typeof canvasActions)[number]] : canvasActions,
+      ...(flow ? { agentFlow: flow.directive } : {}),
+      afterSettle: settleBrainRun,
+    });
+  } finally {
+    // The owner turn ended: its writers and the notices told go with it.
+    flow?.dispose();
+  }
 }

@@ -20,10 +20,12 @@ import type { CanvasNodePanelId } from '@/lib/canvasNodeAffordances';
 import type { CanvasPresenceState } from '@builderforce/creation-canvas-contract';
 import type { DrawingPreferences } from '../drawingPreferences';
 import type { useTranslations } from 'next-intl';
+import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import type { LocalCreationSnapshot } from '@/domains/canvas/domain/boardSnapshot';
 
+/** The board and the session are read from context; what is carried is the gesture, the pen, the presence relay and the panels this interaction opens. */
 export interface UseCanvasInteractionDeps {
-  canEdit: boolean;
   canvasGesture: CanvasGesture;
   connectionKind: 'delivery' | 'presentation' | 'data' | 'control' | 'reference' | 'membership' | 'blocks' | 'verifies';
   connectionStyle: ConnectionStyle;
@@ -31,38 +33,28 @@ export interface UseCanvasInteractionDeps {
   cursorRef: RefObject<{ x: number; y: number; } | null>;
   drawing: DrawingPreferences | null;
   drawingPointsRef: RefObject<{ x: number; y: number; }[]>;
-  edges: Edge[];
-  flowRef: RefObject<ReactFlowInstance<CanvasObject, Edge> | null>;
   framedBoardRef: RefObject<{ memberIdsOf: (frameId: string) => string[]; }>;
   guestLimit: GuestLimitRefusal | null;
   hydratedRef: RefObject<boolean>;
-  nodes: CanvasObject[];
-  onNodesChange: OnNodesChange<CanvasObject>;
   openNodeInspector: (nodeId: string, focus?: 'knowledge' | 'test' | 'evaluation' | 'delivery' | null, rect?: DOMRect) => void;
   openNodePanel: (nodeId: string, panel: CanvasNodePanelId, rect: DOMRect) => void;
   persistSnapshot: (snapshot: LocalCreationSnapshot) => void;
-  persistence: 'local' | 'server';
-  placeAppendedRef: RefObject<(current: readonly CreationFlowNode[], additions: readonly CreationFlowNode[]) => CreationFlowNode[]>;
   presenceLive: boolean;
   sendPresence: (state: CanvasPresenceState) => void;
-  sessionId: string;
   setBrainDock: Dispatch<SetStateAction<BrainDockPreferences>>;
   setConnectionStyleState: Dispatch<SetStateAction<ConnectionStyle>>;
   setDiagnosticsOpen: Dispatch<SetStateAction<boolean>>;
-  setEdges: Dispatch<SetStateAction<Edge[]>>;
   setHistoryOpen: Dispatch<SetStateAction<boolean>>;
   setInspectorFocus: Dispatch<SetStateAction<'knowledge' | 'test' | 'evaluation' | 'delivery' | null>>;
-  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
-  setNotice: (text: string) => void;
   setOutcomeMetricsOpen: Dispatch<SetStateAction<boolean>>;
-  setSelectedId: Dispatch<SetStateAction<string | null>>;
-  setSelectedIds: Dispatch<SetStateAction<string[]>>;
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
   title: string;
   viewportRef: RefObject<{ x: number; y: number; zoom: number; }>;
 }
 
-export function useCanvasInteraction({ canEdit, canvasGesture, connectionKind, connectionStyle, currentSnapshot, cursorRef, drawing, drawingPointsRef, edges, flowRef, framedBoardRef, guestLimit, hydratedRef, nodes, onNodesChange, openNodeInspector, openNodePanel, persistSnapshot, persistence, placeAppendedRef, presenceLive, sendPresence, sessionId, setBrainDock, setConnectionStyleState, setDiagnosticsOpen, setEdges, setHistoryOpen, setInspectorFocus, setNodes, setNotice, setOutcomeMetricsOpen, setSelectedId, setSelectedIds, t, title, viewportRef }: UseCanvasInteractionDeps) {
+export function useCanvasInteraction({ canvasGesture, connectionKind, connectionStyle, currentSnapshot, cursorRef, drawing, drawingPointsRef, framedBoardRef, guestLimit, hydratedRef, openNodeInspector, openNodePanel, persistSnapshot, presenceLive, sendPresence, setBrainDock, setConnectionStyleState, setDiagnosticsOpen, setHistoryOpen, setInspectorFocus, setOutcomeMetricsOpen, t, title, viewportRef }: UseCanvasInteractionDeps) {
+  const { nodes, setNodes, onNodesChange, edges, setEdges, setSelectedId, setSelectedIds, setNotice, flowRef, placeAppendedRef } = useCanvasBoard();
+  const { sessionId, persistence, canEdit } = useCanvasSessionFacts();
   // Derived here rather than passed in, so `drawingMode` narrows `drawing` the way it did in the component.
   const drawingMode = drawing !== null;
   // What a primary drag on empty board does, and how forgiving the board is about a

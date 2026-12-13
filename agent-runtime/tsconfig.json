@@ -24,6 +24,7 @@
     "target": "es2023",
     "useDefineForClassFields": false,
     "paths": {
+      "@builderforce/code-editor/diff": ["../packages/code-editor/src/diff/index.ts"],
       "@builderforce/code/chunk": ["../packages/code/src/chunk/index.ts"],
       "@builderforce/code/edit": ["../packages/code/src/edit/index.ts"],
       "@builderforce/code/scan": ["../packages/code/src/scan/index.ts"],

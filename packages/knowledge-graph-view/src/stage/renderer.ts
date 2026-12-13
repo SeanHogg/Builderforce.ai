@@ -14,10 +14,9 @@
 
 import { Color, Group, SRGBColorSpace, Vector3, type Object3D } from 'three';
 import type { ThemeColors } from '../scene/themeColors';
-import { documentFontPort, type StageFontPort } from './fonts';
+import { documentFontPort, type StageFontPort, spanOf, Tween, type StaggerClock, type PlacedChip } from '@builderforce/stage3d/kit';
 import { LabelLayer, type TextPort } from './labels/LabelLayer';
-import type { PlacedChip } from './labels/runs';
-import { troikaTextPort } from './labels/troika';
+import { troikaTextPort } from '@builderforce/stage3d/stage';
 import { HallLayer } from './links/HallLayer';
 import { LinkLayer } from './links/LinkLayer';
 import { MarkLayer } from './marks/MarkLayer';
@@ -26,7 +25,6 @@ import { sharedMarkUniforms } from './marks/shader';
 import { PlaneLayer } from './planes/PlaneLayer';
 import { createStats, type StageStats } from './stats';
 import { TONE_ORDER } from './tones';
-import { spanOf, Tween, type StaggerClock } from './tween';
 import { FLAG, type Caption, type MarkPaint, type MarkSet, type Placement, type SlotAppend } from './types';
 import { LiveKeys } from './liveKeys';
 import { AppendedSlots, withAppended } from './drill/appended';

@@ -1,5 +1,5 @@
 /**
- * The ONE stage (PRD 43 B3): one persistent R3F `<Canvas frameloop="demand">` holding the renderer's planes, links,
+ * The ONE stage (PRD 43 B3): one persistent R3F canvas (`StageViewport`, on-demand frames) holding the renderer's planes, links,
  * marks and labels, with the DOM layers over it — the caption layer (moved by ONE CSS transform) and the interaction layer
  * (picking, the a11y proxies); the 3D / Flat switch is the host's (`flat`). Declarative over the B7 update rules: a new `marks` rebuilds the
  * meshes, a new `paint` uploads paint, a new `placement` tweens the SAME meshes to it while the rig tweens the camera
@@ -10,36 +10,28 @@
  * Generation gate: a placement built for another MarkSet generation (the graph changed; the worker has not answered
  * yet) is NO placement — nothing interactive happens until they match: no bus placement, proxies, rig fit or captions.
  *
- * drei stays out of the stage (B3): the camera is the canvas's own orthographic one, posed by the rig every frame.
+ * The camera is the canvas's own orthographic one, posed every frame by stage3d's ONE rig (its `ground` view mode, driven by this
+ * stage's RigController); the stage never mounts orbit controls of its own.
  */
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useFrame, useThree, type RootState } from '@react-three/fiber';
-import { StageViewport } from '@builderforce/stage3d/stage';
-import { PerspectiveCamera, type OrthographicCamera } from 'three';
+import { StageViewport, useFlatTilt, useRigFrame } from '@builderforce/stage3d/stage';
 import type { ThemeColors } from '../scene/themeColors';
-import { CameraProjector } from './projector';
+import { CameraProjector, stageHeight, bindOrbitKeys, touchActionFor, now, TWEEN_MS, type PlacedChip, type RigController, bindRig } from '@builderforce/stage3d/kit';
 import { StageBusContext, stageBus, type StageBus } from './anchor/stageBus';
 import { CaptionLayer } from './captions/CaptionLayer';
 import { ProjectedCaptions } from './captions/ProjectedCaptions';
 import { ChipLayer } from './labels/ChipLayer';
-import type { PlacedChip } from './labels/runs';
 import { applyCaptionTransform, groundAffine, type Affine2 } from './captions/transform';
 import { bindContextLoss } from './contextLoss';
 import { StageInteraction } from './overlay/StageInteraction';
-import { stageHeight } from './projection';
 import type { StageRenderer, StageView } from './renderer';
-import { aimCamera } from './rig/aim';
 import { NavControl, type NavLabels } from './rig/NavControl';
 import { StageCorner } from './rig/StageCorner';
 import { useStageLegend, type StageLegendValue } from './rig/stageLegend';
-import { useFlatTilt } from './rig/useFlatTilt';
-import { bindOrbitKeys, touchActionFor } from './rig/gestures';
-import type { RigController } from './rig/rig';
-import { bindRig } from './rig/rigOfBus';
 import { panZoomOf, useRig } from './rig/useRig';
 import { useDepth, useLiveKeys, useStageMotion, useTweening } from './stageHooks';
-import { now, TWEEN_MS } from './tween';
 import type { Caption, MarkPaint, MarkSet, Placement } from './types';
 import { useRenderTrace } from '../renderTrace';
 
@@ -113,8 +105,6 @@ function StageScene({ renderer, rig, inputs, captions, canvasLabel, onContextLos
     const projector = useMemo(() => new CameraProjector(), []);
     const invalidate = useThree((s) => s.invalidate);
     const gl = useThree((s) => s.gl);
-    const set = useThree((s) => s.set);
-    const get = useThree((s) => s.get);
     const size = useThree((s) => s.size);
     const setSize = useThree((s) => s.setSize);
     useEffect(() => {
@@ -127,10 +117,8 @@ function StageScene({ renderer, rig, inputs, captions, canvasLabel, onContextLos
     useLayoutEffect(() => {
         if (width > 0 && height > 0 && (size.width !== width || size.height !== height)) setSize(width, height);
     }, [width, height, size.width, size.height, setSize]);
-    // The canvas's own orthographic camera for ground views, ONE perspective camera for orbit (and cross-projection
-    // tweens); the rig says which, and the frame loop swaps the store's camera when it changes.
-    const ortho = useRef(get().camera as OrthographicCamera).current;
-    const persp = useMemo(() => new PerspectiveCamera(35, 1, 1, 1e6), []);
+    // The ONE rig (stage3d's `ground` view mode) ticks the controller and poses the camera before this draws.
+    const frame = useRigFrame()!;
     useRendererInputs(renderer, inputs, invalidate);
     useEffect(() => rig.subscribe(invalidate), [rig, invalidate]);
     // Labels typeset after the last frame (troika is async) need one more frame: the canvas draws on demand.
@@ -166,10 +154,9 @@ function StageScene({ renderer, rig, inputs, captions, canvasLabel, onContextLos
     const scratch = useMemo(() => ({ view: { pxPerWorld: 1, dpr: 1 } as StageView, affine: unwritten(), last: unwritten() }), []);
     const draw = ({ scene }: RootState) => {
         const t = now();
-        const rigMoving = rig.tick(t);
-        const pose = rig.pose();
-        const camera = aimCamera(pose, rig.currentOrbit.distance, ortho, persp, rig);
-        if (get().camera !== camera) set({ camera });
+        const { moving: rigMoving, pose, camera, error } = frame.current;
+        if (error) throw error;
+        if (!pose || !camera) return;
         scratch.view.pxPerWorld = rig.pxPerWorld; scratch.view.dpr = gl.getPixelRatio();
         if (!Number.isFinite(scratch.view.pxPerWorld) || scratch.view.pxPerWorld <= 0) throw new Error(`Invalid camera scale: ${scratch.view.pxPerWorld}`);
         renderer.setView(scratch.view);
@@ -324,7 +311,7 @@ export function Stage(p: StageProps) {
             <div ref={box} style={{ position: 'relative', display: 'flow-root', width, height, overflow: 'clip', touchAction: touchActionFor(frame) }} data-stage={renderer.kind} data-stage-frame={frame} data-stage-ready={placement ? 'true' : 'false'}>
                 {renderer.kind === 'webgl'
                     ? (
-                        <StageViewport orthographic gl={{ antialias: false, alpha: true, failIfMajorPerformanceCaveat: true }} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
+                        <StageViewport orthographic view={{ mode: 'ground', controller: rig }} gl={{ antialias: false, alpha: true, failIfMajorPerformanceCaveat: true }} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
                             <StageScene {...scene} canvasLabel={p.description ?? ''} width={width} height={height} bus={bus} />
                         </StageViewport>
                     )

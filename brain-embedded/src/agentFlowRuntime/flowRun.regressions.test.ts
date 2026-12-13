@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { AgentFlowPolicy } from "../agentFlow";
 import type { LocalAgentOption } from "../localAgents";
-import { childFlowPlan, flowPickFields } from "./childFlowPlan";
-import { createAgentFlowRun } from "./flowRun";
+import { childFlowPlan, flowPickFields, sameModelReviewOf } from "./childFlowPlan";
+import { createAgentFlowRun, onDeviceModelRefs } from "./flowRun";
 
 const agent = (id: string, label: string): LocalAgentOption => ({ id, label, available: true });
 const CLAUDE = agent("claude-code", "Claude Code");
@@ -22,10 +22,47 @@ describe("Agent Flow role planning", () => {
     const run = createAgentFlowRun([], AUTO, "signedOut");
     expect(childFlowPlan(run, "review", "", "local/bfi-serve/judge")).toEqual({
       ok: true,
-      model: { selection: { mode: "model", model: "local/bfi-serve/judge" } },
+      model: { selection: { mode: "model", model: "local/bfi-serve/judge" }, sameModelReview: "local/bfi-serve/judge" },
     });
     // A cloud model of the owner is not a model the signed-out reviewer may use: still refused with the fix.
     expect(childFlowPlan(run, "review", "", "vendor/cloud").ok).toBe(false);
+  });
+
+  it("regression: signed out, a reviewer runs on ANOTHER local model when one exists, never the owner's own", () => {
+    const run = createAgentFlowRun([], AUTO, "signedOut", undefined, ["local/bfi-serve/judge", "local/bfi-serve/other"]);
+    expect(childFlowPlan(run, "review", "", "local/bfi-serve/judge")).toEqual({
+      ok: true,
+      model: { selection: { mode: "model", model: "local/bfi-serve/other" } },
+    });
+    // The executor is not a second opinion: it keeps the owner's own local model.
+    expect(childFlowPlan(run, "code", "", "local/bfi-serve/judge")).toEqual({
+      ok: true,
+      model: { selection: { mode: "model", model: "local/bfi-serve/judge" } },
+    });
+  });
+
+  it("regression: a hosted login runtime (Kimi Code) is local in grammar but does NOT count as an on-device model", () => {
+    expect(onDeviceModelRefs(["local/bfi/a", "local/kimi-code/k", "vendor/cloud", "local/ollama/b"])).toEqual(["local/bfi/a", "local/ollama/b"]);
+    const run = createAgentFlowRun([], AUTO, "signedOut", undefined, ["local/kimi-code/k", "local/bfi-serve/other"]);
+    expect(run.localModels).toEqual(["local/bfi-serve/other"]);
+    // The hosted model is never picked as a signed-out reviewer's "other local model".
+    const onlyHosted = createAgentFlowRun([], AUTO, "signedOut", undefined, ["local/kimi-code/k"]);
+    expect(onlyHosted.localModels).toEqual([]);
+  });
+
+  it("regression: signed out with ONLY the owner's local model, the reviewer runs on it (the hand-off then raises the same-model notice)", () => {
+    const run = createAgentFlowRun([], AUTO, "signedOut", undefined, ["local/bfi-serve/judge"]);
+    expect(childFlowPlan(run, "review", "", "local/bfi-serve/judge")).toEqual({
+      ok: true,
+      model: { selection: { mode: "model", model: "local/bfi-serve/judge" }, sameModelReview: "local/bfi-serve/judge" },
+    });
+  });
+
+  it("regression: a reviewer pinned to a model that wrote the change is detected against every known writer model", () => {
+    const flow = { selection: { mode: "model", model: "w/served-writer" } } as const;
+    expect(sameModelReviewOf(flow, ["m/owner", "w/served-writer"])).toBe("w/served-writer");
+    expect(sameModelReviewOf(flow, ["m/owner"])).toBeUndefined();
+    expect(sameModelReviewOf({ excludeOwnerModel: true }, ["w/served-writer"])).toBeUndefined();
   });
 
   it("regression: the executor agent cannot be spawned as its own reviewer", () => {

@@ -3,18 +3,16 @@ import { useTranslations } from 'next-intl';
 import { SlideOutPanel } from '@/components/SlideOutPanel';
 import { Select } from '@/components/Select';
 import { promptLibraryApi, type PromptVersion } from '@/lib/builderforceApi';
-import { diffLines, diffStat, sideBySide, type DiffRow } from '@/lib/textDiff';
+import { CodeSurface, diffLines, diffStat, type DiffRow } from '@builderforce/code-editor';
 import { useFormat } from "@/i18n/useFormat";
 import { useErrorMessage } from '@/i18n/useErrorMessage';
 /**
  * PromptVersionDiff — version history + line diff for a prompt, in the canonical
  * SlideOutPanel. Lists every version and shows a unified OR side-by-side line
  * diff between any two chosen versions (defaults to previous → current). The diff
- * is computed client-side with the dependency-free LCS util in lib/textDiff.
+ * is the ONE code surface's diff mode (`@builderforce/code-editor`), computed client-side.
  */
 
-const ADD_BG = 'color-mix(in srgb, var(--success) 16%, transparent)';
-const DEL_BG = 'color-mix(in srgb, var(--danger) 16%, transparent)';
 
 export interface PromptVersionDiffProps {
   promptId: string;
@@ -57,12 +55,9 @@ export function PromptVersionDiff({ promptId, open, onClose }: PromptVersionDiff
     return m;
   }, [versions]);
 
-  const rows: DiffRow[] = useMemo(() => {
-    if (fromV == null || toV == null) return [];
-    const a = byVersion.get(fromV)?.body ?? '';
-    const b = byVersion.get(toV)?.body ?? '';
-    return diffLines(a, b);
-  }, [byVersion, fromV, toV]);
+  const before = fromV == null ? '' : byVersion.get(fromV)?.body ?? '';
+  const after = toV == null ? '' : byVersion.get(toV)?.body ?? '';
+  const rows: DiffRow[] = useMemo(() => (fromV == null || toV == null ? [] : diffLines(before, after)), [fromV, toV, before, after]);
 
   const stat = useMemo(() => diffStat(rows), [rows]);
 
@@ -103,7 +98,7 @@ export function PromptVersionDiff({ promptId, open, onClose }: PromptVersionDiff
 
             {/* Diff body */}
             <div style={{ overflowX: 'auto', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-lg)' }}>
-              {mode === 'unified' ? <UnifiedDiff rows={rows} /> : <SplitDiff rows={rows} />}
+              <CodeSurface mode="diff" before={before} after={after} view={mode} />
             </div>
 
             {/* Version notes list */}
@@ -128,54 +123,5 @@ export function PromptVersionDiff({ promptId, open, onClose }: PromptVersionDiff
   );
 }
 
-const mono: React.CSSProperties = {
-  fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-  fontSize: 12.5,
-  whiteSpace: 'pre-wrap',
-  wordBreak: 'break-word',
-};
-const gutter: React.CSSProperties = {
-  userSelect: 'none', color: 'var(--text-muted)', textAlign: 'right',
-  padding: '1px 8px', minWidth: 38, borderRight: '1px solid var(--border-subtle)',
-};
 const labelCol: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 4 };
 const labelText: React.CSSProperties = { fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)' };
-
-function UnifiedDiff({ rows }: { rows: DiffRow[] }) {
-  return (
-    <table style={{ borderCollapse: 'collapse', width: '100%', ...mono }}>
-      <tbody>
-        {rows.map((r, i) => {
-          const bg = r.op === 'add' ? ADD_BG : r.op === 'remove' ? DEL_BG : 'transparent';
-          const sign = r.op === 'add' ? '+' : r.op === 'remove' ? '−' : ' ';
-          return (
-            <tr key={i} style={{ background: bg }}>
-              <td style={gutter}>{r.oldLine ?? ''}</td>
-              <td style={gutter}>{r.newLine ?? ''}</td>
-              <td style={{ padding: '1px 4px 1px 8px', color: 'var(--text-muted)' }}>{sign}</td>
-              <td style={{ padding: '1px 10px 1px 0', color: 'var(--text-primary)', width: '100%' }}>{r.text || ' '}</td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
-  );
-}
-
-function SplitDiff({ rows }: { rows: DiffRow[] }) {
-  const pairs = useMemo(() => sideBySide(rows), [rows]);
-  return (
-    <table style={{ borderCollapse: 'collapse', width: '100%', tableLayout: 'fixed', ...mono }}>
-      <tbody>
-        {pairs.map((p, i) => (
-          <tr key={i}>
-            <td style={gutter}>{p.left?.line ?? ''}</td>
-            <td style={{ padding: '1px 10px', width: '50%', background: p.changed && p.left ? DEL_BG : 'transparent', color: 'var(--text-primary)', borderRight: '1px solid var(--border-subtle)' }}>{p.left?.text || ' '}</td>
-            <td style={gutter}>{p.right?.line ?? ''}</td>
-            <td style={{ padding: '1px 10px', width: '50%', background: p.changed && p.right ? ADD_BG : 'transparent', color: 'var(--text-primary)' }}>{p.right?.text || ' '}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}

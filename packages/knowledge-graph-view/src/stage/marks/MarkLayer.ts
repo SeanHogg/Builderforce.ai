@@ -15,7 +15,7 @@ import { DASHED_SHAPES, MARK_TYPE_ORDER, SHAPE_OUTLINES } from '../../shapes';
 import { outlineShape, TYPE_FORM } from './forms';
 import { SlotTable } from '../slots';
 import { uploadRange, type StageStats } from '../stats';
-import { staggerAt, type StaggerClock } from '../tween';
+import { staggerAt, type StaggerClock } from '@builderforce/stage3d/kit';
 import { FLAG, type MarkPaint, type MarkSet, type Placement, type SlotAppend } from '../types';
 import { aspectOf, PACKED_ONE, withAspect } from './aspect';
 import { markGeometry } from './geometry';

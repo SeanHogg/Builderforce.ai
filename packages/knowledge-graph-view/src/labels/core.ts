@@ -286,7 +286,6 @@ legend: {
     typeStyle: 'Styles', typeConfig: 'Config', typeData: 'Data or schema', typeDoc: 'Document', typeSection: 'Section',
     typeEntity: 'Entity', typeClaim: 'Claim or fact', typeExternal: 'Missing or external', typeSystem: 'System or package',
     typeUnit: 'Deployable unit', typeInterface: 'Interface or trait',
-    keyButton: 'Legend: what the shapes, lines and colours mean',
     onScreen: 'On screen',
     typeClassMeaning: 'A class, interface or type declared in the code.',
     typeFunctionMeaning: 'A function or method: a member smaller than the class that holds it.',

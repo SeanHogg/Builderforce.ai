@@ -2,22 +2,20 @@
 import { type Dispatch, type RefObject, type SetStateAction, useCallback } from 'react';
 import type { CreationNodeData } from '../types';
 import { creationSessionsApi } from '@/lib/builderforceApi';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import type { useTranslations } from 'next-intl';
+import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
+/** The board and the session are read from context; what varies per call is the scope and the turn door. */
 export interface UseCanvasResumeSharesDeps {
-  persistence: 'local' | 'server';
-  sessionId: string;
-  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
-  setNotice: (text: string) => void;
   setScopeMode: Dispatch<SetStateAction<'auto' | 'canvas' | 'selection' | 'connected' | 'frame'>>;
-  setSelectedId: Dispatch<SetStateAction<string | null>>;
-  setSelectedIds: Dispatch<SetStateAction<string[]>>;
   startCanvasTurnRef: RefObject<(text?: string) => void>;
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
 }
 
-export function useCanvasResumeShares({ persistence, sessionId, setNodes, setNotice, setScopeMode, setSelectedId, setSelectedIds, startCanvasTurnRef, t }: UseCanvasResumeSharesDeps) {
+export function useCanvasResumeShares({ setScopeMode, startCanvasTurnRef, t }: UseCanvasResumeSharesDeps) {
+  const { setNodes, setNotice, setSelectedId, setSelectedIds } = useCanvasBoard();
+  const { persistence, sessionId } = useCanvasSessionFacts();
   const tailorResumeFromNode = useCallback((nodeId: string, request: string) => {
     setSelectedId(nodeId);
     setSelectedIds([nodeId]);

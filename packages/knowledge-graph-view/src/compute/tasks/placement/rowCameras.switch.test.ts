@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { InstancedMesh, type Object3D } from 'three';
-import { fixedFontPort } from '../../../stage/fonts';
+import { fixedFontPort } from '@builderforce/stage3d/kit';
 import type { LabelText, TextPort } from '../../../stage/labels/LabelLayer';
 import { createWebGLStage } from '../../../stage/renderer';
 import type { Placement } from '../../../stage/types';

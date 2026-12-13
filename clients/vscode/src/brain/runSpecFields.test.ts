@@ -14,6 +14,14 @@ describe("specRequestFields", () => {
     expect(specRequestFields(spec({ excludeModels: [] }))).toEqual({ projectId: null });
   });
 
+  it("regression: a reviewer's binding exclusion and its served-model callback reach the run request", () => {
+    const onExcludedModelServed = () => undefined;
+    expect(specRequestFields(spec({ excludeModels: ["a/x"], excludeModelsBinding: true, onExcludedModelServed }))).toEqual({
+      projectId: null, excludeModels: ["a/x"], excludeModelsBinding: true, onExcludedModelServed,
+    });
+    expect(specRequestFields(spec({ excludeModelsBinding: false }))).toEqual({ projectId: null });
+  });
+
   it("carries the data fields the spec holds, unchanged", () => {
     const out = specRequestFields(spec({
       maxTokens: 4000,

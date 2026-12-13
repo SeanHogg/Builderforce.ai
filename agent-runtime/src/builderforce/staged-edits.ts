@@ -9,6 +9,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { toPosixPath } from "@builderforce/code/walk";
+import { collapseContext, taggedLines } from "@builderforce/code-editor/diff";
 
 export type StagedEdit = {
   filePath: string;
@@ -24,7 +25,6 @@ const _store = new Map<string, StagedEdit>();
 let _stagingActive = false;
 
 const MAX_DIFF_LINES = 1200;
-const CONTEXT = 3;
 
 export function isStagingActive(): boolean {
   return _stagingActive || process.env.BUILDERFORCE_AGENTS_STAGED === "true";
@@ -176,70 +176,6 @@ export function rejectAllEdits(): { rejected: string[] } {
   return { rejected };
 }
 
-type DiffLine = { tag: " " | "-" | "+"; text: string };
-
-function lcsDiff(a: string[], b: string[]): DiffLine[] {
-  const n = a.length;
-  const m = b.length;
-  const dp: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
-  for (let i = n - 1; i >= 0; i--) {
-    for (let j = m - 1; j >= 0; j--) {
-      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-    }
-  }
-  const out: DiffLine[] = [];
-  let i = 0;
-  let j = 0;
-  while (i < n && j < m) {
-    if (a[i] === b[j]) {
-      out.push({ tag: " ", text: a[i] });
-      i++;
-      j++;
-    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
-      out.push({ tag: "-", text: a[i] });
-      i++;
-    } else {
-      out.push({ tag: "+", text: b[j] });
-      j++;
-    }
-  }
-  while (i < n) {
-    out.push({ tag: "-", text: a[i] });
-    i++;
-  }
-  while (j < m) {
-    out.push({ tag: "+", text: b[j] });
-    j++;
-  }
-  return out;
-}
-
-function collapseContext(lines: DiffLine[]): string[] {
-  const changedAt = lines.map((l) => l.tag !== " ");
-  const keep = new Array(lines.length).fill(false);
-  for (let i = 0; i < lines.length; i++) {
-    if (changedAt[i]) {
-      for (let k = Math.max(0, i - CONTEXT); k <= Math.min(lines.length - 1, i + CONTEXT); k++) {
-        keep[k] = true;
-      }
-    }
-  }
-  const out: string[] = [];
-  let i = 0;
-  while (i < lines.length) {
-    if (keep[i]) {
-      out.push(lines[i].tag + lines[i].text);
-      i++;
-      continue;
-    }
-    let j = i;
-    while (j < lines.length && !keep[j]) j++;
-    out.push(`@@ … ${j - i} unchanged line${j - i === 1 ? "" : "s"} … @@`);
-    i = j;
-  }
-  return out;
-}
-
 export function buildUnifiedDiff(edit: StagedEdit): string {
   const header = [`--- a/${edit.filePath}`, `+++ b/${edit.filePath}`];
   if (edit.isNew || edit.originalContent == null) {
@@ -256,7 +192,7 @@ export function buildUnifiedDiff(edit: StagedEdit): string {
       ...b.map((l) => `+${l}`),
     ].join("\n");
   }
-  const body = collapseContext(lcsDiff(a, b));
+  const body = collapseContext(taggedLines(a, b));
   return [...header, `@@ -1,${a.length} +1,${b.length} @@`, ...body].join("\n");
 }
 

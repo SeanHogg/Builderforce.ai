@@ -12,7 +12,7 @@ import { existsSync } from "node:fs";
 import * as vscode from "vscode";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { caTrustCheckCommand, caTrustCommand, createLocalLauncher } from "@seanhogg/builderforce-webcontainers/launcher/server";
+import { caTrustCheckCommand, caTrustCommand, createLocalLauncher, type LauncherReport } from "@seanhogg/builderforce-webcontainers/launcher/server";
 import { admitLaunchManifest } from "./admitLaunchManifest";
 import { launcherSourceOptions } from "./launcherAgents/sourceFetch";
 import { launcherLogSinks } from "./launcherDiagnostics";
@@ -60,6 +60,12 @@ export interface ComposerCommandHost {
  * here (`out/` ships; `node_modules/` does not).
  */
 export const LAUNCHER_DIST_DIR = ["out", "bfwc"] as const;
+
+/** Where a launch's page reports go beyond the diagnostics folder: the Agent World hub reads its workforce's (`agentWorld/workforceAdapter.ts`). Set once at activation. */
+let reportSink: ((report: LauncherReport) => void) | undefined;
+export function setLauncherReportSink(sink: ((report: LauncherReport) => void) | undefined): void {
+  reportSink = sink;
+}
 
 /** Where the launcher keeps its local CA (in the extension's global storage, one per machine). */
 const LAUNCHER_CA_DIR = "launcher-ca";
@@ -187,7 +193,7 @@ export function composerCommandHost(ctx: vscode.ExtensionContext): ComposerComma
       start: async (request) => {
         const admitted = await admitLaunchManifest(request, text);
         // Live sources (Hacker News) are read by this host, only from the manifest's own enabled sources' hosts.
-        return createLocalLauncher({ ...admitted, distDir, dotnetBundleDir, tls: { storeDir: caDir }, labels: launcherPageLabels(), forwardAi: vsixForwardAi(ctx.secrets), ...launcherSourceOptions(admitted), ...launcherLogSinks(logLine), plugins: launcherPlugins(distDir, logLine) });
+        return createLocalLauncher({ ...admitted, distDir, dotnetBundleDir, tls: { storeDir: caDir }, labels: launcherPageLabels(), forwardAi: vsixForwardAi(ctx.secrets), ...launcherSourceOptions(admitted), ...launcherLogSinks(logLine), onReport: (report) => reportSink?.(report), plugins: launcherPlugins(distDir, logLine) });
       },
       trust: (ca, force) => ensureLauncherTrust(ca, launcherTrustDeps(ctx, text), force),
       openExternal: openUrlVerbatim((target) => vscode.env.openExternal(target)),

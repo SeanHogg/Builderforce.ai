@@ -13,11 +13,12 @@ import { useReadingRequest } from './canvasSurfaceActions';
  * exists — the same single path when it was already open. A reading this app cannot show (a
  * local app has no Data) is dropped rather than held, so it cannot fire on a later app.
  */
-export function useApplyRequestedReading(available: readonly WorkspaceReading[], select: (reading: WorkspaceReading) => void): void {
+export function useApplyRequestedReading(available: readonly WorkspaceReading[], select: (reading: WorkspaceReading) => void, enabled = true): void {
   const { requested, request } = useReadingRequest();
   useEffect(() => {
-    if (!requested) return;
+    // A site that stays mounted behind the one on screen leaves the request to the one shown.
+    if (!enabled || !requested) return;
     if (available.includes(requested)) select(requested);
     request(null);
-  }, [available, request, requested, select]);
+  }, [available, enabled, request, requested, select]);
 }

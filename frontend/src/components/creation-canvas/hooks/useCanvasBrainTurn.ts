@@ -35,6 +35,9 @@ import { canvasRunKey } from '../brainTurn/canvasRunKey';
 import type { CanvasModelRefusal } from '../brainTurn/modelRefusal';
 import type { InferenceModeGate } from '@seanhogg/builderforce-brain-ui';
 import { useLatestRef } from './useLatestRef';
+import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasActionHistory } from '../canvasHistoryContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
 export interface UseCanvasBrainTurnDeps {
   appendTimeline: (role: 'user' | 'assistant' | 'system', body: string, metadata?: CreationTimelineMessage['metadata'], clientMessageId?: string) => string;
@@ -45,14 +48,12 @@ export interface UseCanvasBrainTurnDeps {
    *  (abort, trace, approvals) lives in the run store under `canvasRunKey(sessionId)`. */
   currentUserId: string | null;
   describeTurnError: (error: unknown, fallbackKey: 'noticeBrainFailed' | 'noticeAgentTestFailed' | 'noticeAgentGroupFailed') => string;
-  edges: Edge[];
   effectiveSelectedIds: string[];
   evermindProjectId: number | null;
   inFlightRequestRef: RefObject<string>;
   turnScopeRef: RefObject<CanvasTurnScope | null>;
   inFlightUseCaseIdRef: RefObject<string | null>;
   initialPromptSubmittedRef: RefObject<boolean>;
-  journalRef: RefObject<CanvasJournal>;
   members: { userId: string; role: CreationSessionSummary['role']; displayName: string | null; avatarUrl?: string | null; lastSeenAt?: string; viewport?: Record<string, unknown>; cursor?: { x?: number; y?: number; } | null; selection?: string[]; typing?: boolean; watchState?: 'all' | 'mentions' | 'muted'; followingUserId?: string | null; }[];
   memoryEnabled: boolean;
   /**
@@ -69,28 +70,19 @@ export interface UseCanvasBrainTurnDeps {
   pickFallbackModel?: (tried: readonly string[]) => string | undefined;
   /** The window fit's sources, from the SAME failover wiring (`useBrainFailoverWiring`) - read once, not recomputed here. */
   windowSources?: RunWindowSources;
-  nodes: CanvasObject[];
-  persistence: 'local' | 'server';
   prompt: string;
-  requireAccount: (action: string, title: string, description: string) => void;
   resolvedScopeMode: 'frame' | 'selection' | 'canvas' | 'connected';
   scopedNodeIds: Set<string>;
   scopedNodes: CanvasObject[];
-  sessionId: string;
   sessionMode: 'chat' | 'work';
   setAcceptedProposalIds: Dispatch<SetStateAction<Set<string>>>;
   setActiveAgentIds: Dispatch<SetStateAction<Set<string>>>;
   setAutoApplyPending: Dispatch<SetStateAction<boolean>>;
-  setEdges: Dispatch<SetStateAction<Edge[]>>;
   setGuestLimit: Dispatch<SetStateAction<GuestLimitRefusal | null>>;
   /** The board's live no-model refusal (`modelRefusal.ts`) — set by a refused turn, cleared by the next. */
   setModelRefusal: Dispatch<SetStateAction<CanvasModelRefusal | null>>;
-  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
-  setNotice: (text: string) => void;
   setPrompt: Dispatch<SetStateAction<string>>;
   setProposedChanges: Dispatch<SetStateAction<ProposedCanvasChange[]>>;
-  setSelectedId: Dispatch<SetStateAction<string | null>>;
-  setSelectedIds: Dispatch<SetStateAction<string[]>>;
   stage: CanvasProposalStage;
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
   timeline: CanvasTimelineMessage[];
@@ -98,7 +90,32 @@ export interface UseCanvasBrainTurnDeps {
   turnToolCallsRef: RefObject<Set<string>>;
 }
 
-export function useCanvasBrainTurn({ appendTimeline, autoApplyRef, canvasActions, canvasNotices, currentUserId, describeTurnError, edges, effectiveSelectedIds, evermindProjectId, inFlightRequestRef, inFlightUseCaseIdRef, turnScopeRef, initialPromptSubmittedRef, journalRef, members, memoryEnabled, modeGate, modelSelection, runShaping, pickFallbackModel, windowSources, nodes, persistence, prompt, requireAccount, resolvedScopeMode, scopedNodeIds, scopedNodes, sessionId, sessionMode, setAcceptedProposalIds, setActiveAgentIds, setAutoApplyPending, setEdges, setGuestLimit, setModelRefusal, setNodes, setNotice, setPrompt, setProposedChanges, setSelectedId, setSelectedIds, stage, t, timeline, title, turnToolCallsRef }: UseCanvasBrainTurnDeps) {
+/**
+ * What the hook reads from the board, its history and the session (contexts) and hands the turn runner and the settle step as
+ * plain values — the shape those two modules take their `Pick<…>` from. Not an input of the hook.
+ */
+export interface CanvasTurnBoardReads {
+  edges: Edge[];
+  journalRef: RefObject<CanvasJournal>;
+  nodes: CanvasObject[];
+  persistence: 'local' | 'server';
+  requireAccount: (action: string, title: string, description: string) => void;
+  sessionId: string;
+  setEdges: Dispatch<SetStateAction<Edge[]>>;
+  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
+  setNotice: (text: string) => void;
+  setSelectedId: Dispatch<SetStateAction<string | null>>;
+  setSelectedIds: Dispatch<SetStateAction<string[]>>;
+}
+
+/** The whole working set of one turn: the hook's inputs plus what it reads from context. */
+export type CanvasTurnDeps = UseCanvasBrainTurnDeps & CanvasTurnBoardReads;
+
+export function useCanvasBrainTurn({ appendTimeline, autoApplyRef, canvasActions, canvasNotices, currentUserId, describeTurnError, effectiveSelectedIds, evermindProjectId, inFlightRequestRef, inFlightUseCaseIdRef, turnScopeRef, initialPromptSubmittedRef, members, memoryEnabled, modeGate, modelSelection, runShaping, pickFallbackModel, windowSources, prompt, resolvedScopeMode, scopedNodeIds, scopedNodes, sessionMode, setAcceptedProposalIds, setActiveAgentIds, setAutoApplyPending, setGuestLimit, setModelRefusal, setPrompt, setProposedChanges, stage, t, timeline, title, turnToolCallsRef }: UseCanvasBrainTurnDeps) {
+  // The board, its history and the session are read from context; the turn runner is handed them as plain values below.
+  const { nodes, setNodes, edges, setEdges, setSelectedId, setSelectedIds, setNotice } = useCanvasBoard();
+  const { journalRef } = useCanvasActionHistory();
+  const { sessionId, persistence, requireAccount } = useCanvasSessionFacts();
   // The app's own agents talk in this chat: their messages are timeline rows under their names.
   useWorkforceChat(sessionId, { appendTimeline, t });
   // The session's run cell is claimed by the first shared run of a turn; this covers the stretch before it (the canonical group turn).

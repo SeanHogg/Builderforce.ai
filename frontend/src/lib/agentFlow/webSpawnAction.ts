@@ -3,79 +3,89 @@
  *
  *  - a WORKFORCE agent (the app's own, running in this tab): assigned, and the call waits for its output;
  *  - a BuilderForce CLONE: a child run on the same kernel (`runClone`), on the model the Agent Flow plan gives its role. A reviewer
- *    never runs on a model that wrote the change: its pick excludes the owner's served models and every earlier code child's.
+ *    never runs on a model that wrote the change (the owner run's flow state, `createOwnerFlowState`: it waits for the writers still in
+ *    flight, then excludes the models that served them and the owner).
  *
- * Who may be named and which model a role runs on are the shared planner's (`refuseAsAgent`, `childFlowPlan`, `flowPickFields`):
- * the same decisions the editor makes. The child answers with its report (the tab has no run beside the owner to wait for later).
+ * Who may be named, which model a role runs on, who counts as a writer and what a reviewer avoids are the shared runtime's
+ * (`resolveFlowChild`, `isWriterChild`, `createOwnerFlowState`): the same decisions the editor makes. The child answers with its report
+ * (the tab has no run beside the owner to wait for later).
  */
 import {
-  childFlowPlan,
-  flowPickFields,
-  flowRoleOf,
-  refuseAsAgent,
+  agentRosterNote,
+  BUILDERFORCE_FLOW_AGENT_ID,
+  briefOf,
+  isWriterChild,
+  resolveFlowChild,
   runSpawnAgent,
+  SPAWN_AGENT_MUTATES,
   type AgentFlowRun,
   type BrainAction,
   type ChildFlowModel,
+  type FlowChildPick,
   type FlowHandOffResult,
+  type OwnerFlowState,
 } from '@seanhogg/builderforce-brain-embedded';
-import { DELEGATION_CAPABILITIES, schemaForCapabilities, spawnAgentTool } from '@builderforce/agent-tools';
+import { DELEGATION_CAPABILITIES, requiredDelegationRole, schemaForCapabilities, spawnAgentTool } from '@builderforce/agent-tools';
+import { CanvasRunAbortedError, isCanvasRunAborted } from '@/lib/canvasAiErrors';
+import { recordedFailure } from '@/lib/reportError';
 import { handOffToWorkforceAgent } from './webWorkforceRoster';
 
-/** One in-tab clone child: what it is asked, and the model fields its run takes. */
+/** One in-tab clone child: what it is asked, the run cell it runs on and the model fields its run takes. */
 export interface WebCloneChild {
+  /** The child's own run key and its ordinal among the owner's children (its transcript row, its Stop). */
+  key: string;
+  n: number;
   label: string;
   task: string;
   role: string;
   context?: string;
-  pick: ReturnType<typeof flowPickFields>;
+  pick: FlowChildPick;
 }
 
 export interface WebSpawnDeps {
   run: AgentFlowRun;
   /** The workforce running in this tab, when one is launched for the session. */
   workforce?: Parameters<typeof handOffToWorkforceAgent>[0];
-  /** Run one clone child on the kernel and answer its report and the models that actually served it (`servedModelsOf`). */
-  runClone(child: WebCloneChild): Promise<{ report: string; models: readonly string[] }>;
-  /** The owner's requested model and the models that served its turns (`servedModelsOf`), read when a child starts. */
-  ownerModels(): readonly string[];
-  /** Models that wrote the change through earlier code children (their `authorModels`), read when a reviewer starts. */
-  writerModels(): readonly string[];
-  /** A code child finished on these models: a later reviewer excludes them. */
-  noteWriter(models: readonly string[]): void;
+  /** Run one clone child on the kernel and answer its report. A Stop rejects with the canvas's abort error. */
+  runClone(child: WebCloneChild): Promise<string>;
+  /** This owner run's flow state: its writers, the models a reviewer avoids, the notices told. */
+  flow: OwnerFlowState<string>;
+  /** The key of the next clone child of this owner run, and its ordinal. */
+  nextChild(): { key: string; n: number };
   /** The owner's own model pick: a child keeps it unless its role's plan replaces it. */
   ownerPick: { model?: string; modelStrict?: boolean; routingMode?: 'auto' | 'byo_pool' };
   /** The model the owner itself runs on (a signed-out role may use it when it is a local model). */
   ownerModel?: string;
   signal?: AbortSignal;
-  /** The person pinned the reviewer to the model that made the change (their choice stands): tell them it is no second opinion. */
-  onSameModelReview?(model: string): void;
 }
-
-const briefOf = (task: string, context: string | undefined): string => (context ? `${context}\n\n${task}` : task);
 
 /** The `spawn_agent` action of one Work turn. */
 export function webSpawnAction(deps: WebSpawnDeps): BrainAction<Record<string, unknown>, string> {
   const schema = schemaForCapabilities(spawnAgentTool, new Set(DELEGATION_CAPABILITIES)).function;
   const roster = [...deps.run.spawnable];
-  return {
-    name: schema.name,
-    description: schema.description + (roster.length ? `\n\nAgents of this app you may pass as as_agent (the slice then runs on that agent, not a clone): ${roster.join(', ')}.` : ''),
-    parameters: schema.parameters as Record<string, unknown>,
-    // The child's own tool calls go through the same approval gate as the owner's; the spawn itself changes nothing.
-    mutates: false,
-    run: (args) => runSpawnAgent(args, {
+  const rosterAgents = deps.run.agents.filter((agent) => deps.run.spawnable.has(agent.id.toLowerCase()));
+  /** The clone writer a spawn request is, claimed before anything is awaited; none for a non-editing role or a named agent. */
+  const claimWriter = (args: Record<string, unknown>): { key: string; n: number; writer: { done(): void } } | undefined => {
+    const role = requiredDelegationRole(args.role);
+    const named = typeof args.as_agent === 'string' ? args.as_agent.trim() : '';
+    if (!role || named || !isWriterChild(role, false)) return undefined;
+    const { key, n } = deps.nextChild();
+    return { key, n, writer: deps.flow.beginWriter(key) };
+  };
+
+  const spawn = (args: Record<string, unknown>, claimed: ReturnType<typeof claimWriter>): Promise<string> =>
+    runSpawnAgent(args, {
       resolve: async (asAgent, role) => {
-        const refusal = refuseAsAgent(deps.run, asAgent);
-        if (refusal) return { ok: false, error: refusal };
-        const named = asAgent.trim().toLowerCase();
-        if (named && named !== 'builderforce' && !deps.run.localIds.has(named)) {
-          return { ok: false, error: `no agent named '${asAgent.trim()}' on this app's roster${roster.length ? `; spawn one of: ${roster.join(', ')}` : ''}, or omit as_agent for a BuilderForce clone` };
-        }
-        const plan = childFlowPlan(deps.run, role, asAgent, deps.ownerModel);
-        if (!plan.ok) return { ok: false, error: plan.error };
-        const agent = plan.asAgent ?? (named && deps.run.localIds.has(named) ? deps.run.agents.find((entry) => entry.id.toLowerCase() === named)?.id : undefined);
-        return { ok: true, as: agent ? { workforceAgent: agent } : { ...(plan.model ? { model: plan.model } : {}) } };
+        const child = await resolveFlowChild<{ as: Record<string, unknown> }>(deps.run, role, asAgent, deps.ownerModel, async (name) => {
+          const named = name.trim().toLowerCase();
+          if (named && named !== BUILDERFORCE_FLOW_AGENT_ID && !deps.run.localIds.has(named)) {
+            return { ok: false, error: `no agent named '${name.trim()}' on this app's roster${roster.length ? `; spawn one of: ${roster.join(', ')}` : ''}, or omit as_agent for a BuilderForce clone` };
+          }
+          const agent = named ? deps.run.agents.find((entry) => entry.id.toLowerCase() === named)?.id : undefined;
+          return agent ? { ok: true, onOtherAgent: true, as: { workforceAgent: agent } } : { ok: true, onOtherAgent: false, as: {} };
+        });
+        if (!child.ok) return { ok: false, error: child.error };
+        return { ok: true, as: child.flowModel ? { model: child.flowModel } : child.as };
       },
       handOff: {
         spawn: async (request): Promise<FlowHandOffResult> => {
@@ -84,22 +94,39 @@ export function webSpawnAction(deps: WebSpawnDeps): BrainAction<Record<string, u
             if (!deps.workforce) return { ok: false, error: `'${agent}' is not running in this tab: launch the app's team first, or omit as_agent for a BuilderForce clone.` };
             return handOffToWorkforceAgent(deps.workforce, agent, briefOf(request.task, request.context), deps.signal ? { signal: deps.signal } : {});
           }
-          const flow = request.as.model as ChildFlowModel | undefined;
-          const reviewer = flowRoleOf(request.role) === 'reviewer';
-          if (flow?.sameModelReview) deps.onSameModelReview?.(flow.sameModelReview);
-          // A reviewer avoids every model that wrote the change: the owner's served models and each earlier code child's.
-          const owners = [...new Set([...deps.ownerModels(), ...(reviewer ? deps.writerModels() : [])])];
-          const pick = flowPickFields(flow, deps.ownerPick, owners);
+          // A writer claimed when the spawn was requested keeps its key; one that was not (a named flow agent) registers now.
+          const { key, n } = claimed ?? deps.nextChild();
+          const writer = claimed ? undefined : isWriterChild(request.role, false) ? deps.flow.beginWriter(key) : undefined;
           try {
-            const { report, models } = await deps.runClone({ label: request.label, task: request.task, role: request.role, ...(request.context ? { context: request.context } : {}), pick });
-            // A code child wrote part of the change: the models that served it are the writer's, and a later reviewer avoids them.
-            if (flowRoleOf(request.role) === 'executor') deps.noteWriter(models);
+            const pick = await deps.flow.pickFor(request.role, request.as.model as ChildFlowModel | undefined, deps.ownerPick, deps.signal);
+            // A Stop ended the reviewer's wait for the writers: it is not started.
+            if (deps.signal?.aborted) throw new CanvasRunAbortedError();
+            const report = await deps.runClone({ key, n, label: request.label, task: request.task, role: request.role, ...(request.context ? { context: request.context } : {}), pick });
             return { ok: true, role: request.role, report };
           } catch (error) {
+            // A Stop is the person's, not a failed child: it ends the owner's turn too. Anything else is the child's failure: reported, and
+            // the owner reads it as the tool result.
+            if (isCanvasRunAborted(error) || deps.signal?.aborted) throw error;
+            recordedFailure('Agent Flow: a child run failed', undefined)(error);
             return { ok: false, error: error instanceof Error ? error.message : String(error) };
+          } finally {
+            writer?.done();
           }
         },
       },
-    }),
+    });
+
+  return {
+    name: schema.name,
+    description: schema.description + agentRosterNote(rosterAgents),
+    parameters: schema.parameters as Record<string, unknown>,
+    // A spawn starts a run that edits and runs commands: it asks like any mutation (the shared catalog's verdict, the editor's too).
+    mutates: SPAWN_AGENT_MUTATES,
+    run: (args) => {
+      // A clone writer is claimed the moment its spawn is requested (before the persona resolution and the hand-off awaits), so a
+      // reviewer asked alongside it, whichever reaches its pick first, always sees it. A refusal or failure settles it in `finally`.
+      const claimed = claimWriter(args);
+      return spawn(args, claimed).finally(() => claimed?.writer.done());
+    },
   };
 }

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { SymbolRecord } from '../../types';
+import { codeRows, READING_AT, readingLineAt, scrollTopForLine } from '@builderforce/code-editor';
 import {
-    callerIndex, callStepsOf, codeRows, codeTargetOf, fileTargetOf, isAwaited, lensRows, MAX_SPAN, railKindOf, railKinds, READING_AT, readingLineAt, refsInView,
-    scrollTopForLine, spanInFile, stepAt, stepOfCallee, stickyChain, STICKY_MAX, symbolAtLine, symbolChain, symbolsOfFile, type CallStep,
+    callerIndex, callStepsOf, codeTargetOf, fileTargetOf, isAwaited, lensRows, MAX_SPAN, railKindOf, railKinds, refsInView,
+    spanInFile, stepAt, stepOfCallee, stickyChain, STICKY_MAX, symbolAtLine, symbolChain, symbolsOfFile, type CallStep,
 } from './codeText';
 
 const records: SymbolRecord[] = [

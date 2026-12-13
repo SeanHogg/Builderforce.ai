@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BUILDERFORCE_AGENT_ID } from "../agents/localAgentTypes";
-import { localAgentRosterNote } from "./childPersona";
+import { agentRosterNote as localAgentRosterNote } from "@seanhogg/builderforce-brain-embedded";
 
 describe("localAgentRosterNote", () => {
   it("names only the available local agents, never the BuilderForce runtime itself", () => {

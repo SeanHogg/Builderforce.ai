@@ -19,14 +19,14 @@ export const C = {
   surface: 'var(--bf-ev-surface, var(--bg-surface, var(--bf-surface, var(--vscode-editorWidget-background, transparent))))',
   surface2: 'var(--bf-ev-surface-2, var(--bg-elevated, var(--bf-surface-2, var(--vscode-textBlockQuote-background, rgba(148,163,184,0.08)))))',
   border: 'var(--bf-ev-border, var(--border-subtle, var(--bf-border, var(--vscode-panel-border, rgba(148,163,184,0.3)))))',
-  text: 'var(--bf-ev-text, var(--text-primary, var(--bf-text, inherit)))',
-  text2: 'var(--bf-ev-text-2, var(--text-secondary, var(--bf-text-muted, #6b7280)))',
-  accent: 'var(--bf-ev-accent, var(--coral-bright, var(--accent, var(--bf-accent, #ff6b5e))))',
+  text: 'var(--bf-ev-text, var(--bf-text, inherit))',
+  text2: 'var(--bf-ev-text-2, var(--bf-text-muted))',
+  accent: 'var(--bf-ev-accent, var(--bf-accent))',
   danger: 'var(--bf-ev-danger, var(--danger-text, #d9534f))',
   ok: 'var(--bf-ev-ok, var(--success-text, #16a34a))',
-  warnText: 'var(--bf-warn-text, #92400e)',
-  warnBg: 'var(--bf-warn-bg, #fef3c7)',
-  warnBorder: 'var(--bf-warn-border, #f59e0b)',
+  warnText: 'var(--bf-warning-text, #92400e)',
+  warnBg: 'var(--bf-warning-bg, #fef3c7)',
+  warnBorder: 'var(--bf-warning-border, #f59e0b)',
 };
 
 export const italic: React.CSSProperties = { margin: 0, fontSize: '0.78rem', color: C.text2, fontStyle: 'italic' };

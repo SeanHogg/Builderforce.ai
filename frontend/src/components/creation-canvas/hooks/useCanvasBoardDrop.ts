@@ -1,9 +1,9 @@
-import { type Dispatch, type RefObject, type SetStateAction, useCallback, useRef, useState } from 'react';
-import type { Edge, ReactFlowInstance } from '@xyflow/react';
+import { useCallback, useRef, useState } from 'react';
+import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import type { useTranslations } from 'next-intl';
 import { teammateFromDrag } from '@/lib/team/teammate';
 import { normalizeWebPageUrl, webPageHost } from '@/lib/canvasWebPage';
-import type { CreationFlowNode } from '../CreationNode';
 import type { CreationNodeData } from '../types';
 import { newNode } from '../canvasNodeHelpers';
 import { dragCarriesFiles } from '../canvasFileDrop';
@@ -15,24 +15,20 @@ import type { useCanvasNodePanels } from './useCanvasNodePanels';
 /** The drag payload a palette row or picker row carries: a palette CHOICE, not a bare kind. */
 export const CANVAS_DND_MIME = 'application/x-builderforce-creation-object';
 
+/** The board and the session are read from context; what varies per call is how a drop is turned into an object. */
 export interface UseCanvasBoardDropDeps {
-  canEdit: boolean;
-  flowRef: RefObject<ReactFlowInstance<CreationFlowNode, Edge> | null>;
-  placeAppendedRef: RefObject<(current: readonly CreationFlowNode[], additions: readonly CreationFlowNode[]) => CreationFlowNode[]>;
   addFilesToCanvas: ReturnType<typeof useCanvasFileIntake>['addFilesToCanvas'];
   seatTeammate: ReturnType<typeof useCanvasTeammates>['seatTeammate'];
   choiceSeed: ReturnType<typeof useCanvasObjectPlacement>['choiceSeed'];
   localizedTourDefaults: () => Partial<CreationNodeData>;
   openNodeInspector: ReturnType<typeof useCanvasNodePanels>['openNodeInspector'];
-  setNodes: Dispatch<SetStateAction<CreationFlowNode[]>>;
-  setSelectedId: Dispatch<SetStateAction<string | null>>;
-  setSelectedIds: Dispatch<SetStateAction<string[]>>;
-  setNotice: (text: string) => void;
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
 }
 
 /** Everything that can be dropped on the board — files, a teammate, a palette row, a link. */
-export function useCanvasBoardDrop({ canEdit, flowRef, placeAppendedRef, addFilesToCanvas, seatTeammate, choiceSeed, localizedTourDefaults, openNodeInspector, setNodes, setSelectedId, setSelectedIds, setNotice, t }: UseCanvasBoardDropDeps) {
+export function useCanvasBoardDrop({ addFilesToCanvas, seatTeammate, choiceSeed, localizedTourDefaults, openNodeInspector, t }: UseCanvasBoardDropDeps) {
+  const { flowRef, placeAppendedRef, setNodes, setSelectedId, setSelectedIds, setNotice } = useCanvasBoard();
+  const { canEdit } = useCanvasSessionFacts();
   /** A file is being dragged over the board from outside the browser. */
   const [fileDragging, setFileDragging] = useState(false);
   const fileDragDepthRef = useRef(0);

@@ -5,8 +5,8 @@ import { creationObjectDefinition } from '../creationObjectRegistry';
 import { runCreationCanvasAi } from '@/lib/creationCanvasAi';
 import { scoreAgentTestResponse } from '../canvasAgentTest';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import type { CreationFlowNode } from '../CreationNode';
-import type { Edge } from '@xyflow/react';
+import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import type { useTranslations } from 'next-intl';
 import type { CanvasNotices } from '@/lib/canvasNotices';
 import type { ChatModelSelection } from '@/components/ChatInput';
@@ -18,24 +18,19 @@ export function agentTestRunKey(agentId: string): string {
   return `canvas-test:${agentId}:${crypto.randomUUID()}`;
 }
 
+/** The board and the session are read from context; what is carried is the turn's model, run shaping and error words. */
 export interface UseCanvasAgentTestingDeps {
-  canEdit: boolean;
   canvasNotices: CanvasNotices;
   describeTurnError: (error: unknown, fallbackKey: 'noticeBrainFailed' | 'noticeAgentTestFailed' | 'noticeAgentGroupFailed') => string;
-  edges: Edge[];
   modelSelection: ChatModelSelection;
-  nodes: CanvasObject[];
-  persistence: 'local' | 'server';
   /** The shared, persisted run shaping (`useBrainAccountPreferences().runShaping`). */
   runShaping: { effort: BrainEffort; thinking: boolean };
-  placeAppendedRef: RefObject<(current: readonly CreationFlowNode[], additions: readonly CreationFlowNode[]) => CreationFlowNode[]>;
-  setEdges: Dispatch<SetStateAction<Edge[]>>;
-  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
-  setNotice: (text: string) => void;
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
 }
 
-export function useCanvasAgentTesting({ canEdit, canvasNotices, describeTurnError, edges, modelSelection, nodes, persistence, placeAppendedRef, runShaping, setEdges, setNodes, setNotice, t }: UseCanvasAgentTestingDeps) {
+export function useCanvasAgentTesting({ canvasNotices, describeTurnError, modelSelection, runShaping, t }: UseCanvasAgentTestingDeps) {
+  const { nodes, setNodes, edges, setEdges, setNotice, placeAppendedRef } = useCanvasBoard();
+  const { persistence, canEdit } = useCanvasSessionFacts();
   const addAgentKnowledge = useCallback((agentId: string, content: string) => {
     const agent = nodes.find((node) => node.id === agentId && node.data.kind === 'agent');
     const authored = content.trim();

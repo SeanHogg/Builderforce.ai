@@ -258,6 +258,8 @@ export function CanvasComposer({
             // neither the Status tab nor the settings link.
             account={signedIn ? { projectId: memoryProjectId } : null}
             agentSessionId={sessionId}
+            // A board that lives only on this device is a guest's: its Agents tab never gets the pool.
+            signedIn={signedIn}
             {...(signedIn ? { accountSettingsHref: '/settings' } : {})}
           />
         </div>

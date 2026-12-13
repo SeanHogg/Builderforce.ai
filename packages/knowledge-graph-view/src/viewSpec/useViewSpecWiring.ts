@@ -2,7 +2,7 @@
  * The root's wiring of `useViewSpec`: what the view can show (`ViewSpecContext`), the setters the plan runs through (the same ones a person's picks use), when the graph is
  * ready to be addressed, and what answers the ask when it never will be. Kept beside the hook so the root only hands over its state.
  *
- * Ready = the graph is loaded, current, has its stations (or has no nodes), and is the root the spec asked for (`specRootId`; the previous root's graph must not take it).
+ * Ready = the graph is loaded, current, has its stations folded (`stationsStatus === 'ready'`; zero stations applies), and is the root the spec asked for (`specRootId`; the previous root's graph must not take it).
  * A terminal graph state (empty, failed, not reviewed here) is reported at once with that state's own title, so the host's ask is answered rather than timing out.
  */
 
@@ -54,11 +54,13 @@ export function useViewSpecWiring(a: ViewSpecWiringArgs): void {
     const selectedFor = useRef<ViewSpec | undefined>(undefined);
     const known = !!specRootId && kg.scopes.some((s) => s.rootId === specRootId);
     const { selectRoot } = kg;
+    const rootless = kg.status === 'error' || kg.status === 'empty';
     useEffect(() => {
-        if (!spec || !specRootId || !known || selectedFor.current === spec) return;
+        // No root is opened while the scopes read failed or none are listed: the old list says nothing, and the ask is answered below.
+        if (!spec || !specRootId || !known || rootless || selectedFor.current === spec) return;
         selectedFor.current = spec;
         if (kg.rootId !== specRootId) selectRoot(specRootId);
-    }, [spec, specRootId, known, kg.rootId, selectRoot]);
+    }, [spec, specRootId, known, rootless, kg.rootId, selectRoot]);
     const rootMatches = !specRootId || graph.scope.rootId === specRootId;
     // A failed refresh leaves the last graph on screen (stale + refreshFailed): that graph is what there is to apply the spec to.
     const current = !kg.stale || kg.refreshFailed;
@@ -68,7 +70,6 @@ export function useViewSpecWiring(a: ViewSpecWiringArgs): void {
     // the previous root's `not-here`, failure or station fold says nothing about the root asked for, even in the render after `selectRoot`. A state about no
     // root (the scopes failed, none are listed) blocks any spec.
     const forSpecRoot = !specRootId || kg.statusRootId === specRootId;
-    const rootless = kg.status === 'error' || kg.status === 'empty';
     // The spec's root was reached and the person then opened another before the spec applied: answered now, not left to the host's timeout.
     const reached = useRef<ViewSpec | undefined>(undefined);
     useEffect(() => { if (spec && specRootId && kg.rootId === specRootId) reached.current = spec; }, [spec, specRootId, kg.rootId]);
@@ -76,11 +77,12 @@ export function useViewSpecWiring(a: ViewSpecWiringArgs): void {
     // Only the host's fresh scopes can say a root is not listed (the last-seen list a first paint borrows may lack it); a scopes read that FAILED can say nothing
     // about it, so the ask is answered with the failure. Checked before `switchedAway`: a root the fresh scopes drop is unknown, not "changed".
     const unknownRoot = !!specRootId && !known && (kg.scopesState === 'fresh' || kg.scopesState === 'failed');
-    const stationsFailed = kg.status === 'ready' && surface.stationsStatus === 'failed' && real?.scope.rootId === (specRootId ?? real?.scope.rootId);
+    // A stale last-seen graph's failed fold says nothing while the fresh read is in flight (`current`).
+    const stationsFailed = kg.status === 'ready' && current && surface.stationsStatus === 'failed' && real?.scope.rootId === (specRootId ?? real?.scope.rootId);
     const blocked = ready ? undefined
+        : rootless ? terminalMessage(kg.status, a.labels)
         : unknownRoot ? (kg.scopesState === 'failed' ? a.labels.errorTitle : a.labels.viewSpecRootUnknown)
         : switchedAway ? a.labels.viewSpecRootChanged
-        : rootless ? terminalMessage(kg.status, a.labels)
         : forSpecRoot ? terminalMessage(kg.status, a.labels) ?? (stationsFailed ? a.labels.viewSpecStationsFailed : undefined)
         : undefined;
     useViewSpec({

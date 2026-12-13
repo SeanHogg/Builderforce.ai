@@ -8,8 +8,9 @@ import { faultText } from '@/lib/apiClient';
 import type { CanvasTextTranslator } from '@/domains/canvas/domain/canvasText';
 import type { useTranslations } from 'next-intl';
 import type { Formatter } from '@/i18n/format';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
+import { useCanvasBoard } from '../canvasBoardContext';
 
+/** The board is read from context; what is carried is the translators, the row limit and the media sink. */
 export interface UseCanvasDatasetImportDeps {
   canvasText: CanvasTextTranslator;
   datasetRowLimit: number;
@@ -17,13 +18,11 @@ export interface UseCanvasDatasetImportDeps {
   importLabel: CanvasTextTranslator;
   /** The board's media sink (`boardMediaSink`): where a retained file's bytes go. */
   mediaSink: CanvasMediaSink;
-  selectedId: string | null;
-  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
-  setNotice: (text: string) => void;
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
 }
 
-export function useCanvasDatasetImport({ canvasText, datasetRowLimit, fmt, importLabel, mediaSink, selectedId, setNodes, setNotice, t }: UseCanvasDatasetImportDeps) {
+export function useCanvasDatasetImport({ canvasText, datasetRowLimit, fmt, importLabel, mediaSink, t }: UseCanvasDatasetImportDeps) {
+  const { selectedId, setNodes, setNotice } = useCanvasBoard();
   /**
    * How a dropped file's bytes survive past the import that could not read
    * them, so a later tool can still escalate it (OCR on a scan, a multimodal

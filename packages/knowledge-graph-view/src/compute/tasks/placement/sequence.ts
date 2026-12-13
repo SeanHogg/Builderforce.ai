@@ -18,7 +18,7 @@ import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import { LAYER_ORDER } from '../../../surface/layers';
 import { fileRefOf, stationOfRef } from '../../../surface/stations';
 import { isSymbol, withSymbolRecords } from '../../../surface/transit/symbols';
-import { RESTING_DEPTH } from '../../../stage/depth';
+import { RESTING_DEPTH } from '@builderforce/stage3d/kit';
 import { BG_TONE, toneIndex } from '../../../stage/tones';
 import { DASH_DESCRIBES, DASH_SOLID, FLAG, type LabelRun, type Placement, type Vec3 } from '../../../stage/types';
 import { fillTemplate } from '../../../template';

@@ -84,7 +84,7 @@ const lastUserRow = (rows: readonly { role: string; content: string }[]): string
  * The person's latest message in the run's chat — read at call time, so a steer counts. Asked
  * only when the chat guard would refuse a write, and from the transcript's tail.
  */
-export async function latestUserText(messages: Pick<BrainPersistenceAdapter, "getMessages">, localChatId: unknown): Promise<string | undefined> {
+async function latestUserText(messages: Pick<BrainPersistenceAdapter, "getMessages">, localChatId: unknown): Promise<string | undefined> {
   const chatId = Number(localChatId);
   if (!Number.isInteger(chatId)) return undefined;
   const tail = await messages.getMessages(chatId, LATEST_USER_TAIL);

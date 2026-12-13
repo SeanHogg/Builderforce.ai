@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import type { BrainRunEngine, BrainRunPersistence, RunEngineControl, RunLineage } from "@seanhogg/builderforce-brain-embedded";
 import { AUTHORED_BY_META_KEY, SUBAGENT_OF_META_KEY, savedChatOf, steerMetadata, stoppedTurnMetadata } from "@seanhogg/builderforce-brain-embedded";
+import type { SessionUpdate } from "@agentclientprotocol/sdk";
 import type { RunHostMessage } from "../brain/brainRunHostProtocol";
 import type { AcpAgentPool, AgentLauncher } from "../acp/acpAgentPool";
 import type { AcpPermissionHandler } from "../acp/acpRuntimeClient";
@@ -33,6 +34,10 @@ export interface LocalAgentRunPorts {
   cwd(): string | undefined;
   /** A reply was saved to a chat: the Sessions list should refresh. */
   onChatsChanged?(): void;
+  /** Every session update of a chat's turn, as it arrives (the Agent World's ACP adapter reads them). */
+  onUpdate?(chatId: number, agentId: string, update: SessionUpdate): void;
+  /** The chat's turn ended (settled, failed or stopped). */
+  onTurnEnd?(chatId: number): void;
 }
 
 /** A local-agent turn: the panel's start, plus the lineage when a sub-agent runs on the agent (`RunSpec.child`). */
@@ -156,7 +161,10 @@ export function createLocalAgentRuns(ports: LocalAgentRunPorts): LocalAgentRuns 
         agentId,
         cwd,
         { prompt: promptBlocksFor(run.userTurn, run.turnContext, (n) => hostLog(`[local agent] ${n} picture(s) in chat ${chatId} were not sent to ${agentId}: not an inline image`)), sessionId: ports.sessions.get(chatId, agentId), signal: control.signal, permissions },
-        mapper.write,
+        (update) => {
+          ports.onUpdate?.(chatId, agentId, update);
+          mapper.write(update);
+        },
       );
       sessionId = result.sessionId;
     } catch (error) {
@@ -166,6 +174,7 @@ export function createLocalAgentRuns(ports: LocalAgentRunPorts): LocalAgentRuns 
       }
     }
     mapper.flush();
+    ports.onTurnEnd?.(chatId);
     if (sessionId) await remember(chatId, agentId, sessionId);
     if (failure === undefined) await saveReply(run, mapper.reply(), control);
     return failure;

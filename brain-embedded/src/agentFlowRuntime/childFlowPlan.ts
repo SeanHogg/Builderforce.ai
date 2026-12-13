@@ -32,7 +32,7 @@ export function flowRoleOf(role: string): FlowRoleName | undefined {
   return undefined;
 }
 
-export const SIGN_IN_FIX = 'sign in, or choose a model on this device (a local model) for this role in the Agents tab';
+const SIGN_IN_FIX = 'sign in, or choose a model on this device (a local model) for this role in the Agents tab';
 
 /** An installed agent that can stand in for a BuilderForce role that has no model: a roster agent other than the one holding the OTHER role. */
 function standIn(run: AgentFlowRun, role: FlowRoleName): string | undefined {
@@ -58,6 +58,23 @@ function planNamedAgent(run: AgentFlowRun, flowRole: FlowRoleName, asAgent: stri
   return refusal ? { ok: false, error: refusal } : { ok: true };
 }
 
+/** The on-device model a signed-out role with no pin runs on, or undefined when there is none. */
+function signedOutLocalModel(run: AgentFlowRun, flowRole: FlowRoleName, ownerModel: string | undefined): ChatModelSelection | undefined {
+  const ownerLocal = ownerModel && isLocalModelRef(ownerModel) ? ownerModel : undefined;
+  const other = flowRole === 'reviewer' ? (run.localModels ?? []).find((ref) => ref !== ownerModel && isLocalModelRef(ref)) : undefined;
+  const chosen = other ?? ownerLocal;
+  return chosen ? ({ mode: 'model', model: chosen } as ChatModelSelection) : undefined;
+}
+
+/**
+ * The model of a reviewer's pin that ALSO wrote the change, given every model known to have written it (the owner's requested and served
+ * models and each code child's served models): the person's pin stands, but the review is no second opinion, so it is told.
+ */
+export function sameModelReviewOf(flow: ChildFlowModel | undefined, writerModels: readonly string[]): string | undefined {
+  const selection = flow?.selection;
+  return selection?.mode === 'model' && writerModels.includes(selection.model) ? selection.model : undefined;
+}
+
 export function childFlowPlan(run: AgentFlowRun, role: string, asAgent: string, ownerModel?: string): ChildFlowPlan {
   const flowRole = flowRoleOf(role);
   const named = asAgent.trim().toLowerCase();
@@ -66,8 +83,9 @@ export function childFlowPlan(run: AgentFlowRun, role: string, asAgent: string, 
   const holder = run.plan[flowRole];
   if (holder && holder.agent !== BUILDERFORCE_FLOW_AGENT_ID) return { ok: true };
   const planned = holder ? holder.model : run.tier === 'signedOut' ? 'none' : ({ mode: 'auto' } as ChatModelSelection);
-  // Signed out with no pin: BuilderForce has no pool model, but the model the owner itself runs on this device is a model the role can use.
-  const model = planned === 'none' && ownerModel && isLocalModelRef(ownerModel) ? ({ mode: 'model', model: ownerModel } as ChatModelSelection) : planned;
+  // Signed out with no pin: BuilderForce has no pool model, but a model on this device is one the role can use. A REVIEWER prefers one
+  // other than the owner's own (a second opinion); with only the owner's, it runs on that and the hand-off says it is not one.
+  const model = planned === 'none' ? signedOutLocalModel(run, flowRole, ownerModel) ?? planned : planned;
   if (model === 'none') {
     const agent = standIn(run, flowRole);
     if (agent) return { ok: true, asAgent: agent };

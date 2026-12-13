@@ -59,7 +59,7 @@ export function createChildApprovalRelay(deps: ChildApprovalRelayDeps) {
       const pending = deps.pendingOf(key);
       if (!approve || !describe || !pending || asking.get(key) === pending) return;
       asking.set(key, pending);
-      void approve({ ...describe(pending.name, pending.args, pending.evidence), ...(lineage ? { agentName: lineage.agent.name } : {}) })
+      void approve({ ...describe(pending.name, pending.args, pending.evidence), runKey: key, ...(lineage ? { agentName: lineage.agent.name } : {}) })
         .catch(() => false)
         .then((ok) => {
           if (asking.get(key) === pending) asking.delete(key);

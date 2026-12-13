@@ -14,7 +14,8 @@ import { centerViewsFor, type CenterView } from './CenterViewSwitch';
 import { useWorkspaceLogs } from './useWorkspaceLogs';
 import { useWorkspaceRun } from './useWorkspaceRun';
 import { useWorkspaceFiles } from './useWorkspaceFiles';
-import { useAutoRun } from './useAutoRun';
+import { hasRunnableEntry, useAutoRun } from './useAutoRun';
+import { previewFramingFor, usePreviewChrome } from './usePreviewChrome';
 import { usePointAndEdit } from './usePointAndEdit';
 import { useMediaStudio } from './media/useMediaStudio';
 import { useProjectVersions } from './useProjectVersions';
@@ -132,6 +133,11 @@ export function useBuilderWorkspace({ store, name, modality: requestedModality, 
   });
   useAutoRun({ enabled: livePreview, files, phase: runner.phase, run: runner.run });
   const edit = usePointAndEdit({ store, appName: name, previewUrl: runner.previewUrl });
+  // The preview's toolbar state lives here so the host can draw it where it wants (Studio: above the preview; the canvas: the object panel's header).
+  const previewChrome = usePreviewChrome({
+    projectId: store.id, projectName: name, url: runner.previewUrl, phase: runner.phase, runnable: hasRunnableEntry(files),
+    onRestart: () => { void runner.run(); }, edit, framing: previewFramingFor(modalityDef), agentsSession: runner.agentsSession,
+  });
   const editor = useWorkspaceFiles({
     store, modality, setFiles, fileContents, setFileContents,
     previewUrl: runner.previewUrl, writePreviewFile: runner.writePreviewFile, refLog: logs.log, onOpenInEditor: showEditor,
@@ -186,6 +192,7 @@ export function useBuilderWorkspace({ store, name, modality: requestedModality, 
     logs,
     runner,
     edit,
+    previewChrome,
     editor,
     handleTerminalInput,
   };

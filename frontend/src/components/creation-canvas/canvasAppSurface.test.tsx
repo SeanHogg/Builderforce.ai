@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactElement, ReactNode } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 // The copy IS part of the assertion, exactly as it is for the surface switcher.
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))
@@ -19,11 +19,19 @@ import { sessionApps } from '@/lib/canvasSessionApp';
 import { seedLocalWorkspace } from '@/lib/workspace/localFileStore';
 import type { CreationNodeData } from './types';
 import { CanvasAppSurface } from './CanvasAppSurface';
+import { CanvasObjectPanel } from './stage/CanvasObjectPanel';
+import { CanvasSurfaceActionsProvider } from './canvasSurfaceActions';
 import type { CanvasSessionAppActions } from './hooks/useCanvasSessionApp';
 import { CanvasSessionProvider, type CanvasSessionFacts } from './chrome/canvasSessionContext';
 import type { CanvasLens } from '@/lib/canvasLens';
+import { installMatchMedia, type PhoneViewportHandle } from '@/test/phoneViewport';
 
-/** The surface reads the session's lens to decide whether it can be left at all. */
+// The object panel reads the viewport (full width at phone size).
+let viewport: PhoneViewportHandle;
+beforeEach(() => { window.localStorage.clear(); viewport = installMatchMedia(1400); });
+afterEach(() => { viewport.restore(); });
+
+/** The session's lens: the object panel it is shown in is the same whichever lens opened it. */
 const facts = (lens: CanvasLens): CanvasSessionFacts => ({
   sessionId: 'app-surface-test',
   persistence: 'server',
@@ -162,21 +170,21 @@ const localBuild = (id: string, key: string) => ({ id, data: { kind: 'build', ti
 describe('the app surface', () => {
   it('offers what to make on a board with no app and no code', async () => {
     const actions = session([]);
-    renderSurface(<CanvasAppSurface nodes={[]} session={actions} persistence="server" sessionTitle="Launch" onExit={vi.fn()} />);
+    renderSurface(<CanvasAppSurface nodes={[]} session={actions} persistence="server" sessionTitle="Launch" />);
     expect(screen.getByText('Start this session’s app')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Website/ }));
     await waitFor(() => expect(actions.createApp).toHaveBeenCalledWith({ title: 'Launch', modality: 'designer' }));
   });
 
   it('offers a board with no account only the kinds that run in the browser', () => {
-    renderSurface(<CanvasAppSurface nodes={[]} session={session([])} persistence="local" sessionTitle="" onExit={vi.fn()} />);
+    renderSurface(<CanvasAppSurface nodes={[]} session={session([])} persistence="local" sessionTitle="" />);
     expect(screen.getByRole('button', { name: /Website/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Evermind/ })).toBeNull();
   });
 
   it('creates the app from a starter kit as soon as its card is clicked', async () => {
     const actions = session([]);
-    renderSurface(<CanvasAppSurface nodes={[]} session={actions} persistence="local" sessionTitle="" onExit={vi.fn()} />);
+    renderSurface(<CanvasAppSurface nodes={[]} session={actions} persistence="local" sessionTitle="" />);
     fireEvent.click(screen.getByRole('button', { name: /React \(Vite\) \+ Node\.js \(Express\)/ }));
     await waitFor(() => expect(actions.createApp).toHaveBeenCalledWith({
       title: 'React (Vite) + Node.js (Express)', modality: 'designer', kitId: 'react-node',
@@ -185,14 +193,14 @@ describe('the app surface', () => {
 
   it('disables the kit cards while another choice is being created', () => {
     const actions = session([], { createApp: vi.fn(() => new Promise<never>(() => {})) });
-    renderSurface(<CanvasAppSurface nodes={[]} session={actions} persistence="local" sessionTitle="" onExit={vi.fn()} />);
+    renderSurface(<CanvasAppSurface nodes={[]} session={actions} persistence="local" sessionTitle="" />);
     fireEvent.click(screen.getByRole('button', { name: /Website/ }));
     expect(screen.getByRole('button', { name: /React \(Vite\) \+ Node\.js \(Express\)/ })).toBeDisabled();
   });
 
   it('says so when a starter kit cannot be created', async () => {
     const actions = session([], { createApp: vi.fn().mockRejectedValue(new Error('nope')) });
-    renderSurface(<CanvasAppSurface nodes={[]} session={actions} persistence="local" sessionTitle="" onExit={vi.fn()} />);
+    renderSurface(<CanvasAppSurface nodes={[]} session={actions} persistence="local" sessionTitle="" />);
     fireEvent.click(screen.getByRole('button', { name: /React \(Vite\) \+ Node\.js \(Express\)/ }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
   });
@@ -200,7 +208,7 @@ describe('the app surface', () => {
   it('starts a movie on the current board through the shared starter registry', async () => {
     const actions = session([]);
     const onStartProject = vi.fn();
-    renderSurface(<CanvasAppSurface nodes={[]} session={actions} persistence="local" sessionTitle="" onExit={vi.fn()} onStartProject={onStartProject} />);
+    renderSurface(<CanvasAppSurface nodes={[]} session={actions} persistence="local" sessionTitle="" onStartProject={onStartProject} />);
     fireEvent.click(screen.getByRole('button', { name: /Movie or video/ }));
     await waitFor(() => expect(onStartProject).toHaveBeenCalledWith('video', 'Movie or video'));
     expect(actions.createApp).not.toHaveBeenCalled();
@@ -209,10 +217,10 @@ describe('the app surface', () => {
   /** The operator's decision: code cards on the board become the app without asking. */
   it('makes the app a board of code cards already is, once, without asking', async () => {
     const actions = session(SESSION);
-    const { rerender } = renderSurface(<CanvasAppSurface nodes={SESSION} session={actions} persistence="local" sessionTitle="" onExit={vi.fn()} />);
+    const { rerender } = renderSurface(<CanvasAppSurface nodes={SESSION} session={actions} persistence="local" sessionTitle="" />);
     expect(screen.queryByText('Start this session’s app')).toBeNull();
     await waitFor(() => expect(actions.createApp).toHaveBeenCalledWith({ title: 'My app', modality: 'designer' }));
-    rerender(<CanvasAppSurface nodes={SESSION} session={actions} persistence="local" sessionTitle="" onExit={vi.fn()} />);
+    rerender(<CanvasAppSurface nodes={SESSION} session={actions} persistence="local" sessionTitle="" />);
     expect(actions.createApp).toHaveBeenCalledTimes(1);
   });
 
@@ -220,7 +228,7 @@ describe('the app surface', () => {
     await seedLocalWorkspace('surface-test', { 'index.html': '<h1>Hi</h1>', 'src/main.jsx': '' });
     const nodes = [localBuild('b1', 'surface-test'), card('n4', 'frontend/app.js', '1')];
     const actions = session(nodes);
-    renderSurface(<CanvasAppSurface nodes={nodes} session={actions} persistence="local" sessionTitle="" onExit={vi.fn()} />);
+    renderSurface(<CanvasAppSurface nodes={nodes} session={actions} persistence="local" sessionTitle="" />);
     const workspace = await screen.findByTestId('workspace');
     expect(workspace).toHaveAttribute('data-app', 'b1');
     expect(workspace).toHaveAttribute('data-files', 'index.html,src/main.jsx');
@@ -230,30 +238,44 @@ describe('the app surface', () => {
   /** The Studio lens creates the board's app itself (`useCanvasEntryApp`); the chooser would be moot. */
   it('says the app is being prepared, not what to make, while a lens is creating it', () => {
     const actions = session([]);
-    renderSurface(<CanvasAppSurface nodes={[]} session={actions} persistence="local" sessionTitle="" entryAppPending onExit={vi.fn()} />);
+    renderSurface(<CanvasAppSurface nodes={[]} session={actions} persistence="local" sessionTitle="" entryAppPending />);
     expect(screen.queryByText('Start this session’s app')).toBeNull();
     expect(screen.getByRole('status')).toHaveTextContent('Bringing your code into the app');
     expect(actions.createApp).not.toHaveBeenCalled();
   });
 
-  it('hands the board back on Escape, the way every other surface does', () => {
-    const onExit = vi.fn();
-    renderSurface(<CanvasAppSurface nodes={[]} session={session([])} persistence="server" sessionTitle="" onExit={onExit} />);
-    fireEvent.keyDown(screen.getByTestId('canvas-app-surface'), { key: 'Escape' });
-    expect(onExit).toHaveBeenCalledTimes(1);
+  /** The surface is only ever shown in the object panel: its way back is the panel's, not a header of its own. */
+  const inPanel = (onClose: () => void) => (
+    <CanvasSurfaceActionsProvider>
+      <CanvasObjectPanel open onClose={onClose} title="App" setSurface={vi.fn()}>
+        <CanvasAppSurface nodes={[]} session={session([])} persistence="server" sessionTitle="" />
+      </CanvasObjectPanel>
+    </CanvasSurfaceActionsProvider>
+  );
+
+  it('hands the board back on Escape, the way every other surface does', async () => {
+    const onClose = vi.fn();
+    renderSurface(inPanel(onClose));
+    await screen.findByRole('dialog');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('wears a visible way back to the board, as every object surface does', () => {
-    const onExit = vi.fn();
-    renderSurface(<CanvasAppSurface nodes={[]} session={session([])} persistence="server" sessionTitle="" onExit={onExit} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Back to the board' }));
-    expect(onExit).toHaveBeenCalledTimes(1);
+  it('regression: the panel\'s own X closes the panel that holds the surface — there is no "Back to the world" control', async () => {
+    const onClose = vi.fn();
+    renderSurface(inPanel(onClose));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByTestId('canvas-app-surface')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Back to the world' })).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close panel' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('draws the way back under Studio too: the lens shares the canvas board and holds no surface as its home', () => {
-    const onExit = vi.fn();
-    renderSurface(<CanvasAppSurface nodes={[]} session={session([])} persistence="server" sessionTitle="" onExit={onExit} />, 'studio');
-    fireEvent.click(screen.getByRole('button', { name: 'Back to the board' }));
-    expect(onExit).toHaveBeenCalledTimes(1);
+  it('closes with the X under Studio too: the panel is the same whichever lens opened it', async () => {
+    const onClose = vi.fn();
+    renderSurface(inPanel(onClose), 'studio');
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close panel' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

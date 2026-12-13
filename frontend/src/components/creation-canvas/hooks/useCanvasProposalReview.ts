@@ -13,11 +13,12 @@ import { trackActivity } from '@/lib/activity/tracker';
 import { canvasSurface } from '@/lib/canvasHost';
 import type { CanvasTimelineMessage } from '../canvasBoardTypes';
 import type { useTranslations } from 'next-intl';
-import type { Edge, ReactFlowInstance } from '@xyflow/react';
 import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
-import type { CanvasLayoutViewport } from '@/lib/canvasGridFit';
+import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import type { CanvasProposalStage } from '@/domains/canvas/application/CanvasProposalStage';
 
+/** The board and the session are read from context; what is carried is the proposal queue and the turn's start-up facts. */
 export interface UseCanvasProposalReviewDeps {
   acceptedProposalIds: Set<string>;
   autoApplyPending: boolean;
@@ -28,28 +29,17 @@ export interface UseCanvasProposalReviewDeps {
    *  rather than authoring cards about the request. A failed create releases it. */
   entryAppPending: boolean;
   evaluateCanvas: (promptOverride?: string) => void;
-  flowRef: RefObject<ReactFlowInstance<CanvasObject, Edge> | null>;
   hydratedRef: RefObject<boolean>;
   initialFocusId: string | null | undefined;
   initialPrompt: string | null | undefined;
   initialPromptSubmittedRef: RefObject<boolean>;
-  layoutViewportRef: RefObject<() => CanvasLayoutViewport>;
   modelComparisonStartedRef: RefObject<boolean>;
-  nodes: CanvasObject[];
-  persistence: 'local' | 'server';
   proposedChanges: ProposedCanvasChange[];
-  selectedId: string | null;
-  sessionId: string;
   setAcceptedProposalIds: Dispatch<SetStateAction<Set<string>>>;
   setAutoApplyMode: (enabled: boolean) => void;
   setAutoApplyPending: Dispatch<SetStateAction<boolean>>;
-  setEdges: Dispatch<SetStateAction<Edge[]>>;
-  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
-  setNotice: (text: string) => void;
   setPendingBrainActions: Dispatch<SetStateAction<{ objectId: string; action: string; }[]>>;
   setProposedChanges: Dispatch<SetStateAction<ProposedCanvasChange[]>>;
-  setSelectedId: Dispatch<SetStateAction<string | null>>;
-  setSelectedIds: Dispatch<SetStateAction<string[]>>;
   setSurface: (next: CanvasSurfaceId, targetId?: string | null, origin?: CanvasSurfaceId | null) => void;
   stage: CanvasProposalStage;
   t: ReturnType<typeof useTranslations<'creationCanvas'>>;
@@ -57,7 +47,9 @@ export interface UseCanvasProposalReviewDeps {
   timeline: CanvasTimelineMessage[];
 }
 
-export function useCanvasProposalReview({ acceptedProposalIds, autoApplyPending, comparisonModelIds, describeTurnError, entryAppPending, evaluateCanvas, flowRef, hydratedRef, initialFocusId, initialPrompt, initialPromptSubmittedRef, layoutViewportRef, modelComparisonStartedRef, nodes, persistence, proposedChanges, selectedId, sessionId, setAcceptedProposalIds, setAutoApplyMode, setAutoApplyPending, setEdges, setNodes, setNotice, setPendingBrainActions, setProposedChanges, setSelectedId, setSelectedIds, setSurface, stage, t, thinking, timeline }: UseCanvasProposalReviewDeps) {
+export function useCanvasProposalReview({ acceptedProposalIds, autoApplyPending, comparisonModelIds, describeTurnError, entryAppPending, evaluateCanvas, hydratedRef, initialFocusId, initialPrompt, initialPromptSubmittedRef, modelComparisonStartedRef, proposedChanges, setAcceptedProposalIds, setAutoApplyMode, setAutoApplyPending, setPendingBrainActions, setProposedChanges, setSurface, stage, t, thinking, timeline }: UseCanvasProposalReviewDeps) {
+  const { nodes, setNodes, setEdges, selectedId, setSelectedId, setSelectedIds, setNotice, flowRef, layoutViewportRef } = useCanvasBoard();
+  const { sessionId, persistence } = useCanvasSessionFacts();
   useEffect(() => {
     if (!hydratedRef.current || modelComparisonStartedRef.current || comparisonModelIds.length < 2) return;
     const initial = timeline.find((message) => message.clientMessageId.startsWith('initial:') || message.clientMessageId.startsWith('claim:'));

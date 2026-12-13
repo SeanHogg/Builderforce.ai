@@ -12,8 +12,7 @@
 
 import { useLayoutEffect, useState, type RefObject } from 'react';
 import { CARD_HEIGHT, CARD_WIDTH, placeCard, type Rect } from '../../surface/transit/cardPlacement';
-import { slotHalfPx } from '../markSize';
-import type { Projector } from '../pick';
+import { slotHalfPx, type Projector } from '@builderforce/stage3d/kit';
 import { useStageBus, type StageBus } from './stageBus';
 
 export interface SlotAnchorOptions {

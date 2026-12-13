@@ -4,9 +4,11 @@
  * `VisualizationPanel.tsx`, which now switches between three views.
  */
 import { useMemo, useState } from 'react';
+import { CodeSurface } from '@builderforce/code-editor';
 import { makeT } from '../chat/chatLabels';
 import type { LabelBundle } from '../bridge/vscodeBridge';
 import type { ChangeGraph } from './changeGraph';
+import { VSCODE_CODE_TONES } from './codeTones';
 
 /** Git's status word, as the Source Control view beside it words it. */
 const STATUS_GLYPH: Record<string, string> = {
@@ -17,9 +19,10 @@ const STATUS_GLYPH: Record<string, string> = {
  * THE CHANGE TREE — every file the run touched, its place in the graph, and the
  * before/after of each hunk.
  *
- * The diff ROWS are rendered, not summarised: `+`/`-`/` ` per line with the line
- * number on each side is the only representation of a change that reconciles with the
- * Source Control view the user has open in the same window.
+ * The diff ROWS are rendered, not summarised, by the ONE code surface's diff mode
+ * (`@builderforce/code-editor`): `+`/`-`/` ` per line with the line number on each side
+ * is the only representation of a change that reconciles with the Source Control view
+ * the user has open in the same window.
  */
 export function ChangeTree({ graph, labels, hasEverWritten }: { graph: ChangeGraph; labels: LabelBundle; hasEverWritten: boolean }) {
   const t = makeT(labels);
@@ -90,21 +93,7 @@ export function ChangeTree({ graph, labels, hasEverWritten }: { graph: ChangeGra
                 <div className="bf-viz__diff" role="group" aria-label={t('viz.diffLabel', 'Before and after')}>
                   {node.diff.hunks.length === 0
                     ? <p className="bf-viz__nodiff">{t('viz.noDiff', 'No diff to show (untracked file).')}</p>
-                    : node.diff.hunks.map((hunk, i) => (
-                        <table key={i} className="bf-viz__hunk">
-                          <caption>{hunk.header}</caption>
-                          <tbody>
-                            {hunk.rows.map((row, j) => (
-                              <tr key={j} data-kind={row.kind} className={`bf-viz__row bf-viz__row--${row.kind}`}>
-                                <td className="bf-viz__num">{row.oldLine ?? ''}</td>
-                                <td className="bf-viz__num">{row.newLine ?? ''}</td>
-                                <td className="bf-viz__sign">{row.kind === 'add' ? '+' : row.kind === 'del' ? '-' : ' '}</td>
-                                <td className="bf-viz__code">{row.text}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      ))}
+                    : <CodeSurface mode="diff" hunks={node.diff.hunks} tones={VSCODE_CODE_TONES} />}
                 </div>
               )}
             </li>

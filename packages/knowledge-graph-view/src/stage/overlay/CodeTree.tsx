@@ -18,7 +18,7 @@ import type { SymbolFacts } from '../../surface/symbolFacts';
 import { selectionFacts } from '../../surface/transit/cardModel';
 import { actionGlyph } from '../../surface/ui/glyphs';
 import { FONT_MONO, TYPE } from '../../surface/ui/type';
-import { useVirtualRows } from '../drill/useVirtualRows';
+import { useVirtualRows } from '@builderforce/code-editor';
 import type { ArchitectureGroup } from '../../surface/codeHierarchy';
 
 const ROW_PX = 24;

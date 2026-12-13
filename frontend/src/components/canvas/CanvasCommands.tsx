@@ -3,7 +3,7 @@ import { useTranslations } from 'next-intl';
 import { useCallback, type CSSProperties, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { CanvasMiniMapPanel } from './commands/CanvasMiniMapPanel';
 import { CanvasRailToggle } from './commands/CanvasRailToggle';
-import { CleanLayoutIcon, MinimapIcon, ThreeDIcon } from './commands/railIcons';
+import { CleanLayoutIcon, MinimapIcon, ThreeDIcon } from './commands/canvasIcons';
 import { ThreeDRailCommands } from './commands/ThreeDRailCommands';
 import styles from './CanvasCommands.module.css';
 
@@ -16,16 +16,12 @@ export {
   MinimapIcon, CleanLayoutIcon, ThreeDIcon, ChatSurfaceIcon, GraphSurfaceIcon, AppSurfaceIcon, DepthIcon,
   MarqueeSelectIcon, LayerGuidesIcon, DropToLayersIcon, ZoomInIcon, ZoomOutIcon, ResetViewIcon, FitViewIcon,
   FullscreenIcon, ExitFullscreenIcon, CanvasFilesIcon, CanvasDriveIcon, CanvasMiroIcon, CanvasSocialIcon, CanvasAdsIcon,
-} from './commands/railIcons';
-export {
   UndoIcon, RedoIcon, WalkthroughIcon, OutcomeMetricsIcon, DiagnosticsIcon, StartCallIcon, StandupIcon,
   RecordTalktrackIcon, MoreActionsIcon, ShareCanvasIcon, ProveIdeaIcon, DrawIcon, PresentIcon, PublishCanvasIcon,
   RunCanvasIcon, CollapseBarIcon, ExpandBarIcon, DisclosureIcon, AddObjectIcon, ClosePaletteIcon,
-} from './commands/sessionIcons';
-export {
   PreviewReadingIcon, CodeReadingIcon, ConsoleReadingIcon, ViewportDesktopIcon, ViewportTabletIcon,
   ViewportMobileIcon, AccessibleOutlineIcon,
-} from './commands/readingIcons';
+} from './commands/canvasIcons';
 export { CanvasRailToggle } from './commands/CanvasRailToggle';
 export { CANVAS_FIT_MIN_ZOOM, canvasLayoutOrientation, cleanCanvasLayout, type CanvasLayoutOrientation } from './commands/cleanCanvasLayout';
 export { useCanvasCleanLayout } from './commands/useCanvasCleanLayout';

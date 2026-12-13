@@ -6,31 +6,29 @@ import { isTypingTarget } from '@/lib/keyboardTarget';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import type { Edge, ReactFlowInstance } from '@xyflow/react';
 import type { Canvas3DControls } from '@/components/canvas/canvas3dControls';
+import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
+/** The board and the session are read from context; what is carried is the editing commands the keys drive and the presentation state. */
 export interface UseCanvasPresentationDeps {
-  canEdit: boolean;
   copySelection: () => void;
   deleteObjects: (ids: readonly string[]) => void;
   duplicateSelection: () => void;
-  flowRef: RefObject<ReactFlowInstance<CanvasObject, Edge> | null>;
-  flowWrapRef: RefObject<HTMLDivElement | null>;
-  nodes: CanvasObject[];
   pasteSelection: () => void;
   presentMode: boolean;
   presentModeRef: RefObject<boolean>;
   presentStep: number;
   redo: () => void;
   selectionIds: () => string[];
-  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
   setPresentMode: (value: boolean | ((current: boolean) => boolean)) => void;
   setPresentStep: Dispatch<SetStateAction<number>>;
-  setSelectedId: Dispatch<SetStateAction<string | null>>;
-  setSelectedIds: Dispatch<SetStateAction<string[]>>;
   threeDControls: Canvas3DControls | null;
   undo: () => void;
 }
 
-export function useCanvasPresentation({ canEdit, copySelection, deleteObjects, duplicateSelection, flowRef, flowWrapRef, nodes, pasteSelection, presentMode, presentModeRef, presentStep, redo, selectionIds, setNodes, setPresentMode, setPresentStep, setSelectedId, setSelectedIds, threeDControls, undo }: UseCanvasPresentationDeps) {
+export function useCanvasPresentation({ copySelection, deleteObjects, duplicateSelection, pasteSelection, presentMode, presentModeRef, presentStep, redo, selectionIds, setPresentMode, setPresentStep, threeDControls, undo }: UseCanvasPresentationDeps) {
+  const { nodes, setNodes, setSelectedId, setSelectedIds, flowRef, flowWrapRef } = useCanvasBoard();
+  const { canEdit } = useCanvasSessionFacts();
   /**
    * The ordered walk through this board's frames.
    *

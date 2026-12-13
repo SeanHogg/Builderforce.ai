@@ -17,7 +17,7 @@ import type { KnowledgePanelRenderer } from '../types';
 import {
     blockingLabel, dimensionLabel, headlineText, lineageGroup, metricLabel, metricValueText, overrideLabel, reasonLabel, type LineageGroup,
 } from './deltaText';
-import { DeltaIconButton, CopyIcon, ResolveIcon } from './DeltaActionIcons';
+import { DeltaGlyph, DeltaIconButton } from './DeltaIconButton';
 import { DeltaFindingItem, type RunDeltaCodeTarget } from './DeltaFindingItem';
 import { PendingAnalyzers } from './PendingAnalyzers';
 import { labelKey, type RunDeltaLabels } from './labels';
@@ -119,12 +119,12 @@ export function RunDeltaPanel({ open, delta, overrides, labels, onClose, onOpenC
         <>
             {onResolve && (
                 <DeltaIconButton label={labels.resolve} title={labels.resolveHint} onClick={onResolve}>
-                    <ResolveIcon />
+                    <DeltaGlyph name="resolve" />
                 </DeltaIconButton>
             )}
             {onCopyDiagnostics && (
                 <DeltaIconButton label={labels.copyDiagnostics} onClick={onCopyDiagnostics}>
-                    <CopyIcon />
+                    <DeltaGlyph name="copy" />
                 </DeltaIconButton>
             )}
         </>
