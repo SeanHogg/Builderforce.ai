@@ -1,3 +1,11 @@
+## ✅ RESOLVED 2026-12-12: full-stack previews no longer show "refused to connect" (HOST-G049)
+
+Reviewed by Opus over two rounds. Webcontainers CI (typecheck, test, .NET and Rust fixtures) is green on 15e8b77; released as `@seanhogg/builderforce-webcontainers` 2026.11.67.
+
+- **Framing.** The builder page runs with `Cross-Origin-Embedder-Policy: credentialless`, and preview responses from virtual Node and Python servers (`__port/<n>/`) carried no COEP or CORP, so Chrome blocked the frame (`ERR_BLOCKED_BY_RESPONSE`). The preview service worker's `stampPreviewResponse` now writes them: the app's own COEP only when it is exactly `require-corp` or `credentialless` (none of ours on a top-level navigation), and CORP `cross-origin` on navigations while a subresource keeps the app's own. The pair is spelled once (`PREVIEW_EMBED_HEADERS` in core), used by the dev server, the stamp and the API's preview-origin headers.
+- **Which service is framed.** The web Studio framed the first previewable service, so a template's Express API on port 8000 (whose `/` is a 404) was shown. The preview-choice rule (`preview: true`, else the first frontend or site; wait while it starts) moved to the package's `app/previewChoice.ts`, exported from `./app`; the Studio, the Live Preview panel's default tab and the runtime tools all use it through `frontend/src/lib/runTarget/previewService.ts`.
+- **Also fixed.** Webcontainers `main` was red since 003ae33: `transcripts.ts` imported `AppManifest` from the core root.
+
 ## ✅ RESOLVED 2026-12-12: every `/` command runs on the web (CHAT-G019)
 
 Reviewed by Opus over two rounds. The targeted typechecks and vitest suites pass in brain-embedded, composer-commands, brain-ui, the frontend and VS Code.

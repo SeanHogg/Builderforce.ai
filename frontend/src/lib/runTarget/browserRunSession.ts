@@ -35,6 +35,8 @@ export function toRunService(snapshot: ServiceSnapshot, exposed = true): RunServ
     // database (its port speaks Postgres) or a one-off step.
     previewable,
     ...(PHONE_RUNTIMES.has(snapshot.runtime) ? { formFactor: 'phone' as const } : {}),
+    role: snapshot.role,
+    ...(snapshot.preview ? { preview: true } : {}),
     ...(previewable && snapshot.url ? { url: snapshot.url } : {}),
     ...(snapshot.error ? { error: snapshot.error.message } : {}),
   };

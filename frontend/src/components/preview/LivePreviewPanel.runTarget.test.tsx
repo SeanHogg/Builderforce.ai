@@ -166,3 +166,17 @@ describe('LivePreviewPanel — run targets', () => {
     expect(screen.queryByText(/No app blueprint has been detected/)).toBeNull();
   });
 });
+
+describe('LivePreviewPanel — default tab', () => {
+  it('regression: the API serves first while the site is still starting, so the site\'s tab is active (not the API)', async () => {
+    fetchProjectBlueprint.mockResolvedValue(CANVAS_APP);
+    browserStart.mockResolvedValue({ ok: true, session: browserSession([
+      { id: 'api', label: 'api', state: 'live', previewable: true, role: 'backend', url: 'https://preview.test/api' },
+      { id: 'web', label: 'web', state: 'starting', previewable: true, role: 'frontend' },
+    ]) });
+    render(<LivePreviewPanel projectId={7} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Run in your browser' }));
+    expect(await screen.findByRole('tab', { name: 'web' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'api' })).toHaveAttribute('aria-selected', 'false');
+  });
+});

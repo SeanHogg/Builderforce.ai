@@ -82,6 +82,10 @@ export interface RunService {
   previewable: boolean;
   /** `phone` opens the preview in a phone frame. Absent = no preference. */
   formFactor?: FormFactor;
+  /** The service's role (`frontend`, `backend`, `site`, …), as the runtime reports it: the preview picks the website by it. */
+  role?: string;
+  /** The manifest's `"preview": true`: the service the preview shows. */
+  preview?: boolean;
   /** Where a browser reaches it, once it listens. Absent for databases and one-off tasks. */
   url?: string;
   /** The last failure, until the service is live again. */
