@@ -9,7 +9,8 @@ export function niceTicks(min: number, max: number, count = 5): number[] {
   const rough = span / Math.max(1, count);
   const mag = 10 ** Math.floor(Math.log10(rough));
   const norm = rough / mag;
-  const step = (norm >= 5 ? 10 : norm >= 2 ? 5 : norm >= 1 ? 2 : 1) * mag;
+  // The smallest round step (1, 2, 5, 10) that is at least the rough step, so a ~count-tick axis never gets coarser than asked.
+  const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10) * mag;
   const first = Math.ceil(min / step) * step;
   const ticks: number[] = [];
   for (let v = first; v <= max + step * 1e-9; v += step) ticks.push(Number(v.toPrecision(12)));

@@ -28,6 +28,8 @@ function renderComposer(props: Partial<React.ComponentProps<typeof ChatInput>> =
       modelSelection={{ mode: 'auto' }}
       modelOptions={options}
       modelIdentity={CHOOSER}
+      // A surface that omits `signedIn` is signed out and is offered no Builderforce pool (account states).
+      signedIn
       onModelSelectionChange={onModelSelectionChange}
       {...props}
     />,
@@ -121,8 +123,12 @@ describe('ChatInput `/` options menu', () => {
     renderComposer({ modelIdentity: { product: 'free', canChoose: false } });
 
     fireEvent.click(trigger());
-    expect(screen.queryByRole('listbox')).toBeNull();
-    expect(screen.getByText(/chatInput\.modelLocked/)).toBeTruthy();
+    // The Agents tab shows a viewer who may not pin the short list and says why the pool is locked: a
+    // disabled row, no search box and no funding filters (a dead, searchable list is never offered).
+    expect(screen.queryByRole('textbox', { name: /searchModels/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /categoryByo/ })).toBeNull();
+    const locked = screen.getAllByRole('option').filter((row) => row.getAttribute('aria-disabled') === 'true');
+    expect(locked.length).toBeGreaterThan(0);
   });
 
   it('still carries run shaping — effort and thinking — alongside the model', () => {

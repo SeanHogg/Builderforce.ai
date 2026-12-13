@@ -272,7 +272,6 @@ describe('usePromptHistory', () => {
 const registry = createComposerCommandRegistry(
   [
     { id: 'status', syntax: '/status', args: [], example: '/status' },
-    { id: 'help', syntax: '/help', args: [], example: '/help' },
   ],
   { describe: (id) => `About ${id}` },
 );

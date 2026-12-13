@@ -162,7 +162,7 @@ describe('webSpawnAction', () => {
     // The reviewer's spawn validated first, so it took key w:1; the writer is w:2.
     expect(writerChild.key).toBe('w:2');
     const reviewerSettled = vi.fn();
-    void reviewer.then(reviewerSettled);
+    void Promise.resolve(reviewer).then(reviewerSettled);
     await new Promise((resolve) => setTimeout(resolve, 5));
     expect(reviewerSettled).not.toHaveBeenCalled();
     served['w:2'] = ['m/late-writer'];

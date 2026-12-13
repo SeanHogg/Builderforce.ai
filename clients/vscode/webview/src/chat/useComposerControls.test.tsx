@@ -4,6 +4,9 @@ import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
 import { useComposerControls } from './useComposerControls';
 
+// The bridge calls `acquireVsCodeApi()` at module load (the VS Code webview handle); this hook only posts, so stub it.
+vi.mock('../bridge/vscodeBridge', () => ({ post: vi.fn() }));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 type Controls = ReturnType<typeof useComposerControls>;

@@ -38,6 +38,10 @@ export function Chart3DBlock({ code, labels, loadThree = defaultLoadThree }: { c
   const theme = useHostTheme();
   const hostRef = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>({ kind: 'loading' });
+  // A new (fixed) spec starts over: a previous failure must not stick to it. Reset DURING render, because a failed view
+  // unmounts the stage host, so the effect below would find no host and never run again.
+  const [viewFor, setViewFor] = useState(parsed);
+  if (viewFor !== parsed) { setViewFor(parsed); setView({ kind: 'loading' }); }
 
   useEffect(() => {
     if (!parsed.ok) return;
@@ -46,8 +50,6 @@ export function Chart3DBlock({ code, labels, loadThree = defaultLoadThree }: { c
     if (!webglAvailable()) { setView({ kind: 'nowebgl' }); return; }
     let cancelled = false;
     let cleanup = () => {};
-    // A new (fixed) spec starts over: a previous failure must not stick to it.
-    setView({ kind: 'loading' });
     (async () => {
       // Held outside the try so a throw AFTER the renderer exists still releases its GPU context.
       let created: { dispose(): void; forceContextLoss?(): void; domElement: HTMLCanvasElement } | undefined;

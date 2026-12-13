@@ -121,7 +121,9 @@ describe("installLocalDomainTools", () => {
  * wiring fails the suite.
  */
 describe("the run host installs the local domain tools", () => {
-  const HOST_FILE = "../brain/brainRunHostPorts.ts";
+  // The domain-tool wiring lives in its own module (split out of the run host); the run host only calls it.
+  const HOST_FILE = "../brain/brainRunHostDomainTools.ts";
+  const RUN_HOST_FILE = "../brain/brainRunHostPorts.ts";
 
   it("calls installLocalDomainTools on the tool-dispatch path", () => {
     const source = readFileSync(new URL(HOST_FILE, import.meta.url), "utf8");
@@ -161,7 +163,9 @@ describe("the run host installs the local domain tools", () => {
     // No eager bind at host construction: localBrainApplication mints the device
     // id only after globalState persists it, so an unguarded call here throws
     // local_device_id_required and takes the extension host down.
-    const constructor = source.slice(source.indexOf("export function createVsCodeRunHost"));
+    const runHostSource = readFileSync(new URL(RUN_HOST_FILE, import.meta.url), "utf8");
+    const constructor = runHostSource.slice(runHostSource.indexOf("export function createVsCodeRunHost"));
+    expect(constructor).toContain("routeDomainToolsLocal(");
     expect(constructor.slice(0, constructor.indexOf("const streamForRoute"))).not.toMatch(
       /^ {2}installHostDomainTools\(/m,
     );

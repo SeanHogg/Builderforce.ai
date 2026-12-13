@@ -27,6 +27,8 @@ vi.mock('@seanhogg/builderforce-brain-ui', () => ({
   SurfaceHeader: () => null,
   TranslationPickerScope: ({ children }: { children: ReactNode }) => <>{children}</>,
   requestComposerMenu: vi.fn(),
+  // Up / Down prompt history: the guest composer is given the visitor's earlier messages.
+  useUserPromptHistory: () => [],
 }));
 
 import { GuestBrainPanel } from './GuestBrainPanel';

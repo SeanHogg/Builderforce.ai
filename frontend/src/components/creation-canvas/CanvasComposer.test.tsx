@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 
 // Real English copy: a segment labelled "creationCanvas.composerIntent.captureIdea.label"
@@ -320,6 +320,9 @@ describe('the one composer, read from context (AE-G089)', () => {
     onModelSelectionChange: vi.fn(),
     ...(failover ? { failover } : {}),
   });
+  // The failover control is a paid, signed-in account's: the composer is signed in only when the board persists to the server (account states).
+  beforeEach(() => { session.persistence = 'server'; });
+  afterEach(() => { delete session.persistence; });
   const openModelTab = () => {
     fireEvent.click(document.querySelector('.bf-pmenu__trigger')!);
     fireEvent.click(document.getElementById('bf-pmenu-tab-agents')!);
