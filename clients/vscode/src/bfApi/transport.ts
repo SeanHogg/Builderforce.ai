@@ -3,6 +3,7 @@ import { sendWithTenantSession } from "@builderforce/device-auth";
 import { NOT_SIGNED_IN } from "@seanhogg/builderforce-brain-embedded";
 import { getBaseUrl } from "../gateway/gateway";
 import { assertPlatformRequestAllowed } from "../platform/platformPolicy";
+import { platformUrl } from "./platformUrl";
 import { trackReachability } from "../sync/outboxStorage";
 import { exchangeJwt, tenantOfToken, workspaceTenantId } from "./session";
 import { workspacePark, type WorkspacePark } from "./workspacePark";
@@ -73,7 +74,8 @@ export async function fetchAuthed(
   authedInit?: AuthedInit,
 ): Promise<Response | undefined> {
   const { asTenant: requested, ...init } = authedInit ?? {};
-  assertPlatformRequestAllowed(`${getBaseUrl()}${path}`, init);
+  const url = platformUrl(getBaseUrl(), path);
+  assertPlatformRequestAllowed(url, init);
   const requestedTenant = requested ?? "current";
   const call = (t: string) => {
     // "current": the workspace selected NOW. A token that still acts as another tenant (a
@@ -82,7 +84,7 @@ export async function fetchAuthed(
       t,
       requestedTenant === "any" ? undefined : requestedTenant === "current" ? currentWorkspaceOrThrow() : requestedTenant,
     );
-    return trackReachability(fetch(`${getBaseUrl()}${path}`, {
+    return trackReachability(fetch(url, {
       ...init,
       // Unbounded, a server that never answers holds the caller for undici's 300 s default;
       // an upload (FormData) may legitimately run longer, so it is left to its caller.

@@ -20,4 +20,48 @@ describe("vsixPlatformFetch", () => {
     const authed = vi.fn(async () => undefined);
     await expect(vsixPlatformFetch(secrets, authed as never)({ path: "/api/workforce/memory" }, signal)).rejects.toThrow("Not signed in");
   });
+
+  it("regression: canvas-tool and every spelling that reaches it, or leaves the platform host, is refused before any fetch", async () => {
+    const authed = vi.fn(async () => new Response("{}", { status: 200 }));
+    const fetchPath = vsixPlatformFetch(secrets, authed as never);
+    const refused = [
+      "/api/workforce/canvas-tool",
+      "/api/workforce/canvas-tool?x=1",
+      "/api/workforce/canvas-tool/",
+      "/api/workforce/canvas%2Dtool",
+      "/api/workforce/./canvas-tool",
+      "/api/x/../workforce/canvas-tool",
+      "/api/workforce\\canvas-tool",
+      "/api/workforce/canvas\t-tool",
+      "/api/creation-sessions/abc/agent-canvas-tool",
+      "//evil/x",
+      "@evil.example/x",
+    ];
+    for (const path of refused) {
+      await expect(fetchPath({ path, method: "POST", body: "{}" }, signal)).rejects.toThrow("relays only the agents' memory path");
+    }
+    expect(authed).not.toHaveBeenCalled();
+  });
+
+  it("regression: a percent-encoded memory query is relayed, while %2e or a backslash in the path part is still refused", async () => {
+    const authed = vi.fn(async () => new Response("{}", { status: 200 }));
+    const fetchPath = vsixPlatformFetch(secrets, authed as never);
+    const input = "/api/workforce/memory?" + new URLSearchParams({ scope: "app-1", agent: "writer", q: "café, tone?" }).toString();
+    const u = new URL(input, "https://relay.invalid");
+    await fetchPath({ path: input }, signal);
+    expect(authed).toHaveBeenCalledWith(secrets, u.pathname + u.search, expect.anything());
+    authed.mockClear();
+    for (const path of ["/api/workforce/%2e/memory?a=1", "/api/workforce\\memory?a=1"]) {
+      await expect(fetchPath({ path }, signal)).rejects.toThrow("relays only the agents' memory path");
+    }
+    expect(authed).not.toHaveBeenCalled();
+  });
+
+  it("regression: the allowlisted memory path reaches authedFetch as its canonical path", async () => {
+    const authed = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    const answer = await vsixPlatformFetch(secrets, authed as never)({ path: "/api/workforce/memory?agent=a" }, signal);
+    expect(answer).toEqual({ status: 200, body: { ok: true } });
+    expect(authed).toHaveBeenCalledTimes(1);
+    expect(authed).toHaveBeenCalledWith(secrets, "/api/workforce/memory?agent=a", expect.anything());
+  });
 });
