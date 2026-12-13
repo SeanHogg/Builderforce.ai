@@ -8,6 +8,7 @@
  * file-category classifier (verified 2026-11-09), so this is the one copy — do not add a second.
  */
 
+import { extensionOf } from '@builderforce/code/parse';
 import { isGeneratedDirName } from '@builderforce/code/walk';
 import { pathOfRef, type KNode } from '@seanhogg/builderforce-memory/knowledge';
 
@@ -52,15 +53,8 @@ const TEST_SUFFIX = /\.(test|spec|stories|cy)\.[^/.]+$/i;
 /** The file path a `src:` ref names (memory's grammar: a `#section` is not part of the path); any other ref is read as-is. */
 const pathOf = (ref: string): string => pathOfRef(ref) ?? ref;
 
-/** The lowercase final extension, or '' when there is none. */
-function extOf(path: string): string {
-    const base = path.slice(path.lastIndexOf('/') + 1);
-    const dot = base.lastIndexOf('.');
-    return dot > 0 ? base.slice(dot + 1).toLowerCase() : '';
-}
-
 /** The extension's category before directory and filename conventions are applied. */
-export const extensionCategory = (path: string): FileCategory | undefined => EXT_CATEGORY[extOf(path)];
+export const extensionCategory = (path: string): FileCategory | undefined => EXT_CATEGORY[extensionOf(path)];
 
 /**
  * The category of a FILE node, from its path. Non-file nodes are not classified here — callers
@@ -77,7 +71,7 @@ export function fileCategory(n: Pick<KNode, 'ref'>): FileCategory {
 
     // Test / spec by directory or by filename convention (`x.test.ts`, `x.spec.tsx`, `x.cy.js`, `__tests__/x.ts`).
     if (TEST_DIR.test(path) || TEST_SUFFIX.test(base)) return 'test';
-    const stem = base.slice(0, base.length - (extOf(path) ? extOf(path).length + 1 : 0));
+    const stem = base.slice(0, base.length - (extensionOf(path) ? extensionOf(path).length + 1 : 0));
     if (TEST_EXT.has(stem.toLowerCase())) return 'test';
 
     if (CONFIG_NAMES.has(base)) return 'config';

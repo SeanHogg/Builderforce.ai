@@ -22,6 +22,7 @@
  */
 
 import { CallbackOwnerScan } from "./callbackOwners.js";
+import { extensionOf } from "./extension.js";
 
 import { MAX_SYMBOLS_PER_FILE, type CodeSymbol, type SymbolKind } from "./symbolTypes.js";
 
@@ -37,12 +38,6 @@ const LANGUAGE_BY_EXT: Record<string, Language> = {
   sql: "sql",
   md: "markdown", mdx: "markdown",
 };
-
-function extensionOf(path: string): string {
-  const base = path.slice(path.lastIndexOf("/") + 1);
-  const dot = base.lastIndexOf(".");
-  return dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
-}
 
 function languageOf(path: string): Language | undefined {
   return LANGUAGE_BY_EXT[extensionOf(path.replace(/\\/g, "/"))];

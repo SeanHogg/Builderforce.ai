@@ -9,6 +9,9 @@
  * evidence bundle treats all providers uniformly.
  */
 
+import { extensionOf } from '@builderforce/code/parse';
+export { extensionOf };
+
 /** Extension (lower-case, no dot) → language name. Bounded, common set. */
 const LANGUAGE_BY_EXT: Readonly<Record<string, string>> = {
   ts: 'TypeScript', tsx: 'TypeScript', mts: 'TypeScript', cts: 'TypeScript',
@@ -22,13 +25,6 @@ const LANGUAGE_BY_EXT: Readonly<Record<string, string>> = {
   vue: 'Vue', svelte: 'Svelte', sql: 'SQL', json: 'JSON', yaml: 'YAML', yml: 'YAML',
   md: 'Markdown', toml: 'TOML', xml: 'XML', proto: 'Protocol Buffers',
 };
-
-/** Lower-case extension (without the dot) of a path, or '' if none. */
-export function extensionOf(path: string): string {
-  const base = path.slice(path.lastIndexOf('/') + 1);
-  const dot = base.lastIndexOf('.');
-  return dot > 0 ? base.slice(dot + 1).toLowerCase() : '';
-}
 
 export function deriveLanguagesFromTree(
   entries: ReadonlyArray<{ path: string; bytes?: number }>,

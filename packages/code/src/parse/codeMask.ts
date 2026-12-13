@@ -15,6 +15,7 @@
  */
 
 import { EXPRESSION_OR_OPERATOR_KEYWORDS } from './expressionKeywords.js';
+import { extensionOf } from './extension.js';
 import { symbolLanguageOf } from './symbols.js';
 
 export type CommentFamily = 'c' | 'hash';
