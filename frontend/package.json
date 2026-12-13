@@ -69,7 +69,7 @@
     "@seanhogg/builderforce-embedded": "link:../builderforce-embedded",
     "@seanhogg/builderforce-insights": "^2026.11.30",
     "@seanhogg/builderforce-mcp": "link:../packages/builderforce-mcp",
-    "@seanhogg/builderforce-memory": "^2026.10.99",
+    "@seanhogg/builderforce-memory": "^2026.10.100",
     "@seanhogg/builderforce-memory-engine": "^2026.10.67",
     "@seanhogg/builderforce-sdk": "link:../sdk",
     "@seanhogg/builderforce-studio": "link:../studio",

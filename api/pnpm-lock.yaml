@@ -35,8 +35,8 @@ importers:
         specifier: ^2026.11.30
         version: 2026.11.31
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.99
-        version: 2026.10.99(@seanhogg/builderforce-memory-engine@2026.10.67)
+        specifier: ^2026.10.100
+        version: 2026.10.100(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine':
         specifier: ^2026.10.67
         version: 2026.10.67
@@ -808,8 +808,8 @@ packages:
     resolution: {integrity: sha512-ITrY5vSsrpyrKDoSpXNmFhA+VpwsM323cSX4JP/3ipLMZ+oy9wn5LpmtvEWIQNYrvx6MYjEenjtzvk2YfJgvVg==}
     engines: {node: '>=18.0.0'}
 
-  '@seanhogg/builderforce-memory@2026.10.99':
-    resolution: {integrity: sha512-A7DxJzyP9b62CZHtkiIdS5F4nGBavADkbNsHMjLIMWHOtoyKTuEPHHKoNXBfAdHFkhTeCmE8DEkt6f/v6ane/g==}
+  '@seanhogg/builderforce-memory@2026.10.100':
+    resolution: {integrity: sha512-LA3kj4RyBnSlBGgGQrbMW91mjnRRe+3uwOUd9FWHuWxBj+g+SZOWQZyHwr3VktoQEsEtffHGkxxFRjS7oY9stg==}
     engines: {node: '>=18.0.0'}
     peerDependencies:
       '@seanhogg/builderforce-memory-engine': ^2026.10.68
@@ -2480,13 +2480,13 @@ snapshots:
 
   '@seanhogg/builderforce-local-inference@2026.11.4(@seanhogg/builderforce-memory-engine@2026.10.67)':
     dependencies:
-      '@seanhogg/builderforce-memory': 2026.10.99(@seanhogg/builderforce-memory-engine@2026.10.67)
+      '@seanhogg/builderforce-memory': 2026.10.100(@seanhogg/builderforce-memory-engine@2026.10.67)
     transitivePeerDependencies:
       - '@seanhogg/builderforce-memory-engine'
 
   '@seanhogg/builderforce-memory-engine@2026.10.67': {}
 
-  '@seanhogg/builderforce-memory@2026.10.99(@seanhogg/builderforce-memory-engine@2026.10.67)':
+  '@seanhogg/builderforce-memory@2026.10.100(@seanhogg/builderforce-memory-engine@2026.10.67)':
     dependencies:
       '@seanhogg/builderforce-memory-engine': 2026.10.67
 
@@ -2503,7 +2503,7 @@ snapshots:
   '@seanhogg/builderforce-webcontainers@2026.11.70(@cloudflare/workers-types@4.20260313.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@0.10.4)(@types/pg@8.11.6)(@typescript/typescript6@6.0.2)(gel@2.2.0)':
     dependencies:
       '@seanhogg/builderforce-local-inference': 2026.11.4(@seanhogg/builderforce-memory-engine@2026.10.67)
-      '@seanhogg/builderforce-memory': 2026.10.99(@seanhogg/builderforce-memory-engine@2026.10.67)
+      '@seanhogg/builderforce-memory': 2026.10.100(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine': 2026.10.67
       '@seanhogg/builderforce-webcontainers-core': 2026.11.70(@typescript/typescript6@6.0.2)
       drizzle-orm: 0.45.4(@cloudflare/workers-types@4.20260313.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@0.10.4)(@types/pg@8.11.6)(gel@2.2.0)
