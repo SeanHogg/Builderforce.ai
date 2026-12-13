@@ -17,7 +17,7 @@
  * + ` #<n>` from the second owner of the same name in the file on. Pure.
  */
 
-import { ID, MAX_SCANNED_LINE } from "./callScan.js";
+import { ID, MAX_SCANNED_LINE } from "./scanConstants.js";
 import type { CodeSymbol } from "./symbolTypes.js";
 import { isTestSourcePath } from "./testPaths.js";
 

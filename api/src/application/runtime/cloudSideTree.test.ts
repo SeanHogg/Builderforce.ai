@@ -156,6 +156,19 @@ describe('createCloudDuplicates', () => {
     expect(hoisted.store.size).toBe(0);
   });
 
+  it('regression: a file the parser rejects is not measured, is reported on every measurement, and the result is never stored', async () => {
+    hoisted.trees.branch = { 'pkg/src/a.ts': SLUGIFY, 'pkg/src/bad.ts': `${SLUGIFY}\nconst = ;\n` };
+    const { dup, onError } = duplicates();
+    const first = await dup.analyze(['pkg'])('after', 'duplicates');
+    expect(first).toMatchObject({ status: 'ok', findings: [] });
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(String(onError.mock.calls[0]![0])).toContain('pkg/src/bad.ts');
+    expect(hoisted.store.size).toBe(0);
+    await dup.analyze(['pkg'])('after', 'duplicates');
+    expect(onError).toHaveBeenCalledTimes(2);
+    expect(hoisted.store.size).toBe(0);
+  });
+
   it('answers only the duplicates tool', async () => {
     const { dup } = duplicates();
     expect(await dup.analyze(['pkg'])('before', 'knip')).toMatchObject({ status: 'skipped', reason: 'not-bound' });

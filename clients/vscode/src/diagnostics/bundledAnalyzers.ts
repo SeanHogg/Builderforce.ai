@@ -50,9 +50,14 @@ export function resolveBundledAnalyzers(analyzersDir: string, files: AnalyzerFs 
   return entries;
 }
 
+/** The folder the VSIX's analyzers are installed in, given the `out/` directory (where every bundle runs from). */
+export function bundledAnalyzersDir(outDir: string): string {
+  return path.join(outDir, "analyzers");
+}
+
 /** Register the VSIX's analyzers with the runner. Called once at activation. */
 export function registerBundledAnalyzers(extensionPath: string): BundledAnalyzerEntries {
-  const entries = resolveBundledAnalyzers(path.join(extensionPath, "out", "analyzers"));
+  const entries = resolveBundledAnalyzers(bundledAnalyzersDir(path.join(extensionPath, "out")));
   setBundledAnalyzers(entries);
   return entries;
 }

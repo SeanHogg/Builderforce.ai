@@ -12,7 +12,8 @@
 // v7: member / property / shorthand / enum names, `case` constants, JSX tag + attribute names are literal, and `<T, const U>` no longer opens a declaration list (no false exacts).
 // v8: `{` is a block only after a closed set of tokens (else an object), class-body members are placeholders, JSX tags are a stack, generator `*` only after `{ , ; }` (no false exacts).
 // v9: identifiers are classified from the parser's AST (oxc), not from the surrounding tokens: typed class fields are placeholders, template expressions are no longer blanked, a literal `$0` member is escaped, `type` / `get` / `set` locals are placeholders, an identifier with no role is literal.
-export const DETECTOR_VERSION = 9;
+// v10: template quasis are computed from the literal (`.js` and `.ts` agree), the `constructor` key and every `import('x').A.B` name are literal, and a file with syntax errors contributes no units (never cached).
+export const DETECTOR_VERSION = 10;
 
 /** Units with fewer normalized tokens are ignored (and never stored in a fingerprint). */
 export const MIN_UNIT_TOKENS = 50;
@@ -65,6 +66,11 @@ export interface FileFingerprint {
   path: string;
   contentHash: string;
   units: CodeUnit[];
+  /**
+   * The parser reported this many syntax errors, so the file was NOT measured (`units` is empty): oxc returns an empty AST on a
+   * fatal error, which would read every identifier as a literal. A caller never caches such a fingerprint.
+   */
+  parseErrors?: number;
 }
 
 export type DuplicateMatch = "exact" | "near" | "same-name";

@@ -59,12 +59,26 @@ describe("identifierRoles: TypeScript declarations", () => {
 
   it("class-body members (typed fields, methods, getters, constructor parameter properties) and their types are bindings", () => {
     const source = "class C { foo: T = 1; bar() {} get baz() { return 1; } constructor(private p: U) {} }";
-    expect(rolesOf(source)).toEqual({ literal: [], binding: ["C", "foo", "T", "bar", "baz", "constructor", "p", "U"] });
+    expect(rolesOf(source).binding).toEqual(["C", "foo", "T", "bar", "baz", "p", "U"]);
   });
 
-  it("`as const` and `import.meta` are syntax, not identifiers", () => {
+  it("regression: the `constructor` key is LITERAL (the language's name, not the author's)", () => {
+    expect(rolesOf("class C { constructor(private p: U) {} }")).toEqual({ literal: ["constructor"], binding: ["C", "p", "U"] });
+    // a method that merely has a similar name is still a declaration
+    expect(rolesOf("class C { constructors() {} }")).toEqual({ literal: [], binding: ["C", "constructors"] });
+  });
+
+  it("`as const`, `import.meta`, `new.target`, a `this` parameter and `undefined` are syntax, not bindings", () => {
     expect(rolesOf("const t = x as const;")).toEqual({ literal: [], binding: ["t", "x"] });
     expect(rolesOf("const u = import.meta.url;")).toEqual({ literal: ["meta", "url"], binding: ["u"] });
+    expect(rolesOf("function f(this: Foo) { return new.target; }")).toEqual({ literal: ["target"], binding: ["f", "Foo"] });
+    expect(rolesOf("const v = undefined;")).toEqual({ literal: [], binding: ["v"] });
+  });
+
+  it("regression: every name of an `import('x').A.B` type qualifier is literal, like `A.B`", () => {
+    expect(rolesOf("let a: import('x').A.B;")).toEqual({ literal: ["A", "B"], binding: ["a"] });
+    expect(rolesOf("let c: typeof import('x').Foo;")).toEqual({ literal: ["Foo"], binding: ["c"] });
+    expect(rolesOf("let d: A.B;")).toEqual({ literal: ["B"], binding: ["d", "A"] });
   });
 
   it("a local named `type`, `get` or `set` is a binding", () => {
@@ -119,11 +133,53 @@ describe("identifierRoles: masked ranges", () => {
     expect(identifierRoles(result, "abc").comments).toEqual([[0, 3]]);
   });
 
-  it("regression: a parse that recovers from errors still yields roles and never throws", () => {
+  it("regression: a fatal parse error yields an EMPTY program and so no roles (why a file with errors is never measured)", () => {
     const source = "const ok = 1; f(a: number)";
     const result = parseSync("x.ts", source);
     expect(result.errors.length).toBeGreaterThan(0);
-    expect(() => identifierRoles(result, source)).not.toThrow();
+    const roles = identifierRoles(result, source);
+    expect(roles.binding.size).toBe(0);
+    expect(roles.literal.size).toBe(0);
+  });
+});
+
+describe("regression: the markup, bracket and generator cases the token heuristics had to special-case", () => {
+  const distinct = (a: string, b: string): void => expect(normalizeSnippet(a)).not.toEqual(normalizeSnippet(b));
+
+  it("text with parentheses inside an element is not a generic arrow: `<p>(Hello)</p>` is markup", () => {
+    expect(rolesOf("function g() { return <p>(Hello)</p>; }", "x.tsx").literal).toEqual(["p", "p"]);
+    expect(rolesOf("function g() { return <p>(Hello) <a href={u}/></p>; }", "x.tsx").literal).toEqual(["p", "a", "href", "p"]);
+    distinct("return <p>(Hello) <a href={u}/></p>;", "return <p>(Hello) <a src={u}/></p>;");
+  });
+
+  it("a generic arrow or a comparison is not an element", () => {
+    expect(rolesOf("const f = <T,>(x: T) => x;", "x.tsx").literal).toEqual([]);
+    expect(rolesOf("const f = <T extends K>(x: T) => x;", "x.tsx").literal).toEqual([]);
+    expect(rolesOf("function g(a, b) { return a < b; }", "x.tsx").literal).toEqual([]);
+  });
+
+  it("an element after yield, await, throw, else, default or case is markup: its tag and attribute names are kept", () => {
+    const forms: Array<[string, string]> = [
+      ["yield ", ";"], ["await ", ";"], ["throw ", ";"], ["if (c) f(); else ", ";"], ["switch (k) { default: ", "; }"], ["switch (k) { case ", ": break; }"],
+    ];
+    for (const [before, after] of forms) {
+      distinct(`${before}<A x/>${after}`, `${before}<B x/>${after}`);
+      distinct(`${before}<A x/>${after}`, `${before}<A y/>${after}`);
+    }
+  });
+
+  it("a method in a ternary arm after a case colon is an object member: its name is kept", () => {
+    distinct("switch (k) { case 1: return c ? null : { foo() {} }; }", "switch (k) { case 1: return c ? null : { bar() {} }; }");
+    expect(rolesOf("function g() { switch (k) { case 1: { f(); } } }").literal).toEqual([]);
+  });
+
+  it("a generator method name is kept, `w * h` is a multiplication", () => {
+    expect(rolesOf("const o = { *g() {}, async *h() {} };")).toEqual({ literal: ["g", "h"], binding: ["o"] });
+    expect(rolesOf("const x = w * h;")).toEqual({ literal: [], binding: ["x", "w", "h"] });
+  });
+
+  it("a label is kept at its definition and at break / continue, and only there", () => {
+    expect(rolesOf("function g() { outer: for (const i of xs) { break outer; } }")).toEqual({ literal: ["outer", "outer"], binding: ["g", "i", "xs"] });
   });
 });
 

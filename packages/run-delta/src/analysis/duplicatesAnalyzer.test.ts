@@ -158,6 +158,23 @@ describe('duplicatesAnalyze (gate fixes)', () => {
         expect((await cache.get('b'))?.path).toBe('b');
     });
 
+    it('regression: a file the parser rejects is not measured, is reported on every measurement, and is never cached', async () => {
+        const sets: string[] = [];
+        const store = memoryFingerprintCache();
+        const cache: FingerprintCache = { get: store.get, set: async (k, fp) => { sets.push(k); await store.set(k, fp); } };
+        const errors: unknown[] = [];
+        const files: Files = { 'src/a.ts': body('f'), 'src/b.ts': body('f'), 'src/bad.ts': `${body('f')}\nconst = ;\n` };
+        const analyze = duplicatesAnalyze(treeOf({}, files), { dirs: [''], parse, cache, onError: (e) => errors.push(e) });
+        const first = await analyze('after', ANALYZER_TOOLS.duplicates);
+        expect(first.status).toBe('ok');
+        expect(first.findings[0]!.params).toMatchObject({ members: 2 }); // bad.ts contributes no copy
+        expect(errors).toHaveLength(1);
+        expect(sets).toHaveLength(1); // a.ts and b.ts share one content hash; bad.ts is never stored
+        await analyze('after', ANALYZER_TOOLS.duplicates);
+        expect(errors).toHaveLength(2);
+        expect(sets).toHaveLength(1);
+    });
+
     it('regression: the cache version derives from the detector version', () => {
         expect(DUPLICATES_VERSION).toBe(`duplicates@${DETECTOR_VERSION}`);
     });

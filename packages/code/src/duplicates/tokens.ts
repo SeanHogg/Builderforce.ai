@@ -15,7 +15,7 @@ export interface Token {
 }
 
 /** A half-open `[start, end)` source range. */
-export type Range = readonly [start: number, end: number];
+export type OffsetRange = readonly [start: number, end: number];
 
 /** A number, a word (Unicode identifier start / continue), an operator unit, or any other single character. */
 const CORE = "\\d[\\w.]*|[\\p{ID_Start}_$#][\\p{ID_Continue}$\\u200c\\u200d]*|=>|\\.\\.\\.|[=!]==?|\\?\\?=?|\\?\\.|&&=?|\\|\\|=?|<=|>=|\\+\\+|--|[-+*/%&|^]=|\\S";
@@ -35,7 +35,7 @@ interface Mask {
 }
 
 /** The index of the first range that ends after `from` (ranges are sorted and disjoint). */
-function firstEndingAfter(ranges: readonly Range[], from: number): number {
+function firstEndingAfter(ranges: readonly OffsetRange[], from: number): number {
   let lo = 0;
   let hi = ranges.length;
   while (lo < hi) {
@@ -46,9 +46,9 @@ function firstEndingAfter(ranges: readonly Range[], from: number): number {
   return lo;
 }
 
-function masksWithin(strings: readonly Range[], comments: readonly Range[], from: number, to: number): Mask[] {
+function masksWithin(strings: readonly OffsetRange[], comments: readonly OffsetRange[], from: number, to: number): Mask[] {
   const out: Mask[] = [];
-  const take = (ranges: readonly Range[], emit: boolean): void => {
+  const take = (ranges: readonly OffsetRange[], emit: boolean): void => {
     for (let i = firstEndingAfter(ranges, from); i < ranges.length && ranges[i]![0] < to; i += 1) {
       out.push({ start: ranges[i]![0], end: ranges[i]![1], emit });
     }
@@ -63,7 +63,7 @@ function masksWithin(strings: readonly Range[], comments: readonly Range[], from
  * the one token `""` (a quoted run); a comment range yields no token. Everything between ranges (including every template
  * EXPRESSION) is tokenized normally. `strings` and `comments` are sorted, disjoint, absolute.
  */
-export function tokenSpans(text: string, base: number, strings: readonly Range[], comments: readonly Range[]): Token[] {
+export function tokenSpans(text: string, base: number, strings: readonly OffsetRange[], comments: readonly OffsetRange[]): Token[] {
   const masks = masksWithin(strings, comments, base, base + text.length);
   const word = new RegExp(CORE, "gu");
   const out: Token[] = [];

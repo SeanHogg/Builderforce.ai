@@ -68,7 +68,7 @@ export function implMid(n: Names): string {
 
 /** A class whose one method is the implementation, exported under `className`. */
 export function classImpl(className: string, n: Names): string {
-  const lines = [`export class ${className} {`, `  ${n.fn}(${n.list}: Row[], factor: number) {`, ...implBody(n, false), `  }`, `}`];
+  const lines = [`export class ${className} {`, `  async ${n.fn}(${n.list}: Row[], factor: number) {`, ...implBody(n, false), `  }`, `}`];
   return lines.join("\n") + "\n";
 }
 

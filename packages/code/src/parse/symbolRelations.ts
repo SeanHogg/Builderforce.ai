@@ -37,7 +37,8 @@ import {
   type CallSite,
   type SymbolEdgeKind,
 } from "@seanhogg/builderforce-memory/knowledge";
-import { callsIn, ID, isIdChar, JSX_FILE, jsxCallsIn, maskLines, MAX_SCANNED_LINE, withoutJsxTags } from "./callScan.js";
+import { callsIn, isIdChar, JSX_FILE, jsxCallsIn, maskLines, withoutJsxTags } from "./callScan.js";
+import { ID, MAX_SCANNED_LINE } from "./scanConstants.js";
 import { ownerSpans } from "./ownerSpans.js";
 import { importsOf } from "./symbolImports.js";
 import { symbolLanguageOf } from "./symbols.js";

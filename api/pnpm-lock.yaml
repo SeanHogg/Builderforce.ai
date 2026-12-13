@@ -58,9 +58,6 @@ importers:
       lib0:
         specifier: ^0.2.119
         version: 0.2.119
-      oxc-parser:
-        specifier: 0.161.0
-        version: 0.161.0
       y-protocols:
         specifier: ^1.0.6
         version: 1.0.7(yjs@13.6.33)
@@ -86,6 +83,9 @@ importers:
       fake-indexeddb:
         specifier: ^6.2.7
         version: 6.2.7
+      oxc-parser:
+        specifier: 0.161.0
+        version: 0.161.0
       typescript:
         specifier: npm:@typescript/typescript6@^6.0.2
         version: '@typescript/typescript6@6.0.2'

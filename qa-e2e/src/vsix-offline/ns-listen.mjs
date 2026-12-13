@@ -18,7 +18,7 @@ if (!recorderPort || !logPath) {
   process.exit(2);
 }
 
-const record = (target: string): void => {
+const record = (target) => {
   const line = JSON.stringify({ target, at: new Date().toISOString() }) + '\n';
   try {
     appendFileSync(logPath, line);

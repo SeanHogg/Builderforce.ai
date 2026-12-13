@@ -3,7 +3,7 @@
  * symbol relations (`symbolRelations.ts`) to resolve a name to the module it comes from. Pure.
  */
 
-import { ID } from "./callScan.js";
+import { ID } from "./scanConstants.js";
 
 export interface Import { module: string; name: string; namespace: boolean }
 

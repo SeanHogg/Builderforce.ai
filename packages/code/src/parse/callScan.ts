@@ -8,11 +8,7 @@
 
 import { maskSource } from "./codeMask.js";
 import { EXPRESSION_KEYWORDS } from "./expressionKeywords.js";
-
-export const ID = "[A-Za-z_$][\\w$]*";
-
-/** A line longer than this is never scanned for calls, renders or callback owners (a minified bundle, a data blob). */
-export const MAX_SCANNED_LINE = 2048;
+import { ID, MAX_SCANNED_LINE } from "./scanConstants.js";
 
 export const isIdChar = (c: number): boolean =>
   (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || c === 36;

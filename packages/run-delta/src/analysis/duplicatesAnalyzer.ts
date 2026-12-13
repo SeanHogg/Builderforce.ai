@@ -47,7 +47,10 @@ export interface DuplicatesOptions {
     /** The host's oxc binding (native in Node, wasm in a Worker): every host uses the same oxc version, so counts are identical. */
     parse: ParseProgram;
     signal?: AbortSignal;
-    /** Told why a measurement failed, and of every file the parser had to recover from (it still reports `failed`; this is where the cause goes). */
+    /**
+     * Told why a measurement failed, and every time a file with syntax errors is measured (that file contributes no units and is
+     * never cached; a failure still reports `failed`: this is where the cause goes).
+     */
     onError?: (error: unknown) => void;
 }
 
@@ -107,7 +110,8 @@ async function fingerprintOf(path: string, source: string, opts: DuplicatesOptio
     const hit = await cache.get(key);
     if (hit) return { ...hit, path, units: hit.units.map((u) => ({ ...u, path })) };
     const fresh = await duplicateFingerprint(path, text, hash, parse, onError);
-    await cache.set(key, fresh);
+    // A file the parser rejected was NOT measured: caching it would hide the error on every later measurement.
+    if (fresh.parseErrors === undefined) await cache.set(key, fresh);
     return fresh;
 }
 

@@ -105,6 +105,8 @@ const treeOf = (files: ReadonlyMap<string, string>): SideTree => ({
 /** The cloud's duplicates measurement for one run: results are memoized per commit sha and scope for the run's life. */
 export function createCloudDuplicates({ before, after, env, parse, onError }: CloudDuplicatesDeps): CloudDuplicates {
   const results = new Map<string, Promise<AnalyzerResult>>();
+  /** Results measured past a file the parser rejected: never remembered. */
+  const partial = new WeakSet<AnalyzerResult>();
   const manifestsBySha = new Map<string, Promise<string[]>>();
   // One fingerprint cache per RUN, shared by both sides and every round; small, because a Worker isolate is 128 MB.
   const cache = memoryFingerprintCache(CLOUD_FINGERPRINT_CACHE_LIMIT);
@@ -138,8 +140,14 @@ export function createCloudDuplicates({ before, after, env, parse, onError }: Cl
           onError(new Error(`Code health read only part of ${ctx.ref}: the scope is larger than ${MAX_TOTAL_BYTES} source bytes.`));
           throw new NotCached(failed('truncated'));
         }
-        const result = await duplicatesAnalyze(treeOf(loaded.files), { dirs, cache, parse, ...(signal ? { signal } : {}), onError })(side, ANALYZER_TOOLS.duplicates);
+        // A file the parser rejected is not measured (it contributes no units): a result with any such file is partial, so it is
+        // reported every time and never stored (neither the 7-day KV entry nor this run's memo).
+        let reported = false;
+        const result = await duplicatesAnalyze(treeOf(loaded.files), {
+          dirs, cache, parse, ...(signal ? { signal } : {}), onError: (error) => { reported = true; onError(error); },
+        })(side, ANALYZER_TOOLS.duplicates);
         if (result.status !== 'ok') throw new NotCached(result);
+        if (reported) { partial.add(result); throw new NotCached(result); }
         return result;
       }), { kvTtlSeconds: RESULT_TTL_SECONDS, l1TtlMs: 60_000 }), side);
     } catch (error) {
@@ -187,7 +195,7 @@ export function createCloudDuplicates({ before, after, env, parse, onError }: Cl
           result = measure(ctx, sha, side, dirs, signal);
           results.set(key, result);
           // Only a measured side is remembered for the run: a failure (a budget that ran out) is asked again next time.
-          void result.then((r) => { if (r.status !== 'ok') results.delete(key); });
+          void result.then((r) => { if (r.status !== 'ok' || partial.has(r)) results.delete(key); });
         }
         return onSide(await result, side);
       };

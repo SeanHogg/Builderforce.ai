@@ -197,7 +197,7 @@ const options = integration
       // `vscode` is the host's. Mocha and the launcher stay external and resolve from
       // this package's `node_modules` at runtime: bundling Mocha inlines its
       // `require.resolve` worker paths, which only resolve as real files on disk.
-      external: ["vscode", "mocha", "@vscode/test-electron"],
+      external: ["vscode", "mocha", "@vscode/test-electron", "oxc-parser"],
       // The suite imports source that does `createRequire(import.meta.url)` (`node-local-sqlite`): without the shim
       // it throws inside the CJS bundle and `node:sqlite` is reported "not available" in a host that has it.
       ...importMetaUrlShim,
@@ -214,7 +214,7 @@ const options = integration
       target: "node20",
       // The harness never runs inside the editor, so `vscode` must not even be
       // reachable — anything that reaches for it belongs on the extension side.
-      external: ["vscode", "react", "react-dom"],
+      external: ["vscode", "react", "react-dom", "oxc-parser"],
       alias: sharedPackageAliases,
       nodePaths: peerNodePaths,
       plugins: [agentToolsTsResolve, pinnedMemoryResolve, jsoncParserEsmResolve, memoryMcpPackageVersion],
@@ -230,7 +230,9 @@ const options = integration
       platform: "node",
       format: "cjs",
       target: "node20",
-      external: ["vscode"],
+      // `oxc-parser` is a native addon (the duplicates parse port, `runDelta/analyzers/oxcParse.ts`): it is required at runtime
+      // from `out/analyzers/node_modules`, and every worker bundle below inherits this list (`...options`).
+      external: ["vscode", "oxc-parser"],
       alias: sharedPackageAliases,
       nodePaths: peerNodePaths,
       plugins: [agentToolsTsResolve, pinnedMemoryResolve, jsoncParserEsmResolve, memoryMcpPackageVersion],

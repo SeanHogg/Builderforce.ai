@@ -47,12 +47,11 @@ interface AstNode {
 const isNode = (value: unknown): value is AstNode =>
   typeof value === "object" && value !== null && typeof (value as AstNode).type === "string";
 
-/** Words that name syntax, never a variable: an Identifier node spelled so (`as const`, `new.target`, `undefined`) is no binding. */
-const NOT_A_NAME: ReadonlySet<string> = new Set([
-  "break", "case", "catch", "class", "const", "continue", "debugger", "default", "delete", "do", "else", "enum", "export",
-  "extends", "false", "finally", "for", "function", "if", "import", "in", "instanceof", "new", "null", "return", "super",
-  "switch", "this", "throw", "true", "try", "typeof", "var", "void", "while", "with", "undefined",
-]);
+/**
+ * The words oxc really emits as an Identifier node although they name syntax, not a variable: `const` (`as const`), `import` and
+ * `new` (`import.meta`, `new.target`), `this` (a `this` parameter) and `undefined`. Such a node is no binding.
+ */
+const NOT_A_NAME: ReadonlySet<string> = new Set(["const", "import", "new", "this", "undefined"]);
 
 /** Is the identifier at `parent[key]` a name kept as written (see the module comment)? */
 function isLiteralPosition(parent: AstNode | undefined, key: string): boolean {
@@ -65,6 +64,8 @@ function isLiteralPosition(parent: AstNode | undefined, key: string): boolean {
     case "TSMethodSignature": return key === "key" && !computed;
     case "TSEnumMember": return key === "id" && !computed;
     case "TSQualifiedName": return key === "right";
+    // `constructor` is the language's name for a class's constructor, not a name the author chose: renaming the class keeps it.
+    case "MethodDefinition": return key === "key" && !computed && parent.kind === "constructor";
     case "MetaProperty": return key === "property";
     case "LabeledStatement":
     case "BreakStatement":
@@ -77,11 +78,36 @@ function isLiteralPosition(parent: AstNode | undefined, key: string): boolean {
 const isMaskedLiteral = (node: AstNode): boolean =>
   node.type === "Literal" && (typeof node.value === "string" || node.regex !== undefined);
 
-/** The leftmost identifier of a `case` test (`case A:` and `case A.b:` both name `A`). */
-function caseConstant(test: unknown): AstNode | undefined {
-  let node = test;
-  while (isNode(node) && node.type === "MemberExpression") node = node.object;
+/** The leftmost identifier of `start` following `field` while the node is a `link` (`A.b.c` → `A`; `A.B` as a type name → `A`). */
+function leftmostIdentifier(start: unknown, link: string, field: string): AstNode | undefined {
+  let node = start;
+  while (isNode(node) && node.type === link) node = node[field];
   return isNode(node) && node.type === "Identifier" ? node : undefined;
+}
+
+/**
+ * The identifier a node keeps as written because the AST names it after a dot of something that is not a local: the leftmost name of
+ * a `case` test (`case A:` and `case A.b:` both name `A`) and of an `import('x').A.B` qualifier (every name there is a member of `x`).
+ */
+function keptLeftmost(node: AstNode): AstNode | undefined {
+  if (node.type === "SwitchCase") return leftmostIdentifier(node.test, "MemberExpression", "object");
+  if (node.type === "TSImportType") return leftmostIdentifier(node.qualifier, "TSQualifiedName", "left");
+  return undefined;
+}
+
+/**
+ * Template quasis, computed from the literal and its expressions so `.js` and `.ts` agree (a `.js` TemplateElement range excludes
+ * its delimiters, a `.ts` one includes them): quasi i runs from the previous expression's end (the literal's start for the first) to the
+ * next expression's start (the literal's end for the last), so the backticks, `${` and `}` produce no tokens of their own.
+ */
+function quasiRanges(template: AstNode): Array<[number, number]> {
+  const expressions = (template.expressions ?? template.types) as AstNode[] | undefined;
+  if (!Array.isArray(template.quasis) || !Array.isArray(expressions)) return [];
+  const last = expressions.length;
+  return template.quasis.map((_, i): [number, number] => [
+    i === 0 ? template.start : expressions[i - 1]!.end,
+    i === last ? template.end : expressions[i]!.start,
+  ]);
 }
 
 const byStart = (a: readonly [number, number], b: readonly [number, number]): number => a[0] - b[0];
@@ -103,10 +129,12 @@ export function identifierRoles(result: OxcParseResult, source: string): Identif
     else if (node.type === "Identifier" || node.type === "PrivateIdentifier") {
       if (isLiteralPosition(parent, key)) roles.literal.add(node.start);
       else if (!(typeof node.name === "string" && NOT_A_NAME.has(node.name))) roles.binding.add(node.start);
-    } else if (node.type === "TemplateElement" || isMaskedLiteral(node)) roles.masked.push(clamp(node.start, node.end));
-    else if (node.type === "SwitchCase") {
-      const constant = caseConstant(node.test);
-      if (constant !== undefined) roles.literal.add(constant.start);
+    } else if (node.type === "TemplateLiteral" || node.type === "TSTemplateLiteralType") {
+      for (const [start, end] of quasiRanges(node)) roles.masked.push(clamp(start, end));
+    } else if (isMaskedLiteral(node)) roles.masked.push(clamp(node.start, node.end));
+    else {
+      const kept = keptLeftmost(node);
+      if (kept !== undefined) roles.literal.add(kept.start);
     }
     for (const field of Object.keys(node)) {
       if (field === "type" || field === "start" || field === "end") continue;

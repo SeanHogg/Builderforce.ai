@@ -18,14 +18,20 @@ import { identifierNames, tokenStreams } from "./normalize.js";
 import { MIN_UNIT_TOKENS, type CodeUnit, type FileFingerprint } from "./types.js";
 import { extractUnits } from "./units.js";
 
-/** Told when a parse recovered from syntax errors: the recovered AST is still used, the cause is reported. */
+/** Told every time a file with syntax errors is measured (that file contributes no units). */
 export type ParseErrorSink = (error: unknown) => void;
 
-/** The roles of `source`, parsed once; syntax errors are reported (never swallowed) and the recovered AST still used. */
-async function rolesOf(path: string, source: string, parse: ParseProgram, onError: ParseErrorSink | undefined): Promise<IdentifierRoles> {
+/**
+ * The roles of `source`, parsed once. A parse with syntax errors yields no roles: oxc returns an EMPTY program on a fatal error, so
+ * every identifier would read as a literal and the file would be measured silently wrong. The cause is reported, never swallowed.
+ */
+async function rolesOf(
+  path: string, source: string, parse: ParseProgram, onError: ParseErrorSink | undefined,
+): Promise<IdentifierRoles | { parseErrors: number }> {
   const result = await parse(path, source);
   if (result.errors.length > 0) {
-    onError?.(new Error(`${path}: the parser recovered from ${result.errors.length} syntax error(s); first: ${result.errors[0]!.message}`));
+    onError?.(new Error(`${path}: not measured, the parser reported ${result.errors.length} syntax error(s); first: ${result.errors[0]!.message}`));
+    return { parseErrors: result.errors.length };
   }
   return identifierRoles(result, source);
 }
@@ -36,6 +42,7 @@ export async function duplicateFingerprint(
   const spans = extractUnits(path, source);
   if (spans.length === 0) return { path, contentHash, units: [] };
   const roles = await rolesOf(path, source, parse, onError);
+  if ("parseErrors" in roles) return { path, contentHash, units: [], parseErrors: roles.parseErrors };
   const units: CodeUnit[] = [];
   for (const span of spans) {
     const { normalized: tokens, near } = tokenStreams(span.text, roles, span.offset);

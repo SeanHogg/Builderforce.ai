@@ -7,5 +7,5 @@
 
 export * from "./types.js";
 export { duplicateFingerprint, type ParseErrorSink } from "./fingerprint.js";
-export type { OxcParseResult, ParseProgram } from "./identifierRoles.js";
+export { identifierRoles, type IdentifierRoles, type OxcParseResult, type ParseProgram } from "./identifierRoles.js";
 export { findDuplicateGroups } from "./group.js";

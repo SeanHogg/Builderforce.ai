@@ -13,8 +13,10 @@ import { nearTokens, normalizeTokens } from "./normalize.js";
 
 export const nativeParse: ParseProgram = (path, source) => parseSync(path, source);
 
-/** `[before, after]` text that makes a snippet a whole program: as written, a function body, an expression, a class body. */
-const WRAPS: ReadonlyArray<readonly [string, string]> = [["", ""], ["function __w(){\n", "\n}"], ["(", ")"], ["class __C{\n", "\n}"]];
+/** `[before, after]` text that makes a snippet a whole program: as written, a function / generator / async body, an expression, a class body. */
+const WRAPS: ReadonlyArray<readonly [string, string]> = [
+  ["", ""], ["function __w(){\n", "\n}"], ["function* __g(){\n", "\n}"], ["async function __a(){\n", "\n}"], ["(", ")"], ["class __C{\n", "\n}"],
+];
 
 /** The roles of a whole file (`path` picks the language), read from its AST. */
 export function sourceRoles(path: string, source: string): IdentifierRoles {
@@ -27,17 +29,17 @@ export interface SnippetRoles {
   base: number;
 }
 
-/** The roles of `snippet` read from its AST (`.tsx`, so JSX parses; a snippet that never parses cleanly keeps the recovered AST). */
+/**
+ * The roles of `snippet` read from its AST (`.tsx`, so JSX parses). THROWS when no reading parses cleanly: a test that
+ * deliberately uses broken code calls the parser directly.
+ */
 export function snippetRoles(snippet: string): SnippetRoles {
-  let fallback: SnippetRoles | undefined;
   for (const [before, after] of WRAPS) {
     const text = before + snippet + after;
     const result = parseSync("snippet.tsx", text);
-    const read = { roles: identifierRoles(result, text), base: before.length };
-    if (result.errors.length === 0) return read;
-    fallback ??= read;
+    if (result.errors.length === 0) return { roles: identifierRoles(result, text), base: before.length };
   }
-  return fallback!;
+  throw new Error(`snippet does not parse as a program, a function / generator / async body, an expression or a class body: ${snippet}`);
 }
 
 /** `normalizeTokens` of a snippet, its roles read from its own AST. */
