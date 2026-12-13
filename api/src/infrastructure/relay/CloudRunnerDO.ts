@@ -43,7 +43,7 @@ import { createAlarmCursor } from './alarmCursor';
 import { RunConcludedCheck } from './cloudRunConcluded';
 import { sandboxRunOf, type Cursor, type StartBody } from './cloudRunnerCursor';
 import { runPrepTick, type ExecutionStamp } from './cloudRunnerPrep';
-import { reportFailureAs } from './reportedFailure';
+import { reportFailureAs } from '../../application/observability/reportedFailure';
 
 export class CloudRunnerDO implements DurableObject {
   declare readonly '__DURABLE_OBJECT_BRAND': never;

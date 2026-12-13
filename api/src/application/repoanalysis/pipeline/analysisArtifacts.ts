@@ -4,12 +4,12 @@
  * repair (`/retry`) overwrites instead of duplicating.
  */
 import { eq } from 'drizzle-orm';
-import { scopedToTenant } from '../database/tenantScope';
-import { usageDatabaseOf } from '../../application/llm/usageLedger';
-import type { ArtifactKind, GeneratedArtifact } from '../../application/repoanalysis/types';
-import { llmUsageLog, repoAnalysisArtifacts } from '../database/schema';
+import { scopedToTenant } from '../../../infrastructure/database/tenantScope';
+import { usageDatabaseOf } from '../../llm/usageLedger';
+import type { ArtifactKind, GeneratedArtifact } from '../../repoanalysis/types';
+import { llmUsageLog, repoAnalysisArtifacts } from '../../../infrastructure/database/schema';
 import { ARTIFACT_TITLES, type AnalysisHost, type Cursor } from './analysisRunnerTypes';
-import { reportFailureAs } from './reportedFailure';
+import { reportFailureAs } from '../../observability/reportedFailure';
 
 export async function upsertArtifact(host: AnalysisHost, cursor: Cursor, art: GeneratedArtifact, status: string): Promise<void> {
   await host.db

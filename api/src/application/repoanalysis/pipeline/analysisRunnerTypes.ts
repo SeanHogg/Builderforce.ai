@@ -2,12 +2,12 @@
  * What `AnalysisRunnerDO` and its stage modules share: the cursor the DO persists between
  * ticks, the bodies that start or repair a run, and the handle on the DO's own services.
  */
-import { parseJsonOr } from '../../domain/shared/json';
-import type { DurableErrorReporter } from '../../application/observability/durableErrorReporter';
-import type { ArtifactKind } from '../../application/repoanalysis/types';
-import { analysisPlanConfig } from '../../application/repoanalysis/analysisPlan';
-import type { Env } from '../../env';
-import type { Db } from '../database/connection';
+import { parseJsonOr } from '../../../domain/shared/json';
+import type { DurableErrorReporter } from '../../observability/durableErrorReporter';
+import type { ArtifactKind } from '../../repoanalysis/types';
+import { analysisPlanConfig } from '../../repoanalysis/analysisPlan';
+import type { Env } from '../../../env';
+import type { Db } from '../../../infrastructure/database/connection';
 
 export interface StartBody {
   runId: string;

@@ -1,4 +1,4 @@
-import type { DurableErrorReporter } from '../../application/observability/durableErrorReporter';
+import type { DurableErrorReporter } from './durableErrorReporter';
 
 /** The `Name: message` text a handled failure carries in its log details. */
 export const errorText = (error: unknown): string =>

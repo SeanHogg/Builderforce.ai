@@ -67,4 +67,12 @@ describe("bracketKinds", () => {
     expect(at("k")).toBe("obj");
     expect(within[0]).toBe("top");
   });
+
+  it("regression: a ternary arm after a case colon is an object, so its method name stays literal", () => {
+    const a = "switch (k) { case 1: return c ? null : { foo() {} }; }";
+    const b = "switch (k) { case 1: return c ? null : { bar() {} }; }";
+    expect(normalizeTokens(a)).not.toEqual(normalizeTokens(b));
+    expect(kindsOf(a)).toEqual(["blk", "obj", "blk"]);
+    expect(kindsOf("switch (k) { case 1: { f(); } }")).toEqual(["blk", "blk"]);
+  });
 });

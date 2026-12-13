@@ -5,15 +5,15 @@
  * Every write upserts on `(run_id, repo_id)`, so a retried tick never duplicates a row.
  */
 import { and, eq } from 'drizzle-orm';
-import { integrationCredentialSecret } from '../../application/integrations/integrationCredentialSecret';
-import { estimateTokensFromText } from '../../application/llm/tokenUsage';
-import { decryptCredentials } from '../../application/boardsync/drizzleStore';
-import { WorkerSubrequestExhaustedError } from '../../application/llm/vendors/types';
-import { createRepoSource, capContent, makeRepoFetch, readSourceFile, selectEvidence } from '../../application/repos/sources/RepoSource';
-import { analysisPlanConfig } from '../../application/repoanalysis/analysisPlan';
-import type { EvidenceBundle, RepoEvidence } from '../../application/repoanalysis/types';
-import { integrationCredentials, projectRepositories, repoAnalysisEvidence } from '../database/schema';
-import { scopedToTenant } from '../database/tenantScope';
+import { integrationCredentialSecret } from '../../integrations/integrationCredentialSecret';
+import { estimateTokensFromText } from '../../llm/tokenUsage';
+import { decryptCredentials } from '../../boardsync/drizzleStore';
+import { WorkerSubrequestExhaustedError } from '../../llm/vendors/types';
+import { createRepoSource, capContent, makeRepoFetch, readSourceFile, selectEvidence } from '../../repos/sources/RepoSource';
+import { analysisPlanConfig } from '../../repoanalysis/analysisPlan';
+import type { EvidenceBundle, RepoEvidence } from '../../repoanalysis/types';
+import { integrationCredentials, projectRepositories, repoAnalysisEvidence } from '../../../infrastructure/database/schema';
+import { scopedToTenant } from '../../../infrastructure/database/tenantScope';
 import { safeJson, type AnalysisHost, type Cursor } from './analysisRunnerTypes';
 
 const FILE_CONTENT_CAP = 8 * 1024; // chars per sampled file sent to the LLM

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { analysisPlanConfig } from '../../application/repoanalysis/analysisPlan';
+import { analysisPlanConfig } from '../../repoanalysis/analysisPlan';
 import { ARTIFACT_TITLES, newCursor, safeJson, type StartBody } from './analysisRunnerTypes';
-import { ARTIFACT_KINDS } from '../../application/repoanalysis/types';
+import { ARTIFACT_KINDS } from '../../repoanalysis/types';
 
 const body: StartBody = {
   runId: 'run-1',

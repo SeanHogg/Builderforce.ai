@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { scanJsx } from "./jsxScan.js";
-import { rawTokens } from "./normalize.js";
+import { normalizeTokens } from "./normalize.js";
+import { rawTokens } from "./tokens.js";
 
 /** The words of `src` flagged as markup. */
 const literalWords = (src: string): string[] => {

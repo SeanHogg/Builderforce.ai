@@ -4,18 +4,18 @@
  * board task, execution row and tracked diagnostic.
  */
 import { and, eq } from 'drizzle-orm';
-import { ExecutionStatus } from '../../domain/shared/types';
-import { landExecution } from '../../application/runtime/executionLanding';
-import { buildExecutionRepository } from '../../buildExecutionRepository';
-import { ToolService, ARCHITECTURE_DIAGNOSTIC_ID } from '../../application/tools/ToolService';
-import { deriveArchitectureResult } from '../../application/tools/auditScanners';
-import { linkSpecToTask } from '../../application/prd/taskPrd';
-import { ARTIFACT_KINDS, type ArtifactKind } from '../../application/repoanalysis/types';
-import { projectMemories, projects, repoAnalysisArtifacts, repoAnalysisRuns, specs, tasks } from '../database/schema';
-import { scopedToTenant } from '../database/tenantScope';
+import { ExecutionStatus } from '../../../domain/shared/types';
+import { landExecution } from '../../runtime/executionLanding';
+import { buildExecutionRepository } from '../../../buildExecutionRepository';
+import { ToolService, ARCHITECTURE_DIAGNOSTIC_ID } from '../../tools/ToolService';
+import { deriveArchitectureResult } from '../../tools/auditScanners';
+import { linkSpecToTask } from '../../prd/taskPrd';
+import { ARTIFACT_KINDS, type ArtifactKind } from '../../repoanalysis/types';
+import { projectMemories, projects, repoAnalysisArtifacts, repoAnalysisRuns, specs, tasks } from '../../../infrastructure/database/schema';
+import { scopedToTenant } from '../../../infrastructure/database/tenantScope';
 import { ARTIFACT_TITLES, safeJson, type AnalysisHost, type Cursor } from './analysisRunnerTypes';
 import { loadPriorArtifacts, upsertPlaceholderArtifact } from './analysisArtifacts';
-import { reportFailureAs } from './reportedFailure';
+import { reportFailureAs } from '../../observability/reportedFailure';
 
 const VALID_MODALITY = new Set(['designer', 'architect', 'developer']);
 
