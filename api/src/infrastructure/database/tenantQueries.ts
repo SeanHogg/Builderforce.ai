@@ -103,7 +103,7 @@ export async function listWhere<T extends PgTable>(
   where: SQL,
   options: Pick<ListInTenantOptions, 'orderBy' | 'limit'>,
 ): Promise<Array<T['$inferSelect']>> {
-  const ordered = db.select().from(table).where(where).orderBy(...options.orderBy);
+  const ordered = db.select().from(table as PgTable).where(where).orderBy(...options.orderBy);
   const rows = options.limit === undefined ? await ordered : await ordered.limit(options.limit);
   return rows as Array<T['$inferSelect']>;
 }

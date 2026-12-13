@@ -92,7 +92,7 @@ describe('firstInTenant', () => {
 
   it('ANDs additional conditions beside the tenant predicate', async () => {
     const { db: fake, seen } = fakeDb([]);
-    await firstInTenant(fake, timecards, 8, eq(timecards.status, 'a'), eq(timecards.id, 3));
+    await firstInTenant(fake, timecards, 8, eq(timecards.status, 'a'), eq(timecards.id, 3 as unknown as string));
     const q = renderWhere(seen.where);
     expect(q.sql).toContain('"tenant_id"');
     expect(q.params).toEqual(expect.arrayContaining([8, 'a', 3]));

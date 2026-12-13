@@ -81,7 +81,7 @@ export async function firstInTenant<T extends TenantOwnedTable & PgTable>(
 ): Promise<T['$inferSelect'] | null> {
   const [row] = await db
     .select()
-    .from(table)
+    .from(table as PgTable)
     .where(scopedToTenant(table, tenantId, predicate, ...moreConditions))
     .limit(1);
   return (row as T['$inferSelect'] | undefined) ?? null;
