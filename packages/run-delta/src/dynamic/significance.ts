@@ -37,7 +37,8 @@ export interface PairedEffect {
 /** A deterministic 32-bit seed from a stable key (the metric id). */
 export const seedOf = (key: string): number => Number.parseInt(sha256Hex(key).slice(0, 8), 16);
 
-export function median(xs: readonly number[]): number {
+/** The median, 0 for an empty sample (the api's `shared/stats` `median` answers null there; this package-local one never does). */
+export function medianOrZero(xs: readonly number[]): number {
     if (xs.length === 0) return 0;
     const s = [...xs].sort((a, b) => a - b);
     const m = s.length >> 1;
@@ -54,7 +55,7 @@ export function pairedEffect(
     const n = Math.min(before.length, after.length);
     const b = before.slice(0, n), a = after.slice(0, n);
     const ownNonFinite = b.reduce((c, v, i) => c + (Number.isFinite(v) && Number.isFinite(a[i]!) ? 0 : 1), 0);
-    const reference = median(b.filter(Number.isFinite));
+    const reference = medianOrZero(b.filter(Number.isFinite));
     if (n < 2 || ownNonFinite > 0) return { n, nonFinite: ownNonFinite, reference, effect: 0, significance: { method: 'none' } };
     const w = wilcoxonSignedRank(b, a);
     if (w.nonFinite > 0) return { n, nonFinite: w.nonFinite, reference, effect: 0, significance: { method: 'none' } };

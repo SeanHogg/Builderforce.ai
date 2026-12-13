@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { CanvasLensEntryObject } from '@/lib/canvasLens';
 import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
-import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasGraph } from '../canvasBoardSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
 export interface EntryObjectFacts {
@@ -42,7 +42,7 @@ export interface UseCanvasEntryObjectDeps {
 }
 
 export function useCanvasEntryObject({ entry, boardLoaded, openObject, createObject }: UseCanvasEntryObjectDeps): void {
-  const { nodes } = useCanvasBoard();
+  const { nodes } = useCanvasGraph();
   const { canEdit } = useCanvasSessionFacts();
   // Keyed by kind, so re-entering the lens after a route change applies again.
   const appliedKindRef = useRef<string | null>(null);

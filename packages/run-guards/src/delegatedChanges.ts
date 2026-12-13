@@ -84,6 +84,11 @@ export function delegatedChangedPathsOf(tool: string, result: unknown): string[]
   return isDelegationTool(tool) ? pathsOf(recordOf(result)?.changedFiles) : [];
 }
 
+/** The files a shell command's result reports it changed (`changedFiles`, the one field a host fills). Empty for any other tool. */
+export function commandChangedPathsOf(tool: string, result: unknown): string[] {
+  return tool === "run_command" ? pathsOf(recordOf(result)?.changedFiles) : [];
+}
+
 /** A child report that moved the work: it finished (`done`) or changed files. A failed or stopped child with nothing changed did not. */
 function reportMovedWork(report: unknown): boolean {
   const r = recordOf(report);

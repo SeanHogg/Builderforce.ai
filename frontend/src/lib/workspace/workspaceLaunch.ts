@@ -17,8 +17,8 @@ import { LAUNCH_STOP } from '@builderforce/composer-commands';
 import { MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
 import { activeRunFor } from '@/lib/runTarget/activeRun';
 import { restartableRunFor, restartRunForAgents, stopRestartableRun } from '@/lib/runTarget/runRestarts';
-import { runDeclaresAgents, stopWorkforce, workforceFor } from '@/lib/workforce/browserWorkforces';
-import { manifestFilesDeclareAgents } from '@/lib/workforce/workforceTools';
+import { runDeclaresAgents, stopWorkforce, workforceFor } from '@/lib/workforce/tabWorkforces';
+import { manifestFilesDeclareAgents } from '@builderforce/agent-workforce';
 import { readStoreFiles } from './readStoreFiles';
 import { playSession, type PlayOutcome } from './workspacePlay';
 import type { WorkspaceFileStore } from './workspaceFileStore';
@@ -141,7 +141,7 @@ export function workspaceLaunchExecutor({ store, name, startRun, text, waitMs }:
     const { files } = await readStoreFiles(store, (path) => MANIFEST_READ_PATHS.includes(path));
     // No manifest: nothing to launch beyond the preview, which starts by itself.
     if (Object.keys(files).length === 0) return info([text.noManifest(name)]);
-    const declares = manifestFilesDeclareAgents(files);
+    const declares = manifestFilesDeclareAgents(files, MANIFEST_READ_PATHS);
     return play(declares);
   };
 }

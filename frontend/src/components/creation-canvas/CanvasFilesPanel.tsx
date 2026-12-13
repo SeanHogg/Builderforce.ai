@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Icon } from '@/components/ui/Icon';
-import { CanvasDriveIcon, CanvasFilesIcon } from '@/components/canvas/CanvasCommands';
 import styles from './styles/panels.module.css';
 import { CanvasPanelFilters } from './CanvasPanelFilters';
 import { CanvasDriveBrowser } from './CanvasDriveBrowser';
@@ -18,8 +17,8 @@ const FILTERS: ReadonlyArray<CanvasFileCategory | 'all'> = ['all', 'document', '
 /** Where the files on offer come from. Sources are DATA so adding a third one
  *  (a repo, a bucket) is an entry here plus its body, not a fourth rail button. */
 const SOURCES = [
-  { value: 'board', labelKey: 'sourceBoard', Icon: CanvasFilesIcon },
-  { value: 'cloud', labelKey: 'sourceCloud', Icon: CanvasDriveIcon },
+  { value: 'board', labelKey: 'sourceBoard', icon: 'canvas-files' },
+  { value: 'cloud', labelKey: 'sourceCloud', icon: 'canvas-drive' },
 ] as const;
 type CanvasFileSource = typeof SOURCES[number]['value'];
 
@@ -72,12 +71,12 @@ export function CanvasFilesPanel({
         <button type="button" aria-label={t('close')} title={t('close')} onClick={onClose}>×</button>
       </header>
       <div className={styles.panelSources} role="group" aria-label={t('sourceGroup')}>
-        {SOURCES.map(({ value, labelKey, Icon: SourceIcon }) => <button
+        {SOURCES.map(({ value, labelKey, icon }) => <button
           key={value}
           type="button"
           aria-pressed={source === value}
           onClick={() => { if (value !== 'cloud' || onRequireAccount(t('sourceCloud'))) setSource(value); }}
-        ><SourceIcon />{t(labelKey)}</button>)}
+        ><Icon name={icon} size={null} />{t(labelKey)}</button>)}
       </div>
       {source === 'cloud'
         ? <CanvasDriveBrowser onImport={onImportFile} onClose={onClose} returnTo={returnTo} />

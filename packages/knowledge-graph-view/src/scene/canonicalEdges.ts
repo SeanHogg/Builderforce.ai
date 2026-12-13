@@ -11,6 +11,7 @@
  */
 
 import type { KEdge } from '@seanhogg/builderforce-memory/knowledge';
+import { runToEnd } from '../idle';
 import { devFreeze } from '../memo';
 import { cmp } from '../order';
 import { chunkedSort, type SortTask } from './chunkedSort';
@@ -135,7 +136,5 @@ export function canonicalEdgesTask(edges: readonly KEdge[], rank: ReadonlyMap<st
 
 /** The whole order in one go. The array is shared with every other caller for these edges: read it, never change it. */
 export function canonicalEdges(edges: readonly KEdge[], rank: ReadonlyMap<string, number>): KEdge[] {
-    const task = canonicalEdgesTask(edges, rank);
-    while (!task.step());
-    return task.result();
+    return runToEnd(canonicalEdgesTask(edges, rank));
 }

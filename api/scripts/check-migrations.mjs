@@ -35,6 +35,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { resolve, relative, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseDrizzleTables } from './lib/drizzleSchema.mjs';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 import { MIGRATION_TRACKS, SIBLING_TRACKS } from './lib/migrationTracks.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
@@ -111,24 +112,13 @@ const ALLOWED_SQL_FILES = new Set([
  *  not files the runner ever sees; the numbered file that embeds them is. */
 const INLINED_FRAGMENT_DIR = 'api/scripts/migration-extras';
 
-function collectSql(dir, out = []) {
-  let entries;
-  try {
-    entries = readdirSync(dir, { withFileTypes: true });
-  } catch {
-    return out;
-  }
-  for (const entry of entries) {
-    if (entry.name.startsWith('.') && entry.name !== '.github') continue;
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (IGNORED_DIRS.has(entry.name)) continue;
-      collectSql(full, out);
-    } else if (entry.name.endsWith('.sql')) {
-      out.push(full);
-    }
-  }
-  return out;
+function collectSql(dir) {
+  return collectSourceFiles(dir, {
+    match: (name) => name.endsWith('.sql') && !name.startsWith('.'),
+    skipDirs: IGNORED_DIRS,
+    skip: (name) => name.startsWith('.') && name !== '.github',
+    missingOk: true,
+  });
 }
 
 const strays = [];

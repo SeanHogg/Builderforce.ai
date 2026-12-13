@@ -7,11 +7,13 @@
   "main": "server.mjs",
   "scripts": {
     "start": "node server.mjs",
+    "sync:shared": "node syncShared.mjs",
     "build:plugin": "node buildPlugin.mjs",
+    "pretest": "node syncShared.mjs",
     "test": "node --test"
   },
   "dependencies": {
-    "@seanhogg/builderforce-webcontainers": "2026.11.65",
+    "@seanhogg/builderforce-webcontainers": "2026.11.68",
     "playwright": "1.58.2"
   }
 }

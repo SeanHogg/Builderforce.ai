@@ -18,23 +18,19 @@ import { briefWithHandoff, ownerHandoffBlock } from "@builderforce/agent-tools";
 import {
   appendRunMessage,
   childRoleMayEdit,
-  createOwnerFlowState,
   drainRunSteering,
-  hasQueuedRunSteering,
   isWriterChild,
   requeueRunSteering,
   getRunTrace,
   savedChatOf,
-  servedModelsOf,
   stopRun,
   withDirectedMetadata,
   type BrainRunPersistence,
-  type OwnerFlowState,
   type RunLineage,
 } from "@seanhogg/builderforce-brain-embedded";
-import { messageOf } from "../shared/messageOf";
+import { createOwnerLifecycle } from "./childOwnerLifecycle";
 import type { ChildRuns } from "./childRuns";
-import type { ChildOwner, ChildRequest, ChildRunHost } from "./childRunSpawner";
+import type { ChildOwner, ChildRequest, ChildRunHost } from "./childRunContract";
 import type { ChildLedger } from "./childLedger";
 import type { WebviewRunStart } from "../brain/brainRunHostProtocol";
 import { establishedCalls } from "./childCoverage";
@@ -91,7 +87,7 @@ export interface ChildRunHostDeps {
 }
 
 /** The hand-off a child's brief carries: the owner's `context`, then the calls its run already made. */
-export function childBrief(req: Pick<ChildRequest, "task" | "context">, ownerKey: number): string {
+export function childHandoffBrief(req: Pick<ChildRequest, "task" | "context">, ownerKey: number): string {
   const block = ownerHandoffBlock({
     ...(req.context ? { context: req.context } : {}),
     established: establishedCalls(getRunTrace(ownerKey)),
@@ -101,39 +97,12 @@ export function childBrief(req: Pick<ChildRequest, "task" | "context">, ownerKey
 
 
 export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
-  /** Per owner key: its writers still counted and the notices told (`createOwnerFlowState`); kept across the owner's wake turns, dropped by `retire`. */
-  const flowStates = new Map<number, OwnerFlowState<number>>();
-  const flowStateOf = (ownerKey: number): OwnerFlowState<number> => {
-    const known = flowStates.get(ownerKey);
-    if (known) return known;
-    const created = createOwnerFlowState<number>({
-      ownerRequested: () => deps.specOf(ownerKey)?.model,
-      ownerServed: () => servedModelsOf(ownerKey),
-      servedBy: (key) => servedModelsOf(key),
-      notifySameModel: (model) => deps.sameModelReview?.(model),
-      report: (what, error) => noteChildFailure(ownerKey, "run.child_flow_models", new Error(`${what}: ${messageOf(error)}`)),
-    });
-    flowStates.set(ownerKey, created);
-    return created;
-  };
-  /** Owners whose latest run has ended: their state is dropped once nothing can need it (`retire`). */
-  const endedOwners = new Set<number>();
-  /** Owners a child's report is waking right now: the new run has not claimed the key yet. */
-  const waking = new Set<number>();
-  /** Per child: the abort Stop triggers (it ends a reviewer's wait for the writers), and whose child it is. */
-  const startAborts = new Map<number, { abort: AbortController; ownerKey: number }>();
-  /**
-   * Drop an owner's flow state (its writers, the notices told) once its run has ended AND nothing can wake it with the change in
-   * hand: no live child, no report waiting in its inbox, no wake starting. A wake turn then still excludes the writers' models, and
-   * the same-model notice stays once per flow. Called whenever one of those conditions clears.
-   */
-  const retire = (ownerKey: number): void => {
-    if (!endedOwners.has(ownerKey) || waking.has(ownerKey) || deps.isBusy(ownerKey)) return;
-    if (deps.registry.liveOf(ownerKey).length || hasQueuedRunSteering(ownerKey)) return;
-    flowStates.get(ownerKey)?.dispose();
-    flowStates.delete(ownerKey);
-    endedOwners.delete(ownerKey);
-  };
+  const lifecycle = createOwnerLifecycle({
+    registry: deps.registry,
+    ownerModelOf: (ownerKey) => deps.specOf(ownerKey)?.model,
+    isBusy: (key) => deps.isBusy(key),
+    ...(deps.sameModelReview ? { sameModelReview: deps.sameModelReview } : {}),
+  });
   const wake = (ownerKey: number): boolean => {
     const spec = deps.specOf(ownerKey);
     if (!spec || spec.wakeable === false) return false;
@@ -150,13 +119,13 @@ export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
       ? [{ type: 'text' as const, text: joinedText }, ...imageAtts.map((a) => ({ type: 'image_url' as const, image_url: { url: a.imageUrl! } }))]
       : joinedText;
     // The owner is being woken: its flow state must outlive the gap before the new run claims the key.
-    waking.add(ownerKey);
+    lifecycle.wakeStarted(ownerKey);
     void nextTurn(spec, turn, childWorkRefs(steered))
       .catch((error: unknown) => {
         if (error instanceof HostStartSetupError && !error.stopped) requeueRunSteering(ownerKey, steered);
         deps.wakeFailed(ownerKey, error);
       })
-      .finally(() => { waking.delete(ownerKey); retire(ownerKey); });
+      .finally(() => lifecycle.wakeEnded(ownerKey));
     return true;
   };
 
@@ -193,28 +162,35 @@ export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
 
     async startChild(key, lineage, owner, req) {
       const onLocalAgent = !!(req.runtime && deps.startLocalAgent);
-      const flow = flowStateOf(owner.key);
-      // A code-writing clone is a writer from the moment its spawn is requested (before any await): a reviewer of this owner,
-      // even one asked in the same batch, waits for its first turn, then avoids the models that served it.
-      const writer = isWriterChild(req.role, onLocalAgent) ? flow.beginWriter(key) : undefined;
+      const flow = lifecycle.flowStateOf(owner.key);
+      lifecycle.registerOwner(owner);
+      // A code-writing clone is a writer from the moment its spawn is REQUESTED (`claimWriter`, before the approval prompt; else now,
+      // before any await): a reviewer of this owner, even one asked in the same batch, waits for its first turn, then avoids the models
+      // that served it. A claimed spawn that turns out to run on a local agent is not a writer: its claim is settled.
+      const isWriter = isWriterChild(req.role, onLocalAgent);
+      // A claim made in a flow state a Stop or close has since discarded is stale: it is settled and ignored, and this (live) state
+      // counts the real writer itself, so the new state never waits on a claim that no longer belongs to it.
+      const claim = lifecycle.liveClaim(flow, req.writerClaim);
+      if (claim && !isWriter) claim.done();
+      const writer = isWriter ? (claim ?? flow.beginWriter()) : undefined;
+      writer?.bind(key);
       // Stop aborts this child's wait for the writers (and its owner's Stop aborts every child's).
-      const abort = new AbortController();
-      startAborts.set(key, { abort, ownerKey: owner.key });
+      const abort = lifecycle.trackStartAbort(key, owner.key);
       // Settled when the child's run is, or when it fails or is refused before starting: a reviewer never waits for a writer that is gone.
-      const settled = (): void => { writer?.done(); startAborts.delete(key); };
+      const settled = (): void => { writer?.done(); lifecycle.clearStartAbort(key); };
       try {
         const spec = deps.specOf(owner.key);
         if (!spec) throw new Error("the run that spawned this sub-agent is not known to this host");
         const subagentModel = await deps.subagentModel?.();
         const parent: RunSpec = subagentModel ? { ...spec, subagentModel } : spec;
         const base = parent.basePrompt ?? parent.systemPrompt;
-        const model = modelForChildRun(parent, req.role);
+        const { model, pinned } = modelForChildRun(parent, req.role);
         /** The lineage the child's run carries, with the slice's ticket — the same on a clone and on a local agent. */
         const childOf = (child: { workItemIds: readonly string[] }): NonNullable<RunSpec["child"]> =>
           ({ lineage: { ...lineage, ...(child.workItemIds[0] ? { ticket: child.workItemIds[0] } : {}) } });
         const spawned = spawnChild({
           parentRunId: String(owner.key), entryPoint: "vscode", depth: lineage.depth,
-          owner: owner.name, task: childBrief(req, owner.key), role: req.role,
+          owner: owner.name, task: childHandoffBrief(req, owner.key), role: req.role,
           ...(req.ticket ? { workItemIds: [req.ticket] } : {}),
           persona: req.persona, basePrompt: base,
         }, {
@@ -235,7 +211,7 @@ export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
             // The owner's pick, unless this child fills an Agent Flow role with a model of its own (or must avoid the executor's).
             // A reviewer first waits for the owner's in-flight writers to serve a turn, so the models it avoids are known (`ownerFlowState.ts`);
             // a Stop ends that wait and the reviewer is not started.
-            const pick = await flow.pickFor(req.role, req.flowModel, { ...(model ? { model } : {}), ...(parent.modelStrict != null ? { modelStrict: parent.modelStrict } : {}), ...(parent.routingMode ? { routingMode: parent.routingMode } : {}) }, abort.signal);
+            const pick = await flow.pickFor(req.role, req.flowModel, { ...(model ? { model } : {}), ...(parent.modelStrict != null ? { modelStrict: parent.modelStrict } : {}), ...(parent.routingMode ? { routingMode: parent.routingMode } : {}), pinned }, abort.signal, req.batchOrder);
             if (abort.signal.aborted) return;
             return deps.start({
               chatId: key,
@@ -265,29 +241,27 @@ export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
       }
     },
 
-    ownerEnded(ownerKey) {
-      // The owner's run ended, but its children may still be working and their reports will wake it on a NEW run of the same key:
-      // the writers stay until it is idle with nothing live and nothing unreported (`retire`).
-      endedOwners.add(ownerKey);
-      retire(ownerKey);
-    },
+    ownerEnded: (ownerKey) => lifecycle.ownerEnded(ownerKey),
 
-    childSettled: (ownerKey) => retire(ownerKey),
+    childSettled: (ownerKey) => lifecycle.retire(ownerKey),
+
+    claimWriter: (owner, order) => lifecycle.claimWriter(owner, order),
+
+    chatClosed: (rootChatId) => lifecycle.chatClosed(rootChatId),
+
+    chatDisposed: (rootChatId) => lifecycle.chatDisposed(rootChatId),
 
     stop(key) {
       if (deps.registry.lineageOf(key)) deps.registry.requestStop(key);
-      for (const [child, entry] of startAborts) if (child === key || entry.ownerKey === key) entry.abort.abort();
+      lifecycle.stopped(key);
       stopRun(key);
+      // A Stop ends this owner's turn: with no child alive and nothing queued for it, nothing will end it for us (an owner that never
+      // started a run on this host - the native participant - never reports `ownerEnded`), so its flow state is retired now. A run still
+      // unwinding, or children still live, defer it to the same `retire` check as ever.
+      lifecycle.retireStopped(key);
     },
 
-    dispose() {
-      for (const entry of startAborts.values()) entry.abort.abort();
-      startAborts.clear();
-      for (const state of flowStates.values()) state.dispose();
-      flowStates.clear();
-      endedOwners.clear();
-      waking.clear();
-    },
+    dispose: () => lifecycle.dispose(),
 
     wake,
 
@@ -309,12 +283,13 @@ export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
 }
 
 /** The owner a run is, for the controls its catalog carries. */
-export function ownerOf(spec: RunSpec, ownerName: string): ChildOwner {
+export function ownerOfRun(spec: RunSpec, ownerName: string): ChildOwner {
   const lineage = spec.child?.lineage;
   return {
     key: spec.chatId,
     rootChatId: savedChatOf(spec.chatId, lineage),
-    name: lineage?.agent.name ?? ownerName,
+    // A minimal sub-agent spec may carry a bare lineage (no agent yet): the owner's name stands in.
+    name: lineage?.agent?.name ?? ownerName,
     depth: lineage?.depth ?? 0,
   };
 }

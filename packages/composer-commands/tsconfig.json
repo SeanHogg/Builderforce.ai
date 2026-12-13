@@ -5,6 +5,7 @@
 {
   "compilerOptions": {
     "paths": {
+      "@builderforce/code/hash": ["../code/src/hash/fnv.ts"],
       "@builderforce/app-detect": ["../app-detect/src/index.ts"],
       "@builderforce/app-detect/manifest": ["../app-detect/src/manifest/manifestShape.ts"],
       "@builderforce/ide-templates/kits": ["../ide-templates/src/kits/index.ts"],

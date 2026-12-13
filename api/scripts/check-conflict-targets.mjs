@@ -32,7 +32,7 @@
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
-import { collectSourceFiles } from './lib/drizzleSchema.mjs';
+import { collectSchemaFiles } from './lib/drizzleSchema.mjs';
 import { MIGRATION_TRACKS } from './lib/migrationTracks.mjs';
 import { splitSqlStatements } from './lib/splitSqlStatements.mjs';
 
@@ -57,7 +57,7 @@ function balanced(text, open) {
 const tablesByVar = new Map();
 const partial = new Set();
 const full = new Set();
-const sources = collectSourceFiles(srcDir).map((file) => ({ file, text: readFileSync(file, 'utf8') }));
+const sources = collectSchemaFiles(srcDir).map((file) => ({ file, text: readFileSync(file, 'utf8') }));
 
 for (const { text } of sources) {
   for (const m of text.matchAll(/export\s+const\s+([\w$]+)\s*=\s*pgTable\(\s*'([^']+)'/g)) {

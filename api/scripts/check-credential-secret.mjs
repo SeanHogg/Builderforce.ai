@@ -18,8 +18,9 @@
  * different names — one of them named `credentialSecret`, colliding with the exported
  * three-level resolver of that exact name. This fails the build if either comes back.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { extname, join, relative, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { extname, relative, resolve } from 'node:path';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 
 const api = resolve(import.meta.dirname, '..');
 const root = resolve(api, 'src');
@@ -35,13 +36,8 @@ const INLINE_CHAIN = /INTEGRATION_ENCRYPTION_SECRET\s*\?\?[\s\S]{0,40}?JWT_SECRE
 /** A private re-declaration of either resolver. */
 const LOCAL_HELPER = /\b(?:function|const)\s+(?:credentialSecret|integrationCredentialSecret|gitSecret)\b/;
 
-function filesUnder(path) {
-  return readdirSync(path).flatMap((name) => {
-    const full = join(path, name);
-    if (name === 'node_modules' || name === 'dist') return [];
-    return statSync(full).isDirectory() ? filesUnder(full) : [full];
-  });
-}
+const filesUnder = (path) =>
+  collectSourceFiles(path, { match: (name) => name.endsWith('.ts'), skipDirs: ['node_modules', 'dist'] });
 
 /** Strip comments so the guard reads CODE, not the prose that explains it. */
 function stripComments(source) {

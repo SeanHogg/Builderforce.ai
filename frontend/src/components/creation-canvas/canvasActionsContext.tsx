@@ -1,59 +1,49 @@
-import { createContext, useContext, type ReactNode } from 'react';
-import { CanvasSitesProvider } from './canvasSites';
-import { useCanvasBoard, useCanvasBoardState } from './canvasBoardContext';
-import { useCanvasRuntime } from './canvasRuntimeContext';
-import { useCanvasSessionControls, useCanvasSessionFacts, useCanvasSessionState } from './chrome/canvasSessionContext';
-import { useCanvasSessionActionHandlers } from './chrome/useCanvasSessionActionHandlers';
+import { useMemo, type ReactNode } from 'react';
+import { createGroupContext, createRequiredContext } from './canvasSliceContext';
+import type { useSitePublish } from './hooks/useSitePublish';
 import { useCanvasSessionActions } from './hooks/useCanvasSessionActions';
 
 type SessionActions = ReturnType<typeof useCanvasSessionActions>;
 
 /**
  * EVERYTHING THE BOARD CAN DO, grouped by concern: `editing`, `interaction`, `intake`, `turns`, `publishing`, `files`, `view`, `resume`,
- * `diagnostics` and `brain` — plus `handlers`, the session action registry's behaviour (the command bar, the phone sheet and the
- * Make-it-real menu all press the same record). A region reads the ONE group it needs; the site publish and the inspector's board
- * are the sites context's (`useCanvasSites`).
+ * `diagnostics` and `brain`. A region reads the ONE group it needs (`useCanvasActionGroup('turns')`). The site publish is the sites
+ * context's (`useCanvasSites`, below); the session action registry's behaviour (`useCanvasHandlers`) and the inspector's board
+ * (`CanvasInspectorBoard`) are built from these groups by their own providers, mounted under this one.
  */
-export type CanvasActions = Omit<SessionActions, 'publishSite' | 'inspectorValue'> & { handlers: ReturnType<typeof useCanvasSessionActionHandlers> };
+export type CanvasActions = Omit<SessionActions, 'publishSite'>;
 
-const CanvasActionsContext = createContext<CanvasActions | null>(null);
+/** Every group of `CanvasActions`. Each is its own context: a reader of `turns` is not re-rendered when `view` changes. */
+const ACTION_GROUPS = ['editing', 'interaction', 'intake', 'turns', 'publishing', 'files', 'view', 'resume', 'diagnostics', 'brain'] as const;
+const actionGroups = createGroupContext<CanvasActions>()('useCanvasActionGroup', 'CanvasActionsProvider', ACTION_GROUPS);
 
-/** The raw provider, for a test that already holds the value. */
-export const CanvasActionsValueProvider = CanvasActionsContext.Provider;
+/** THE ONE site publish dispatcher (`useSitePublish`), read by whichever region publishes — the phase bar, the Launch door, the object panel. */
+export interface CanvasSitesValue {
+  publishSite: ReturnType<typeof useSitePublish>;
+}
+const [SitesContextProvider, useCanvasSites] = createRequiredContext<CanvasSitesValue>('useCanvasSites', 'CanvasSitesProvider');
+export { useCanvasSites };
 
-/**
- * Builds the actions once — the Brain action queue, the site publish dispatcher, the inspector's board and the action handlers
- * live here, not in the page — and publishes them. It is handed nothing: the host's entry, the board, the session and the
- * canvas's runtime are all read from their providers.
- */
-export function CanvasActionsProvider({ children }: { children: ReactNode }) {
-  const { publishSite, inspectorValue, ...actions } = useCanvasSessionActions();
-  const { sessionId, persistence, requireAccount } = useCanvasSessionFacts();
-  const { hasAccount } = useCanvasSessionControls();
-  const { setNotice } = useCanvasBoard();
-  const { closeActionMenus, liveRoom, talktrackOpen, setTalktrackOpen, presentMode, setPresentMode, drawingMode, setDrawing, shareOpen, setShareOpen, releaseFocus, title } = useCanvasBoardState();
-  const { fullscreen, outcomeMetricsOpen, diagnosticsOpen, timeline } = useCanvasSessionState();
-  const { toggleFullscreen } = useCanvasRuntime();
-  const { undo, redo } = actions.editing;
-  const { startCanvasTurn } = actions.turns;
-  const { openReleasesPanel, runWorkflow } = actions.publishing;
-  const { openOutcomeMetrics, openDiagnostics } = actions.diagnostics;
-  const { rosterMembers, seatedAgents } = actions.brain;
-  const handlers = useCanvasSessionActionHandlers({
-    closeActionMenus, undo, redo, openOutcomeMetrics, outcomeMetricsOpen, openDiagnostics, diagnosticsOpen, walkthroughRef: actions.files.walkthroughRef,
-    walkthroughStopCount: actions.files.walkthroughStops.length, toggleFullscreen, fullscreen, liveRoom, hasAccount, talktrackOpen, setTalktrackOpen, runWorkflow, presentMode,
-    setPresentMode, drawingMode, setDrawing, shareOpen, setShareOpen, openReleasesPanel, releaseOpen: releaseFocus !== null, timeline, title, sessionId, persistence, requireAccount,
-    standup: { members: rosterMembers, agents: seatedAgents, boardProjectId: actions.intake.boardProjectId, ceremonyEnabled: hasAccount, onError: setNotice, onAgentRound: startCanvasTurn },
-  });
-  return (
-    <CanvasActionsContext.Provider value={{ ...actions, handlers }}>
-      <CanvasSitesProvider publishSite={publishSite} inspectorValue={inspectorValue}>{children}</CanvasSitesProvider>
-    </CanvasActionsContext.Provider>
-  );
+export function CanvasSitesProvider({ publishSite, children }: CanvasSitesValue & { children: ReactNode }) {
+  const value = useMemo(() => ({ publishSite }), [publishSite]);
+  return <SitesContextProvider value={value}>{children}</SitesContextProvider>;
 }
 
-export function useCanvasActions(): CanvasActions {
-  const value = useContext(CanvasActionsContext);
-  if (!value) throw new Error('useCanvasActions must be read inside CanvasActionsProvider');
-  return value;
+/** The raw provider, for a test that already holds the value. */
+export const CanvasActionsValueProvider = actionGroups.Provider;
+
+/** ONE group of the board's actions — `useCanvasActionGroup('turns')`. Re-renders only when that group changes. */
+export const useCanvasActionGroup = actionGroups.useGroup;
+
+/**
+ * Builds the actions once — the Brain action queue and the site publish dispatcher live here, not in the page — and publishes them.
+ * It is handed nothing: the host's entry, the board, the session and the canvas's runtime are all read from their providers.
+ */
+export function CanvasActionsProvider({ children }: { children: ReactNode }) {
+  const { publishSite, ...groups } = useCanvasSessionActions();
+  return (
+    <actionGroups.Provider value={groups}>
+      <CanvasSitesProvider publishSite={publishSite}>{children}</CanvasSitesProvider>
+    </actionGroups.Provider>
+  );
 }

@@ -13,8 +13,9 @@
  *  - {@link GRANTS_NEEDS_REAPPROVAL_MESSAGE}  the run's clear failure detail when it is not
  *
  * ONE place: the API validates a save with these, the run accepts with these, the settings UI shows "needs re-approval"
- * with these. Pure: no I/O, and only TYPES are imported, so the API can alias this subpath without loading the package.
+ * with these. Pure: no I/O; its only runtime import is the dependency-free `fnv1a64Hex` (`@builderforce/code/hash`), so the API can alias this subpath without loading the package.
  */
+import { fnv1a64Hex } from "@builderforce/code/hash";
 import type { AgentGrant, ExternalActionGrant, RequestedGrants, SourceGrant } from "./grantTypes.js";
 
 /** What a stored approval holds: the grant set the owner saw, and the stamp taken of it. */
@@ -67,22 +68,13 @@ function canonicalGrants(grants: RequestedGrants): unknown {
   };
 }
 
-/** FNV-1a, 32 bit, from a seed. Not a security hash: the stamp detects a CHANGED grant set, it does not authenticate one. */
-function fnv1a(text: string, seed: number): number {
-  let hash = seed >>> 0;
-  for (let index = 0; index < text.length; index++) {
-    hash ^= text.charCodeAt(index);
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
-  return hash >>> 0;
-}
-
-const hex8 = (value: number): string => value.toString(16).padStart(8, "0");
-
-/** A stable 16-hex stamp of a grant set: equal sets (in any order, under any name) share it, any wider or different set does not. */
+/**
+ * A stable 16-hex stamp of a grant set: equal sets (in any order, under any name) share it, any wider or different set does not.
+ * Not a security hash: the stamp detects a CHANGED grant set, it does not authenticate one.
+ */
 export function grantFingerprint(grants: RequestedGrants): string {
   const text = JSON.stringify(canonicalGrants(grants));
-  return `${hex8(fnv1a(text, 0x811c9dc5))}${hex8(fnv1a(text, 0x9747b28c))}`;
+  return fnv1a64Hex(text);
 }
 
 /** True when `approval` still carries the stamp of the grants it holds (a stored approval whose set was edited, or stamped by another version, is not intact). */

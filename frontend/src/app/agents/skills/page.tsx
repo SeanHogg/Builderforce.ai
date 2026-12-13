@@ -1,12 +1,10 @@
 import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
-import { pageMetadata } from '@/lib/seo';
+import { catalogPageMetadata } from '@/lib/seo';
 import SkillsBrowser from './SkillsBrowser';
 import { fetchSkills } from './skillsData';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations('agents.skills');
-  return pageMetadata({ title: t('metaTitle'), description: t('metaDescription'), path: '/agents/skills' });
+  return catalogPageMetadata('agents.skills', '/agents/skills', { title: 'metaTitle', description: 'metaDescription' });
 }
 
 export default async function SkillsPage() {

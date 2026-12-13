@@ -28,7 +28,7 @@
  */
 
 import {
-  AUDIENCE_CONSENT_BASES, BRAND_BINDING_FIELD, BRAND_BOUND_KINDS, brandRefKey, sendableCount,
+  AUDIENCE_CONSENT_BASES, BRAND_BINDING_FIELD, BRAND_BOUND_KINDS, brandRefKey, sendableCount, specFlags,
   type MarketingObjectKind,
 } from '@builderforce/creation-canvas-contract';
 import {
@@ -63,21 +63,20 @@ export const MARKETING_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     actions: ['bind', 'apply'],
     fields: [
       {
-        name: 'brandKitId', render: 'stat', label: 'brandKitId',
+        ...specFlags('marketing', 'brandKit', 'brandKitId'), render: 'stat', label: 'brandKitId',
         hint: 'The `brand_kits` row this projects, by id. Empty for a kit authored on a guest board, which is most of them at first.',
-        bookkeeping: true,
       },
-      { name: 'palette', render: 'chips', label: 'palette', hint: 'The brand colours, PRIMARY FIRST, as hex or as design-token names. Order is meaning: the first entry is what a generated artifact leads with. Include the dark-ground variants too if the brand has them — a palette that only works on white is half a palette.' },
-      { name: 'typography', render: 'chips', label: 'typography', hint: 'The faces, DISPLAY FIRST then body. Name them exactly as they are licensed ("Söhne", "Inter Tight") — a near-miss name is what makes a generated deck arrive in Arial.' },
-      { name: 'logoUrl', render: 'reference', label: 'logoUrl', hint: 'Where the primary logo lives. A URL, never an inlined image: the local session snapshot serialises node data on every viewport change, and a base64 mark would put megabytes through it.' },
-      { name: 'logoDarkUrl', render: 'reference', label: 'logoDarkUrl', hint: 'The mark for dark grounds. Its own field and never a filter over the light one — a logo that is legible inverted is a design decision somebody made, not an image operation.' },
-      { name: 'voice', render: 'text', label: 'voice', hint: 'How this brand speaks, in the words the brand team actually uses. "Plain, specific, never breathless. We say what a thing does before we say what it means." Two sentences that a writer could follow beat a list of adjectives.' },
+      { ...specFlags('marketing', 'brandKit', 'palette'), render: 'chips', label: 'palette', hint: 'The brand colours, PRIMARY FIRST, as hex or as design-token names. Order is meaning: the first entry is what a generated artifact leads with. Include the dark-ground variants too if the brand has them — a palette that only works on white is half a palette.' },
+      { ...specFlags('marketing', 'brandKit', 'typography'), render: 'chips', label: 'typography', hint: 'The faces, DISPLAY FIRST then body. Name them exactly as they are licensed ("Söhne", "Inter Tight") — a near-miss name is what makes a generated deck arrive in Arial.' },
+      { ...specFlags('marketing', 'brandKit', 'logoUrl'), render: 'reference', label: 'logoUrl', hint: 'Where the primary logo lives. A URL, never an inlined image: the local session snapshot serialises node data on every viewport change, and a base64 mark would put megabytes through it.' },
+      { ...specFlags('marketing', 'brandKit', 'logoDarkUrl'), render: 'reference', label: 'logoDarkUrl', hint: 'The mark for dark grounds. Its own field and never a filter over the light one — a logo that is legible inverted is a design decision somebody made, not an image operation.' },
+      { ...specFlags('marketing', 'brandKit', 'voice'), render: 'text', label: 'voice', hint: 'How this brand speaks, in the words the brand team actually uses. "Plain, specific, never breathless. We say what a thing does before we say what it means." Two sentences that a writer could follow beat a list of adjectives.' },
       {
-        name: 'doNotSay', render: 'list', label: 'doNotSay',
+        ...specFlags('marketing', 'brandKit', 'doNotSay'), render: 'list', label: 'doNotSay',
         hint: 'Claims this brand may NEVER make, one per line, in the shortest wording that would still be recognisable — "HIPAA compliant", "the fastest", "guaranteed". Every generative object bound to this kit is instructed against these AND checked against them after the fact, so a phrase here is a phrase the board will refuse to publish. The board\'s `battlecard.doNotSay` entries are merged in automatically; do not copy them here.',
       },
       {
-        name: 'boundObjects', render: 'stat', label: 'boundObjects',
+        ...specFlags('marketing', 'brandKit', 'boundObjects'), render: 'stat', label: 'boundObjects',
         hint: 'How many objects on this board compose against this kit. Counted from the board, never typed — a kit that says it governs nine artifacts while governing none is the failure this whole binding exists to remove.',
         // Counted the SAME WAY `resolveBrandBinding` resolves: an explicit ref matching
         // this kit's title, plus — when this board holds exactly one kit — every
@@ -112,30 +111,27 @@ export const MARKETING_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     actions: ['refresh', 'bind'],
     fields: [
       {
-        name: 'audienceId', render: 'stat', label: 'audienceId',
+        ...specFlags('marketing', 'audience', 'audienceId'), render: 'stat', label: 'audienceId',
         hint: 'The `marketing_audiences` row this projects, by id. THE MEMBERS LIVE THERE and are never copied onto the card: a board holding several thousand email addresses is a board that has become a personal-data store with no access control on a guest surface.',
-        bookkeeping: true,
       },
-      { name: 'rules', render: 'rows', label: 'rules', columns: ['field', 'operator', 'value'], hint: 'One row per segment rule: {field, operator, value}. Rules are ANDed. This is the DEFINITION of who is in the audience; the counts below are what the server said when it was last asked to evaluate it.' },
-      { name: 'consentBasis', render: 'stat', label: 'consentBasis', hint: CONSENT_HINT },
-      { name: 'consentEvidence', render: 'text', label: 'consentEvidence', hint: 'Where the consent record lives — the form, the checkbox wording, the contract clause, the date of the double opt-in confirmation. The field an audit asks for, and the one nobody can reconstruct two years later.' },
+      { ...specFlags('marketing', 'audience', 'rules'), render: 'rows', label: 'rules', columns: ['field', 'operator', 'value'], hint: 'One row per segment rule: {field, operator, value}. Rules are ANDed. This is the DEFINITION of who is in the audience; the counts below are what the server said when it was last asked to evaluate it.' },
+      { ...specFlags('marketing', 'audience', 'consentBasis'), render: 'stat', label: 'consentBasis', hint: CONSENT_HINT },
+      { ...specFlags('marketing', 'audience', 'consentEvidence'), render: 'text', label: 'consentEvidence', hint: 'Where the consent record lives — the form, the checkbox wording, the contract clause, the date of the double opt-in confirmation. The field an audit asks for, and the one nobody can reconstruct two years later.' },
       {
-        name: 'size', render: 'stat', label: 'size',
+        ...specFlags('marketing', 'audience', 'size'), render: 'stat', label: 'size',
         hint: 'Members in this audience, as the server last counted them. Written by the refresh, never typed.',
-        derived: true,
       },
       {
-        name: 'suppressedCount', render: 'stat', label: 'suppressedCount',
+        ...specFlags('marketing', 'audience', 'suppressedCount'), render: 'stat', label: 'suppressedCount',
         hint: 'How many of those members are on the tenant-wide do-not-contact list. Written by the refresh, never typed. ABSENT is not zero: absent means nobody has asked, and the board refuses a send until it has.',
-        derived: true,
       },
       {
-        name: 'sendableCount', render: 'stat', label: 'sendableCount',
+        ...specFlags('marketing', 'audience', 'sendableCount'), render: 'stat', label: 'sendableCount',
         hint: 'Members who may actually be mailed — the size less the suppressions. Computed from the two numbers above by the same function the send control reads, so the count on the card and the count that decides whether the button is enabled cannot disagree.',
         derive: (data) => sendableCount(data.size, data.suppressedCount),
       },
       {
-        name: 'suppressedShare', render: 'meter', label: 'suppressedShare',
+        ...specFlags('marketing', 'audience', 'suppressedShare'), render: 'meter', label: 'suppressedShare',
         hint: 'Suppressions as a share of the audience, 0-100. Over about 10% is a list that has been mailed too often rather than a list with a compliance problem, and the two need opposite fixes.',
         derive: (data) => {
           const total = deriveNumber(data.size);
@@ -144,7 +140,7 @@ export const MARKETING_OBJECT_SPECS: readonly SpecObjectSpec[] = [
           return Math.min(100, Math.round((blocked / total) * 1000) / 10);
         },
       },
-      { name: 'refreshedAt', render: 'stat', label: 'refreshedAt', hint: `When the counts above were last read from the server. ${ISO_DATE} A count from three weeks ago is a count, not an answer.`, derived: true },
+      { ...specFlags('marketing', 'audience', 'refreshedAt'), render: 'stat', label: 'refreshedAt', hint: `When the counts above were last read from the server. ${ISO_DATE} A count from three weeks ago is a count, not an answer.` },
       SOURCES_FIELD,
       SUMMARY_FIELD,
     ],

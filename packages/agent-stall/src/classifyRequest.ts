@@ -245,8 +245,18 @@ export function splitAskAndContext(text: string): { ask: string; context: string
   return { ask: t, context: '' };
 }
 
+/** What the classifier may know about the turn above the request. */
+export interface RequestContext {
+  /**
+   * Whether the previous assistant turn OFFERED or PROMISED work (`promisesUnfinishedWork`, the rule `resolveContinuation` reads - the
+   * caller evaluates it, so there is one rule). A bare affirmation ("ok", "yes", "sure") continues work only when it did: after an answer
+   * it is an acknowledgement, a question's end, not a change request. Absent ⇒ unknown, and the bare affirmation reads as a continuation.
+   */
+  previousOffersWork?: boolean;
+}
+
 /** THE decision: what this request asks for, judged on the ask alone. PURE. */
-export function classifyRequest(text: string | null | undefined): RequestClassification {
+export function classifyRequest(text: string | null | undefined, known: RequestContext = {}): RequestClassification {
   const { ask, context } = splitAskAndContext(text ?? '');
   const head = ask.slice(0, ASK_HEAD_CHARS);
   const interrogative = INTERROGATIVE.test(head);
@@ -260,7 +270,9 @@ export function classifyRequest(text: string | null | undefined): RequestClassif
   const changeVerb = CHANGE_VERB.test(head);
   const desiredChange = statesDesiredChange(head);
   const aimedAtUs = CHANGE_VERB_AIMED.test(head) || chainedChange || finishOrder;
-  const continuation = isContinuationText(ask);
+  // A bare "ok" / "yes" / "sure" after a turn that offered no work answers nothing to carry out: an acknowledgement.
+  const acknowledgement = known.previousOffersWork === false && isAffirmationText(ask);
+  const continuation = isContinuationText(ask) && !acknowledgement;
   const signals: RequestSignals = {
     questionLead: interrogative || modal || lead,
     questionMark,
@@ -274,7 +286,7 @@ export function classifyRequest(text: string | null | undefined): RequestClassif
     askSplit: context.length > 0,
   };
   const verdict = (intent: RequestIntent): RequestClassification => ({ intent, ask, context, signals });
-  if (!ask) return verdict('question');
+  if (!ask || acknowledgement) return verdict('question');
   // A bare directive resumes the change the turn above proposed.
   if (continuation) return verdict('change');
   // Resuming earlier work is change work, whatever else the sentence looks like.

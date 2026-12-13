@@ -20,7 +20,8 @@ vi.mock("@seanhogg/builderforce-brain-embedded", () => ({
 }));
 
 import { childReportText, SUBAGENT_REPORT_CHARS } from "@builderforce/agent-tools";
-import { childControls, type ChildRunHost } from "./childRunSpawner";
+import { childControls } from "./childRunSpawner";
+import type { ChildRunHost } from "./childRunContract";
 import { createChildRuns } from "./childRuns";
 import { REPORT_NOW_STEER } from "./childDoneEvidence";
 

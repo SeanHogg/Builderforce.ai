@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useEffectEvent } from '@/hooks/useEffectEvent';
 import { type BrainActionHandlers, type PendingBrainAction, performBrainObjectAction } from '../brainActionDispatch';
-import { useCanvasBoard } from '../canvasBoardContext';
-import { useCanvasSessionState } from '../chrome/canvasSessionContext';
+import { useCanvasGraph, useCanvasSelection } from '../canvasBoardSlices';
+import { useSessionProposalsSlice } from '../chrome/canvasSessionSlices';
 
 export interface UseCanvasBrainActionQueueDeps {
   handlers: BrainActionHandlers;
@@ -17,8 +17,9 @@ export interface UseCanvasBrainActionQueueDeps {
  * which the effect below performs exactly once.
  */
 export function useCanvasBrainActionQueue({ handlers }: UseCanvasBrainActionQueueDeps): void {
-  const { nodes, selectedId, setSelectedId, setSelectedIds } = useCanvasBoard();
-  const { pendingBrainActions, setPendingBrainActions } = useCanvasSessionState();
+  const { nodes } = useCanvasGraph();
+  const { selectedId, setSelectedId, setSelectedIds } = useCanvasSelection();
+  const { pendingBrainActions, setPendingBrainActions } = useSessionProposalsSlice();
   const [dispatched, setDispatched] = useState<PendingBrainAction | null>(null);
   const head = pendingBrainActions[0];
   useEffect(() => {

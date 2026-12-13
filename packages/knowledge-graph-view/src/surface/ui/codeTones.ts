@@ -1,11 +1,10 @@
-/** The view's tokens and type scale as the ONE code surface's tones (`@builderforce/code-editor`): every code and diff view in the view draws with these. */
-import type { CodeTones, CodeTypeface } from '@builderforce/code-editor';
-import { cssVar } from '../../scene/themeColors';
+/** The ONE code editor (`@builderforce/code-editor`) draws with `--bf-*` tokens; inside the view they are re-pointed at the `--kg-*` ones (always defined at the root). Every code and diff view takes this as its `style`. */
+import type { CSSProperties } from 'react';
 import { TYPE } from './type';
 
-export const KG_CODE_TONES: CodeTones = {
-    text: cssVar('text'), muted: cssVar('muted'), accent: cssVar('accent'), partner: cssVar('partner'), string: cssVar('line3'), number: cssVar('line5'),
-    panel: cssVar('panel'), bg: cssVar('bg'), border: cssVar('border'), diffAdded: cssVar('diffAdded'), diffRemoved: cssVar('diffRemoved'),
-};
-
-export const KG_CODE_TYPEFACE: CodeTypeface = { mono: TYPE.mono, meta: TYPE.meta };
+export const KG_CODE_STYLE = {
+    ...TYPE.mono,
+    '--bf-text': 'var(--kg-text)', '--bf-text-muted': 'var(--kg-muted)', '--bf-accent': 'var(--kg-accent)', '--bf-warning': 'var(--kg-partner)',
+    '--bf-link': 'var(--kg-line-5)', '--bf-surface': 'var(--kg-bg)', '--bf-surface-2': 'var(--kg-panel)', '--bf-border': 'var(--kg-border)',
+    '--bf-success': 'var(--kg-diff-added)', '--bf-danger': 'var(--kg-diff-removed)',
+} as CSSProperties;

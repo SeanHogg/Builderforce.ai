@@ -101,7 +101,7 @@ import { relayToRoom } from './realtimeRelay';
 import { sendTransactionalEmail } from '../../application/email/sendEmail';
 import { isEmailConfigured, sendCreationSessionInviteEmail } from '../../infrastructure/email/EmailService';
 import { reportCaughtError, reportedFallback } from '../../application/observability/caughtErrorReporter';
-import { armAfterBoardSave } from '../../application/schedule/armObjectSchedules';
+import { commitBoardGraph } from '../../application/canvas/commitBoardGraph';
 import { bumpPublicCanvasVersion, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { isOutcomePhase, normalizeOutcomeAction, recordOutcomeEvent } from '../../application/outcomes/outcomeLedger';
 import { buildAttributedOutcomes } from '../../application/outcomes/attributedOutcomes';
@@ -165,13 +165,13 @@ import { boundedIntParam, limitParam, offsetParam } from '../../domain/shared/bo
 // the third caller. See `creationGraphWriter.ts` for why it returns statements rather
 // than executing them.
 import { restrictedResourceContent, validateResourceAccess as validateCreationResourceAccess } from '../../application/creation/resourceAccess';
-import { sanitizeClaimedTimelineMetadata, sanitizeTimelineMetadata, timelineRole } from '../../application/creation/timelineMetadata';
+import { readTimelineMessage, sanitizeClaimedTimelineMetadata, sanitizeTimelineMetadata } from '../../application/creation/timelineMetadata';
 import { appendTimelineMessage } from '../../application/creation/timelineWriter';
+import { timelineAuthorName } from '../../application/creation/timelineAuthor';
 import {
   appendCreationEvent,
   buildPreview,
   creationEventStatement,
-  creationGraphStatements,
   creationObjectSearchText,
   isCreationEventWriteConflict,
   newCreationSessionStatements,
@@ -1401,13 +1401,12 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     const access = await requireSession(c, 'editor');
     if (!access) return c.json({ error: 'Session not found or prompting is not allowed' }, 404);
     const input = await parseOptionalBody(c, TimelineBody);
-    const clientMessageId = typeof input.clientMessageId === 'string' ? input.clientMessageId.trim().slice(0, 128) : '';
-    const role = timelineRole(input.role);
-    const body = typeof input.body === 'string' ? input.body.trim().slice(0, 50_000) : '';
-    if (!clientMessageId || !body) return c.json({ error: 'clientMessageId and body are required' }, 400);
+    const parsed = readTimelineMessage(input);
+    if (!parsed) return c.json({ error: 'clientMessageId and body are required' }, 400);
+    const { clientMessageId, role, body } = parsed;
     const userId = c.get('userId') as string;
-    const [human] = role === 'user' ? await db.select({ name: users.displayName }).from(users).where(eq(users.id, userId)).limit(1) : [];
-    const metadata = sanitizeTimelineMetadata(input.metadata, role, { userId, name: human?.name });
+    const name = role === 'user' ? await timelineAuthorName(db, userId) : undefined;
+    const metadata = sanitizeTimelineMetadata(input.metadata, role, { userId, name });
     const { message, inserted } = await appendTimelineMessage(db, {
       sessionId: access.session.id, tenantId: access.session.tenantId, clientMessageId, role, body, metadata, createdBy: userId,
     });
@@ -2130,7 +2129,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     // a failed insert cannot leave the session empty after the deletes. The seven
     // statements themselves are `creationGraphWriter`'s — see that module for why
     // the ORDER is the part that must not be re-typed per caller.
-    const statements = creationGraphStatements(db, {
+    await commitBoardGraph(db, c.env as Env, {
       sessionId: access.session.id,
       tenantId: access.session.tenantId,
       objects, connections,
@@ -2141,8 +2140,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       idempotencyKey: c.req.header('Idempotency-Key')?.slice(0, 128) || null,
       viewport: body.viewport ?? access.session.viewport,
       snapshotOnConflictDoNothing: true,
-    });
-    await db.batch(statements as unknown as Parameters<typeof db.batch>[0]);
+    }, { before: currentObjects });
     await pruneHistory(access.session.id, access.session.tenantId);
     c.executionCtx.waitUntil(Promise.all([
       broadcastRoom(
@@ -2155,8 +2153,6 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       // says, so the in-product save is one of its writers — otherwise an integrator
       // polling the API sees a board's activity go stale the moment a person edits it.
       bumpPublicCanvasVersion(c.env, access.session.tenantId),
-      // An object's own "run on its own" schedule folds into the session's ONE alarm (WC-G023).
-      armAfterBoardSave(c.env as Env, access.session.id, currentObjects, objects),
     ]));
     return c.json({ revision: nextRevision, savedAt: new Date().toISOString() });
   });
@@ -2281,7 +2277,8 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     // camera and belongs on the member row appended below, not on the session. It is
     // still what the snapshot records, because a snapshot is a reading of what this
     // writer saw.
-    const statements = creationGraphStatements(db, {
+    try {
+      await commitBoardGraph(db, c.env as Env, {
       sessionId: access.session.id,
       tenantId: access.session.tenantId,
       objects, connections,
@@ -2295,10 +2292,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       // NOT swallowed here: a snapshot conflict means a concurrent writer took this
       // revision, and the caller has to be told — it is translated into the 409 below.
       snapshotOnConflictDoNothing: false,
-    });
-    if (personalViewport) statements.push(writePresenceStatement(db, access.session.id, userId, { viewport: personalViewport }));
-    try {
-      await db.batch(statements as unknown as Parameters<typeof db.batch>[0]);
+      }, { extraStatements: personalViewport ? [writePresenceStatement(db, access.session.id, userId, { viewport: personalViewport })] : [] });
     } catch (error) {
       // The If-Match check above is necessarily a read before this transaction.
       // A concurrent writer can commit the same next revision (or idempotency key)

@@ -35,17 +35,14 @@ import {
 } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { broadcastRoom, creationSessionRoomName } from '../../infrastructure/relay/broadcastRoom';
+import { commitBoardGraph } from './commitBoardGraph';
 import {
-  creationGraphStatements,
   isCreationEventWriteConflict,
   type GraphConnectionInput,
   type GraphObjectInput,
 } from '../creation/creationGraphWriter';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
-import { armAfterBoardSave } from '../schedule/armObjectSchedules';
 import { assertTenantStorageAvailable, type StorageGuardOptions } from '../storage/tenantStorageCap';
-
-const boardObject = (object: GraphObjectInput) => ({ id: object.id, content: object.content });
 
 /** A board's graph in the writer's own input shape. */
 export interface BoardGraph {
@@ -137,7 +134,7 @@ export async function rewriteBoardGraph<T>(
 
   const revision = session.revision + 1;
   try {
-    await db.batch(creationGraphStatements(db, {
+    await commitBoardGraph(db, env, {
       sessionId: session.id,
       tenantId: input.tenantId,
       objects: decision.graph.objects,
@@ -155,7 +152,7 @@ export async function rewriteBoardGraph<T>(
       // The loss must SURFACE here so it can be reported as "not written" rather
       // than silently recorded as a success that never happened.
       snapshotOnConflictDoNothing: false,
-    }) as unknown as Parameters<typeof db.batch>[0]);
+    }, { before: before.objects });
   } catch (error) {
     if (!isCreationEventWriteConflict(error)) {
       reportCaughtError(error, { source: 'application/canvas/rewriteBoardGraph.ts', operation: input.operation });
@@ -170,10 +167,6 @@ export async function rewriteBoardGraph<T>(
     creationSessionRoomName(input.tenantId, session.id),
     JSON.stringify({ type: 'canvas.changed', revision }),
   );
-
-  // An object's own schedule (an agent tool may have just added one) folds into the session's ONE alarm (WC-G023).
-  // Here, at the single point after a successful rewrite, so every server-side writer arms without its own call.
-  await armAfterBoardSave(env, session.id, before.objects.map(boardObject), decision.graph.objects.map(boardObject));
 
   return { status: 'written', revision, result: decision.result };
 }

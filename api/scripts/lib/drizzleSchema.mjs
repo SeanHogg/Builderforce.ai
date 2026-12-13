@@ -10,19 +10,16 @@
  * Deliberately lexical — no TypeScript compilation, no imports of the app — because
  * these guards run in CI before anything is built.
  */
-import { readFileSync, readdirSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { collectSourceFiles } from '../../../scripts/lib/collectSourceFiles.mjs';
 
-/** Every .ts file under `dir` — pgTable() declarations are NOT confined to schema.ts:
+const isSchemaSource = (name) => name.endsWith('.ts') && !name.endsWith('.test.ts');
+
+/** Every .ts file (minus tests) under `dir` — pgTable() declarations are NOT confined to schema.ts:
  *  finopsTables.ts, devexSurveys.ts and recommendationsEngine.ts each declare their
  *  own domain tables. Scanning only schema.ts made those tables invisible. */
-export function collectSourceFiles(dir, out = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = resolve(dir, entry.name);
-    if (entry.isDirectory()) collectSourceFiles(full, out);
-    else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts')) out.push(full);
-  }
-  return out;
+export function collectSchemaFiles(dir) {
+  return collectSourceFiles(dir, { match: isSchemaSource });
 }
 
 /**
@@ -61,7 +58,7 @@ const BUILDER_TYPES = {
  *          — insertion-ordered, one entry per SQL column.
  */
 export function parseDrizzleTables(srcDir) {
-  const schemaText = collectSourceFiles(srcDir)
+  const schemaText = collectSchemaFiles(srcDir)
     .map((f) => readFileSync(f, 'utf8'))
     .join('\n');
 
@@ -130,7 +127,7 @@ export function parseDrizzleTables(srcDir) {
  * @returns Map<tableName, Array<{column, target, notNull, onDelete}>>
  */
 export function parseDrizzleReferences(srcDir) {
-  const text = collectSourceFiles(srcDir)
+  const text = collectSchemaFiles(srcDir)
     .map((f) => readFileSync(f, 'utf8'))
     .join('\n');
 

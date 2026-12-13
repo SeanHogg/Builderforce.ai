@@ -1,3 +1,4 @@
+import { fnv1a32 } from '@builderforce/code/hash';
 import { slugify } from './slug';
 /**
  * The QA vocabulary — ONE grammar for a test step, a finding and a generated spec,
@@ -159,12 +160,7 @@ export function toSlug(input: string, fallback = 'flow'): string {
 /** Deterministic short hash (FNV-1a, base36) — used to make flow slugs stable
  *  across re-aggregation without a crypto dependency or random ids. */
 export function shortHash(input: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < input.length; i++) {
-    h ^= input.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return (h >>> 0).toString(36);
+  return fnv1a32(input).toString(36);
 }
 
 /**

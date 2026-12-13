@@ -14,6 +14,7 @@ import {
   computeMarketSize,
   marketSizeInputsFrom,
   marketSizeVerdicts,
+  specFlags,
 } from '@builderforce/creation-canvas-contract';
 import type { FounderObjectSpec } from './founderObjects';
 import { EXACT_MONEY_HINT } from './founderMoneyFields';
@@ -34,36 +35,36 @@ export const MARKET_SIZE_SPEC: FounderObjectSpec = {
   defaultStatus: 'sizing',
   actions: ['size', 'review'],
   fields: [
-    { name: 'method', render: 'stat', label: 'method', hint: `Which method is primary: ${MARKET_SIZE_METHODS.join(' | ')}. Bottom-up (customers × ARPA) is primary; top-down triangulates it.` },
-    { name: 'potentialCustomers', render: 'stat', label: 'potentialCustomers', hint: 'All potential customers worldwide/in scope, as a plain integer. Drives TAM. Leave empty rather than guessing.' },
-    { name: 'serviceableCustomers', render: 'stat', label: 'serviceableCustomers', hint: 'Customers the product can serve today (geography, segment, regulation), a plain integer. Drives SAM. Must not exceed potentialCustomers.' },
-    { name: 'reachableCustomers', render: 'stat', label: 'reachableCustomers', hint: 'Customers the go-to-market can actually reach in the plan horizon, a plain integer. Drives SOM and should be tied to the gtmPlan.' },
-    { name: 'arpa', render: 'stat', label: 'arpa', hint: 'Average revenue per account per YEAR, a plain number in major units. Used for TAM, SAM and SOM.' },
-    { name: 'achievableShare', render: 'stat', label: 'achievableShare', hint: 'Share of the reachable customers the plan can win, as a fraction (0.05) or whole percent (5).' },
-    { name: 'topDownMarket', render: 'stat', label: 'topDownMarket', hint: 'A CITED market figure for the top-down cross-check, a plain number. Cite it in `sources`.' },
-    { name: 'topDownShare', render: 'stat', label: 'topDownShare', hint: 'The share of that market this company can reach, as a fraction (0.0025) or whole percent.' },
+    { ...specFlags('founder', 'marketSize', 'method'), render: 'stat', label: 'method', hint: `Which method is primary: ${MARKET_SIZE_METHODS.join(' | ')}. Bottom-up (customers × ARPA) is primary; top-down triangulates it.` },
+    { ...specFlags('founder', 'marketSize', 'potentialCustomers'), render: 'stat', label: 'potentialCustomers', hint: 'All potential customers worldwide/in scope, as a plain integer. Drives TAM. Leave empty rather than guessing.' },
+    { ...specFlags('founder', 'marketSize', 'serviceableCustomers'), render: 'stat', label: 'serviceableCustomers', hint: 'Customers the product can serve today (geography, segment, regulation), a plain integer. Drives SAM. Must not exceed potentialCustomers.' },
+    { ...specFlags('founder', 'marketSize', 'reachableCustomers'), render: 'stat', label: 'reachableCustomers', hint: 'Customers the go-to-market can actually reach in the plan horizon, a plain integer. Drives SOM and should be tied to the gtmPlan.' },
+    { ...specFlags('founder', 'marketSize', 'arpa'), render: 'stat', label: 'arpa', hint: 'Average revenue per account per YEAR, a plain number in major units. Used for TAM, SAM and SOM.' },
+    { ...specFlags('founder', 'marketSize', 'achievableShare'), render: 'stat', label: 'achievableShare', hint: 'Share of the reachable customers the plan can win, as a fraction (0.05) or whole percent (5).' },
+    { ...specFlags('founder', 'marketSize', 'topDownMarket'), render: 'stat', label: 'topDownMarket', hint: 'A CITED market figure for the top-down cross-check, a plain number. Cite it in `sources`.' },
+    { ...specFlags('founder', 'marketSize', 'topDownShare'), render: 'stat', label: 'topDownShare', hint: 'The share of that market this company can reach, as a fraction (0.0025) or whole percent.' },
     {
-      name: 'tam', render: 'stat', label: 'tam', derived: true,
+      ...specFlags('founder', 'marketSize', 'tam'), render: 'stat', label: 'tam',
       hint: 'COMPUTED. Total addressable market = potentialCustomers × arpa. Empty when an input is missing.',
       derive: (data) => computeMarketSize(marketSizeInputsFrom(data)).tam,
     },
     {
-      name: 'sam', render: 'stat', label: 'sam', derived: true,
+      ...specFlags('founder', 'marketSize', 'sam'), render: 'stat', label: 'sam',
       hint: 'COMPUTED. Serviceable addressable market = serviceableCustomers × arpa.',
       derive: (data) => computeMarketSize(marketSizeInputsFrom(data)).sam,
     },
     {
-      name: 'som', render: 'stat', label: 'som', derived: true,
+      ...specFlags('founder', 'marketSize', 'som'), render: 'stat', label: 'som',
       hint: 'COMPUTED. Serviceable obtainable market = reachableCustomers × arpa × achievableShare.',
       derive: (data) => computeMarketSize(marketSizeInputsFrom(data)).som,
     },
     {
-      name: 'triangulationGap', render: 'stat', label: 'triangulationGap', derived: true,
+      ...specFlags('founder', 'marketSize', 'triangulationGap'), render: 'stat', label: 'triangulationGap',
       hint: 'COMPUTED. Fractional gap between bottom-up SOM and top-down (topDownMarket × topDownShare). Within 0.15 is a health mark.',
       derive: (data) => computeMarketSize(marketSizeInputsFrom(data)).triangulationGap,
     },
     {
-      name: 'sizeCheck', render: 'verdict', label: 'sizeCheck',
+      ...specFlags('founder', 'marketSize', 'sizeCheck'), render: 'verdict', label: 'sizeCheck',
       hint: 'COMPUTED. Whether SOM <= SAM <= TAM holds (otherwise `inconsistent`) and whether the two methods agree within 15%.',
       derive: (data) => {
         const verdicts = marketSizeVerdicts(computeMarketSize(marketSizeInputsFrom(data)));
@@ -88,10 +89,10 @@ export const EXIT_SCENARIO_SPEC: FounderObjectSpec = {
   defaultStatus: 'modelling',
   actions: ['model'],
   fields: [
-    { name: 'companyRef', render: 'stat', label: 'companyRef', hint: 'Which company this scenario is for — the same ref the `capTable` uses. Payouts are derived from that cap table, never typed.', bookkeeping: true },
-    { name: 'exitValue', render: 'stat', label: 'exitValue', hint: EXACT_MONEY_HINT },
-    { name: 'debt', render: 'stat', label: 'debt', hint: 'Debt repaid ahead of every share class at exit, a plain number in major units. Empty means none declared.' },
-    { name: 'vesting', render: 'stat', label: 'vesting', hint: 'How unvested options are treated at the exit: normal | accelerated.' },
+    { ...specFlags('founder', 'exitScenario', 'companyRef'), render: 'stat', label: 'companyRef', hint: 'Which company this scenario is for — the same ref the `capTable` uses. Payouts are derived from that cap table, never typed.' },
+    { ...specFlags('founder', 'exitScenario', 'exitValue'), render: 'stat', label: 'exitValue', hint: EXACT_MONEY_HINT },
+    { ...specFlags('founder', 'exitScenario', 'debt'), render: 'stat', label: 'debt', hint: 'Debt repaid ahead of every share class at exit, a plain number in major units. Empty means none declared.' },
+    { ...specFlags('founder', 'exitScenario', 'vesting'), render: 'stat', label: 'vesting', hint: 'How unvested options are treated at the exit: normal | accelerated.' },
     SUMMARY_FIELD,
   ],
 };

@@ -32,9 +32,10 @@
  *
  * Run via `npm run check:db-access` and wired into `npm test`.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const srcDir = resolve(here, '../src');
@@ -46,14 +47,7 @@ const BANNED = '@neondatabase/serverless';
 /** The package named as a QUOTED module specifier — i.e. actually imported/mocked. */
 const SPECIFIER = new RegExp(`['"\`]${BANNED.replace('/', '\\/')}['"\`]`);
 
-function collect(dir, out = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = resolve(dir, entry.name);
-    if (entry.isDirectory()) collect(full, out);
-    else if (entry.name.endsWith('.ts')) out.push(full);
-  }
-  return out;
-}
+const collect = (dir) => collectSourceFiles(dir, { match: /\.ts$/ });
 
 const violations = [];
 const transactionCalls = [];

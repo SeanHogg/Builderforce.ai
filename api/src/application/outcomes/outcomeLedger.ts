@@ -31,6 +31,7 @@ import { and, eq, ne } from 'drizzle-orm';
 import { creationOutcomeEvents, creationSessions } from '../../infrastructure/database/schema';
 import { sessionMemberRole } from '../creation/sessionMembers';
 import type { Db } from '../../infrastructure/database/connection';
+import { finiteNumberOrNull } from '../../domain/shared/numeric';
 import { OUTCOME_PHASES, type OutcomePhase } from './outcomeMetricContract';
 
 /** Metadata larger than this is dropped rather than stored: the ledger is a
@@ -80,8 +81,6 @@ function boundedMetadata(value: unknown): unknown {
   }
 }
 
-const finite = (value: unknown): number | null => (Number.isFinite(value) ? Number(value) : null);
-
 /**
  * Record one outcome event. Returns `false` when an identical
  * `(session, correlation, action, phase)` row already existed.
@@ -90,8 +89,8 @@ export async function recordOutcomeEvent(db: Db, input: OutcomeEventInput): Prom
   const action = normalizeOutcomeAction(input.action);
   if (!input.correlationId || !action || !isOutcomePhase(input.phase)) return false;
   const actorType = input.actorType ?? 'user';
-  const duration = finite(input.durationMs);
-  const cost = finite(input.costUsdMillicents);
+  const duration = finiteNumberOrNull(input.durationMs);
+  const cost = finiteNumberOrNull(input.costUsdMillicents);
   const [row] = await db
     .insert(creationOutcomeEvents)
     .values({
@@ -104,7 +103,7 @@ export async function recordOutcomeEvent(db: Db, input: OutcomeEventInput): Prom
       action,
       phase: input.phase,
       metricKey: input.metricKey ? input.metricKey.slice(0, 80) : null,
-      metricValue: finite(input.metricValue),
+      metricValue: finiteNumberOrNull(input.metricValue),
       unit: input.unit ? input.unit.slice(0, 24) : null,
       artifactId: input.artifactId ? input.artifactId.slice(0, 128) : null,
       durationMs: duration == null ? null : Math.max(0, Math.round(duration)),

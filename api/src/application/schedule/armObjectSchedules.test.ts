@@ -6,7 +6,7 @@ vi.mock('./armSessionSchedule', () => ({ armSessionSchedule: (...args: unknown[]
 const reportCaughtError = vi.fn();
 vi.mock('../observability/caughtErrorReporter', () => ({ reportCaughtError: (...args: unknown[]) => reportCaughtError(...args) }));
 
-const { armAfterBoardSave } = await import('./armObjectSchedules');
+const { armAfterBoardSave, armAfterSyncedSnapshot } = await import('./armObjectSchedules');
 
 const on = { id: 'o1', content: { schedule: { enabled: true, everyMinutes: 15 } } };
 const off = { id: 'o1', content: { title: 'x' } };
@@ -22,6 +22,18 @@ describe('armAfterBoardSave', () => {
     await armAfterBoardSave({} as Env, 's1', [on], [on]);
     await armAfterBoardSave({} as Env, 's1', [off], [off]);
     expect(armSessionSchedule).not.toHaveBeenCalled();
+  });
+  it('regression: a synced chunk on a board with no object schedule never reads the previous snapshot', async () => {
+    const previous = vi.fn(async () => [on]);
+    await armAfterSyncedSnapshot({} as Env, 's1', [off], previous);
+    expect(previous).not.toHaveBeenCalled();
+    expect(armSessionSchedule).not.toHaveBeenCalled();
+  });
+  it('a synced chunk with a schedule compares against the previous snapshot: new arms, unchanged does not', async () => {
+    await armAfterSyncedSnapshot({} as Env, 's1', [on], async () => [off]);
+    expect(armSessionSchedule).toHaveBeenCalledTimes(1);
+    await armAfterSyncedSnapshot({} as Env, 's1', [on], async () => [on]);
+    expect(armSessionSchedule).toHaveBeenCalledTimes(1);
   });
   it('reports an alarm that could not arm instead of failing the save', async () => {
     armSessionSchedule.mockRejectedValue(new Error('do down'));

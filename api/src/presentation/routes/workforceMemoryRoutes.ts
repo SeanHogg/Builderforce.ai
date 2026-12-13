@@ -9,7 +9,8 @@
  * POST   /api/workforce/memory                           – remember one fact { scope, agent, title, body, kind? }
  * DELETE /api/workforce/memory?scope=&agent=&id=         – forget one fact by id
  */
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
+import type { WorkforceScopeAccess } from '../../application/memory/workforceScopeAccess';
 import { authMiddleware } from '../middleware/authMiddleware';
 import type { Env, HonoEnv } from '../../env';
 import type { WorkforceAgentMemoryPort } from '../../application/memory/workforceAgentMemory';
@@ -29,12 +30,19 @@ const RememberBody = z.object({
   kind: z.string().trim().max(32).optional(),
 });
 
-export function createWorkforceMemoryRoutes(memoryFor: (env: Env, tenantId: number) => WorkforceAgentMemoryPort): Hono<HonoEnv> {
+export function createWorkforceMemoryRoutes(
+  memoryFor: (env: Env, tenantId: number) => WorkforceAgentMemoryPort,
+  /** May the caller keep agent memory under this scope (a project or creation session of their tenant)? */
+  canUseScope: WorkforceScopeAccess,
+): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
   router.use('*', authMiddleware);
+  const FORBIDDEN = { error: 'forbidden' } as const;
+  const allowed = (c: Context<HonoEnv>, scope: string) => canUseScope(c.env as Env, c.get('tenantId') as number, c.get('userId') as string, scope);
 
   router.get('/', async (c) => {
     const query = parseQuery(c, ReadQuery);
+    if (!(await allowed(c, query.scope))) return c.json(FORBIDDEN, 403);
     const memory = memoryFor(c.env as Env, c.get('tenantId') as number);
     const who = { scope: query.scope, agentId: query.agent };
     const entries = query.q ? await memory.recall(who, query.q, query.limit) : await memory.list(who, query.limit);
@@ -43,6 +51,7 @@ export function createWorkforceMemoryRoutes(memoryFor: (env: Env, tenantId: numb
 
   router.post('/', async (c) => {
     const body = await parseBody(c, RememberBody);
+    if (!(await allowed(c, body.scope))) return c.json(FORBIDDEN, 403);
     const memory = memoryFor(c.env as Env, c.get('tenantId') as number);
     const stored = await memory.remember({ scope: body.scope, agentId: body.agent }, { title: body.title, body: body.body, ...(body.kind ? { kind: body.kind } : {}) });
     return c.json(stored, 201);
@@ -50,6 +59,7 @@ export function createWorkforceMemoryRoutes(memoryFor: (env: Env, tenantId: numb
 
   router.delete('/', async (c) => {
     const query = parseQuery(c, ForgetQuery);
+    if (!(await allowed(c, query.scope))) return c.json(FORBIDDEN, 403);
     const memory = memoryFor(c.env as Env, c.get('tenantId') as number);
     const deleted = await memory.forget({ scope: query.scope, agentId: query.agent }, query.id);
     return c.json({ deleted });

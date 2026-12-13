@@ -26,23 +26,16 @@
  * Scope: every stylesheet under `src` (globals plus CSS modules). Run via
  * `npm run check:container-queries`; wired into `npm test` via checks.manifest.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const srcDir = resolve(here, '../src');
 
 /** Every `.css` under `src`, as absolute paths. */
-function cssFiles(dir) {
-  const out = [];
-  for (const entry of readdirSync(dir)) {
-    const full = resolve(dir, entry);
-    if (statSync(full).isDirectory()) out.push(...cssFiles(full));
-    else if (entry.endsWith('.css')) out.push(full);
-  }
-  return out;
-}
+const cssFiles = (dir) => collectSourceFiles(dir, { match: /\.css$/ });
 
 /**
  * The selectors a rule targets, as the individual compound selectors that decide

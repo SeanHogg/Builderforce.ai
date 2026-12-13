@@ -119,11 +119,12 @@ import {
   CODE_CHANGE_TOOLS,
   CacheServedStreak,
   DECLINE_STATUS,
-  DEFAULT_CHAT_ACTIVITY_LABELS,
   DEFAULT_EVIDENCE_POLICY,
   DEFAULT_ROUTE_THRESHOLD,
   DEFAULT_SHIP_POLICY,
   DEFAULT_TOOL_LIMIT,
+  DEFAULT_TOOL_OUTPUT_CHARS,
+  FAILOVER_SEPARATOR,
   FAILURE_HARD_AT,
   FAILURE_NUDGE_AT,
   FINISH_RECORD_TURNS,
@@ -138,19 +139,19 @@ import {
   MAX_BLOCKING_REVIEW_ROUNDS,
   MAX_FAILOVER_MODELS,
   MAX_OPEN_WORK_HOLDS,
-  MAX_TOOL_RESULT_CHARS,
   MEDIAN_TURN_TOKENS,
   MISSING_ROLE_ERROR,
   NOT_STARTED_TASK_STATUSES,
   PREVIEW_REVIEW_TOOL,
+  PROGRESS_FORCED_LABEL,
   PROVENANCE_META_KEY,
   READS_BEFORE_DELEGATION_NUDGE,
   READ_FILE_RESULT_CHARS,
+  READ_FILE_TOOL,
   REMEMBER_FACT_TOOLS,
   RESOLVE_OPEN_ISSUES,
   REVISIT_HARD_AT,
   REVISIT_NUDGE_AT,
-  ROLE_GATE_REMEDIATION,
   RUN_CANCELLED_REASON,
   ReadCoverage,
   ReadsWithoutSpawn,
@@ -166,8 +167,6 @@ import {
   TICKETING_INTENTS,
   TICKET_FROM_DELTA_TOOL,
   TICKET_RECORDING_TOOLS,
-  UNBACKED_TICKET_CLAIM_NOTICE,
-  UNBACKED_WRITE_CLAIM_NOTICE,
   UNBOUND_DESTINATION,
   UNSCOPED_MUTATION_TOOLS,
   USAGE_SURFACES,
@@ -175,36 +174,31 @@ import {
   VERIFY_DELEGATION_STEP,
   VERIFY_STEP,
   VISIT_QUESTION_SEPARATOR,
+  WaitCeiling,
   WriteLedger,
-  accountUsedInTrace,
-  activityIcon,
-  activityMessageCount,
   activityTarget,
-  activityTone,
   advertisedToolName,
   announcesDeliverable,
   announcesUntakenAction,
-  answeredInProseInTrace,
   applyReviewRoundCap,
   applyTaskStateUpdate,
   asProvenanceAccount,
   asksForChange,
+  asksForWorkItemsIn,
   attachEvermindLearn,
   attemptedDelegation,
   betweenTurnsActivity,
   bracketDelta,
-  buildBrainTriageReport,
-  byoReasonHint,
-  byoUnresolvedInTrace,
-  byoUnresolvedSummary,
+  callSignature,
+  callTargetKey,
   canChangeCodeHere,
   canListChatTickets,
   canReviewInPreview,
   canRunInParallel,
   canShipHere,
   catalogToolNamesMentionedIn,
+  changedFilesOfCall,
   changesBalance,
-  chatActivityText,
   chatWorkLinkingDirective,
   chatWorkObligationTools,
   childWorkRefs,
@@ -212,13 +206,10 @@ import {
   claimsMissingToolData,
   classifyRequest,
   cleanFailoverModelIds,
-  codeChangeFile,
   codeChangeTicketTitle,
-  codeChangesOf,
   combineSpendSavings,
-  computeBrainDiagnostics,
   computeCostMillicents,
-  computeRunProgress,
+  conformsToJsonSchema,
   contextFoldActivity,
   continuationDirective,
   createComposingActivity,
@@ -229,13 +220,12 @@ import {
   defaultPipelineRouting,
   defineRecordIndex,
   defineRecordPartition,
+  delegatedChangedPathsOf,
+  delegationReportedOf,
   describeBracketDelta,
   describeLiveStep,
-  describeStreamFailure,
   destinationKey,
-  detectAnnouncedButUnmadeToolCall,
-  detectUnbackedTicketClaim,
-  detectUnbackedWriteClaim,
+  detectRunFindings,
   directCatalogId,
   dirtyPathsOf,
   downgradeDecision,
@@ -251,16 +241,13 @@ import {
   fileIsUnchecked,
   fileToolKind,
   foldSpendSavings,
-  formatAdvertised,
   formatAssistantTranscriptHeading,
-  formatBrainDiagnostics,
-  formatBrainProvenance,
   formatBytes,
   formatDispatchRefusals,
   formatEvermindLearnStep,
   formatModelScorecard,
   formatModelTurnLog,
-  formatRunProgress,
+  formatRoutingByRole,
   formatStaffingSummary,
   gatewayRoutingArgs,
   handOffModeSentence,
@@ -268,9 +255,11 @@ import {
   handoffTokenBudget,
   hasEditIntent,
   hasExplicitQuestionIntent,
+  hasQueuedSteering,
   hasRunInterrupt,
-  hostOf,
-  isActivityMessage,
+  inheritsChatIntent,
+  isBookkeepingWrite,
+  isCacheAnswered,
   isCappedToolRole,
   isChildReportText,
   isCodeChangeTool,
@@ -280,16 +269,13 @@ import {
   isCostLeverOn,
   isDelegationTool,
   isDispatchTool,
-  isEvermindModel,
   isFailedToolResult,
   isImported,
   isInferenceMode,
   isLiveOwnStub,
   isLocalTicketCreateLabel,
   isLocalWorkspaceTool,
-  isMalformedToolCall,
   isMatchableSpecItemId,
-  isModelReply,
   isMutatingPlatformTool,
   isMutatingTool,
   isMutationTool,
@@ -297,11 +283,14 @@ import {
   isOwnRecord,
   isOwnStub,
   isRateLimitFailure,
+  isReadFileResult,
   isReadOnlyPlatformTool,
   isReadOnlyShellCall,
   isRepoPublishTool,
   isRepoStateReadTool,
   isRequestRefusalStatus,
+  isReviewRole,
+  isScratchScriptPath,
   isShipMode,
   isSpawnTool,
   isStepMessage,
@@ -311,7 +300,6 @@ import {
   isTestPath,
   isTicketRecordingTool,
   isTicketWriteTool,
-  isTruncatedTurn,
   isUnscopedMutationTool,
   isUsageSurface,
   isWorkItemWrite,
@@ -336,11 +324,8 @@ import {
   midRunNotice,
   modeOf,
   modelFailoverNotice,
-  modelFailoversInTrace,
   modelScorecard,
   modelTurnLog,
-  modelsUsedInTrace,
-  narratedUnadvertisedInTrace,
   narrowByHold,
   newLocalRecord,
   newSteerKey,
@@ -350,13 +335,11 @@ import {
   normalizeRelPathKey,
   offersHandOff,
   onBaseBranch,
+  oneSpelling,
   openRun,
   outgoingGate,
-  parseByoUnresolved,
-  parseChatActivity,
   parseGitShortStatus,
   parseMessageProvenance,
-  parseRoleGateRefusal,
   parseRunOutcomeTelemetry,
   parseSpecOpenItems,
   parseStepMessage,
@@ -368,12 +351,11 @@ import {
   priceForUsage,
   priceTierBoundary,
   profileWorkload,
-  progressDuration,
   promisesUnfinishedWork,
   publishAllowed,
   publishVerbOf,
   queueImport,
-  queueRunSteering,
+  queueSteerMessage,
   rankLexically,
   recordShellFileRead,
   recordWorkSnapshot,
@@ -384,7 +366,7 @@ import {
   repeatedFailureAdvisory,
   repeatedWriteNote,
   replacementAntiPatternNote,
-  requestedReadWindow,
+  requestContextAt,
   requeueRunSteering,
   requiredDelegationRole,
   resolveAdvertisedToolName,
@@ -396,9 +378,9 @@ import {
   roleMayEdit,
   roleToolLimit,
   routeRun,
+  routingByRole,
   runBudgetCapMillicents,
   runOutcomeRequestOf,
-  runProgressVerdict,
   runSteeringSource,
   runToolInterruptibly,
   savedFactOf,
@@ -408,6 +390,7 @@ import {
   serverChatIdOf,
   sessionShippedInTrace,
   sessionWorkInTrace,
+  shapeToolResult,
   shellPublishHint,
   shipDirective,
   shipNudge,
@@ -416,14 +399,13 @@ import {
   shippedToBaseBranch,
   shortenTarget,
   singleReadsOf,
+  sliceReadFile,
   snapshotPriceBook,
   specTicketCoverage,
   splitForParallel,
   splitLayoutLine,
   stableStringify,
   staffingSummaryInTrace,
-  stallRecoveriesInTrace,
-  stallUnrecoveredInTrace,
   stampRunChat,
   stepSig,
   stopIntent,
@@ -431,34 +413,36 @@ import {
   stoppedTurnMetadata,
   stripLeadingDotSlash,
   studioToolsIn,
+  subjectOf,
   summarizeRouteRuns,
+  summarizeWorkflow,
   syncIdText,
+  targetSignature,
   ticketStatusMove,
   ticketToolVocabulary,
   toPosixPath,
   toolActivity,
   toolCallArgBytes,
   toolCallPaths,
-  toolExposureInTrace,
   toolNameSet,
   toolNamesMentionedIn,
   toolResultRecord,
   toolSchemaTokens,
   traceWithPersistedSteps,
-  trimToolResult,
   trivialDelegationRefusal,
   truncateMiddle,
-  turnInterruption,
   undelegatedRequestNudge,
   utf8ByteLength,
   valueOfSlice,
   visitTarget,
+  waitDigestOf,
   withAdvisory,
   withProvenanceMetadata,
   workFiledNotStaffedVerdict,
   workFinishPorts,
-  workSupportsRoutingSample
-} from "./chunk-EYDA5QVU.mjs";
+  workSupportsRoutingSample,
+  workflowMetricOf
+} from "./chunk-VLZNKSB4.mjs";
 import {
   ASK_USER_TOOL,
   ASK_USER_TOOL_SPEC,
@@ -490,6 +474,7 @@ import {
   thoughtTextOf
 } from "./chunk-4Z4TIP5B.mjs";
 import {
+  COMPOSER_COMMAND_META_KEY,
   CommandRuns,
   ComposerCommandGoneError,
   HELP_COMMAND_ID,
@@ -497,31 +482,28 @@ import {
   classifyComposerLine,
   commandRunStatus,
   composerCommandActions,
+  composerCommandExchanges,
+  composerCommandMetadata,
   composerCommandName,
   createComposerCommandRegistry,
   createLocalComposerHost,
   describeComposerProblem,
   handleComposerInput,
   isCommandLine,
+  isComposerCommandMessage,
+  isComposerReply,
   mayBeComposerCommand,
+  parseComposerCommandRow,
   parseComposerInput,
   persistableReply,
+  replyFromContent,
   replyRowOf,
   replyText,
   replyToComposerLine,
   runCommandLine,
-  startComposerJob
-} from "./chunk-4B5UWL6N.mjs";
-import {
-  COMPOSER_COMMAND_META_KEY,
-  composerCommandExchanges,
-  composerCommandMetadata,
-  isComposerCommandMessage,
-  isComposerReply,
-  parseComposerCommandRow,
-  replyFromContent,
+  startComposerJob,
   storedComposerReply
-} from "./chunk-LZ74H4IJ.mjs";
+} from "./chunk-255334R6.mjs";
 
 // src/config.tsx
 import { createContext, useContext, useEffect, useMemo } from "react";
@@ -553,7 +535,7 @@ var PARTIAL_MAP_KEY = /^(?:"\d*"?\s*:?\s*)?$/;
 var MAP_KEY = /^"\d+"\s*:\s*/;
 var MAP_TERMINATOR = /^\}?\s*\??\s*\|?>?/;
 function callMapEnd(buf, final) {
-  const unfinished = (at) => final ? { at, length: buf.length - at } : null;
+  const unfinished = (at2) => final ? { at: at2, length: buf.length - at2 } : null;
   let i = skipSpace(buf, 0);
   if (buf[i] === "{") i = skipSpace(buf, i + 1);
   for (; ; ) {
@@ -649,8 +631,8 @@ function findOpen(buf) {
 }
 function callEnd(dialect, buf) {
   if (isSelfClosing(dialect)) return dialect.closeAt(buf, false);
-  const at = buf.indexOf(dialect.close);
-  return at >= 0 ? { at, length: dialect.close.length } : null;
+  const at2 = buf.indexOf(dialect.close);
+  return at2 >= 0 ? { at: at2, length: dialect.close.length } : null;
 }
 function coerceArg(raw) {
   const v = raw.trim();
@@ -1047,6 +1029,29 @@ function isEffort(value) {
 }
 function reasoningForRun(o) {
   return o.thinking ? { level: effortProfile(o.effort).reasoningLevel } : void 0;
+}
+
+// src/streamFailureDetail.ts
+function hostOf(url) {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+var seconds = (ms) => `${Math.round(ms / 1e3)}s`;
+function describeStreamFailure(d) {
+  const parts = [
+    `destination ${d.destination.label} (${d.destination.host})`,
+    d.phase === "headers" ? "no response headers" : "stream failed after headers",
+    `after ${seconds(d.elapsedMs)}`,
+    `request ${(d.requestBytes / 1024).toFixed(1)} KB`,
+    `${d.messageCount} message${d.messageCount === 1 ? "" : "s"}`,
+    `${d.toolCount} tool${d.toolCount === 1 ? "" : "s"}`
+  ];
+  if (d.bytesReceived !== void 0) parts.push(`${d.bytesReceived} B received`);
+  if (d.credential) parts.push(`credential ${d.credential}`);
+  return parts.join(" \xB7 ");
 }
 
 // src/streamErrors.ts
@@ -2854,6 +2859,7 @@ var MARKETING_OBJECT_KINDS = [
   // invisible in exactly the place a person decides to press send.
   "audience"
 ];
+var BRAND_BINDING_FIELD = "brandKitRef";
 var BRAND_BOUND_KINDS = [
   // The `creative.*` capabilities — every one of them reaches `builtin_creative_compose`.
   "image",
@@ -2878,6 +2884,9 @@ var BRAND_BOUND_KINDS = [
   "mockupSet"
 ];
 var BRAND_BOUND_SET = new Set(BRAND_BOUND_KINDS);
+function isBrandBoundKind(kind) {
+  return typeof kind === "string" && BRAND_BOUND_SET.has(kind);
+}
 
 // ../packages/creation-canvas-contract/src/runtimeTools.ts
 var WORKFORCE_TASK_MAX_LENGTH = 8e3;
@@ -3565,6 +3574,1848 @@ var CREATION_CONNECTION_KINDS = [
   "verifies"
 ];
 
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/types.ts
+var SPEC_FLAGS = {
+  none: {},
+  bookkeeping: { bookkeeping: true },
+  derived: { derived: true },
+  derivedBookkeeping: { derived: true, bookkeeping: true },
+  restrictedBookkeeping: { restricted: true, bookkeeping: true },
+  deadline: { deadline: true },
+  bookkeepingDeadline: { bookkeeping: true, deadline: true },
+  derivedDeadline: { derived: true, deadline: true },
+  /** Computed at render time by a frontend `derive` closure: never stored, never authorable. */
+  computed: { computed: true },
+  /** A board-reference field the frontend computes (`boardRefField`): derived and computed. */
+  computedDerived: { derived: true, computed: true }
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/common.ts
+var COMMON_SPEC_FIELDS = {
+  /** Cited evidence: a claim about the world needs a source. */
+  sources: SPEC_FLAGS.bookkeeping,
+  summary: SPEC_FLAGS.none,
+  /** People vocabulary: the object's confidentiality level, authored per object. */
+  confidentiality: SPEC_FLAGS.bookkeeping,
+  /** People vocabulary: what proves each claim on an HR record. */
+  evidence: SPEC_FLAGS.bookkeeping,
+  /** People vocabulary: the `offer` an employment record began from; readable, never writable. */
+  offerRef: SPEC_FLAGS.derivedBookkeeping,
+  /** Founder money kinds: the ISO-4217 code every amount on the object is in; authored. */
+  currency: SPEC_FLAGS.none,
+  /** Sell-motion engagement: projected from the activity log by the share-engagement read; never authored. */
+  shareUrl: SPEC_FLAGS.derived,
+  shareOpens: SPEC_FLAGS.derived,
+  shareLastSeenAt: SPEC_FLAGS.derived,
+  engagementHotspots: SPEC_FLAGS.derived
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/academic.ts
+var ACADEMIC_SPEC_FLAGS = {
+  // ══ TEACHING ══
+  cohort: {
+    courseCode: SPEC_FLAGS.none,
+    term: SPEC_FLAGS.none,
+    enrolledCount: SPEC_FLAGS.none,
+    deliveryMode: SPEC_FLAGS.none,
+    instructors: SPEC_FLAGS.none,
+    roster: SPEC_FLAGS.none,
+    meetingPattern: SPEC_FLAGS.none,
+    progress: SPEC_FLAGS.computed,
+    ltiIssuer: SPEC_FLAGS.bookkeeping,
+    ltiMembershipsUrl: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  assignment: {
+    brief: SPEC_FLAGS.none,
+    cohortRef: SPEC_FLAGS.none,
+    releaseAt: SPEC_FLAGS.none,
+    dueAt: SPEC_FLAGS.deadline,
+    weight: SPEC_FLAGS.none,
+    maxMarks: SPEC_FLAGS.none,
+    attemptsAllowed: SPEC_FLAGS.none,
+    assessmentMode: SPEC_FLAGS.none,
+    rubricRef: SPEC_FLAGS.none,
+    outcomes: SPEC_FLAGS.none,
+    latePolicy: SPEC_FLAGS.none,
+    deliverables: SPEC_FLAGS.none,
+    submissionCount: SPEC_FLAGS.computed,
+    markedCount: SPEC_FLAGS.computed,
+    ltiLineItemUrl: SPEC_FLAGS.bookkeeping,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  rubric: { levels: SPEC_FLAGS.none, criteria: SPEC_FLAGS.none, totalMarks: SPEC_FLAGS.none, moderationRule: SPEC_FLAGS.none, outcomes: SPEC_FLAGS.none, summary: COMMON_SPEC_FIELDS.summary },
+  submission: {
+    learnerRef: SPEC_FLAGS.none,
+    learnerName: SPEC_FLAGS.none,
+    assignmentRef: SPEC_FLAGS.none,
+    submittedAt: SPEC_FLAGS.none,
+    attempt: SPEC_FLAGS.none,
+    artifacts: SPEC_FLAGS.none,
+    declaration: SPEC_FLAGS.none,
+    // Written by the canvas itself and by the marking action, never by a model patch: a mark or ledger a model can write is an unearned one.
+    integrity: SPEC_FLAGS.derived,
+    placements: SPEC_FLAGS.none,
+    mark: SPEC_FLAGS.derived,
+    markBreakdown: SPEC_FLAGS.derived,
+    feedback: SPEC_FLAGS.derived,
+    lateBy: SPEC_FLAGS.computed
+  },
+  gradebook: {
+    cohortRef: SPEC_FLAGS.none,
+    assignments: SPEC_FLAGS.none,
+    gradeBands: SPEC_FLAGS.none,
+    marks: SPEC_FLAGS.computed,
+    distribution: SPEC_FLAGS.computed,
+    mean: SPEC_FLAGS.computed,
+    median: SPEC_FLAGS.computed,
+    passRate: SPEC_FLAGS.computed,
+    moderation: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  accommodation: {
+    learnerRef: SPEC_FLAGS.none,
+    provisions: SPEC_FLAGS.none,
+    extraTimePercent: SPEC_FLAGS.none,
+    formats: SPEC_FLAGS.none,
+    approvedBy: SPEC_FLAGS.none,
+    expiresAt: SPEC_FLAGS.none,
+    evidenceHeld: SPEC_FLAGS.none
+  },
+  feedbackBank: { rubricRef: SPEC_FLAGS.none, comments: SPEC_FLAGS.none, tone: SPEC_FLAGS.none, usageCount: SPEC_FLAGS.derived },
+  lecture: {
+    cohortRef: SPEC_FLAGS.none,
+    sessionAt: SPEC_FLAGS.none,
+    durationMinutes: SPEC_FLAGS.none,
+    outcomes: SPEC_FLAGS.none,
+    outline: SPEC_FLAGS.none,
+    materials: SPEC_FLAGS.none,
+    recordingUrl: SPEC_FLAGS.none,
+    captionsUrl: SPEC_FLAGS.none,
+    attendanceCount: SPEC_FLAGS.derived,
+    attendanceRate: SPEC_FLAGS.computed,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  officeHours: { location: SPEC_FLAGS.none, bookingPolicy: SPEC_FLAGS.none, slots: SPEC_FLAGS.none, utilisation: SPEC_FLAGS.computed },
+  curriculumMap: {
+    programme: SPEC_FLAGS.none,
+    accreditor: SPEC_FLAGS.none,
+    reviewCycle: SPEC_FLAGS.none,
+    outcomes: SPEC_FLAGS.none,
+    mapping: SPEC_FLAGS.none,
+    coverage: SPEC_FLAGS.computed,
+    gaps: SPEC_FLAGS.computed,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  // ══ RESEARCH ══
+  grantProposal: {
+    funder: SPEC_FLAGS.none,
+    scheme: SPEC_FLAGS.none,
+    requestedAmount: SPEC_FLAGS.none,
+    durationMonths: SPEC_FLAGS.none,
+    deadlineAt: SPEC_FLAGS.deadline,
+    aims: SPEC_FLAGS.none,
+    workPackages: SPEC_FLAGS.none,
+    budget: SPEC_FLAGS.none,
+    coInvestigators: SPEC_FLAGS.none,
+    impact: SPEC_FLAGS.none,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  ethicsApproval: {
+    committee: SPEC_FLAGS.none,
+    referenceNumber: SPEC_FLAGS.none,
+    protocolRef: SPEC_FLAGS.none,
+    riskLevel: SPEC_FLAGS.none,
+    submittedAt: SPEC_FLAGS.none,
+    decisionAt: SPEC_FLAGS.none,
+    expiresAt: SPEC_FLAGS.none,
+    decision: SPEC_FLAGS.none,
+    conditions: SPEC_FLAGS.none,
+    participantsCovered: SPEC_FLAGS.none
+  },
+  preRegistration: {
+    registry: SPEC_FLAGS.none,
+    registrationId: SPEC_FLAGS.none,
+    registeredAt: SPEC_FLAGS.none,
+    timepoint: SPEC_FLAGS.none,
+    hypotheses: SPEC_FLAGS.none,
+    design: SPEC_FLAGS.none,
+    sampleSizeRationale: SPEC_FLAGS.none,
+    analysisPlan: SPEC_FLAGS.none,
+    exclusionRules: SPEC_FLAGS.none,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  protocol: {
+    objective: SPEC_FLAGS.none,
+    version: SPEC_FLAGS.none,
+    approvedBy: SPEC_FLAGS.none,
+    design: SPEC_FLAGS.none,
+    materials: SPEC_FLAGS.none,
+    procedure: SPEC_FLAGS.none,
+    measures: SPEC_FLAGS.none,
+    blinding: SPEC_FLAGS.none,
+    randomization: SPEC_FLAGS.none,
+    safety: SPEC_FLAGS.none,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  consentForm: {
+    audience: SPEC_FLAGS.none,
+    language: SPEC_FLAGS.none,
+    readingLevel: SPEC_FLAGS.none,
+    version: SPEC_FLAGS.none,
+    purposeStatement: SPEC_FLAGS.none,
+    risks: SPEC_FLAGS.none,
+    benefits: SPEC_FLAGS.none,
+    dataUse: SPEC_FLAGS.none,
+    withdrawalTerms: SPEC_FLAGS.none,
+    contact: SPEC_FLAGS.none,
+    approvedBy: SPEC_FLAGS.none
+  },
+  participantPool: {
+    targetN: SPEC_FLAGS.none,
+    recruitedN: SPEC_FLAGS.none,
+    consentedN: SPEC_FLAGS.none,
+    sourceDescription: SPEC_FLAGS.none,
+    inclusionCriteria: SPEC_FLAGS.none,
+    exclusionCriteria: SPEC_FLAGS.none,
+    recruitmentChannels: SPEC_FLAGS.none,
+    compensation: SPEC_FLAGS.none,
+    demographics: SPEC_FLAGS.none,
+    consentRate: SPEC_FLAGS.computed
+  },
+  dataManagementPlan: {
+    funderPolicy: SPEC_FLAGS.none,
+    dataTypes: SPEC_FLAGS.none,
+    personalData: SPEC_FLAGS.none,
+    storage: SPEC_FLAGS.none,
+    retentionYears: SPEC_FLAGS.none,
+    repository: SPEC_FLAGS.none,
+    doi: SPEC_FLAGS.none,
+    licence: SPEC_FLAGS.none,
+    accessConditions: SPEC_FLAGS.none,
+    sharingRestrictions: SPEC_FLAGS.none
+  },
+  literatureReview: {
+    question: SPEC_FLAGS.none,
+    databases: SPEC_FLAGS.none,
+    searchStrings: SPEC_FLAGS.none,
+    searchedAt: SPEC_FLAGS.none,
+    inclusionCriteria: SPEC_FLAGS.none,
+    screening: SPEC_FLAGS.none,
+    included: SPEC_FLAGS.none,
+    synthesis: SPEC_FLAGS.none,
+    gaps: SPEC_FLAGS.none,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  hypothesis: {
+    statement: SPEC_FLAGS.none,
+    variables: SPEC_FLAGS.none,
+    predictedDirection: SPEC_FLAGS.none,
+    falsifiableBy: SPEC_FLAGS.none,
+    priorEvidence: SPEC_FLAGS.none,
+    testResult: SPEC_FLAGS.none,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  manuscript: {
+    targetJournal: SPEC_FLAGS.none,
+    manuscriptType: SPEC_FLAGS.none,
+    abstract: SPEC_FLAGS.none,
+    keywords: SPEC_FLAGS.none,
+    authors: SPEC_FLAGS.none,
+    sections: SPEC_FLAGS.none,
+    citationStyle: SPEC_FLAGS.none,
+    wordCount: SPEC_FLAGS.none,
+    doi: SPEC_FLAGS.none,
+    preprintUrl: SPEC_FLAGS.none,
+    dataAvailability: SPEC_FLAGS.none,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  peerReview: {
+    manuscriptRef: SPEC_FLAGS.none,
+    venue: SPEC_FLAGS.none,
+    reviewerRole: SPEC_FLAGS.none,
+    dueAt: SPEC_FLAGS.deadline,
+    recommendation: SPEC_FLAGS.none,
+    summaryAssessment: SPEC_FLAGS.none,
+    majorPoints: SPEC_FLAGS.none,
+    minorPoints: SPEC_FLAGS.none,
+    competingInterests: SPEC_FLAGS.none,
+    confidentialToEditor: SPEC_FLAGS.none
+  },
+  // ══ SCHOLARLY PRIMITIVES ══
+  citation: {
+    citationType: SPEC_FLAGS.none,
+    authors: SPEC_FLAGS.none,
+    year: SPEC_FLAGS.none,
+    container: SPEC_FLAGS.none,
+    publisher: SPEC_FLAGS.none,
+    volume: SPEC_FLAGS.none,
+    issue: SPEC_FLAGS.none,
+    pages: SPEC_FLAGS.none,
+    doi: SPEC_FLAGS.none,
+    url: SPEC_FLAGS.none,
+    accessedAt: SPEC_FLAGS.none,
+    citationKey: SPEC_FLAGS.none,
+    citationStyle: SPEC_FLAGS.none,
+    formatted: SPEC_FLAGS.derived
+  },
+  bibliography: { citationStyle: SPEC_FLAGS.none, sortOrder: SPEC_FLAGS.none, entries: SPEC_FLAGS.none, entryCount: SPEC_FLAGS.computed, formatted: SPEC_FLAGS.derived },
+  equation: { tex: SPEC_FLAGS.none, equationNumber: SPEC_FLAGS.none, altText: SPEC_FLAGS.none, variables: SPEC_FLAGS.none, assumptions: SPEC_FLAGS.none, derivation: SPEC_FLAGS.none, sources: COMMON_SPEC_FIELDS.sources }
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/career.ts
+var CAREER_SPEC_FLAGS = {
+  job: {
+    employer: SPEC_FLAGS.none,
+    location: SPEC_FLAGS.none,
+    compensation: SPEC_FLAGS.none,
+    postingUrl: SPEC_FLAGS.none,
+    postedAt: SPEC_FLAGS.none,
+    closesAt: SPEC_FLAGS.deadline,
+    requirements: SPEC_FLAGS.none,
+    matchScore: SPEC_FLAGS.none,
+    matchedSkills: SPEC_FLAGS.none,
+    missingSkills: SPEC_FLAGS.none,
+    verdict: SPEC_FLAGS.none,
+    sources: COMMON_SPEC_FIELDS.sources,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  jobApplication: {
+    jobRef: SPEC_FLAGS.none,
+    // The lifecycle lives on the `job_proposals` row this projects; the card never asserts it.
+    proposalRef: SPEC_FLAGS.bookkeeping,
+    stage: SPEC_FLAGS.none,
+    submittedAt: SPEC_FLAGS.none,
+    lastResponseAt: SPEC_FLAGS.none,
+    followUpAt: SPEC_FLAGS.deadline,
+    channel: SPEC_FLAGS.none,
+    contact: SPEC_FLAGS.none,
+    resumeRef: SPEC_FLAGS.none,
+    coverLetterRef: SPEC_FLAGS.none,
+    offerTerms: SPEC_FLAGS.none,
+    daysSinceResponse: SPEC_FLAGS.computed,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  applicationPipeline: {
+    seeking: SPEC_FLAGS.none,
+    weeklyTarget: SPEC_FLAGS.none,
+    applications: SPEC_FLAGS.none,
+    total: SPEC_FLAGS.computed,
+    open: SPEC_FLAGS.computed,
+    responseRate: SPEC_FLAGS.computed,
+    interviewRate: SPEC_FLAGS.computed,
+    longestSilence: SPEC_FLAGS.computed,
+    bottleneck: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  coverLetter: {
+    jobRef: SPEC_FLAGS.none,
+    addressedTo: SPEC_FLAGS.none,
+    hook: SPEC_FLAGS.none,
+    body: SPEC_FLAGS.none,
+    evidence: SPEC_FLAGS.none,
+    referees: SPEC_FLAGS.none,
+    wordCount: SPEC_FLAGS.computed,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  interviewPrep: {
+    jobRef: SPEC_FLAGS.none,
+    interviewType: SPEC_FLAGS.none,
+    scheduledAt: SPEC_FLAGS.deadline,
+    panel: SPEC_FLAGS.none,
+    questions: SPEC_FLAGS.none,
+    riskAreas: SPEC_FLAGS.none,
+    questionsToAsk: SPEC_FLAGS.none,
+    stories: SPEC_FLAGS.none,
+    rehearsed: SPEC_FLAGS.computed,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  runway: {
+    currency: SPEC_FLAGS.bookkeeping,
+    savings: SPEC_FLAGS.none,
+    monthlyExpenses: SPEC_FLAGS.none,
+    monthlyIncome: SPEC_FLAGS.none,
+    expectedInflows: SPEC_FLAGS.none,
+    expectedOutflows: SPEC_FLAGS.none,
+    projection: SPEC_FLAGS.derived,
+    netMonthlyBurn: SPEC_FLAGS.computed,
+    weeksRemaining: SPEC_FLAGS.computed,
+    pressure: SPEC_FLAGS.computed,
+    assumptions: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  timecard: {
+    // The lifecycle lives on the `timecards` row this projects; a card that could set its own status would approve its own invoice.
+    timecardRef: SPEC_FLAGS.bookkeeping,
+    engagement: SPEC_FLAGS.none,
+    periodStart: SPEC_FLAGS.none,
+    periodEnd: SPEC_FLAGS.none,
+    state: SPEC_FLAGS.derived,
+    entries: SPEC_FLAGS.none,
+    rate: SPEC_FLAGS.none,
+    currency: SPEC_FLAGS.bookkeeping,
+    submittedAt: SPEC_FLAGS.derived,
+    approvedAt: SPEC_FLAGS.derived,
+    dueAt: SPEC_FLAGS.deadline,
+    rejectReason: SPEC_FLAGS.derived,
+    totalHours: SPEC_FLAGS.computed,
+    billableHours: SPEC_FLAGS.computed,
+    billableShare: SPEC_FLAGS.computed,
+    summary: COMMON_SPEC_FIELDS.summary
+  }
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/dataArchitecture.ts
+var DATA_ARCHITECTURE_SPEC_FLAGS = {
+  // `connectionId` binds a source to a real integration credential and is set by the connect flow, never asserted by a patch.
+  datasource: {
+    sql: SPEC_FLAGS.none,
+    tables: SPEC_FLAGS.none,
+    relationships: SPEC_FLAGS.none,
+    scanned: SPEC_FLAGS.none,
+    summary: SPEC_FLAGS.none,
+    columns: SPEC_FLAGS.none,
+    rows: SPEC_FLAGS.none,
+    rowCount: SPEC_FLAGS.none,
+    sampleRows: SPEC_FLAGS.none,
+    fetchedAt: SPEC_FLAGS.none,
+    lineage: SPEC_FLAGS.none,
+    producedAt: SPEC_FLAGS.none,
+    connectionId: SPEC_FLAGS.derived,
+    provider: SPEC_FLAGS.derived,
+    providerLabel: SPEC_FLAGS.derived
+  },
+  erd: { dataModel: SPEC_FLAGS.none, dialect: SPEC_FLAGS.none, notes: SPEC_FLAGS.none, summary: SPEC_FLAGS.none, sources: SPEC_FLAGS.none, sourceObjectId: SPEC_FLAGS.none, ddl: SPEC_FLAGS.derived, mermaid: SPEC_FLAGS.derived, issues: SPEC_FLAGS.derived },
+  dataContract: { dataContract: SPEC_FLAGS.none, violations: SPEC_FLAGS.none, verdict: SPEC_FLAGS.none, summary: SPEC_FLAGS.none, sourceDatasetId: SPEC_FLAGS.none, fetchedAt: SPEC_FLAGS.none },
+  dataQuality: { checks: SPEC_FLAGS.none, results: SPEC_FLAGS.none, verdict: SPEC_FLAGS.none, score: SPEC_FLAGS.none, summary: SPEC_FLAGS.none, sourceDatasetId: SPEC_FLAGS.none, lastRunAt: SPEC_FLAGS.none },
+  // The DEFINITION of a number, not a reading of one; `value`/`series` are the last evaluation, written by the compute action.
+  metric: { definition: SPEC_FLAGS.none, sourceObjectId: SPEC_FLAGS.none, value: SPEC_FLAGS.none, series: SPEC_FLAGS.none, summary: SPEC_FLAGS.none, fetchedAt: SPEC_FLAGS.none, lineage: SPEC_FLAGS.none, producedAt: SPEC_FLAGS.none },
+  lineage: { lineageNodes: SPEC_FLAGS.none, lineageEdges: SPEC_FLAGS.none, staleDerivatives: SPEC_FLAGS.none, summary: SPEC_FLAGS.none, focusObjectId: SPEC_FLAGS.none }
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/dataScience.ts
+var DATA_SCIENCE_SPEC_FLAGS = {
+  notebook: {
+    language: SPEC_FLAGS.none,
+    sourceObjectId: SPEC_FLAGS.none,
+    cells: SPEC_FLAGS.none,
+    outputs: SPEC_FLAGS.derived,
+    lastRunAt: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  model: {
+    task: SPEC_FLAGS.none,
+    baseModel: SPEC_FLAGS.none,
+    lifecycle: SPEC_FLAGS.none,
+    hyperparameters: SPEC_FLAGS.none,
+    trainingDatasetId: SPEC_FLAGS.none,
+    metrics: SPEC_FLAGS.none,
+    intendedUse: SPEC_FLAGS.none,
+    limitations: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  // What a training job recorded is evidence: readable, never authorable.
+  trainingRun: {
+    jobId: SPEC_FLAGS.derived,
+    datasetObjectId: SPEC_FLAGS.none,
+    baseModel: SPEC_FLAGS.derived,
+    hyperparameters: SPEC_FLAGS.derived,
+    runStatus: SPEC_FLAGS.derived,
+    lossCurve: SPEC_FLAGS.derived,
+    scorecard: SPEC_FLAGS.derived,
+    evaluatedAt: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  runComparison: {
+    rankBy: SPEC_FLAGS.none,
+    baselineRunId: SPEC_FLAGS.none,
+    runs: SPEC_FLAGS.derived,
+    verdict: SPEC_FLAGS.derived,
+    recommendations: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  labelSet: {
+    sourceDatasetId: SPEC_FLAGS.none,
+    question: SPEC_FLAGS.none,
+    options: SPEC_FLAGS.none,
+    guidelines: SPEC_FLAGS.none,
+    samples: SPEC_FLAGS.derived,
+    labels: SPEC_FLAGS.derived,
+    // Computed from the labels on the card, never stored.
+    agreement: SPEC_FLAGS.computedDerived,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  prompt: {
+    body: SPEC_FLAGS.none,
+    variables: SPEC_FLAGS.none,
+    // Bookkeeping rather than derived: the prompt library, not the card, is the record, and the tools that write them read FROM it.
+    entryId: SPEC_FLAGS.bookkeeping,
+    versions: SPEC_FLAGS.bookkeeping,
+    activeVersion: SPEC_FLAGS.none,
+    evaluationId: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  }
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/founder.ts
+var FOUNDER_SPEC_FLAGS = {
+  company: {
+    legalName: SPEC_FLAGS.none,
+    sector: SPEC_FLAGS.none,
+    stage: SPEC_FLAGS.none,
+    headcount: SPEC_FLAGS.none,
+    arr: SPEC_FLAGS.none,
+    website: SPEC_FLAGS.none,
+    geography: SPEC_FLAGS.none,
+    offerings: SPEC_FLAGS.none,
+    differentiators: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  competitor: {
+    website: SPEC_FLAGS.none,
+    headquarters: SPEC_FLAGS.none,
+    estimatedRevenue: SPEC_FLAGS.none,
+    employeeRange: SPEC_FLAGS.none,
+    positioning: SPEC_FLAGS.none,
+    locations: SPEC_FLAGS.none,
+    pricingModel: SPEC_FLAGS.none,
+    strengths: SPEC_FLAGS.none,
+    weaknesses: SPEC_FLAGS.none,
+    segmentsServed: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  customerSegment: {
+    sizeEstimate: SPEC_FLAGS.none,
+    valueEstimate: SPEC_FLAGS.none,
+    fitScore: SPEC_FLAGS.none,
+    geography: SPEC_FLAGS.none,
+    pains: SPEC_FLAGS.none,
+    buyingTriggers: SPEC_FLAGS.none,
+    channels: SPEC_FLAGS.none,
+    currentProvider: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  gtmPlan: {
+    motion: SPEC_FLAGS.none,
+    salesCycleDays: SPEC_FLAGS.none,
+    targetCac: SPEC_FLAGS.none,
+    targetLtv: SPEC_FLAGS.none,
+    segments: SPEC_FLAGS.none,
+    channels: SPEC_FLAGS.none,
+    offer: SPEC_FLAGS.none,
+    proofPoints: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  marketSize: {
+    method: SPEC_FLAGS.none,
+    potentialCustomers: SPEC_FLAGS.none,
+    serviceableCustomers: SPEC_FLAGS.none,
+    reachableCustomers: SPEC_FLAGS.none,
+    arpa: SPEC_FLAGS.none,
+    achievableShare: SPEC_FLAGS.none,
+    topDownMarket: SPEC_FLAGS.none,
+    topDownShare: SPEC_FLAGS.none,
+    // TAM / SAM / SOM and the triangulation gap are computed by the contract's `computeMarketSize`; the card never stores them.
+    tam: SPEC_FLAGS.computedDerived,
+    sam: SPEC_FLAGS.computedDerived,
+    som: SPEC_FLAGS.computedDerived,
+    triangulationGap: SPEC_FLAGS.computedDerived,
+    sizeCheck: SPEC_FLAGS.computed,
+    summary: COMMON_SPEC_FIELDS.summary,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  exitScenario: {
+    companyRef: SPEC_FLAGS.bookkeeping,
+    exitValue: SPEC_FLAGS.none,
+    debt: SPEC_FLAGS.none,
+    vesting: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  battlecard: {
+    againstCompetitor: SPEC_FLAGS.none,
+    wedge: SPEC_FLAGS.none,
+    targetSegments: SPEC_FLAGS.none,
+    switchTriggers: SPEC_FLAGS.none,
+    talkTrack: SPEC_FLAGS.none,
+    objections: SPEC_FLAGS.none,
+    switchOffer: SPEC_FLAGS.none,
+    doNotSay: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  idea: {
+    stage: SPEC_FLAGS.bookkeeping,
+    scratch: SPEC_FLAGS.none,
+    problem: SPEC_FLAGS.none,
+    segment: SPEC_FLAGS.none,
+    riskiestAssumptions: SPEC_FLAGS.none,
+    nextStep: SPEC_FLAGS.none,
+    testedBy: SPEC_FLAGS.none,
+    evidence: SPEC_FLAGS.computed,
+    promotedTo: SPEC_FLAGS.none,
+    capturedAt: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  customerInterview: {
+    participant: SPEC_FLAGS.none,
+    segment: SPEC_FLAGS.none,
+    heldAt: SPEC_FLAGS.none,
+    questions: SPEC_FLAGS.none,
+    painsHeard: SPEC_FLAGS.none,
+    quotes: SPEC_FLAGS.none,
+    verdict: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  experiment: {
+    hypothesis: SPEC_FLAGS.none,
+    primaryMetric: SPEC_FLAGS.none,
+    sampleSize: SPEC_FLAGS.none,
+    result: SPEC_FLAGS.none,
+    abTestKey: SPEC_FLAGS.bookkeeping,
+    trafficAllocation: SPEC_FLAGS.derived,
+    variants: SPEC_FLAGS.none,
+    evidence: SPEC_FLAGS.computed,
+    significance: SPEC_FLAGS.computed,
+    verdict: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  decision: {
+    question: SPEC_FLAGS.none,
+    chosen: SPEC_FLAGS.none,
+    decidedBy: SPEC_FLAGS.none,
+    decidedAt: SPEC_FLAGS.none,
+    reversibility: SPEC_FLAGS.none,
+    options: SPEC_FLAGS.none,
+    rationale: SPEC_FLAGS.none,
+    revisitWhen: SPEC_FLAGS.none,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  risk: {
+    description: SPEC_FLAGS.none,
+    likelihood: SPEC_FLAGS.none,
+    impact: SPEC_FLAGS.none,
+    owner: SPEC_FLAGS.none,
+    mitigation: SPEC_FLAGS.none,
+    reviewedAt: SPEC_FLAGS.none,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  objective: {
+    owner: SPEC_FLAGS.none,
+    period: SPEC_FLAGS.none,
+    progress: SPEC_FLAGS.none,
+    keyResults: SPEC_FLAGS.none,
+    rationale: SPEC_FLAGS.none,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  liveMetric: {
+    value: SPEC_FLAGS.none,
+    unit: SPEC_FLAGS.none,
+    target: SPEC_FLAGS.none,
+    trend: SPEC_FLAGS.none,
+    binding: SPEC_FLAGS.none,
+    series: SPEC_FLAGS.bookkeeping,
+    fetchedAt: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  trigger: {
+    watches: SPEC_FLAGS.none,
+    watchesField: SPEC_FLAGS.none,
+    comparator: SPEC_FLAGS.none,
+    threshold: SPEC_FLAGS.none,
+    state: SPEC_FLAGS.bookkeeping,
+    lastEvaluatedAt: SPEC_FLAGS.bookkeeping,
+    thenDo: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  pricing: {
+    model: SPEC_FLAGS.none,
+    grossMargin: SPEC_FLAGS.none,
+    paybackMonths: SPEC_FLAGS.none,
+    tiers: SPEC_FLAGS.none,
+    unitEconomics: SPEC_FLAGS.none,
+    competitorPricing: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  capTable: {
+    // The one authored field: the join to the company this card is the cap table OF. Everything else is folded from the ledger.
+    companyRef: SPEC_FLAGS.bookkeeping,
+    asOf: SPEC_FLAGS.derived,
+    holders: SPEC_FLAGS.derived,
+    issued: SPEC_FLAGS.derived,
+    fullyDiluted: SPEC_FLAGS.derived,
+    poolAuthorized: SPEC_FLAGS.derived,
+    poolUnallocated: SPEC_FLAGS.derived,
+    convertibles: SPEC_FLAGS.derived,
+    ownershipCheck: SPEC_FLAGS.computed,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  equityGrant: {
+    reference: SPEC_FLAGS.bookkeeping,
+    holder: SPEC_FLAGS.none,
+    shareClass: SPEC_FLAGS.none,
+    instrument: SPEC_FLAGS.none,
+    quantity: SPEC_FLAGS.derived,
+    vested: SPEC_FLAGS.derived,
+    vestingStartAt: SPEC_FLAGS.none,
+    vestingMonths: SPEC_FLAGS.none,
+    cliffMonths: SPEC_FLAGS.none,
+    vestingFrequency: SPEC_FLAGS.none,
+    acceleration: SPEC_FLAGS.none,
+    // The cliff is written by the sync and is the first ownership date a `trigger` can watch.
+    cliffAt: SPEC_FLAGS.derivedDeadline,
+    daysToCliff: SPEC_FLAGS.computed,
+    unvested: SPEC_FLAGS.computed,
+    vestedPercent: SPEC_FLAGS.computed,
+    pricePerShare: SPEC_FLAGS.none,
+    fmvPerShare: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  convertible: {
+    reference: SPEC_FLAGS.bookkeeping,
+    instrumentKind: SPEC_FLAGS.none,
+    holder: SPEC_FLAGS.none,
+    principal: SPEC_FLAGS.none,
+    valuationCap: SPEC_FLAGS.none,
+    discountPercent: SPEC_FLAGS.none,
+    postMoney: SPEC_FLAGS.none,
+    interestRate: SPEC_FLAGS.none,
+    maturesAt: SPEC_FLAGS.deadline,
+    convertsInto: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  fundingRound: {
+    roundType: SPEC_FLAGS.none,
+    instrument: SPEC_FLAGS.bookkeeping,
+    leadInvestor: SPEC_FLAGS.bookkeeping,
+    roundStatus: SPEC_FLAGS.bookkeeping,
+    targetAmount: SPEC_FLAGS.none,
+    committed: SPEC_FLAGS.bookkeeping,
+    valuation: SPEC_FLAGS.none,
+    closeTarget: SPEC_FLAGS.deadline,
+    useOfFunds: SPEC_FLAGS.none,
+    investors: SPEC_FLAGS.derived,
+    syncedAt: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  investorUpdate: {
+    period: SPEC_FLAGS.none,
+    highlights: SPEC_FLAGS.none,
+    lowlights: SPEC_FLAGS.none,
+    metrics: SPEC_FLAGS.none,
+    asks: SPEC_FLAGS.none,
+    recipients: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  dataRoom: {
+    audience: SPEC_FLAGS.none,
+    dataRoomId: SPEC_FLAGS.bookkeeping,
+    readiness: SPEC_FLAGS.derived,
+    documents: SPEC_FLAGS.derived,
+    unstampable: SPEC_FLAGS.derived,
+    ndaRequired: SPEC_FLAGS.derived,
+    watermark: SPEC_FLAGS.derived,
+    expiresAt: SPEC_FLAGS.derivedDeadline,
+    recipientName: SPEC_FLAGS.bookkeeping,
+    recipientEmail: SPEC_FLAGS.bookkeeping,
+    ndaState: SPEC_FLAGS.bookkeeping,
+    ndaSignatureRequestId: SPEC_FLAGS.bookkeeping,
+    shares: SPEC_FLAGS.derived,
+    views: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  budget: {
+    period: SPEC_FLAGS.none,
+    currency: COMMON_SPEC_FIELDS.currency,
+    plannedTotal: SPEC_FLAGS.none,
+    actualTotal: SPEC_FLAGS.bookkeeping,
+    variance: SPEC_FLAGS.none,
+    lines: SPEC_FLAGS.none,
+    assumptions: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  forecast: {
+    horizon: SPEC_FLAGS.none,
+    currency: COMMON_SPEC_FIELDS.currency,
+    basis: SPEC_FLAGS.none,
+    runwayMonths: SPEC_FLAGS.none,
+    drivers: SPEC_FLAGS.none,
+    scenarios: SPEC_FLAGS.none,
+    periods: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  invoice: {
+    customer: SPEC_FLAGS.none,
+    // Board-reference fields the frontend computes (`counterpartyAccountField`, `boardRefField`): derived and computed.
+    customerAccount: SPEC_FLAGS.computedDerived,
+    invoiceNumber: SPEC_FLAGS.none,
+    contractRef: SPEC_FLAGS.none,
+    obligationRef: SPEC_FLAGS.none,
+    contractObligation: SPEC_FLAGS.computedDerived,
+    customerEmail: SPEC_FLAGS.none,
+    currency: COMMON_SPEC_FIELDS.currency,
+    amount: SPEC_FLAGS.none,
+    issuedAt: SPEC_FLAGS.none,
+    dueAt: SPEC_FLAGS.deadline,
+    paidAmount: SPEC_FLAGS.none,
+    ageingDays: SPEC_FLAGS.bookkeeping,
+    lineItems: SPEC_FLAGS.none,
+    collection: SPEC_FLAGS.bookkeeping,
+    collectionMode: SPEC_FLAGS.none,
+    issuedBy: SPEC_FLAGS.bookkeeping,
+    paymentLink: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  bill: {
+    vendor: SPEC_FLAGS.none,
+    vendorAccount: SPEC_FLAGS.computedDerived,
+    reference: SPEC_FLAGS.none,
+    contractRef: SPEC_FLAGS.none,
+    obligationRef: SPEC_FLAGS.none,
+    contractObligation: SPEC_FLAGS.computedDerived,
+    currency: COMMON_SPEC_FIELDS.currency,
+    amount: SPEC_FLAGS.none,
+    dueAt: SPEC_FLAGS.deadline,
+    category: SPEC_FLAGS.none,
+    approvedBy: SPEC_FLAGS.bookkeeping,
+    recurring: SPEC_FLAGS.none,
+    risks: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  payRun: {
+    source: SPEC_FLAGS.none,
+    externalRef: SPEC_FLAGS.bookkeeping,
+    currency: COMMON_SPEC_FIELDS.currency,
+    periodStart: SPEC_FLAGS.none,
+    periodEnd: SPEC_FLAGS.none,
+    paidAt: SPEC_FLAGS.none,
+    grossAmount: SPEC_FLAGS.none,
+    employerTaxes: SPEC_FLAGS.none,
+    totalCost: SPEC_FLAGS.none,
+    employeeCount: SPEC_FLAGS.none,
+    lines: SPEC_FLAGS.none,
+    syncedAt: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  contract: {
+    reference: SPEC_FLAGS.none,
+    counterparty: SPEC_FLAGS.none,
+    counterpartyAccount: SPEC_FLAGS.computedDerived,
+    contractType: SPEC_FLAGS.none,
+    effectiveAt: SPEC_FLAGS.none,
+    renewsAt: SPEC_FLAGS.deadline,
+    currency: COMMON_SPEC_FIELDS.currency,
+    valueAmount: SPEC_FLAGS.none,
+    obligations: SPEC_FLAGS.none,
+    // The earliest obligation still owed: computed from `obligations` by the shared engine, and the second clock a `trigger` can watch.
+    nextObligationAt: { deadline: true, computed: true },
+    obligationCoverage: SPEC_FLAGS.computed,
+    documentBody: SPEC_FLAGS.none,
+    templateKey: SPEC_FLAGS.bookkeeping,
+    risks: SPEC_FLAGS.none,
+    signatureState: SPEC_FLAGS.bookkeeping,
+    signatureRequestId: SPEC_FLAGS.bookkeeping,
+    signedAt: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  account: {
+    partyRef: SPEC_FLAGS.none,
+    relationship: SPEC_FLAGS.none,
+    legalName: SPEC_FLAGS.none,
+    owner: SPEC_FLAGS.none,
+    website: SPEC_FLAGS.none,
+    segment: SPEC_FLAGS.none,
+    since: SPEC_FLAGS.none,
+    alsoKnownAs: SPEC_FLAGS.none,
+    contacts: SPEC_FLAGS.none,
+    history: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary,
+    sources: COMMON_SPEC_FIELDS.sources
+  }
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/hiring.ts
+var HIRING_SPEC_FLAGS = {
+  candidate: {
+    headline: SPEC_FLAGS.none,
+    location: SPEC_FLAGS.none,
+    source: SPEC_FLAGS.none,
+    stage: SPEC_FLAGS.none,
+    yearsExperience: SPEC_FLAGS.none,
+    fitScore: SPEC_FLAGS.none,
+    skills: SPEC_FLAGS.none,
+    links: SPEC_FLAGS.none,
+    postingRef: SPEC_FLAGS.bookkeeping,
+    resumeRef: SPEC_FLAGS.bookkeeping,
+    lastTouchAt: SPEC_FLAGS.bookkeeping,
+    consentBasis: SPEC_FLAGS.bookkeeping,
+    consentAt: SPEC_FLAGS.bookkeeping,
+    retainUntil: SPEC_FLAGS.bookkeeping,
+    // Self-identified EEO data: it must exist so the data has a lawful home, and the model must neither write nor read it.
+    selfIdentification: SPEC_FLAGS.restrictedBookkeeping,
+    notes: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  talentPool: {
+    criteria: SPEC_FLAGS.none,
+    channels: SPEC_FLAGS.none,
+    poolSize: SPEC_FLAGS.none,
+    members: SPEC_FLAGS.none,
+    exclusions: SPEC_FLAGS.none,
+    refreshedAt: SPEC_FLAGS.bookkeeping,
+    sources: COMMON_SPEC_FIELDS.sources,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  jobPosting: {
+    postingId: SPEC_FLAGS.bookkeeping,
+    level: SPEC_FLAGS.none,
+    location: SPEC_FLAGS.none,
+    employmentType: SPEC_FLAGS.none,
+    headcount: SPEC_FLAGS.none,
+    compBand: SPEC_FLAGS.none,
+    hiringManager: SPEC_FLAGS.none,
+    targetStartDate: SPEC_FLAGS.none,
+    mustHaves: SPEC_FLAGS.none,
+    niceToHaves: SPEC_FLAGS.none,
+    responsibilities: SPEC_FLAGS.none,
+    distribution: SPEC_FLAGS.bookkeeping,
+    postingUrl: SPEC_FLAGS.bookkeeping,
+    applicantCount: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  shortlist: {
+    postingRef: SPEC_FLAGS.bookkeeping,
+    method: SPEC_FLAGS.none,
+    ranked: SPEC_FLAGS.none,
+    knockouts: SPEC_FLAGS.none,
+    reviewedCount: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  interviewLoop: {
+    stages: SPEC_FLAGS.none,
+    candidateRef: SPEC_FLAGS.bookkeeping,
+    panel: SPEC_FLAGS.none,
+    candidateTimezone: SPEC_FLAGS.none,
+    kit: SPEC_FLAGS.none,
+    bookingUrl: SPEC_FLAGS.bookkeeping,
+    bookingExpiresAt: SPEC_FLAGS.bookkeeping,
+    scheduledAt: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  scorecard: {
+    candidateRef: SPEC_FLAGS.bookkeeping,
+    interviewerRef: SPEC_FLAGS.bookkeeping,
+    stage: SPEC_FLAGS.none,
+    attributes: SPEC_FLAGS.none,
+    overall: SPEC_FLAGS.none,
+    recommendation: SPEC_FLAGS.none,
+    submittedAt: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  offer: {
+    candidateRef: SPEC_FLAGS.bookkeeping,
+    postingRef: SPEC_FLAGS.bookkeeping,
+    candidateEmail: SPEC_FLAGS.none,
+    baseSalary: SPEC_FLAGS.none,
+    bonus: SPEC_FLAGS.none,
+    equity: SPEC_FLAGS.none,
+    startDate: SPEC_FLAGS.none,
+    expiresAt: SPEC_FLAGS.deadline,
+    approvals: SPEC_FLAGS.bookkeeping,
+    terms: SPEC_FLAGS.none,
+    signatureState: SPEC_FLAGS.bookkeeping,
+    signedAt: SPEC_FLAGS.bookkeeping,
+    signatureRequestId: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  placement: {
+    candidateRef: SPEC_FLAGS.bookkeeping,
+    postingRef: SPEC_FLAGS.bookkeeping,
+    client: SPEC_FLAGS.none,
+    // The frontend's shared counterparty resolver computes this from `client`; it is read-only.
+    clientAccount: SPEC_FLAGS.computedDerived,
+    startedAt: SPEC_FLAGS.none,
+    feeAmount: SPEC_FLAGS.none,
+    feeBasis: SPEC_FLAGS.none,
+    splits: SPEC_FLAGS.bookkeeping,
+    guaranteeDays: SPEC_FLAGS.none,
+    guaranteeEndsAt: SPEC_FLAGS.bookkeeping,
+    invoiceState: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  }
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/legal.ts
+var LEGAL_SPEC_FLAGS = {
+  // Every field describes a real uploaded file and the real events that happened to it, so all of it is bookkeeping.
+  legalDocument: {
+    category: SPEC_FLAGS.bookkeeping,
+    entityId: SPEC_FLAGS.bookkeeping,
+    matterId: SPEC_FLAGS.bookkeeping,
+    ipId: SPEC_FLAGS.bookkeeping,
+    documentId: SPEC_FLAGS.bookkeeping,
+    artifactId: SPEC_FLAGS.bookkeeping,
+    checksum: SPEC_FLAGS.bookkeeping,
+    mime: SPEC_FLAGS.bookkeeping,
+    byteSize: SPEC_FLAGS.bookkeeping,
+    documentStatus: SPEC_FLAGS.bookkeeping,
+    signatureRequestId: SPEC_FLAGS.bookkeeping,
+    signedAt: SPEC_FLAGS.bookkeeping,
+    activeShares: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  legalEntity: {
+    recordId: SPEC_FLAGS.bookkeeping,
+    legalName: SPEC_FLAGS.bookkeeping,
+    entityType: SPEC_FLAGS.bookkeeping,
+    jurisdiction: SPEC_FLAGS.bookkeeping,
+    registrationNumber: SPEC_FLAGS.bookkeeping,
+    formedAt: SPEC_FLAGS.bookkeeping,
+    registeredAgent: SPEC_FLAGS.bookkeeping,
+    registeredAddress: SPEC_FLAGS.bookkeeping,
+    renewsAt: SPEC_FLAGS.bookkeepingDeadline,
+    entityStatus: SPEC_FLAGS.bookkeeping,
+    parentEntity: SPEC_FLAGS.bookkeeping,
+    registrations: SPEC_FLAGS.bookkeeping,
+    notes: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  ipAsset: {
+    recordId: SPEC_FLAGS.bookkeeping,
+    ipKind: SPEC_FLAGS.bookkeeping,
+    jurisdiction: SPEC_FLAGS.bookkeeping,
+    classification: SPEC_FLAGS.bookkeeping,
+    registrationNumber: SPEC_FLAGS.bookkeeping,
+    filedAt: SPEC_FLAGS.bookkeeping,
+    grantedAt: SPEC_FLAGS.bookkeeping,
+    renewsAt: SPEC_FLAGS.bookkeepingDeadline,
+    ipStatus: SPEC_FLAGS.bookkeeping,
+    assignedFrom: SPEC_FLAGS.bookkeeping,
+    assignedAt: SPEC_FLAGS.bookkeeping,
+    owner: SPEC_FLAGS.bookkeeping,
+    entityName: SPEC_FLAGS.bookkeeping,
+    // Computed from `assignedFrom` and `assignedAt` on the card.
+    assignment: SPEC_FLAGS.computed,
+    notes: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  legalMatter: {
+    recordId: SPEC_FLAGS.bookkeeping,
+    matterKind: SPEC_FLAGS.bookkeeping,
+    counterparty: SPEC_FLAGS.bookkeeping,
+    // The frontend's shared counterparty resolver computes this from `counterparty`; it is read-only.
+    counterpartyAccount: SPEC_FLAGS.computedDerived,
+    counsel: SPEC_FLAGS.bookkeeping,
+    owner: SPEC_FLAGS.bookkeeping,
+    matterStatus: SPEC_FLAGS.bookkeeping,
+    exposure: SPEC_FLAGS.bookkeeping,
+    currency: SPEC_FLAGS.bookkeeping,
+    exposureAmount: SPEC_FLAGS.bookkeeping,
+    spendToDate: SPEC_FLAGS.bookkeeping,
+    // Arithmetic over `spendToDate` and `exposureAmount` on the card.
+    spendAgainstExposure: SPEC_FLAGS.computed,
+    openedAt: SPEC_FLAGS.bookkeeping,
+    nextActionAt: SPEC_FLAGS.bookkeepingDeadline,
+    closedAt: SPEC_FLAGS.bookkeeping,
+    timeline: SPEC_FLAGS.bookkeeping,
+    entityName: SPEC_FLAGS.bookkeeping,
+    notes: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  }
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/marketing.ts
+var MARKETING_SPEC_FLAGS = {
+  brandKit: {
+    brandKitId: SPEC_FLAGS.bookkeeping,
+    palette: SPEC_FLAGS.none,
+    typography: SPEC_FLAGS.none,
+    logoUrl: SPEC_FLAGS.none,
+    logoDarkUrl: SPEC_FLAGS.none,
+    voice: SPEC_FLAGS.none,
+    doNotSay: SPEC_FLAGS.none,
+    // Counted from the board by a `derive` closure, never typed.
+    boundObjects: SPEC_FLAGS.computed,
+    sources: COMMON_SPEC_FIELDS.sources,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  audience: {
+    audienceId: SPEC_FLAGS.bookkeeping,
+    rules: SPEC_FLAGS.none,
+    consentBasis: SPEC_FLAGS.none,
+    consentEvidence: SPEC_FLAGS.none,
+    // Written by the refresh, never typed.
+    size: SPEC_FLAGS.derived,
+    suppressedCount: SPEC_FLAGS.derived,
+    sendableCount: SPEC_FLAGS.computed,
+    suppressedShare: SPEC_FLAGS.computed,
+    refreshedAt: SPEC_FLAGS.derived,
+    sources: COMMON_SPEC_FIELDS.sources,
+    summary: COMMON_SPEC_FIELDS.summary
+  }
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/model.ts
+var MODEL_SPEC_FLAGS = {
+  llm: {
+    model: SPEC_FLAGS.none,
+    instructions: SPEC_FLAGS.none,
+    parameters: SPEC_FLAGS.none,
+    promptObjectId: SPEC_FLAGS.none,
+    costPerMillionInput: SPEC_FLAGS.none,
+    costPerMillionOutput: SPEC_FLAGS.none,
+    tokensPerRequestIn: SPEC_FLAGS.none,
+    tokensPerRequestOut: SPEC_FLAGS.none,
+    monthlyRequests: SPEC_FLAGS.none,
+    cacheHitRate: SPEC_FLAGS.none,
+    latencyP50Ms: SPEC_FLAGS.none,
+    latencyP95Ms: SPEC_FLAGS.none,
+    costPerRequest: SPEC_FLAGS.computed,
+    projectedMonthlyCost: SPEC_FLAGS.computed,
+    monthlyTokens: SPEC_FLAGS.computed,
+    outputShare: SPEC_FLAGS.computed,
+    summary: COMMON_SPEC_FIELDS.summary
+  }
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/operations.ts
+var OPERATIONS_SPEC_FLAGS = {
+  serviceAsset: {
+    assetTag: SPEC_FLAGS.none,
+    assetClass: SPEC_FLAGS.none,
+    discipline: SPEC_FLAGS.bookkeeping,
+    site: SPEC_FLAGS.none,
+    makeModel: SPEC_FLAGS.none,
+    serialNumber: SPEC_FLAGS.none,
+    installedAt: SPEC_FLAGS.none,
+    warrantyUntil: SPEC_FLAGS.none,
+    criticality: SPEC_FLAGS.none,
+    condition: SPEC_FLAGS.none,
+    meterReading: SPEC_FLAGS.none,
+    nextServiceDue: SPEC_FLAGS.none,
+    serviceHistory: SPEC_FLAGS.bookkeeping,
+    lifetimeCost: SPEC_FLAGS.computed,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  workOrder: {
+    orderType: SPEC_FLAGS.none,
+    discipline: SPEC_FLAGS.bookkeeping,
+    priority: SPEC_FLAGS.none,
+    customerRef: SPEC_FLAGS.bookkeeping,
+    assetRef: SPEC_FLAGS.bookkeeping,
+    agreementRef: SPEC_FLAGS.bookkeeping,
+    site: SPEC_FLAGS.none,
+    reportedFault: SPEC_FLAGS.none,
+    slaDueAt: SPEC_FLAGS.none,
+    assignedTo: SPEC_FLAGS.none,
+    tasks: SPEC_FLAGS.none,
+    partsUsed: SPEC_FLAGS.none,
+    labourHours: SPEC_FLAGS.none,
+    labourRate: SPEC_FLAGS.none,
+    costToServe: SPEC_FLAGS.computed,
+    billable: SPEC_FLAGS.none,
+    resolution: SPEC_FLAGS.none,
+    firstTimeFix: SPEC_FLAGS.derived,
+    completedAt: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  visit: {
+    workOrderRef: SPEC_FLAGS.bookkeeping,
+    engineer: SPEC_FLAGS.none,
+    scheduledStart: SPEC_FLAGS.none,
+    arrivalWindow: SPEC_FLAGS.none,
+    durationMinutes: SPEC_FLAGS.none,
+    travelMinutes: SPEC_FLAGS.none,
+    site: SPEC_FLAGS.none,
+    access: SPEC_FLAGS.none,
+    checkInAt: SPEC_FLAGS.derived,
+    checkOutAt: SPEC_FLAGS.derived,
+    onSiteMinutes: SPEC_FLAGS.computed,
+    outcome: SPEC_FLAGS.none,
+    onSiteNotes: SPEC_FLAGS.none,
+    evidence: COMMON_SPEC_FIELDS.evidence,
+    signedBy: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  dispatchBoard: {
+    day: SPEC_FLAGS.none,
+    discipline: SPEC_FLAGS.bookkeeping,
+    area: SPEC_FLAGS.none,
+    engineers: SPEC_FLAGS.none,
+    unassigned: SPEC_FLAGS.none,
+    utilisation: SPEC_FLAGS.computed,
+    atRisk: SPEC_FLAGS.computed,
+    constraints: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  serviceAgreement: {
+    customerRef: SPEC_FLAGS.bookkeeping,
+    coverage: SPEC_FLAGS.none,
+    coveredAssets: SPEC_FLAGS.none,
+    cadence: SPEC_FLAGS.none,
+    responseHours: SPEC_FLAGS.none,
+    resolutionHours: SPEC_FLAGS.none,
+    price: SPEC_FLAGS.none,
+    billingCycle: SPEC_FLAGS.none,
+    startsAt: SPEC_FLAGS.none,
+    endsAt: SPEC_FLAGS.none,
+    noticeDays: SPEC_FLAGS.none,
+    entitlements: SPEC_FLAGS.none,
+    consumed: SPEC_FLAGS.computed,
+    renewalRisk: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  estimate: {
+    customerRef: SPEC_FLAGS.bookkeeping,
+    workOrderRef: SPEC_FLAGS.bookkeeping,
+    scope: SPEC_FLAGS.none,
+    lines: SPEC_FLAGS.none,
+    exclusions: SPEC_FLAGS.none,
+    total: SPEC_FLAGS.computed,
+    validUntil: SPEC_FLAGS.none,
+    terms: SPEC_FLAGS.none,
+    winProbability: SPEC_FLAGS.none,
+    acceptedAt: SPEC_FLAGS.derived,
+    declineReason: SPEC_FLAGS.none,
+    sources: COMMON_SPEC_FIELDS.sources,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  inspection: {
+    inspectionType: SPEC_FLAGS.none,
+    assetRef: SPEC_FLAGS.bookkeeping,
+    standard: SPEC_FLAGS.none,
+    inspector: SPEC_FLAGS.none,
+    performedAt: SPEC_FLAGS.none,
+    lines: SPEC_FLAGS.none,
+    passRate: SPEC_FLAGS.computed,
+    outcome: SPEC_FLAGS.none,
+    remedialWork: SPEC_FLAGS.none,
+    certificateRef: SPEC_FLAGS.bookkeeping,
+    nextDueAt: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  certification: {
+    holder: SPEC_FLAGS.none,
+    credentialType: SPEC_FLAGS.none,
+    issuer: SPEC_FLAGS.none,
+    reference: SPEC_FLAGS.none,
+    scope: SPEC_FLAGS.none,
+    issuedAt: SPEC_FLAGS.none,
+    expiresAt: SPEC_FLAGS.none,
+    validity: SPEC_FLAGS.computed,
+    verifiedAt: SPEC_FLAGS.derived,
+    evidence: COMMON_SPEC_FIELDS.evidence,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  inventoryItem: {
+    sku: SPEC_FLAGS.none,
+    location: SPEC_FLAGS.none,
+    onHand: SPEC_FLAGS.none,
+    onOrder: SPEC_FLAGS.none,
+    reorderPoint: SPEC_FLAGS.none,
+    leadTimeDays: SPEC_FLAGS.none,
+    unitCost: SPEC_FLAGS.none,
+    supplierRef: SPEC_FLAGS.bookkeeping,
+    stockCoverage: SPEC_FLAGS.computed,
+    stockValue: SPEC_FLAGS.computed,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  supplier: {
+    contact: SPEC_FLAGS.none,
+    supplies: SPEC_FLAGS.none,
+    leadTimeDays: SPEC_FLAGS.none,
+    minimumOrder: SPEC_FLAGS.none,
+    terms: SPEC_FLAGS.none,
+    onTimeRate: SPEC_FLAGS.none,
+    approvals: SPEC_FLAGS.bookkeeping,
+    riskNotes: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  purchaseOrder: {
+    supplierRef: SPEC_FLAGS.bookkeeping,
+    orderNumber: SPEC_FLAGS.none,
+    raisedAt: SPEC_FLAGS.none,
+    promisedAt: SPEC_FLAGS.none,
+    lines: SPEC_FLAGS.none,
+    total: SPEC_FLAGS.computed,
+    approvedBy: SPEC_FLAGS.derived,
+    receivedAt: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  shipment: {
+    purchaseOrderRef: SPEC_FLAGS.bookkeeping,
+    carrier: SPEC_FLAGS.none,
+    trackingRef: SPEC_FLAGS.none,
+    dispatchedAt: SPEC_FLAGS.none,
+    promisedAt: SPEC_FLAGS.none,
+    deliveredAt: SPEC_FLAGS.derived,
+    daysLate: SPEC_FLAGS.computed,
+    destination: SPEC_FLAGS.none,
+    contents: SPEC_FLAGS.none,
+    proofOfDelivery: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  incident: {
+    incidentType: SPEC_FLAGS.none,
+    severity: SPEC_FLAGS.none,
+    occurredAt: SPEC_FLAGS.none,
+    site: SPEC_FLAGS.none,
+    assetRef: SPEC_FLAGS.bookkeeping,
+    workOrderRef: SPEC_FLAGS.bookkeeping,
+    account: SPEC_FLAGS.none,
+    immediateAction: SPEC_FLAGS.none,
+    rootCause: SPEC_FLAGS.none,
+    correctiveActions: SPEC_FLAGS.none,
+    openActions: SPEC_FLAGS.computed,
+    reportable: SPEC_FLAGS.none,
+    reportedAt: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary
+  }
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/people.ts
+var PEOPLE_SPEC_FLAGS = {
+  employee: {
+    personRef: SPEC_FLAGS.none,
+    jobTitle: SPEC_FLAGS.none,
+    department: SPEC_FLAGS.none,
+    managerRef: SPEC_FLAGS.none,
+    employment: SPEC_FLAGS.none,
+    location: SPEC_FLAGS.none,
+    startedAt: SPEC_FLAGS.none,
+    endedAt: SPEC_FLAGS.none,
+    band: SPEC_FLAGS.none,
+    competencies: SPEC_FLAGS.none,
+    offerRef: COMMON_SPEC_FIELDS.offerRef,
+    summary: COMMON_SPEC_FIELDS.summary,
+    confidentiality: COMMON_SPEC_FIELDS.confidentiality,
+    evidence: COMMON_SPEC_FIELDS.evidence
+  },
+  orgChart: {
+    scope: SPEC_FLAGS.none,
+    asOf: SPEC_FLAGS.none,
+    scenario: SPEC_FLAGS.none,
+    headcount: SPEC_FLAGS.derived,
+    layers: SPEC_FLAGS.derived,
+    averageSpan: SPEC_FLAGS.derived,
+    nodes: SPEC_FLAGS.derived,
+    findings: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary,
+    confidentiality: COMMON_SPEC_FIELDS.confidentiality
+  },
+  headcountPlan: {
+    period: SPEC_FLAGS.none,
+    approvedTotal: SPEC_FLAGS.none,
+    actualTotal: SPEC_FLAGS.derived,
+    budgetTotal: SPEC_FLAGS.none,
+    currency: SPEC_FLAGS.none,
+    annualCost: SPEC_FLAGS.derived,
+    loadingRate: SPEC_FLAGS.none,
+    teams: SPEC_FLAGS.none,
+    roles: SPEC_FLAGS.none,
+    assumptions: SPEC_FLAGS.none,
+    risks: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary,
+    confidentiality: COMMON_SPEC_FIELDS.confidentiality
+  },
+  compBand: {
+    roleFamily: SPEC_FLAGS.none,
+    level: SPEC_FLAGS.none,
+    minimum: SPEC_FLAGS.none,
+    midpoint: SPEC_FLAGS.none,
+    maximum: SPEC_FLAGS.none,
+    currency: SPEC_FLAGS.none,
+    geoDifferential: SPEC_FLAGS.none,
+    benchmarkSource: SPEC_FLAGS.none,
+    placement: SPEC_FLAGS.derived,
+    equityFindings: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary,
+    confidentiality: COMMON_SPEC_FIELDS.confidentiality
+  },
+  policy: {
+    policyType: SPEC_FLAGS.none,
+    jurisdictions: SPEC_FLAGS.none,
+    owner: SPEC_FLAGS.none,
+    version: SPEC_FLAGS.none,
+    effectiveAt: SPEC_FLAGS.none,
+    reviewAt: SPEC_FLAGS.deadline,
+    appliesTo: SPEC_FLAGS.none,
+    body: SPEC_FLAGS.none,
+    acknowledgementRate: SPEC_FLAGS.derived,
+    roster: SPEC_FLAGS.derived,
+    signatureState: SPEC_FLAGS.bookkeeping,
+    signatureRequestId: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary,
+    confidentiality: COMMON_SPEC_FIELDS.confidentiality,
+    evidence: COMMON_SPEC_FIELDS.evidence
+  },
+  employeeLifecycle: {
+    direction: SPEC_FLAGS.none,
+    personRef: SPEC_FLAGS.none,
+    anchorDate: SPEC_FLAGS.none,
+    completion: SPEC_FLAGS.derived,
+    steps: SPEC_FLAGS.none,
+    accessRevocation: SPEC_FLAGS.none,
+    blockers: SPEC_FLAGS.none,
+    offerRef: COMMON_SPEC_FIELDS.offerRef,
+    summary: COMMON_SPEC_FIELDS.summary,
+    confidentiality: COMMON_SPEC_FIELDS.confidentiality,
+    evidence: COMMON_SPEC_FIELDS.evidence
+  },
+  absencePlan: {
+    period: SPEC_FLAGS.none,
+    team: SPEC_FLAGS.none,
+    minimumCover: SPEC_FLAGS.none,
+    coverageRisk: SPEC_FLAGS.derived,
+    absences: SPEC_FLAGS.none,
+    gaps: SPEC_FLAGS.derived,
+    accruedLiability: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary,
+    confidentiality: COMMON_SPEC_FIELDS.confidentiality
+  },
+  performanceReview: {
+    personRef: SPEC_FLAGS.none,
+    reviewType: SPEC_FLAGS.none,
+    period: SPEC_FLAGS.none,
+    reviewer: SPEC_FLAGS.none,
+    overallRating: SPEC_FLAGS.derived,
+    ratings: SPEC_FLAGS.derived,
+    achievements: SPEC_FLAGS.none,
+    developmentAreas: SPEC_FLAGS.none,
+    goals: SPEC_FLAGS.none,
+    calibrationNote: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary,
+    confidentiality: COMMON_SPEC_FIELDS.confidentiality,
+    evidence: COMMON_SPEC_FIELDS.evidence
+  },
+  skillsMatrix: {
+    scope: SPEC_FLAGS.none,
+    criticalGaps: SPEC_FLAGS.derived,
+    busFactor: SPEC_FLAGS.derived,
+    matrix: SPEC_FLAGS.derived,
+    gaps: SPEC_FLAGS.derived,
+    requiredCompetencies: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary,
+    confidentiality: COMMON_SPEC_FIELDS.confidentiality
+  },
+  case: {
+    caseType: SPEC_FLAGS.none,
+    reference: SPEC_FLAGS.none,
+    raisedAt: SPEC_FLAGS.none,
+    handler: SPEC_FLAGS.none,
+    stage: SPEC_FLAGS.none,
+    dueAt: SPEC_FLAGS.none,
+    timeline: SPEC_FLAGS.none,
+    outcome: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary,
+    confidentiality: COMMON_SPEC_FIELDS.confidentiality,
+    evidence: COMMON_SPEC_FIELDS.evidence
+  },
+  obligation: {
+    jurisdiction: SPEC_FLAGS.none,
+    authority: SPEC_FLAGS.none,
+    obligationType: SPEC_FLAGS.none,
+    triggeredBy: SPEC_FLAGS.none,
+    dueAt: SPEC_FLAGS.deadline,
+    cadence: SPEC_FLAGS.none,
+    owner: SPEC_FLAGS.none,
+    penalty: SPEC_FLAGS.none,
+    status: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary,
+    evidence: COMMON_SPEC_FIELDS.evidence
+  },
+  form: {
+    purpose: SPEC_FLAGS.none,
+    audience: SPEC_FLAGS.none,
+    anonymous: SPEC_FLAGS.none,
+    questions: SPEC_FLAGS.none,
+    opensAt: SPEC_FLAGS.none,
+    closesAt: SPEC_FLAGS.none,
+    recipients: SPEC_FLAGS.none,
+    confirmationMessage: SPEC_FLAGS.none,
+    shareUrl: SPEC_FLAGS.derived,
+    responseCount: SPEC_FLAGS.derived,
+    completionRate: SPEC_FLAGS.derived,
+    distribution: SPEC_FLAGS.derived,
+    responses: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary,
+    confidentiality: COMMON_SPEC_FIELDS.confidentiality
+  }
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/sellMotion.ts
+var SELL_MOTION_SPEC_FLAGS = {
+  quote: {
+    presentation: SPEC_FLAGS.bookkeeping,
+    buyer: SPEC_FLAGS.none,
+    buyerContact: SPEC_FLAGS.none,
+    currency: SPEC_FLAGS.bookkeeping,
+    lines: SPEC_FLAGS.none,
+    termMonths: SPEC_FLAGS.none,
+    subtotalCents: SPEC_FLAGS.computed,
+    discountCents: SPEC_FLAGS.computed,
+    totalCents: SPEC_FLAGS.computed,
+    contractValueCents: SPEC_FLAGS.computed,
+    expiresAt: SPEC_FLAGS.deadline,
+    // Written only by the send and the buyer-facing accept flows: a model that could assert an acceptance could close a deal nobody agreed to.
+    quoteState: SPEC_FLAGS.derived,
+    acceptedAt: SPEC_FLAGS.derived,
+    acceptedBy: SPEC_FLAGS.derived,
+    terms: SPEC_FLAGS.none,
+    shareUrl: COMMON_SPEC_FIELDS.shareUrl,
+    shareOpens: COMMON_SPEC_FIELDS.shareOpens,
+    shareLastSeenAt: COMMON_SPEC_FIELDS.shareLastSeenAt,
+    engagementHotspots: COMMON_SPEC_FIELDS.engagementHotspots,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  call: {
+    counterparty: SPEC_FLAGS.none,
+    heldAt: SPEC_FLAGS.none,
+    durationMinutes: SPEC_FLAGS.none,
+    recordingUrl: SPEC_FLAGS.bookkeeping,
+    // An LLM-authored transcript is a fabricated quotation attributed to a named human being.
+    transcript: SPEC_FLAGS.derived,
+    talkRatioPercent: SPEC_FLAGS.derived,
+    objections: SPEC_FLAGS.none,
+    commitment: SPEC_FLAGS.none,
+    nextStep: SPEC_FLAGS.deadline,
+    sentiment: SPEC_FLAGS.none,
+    shareUrl: COMMON_SPEC_FIELDS.shareUrl,
+    shareOpens: COMMON_SPEC_FIELDS.shareOpens,
+    shareLastSeenAt: COMMON_SPEC_FIELDS.shareLastSeenAt,
+    engagementHotspots: COMMON_SPEC_FIELDS.engagementHotspots,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  trial: {
+    prospect: SPEC_FLAGS.none,
+    sourceSessionId: SPEC_FLAGS.bookkeeping,
+    workspaceId: SPEC_FLAGS.derived,
+    startsAt: SPEC_FLAGS.derived,
+    expiresAt: SPEC_FLAGS.deadline,
+    daysRemaining: SPEC_FLAGS.computed,
+    activationCriteria: SPEC_FLAGS.none,
+    activation: SPEC_FLAGS.derived,
+    activationPercent: SPEC_FLAGS.computed,
+    outcome: SPEC_FLAGS.none,
+    shareUrl: COMMON_SPEC_FIELDS.shareUrl,
+    shareOpens: COMMON_SPEC_FIELDS.shareOpens,
+    shareLastSeenAt: COMMON_SPEC_FIELDS.shareLastSeenAt,
+    engagementHotspots: COMMON_SPEC_FIELDS.engagementHotspots,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  trustPacket: {
+    buyer: SPEC_FLAGS.none,
+    frameworks: SPEC_FLAGS.none,
+    controls: SPEC_FLAGS.derived,
+    documents: SPEC_FLAGS.bookkeeping,
+    subprocessors: SPEC_FLAGS.derived,
+    questionnaire: SPEC_FLAGS.none,
+    readyPercent: SPEC_FLAGS.computed,
+    openGaps: SPEC_FLAGS.computed,
+    assembledAt: SPEC_FLAGS.derived,
+    shareUrl: COMMON_SPEC_FIELDS.shareUrl,
+    shareOpens: COMMON_SPEC_FIELDS.shareOpens,
+    shareLastSeenAt: COMMON_SPEC_FIELDS.shareLastSeenAt,
+    engagementHotspots: COMMON_SPEC_FIELDS.engagementHotspots,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  mutualActionPlan: {
+    buyer: SPEC_FLAGS.none,
+    targetGoLiveAt: SPEC_FLAGS.deadline,
+    milestones: SPEC_FLAGS.none,
+    completionPercent: SPEC_FLAGS.computed,
+    nextDue: SPEC_FLAGS.computed,
+    planRisk: SPEC_FLAGS.computed,
+    handoffSessionId: SPEC_FLAGS.derived,
+    shareUrl: COMMON_SPEC_FIELDS.shareUrl,
+    shareOpens: COMMON_SPEC_FIELDS.shareOpens,
+    shareLastSeenAt: COMMON_SPEC_FIELDS.shareLastSeenAt,
+    engagementHotspots: COMMON_SPEC_FIELDS.engagementHotspots,
+    summary: COMMON_SPEC_FIELDS.summary
+  }
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/shared.ts
+var SHARED_SPEC_FLAGS = {
+  sequence: {
+    direction: SPEC_FLAGS.none,
+    sequenceState: SPEC_FLAGS.bookkeeping,
+    audience: SPEC_FLAGS.none,
+    steps: SPEC_FLAGS.none,
+    stopOnReply: SPEC_FLAGS.none,
+    // The runner's cursor: a model editing it could re-send to somebody who already replied.
+    enrolments: SPEC_FLAGS.derived,
+    enrolled: SPEC_FLAGS.computed,
+    replyRate: SPEC_FLAGS.computed,
+    sequenceProgress: SPEC_FLAGS.computed,
+    lastRunAt: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  poll: {
+    prompt: SPEC_FLAGS.none,
+    pollFormat: SPEC_FLAGS.none,
+    options: SPEC_FLAGS.none,
+    scaleMax: SPEC_FLAGS.none,
+    gridXLabel: SPEC_FLAGS.none,
+    gridYLabel: SPEC_FLAGS.none,
+    anonymous: SPEC_FLAGS.none,
+    showResultsLive: SPEC_FLAGS.none,
+    closesAt: SPEC_FLAGS.none,
+    joinUrl: SPEC_FLAGS.derived,
+    responseCount: SPEC_FLAGS.derived,
+    results: SPEC_FLAGS.derived,
+    answers: SPEC_FLAGS.derived,
+    correctRate: SPEC_FLAGS.computed,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  funnel: {
+    funnelDomain: SPEC_FLAGS.none,
+    stages: SPEC_FLAGS.none,
+    sourceBreakdown: SPEC_FLAGS.none,
+    totalEntered: SPEC_FLAGS.bookkeeping,
+    totalConverted: SPEC_FLAGS.bookkeeping,
+    overallConversion: SPEC_FLAGS.bookkeeping,
+    medianCycleDays: SPEC_FLAGS.bookkeeping,
+    dateRange: SPEC_FLAGS.bookkeeping,
+    bottleneck: SPEC_FLAGS.none,
+    fetchedAt: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  book: {
+    author: SPEC_FLAGS.none,
+    coverImageUrl: SPEC_FLAGS.none,
+    coverDpi: SPEC_FLAGS.none,
+    pages: SPEC_FLAGS.none,
+    figures: SPEC_FLAGS.none,
+    contents: SPEC_FLAGS.none,
+    samplePages: SPEC_FLAGS.none,
+    formats: SPEC_FLAGS.none,
+    trimSize: SPEC_FLAGS.none,
+    pageCount: SPEC_FLAGS.computed,
+    figureCount: SPEC_FLAGS.computed,
+    wordCount: SPEC_FLAGS.computed,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  calendar: {
+    source: SPEC_FLAGS.none,
+    defaultView: SPEC_FLAGS.none,
+    events: SPEC_FLAGS.none,
+    eventCount: SPEC_FLAGS.computed,
+    nextEvent: SPEC_FLAGS.computed,
+    summary: COMMON_SPEC_FIELDS.summary
+  }
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/index.ts
+var SPEC_FAMILY_TABLES = {
+  founder: FOUNDER_SPEC_FLAGS,
+  academic: ACADEMIC_SPEC_FLAGS,
+  hiring: HIRING_SPEC_FLAGS,
+  career: CAREER_SPEC_FLAGS,
+  people: PEOPLE_SPEC_FLAGS,
+  shared: SHARED_SPEC_FLAGS,
+  dataScience: DATA_SCIENCE_SPEC_FLAGS,
+  operations: OPERATIONS_SPEC_FLAGS,
+  legal: LEGAL_SPEC_FLAGS,
+  sellMotion: SELL_MOTION_SPEC_FLAGS,
+  model: MODEL_SPEC_FLAGS,
+  marketing: MARKETING_SPEC_FLAGS,
+  dataArchitecture: DATA_ARCHITECTURE_SPEC_FLAGS
+};
+var KIND_TABLES = new Map(
+  Object.values(SPEC_FAMILY_TABLES).flatMap((kinds) => Object.entries(kinds))
+);
+function specKindFlags(kind) {
+  return KIND_TABLES.get(kind);
+}
+var namesOf = (kind, keep2) => Object.entries(specKindFlags(kind) ?? {}).filter(([, flags]) => keep2(flags)).map(([name]) => name);
+var isAuthorable = (flags) => !flags.derived && !flags.computed && !flags.restricted;
+function specKindMutableFields(kind) {
+  return specKindFlags(kind) ? ["content", ...namesOf(kind, isAuthorable)] : void 0;
+}
+function specKindBookkeepingFields(kind) {
+  return namesOf(kind, (flags) => !!(flags.bookkeeping || flags.derived || flags.computed));
+}
+function specKindContentFields(kind, own) {
+  const bookkeeping2 = new Set(specKindBookkeepingFields(kind));
+  return own.filter((field) => !bookkeeping2.has(field));
+}
+
+// ../packages/creation-canvas-contract/src/canvasObjectFieldVocabulary.ts
+var CANVAS_COMMON_FIELDS = ["title", "subtitle", "status", "deliverables", "altText"];
+var CANVAS_NON_SUBSTANTIVE_FIELDS = /* @__PURE__ */ new Set([
+  ...CANVAS_COMMON_FIELDS,
+  "sources",
+  "fetchedAt",
+  "sourceDatasetId",
+  // A practice set whose only authored field is its MODE is still an empty shell — the questions are the work.
+  "practiceMode"
+]);
+var HAND_KIND_FIELDS = {
+  // NOT `steps`: a free-form step list on a card with no editor is an instruction with no surface. Brain authors `flowStep` objects.
+  workflow: ["content", "approvalMode", "runTarget"],
+  flowStep: ["content", "stepKind", "stepConfig", "stepInputs", "stepOutputs"],
+  // `abTestKey`/`variantKey` are the SPLIT half of the `experiment` binding: the page names which arm of the test it IS.
+  website: ["content", "websiteHeadline", "websiteBody", "websiteCta", "websiteAccent", "websiteTheme", "activeWebsitePageId", "viewport", "pages", "subdomain", "url", "siteUrl", "pathUrl", "abTestKey", "variantKey"],
+  // `ideProjectId` is a legacy persistence name retained until that data contract is migrated.
+  build: ["content", "modality", "template", "ideProjectId", "storageProjectId", "storageProjectPublicId", "containerProjectId", "fileCount", "previewUrl", "subdomain", "url", "siteUrl", "pathUrl"],
+  chat: ["content", "aiResponse", "messages", "trace"],
+  // Governance state Brain MAY author (classifications, dataContract, lineage, dataUse) and the reproducibility pair (basis, datasetVersion).
+  dataset: ["content", "columns", "rows", "sampleRows", "rowCount", "profile", "summary", "fileName", "mimeType", "classifications", "dataContract", "violations", "fetchedAt", "lineage", "producedAt", "sourceUri", "fixtureCases", "dataUse", "basis", "datasetVersion"],
+  table: ["content", "columns", "rows", "rowCount", "sampleRows", "highlightRules", "summary", "sourceDatasetId", "sources", "classifications", "lineage", "producedAt", "fetchedAt", "basis"],
+  spreadsheet: ["content", "columns", "rows", "formulas", "rowCount", "highlightRules", "summary"],
+  // `widgets` is the dashboard's own model; `kpis` / `chartLabels` / `chartValues` are the flat wire format folded into widgets on read.
+  // `lineage`/`producedAt`/`basis`/`intervals`/`sampleSize` travel with a derived artifact so it can be recomputed, go stale, and show its uncertainty.
+  chart: ["content", "chartType", "chartTitle", "xAxisLabel", "yAxisLabel", "chartLabels", "chartValues", "kpis", "widgets", "sources", "summary", "sourceDatasetId", "lineage", "producedAt", "metricId", "basis", "intervals", "sampleSize"],
+  map: ["content", "mapPoints", "mapTitle", "mapValueLabel", "mapRegion", "mapRegionName", "mapOutline", "mapAttribution", "sources", "summary", "sourceDatasetId", "lineage", "producedAt"],
+  kpi: ["content", "value", "target", "unit", "trend", "sources", "summary", "sourceDatasetId", "lineage", "producedAt", "metricId", "basis", "ciLow", "ciHigh", "sampleSize"],
+  dashboard: ["content", "kpis", "chartLabels", "chartValues", "widgets", "sources", "fetchedAt", "dateRange", "chartTitle", "xAxisLabel", "yAxisLabel", "summary", "sourceDatasetId", "lineage", "producedAt", "basis"],
+  report: ["content", "markdown", "chartLabels", "chartValues", "widgets", "sources", "lineage", "producedAt"],
+  // An evaluation evaluates a SYSTEM, not one answer: golden set, judge identity, slices, baseline + gate, cost and latency.
+  evaluation: ["content", "criteria", "verdict", "gaps", "recommendations", "sources", "testResults", "passRate", "runCount", "lastRunAt", "goldenDatasetId", "judgeModel", "judgeVersion", "slices", "baselineEvaluationId", "baselinePassRate", "gate", "costPerCase", "latencyMs", "subjectObjectId"],
+  projectComparison: ["content", "projects", "sources", "fetchedAt", "recommendations"],
+  roadmap: ["content", "items", "milestones", "sources"],
+  note: ["content", "markdown"],
+  prototype: ["content", "websiteHeadline", "websiteBody", "websiteCta", "websiteAccent", "websiteTheme", "activeWebsitePageId", "viewport", "pages", "abTestKey", "variantKey"],
+  code: ["content", "code", "language", "path"],
+  browser: ["content", "url", "viewport", "pageTitle"],
+  repository: ["content", "url", "branch"],
+  pullRequest: ["content", "url", "number", "branch", "baseBranch", "author", "mergedAt"],
+  ciRun: ["content", "url", "branch", "commitSha", "conclusion", "startedAt", "finishedAt"],
+  deployment: ["content", "environmentName", "version", "url", "deployedAt", "deployedBy"],
+  productionIncident: ["content", "severity", "startedAt", "resolvedAt", "owner", "postmortemUrl"],
+  deliveryRollup: [
+    "content",
+    "scopeKind",
+    "scopeId",
+    "totalTasks",
+    "completedCount",
+    "openCount",
+    "avgCycleTimeHours",
+    "throughputPerWeek",
+    "agentLlmCostUsd",
+    "deploymentFrequencyPerDay",
+    "leadTimeHours",
+    "changeFailureRatePct",
+    "mttrHours",
+    "avgOkrProgress",
+    "fetchedAt"
+  ],
+  environment: ["content", "environmentUrl", "environmentKind", "branch"],
+  selection: ["content", "code", "language", "path", "range"],
+  // `auditFindings` lands on `diagnostics` because that is what a diagnostic IS here — scored findings plus next steps.
+  diagnostics: ["content", "diagnostics", "findings", "checks", "items", "severity", "result", "results", "summary", "verdict", "nextSteps", "recommendations", "actions", "remediation", "path", "qualityScore", "qualityLabel", "qualityHeadline", "diagnosticCount", "gapCount", "auditFindings", "auditScore", "auditPassed", "auditTarget"],
+  terminal: ["content", "exitCode"],
+  service: ["content", "url", "port", "viewport", "pageTitle"],
+  course: ["content", "course", "exportStandards"],
+  // `attempts` is absent on purpose: it is the learner's record, and a model that could write it could report mastery nobody demonstrated.
+  practice: ["content", "practiceMode", "questions", "sourceObjectId", "summary"],
+  guidedTour: ["content", "tour"],
+  project: ["content", "projectLens", "sources", "qualityScore", "qualityLabel", "qualityHeadline", "diagnosticCount", "gapCount", "diagnostics", "recommendations", "qualityUpdatedAt"],
+  salesPipeline: ["content", "ownerUserId", "stages", "pipelineCounts", "recommendations", "sources"],
+  salesContact: ["content", "ownerUserId", "contactId", "email", "company", "market", "stage", "lastTouchAt"],
+  salesCampaign: ["content", "ownerUserId", "campaignId", "market", "subject", "sent", "replies", "scheduledAt"],
+  targetMarket: ["content", "ownerUserId", "market", "segments", "channels", "recommendations", "sources"],
+  salesGoal: ["content", "ownerUserId", "outreachTarget", "contactsTarget", "meetingsTarget", "revenueGoalCents", "referralLink", "salesLink", "progress", "recommendations"],
+  salesMeeting: ["content", "ownerUserId", "contactId", "scheduledAt", "durationMinutes", "attendees", "meetingUrl"],
+  inbox: ["content", "connectionId", "accountEmail", "provider", "filter", "messages", "unreadCount", "fetchedAt", "summary"],
+  email: ["content", "messageId", "connectionId", "accountEmail", "from", "fromName", "to", "subject", "receivedAt", "bodyText", "unread", "hasAttachments", "webUrl", "summary"],
+  // `audienceId`/`audienceName` are the BINDING and the only audience fields here on purpose: size, suppression count and lawful basis
+  // are read off the `audience` card at render time, so no patch can assert that nobody unsubscribed.
+  emailCampaign: ["content", "campaignId", "audienceId", "audienceName", "templateId", "subject", "bodyHtml", "transport", "senderIdentityId", "mailboxConnectionId", "connectorConnectionId", "fromName", "recipients", "sent", "failed", "opened", "clicked", "blockers"],
+  emailTemplate: ["content", "templateId", "subject", "bodyHtml", "mergeFields", "assetId", "logoUrl"],
+  socialFeed: ["content", "filter", "posts", "accounts", "networks", "engagement", "topPost", "postCount", "fetchedAt", "summary"],
+  socialPost: ["content", "postId", "connectionId", "network", "accountName", "authorName", "text", "permalink", "publishedAt", "metrics", "mediaUrls", "thumbnailUrl", "summary"],
+  socialCampaign: ["content", "campaignId", "body", "linkUrl", "mediaUrls", "variants", "targets", "posts", "scheduledAt", "publishedCount", "failedCount", "blockers"],
+  // `startDate`/`dueDate`/`storyPoints`/`sprintId` mirror `tasksApi.update`'s scheduling triple plus sprint assignment.
+  task: ["content", "role", "assignee", "agentName", "agentRef", "priority", "acceptanceCriteria", "taskKey", "prdTitle", "prdStatus", "prdSummary", "prdCount", "startDate", "dueDate", "storyPoints", "sprintId", "investorMilestone"],
+  prd: ["content", "markdown", "requirements", "userStories"],
+  release: ["content", "items", "milestones", "releaseDate"],
+  mockup: ["content", "items", "viewport", "sources", "deliveryProjectRef", "deliveryProjectName", "mockupAgentRef", "mockupAgentName"],
+  mockupSet: ["content", "items", "sources"],
+  featureSummary: ["content", "items", "sources"],
+  pitch: ["content", "competitionId", "beats", "sources", "summary"],
+  pitchScorecard: ["content", "competitionId", "criteria", "recommendations", "sources", "summary"],
+  pitchQa: ["content", "competitionId", "questions", "sources", "summary"],
+  pitchApplication: ["content", "competitionId", "answers", "eligibility", "category", "sources", "summary"],
+  staff: ["content", "role", "focus", "accent"],
+  team: ["content", "participants", "summary"],
+  // `loadedCost` (salary plus employer costs) and `startAt` are the SAME facts `headcountPlan` rolls up, held once on the role.
+  role: ["content", "role", "responsibilities", "currency", "salary", "loadedCost", "startAt", "level", "team", "headcountStatus"],
+  standup: ["content", "participants", "summary"],
+  agent: ["content", "model", "personality", "instructions", "tools", "autonomy", "testPrompt", "testExpected", "testResponse", "testStatus", "testHistory"],
+  voice: ["content", "transcript", "voiceId", "audioUrl"],
+  // `serverRenderJobId` / `youtubeUploadId` keep a render or upload alive past the tab that started it; `captionsUrl` records WCAG 1.2.2
+  // captions; `talktrack` holds a recording's timing and `transcript` the same narration as prose.
+  video: ["content", "prompt", "videoUrl", "duration", "modelSlug", "maxFrames", "frameCount", "videoWidth", "videoHeight", "generatedFrames", "mediaKind", "capabilityId", "videoTimeline", "videoSources", "selectedVideoClipId", "renderedVideoUrl", "renderedVideoStorageKey", "renderedVideoMimeType", "youtubeVideoId", "youtubeUrl", "youtubePrivacyStatus", "serverRenderJobId", "youtubeUploadId", "captionsUrl", "talktrack", "transcript"],
+  // `imageEdit` is the non-destructive edit stack the image editor renders over `outputUrl`.
+  image: ["content", "prompt", "mediaKind", "capabilityId", "provider", "templateId", "outputFormat", "outputUrl", "thumbnailUrl", "imageEdit", "imageWidth", "imageHeight", "outputFileName", "outputMimeType", "mcpServer", "mcpTool", "mcpArguments"],
+  // The frame strip (`data.animation`) is deliberately NOT here: each frame is a PNG data URL and a patch truncates strings at 40k.
+  animation: ["content", "prompt", "mediaKind", "capabilityId", "provider", "templateId", "outputFormat", "outputUrl", "thumbnailUrl", "duration", "mcpServer", "mcpTool", "mcpArguments"],
+  podcast: ["content", "prompt", "mediaKind", "capabilityId", "provider", "templateId", "outputFormat", "outputUrl", "duration", "transcript", "podcastTimeline", "podcastSources", "podcastEpisode", "podcastShow", "mcpServer", "mcpTool", "mcpArguments"],
+  comic: ["content", "prompt", "mediaKind", "capabilityId", "provider", "templateId", "outputFormat", "outputUrl", "thumbnailUrl", "pages", "comicPages", "comicWidth", "comicHeight", "mcpServer", "mcpTool", "mcpArguments"],
+  game: ["content", "prompt", "gamePlatform", "mediaKind", "capabilityId", "provider", "templateId", "outputFormat", "outputUrl", "thumbnailUrl", "mcpServer", "mcpTool", "mcpArguments"],
+  cad: ["content", "prompt", "mediaKind", "capabilityId", "provider", "templateId", "outputFormat", "outputUrl", "thumbnailUrl", "cadState", "units", "mcpServer", "mcpTool", "mcpArguments"],
+  model3d: ["content", "prompt", "mediaKind", "capabilityId", "provider", "templateId", "outputFormat", "outputUrl", "thumbnailUrl", "modelState", "units", "mcpServer", "mcpTool", "mcpArguments"],
+  // `world` is the whole authored state, same as `website`/`document`.
+  world: ["content", "world"],
+  // A preset by name, or the whole design; and when it was last chosen as the room.
+  room: ["content", "roomLayout", "roomDesign", "activatedAt"],
+  // AI generation, not authoring: the whole `CanvasSceneSpec` lives under the one `scene` field.
+  scene: ["content", "scene"],
+  // `tailoredFor` names the `job` this variant was cut for by that card's title — a REFERENCE, empty on the master résumé.
+  resume: ["content", "markdown", "resumeDocument", "tailoredFor", "prompt", "mediaKind", "capabilityId", "provider", "templateId", "outputFormat", "outputUrl", "thumbnailUrl", "resumeId", "fileName", "mimeType", "fileSize", "mcpServer", "mcpTool", "mcpArguments"],
+  template: ["content", "prompt", "mediaKind", "capabilityId", "provider", "templateId", "templateCategory", "outputFormat", "thumbnailUrl", "mcpServer", "mcpTool", "mcpArguments"],
+  document: ["content", "markdown", "sources"],
+  slides: ["content", "markdown", "items", "sources"],
+  diagram: ["content", "markdown", "diagram", "diagramXml", "diagramFormat", "sources", "sourceImageIds", "fileName", "mimeType"],
+  knowledge: ["content", "markdown", "sources"],
+  file: ["content", "fileName", "mimeType", "url", "fileSize", "summary"],
+  url: ["content", "url", "sources", "viewport", "pageTitle"],
+  // `presentationOrder` is authorable so a model can number a walkthrough's frames.
+  frame: ["content", "framePurpose", "frameColor", "frameBorder", "presentationOrder", "approvalMode", "runTarget"],
+  // `stickyShape` records what the object was on the board it was imported from.
+  sticky: ["content", "stickyColor", "stickyShape"],
+  drawing: ["content", "points", "drawingWidth", "drawingHeight", "stroke", "strokeWidth"],
+  comment: ["content", "resolved", "mentions"],
+  // Liveness is `durationMs` + `startedAt` + `baseElapsedMs`, all authorable so a model can set the box AND start it.
+  timer: ["content", "durationMs", "startedAt", "baseElapsedMs"],
+  stopwatch: ["content", "startedAt", "baseElapsedMs"],
+  transclusion: ["content", "documentId"],
+  component: ["content", "componentId"],
+  mcp: ["content", "toolName", "operation", "arguments"],
+  evermind: ["content", "model", "instructions", "teacherModel", "inferenceEnabled", "evermindVersion", "evermindSeeded", "contributions", "pendingContributions", "recentLearnings", "trainingLoss", "learningMode", "lastLearnedAt", "quarantinedAt", "quarantineReason", "evalPoint", "stages", "sources"],
+  // `gateVerdict`, `passRate` and `lastRunAt` are absent from the QA objects on purpose: a model that could write its own gate verdict
+  // could report a release as green that nothing ran. They are written by `planGateVerdict` from the runs on the board.
+  testPlan: ["content", "targetUrl", "routes", "exitCriteria", "summary", "sources", "planSlug"],
+  // `spec` IS authorable, but every canvas path that changes `steps` re-lowers it through `relowerCase`.
+  testCase: ["content", "targetUrl", "route", "steps", "spec", "priority", "intent", "caseId", "summary", "sources"],
+  testRun: ["content", "targetUrl", "results", "browser", "commitSha", "startedAt", "finishedAt", "summary", "explorationId", "planObjectId"],
+  defect: ["content", "severity", "defectType", "route", "targetUrl", "expected", "actual", "reproSteps", "fingerprint", "caseId", "evidenceUrl", "assignee", "resolution", "summary", "journal"]
+};
+function canvasKindMutableFields(kind, own) {
+  return [...CANVAS_COMMON_FIELDS, ...own, ...isBrandBoundKind(kind) ? [BRAND_BINDING_FIELD] : []];
+}
+function canvasKindContentFields(own) {
+  return own.filter((field) => !CANVAS_NON_SUBSTANTIVE_FIELDS.has(field));
+}
+var SPEC_KINDS = CREATION_OBJECT_KINDS.filter((kind) => specKindMutableFields(kind));
+var CANVAS_FIELD_VOCABULARY = Object.fromEntries([
+  ...Object.entries(HAND_KIND_FIELDS).map(([kind, own]) => [kind, { mutable: canvasKindMutableFields(kind, own), content: canvasKindContentFields(own) }]),
+  ...SPEC_KINDS.map((kind) => {
+    const own = specKindMutableFields(kind) ?? [];
+    return [kind, { mutable: canvasKindMutableFields(kind, own), content: specKindContentFields(kind, canvasKindContentFields(own)) }];
+  })
+]);
+
 // ../packages/creation-canvas-contract/src/canvasBoardTools.ts
 var STR = { type: "string" };
 var NUM = { type: "number" };
@@ -3965,8 +5816,8 @@ var USAGE_PARTITION = defineRecordPartition({
   // The row's time in ms: a reader that only needs the chats with rows before or after an instant (the fold, the
   // route report) chooses them from the stubs, loading no partition.
   ordinalOf: (row) => {
-    const at = Date.parse(row.payload.at);
-    return Number.isFinite(at) ? at : void 0;
+    const at2 = Date.parse(row.payload.at);
+    return Number.isFinite(at2) ? at2 : void 0;
   }
 });
 var USAGE_FOLD_ID_PREFIX = "usage-fold:";
@@ -4102,9 +5953,9 @@ function createLocalChatIdentity(options) {
     const claim = await store.transact(async (tx) => {
       const bound = await boundServerId(tx, clientId, destination);
       if (bound !== void 0) return { bound };
-      const at = now();
-      const holder = adopting && await liveChatBindHolder(tx, clientId, at) === BIND_PENDING_HOLDER ? BIND_PENDING_HOLDER : windowHolder;
-      return { holder, claimed: await claimChatBind(tx, clientId, at, holder) };
+      const at2 = now();
+      const holder = adopting && await liveChatBindHolder(tx, clientId, at2) === BIND_PENDING_HOLDER ? BIND_PENDING_HOLDER : windowHolder;
+      return { holder, claimed: await claimChatBind(tx, clientId, at2, holder) };
     });
     if ("bound" in claim) return claim.bound;
     if (!claim.claimed) return awaitImportBinding(localId);
@@ -4242,7 +6093,7 @@ async function recordAvoidedCall(ctx, input) {
     const chat = await chatRecordById(tx, ctx.deviceId, input.chatId);
     if (!chat) return;
     const id = ctx.newId();
-    const at = ctx.now().toISOString();
+    const at2 = ctx.now().toISOString();
     const named = input.model ? priceForUsage(ctx.book(), input.model, { promptTokens: savedPrompt }) : void 0;
     const pricing = named ? { prompt: named.input, completion: named.output } : paidRouteOf(await usageRowsOf(tx, ctx.deviceId, chat.id), ctx.book(), savedPrompt);
     await tx.put(newLocalRecord({
@@ -4264,11 +6115,11 @@ async function recordAvoidedCall(ctx, input) {
         savedPrompt,
         savedCompletion,
         savedCostMc: computeCostMillicents(pricing, { promptTokens: savedPrompt, completionTokens: savedCompletion, totalTokens: savedPrompt + savedCompletion }),
-        at
+        at: at2
       },
       deviceId: ctx.deviceId,
       destination: chat.destination,
-      occurredAt: at
+      occurredAt: at2
     }));
   });
 }
@@ -4277,17 +6128,17 @@ async function recordRunOutcome(ctx, input) {
   await ctx.store.transact(async (tx) => {
     const chat = await chatRecordById(tx, ctx.deviceId, input.chatId);
     if (!chat) return;
-    const at = ctx.now().toISOString();
+    const at2 = ctx.now().toISOString();
     const prior = (await tx.get("run-outcome", input.runId))?.payload;
     const outcome = input.outcome ?? prior?.outcome;
     const gateAccepted = input.gateAccepted ?? prior?.gateAccepted;
     await tx.put(newLocalRecord({
       id: input.runId,
       entityType: "run-outcome",
-      payload: { runId: input.runId, clientChatId: chat.id, ...outcome ? { outcome } : {}, ...gateAccepted !== void 0 ? { gateAccepted } : {}, at },
+      payload: { runId: input.runId, clientChatId: chat.id, ...outcome ? { outcome } : {}, ...gateAccepted !== void 0 ? { gateAccepted } : {}, at: at2 },
       deviceId: ctx.deviceId,
       destination: chat.destination,
-      occurredAt: at
+      occurredAt: at2
     }));
   });
 }
@@ -4331,7 +6182,7 @@ function createRunUsageLedger(options) {
         const chat = await chatRecordById(tx, ctx.deviceId, input.chatId);
         if (!chat) return;
         const id = ctx.newId();
-        const at = ctx.now().toISOString();
+        const at2 = ctx.now().toISOString();
         let value = {
           clientEventId: id,
           clientChatId: chat.id,
@@ -4344,7 +6195,7 @@ function createRunUsageLedger(options) {
           completionTokens,
           cacheReadTokens: Math.min(ledgerCount(input.usage?.cacheRead), promptTokens),
           cacheCreationTokens: Math.min(ledgerCount(input.usage?.cacheCreation), promptTokens),
-          at
+          at: at2
         };
         if (input.route === "local") {
           const pricing = paidRouteOf(await usageRowsOf(tx, ctx.deviceId, chat.id), ctx.book(), promptTokens);
@@ -4362,7 +6213,7 @@ function createRunUsageLedger(options) {
           payload: value,
           deviceId: ctx.deviceId,
           destination: chat.destination,
-          occurredAt: at
+          occurredAt: at2
         });
         await tx.put(record);
         if (syncsToPlatform(value)) {
@@ -5352,7 +7203,7 @@ async function bindInSlices(store, type, deviceId, bind) {
 }
 
 // src/localChat/usageFold.ts
-var dayOf = (at) => at.slice(0, 10);
+var dayOf = (at2) => at2.slice(0, 10);
 var usageFoldId = (parts) => `${USAGE_FOLD_ID_PREFIX}${[parts.chatId, parts.day, parts.model, parts.route, parts.savings, parts.destination, parts.imported ? "imported" : "local"].join("|")}`;
 var sumOptional = (a, b) => a === void 0 && b === void 0 ? void 0 : (a ?? 0) + (b ?? 0);
 var NO_VALUE = { yourKeyMc: 0, trimMc: 0, recallMc: 0, cacheNetMc: 0 };
@@ -6439,7 +8290,7 @@ function pushDue(prev, next, ats, pushedAt, now) {
   if (!headTrusted(next)) return false;
   if (prev?.holdoutLoss != null && !(next.holdoutLoss < prev.holdoutLoss)) return false;
   if (pushedAt != null && now - pushedAt < FEDERATE_MIN_INTERVAL_MS) return false;
-  const fresh = pushedAt == null ? ats.length : ats.filter((at) => at > pushedAt).length;
+  const fresh = pushedAt == null ? ats.length : ats.filter((at2) => at2 > pushedAt).length;
   return fresh >= FEDERATE_MIN_NEW_OUTCOMES;
 }
 function localSuccessContribution(base, trained, examples, samples) {
@@ -6844,6 +8695,46 @@ function workspaceParkSignal(park) {
   }
   const why = park.reason === "unreachable" ? "the server did not answer" : "the server answered with something that is not a workspace token";
   return `\u26A0\uFE0F Workspace #${park.tenantId} is PARKED: re-scoping the token to it failed (${why}${httpSuffix(park)}), so ${effect}. The host retries automatically; the base connection itself is not what failed. REMEDY: switch to workspace #${park.keyTenantId} until it answers.`;
+}
+
+// src/toolExposure.ts
+function toolExposureInTrace(events) {
+  let lastTurn = null;
+  let min = null;
+  let catalog = null;
+  let finishTurnsLeft = 0;
+  for (const ev of events) {
+    if (ev.category === "message" && ev.label === PROGRESS_FORCED_LABEL) {
+      const f = ev.args;
+      if (f?.forced === "finish") finishTurnsLeft = typeof f.recordTools === "number" && f.recordTools > 0 ? FINISH_RECORD_TURNS + 1 : 1;
+    }
+    if (ev.category !== "llm") continue;
+    const a = ev.args;
+    if (a?.final === true) {
+      if (typeof a.catalogTools === "number") catalog = a.catalogTools;
+      continue;
+    }
+    const finalReport = finishTurnsLeft > 0 && a?.advertisedTools === 0;
+    if (typeof a?.advertisedTools === "number") finishTurnsLeft = finalReport ? 0 : Math.max(0, finishTurnsLeft - 1);
+    if (!finalReport && typeof a?.advertisedTools === "number") {
+      lastTurn = a.advertisedTools;
+      min = min == null ? a.advertisedTools : Math.min(min, a.advertisedTools);
+    }
+    if (typeof a?.catalogTools === "number") catalog = a.catalogTools;
+  }
+  return { lastTurn, min, catalog };
+}
+function formatAdvertised(tools, defaultToolLimit) {
+  const last = tools.advertisedLastTurn;
+  const min = tools.advertisedMin;
+  if (last != null) {
+    const range = min != null && min !== last ? `${min}\u2013${last}` : `${last}`;
+    return ` \xB7 ${range} advertised per turn (measured)${min === 0 ? " \xB7 \u26A0 a turn was offered NONE" : ""}`;
+  }
+  if (tools.count > defaultToolLimit) {
+    return ` \xB7 per-turn selection capped at ${defaultToolLimit}, not yet measured (no turn in this run advertised tools)`;
+  }
+  return "";
 }
 
 // src/modelIdentity.ts
@@ -8482,152 +10373,6 @@ function chunkedSummary(input) {
   });
 }
 
-// ../packages/json-schema/src/index.ts
-function conformsToJsonSchema(value, schema) {
-  return validateJsonSchema(value, schema, { maxErrors: 1 }).length === 0;
-}
-function validateJsonSchema(value, schema, opts = {}) {
-  const errors = [];
-  const max = opts.maxErrors ?? 12;
-  walk(value, schema ?? {}, "", errors, max);
-  return errors;
-}
-function walk(value, schema, path, errs, max) {
-  if (errs.length >= max) return;
-  if (schema.type !== void 0) {
-    const expected = Array.isArray(schema.type) ? schema.type : [schema.type];
-    if (!expected.some((t) => matchesType(value, t))) {
-      errs.push({ path, message: `expected ${expected.join(" | ")}, got ${describeType(value)}` });
-      return;
-    }
-  }
-  if (Array.isArray(schema.enum)) {
-    if (!schema.enum.some((e) => deepEq(e, value))) {
-      errs.push({ path, message: `value not in enum [${schema.enum.map((v) => JSON.stringify(v)).join(", ")}]` });
-    }
-  }
-  if ("const" in schema && !deepEq(schema.const, value)) {
-    errs.push({ path, message: `value is not the required const ${JSON.stringify(schema.const)}` });
-  }
-  if (typeof value === "string") {
-    if (typeof schema.minLength === "number" && value.length < schema.minLength) {
-      errs.push({ path, message: `string shorter than minLength=${schema.minLength}` });
-    }
-    if (typeof schema.maxLength === "number" && value.length > schema.maxLength) {
-      errs.push({ path, message: `string longer than maxLength=${schema.maxLength}` });
-    }
-  }
-  if (typeof value === "number") {
-    if (typeof schema.minimum === "number" && value < schema.minimum) {
-      errs.push({ path, message: `number below minimum=${schema.minimum}` });
-    }
-    if (typeof schema.maximum === "number" && value > schema.maximum) {
-      errs.push({ path, message: `number above maximum=${schema.maximum}` });
-    }
-  }
-  if (Array.isArray(value)) {
-    if (typeof schema.minItems === "number" && value.length < schema.minItems) {
-      errs.push({ path, message: `array shorter than minItems=${schema.minItems}` });
-    }
-    if (typeof schema.maxItems === "number" && value.length > schema.maxItems) {
-      errs.push({ path, message: `array longer than maxItems=${schema.maxItems}` });
-    }
-    if (schema.items) {
-      for (let i = 0; i < value.length && errs.length < max; i++) {
-        walk(value[i], schema.items, `${path}[${i}]`, errs, max);
-      }
-    }
-  }
-  if (isPlainObject(value)) {
-    const obj2 = value;
-    if (Array.isArray(schema.required)) {
-      for (const field of schema.required) {
-        if (typeof field === "string" && !(field in obj2)) {
-          errs.push({ path: joinPath(path, field), message: "required field missing" });
-          if (errs.length >= max) return;
-        }
-      }
-    }
-    if (schema.properties) {
-      for (const [k, sub] of Object.entries(schema.properties)) {
-        if (k in obj2 && errs.length < max) walk(obj2[k], sub, joinPath(path, k), errs, max);
-      }
-    }
-    if (schema.additionalProperties === false && schema.properties) {
-      const known = new Set(Object.keys(schema.properties));
-      for (const k of Object.keys(obj2)) {
-        if (!known.has(k)) {
-          errs.push({ path: joinPath(path, k), message: "additional property not allowed" });
-          if (errs.length >= max) return;
-        }
-      }
-    } else if (typeof schema.additionalProperties === "object" && schema.additionalProperties !== null) {
-      const known = new Set(schema.properties ? Object.keys(schema.properties) : []);
-      for (const k of Object.keys(obj2)) {
-        if (!known.has(k) && errs.length < max) {
-          walk(obj2[k], schema.additionalProperties, joinPath(path, k), errs, max);
-        }
-      }
-    }
-  }
-  if (Array.isArray(schema.oneOf)) {
-    const matchCount = schema.oneOf.reduce((n2, s) => n2 + (validateJsonSchema(value, s, { maxErrors: 1 }).length === 0 ? 1 : 0), 0);
-    if (matchCount !== 1) {
-      errs.push({ path, message: `value matched ${matchCount} of ${schema.oneOf.length} oneOf branches (need exactly 1)` });
-    }
-  }
-  if (Array.isArray(schema.anyOf)) {
-    const anyMatch = schema.anyOf.some((s) => validateJsonSchema(value, s, { maxErrors: 1 }).length === 0);
-    if (!anyMatch) {
-      errs.push({ path, message: `value matched none of ${schema.anyOf.length} anyOf branches` });
-    }
-  }
-}
-function matchesType(value, t) {
-  switch (t) {
-    case "string":
-      return typeof value === "string";
-    case "number":
-      return typeof value === "number" && Number.isFinite(value);
-    case "integer":
-      return typeof value === "number" && Number.isInteger(value);
-    case "boolean":
-      return typeof value === "boolean";
-    case "null":
-      return value === null;
-    case "array":
-      return Array.isArray(value);
-    case "object":
-      return isPlainObject(value);
-    default:
-      return false;
-  }
-}
-function describeType(value) {
-  if (value === null) return "null";
-  if (Array.isArray(value)) return "array";
-  return typeof value;
-}
-function isPlainObject(value) {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-function joinPath(base, key) {
-  if (base.length === 0) return key;
-  return `${base}.${key}`;
-}
-function deepEq(a, b) {
-  if (a === b) return true;
-  if (typeof a !== typeof b) return false;
-  if (a && b && typeof a === "object") {
-    if (Array.isArray(a) !== Array.isArray(b)) return false;
-    const ka = Object.keys(a);
-    const kb = Object.keys(b);
-    if (ka.length !== kb.length) return false;
-    return ka.every((k) => deepEq(a[k], b[k]));
-  }
-  return false;
-}
-
 // src/onDevice/completionOnDeviceTasks.ts
 import { estimateTokens as estimateTokens4 } from "@seanhogg/builderforce-memory/tokens";
 
@@ -8862,7 +10607,7 @@ function pageOnDeviceTasks(options) {
   const routes = options.routes ?? ON_DEVICE_TASK_ROUTES;
   const pageAvailable = options.pageAvailable ?? (async () => options.pageCompletion !== null);
   const page = options.pageCompletion ? completionOnDeviceTasks({ complete: options.pageCompletion, available: pageAvailable }) : null;
-  async function walk2(kind, served, adapterRun, tail) {
+  async function walk(kind, served, adapterRun, tail) {
     for (const id of routes[kind]) {
       if (id === "pageEngine") {
         const r2 = tail ? await tail(served) : null;
@@ -8879,7 +10624,7 @@ function pageOnDeviceTasks(options) {
     }
     return null;
   }
-  const call2 = (kind, o, input, adapterRun, tail) => observedTask({ kind, observe: options.observe, onServed: o?.onServed, input }, (served) => walk2(kind, served, adapterRun, tail));
+  const call2 = (kind, o, input, adapterRun, tail) => observedTask({ kind, observe: options.observe, onServed: o?.onServed, input }, (served) => walk(kind, served, adapterRun, tail));
   async function summarizeVia(adapter, text2, o) {
     if (!adapter.summarize) return null;
     const budget2 = adapter.budget ? await adapter.budget(o.signal) : null;
@@ -9603,6 +11348,24 @@ function createKvCacheRuntime(options = {}) {
   };
 }
 
+// src/finishReason.ts
+var TRUNCATED_REASONS = /* @__PURE__ */ new Set(["length", "max_tokens", "maxtokens", "model_length", "output_limit"]);
+var MALFORMED_TOOL_CALL_REASONS = /* @__PURE__ */ new Set(["malformed_function_call", "malformed_tool_call", "invalid_tool_call"]);
+var normalise = (finishReason) => (finishReason ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+function turnInterruption(finishReason) {
+  const reason = normalise(finishReason);
+  if (!reason) return null;
+  if (TRUNCATED_REASONS.has(reason)) return "truncated";
+  if (MALFORMED_TOOL_CALL_REASONS.has(reason)) return "malformed-tool-call";
+  return null;
+}
+function isTruncatedTurn(finishReason) {
+  return turnInterruption(finishReason) === "truncated";
+}
+function isMalformedToolCall(finishReason) {
+  return turnInterruption(finishReason) === "malformed-tool-call";
+}
+
 // src/run/canvasRequestConformance.ts
 var SURFACE_OWNED_KEYS = ["modelPort", "transport", "maxTurns", "maxIterations", "turnBudget", "budget", "maxRunBudgetUsd"];
 function canvasRequestViolations(request, shaping, failover) {
@@ -10160,7 +11923,12 @@ function liveAction(name, latest) {
       const action = current();
       if (!action) return { error: `Unknown tool: ${name}` };
       return action.run(args);
-    }
+    },
+    // The pre-approval hooks read through to the newest handler too; an action without them is a no-op.
+    onRequested: (args, id) => current()?.onRequested?.(args, id),
+    onAbandoned: (args, id) => current()?.onAbandoned?.(args, id),
+    onDispatching: (id) => current()?.onDispatching?.(id),
+    onSettled: (ids) => current()?.onSettled?.(ids)
   };
 }
 function useRegisterBrainActions(actions) {
@@ -10410,7 +12178,7 @@ function findTools(catalog, query, limit = FIND_LIMIT) {
   });
   return scored.sort((a, b) => b.score - a.score || a.index - b.index).slice(0, limit).map((e) => e.m);
 }
-function describeTool(catalog, name) {
+function describeCatalogTool(catalog, name) {
   const resolved = resolveAdvertisedToolName(name, toolNameSet(catalog, (t) => t.function?.name));
   return resolved === null ? null : catalog.find((t) => t.function?.name === resolved) ?? null;
 }
@@ -10425,7 +12193,7 @@ function handleRouterCall(catalog, name, args) {
   }
   if (name === TOOL_ROUTER_DESCRIBE) {
     const target3 = typeof a.name === "string" ? a.name : "";
-    const spec2 = describeTool(catalog, target3);
+    const spec2 = describeCatalogTool(catalog, target3);
     return {
       result: spec2 ? { name: spec2.function?.name ?? target3, description: spec2.function?.description ?? "", parameters: spec2.function?.parameters ?? {} } : { error: `Unknown tool "${target3}". Use ${TOOL_ROUTER_FIND} to look up the exact name.` }
     };
@@ -10435,7 +12203,7 @@ function handleRouterCall(catalog, name, args) {
   if (isRouterTool(target2)) {
     return { result: { error: `${target2} cannot be invoked through the router.` } };
   }
-  const spec = describeTool(catalog, target2);
+  const spec = describeCatalogTool(catalog, target2);
   const resolved = spec?.function?.name;
   if (!resolved) {
     return { result: { error: `Unknown tool "${target2}". Use ${TOOL_ROUTER_FIND} to look up the exact name.` } };
@@ -10701,12 +12469,12 @@ function directedAgentRecipients(recipient) {
   return out;
 }
 function activeMentionToken(text2, caret) {
-  const at = text2.lastIndexOf("@", Math.max(0, caret - 1));
-  if (at < 0 || at >= caret) return null;
-  if (at > 0 && !/\s/.test(text2[at - 1])) return null;
-  const query = text2.slice(at + 1, caret);
+  const at2 = text2.lastIndexOf("@", Math.max(0, caret - 1));
+  if (at2 < 0 || at2 >= caret) return null;
+  if (at2 > 0 && !/\s/.test(text2[at2 - 1])) return null;
+  const query = text2.slice(at2 + 1, caret);
   if (/[\s@]/.test(query)) return null;
-  return { query, start: at, end: caret };
+  return { query, start: at2, end: caret };
 }
 function filterMentionCandidates(participants, query) {
   const q = query.trim().toLowerCase();
@@ -10792,8 +12560,8 @@ function lineagePersistence(base, lineage, onPersisted) {
 }
 
 // src/runSteering.ts
-function queueRunSteering2(runKey, text2, opts) {
-  const queued = queueRunSteering(runKey, text2, opts);
+function queueRunSteering(runKey, text2, opts) {
+  const queued = queueSteerMessage(runKey, text2, opts);
   if (queued?.persist && queued.eventKey) rememberPendingWords(runKey, queued.eventKey, queued.text, savedChatOf(runKey, cells.get(runKey)?.lastRequest?.lineage));
 }
 function requeueRunSteering2(runKey, steers) {
@@ -10803,9 +12571,7 @@ function drainRunSteering2(runKey) {
   return drainRunSteering(runKey);
 }
 function hasQueuedRunSteering(runKey) {
-  const waiting2 = drainRunSteering(runKey);
-  if (waiting2.length) requeueRunSteering(runKey, waiting2);
-  return waiting2.length > 0;
+  return hasQueuedSteering(runKey);
 }
 function steerModelContent(msg) {
   const imageAtts = (msg.attachments ?? []).filter((a) => a.imageUrl);
@@ -11642,11 +13408,11 @@ function takeBatch(l, scope, upTo, maxItems) {
   if (start < 0) return null;
   const head = l.entries[start];
   let n2 = 0;
-  const at = (i) => l.entries[start + i];
+  const at2 = (i) => l.entries[start + i];
   if (head.batch) {
-    while (at(n2) && at(n2).batch === head.batch) n2 += 1;
+    while (at2(n2) && at2(n2).batch === head.batch) n2 += 1;
   } else {
-    while (at(n2) && n2 < maxItems && !at(n2).batch && due(at(n2))) n2 += 1;
+    while (at2(n2) && n2 < maxItems && !at2(n2).batch && due(at2(n2))) n2 += 1;
   }
   const batch = l.entries.splice(start, n2);
   const sealed = !head.batch;
@@ -11938,10 +13704,10 @@ function createOutbox(opts) {
       else discarded.push(entry);
     }
     if (dead.length) {
-      const at = (/* @__PURE__ */ new Date()).toISOString();
+      const at2 = (/* @__PURE__ */ new Date()).toISOString();
       const reason = error instanceof Error ? error.message : String(error);
       for (const entry of dead) {
-        entry.deadLetter = { reason, at };
+        entry.deadLetter = { reason, at: at2 };
         entry.retention = "durable";
       }
       requeue2(l, dead);
@@ -12334,10 +14100,10 @@ function localTicketsFiledInRun(trace2) {
 }
 function ticketMovesInRun(trace2) {
   const moved = /* @__PURE__ */ new Map();
-  trace2.forEach((ev, at) => {
+  trace2.forEach((ev, at2) => {
     if (!stepSucceeded(ev) || !MOVE_LABEL.test(ev.label)) return;
     const a = ev.args ?? {};
-    if ((typeof a.id === "string" || typeof a.id === "number") && typeof a.status === "string") moved.set(String(a.id).trim(), { status: a.status, at });
+    if ((typeof a.id === "string" || typeof a.id === "number") && typeof a.status === "string") moved.set(String(a.id).trim(), { status: a.status, at: at2 });
   });
   return moved;
 }
@@ -12373,9 +14139,9 @@ function memoisedListing(scope, chatId) {
   const { cell, runId } = scope;
   const memo = memoisedListings.get(cell);
   if (!memo || memo.runId !== runId || cell.runId !== runId || memo.chatId !== chatId) return void 0;
-  const at = cell.trace.lastIndexOf(memo.mark);
-  if (at < 0 || at < cell.runTraceFrom || at > memo.length - 1) return void 0;
-  for (let i = at + 1; i < cell.trace.length; i += 1) if (changesListing(cell.trace[i])) return void 0;
+  const at2 = cell.trace.lastIndexOf(memo.mark);
+  if (at2 < 0 || at2 < cell.runTraceFrom || at2 > memo.length - 1) return void 0;
+  for (let i = at2 + 1; i < cell.trace.length; i += 1) if (changesListing(cell.trace[i])) return void 0;
   return memo.listed;
 }
 async function listChatTickets(req, chatId, report, scope) {
@@ -12408,6 +14174,1197 @@ async function listChatTickets(req, chatId, report, scope) {
     result: `The chat's linked tickets could not be listed${typeof why === "string" ? ` (${why})` : ""}: ${report.consequence}`
   });
   return null;
+}
+
+// src/brainDiagnosticsText.ts
+import { HISTORY_TOKEN_BUDGET as HISTORY_TOKEN_BUDGET2 } from "@seanhogg/builderforce-memory/working";
+
+// src/brainVerdict.ts
+import { HISTORY_TOKEN_BUDGET } from "@seanhogg/builderforce-memory/working";
+var CONTEXT_PROMPT_PEAK = Math.round(HISTORY_TOKEN_BUDGET * 1.5);
+var LARGE_LOSSY_RESULT_BYTES = 2e4;
+var VERDICT_RULES = [
+  ["run-in-progress", (s) => s.running],
+  ["workspace-parked", (s) => s.workspaceParked === true],
+  ["stopped", (s) => s.outcome === "stopped"],
+  ["memory-answered", (s) => s.memoryOnlyRun],
+  ["provider-failure", (s) => s.providerFailure],
+  ["spec-validation-incomplete", (s) => s.specValidationIncomplete === true],
+  ["spec-check-failed", (s) => s.specValidationFailed === true],
+  ["unanswered-question", (s) => s.outcome === "unanswered-question"],
+  ["no-tools-advertised", (s) => s.noToolsAdvertised],
+  ["tool-not-advertised", (s) => s.narratedUnadvertised],
+  ["tool-calls-not-emitted", (s) => s.announcedUnmadeToolCall],
+  ["answered-in-prose", (s) => s.answeredInProse],
+  ["no-progress", (s) => s.noProgress],
+  ["context-exhaustion", (s) => s.contextSignal && !s.degradationSignal],
+  ["model-degradation", (s) => s.degradationSignal && !s.contextSignal],
+  ["app-errors-unresolved", (s) => s.unresolvedAppFailures > 0],
+  ["work-filed-not-staffed", (s) => s.workFiledNotStaffed],
+  ["run-findings", (s) => (s.findingKinds?.length ?? 0) > 0],
+  ["healthy", (s) => s.healthy]
+];
+function decideLikelyCause(signals) {
+  return VERDICT_RULES.find(([, matches]) => matches(signals))?.[0] ?? "inconclusive";
+}
+var succeeded = (ev) => ev.category === "tool" && !ev.isError && !isFailedToolResult(ev.result);
+function recoveredFailuresInTrace(events) {
+  const lastOnTarget = /* @__PURE__ */ new Map();
+  for (const ev of events) if (ev.category === "tool") lastOnTarget.set(callTargetKey(ev), ev);
+  const recovered = /* @__PURE__ */ new Set();
+  for (const ev of events) {
+    if (!ev.isError || ev.category !== "tool") continue;
+    const last = lastOnTarget.get(callTargetKey(ev));
+    if (last && last !== ev && succeeded(last)) recovered.add(ev);
+  }
+  return recovered;
+}
+function isHealthyRun(h) {
+  return h.errors === h.recoveredFailures && !h.loopExhausted && h.emptyOrLengthFinishes === 0 && !h.contextSignal && !h.announcedUnmadeToolCall && !h.answeredInProse && !h.noProgress && h.unresolvedAppFailures === 0 && h.didWork;
+}
+
+// src/runProgressReport.ts
+function progressDuration(ms) {
+  if (!Number.isFinite(ms) || ms <= 0) return "0s";
+  if (ms < 1e3) return `${ms}ms`;
+  if (ms < 6e4) return `${(ms / 1e3).toFixed(ms < 1e4 ? 1 : 0)}s`;
+  const m = Math.floor(ms / 6e4);
+  const s = Math.round(ms % 6e4 / 1e3);
+  return s ? `${m}m ${s}s` : `${m}m`;
+}
+var MAX_NAMED_TARGETS = 4;
+function formatStreak(s) {
+  const outcome = s.failed === 0 ? "" : s.failed === s.count ? ` (all ${s.count} failed)` : ` (${s.failed} of ${s.count} failed)`;
+  return `\`${s.label}\` \xD7${s.count} BACK-TO-BACK${outcome}`;
+}
+function spunEarlier(p) {
+  if (p.spinning) return null;
+  for (let i = p.runs.length - 2; i >= 0; i--) if (p.runs[i].spinning) return { run: p.runs[i], index: i };
+  return null;
+}
+var MAX_NAMED_RUNS = 8;
+var ASK_LABEL_CHARS = 48;
+function formatRuns(runs) {
+  const first = Math.max(0, runs.length - MAX_NAMED_RUNS);
+  const named = runs.slice(first).map((r, i) => {
+    const ask2 = r.ask.replace(/\s+/g, " ").trim();
+    const label = ask2.length > ASK_LABEL_CHARS ? `${ask2.slice(0, ASK_LABEL_CHARS)}\u2026` : ask2;
+    return `#${first + i + 1} "${label}" ${r.turns} turn(s) \xB7 ${r.calls} call(s)${r.cacheAnswered ? ` \xB7 ${r.cacheAnswered} cache-answered` : ""} \xB7 ${changedOf(r)}${r.spinning ? " \u26A0 SPUN" : ""}`;
+  });
+  return `Runs (latest last; the "Latest run" figures are run #${runs.length}'s): ${first ? `(${first} earlier) ` : ""}${named.join(" | ")}`;
+}
+function formatChatTotals(runs) {
+  const sum = (pick) => runs.reduce((n2, r) => n2 + pick(r), 0);
+  return `Chat totals (${runs.length} runs): ${sum((r) => r.turns)} turn(s) \xB7 ${sum((r) => r.calls)} call(s) \xB7 ${sum(changesOf)} change(s)${ticketWrites(sum((r) => r.bookkeepingWrites))} \xB7 ${progressDuration(sum((r) => r.activeMs ?? 0))} active`;
+}
+function changesOf(r) {
+  return r.mutationsSucceeded - r.bookkeepingWrites;
+}
+function ticketWrites(n2) {
+  return n2 > 0 ? ` (+${n2} ticket/task write(s))` : "";
+}
+function changedOf(r) {
+  return `${changesOf(r)} changed${ticketWrites(r.bookkeepingWrites)}`;
+}
+function formatRunProgress(p, opts = {}) {
+  const lines = [];
+  const multi = p.runs.length > 1;
+  const scope = multi ? `Latest run (#${p.runs.length} of ${p.runs.length}) \xB7 ` : "";
+  const reach = p.targetedCalls > 0 ? `${p.distinctTargets} distinct target(s) over ${p.targetedCalls} targeted call(s)` : "no targeted calls";
+  lines.push(
+    `${scope}Progress: ${reach}${p.repeatedTargets.length ? ` \xB7 ${Math.round(p.revisitRatio * 100)}% of calls revisited ground already covered` : " \xB7 no repeats"}${p.duplicateCalls ? ` \xB7 ${p.duplicateCalls} EXACT duplicate call(s)` : ""}${p.cacheAnswered ? ` \xB7 ${p.cacheAnswered} call(s) answered from the read cache, never re-run` : ""}${p.longestStreak ? ` \xB7 ${formatStreak(p.longestStreak)}${p.streaks > 1 ? ` (${p.streaks} such streaks)` : ""}` : ""}`
+  );
+  if (p.repeatedTargets.length) {
+    const named = p.repeatedTargets.slice(0, MAX_NAMED_TARGETS).map((t) => `${t.label} \xD7${t.count}`).join(" \xB7 ");
+    const rest = p.repeatedTargets.length - MAX_NAMED_TARGETS;
+    lines.push(`Revisited: ${named}${rest > 0 ? ` (+${rest} more)` : ""}`);
+  }
+  if (multi) lines.push(formatRuns(p.runs), formatChatTotals(p.runs));
+  const pending = opts.running ? " \xB7 run in progress \u2014 no effect verdict yet" : "";
+  if (p.editIntent) {
+    lines.push(
+      `${scope}Effect: the request asked for a CHANGE \xB7 ${p.mutationsAttempted} mutating call(s) attempted, ${p.mutationsSucceeded} succeeded${bookkeeping(p)}${opts.running ? pending : p.noEffect ? " \xB7 \u26A0 NOTHING WAS CHANGED" : ""}`
+    );
+  } else if (p.mutationsAttempted > 0) {
+    lines.push(`${scope}Effect: ${p.mutationsAttempted} mutating call(s) attempted, ${p.mutationsSucceeded} succeeded${pending}.`);
+  }
+  if (p.wallClockMs > 0) {
+    const active = Math.max(0, p.wallClockMs - p.idleMs);
+    lines.push(
+      `${scope}Time: ${progressDuration(active)} wall clock \xB7 ${progressDuration(p.modelMs)} in the model \xB7 ${progressDuration(p.toolMs)} in tools${p.slowestStep ? ` \xB7 slowest ${p.slowestStep.label} (${progressDuration(p.slowestStep.ms)})` : ""}${p.idleMs > 0 ? ` \xB7 ${progressDuration(p.idleMs)} waiting on the user between turns, excluded (span ${progressDuration(p.wallClockMs)})` : ""}`
+    );
+  }
+  return lines;
+}
+function runProgressVerdict(p) {
+  if (!p.spinning && !p.noEffect) {
+    const earlier = spunEarlier(p);
+    if (!earlier) return null;
+    const { run, index } = earlier;
+    return `NO PROGRESS in run #${index + 1} of ${p.runs.length} ("${run.ask.replace(/\s+/g, " ").trim().slice(0, ASK_LABEL_CHARS)}"): it went back over ground it had already covered \u2014 ${run.turns} turn(s), ${run.calls} call(s)${run.cacheAnswered ? `, ${run.cacheAnswered} of them answered from the read cache` : ""}, ${changesOf(run)} change(s)${ticketWrites(run.bookkeepingWrites)}. The latest run did not spin; the figures above are its own. This is a LOOP in that run, not context pressure \u2014 see the Runs line.`;
+  }
+  const worst = p.repeatedTargets[0];
+  const streak = p.stuckOnCall && p.longestStreak ? `it made the same call ${p.longestStreak.count} times in a row \u2014 ${formatStreak(p.longestStreak)} \u2014 with nothing else attempted between them${p.longestStreak.failed === p.longestStreak.count ? ", re-asking a question it had already been answered the same way each time" : ""}` : null;
+  const revisit = p.repeatedTargets.length ? `${Math.round(p.revisitRatio * 100)}% of its targeted calls revisited a target it had already read${worst ? `, worst \`${worst.label}\` \xD7${worst.count}` : ""}` : null;
+  const loop = p.spinning ? `NO PROGRESS \u2014 ${streak ? `${streak}${revisit ? `; ${revisit}` : ""}` : `the run kept going back over ground it had already covered: ${revisit}`}${p.duplicateCalls ? `, and ${p.duplicateCalls} call(s) repeated earlier arguments EXACTLY` : ""}. ` : "NO EFFECT \u2014 ";
+  const effect = p.noEffect ? p.bookkeepingWrites > 0 && p.bookkeepingWrites === p.mutationsSucceeded ? `change requested, no code changed: the run's only successful writes were ${p.bookkeepingWrites} ticket/task bookkeeping call(s); filing or moving a ticket is not the change, so nothing the person asked for was modified. ` : `The request asked for a change and the run finished with ZERO successful mutating calls${p.mutationsAttempted ? ` (${p.mutationsAttempted} attempted, all failed)` : " \u2014 it never attempted one"}, so nothing was actually modified. ` : "";
+  const remedy = p.spinning ? `This is a LOOP, not context pressure and not a model that "won't call tools" \u2014 the numbers on those signals are a consequence of the repetition, not its cause. ${streak && p.longestStreak && p.longestStreak.failed > 0 ? "A call repeated back-to-back after FAILING is the model ignoring the error it was given: the failure text usually names the exact change to make (a `repo`, a path, a missing argument). Check that the tool result reached the model un-truncated, and that the repeated-failure advisory fired; if it did and the model still repeated the call, the model is not reading tool results \u2014 switch models for this run." : streak ? "A call repeated back-to-back after SUCCEEDING is the model not retaining the answer it already has: the result was truncated, or too large to keep in the transcript. Check the truncated-results count above, and shrink or page that result rather than the transcript." : "Look at the repeated targets above: the agent is not retaining what it already read (the result was truncated, or the read was too narrow to answer the question). Widen the read, or cache the file in the transcript, rather than shrinking context or switching models."}` : 'Check the "Answered from memory" line first \u2014 a turn served from the Q&A cache or an Evermind head does NO work by construction, so a run made largely of those has no mutating call to find. Otherwise check whether the agent was ever offered a mutating tool this run (see the tools-advertised line) before concluding the model refused to act.';
+  return `${loop}${effect}${remedy}`;
+}
+function bookkeeping(p) {
+  return p.bookkeepingWrites > 0 ? ` (${p.bookkeepingWrites} of them ticket/task bookkeeping \u2014 not a change)` : "";
+}
+
+// src/toolResultBudget.ts
+var MAX_TOOL_RESULT_CHARS = DEFAULT_TOOL_OUTPUT_CHARS;
+var READ_FILE_RESULT_CHARS2 = READ_FILE_RESULT_CHARS;
+var READ_FILE_TOOL2 = READ_FILE_TOOL;
+function trimToolResult(tool, out, opts = {}) {
+  return shapeToolResult(tool, out, {
+    advisory: opts.advisory,
+    attachAdvisory: withAdvisory,
+    summarize: opts.summarize ?? isCostLeverOn(void 0, "c7_tool_output_policy", null),
+    ...opts.contextWindowTokens !== void 0 ? { contextWindowTokens: opts.contextWindowTokens } : {}
+  });
+}
+function requestedReadWindow(out, start, end) {
+  return isReadFileResult(out) ? sliceReadFile(out, start, end) : out;
+}
+
+// src/workflowDiagnostics.ts
+function workflowDiagnostics(events) {
+  return summarizeWorkflow(events.flatMap((event) => {
+    if (event.label !== "workflow.stage" && !event.label.startsWith("workflow.stage.")) return [];
+    const metric = workflowMetricOf(event.args);
+    return metric ? [metric] : [];
+  }));
+}
+function formatWorkflowDiagnostics(workflow) {
+  const row = (stage, s) => `| ${stage} | ${s.status} | ${s.attempts} | ${s.completed} | ${s.failed} | ${s.blocked} | ${s.cancelled} | ${s.running} | ${s.totalMs ?? "null"} | ${s.maxMs ?? "null"} | ${s.latestCounters ? JSON.stringify(s.latestCounters) : ""} |`;
+  return [
+    "",
+    "### `workflow.metrics`",
+    "",
+    `\`observedStages=${workflow.observedStages}/${workflow.totalStages}\``,
+    "",
+    "| stage | status | attempts | completed | failed | blocked | cancelled | running | totalMs | maxMs | latestCounters |",
+    "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
+    ...workflow.stages.flatMap((s) => [row(s.stage, s), ...(s.operations ?? []).map((op) => row(`${s.stage}.${op.operation}`, op))])
+  ];
+}
+
+// src/runSlices.ts
+var at = (iso) => {
+  const t = Date.parse(iso);
+  return Number.isFinite(t) ? t : Number.NaN;
+};
+var stepOf = (ev) => {
+  if (ev.label !== "llm.complete") return null;
+  const step = ev.args?.step;
+  return typeof step === "number" && Number.isFinite(step) ? step : null;
+};
+function runStarts(events, persons) {
+  const turns = events.map((ev) => ({ t: at(ev.ts), step: stepOf(ev) })).filter((x) => x.step !== null && Number.isFinite(x.t)).sort((a, b) => a.t - b.t);
+  if (turns.length === 0) return persons.map((m) => ({ t: at(m.createdAt), ask: m.content }));
+  const starts = [];
+  let prevStep = Number.POSITIVE_INFINITY;
+  let prevTurn = Number.NEGATIVE_INFINITY;
+  let prevStart = Number.NEGATIVE_INFINITY;
+  for (const turn of turns) {
+    const messaged = persons.some((m) => at(m.createdAt) > prevTurn && at(m.createdAt) <= turn.t);
+    const reset = starts.length === 0 || turn.step < prevStep || turn.step === prevStep && messaged;
+    prevStep = turn.step;
+    prevTurn = turn.t;
+    if (!reset) continue;
+    const asked = [...persons].reverse().find((m) => at(m.createdAt) <= turn.t && at(m.createdAt) > prevStart);
+    const t = asked ? at(asked.createdAt) : turn.t;
+    starts.push({ t, ask: asked?.content ?? "" });
+    prevStart = t;
+  }
+  return starts;
+}
+function splitRuns(events, messages) {
+  const persons = messages.filter((m) => m.role === "user" && Number.isFinite(at(m.createdAt))).sort((a, b) => at(a.createdAt) - at(b.createdAt));
+  const starts = persons.length === 0 ? [] : runStarts(events, persons);
+  if (starts.length <= 1) return [{ ask: starts[0]?.ask ?? persons[0]?.content ?? "", events: [...events], messages: [...messages] }];
+  const slices = starts.map((s) => ({ ask: s.ask, events: [], messages: [] }));
+  const sliceAt = (iso) => {
+    const t = at(iso);
+    let i = 0;
+    if (Number.isFinite(t)) while (i + 1 < starts.length && starts[i + 1].t <= t) i++;
+    return slices[i];
+  };
+  for (const ev of events) sliceAt(ev.ts).events.push(ev);
+  for (const m of messages) sliceAt(m.createdAt).messages.push(m);
+  return slices;
+}
+
+// src/providerFailureCause.ts
+var RETRY_LABELS = /* @__PURE__ */ new Set(["llm.stream_interrupted", "llm.transport_error", "loop.model_failover"]);
+var isFailedCompletion = (ev) => ev.label === "llm.complete" && (ev.isError === true || ev.category === "error");
+var argsOf = (ev) => ev.args && typeof ev.args === "object" ? ev.args : {};
+function providerFailureInTrace(events, messages = []) {
+  const slices = splitRuns(events, messages);
+  const run = slices[slices.length - 1]?.events ?? [];
+  const completions = run.map((ev, i) => ({ ev, i })).filter(({ ev }) => ev.label === "llm.complete");
+  const last = completions[completions.length - 1];
+  if (!last || !isFailedCompletion(last.ev)) return null;
+  const args = argsOf(last.ev);
+  const failure = args.failure && typeof args.failure === "object" ? args.failure : void 0;
+  const previous = completions[completions.length - 2];
+  const since = run.slice(previous ? previous.i + 1 : 0, last.i);
+  const retried = since.some((ev) => RETRY_LABELS.has(ev.label));
+  const reprompted = since.some((ev) => ev.label.startsWith("loop.recover_"));
+  return {
+    model: typeof args.model === "string" && args.model ? args.model : "default",
+    message: typeof last.ev.result === "string" ? last.ev.result : String(last.ev.result ?? "unknown error"),
+    failoverTried: retried,
+    gateRepromptedNoTools: reprompted && failure?.toolCount === 0,
+    answerKept: run.slice(last.i + 1).some((ev) => ev.label === "loop.reprompt_failed_answer_kept")
+  };
+}
+function providerFailureVerdict(f) {
+  const failover = f.failoverTried ? "A failover to another model was tried and failed too." : "No failover to another model was tried.";
+  const gate = f.gateRepromptedNoTools ? " The request that failed came right after a delivery gate re-prompted the run: a delivery gate re-prompted a turn that offered no tools (the model was asked to act with nothing to act with)." : "";
+  const headline = f.answerKept ? `PROVIDER FAILURE on the re-prompt \u2014 the run kept the answer it had already given. The re-prompt's completion on ${f.model} failed (${f.message}) and was not recovered.` : `PROVIDER FAILURE \u2014 the run's last completion on ${f.model} failed (${f.message}) and was not recovered, and the run ended on the error.`;
+  return `${headline} ${failover}${gate} This is the provider's stream failing, not a tool the model was not offered: read the failed \`llm.complete\` step below.`;
+}
+
+// src/brainDiagnosticsText.ts
+var kb = formatBytes;
+function contextEvidence(d) {
+  const parts = [];
+  if (d.promptTokenPeak >= CONTEXT_PROMPT_PEAK) parts.push(`the prompt peaked at ${d.promptTokenPeak.toLocaleString("en-US")} tokens`);
+  if (d.truncatedToolResults > 0) parts.push(`${d.truncatedToolResults} tool result(s) were trimmed to the ${toolResultBudgetText()} tool-result budget (by design)`);
+  if (d.downgradeEvents > 0) parts.push(`${d.downgradeEvents} turn(s) were served by a smaller model than asked`);
+  if (parts.length === 0 && d.largestToolResult) parts.push(`one ${d.largestToolResult.label} result was ${kb(d.largestToolResult.bytes)}`);
+  return parts.length ? parts.join("; ") : "context pressure without a single dominant signal";
+}
+function toolResultBudgetText() {
+  return `${Math.round(MAX_TOOL_RESULT_CHARS / 1e3)} KB`;
+}
+function contextPressureLine(d) {
+  if (!d.contextPressureOnly) return null;
+  const parts = [];
+  if (d.tokensMeasured && d.promptTokenPeak > 0) parts.push(`prompt peaked at ${d.promptTokenPeak.toLocaleString("en-US")} tokens`);
+  if (d.truncatedToolResults > 0) parts.push(`${d.truncatedToolResults} tool result(s) trimmed to the ${toolResultBudgetText()} budget by design`);
+  if (!parts.length && d.largestToolResult) parts.push(`one ${d.largestToolResult.label} result was ${kb(d.largestToolResult.bytes)}`);
+  return `Context: pressure noted (${parts.join(", ")}) \u2014 no turn was cut short by it. The working transcript has a ${HISTORY_TOKEN_BUDGET2.toLocaleString("en-US")}-token budget.`;
+}
+function healthyVerdict(d) {
+  const recovered = d.recoveredFailures ?? 0;
+  const pressure = d.contextPressureOnly ? " Context pressure was observed without a turn being cut short." : "";
+  const failure = recovered > 0 ? `Completed \u2014 ${recovered} failed step(s) recovered. No unrecovered failure was recorded.` : "No failure signal was recorded.";
+  return failure + pressure;
+}
+function verdictText(d) {
+  const evermindAnswers = d.memoryAnswers?.filter((m) => m.source === "evermind") ?? [];
+  switch (d.likelyCause) {
+    case "run-in-progress":
+      return 'Run in progress \u2014 verdict pending. The capture was taken while the run was still executing, so no cause is named and no "nothing was changed" claim is made; copy the report again once the run settles.';
+    case "workspace-parked":
+      return 'WORKSPACE PARKED \u2014 the workspace this chat selected could not be acted in (re-scoping the token to it failed), so identity, the tool catalog and the policy gates were refused before they were sent and the run never reached a model. This is not a model, tool or connection fault: read the "Workspace tenant (selected)" line and the Signals entry in the Chat diagnostics block for the reason and the remedy. Switching models changes nothing.';
+    case "memory-answered":
+      return `ANSWERED FROM MEMORY \u2014 no model ran this turn. The reply was served by the memory-first short-circuit (${(d.memoryAnswers ?? []).map((m) => m.source === "evermind" ? `the project Evermind SSM${m.projectId != null ? ` of project #${m.projectId}` : ""}${m.version != null ? ` v${m.version}` : ""}` : m.source === "symbol-index" ? "the workspace symbol index" : m.source === "deterministic" ? `the deterministic workspace action ${m.actionId ?? ""}`.trim() : "the Q&A cache").join(", ")}), so zero turns, zero tokens and zero tool calls is EXPECTED, not a fault. ${evermindAnswers.length ? "The Evermind SSM cannot call tools and answers only from what it has learned, so it can neither fetch live data nor do work \u2014 if the reply was wrong, garbled or stale, that is the cause. Turn Memory off for this chat, or disable inference on that head." : (d.memoryAnswers ?? []).every((m) => m.source === "symbol-index") ? 'The request was only "where is X defined?" and the symbol index resolved every name, so the definitions were listed without a model; ask for anything more to reach the model.' : (d.memoryAnswers ?? []).every((m) => m.source === "symbol-index" || m.source === "deterministic") ? "A deterministic workspace action (the PreFetch gate) settled the request without a model; ask for anything more to reach the model." : "The reply is a replay of an earlier answer to the same question; ask a differently-worded question to reach the model."} Switching models changes nothing here.`;
+    case "provider-failure":
+      return d.providerFailure ? providerFailureVerdict(d.providerFailure) : "PROVIDER FAILURE \u2014 the run's last completion failed and was not recovered.";
+    case "spec-validation-incomplete":
+      return "PRD validation ended with unverified acceptance requirements.";
+    case "spec-check-failed":
+      return "One or more PRD acceptance checks exited with a failure.";
+    case "no-tools-advertised":
+      return 'NO TOOLS ADVERTISED \u2014 at least one turn was handed ZERO tool definitions, so it could not have emitted a call whatever it wanted to do. This is a catalog/config failure on our side, not a model fault: the gateway MCP catalog (`/llm/v1/mcp/tools`) failed to load, or no actions were registered for this surface. See the "Tools available to the model" line in the Chat diagnostics block for the fetch error. Switching models will not help.';
+    case "tool-not-advertised":
+      return `TOOL NOT ADVERTISED \u2014 a turn wrote out ${d.narratedUnadvertisedTools.map((n2) => `\`${n2}\``).join(", ")} as prose while that tool was NOT among the ones it was offered that turn. No model can emit a call for a function it was never given, so this is OUR per-turn tool selection dropping a tool the prompt asked for \u2014 not a model that "won't call tools". Fix the selection (pin the tool, or name it in the system prompt so it is force-included) rather than switching models.`;
+    case "tool-calls-not-emitted":
+      return 'TOOL CALLS NOT EMITTED \u2014 a turn NARRATED a tool call in prose ("I\'ll call the tool\u2026", a bare `builtin_\u2026` name) but the run recorded ZERO tool steps, so nothing executed and the answer never got its data. The tools WERE advertised and the agent loop only runs structured `tool_calls`, so this is a model/provider fault: the model is describing calls instead of emitting them. Try a different model.';
+    case "answered-in-prose":
+      return "ANSWERED IN PROSE \u2014 at least one turn was handed tool definitions but replied with text and ZERO tool calls, so nothing ran. The tools were advertised; the model described the work instead of doing it. This is a model/provider fault: try a different model, or pin one that emits structured calls.";
+    case "no-progress":
+      return (d.progress && runProgressVerdict(d.progress)) ?? "NO PROGRESS \u2014 the run repeated work without advancing.";
+    case "stopped":
+      return "The latest run stopped before normal settlement.";
+    case "unanswered-question":
+      return "The latest run ended without answering the question.";
+    case "run-findings":
+      return `The trace recorded these findings: ${d.findingKinds?.join(", ")}.`;
+    case "context-exhaustion":
+      return `Likely CONTEXT EXHAUSTION (case A) \u2014 ${contextEvidence(d)}.`;
+    case "model-degradation":
+      return "Likely MODEL DEGRADATION (case B) \u2014 an Evermind/SSM turn returned empty while tokens stayed low.";
+    case "app-errors-unresolved":
+      return `APP STILL BROKEN \u2014 every tool call succeeded, but the run's last diagnostics read still reported ${d.unresolvedAppFailures} build/runtime failure(s) in the app it was working on. The tools are fine; the app is not. Read that diagnostics result in the trace below for the error \u2014 if it points into a package CDN or the preview runtime rather than the project's own files, the fault is the platform's, and rewriting project files will not fix it.`;
+    case "work-filed-not-staffed":
+      return workFiledNotStaffedVerdict(d.staffing);
+    case "healthy":
+      return healthyVerdict(d);
+    case "inconclusive":
+      return "Inconclusive \u2014 not enough signal to separate context exhaustion from model degradation.";
+    default: {
+      const unhandled = d.likelyCause;
+      return `Unrecognised verdict: ${String(unhandled)}`;
+    }
+  }
+}
+function formatBrainDiagnostics(d) {
+  const lines = ["--- Diagnostics ---", `Likely cause: ${verdictText(d)}`];
+  if (d.specValidation) {
+    const { completed, failed: failed2, pending, unverified } = d.specValidation;
+    lines.push(completed === 0 ? `PRD validation is unverified. No check completed. Background jobs still pending at settlement: ${pending}.` : `PRD validation recorded ${completed} completed check(s), including ${failed2} with a failing exit. Background jobs still pending at settlement: ${pending}.`);
+    if (unverified > 0) lines.push(`Declared acceptance checks still unverified: ${unverified}.`);
+  }
+  const scope = d.turnCoveragePartial ? " (this session)" : "";
+  lines.push(`Turns${scope}: ${d.turns} \xB7 Tool calls: ${d.toolCalls} \xB7 Errors: ${d.errors}${d.recoveredFailures ? ` (${d.recoveredFailures} recovered)` : ""}${d.loopExhausted ? " \xB7 LOOP EXHAUSTED" : ""}`);
+  if (d.tokensMeasured) {
+    lines.push(
+      `Tokens${scope}: prompt peak ${d.promptTokenPeak.toLocaleString()} \xB7 last-turn prompt ${d.lastPromptTokens.toLocaleString()} \xB7 completion total ${d.completionTokenTotal.toLocaleString()}`
+    );
+  } else {
+    lines.push("Tokens: not reported by the gateway for this run.");
+  }
+  if (d.turnCoveragePartial) {
+    lines.push(
+      "Coverage: tool steps were recovered from this chat's durable history, but its earlier TURNS predate durable turn records \u2014 so the turn and token counts above describe only the current session, not the whole conversation. Send a new turn to capture a fully-measured run."
+    );
+  }
+  lines.push(
+    `Tool results: ${kb(d.toolResultBytes)} total${d.largestToolResult ? ` \xB7 largest ${d.largestToolResult.label} (${kb(d.largestToolResult.bytes)})` : ""}${d.truncatedToolResults ? ` \xB7 ${d.truncatedToolResults} trimmed to the ${toolResultBudgetText()} per-result budget (by design)` : ""}${d.pagedReadWindows ? ` \xB7 ${d.pagedReadWindows} read_file window(s) paged (continued by offset, not lost)` : ""}`
+  );
+  const pressure = contextPressureLine(d);
+  if (pressure) lines.push(pressure);
+  lines.push(...d.progress ? formatRunProgress(d.progress, { running: d.running }) : []);
+  if (d.memoryUsage) lines.push(formatMemoryUsage(d.memoryUsage));
+  lines.push(...d.staffing ? formatStaffingSummary(d.staffing, { sessionWork: d.sessionWork }) : []);
+  if (d.errorSteps?.length) {
+    for (const e of d.errorSteps) {
+      lines.push(
+        `Failed step: ${e.label}${e.model ? ` on ${e.model}` : ""}${e.recovered ? " (recovered by a later successful retry)" : ""} \u2014 ${e.message}` + (e.requiredRole || e.callerRole ? ` \u2014 requires ${e.requiredRole ?? "unknown"}, caller is ${e.callerRole ?? "unknown"}${e.remediation ? `; ${e.remediation}` : ""}` : "")
+      );
+      if (e.failure) lines.push(`  ${describeStreamFailure(e.failure)}`);
+    }
+    if (d.errors > d.errorSteps.length) lines.push(`(+${d.errors - d.errorSteps.length} earlier failure(s) not listed)`);
+  }
+  if (d.advertisedToolsLastTurn != null) {
+    const range = d.advertisedToolsMin != null && d.advertisedToolsMin !== d.advertisedToolsLastTurn ? `${d.advertisedToolsMin}\u2013${d.advertisedToolsLastTurn}` : `${d.advertisedToolsLastTurn}`;
+    lines.push(
+      `Tools advertised per turn: ${range}${d.catalogTools ? ` (of ${d.catalogTools} in the catalog)` : ""}${d.advertisedToolsMin === 0 ? " \xB7 \u26A0 a turn was offered NONE" : ""}`
+    );
+  } else {
+    lines.push("Tools advertised per turn: not recorded (this run predates per-turn tool accounting).");
+  }
+  if (d.narratedUnadvertisedTools.length) {
+    lines.push(`Narrated but never advertised: ${d.narratedUnadvertisedTools.join(", ")} \u2014 the model was told to call a tool it was not given.`);
+  }
+  if (d.stallRecoveries > 0 || d.modelFailovers > 0 || d.stallUnrecovered) {
+    lines.push(
+      `Stall handling: ${d.stallRecoveries} re-prompt(s) \xB7 ${d.modelFailovers} model failover(s)${d.stallUnrecovered ? " \xB7 GAVE UP (the stall survived every attempt)" : d.stallRecovered ? " \xB7 recovered" : " \xB7 NOT recovered (no tool ran after the last re-prompt \u2014 the run ended on a turn the stall detector accepted as an answer)"}`
+    );
+  }
+  if (d.streamRetries?.length) {
+    lines.push(`Stream retries: ${d.streamRetries.length} \u2014 ${d.streamRetries.join(", ")} broke mid-turn and the turn was retried on another model (one retry per turn).`);
+  }
+  lines.push(...formatModelScorecard(d.modelScores ?? []));
+  lines.push(...formatRoutingByRole(d.routing));
+  lines.push(...formatModelTurnLog(d.modelTurns ?? []));
+  if (d.downgradeEvents > 0) lines.push(`Model downgrades: ${d.downgradeEvents} turn(s) answered by a different model than requested (gateway failover).`);
+  if (d.emptyOrLengthFinishes > 0) lines.push(`Degenerate turns: ${d.emptyOrLengthFinishes} ended on \`length\` or returned empty text.`);
+  if (d.evermindUsed.length) lines.push(`Evermind/SSM answered: ${d.evermindUsed.join(", ")}`);
+  if (d.memoryAnswers?.length) {
+    lines.push(
+      `Answered from memory (LLM skipped): ${d.memoryAnswers.length} turn(s) \u2014 ` + d.memoryAnswers.map((m) => m.source === "evermind" ? `Evermind SSM${m.projectId != null ? ` (project #${m.projectId}` : ""}${m.version != null ? `${m.projectId != null ? ", " : " ("}v${m.version}` : ""}${m.projectId != null || m.version != null ? ")" : ""}` : m.source === "symbol-index" ? "symbol index" : m.source === "deterministic" ? `workspace action ${m.actionId ?? ""}`.trim() : "Q&A cache").join(", ")
+    );
+  }
+  if (d.workflow) lines.push(...formatWorkflowDiagnostics(d.workflow));
+  return lines;
+}
+
+// src/modelReply.ts
+import { isConsolidationMarker } from "@seanhogg/builderforce-memory/working";
+
+// src/chatActivity.ts
+var PHASES = ["started", "completed", "failed", "paused", "resumed", "cancelled"];
+function isPhase(v) {
+  return typeof v === "string" && PHASES.includes(v);
+}
+function str(v) {
+  return typeof v === "string" && v.trim() ? v : void 0;
+}
+function parseChatActivity(msg) {
+  if (!msg.metadata) return null;
+  let meta;
+  try {
+    const parsed = JSON.parse(msg.metadata);
+    if (!parsed || typeof parsed !== "object") return null;
+    meta = parsed;
+  } catch {
+    return null;
+  }
+  const ticketKind = str(meta.ticketKind) ?? "task";
+  const ticketRef = str(meta.ticketRef) ?? "";
+  const agentName = str(meta.agentName) ?? str(meta.agentRef) ?? "";
+  if (meta.runMilestone != null && isPhase(meta.phase)) {
+    return {
+      kind: "milestone",
+      phase: meta.phase,
+      agentName,
+      ticketKind,
+      ticketRef,
+      executionId: typeof meta.executionId === "number" ? meta.executionId : null,
+      ...str(meta.toStatus) ? { toStatus: str(meta.toStatus) } : {},
+      ...str(meta.note) ? { note: str(meta.note) } : {},
+      ...str(meta.question) ? { question: str(meta.question) } : {}
+    };
+  }
+  if (meta.agentDispatch === true) {
+    return { kind: "dispatch", agentName, ticketKind, ticketRef };
+  }
+  return null;
+}
+function isActivityMessage(msg) {
+  return parseChatActivity(msg) !== null;
+}
+function activityMessageCount(messages) {
+  let n2 = 0;
+  for (const m of messages) if (isActivityMessage(m)) n2 += 1;
+  return n2;
+}
+var DEFAULT_CHAT_ACTIVITY_LABELS = {
+  milestoneStarted: "{agent} started working on {kind} #{ref}",
+  milestoneCompleted: "{agent} finished {kind} #{ref}",
+  milestoneCompletedWithLane: "{agent} finished {kind} #{ref} \u2014 moved to {lane}",
+  milestoneFailed: "{agent}\u2019s run on {kind} #{ref} failed",
+  milestonePaused: "{agent} paused on {kind} #{ref} \u2014 waiting on a human answer",
+  milestonePausedWithQuestion: "{agent} paused on {kind} #{ref} \u2014 needs an answer: {question}",
+  milestoneResumed: "{agent} resumed work on {kind} #{ref}",
+  milestoneCancelled: "{agent}\u2019s run on {kind} #{ref} was cancelled",
+  agentDispatched: "{agent} was assigned to {kind} #{ref}"
+};
+function activityIcon(activity) {
+  if (activity.kind === "dispatch") return "\u{1F464}";
+  switch (activity.phase) {
+    case "started":
+      return "\u25B6";
+    case "completed":
+      return "\u2713";
+    case "failed":
+      return "!";
+    case "paused":
+      return "?";
+    case "resumed":
+      return "\u25B6";
+    case "cancelled":
+      return "\u25A0";
+    default:
+      return "\u2022";
+  }
+}
+function activityTone(activity) {
+  if (activity.kind === "dispatch") return "neutral";
+  if (activity.phase === "completed") return "good";
+  if (activity.phase === "failed") return "bad";
+  if (activity.phase === "paused") return "waiting";
+  return "neutral";
+}
+function fill(template, values) {
+  return template.replace(/\{(\w+)\}/g, (_, key) => values[key] ?? "");
+}
+function chatActivityText(activity, labels) {
+  const base = { agent: activity.agentName, kind: activity.ticketKind, ref: activity.ticketRef };
+  if (activity.kind === "dispatch") return fill(labels.agentDispatched, base);
+  switch (activity.phase) {
+    case "started":
+      return fill(labels.milestoneStarted, base);
+    case "completed":
+      return activity.toStatus ? fill(labels.milestoneCompletedWithLane, { ...base, lane: activity.toStatus }) : fill(labels.milestoneCompleted, base);
+    case "failed":
+      return fill(labels.milestoneFailed, base);
+    case "paused":
+      return activity.question ? fill(labels.milestonePausedWithQuestion, { ...base, question: activity.question }) : fill(labels.milestonePaused, base);
+    case "resumed":
+      return fill(labels.milestoneResumed, base);
+    case "cancelled":
+      return fill(labels.milestoneCancelled, base);
+    default:
+      return "";
+  }
+}
+
+// src/modelReply.ts
+function isModelReply(m) {
+  return m.role === "assistant" && !isStepMessage(m) && !isConsolidationMarker(m) && !isActivityMessage(m) && !isStoppedBeforeStart(m) && !isComposerCommandMessage(m);
+}
+
+// src/brainClaimDetectors.ts
+var FILE_WRITE_TOOL = /(attachments|files?|project_files)[._](write|save|update)/i;
+function isFileWriteTool(label) {
+  return isCodeChangeTool(label) || FILE_WRITE_TOOL.test(label);
+}
+var UNBACKED_WRITE_CLAIM_NOTICE = "\u26A0 UNBACKED WRITE CLAIM \u2014 an assistant turn claimed it saved/updated a file, but no file-write tool (write_file / edit_file / attachments.write / project_files.save) succeeded in this run. The file was NOT modified.";
+var UNBACKED_TICKET_CLAIM_NOTICE = "\u26A0 UNBACKED TICKET CLAIM \u2014 an assistant turn claimed it created/filed/linked a ticket or gap, but no create/link tool (tasks.create / chats.link_ticket / tickets.from_delta) succeeded in this run. Nothing was filed or linked to the chat.";
+var FILE_SAVE_CLAIM = /\b(saved|updated|wrote|written|edited|persisted|added)\b[^.!?\n]*\b(file|attachment|roadmap|document|upload|\.md|\.csv|\.txt|\.json)\b/i;
+var TICKET_CLAIM = /\b(created|filed|opened|logged|added|linked|tracked)\b[^.!?\n]*\b(ticket|task|gap|epic|issue|objective|bug|card|board)\b/i;
+function detectUnbackedWriteClaim(events, messages) {
+  const wroteOk = events.some(
+    (e) => e.category === "tool" && isFileWriteTool(e.label) && !e.isError && !isFailedToolResult(e.result)
+  );
+  if (wroteOk) return false;
+  return messages.some((m) => isModelReply(m) && typeof m.content === "string" && FILE_SAVE_CLAIM.test(m.content));
+}
+function detectUnbackedTicketClaim(events, messages) {
+  const filedOk = events.some(
+    (e) => e.category === "tool" && isTicketWriteTool(e.label) && !e.isError && !isFailedToolResult(e.result)
+  );
+  if (filedOk) return false;
+  return messages.some((m) => isModelReply(m) && typeof m.content === "string" && TICKET_CLAIM.test(m.content));
+}
+function detectAnnouncedButUnmadeToolCall(events, messages) {
+  if (events.some((e) => e.category === "tool")) return false;
+  return messages.some(
+    (m) => isModelReply(m) && typeof m.content === "string" && announcesUntakenAction(m.content)
+  );
+}
+
+// src/brainTraceReaders.ts
+var LOOP_STEP = {
+  recovery: "loop.recover_announced_tool_call",
+  failover: "loop.model_failover",
+  unrecovered: "loop.stall_unrecovered"
+};
+function stallRecoveriesInTrace(events) {
+  return events.filter((e) => e.label === LOOP_STEP.recovery).length;
+}
+function modelFailoversInTrace(events) {
+  return events.reduce((count, event) => {
+    if (event.label === LOOP_STEP.failover) return count + 1;
+    if (event.label !== "llm.complete") return count;
+    const value = event.args?.failovers;
+    return count + (typeof value === "string" ? value.split(FAILOVER_SEPARATOR).filter((part) => part.trim()).length : 0);
+  }, 0);
+}
+function stallUnrecoveredInTrace(events) {
+  return events.some((e) => e.label === LOOP_STEP.unrecovered);
+}
+function stallRecoveredInTrace(events) {
+  let lastRecovery = -1;
+  events.forEach((e, i) => {
+    if (e.label === LOOP_STEP.recovery) lastRecovery = i;
+  });
+  return lastRecovery >= 0 && events.slice(lastRecovery + 1).some((e) => e.category === "tool");
+}
+function streamRetriesInTrace(events) {
+  return events.filter((e) => e.label === "llm.stream_interrupted").map((e) => {
+    const model = e.args?.model;
+    return typeof model === "string" && model ? model : "unknown model";
+  });
+}
+function narratedUnadvertisedInTrace(events) {
+  const seen = [];
+  for (const ev of events) {
+    const raw = ev.args?.narratedUnadvertised;
+    if (!Array.isArray(raw)) continue;
+    for (const n2 of raw) {
+      if (typeof n2 === "string" && n2 && !seen.includes(n2)) seen.push(n2);
+    }
+  }
+  return seen;
+}
+function answeredInProseInTrace(events) {
+  return events.some(
+    (ev) => ev.args?.answeredInProse === true
+  );
+}
+var SYMBOL_ANSWER_ACTION = "symbols.where-defined";
+function memoryAnswersInTrace(events) {
+  const out = [];
+  for (const ev of events) {
+    if (ev.category !== "recall") continue;
+    const r = ev.result;
+    const prefetched = r?.route === "answer";
+    if (!prefetched && ev.label !== "evermind.answer" && ev.label !== "memory.answer" && ev.label !== "symbols.answer") continue;
+    if (r?.skippedLlm !== true) continue;
+    const symbolIndex = r.source === "symbol-index" || r.source === SYMBOL_ANSWER_ACTION;
+    out.push({
+      source: r.source === "evermind" ? "evermind" : symbolIndex ? "symbol-index" : prefetched ? "deterministic" : "qa-cache",
+      ...prefetched && !symbolIndex && typeof r.source === "string" ? { actionId: r.source } : {},
+      ...typeof r.version === "number" ? { version: r.version } : {},
+      ...typeof r.evermindProjectId === "number" ? { projectId: r.evermindProjectId } : {}
+    });
+  }
+  return out;
+}
+function isEvermindModel(model) {
+  return /(^|\/)evermind\b|^project_evermind:|^tenant_model:/i.test(model);
+}
+function modelsUsedInTrace(events) {
+  const seen = [];
+  for (const ev of events) {
+    if (ev.category !== "llm" && ev.category !== "error" && ev.label !== STOPPED_TURN_STEP) continue;
+    const m = ev.args?.model;
+    if (typeof m === "string" && m && m !== "default" && !seen.includes(m)) seen.push(m);
+  }
+  return seen;
+}
+function accountUsedInTrace(events) {
+  let account;
+  for (const ev of events) {
+    if (ev.category !== "llm") continue;
+    const a = ev.args?.account;
+    if (typeof a === "string" && a) account = a;
+  }
+  return account;
+}
+function byoUnresolvedInTrace(events) {
+  const seen = [];
+  for (const ev of events) {
+    if (ev.category !== "llm") continue;
+    const raw = ev.args?.byoUnresolved;
+    if (typeof raw !== "string" || !raw) continue;
+    for (const p of raw.split(",").map((s) => s.trim()).filter(Boolean)) {
+      if (!seen.includes(p)) seen.push(p);
+    }
+  }
+  return seen;
+}
+function unresolvedAppFailuresInTrace(events) {
+  let last = 0;
+  for (const ev of events) {
+    if (ev.category !== "tool" || ev.isError) continue;
+    const r = ev.result;
+    if (!r || typeof r !== "object" || Array.isArray(r)) continue;
+    const o = r;
+    if (typeof o.failures !== "number") continue;
+    if (o.failures > 0 && typeof o.report !== "string") continue;
+    last = o.failures;
+  }
+  return last;
+}
+var MEMORY_READ_TOOLS = /* @__PURE__ */ new Set(["recall_facts", "builtin_recall_facts"]);
+function memoryUsageInTrace(events) {
+  const out = {
+    evermindRecalls: 0,
+    evermindItems: 0,
+    evermindPromptTokens: 0,
+    learnSteps: 0,
+    reconcileSteps: 0,
+    factsRead: 0,
+    factsWritten: 0
+  };
+  for (const ev of events) {
+    if (ev.category === "recall" && ev.label === "evermind.recall") {
+      out.evermindRecalls += 1;
+      const result = ev.result;
+      if (result && typeof result === "object") {
+        const count = result.count;
+        if (typeof count === "number") out.evermindItems += count;
+        const tokens = result.blockTokens;
+        if (typeof tokens === "number") out.evermindPromptTokens += tokens;
+      }
+    } else if (ev.category === "learn") {
+      out.learnSteps += 1;
+    } else if (ev.category === "reconcile") {
+      out.reconcileSteps += 1;
+    } else if (ev.category === "tool" && !ev.isError && !isFailedToolResult(ev.result)) {
+      if (MEMORY_READ_TOOLS.has(ev.label)) out.factsRead += 1;
+      if (REMEMBER_FACT_TOOLS.has(ev.label)) out.factsWritten += 1;
+    }
+  }
+  return out;
+}
+function formatMemoryUsage(m) {
+  const used = m.evermindRecalls + m.learnSteps + m.reconcileSteps + m.factsRead + m.factsWritten;
+  if (used === 0) {
+    return "BuilderForce memory: none recorded in this run \u2014 no Evermind recall step, no learn/reconcile, no recall_facts/remember_fact. A recall the loop did not trace is indistinguishable from one that never ran.";
+  }
+  const tok = m.evermindPromptTokens > 0 ? `, ~${m.evermindPromptTokens.toLocaleString("en-US")} prompt tok` : "";
+  return `BuilderForce memory: Evermind recalls ${m.evermindRecalls} (${m.evermindItems} item(s)${tok}) \xB7 learn steps ${m.learnSteps} \xB7 reconcile ${m.reconcileSteps} \xB7 project-fact reads ${m.factsRead} \xB7 project-fact writes ${m.factsWritten}`;
+}
+
+// src/brainProvenance.ts
+function parseByoUnresolved(entries) {
+  return entries.map((e) => {
+    const i = e.indexOf(":");
+    return i === -1 ? { provider: e, reason: "" } : { provider: e.slice(0, i), reason: e.slice(i + 1) };
+  });
+}
+function byoReasonHint(reason) {
+  switch (reason) {
+    case "revoked":
+      return "its token was revoked or expired \u2014 reconnect it in the web app under Settings \u25B8 API Keys";
+    case "expired":
+      return "its token expired and the refresh failed (often transient) \u2014 retry, or reconnect it under Settings \u25B8 API Keys";
+    case "undecryptable":
+      return "its stored credential could not be read \u2014 re-enter it under Settings \u25B8 API Keys";
+    case "unsupported-auth":
+      return "it is stored as a subscription (OAuth) but this provider only supports an API key \u2014 re-connect it with an API key under Settings \u25B8 API Keys";
+    case "other-workspace":
+      return "you connected this account in a DIFFERENT workspace \u2014 switch to that workspace, or connect it in this one under Settings \u25B8 API Keys";
+    default:
+      return "it could not be used this run \u2014 reconnect it under Settings \u25B8 API Keys";
+  }
+}
+function byoUnresolvedSummary(entry) {
+  return `${entry.provider}${entry.reason ? ` (${entry.reason})` : ""}: ${byoReasonHint(entry.reason)}`;
+}
+function accountLabel(account) {
+  return account === "own" ? "the tenant's own connected account" : account === "shared_byo_unused" ? "the shared model pool (a connected account existed but was NOT used)" : account === "shared" ? "the shared model pool" : account;
+}
+function formatBrainProvenance(events, opts = {}) {
+  const lines = [];
+  if (opts.surface) lines.push(`Surface: ${opts.surface}`);
+  lines.push(`Configured model: ${opts.configuredModel || "(gateway auto-select)"}`);
+  const used = modelsUsedInTrace(events);
+  if (used.length) lines.push(`Models used: ${used.join(", ")}`);
+  const evermind = used.filter(isEvermindModel);
+  if (evermind.length) lines.push(`Evermind: yes \u2014 ${evermind.join(", ")}`);
+  const account = accountUsedInTrace(events);
+  if (account) lines.push(`Account: ${accountLabel(account)}`);
+  const byoUnresolved = parseByoUnresolved(byoUnresolvedInTrace(events));
+  if (byoUnresolved.length) {
+    lines.push("\u26A0 CONNECTED ACCOUNT NOT USED \u2014 a connected account existed but the run fell back to the shared pool instead of your own model:");
+    for (const e of byoUnresolved) lines.push(`  \u2022 ${byoUnresolvedSummary(e)}`);
+  }
+  return lines;
+}
+
+// src/codeChanges.ts
+function codeChangesOf(name, args, out) {
+  const files = changedFilesOfCall(name, args, out, isCodeChangeTool);
+  if (isCodeChangeTool(name)) {
+    if (isFailedToolResult(out)) return null;
+    const real = files.filter((f) => !isScratchScriptPath(f));
+    if (files.length > 0 && real.length === 0) return null;
+    return real;
+  }
+  const named = files.filter((f) => !isScratchScriptPath(f));
+  return named.length ? named : null;
+}
+
+// src/runProgress.ts
+var IDLE_GAP_MS = 12e4;
+function computeRunProgress(events, messages = []) {
+  const slices = splitRuns(events, messages);
+  if (slices.length === 1) return { ...progressOf(events, hasEditIntent(messages), asksForWorkItemsIn(messages)), runs: [] };
+  const positions = new Map(messages.map((m, i) => [m, i]));
+  const askedIn = (s, asked) => {
+    const starter = s.messages.find((m) => m.role === "user" && m.content === s.ask);
+    return asked(s.messages, messages) || inheritsChatIntent(s.ask, messages, starter ? positions.get(starter) ?? -1 : -1) && asked(messages, messages);
+  };
+  const each = slices.map((s) => ({ s, p: progressOf(s.events, askedIn(s, hasEditIntent), askedIn(s, asksForWorkItemsIn)) }));
+  const runs = each.map(({ s, p }) => ({
+    ask: s.ask,
+    turns: s.events.filter((e) => e.label === "llm.complete").length,
+    calls: s.events.filter((e) => e.category === "tool").length,
+    cacheAnswered: p.cacheAnswered,
+    mutationsSucceeded: p.mutationsSucceeded,
+    bookkeepingWrites: p.bookkeepingWrites,
+    spinning: p.spinning,
+    activeMs: Math.max(0, p.wallClockMs - p.idleMs)
+  }));
+  return { ...each[each.length - 1].p, runs };
+}
+function progressOf(events, editIntent, workItemsAsked) {
+  const tools = events.filter((e) => e.category === "tool");
+  const seenCalls = /* @__PURE__ */ new Map();
+  let duplicateCalls = 0;
+  let cacheAnswered = 0;
+  const targetCounts = /* @__PURE__ */ new Map();
+  const sinceEdit = /* @__PURE__ */ new Map();
+  const revisitsOf = /* @__PURE__ */ new Map();
+  let revisits = 0;
+  let targetedCalls = 0;
+  let mutationsAttempted = 0;
+  let mutationsSucceeded = 0;
+  let bookkeepingWrites = 0;
+  let streaks2 = 0;
+  let longestStreak = null;
+  let current = null;
+  const waits = new WaitCeiling();
+  const changed2 = (subject) => {
+    for (const key of sinceEdit.keys()) if (key.endsWith(`:${subject}`)) sinceEdit.set(key, 0);
+    for (const [s, t] of seenCalls) if (t === subject) seenCalls.delete(s);
+  };
+  for (const ev of tools) {
+    const sig = callSignature(ev);
+    const subject = subjectOf(ev);
+    const digest = ev.isError ? null : waitDigestOf(ev.label, ev.result);
+    if (digest === null || delegationReportedOf(ev.label, ev.result) || delegatedChangedPathsOf(ev.label, ev.result).length > 0) waits.reset();
+    const waiting2 = digest !== null && waits.waited(digest);
+    if (!waiting2) {
+      if (seenCalls.has(sig)) duplicateCalls += 1;
+      else seenCalls.set(sig, subject);
+    }
+    const cached2 = isCacheAnswered(ev);
+    if (cached2) cacheAnswered += 1;
+    const failed2 = Boolean(ev.isError) || isFailedToolResult(ev.result);
+    if (waiting2) {
+      current = null;
+    } else if (current && current.sig === sig) {
+      current.streak.count += 1;
+      if (failed2) current.streak.failed += 1;
+      if (current.streak.count === 2) streaks2 += 1;
+      if (!longestStreak || current.streak.count > longestStreak.count) longestStreak = current.streak;
+    } else {
+      current = { sig, streak: { label: ev.label, count: 1, failed: failed2 ? 1 : 0 } };
+    }
+    const target2 = targetSignature(ev);
+    if (target2) {
+      targetedCalls += 1;
+      targetCounts.set(target2, (targetCounts.get(target2) ?? 0) + 1);
+      const seen = sinceEdit.get(target2) ?? 0;
+      if (seen > 0) {
+        revisits += 1;
+        revisitsOf.set(target2, (revisitsOf.get(target2) ?? 0) + 1);
+      }
+      sinceEdit.set(target2, seen + 1);
+    }
+    const delegated = isDelegationTool(ev.label) ? codeChangesOf(ev.label, ev.args, ev.result) ?? [] : [];
+    if (delegated.length > 0 && !isMutationTool(ev.label)) {
+      mutationsAttempted += 1;
+      mutationsSucceeded += 1;
+      for (const file of delegated) changed2(oneSpelling(file));
+    }
+    if (isMutationTool(ev.label)) {
+      mutationsAttempted += 1;
+      if (!cached2 && !ev.isError && !isFailedToolResult(ev.result)) {
+        mutationsSucceeded += 1;
+        if (isBookkeepingWrite(ev.label)) bookkeepingWrites += 1;
+        if (subject) changed2(subject);
+      }
+    }
+  }
+  const repeatedTargets = [...revisitsOf.entries()].map(([label, again]) => ({ label, count: again + 1 })).sort((a, b) => b.count - a.count);
+  const distinctTargets = targetCounts.size;
+  const revisitRatio = targetedCalls > 0 ? revisits / targetedCalls : 0;
+  let modelMs = 0;
+  let toolMs = 0;
+  let slowestStep = null;
+  const timed = [];
+  for (const ev of events) {
+    const ms = typeof ev.durationMs === "number" && Number.isFinite(ev.durationMs) ? ev.durationMs : 0;
+    const t = Date.parse(ev.ts);
+    if (Number.isFinite(t)) timed.push({ t, ms });
+    if (ev.category === "llm") modelMs += ms;
+    else if (ev.category === "tool") toolMs += ms;
+    if (ms > 0 && (!slowestStep || ms > slowestStep.ms)) slowestStep = { label: ev.label, ms };
+  }
+  timed.sort((a, b) => a.t - b.t);
+  let idleMs = 0;
+  for (let i = 1; i < timed.length; i++) {
+    const uncovered = timed[i].t - timed[i - 1].t - timed[i].ms;
+    if (uncovered > IDLE_GAP_MS) idleMs += uncovered;
+  }
+  const wallClockMs = timed.length > 1 ? timed[timed.length - 1].t - timed[0].t : 0;
+  const didWork = tools.length > 0;
+  const effects = mutationsSucceeded - (workItemsAsked ? 0 : bookkeepingWrites);
+  const noEffect = editIntent && didWork && effects === 0;
+  const stuckOnCall = longestStreak !== null && longestStreak.count >= BACK_TO_BACK_AT;
+  const spinning = targetedCalls >= 6 && revisitRatio >= 0.4 || stuckOnCall;
+  return {
+    duplicateCalls,
+    cacheAnswered,
+    longestStreak,
+    streaks: streaks2,
+    stuckOnCall,
+    repeatedTargets,
+    distinctTargets,
+    targetedCalls,
+    revisitRatio,
+    mutationsAttempted,
+    mutationsSucceeded,
+    bookkeepingWrites,
+    editIntent,
+    noEffect,
+    spinning,
+    wallClockMs,
+    idleMs,
+    modelMs,
+    toolMs,
+    slowestStep
+  };
+}
+
+// src/brainDiagnosticsCompute.ts
+var ROLE_GATE_REMEDIATION = "Re-select the workspace or ask a manager to raise your role.";
+function parseRoleGateRefusal(message) {
+  const m = typeof message === "string" ? message.match(/requires at least the '([^']+)' role \(caller has '([^']+)'\)/) : null;
+  return { requiredRole: m?.[1] ?? null, callerRole: m?.[2] ?? null };
+}
+var MAX_REPORTED_ERRORS = 5;
+var MAX_ERROR_CHARS = 240;
+function errorMessageOf(e) {
+  const r = e.result;
+  let text2;
+  if (typeof r === "string") text2 = r;
+  else if (r && typeof r === "object") {
+    const o = r;
+    text2 = typeof o.error === "string" && o.error ? o.error : typeof o.output === "string" && o.output ? o.output : JSON.stringify(r);
+  } else text2 = String(r ?? "(no message)");
+  const flat = text2.replace(/\s+/g, " ").trim();
+  return flat.length > MAX_ERROR_CHARS ? `${flat.slice(0, MAX_ERROR_CHARS)}\u2026` : flat || "(no message)";
+}
+function byteLen(v) {
+  const s = typeof v === "string" ? v : JSON.stringify(v ?? "");
+  return s.length;
+}
+function computeBrainDiagnostics(events, requestedModel, messages = [], ctx = {}) {
+  const llm = events.filter((e) => e.category === "llm");
+  const toolEvents2 = events.filter((e) => e.category === "tool");
+  const errors = events.filter((e) => e.isError || e.category === "error");
+  const loopExhausted = events.some((e) => e.label === "agent.loop" && e.isError);
+  let promptTokenPeak = 0;
+  let completionTokenTotal = 0;
+  let lastPromptTokens = 0;
+  let tokensMeasured = false;
+  let emptyOrLengthFinishes = 0;
+  let downgradeEvents = 0;
+  const req = requestedModel && requestedModel !== "default" ? requestedModel : void 0;
+  for (const ev of llm) {
+    const u = ev.usage;
+    if (u) {
+      tokensMeasured = true;
+      if (typeof u.prompt === "number") {
+        promptTokenPeak = Math.max(promptTokenPeak, u.prompt);
+        lastPromptTokens = u.prompt;
+      }
+      if (typeof u.completion === "number") completionTokenTotal += u.completion;
+    }
+    const emptyText = typeof ev.textChars === "number" && ev.textChars === 0;
+    const toolCallsThisTurn = ev.args?.toolCalls;
+    const askedNoTools = typeof toolCallsThisTurn === "number" ? toolCallsThisTurn === 0 : true;
+    if (turnInterruption(ev.finishReason) || emptyText && askedNoTools) emptyOrLengthFinishes += 1;
+    const a = ev.args;
+    const asked = typeof a?.requestedModel === "string" && a.requestedModel !== "default" ? a.requestedModel : req;
+    const resolved = a?.model;
+    if (asked && typeof resolved === "string" && resolved && resolved !== "default" && resolved !== asked) downgradeEvents += 1;
+  }
+  let toolResultBytes = 0;
+  let truncatedToolResults = 0;
+  let pagedReadWindows = 0;
+  let largestLossyResultBytes = 0;
+  let largestToolResult = null;
+  for (const ev of toolEvents2) {
+    const bytes = typeof ev.resultBytes === "number" ? ev.resultBytes : byteLen(ev.result);
+    toolResultBytes += bytes;
+    const paged = ev.label === READ_FILE_TOOL2;
+    if (ev.truncated) {
+      if (paged) pagedReadWindows += 1;
+      else truncatedToolResults += 1;
+    }
+    if (!paged && bytes > largestLossyResultBytes) largestLossyResultBytes = bytes;
+    if (!largestToolResult || bytes > largestToolResult.bytes) largestToolResult = { label: ev.label, bytes };
+  }
+  const recovered = recoveredFailuresInTrace(events);
+  const errorSteps = errors.slice(-MAX_REPORTED_ERRORS).reverse().map((e) => {
+    const model = e.args?.model;
+    const failure = e.args?.failure;
+    const message = errorMessageOf(e);
+    const gate = parseRoleGateRefusal(message);
+    return {
+      label: e.label,
+      message,
+      ...typeof model === "string" && model !== "default" ? { model } : {},
+      ...failure && typeof failure === "object" ? { failure } : {},
+      ...gate.requiredRole ? { requiredRole: gate.requiredRole, remediation: ROLE_GATE_REMEDIATION } : {},
+      ...gate.callerRole ? { callerRole: gate.callerRole } : {},
+      ...recovered.has(e) ? { recovered: true } : {}
+    };
+  });
+  const modelsUsed = modelsUsedInTrace(events);
+  const modelScores = modelScorecard(events);
+  const modelTurns = modelTurnLog(events);
+  const routing = routingByRole(modelTurns, events);
+  const evermindUsed = modelsUsed.filter(isEvermindModel);
+  const memoryAnswers = memoryAnswersInTrace(events);
+  const recoveredToolEvents = toolEvents2.filter((e) => e.recovered).length;
+  const recoveredTurns = llm.filter((e) => e.recovered).length;
+  const turnCoveragePartial = recoveredToolEvents > 0 && recoveredTurns === 0;
+  const contextPressure = promptTokenPeak >= CONTEXT_PROMPT_PEAK || truncatedToolResults > 0 || downgradeEvents > 0 || largestLossyResultBytes >= LARGE_LOSSY_RESULT_BYTES;
+  const contextConsequence = emptyOrLengthFinishes > 0 || downgradeEvents > 0 || loopExhausted || errors.some((e) => e.label === "llm.complete");
+  const contextSignal = contextPressure && contextConsequence;
+  const contextPressureOnly = contextPressure && !contextConsequence;
+  const degradationSignal = evermindUsed.length > 0 && emptyOrLengthFinishes > 0 && (!tokensMeasured || promptTokenPeak < CONTEXT_PROMPT_PEAK) && truncatedToolResults === 0;
+  const didWork = toolEvents2.length > 0 || completionTokenTotal > 0 || llm.length > 0;
+  const announcedUnmadeToolCall = detectAnnouncedButUnmadeToolCall(events, messages);
+  const stallRecoveries = stallRecoveriesInTrace(events);
+  const modelFailovers = modelFailoversInTrace(events);
+  const stallUnrecovered = stallUnrecoveredInTrace(events);
+  const stallRecovered = stallRecoveredInTrace(events);
+  const streamRetries = streamRetriesInTrace(events);
+  const exposure = toolExposureInTrace(events);
+  const narratedUnadvertisedTools = narratedUnadvertisedInTrace(events);
+  const answeredInProse = toolEvents2.length === 0 && answeredInProseInTrace(events);
+  const noToolsAdvertised = exposure.min === 0 && toolEvents2.length === 0;
+  const memoryOnlyRun = memoryAnswers.length > 0 && llm.length === 0;
+  const progress = computeRunProgress(events, messages);
+  const noProgress = progress.spinning || spunEarlier(progress) !== null || progress.noEffect && !ctx.running;
+  const staffing = staffingSummaryInTrace(events);
+  const sessionShipped = sessionShippedInTrace(events);
+  const sessionWork = sessionWorkInTrace(events);
+  const memoryUsage = memoryUsageInTrace(events);
+  const workFiledNotStaffed = sessionWork === 0 && (staffing.verdict === "filed-not-staffed" || staffing.verdict === "staffing-refused");
+  const unresolvedAppFailures = unresolvedAppFailuresInTrace(events);
+  const running = ctx.running === true;
+  const providerFailure = running ? null : providerFailureInTrace(events, messages);
+  const latest = splitRuns(events, messages).at(-1);
+  const validation = latest.events.filter((event) => event.label === "run.spec_validation").at(-1)?.args;
+  const specValidation = validation;
+  const stopped = latest.events.some((event) => event.label === STOPPED_TURN_STEP);
+  const answered2 = latest.messages.some((message) => message.role === "assistant" && message.content.trim());
+  const outcome = running ? void 0 : stopped ? "stopped" : answered2 ? "answered" : hasExplicitQuestionIntent(classifyRequest(latest.ask)) && latest.events.some((event) => event.label === "llm.complete") ? "unanswered-question" : void 0;
+  const findingKinds = detectRunFindings(latest.events, latest.messages).findings.filter((finding) => finding.severity !== "info").map((finding) => finding.kind);
+  const likelyCause = decideLikelyCause({
+    running,
+    workspaceParked: ctx.workspaceParked === true,
+    specValidationIncomplete: specValidation?.incomplete === true,
+    specValidationFailed: (specValidation?.failed ?? 0) > 0,
+    memoryOnlyRun,
+    providerFailure: providerFailure !== null,
+    noToolsAdvertised,
+    narratedUnadvertised: narratedUnadvertisedTools.length > 0,
+    announcedUnmadeToolCall,
+    answeredInProse,
+    noProgress,
+    outcome,
+    findingKinds,
+    contextSignal,
+    degradationSignal,
+    unresolvedAppFailures,
+    workFiledNotStaffed,
+    healthy: isHealthyRun({
+      errors: errors.length,
+      recoveredFailures: recovered.size,
+      loopExhausted,
+      emptyOrLengthFinishes,
+      contextSignal,
+      announcedUnmadeToolCall,
+      answeredInProse,
+      noProgress,
+      unresolvedAppFailures,
+      didWork
+    })
+  });
+  return {
+    ...outcome ? { outcome } : {},
+    workflow: workflowDiagnostics(events),
+    findingKinds,
+    turns: llm.length,
+    toolCalls: toolEvents2.length,
+    errors: errors.length,
+    errorSteps,
+    recoveredFailures: recovered.size,
+    running,
+    loopExhausted,
+    tokensMeasured,
+    promptTokenPeak,
+    completionTokenTotal,
+    lastPromptTokens,
+    toolResultBytes,
+    truncatedToolResults,
+    pagedReadWindows,
+    largestToolResult,
+    modelsUsed,
+    modelScores,
+    modelTurns,
+    routing,
+    evermindUsed,
+    downgradeEvents,
+    emptyOrLengthFinishes,
+    announcedUnmadeToolCall,
+    stallRecoveries,
+    modelFailovers,
+    stallUnrecovered,
+    stallRecovered,
+    streamRetries,
+    advertisedToolsLastTurn: exposure.lastTurn,
+    advertisedToolsMin: exposure.min,
+    catalogTools: exposure.catalog,
+    narratedUnadvertisedTools,
+    answeredInProse,
+    memoryAnswers,
+    turnCoveragePartial,
+    progress,
+    contextPressureOnly,
+    staffing,
+    sessionShipped,
+    sessionWork,
+    ...typeof specValidation?.completed === "number" && typeof specValidation.failed === "number" && typeof specValidation.pending === "number" ? { specValidation: { completed: specValidation.completed, failed: specValidation.failed, pending: specValidation.pending, unverified: specValidation.unverified ?? 0, incomplete: specValidation.incomplete === true } } : {},
+    memoryUsage,
+    unresolvedAppFailures,
+    providerFailure,
+    likelyCause
+  };
+}
+
+// src/brainTriage.ts
+function cap(s, n2 = 2e3) {
+  const str4 = typeof s === "string" ? s : JSON.stringify(s ?? "");
+  return str4.length > n2 ? str4.slice(0, n2) + `\u2026 (+${str4.length - n2} chars)` : str4;
+}
+var COMMAND_OUTCOME_TEXT = {
+  ok: "ok",
+  error: "error",
+  unavailable: "unavailable (refused, never ran)",
+  "no-reply": "no reply recorded (still running, or interrupted)"
+};
+var COMMAND_REPLY_LINES = 20;
+function composerCommandLines(messages) {
+  const exchanges = composerCommandExchanges(messages);
+  if (!exchanges.length) return [];
+  const lines = ["", `--- Composer commands (${exchanges.length}) ---`];
+  for (const exchange of exchanges) {
+    lines.push(`[${exchange.at ?? ""}] ${exchange.line == null ? "(command row not loaded)" : cap(exchange.line, 300)} \u2192 ${COMMAND_OUTCOME_TEXT[exchange.outcome]}`);
+    for (const line2 of exchange.reply.slice(0, COMMAND_REPLY_LINES)) lines.push(`    ${cap(line2, 300)}`);
+    if (exchange.reply.length > COMMAND_REPLY_LINES) lines.push(`    \u2026 +${exchange.reply.length - COMMAND_REPLY_LINES} more lines`);
+  }
+  return lines;
+}
+function buildBrainTriageReport(opts) {
+  const { capturedAt, messages = [], chatId, chatTitle, agentLabel, configuredModel, surface: surface2, error, running, workspaceParked, activity } = opts;
+  const events = traceWithPersistedSteps(messages, opts.events);
+  const errors = events.filter((e) => e.isError || e.category === "error");
+  const lines = [];
+  lines.push("=== BuilderForce Brain Triage ===");
+  lines.push(`Captured:  ${capturedAt}`);
+  if (chatId != null) lines.push(`Chat:      #${chatId}${chatTitle ? ` \u2014 ${chatTitle}` : ""}`);
+  lines.push(`Brain:     ${agentLabel || "Brain (default)"}`);
+  lines.push(...formatBrainProvenance(events, { configuredModel, surface: surface2 }));
+  lines.push(`Steps: ${events.length} \xB7 Errors: ${errors.length} \xB7 Messages: ${messages.length}`);
+  if (error) lines.push(`Last error: ${error}`);
+  if (running) lines.push(midRunNotice(activity, Date.parse(capturedAt)));
+  lines.push("", ...formatBrainDiagnostics(computeBrainDiagnostics(events, configuredModel, messages, { running, workspaceParked })));
+  if (detectUnbackedWriteClaim(events, messages)) lines.push("", UNBACKED_WRITE_CLAIM_NOTICE);
+  if (detectUnbackedTicketClaim(events, messages)) lines.push("", UNBACKED_TICKET_CLAIM_NOTICE);
+  if (errors.length) {
+    lines.push("", `--- Errors (${errors.length}) ---`);
+    for (const ev of errors) {
+      lines.push(`[${ev.ts}] ${ev.label} (${ev.category}) \u2014 ${cap(ev.result ?? ev.args ?? "")}`);
+    }
+  }
+  lines.push("", `--- Execution trace (${events.length}) ---`);
+  for (const ev of events) {
+    lines.push(
+      `[${ev.ts}] ${ev.label} (${ev.category})${ev.durationMs != null ? ` \xB7 ${ev.durationMs}ms` : ""}${ev.isError ? " \xB7 ERROR" : ""}`
+    );
+    if (ev.args !== void 0) lines.push(`    args:   ${cap(ev.args)}`);
+    if (ev.result !== void 0) lines.push(`    result: ${cap(ev.result)}`);
+  }
+  lines.push("", `--- Logs (${events.length}) ---`);
+  for (const ev of events) {
+    const level = ev.isError || ev.category === "error" ? "ERROR" : "INFO";
+    const summary = ev.result !== void 0 ? cap(ev.result, 300) : cap(ev.args, 300);
+    lines.push(`[${ev.ts}] ${level.padEnd(5)} ${ev.label}${summary ? ` \u2014 ${summary}` : ""}`);
+  }
+  lines.push(...composerCommandLines(messages));
+  if (messages.length) {
+    lines.push("", `--- Conversation (${messages.length}) ---`);
+    for (const m of messages) {
+      const who = m.role.toUpperCase();
+      const model = m.role === "assistant" ? parseMessageProvenance(m)?.model : void 0;
+      const stamp = model ? ` \xB7 ${model}` : "";
+      lines.push(`[${m.createdAt ?? ""}] ${who}${stamp}: ${cap(m.content, 1500)}`);
+    }
+  }
+  return lines.join("\n");
 }
 
 // src/run/brainCloseOut.ts
@@ -12677,6 +15634,14 @@ function traceStepFor(event, ts) {
         args: { step: event.step, reason: event.reason },
         result: `The run's close-out failed before the finish gate (${event.reason}); the finish went on without it.`
       };
+    case "run.extension_hook_failed":
+      return {
+        ts,
+        category: "message",
+        label: "run.extension_hook_failed",
+        args: { step: event.step, hook: event.hook },
+        result: `A tool-extension hook (${event.hook}) failed: ${event.reason}. The turn went on without it.`
+      };
     default:
       return null;
   }
@@ -12851,7 +15816,7 @@ function chatAsks(convo) {
     const m = convo[i];
     if (m?.role !== "user" || !personTurns.has(m)) continue;
     const text2 = userTextOf(m).replace(/\s+/g, " ").trim();
-    if (!text2 || isContinuationDirective(text2) || !asksForChange(text2)) continue;
+    if (!text2 || isContinuationDirective(text2) || !asksForChange(text2, requestContextAt(convo, i))) continue;
     const key = text2.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
@@ -13000,10 +15965,10 @@ var HAND_OFF_TOOL_SPEC = {
     }
   }
 };
-var str = (v) => typeof v === "string" ? v.trim() : "";
+var str2 = (v) => typeof v === "string" ? v.trim() : "";
 function parseHandOff(args) {
   const a = args ?? {};
-  const summary = str(a.summary);
+  const summary = str2(a.summary);
   if (!Array.isArray(a.tasks) || a.tasks.length === 0) {
     return "hand_off needs { summary, tasks:[{ title, brief, paths? }] } with at least one task";
   }
@@ -13013,12 +15978,12 @@ function parseHandOff(args) {
   const tasks = [];
   for (const [i, raw] of a.tasks.entries()) {
     const t = raw ?? {};
-    const title = str(t.title);
-    const brief = str(t.brief);
+    const title = str2(t.title);
+    const brief = str2(t.brief);
     if (!title || !brief) return `task ${i + 1} needs both a title and a brief`;
-    const paths = Array.isArray(t.paths) ? t.paths.map(str).filter(Boolean) : [];
-    const acceptance = str(t.acceptance);
-    const constraints = str(t.constraints);
+    const paths = Array.isArray(t.paths) ? t.paths.map(str2).filter(Boolean) : [];
+    const acceptance = str2(t.acceptance);
+    const constraints = str2(t.constraints);
     tasks.push({ title, brief, paths, ...acceptance ? { acceptance } : {}, ...constraints ? { constraints } : {} });
   }
   return { summary, tasks };
@@ -13166,19 +16131,23 @@ ${inlineTaskList(plan, all, ids, brief)}`
 }
 
 // src/runStore/changeRequest.ts
-function isChangeRequest(mode, text2) {
-  return mode !== "chat" && classifyRequest(text2).intent === "change";
+function isChangeRequest(mode, text2, context) {
+  return mode !== "chat" && classifyRequest(text2, context).intent === "change";
 }
 function budgeted(run) {
-  return isChangeRequest(run.metadata.mode, run.userRequest);
+  return isChangeRequest(run.metadata.mode, run.userRequest, run.userRequestContext);
 }
 function progressed(run) {
   return run.c.codeChanged || run.usedTools.has(HAND_OFF_TOOL) && run.handOffInline !== true;
 }
 
 // src/runStore/requestReading.ts
+function latestRequestContext(convo) {
+  return requestContextAt(convo, convo.map((m) => m.role).lastIndexOf("user"));
+}
 function readRequest(c, convo, mode) {
   const userRequest = latestUserText(convo);
+  const requestContext = latestRequestContext(convo);
   const directives = [];
   const previousAssistantText = lastAssistantText(convo);
   const anchored = resolveContinuation({ latest: userRequest, priorAsks: personAsksOf(convo), previousAssistantText });
@@ -13199,11 +16168,11 @@ function readRequest(c, convo, mode) {
       ...anchored.anchored && anchored.prior ? { args: { anchoredTo: anchored.prior.slice(0, 200) } } : {}
     });
   }
-  const changeRequest = isChangeRequest(mode, userRequest);
+  const changeRequest = isChangeRequest(mode, userRequest, requestContext);
   const asks = changeRequest ? chatAsksDirective(convo) : null;
   if (asks) directives.push(asks);
   const goal = anchored.anchored ? anchored.request : changeRequest ? chatGoalText(convo) : userRequest;
-  return { userRequest, directives, goal };
+  return { userRequest, requestContext, directives, goal };
 }
 
 // src/placeholderGuard.ts
@@ -13332,7 +16301,7 @@ function completionAdvisory(open2) {
 }
 
 // src/runStore/runPreamble.ts
-import { HISTORY_TOKEN_BUDGET } from "@seanhogg/builderforce-memory/working";
+import { HISTORY_TOKEN_BUDGET as HISTORY_TOKEN_BUDGET3 } from "@seanhogg/builderforce-memory/working";
 
 // src/runStore/runFoldMarker.ts
 import {
@@ -13344,17 +16313,17 @@ function entryKey(m) {
   return `${m.role}\0${m.role === "assistant" ? replayTextOf(contentText(m.content ?? "")) : contentText(m.content ?? "")}`;
 }
 function anchorPersistedHistory(c, seed, seedIds) {
-  const at = /* @__PURE__ */ new Map();
+  const at2 = /* @__PURE__ */ new Map();
   c.transcript.forEach((m, i) => {
     const key = entryKey(m);
-    const list = at.get(key);
+    const list = at2.get(key);
     if (list) list.push(i);
-    else at.set(key, [i]);
+    else at2.set(key, [i]);
   });
   let from = 0;
   seed.forEach((m, k) => {
     const id = seedIds[k];
-    const index = at.get(entryKey(m))?.find((i) => i >= from);
+    const index = at2.get(entryKey(m))?.find((i) => i >= from);
     if (index === void 0) {
       c.unseenFromId = c.unseenFromId === void 0 ? id : Math.min(c.unseenFromId, id);
       return;
@@ -14457,7 +17426,7 @@ function unquotedText(text2) {
   return (text2 ?? "").split(/\r?\n/).filter((line2) => !/^\s*>/.test(line2)).join("\n");
 }
 function leftChangeUnshipped(input) {
-  return input.codeChanged && canShipHere(input.toolNames) && asksForChange(input.requestText) && shipNudge(input.policy) != null && !attemptedPublish(input.events);
+  return input.codeChanged && canShipHere(input.toolNames) && asksForChange(input.requestText, input.requestContext) && shipNudge(input.policy) != null && !attemptedPublish(input.events);
 }
 
 // src/runStore/publishHold.ts
@@ -14536,7 +17505,7 @@ ${turnOptimizationDirective()}`;
   const canShip = canShipHere(catalogToolNames);
   const hold = publishHold(convo);
   c.publishHold = hold;
-  const questionRun = hasExplicitQuestionIntent(classifyRequest(latestUserText(convo)));
+  const questionRun = hasExplicitQuestionIntent(classifyRequest(latestUserText(convo), latestRequestContext(convo)));
   const resolvedShip = runShipPolicy(req, hold);
   c.shipPolicy = questionRun ? { ...resolvedShip, mode: "leave_uncommitted", merge: "never" } : resolvedShip;
   if (canShip) {
@@ -14673,6 +17642,7 @@ ${part}`;
   const { previewReview, hold } = folded;
   const reading = readRequest(c, convo, runMode);
   const { userRequest } = reading;
+  c.requestContext = reading.requestContext;
   for (const directive of reading.directives) {
     if (stablePrefix) turnParts.push(directive);
     else intoPrompt(directive);
@@ -14685,7 +17655,7 @@ ${part}`;
     canAskUser
   );
   const windowFit = createRunWindowFit({
-    workingBudgetTokens: HISTORY_TOKEN_BUDGET,
+    workingBudgetTokens: HISTORY_TOKEN_BUDGET3,
     summarizer: () => ({ stream, model: run.policy.model, signal: c.abort?.signal, ...req.onDeviceTasks ? { onDeviceTasks: req.onDeviceTasks } : {} }),
     ...evermind?.recall ? { recall: (q) => evermind.recall(q), priorRecall } : {},
     ...req.windowSources ? { windowSources: req.windowSources } : {},
@@ -14717,6 +17687,7 @@ ${part}`;
     recallBlockTokens,
     memoryReplay,
     userRequest,
+    userRequestContext: reading.requestContext,
     publishHold: hold,
     shipPolicy: c.shipPolicy,
     // The goal a hand-off states to coders who see none of this chat: the latest
@@ -14864,7 +17835,7 @@ function deliveryGates(run) {
       // sub-agent land on), when a commit/push/PR was attempted, and on a host that cannot commit.
       id: "brain.ship",
       entersVerify: true,
-      applies: () => !run.shipRecoveryUsed && leftChangeUnshipped({ ...facts(), policy: run.shipPolicy }),
+      applies: () => !run.shipRecoveryUsed && leftChangeUnshipped({ ...facts(), requestContext: run.userRequestContext, policy: run.shipPolicy }),
       nudge: () => shipNudge(run.shipPolicy, "editor", shipReviewerOf(run.req)) ?? "",
       trace: { label: "loop.recover_unshipped_change", args: files, result: "Run changed code and ended without shipping it under its ship policy \u2014 re-prompted to verify, self-review and ship as the policy says." },
       spend: () => {
@@ -15379,10 +18350,10 @@ function recordPassedReview(run, review, capped) {
 function noteGatedPublish(run, diffHash) {
   run.c.gatedPublishDiffHash = diffHash;
 }
-function noteChangeShipped(run, succeeded3) {
+function noteChangeShipped(run, succeeded4) {
   const hash = run.c.gatedPublishDiffHash;
   run.c.gatedPublishDiffHash = null;
-  if (!succeeded3 || !hash) return;
+  if (!succeeded4 || !hash) return;
   const shipped = run.c.shippedDiffHashes ?? (run.c.shippedDiffHashes = []);
   if (!shipped.includes(hash)) shipped.push(hash);
 }
@@ -16003,6 +18974,7 @@ function callPreflight(run) {
       const ok = await requestRunConfirm(runKey, { name: call2.name, args, ...ship.evidence ? { evidence: ship.evidence } : {} }, { step: iter });
       if (!ok) {
         if (call2.name === "git_push") noteGatedPublish(run, null);
+        req.onToolAbandoned?.({ id: call2.id, name: call2.name, args });
         const declined = { cancelled: true, reason: "User declined this action." };
         pushTrace(c, { ts: nowIso(), category: "tool", label: call2.name, args, result: declined });
         return { result: { data: declined } };
@@ -16106,11 +19078,11 @@ ${revisit}` : covered.note;
 // src/runStore/postEditDiagnostics.ts
 var EDIT_TOOLS = /* @__PURE__ */ new Set(["edit_file", "write_file"]);
 var NOTE_ERRORS = 5;
-function succeeded(data) {
+function succeeded2(data) {
   return !(data && typeof data === "object" && data.ok === false);
 }
 async function postEditDiagnostics(call2, verifier) {
-  if (!verifier || !EDIT_TOOLS.has(call2.name) || !succeeded(call2.result)) return null;
+  if (!verifier || !EDIT_TOOLS.has(call2.name) || !succeeded2(call2.result)) return null;
   const paths = editedPathsOf(call2.name, call2.args);
   if (!paths.length) return null;
   let record;
@@ -16132,11 +19104,11 @@ ${lines.join("\n")}${more}`;
 
 // src/runStore/postEditStructure.ts
 var BALANCE_TOOLS = /* @__PURE__ */ new Set(["edit_file"]);
-function succeeded2(data) {
+function succeeded3(data) {
   return !(data && typeof data === "object" && data.ok === false);
 }
 function bracketBalanceNote(call2) {
-  if (!BALANCE_TOOLS.has(call2.name) || !succeeded2(call2.result)) return null;
+  if (!BALANCE_TOOLS.has(call2.name) || !succeeded3(call2.result)) return null;
   const lines = [];
   for (const e of editedFilesOf(call2.name, call2.args)) {
     if (e.before === void 0 || e.after === void 0) continue;
@@ -16482,20 +19454,20 @@ function rangesText(spans) {
 }
 function ledgerOf(trace2) {
   const files = /* @__PURE__ */ new Map();
-  const noteRead = (path, at, span) => {
+  const noteRead = (path, at2, span) => {
     const prior = files.get(path);
     const fresh = !prior || prior.state !== "unchanged";
-    const entry = fresh ? { path, spans: [], state: "unchanged", at, failed: false } : prior;
-    entry.at = at;
+    const entry = fresh ? { path, spans: [], state: "unchanged", at: at2, failed: false } : prior;
+    entry.at = at2;
     entry.failed = false;
     if (span) entry.spans.push(span);
     files.set(path, entry);
   };
-  const noteFailure = (path, at) => {
+  const noteFailure = (path, at2) => {
     const prior = files.get(path);
-    files.set(path, { path, spans: prior?.spans ?? [], state: prior?.state ?? "unchanged", at, failed: true });
+    files.set(path, { path, spans: prior?.spans ?? [], state: prior?.state ?? "unchanged", at: at2, failed: true });
   };
-  trace2.forEach((ev, at) => {
+  trace2.forEach((ev, at2) => {
     if (ev.category !== "tool") return;
     if (ev.label === "read_file") {
       const args = objectOf(ev.args) ?? {};
@@ -16504,7 +19476,7 @@ function ledgerOf(trace2) {
       const singles = singleReadsOf("read_file", args);
       if (singles) {
         if (ev.isError || data?.ok === false) {
-          for (const s of singles) if (typeof s.path === "string") noteFailure(normalizeRelPathKey(s.path), at);
+          for (const s of singles) if (typeof s.path === "string") noteFailure(normalizeRelPathKey(s.path), at2);
           return;
         }
         if (!isRanRead(data)) return;
@@ -16513,8 +19485,8 @@ function ledgerOf(trace2) {
           if (typeof single.path !== "string") return;
           const path2 = normalizeRelPathKey(single.path);
           const entry = objectOf(entries[i]);
-          if (!entry || entry.ok === false) noteFailure(path2, at);
-          else noteRead(path2, at, servedSpan(entry, single, trimmed));
+          if (!entry || entry.ok === false) noteFailure(path2, at2);
+          else noteRead(path2, at2, servedSpan(entry, single, trimmed));
         });
         return;
       }
@@ -16522,11 +19494,11 @@ function ledgerOf(trace2) {
       if (!raw.trim()) return;
       const path = normalizeRelPathKey(raw);
       if (ev.isError || data?.ok === false) {
-        noteFailure(path, at);
+        noteFailure(path, at2);
         return;
       }
       if (!isRanRead(data)) return;
-      noteRead(path, at, typeof args.key === "string" ? null : servedSpan(data, args, trimmed));
+      noteRead(path, at2, typeof args.key === "string" ? null : servedSpan(data, args, trimmed));
       return;
     }
     if (isUnscopedMutation(ev.label, ev.args)) {
@@ -16808,7 +19780,7 @@ function brainGuardPorts(run) {
       isUnscopedMutation,
       isPlatformProgress: isMutatingPlatformTool,
       // Only a run asked for a CHANGE trips on a read-only streak — a review reads and answers.
-      expectsChange: () => asksForChange(run.userRequest),
+      expectsChange: () => asksForChange(run.userRequest, run.userRequestContext),
       // A child's report delivered to the inbox (not through `wait_agents`): its files and outcome reach the detector as data.
       childReports: () => run.childReports.splice(0),
       facts: {
@@ -16821,8 +19793,8 @@ function brainGuardPorts(run) {
       },
       turns: { handOffTool: HAND_OFF_TOOL, askTool: ASK_USER_TOOL, recordTurns: FINISH_RECORD_TURNS, reportBlocker: true }
     },
-    onEvent: (row, at) => {
-      pushTrace(run.c, { ts: nowIso(), category: "message", label: row.tool, args: { ...at ? { step: at.step } : {}, ...row.detail }, result: row.result });
+    onEvent: (row, at2) => {
+      pushTrace(run.c, { ts: nowIso(), category: "message", label: row.tool, args: { ...at2 ? { step: at2.step } : {}, ...row.detail }, result: row.result });
     }
   };
 }
@@ -16845,6 +19817,8 @@ function brainFinishPorts(req, openWork) {
     // (`parentRunId`), holds its end for them.
     ...req.liveChildren ? { delegated: true, liveChildren: req.liveChildren } : {},
     ...work ? { openWork: work } : {},
+    // The ONE route of the code-health fix turn (the finish policy asks it); `onStop` carries the workspace's hooks only.
+    ...req.codeHealth ? { codeHealth: req.codeHealth } : {},
     ...req.work ? workFinishPorts(req.work) : {}
   };
 }
@@ -17075,9 +20049,9 @@ function personSteers() {
   return {
     note: (text2) => void waiting2.push(text2),
     take(text2) {
-      const at = waiting2.indexOf(text2);
-      if (at < 0) return false;
-      waiting2.splice(at, 1);
+      const at2 = waiting2.indexOf(text2);
+      if (at2 < 0) return false;
+      waiting2.splice(at2, 1);
       return true;
     }
   };
@@ -18050,6 +21024,11 @@ async function runPrepared(run) {
       schemas: () => [],
       handles: () => false,
       dispatch: async () => ({ data: null }),
+      // The turn's calls, before any is approved or dispatched (`toolRequestPorts`).
+      requested: (calls) => req.onToolsRequested?.(calls),
+      // The call that dispatches next, and the calls whose step is over (the claims they left are settled): `toolRequestPorts`.
+      dispatching: (call2) => req.onToolDispatching?.(call2),
+      settled: (calls) => req.onToolsSettled?.(calls),
       terminalTurn: () => {
         if (last.keepFailed !== void 0) throw last.keepFailed;
         const reply = last.terminal;
@@ -18136,7 +21115,7 @@ function handTurnToLiveRun(runKey, request) {
   const turn = request.userTurn;
   if (turn === void 0) return;
   const pictures = typeof turn === "string" ? [] : turn.flatMap((p) => p.type === "image_url" ? [{ key: p.image_url.url, name: "image", type: "image", imageUrl: p.image_url.url }] : []);
-  queueRunSteering2(runKey, recordedModelText(turn), {
+  queueRunSteering(runKey, recordedModelText(turn), {
     interrupt: true,
     fromPerson: true,
     // A row exists (the send saved it): it is shown already. Without one, the run saves it as it reads it.
@@ -18232,7 +21211,7 @@ async function startRun(runKey, request, claim) {
         shipped,
         trace: finalTrace,
         projectId: req.projectId,
-        askedForChange: !wakeTurn && asksForChange(requestText)
+        askedForChange: !wakeTurn && asksForChange(requestText, c.requestContext)
       });
       if (outcome) {
         const routingSignal = workSupportsRoutingSample(agentRow?.work, outcome.terminalStatus === "completed");
@@ -18281,7 +21260,7 @@ function handToChat(chat, turns) {
     })));
     return;
   }
-  const inbox = (turn, interrupt) => queueRunSteering2(chat, turn.text, {
+  const inbox = (turn, interrupt) => queueRunSteering(chat, turn.text, {
     fromPerson: true,
     persist: true,
     ...interrupt ? { interrupt: true } : {},
@@ -18356,9 +21335,9 @@ function waitingFor(chat) {
 }
 function removeWaiting(id) {
   for (const [chat, w] of waiting) {
-    const at = w.turns.findIndex((turn) => turn.id === id);
-    if (at < 0) continue;
-    w.turns.splice(at, 1);
+    const at2 = w.turns.findIndex((turn) => turn.id === id);
+    if (at2 < 0) continue;
+    w.turns.splice(at2, 1);
     if (w.turns.length === 0) forget(chat);
     else changed();
     return;
@@ -18950,14 +21929,14 @@ function usePendingTurns(chatId, messages, options) {
 import { useEffect as useEffect9 } from "react";
 
 // src/userTurnRuns.ts
-import { isConsolidationMarker } from "@seanhogg/builderforce-memory/working";
+import { isConsolidationMarker as isConsolidationMarker2 } from "@seanhogg/builderforce-memory/working";
 function startsRun(text2) {
   return !stopIntent(text2);
 }
 function unansweredTurnIndex(messages) {
   for (let i = messages.length - 1; i >= 0; i -= 1) {
     const message = messages[i];
-    if (isStepMessage(message) || isConsolidationMarker(message) || isComposerCommandMessage(message)) continue;
+    if (isStepMessage(message) || isConsolidationMarker2(message) || isComposerCommandMessage(message)) continue;
     return message.role === "user" && !isMidTurnMetadata(message.metadata) && startsRun(message.content) ? i : -1;
   }
   return -1;
@@ -19978,7 +22957,7 @@ function failed(ev) {
 }
 function rememberNewest(facts, fact) {
   facts.delete(fact.key);
-  facts.set(fact.key, fact.content.slice(0, MAX_FACT));
+  facts.set(fact.key, fact.content.replace(/\s+/g, " ").slice(0, MAX_FACT));
 }
 var newestFacts = (facts) => [...facts].slice(-RESUME_FACTS).map(([key, content]) => ({ key, content }));
 function resumeStateOf(ask2, events) {
@@ -20019,10 +22998,10 @@ function resumeStateOf(ask2, events) {
     ...read.length ? { read: read.slice(0, RESUME_READS) } : {}
   };
 }
-var strings = (value, cap) => {
+var strings = (value, cap2) => {
   if (!Array.isArray(value)) return void 0;
   const list = value.filter((v) => typeof v === "string" && v.trim() !== "");
-  return list.length ? cap ? list.slice(0, cap) : list : void 0;
+  return list.length ? cap2 ? list.slice(0, cap2) : list : void 0;
 };
 var factsOf = (value) => {
   if (!Array.isArray(value)) return void 0;
@@ -20101,7 +23080,7 @@ function createPayloadBudget(opts) {
     if (tail) tailLeft = Math.max(0, tailLeft - chars);
     held = Math.max(0, Math.min(held - (high ? chars : 0), remaining - tailLeft));
   };
-  const cap = (payload, label, maxChars, priority) => {
+  const cap2 = (payload, label, maxChars, priority) => {
     if (!payload) return payload;
     const ceiling = maxChars != null && maxChars > 0 ? maxChars : opts.perPayload;
     const floor = Math.min(minPayload, ceiling);
@@ -20140,9 +23119,9 @@ function createPayloadBudget(opts) {
 \u2026(+${formatCount(payload.length - capChars)} chars truncated \u2014 full result is on the live timeline)`;
   };
   return {
-    cap,
+    cap: cap2,
     fence(label, payload, maxChars, priority) {
-      return payload ? [`${label}:`, "```", cap(payload, label, maxChars, priority), "```"] : [];
+      return payload ? [`${label}:`, "```", cap2(payload, label, maxChars, priority), "```"] : [];
     },
     stats() {
       return { spent, trimmed, deduped, dedupedChars, tinyRepeats };
@@ -20223,7 +23202,7 @@ function ordinalWord(n2) {
 }
 
 // src/index.ts
-import { HISTORY_TOKEN_BUDGET as HISTORY_TOKEN_BUDGET2 } from "@seanhogg/builderforce-memory/working";
+import { HISTORY_TOKEN_BUDGET as HISTORY_TOKEN_BUDGET4 } from "@seanhogg/builderforce-memory/working";
 
 // src/apiVersion.ts
 var API_VERSION_TTL_MS = 6e4;
@@ -20298,7 +23277,7 @@ import {
   consolidationMetadata as consolidationMetadata2,
   consolidationMarkerContent as consolidationMarkerContent2,
   consolidationMarkerOf,
-  isConsolidationMarker as isConsolidationMarker2,
+  isConsolidationMarker as isConsolidationMarker3,
   lastConsolidationIndex,
   scopeToConsolidation as scopeToConsolidation3
 } from "@seanhogg/builderforce-memory/working";
@@ -20307,6 +23286,9 @@ import {
 var DEFAULT_AGENT_FLOW = { mode: "auto", disabled: [] };
 var BUILDERFORCE_FLOW_AGENT_ID = "builderforce";
 var AUTO_FLOW_PREFERENCE = ["claude-code", "codex", "kimi", "gemini"];
+function isCloneReviewer(plan) {
+  return plan.reviewer === null || plan.reviewer.clone === true;
+}
 function cleanId(value) {
   return typeof value === "string" && value.trim() ? value.trim() : void 0;
 }
@@ -20344,8 +23326,8 @@ function normalizeAgentFlow(raw) {
   };
 }
 function rank(id) {
-  const at = AUTO_FLOW_PREFERENCE.indexOf(id);
-  return at === -1 ? AUTO_FLOW_PREFERENCE.length : at;
+  const at2 = AUTO_FLOW_PREFERENCE.indexOf(id);
+  return at2 === -1 ? AUTO_FLOW_PREFERENCE.length : at2;
 }
 function autoRoster(agents, disabled) {
   return agents.filter((agent) => agent.available && agent.id !== BUILDERFORCE_FLOW_AGENT_ID && !disabled.includes(agent.id)).map((agent, order) => ({ agent, order })).sort((a, b) => rank(a.agent.id) - rank(b.agent.id) || a.order - b.order).map(({ agent }) => agent);
@@ -20362,6 +23344,11 @@ function pinnable(agents, id) {
   return id === BUILDERFORCE_FLOW_AGENT_ID || agents.some((agent) => agent.id === id && agent.available);
 }
 var AUTO_MODEL = { mode: "auto" };
+function bfCloneReviewerRole(policy, modelFor) {
+  if (policy.mode !== "manual" || !policy.reviewerModel) return null;
+  const model = modelFor(BUILDERFORCE_FLOW_AGENT_ID, policy.reviewerModel, true, "reviewer");
+  return typeof model === "object" && model.mode !== "auto" ? { agent: BUILDERFORCE_FLOW_AGENT_ID, model, clone: true } : null;
+}
 function planAgentFlow(agents, policy, tier = "free", byoIds) {
   const roster = autoRoster(agents, policy.disabled);
   const reasons = [];
@@ -20369,6 +23356,7 @@ function planAgentFlow(agents, policy, tier = "free", byoIds) {
   let reviewer;
   let pinnedExecutor = false;
   let pinnedReviewer = false;
+  let sameAsExecutor;
   if (policy.mode === "manual") {
     if (policy.executor) {
       if (pinnable(agents, policy.executor)) {
@@ -20381,7 +23369,8 @@ function planAgentFlow(agents, policy, tier = "free", byoIds) {
     reviewer = reviewerFor(executor, roster);
     if (policy.reviewer) {
       if (policy.reviewer === executor) {
-        reasons.push(`${nameOf(agents, policy.reviewer)} is already the executor, so ${reviewer ? nameOf(agents, reviewer) : "an independent BuilderForce clone"} reviews instead.`);
+        const name = nameOf(agents, policy.reviewer);
+        sameAsExecutor = { index: reasons.push(`${name} is already the executor, so ${reviewer ? nameOf(agents, reviewer) : "an independent BuilderForce clone"} reviews instead.`) - 1, name };
       } else if (!pinnable(agents, policy.reviewer)) {
         reasons.push(`${nameOf(agents, policy.reviewer)} is not ready, so ${reviewer ? nameOf(agents, reviewer) : "an independent BuilderForce clone"} reviews instead.`);
       } else {
@@ -20405,7 +23394,11 @@ function planAgentFlow(agents, policy, tier = "free", byoIds) {
     return AUTO_MODEL;
   };
   const executorRole = { agent: executor, model: modelFor(executor, policy.executorModel, policy.mode === "manual" && (pinnedExecutor || !policy.executor), "executor") };
-  const reviewerRole = reviewer ? { agent: reviewer, model: modelFor(reviewer, policy.reviewerModel, policy.mode === "manual" && (pinnedReviewer || !policy.reviewer), "reviewer") } : null;
+  const reviewerRole = reviewer ? { agent: reviewer, model: modelFor(reviewer, policy.reviewerModel, policy.mode === "manual" && (pinnedReviewer || !policy.reviewer), "reviewer") } : bfCloneReviewerRole(policy, modelFor);
+  if (sameAsExecutor && !reviewer && reviewerRole) {
+    const pinnedModel = typeof reviewerRole.model === "object" && reviewerRole.model.mode === "model";
+    reasons[sameAsExecutor.index] = `${sameAsExecutor.name} is already the executor, so the independent reviewer stays pinned to ${pinnedModel ? "the model" : "the pool"} you chose.`;
+  }
   return {
     mode: policy.mode,
     coordinator: "builderforce",
@@ -20477,14 +23470,17 @@ function labelOf(run, id) {
   return label && label !== id ? `${label} (${id})` : id;
 }
 function roleLine(run, name, spawnRole, role) {
-  const reviewerClone = role === null;
-  if (!reviewerClone && role.agent !== BUILDERFORCE_FLOW_AGENT_ID) {
+  const reviewerClone = name === "Reviewer" && isCloneReviewer(run.plan);
+  if (role && !reviewerClone && role.agent !== BUILDERFORCE_FLOW_AGENT_ID) {
     return `- ${name}: ${labelOf(run, role.agent)}. Start it with spawn_agent as_agent="${role.agent}" role="${spawnRole}".`;
   }
-  const where = reviewerClone ? "an independent BuilderForce clone on a different model" : "BuilderForce";
-  const how = name === "Executor" ? "You make the changes yourself (or delegate slices to clones of yourself)." : `Start it with spawn_agent role="${spawnRole}" and no as_agent; it must not be the model that wrote the change.`;
   const model = role?.model;
-  const note = model === "none" ? " It cannot run on the BuilderForce pool: the person is signed out and chose no model on this device." : model && typeof model === "object" && model.mode === "model" ? ` It runs on the model the person pinned (${model.model}).` : "";
+  const pinned = !!model && typeof model === "object" && model.mode === "model" ? model.model : void 0;
+  const clonePinned = reviewerClone && !!role && !!pinned;
+  const clonePool = reviewerClone && !!role && !clonePinned && typeof model === "object" && model.mode !== "auto";
+  const where = !reviewerClone ? "BuilderForce" : clonePinned ? `an independent BuilderForce clone running on the model the person pinned (${pinned})` : clonePool ? "an independent BuilderForce clone on a different model, from the pool the person pinned" : "an independent BuilderForce clone on a different model";
+  const how = name === "Executor" ? "You make the changes yourself (or delegate slices to clones of yourself)." : `Start it with spawn_agent role="${spawnRole}" and no as_agent${clonePinned ? "." : "; it must not be the model that wrote the change."}`;
+  const note = model === "none" ? " It cannot run on the BuilderForce pool: the person is signed out and chose no model on this device." : pinned && !clonePinned ? ` It runs on the model the person pinned (${pinned}).` : "";
   return `- ${name}: ${where}. ${how}${note}`;
 }
 function agentFlowDirective(run, scope, chatMode) {
@@ -20508,7 +23504,7 @@ function withAgentFlowDirective(base, run, scope, chatMode, empty) {
 // src/agentFlowRuntime/childFlowPlan.ts
 function flowRoleOf(role) {
   if (role === "code") return "executor";
-  if (role === "review" || role === "verify") return "reviewer";
+  if (isReviewRole(role)) return "reviewer";
   return void 0;
 }
 var SIGN_IN_FIX = "sign in, or choose a model on this device (a local model) for this role in the Agents tab";
@@ -20569,9 +23565,13 @@ function childFlowPlan(run, role, asAgent, ownerModel) {
     }
   };
 }
+function personPinnedModel(base) {
+  return base.model && (base.pinned ?? base.modelStrict === true) ? base.model : void 0;
+}
 function flowPickFields(flow, base, ownerModels) {
   const owner = (typeof ownerModels === "string" ? [ownerModels] : [...ownerModels ?? []]).filter(Boolean);
-  const excluded = [.../* @__PURE__ */ new Set([...flow?.excludeModels ?? [], ...flow?.excludeOwnerModel ? owner : []])];
+  const kept = personPinnedModel(base);
+  const excluded = [.../* @__PURE__ */ new Set([...flow?.excludeModels ?? [], ...flow?.excludeOwnerModel ? owner : []])].filter((model) => model !== kept);
   const selection = flow?.selection;
   if (selection?.mode === "model") return { model: selection.model, modelStrict: true, ...excluded.length ? { excludeModels: excluded } : {} };
   if (selection?.mode === "byo_pool") return { routingMode: "byo_pool", ...excluded.length ? { excludeModels: excluded } : {} };
@@ -20618,39 +23618,47 @@ var sleep = (ms, signal) => new Promise((resolve) => {
 });
 function createOwnerFlowState(ports) {
   const writers = [];
+  const writerServed = () => writers.flatMap((writer) => writer.key === void 0 ? [] : [...ports.servedBy(writer.key)]);
   const told = /* @__PURE__ */ new Set();
   const noteSameModel = (model) => {
     if (told.has(model)) return;
     told.add(model);
     ports.notifySameModel(model);
   };
-  const waitForWriters = async (signal) => {
+  const waitForWriters = async (signal, order) => {
     const startedAt = Date.now();
     const maxWaitMs = ports.maxWaitMs ?? 12e4;
+    const counts2 = (writer) => writer.key !== void 0 || order === void 0 || writer.order === void 0 || writer.order < order;
     for (; ; ) {
-      const pending = writers.filter((writer) => !writer.settled && ports.servedBy(writer.key).length === 0);
+      const pending = writers.filter((writer) => !writer.settled && counts2(writer) && (writer.key === void 0 || ports.servedBy(writer.key).length === 0));
       if (!pending.length || signal?.aborted) return;
       if (Date.now() - startedAt >= maxWaitMs) {
-        ports.report("a code child had not served a turn in time; the reviewer routes without its models", new Error(`waited ${maxWaitMs} ms for ${pending.map((writer) => String(writer.key)).join(", ")}`));
+        ports.report("a code child had not served a turn in time; the reviewer routes without its models", new Error(`waited ${maxWaitMs} ms for ${pending.map((writer) => String(writer.key ?? "a spawn not yet started")).join(", ")}`));
         return;
       }
       await sleep(ports.pollMs ?? 150, signal);
     }
   };
   return {
-    beginWriter(key) {
-      const writer = { key, settled: false };
+    beginWriter(key, order) {
+      const writer = { key, settled: false, order };
       writers.push(writer);
-      return { done: () => {
+      return { bind: (bound) => {
+        writer.key = bound;
+      }, done: () => {
         writer.settled = true;
       } };
     },
-    async pickFor(role, flow, base, signal) {
+    async pickFor(role, flow, base, signal, order) {
       const reviewer = flowRoleOf(role) === "reviewer";
-      if (reviewer) await waitForWriters(signal);
-      const known = reviewer ? reviewerExcludedModels(ports.ownerRequested(), ports.ownerServed(), writers.flatMap((writer) => [...ports.servedBy(writer.key)])) : [];
-      const pick = flowPickFields(flow, base, known);
-      const same = reviewer ? flow?.sameModelReview ?? sameModelReviewOf(flow, known) : void 0;
+      if (reviewer) await waitForWriters(signal, order);
+      const known = reviewer ? reviewerExcludedModels(ports.ownerRequested(), ports.ownerServed(), writerServed()) : [];
+      const personPin = personPinnedModel(base);
+      const pinnedToModel = flow?.selection?.mode === "model" || !!personPin;
+      const planned = reviewer && !pinnedToModel ? { ...flow, excludeOwnerModel: true } : flow;
+      const pick = flowPickFields(planned, base, known);
+      const basePinSame = personPin && flow?.selection?.mode !== "model" && known.includes(personPin) ? personPin : void 0;
+      const same = reviewer ? flow?.sameModelReview ?? sameModelReviewOf(flow, known) ?? basePinSame : void 0;
       if (same) noteSameModel(same);
       if (!reviewer || !pick.excludeModels?.length) return pick;
       return {
@@ -20665,6 +23673,111 @@ function createOwnerFlowState(ports) {
     dispose() {
       writers.length = 0;
       told.clear();
+    }
+  };
+}
+
+// src/agentFlowRuntime/writerClaims.ts
+function callKeyOf(args, report) {
+  try {
+    return JSON.stringify(args ?? {});
+  } catch (error) {
+    report?.("a writer claim could not key its call arguments", error);
+    return String(args);
+  }
+}
+function createWriterClaims(report) {
+  const callKey = (args) => callKeyOf(args, report);
+  let waiting2 = [];
+  const take = (args, id) => {
+    const key = callKey(args);
+    const index = waiting2.findIndex((claim2) => id !== void 0 ? claim2.id === id : claim2.argsKey === key);
+    if (index < 0) return void 0;
+    const [claim] = waiting2.splice(index, 1);
+    return claim?.handle;
+  };
+  return {
+    request(args, handle, id) {
+      waiting2.push({ id, argsKey: callKey(args), handle });
+    },
+    take,
+    abandon: (args, id) => take(args, id)?.done(),
+    settle(ids) {
+      const over = new Set(ids);
+      const rest = [];
+      for (const claim of waiting2) {
+        if (claim.id === void 0 || over.has(claim.id)) claim.handle.done();
+        else rest.push(claim);
+      }
+      waiting2 = rest;
+    }
+  };
+}
+function claimsEarlyWriter(args) {
+  const record = args && typeof args === "object" ? args : {};
+  const role = requiredDelegationRole(record.role);
+  const named = typeof record.as_agent === "string" ? record.as_agent.trim() : "";
+  return !!role && !named && isWriterChild(role, false);
+}
+
+// src/agentFlowRuntime/spawnWriterClaims.ts
+function spawnWriterClaims(begin, report) {
+  const claims = createWriterClaims(report);
+  const orders = /* @__PURE__ */ new Map();
+  let next = 0;
+  let dispatching;
+  return {
+    onRequested(args, id) {
+      const order = next++;
+      if (id !== void 0) orders.set(id, order);
+      if (!claimsEarlyWriter(args)) return;
+      const handle = begin(order);
+      if (handle) claims.request(args, handle, id);
+    },
+    onAbandoned(args, id) {
+      claims.abandon(args, id);
+      if (id !== void 0 && dispatching === id) dispatching = void 0;
+    },
+    onDispatching(id) {
+      dispatching = id;
+    },
+    onSettled(ids) {
+      claims.settle(ids);
+      if (dispatching !== void 0 && ids.includes(dispatching)) dispatching = void 0;
+      for (const id of ids) orders.delete(id);
+    },
+    take(args) {
+      const id = dispatching;
+      dispatching = void 0;
+      return { handle: claims.take(args, id), order: id === void 0 ? void 0 : orders.get(id) };
+    }
+  };
+}
+
+// src/agentFlowRuntime/toolRequestPorts.ts
+function toolNamed(tools, name) {
+  for (const tool of tools) if (tool.name === name || tool.wireName === name) return tool;
+  return void 0;
+}
+function toolRequestPorts(find, report) {
+  const guarded = (name, invoke) => {
+    try {
+      const hooks = find(name);
+      if (hooks) invoke(hooks);
+    } catch (error) {
+      report(name, error);
+    }
+  };
+  return {
+    onToolsRequested: (calls) => {
+      for (const call2 of calls) guarded(call2.name, (hooks) => hooks.onRequested?.(call2.args, call2.id));
+    },
+    onToolAbandoned: (call2) => guarded(call2.name, (hooks) => hooks.onAbandoned?.(call2.args, call2.id)),
+    onToolDispatching: (call2) => guarded(call2.name, (hooks) => hooks.onDispatching?.(call2.id)),
+    onToolsSettled: (calls) => {
+      const byName = /* @__PURE__ */ new Map();
+      for (const call2 of calls) byName.set(call2.name, [...byName.get(call2.name) ?? [], call2.id]);
+      for (const [name, ids] of byName) guarded(name, (hooks) => hooks.onSettled?.(ids));
     }
   };
 }
@@ -20724,18 +23837,18 @@ function agentRosterNote(agents) {
 
 Installed local agents you may pass as as_agent (the slice then runs on that agent, not a clone): ${ready.map((agent) => `${agent.id} (${agent.label})`).join(", ")}.`;
 }
-var str2 = (value) => typeof value === "string" ? value.trim() : "";
+var str3 = (value) => typeof value === "string" ? value.trim() : "";
 async function runSpawnAgent(args, ports) {
-  const task = str2(args.task);
-  const label = str2(args.label) || task.slice(0, 60);
+  const task = str3(args.task);
+  const label = str3(args.label) || task.slice(0, 60);
   if (!task) return JSON.stringify({ ok: false, error: "task is required \u2014 the child sees none of your conversation" });
   const trivial = trivialDelegationRefusal(task);
   if (trivial) return JSON.stringify({ ok: false, label, error: trivial });
   const role = requiredDelegationRole(args.role);
   if (!role) return JSON.stringify({ ok: false, label, error: MISSING_ROLE_ERROR });
-  const who = await ports.resolve(str2(args.as_agent), role);
+  const who = await ports.resolve(str3(args.as_agent), role);
   if (!who.ok) return JSON.stringify({ ok: false, label, error: who.error });
-  const context = str2(args.context);
+  const context = str3(args.context);
   const started = await ports.handOff.spawn({ label, task, role, ...context ? { context } : {}, as: who.as });
   return JSON.stringify({ ...started, ...who.note ? { staffing: who.note } : {} });
 }
@@ -21177,10 +24290,10 @@ function pmoFocusValue(kind, ref) {
 }
 function parsePmoFocus(value) {
   if (!value) return null;
-  const at = value.indexOf(":");
-  if (at <= 0) return null;
-  const kind = value.slice(0, at);
-  const id = value.slice(at + 1);
+  const at2 = value.indexOf(":");
+  if (at2 <= 0) return null;
+  const kind = value.slice(0, at2);
+  const id = value.slice(at2 + 1);
   if (!id) return null;
   return kind === "objective" || kind === "initiative" || kind === "portfolio" ? { kind, id } : null;
 }
@@ -21738,7 +24851,7 @@ function useChatTurns({ running, steerable = running, runKey, drafts, send, stee
       const turn = item.value;
       if (!blocked) {
         const carries = steersByDefault({ directed: !!directed?.(turn), held: 0, attachments: attached2?.(turn) });
-        if (carries && (route ? route(turn) : (queueRunSteering2(key, turnBody(turn, text2), { interrupt: true, fromPerson: true, persist: true, attachments: attached2?.(turn) }), true))) {
+        if (carries && (route ? route(turn) : (queueRunSteering(key, turnBody(turn, text2), { interrupt: true, fromPerson: true, persist: true, attachments: attached2?.(turn) }), true))) {
           remove(item.id);
           continue;
         }
@@ -21762,7 +24875,7 @@ function useChatTurns({ running, steerable = running, runKey, drafts, send, stee
       return true;
     }
     if (!route && typeof key === "number" && steers({ directed: !!directed?.(turn), attachments: attached2?.(turn) })) {
-      queueRunSteering2(key, body, { interrupt: true, fromPerson: true, persist: true, attachments: attached2?.(turn) });
+      queueRunSteering(key, body, { interrupt: true, fromPerson: true, persist: true, attachments: attached2?.(turn) });
       return true;
     }
     if (holdForDraft(turn, !stoppingRef.current && !directed?.(turn))) return true;
@@ -22024,7 +25137,7 @@ export {
   HAND_OFF_TOOL,
   HAND_OFF_TOOL_SPEC,
   HELP_COMMAND_ID,
-  HISTORY_TOKEN_BUDGET2 as HISTORY_TOKEN_BUDGET,
+  HISTORY_TOKEN_BUDGET4 as HISTORY_TOKEN_BUDGET,
   INFERENCE_MODES,
   INJECTED_TURN_META_KEY,
   JUDGEMENT_SCHEMAS,
@@ -22063,7 +25176,7 @@ export {
   PROVENANCE_META_KEY,
   PageEngineError,
   PromptInput,
-  READ_FILE_RESULT_CHARS,
+  READ_FILE_RESULT_CHARS2 as READ_FILE_RESULT_CHARS,
   RESTING_CHAT_MODE,
   RESUME_FILES,
   RESUME_STEPS,
@@ -22170,12 +25283,12 @@ export {
   childRoleMayEdit,
   childTaskBrief,
   chunkedSummary,
+  claimsEarlyWriter,
   claimsMissingToolData,
   classifyComposerLine,
   classifyModelFunding,
   clearPendingWords,
   clearRunError,
-  codeChangeFile,
   codeChangesOf,
   coerceAskUserPayload,
   commandRunStatus,
@@ -22226,6 +25339,7 @@ export {
   createPayloadBudget,
   createRunUsageLedger,
   createViewerTierReader,
+  createWriterClaims,
   cutMiddleToFit,
   declinesReview,
   declinesShipping,
@@ -22233,12 +25347,12 @@ export {
   defaultQualityScorer,
   deferredLocalModelStore,
   deriveChatTitle,
+  describeCatalogTool,
   describeComposerProblem,
   describeFailoverPolicy,
   describeLiveStep,
   describeNetworkError,
   describeStreamFailure,
-  describeTool,
   detectAnnouncedButUnmadeToolCall,
   detectUnbackedTicketClaim,
   detectUnbackedWriteClaim,
@@ -22313,6 +25427,7 @@ export {
   isActivityMessage,
   isBrainActionMutating,
   isChatMode,
+  isCloneReviewer,
   isCodeChangeTool,
   isCoderReask,
   isCommandLine,
@@ -22320,7 +25435,7 @@ export {
   isComposerReply,
   isConnectFailure,
   isConnectedAccountUnused,
-  isConsolidationMarker2 as isConsolidationMarker,
+  isConsolidationMarker3 as isConsolidationMarker,
   isDirectedToParticipant,
   isDispatchTool,
   isEffort,
@@ -22435,6 +25550,7 @@ export {
   payloadPriority,
   perMillionUsd,
   persistableReply,
+  personPinnedModel,
   personaAgentOf,
   personaModalityOf,
   personaModel,
@@ -22471,7 +25587,7 @@ export {
   providerFailureTrace,
   publishHold,
   publishHoldFromPersonTurns,
-  queueRunSteering2 as queueRunSteering,
+  queueRunSteering,
   ratedTurnContext,
   ratedTurnTool,
   readAgentFlowRun,
@@ -22537,6 +25653,7 @@ export {
   shortenTarget,
   signedBrainFileUrl,
   slotKeyedRows,
+  spawnWriterClaims,
   stableStringify,
   staffingSummaryInTrace,
   stallRecoveriesInTrace,
@@ -22577,7 +25694,9 @@ export {
   toolActivity,
   toolCallArgBytes,
   toolExposureInTrace,
+  toolNamed,
   toolNamesMentionedIn,
+  toolRequestPorts,
   toolSchemaTokens2 as toolSchemaTokens,
   toolSpecsFor,
   traceWithPersistedSteps,

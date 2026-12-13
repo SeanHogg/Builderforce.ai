@@ -20,7 +20,7 @@ vi.mock('@/lib/workforce/roomWorkforce', () => ({
   roomWorkforceFor: () => room.launched,
   roomLaunchRun: () => room.run,
 }));
-vi.mock('@/lib/workforce/browserWorkforces', () => ({
+vi.mock('@/lib/workforce/tabWorkforces', () => ({
   launchWorkforce,
   subscribeWorkforces: () => () => undefined,
 }));

@@ -14,11 +14,10 @@ import { type IntegrationItem } from './IntegrationGrid';
 import IntegrationsView, { type IntegrationSection } from './IntegrationsView';
 import type { CustomSvg, IconSpec } from '../BrandIcon';
 import { Icon } from '@/components/ui/Icon';
-import { pageMetadata } from '@/lib/seo';
+import { catalogPageMetadata } from '@/lib/seo';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations('agents.integrationsPage');
-  return pageMetadata({ title: t('metaTitle'), description: t('metaDescription'), path: '/agents/integrations' });
+  return catalogPageMetadata('agents.integrationsPage', '/agents/integrations', { title: 'metaTitle', description: 'metaDescription' });
 }
 
 const si = (name: keyof typeof BRAND_PATHS): IconSpec => ({ kind: 'simple', path: BRAND_PATHS[name] });

@@ -33,7 +33,7 @@
  * and Node. Zero runtime deps beyond the workspace's own packages.
  */
 
-import type { ModelFallbackSurface } from "@builderforce/agent-stall";
+import type { ModelFallbackSurface, RequestContext } from "@builderforce/agent-stall";
 import {
   cappedMaxTokens,
   initialRunPolicy,
@@ -284,7 +284,7 @@ export function cascadeReason(outcome: RetryOutcome): string {
  */
 export function stallStep(
   state: ModelRunState,
-  turn: { text: string; toolCallCount: number; toolNames: readonly string[]; requestText: string; resolvedModel?: string },
+  turn: { text: string; toolCallCount: number; toolNames: readonly string[]; requestText: string; requestContext?: RequestContext; resolvedModel?: string },
   surface?: ModelFallbackSurface | null,
 ): { state: ModelRunState; step: StallStep } {
   if (turn.toolCallCount > 0) return { state: { ...state, stallRecoveries: 0 }, step: { kind: "none" } };
@@ -293,6 +293,7 @@ export function stallStep(
     toolCallCount: 0,
     availableToolNames: turn.toolNames,
     requestText: turn.requestText,
+    ...(turn.requestContext ? { requestContext: turn.requestContext } : {}),
     ...(turn.resolvedModel && turn.resolvedModel !== "default" ? { resolvedModel: turn.resolvedModel } : {}),
   }, state.stallRecoveries, { surface });
   if (step.kind === "nudge" || step.kind === "failover") {

@@ -28,6 +28,20 @@ describe('reviewerExcludedModels', () => {
 });
 
 describe('createOwnerFlowState', () => {
+  it('regression: a reviewer whose plan gives no model fields (auto mode with a roster) still excludes the owner and writer models, bound', async () => {
+    const { flow } = state({}, { 7: ['w/writer'] });
+    flow.beginWriter(7).done();
+    const pick = await flow.pickFor('review', undefined, {});
+    expect(pick.excludeModels).toEqual(['m/owner', 'w/writer']);
+    expect(pick.excludeModelsBinding).toBe(true);
+  });
+
+  it('regression: a non-reviewer role never gets an exclusion', async () => {
+    const { flow } = state({}, { 7: ['w/writer'] });
+    const pick = await flow.pickFor('code', undefined, {});
+    expect(pick.excludeModels).toBeUndefined();
+    expect(pick.excludeModelsBinding).toBeUndefined();
+  });
   it('regression: a reviewer excludes the owner served models and a finished writer child served models', async () => {
     const { flow } = state({}, { 7: ['w/writer'] });
     flow.beginWriter(7).done();
@@ -111,5 +125,83 @@ describe('createOwnerFlowState', () => {
     flow.dispose();
     await flow.pickFor('review', pinned, {});
     expect(notify).toHaveBeenCalledTimes(2);
+  });
+
+  it('regression: a person pin that arrives through the BASE (strict model, no flow plan) is kept and raises the same-model notice once', async () => {
+    const { flow, notify } = state({}, { 7: ['m/pinned'] });
+    flow.beginWriter(7).done();
+    const first = await flow.pickFor('review', undefined, { model: 'm/pinned', modelStrict: true });
+    expect(first).toMatchObject({ model: 'm/pinned', modelStrict: true });
+    expect(first.excludeModels ?? []).not.toContain('m/pinned');
+    await flow.pickFor('verify', undefined, { model: 'm/pinned', modelStrict: true });
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith('m/pinned');
+  });
+
+  it('regression: the host\'s explicit pinned flag (the sub-agent setting, a role pin) keeps a non-strict base model', async () => {
+    const { flow, notify } = state({ ownerServed: () => ['m/sub'] });
+    const pick = await flow.pickFor('review', undefined, { model: 'm/sub', pinned: true });
+    expect(pick.model).toBe('m/sub');
+    expect(notify).toHaveBeenCalledWith('m/sub');
+  });
+
+  it('regression: an inherited (not pinned, not strict) base model is still excluded for a reviewer', async () => {
+    const { flow, notify } = state({ ownerServed: () => ['m/inherited'] });
+    const pick = await flow.pickFor('review', undefined, { model: 'm/inherited' });
+    expect(pick.model).toBeUndefined();
+    expect(pick.excludeModels).toEqual(['m/inherited']);
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('regression: the DEFAULT path (BuilderForce executor + BuilderForce reviewer: excludeOwnerModel) still keeps a strict-pinned base, unexcluded, and tells once', async () => {
+    const { flow, notify } = state({ ownerServed: () => ['m/pinned'] });
+    const first = await flow.pickFor('review', DISTINCT, { model: 'm/pinned', modelStrict: true });
+    expect(first).toMatchObject({ model: 'm/pinned', modelStrict: true });
+    expect(first.excludeModels ?? []).not.toContain('m/pinned');
+    await flow.pickFor('verify', DISTINCT, { model: 'm/pinned', modelStrict: true });
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify).toHaveBeenCalledWith('m/pinned');
+  });
+
+  it('regression: the DEFAULT path with an explicit pinned flag keeps a non-strict base; an inherited base is still excluded', async () => {
+    const { flow, notify } = state({ ownerServed: () => ['m/sub'] });
+    expect(await flow.pickFor('review', DISTINCT, { model: 'm/sub', pinned: true })).toMatchObject({ model: 'm/sub' });
+    expect(notify).toHaveBeenCalledWith('m/sub');
+    const inherited = await flow.pickFor('review', DISTINCT, { model: 'm/sub' });
+    expect(inherited.model).toBeUndefined();
+    expect(inherited.excludeModels).toEqual(['m/sub']);
+  });
+});
+
+describe('a writer claimed before its key is known (AE-G089)', () => {
+  const flow = (served: Record<number, string[]> = {}) => createOwnerFlowState<number>({
+    ownerRequested: () => undefined,
+    ownerServed: () => ['m/owner'],
+    servedBy: (key) => served[key] ?? [],
+    notifySameModel: vi.fn(),
+    report: vi.fn(),
+    pollMs: 2,
+    maxWaitMs: 40,
+  });
+
+  it('regression: a keyless claim holds a reviewer until it is bound and its child serves a turn', async () => {
+    const served: Record<number, string[]> = {};
+    const state = flow(served);
+    const writer = state.beginWriter();
+    let picked = false;
+    const pending = state.pickFor('review', { excludeOwnerModel: true }, {}).then((pick) => { picked = true; return pick; });
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    expect(picked).toBe(false);
+    writer.bind(9);
+    served[9] = ['w/writer'];
+    expect((await pending).excludeModels).toEqual(['m/owner', 'w/writer']);
+  });
+
+  it('regression: a keyless claim that is settled (declined, refused) releases the reviewer at once', async () => {
+    const state = flow();
+    state.beginWriter().done();
+    const started = Date.now();
+    await state.pickFor('review', { excludeOwnerModel: true }, {});
+    expect(Date.now() - started).toBeLessThan(30);
   });
 });

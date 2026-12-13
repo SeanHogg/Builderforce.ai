@@ -1,30 +1,22 @@
-import type { CSSProperties, Dispatch, SetStateAction } from 'react';
+import type { CSSProperties } from 'react';
 import { useTranslations } from 'next-intl';
 import { EvermindBuildPanel } from '@/domains/workflow/presentation/EvermindBuildPanel';
 import { AITrainingPanel } from '../canvasLazyPanels';
-import type { CreationFlowNode } from '../CreationNode';
+import { useCanvasFocusSlice, useCanvasGraph } from '../canvasBoardSlices';
+import { useCanvasActionGroup } from '../canvasActionsContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
-import type { useCanvasFlowBuild } from '../hooks/useCanvasFlowBuild';
 import styles from '../styles/stage.module.css';
-
-type FlowBuild = ReturnType<typeof useCanvasFlowBuild>;
 
 const TRAINING_BODY_STYLE: CSSProperties = { overflow: 'auto', background: 'var(--bg-elevated)', justifyContent: 'center', padding: 20 };
 
-export interface CanvasWorkspaceOverlaysProps {
-  /** The Builder object whose workspace is open on top of the board. */
-  evermindBuild: FlowBuild['evermindBuild'];
-  setEvermindBuild: FlowBuild['setEvermindBuild'];
-  trainingFocus: { nodeId: string; projectId: number | string; localOnly: boolean } | null;
-  setTrainingFocus: Dispatch<SetStateAction<{ nodeId: string; projectId: number | string; localOnly: boolean } | null>>;
-  setNodes: Dispatch<SetStateAction<CreationFlowNode[]>>;
-}
-
-/** The workspaces that open OVER the board — a build, the in-browser Evermind runner,
+/** The workspaces that open OVER the board — a build (the Builder object's workspace), the in-browser Evermind runner,
  *  and the adapter studio — each reporting back onto the card it was opened from. */
-export function CanvasWorkspaceOverlays({ evermindBuild, setEvermindBuild, trainingFocus, setTrainingFocus, setNodes }: CanvasWorkspaceOverlaysProps) {
+export function CanvasWorkspaceOverlays() {
   const t = useTranslations('creationCanvas');
   const { notify } = useCanvasSessionFacts();
+  const { setNodes } = useCanvasGraph();
+  const { trainingFocus, setTrainingFocus } = useCanvasFocusSlice();
+  const { evermindBuild, setEvermindBuild } = useCanvasActionGroup('publishing');
   return <>
 
         {/* The in-browser Evermind runner, over the section that holds the build steps.

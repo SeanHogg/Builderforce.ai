@@ -35,6 +35,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { companies, metricFacts } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { numOrNull } from '../../domain/shared/numeric';
 import { getCacheVersion, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import {
   FINANCE_ROLLUP_VERSION_KEY,
@@ -123,10 +124,10 @@ async function loadRunwayReport(db: Db, tenantId: number, companyId: number | nu
   let declared: DeclaredReport | null = null;
   if (chosen) {
     const finance: DeclaredFinance = {
-      cashOnHand: num(chosen.cashOnHand),
-      monthlyBudget: num(chosen.monthlyBudget),
-      monthlyRevenue: num(chosen.monthlyRevenue),
-      teamCost: num(chosen.teamCost),
+      cashOnHand: numOrNull(chosen.cashOnHand),
+      monthlyBudget: numOrNull(chosen.monthlyBudget),
+      monthlyRevenue: numOrNull(chosen.monthlyRevenue),
+      teamCost: numOrNull(chosen.teamCost),
       declaredAt: chosen.financeDeclaredAt ? chosen.financeDeclaredAt.toISOString() : null,
     };
     const has = finance.declaredAt != null;
@@ -149,12 +150,6 @@ async function loadRunwayReport(db: Db, tenantId: number, companyId: number | nu
     })),
   };
 }
-
-const num = (v: string | number | null | undefined): number | null => {
-  if (v === null || v === undefined || v === '') return null;
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
-};
 
 /**
  * The observed side: the tenant-wide, undimensioned monthly facts for the last

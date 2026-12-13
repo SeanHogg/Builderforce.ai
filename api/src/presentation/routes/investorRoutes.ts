@@ -90,6 +90,7 @@ import type { AuditRunner } from '../../application/tools/AuditRunner';
 // Each handler type-guards every field it reads, so the body is any JSON object; an
 // absent body stays `{}` (the service answers "name is required" etc. itself).
 import { parseBody, parseOptionalBody, z, zJsonObject } from './requestBody';
+import { positiveId } from '../../domain/shared/coerce';
 import { requireTenantId } from '../middleware/tenantContext';
 
 /** The startup listing's profile patch — every field optional, every value bounded.
@@ -128,11 +129,7 @@ const zDeclaredFinance = z.object({
 const zVisibility = z.object({ listed: z.boolean() });
 const zTriage = z.object({ status: z.string().trim().max(16) });
 
-const projectIdFrom = (raw: string): number => {
-  const id = Number(raw);
-  if (!Number.isFinite(id) || id <= 0) throw new CompanyError('That is not a project id.', 400);
-  return Math.floor(id);
-};
+const projectIdFrom = (raw: string): number => positiveId(raw, () => new CompanyError('That is not a project id.', 400));
 
 export function createInvestorRoutes(
   db: Db,

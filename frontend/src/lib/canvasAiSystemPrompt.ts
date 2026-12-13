@@ -3,8 +3,7 @@ import { coercePsychProfile, lowerAgentSpec, manifestAgentSpec } from '@builderf
 import { isVisualDesignRequest, isWebsiteRedesignRequest } from '@/lib/canvasTurnOutcome';
 import { founderCanvasSystemPrompt } from '@/lib/founderCanvasPrompt';
 import { canvasModeDirective } from '@/lib/canvasModeDirective';
-import { AGENT_TEAM_FLOW } from '@/lib/workforce/workforceFlow';
-import { REPLY_STYLE_RULE } from '@/lib/canvasReplyStyleRule';
+import { AGENT_TEAM_FLOW, REPLY_STYLE_RULE } from '@/lib/canvasReplyStyleRule';
 
 /**
  * THE CANVAS SYSTEM PROMPT — every instruction a Canvas turn sends ahead of the

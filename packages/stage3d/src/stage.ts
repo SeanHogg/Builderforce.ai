@@ -1,8 +1,8 @@
 /**
  * The stage alone — the viewport, its ONE camera rig, the label text port and the token hook — with no room in it. A host
  * that only needs a stage (the knowledge graph, the Brain viewport) imports this subpath, so it does not compile the
- * room's DOM overlays and CSS modules. The pure half (placement contract, rig controller, picking, label placement,
- * token reader) is `@builderforce/stage3d/kit`.
+ * room's DOM overlays and CSS modules. The pure half (placement contract, rig controller, picking, label placement)
+ * is `@builderforce/stage3d/kit`.
  */
 export { StageViewport } from './StageViewport';
 export {

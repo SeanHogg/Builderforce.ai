@@ -5,6 +5,8 @@
  * the session — it is a cache, so losing it costs one more translation, never data.
  */
 
+import { fnv1a32 } from '@builderforce/code/hash';
+
 export type TranslationEntry =
   /** The text is already in the reader's language (or too uncertain to touch). */
   | { kind: 'plain' }
@@ -30,12 +32,7 @@ type StoredEntry = TranslationEntry & { at?: number };
 
 /** FNV-1a — a cheap fingerprint so an edited message is not served its old translation. */
 export function textFingerprint(text: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i += 1) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return `${text.length}.${(h >>> 0).toString(36)}`;
+  return `${text.length}.${fnv1a32(text).toString(36)}`;
 }
 
 export function translationCacheKey(contentId: string, locale: string, text: string): string {

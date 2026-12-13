@@ -2,6 +2,7 @@ import * as vscode from "vscode";
 import { createBuilderForceHandler } from "./chatRequestHandler";
 import { localBrainApplication } from "../localFirst/localFirstStore";
 import type { BrainRunHost } from "../brain/brainRunHost";
+import { bindSessionClose } from "./sessionClose";
 
 const SESSION_TYPE = "builderforce";
 /** The agent id stamped on the restored history turns' participant field. */
@@ -138,10 +139,13 @@ export function registerChatSessions(ctx: vscode.ExtensionContext, runHost: Brai
   // method EXISTS and the guard `L(P, "chatSessionsProvider")` throws only when called.
   try {
     const contentProvider = {
+      // The provider's cancellation token cancels this content REQUEST, not the session: it is deliberately unused (`sessionClose.ts`).
       provideChatSessionContent: async (resource: vscode.Uri) => ({
         title: titleFromResource(resource),
         history: await sessionHistory(ctx, resource),
         requestHandler: handler,
+        // The session being disposed SOFT-closes the chat on the run host: its owners retire once idle (a live run keeps its writers); only delete/archive hard-release (`sessionClose.ts`).
+        dispose: bindSessionClose(runHost, chatIdFromResource(resource)),
       }),
     };
     disposables.push(

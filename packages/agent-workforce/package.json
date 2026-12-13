@@ -8,7 +8,12 @@
     ".": "./src/index.ts",
     "./browser": "./src/browser.ts",
     "./grant-approval": "./src/grantApproval.ts",
-    "./org": "./src/org.ts"
+    "./org": "./src/org.ts",
+    "./fetch-json": "./src/fetchJson.ts",
+    "./grants": "./src/grants.ts",
+    "./declared": "./src/declared.ts",
+    "./due-objects": "./src/dueObjects.ts",
+    "./manifest-agent-ref": "./src/agentRef.ts"
   },
   "types": "./src/index.ts",
   "scripts": {
@@ -17,7 +22,7 @@
   },
   "dependencies": {
     "@seanhogg/builderforce-memory": "^2026.10.99",
-    "@seanhogg/builderforce-webcontainers": "2026.11.65"
+    "@seanhogg/builderforce-webcontainers": "2026.11.68"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",

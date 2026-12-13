@@ -3,7 +3,9 @@
  * predicate the run reads per call. Split out of `brainRunHost.ts` so the host stays the run lifecycle.
  */
 import { approvalRequestFor, nativeNeedsConfirm } from "../native/nativeRunTool";
-import { runAbortSignal } from "@seanhogg/builderforce-brain-embedded";
+import { runAbortSignal, toolNamed, toolRequestPorts } from "@seanhogg/builderforce-brain-embedded";
+import { noteChildFailure } from "../child/childDataFile";
+import { messageOf } from "../shared/messageOf";
 import type { ShipPolicy } from "@builderforce/run-guards";
 import type { createChildApprovalRelay } from "../child/childApprovalRelay";
 import type { childControls } from "../child/childRunSpawner";
@@ -64,5 +66,7 @@ export async function bindHostRunTools(ports: BrainRunHostPorts, p: RunSpec, inp
   const needsConfirm = (req: { name: string; args: unknown; shipPolicy?: ShipPolicy }): boolean =>
     nativeNeedsConfirm(defs, flag.autoApprove ? "acceptEdits" : "ask", gates)(req);
   approvals.describeWith(key, (name, args, evidence) => approvalRequestFor(defs, gates, name, args, evidence));
-  return { defs, runTool, needsConfirm };
+  // The tools that claim something when their call is REQUESTED (a spawn's writer, before its approval card) hear it here.
+  const requestPorts = toolRequestPorts((name) => toolNamed(defs, name), (name, error) => noteChildFailure(key, "run.tool_request_hook_failed", new Error(`${name}: ${messageOf(error)}`)));
+  return { defs, runTool, needsConfirm, ...requestPorts };
 }

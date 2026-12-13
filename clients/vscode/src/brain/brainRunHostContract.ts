@@ -31,12 +31,12 @@ import type { ToolDef } from "../tools/fileTools";
 import type { NativeRunLabels } from "../native/nativeRunTypes";
 import type { RunDirectives } from "../hooks/runHooks";
 import type { RunHostMessage, RunSink, WebviewRunStart } from "./brainRunHostProtocol";
-import type { ChildControls, ChildOwner } from "../child/childRunSpawner";
+import type { ChildControls, ChildOwner } from "../child/childRunContract";
 import type { ChildApprover } from "../child/childApprovalRelay";
 import type { ChildLedger } from "../child/childLedger";
 import type { EditorRunSettings } from "../models/stageModels";
 import type { ShipPorts, ShipPortsRun } from "../verify/shipPorts";
-import type { FailoverSettings, HostModelStreamInput, RunOutcomeReport } from "@seanhogg/builderforce-brain-embedded";
+import type { BrainRunRequest, FailoverSettings, HostModelStreamInput, RunOutcomeReport } from "@seanhogg/builderforce-brain-embedded";
 
 /** The shared stream's per-call failover policy (PRD 51 D3) — the seam `createHostModelStream` asks. */
 export type HostFailoverPolicy = NonNullable<HostModelStreamInput["failoverPolicy"]>;
@@ -170,8 +170,8 @@ export interface BrainRunHostPorts {
    * `subagent` and gets the tool hooks only. Omitted ⇒ none.
    */
   directives?(scope: "run" | "subagent", chatMode?: string): Promise<RunDirectives | undefined>;
-  /** The FIX TURN's stop hook for ONE top-level run `runId` over `root` (`runDelta/codeHealthStop.ts`). Omitted ⇒ none. */
-  codeHealthStop?(root: string | undefined, runId: string | undefined): RunStopHook;
+  /** The FIX TURN's code-health stop for ONE top-level run `runId` over `root` (`runDelta/codeHealthStopFor.ts`); the finish policy asks it (`BrainRunRequest.codeHealth`), it is never an `onStop` hook. Omitted ⇒ none. */
+  codeHealth?(root: string | undefined, runId: string | undefined): NonNullable<BrainRunRequest["codeHealth"]>;
   /** The GROUNDING stop hook for ONE top-level run over `root`: cited paths and symbols must resolve (`runDelta/groundingStopFor.ts`). Omitted ⇒ none. */
   groundingStop?(root: string | undefined): RunStopHook;
   labels: Pick<NativeRunLabels, "blockedByPolicy">;
@@ -278,6 +278,17 @@ export interface BrainRunHost {
   /** One message to every panel, without watching any run. */
   broadcast(message: RunHostMessage): void;
   stop(chatId: number): void;
+  /**
+   * The chat was closed, deleted or archived: release what the host kept for every owner in its tree (the writers its reviewers avoid,
+   * the notices told) now. An owner that never ends on this host (the native participant) or whose run was stopped with no child alive
+   * would otherwise keep it until the host is disposed. Also STOPS the chat's own run first, whether or not it ever spawned.
+   */
+  chatClosed(chatId: number): void;
+  /**
+   * The chat's native session content was disposed: a SOFT close (its run may still be live). Its owners are marked ended and retire
+   * once idle with nothing live or unreported; pending reviewer waits and writers are kept. Delete/archive use `chatClosed`.
+   */
+  chatDisposed(chatId: number): void;
   confirm(chatId: number, ok: boolean): void;
   clearError(chatId: number): void;
   /** The panel's copy of this run fell out of step: resend it whole (`runRelay.ts`). */

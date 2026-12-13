@@ -14,7 +14,8 @@ vi.mock("@seanhogg/builderforce-brain-embedded", () => ({
 }));
 
 import { createMemoryLocalFirstStore } from "@builderforce/local-first";
-import { childControls, ownerFinishHold, startedCommandsOf, type ChildRunHost } from "./childRunSpawner";
+import { childControls, ownerFinishHold, startedCommandsOf } from "./childRunSpawner";
+import type { ChildRunHost } from "./childRunContract";
 import { interruptedResumeTurn } from "../run/interruptedResumeTurn";
 import { MAX_STALLED_HOLDS } from "./liveChildrenFinish";
 import { createChildRuns } from "./childRuns";
@@ -64,6 +65,21 @@ describe("an owner never runs what its live child owns (chat #60338)", () => {
     expect(controls.spawn({ label: "verify", task: VERIFY_BRIEF, role: "verify" })).toEqual({ ok: false, error: "Only root runs can spawn sub-agents" });
     expect(host.registry.liveOf(OWNER.key)).toEqual([]);
     expect(start).not.toHaveBeenCalled();
+  });
+  it("regression: an owner that cannot spawn claims no writer, so the host makes no flow state for it; one that can passes the batch order", () => {
+    const { host } = fakeHost();
+    const claimed = vi.fn(() => ({ bind: vi.fn(), done: vi.fn() }));
+    host.claimWriter = claimed;
+    expect(childControls(host, { ...OWNER, depth: 1 }).claimWriter?.(0)).toBeUndefined();
+    expect(claimed).not.toHaveBeenCalled();
+    childControls(host, OWNER).claimWriter?.(3);
+    expect(claimed).toHaveBeenCalledWith(OWNER, 3);
+  });
+  it("regression: a failure the spawn tool caught (a claim that could not key its call) is reported on the OWNER's trace, never skipped", async () => {
+    const { host } = fakeHost();
+    const { noteRunStep } = await import("@seanhogg/builderforce-brain-embedded");
+    childControls(host, OWNER).report?.("a writer claim could not key its call arguments", new Error("circular"));
+    expect(noteRunStep).toHaveBeenCalledWith(OWNER.key, expect.objectContaining({ label: "run.child_claim_failed", result: expect.stringContaining("circular") }));
   });
   it("rejects an empty brief before registering the child or starting its host", () => {
     const { host } = fakeHost();

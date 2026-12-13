@@ -194,7 +194,7 @@ export async function startRun(runKey: RunKey, request: BrainRunRequest, claim?:
       const outcome = req.reportOutcome && codeRunOutcome({
         runId: c.runId, codeModel: c.codeModel, codeChanged: c.codeChanged, aborted,
         failed: c.error !== '', error: c.error, shipped, trace: finalTrace, projectId: req.projectId,
-        askedForChange: !wakeTurn && asksForChange(requestText),
+        askedForChange: !wakeTurn && asksForChange(requestText, c.requestContext),
       });
       // ONE report per run. A graded run reports through `reportOutcome` as it always has (same runs, same `source`, same fields), the
       // agent's §8.2 telemetry riding on it as optional fields. A run with no grade reports nothing there; its uniform record goes through its

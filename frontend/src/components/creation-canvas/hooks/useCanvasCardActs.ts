@@ -1,5 +1,5 @@
 /** Acting on a card — release gates, card acts and polls. */
-import { type RefObject, useCallback, useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { releaseGateEvidence } from '../canvasReleaseEvidence';
 import { normalizeExitCriteria, planGateVerdict } from '@/lib/canvasQa';
 import { type CardActBoardBinding, useCardActRunnerFor } from '../cardActRunner';
@@ -8,26 +8,18 @@ import { publishPoll, setPollState } from '@/lib/pollApi';
 import { pollJoinUrl, pollPublishBody } from '@/lib/pollObject';
 import type { CreationNodeData } from '../types';
 import { faultText } from '@/lib/apiClient';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasSurfaceSlice } from '../canvasBoardSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
-import type { useTranslations } from 'next-intl';
-import type { CanvasTextTranslator } from '@/domains/canvas/domain/canvasText';
-import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
+import { useCanvasSync } from '../canvasRuntimeContext';
 import { recordCanvasActOutcomes } from '@/lib/recordCanvasActOutcome';
 
-/** The board and the session are read from context; what varies per call is the copy, the surface door and the writer. */
-export interface UseCanvasCardActsDeps {
-  canvasText: CanvasTextTranslator;
-  nodesRef: RefObject<CanvasObject[]>;
-  setSurface: (next: CanvasSurfaceId, targetId?: string | null, origin?: CanvasSurfaceId | null) => void;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-  tPoll: ReturnType<typeof useTranslations<'poll'>>;
-  updateNodeData: (nodeId: string, patch: Partial<CreationNodeData>) => void;
-}
-
-export function useCanvasCardActs({ canvasText, nodesRef, setSurface, t, tPoll, updateNodeData }: UseCanvasCardActsDeps) {
-  const { nodes, edges, setNodes, setEdges, setNotice } = useCanvasBoard();
+/** Everything is read from context: the board, the session, the copy, the surface door and the node writer. */
+export function useCanvasCardActs() {
+  const { nodesRef, updateNodeData } = useCanvasSync();
+  const { setSurface } = useCanvasSurfaceSlice();
+  const { canvasText, t, tPoll } = useCanvasI18nSlice();
+  const { nodes, edges, setNodes, setEdges } = useCanvasGraph();
+  const { setNotice } = useCanvasNoticeWriters();
   const { sessionId, persistence, requireAccount } = useCanvasSessionFacts();
   /**
    * Evaluate a test plan's exit criteria against the evidence ON THE BOARD.

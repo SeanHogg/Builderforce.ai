@@ -6,7 +6,7 @@ import { CreationCtaSection } from '@/components/marketing/CreationCtaSection';
 import PackageCard from '@/components/openSource/PackageCard';
 import styles from '@/components/openSource/openSource.module.css';
 import { OPEN_SOURCE_PACKAGES } from '@/lib/openSourcePackages';
-import { pageMetadata } from '@/lib/seo';
+import { catalogPageMetadata } from '@/lib/seo';
 import { openSourceIndexSchema } from '@/lib/openSourceSchema';
 
 /**
@@ -19,13 +19,7 @@ import { openSourceIndexSchema } from '@/lib/openSourceSchema';
  * `getTranslations()` reads the locale cookie.
  */
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations('openSource.seo');
-  return pageMetadata({
-    title: t('title'),
-    description: t('description'),
-    path: '/open-source',
-    ogTitle: t('ogTitle'),
-  });
+  return catalogPageMetadata('openSource.seo', '/open-source', { ogTitle: 'ogTitle' });
 }
 
 interface WhyPoint {

@@ -1,26 +1,24 @@
 /** Seating a teammate on the board — dropped from the roster or announced by the team surface. */
-import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import type { TeammatePayload } from '@/lib/team/teammate';
 import type { CreationNodeData, CreationObjectKind } from '../types';
 import { canvasObjectTwin } from '@/domains/canvas/domain/canvasBoard';
 import { TITLE_IS_CONTENT_KINDS } from '../creationObjectAuthorship';
 import { newNode } from '../canvasNodeHelpers';
-import type { useTranslations } from 'next-intl';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasPromptSlice, useCanvasRefsSlice, useCanvasSelection } from '../canvasBoardSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useCanvasSync } from '../canvasRuntimeContext';
 
-/** The board and the session are read from context; what varies per call is the placement door and the composer. */
-export interface UseCanvasTeammatesDeps {
-  addAtCenter: (kind: CreationObjectKind, data?: Partial<CreationNodeData>, size?: { width: number; height: number; }) => void;
-  nodesRef: RefObject<CanvasObject[]>;
-  revealObjectRef: RefObject<(objectId: string) => void>;
-  setPrompt: Dispatch<SetStateAction<string>>;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-}
-
-export function useCanvasTeammates({ addAtCenter, nodesRef, revealObjectRef, setPrompt, t }: UseCanvasTeammatesDeps) {
-  const { setNodes, setNotice, setSelectedId, setSelectedIds, placeAppendedRef } = useCanvasBoard();
+/** Everything is read from context; only the placement door (`addAtCenter`, a sibling hook's result) is carried. */
+export function useCanvasTeammates({ addAtCenter }: { addAtCenter: (kind: CreationObjectKind, data?: Partial<CreationNodeData>, size?: { width: number; height: number; }) => void }) {
+  const { nodesRef } = useCanvasSync();
+  const { revealObjectRef } = useCanvasRefsSlice();
+  const { setPrompt } = useCanvasPromptSlice();
+  const { t } = useCanvasI18nSlice();
+  const { setNodes } = useCanvasGraph();
+  const { setNotice } = useCanvasNoticeWriters();
+  const { setSelectedId, setSelectedIds } = useCanvasSelection();
+  const { placeAppendedRef } = useCanvasFlowRefs();
   const { sessionId, canEdit } = useCanvasSessionFacts();
   // The shell recorder writes through the canonical Builder workspace store, then
   // announces the durable artifact to the board that started it. Hidden cached

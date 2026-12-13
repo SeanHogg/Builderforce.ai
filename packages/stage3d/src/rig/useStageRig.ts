@@ -16,7 +16,7 @@
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { bindGestures } from '../kit/rig/gestures';
 import { RigController } from '../kit/rig/rig';
-import { fitView } from '../kit/projection';
+import { fitGroundView } from '../kit/projection';
 import { now, TWEEN_MS } from '../kit/tween';
 import type { CameraRig, Placement } from '../kit/types';
 
@@ -83,7 +83,7 @@ export function useStageRig({ placement, width, height, reducedMotion, box, onSe
 
     useEffect(() => {
         if (!placement) return;
-        const home = fitView(placement.bounds, width, height);
+        const home = fitGroundView(placement.bounds, width, height);
         const key = homeKeyOf(placement);
         const step = lastKey.current !== null && isZoomStep(lastKey.current, placement.cacheKey, zoomStepFields);
         lastKey.current = placement.cacheKey;

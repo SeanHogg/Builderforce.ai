@@ -14,6 +14,7 @@
  */
 
 import type { KEdge, KNode } from '@seanhogg/builderforce-memory/knowledge';
+import { runToEnd } from '../idle';
 import type { IdleTask } from '../useIdleSteps';
 import { rankStages } from './rankStages';
 import { strideSample } from './stride';
@@ -49,9 +50,7 @@ export function rankTask(edges: readonly KEdge[], nodes: readonly Pick<KNode, 'r
 
 /** The whole ranking in one go (tests, small graphs). */
 export function rankEdges(edges: readonly KEdge[], nodes: readonly Pick<KNode, 'ref' | 'importance'>[]): RankedEdges {
-    const task = rankTask(edges, nodes);
-    while (!task.step());
-    return task.result();
+    return runToEnd(rankTask(edges, nodes));
 }
 
 /** Every link of `ref` that can be drawn, in priority order (empty for none). */

@@ -29,15 +29,13 @@
  * so every copy surface computes the identical block.
  */
 
-import { isContinuationDirective } from '@builderforce/agent-stall';
-import { asksForWorkItemsIn, hasEditIntent, isBookkeepingWrite, isMutationTool } from './runEffect';
+import { asksForWorkItemsIn, hasEditIntent, inheritsChatIntent, isBookkeepingWrite, isMutationTool } from './runEffect';
 import type { BrainTraceEvent } from './brainTriage';
 import { isFailedToolResult } from './toolFailure';
-import { visitTarget } from './runActivity';
-import { BACK_TO_BACK_AT, WaitCeiling, callFingerprint, delegatedChangedPathsOf, delegationReportedOf, isDelegationTool, waitDigestOf } from '@builderforce/run-guards';
+import { callSignature, isCacheAnswered, oneSpelling, subjectOf, targetSignature } from './runCallTarget';
+import { BACK_TO_BACK_AT, WaitCeiling, delegatedChangedPathsOf, delegationReportedOf, isDelegationTool, waitDigestOf } from '@builderforce/run-guards';
 import { codeChangesOf } from './codeChanges';
 import type { BrainMessage } from './types';
-import { stripLeadingDotSlash, toPosixPath } from '@builderforce/code/walk';
 import { splitRuns } from './runSlices';
 
 /** One target the run went back to more than once. */
@@ -70,85 +68,6 @@ export { BACK_TO_BACK_AT };
 
 // The effect vocabulary (what was asked, which calls change something) is `runEffect.ts`'s.
 export { hasEditIntent, isMutationTool };
-
-/**
- * The structural signature of a call — what makes two calls "the same call". Same
- * fingerprint the live loop-breakers use (`@builderforce/run-guards`):
- * same tool, same arguments in any key order — so the report and the in-run
- * advisories always agree on what "identical" means.
- */
-function callSignature(ev: BrainTraceEvent): string {
-  return callFingerprint(ev.label, ev.args);
-}
-
-/**
- * The signature of what a call was AIMED AT, ignoring the options around it.
- * This is the one that catches the real loop: `read_file` at offset 140, then 141,
- * then 208, then 340 is four DIFFERENT calls (so exact-duplicate detection stays
- * silent) aimed at one file. Reuses the same target extraction the live activity
- * indicator uses, so the report and the progress line always agree on what a step
- * was working on.
- */
-function targetSignature(ev: BrainTraceEvent): string | null {
-  const target = subjectOf(ev);
-  if (target) return `${ev.label}:${target}`;
-  // A DATA/LIST read names no file, but it is still aimed at something: the tool, its
-  // filters and the page. Chat #273 paged `builtin_tasks_list` fifteen times and the
-  // report said "no targeted calls"; with the whole argument set as the target, every
-  // distinct page is new ground and a page fetched again is a revisit.
-  return isPagedDataCall(ev) ? `${ev.label}:${callFingerprint('', ev.args)}` : null;
-}
-
-/**
- * What a call was aimed at, for matching a later call against it: its target when it
- * has one, else its exact signature (tool + arguments). The recovery check in
- * `brainVerdict.ts` reads this, so "the same call succeeded later" means the same
- * command / the same file — never merely the same tool.
- */
-export function callTargetKey(ev: BrainTraceEvent): string {
-  return targetSignature(ev) ?? callSignature(ev);
-}
-
-const PAGE_KEYS = ['offset', 'page', 'cursor', 'skip', 'after', 'pageToken', 'page_token', 'next'] as const;
-
-/**
- * A non-mutating call carrying a page cursor. Only PAGED calls become targets: an
- * unpaged list call repeated is usually legitimate polling ("is the run done yet?"),
- * and counting it would turn a watch loop into a no-progress verdict.
- */
-function isPagedDataCall(ev: BrainTraceEvent): boolean {
-  if (isMutationTool(ev.label)) return false;
-  const args = ev.args && typeof ev.args === 'object' ? (ev.args as Record<string, unknown>) : null;
-  return !!args && PAGE_KEYS.some((k) => args[k] != null);
-}
-
-/** What a call was aimed at, one spelling per file: `./src/a.ts`, `src\a.ts` and
- *  `src/a.ts` are the same target, so an edit of one resets reads of the others. */
-function subjectOf(ev: BrainTraceEvent): string | undefined {
-  const target = visitTarget(ev.args);
-  return target ? oneSpelling(target) : undefined;
-}
-
-function oneSpelling(path: string): string {
-  return stripLeadingDotSlash(toPosixPath(path));
-}
-
-/**
- * A call the run's READ CACHE answered instead of the host: an exact-repeat stub, a
- * covered window, a replay, a derived search, a repeated write not re-applied (see
- * `runStore/callPreflight.ts`). The model asked again; nothing ran. Counted on its own so
- * "EXACT duplicate" never reads as work the tools repeated, and never as a mutation.
- */
-export function isCacheAnswered(ev: BrainTraceEvent): boolean {
-  const r = ev.result;
-  if (!r || typeof r !== 'object') return false;
-  const o = r as Record<string, unknown>;
-  // `skipped` alone is also a steer's skipped remainder (`steerInterrupt.ts`) — the
-  // repeated-write guard's answer is the one that carries its `note`.
-  return o.covered === true || o.replayed === true || o.derived === true
-    || (o.skipped === true && typeof o.note === 'string')
-    || (typeof o.note === 'string' && /^Duplicate \S+ call/.test(o.note));
-}
 
 /** One run of a multi-run chat, in the per-run line (`runProgressReport.ts`). */
 export interface RunSummary {
@@ -251,9 +170,13 @@ export function computeRunProgress(events: BrainTraceEvent[], messages: BrainMes
   const slices = splitRuns(events, messages);
   if (slices.length === 1) return { ...progressOf(events, hasEditIntent(messages), asksForWorkItemsIn(messages)), runs: [] };
   // A continuation ("carry on") inherits what the chat asked before it.
-  const askedIn = (ask: string, own: BrainMessage[], asked: (m: BrainMessage[]) => boolean) =>
-    asked(own) || (isContinuationDirective(ask) && asked(messages));
-  const each = slices.map((s) => ({ s, p: progressOf(s.events, askedIn(s.ask, s.messages, hasEditIntent), askedIn(s.ask, s.messages, asksForWorkItemsIn)) }));
+  const positions = new Map<BrainMessage, number>(messages.map((m, i) => [m, i] as const));
+  const askedIn = (s: { ask: string; messages: BrainMessage[] }, asked: (m: BrainMessage[], chat: BrainMessage[]) => boolean) => {
+    const starter = s.messages.find((m) => m.role === 'user' && m.content === s.ask);
+    // A starter not found in the chat by identity is -1 (unknown context), never the latest identical text.
+    return asked(s.messages, messages) || (inheritsChatIntent(s.ask, messages, starter ? (positions.get(starter) ?? -1) : -1) && asked(messages, messages));
+  };
+  const each = slices.map((s) => ({ s, p: progressOf(s.events, askedIn(s, hasEditIntent), askedIn(s, asksForWorkItemsIn)) }));
   const runs = each.map(({ s, p }) => ({
     ask: s.ask,
     turns: s.events.filter((e) => e.label === 'llm.complete').length,

@@ -49,9 +49,10 @@
  * Run via `npm run check:primitives`; wired into `npm test` through
  * `scripts/checks.manifest.mjs`. `--update` rewrites the baseline.
  */
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const srcDir = resolve(here, '../src');
@@ -227,17 +228,6 @@ function primitiveModule(primitive) {
   return primitive.primitive.replace(/^.*\//, '').replace(/\.[jt]sx?$/, '');
 }
 
-function collect(dir, out = []) {
-  if (!existsSync(dir)) return out;
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name === '.next') continue;
-    const full = resolve(dir, entry.name);
-    if (entry.isDirectory()) collect(full, out);
-    else if (/\.(tsx?|css)$/.test(entry.name)) out.push(full);
-  }
-  return out;
-}
-
 /** Repo-relative, forward-slashed — the baseline key. */
 const key = (file) => relative(srcDir, file).split('\\').join('/');
 
@@ -312,7 +302,7 @@ if (STDIN_AT !== -1) {
   process.exit(0);
 }
 
-const files = collect(srcDir).filter((file) => !/\.(test|spec)\.tsx?$/.test(key(file)));
+const files = collectSourceFiles(srcDir, { match: /\.(tsx?|css)$/, skipDirs: ['node_modules', '.next'], missingOk: true }).filter((file) => !/\.(test|spec)\.tsx?$/.test(key(file)));
 const current = new Map();
 
 // Read once: the transitive consumer sets need the whole tree in hand before any

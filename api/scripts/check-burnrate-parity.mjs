@@ -42,6 +42,7 @@
 import { readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
 import { join, relative, sep, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, '..', '..');
@@ -113,23 +114,17 @@ const TRANSFORM = {
 // ── derive from the BurnRateOS source tree, when it is present ──────────────
 function deriveFromSource() {
   const rows = [];
-  const walk = (d) => {
-    for (const e of readdirSync(d, { withFileTypes: true })) {
-      const p = join(d, e.name);
-      if (e.isDirectory()) { if (e.name !== '__tests__') walk(p); continue; }
-      if (!e.name.endsWith('.ts')) continue;
-      const src = readFileSync(p, 'utf8');
-      const mod = relative(srcRoot, p).split(sep).join('/').replace(/\.ts$/, '');
-      const endpoints = new Set(
-        [...src.matchAll(/\.(get|post|put|patch|delete|all)\(\s*["'`]([^"'`]+)["'`]/g)]
-          .map((m) => `${m[1].toUpperCase()} ${m[2]}`));
-      const tables = [...new Set(
-        [...src.matchAll(/(?:FROM|JOIN|INTO|UPDATE)\s+([a-z_][a-z0-9_]{2,})/gi)]
-          .map((m) => m[1].toLowerCase()))].filter((t) => target.has(t));
-      rows.push({ mod, endpoints: endpoints.size, tables });
-    }
-  };
-  walk(srcRoot);
+  for (const p of collectSourceFiles(srcRoot, { match: /\.ts$/, skipDirs: ['__tests__'] })) {
+    const src = readFileSync(p, 'utf8');
+    const mod = relative(srcRoot, p).split(sep).join('/').replace(/\.ts$/, '');
+    const endpoints = new Set(
+      [...src.matchAll(/\.(get|post|put|patch|delete|all)\(\s*["'`]([^"'`]+)["'`]/g)]
+        .map((m) => `${m[1].toUpperCase()} ${m[2]}`));
+    const tables = [...new Set(
+      [...src.matchAll(/(?:FROM|JOIN|INTO|UPDATE)\s+([a-z_][a-z0-9_]{2,})/gi)]
+        .map((m) => m[1].toLowerCase()))].filter((t) => target.has(t));
+    rows.push({ mod, endpoints: endpoints.size, tables });
+  }
 
   const modules = [];
   const byTarget = new Map();

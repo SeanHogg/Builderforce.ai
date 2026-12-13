@@ -98,6 +98,14 @@ export function traceStepFor(event: RunEvent, ts: string): BrainTraceEvent | nul
         args: { step: event.step, reason: event.reason },
         result: `The run's close-out failed before the finish gate (${event.reason}); the finish went on without it.`,
       };
+    case 'run.extension_hook_failed':
+      return {
+        ts,
+        category: 'message',
+        label: 'run.extension_hook_failed',
+        args: { step: event.step, hook: event.hook },
+        result: `A tool-extension hook (${event.hook}) failed: ${event.reason}. The turn went on without it.`,
+      };
     default:
       return null;
   }

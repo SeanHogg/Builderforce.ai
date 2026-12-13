@@ -1,7 +1,7 @@
 /** Keeping the session in sync — saving, realtime, polled members and invitations. */
-import { type Dispatch, type RefObject, type SetStateAction, useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { boardSignature } from '@/domains/canvas/application/PersistCanvas';
-import type { BoardSession, BoardState } from '@/domains/canvas/infrastructure/localFirst/boardSession';
+import type { BoardState } from '@/domains/canvas/infrastructure/localFirst/boardSession';
 import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailure';
 import { isPlanLimitError } from '@/lib/planLimitError';
 import { usePolledResource } from '@/hooks/usePolledResource';
@@ -10,75 +10,40 @@ import { createCoalescedRefresh } from '@/lib/polling/coalescedRefresh';
 import { useLatestRef } from './useLatestRef';
 import { fetchTimelineTail, mergeTimelineTail, timelineCursor } from './canvasTimelineTail';
 import { useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
-import { creationSessionsApi, type CreationSessionSummary } from '@/lib/builderforceApi';
+import { creationSessionsApi } from '@/lib/builderforceApi';
 import { BRAIN_RUN_HEARTBEAT_MS } from '@/lib/canvas/livePresence';
 import { createPresenceTracker } from '@/lib/canvas/presenceDelta';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import type { Edge, ReactFlowInstance } from '@xyflow/react';
-import type { useTranslations } from 'next-intl';
-import type { CanvasTimelineMessage } from '../canvasBoardTypes';
 import { timelineToLocal } from '../localTimeline';
 import { journalableTimeline } from './journalableTimeline';
-import type { PresenceRelay } from '@/domains/canvas/application/PresenceRelay';
-import type { CanvasPresenceState } from '@builderforce/creation-canvas-contract';
-import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
+import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasLiveSlice, useCanvasNoticeWriters, useCanvasRefsSlice, useCanvasSelection, useCanvasSurfaceSlice, useCanvasTurnSlice } from '../canvasBoardSlices';
+import { useCanvasHost } from '../canvasHostContext';
+import { useCanvasRuntimeState } from '../canvasRuntimeState';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useSessionObjectsSlice, useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
+import type { useBoardOpen } from './useBoardOpen';
+import type { useOpenCanvasApp } from './useCanvasSessionApp';
 
 type PresenceMember = Awaited<ReturnType<typeof creationSessionsApi.presence>>['members'][number];
 
-export interface UseCanvasSessionSyncDeps {
-  activeMemberIdsRef: RefObject<Set<string>>;
-  activePresenceInitializedRef: RefObject<boolean>;
-  /** The open board's session (created on the first commit when the device holds no board yet): the ONE writer of this board from this tab. */
-  ensureBoardSession: (state: BoardState) => Promise<BoardSession>;
-  brainRunStartedAt: number | null;
-  canEdit: boolean;
-  clearPresence: () => void;
-  currentGraphRef: RefObject<string>;
-  currentUserId: string | null;
-  cursorRef: RefObject<{ x: number; y: number; } | null>;
-  edges: Edge[];
-  flowRef: RefObject<ReactFlowInstance<CanvasObject, Edge> | null>;
-  followingUserId: string | null;
-  hydratedRef: RefObject<boolean>;
-  /** The surface the entry asked for — with `app` and a focused Builder object, that build opens in the App surface. */
-  initialSurface: CanvasSurfaceId | undefined;
-  initialFocusId: string | null | undefined;
-  isComposingPrompt: boolean;
-  joinedCollaborator: { userId: string; role: CreationSessionSummary['role']; displayName: string | null; avatarUrl?: string | null; lastSeenAt?: string; viewport?: Record<string, unknown>; cursor?: { x?: number; y?: number; } | null; selection?: string[]; typing?: boolean; watchState?: 'all' | 'mentions' | 'muted'; followingUserId?: string | null; } | null;
-  lastSavedGraphRef: RefObject<string>;
-  liveSocketRef: RefObject<WebSocket | null>;
-  loadingSession: boolean;
-  mobileViewportFittedRef: RefObject<boolean>;
-  nodes: CanvasObject[];
-  noteSaveState: () => void;
-  persistence: 'local' | 'server';
-  presenceLive: boolean;
-  presenceRelay: PresenceRelay;
-  receivePresence: (frame: unknown) => void;
-  /** Reconcile the replica with the server's newer board and show the result. */
-  refreshFromServer: (notice: string) => Promise<void>;
-  revisionRef: RefObject<number>;
-  /** The server has this board: its presence poll and live room are worth opening. */
-  serverReady: boolean;
-  selectedIds: string[];
-  sendPresence: (state: CanvasPresenceState) => void;
-  sessionId: string;
-  openApp: (nodeId: string) => void;
-  setSurface: (surface: CanvasSurfaceId, targetId: string) => void;
-  setCurrentUserId: Dispatch<SetStateAction<string | null>>;
-  setJoinedCollaborator: Dispatch<SetStateAction<{ userId: string; role: CreationSessionSummary['role']; displayName: string | null; avatarUrl?: string | null; lastSeenAt?: string; viewport?: Record<string, unknown>; cursor?: { x?: number; y?: number; } | null; selection?: string[]; typing?: boolean; watchState?: 'all' | 'mentions' | 'muted'; followingUserId?: string | null; } | null>>;
-  setMembers: Dispatch<SetStateAction<{ userId: string; role: CreationSessionSummary['role']; displayName: string | null; avatarUrl?: string | null; lastSeenAt?: string; viewport?: Record<string, unknown>; cursor?: { x?: number; y?: number; } | null; selection?: string[]; typing?: boolean; watchState?: 'all' | 'mentions' | 'muted'; followingUserId?: string | null; }[]>>;
-  setNotice: (text: string) => void;
-  setRealtimeState: Dispatch<SetStateAction<'local' | 'connecting' | 'online' | 'reconnecting' | 'offline'>>;
-  setSelectedId: Dispatch<SetStateAction<string | null>>;
-  setTimeline: Dispatch<SetStateAction<CanvasTimelineMessage[]>>;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-  thinking: boolean;
-  timeline: CanvasTimelineMessage[];
-  viewportRef: RefObject<{ x: number; y: number; zoom: number; }>;
-}
-
-export function useCanvasSessionSync({ activeMemberIdsRef, activePresenceInitializedRef, ensureBoardSession, brainRunStartedAt, canEdit, clearPresence, currentGraphRef, currentUserId, cursorRef, edges, flowRef, followingUserId, hydratedRef, initialSurface, initialFocusId, isComposingPrompt, joinedCollaborator, lastSavedGraphRef, liveSocketRef, loadingSession, mobileViewportFittedRef, nodes, noteSaveState, persistence, presenceLive, presenceRelay, receivePresence, refreshFromServer, revisionRef, selectedIds, serverReady, sendPresence, sessionId, openApp, setSurface, setCurrentUserId, setJoinedCollaborator, setMembers, setNotice, setRealtimeState, setSelectedId, setTimeline, t, thinking, timeline, viewportRef }: UseCanvasSessionSyncDeps) {
+/**
+ * Saving, realtime, polled members and invitations. The board, the session and the runtime's state are READ; what is handed in
+ * is only what the sibling hooks of the runtime built — the open board's writer and refresh (`useBoardOpen`) and the app opener.
+ */
+export function useCanvasSessionSync({ ensureBoardSession, refreshFromServer, serverReady, openApp }: Pick<ReturnType<typeof useBoardOpen>, 'ensureBoardSession' | 'refreshFromServer' | 'serverReady'> & { openApp: ReturnType<typeof useOpenCanvasApp> }) {
+  const { sessionId, persistence, canEdit } = useCanvasSessionFacts();
+  const { initialSurface, initialFocusId } = useCanvasHost();
+  const { nodes, edges } = useCanvasGraph();
+  const { selectedIds, setSelectedId } = useCanvasSelection();
+  const { setNotice, noteSaveState } = useCanvasNoticeWriters();
+  const { flowRef } = useCanvasFlowRefs();
+  const { activeMemberIdsRef, activePresenceInitializedRef, currentGraphRef, cursorRef, hydratedRef, lastSavedGraphRef, liveSocketRef, mobileViewportFittedRef, revisionRef, viewportRef } = useCanvasRefsSlice();
+  const { followingUserId } = useCanvasLiveSlice();
+  const { setSurface } = useCanvasSurfaceSlice();
+  const { t } = useCanvasI18nSlice();
+  const { thinking, brainRunStartedAt } = useCanvasTurnSlice();
+  const { isComposingPrompt } = useSessionObjectsSlice();
+  const { timeline, setTimelineOnScreen: setTimeline } = useSessionTimelineSlice();
+  const { clearPresence, currentUserId, joinedCollaborator, loadingSession, presenceLive, presenceRelay, receivePresence, sendPresence, setCurrentUserId, setJoinedCollaborator, setMembers, setRealtimeState } = useCanvasRuntimeState();
   useEffect(() => { currentGraphRef.current = JSON.stringify({ nodes, edges }); }, [currentGraphRef, edges, nodes]);
 
   // A persisted viewport is expressed in screen pixels, so restoring a camera

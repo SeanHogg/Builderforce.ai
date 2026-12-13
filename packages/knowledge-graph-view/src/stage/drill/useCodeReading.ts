@@ -11,7 +11,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SourceText, SymbolRecord } from '../../types';
-import { callStepsOf, codeTargetOf, refsInView, stepAt, stepOfCallee, symbolAtLine, symbolChain, symbolsOfFile, type CallStep } from './codeText';
+import { callStepsOf, codeTargetOf, refsInView, stepAt, stepOfCallee, symbolAtLine, symbolChain, sortedRecordsOfFile, type CallStep } from './codeText';
 
 export interface CodeReading {
     follow: boolean;
@@ -26,7 +26,7 @@ export interface CodeReading {
     line: number | null;
     /** The symbol on the reading line and its enclosing symbols, outermost first. */
     chain: readonly SymbolRecord[];
-    /** The file's loaded symbols by line (`symbolsOfFile`) and every record by ref: the outline, the rails, the lenses. */
+    /** The file's loaded symbols by line (`sortedRecordsOfFile`) and every record by ref: the outline, the rails, the lenses. */
     fileSymbols: readonly SymbolRecord[];
     byRef: ReadonlyMap<string, SymbolRecord>;
     /** A line a crumb or a step sent the pane to; it wins over the host's `scrollLine` until that changes. */
@@ -63,7 +63,7 @@ export interface CodeReadingInput {
 }
 
 export function useCodeReading({ path, records, method, scrollLine, pick, onFocusSymbol }: CodeReadingInput): CodeReading {
-    const fileSymbols = useMemo(() => path ? symbolsOfFile(records, path) : [], [records, path]);
+    const fileSymbols = useMemo(() => path ? sortedRecordsOfFile(records, path) : [], [records, path]);
     const byRef = useMemo(() => new Map(records.map((r) => [r.ref, r])), [records]);
     const steps = useMemo(() => method ? callStepsOf(method, records) : [], [method, records]);
     const span = useMemo(() => method ? codeTargetOf(method, records) : null, [method, records]);

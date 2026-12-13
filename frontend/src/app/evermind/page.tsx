@@ -8,18 +8,12 @@ import ModelApiSamples from '@/components/ModelApiSamples';
 import MarketingFaq from '@/components/marketing/MarketingFaq';
 import DesktopAppDownload from '@/components/marketing/DesktopAppDownload';
 import { evermindSchema } from '@/lib/structured-data';
-import { pageMetadata } from '@/lib/seo';
+import { catalogPageMetadata } from '@/lib/seo';
 import { EVERMIND } from '@/lib/content/brand';
 import { Icon } from '@/components/ui/Icon';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations('evermind.seo');
-  return pageMetadata({
-    title: t('title'),
-    description: t('description'),
-    path: '/evermind',
-    ogTitle: t('ogTitle'),
-  });
+  return catalogPageMetadata('evermind.seo', '/evermind', { ogTitle: 'ogTitle' });
 }
 
 type Pillar = { title: string; desc: string };

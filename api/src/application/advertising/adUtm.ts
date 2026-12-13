@@ -30,6 +30,7 @@ export const UTM_PAID_MEDIUM = 'cpc';
 
 /** Wide enough for a readable name, short enough that no network truncates the URL. */
 import { slugify as slugifyBase } from '@builderforce/creation-canvas-contract';
+import { fnv1a32 } from '@builderforce/code/hash';
 
 const MAX_SLUG = 48;
 const MAX_UTM_CAMPAIGN = 120;
@@ -52,14 +53,7 @@ export function slugify(value: string): string {
  * awaited would push async into every call site that builds a URL.
  */
 function shortDigest(value: string): string {
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < value.length; index += 1) {
-    hash ^= value.charCodeAt(index);
-    // The FNV prime, by shift-and-add: a 32-bit multiply overflows a JS number's
-    // integer range and would silently stop being FNV.
-    hash = (hash + ((hash << 1) + (hash << 4) + (hash << 7) + (hash << 8) + (hash << 24))) >>> 0;
-  }
-  return hash.toString(36).padStart(7, '0').slice(0, 7);
+  return fnv1a32(value).toString(36).padStart(7, '0').slice(0, 7);
 }
 
 /**

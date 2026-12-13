@@ -24,6 +24,8 @@ export interface CreationSessionScheduleView {
   armed?: boolean;
   /** The grant set the owner pre-approved for unattended runs (WC-G020), when intact. */
   grantApproval: GrantApproval | null;
+  /** What the session's app declares NOW (read by the API from its manifest), with the fingerprint the approval is taken of. Null: no agents declared, or unreadable. */
+  declaredGrants: { grants: RequestedGrants; fingerprint: string } | null;
   /** Objects that run on their own (WC-G023), folded into this session's one alarm. */
   objectSchedules: Array<{ objectId: string; title: string; schedule: CreationSessionSchedule; nextRunAt: string | null }>;
 }
@@ -39,7 +41,8 @@ const schedulePath = (id: string) => `/api/creation-sessions/${encodeURIComponen
 export const creationSessionScheduleApi = {
   get: (id: string): Promise<CreationSessionScheduleView> => apiRequest(schedulePath(id)),
   set: (id: string, schedule: CreationSessionSchedule, grantApproval?: GrantApprovalSubmission): Promise<CreationSessionScheduleView> =>
-    apiRequest(schedulePath(id), { method: 'PUT', body: JSON.stringify({ schedule, ...(grantApproval !== undefined ? { grantApproval } : {}) }) }),
+    // 409 (`grants_changed` / `grants_unknown`) is an expected answer: the settings words it in the person's language.
+    apiRequest(schedulePath(id), { method: 'PUT', body: JSON.stringify({ schedule, ...(grantApproval !== undefined ? { grantApproval } : {}) }), expectedErrors: [409] }),
   /** The scheduler cursors kept on the session (`lib/runTarget/cloudScheduleHost.ts` loads them before `runDue()`). */
   cursors: async (id: string): Promise<ScheduleCursorMap> =>
     (await apiRequest<{ cursors: ScheduleCursorMap }>(`${schedulePath(id)}/cursors`)).cursors,

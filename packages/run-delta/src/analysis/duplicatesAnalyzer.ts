@@ -1,0 +1,137 @@
+/**
+ * analysis/duplicatesAnalyzer.ts — THE duplicates analyzer (AE-G090): the one place a tree becomes `duplicate-implementation`
+ * findings, for every host (VSIX, cloud, CLI). Hosts supply only a {@link SideTree} (list + read one side's files) and an
+ * optional {@link FingerprintCache}; detection is `@builderforce/code/duplicates`, so two hosts handed the same files give
+ * identical findings. Never throws: a failure is a `failed` result (`timeout` when aborted), never zero findings.
+ *
+ * A finding's identity names its MEMBERS, one per copy (`path#name`; a group that gains or loses a copy is a different id, so
+ * memory's lineage reads it `changed` grew / shrank, never `persisting`), and its anchor names the group (`${match}:${hash}`).
+ * Editing one copy in place keeps its members, so memory pairs the two sides as `changed` without growth, which is never fresh.
+ */
+
+import { composeAnchor, contentHash } from '@seanhogg/builderforce-memory/knowledge';
+import { Lru } from '@builderforce/code/cache';
+import {
+    DETECTOR_VERSION, duplicateFingerprint, findDuplicateGroups, type DuplicateGroup, type DuplicateMember, type FileFingerprint,
+} from '@builderforce/code/duplicates';
+import type { AnalyzerFinding, AnalyzerResult, DeltaPorts } from '../contract.js';
+import { normalizeEol } from '../engine/text.js';
+import { ANALYZER_TOOLS, DUPLICATE_KIND } from '../registry/analyzers.js';
+import { isDuplicateCandidatePath } from './duplicateScope.js';
+
+/** The fingerprint cache key's version: the detector's own, so bumping the detector invalidates every cached fingerprint. */
+export const DUPLICATES_VERSION = `duplicates@${DETECTOR_VERSION}`;
+
+/** A file larger than this (normalized text, in bytes) is never fingerprinted, on any host, so counts are identical everywhere. */
+export const MAX_DUPLICATE_FILE_BYTES = 262_144;
+
+type Side = 'before' | 'after';
+
+const encoder = new TextEncoder();
+
+export interface SideTree {
+    /** Code file paths (root-relative, POSIX) on that side under the given dirs (`''` = whole tree). Non-candidate paths are ignored. */
+    list(side: Side, dirs: readonly string[], signal?: AbortSignal): Promise<readonly string[]>;
+    read(side: Side, path: string, signal?: AbortSignal): Promise<string | null>;
+}
+
+export interface FingerprintCache {
+    get(key: string): Promise<FileFingerprint | undefined>;
+    set(key: string, fp: FileFingerprint): Promise<void>;
+}
+
+export interface DuplicatesOptions {
+    dirs: readonly string[];
+    cache?: FingerprintCache;
+    signal?: AbortSignal;
+    /** Told why a measurement failed (it still reports `failed`; this is where the cause goes). */
+    onError?: (error: unknown) => void;
+}
+
+/**
+ * A group's members as identity strings, one per COPY: `path#name`, and `path#name~2`, `~3`... for a name repeated in one file. A
+ * third copy added in a file that already holds one therefore changes the identity (the group grew), where bare paths would not.
+ * `memberPath` cuts everything from `#`, so every consumer still reads the file.
+ */
+export function memberIdentities(members: readonly DuplicateMember[]): string[] {
+    const seen = new Map<string, number>();
+    return members.map((m) => {
+        const base = `${m.path}#${m.name}`;
+        const n = (seen.get(base) ?? 0) + 1;
+        seen.set(base, n);
+        return n === 1 ? base : `${base}~${n}`;
+    }).sort();
+}
+
+/** One finding per group: identity = group + members, anchor = group, so growth reads `changed` and a removed group `resolved`. */
+export function duplicateFindings(groups: readonly DuplicateGroup[], side: Side): AnalyzerFinding[] {
+    return groups.map((g): AnalyzerFinding => {
+        const members = memberIdentities(g.members);
+        return {
+            kind: DUPLICATE_KIND,
+            identity: {
+                id: `${DUPLICATE_KIND}:${g.id}:${members.join('|')}`,
+                anchor: composeAnchor(DUPLICATE_KIND, 1, 'group', g.id),
+                anchorKind: 'group',
+                members,
+            },
+            severity: 'error',
+            confidence: 'measured',
+            params: { match: g.match, members: g.members.length, lines: g.lines, ...(g.name ? { name: g.name } : {}) },
+            evidence: g.members.map((m) => ({ side, path: m.path, line: m.startLine, note: m.name })),
+        };
+    });
+}
+
+/** A count-bounded in-memory {@link FingerprintCache}: the one every host uses unless it persists fingerprints itself. */
+export function memoryFingerprintCache(limit = 4000): FingerprintCache {
+    const entries = new Lru<FileFingerprint>(limit);
+    return {
+        get: async (key) => entries.get(key),
+        set: async (key, fp) => { entries.set(key, fp); },
+    };
+}
+
+/** The fingerprint of one file: from the cache by content hash (and version), else computed and stored. Undefined for an oversized file. */
+async function fingerprintOf(path: string, source: string, cache: FingerprintCache | undefined): Promise<FileFingerprint | undefined> {
+    const text = normalizeEol(source);
+    const bytes = encoder.encode(text);
+    if (bytes.length > MAX_DUPLICATE_FILE_BYTES) return undefined;
+    const hash = contentHash(bytes);
+    if (!cache) return duplicateFingerprint(path, text, hash);
+    const key = `${hash}:${DUPLICATES_VERSION}`;
+    const hit = await cache.get(key);
+    if (hit) return { ...hit, path, units: hit.units.map((u) => ({ ...u, path })) };
+    const fresh = duplicateFingerprint(path, text, hash);
+    await cache.set(key, fresh);
+    return fresh;
+}
+
+async function measure(tree: SideTree, side: Side, opts: DuplicatesOptions): Promise<AnalyzerFinding[]> {
+    const listed = await tree.list(side, opts.dirs, opts.signal);
+    const paths = [...new Set(listed)].filter(isDuplicateCandidatePath).sort();
+    const prints: FileFingerprint[] = [];
+    for (const path of paths) {
+        opts.signal?.throwIfAborted();
+        const source = await tree.read(side, path, opts.signal);
+        const print = source === null ? undefined : await fingerprintOf(path, source, opts.cache);
+        if (print) prints.push(print);
+    }
+    opts.signal?.throwIfAborted();
+    return duplicateFindings(findDuplicateGroups(prints), side);
+}
+
+const result = (tool: string, status: AnalyzerResult['status'], reason?: string, findings: AnalyzerFinding[] = []): AnalyzerResult =>
+    ({ tool, version: status === 'skipped' ? '' : DUPLICATES_VERSION, status, ...(reason ? { reason } : {}), findings });
+
+export function duplicatesAnalyze(tree: SideTree, opts: DuplicatesOptions): NonNullable<DeltaPorts['analyze']> {
+    return async (side, tool) => {
+        if (tool !== ANALYZER_TOOLS.duplicates) return result(tool, 'skipped', 'not-bound');
+        try {
+            return result(tool, 'ok', undefined, await measure(tree, side, opts));
+        } catch (error) {
+            opts.onError?.(error);
+            return result(tool, 'failed', opts.signal?.aborted ? 'timeout' : 'analyzer-threw');
+        }
+    };
+}

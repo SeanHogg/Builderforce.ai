@@ -1,0 +1,311 @@
+import type { SessionUpdate, ToolKind } from "@agentclientprotocol/sdk";
+import type { ProtocolBody } from "@builderforce/agent-world";
+import { clipText } from "@builderforce/spend-contract";
+import type { LauncherReport } from "@seanhogg/builderforce-webcontainers/launcher/server";
+import { FINISHED } from "../acp/acpTurnMapping";
+import { writtenPathOf } from "../agents/acpRunMapping";
+import type { RunHostMessage, RunSink } from "../brain/brainRunHostProtocol";
+import { observeToolCallPrompts, type ToolCallPromptEvent } from "../chat/toolCallPromptEvents";
+import type { ChildView } from "../child/childRuns";
+import { AGENT_WORLD_REPORT_SUBJECT } from "../composerCommands/launcherAgents/worldReport";
+import { hostLog } from "../host/hostLog";
+import { messageOf } from "../shared/messageOf";
+import { NATIVE_AGENT_ID, createAgentWorldHub, namedAgentId, runAgentId, type AgentWorldHub } from "./agentWorldHub";
+
+/**
+ * Every source of agent activity, as DATA: a label, a `map(input) => ProtocolBody[]` and (when the source is pulled, not
+ * pushed) a `subscribe`. `wire` is the ONE place that feeds a map's bodies to the hub and reports one that throws. The pure
+ * mappers below are what each source means: the run host's relay (a chat run and its sub-agents), a local ACP agent's session
+ * updates, the native approval modal, and a launched workforce's page reports (mapped there by agent-world's own
+ * `mapWorkforceEvent`, so the hub's log and the page's store never disagree).
+ */
+
+interface Source<In> {
+  label: string;
+  map(input: In): ProtocolBody[];
+  subscribe?(push: (input: In) => void): () => void;
+}
+
+function wire<In>(hub: AgentWorldHub, log: (line: string) => void, source: Source<In>): { push(input: In): void; off(): void } {
+  const push = (input: In): void => {
+    try {
+      hub.emit(source.map(input));
+    } catch (error) {
+      const kind = (input as { type?: unknown } | null)?.type;
+      log(`[agent world] a ${source.label}${typeof kind === "string" ? ` (${kind})` : ""} could not be mapped: ${messageOf(error)}`);
+    }
+  };
+  return { push, off: source.subscribe?.(push) ?? (() => undefined) };
+}
+
+// ── Run host: `run.sync` (running / paused / said), `run.tool` (one finished call), `run.settled|failed`, `run.children` ────────
+
+/** What the source remembers of one run between messages. */
+export interface RunTrack {
+  phase: "thinking" | "executing";
+  running: boolean;
+  asked: boolean;
+}
+
+export interface RunHostMapping {
+  bodies: ProtocolBody[];
+  /** The run's track after this message; undefined when the run ended (forget it). */
+  track: RunTrack | undefined;
+  /** The agent the run belonged to, when this message ended it (its claim is released). */
+  ended?: string;
+}
+
+const joinOf = (runKey: number): ProtocolBody => ({ type: "agent.joined", agentId: runAgentId(runKey), role: runKey > 0 ? "chat" : "child", source: runKey > 0 ? "chat" : "child" });
+
+/** The last assistant words an `appended` delta carries (a message's content is text for a plain reply). */
+function lastAssistantText(appended: readonly unknown[]): string | undefined {
+  for (let i = appended.length - 1; i >= 0; i -= 1) {
+    const message = appended[i] as { role?: unknown; content?: unknown } | undefined;
+    if (message?.role === "assistant" && typeof message.content === "string" && message.content.trim() !== "") return message.content;
+  }
+  return undefined;
+}
+
+/** Pure: what one relay message means, given the run's track (`undefined` for a run not seen yet) and the agents a richer source reports. */
+export function mapRunHostMessage(message: RunHostMessage, previous: RunTrack | undefined, claimed: ReadonlySet<string>): RunHostMapping {
+  switch (message.type) {
+    case "run.sync": {
+      const key = message.chatId;
+      const agentId = runAgentId(key);
+      const bodies: ProtocolBody[] = previous ? [] : [joinOf(key)];
+      const { running, pendingConfirm } = message.snapshot;
+      let phase = previous?.phase ?? "thinking";
+      if (running && !previous?.running) {
+        phase = "thinking";
+        bodies.push({ type: "agent.status", agentId, state: "thinking", newRun: true });
+      } else if (running && message.text !== "" && phase === "executing") {
+        // New reply text after a tool: the model is thinking again.
+        phase = "thinking";
+        bodies.push({ type: "agent.status", agentId, state: "thinking" });
+      }
+      const asked = pendingConfirm !== null && pendingConfirm !== undefined;
+      if (asked && !previous?.asked) {
+        bodies.push({ type: "agent.waiting", agentId, askId: `${agentId}:confirm`, kind: "approval", question: clipText(pendingConfirm.name), options: [], tool: pendingConfirm.name });
+      } else if (!asked && previous?.asked) {
+        bodies.push({ type: "agent.answered", askId: `${agentId}:confirm` });
+      }
+      const said = lastAssistantText(message.snapshot.appended);
+      if (said !== undefined) bodies.push({ type: "agent.said", agentId, text: said });
+      return { bodies, track: { phase, running, asked } };
+    }
+    case "run.tool": {
+      const key = message.chatId;
+      const agentId = runAgentId(key);
+      // A local ACP agent's own updates report its tools (with line ranges): its relay echo adds nothing.
+      if (claimed.has(agentId)) return { bodies: [], track: previous };
+      const bodies: ProtocolBody[] = previous ? [] : [joinOf(key)];
+      // A tool frame for a run not seen (mounted mid-run, or the chat's next run after a settle) is that run's first activity.
+      if (!previous) bodies.push({ type: "agent.status", agentId, state: "executing", newRun: true });
+      else if (previous.phase !== "executing") bodies.push({ type: "agent.status", agentId, state: "executing" });
+      bodies.push({ type: "agent.tool", agentId, tool: message.name, phase: "end", ok: message.ok, mutating: message.mutating, ...(message.label ? { label: message.label } : {}), ...(message.path ? { path: message.path } : {}) });
+      if (message.mutating && message.ok && message.path?.trim()) bodies.push({ type: "file.changed", agentId, path: message.path, tool: message.name, change: "edit" });
+      return { bodies, track: { phase: "executing", running: previous?.running ?? true, asked: previous?.asked ?? false } };
+    }
+    case "run.settled":
+    case "run.failed": {
+      if (!previous) return { bodies: [], track: undefined };
+      const agentId = runAgentId(message.chatId);
+      const failed = message.type === "run.failed";
+      return {
+        bodies: [{ type: "agent.status", agentId, state: failed ? "failed" : "idle", settled: true, ...(failed ? { output: clipText(message.error) } : {}) }, ...(previous.asked ? [{ type: "agent.answered" as const, askId: `${agentId}:confirm` }] : [])],
+        track: undefined,
+        ended: agentId,
+      };
+    }
+    default:
+      return { bodies: [], track: previous };
+  }
+}
+
+/** Pure: the events for a chat's new child list (the whole list each time), given the child agents already known in that chat. */
+export function mapChildList(children: readonly ChildView[], known: ReadonlySet<string>): { bodies: ProtocolBody[]; ids: Set<string> } {
+  const bodies: ProtocolBody[] = [];
+  const ids = new Set<string>();
+  for (const child of children) {
+    const agentId = runAgentId(child.key);
+    ids.add(agentId);
+    if (known.has(agentId)) continue;
+    bodies.push({ type: "agent.joined", agentId, role: "child", name: child.name, parentId: runAgentId(child.ownerKey), source: "child" });
+    if (child.label) bodies.push({ type: "agent.status", agentId, task: clipText(child.label) });
+  }
+  for (const agentId of known) if (!ids.has(agentId)) bodies.push({ type: "agent.left", agentId, reason: "finished" });
+  return { bodies, ids };
+}
+
+/** The run source's map, holding each run's track and each chat's known children. A message that names no run says nothing. */
+function runMap(hub: AgentWorldHub): (message: RunHostMessage) => ProtocolBody[] {
+  const tracks = new Map<number, RunTrack>();
+  const children = new Map<number, Set<string>>();
+  return (message) => {
+    if (message.type === "run.children") {
+      const { bodies, ids } = mapChildList(message.children, children.get(message.chatId) ?? new Set());
+      if (ids.size === 0) children.delete(message.chatId);
+      else children.set(message.chatId, ids);
+      return bodies;
+    }
+    if (!("chatId" in message) || typeof message.chatId !== "number") return [];
+    const result = mapRunHostMessage(message, tracks.get(message.chatId), hub.claims);
+    if (result.track) tracks.set(message.chatId, result.track);
+    else tracks.delete(message.chatId);
+    if (result.ended) hub.claims.delete(result.ended);
+    return result.bodies;
+  };
+}
+
+// ── Local ACP agents: a tool call starts when announced and ends when it finishes; thinking and a plan move the status ────────
+
+type Locations = ReadonlyArray<{ path?: string; line?: number | null }> | null | undefined;
+
+interface OpenCall {
+  title: string;
+  kind: ToolKind | undefined;
+  locations: Locations;
+}
+
+/** What the source remembers of one agent's turn between updates. */
+export interface AcpTrack {
+  open: Map<string, OpenCall>;
+  thinking: boolean;
+}
+
+export const newAcpTrack = (): AcpTrack => ({ open: new Map(), thinking: false });
+
+/** The line the write happened at, when the agent said one (a range of one line: ACP names a position, not a span). */
+function rangeAt(locations: Locations, path: string): { start: number; end: number } | undefined {
+  const line = (locations ?? []).find((location) => location?.path === path && typeof location.line === "number")?.line;
+  return typeof line === "number" && line > 0 ? { start: line, end: line } : undefined;
+}
+
+function finishBodies(agentId: string, call: OpenCall, ok: boolean): ProtocolBody[] {
+  const path = writtenPathOf(call.kind, call.locations);
+  const bodies: ProtocolBody[] = [{ type: "agent.tool", agentId, tool: call.title, phase: "end", label: call.title, ok, mutating: path !== undefined, ...(path ? { path } : {}) }];
+  if (path && ok) {
+    const range = rangeAt(call.locations, path);
+    bodies.push({ type: "file.changed", agentId, path, tool: call.title, change: call.kind === "delete" ? "delete" : call.kind === "move" ? "move" : "edit", ...(range ? { range } : {}) });
+  }
+  return bodies;
+}
+
+/** Pure: what one session update means for the agent running in `agentId`'s chat, updating `track` in place. Reply text is not copied (the chat's own transcript carries it). */
+export function mapAcpUpdate(agentId: string, update: SessionUpdate, track: AcpTrack): ProtocolBody[] {
+  switch (update.sessionUpdate) {
+    case "agent_thought_chunk":
+      if (track.thinking) return [];
+      track.thinking = true;
+      return [{ type: "agent.status", agentId, state: "thinking" }];
+    case "tool_call": {
+      track.thinking = false;
+      const call: OpenCall = { title: update.title, kind: update.kind, locations: update.locations };
+      const start: ProtocolBody[] = [
+        { type: "agent.status", agentId, state: "executing" },
+        { type: "agent.tool", agentId, tool: call.title, phase: "start", label: call.title },
+      ];
+      if (update.status && FINISHED.has(update.status)) return [...start, ...finishBodies(agentId, call, update.status === "completed")];
+      track.open.set(update.toolCallId, call);
+      return start;
+    }
+    case "tool_call_update": {
+      const call = track.open.get(update.toolCallId);
+      if (!call) return [];
+      if (update.title) call.title = update.title;
+      if (update.kind) call.kind = update.kind;
+      if (update.locations && update.locations.length > 0) call.locations = update.locations;
+      if (!update.status || !FINISHED.has(update.status)) return [];
+      track.open.delete(update.toolCallId);
+      return finishBodies(agentId, call, update.status === "completed");
+    }
+    case "plan": {
+      const current = update.entries.find((entry) => entry.status === "in_progress");
+      return current ? [{ type: "agent.status", agentId, task: clipText(current.content) }] : [];
+    }
+    default:
+      return [];
+  }
+}
+
+interface AcpInput {
+  chatId: number;
+  localAgent: string;
+  update: SessionUpdate;
+}
+
+/** The ACP source's map, holding each chat's turn track. The agent is the chat the turn runs in. */
+function acpMap(hub: AgentWorldHub, tracks: Map<number, AcpTrack>): (input: AcpInput) => ProtocolBody[] {
+  return ({ chatId, localAgent, update }) => {
+    const agentId = runAgentId(chatId);
+    let track = tracks.get(chatId);
+    const bodies: ProtocolBody[] = [];
+    if (!track) {
+      track = newAcpTrack();
+      tracks.set(chatId, track);
+      // The run host's own tool echoes for this chat are now redundant (see `AgentWorldHub.claims`).
+      hub.claims.add(agentId);
+      bodies.push({ type: "agent.joined", agentId, role: "chat", name: localAgent, source: "acp" });
+    }
+    return [...bodies, ...mapAcpUpdate(agentId, update, track)];
+  };
+}
+
+// ── The native approval modal, and a launched workforce ────────────────────────────────────────────────────────────────────────
+
+/** Pure: what one prompt event means. The ask carries its own agent, so the answer needs only the ask's id. */
+export function mapToolCallPrompt(event: ToolCallPromptEvent): ProtocolBody[] {
+  if (event.phase === "answered") {
+    return [{ type: "agent.approved", askId: event.askId, approved: event.decision === "apply", by: "person" }];
+  }
+  // A prompt about a run's paused call is that run's agent (its cell reports the same ask under the same id); else a named sub-agent, else the native turn.
+  const keyed = event.runKey !== undefined;
+  const agentId = keyed ? runAgentId(event.runKey!) : event.agentName ? namedAgentId(event.agentName) : NATIVE_AGENT_ID;
+  const child = keyed ? event.runKey! <= 0 : event.agentName !== undefined;
+  return [
+    { type: "agent.joined", agentId, role: child ? "child" : "chat", ...(event.agentName ? { name: event.agentName } : {}), source: child ? "child" : "chat" },
+    { type: "agent.waiting", agentId, askId: event.askId, kind: "approval", question: clipText(event.label), options: [] },
+  ];
+}
+
+/** Pure: the protocol bodies a workforce page reported (every other report is not ours; a malformed one throws, so `wire` reports it). */
+export function mapWorkforceReport(report: LauncherReport): ProtocolBody[] {
+  if (report.kind !== "diagnostics" || report.subject !== AGENT_WORLD_REPORT_SUBJECT) return [];
+  const bodies: unknown = JSON.parse(report.text ?? "");
+  if (!Array.isArray(bodies) || !bodies.every((body) => typeof (body as { type?: unknown })?.type === "string")) throw new Error("not a list of protocol events");
+  return bodies as ProtocolBody[];
+}
+
+// ── Install ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+export interface InstalledAgentWorld {
+  hub: AgentWorldHub;
+  /** Attach to the run host: ONE sink, so the host's replay of known runs reaches the hub once. */
+  runSink: RunSink;
+  /** Pass to `createVsCodeLocalAgentRuns` (`onUpdate` / `onTurnEnd`). */
+  acp: { update(chatId: number, localAgent: string, update: SessionUpdate): void; end(chatId: number): void };
+  /** The launcher's `onReport`: a launched workforce reports into the hub. */
+  workforce(report: LauncherReport): void;
+  dispose(): void;
+}
+
+/** Build the host's one hub and feed it from every source. */
+export function installAgentWorld(log: (line: string) => void = hostLog): InstalledAgentWorld {
+  const hub = createAgentWorldHub({ log });
+  const acpTracks = new Map<number, AcpTrack>();
+  const run = wire(hub, log, { label: "run message", map: runMap(hub) });
+  const acp = wire(hub, log, { label: "ACP update", map: acpMap(hub, acpTracks) });
+  const approvals = wire(hub, log, { label: "approval prompt", map: mapToolCallPrompt, subscribe: observeToolCallPrompts });
+  const workforce = wire(hub, log, { label: "workforce report", map: mapWorkforceReport });
+  return {
+    hub,
+    runSink: { post: run.push },
+    // The turn ended: forget what was open (the run host's settle releases the claim).
+    acp: { update: (chatId, localAgent, update) => acp.push({ chatId, localAgent, update }), end: (chatId) => void acpTracks.delete(chatId) },
+    workforce: workforce.push,
+    dispose() {
+      approvals.off();
+      hub.dispose();
+    },
+  };
+}

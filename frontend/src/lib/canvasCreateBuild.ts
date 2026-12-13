@@ -7,9 +7,8 @@
  */
 
 import { listAgentTeamParts, listKitOptions, listStarterKits } from '@builderforce/ide-templates/kits';
-import { LAUNCH_TEAM_NEXT } from '@/lib/workforce/workforceFlow';
 import { toolErrorMessage } from '@/lib/toolErrorMessage';
-import { STARTER_FILES_NEXT } from '@/lib/canvasReplyStyleRule';
+import { LAUNCH_TEAM_NEXT, STARTER_FILES_NEXT } from '@/lib/canvasReplyStyleRule';
 import { appModalityFor, hasCodeWorkspace } from '@/lib/canvasBuildContext';
 import type { BoundCanvasBuild, BuildWorkspaceHelpers, CanvasBuildToolsContext } from '@/lib/canvasBuildContext';
 

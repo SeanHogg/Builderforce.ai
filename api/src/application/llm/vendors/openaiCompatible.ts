@@ -18,6 +18,7 @@
  *     caller opts in per-call by pinning the vendor-prefixed id.
  */
 
+import { fnv1a32 } from '@builderforce/code/hash';
 import { pseudoStreamFromCall } from './pseudoStream';
 import { sanitizeExtraBodyForVendor } from '../jsonSchemaSanitize';
 import { createIsolateMemo } from '../../../infrastructure/cache/isolateMemo';
@@ -149,13 +150,7 @@ const regionByKeyDigest = createIsolateMemo<number>({ maxEntries: REGION_MEMO_MA
 /** FNV-1a over the key + vendor id. Not cryptographic and does not need to be: a
  *  collision only picks the wrong host FIRST, which the fallback then corrects. */
 function keyDigest(vendorId: string, apiKey: string): string {
-  let hash = 0x811c9dc5;
-  const input = `${vendorId}:${apiKey}`;
-  for (let i = 0; i < input.length; i += 1) {
-    hash ^= input.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0).toString(36);
+  return fnv1a32(`${vendorId}:${apiKey}`).toString(36);
 }
 
 function rememberRegion(digest: string, hostIndex: number): void {

@@ -2,14 +2,14 @@ import { renderDocument } from '@builderforce/documents';
 import {
   DocumentError, MAX_DOCX_SOURCE_BYTES, MAX_REQUEST_BODY_BYTES, RENDER_CONTENT_TYPES, RenderRequestSchema, enforceRenderLimits,
 } from '@builderforce/document-contract';
-import { bytesResponse, readRequest, type DocumentsContext } from '../http';
+import { bytesResponse, readDocumentRequest, type DocumentsContext } from '../http';
 
 /**
  * POST /render — one document, written from content. The limits (`enforceRenderLimits`, the source-docx ceiling) are
  * enforced HERE, so every caller shares them whatever it checked first.
  */
 export async function handleRender(c: DocumentsContext): Promise<Response> {
-  const { request, bytes } = await readRequest(c, RenderRequestSchema, MAX_REQUEST_BODY_BYTES);
+  const { request, bytes } = await readDocumentRequest(c, RenderRequestSchema, MAX_REQUEST_BODY_BYTES);
   enforceRenderLimits(request);
   if (request.format === 'docx' && request.useSource && bytes.length > MAX_DOCX_SOURCE_BYTES) {
     throw new DocumentError('PAYLOAD_TOO_LARGE', 'The source document is too large to edit.');

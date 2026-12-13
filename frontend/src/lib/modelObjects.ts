@@ -1,6 +1,9 @@
 /**
  * The MODEL objects — the Models palette group, declared as spec DATA.
  *
+ * Every field's NAME and FLAGS (computed) come from the contract's `canvasSpecVocabulary/model.ts` through `specFlags`; this file
+ * keeps what needs a browser: render style, label, hint and the `derive` closures.
+ *
  * ── THE DEFECT THIS CLOSES ───────────────────────────────────────────────────────
  * `llm` predates the spec-object primitive. Its fields were hand-declared in
  * `MUTABLE_FIELDS.llm` inside `creationObjectRegistry.ts`, which means there was no
@@ -33,6 +36,7 @@
  * See [[token-cost-optimization]].
  */
 
+import { specFlags } from '@builderforce/creation-canvas-contract';
 import { projectLlmCost, type LlmCostInputs } from './canvasLlmCost';
 import { registerSpecObjectSet, SUMMARY_FIELD, type SpecObjectSpec } from './specObjects';
 
@@ -75,56 +79,56 @@ export const MODEL_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     actions: [],
     seed: { model: 'gpt-4o' },
     fields: [
-      { name: 'model', render: 'stat', label: 'model', hint: 'The exact model slug this design calls, e.g. "claude-sonnet-5". Take it from the model catalog; never guess one. Name the version — "the fast one" cannot be priced and cannot be reproduced.' },
-      { name: 'instructions', render: 'text', label: 'instructions', hint: 'The system prompt this design sends. Write the real one, not a description of it: its length is an input to the cost below.' },
+      { ...specFlags('model', 'llm', 'model'), render: 'stat', label: 'model', hint: 'The exact model slug this design calls, e.g. "claude-sonnet-5". Take it from the model catalog; never guess one. Name the version — "the fast one" cannot be priced and cannot be reproduced.' },
+      { ...specFlags('model', 'llm', 'instructions'), render: 'text', label: 'instructions', hint: 'The system prompt this design sends. Write the real one, not a description of it: its length is an input to the cost below.' },
       {
-        name: 'parameters',
+        ...specFlags('model', 'llm', 'parameters'),
         render: 'rows',
         label: 'parameters',
         columns: ['name', 'value'],
         hint: 'Decoding settings that change the answer or the bill: {name, value}. Temperature, top_p, max_tokens, stop sequences. `max_tokens` in particular is a spend cap, not a formatting preference.',
       },
-      { name: 'promptObjectId', render: 'stat', label: 'promptObjectId', hint: 'Canvas id of the versioned `prompt` object this design sends. Bind it rather than pasting the text twice — two copies of a prompt is two prompts.' },
+      { ...specFlags('model', 'llm', 'promptObjectId'), render: 'stat', label: 'promptObjectId', hint: 'Canvas id of the versioned `prompt` object this design sends. Bind it rather than pasting the text twice — two copies of a prompt is two prompts.' },
       // ── THE RATE CARD ────────────────────────────────────────────────────────
-      { name: 'costPerMillionInput', render: 'stat', label: 'costPerMillionInput', hint: 'Published price per MILLION input tokens, in your billing currency. Take it from the provider current price list — a stale rate produces a confident wrong budget.' },
-      { name: 'costPerMillionOutput', render: 'stat', label: 'costPerMillionOutput', hint: 'Published price per MILLION output tokens. Almost always several times the input rate, which is why the split below decides what is worth optimising.' },
+      { ...specFlags('model', 'llm', 'costPerMillionInput'), render: 'stat', label: 'costPerMillionInput', hint: 'Published price per MILLION input tokens, in your billing currency. Take it from the provider current price list — a stale rate produces a confident wrong budget.' },
+      { ...specFlags('model', 'llm', 'costPerMillionOutput'), render: 'stat', label: 'costPerMillionOutput', hint: 'Published price per MILLION output tokens. Almost always several times the input rate, which is why the split below decides what is worth optimising.' },
       // ── THE VOLUME ───────────────────────────────────────────────────────────
-      { name: 'tokensPerRequestIn', render: 'stat', label: 'tokensPerRequestIn', hint: 'Average input tokens per request, INCLUDING the system prompt and any retrieved context. Measure it on a real transcript; the estimate given from memory is habitually low by a factor of two.' },
-      { name: 'tokensPerRequestOut', render: 'stat', label: 'tokensPerRequestOut', hint: 'Average output tokens per request. Cap it with `max_tokens` if this number is what makes the design unaffordable.' },
-      { name: 'monthlyRequests', render: 'stat', label: 'monthlyRequests', hint: 'Requests per month at the volume you are designing FOR, not the volume you have today. The question this card answers is "what does this cost at scale".' },
+      { ...specFlags('model', 'llm', 'tokensPerRequestIn'), render: 'stat', label: 'tokensPerRequestIn', hint: 'Average input tokens per request, INCLUDING the system prompt and any retrieved context. Measure it on a real transcript; the estimate given from memory is habitually low by a factor of two.' },
+      { ...specFlags('model', 'llm', 'tokensPerRequestOut'), render: 'stat', label: 'tokensPerRequestOut', hint: 'Average output tokens per request. Cap it with `max_tokens` if this number is what makes the design unaffordable.' },
+      { ...specFlags('model', 'llm', 'monthlyRequests'), render: 'stat', label: 'monthlyRequests', hint: 'Requests per month at the volume you are designing FOR, not the volume you have today. The question this card answers is "what does this cost at scale".' },
       {
-        name: 'cacheHitRate',
+        ...specFlags('model', 'llm', 'cacheHitRate'),
         render: 'stat',
         label: 'cacheHitRate',
         hint: 'Share of requests served from the provider prompt cache, 0–1 (0.8 = 80%). Discounts INPUT tokens only — the output is generated fresh every time, so a design that assumes caching discounts the whole request underestimates by roughly the output share.',
       },
       // ── LATENCY: authored, because it is measured and not computed ────────────
-      { name: 'latencyP50Ms', render: 'stat', label: 'latencyP50Ms', hint: 'Median end-to-end latency in milliseconds, measured against this model at this prompt length.' },
-      { name: 'latencyP95Ms', render: 'stat', label: 'latencyP95Ms', hint: 'p95 latency in milliseconds. This is the number a user experiences as "it is slow", not the median.' },
+      { ...specFlags('model', 'llm', 'latencyP50Ms'), render: 'stat', label: 'latencyP50Ms', hint: 'Median end-to-end latency in milliseconds, measured against this model at this prompt length.' },
+      { ...specFlags('model', 'llm', 'latencyP95Ms'), render: 'stat', label: 'latencyP95Ms', hint: 'p95 latency in milliseconds. This is the number a user experiences as "it is slow", not the median.' },
       // ── THE ARITHMETIC ───────────────────────────────────────────────────────
       {
-        name: 'costPerRequest',
+        ...specFlags('model', 'llm', 'costPerRequest'),
         render: 'stat',
         label: 'costPerRequest',
         hint: 'What one request costs at the rate card and token counts above. READ-ONLY: computed by the canvas, never authored.',
         derive: (data) => projection(data)?.costPerRequest,
       },
       {
-        name: 'projectedMonthlyCost',
+        ...specFlags('model', 'llm', 'projectedMonthlyCost'),
         render: 'stat',
         label: 'projectedMonthlyCost',
         hint: 'Cost per request × monthly requests. READ-ONLY: computed from the fields above and never authored — a price that can disagree with its own inputs will eventually be the one somebody quotes in a meeting.',
         derive: (data) => projection(data)?.monthlyCost,
       },
       {
-        name: 'monthlyTokens',
+        ...specFlags('model', 'llm', 'monthlyTokens'),
         render: 'stat',
         label: 'monthlyTokens',
         hint: 'Total tokens per month, for the quota conversation that always follows the budget one. READ-ONLY: computed.',
         derive: (data) => projection(data)?.monthlyTokens,
       },
       {
-        name: 'outputShare',
+        ...specFlags('model', 'llm', 'outputShare'),
         render: 'meter',
         label: 'outputShare',
         hint: 'Share of the bill that is OUTPUT tokens, 0–100. Above roughly 70 the lever is shorter answers; below it, the lever is a shorter prompt or a higher cache hit rate. READ-ONLY: computed.',

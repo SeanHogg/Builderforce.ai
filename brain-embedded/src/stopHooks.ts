@@ -2,7 +2,10 @@
  * STOP HOOKS — a host's say over whether a run may end.
  *
  * The loop's own end-of-run gates (`selfReviewShip.ts`, `previewReview.ts`, …) are the
- * platform's contracts. This is the seam for the WORKSPACE's: a host (the VS Code
+ * platform's contracts. This is the seam for the WORKSPACE-level hooks: `onStop` carries the committed
+ * `.builderforce/hooks.json` hooks AND the editor's grounding stop (both workspace-level), never code health. The end-of-run
+ * code-health fix turn is NOT a stop hook - it has one route on every surface, `BrainRunRequest.codeHealth` -> the finish
+ * policy's `FinishPorts.codeHealth`. A host (the VS Code
  * extension reads them from a committed `.builderforce/hooks.json`) can hold a run that
  * is about to settle and hand it one more instruction — "update README and DONE with what
  * you completed", or "the lint you were told to keep green failed, here is its output".

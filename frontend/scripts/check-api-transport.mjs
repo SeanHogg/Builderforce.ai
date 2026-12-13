@@ -26,9 +26,10 @@
  *
  * Run via `npm run check:api-transport`; wired into `npm test`.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const libDir = resolve(here, '../src/lib');
@@ -103,15 +104,6 @@ const ALLOWED = new Map([
 /** `fetch(` that is a real call, not the word inside an identifier or a comment. */
 const FETCH_CALL = /(?<![\w.$])fetch\s*\(/;
 
-function collect(dir, out = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = resolve(dir, entry.name);
-    if (entry.isDirectory()) collect(full, out);
-    else if (/\.tsx?$/.test(entry.name)) out.push(full);
-  }
-  return out;
-}
-
 /**
  * Raw `fetch` sites OUTSIDE `lib/` that are allowed, keyed by path from `src/`.
  * The same rule as ALLOWED: a reason about the code, never about the effort.
@@ -147,7 +139,7 @@ const violations = [];
 const originViolations = [];
 const cacheViolations = [];
 
-for (const file of [...collect(resolve(srcDir, 'app')), ...collect(resolve(srcDir, 'components'))]) {
+for (const file of [...collectSourceFiles(resolve(srcDir, 'app')), ...collectSourceFiles(resolve(srcDir, 'components'))]) {
   const rel = relative(srcDir, file).split('\\').join('/');
   if (ALLOWED_OUTSIDE_LIB.has(rel)) continue;
   if (rel.endsWith('.test.ts') || rel.endsWith('.test.tsx')) continue;
@@ -159,7 +151,7 @@ for (const file of [...collect(resolve(srcDir, 'app')), ...collect(resolve(srcDi
   });
 }
 
-for (const file of collect(srcDir)) {
+for (const file of collectSourceFiles(srcDir)) {
   const rel = relative(srcDir, file).split('\\').join('/');
   if (ORIGIN_ALLOWED.has(rel) || rel.endsWith('.test.ts') || rel.endsWith('.test.tsx')) continue;
   const lines = readFileSync(file, 'utf8').split(/\r?\n/);
@@ -170,7 +162,7 @@ for (const file of collect(srcDir)) {
   });
 }
 
-for (const file of collect(libDir)) {
+for (const file of collectSourceFiles(libDir)) {
   const rel = relative(libDir, file).split('\\').join('/');
   if (ALLOWED.has(rel)) continue;
   if (rel.endsWith('.test.ts') || rel.endsWith('.test.tsx')) continue;
@@ -200,13 +192,12 @@ const CACHE_ALLOWED = new Map([
   ['lib/pendingWork.ts', 'Single-flight for destructive local-draft claims; it stores no HTTP read result.'],
   ['lib/creation/animation/frameDecode.ts', 'A 24-entry LRU of DECODED images (ImageBitmap), not an API response cache: eviction closes the bitmap, which a read-through cache cannot do, and a failed decode is dropped so the next ask retries.'],
   ['lib/browserRuntime/codeScan.worker.ts', 'A bounded (5000-entry) LRU of code-shield scan verdicts keyed by content sha256 + profile, inside the scanner Worker: computational memoization, not an API response cache.'],
-  ['lib/workforce/browserWorkforces.ts', 'Single-flight for launching the workforce of a project inside the browser run of this tab (a person and an agent may ask at once); it makes no HTTP request and stores no read result.'],
   ['lib/workspace/localFileStore.ts', 'The browser-held workspace store (guest apps): an in-memory working copy plus single-flight IndexedDB loading. It stores no HTTP read result.'],
 ]);
 const CACHE_DECLARATION = /^(?:const|let)\s+\w*(?:cache|cached|inflight|inFlight)\w*\s*=/;
 const PROMISE_MAP_DECLARATION = /^(?:const|let)\s+\w+\s*=\s*new Map<[^\n;]*Promise</;
 
-for (const file of collect(srcDir)) {
+for (const file of collectSourceFiles(srcDir)) {
   const rel = relative(srcDir, file).split('\\').join('/');
   if (CACHE_ALLOWED.has(rel) || rel.endsWith('.test.ts') || rel.endsWith('.test.tsx')) continue;
   const lines = readFileSync(file, 'utf8').split('\n');

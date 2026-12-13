@@ -6,7 +6,7 @@ import { card, quietButton } from '../../styles';
 import type { ReviewRunSummary } from '../../types';
 import { counted } from '../plural';
 import { TYPE } from '../ui/type';
-import { filesOf, finishedRuns, whatOf, whatText } from './reviewCardsModel';
+import { filesReadOf, finishedRuns, whatOf, whatText } from './reviewCardsModel';
 import { runDurationMs, spanText, whenText } from './runModel';
 
 /** The score line of a run ("maintainability 72 · 3 missing"), or the plain note when the record kept none. */
@@ -35,7 +35,7 @@ export function ReviewPastCard({ labels, runs, onOpen }: ReviewPastCardProps) {
                     {done.map((run) => {
                         const when = whenText(run.startedAt);
                         const what = whatText(labels, whatOf(run, runs));
-                        const files = counted(labels, 'file', filesOf(run));
+                        const files = counted(labels, 'file', filesReadOf(run));
                         const took = run.endedAt !== undefined ? spanText(labels, runDurationMs(run)) : undefined;
                         return (
                             <li key={run.id}>

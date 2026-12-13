@@ -1,6 +1,6 @@
 /**
- * The run host composes its stop hooks: the workspace's `hooks.json` first, then (top-level runs only) the FIX TURN
- * (`runDelta/codeHealthStop.ts`). The host's own `startRun` call is observed (a pass-through wrapper: the run still executes).
+ * The run host composes its stop hooks: the workspace's `hooks.json` first, then (top-level runs only) the editor's grounding
+ * stop. Code health is never a stop hook (`brainRunHost.codeHealth.test.ts`). The host's own `startRun` call is observed (a pass-through wrapper: the run still executes).
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -47,49 +47,18 @@ const spec = (chatId: number, extra: Record<string, unknown> = {}) =>
 const onStopOf = () => seen.requests[0]?.onStop as ((i: typeof stopInput) => Promise<string | null | undefined>) | undefined;
 
 describe("run host stop-hook composition", () => {
-  it("regression: the workspace hook is asked first, then code health, for a top-level run", async () => {
-    const order: string[] = [];
-    const codeHealthStop = vi.fn((_root?: string, _runId?: string) => async () => { order.push("health"); return "fix these"; });
-    const host = hostWith({
-      directives: async () => ({ rules: "", hooks: { ...noopHooks, onStop: async () => { order.push("workspace"); return null; } } }),
-      codeHealthStop,
-    });
-    await host.start(spec(7200), "run-1");
-    expect(codeHealthStop).toHaveBeenCalledWith("/workspace", "run-1");
-    // The run itself already asked the composed hook while it ran: look at this one explicit ask only.
-    order.length = 0;
-    expect(await onStopOf()!(stopInput)).toBe("fix these");
-    expect(order).toEqual(["workspace", "health"]);
-  });
-
-  it("regression: the workspace nudge wins and code health is not asked", async () => {
-    const health = vi.fn(async () => "fix these");
-    const host = hostWith({
-      directives: async () => ({ rules: "", hooks: { ...noopHooks, onStop: async () => "update README" } }),
-      codeHealthStop: () => health,
-    });
-    await host.start(spec(7201), "run-2");
-    expect(await onStopOf()!(stopInput)).toBe("update README");
-    expect(health).not.toHaveBeenCalled();
-  });
-
-  it("regression: a sub-agent gets no code-health hook", async () => {
-    const codeHealthStop = vi.fn(() => async () => "fix these");
-    const host = hostWith({ codeHealthStop });
-    await host.start(spec(7202, { child: { lineage: {} } }), "run-3");
-    expect(codeHealthStop).not.toHaveBeenCalled();
-    expect(onStopOf()).toBeUndefined();
-  });
-
-  it("grounding is asked after code health, only when code health has nothing to fix", async () => {
+  it("the workspace hook is asked first, then the editor grounding stop (both workspace-level), for a top-level run", async () => {
     const order: string[] = [];
     const groundingStop = vi.fn((_root?: string) => async () => { order.push("grounding"); return "fix citations"; });
-    const host = hostWith({ codeHealthStop: () => async () => { order.push("health"); return null; }, groundingStop });
+    const host = hostWith({
+      directives: async () => ({ rules: "", hooks: { ...noopHooks, onStop: async () => { order.push("workspace"); return null; } } }),
+      groundingStop,
+    });
     await host.start(spec(7205), "run-6");
     expect(groundingStop).toHaveBeenCalledWith("/workspace");
     order.length = 0;
     expect(await onStopOf()!(stopInput)).toBe("fix citations");
-    expect(order).toEqual(["health", "grounding"]);
+    expect(order).toEqual(["workspace", "grounding"]);
   });
 
   it("regression: a sub-agent gets no grounding hook", async () => {

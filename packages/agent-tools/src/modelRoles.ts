@@ -118,6 +118,17 @@ export function roleMayEdit(role: unknown): boolean {
   return isModelRole(role) && DELEGATION_EDITING_ROLES.has(role);
 }
 
+/**
+ * The roles whose slice REVIEWS another's work (review, verify). A review is asked AFTER the writer it reviews, and fills the Agent
+ * Flow's reviewer role. One table: the kernel's spawn ordering and the Agent Flow's role mapping both read it.
+ */
+export const DELEGATION_REVIEW_ROLES: ReadonlySet<ModelRole> = new Set<ModelRole>(["review", "verify"]);
+
+/** Whether a delegated slice of this role reviews another's work ({@link DELEGATION_REVIEW_ROLES}); an unknown role does not. */
+export function isReviewRole(role: unknown): boolean {
+  return isModelRole(role) && DELEGATION_REVIEW_ROLES.has(role);
+}
+
 /** One agent as the persona check sees it: its name and the role keys it can act as.
  *  `roleKeys` absent ⇒ the host cannot tell, and the check does not filter. */
 export interface DelegationPersonaRoles {

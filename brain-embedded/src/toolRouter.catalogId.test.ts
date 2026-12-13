@@ -4,7 +4,7 @@
  * The dispatch carries the RESOLVED name, so every guard downstream sees the catalog name.
  */
 import { describe, expect, it } from 'vitest';
-import { describeTool, handleRouterCall, TOOL_ROUTER_DESCRIBE, TOOL_ROUTER_INVOKE } from './toolRouter';
+import { describeCatalogTool, handleRouterCall, TOOL_ROUTER_DESCRIBE, TOOL_ROUTER_INVOKE } from './toolRouter';
 import type { BrainToolSpec } from './streamChatCompletion';
 
 const spec = (name: string): BrainToolSpec => ({
@@ -26,7 +26,7 @@ describe('the tool router resolves a catalog id to the advertised tool', () => {
   });
 
   it('describe with a dotted catalog id answers with the advertised name', () => {
-    expect(describeTool(catalog, 'tasks.archive_many')?.function?.name).toBe('builtin_tasks_archive_many');
+    expect(describeCatalogTool(catalog, 'tasks.archive_many')?.function?.name).toBe('builtin_tasks_archive_many');
     const out = handleRouterCall(catalog, TOOL_ROUTER_DESCRIBE, { name: 'tasks.archive_many' });
     expect(out).toMatchObject({ result: { name: 'builtin_tasks_archive_many' } });
   });

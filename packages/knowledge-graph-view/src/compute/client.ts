@@ -21,11 +21,12 @@
  */
 
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
+import { runToEnd } from '../idle';
 import { runIdleTask, type IdleTask } from '../useIdleSteps';
 import { CODECS } from './codecs';
 import type { KindInput, KindResult } from './kinds';
 import { streamGraph, type Post } from './loader';
-import { Lru } from './lru';
+import { Lru } from '@builderforce/code/cache';
 import type { GraphId, TaskKind, TaskTable, WorkerOut } from './protocol';
 import { Residency } from './residency';
 import { ComputeStore } from './store';
@@ -112,8 +113,7 @@ export class ComputeClient {
         const { graph, req } = this.encode(kind, input);
         this.emit(kind, 'main-inline', graph, 0);
         const task = handlerOf(kind)(this.adopted(graph, this.residency.handleOf(graph)?.graph), req);
-        while (!task.step());
-        return CODECS[kind].decode(task.result() as never, input as never) as KindResult<K>;
+        return CODECS[kind].decode(runToEnd(task) as never, input as never) as KindResult<K>;
     }
 
     /** Asks for a computation; returns the function that cancels it. At most one of the callbacks is called, and none after the cancel. */

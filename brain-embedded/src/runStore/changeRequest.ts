@@ -7,20 +7,20 @@
  * tickets or edits.
  */
 
-import { classifyRequest } from '@builderforce/agent-stall';
+import { classifyRequest, type RequestContext } from '@builderforce/agent-stall';
 import { HAND_OFF_TOOL } from '../planHandoff';
 import type { BrainRunContext } from './brainRunContext';
 
 /** Is `text`, in a run of `mode`, a request to CHANGE something — the only kind any progress rule forces, and the only kind the chat's
  *  asks ledger carries. The ONE classifier decides (`classifyRequest`): a question — even one whose paste is full of change verbs — is
  *  never budgeted, and a bare continuation resumes change work. */
-export function isChangeRequest(mode: string | undefined, text: string): boolean {
-  return mode !== 'chat' && classifyRequest(text).intent === 'change';
+export function isChangeRequest(mode: string | undefined, text: string, context?: RequestContext): boolean {
+  return mode !== 'chat' && classifyRequest(text, context).intent === 'change';
 }
 
 /** Is this run asked to CHANGE something (see {@link isChangeRequest}). */
-export function budgeted(run: Pick<BrainRunContext, 'metadata' | 'userRequest'>): boolean {
-  return isChangeRequest(run.metadata.mode, run.userRequest);
+export function budgeted(run: Pick<BrainRunContext, 'metadata' | 'userRequest' | 'userRequestContext'>): boolean {
+  return isChangeRequest(run.metadata.mode, run.userRequest, run.userRequestContext);
 }
 
 /**

@@ -24,7 +24,7 @@
  * provider and us cannot cause double-apply or mis-ordering.
  */
 
-import { fnv1a32 } from '../../domain/shared/strings';
+import { fnv1a32 } from '@builderforce/code/hash';
 import { stableStringify } from '../../domain/shared/stableStringify';
 
 /** Sync state stored on an external_ticket_links row. */

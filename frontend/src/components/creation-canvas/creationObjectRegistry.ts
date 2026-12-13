@@ -1,6 +1,6 @@
 import type { CreationNodeData, CreationObjectKind } from './types';
-import { BRAND_BINDING_FIELD, CREATION_CONNECTION_KINDS, defaultConfidentialityForKind, isBrandBoundKind, emptyCanvasVideoTimeline, emptyCanvasWorldScene, emptyCanvasSceneSpec, FOUNDER_OBJECT_KINDS, type CreationConnectionKind } from '@builderforce/creation-canvas-contract';
-import { FOUNDER_BOOKKEEPING_FIELDS, FOUNDER_FIELD_NAMES, FOUNDER_OBJECT_SPECS, founderMutableFields } from '@/lib/founderObjects';
+import { CREATION_CONNECTION_KINDS, defaultConfidentialityForKind, emptyCanvasVideoTimeline, emptyCanvasWorldScene, emptyCanvasSceneSpec, FOUNDER_OBJECT_KINDS, type CreationConnectionKind } from '@builderforce/creation-canvas-contract';
+import { FOUNDER_FIELD_NAMES, FOUNDER_OBJECT_SPECS, founderMutableFields } from '@/lib/founderObjects';
 // Importing the vocabulary registers it (see `specObjects.ts`), which is what makes the
 // academic kinds resolvable everywhere else without a second list of them here.
 import { ACADEMIC_OBJECT_SPECS } from '@/lib/academicObjects';
@@ -24,7 +24,7 @@ import { SELL_MOTION_OBJECT_SPECS } from '@/lib/sellMotionObjects';
 // above — and it is what gives `llm` a `derive` hook, so its projected monthly cost is
 // computed from its own rate card instead of typed on top of it.
 import { MODEL_OBJECT_SPECS } from '@/lib/modelObjects';
-import { specBookkeepingFields, specDerivedFields, specFieldNames, type SpecDeriveBoard } from '@/lib/specObjects';
+import { specDerivedFields, specFieldNames, type SpecDeriveBoard } from '@/lib/specObjects';
 import {
   ACADEMIC_MUTABLE_FIELDS, ACADEMIC_REGISTRY, FOUNDER_MUTABLE_FIELDS, FOUNDER_REGISTRY,
   CAREER_MUTABLE_FIELDS, CAREER_REGISTRY,
@@ -57,8 +57,7 @@ import { defaultCanvasTourDesign } from '@/lib/onboarding/canvasTourDesign';
 // from this module, and one canonical declaration with one import path is the point.
 export type { CreationObjectGroup } from './types';
 import type { CreationObjectGroup } from './types';
-import { BASE_MUTABLE_FIELDS, DEFAULT_MUTATION_ARRAY_CAP, MUTATION_ARRAY_CAPS } from './creationObjectMutableFields';
-import { applyFieldAliases } from './creationObjectFieldAliases';
+import { canvasKindMutableFields, CANVAS_FIELD_VOCABULARY, HAND_KIND_FIELDS, isSensitiveMutationKey, sanitizeCanvasFieldValue, sanitizeCanvasObjectFields } from '@builderforce/creation-canvas-contract';
 
 export interface CreationObjectDefinition {
   kind: CreationObjectKind;
@@ -408,7 +407,8 @@ const ACTIONS: Partial<Record<CreationObjectKind, readonly string[]>> = {
 /** The annotation is the exhaustiveness check: a kind added to the contract and to
  *  neither half below fails to compile here rather than rendering as an empty card. */
 const MUTABLE_FIELDS: Record<CreationObjectKind, readonly string[]> = {
-  ...BASE_MUTABLE_FIELDS,
+  // The hand-authored kinds' fields are owned by the contract (`canvasObjectFieldVocabulary.ts`), which the API reads too.
+  ...HAND_KIND_FIELDS,
   ...FOUNDER_MUTABLE_FIELDS,
   ...ACADEMIC_MUTABLE_FIELDS,
   ...HIRING_MUTABLE_FIELDS,
@@ -444,99 +444,32 @@ const MUTABLE_FIELDS: Record<CreationObjectKind, readonly string[]> = {
  * alternative" is a question about the RENDERED artifact, not about the kind: a `note`
  * holding an ASCII diagram needs one and a `chart` with a written summary does not.
  * The audit decides; the field is always available. It sits with the identity fields
- * so `NON_SUBSTANTIVE_FIELDS` picks it up — an image whose only authored field is its
+ * so the contract's `CANVAS_NON_SUBSTANTIVE_FIELDS` picks it up — an image whose only authored field is its
  * own alt text is still an empty shell.
  */
-const COMMON_MUTABLE_FIELDS = ['title', 'subtitle', 'status', 'deliverables', 'altText'] as const;
-const SENSITIVE_MUTATION_KEY = /(?:secret|token|password|credential|authorization|api.?key|cookie)/i;
+// The common fields and the brand binding are added by the contract's `canvasKindMutableFields` (one place, read by the API too).
+// The secret-key rule, the nesting/array bounds and the sanitiser live in the contract (`canvasObjectFields.ts`) so the API's
+// canvas tools apply the same ones; `isSensitiveMutationKey` is re-exported so existing importers keep their import.
+export { isSensitiveMutationKey };
 
-/** Whether a patch key names a secret the canvas must never hold. */
-export function isSensitiveMutationKey(key: string): boolean {
-  return SENSITIVE_MUTATION_KEY.test(key);
+export function creationObjectMutableFields(kind: CreationObjectKind): readonly string[] {
+  return canvasKindMutableFields(kind, MUTABLE_FIELDS[kind]);
 }
 
 /**
- * How deep an LLM-authored patch may nest before the rest is dropped.
+ * The fields that, for this kind, carry the actual work — the contract's list, so the API's empty-shell check agrees.
  *
- * This was 4, which silently truncated the deepest object the registry actually
- * advertises as authorable. A `course` payload nests
- * `course → modules[] → module → lessons[] → lesson`, so the lesson objects sat
- * at depth 4 and every one of them was discarded — a canvas Course arrived with
- * titled modules and NO lessons, and its `assessment.choices` (also depth 4) came
- * back answer-less. Nothing reported the loss: the object rendered, just empty,
- * so a generated LMS looked like the model had refused to write the content.
- *
- * Breadth is what actually bounds the payload (500 array items, 100 object keys,
- * 40k-character strings, all still enforced below); depth only has to clear the
- * deepest legitimate shape, with headroom for the next one.
+ * Identity and bookkeeping are excluded per KIND: a `submission` whose only populated fields are the `integrity` ledger and a
+ * `lateBy` the board computed was not authored by anybody and is still an empty shell, while the same field NAME authored on
+ * another kind is work. The kind's own row in the contract's vocabulary decides, never a board-wide name list.
  */
-const MAX_MUTATION_DEPTH = 8;
-
-function sanitizeMutationValue(value: unknown, depth = 0, path = ''): unknown {
-  if (value == null || typeof value === 'boolean') return value;
-  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
-  if (typeof value === 'string') return value.slice(0, 40_000);
-  if (depth >= MAX_MUTATION_DEPTH) return undefined;
-  if (Array.isArray(value)) return value.slice(0, MUTATION_ARRAY_CAPS[path] ?? DEFAULT_MUTATION_ARRAY_CAP).map((item) => sanitizeMutationValue(item, depth + 1, path)).filter((item) => item !== undefined);
-  if (typeof value === 'object') return Object.fromEntries(Object.entries(value as Record<string, unknown>).slice(0, 100).flatMap(([key, item]) => {
-    if (SENSITIVE_MUTATION_KEY.test(key)) return [];
-    const safe = sanitizeMutationValue(item, depth + 1, path ? `${path}.${key}` : key);
-    return safe === undefined ? [] : [[key, safe]];
-  }));
-  return undefined;
-}
-
-export function creationObjectMutableFields(kind: CreationObjectKind): readonly string[] {
-  return [
-    ...COMMON_MUTABLE_FIELDS,
-    ...MUTABLE_FIELDS[kind],
-    // ── THE BRAND BINDING, ADDED IN ONE PLACE ──────────────────────────────────
-    // Seventeen kinds compose an artifact somebody's customers will see, and every one
-    // of them reached `builtin_creative_compose` or its authoring fields with no brand
-    // binding at all — no palette, no logo, no typography, no voice, no claim list. The
-    // list of which kinds those are lives in the CONTRACT (`BRAND_BOUND_KINDS`) rather
-    // than being spelled onto seventeen entries above, because seventeen hand-edits is
-    // seventeen chances to forget the eighteenth. A kind added to that list gains the
-    // field here, and `resolveBrandBinding` reads it, without either side being touched.
-    ...(isBrandBoundKind(kind) ? [BRAND_BINDING_FIELD] : []),
-  ];
-}
-
-/** Identity and bookkeeping — present on an empty object, so authoring one of these
- *  is not evidence that anything was actually written. */
-const NON_SUBSTANTIVE_FIELDS: ReadonlySet<string> = new Set<string>([
-  ...COMMON_MUTABLE_FIELDS, 'sources', 'fetchedAt', 'sourceDatasetId',
-  // A practice set whose only authored field is its MODE is still an empty
-  // shell — the questions are the work.
-  'practiceMode',
-  // The founder half of the same idea, declared with the fields it describes.
-  ...FOUNDER_BOOKKEEPING_FIELDS,
-  /**
-   * Every spec field flagged `bookkeeping` or `derived`, across every registered
-   * vocabulary.
-   *
-   * `derived` matters most here: a `submission` whose only populated fields are the
-   * `integrity` ledger and a `lateBy` the board computed was NOT authored by anybody,
-   * and must still count as the empty shell it is. Without this, the canvas writing its
-   * own evidence onto a card would be mistaken for a learner handing work in.
-   */
-  ...specBookkeepingFields(),
-]);
-
-/** The fields that, for this kind, carry the actual work. */
 export function creationObjectContentFields(kind: CreationObjectKind): readonly string[] {
-  return MUTABLE_FIELDS[kind].filter((field) => !NON_SUBSTANTIVE_FIELDS.has(field));
+  return CANVAS_FIELD_VOCABULARY[kind]?.content ?? [];
 }
 
 /** Drop unknown and sensitive values before an LLM-authored patch reaches state. */
 export function sanitizeCreationObjectPatch(kind: CreationObjectKind, value: unknown): Partial<CreationNodeData> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
-  const allowed = new Set(creationObjectMutableFields(kind));
-  return Object.fromEntries(Object.entries(applyFieldAliases(kind, value as Record<string, unknown>).fields).flatMap(([key, item]) => {
-    if (!allowed.has(key) || SENSITIVE_MUTATION_KEY.test(key)) return [];
-    const safe = sanitizeMutationValue(item, 0, key);
-    return safe === undefined ? [] : [[key, safe]];
-  })) as Partial<CreationNodeData>;
+  return sanitizeCanvasObjectFields(kind, value, creationObjectMutableFields(kind)) as Partial<CreationNodeData>;
 }
 
 /**
@@ -565,8 +498,8 @@ export function canvasEvidencePatch(
 ): Partial<CreationNodeData> {
   const derived = new Set(specDerivedFields(kind));
   const measured = Object.fromEntries(Object.entries(evidence).flatMap(([key, item]) => {
-    if (!derived.has(key) || SENSITIVE_MUTATION_KEY.test(key)) return [];
-    const safe = sanitizeMutationValue(item, 0, key);
+    if (!derived.has(key) || isSensitiveMutationKey(key)) return [];
+    const safe = sanitizeCanvasFieldValue(item, 0, key);
     return safe === undefined ? [] : [[key, safe]];
   }));
   return { ...sanitizeCreationObjectPatch(kind, authored), ...measured } as Partial<CreationNodeData>;

@@ -35,10 +35,13 @@ import { canvasRunKey } from '../brainTurn/canvasRunKey';
 import type { CanvasModelRefusal } from '../brainTurn/modelRefusal';
 import type { InferenceModeGate } from '@seanhogg/builderforce-brain-ui';
 import { useLatestRef } from './useLatestRef';
-import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasGraph, useCanvasI18nSlice, useCanvasModelSlice, useCanvasNoticeWriters, useCanvasPromptSlice, useCanvasRefsSlice, useCanvasSelection, useCanvasTurnSlice, useCanvasViewSlice } from '../canvasBoardSlices';
+import { useCanvasComposerRuntime, useCanvasLensScope, useCanvasRoom, useCanvasSync } from '../canvasRuntimeContext';
+import { useSessionProposalsSlice, useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
 import { useCanvasActionHistory } from '../canvasHistoryContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
+/** The turn's working set — the SHAPE the turn runner and settle step `Pick<…>` from. The hook is handed only `canvasActions`; every other field is read from its provider. */
 export interface UseCanvasBrainTurnDeps {
   appendTimeline: (role: 'user' | 'assistant' | 'system', body: string, metadata?: CreationTimelineMessage['metadata'], clientMessageId?: string) => string;
   autoApplyRef: RefObject<boolean>;
@@ -111,9 +114,24 @@ export interface CanvasTurnBoardReads {
 /** The whole working set of one turn: the hook's inputs plus what it reads from context. */
 export type CanvasTurnDeps = UseCanvasBrainTurnDeps & CanvasTurnBoardReads;
 
-export function useCanvasBrainTurn({ appendTimeline, autoApplyRef, canvasActions, canvasNotices, currentUserId, describeTurnError, effectiveSelectedIds, evermindProjectId, inFlightRequestRef, inFlightUseCaseIdRef, turnScopeRef, initialPromptSubmittedRef, members, memoryEnabled, modeGate, modelSelection, runShaping, pickFallbackModel, windowSources, prompt, resolvedScopeMode, scopedNodeIds, scopedNodes, sessionMode, setAcceptedProposalIds, setActiveAgentIds, setAutoApplyPending, setGuestLimit, setModelRefusal, setPrompt, setProposedChanges, stage, t, timeline, title, turnToolCallsRef }: UseCanvasBrainTurnDeps) {
-  // The board, its history and the session are read from context; the turn runner is handed them as plain values below.
-  const { nodes, setNodes, edges, setEdges, setSelectedId, setSelectedIds, setNotice } = useCanvasBoard();
+export function useCanvasBrainTurn({ canvasActions }: Pick<UseCanvasBrainTurnDeps, 'canvasActions'>) {
+  // Everything else is read from its provider; the turn runner is handed the values as plain ones below.
+  const { appendTimeline, stage } = useCanvasSync();
+  const { currentUserId, members } = useCanvasRoom();
+  const { effectiveSelectedIds, evermindProjectId, resolvedScopeMode, scopedNodeIds, scopedNodes } = useCanvasLensScope();
+  const { memoryEnabled, runShapingControls, pickFallbackModel, windowSources } = useCanvasComposerRuntime();
+  const { runShaping } = runShapingControls;
+  const { autoApplyRef, inFlightRequestRef, inFlightUseCaseIdRef, turnScopeRef, initialPromptSubmittedRef, turnToolCallsRef } = useCanvasRefsSlice();
+  const { canvasNotices, t } = useCanvasI18nSlice();
+  const { describeTurnError, modeGate, setActiveAgentIds, setGuestLimit, setModelRefusal } = useCanvasTurnSlice();
+  const { modelSelection } = useCanvasModelSlice();
+  const { prompt, setPrompt } = useCanvasPromptSlice();
+  const { title } = useCanvasViewSlice();
+  const { sessionMode, setAcceptedProposalIds, setAutoApplyPending, setProposedChanges } = useSessionProposalsSlice();
+  const { timeline } = useSessionTimelineSlice();
+  const { nodes, setNodes, edges, setEdges } = useCanvasGraph();
+  const { setSelectedId, setSelectedIds } = useCanvasSelection();
+  const { setNotice } = useCanvasNoticeWriters();
   const { journalRef } = useCanvasActionHistory();
   const { sessionId, persistence, requireAccount } = useCanvasSessionFacts();
   // The app's own agents talk in this chat: their messages are timeline rows under their names.

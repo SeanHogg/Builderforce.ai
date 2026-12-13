@@ -1,20 +1,12 @@
 // No 'use client' directive: rendered only inside the `CreationCanvas` client boundary.
 import { useEffect, useRef } from 'react';
 import { useTranslations } from 'next-intl';
-import { AddObjectIcon, ClosePaletteIcon, FitViewIcon } from '@/components/canvas/CanvasCommands';
+import { Icon } from '@/components/ui/Icon';
 import { useCanvasSurfaceActions } from '../canvasSurfaceActions';
-import type { useCanvasNodePanels } from '../hooks/useCanvasNodePanels';
+import { useCanvasPanelsSlice } from '../canvasBoardSlices';
+import { useCanvasSync } from '../canvasRuntimeContext';
+import { useCanvasActionGroup } from '../canvasActionsContext';
 import styles from '../styles/studioHeader.module.css';
-
-type NodePanels = ReturnType<typeof useCanvasNodePanels>;
-
-export interface BoardViewControlsProps {
-  addOpen: boolean;
-  canAdd: boolean;
-  setObjectPicker: NodePanels['setObjectPicker'];
-  setNodePanel: NodePanels['setNodePanel'];
-  onFit: () => void;
-}
 
 /** The picker's width plus a margin, so a button near the right edge does not open it off screen. */
 const PICKER_CLEARANCE = 412;
@@ -27,12 +19,14 @@ const GAP_BELOW = 8;
  * App and Insights views contribute theirs. Mounted only while the board is the view.
  * Renders nothing itself.
  */
-export function BoardViewControls(props: BoardViewControlsProps) {
+export function BoardViewControls() {
   const t = useTranslations('creationCanvas');
-  const { addOpen, canAdd } = props;
+  const { objectPickerOpen: addOpen, setObjectPicker, setNodePanel } = useCanvasPanelsSlice();
+  const { cardsEditable: canAdd } = useCanvasSync();
+  const { fitViewAction: onFit } = useCanvasActionGroup('view');
   // Read at press time: publishing on a callback's identity would re-publish on every render.
-  const latest = useRef(props);
-  useEffect(() => { latest.current = props; });
+  const latest = useRef({ addOpen, setObjectPicker, setNodePanel, onFit });
+  useEffect(() => { latest.current = { addOpen, setObjectPicker, setNodePanel, onFit }; });
 
   const toggleAdd = (rect: DOMRect) => {
     const { setObjectPicker, setNodePanel } = latest.current;
@@ -54,7 +48,7 @@ export function BoardViewControls(props: BoardViewControlsProps) {
         aria-label={t('quickAdd')}
         title={t('quickAdd')}
         onClick={(event) => toggleAdd(event.currentTarget.getBoundingClientRect())}
-      >{addOpen ? <ClosePaletteIcon /> : <AddObjectIcon />}</button>
+      ><Icon name={addOpen ? 'chevron-left' : 'add-object'} size={null} /></button>
       <button
         type="button"
         className={styles.pill}
@@ -62,7 +56,7 @@ export function BoardViewControls(props: BoardViewControlsProps) {
         aria-label={t('fitCanvas')}
         title={t('fitCanvas')}
         onClick={() => latest.current.onFit()}
-      ><FitViewIcon /></button>
+      ><Icon name="fit-view" size={null} /></button>
     </>,
   }), [addOpen, canAdd, t]);
 

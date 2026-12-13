@@ -17,9 +17,9 @@
  * (`config.labels`, from the editor's l10n bundles).
  */
 import type { LauncherPluginContext } from "@seanhogg/builderforce-webcontainers/launcher/server";
-import { browserCapabilityRegistry, createWorkforceCapability, createWorkforceRuntime, loadCapabilities, workforceHostServices } from "@seanhogg/builderforce-webcontainers/agents";
+import { browserCapabilityRegistry, createWorkforceCapability, loadCapabilities, workforceHostServices } from "@seanhogg/builderforce-webcontainers/agents";
 import { declaresAgents, readWorkforce, worldIsPrimary } from "@builderforce/agent-workforce";
-import { browserWorkforceEngine, createManifestFollower, relayFetchSource } from "@builderforce/agent-workforce/browser";
+import { bindManifestFollower, bindWorkforceSchedule, createManifestWorkforceRuntime, relayAgentMemory, relayFetchSource } from "@builderforce/agent-workforce/browser";
 import { createWorldStore, formatLabel, mapWorkforceEvent, mountAgentWorld, type DeepPartial, type WorldLabels } from "@builderforce/agent-world";
 import { AGENT_WORLD_REPORT_SUBJECT } from "./worldReport";
 
@@ -35,6 +35,8 @@ export interface AgentsPluginConfig {
   noModel: string;
   /** Start the workforce on its objectives once the person accepts its grants. Default: a person presses start. */
   autostart?: boolean;
+  /** The Builderforce project the workspace is linked to (qualifies the agents' platform memory). Absent: unlinked. */
+  projectId?: string;
   /** The editor's display language (`vscode.env.language`): the world formats numbers, money and times in it. Absent: the page's. */
   locale?: string;
   labels: DeepPartial<WorldLabels>;
@@ -47,16 +49,8 @@ export async function activate(context: LauncherPluginContext): Promise<void> {
   element.className = "bf-agents-panel";
   context.panels.add({ id: "world", title: config.tab, element }, { primary: worldIsPrimary(readWorkforce(context.manifest), context.hasPreview) });
 
-  // A budget edit in the manifest applies live; one that lands while the workforce is still starting is held, then applied.
-  const follower = createManifestFollower((error) =>
-    context.report({ kind: "error", subject: "agents", text: formatLabel(config.budgetFailed, { message: error instanceof Error ? error.message : String(error) }) }),
-  );
-  const unsubscribeManifest = context.onManifestChange((next) => {
-    if (context.signal.aborted) return;
-    follower.deliver(next);
-  });
-  const runtime = createWorkforceRuntime({
-    engine: browserWorkforceEngine,
+  // The ONE host assembly the web tab uses too (`createManifestWorkforceRuntime`): the Builderforce engine over this page's services.
+  const runtime = createManifestWorkforceRuntime({
     services: () =>
       workforceHostServices({
         manifest: context.manifest,
@@ -69,8 +63,25 @@ export async function activate(context: LauncherPluginContext): Promise<void> {
         relay: context.hostRelay,
         // Live sources (Hacker News) are fetched by the host, never the page (its CSP blocks them): none ⇒ `unavailable`.
         fetchSource: relayFetchSource(context.hostRelay),
+        // Signed in (the host supplied a platform call): each agent's memory is the platform's `agent_memory`; else the host store's.
+        memory: relayAgentMemory(context.hostRelay),
+        // The LINKED project qualifies it; unlinked, there is none and the engine says the agents' memory stays on this device.
+        ...(config.projectId ? { memoryScope: config.projectId } : {}),
         report: (kind, subject, text) => context.report({ kind, subject, text }),
       }),
+  });
+  // A budget edit in the manifest applies live; one that lands while the workforce is still starting is held, then applied
+  // (the follower attaches itself to the workforce the runtime starts).
+  const follower = bindManifestFollower(runtime, (error) =>
+    context.report({ kind: "error", subject: "agents", text: formatLabel(config.budgetFailed, { message: error instanceof Error ? error.message : String(error) }) }),
+  );
+  const unsubscribeManifest = () => {
+    offManifest();
+    follower.dispose();
+  };
+  const offManifest = context.onManifestChange((next) => {
+    if (context.signal.aborted) return;
+    follower.deliver(next);
   });
   // The `workforce` capability: activation launches it behind the grant gate (AVR-16: nothing starts until a person
   // accepts what it asks for); `autostart` kicks it off after the Accept, never before; deactivation stops it.
@@ -91,7 +102,7 @@ export async function activate(context: LauncherPluginContext): Promise<void> {
     return;
   }
   // The manifest's agent cron triggers assign their agent work while this page holds the schedule lock.
-  const unbind = context.schedule.bind({ agent: runtime.fireAgentTrigger });
+  const unbind = bindWorkforceSchedule(runtime, context.schedule);
 
   const { org, workforce, grants } = session;
   const active = lifecycle;
@@ -136,7 +147,5 @@ export async function activate(context: LauncherPluginContext): Promise<void> {
     context.report({ kind: "error", subject: "agents", text: formatLabel(config.failed, { message: error instanceof Error ? error.message : String(error) }) });
     throw error;
   }
-  // The baseline is what the workforce was BUILT with (`org.budget`); an edit that arrived while it was starting applies now.
-  follower.attach(workforce, org.budget);
   context.signal.addEventListener("abort", closeDown);
 }

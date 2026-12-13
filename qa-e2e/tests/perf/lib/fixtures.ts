@@ -38,6 +38,7 @@ export const test = base.extend<{ config: PerfConfig }, { harness: ModuleServer;
         pagesDir: resolve(HERE, '../pages'),
         roots: [process.env.BF_PERF_ROOT ?? DEFAULT_ROOT],
         alsoLookIn: [FRONTEND],
+        sourcePackages: { '@builderforce/code/hash': resolve(QA_ROOT, '../packages/code/src/hash/fnv.ts') },
       });
       await use(server);
       await server.close();

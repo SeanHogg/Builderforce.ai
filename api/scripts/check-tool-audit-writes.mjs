@@ -8,9 +8,10 @@
  * Not a ratchet: the allow-list is the helper itself plus the explicit exceptions below, each with
  * the reason it is safe. Tests are not scanned.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..', 'src');
 
@@ -58,12 +59,8 @@ function writeOffsets(text) {
   return offsets;
 }
 
-function* walk(dir) {
-  for (const name of readdirSync(dir)) {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) { if (name !== 'node_modules') yield* walk(path); } else if (/\.ts$/.test(name) && !/\.test\.ts$/.test(name)) yield path;
-  }
-}
+const walk = (dir) =>
+  collectSourceFiles(dir, { match: (name) => /\.ts$/.test(name) && !/\.test\.ts$/.test(name), skipDirs: ['node_modules'] });
 
 const violations = [];
 for (const file of walk(ROOT)) {

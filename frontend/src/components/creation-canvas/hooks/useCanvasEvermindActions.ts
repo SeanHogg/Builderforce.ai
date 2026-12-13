@@ -1,5 +1,5 @@
 /** Evermind objects — attach a project, expand the pipeline, open training, evaluate. */
-import { type Dispatch, type RefObject, type SetStateAction, useCallback } from 'react';
+import { useCallback } from 'react';
 import { canvasProjectId, canvasProjectNodes } from '@/lib/canvasProjectRef';
 import { getProjectEvermindContributions, getProjectEvermindHead } from '@/lib/projectEvermindApi';
 import { projectEvermindNodePatch } from '../canvasProjectSync';
@@ -9,21 +9,19 @@ import { newNode } from '../canvasNodeHelpers';
 import { createFlowStepData } from '@/domains/workflow/domain/flowStepObject';
 import { type Edge, MarkerType, type ReactFlowInstance } from '@xyflow/react';
 import { evaluateModel } from '@/lib/api';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import type { useTranslations } from 'next-intl';
-import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasFlowRefs, useCanvasFocusSlice, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasPanelsSlice, useCanvasSelection, useCanvasViewSlice } from '../canvasBoardSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
-/** The board and the session are read from context; what is carried is the Evermind live patch, the training door and the inspector door. */
-export interface UseCanvasEvermindActionsDeps {
-  openNodeInspector: (nodeId: string, focus?: 'knowledge' | 'test' | 'evaluation' | 'delivery' | null, rect?: DOMRect) => void;
-  setEvermindLiveByNodeId: Dispatch<SetStateAction<Record<string, Partial<CreationNodeData>>>>;
-  setTrainingFocus: Dispatch<SetStateAction<{ nodeId: string; projectId: number | string; localOnly: boolean; } | null>>;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-}
-
-export function useCanvasEvermindActions({ openNodeInspector, setEvermindLiveByNodeId, setTrainingFocus, t }: UseCanvasEvermindActionsDeps) {
-  const { nodes, setNodes, setEdges, selectedNode, setSelectedId, setSelectedIds, setNotice, flowRef, placeAppendedRef } = useCanvasBoard();
+/** Everything is read from context: the board, the session, the Evermind live patch, the training door and the inspector door. */
+export function useCanvasEvermindActions() {
+  const { setEvermindLiveByNodeId } = useCanvasViewSlice();
+  const { setTrainingFocus } = useCanvasFocusSlice();
+  const { openNodeInspector } = useCanvasPanelsSlice();
+  const { t } = useCanvasI18nSlice();
+  const { nodes, setNodes, setEdges } = useCanvasGraph();
+  const { selectedNode, setSelectedId, setSelectedIds } = useCanvasSelection();
+  const { setNotice } = useCanvasNoticeWriters();
+  const { flowRef, placeAppendedRef } = useCanvasFlowRefs();
   const { sessionId, persistence } = useCanvasSessionFacts();
   const attachEvermindProject = useCallback(() => {
     if (!selectedNode || selectedNode.data.kind !== 'evermind') return;

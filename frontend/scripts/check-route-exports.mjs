@@ -26,9 +26,10 @@
  * Run via `npm run check:route-exports`; wired into `npm test` with the other
  * guards and into the deploy job before `cf-build`.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const appDir = resolve(here, '../src/app');
@@ -57,18 +58,9 @@ const EXCLUSIVE_EXPORTS = [
   },
 ];
 
-function collect(dir, out = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = resolve(dir, entry.name);
-    if (entry.isDirectory()) collect(full, out);
-    else if (ROUTE_FILES.test(entry.name)) out.push(full);
-  }
-  return out;
-}
-
 const violations = [];
 
-for (const file of collect(appDir)) {
+for (const file of collectSourceFiles(appDir, { match: ROUTE_FILES })) {
   // Comments are stripped so a documented example inside a doc block — the way
   // this very rule is described in the file it broke — is not read as an export.
   const source = readFileSync(file, 'utf8').replace(BLOCK_COMMENT, '').replace(LINE_COMMENT, '');

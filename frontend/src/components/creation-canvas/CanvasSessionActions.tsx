@@ -2,24 +2,7 @@
 // already a client component, so the boundary is inherited and a second declaration here
 // would only add another file to the architecture ratchet's client-component tally.
 import { useTranslations } from 'next-intl';
-import {
-  DiagnosticsIcon,
-  DrawIcon,
-  FullscreenIcon,
-  ExitFullscreenIcon,
-  OutcomeMetricsIcon,
-  PresentIcon,
-  ProveIdeaIcon,
-  PublishCanvasIcon,
-  RecordTalktrackIcon,
-  RedoIcon,
-  RunCanvasIcon,
-  ShareCanvasIcon,
-  StandupIcon,
-  StartCallIcon,
-  UndoIcon,
-  WalkthroughIcon,
-} from '@/components/canvas/CanvasCommands';
+import { Icon, type IconName } from '@/components/ui/Icon';
 import {
   canvasSessionActionsFor,
   canvasSessionClusters,
@@ -62,27 +45,27 @@ import styles from './styles/chrome.module.css';
  * the arc, and asks the registry what it has for each stage.
  */
 
-const ACTION_ICON: Record<CanvasSessionActionId, () => React.JSX.Element> = {
-  draw: DrawIcon,
-  undo: UndoIcon,
-  redo: RedoIcon,
-  run: RunCanvasIcon,
-  present: PresentIcon,
-  outcomes: OutcomeMetricsIcon,
-  diagnostics: DiagnosticsIcon,
-  walkthrough: WalkthroughIcon,
-  call: StartCallIcon,
-  standup: StandupIcon,
-  talktrack: RecordTalktrackIcon,
-  share: ShareCanvasIcon,
-  prove: ProveIdeaIcon,
-  publish: PublishCanvasIcon,
-  fullscreen: FullscreenIcon,
+const ACTION_ICON: Record<CanvasSessionActionId, IconName> = {
+  draw: 'draw',
+  undo: 'undo',
+  redo: 'redo',
+  run: 'run',
+  present: 'present',
+  outcomes: 'outcome-metrics',
+  diagnostics: 'diagnostics',
+  walkthrough: 'walkthrough',
+  call: 'start-call',
+  standup: 'standup',
+  talktrack: 'record-talktrack',
+  share: 'share-canvas',
+  prove: 'prove-idea',
+  publish: 'publish-canvas',
+  fullscreen: 'fullscreen',
 };
 
 /** The glyph for an action that is currently ON, when leaving it needs a different one. */
-const ACTIVE_ACTION_ICON: Partial<Record<CanvasSessionActionId, () => React.JSX.Element>> = {
-  fullscreen: ExitFullscreenIcon,
+const ACTIVE_ACTION_ICON: Partial<Record<CanvasSessionActionId, IconName>> = {
+  fullscreen: 'exit-fullscreen',
 };
 
 export interface CanvasSessionActionHandler {
@@ -188,7 +171,7 @@ export function CanvasSessionActions({
   /** A labeled row in the phone actions sheet. */
   const wordedRow = (def: CanvasSessionActionDef) => {
     const { handler, active, label, title, ...aria } = describe(def);
-    const Glyph = (active && ACTIVE_ACTION_ICON[def.id]) || ACTION_ICON[def.id];
+    const glyph = (active && ACTIVE_ACTION_ICON[def.id]) || ACTION_ICON[def.id];
     // No class of its own: chrome comes from the sheet's own `button` rule, so a session
     // action and a session tool are the same kind of row rather than two visitors' idea
     // of one. The one thing it does publish is which CHROME the registry filed it under,
@@ -203,7 +186,7 @@ export function CanvasSessionActions({
       title={title}
       onClick={() => handler?.run()}
       {...aria}
-    ><span aria-hidden><Glyph /></span>{label}</button>;
+    ><span aria-hidden><Icon name={glyph} size={null} /></span>{label}</button>;
   };
 
   // The bar, and the phone sheet that IS the bar at 767px and under. ONE pass over the
@@ -237,7 +220,7 @@ export function CanvasSessionActions({
       const buttons = actions.map((def) => {
         if (tiles) return wordedRow(def);
         const { handler, active, label, title, ...aria } = describe(def);
-        const Glyph = (active && ACTIVE_ACTION_ICON[def.id]) || ACTION_ICON[def.id];
+        const glyph = (active && ACTIVE_ACTION_ICON[def.id]) || ACTION_ICON[def.id];
         return <button
           key={def.id}
           type="button"
@@ -247,7 +230,7 @@ export function CanvasSessionActions({
           title={title}
           onClick={() => handler?.run()}
           {...aria}
-        ><Glyph /></button>;
+        ><Icon name={glyph} size={null} /></button>;
       });
 
       // ONE captioned group, whatever its size, and the SAME component in both chromes —

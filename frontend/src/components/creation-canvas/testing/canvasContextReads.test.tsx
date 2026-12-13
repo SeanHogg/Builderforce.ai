@@ -7,13 +7,13 @@ vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')
   .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
 
 import { canvasLensSessionPath } from '@/lib/canvasLens';
-import { useCanvasBoard, useCanvasBoardState } from '../canvasBoardContext';
+import { useMergedBoard, useMergedBoardState, useMergedSessionState } from './mergedCanvasReads';
 import { useCanvasActionHistory } from '../canvasHistoryContext';
 import { useCanvasEditing } from '../hooks/useCanvasEditing';
 import { useCanvasBrainActionQueue } from '../hooks/useCanvasBrainActionQueue';
 import { useBrainObjectMirror } from '../hooks/useBrainObjectMirror';
 import { useCanvasRenderedBoard } from '../hooks/useCanvasRenderedBoard';
-import { useCanvasSessionControls, useCanvasSessionFacts, useCanvasSessionState } from '../chrome/canvasSessionContext';
+import { useCanvasSessionControls, useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useCanvasDiagramConversion } from '../hooks/useCanvasDiagramConversion';
 import { useCanvasStandup } from '../hooks/useCanvasStandup';
 import { useCanvasBranching } from '../hooks/useCanvasBranching';
@@ -21,6 +21,12 @@ import { CanvasTestProviders } from './CanvasTestProviders';
 
 const t = ((key: string) => key) as never;
 const wrapper = ({ children }: { children: ReactNode }) => <CanvasTestProviders sessionId="s-ctx" persistence="local" lens="studio">{children}</CanvasTestProviders>;
+/** What the hooks that used to be handed these as arguments now read: the key-echo translator, the branch review, the panels' setters, the sync's editing flags. */
+const keyBoardState = { t, branchParentId: null, mergeReview: null, setMergeReview: vi.fn(), title: 'Board', setFrameFocus: vi.fn(), setNodePanel: vi.fn(), setScopeMode: vi.fn() };
+const keyRuntime = { cardsEditable: true, nodesRef: { current: [] } };
+const keyWrapper = ({ children }: { children: ReactNode }) => (
+  <CanvasTestProviders sessionId="s-ctx" persistence="local" lens="studio" boardState={keyBoardState as never} runtime={keyRuntime as never}>{children}</CanvasTestProviders>
+);
 
 describe('the board and session contexts', () => {
   it('regression: the session facts carry the lens-derived board path, the role and what it allows', () => {
@@ -43,7 +49,7 @@ describe('the board and session contexts', () => {
   });
 
   it('regression: board writers reach every reader of the board context — selection and selectedNode are derived once', () => {
-    const { result } = renderHook(() => useCanvasBoard(), { wrapper });
+    const { result } = renderHook(() => useMergedBoard(), { wrapper });
     const first = result.current.nodes[0];
     expect(first).toBeDefined();
     act(() => result.current.setSelectedId(first!.id));
@@ -53,13 +59,13 @@ describe('the board and session contexts', () => {
   });
 
   it('regression: useCanvasDiagramConversion reads the board and the session from context — its only argument is the translator', async () => {
-    const { result } = renderHook(() => useCanvasDiagramConversion({ t }), { wrapper });
+    const { result } = renderHook(() => useCanvasDiagramConversion(), { wrapper: keyWrapper });
     const outcome = await result.current.convertObjectToDiagram('no-such-object');
     expect(outcome).toEqual({ ok: false, error: 'diagramSourceMissing' });
   });
 
   it('regression: useCanvasStandup reads the board from context — no nodes are passed in', () => {
-    const { result } = renderHook(() => useCanvasStandup({ t }), { wrapper });
+    const { result } = renderHook(() => useCanvasStandup(), { wrapper: keyWrapper });
     expect(result.current.boardProjectId).toBeNull();
   });
 
@@ -72,10 +78,10 @@ describe('the board and session contexts', () => {
 
   it('regression: useCanvasEditing reads the board, its history and the session from context — an empty undo says so on the pill and in the journal', () => {
     const { result } = renderHook(() => ({
-      editing: useCanvasEditing({ cardsEditable: true, nodesRef: { current: [] }, setFrameFocus: vi.fn(), setNodePanel: vi.fn(), setScopeMode: vi.fn(), t }),
-      board: useCanvasBoard(),
+      editing: useCanvasEditing(),
+      board: useMergedBoard(),
       history: useCanvasActionHistory(),
-    }), { wrapper });
+    }), { wrapper: keyWrapper });
     act(() => result.current.editing.undo());
     // Neither the pill's setter nor the journal was passed in: both are the providers' own.
     expect(result.current.board.notice).toBe('noticeNothingToUndo');
@@ -84,9 +90,9 @@ describe('the board and session contexts', () => {
 
   it('regression: useCanvasBranching reads the session from context — a branch of a local board asks for an account through it', () => {
     const { result } = renderHook(() => ({
-      branching: useCanvasBranching({ branchParentId: null, mergeReview: null, setMergeReview: vi.fn(), t, title: 'Board' }),
+      branching: useCanvasBranching(),
       controls: useCanvasSessionControls(),
-    }), { wrapper });
+    }), { wrapper: keyWrapper });
     expect(result.current.controls.accountGate).toBeNull();
     act(() => result.current.branching.createBranch());
     // No `requireAccount` or `persistence` was passed in: the gate opened through the host's own state.
@@ -94,8 +100,8 @@ describe('the board and session contexts', () => {
   });
 
   it('regression: the board state comes from the board provider — two separate consumers see ONE instance, and a write through one reaches the other', () => {
-    function Writer() { const { setPrompt } = useCanvasBoardState(); return <button type="button" onClick={() => setPrompt('shared draft')}>write</button>; }
-    function Reader({ id }: { id: string }) { const { prompt } = useCanvasBoardState(); return <output data-testid={id}>{prompt}</output>; }
+    function Writer() { const { setPrompt } = useMergedBoardState(); return <button type="button" onClick={() => setPrompt('shared draft')}>write</button>; }
+    function Reader({ id }: { id: string }) { const { prompt } = useMergedBoardState(); return <output data-testid={id}>{prompt}</output>; }
     render(<CanvasTestProviders sessionId="s-ctx" persistence="local"><Writer /><Reader id="a" /><Reader id="b" /></CanvasTestProviders>);
     expect(screen.getByTestId('a').textContent).toBe('');
     fireEvent.click(screen.getByText('write'));
@@ -104,7 +110,7 @@ describe('the board and session contexts', () => {
   });
 
   it('regression: the board state\'s refs are the provider\'s own — one hydrated flag and one revision for every reader', () => {
-    const { result } = renderHook(() => ({ first: useCanvasBoardState(), second: useCanvasBoardState() }), { wrapper });
+    const { result } = renderHook(() => ({ first: useMergedBoardState(), second: useMergedBoardState() }), { wrapper });
     expect(result.current.first.hydratedRef).toBe(result.current.second.hydratedRef);
     expect(result.current.first.flowWrapRef).toBe(result.current.second.flowWrapRef);
     act(() => result.current.first.commitRevision(7));
@@ -113,8 +119,8 @@ describe('the board and session contexts', () => {
   });
 
   it('regression: the session state comes from the session host — two separate consumers see ONE instance, and a write through one reaches the other', () => {
-    function Writer() { const { setPresentStep } = useCanvasSessionState(); return <button type="button" onClick={() => setPresentStep(4)}>step</button>; }
-    function Reader({ id }: { id: string }) { const { presentStep } = useCanvasSessionState(); return <output data-testid={id}>{presentStep}</output>; }
+    function Writer() { const { setPresentStep } = useMergedSessionState(); return <button type="button" onClick={() => setPresentStep(4)}>step</button>; }
+    function Reader({ id }: { id: string }) { const { presentStep } = useMergedSessionState(); return <output data-testid={id}>{presentStep}</output>; }
     render(<CanvasTestProviders sessionId="s-ctx" persistence="local"><Writer /><Reader id="a" /><Reader id="b" /></CanvasTestProviders>);
     expect(screen.getByTestId('a').textContent).toBe('0');
     fireEvent.click(screen.getByText('step'));
@@ -123,7 +129,7 @@ describe('the board and session contexts', () => {
   });
 
   it('regression: the session state is derived from the board state — typing a prompt flips isComposingPrompt for its readers', () => {
-    const { result } = renderHook(() => ({ board: useCanvasBoardState(), session: useCanvasSessionState() }), { wrapper });
+    const { result } = renderHook(() => ({ board: useMergedBoardState(), session: useMergedSessionState() }), { wrapper });
     expect(result.current.session.isComposingPrompt).toBe(false);
     act(() => result.current.board.setPrompt('  hello '));
     expect(result.current.session.isComposingPrompt).toBe(true);
@@ -133,7 +139,7 @@ describe('the board and session contexts', () => {
   });
 
   it('regression: useBrainObjectMirror takes no arguments — the board, the run and the timeline are read from the providers', () => {
-    const { result } = renderHook(() => { useBrainObjectMirror(); return useCanvasBoard(); }, { wrapper });
+    const { result } = renderHook(() => { useBrainObjectMirror(); return useMergedBoard(); }, { wrapper });
     const settled = result.current.nodes;
     expect(settled.length).toBeGreaterThan(0);
     act(() => result.current.setSelectedId(settled[0]!.id));
@@ -145,7 +151,7 @@ describe('the board and session contexts', () => {
     const publishWebsite = vi.fn();
     const { result } = renderHook(() => {
       useCanvasBrainActionQueue({ handlers: { publishWebsite } as never });
-      return { board: useCanvasBoard(), session: useCanvasSessionState() };
+      return { board: useMergedBoard(), session: useMergedSessionState() };
     }, { wrapper });
     const website = result.current.board.nodes.find((node) => node.data.kind === 'website')!;
     act(() => result.current.session.setPendingBrainActions([{ objectId: website.id, action: 'publish' }]));
@@ -158,9 +164,11 @@ describe('the board and session contexts', () => {
   it('regression: useCanvasRenderedBoard draws the board from the providers — its arguments are only the frame ref, the minimap colour and the 3D controls', () => {
     const framedBoardRef = { current: { memberIdsOf: () => [] as string[] } };
     const { result } = renderHook(() => ({
-      rendered: useCanvasRenderedBoard({ framedBoardRef, minimapColor: () => '#000', threeDControls: null }),
-      board: useCanvasBoard(),
-    }), { wrapper });
+      rendered: useCanvasRenderedBoard(),
+      board: useMergedBoard(),
+    }), { wrapper: ({ children }: { children: ReactNode }) => (
+      <CanvasTestProviders sessionId="s-ctx" persistence="local" lens="studio" runtime={{ framedBoardRef } as never}>{children}</CanvasTestProviders>
+    ) });
     const website = result.current.board.nodes.find((node) => node.data.kind === 'website')!;
     expect(result.current.rendered.framedBoard.nodes.some((node) => node.id === website.id)).toBe(true);
     // The ref the board's callbacks read is the one the hook was handed, filled with what it drew.
@@ -171,7 +179,7 @@ describe('the board and session contexts', () => {
     const publishWebsite = vi.fn();
     const { result } = renderHook(() => {
       useCanvasBrainActionQueue({ handlers: { publishWebsite } as never });
-      return useCanvasSessionState();
+      return useMergedSessionState();
     }, { wrapper });
     act(() => result.current.setPendingBrainActions([{ objectId: 'no-such-object', action: 'publish' }]));
     expect(result.current.pendingBrainActions).toEqual([]);

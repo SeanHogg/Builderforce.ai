@@ -11,11 +11,11 @@
  */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { sourcePackageAliases } from '../../../scripts/sourcePackages.mjs';
-import { peersFromHost } from '../vitest.config';
+import { peersFromHost as peersFromHostFor, sourcePackageAliases } from '../../../scripts/sourcePackages.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../..');
+const peersFromHost = peersFromHostFor(REPO_ROOT, { name: 'knowledge-graph-view:peers-from-host' });
 const FRONTEND = path.join(REPO_ROOT, 'frontend');
 const OUT_DIR = path.resolve(HERE, '../../../../.universalcode/designs/visualizer');
 

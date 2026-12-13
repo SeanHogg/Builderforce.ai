@@ -33,7 +33,7 @@
  * answers to "when does our mark lapse", and the board's answer would be the one nobody
  * filed against.
  *
- * So every field on all three is `bookkeeping: true`: readable by the model, written by
+ * So every field on all three is bookkeeping (see the contract's legal vocabulary): readable by the model, written by
  * `canvas_sync_legal` from the real row, and excluded from the empty-shell check —
  * exactly what `legalDocument` already does, because "this card IS the record" is the
  * same claim whether the record is a file or a row. `summary` is the one authored field
@@ -57,7 +57,7 @@
  * trademark can be) and a shared field would have to document all three at once.
  */
 
-import { type LegalObjectKind } from '@builderforce/creation-canvas-contract';
+import { specFlags, type LegalObjectKind } from '@builderforce/creation-canvas-contract';
 // The counterparty resolver, from the vocabulary that declares it. `legalMatter` names an
 // ADVERSE party and `party_roles` already holds them, so a matter joins to the same
 // `account` card an invoice and a contract join to — see `founderObjects.ts` for why the
@@ -114,13 +114,12 @@ const PROJECTED = 'Written by canvas_sync_legal from the real row — never auth
 /** The join key each record card carries. Same argument as `legalDocument.documentId`:
  *  the id is the identity, and matching a record by its title is the defect this
  *  removes. */
-function recordIdField(table: string): SpecObjectSpec['fields'][number] {
+function recordIdField(kind: LegalObjectKind, table: string): SpecObjectSpec['fields'][number] {
   return {
-    name: 'recordId',
+    ...specFlags('legal', kind, 'recordId'),
     render: 'stat',
     label: 'recordId',
     hint: `The \`${table}\` row this card is a view of — the JOIN KEY canvas_sync_legal matches on, so a re-sync updates this card rather than authoring a second one. Empty on a card no sync has reached yet.`,
-    bookkeeping: true,
   };
 }
 
@@ -142,69 +141,56 @@ export const LEGAL_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     actions: ['upload', 'share', 'request-signature', 'sync'],
     fields: [
       {
-        name: 'category', render: 'stat', label: 'category',
+        ...specFlags('legal', 'legalDocument', 'category'), render: 'stat', label: 'category',
         hint: `The document type: ${LEGAL_DOCUMENT_CATEGORIES.join(' | ')}. Set once, at upload, by the person choosing what they are uploading — never re-typed by a later flow.`,
-        bookkeeping: true,
       },
       {
-        name: 'entityId', render: 'stat', label: 'entityId',
+        ...specFlags('legal', 'legalDocument', 'entityId'), render: 'stat', label: 'entityId',
         hint: 'The `legal_entities` row this document belongs to, when it was uploaded against one. Numeric id, or empty when this document is not scoped to a single legal entity.',
-        bookkeeping: true,
       },
       {
-        name: 'matterId', render: 'stat', label: 'matterId',
+        ...specFlags('legal', 'legalDocument', 'matterId'), render: 'stat', label: 'matterId',
         hint: 'The `legal_matters` row this document belongs to, when it was uploaded against one. Numeric id, or empty.',
-        bookkeeping: true,
       },
       {
-        name: 'ipId', render: 'stat', label: 'ipId',
+        ...specFlags('legal', 'legalDocument', 'ipId'), render: 'stat', label: 'ipId',
         hint: 'The `intellectual_property` row this document belongs to, when it was uploaded against one. Numeric id, or empty.',
-        bookkeeping: true,
       },
       {
-        name: 'documentId', render: 'stat', label: 'documentId',
+        ...specFlags('legal', 'legalDocument', 'documentId'), render: 'stat', label: 'documentId',
         hint: 'The `legal_document_files.id` this card represents — the JOIN KEY every legal-document tool needs to read or act on the real record. Written by the upload control the instant a file lands; empty on a card nobody has uploaded into yet.',
-        bookkeeping: true,
       },
       {
-        name: 'artifactId', render: 'stat', label: 'artifactId',
+        ...specFlags('legal', 'legalDocument', 'artifactId'), render: 'stat', label: 'artifactId',
         hint: 'The `kernel.artifacts` row holding the CURRENT version\'s encrypted bytes. Re-uploading never overwrites it — a new artifact is created and this is repointed — so a signature completed against an earlier version keeps resolving to that version\'s exact bytes.',
-        bookkeeping: true,
       },
       {
-        name: 'checksum', render: 'stat', label: 'checksum',
+        ...specFlags('legal', 'legalDocument', 'checksum'), render: 'stat', label: 'checksum',
         hint: 'SHA-256 of the current version\'s bytes, frozen at upload. What a signature request binds to, so the signed document cannot silently change under the signature.',
-        bookkeeping: true,
       },
       {
-        name: 'mime', render: 'stat', label: 'mime',
+        ...specFlags('legal', 'legalDocument', 'mime'), render: 'stat', label: 'mime',
         hint: 'The current version\'s content type, as the browser reported it at upload.',
-        bookkeeping: true,
       },
       {
-        name: 'byteSize', render: 'stat', label: 'byteSize',
+        ...specFlags('legal', 'legalDocument', 'byteSize'), render: 'stat', label: 'byteSize',
         hint: 'The current version\'s size in bytes.',
-        bookkeeping: true,
       },
       {
-        name: 'documentStatus', render: 'stat', label: 'documentStatus',
+        ...specFlags('legal', 'legalDocument', 'documentStatus'), render: 'stat', label: 'documentStatus',
         hint: `${LEGAL_DOCUMENT_STATUSES.join(' | ')}. Computed server-side, every read, from this document's shares and its signature request — never stored and never asserted. Call canvas_legal_document_sync to refresh it; do not guess at it from what the card showed last.`,
-        bookkeeping: true,
       },
       {
-        name: 'signatureRequestId', render: 'stat', label: 'signatureRequestId',
+        ...specFlags('legal', 'legalDocument', 'signatureRequestId'), render: 'stat', label: 'signatureRequestId',
         hint: 'The `signature_requests` row `canvas_legal_document_request_signature` created, if any. Written by that flow; re-read its progress rather than asserting completion.',
-        bookkeeping: true,
       },
       {
-        name: 'signedAt', render: 'stat', label: 'signedAt',
+        ...specFlags('legal', 'legalDocument', 'signedAt'), render: 'stat', label: 'signedAt',
         hint: 'ISO instant every party completed the signature request, or empty. Written by canvas_legal_document_sync from the signature request\'s own record — never asserted.',
-        bookkeeping: true,
       },
       {
-        name: 'activeShares', render: 'stat', label: 'activeShares',
+        ...specFlags('legal', 'legalDocument', 'activeShares'), render: 'stat', label: 'activeShares',
         hint: 'How many un-revoked share links currently grant access to this document. Written by canvas_legal_document_sync by RE-READING the workspace record, never by incrementing a local count — a revoke elsewhere on the board must be reflected here too.',
-        bookkeeping: true,
       },
       SUMMARY_FIELD,
     ],
@@ -227,33 +213,30 @@ export const LEGAL_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     defaultStatus: 'unsynced',
     actions: ['sync'],
     fields: [
-      recordIdField('legal_entities'),
-      { name: 'legalName', render: 'stat', label: 'legalName', hint: `The registered legal name, exactly as filed. ${PROJECTED}` , bookkeeping: true },
-      { name: 'entityType', render: 'stat', label: 'entityType', hint: `${LEGAL_ENTITY_TYPES.join(' | ')}. ${PROJECTED}`, bookkeeping: true },
-      { name: 'jurisdiction', render: 'stat', label: 'jurisdiction', hint: `Where it is INCORPORATED, which is frequently not where it operates — Delaware being the usual case. Where it TRADES is one row per jurisdiction in \`registrations\`. ${PROJECTED}`, bookkeeping: true },
-      { name: 'registrationNumber', render: 'stat', label: 'registrationNumber', hint: `The file or company number the registry issued. ${PROJECTED}`, bookkeeping: true },
-      { name: 'formedAt', render: 'stat', label: 'formedAt', hint: `ISO date of incorporation. ${PROJECTED}`, bookkeeping: true },
-      { name: 'registeredAgent', render: 'stat', label: 'registeredAgent', hint: `The agent of record. A service of process missed because nobody knew who the agent was is the failure this exists for. ${PROJECTED}`, bookkeeping: true },
-      { name: 'registeredAddress', render: 'text', label: 'registeredAddress', hint: `The address service is accepted at. ${PROJECTED}`, bookkeeping: true },
+      recordIdField('legalEntity', 'legal_entities'),
+      { ...specFlags('legal', 'legalEntity', 'legalName'), render: 'stat', label: 'legalName', hint: `The registered legal name, exactly as filed. ${PROJECTED}` },
+      { ...specFlags('legal', 'legalEntity', 'entityType'), render: 'stat', label: 'entityType', hint: `${LEGAL_ENTITY_TYPES.join(' | ')}. ${PROJECTED}` },
+      { ...specFlags('legal', 'legalEntity', 'jurisdiction'), render: 'stat', label: 'jurisdiction', hint: `Where it is INCORPORATED, which is frequently not where it operates — Delaware being the usual case. Where it TRADES is one row per jurisdiction in \`registrations\`. ${PROJECTED}` },
+      { ...specFlags('legal', 'legalEntity', 'registrationNumber'), render: 'stat', label: 'registrationNumber', hint: `The file or company number the registry issued. ${PROJECTED}` },
+      { ...specFlags('legal', 'legalEntity', 'formedAt'), render: 'stat', label: 'formedAt', hint: `ISO date of incorporation. ${PROJECTED}` },
+      { ...specFlags('legal', 'legalEntity', 'registeredAgent'), render: 'stat', label: 'registeredAgent', hint: `The agent of record. A service of process missed because nobody knew who the agent was is the failure this exists for. ${PROJECTED}` },
+      { ...specFlags('legal', 'legalEntity', 'registeredAddress'), render: 'text', label: 'registeredAddress', hint: `The address service is accepted at. ${PROJECTED}` },
       {
-        name: 'renewsAt',
+        ...specFlags('legal', 'legalEntity', 'renewsAt'),
         render: 'stat',
         label: 'renewsAt',
         hint: `ISO date the agent appointment or the entity's own standing lapses — the field that makes this card something the board can warn about. Bind a \`trigger\` with comparator "due-within" so the filing happens before the date rather than after the penalty. ${PROJECTED}`,
-        bookkeeping: true,
-        deadline: true,
       },
-      { name: 'entityStatus', render: 'stat', label: 'entityStatus', hint: `${LEGAL_ENTITY_STATUSES.join(' | ')}. \`delinquent\` is a real and recoverable state, not a rounding of \`dissolved\`. ${PROJECTED}`, bookkeeping: true },
-      { name: 'parentEntity', render: 'stat', label: 'parentEntity', hint: `The legal name of the group parent, or empty when this IS the parent. More than one entity is the normal case — a US company with a UK subsidiary has two, and two filing calendars. ${PROJECTED}`, bookkeeping: true },
+      { ...specFlags('legal', 'legalEntity', 'entityStatus'), render: 'stat', label: 'entityStatus', hint: `${LEGAL_ENTITY_STATUSES.join(' | ')}. \`delinquent\` is a real and recoverable state, not a rounding of \`dissolved\`. ${PROJECTED}` },
+      { ...specFlags('legal', 'legalEntity', 'parentEntity'), render: 'stat', label: 'parentEntity', hint: `The legal name of the group parent, or empty when this IS the parent. More than one entity is the normal case — a US company with a UK subsidiary has two, and two filing calendars. ${PROJECTED}` },
       {
-        name: 'registrations',
+        ...specFlags('legal', 'legalEntity', 'registrations'),
         render: 'rows',
         label: 'registrations',
         columns: ['jurisdiction', 'kind', 'reference', 'renewsAt', 'status'],
         hint: `Permission to do business somewhere that is not where you incorporated, one row per \`legal_registrations\` record: {jurisdiction, kind, reference, renewsAt, status}. \`kind\` is one of ${LEGAL_REGISTRATION_KINDS.join(' | ')}. These lapse quietly and the first symptom is usually a penalty, so the renewal dates are here rather than in a note. ${PROJECTED}`,
-        bookkeeping: true,
       },
-      { name: 'notes', render: 'text', label: 'notes', hint: `Whatever the record's own notes column holds. ${PROJECTED}`, bookkeeping: true },
+      { ...specFlags('legal', 'legalEntity', 'notes'), render: 'text', label: 'notes', hint: `Whatever the record's own notes column holds. ${PROJECTED}` },
       SUMMARY_FIELD,
     ],
   },
@@ -267,28 +250,26 @@ export const LEGAL_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     defaultStatus: 'unsynced',
     actions: ['sync'],
     fields: [
-      recordIdField('intellectual_property'),
-      { name: 'ipKind', render: 'stat', label: 'ipKind', hint: `${IP_ASSET_KINDS.join(' | ')}. One shape for all six, because each is "a right, in a jurisdiction, in a class, with a filing date and a renewal date". ${PROJECTED}`, bookkeeping: true },
-      { name: 'jurisdiction', render: 'stat', label: 'jurisdiction', hint: `Where the right runs. A mark registered in the US is not registered in the EU, and treating one filing as global is the mistake this column exists to make visible. ${PROJECTED}`, bookkeeping: true },
-      { name: 'classification', render: 'stat', label: 'classification', hint: `Nice classes for a mark, IPC for a patent — the classification the filing was made under, verbatim. ${PROJECTED}`, bookkeeping: true },
-      { name: 'registrationNumber', render: 'stat', label: 'registrationNumber', hint: `The application or registration number. ${PROJECTED}`, bookkeeping: true },
-      { name: 'filedAt', render: 'stat', label: 'filedAt', hint: `ISO date of filing. ${PROJECTED}`, bookkeeping: true },
-      { name: 'grantedAt', render: 'stat', label: 'grantedAt', hint: `ISO date it was granted, or empty while it is still pending. ${PROJECTED}`, bookkeeping: true },
+      recordIdField('ipAsset', 'intellectual_property'),
+      { ...specFlags('legal', 'ipAsset', 'ipKind'), render: 'stat', label: 'ipKind', hint: `${IP_ASSET_KINDS.join(' | ')}. One shape for all six, because each is "a right, in a jurisdiction, in a class, with a filing date and a renewal date". ${PROJECTED}` },
+      { ...specFlags('legal', 'ipAsset', 'jurisdiction'), render: 'stat', label: 'jurisdiction', hint: `Where the right runs. A mark registered in the US is not registered in the EU, and treating one filing as global is the mistake this column exists to make visible. ${PROJECTED}` },
+      { ...specFlags('legal', 'ipAsset', 'classification'), render: 'stat', label: 'classification', hint: `Nice classes for a mark, IPC for a patent — the classification the filing was made under, verbatim. ${PROJECTED}` },
+      { ...specFlags('legal', 'ipAsset', 'registrationNumber'), render: 'stat', label: 'registrationNumber', hint: `The application or registration number. ${PROJECTED}` },
+      { ...specFlags('legal', 'ipAsset', 'filedAt'), render: 'stat', label: 'filedAt', hint: `ISO date of filing. ${PROJECTED}` },
+      { ...specFlags('legal', 'ipAsset', 'grantedAt'), render: 'stat', label: 'grantedAt', hint: `ISO date it was granted, or empty while it is still pending. ${PROJECTED}` },
       {
-        name: 'renewsAt',
+        ...specFlags('legal', 'ipAsset', 'renewsAt'),
         render: 'stat',
         label: 'renewsAt',
         hint: `ISO date the right lapses without a renewal fee or a statement of use. Bind a \`trigger\` with comparator "due-within": a mark nobody renewed is a mark somebody else can register. ${PROJECTED}`,
-        bookkeeping: true,
-        deadline: true,
       },
-      { name: 'ipStatus', render: 'stat', label: 'ipStatus', hint: `${IP_ASSET_STATUSES.join(' | ')}. ${PROJECTED}`, bookkeeping: true },
-      { name: 'assignedFrom', render: 'stat', label: 'assignedFrom', hint: `Who the right was assigned FROM — a founder, a contractor, an acquired company. Empty means unassigned, which is a FINDING and not a blank: work done before incorporation belongs to whoever did it until it is assigned. ${PROJECTED}`, bookkeeping: true },
-      { name: 'assignedAt', render: 'stat', label: 'assignedAt', hint: `ISO date the assignment was executed. ${PROJECTED}`, bookkeeping: true },
-      { name: 'owner', render: 'stat', label: 'owner', hint: `The single person here accountable for keeping this filed and renewed. Not a team. ${PROJECTED}`, bookkeeping: true },
-      { name: 'entityName', render: 'stat', label: 'entityName', hint: `The legal name of the \`legalEntity\` that holds this right. Which of two entities owns a mark is the question a diligence request asks first. ${PROJECTED}`, bookkeeping: true },
+      { ...specFlags('legal', 'ipAsset', 'ipStatus'), render: 'stat', label: 'ipStatus', hint: `${IP_ASSET_STATUSES.join(' | ')}. ${PROJECTED}` },
+      { ...specFlags('legal', 'ipAsset', 'assignedFrom'), render: 'stat', label: 'assignedFrom', hint: `Who the right was assigned FROM — a founder, a contractor, an acquired company. Empty means unassigned, which is a FINDING and not a blank: work done before incorporation belongs to whoever did it until it is assigned. ${PROJECTED}` },
+      { ...specFlags('legal', 'ipAsset', 'assignedAt'), render: 'stat', label: 'assignedAt', hint: `ISO date the assignment was executed. ${PROJECTED}` },
+      { ...specFlags('legal', 'ipAsset', 'owner'), render: 'stat', label: 'owner', hint: `The single person here accountable for keeping this filed and renewed. Not a team. ${PROJECTED}` },
+      { ...specFlags('legal', 'ipAsset', 'entityName'), render: 'stat', label: 'entityName', hint: `The legal name of the \`legalEntity\` that holds this right. Which of two entities owns a mark is the question a diligence request asks first. ${PROJECTED}` },
       {
-        name: 'assignment',
+        ...specFlags('legal', 'ipAsset', 'assignment'),
         render: 'verdict',
         label: 'assignment',
         // The schema's own comment says an empty `assigned_from` "is a finding and not a
@@ -305,7 +286,7 @@ export const LEGAL_OBJECT_SPECS: readonly SpecObjectSpec[] = [
             : specVerdict('assignment.undated', { from });
         },
       },
-      { name: 'notes', render: 'text', label: 'notes', hint: `Whatever the record's own notes column holds. ${PROJECTED}`, bookkeeping: true },
+      { ...specFlags('legal', 'ipAsset', 'notes'), render: 'text', label: 'notes', hint: `Whatever the record's own notes column holds. ${PROJECTED}` },
       SUMMARY_FIELD,
     ],
   },
@@ -317,19 +298,20 @@ export const LEGAL_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     defaultStatus: 'unsynced',
     actions: ['sync'],
     fields: [
-      recordIdField('legal_matters'),
-      { name: 'matterKind', render: 'stat', label: 'matterKind', hint: `${LEGAL_MATTER_KINDS.join(' | ')}. A matter is a thing being ARGUED, which is what distinguishes it from a governance finding (a control that failed) and from a support ticket (nobody is adverse). ${PROJECTED}`, bookkeeping: true },
-      { name: 'counterparty', render: 'stat', label: 'counterparty', hint: `The adverse party, or empty for a matter with no other side (advice, a regulatory filing). ${COUNTERPARTY_HINT}`, bookkeeping: true },
+      recordIdField('legalMatter', 'legal_matters'),
+      { ...specFlags('legal', 'legalMatter', 'matterKind'), render: 'stat', label: 'matterKind', hint: `${LEGAL_MATTER_KINDS.join(' | ')}. A matter is a thing being ARGUED, which is what distinguishes it from a governance finding (a control that failed) and from a support ticket (nobody is adverse). ${PROJECTED}` },
+      { ...specFlags('legal', 'legalMatter', 'counterparty'), render: 'stat', label: 'counterparty', hint: `The adverse party, or empty for a matter with no other side (advice, a regulatory filing). ${COUNTERPARTY_HINT}` },
+      // Contract row: `legalMatter.counterpartyAccount` (computedDerived), matching what the helper builds.
       counterpartyAccountField('counterparty'),
-      { name: 'counsel', render: 'stat', label: 'counsel', hint: `External counsel of record. ${PROJECTED}`, bookkeeping: true },
-      { name: 'owner', render: 'stat', label: 'owner', hint: `The single person here accountable for this matter. Not a team — a matter nobody owns is a matter nobody answers counsel on. ${PROJECTED}`, bookkeeping: true },
-      { name: 'matterStatus', render: 'stat', label: 'matterStatus', hint: `${LEGAL_MATTER_STATUSES.join(' | ')}. ${PROJECTED}`, bookkeeping: true },
-      { name: 'exposure', render: 'stat', label: 'exposure', hint: `${LEGAL_MATTER_EXPOSURES.join(' | ')} — how bad this gets if it goes the wrong way. ${PROJECTED}`, bookkeeping: true },
-      { name: 'currency', render: 'stat', label: 'currency', hint: `ISO-4217 code for both amounts on this card. ${PROJECTED}`, bookkeeping: true },
-      { name: 'exposureAmount', render: 'stat', label: 'exposureAmount', hint: `Estimated financial exposure, as a plain number in major units. ${PROJECTED}`, bookkeeping: true },
-      { name: 'spendToDate', render: 'stat', label: 'spendToDate', hint: `What has actually been spent arguing it, as a plain number in major units. Two numbers rather than one "cost", because they answer different questions and a single column ends up meaning whichever the last writer intended. ${PROJECTED}`, bookkeeping: true },
+      { ...specFlags('legal', 'legalMatter', 'counsel'), render: 'stat', label: 'counsel', hint: `External counsel of record. ${PROJECTED}` },
+      { ...specFlags('legal', 'legalMatter', 'owner'), render: 'stat', label: 'owner', hint: `The single person here accountable for this matter. Not a team — a matter nobody owns is a matter nobody answers counsel on. ${PROJECTED}` },
+      { ...specFlags('legal', 'legalMatter', 'matterStatus'), render: 'stat', label: 'matterStatus', hint: `${LEGAL_MATTER_STATUSES.join(' | ')}. ${PROJECTED}` },
+      { ...specFlags('legal', 'legalMatter', 'exposure'), render: 'stat', label: 'exposure', hint: `${LEGAL_MATTER_EXPOSURES.join(' | ')} — how bad this gets if it goes the wrong way. ${PROJECTED}` },
+      { ...specFlags('legal', 'legalMatter', 'currency'), render: 'stat', label: 'currency', hint: `ISO-4217 code for both amounts on this card. ${PROJECTED}` },
+      { ...specFlags('legal', 'legalMatter', 'exposureAmount'), render: 'stat', label: 'exposureAmount', hint: `Estimated financial exposure, as a plain number in major units. ${PROJECTED}` },
+      { ...specFlags('legal', 'legalMatter', 'spendToDate'), render: 'stat', label: 'spendToDate', hint: `What has actually been spent arguing it, as a plain number in major units. Two numbers rather than one "cost", because they answer different questions and a single column ends up meaning whichever the last writer intended. ${PROJECTED}` },
       {
-        name: 'spendAgainstExposure',
+        ...specFlags('legal', 'legalMatter', 'spendAgainstExposure'),
         render: 'verdict',
         label: 'spendAgainstExposure',
         // Arithmetic over the two figures printed directly above it, so it cannot
@@ -345,26 +327,23 @@ export const LEGAL_OBJECT_SPECS: readonly SpecObjectSpec[] = [
           return specVerdict(share >= 100 ? 'spend.over' : 'spend.under', { share });
         },
       },
-      { name: 'openedAt', render: 'stat', label: 'openedAt', hint: `ISO date the matter opened. ${PROJECTED}`, bookkeeping: true },
+      { ...specFlags('legal', 'legalMatter', 'openedAt'), render: 'stat', label: 'openedAt', hint: `ISO date the matter opened. ${PROJECTED}` },
       {
-        name: 'nextActionAt',
+        ...specFlags('legal', 'legalMatter', 'nextActionAt'),
         render: 'stat',
         label: 'nextActionAt',
         hint: `ISO date this matter is next JUDGED against — a filing deadline, a hearing, a response-by. Bind a \`trigger\` with comparator "due-within": this is the one date on the card that has a consequence attached to missing it. ${PROJECTED}`,
-        bookkeeping: true,
-        deadline: true,
       },
-      { name: 'closedAt', render: 'stat', label: 'closedAt', hint: `ISO date it closed, or empty while it is live. ${PROJECTED}`, bookkeeping: true },
+      { ...specFlags('legal', 'legalMatter', 'closedAt'), render: 'stat', label: 'closedAt', hint: `ISO date it closed, or empty while it is live. ${PROJECTED}` },
       {
-        name: 'timeline',
+        ...specFlags('legal', 'legalMatter', 'timeline'),
         render: 'rows',
         label: 'timeline',
         columns: ['at', 'event', 'note'],
         hint: `The matter's chronology, one row per milestone: {at, event, note}. Held on the record and not in \`activity_log\` because a matter's chronology is EDITABLE — counsel corrects a date after the fact — and an append-only audit stream must never allow that. ${PROJECTED}`,
-        bookkeeping: true,
       },
-      { name: 'entityName', render: 'stat', label: 'entityName', hint: `The legal name of the \`legalEntity\` this matter is against. Which entity is named is the whole question in a group with a subsidiary. ${PROJECTED}`, bookkeeping: true },
-      { name: 'notes', render: 'text', label: 'notes', hint: `Whatever the record's own notes column holds. ${PROJECTED}`, bookkeeping: true },
+      { ...specFlags('legal', 'legalMatter', 'entityName'), render: 'stat', label: 'entityName', hint: `The legal name of the \`legalEntity\` this matter is against. Which entity is named is the whole question in a group with a subsidiary. ${PROJECTED}` },
+      { ...specFlags('legal', 'legalMatter', 'notes'), render: 'text', label: 'notes', hint: `Whatever the record's own notes column holds. ${PROJECTED}` },
       SUMMARY_FIELD,
     ],
   },

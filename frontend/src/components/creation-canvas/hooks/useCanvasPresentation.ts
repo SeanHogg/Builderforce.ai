@@ -1,34 +1,30 @@
 /** Presenting the board — the step sequence and moving through it. */
-import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { presentationSequence, presentationStepAt, presentationViewport, stepPresentation } from '@/lib/canvasPresentation';
 import { canvasNodeDimensions, canvasPlacementUnlocked } from '../creationCanvasLayout';
 import { isTypingTarget } from '@/lib/keyboardTarget';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import type { Edge, ReactFlowInstance } from '@xyflow/react';
 import type { Canvas3DControls } from '@/components/canvas/canvas3dControls';
-import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasFlowRefs, useCanvasGraph, useCanvasLiveSlice, useCanvasSelection } from '../canvasBoardSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
 
-/** The board and the session are read from context; what is carried is the editing commands the keys drive and the presentation state. */
-export interface UseCanvasPresentationDeps {
+/** The board, the session and the presentation state are read from context; what is carried is the editing commands the keys drive and the 3D controls. */
+export function useCanvasPresentation({ copySelection, deleteObjects, duplicateSelection, pasteSelection, redo, selectionIds, threeDControls, undo }: {
   copySelection: () => void;
   deleteObjects: (ids: readonly string[]) => void;
   duplicateSelection: () => void;
   pasteSelection: () => void;
-  presentMode: boolean;
-  presentModeRef: RefObject<boolean>;
-  presentStep: number;
   redo: () => void;
   selectionIds: () => string[];
-  setPresentMode: (value: boolean | ((current: boolean) => boolean)) => void;
-  setPresentStep: Dispatch<SetStateAction<number>>;
   threeDControls: Canvas3DControls | null;
   undo: () => void;
-}
-
-export function useCanvasPresentation({ copySelection, deleteObjects, duplicateSelection, pasteSelection, presentMode, presentModeRef, presentStep, redo, selectionIds, setPresentMode, setPresentStep, threeDControls, undo }: UseCanvasPresentationDeps) {
-  const { nodes, setNodes, setSelectedId, setSelectedIds, flowRef, flowWrapRef } = useCanvasBoard();
+}) {
+  const { nodes, setNodes } = useCanvasGraph();
+  const { setSelectedId, setSelectedIds } = useCanvasSelection();
+  const { flowRef, flowWrapRef } = useCanvasFlowRefs();
   const { canEdit } = useCanvasSessionFacts();
+  const { presentMode, presentModeRef, setPresentMode } = useCanvasLiveSlice();
+  const { presentStep, setPresentStep } = useSessionTimelineSlice();
   /**
    * The ordered walk through this board's frames.
    *

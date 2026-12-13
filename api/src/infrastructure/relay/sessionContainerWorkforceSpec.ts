@@ -6,13 +6,13 @@
  * A session whose app does not declare agents has no workforce spec: its run stays the board-driven Play it always
  * was (`api/session-container/server.mjs`, the `sessionUrl` path).
  */
-import { and, eq } from 'drizzle-orm';
 import { MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
-import { declaresAgents, type WorkforceManifest } from '@builderforce/agent-workforce/org';
+import { declaresAgents } from '@builderforce/agent-workforce/org';
 import type { Env } from '../../env';
 import type { Db } from '../database/connection';
-import { SESSION_PROJECT_LINK_APP, creationSessionProjectLinks, projects } from '../database/schema';
+import { appProjectIdOfSession } from '../../application/workspace/sessionAppProject';
 import { listWorkspaceFiles, readWorkspaceFile } from '../../application/ide/workspaceStore';
+import { readProjectManifest, workspaceManifestSource } from '../../application/workspace/manifestSource';
 
 /** The caps on what is sent: a run body is one JSON POST into a container, not a repository clone. */
 export const WORKFORCE_SPEC_LIMITS = { files: 2_000, fileBytes: 1_000_000, totalBytes: 8_000_000 } as const;
@@ -27,38 +27,6 @@ export interface WorkforceRunSpec {
   files: Record<string, string>;
 }
 
-/**
- * Whether the project's manifest files (`MANIFEST_READ_PATHS`) declare agents — the workforce package's own test
- * (`declaresAgents`, the `./org` subpath: light, no engine). Unreadable ⇒ false.
- */
-export function manifestFilesDeclareAgents(files: Readonly<Record<string, string>>): boolean {
-  const source = MANIFEST_READ_PATHS.map((path) => files[path]).find((text) => text !== undefined);
-  if (source === undefined) return false;
-  try {
-    const manifest: unknown = JSON.parse(source);
-    return typeof manifest === 'object' && manifest !== null && declaresAgents(manifest as WorkforceManifest);
-  } catch {
-    // An unparseable manifest declares nothing the runtime could launch: the run falls back to the board's Play, whose
-    // own diagnostics report the manifest.
-    return false;
-  }
-}
-
-/** The project a session became (link kind `app`), tenant-gated on the project. */
-export async function appProjectIdOfSession(db: Db, tenantId: number, sessionId: string): Promise<number | null> {
-  const [row] = await db
-    .select({ projectId: projects.id })
-    .from(creationSessionProjectLinks)
-    .innerJoin(projects, eq(projects.id, creationSessionProjectLinks.projectId))
-    .where(and(
-      eq(creationSessionProjectLinks.sessionId, sessionId),
-      eq(creationSessionProjectLinks.linkKind, SESSION_PROJECT_LINK_APP),
-      eq(projects.tenantId, tenantId),
-    ))
-    .limit(1);
-  return row?.projectId ?? null;
-}
-
 export interface WorkforceSpecDeps {
   projectIdOf(sessionId: string): Promise<number | null>;
   bucket: R2Bucket | undefined;
@@ -68,6 +36,9 @@ export async function readWorkforceRunSpec(deps: WorkforceSpecDeps, sessionId: s
   if (!deps.bucket) return null;
   const projectId = await deps.projectIdOf(sessionId);
   if (projectId == null) return null;
+  // No agents declared: the board-driven Play covers the run, so none of the project's files are read.
+  const manifest = await readProjectManifest(workspaceManifestSource(deps.bucket, async () => projectId), projectId);
+  if (!manifest || !declaresAgents(manifest)) return null;
   const entries = (await listWorkspaceFiles(deps.bucket, projectId))
     .filter((entry) => !SKIPPED_DIRS.test(entry.path) && !BINARY.test(entry.path) && entry.size <= WORKFORCE_SPEC_LIMITS.fileBytes)
     // The manifest first, so a cap on the file count can never drop it.
@@ -82,7 +53,7 @@ export async function readWorkforceRunSpec(deps: WorkforceSpecDeps, sessionId: s
     files[entry.path] = text;
     total += entry.size;
   }
-  return manifestFilesDeclareAgents(files) ? { projectId, files } : null;
+  return { projectId, files };
 }
 
 /** The spec for a session, over the real database and bucket. */

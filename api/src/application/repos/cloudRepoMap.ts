@@ -35,7 +35,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { fetchRepoTarball, resolveRepoCommitSha, type RepoReadContext } from './readRepoContents';
 import { getOrBuildRepoGraph, repoMapObjectKey } from './repoMapStore';
 import { loadRepoSymbolIndex, type RepoSymbolIndex } from './repoSymbolVectors';
-import { readTarEntries } from './tarStream';
+import { tarballFiles } from './tarballFiles';
 
 const SOURCE = 'application/repos/cloudRepoMap.ts';
 
@@ -74,12 +74,6 @@ export async function commitShaFor(deps: CloudRepoMapDeps): Promise<{ ok: true; 
   return resolved;
 }
 
-/** `owner-repo-abc1234/src/a.ts` → `src/a.ts` (GitHub roots every entry in one directory). */
-function stripArchiveRoot(path: string): string {
-  const slash = path.indexOf('/');
-  return slash < 0 ? '' : path.slice(slash + 1);
-}
-
 /**
  * Build the serialized graph from a (gzip'd) tarball stream, within `limits`. Stops —
  * and marks the graph truncated — at the file cap, the byte cap or the deadline.
@@ -93,11 +87,9 @@ export async function buildRepoGraphFromTarball(
   const decoder = new TextDecoder();
   const deadline = now() + BUILD_DEADLINE_MS;
   let bytes = 0;
-  const tar = gzipped.pipeThrough(new DecompressionStream('gzip'));
-  for await (const entry of readTarEntries(tar)) {
-    if (entry.type !== 'file') continue;
-    const path = stripArchiveRoot(entry.path);
-    if (!path || !isMapCandidate(path, entry.size, limits)) continue;
+  for await (const entry of tarballFiles(gzipped)) {
+    const path = entry.path;
+    if (!isMapCandidate(path, entry.size, limits)) continue;
     if (builder.fileCount >= limits.maxFiles || bytes + entry.size > limits.maxTotalBytes || now() > deadline) {
       builder.markTruncated();
       break;

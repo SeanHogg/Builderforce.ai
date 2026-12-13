@@ -4,7 +4,7 @@ import type { ProposedCanvasChange } from '@/domains/canvas/domain/canvasChange'
 import type { CreationSessionSummary } from '@/lib/builderforceApi';
 import { NEW_CHAT_MODE, type ChatMode } from '@/lib/brain';
 import { canvasLensDefinition, canvasLensSessionPath, type CanvasLens } from '@/lib/canvasLens';
-import { useCanvasBoard, useCanvasBoardState } from '../canvasBoardContext';
+import { useCanvasNoticeWriters, useCanvasPromptSlice } from '../canvasBoardSlices';
 import { DEFAULT_BRAIN_DOCK_PREFERENCES } from '../brainDockPreferences';
 import type { AccountGate, CanvasTimelineMessage } from '../canvasBoardTypes';
 import { useSessionBoardState } from '../sessionBoardWriters';
@@ -15,7 +15,7 @@ import { CanvasSessionControlsProvider, CanvasSessionProvider, CanvasSessionStat
 
 /**
  * The session-scoped state: the panels, the timeline, the Brain dock, the proposals under review. Owned by the host, so every
- * reader sees the one instance (`useCanvasSessionState`). What the viewer's role allows and the account gate are the host's too, below.
+ * reader sees the one instance (the `canvasSessionSlices` hooks). What the viewer's role allows and the account gate are the host's too, below.
  */
 function useSessionState({ sessionId, persistence, prompt }: { sessionId: string; persistence: 'local' | 'server'; prompt: string }) {
   /**
@@ -43,26 +43,30 @@ function useSessionState({ sessionId, persistence, prompt }: { sessionId: string
   const [persistedObjectIds, setPersistedObjectIds] = useState<Set<string>>(new Set());
   const [datasetRowLimit, setDatasetRowLimit] = useState(500);
   return {
-    ...panels, ...dock,
-    presentStep, setPresentStep, timeline, setTimeline, setTimelineOnScreen, fullscreen, setFullscreen, nativeFullscreenRef, brainDock, setBrainDock,
-    proposedChanges, setProposedChanges, acceptedProposalIds, setAcceptedProposalIds, autoApply, setAutoApply, autoApplyPending, setAutoApplyPending, sessionMode,
-    setSessionMode_, pendingBrainActions, setPendingBrainActions, persistedObjectIds, setPersistedObjectIds, datasetRowLimit, setDatasetRowLimit,
-    isComposingPrompt: prompt.trim().length > 0,
+    ...panels,
+    dock: { ...dock, brainDock, setBrainDock },
+    timeline: { timeline, setTimeline, setTimelineOnScreen, presentStep, setPresentStep },
+    display: { fullscreen, setFullscreen, nativeFullscreenRef },
+    proposals: {
+      proposedChanges, setProposedChanges, acceptedProposalIds, setAcceptedProposalIds, autoApply, setAutoApply, autoApplyPending, setAutoApplyPending, sessionMode,
+      setSessionMode_, pendingBrainActions, setPendingBrainActions,
+    },
+    objects: { persistedObjectIds, setPersistedObjectIds, datasetRowLimit, setDatasetRowLimit, isComposingPrompt: prompt.trim().length > 0 },
   };
 }
 
-/** Everything the session state holds — read through `useCanvasSessionState()`. */
+/** Everything the session state holds — read through the `canvasSessionSlices` hooks. */
 export type CanvasSessionState = ReturnType<typeof useSessionState>;
 
 /**
  * Owns WHO AND WHAT THIS SESSION IS — the viewer's role, what it allows, the account gate — and the session's state, and publishes
- * them once, above everything that asks (`useCanvasSessionFacts`, `useCanvasSessionControls`, `useCanvasSessionState`). It sits under
+ * them once, above everything that asks (`useCanvasSessionFacts`, `useCanvasSessionControls`, the slice hooks). It sits under
  * the board provider because the pill (`notify`) and the prompt are the board's.
  */
 export function CanvasSessionHost({ sessionId, persistence, lens, children }: { sessionId: string; persistence: 'local' | 'server'; lens: CanvasLens; children: ReactNode }) {
   const t = useTranslations('creationCanvas');
-  const { setNotice } = useCanvasBoard();
-  const { prompt } = useCanvasBoardState();
+  const { setNotice } = useCanvasNoticeWriters();
+  const { prompt } = useCanvasPromptSlice();
   const [role, setRole] = useState<CreationSessionSummary['role']>('owner');
   const [accountGate, setAccountGate] = useState<AccountGate | null>(null);
   const { connectedAccountGate, requireAccount, openAccountGate, hasAccount, claimingDraft, setClaimingDraft } = useCanvasAccountGate({ sessionId, setAccountGate, t });
@@ -72,7 +76,7 @@ export function CanvasSessionHost({ sessionId, persistence, lens, children }: { 
   const facts = useMemo<CanvasSessionFacts>(() => ({ sessionId, persistence, role, canEdit, notify: setNotice, requireAccount, lens, boardPath }), [boardPath, canEdit, lens, persistence, requireAccount, role, sessionId, setNotice]);
   const controls = useMemo<CanvasSessionControls>(
     () => ({ setRole, canRun, accountGate, setAccountGate, connectedAccountGate, openAccountGate, hasAccount, claimingDraft, setClaimingDraft }),
-    [accountGate, canRun, claimingDraft, connectedAccountGate, hasAccount, openAccountGate],
+    [accountGate, canRun, claimingDraft, connectedAccountGate, hasAccount, openAccountGate, setClaimingDraft],
   );
   // Re-built when the host renders — i.e. when the state it owns changes — which is exactly when its readers must.
   const state = useSessionState({ sessionId, persistence, prompt });

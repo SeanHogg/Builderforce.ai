@@ -49,9 +49,10 @@
  *      to OVERRIDE it is invalid at computed-value time, and takes the token away
  *      from every descendant.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 import { printDelta, readTallies, tallyByFile, writeTallies } from './lib/ratchetDelta.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
@@ -675,16 +676,6 @@ const RADIUS_EXEMPT = [
   /^components\/creation-canvas\/(CreationCanvas\.module\.css|styles\/[^/]+\.module\.css)$/,
 ];
 
-function collect(dir, out = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name === '.next') continue;
-    const full = resolve(dir, entry.name);
-    if (entry.isDirectory()) collect(full, out);
-    else if (/\.(tsx?|css)$/.test(entry.name)) out.push(full);
-  }
-  return out;
-}
-
 /**
  * One declaration can carry several corners: `12px 12px 0 0`. Every part counts.
  *
@@ -713,7 +704,7 @@ function radiusParts(value) {
     .filter(Boolean);
 }
 
-const files = collect(srcDir);
+const files = collectSourceFiles(srcDir, { match: /\.(tsx?|css)$/, skipDirs: ['node_modules', '.next'] });
 const hexFiles = [];
 const lockedColours = [];
 const offScale = [];

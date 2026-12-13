@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { Capability } from "@builderforce/agent-tools";
 import {
-  queueRunSteering,
+  queueSteerMessage as queueRunSteering,
   runAgent,
   runSteeringSource,
   type ModelCompletion,

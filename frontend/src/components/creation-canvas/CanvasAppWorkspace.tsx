@@ -5,7 +5,6 @@
 import { useCallback, useEffect } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { ConsoleReadingIcon } from '@/components/canvas/CanvasCommands';
 import { Icon } from '@/components/ui/Icon';
 import { VoiceGenerateButton } from '@/components/builder/VoiceGenerateButton';
 import { DownloadProjectButton } from '@/components/builder/DownloadProjectButton';
@@ -139,7 +138,7 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp, activ
             </button>
             {livePreview && (
               <button type="button" aria-label={t('terminal')} title={`${t('terminal')} · ${tViews('terminalShortcut')}`} onClick={() => sendWorkspaceCommand(store.id, { type: 'togglePanel', panel: 'terminal' })}>
-                <ConsoleReadingIcon />
+                <Icon name="console-reading" size={null} />
               </button>
             )}
             <DownloadProjectButton store={store} name={app.title} variant="icon" />

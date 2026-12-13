@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Capability } from "@builderforce/agent-tools";
 import { schemaForCapabilities, spawnAgentTool, spawnAgentsTool } from "@builderforce/agent-tools";
-import type { ChildControls } from "../child/childRunSpawner";
+import type { ChildControls } from "../child/childRunContract";
 import { EDITOR_DELEGATION_CAPS, LOCAL_SURFACE_CAPS } from "../tools/localCapabilities";
 import { subagentFanOutToolDef } from "./subagentFanOutTool";
 import { subagentToolDef } from "./subagentTool";

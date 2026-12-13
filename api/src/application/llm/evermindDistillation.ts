@@ -28,6 +28,7 @@
 import { adaptAndDiff, type AdaptResult, type EvermindModelPackage } from '@seanhogg/builderforce-memory-engine';
 import { DistillationEngine, type DistillationStudent, type DistillationTeacher } from '@seanhogg/builderforce-memory/distillation';
 import { stripRunNarration } from '@builderforce/agent-loop';
+import { num } from '../../domain/shared/coerce';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import {
@@ -301,7 +302,6 @@ function deferredEntry(payload: Record<string, unknown>): { projectId: number; t
   const projectId = Number(payload.projectId);
   if (!Number.isInteger(projectId) || projectId <= 0) throw new Error('evermind_teacher job has no projectId');
   const str = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
-  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
   const prompt = str(payload.prompt);
   const fallbackText = str(payload.fallbackText);
   const chatId = num(payload.chatId);

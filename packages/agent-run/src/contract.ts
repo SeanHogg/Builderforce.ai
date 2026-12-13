@@ -271,6 +271,26 @@ export interface ToolExtension {
    * settle with, or nothing to let the calls run. `content` is what the turn said.
    */
   terminalTurn?(turn: { content: string }, calls: ReadonlyArray<{ name: string; args: Record<string, unknown>; malformed: boolean }>): string | undefined;
+  /**
+   * The model asked for these calls: told ONCE per turn with all of them, synchronously, before any is approved, gated or dispatched
+   * (a spawn claims its writer here, so a reviewer asked in the same batch cannot be approved past it). Observation only.
+   * Each call carries the model's `tool_call` id: a claim is keyed by it, so it survives a gate or directive rewriting the arguments.
+   * The kernel stable-orders the batch first (`orderSpawnCalls`: writer spawns before review spawns), so `calls` is the dispatch order.
+   * A hook that throws is traced (`run.extension_hook_failed`) and never breaks the turn.
+   */
+  requested?(calls: ReadonlyArray<{ id: string; name: string; args: Record<string, unknown> }>): void;
+  /**
+   * The call is about to be dispatched (its approval and gates passed): the one call the surface's `run` hears next. The tool that
+   * took a claim at `requested` is matched to it by this id.
+   */
+  dispatching?(call: { id: string; name: string; args: Record<string, unknown> }): void;
+  /**
+   * The step's tool calls are over - every one ran, or was skipped (a refusal, a governance block, a Stop mid-batch, a terminal turn,
+   * a parked approval) or the run failed: whatever `requested` claimed for these calls and no running call took is settled. Settled once
+   * per call - early for a call answered without dispatch, otherwise at the step's end (or at run end for a held call); idempotent for
+   * a surface that settles a claim twice.
+   */
+  settled?(calls: ReadonlyArray<{ id: string; name: string }>): void;
   /** Shape the result of a tool the REGISTRY ran (the surface saves a snapshot the model reads a summary of). Absent ⇒ as-is. */
   shape?(name: string, data: unknown): Promise<unknown> | unknown;
   /**

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ChatModelOptions } from '@seanhogg/builderforce-brain-embedded';
 
 vi.mock('@/lib/reportError', () => ({ recordedFailure: () => () => undefined }));
-vi.mock('@/lib/workforce/browserWorkforces', () => ({ subscribeWorkforces: () => () => undefined }));
+vi.mock('@/lib/workforce/tabWorkforces', () => ({ subscribeWorkforces: () => () => undefined }));
 vi.mock('@/lib/workforce/publishWorkforceRuns', () => ({ publishedWorkforceFor: () => undefined }));
 
 const { useWebAgentsTab } = await import('./useWebAgentsTab');

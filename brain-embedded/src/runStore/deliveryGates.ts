@@ -45,7 +45,7 @@ export function deliveryGates(run: BrainRunContext): DeliveryGate[] {
       // sub-agent land on), when a commit/push/PR was attempted, and on a host that cannot commit.
       id: 'brain.ship',
       entersVerify: true,
-      applies: () => !run.shipRecoveryUsed && leftChangeUnshipped({ ...facts(), policy: run.shipPolicy }),
+      applies: () => !run.shipRecoveryUsed && leftChangeUnshipped({ ...facts(), requestContext: run.userRequestContext, policy: run.shipPolicy }),
       nudge: () => shipNudge(run.shipPolicy, 'editor', shipReviewerOf(run.req)) ?? '',
       trace: { label: 'loop.recover_unshipped_change', args: files, result: "Run changed code and ended without shipping it under its ship policy — re-prompted to verify, self-review and ship as the policy says." },
       spend: () => { run.shipRecoveryUsed = true; },

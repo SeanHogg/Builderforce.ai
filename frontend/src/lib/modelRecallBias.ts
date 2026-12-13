@@ -17,6 +17,7 @@
  * per-codebase `model.bin` weights are pushed (see the Gap Register).
  */
 
+import { fnv1a32Bucket } from '@builderforce/code/hash';
 import { hasWebGpu } from '@seanhogg/builderforce-memory-engine/device';
 import { lazyIdbStore } from '@seanhogg/builderforce-memory/idb';
 import { cosineSimilarity, toUnit } from '@seanhogg/builderforce-memory/retrieval';
@@ -49,11 +50,7 @@ export function embedTask(text: string): number[] {
   const vec = new Array<number>(EMBED_DIM).fill(0);
   const tokens = text.toLowerCase().match(/[a-z0-9_]+/g) ?? [];
   for (const tok of tokens) {
-    let h = 2166136261;
-    for (let i = 0; i < tok.length; i++) {
-      h ^= tok.charCodeAt(i);
-      h = Math.imul(h, 16777619);
-    }
+    const h = fnv1a32Bucket(tok);
     const idx = Math.abs(h) % EMBED_DIM;
     const sign = (h & 1) === 0 ? 1 : -1;
     vec[idx] += sign;

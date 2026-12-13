@@ -338,37 +338,6 @@ export function linkedTicketsReviewedComplete(listResult: unknown, reviewedTaskI
   return refsOf(selectLinkedTasks(listResult, inLane(REVIEWED_TASK_STATUSES)).filter((ticket) => reviewed.has(ticket.ref)));
 }
 
-/** The workspace-relative path a code-change tool touched (for delta provenance),
- *  or null when the args carry no usable `path`. */
-export function codeChangeFile(args: unknown): string | null {
-  if (args && typeof args === 'object' && 'path' in args) {
-    const p = (args as { path?: unknown }).path;
-    if (typeof p === 'string' && p.trim()) return p;
-  }
-  return null;
-}
-
-/**
- * Every workspace-relative path a code-change call touched, in every real arg shape:
- * `path` (write_file / edit_file / delete_file / canvas_{write,edit,restore}_build_file)
- * and a batched `edit_file { edits: [{ path, … }] }` — which carries no top-level `path`,
- * so reading `path` alone recorded a multi-file edit as a change with no file. Deduped,
- * in call order.
- */
-export function codeChangeFiles(args: unknown): string[] {
-  const files: string[] = [];
-  const top = codeChangeFile(args);
-  if (top) files.push(top);
-  const edits = args && typeof args === 'object' ? (args as { edits?: unknown }).edits : undefined;
-  if (Array.isArray(edits)) {
-    for (const edit of edits) {
-      const p = codeChangeFile(edit);
-      if (p && !files.includes(p)) files.push(p);
-    }
-  }
-  return files;
-}
-
 /**
  * The tools {@link chatWorkLinkingDirective} OBLIGES the model to use, as DATA — exactly the
  * acts the directive says must happen before a turn ends: create the ticket (the surface's

@@ -49,13 +49,6 @@ export function groupOf(service: Pick<ServiceView, 'oneShot' | 'type'>): Service
   return service.type === 'database' ? 'database' : 'service';
 }
 
-/** The services by group, tasks then databases then services, empty groups left out. Order inside a group is kept. */
-export function groupServices(services: readonly ServiceView[]): Array<{ group: ServiceGroup; services: ServiceView[] }> {
-  return SERVICE_GROUPS
-    .map((group) => ({ group, services: services.filter((service) => groupOf(service) === group) }))
-    .filter((entry) => entry.services.length > 0);
-}
-
 /** `rerun` runs a finished one-off task again; it is `start` for a task. */
 export type ServiceAction = 'restart' | 'stop' | 'start' | 'rerun';
 

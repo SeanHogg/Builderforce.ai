@@ -23,13 +23,14 @@
  * specifiers OUGHT to be is `declaredDependencies.mjs`'s question, and which
  * packages they resolve to is `../sourcePackageGraph.mjs`'s.
  */
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { builtinModules, createRequire } from 'node:module';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { collectSourceFiles as walkSourceFiles } from './collectSourceFiles.mjs';
+import { isTestSourceName } from './hashTree.mjs';
 import { SKIP_DIRS } from './skipDirs.mjs';
-
 
 const SOURCE_FILE = /\.[cm]?[jt]sx?$/;
 
@@ -97,24 +98,7 @@ export function loadTypeScript(repoRoot) {
  * @returns {string[]} Absolute paths. Empty when `dir` does not exist.
  */
 export function collectSourceFiles(dir, skip) {
-  if (!existsSync(dir)) return [];
-  if (!statSync(dir).isDirectory()) return SOURCE_FILE.test(dir) ? [dir] : [];
-
-  /** @type {string[]} */
-  const files = [];
-  const pending = [dir];
-  while (pending.length) {
-    const current = /** @type {string} */ (pending.pop());
-    for (const entry of readdirSync(current, { withFileTypes: true })) {
-      const full = join(current, entry.name);
-      if (entry.isDirectory()) {
-        if (!SKIP_DIRS.has(entry.name) && !skip?.(entry.name)) pending.push(full);
-        continue;
-      }
-      if (SOURCE_FILE.test(entry.name)) files.push(full);
-    }
-  }
-  return files;
+  return walkSourceFiles(dir, { match: SOURCE_FILE, skipDirs: SKIP_DIRS, skip, missingOk: true, allowFile: true });
 }
 
 /**
@@ -198,7 +182,7 @@ export function parseModuleSpecifiers(ts, file, text) {
 /** A file whose imports are dev-time only: tests, shared test utilities (`*.test-util.*`), and the configs that run them. */
 export function isTestFile(file) {
   const name = file.split(/[\\/]/).pop() ?? '';
-  return /\.(test|spec)(-util)?\.[cm]?[jt]sx?$/.test(name) || /\.config\.[cm]?[jt]s$/.test(name);
+  return isTestSourceName(name) || /\.config\.[cm]?[jt]s$/.test(name);
 }
 
 /**

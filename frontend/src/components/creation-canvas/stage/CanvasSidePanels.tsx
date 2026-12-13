@@ -1,62 +1,32 @@
-import type { Dispatch, SetStateAction } from 'react';
-import type { Edge } from '@xyflow/react';
-import type { CanvasHostCapture } from '@/lib/canvasHost';
 import { CanvasFilesPanel } from '../CanvasFilesPanel';
 import { CanvasTalktrackPanel } from '../CanvasTalktrackPanel';
 import { CanvasMiroPanel } from '../CanvasMiroPanel';
 import { CanvasSocialPanel } from '../CanvasSocialPanel';
 import { CanvasAdsPanel } from '../CanvasAdsPanel';
 import { CanvasOutlinePanel } from '../CanvasOutlinePanel';
-import type { CanvasDockPanel } from '../CanvasBoardMenuBody';
 import { CanvasGamePanel, CanvasPublishPanel, CanvasReleasesPanel, EnvironmentsPanel } from '../canvasLazyPanels';
-import type { CreationFlowNode } from '../CreationNode';
-import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useCanvasFocusSlice, useCanvasGraph, useCanvasPanelsSlice, useCanvasSelection, useCanvasViewSlice } from '../canvasBoardSlices';
+import { useCanvasSync } from '../canvasRuntimeContext';
+import { useCanvasActionGroup } from '../canvasActionsContext';
+import { useCanvasSessionControls, useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import { useCanvasPhase } from '../phase/CanvasPhaseContext';
-import type { useCanvasFiles } from '../hooks/useCanvasFiles';
-import type { useCanvasConnectedSources } from '../hooks/useCanvasConnectedSources';
-import type { useCanvasPublishing } from '../hooks/useCanvasPublishing';
-import type { useCanvasFileIntake } from '../hooks/useCanvasFileIntake';
-import type { useCanvasNodePanels } from '../hooks/useCanvasNodePanels';
 
-export interface CanvasSidePanelsProps {
-  /** The ONE left-dock panel that is up — exclusivity is the data model. */
-  dockPanel: CanvasDockPanel | null;
-  closeDockPanel: () => void;
-  files: Pick<ReturnType<typeof useCanvasFiles>, 'sessionFiles' | 'downloadCanvasFile' | 'revealObject'>;
-  addFilesToCanvas: ReturnType<typeof useCanvasFileIntake>['addFilesToCanvas'];
-  connectedAccountGate: (source: string) => boolean;
-  sources: Pick<ReturnType<typeof useCanvasConnectedSources>, 'importMiroBoard' | 'addSocialFeedToBoard' | 'addSocialCampaignToBoard' | 'boardMedia'>;
-  gameShipFocus: string | null;
-  setGameShipFocus: Dispatch<SetStateAction<string | null>>;
-  gamePanelTarget: ReturnType<typeof useCanvasPublishing>['gamePanelTarget'];
-  talktrackOpen: boolean;
-  setTalktrackOpen: Dispatch<SetStateAction<boolean>>;
-  title: string;
-  selectedNode: CreationFlowNode | null;
-  /** The role or the object lock forbids a capture. */
-  captureDisabled: boolean;
-  onCapture: (capture: CanvasHostCapture) => void;
-  publishFocus: string | null;
-  setPublishFocus: Dispatch<SetStateAction<string | null>>;
-  releaseFocus: string | null;
-  setReleaseFocus: Dispatch<SetStateAction<string | null>>;
-  nodes: CreationFlowNode[];
-  edges: Edge[];
-  /** Select an outline row's object and open its panel beside it. */
-  setSelectedId: Dispatch<SetStateAction<string | null>>;
-  setSelectedIds: Dispatch<SetStateAction<string[]>>;
-  openNodePanel: ReturnType<typeof useCanvasNodePanels>['openNodePanel'];
-  setOutlineHighlightIds: Dispatch<SetStateAction<ReadonlySet<string> | null>>;
-}
-
-/** The panels that open beside the board — the left dock's one panel, and the ship,
- *  record, publish and release panels — in the order they have always been mounted. */
-export function CanvasSidePanels({
-  dockPanel, closeDockPanel, files, addFilesToCanvas, connectedAccountGate, sources, gameShipFocus, setGameShipFocus, gamePanelTarget,
-  talktrackOpen, setTalktrackOpen, title, selectedNode, captureDisabled, onCapture, publishFocus, setPublishFocus, releaseFocus,
-  setReleaseFocus, nodes, edges, setSelectedId, setSelectedIds, openNodePanel, setOutlineHighlightIds,
-}: CanvasSidePanelsProps) {
-  const { sessionId, notify, boardPath } = useCanvasSessionFacts();
+/** The panels that open beside the board — the left dock's one panel (exclusivity is the data model), and the ship,
+ *  record, publish and release panels — in the order they have always been mounted. Reads everything it needs. */
+export function CanvasSidePanels() {
+  const { sessionId, notify, boardPath, canEdit } = useCanvasSessionFacts();
+  const { connectedAccountGate } = useCanvasSessionControls();
+  const { nodes, edges } = useCanvasGraph();
+  const { setSelectedId, setSelectedIds, selectedNode } = useCanvasSelection();
+  const { title } = useCanvasViewSlice();
+  const { openNodePanel } = useCanvasPanelsSlice();
+  const { gameShipFocus, setGameShipFocus, talktrackOpen, setTalktrackOpen, publishFocus, setPublishFocus, releaseFocus, setReleaseFocus } = useCanvasFocusSlice();
+  const { dockPanel, closeDockPanel, setOutlineHighlightIds } = useSessionDockSlice();
+  const { lockBlocked } = useCanvasSync();
+  const files = useCanvasActionGroup('files');
+  const intake = useCanvasActionGroup('intake');
+  const { gamePanelTarget } = useCanvasActionGroup('publishing');
   // The canvas's one Brain turn door, for "Fix with the Brain" on a failed service; null outside a canvas.
   const phase = useCanvasPhase();
   return <>
@@ -65,7 +35,7 @@ export function CanvasSidePanels({
           onOpen={files.revealObject}
           onDownload={files.downloadCanvasFile}
           onClose={closeDockPanel}
-          onImportFile={(file) => addFilesToCanvas([file], undefined, 'drive_import')}
+          onImportFile={(file) => intake.addFilesToCanvas([file], undefined, 'drive_import')}
           returnTo={boardPath}
           onRequireAccount={connectedAccountGate}
         />}
@@ -82,8 +52,8 @@ export function CanvasSidePanels({
           onClose={() => setTalktrackOpen(false)}
           boardTitle={title}
           focus={selectedNode ? { id: selectedNode.id, title: selectedNode.data.title } : null}
-          disabled={captureDisabled}
-          onCapture={onCapture}
+          disabled={!canEdit || lockBlocked}
+          onCapture={intake.addHostCapture}
           onNotice={notify}
         />
         {publishFocus !== null && sessionId && <CanvasPublishPanel
@@ -101,7 +71,7 @@ export function CanvasSidePanels({
           onNotice={notify}
         />}
         {dockPanel === 'miro' && <CanvasMiroPanel
-          onImport={sources.importMiroBoard}
+          onImport={intake.importMiroBoard}
           onClose={closeDockPanel}
           // `/settings/integrations`, not `/settings/connectors` — the latter does not
           // exist, and a "Connect Miro" button that 404s is worse than no button.
@@ -112,9 +82,9 @@ export function CanvasSidePanels({
           connectHref="/settings/integrations"
         />}
         {dockPanel === 'social' && <CanvasSocialPanel
-          onAddFeed={sources.addSocialFeedToBoard}
-          onAddCampaign={sources.addSocialCampaignToBoard}
-          boardMedia={sources.boardMedia}
+          onAddFeed={intake.addSocialFeedToBoard}
+          onAddCampaign={intake.addSocialCampaignToBoard}
+          boardMedia={intake.boardMedia}
           onClose={closeDockPanel}
         />}
         {dockPanel === 'ads' && <CanvasAdsPanel onClose={closeDockPanel} />}

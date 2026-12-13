@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../middleware/authMiddleware', () => ({
   authMiddleware: async (c: { set: (k: string, v: unknown) => void }, next: () => Promise<void>) => {
     c.set('tenantId', 7);
+    c.set('userId', 'u-1');
     await next();
   },
 }));
@@ -13,7 +14,8 @@ import { createWorkforceMemoryRoutes } from './workforceMemoryRoutes';
 
 const port = { recall: vi.fn(), list: vi.fn(), remember: vi.fn(), forget: vi.fn() };
 const memoryFor = vi.fn(() => port);
-const app = new Hono().route('/', createWorkforceMemoryRoutes(memoryFor as never) as never);
+const canUseScope = vi.fn(async (_env: unknown, tenantId: number, userId: string, scope: string) => tenantId === 7 && userId === 'u-1' && scope === 'p1');
+const app = new Hono().route('/', createWorkforceMemoryRoutes(memoryFor as never, canUseScope as never) as never);
 app.onError(errorHandler as never);
 const call = (path: string, init: RequestInit = {}) => app.request(path, init, {} as never);
 const json = (body: unknown) => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -54,6 +56,13 @@ describe('/api/workforce/memory', () => {
     const res = await call('/?scope=p1&agent=writer&id=Tone', { method: 'DELETE' });
     expect(await res.json()).toEqual({ deleted: true });
     expect((await call('/?id=Tone', { method: 'DELETE' })).status).toBe(400);
+  });
+
+  it('regression: a scope the caller cannot access is 403 on every verb, and the port is never touched', async () => {
+    expect((await call('/?scope=p2&agent=writer&q=tone')).status).toBe(403);
+    expect((await call('/', json({ scope: 'p2', agent: 'writer', title: 'T', body: 'b' }))).status).toBe(403);
+    expect((await call('/?scope=p2&agent=writer&id=T', { method: 'DELETE' })).status).toBe(403);
+    expect(memoryFor).not.toHaveBeenCalled();
   });
 
   it('reports a failing port as an error, not an empty answer', async () => {

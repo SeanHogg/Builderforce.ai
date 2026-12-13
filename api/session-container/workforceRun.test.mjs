@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdir } from 'node:fs/promises';
 import { createWorkforceChannel } from './workforceChannel.mjs';
-import { confineToLoopback, isLoopbackUrl, LOOPBACK_ONLY_RULES, PLUGIN_ID, runWorkforceSession } from './workforceRun.mjs';
+import { BROWSER_ARGS, confineToLoopback, isLoopbackUrl, LOOPBACK_ONLY_RULES, PLUGIN_ID, runWorkforceSession } from './workforceRun.mjs';
 
 const BODY = {
   runId: 'r1',
@@ -34,6 +34,7 @@ function fakeDeps(overrides = {}) {
     },
     launchBrowser: async () => ({ newContext: async (options) => { trace.contextOptions = options; return { route: async (pattern, handler) => { trace.routes.push({ pattern, handler }); }, newPage: async () => page }; }, close: async () => { trace.closed.push('browser'); } }),
     readPlugin: async () => 'export const activate = () => {};',
+    readJsonResponse: async () => async (response) => ({ status: response.status, body: null }),
     log: () => {},
     ...overrides,
   };
@@ -101,6 +102,43 @@ test('a plugin bundle that was never built fails the run with the reason, before
   const { deps } = fakeDeps({ readPlugin: async () => { throw new Error("ENOENT: plugins/agents.js"); }, launchBrowser: async () => { browserStarted = true; } });
   await assert.rejects(runWorkforceSession(BODY, createWorkforceChannel(), deps), /agents\.js/);
   assert.equal(browserStarted, false);
+});
+
+test('regression: a cloud workforce message posts to the session chat without a tab — the Node side posts what the page queued, after the run reports', async () => {
+  const posts = [];
+  const entry = { id: 'workforce:w:1:1', kind: 'report', agentId: 'a', output: 'All done', authorRef: 'manifest:a' };
+  let drained = false;
+  const { deps } = fakeDeps({
+    fetch: async (url, init) => { posts.push({ url, body: JSON.parse(init.body) }); return { ok: true, status: 201 }; },
+    launchBrowser: async () => ({
+      newContext: async () => ({
+        route: async () => {},
+        newPage: async () => ({
+          goto: async () => {},
+          // The result poll gets a report at once; the chat drain gets the queued entry once.
+          evaluate: async (fn, arg) => {
+            if (Array.isArray(arg)) return { ok: true, result: {} };
+            if (typeof arg === 'string') return { status: 'succeeded' };
+            if (!drained) { drained = true; return [entry]; }
+            return [];
+          },
+        }),
+      }),
+      close: async () => {},
+    }),
+  });
+  const body = { ...BODY, workforce: { ...BODY.workforce, sessionId: 's-9' } };
+  await runWorkforceSession(body, createWorkforceChannel(), deps);
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0].url, 'https://api.builderforce.ai/api/creation-sessions/s-9/timeline/batch');
+  assert.equal(posts[0].body.messages[0].body, 'All done');
+  assert.equal(posts[0].body.messages[0].metadata.authoredBy.ref, 'manifest:a');
+});
+
+test('regression: Chromium also routes everything but loopback to a dead proxy, so IP-literal and service-worker fetches cannot escape', () => {
+  assert.ok(BROWSER_ARGS.includes('--proxy-server=127.0.0.1:9'));
+  assert.ok(BROWSER_ARGS.includes('--proxy-bypass-list=localhost;*.localhost;127.0.0.1'));
+  assert.ok(BROWSER_ARGS.some((arg) => arg.startsWith('--host-resolver-rules=')));
 });
 
 test('isLoopbackUrl admits only loopback origins and inert schemes', () => {

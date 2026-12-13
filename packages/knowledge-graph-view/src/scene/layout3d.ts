@@ -14,8 +14,10 @@
  * `Math.random` is involved anywhere. Coordinates are rounded to 1e-4.
  */
 
+import { fnv1a32 } from '@builderforce/code/hash';
 import type { KEdge, KNode } from '@seanhogg/builderforce-memory/knowledge';
 import { createRng } from '@seanhogg/builderforce-memory/stats';
+import { runToEnd } from '../idle';
 import { cmp, importanceOf, round } from '../order';
 import { canonicalEdgesTask } from './canonicalEdges';
 import { layoutSpringsTask } from './layoutSprings';
@@ -57,16 +59,6 @@ const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 const AREA_SPACING = 4.5;
 const NONE = NONE_PARTITION;
 
-/** FNV-1a 32-bit. */
-export function hash32(text: string): number {
-    let h = 0x811c9dc5;
-    for (let i = 0; i < text.length; i++) {
-        h ^= text.charCodeAt(i);
-        h = Math.imul(h, 0x01000193) >>> 0;
-    }
-    return h >>> 0;
-}
-
 /** A layout in progress: call `step()` (one relaxation pass) until it returns true, then read `result()`. */
 export interface LayoutTask {
     step(): boolean;
@@ -84,7 +76,7 @@ export function layoutTask(
     let order: string[] = [];
     let planeY = new Map<string, number>();
     // The stats module's ONE seeded PRNG (xoshiro128**), seeded by the root id's hash.
-    const random = createRng(hash32(rootId));
+    const random = createRng(fnv1a32(rootId));
 
     // Planes are placements (a partition, else a community). Areas: the node's area, else its plane as one area.
     const planeKeys = nodes.map((n) => planeKeyOf(n, nodes) ?? NONE);
@@ -166,7 +158,5 @@ export function layoutTask(
 
 /** The whole layout in one go (tests, and hosts with no idle loop). */
 export function layout3d(rootId: string, nodes: readonly KNode[], edges: readonly KEdge[], opts: LayoutOptions = {}): Layout3D {
-    const task = layoutTask(rootId, nodes, edges, opts);
-    while (!task.step());
-    return task.result();
+    return runToEnd(layoutTask(rootId, nodes, edges, opts));
 }

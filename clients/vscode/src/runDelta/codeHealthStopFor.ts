@@ -5,27 +5,28 @@
  */
 
 import * as vscode from "vscode";
-import type { RunStopHook } from "@seanhogg/builderforce-brain-embedded";
+import type { CodeHealthStopHook } from "@builderforce/run-delta";
 import { hostLog } from "../host/hostLog";
 import { runBaselineRepoOf } from "../run/runBaselines";
 import { messageOf } from "../shared/messageOf";
-import { baselineChoice, clampFixRounds, createCodeHealthStop, FIX_ROUNDS_SETTING } from "./codeHealthStop";
+import { baselineChoice, clampFixRounds, createCodeHealthStop, FIX_ROUNDS_SETTING, isExplicitSetting } from "./codeHealthStop";
 import type { EditorSessionDelta } from "./editorSessionDelta";
 import { stampOf } from "./fileStamp";
 
-export function codeHealthStopFor(root: string | undefined, runId: string | undefined, measure: EditorSessionDelta): RunStopHook {
+export function codeHealthStopFor(root: string | undefined, runId: string | undefined, measure: EditorSessionDelta): CodeHealthStopHook {
+  const config = () => vscode.workspace.getConfiguration("builderforce", root ? vscode.Uri.file(root) : undefined);
   return createCodeHealthStop({
     root: () => root,
-    maxRounds: () => clampFixRounds(
-      vscode.workspace.getConfiguration("builderforce", root ? vscode.Uri.file(root) : undefined).get<number>(FIX_ROUNDS_SETTING, 2),
-    ),
+    maxRounds: () => clampFixRounds(config().get<number>(FIX_ROUNDS_SETTING, 2)),
+    // A number the person set (any scope) is their ceiling: a consolidation task never raises it.
+    get explicitRounds() { return isExplicitSetting(config().inspect<number>(FIX_ROUNDS_SETTING)); },
     stamp: (paths) => stampOf(root!, paths),
-    measure: async (paths, signal, budgetMs) => {
+    measure: async (paths, signal, budgetMs, intent) => {
       const repo = runId ? runBaselineRepoOf(runId, root!) : undefined;
       const preimages = repo && runId ? (await import("./runDeltaHost")).preimageReaderFor(runId, repo.root) : undefined;
       return measure(root!, {
         ...baselineChoice(repo && runId ? { repo, ...(preimages ? { preimages } : {}), runId } : undefined),
-        paths, signal, budgetMs,
+        paths, signal, budgetMs, intent,
       });
     },
     onError: (error) => hostLog(`[run delta] fix turn measurement: ${messageOf(error)}`),

@@ -25,8 +25,7 @@ export function useCanvasSessionPanelsState() {
   const [outcomeMetricsLoading, setOutcomeMetricsLoading] = useState(false);
   const [outcomeMetricsError, setOutcomeMetricsError] = useState<string | null>(null);
   return {
-    historyOpen, setHistoryOpen, history, setHistory, localCheckpoints, setLocalCheckpoints, checkpointName, setCheckpointName,
-    conversationOpen, setConversationOpen, diagnosticsOpen, setDiagnosticsOpen,
-    outcomeMetricsOpen, setOutcomeMetricsOpen, outcomeMetrics, setOutcomeMetrics, outcomeMetricsLoading, setOutcomeMetricsLoading, outcomeMetricsError, setOutcomeMetricsError,
+    panels: { historyOpen, setHistoryOpen, history, setHistory, localCheckpoints, setLocalCheckpoints, checkpointName, setCheckpointName, conversationOpen, setConversationOpen, diagnosticsOpen, setDiagnosticsOpen },
+    metrics: { outcomeMetricsOpen, setOutcomeMetricsOpen, outcomeMetrics, setOutcomeMetrics, outcomeMetricsLoading, setOutcomeMetricsLoading, outcomeMetricsError, setOutcomeMetricsError },
   };
 }

@@ -283,7 +283,11 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
       const workforceHost = async () => {
         const { createEnvironmentToolPort, workforceHostServices } = await import('@seanhogg/builderforce-webcontainers/agents');
         const shield = runtime.security();
+        const { platformMemoryServices } = await import('@/lib/workforce/platformMemory');
         return workforceHostServices({
+          // Signed in to a platform project: each agent's memory is the platform's (`agent_memory`, scope `agent`), qualified by
+          // that project (never the application id). Signed out or a local workspace: the host store's (the engine says so).
+          ...platformMemoryServices(context.platformProjectId),
           manifest,
           environment,
           application,
@@ -304,20 +308,11 @@ async function startSerialised(blueprint: AppBlueprint | null, context: RunConte
       };
       handle.session.workforceHost = workforceHost;
       // ONE workforce runtime per run (launch, stop, the `runtime.workforce_*` tools, scheduled agent fires).
-      const workforce = await (await import('@/lib/workforce/browserWorkforces')).createRunWorkforce(workforceHost);
+      const workforce = (await import('@/lib/workforce/tabWorkforces')).createRunWorkforce(workforceHost);
       handle.session.workforce = workforce;
-      if (scheduled) {
-        // An agent's cron trigger assigns it work while its workforce runs; with none launched, nothing is bound and the fire is skipped.
-        const schedule = scheduled;
-        let unbind: (() => void) | undefined;
-        workforce.subscribe(() => {
-          if (workforce.current()) unbind ??= schedule.bind({ agent: workforce.fireAgentTrigger });
-          else {
-            unbind?.();
-            unbind = undefined;
-          }
-        });
-      }
+      // An agent's cron trigger assigns it work while its workforce runs; with none launched, nothing is bound and the fire is
+      // skipped — the same binding the VS Code launcher uses (`bindWorkforceSchedule`).
+      if (scheduled) (await import('@builderforce/agent-workforce/browser')).bindWorkforceSchedule(workforce, scheduled);
     }
     if (judged.agents) {
       const environmentName = judged.agents.environment;

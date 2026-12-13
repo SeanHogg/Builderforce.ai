@@ -7,10 +7,11 @@
  * it and calls `run` again, so that run is not the answer.
  */
 
+import type { ConsolidationIntent } from "@builderforce/run-delta";
 import type { L3MeasureDeps } from "./analyzers/l3Phase";
 import type { L3Scheduler } from "./deltaHostSources";
 
-export function queuedAnalyze(l3: Pick<L3Scheduler, "analyze" | "queue">): L3MeasureDeps["analyze"] {
+export function queuedAnalyze(l3: Pick<L3Scheduler, "analyze" | "queue">, intent?: ConsolidationIntent): L3MeasureDeps["analyze"] {
   return (root, prepared, signal) => new Promise((resolve, reject) => {
     let settled = false;
     const finish = (settle: () => void): void => {
@@ -25,7 +26,7 @@ export function queuedAnalyze(l3: Pick<L3Scheduler, "analyze" | "queue">): L3Mea
     l3.queue(root, async (gate) => {
       if (settled) return;
       try {
-        const out = await l3.analyze(root, prepared, AbortSignal.any([signal, gate]));
+        const out = await l3.analyze(root, prepared, AbortSignal.any([signal, gate]), ...(intent ? [intent] : []));
         if (gate.aborted && !signal.aborted) return; // the gate yielded to typing: it will run this task again
         finish(() => resolve(out));
       } catch (error) {

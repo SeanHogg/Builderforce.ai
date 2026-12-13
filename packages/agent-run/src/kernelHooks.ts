@@ -12,26 +12,26 @@ import type { LoopDispatchResult, LoopHooks } from "@builderforce/agent-loop";
 import { RUN_CANCELLED_REASON, type ContextPack, type ModelUsage, type RunMessage, type RunState } from "./contract.js";
 import { budgetAfterTurn, budgetBeforeTurn, budgetPrecheck } from "./kernelBudget.js";
 import { prepareTurn } from "./kernelStep.js";
-import { ASK_TOOLS, asLoopControl, finalSource, isMutationCall, MUTATING_TOOLS, optionsOf, rewriteRow } from "./kernelHelpers.js";
+import { finalSource, isMutationCall, MUTATING_TOOLS, optionsOf, rewriteRow } from "./kernelHelpers.js";
 import type { PolicyContext, PolicyHooks } from "./policy/index.js";
 import { steerSkip, type InterruptWatch } from "./policy/steering/index.js";
 import { steeringTakers } from "./kernelSteering.js";
 import { noToolCallsHook, truncatedReplyContinues } from "./kernelNoTools.js";
 import { appendRows, currentView, emit, policyContext, toPolicyCall, type RunAgentInput, type TurnFacts } from "./runContext.js";
-import { rememberWrite } from "./runState.js";
+import { rememberChange } from "./runState.js";
 import { callKinds, observedToolData, ownsCall, type TurnSelection } from "./runTurn.js";
 import { nativeOfTurn } from "./runRows.js";
 import type { UsdBudget } from "./policy/budget/usd.js";
 import type { CacheServedStreak } from "./policy/tools/cacheServedStreak.js";
 import { LINKED_WORK_OPEN, lastFinishReason } from "./policy/finish/index.js";
-import { blocksChildSpawn, CHILD_SPAWN_REFUSAL } from "./policy/subagents/child.js";
+import { blocksChildSpawn } from "./policy/subagents/child.js";
+import { settleRequested, toolCallHooks } from "./kernelToolHooks.js";
 import { observeSpecCheck, specValidationRetry } from "./policy/verify/specValidation.js";
 import { bumpMutations, tallyCall, tallyTurn, tallyVerify, type RunTally } from "./telemetry/runTally.js";
-import { measureWorkflow, workflowScope } from "./telemetry/workflowMetrics.js";
 import { isReadOnlyShellCall } from "@builderforce/run-guards";
 import { resolveToolAlias, type ToolSchema } from "@builderforce/agent-tools";
 import type { TurnInterruption } from "./surface.js";
-import { blockerMessage, INVALID_BLOCKER_TURN, parseRunBlocker, REPORT_BLOCKER_TOOL, type RunBlockerReport } from "./policy/guards/forced/blocker.js";
+import type { RunBlockerReport } from "./policy/guards/forced/blocker.js";
 
 /** What the kernel hooks share with the driver across one invocation. */
 export interface KernelRun {
@@ -65,6 +65,8 @@ export interface KernelRun {
   budget?: UsdBudget;
   /** A turn was begun (`turn.started`) and its answer has not come back: the model request is out, so an abort leaves it possibly billed. */
   turnOpen: boolean;
+  /** The calls the surface was told were `requested` this step and has not yet had `settled` (`kernelToolHooks.ts`). */
+  requested?: Array<{ id: string; name: string }>;
 }
 
 /** The kernel hooks for one invocation of the run. */
@@ -99,6 +101,8 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
   return {
     beforeTurn: async (ctx) => {
       run.turnOpen = false;
+      // A step that ended some way no hook saw (a Stop mid-batch) leaves nothing claimed into this one.
+      await settleRequested(run, ctx.step);
       // Steering is drained BEFORE the model is asked, so a message typed mid-run reaches
       // the next call rather than the one after it.
       if ((await takeSteers(ctx)) === "stop") return { action: "stop", ok: false, output: RUN_CANCELLED_REASON, finished: true };
@@ -192,93 +196,8 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
       await emit(ports.events, { kind: "loop.repetition", step: ctx.step, copies: loop.copies, block: loop.block });
     },
 
-    beforeToolCalls: async (ctx, turn, calls) => {
-      const menu = run.selection?.tools;
-      if (menu?.includes(REPORT_BLOCKER_TOOL)) {
-        if (calls.some((call) => ASK_TOOLS.has(call.name) || resolveToolAlias(call.name) === "finish")) {
-          return { action: "stop", ok: false, output: INVALID_BLOCKER_TURN };
-        }
-        const request = calls.find((call) => call.name === REPORT_BLOCKER_TOOL.function.name);
-        if (request) {
-          const report = calls.length === 1 && !request.malformed ? parseRunBlocker(request.args) : undefined;
-          if (!report) return { action: "stop", ok: false, output: INVALID_BLOCKER_TURN };
-          const steered = await takeSteers(ctx);
-          if (steered === "stop") return { action: "stop", ok: false, output: RUN_CANCELLED_REASON };
-          if (steered === "applied" || await takeFollowUps(ctx) || await hooks.finish.liveChildren?.(contextAt(ctx.step, ctx.stepInCall))) return undefined;
-          run.blocker = report;
-          return { action: "stop", ok: false, output: blockerMessage(report) };
-        }
-      }
-      // A turn whose calls end the run before any of them dispatches (an addressed reply's `ask_user`).
-      const output = ports.extensions?.terminalTurn?.({ content: turn.content ?? "" }, calls.map((c) => ({ name: c.name, args: c.args, malformed: c.malformed })));
-      return output === undefined ? undefined : { action: "stop", ok: true, output, finished: true };
-    },
-
-    beforeDispatch: async (call, ctx) => {
-      starts.set(call.id, Date.now());
-      if (call.name === REPORT_BLOCKER_TOOL.function.name) {
-        return { result: { data: { ok: false, error: "A blocker report is only accepted on the offered forced change turn while no child work is running." }, isError: true } };
-      }
-      const menu = run.selection?.tools;
-      if (menu?.includes(REPORT_BLOCKER_TOOL) && !menu.some((tool) => tool.function.name === call.name)) {
-        return { result: { data: { ok: false, error: INVALID_BLOCKER_TURN }, isError: true } };
-      }
-      if (blocksChildSpawn(input.task.dispatch, call.name)) {
-        return { result: { data: { ok: false, error: CHILD_SPAWN_REFUSAL }, isError: true } };
-      }
-      const pctx = contextAt(ctx.step, ctx.stepInCall);
-      const pcall = toPolicyCall(call);
-      // Governance gates (`RunPolicy.approvalGates`): a block refuses the call, an approval
-      // asks the human channel and parks the run on the approver.
-      const scope = workflowScope(input, ctx.step);
-      const gated = hooks.tools.gate && await measureWorkflow(ports.events, { ...scope, operation: 'governance_check' }, 'dispatch',
-        () => hooks.tools.gate!(pctx, pcall), (result) => result ? 'blocked' : 'completed', input.signal);
-      if (gated) {
-        const refused: LoopDispatchResult = { data: gated.data, isError: true, ...(gated.control ? { control: asLoopControl(gated.control) } : {}) };
-        if (gated.control) held.add(refused);
-        return { result: refused };
-      }
-      // A guard's skip answers the call; one carrying a control parks the run on a person.
-      const decision = hooks.guards.beforeDispatch && await measureWorkflow(ports.events, { ...scope, operation: 'guard_check' }, 'dispatch',
-        () => hooks.guards.beforeDispatch!(pctx, pcall), (result) => result?.skip ? 'blocked' : 'completed', input.signal);
-      if (decision?.skip) {
-        const { data, isError, control } = decision.skip;
-        const skipped: LoopDispatchResult = { data, isError: isError ?? true, ...(control ? { control: asLoopControl(control) } : {}) };
-        if (control) held.add(skipped);
-        return { result: skipped };
-      }
-      // A run about to ASK while the sub-agents it was asked for are undone is told to
-      // start them instead — the question it would ask is the one the user answered.
-      if (ASK_TOOLS.has(call.name)) {
-        const note = hooks.subagents.backstop(pctx);
-        if (note) return { result: { data: { ok: false, error: note }, isError: true } };
-      }
-      // A meta tool (tool_search, update_task_state) is the policy's own answer — still a CALL: tallied, traced, observed.
-      const meta = hooks.tools.meta?.(pctx, pcall);
-      if (meta) return { result: { data: meta.data } };
-      // Read coverage: a read whose lines were already served is answered without the disk.
-      const covered = hooks.tools.beforeDispatch?.(pctx, pcall);
-      if (covered) {
-        const stub: LoopDispatchResult = { data: covered.data };
-        stubs.add(stub);
-        // The run asked for what it already holds: the cache answered, and a run that does little else is circling.
-        run.cache.served(ctx.step);
-        return { result: stub };
-      }
-      // The surface's own say over the call (`PlatformTools.preflight`): here, where the loop does not race it against the person's Stop.
-      const platform = ports.platform;
-      if (platform?.preflight && ownsCall(ports, call.name)) {
-        const pre = await measureWorkflow(ports.events, { ...scope, operation: 'platform_preflight' }, 'dispatch',
-          () => platform.preflight!({ id: call.id, name: call.name, args: call.args, arguments: call.raw.arguments, malformed: call.malformed }, { step: ctx.step }),
-          (result) => result && 'result' in result && result.result.isError ? 'blocked' : 'completed', input.signal);
-        if (pre && "result" in pre) return { result: { data: pre.result.data, ...(pre.result.isError ? { isError: true } : {}) } };
-        if (pre && "rewrite" in pre) {
-          const { name, args } = pre.rewrite;
-          return { rewrite: { ...call, name, args, raw: { ...call.raw, name, arguments: JSON.stringify(args) } } };
-        }
-      }
-      return undefined;
-    },
+    // The tool-call hooks (`kernelToolHooks.ts`): the model's calls arrive, and each is decided before it dispatches.
+    ...toolCallHooks(run, { contextAt, takers: { takeSteers, takeFollowUps }, starts, stubs, held }),
 
     onFinish: async (ctx, summary, call) => {
       const pctx = contextAt(ctx.step, ctx.stepInCall);
@@ -362,7 +281,7 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
         // The run's memory is the WORKSPACE's (files read and written, searches made); a
         // call on the surface's own tools acted on its board, not on this work.
         if (!ownsCall(ports, call.name)) await hooks.memory.observe?.(pctx, pcall, result.data, result.isError);
-        rememberWrite(state, call, ok);
+        rememberChange(state, call, ok, result.data);
       }
       // A call the run parked on an approver ends the turn's dispatching: nothing after it may run while the run waits on a
       // person (the retry after the answer re-asks for them).
@@ -374,6 +293,8 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
     },
 
     afterToolCalls: async (ctx) => {
+      // Every call of the step is over (ran, or was skipped): what the surface claimed at `requested` and no call took is settled.
+      await settleRequested(run, ctx.step);
       await flushFinishDirections(ctx.step);
       // The guards fold the turn: D1's cascade and A3's trips, readiness claims included.
       // A turn that acted was not a stall, so the re-prompt budget starts full again.

@@ -128,7 +128,13 @@ describe('runCanvasGroupTurn Agent Flow wiring', () => {
     const pending = input().runClone(child('code'));
     // The owner's Stop signal is what the flow was given: aborting it stops the child.
     const signal = input().signal!;
-    (signal as AbortSignal & { dispatchEvent(event: Event): boolean }).dispatchEvent(new Event('abort'));
+    // The signal belongs to the AbortController realm (node), not jsdom's: an 'abort' Event built by jsdom's `Event` is a foreign Event
+    // to it. Take the Event class from a probe controller's own abort event so the dispatch is same-realm.
+    const probe = new AbortController();
+    let abortEvent: Event | undefined;
+    probe.signal.addEventListener('abort', (event) => { abortEvent = event; });
+    probe.abort();
+    (signal as AbortSignal & { dispatchEvent(event: Event): boolean }).dispatchEvent(new (abortEvent!.constructor as typeof Event)('abort'));
     expect(mocks.stopRun).toHaveBeenCalledWith(key);
     release('done');
     await pending;

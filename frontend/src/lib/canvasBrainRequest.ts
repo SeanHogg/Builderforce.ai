@@ -2,6 +2,8 @@ import {
   effortProfile,
   reasoningForRun,
   resolveBrainStream,
+  toolNamed,
+  toolRequestPorts,
   type BrainRunPersistence,
   type BrainRunRequest,
   type BrainRunSettled,
@@ -17,6 +19,7 @@ import { brainConfig } from '@/lib/brain/runtime';
 import { guestBrainConfig } from '@/lib/brain/guestRuntime';
 import { browserOnDeviceTasks } from '@/lib/brain/onDeviceTasks';
 import { reportWebRunOutcome } from '@/lib/brain/webRunOutcome';
+import { recordedFailure } from '@/lib/reportError';
 import type { BrainEffort } from '@/lib/brain';
 import type { CanvasPhase } from '@/lib/canvasPhases';
 import { canvasSystemMessages } from '@/lib/canvasAiSystemPrompt';
@@ -118,6 +121,8 @@ export function buildCanvasBrainRequest(input: CanvasBrainRequestInput): BrainRu
     ...(input.catalog.wireToolNames.length ? { wireToolNames: input.catalog.wireToolNames } : {}),
     runTool: canvasRunTool(toolPort),
     needsConfirm: canvasNeedsConfirm(toolPort),
+    // The actions that claim something when their call is REQUESTED (a spawn's writer, before the approval prompt) hear it here.
+    ...toolRequestPorts((name) => toolNamed(input.state.byName.values(), name), (name, error) => recordedFailure(`The ${name} request hook failed`, undefined)(error)),
     deliveryRungs: canvasDeliveryRungs(input.state),
     afterSettle: input.afterSettle,
     ...(input.model ? { model: input.model, modelStrict: input.modelStrict === true } : {}),

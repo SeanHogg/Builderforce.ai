@@ -14,16 +14,15 @@ import { useEffect, useState } from 'react';
 import { useFormatter, useTranslations } from 'next-intl';
 import { Select } from '@/components/Select';
 import { Button, ButtonLink, TextField } from '@/components/ui';
-import { faultText } from '@/lib/apiClient';
+import { ApiRequestError, faultText } from '@/lib/apiClient';
 import {
   creationSessionScheduleApi,
   type CreationSessionSchedule,
   type CreationSessionScheduleView,
 } from '@/lib/creationSessionScheduleApi';
 import { CANVAS_SCHEDULE_INTERVALS } from '@/lib/canvasNodeAffordances';
-import { grantFingerprint, grantsOutsideApproval } from '@builderforce/agent-workforce/grant-approval';
+import { grantsOutsideApproval } from '@builderforce/agent-workforce/grant-approval';
 import type { RequestedGrants } from '@builderforce/agent-workforce';
-import { useDeclaredGrants } from './useDeclaredGrants';
 import { upgradeHref } from '@/lib/upgradeHref';
 import styles from './SessionEditorPanel.module.css';
 
@@ -44,14 +43,15 @@ const draftFrom = (view: CreationSessionScheduleView | null): CreationSessionSch
 const approvalCurrent = (view: CreationSessionScheduleView | null, declared: RequestedGrants | null): boolean =>
   !!view?.grantApproval && !!declared && grantsOutsideApproval(view.grantApproval.grants, declared).length === 0;
 
-export function SessionScheduleSettings({ sessionId, declaredGrants }: { sessionId: string; declaredGrants?: RequestedGrants | null }) {
+export function SessionScheduleSettings({ sessionId }: { sessionId: string }) {
   const t = useTranslations('sessionSchedule');
-  const declared = useDeclaredGrants(declaredGrants);
   // Whether the owner approves the declared grants for scheduled runs; starts from what is stored.
   const [approve, setApprove] = useState<boolean | null>(null);
   const planT = useTranslations('common.plan');
   const format = useFormatter();
   const [view, setView] = useState<CreationSessionScheduleView | null>(null);
+  // What the app declares NOW comes from the API with the schedule (read from its manifest there), never from the page.
+  const declared = view?.declaredGrants?.grants ?? null;
   const [draft, setDraft] = useState<CreationSessionSchedule>(() => draftFrom(null));
   const [mode, setMode] = useState<Mode>('interval');
   // The session whose schedule has been read — loading is derived from it, so a new
@@ -100,9 +100,12 @@ export function SessionScheduleSettings({ sessionId, declaredGrants }: { session
       : { ...rest, ...(fromHour ? { fromHour } : {}), ...(toHour ? { toHour } : {}), ...(weekdaysOnly ? { weekdaysOnly } : {}) };
     // Approve what was SHOWN (the declared set and its fingerprint); unticking a stored approval revokes it; otherwise keep.
     const wantsApproval = approve ?? approvalCurrent(view, declared);
-    const submission = wantsApproval && declared
-      ? { grants: declared, fingerprint: grantFingerprint(declared) }
-      : !wantsApproval && view?.grantApproval ? null : undefined;
+    // An approval that already IS the declared set is kept as stored (undefined), so a save never re-stamps who approved it and when.
+    const storedIsDeclared = !!view?.grantApproval && view.grantApproval.fingerprint === view.declaredGrants?.fingerprint;
+    const submission = wantsApproval && view?.declaredGrants
+      ? (storedIsDeclared ? undefined : { grants: view.declaredGrants.grants, fingerprint: view.declaredGrants.fingerprint })
+      // Unticking revokes only when the declared grants are known: with them unknown the checkbox is not shown, so keep what is stored.
+      : view?.declaredGrants && !wantsApproval && view.grantApproval ? null : undefined;
     try {
       const next = await creationSessionScheduleApi.set(sessionId, body, submission);
       setApprove(null);
@@ -110,7 +113,13 @@ export function SessionScheduleSettings({ sessionId, declaredGrants }: { session
       setDraft(draftFrom(next));
       setSaved(true);
     } catch (reason) {
-      setError(faultText(reason, t('saveFailed')));
+      // The server's 409 codes are worded here, in the person's language — never the server's English.
+      const code = reason instanceof ApiRequestError ? reason.code : undefined;
+      setError(code === 'grants_changed' ? t('grantsChanged') : code === 'grants_unknown' ? t('grantsUnreadable') : faultText(reason, t('saveFailed')));
+      // A stale fingerprint (the manifest changed since this was shown): re-read so the owner reviews the new set.
+      creationSessionScheduleApi.get(sessionId)
+        .then((next) => { setView(next); setApprove(null); })
+        .catch((again) => setError(faultText(again, t('loadFailed'))));
     } finally {
       setBusy(false);
     }
@@ -164,7 +173,7 @@ export function SessionScheduleSettings({ sessionId, declaredGrants }: { session
         <p className={styles.description}>{t('grantsIntro')}</p>
         {declared ? (
           <>
-            <ul className={styles.description} style={{ margin: 0, paddingInlineStart: '1.2em', overflowWrap: 'anywhere' }}>
+            <ul className={`${styles.description} ${styles.scheduleList}`}>
               <li>{t('grantsAutonomy', { mode: declared.autonomy })}</li>
               {declared.agents.map((agent) => <li key={agent.id}>{t('grantsAgent', { id: agent.id, role: agent.role, tools: agent.tools.length })}</li>)}
               {declared.externalActions.map((action) => <li key={action.tool}>{t('grantsExternal', { tool: action.tool, effect: action.effect })}</li>)}
@@ -192,11 +201,12 @@ export function SessionScheduleSettings({ sessionId, declaredGrants }: { session
       <section className={styles.field} aria-label={t('objectsTitle')}>
         <strong>{t('objectsTitle')}</strong>
         {view && view.objectSchedules.length > 0 ? (
-          <ul className={styles.description} style={{ margin: 0, paddingInlineStart: '1.2em', overflowWrap: 'anywhere' }}>
+          <ul className={`${styles.description} ${styles.scheduleList}`}>
             {view.objectSchedules.map((entry) => (
               <li key={entry.objectId}>
-                {t('objectRow', { title: entry.title, every: t('everyMinutes', { minutes: entry.schedule.everyMinutes }) })}
-                {entry.nextRunAt ? ` · ${t('objectNext', { when: format.dateTime(new Date(entry.nextRunAt), { dateStyle: 'medium', timeStyle: 'short' }) })}` : ''}
+                {entry.nextRunAt
+                  ? t('objectNext', { title: entry.title, every: t('everyMinutes', { minutes: entry.schedule.everyMinutes }), when: format.dateTime(new Date(entry.nextRunAt), { dateStyle: 'medium', timeStyle: 'short' }) })
+                  : t('objectRow', { title: entry.title, every: t('everyMinutes', { minutes: entry.schedule.everyMinutes }) })}
               </li>
             ))}
           </ul>

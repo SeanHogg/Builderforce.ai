@@ -35,7 +35,8 @@
  *
  * Run via `npm run check:worker-size`; wired into `cf-build` after the bundle is built.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 import { gzipSync } from 'node:zlib';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -59,18 +60,9 @@ const LIMIT_BYTES = 10 * MIB;
  */
 const WARN_BYTES = Math.floor(LIMIT_BYTES * 0.9);
 
-function collect(dir, out = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = resolve(dir, entry.name);
-    if (entry.isDirectory()) collect(full, out);
-    else if (/\.(m?js|wasm)$/.test(entry.name)) out.push(full);
-  }
-  return out;
-}
-
 let files;
 try {
-  files = collect(workerDir);
+  files = collectSourceFiles(workerDir, { match: /\.(m?js|wasm)$/ });
 } catch {
   console.error(
     `❌  check-worker-size: no worker bundle at ${relative(process.cwd(), workerDir)}.\n` +

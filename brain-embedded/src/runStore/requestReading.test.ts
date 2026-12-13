@@ -3,7 +3,7 @@ import type { ChatCompletionMessage } from '../streamChatCompletion';
 import type { RunCell } from './runCell';
 import { resolveContinuation } from '@builderforce/agent-stall';
 import { markPersonTurn } from './chatAsks';
-import { readRequest } from './requestReading';
+import { latestRequestContext, readRequest } from './requestReading';
 
 const pushed: Array<{ label: string; args?: unknown; result?: unknown }> = [];
 vi.mock('./runCells', () => ({
@@ -91,5 +91,14 @@ describe('readRequest — the continuation trace says what happened', () => {
     readRequest(cell, [person(FEATURE_ASK), bot('I will apply it next turn.'), person('yes')], 'agent');
     const text = String(pushed.find((e) => e.label === 'turn.continuation_resolved' && 'result' in e)?.result);
     expect(text).toContain('unfinished proposal');
+  });
+});
+
+describe('latestRequestContext', () => {
+  it('regression: reads the reply above the LATEST user turn, and is what readRequest hands every run-side classifier', () => {
+    const convo = [person(FEATURE_ASK), bot('I will apply it next turn.'), person('yes')];
+    expect(latestRequestContext(convo).previousOffersWork).toBe(true);
+    expect(readRequest(cell, convo, 'agent').requestContext).toEqual(latestRequestContext(convo));
+    expect(latestRequestContext([person(FEATURE_ASK), bot('In ChatScroller.tsx.'), person('ok')]).previousOffersWork).toBe(false);
   });
 });

@@ -21020,11 +21020,10 @@
   },
   "codeEditor": {
     "loading": "Chargement de l'éditeur…",
-    "selectFile": "Sélectionnez un fichier pour commencer à éditer",
-    "loadFailed": "Impossible de charger l'éditeur",
-    "retry": "Réessayer"
+    "selectFile": "Sélectionnez un fichier pour commencer à éditer"
   },
   "fileChangeViewer": {
+    "loadingEditor": "Chargement de l'éditeur…",
     "loadFailed": "Échec du chargement du fichier",
     "loadingFile": "Chargement de {path}…",
     "noContent": "Aucun contenu.",
@@ -25036,6 +25035,11 @@
       "messageCount": "{count} messages sur cet objet",
       "insertAfter": "Ajouter une etape apres {title}",
       "openSettings": "Reglages de {title}",
+      "pendingRemoval": "{name} souhaite supprimer ceci",
+      "pendingRemovalAccept": "Accepter la suppression",
+      "pendingRemovalKeep": "Conserver",
+      "pendingRemovalAcceptLabel": "Accepter la suppression de {title}",
+      "pendingRemovalKeepLabel": "Conserver {title} sur le tableau",
       "deleteObject": "Retirer {title} du tableau",
       "deleteLocked": "{title} est verrouillé en place — déverrouillez-le pour le retirer",
       "websiteMarkupFrameTitle": "Contenu intégré",
@@ -32702,7 +32706,25 @@
     },
     "upgradeTitle": "Les exécutions planifiées sont payantes",
     "upgradeBody": "Avec Free, une session s’exécute tant qu’elle est ouverte, ou quand vous appuyez sur Exécuter maintenant. Passez à un forfait payant pour l’exécuter selon un planning dans le cloud.",
-    "upgradeCta": "Passer à {plan}"
+    "upgradeCta": "Passer à {plan}",
+    "grantsTitle": "Autorisations des exécutions planifiées",
+    "grantsIntro": "Une exécution sans surveillance ne peut pas attendre que vous examiniez ce que demande l’équipe d’agents. Approuvez les autorisations ci-dessous pour que les exécutions planifiées acceptent exactement celles-ci. Si l’application en demande davantage plus tard, l’exécution s’arrête et vous demande d’approuver à nouveau.",
+    "grantsUnknown": "L’application de cette session ne déclare ni agents ni autorisations : il n’y a rien à approuver. Les exécutions planifiées n’ont pas besoin d’approbation.",
+    "grantsAutonomy": "Autonomie : {mode}",
+    "grantsAgent": "{id} ({role}) : {tools, plural, one {# outil} other {# outils}}",
+    "grantsExternal": "Action externe {tool} : {effect}",
+    "grantsCeiling": "Plafond de dépense quotidien : {usd}",
+    "approveLabel": "Approuver ces autorisations pour les exécutions planifiées",
+    "approvalNone": "Pas encore d’approbation : une exécution planifiée qui exige une revue des autorisations échouera.",
+    "approvalCurrent": "Approuvé le {when}.",
+    "approvalStale": "L’application demande maintenant plus que ce que vous avez approuvé. Les exécutions planifiées nécessitent une nouvelle approbation.",
+    "objectsTitle": "Objets qui s’exécutent seuls",
+    "objectsNone": "Aucun objet n’a son propre planning.",
+    "objectsHint": "Définissez-le depuis « Exécuter seul » d’un objet. Ils partagent l’unique planning de cette session, ainsi que le même forfait et les mêmes minutes de conteneur.",
+    "objectRow": "{title} · toutes les {every}",
+    "grantsChanged": "Les autorisations de l’application ont changé depuis leur affichage. Vérifiez la liste mise à jour et approuvez à nouveau.",
+    "grantsUnreadable": "Les autorisations de l’application n’ont pas pu être lues, donc rien n’a été approuvé. Vérifiez que l’application a un manifeste et réessayez.",
+    "objectNext":"{title} · toutes les {every} · prochaine exécution {when}"
   },
   "sessionManagement": {
     "schedule": "Planification",
@@ -42748,6 +42770,8 @@
       "counts": "{introduced} nouveaux · {resolved} résolus",
       "blocked": "Bloquée",
       "openRun": "Ouvrir l'écart de l'exécution du {time}",
+      "duplication": "Implémentations en double {before} → {after} (périmètre touché {scopeBefore} → {scopeAfter}) · exports inutilisés {unusedBefore} → {unusedAfter}",
+      "duplicationNotMeasured": "Implémentations en double : non mesurées",
       "surfaces": {
         "vscode": "Dans l'éditeur",
         "cloud": "Dans le cloud",

@@ -30,6 +30,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'src');
@@ -71,15 +72,8 @@ const NS_CALL = /(?:useTranslations|getTranslations)\(\s*'([a-zA-Z0-9_]+)'/g;
 /** `from '…'` and side-effect `import '…'` specifiers. */
 const IMPORT_SPEC = /(?:from\s+|import\s*\(\s*)'([^']+)'/g;
 
-function walk(dir, out = []) {
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (SKIP_DIRS.has(e.name)) continue;
-    const full = path.join(dir, e.name);
-    if (e.isDirectory()) walk(full, out);
-    else if (/\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name)) out.push(full);
-  }
-  return out;
-}
+const walk = (dir) =>
+  collectSourceFiles(dir, { match: (name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name), skipDirs: SKIP_DIRS });
 
 /** Resolve an import specifier to a file on disk (relative + `@/` → src/), or null. */
 function resolveImport(spec, fromFile) {

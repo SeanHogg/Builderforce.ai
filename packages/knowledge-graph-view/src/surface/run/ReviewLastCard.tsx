@@ -5,7 +5,7 @@ import { card } from '../../styles';
 import type { ReviewRunSummary } from '../../types';
 import { counted } from '../plural';
 import { TYPE } from '../ui/type';
-import { filesOf, finishedRuns, whatOf, whatText } from './reviewCardsModel';
+import { filesReadOf, finishedRuns, whatOf, whatText } from './reviewCardsModel';
 import { runDurationMs, spanText, whenText } from './runModel';
 
 export interface ReviewLastCardProps {
@@ -27,7 +27,7 @@ export function ReviewLastCard({ labels, runs }: ReviewLastCardProps) {
     }
     const what = whatText(labels, whatOf(last, runs));
     const took = last.endedAt !== undefined ? spanText(labels, runDurationMs(last)) : undefined;
-    const files = counted(labels, 'file', filesOf(last));
+    const files = counted(labels, 'file', filesReadOf(last));
     return (
         <section data-testid="kg-review-last" style={{ ...card, display: 'grid', gap: 6 }}>
             <h3 style={TYPE.sectionHeading}>{fillTemplate(w.lastTitleWhen, { when: whenText(last.startedAt) })}</h3>

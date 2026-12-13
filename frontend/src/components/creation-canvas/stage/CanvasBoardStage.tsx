@@ -1,26 +1,10 @@
-import type { DragEvent, PointerEvent, ReactNode, RefObject } from 'react';
+import type { ReactNode } from 'react';
 import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
-import type { BrainDockSide } from '../brainDockPreferences';
+import { useCanvasDrawingSlice, useCanvasFlowRefs, useCanvasSurfaceSlice } from '../canvasBoardSlices';
+import { useCanvasActionGroup } from '../canvasActionsContext';
+import { useCanvasChatPlacement } from '../canvasChatContext';
+import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import styles from '../CreationCanvas.module.css';
-
-export interface CanvasBoardStageProps {
-  boardRef: RefObject<HTMLDivElement | null>;
-  /** The edge the Brain dock takes from the board, or `none`. */
-  brainSide: BrainDockSide | 'none';
-  /** The docked Brain panel is drawn at all. */
-  brainOpen: boolean;
-  surface: CanvasSurfaceId;
-  drawingMode: boolean;
-  onPointerDown: (event: PointerEvent<HTMLDivElement>) => void;
-  onPointerMove: (event: PointerEvent<HTMLDivElement>) => void;
-  onPointerUp: (event: PointerEvent<HTMLDivElement>) => void;
-  onPointerCancel: (event: PointerEvent<HTMLDivElement>) => void;
-  onPointerLeave: () => void;
-  onDragEnter: (event: DragEvent) => void;
-  onDragLeave: (event: DragEvent) => void;
-  onDrop: (event: DragEvent) => void;
-  children: ReactNode;
-}
 
 /**
  * What the stylesheet reads as "the view on screen". The App surface opens in the object panel
@@ -31,10 +15,19 @@ export function boardViewFor(surface: CanvasSurfaceId): CanvasSurfaceId {
   return surface === 'app' ? 'graph' : surface;
 }
 
-/** The board's box: what is drawn over it, the board itself and every runtime that takes its centre. */
-export function CanvasBoardStage({ boardRef, brainSide, brainOpen, surface, drawingMode, onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onPointerLeave, onDragEnter, onDragLeave, onDrop, children }: CanvasBoardStageProps) {
+/** The board's box: what is drawn over it, the board itself and every runtime that takes its centre. Reads its pointer and drop handlers, the surface, the pen and the Brain dock's edge itself. */
+export function CanvasBoardStage({ children }: { children: ReactNode }) {
+  const { flowWrapRef } = useCanvasFlowRefs();
+  const { surface } = useCanvasSurfaceSlice();
+  const { drawingMode } = useCanvasDrawingSlice();
+  const { brainDock } = useSessionDockSlice();
+  const { brainDockDrawn: brainOpen } = useCanvasChatPlacement();
+  const { brainDockReserved } = useCanvasActionGroup('brain');
+  const { onCanvasPointerDown: onPointerDown, onCanvasPointerMove: onPointerMove, onCanvasPointerUp: onPointerUp, onCanvasPointerCancel: onPointerCancel, onCanvasPointerLeave: onPointerLeave, onCanvasDragEnter: onDragEnter, onCanvasDragLeave: onDragLeave, onDrop } = useCanvasActionGroup('interaction');
+  /** The edge the Brain dock takes from the board, or `none`. */
+  const brainSide = brainDockReserved > 0 ? brainDock.side : 'none';
   return <div
-        ref={boardRef}
+        ref={flowWrapRef}
         className={styles.flowWrap}
         data-tour="creation-board"
         data-brain-side={brainSide}

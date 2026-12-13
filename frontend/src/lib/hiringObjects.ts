@@ -7,6 +7,12 @@
  * registry's `createData`/`MUTABLE_FIELDS`/`CONTEXT_FIELDS` rows, and the empty-shell
  * rule — is DERIVED from the entries below. Adding a hiring kind is adding one entry.
  *
+ * ── WHERE A FIELD'S NAME AND FLAGS LIVE ─────────────────────────────────────────
+ * In the contract (`canvasSpecVocabulary/hiring.ts`), so the API's canvas tools drop the
+ * same fields and run the same empty-shell check as the browser. Every field below is
+ * `{ ...specFlags('hiring', kind, name), render, label, hint }`: this file holds only what
+ * needs a browser (how it draws, what it is called, what the model is told).
+ *
  * ── THE BACKEND THIS IS THE FRONT OF ─────────────────────────────────────────────
  * Every kind here has real tables behind it in `schema/hiring.ts`, registered by
  * `domains/hiring/entities.ts`. The canvas was the only missing layer, which is why the
@@ -41,7 +47,7 @@
  * field is its own consent basis is still a card with no candidate on it.
  */
 
-import { type HiringObjectKind } from '@builderforce/creation-canvas-contract';
+import { specFlags, type HiringObjectKind } from '@builderforce/creation-canvas-contract';
 import {
   registerSpecObjectSet, SOURCES_FIELD, SUMMARY_FIELD,
   type SpecField, type SpecObjectSpec,
@@ -71,9 +77,9 @@ const MONEY_HINT = 'A human-readable amount including its currency and any quali
  * answer has to survive the person who collected it leaving.
  */
 const CONSENT_FIELDS: readonly SpecField[] = [
-  { name: 'consentBasis', render: 'stat', label: 'consentBasis', hint: 'The lawful basis this record is held under: consent | legitimate-interest | contract | legal-obligation. Never guess one — if it is unknown, leave it empty so the gap is visible.', bookkeeping: true },
-  { name: 'consentAt', render: 'stat', label: 'consentAt', hint: 'ISO instant the basis was established (consent given, or the legitimate-interest assessment dated).', bookkeeping: true },
-  { name: 'retainUntil', render: 'stat', label: 'retainUntil', hint: 'ISO date this record must be erased by. A rejected candidate has a MAXIMUM retention — the opposite clock to an employment record — so this is a deadline, not an expiry to ignore.', bookkeeping: true },
+  { ...specFlags('hiring', 'candidate', 'consentBasis'), render: 'stat', label: 'consentBasis', hint: 'The lawful basis this record is held under: consent | legitimate-interest | contract | legal-obligation. Never guess one — if it is unknown, leave it empty so the gap is visible.' },
+  { ...specFlags('hiring', 'candidate', 'consentAt'), render: 'stat', label: 'consentAt', hint: 'ISO instant the basis was established (consent given, or the legitimate-interest assessment dated).' },
+  { ...specFlags('hiring', 'candidate', 'retainUntil'), render: 'stat', label: 'retainUntil', hint: 'ISO date this record must be erased by. A rejected candidate has a MAXIMUM retention — the opposite clock to an employment record — so this is a deadline, not an expiry to ignore.' },
 ];
 
 export const HIRING_OBJECT_SPECS: readonly SpecObjectSpec[] = [
@@ -85,15 +91,15 @@ export const HIRING_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     defaultStatus: 'sourced',
     actions: ['screen', 'advance', 'reject', 'erase'],
     fields: [
-      { name: 'headline', render: 'stat', label: 'headline', hint: 'Current title and employer, as the person states it — "Senior React Engineer, Zalando". Not your summary of them.' },
-      { name: 'location', render: 'stat', label: 'location', hint: 'Where they are, and their work authorisation if it is known and relevant to the role.' },
-      { name: 'source', render: 'stat', label: 'source', hint: 'Where this person came from: inbound | referral | sourced | agency | rehire | silver-medallist. Matches `job_applications.source` so source-of-hire is computable.' },
-      { name: 'stage', render: 'stat', label: 'stage', hint: 'Their current pipeline stage, in the pipeline\'s own words. Free-form on purpose: every tenant renames these.' },
-      { name: 'yearsExperience', render: 'stat', label: 'yearsExperience', hint: 'Total relevant years, as a number. Relevant to THIS role, not total working life.' },
-      { name: 'fitScore', render: 'meter', label: 'fitScore', hint: '0-100 fit against the bound posting. Only set this from a scored shortlist — a fit score with no ranking behind it is a number that looks like evidence.' },
-      { name: 'skills', render: 'chips', label: 'skills', hint: 'Skills the résumé actually evidences. Never add a skill because the job description wanted it.' },
-      { name: 'links', render: 'list', label: 'links', hint: 'Public profiles and work: [{title, url}] — LinkedIn, GitHub, portfolio, published writing.' },
-      { name: 'postingRef', render: 'stat', label: 'postingRef', hint: 'The job posting this candidate is being considered for, by id.', bookkeeping: true },
+      { ...specFlags('hiring', 'candidate', 'headline'), render: 'stat', label: 'headline', hint: 'Current title and employer, as the person states it — "Senior React Engineer, Zalando". Not your summary of them.' },
+      { ...specFlags('hiring', 'candidate', 'location'), render: 'stat', label: 'location', hint: 'Where they are, and their work authorisation if it is known and relevant to the role.' },
+      { ...specFlags('hiring', 'candidate', 'source'), render: 'stat', label: 'source', hint: 'Where this person came from: inbound | referral | sourced | agency | rehire | silver-medallist. Matches `job_applications.source` so source-of-hire is computable.' },
+      { ...specFlags('hiring', 'candidate', 'stage'), render: 'stat', label: 'stage', hint: 'Their current pipeline stage, in the pipeline\'s own words. Free-form on purpose: every tenant renames these.' },
+      { ...specFlags('hiring', 'candidate', 'yearsExperience'), render: 'stat', label: 'yearsExperience', hint: 'Total relevant years, as a number. Relevant to THIS role, not total working life.' },
+      { ...specFlags('hiring', 'candidate', 'fitScore'), render: 'meter', label: 'fitScore', hint: '0-100 fit against the bound posting. Only set this from a scored shortlist — a fit score with no ranking behind it is a number that looks like evidence.' },
+      { ...specFlags('hiring', 'candidate', 'skills'), render: 'chips', label: 'skills', hint: 'Skills the résumé actually evidences. Never add a skill because the job description wanted it.' },
+      { ...specFlags('hiring', 'candidate', 'links'), render: 'list', label: 'links', hint: 'Public profiles and work: [{title, url}] — LinkedIn, GitHub, portfolio, published writing.' },
+      { ...specFlags('hiring', 'candidate', 'postingRef'), render: 'stat', label: 'postingRef', hint: 'The job posting this candidate is being considered for, by id.' },
       {
         // THE ATTACHMENT THE SCORER NEVER HAD. `resume` is a creative kind — a document
         // somebody wrote — and `canvas_screen_resumes` ranked a pile of them against a
@@ -103,13 +109,12 @@ export const HIRING_OBJECT_SPECS: readonly SpecObjectSpec[] = [
         // A REF and not an embedded document, for the reason the whole vocabulary holds:
         // one fact in one place. The résumé is the evidence and lives in its own object
         // with its own version history; this names it.
-        name: 'resumeRef',
+        ...specFlags('hiring', 'candidate', 'resumeRef'),
         render: 'stat',
         label: 'resumeRef',
         hint: 'The `resume` object on this board that evidences this person, by id or by its exact title. Screening writes this when it creates a candidate from a résumé, and reads it to score the person rather than the document. A candidate with no résumé here is scored on the structured fields alone.',
-        bookkeeping: true,
       },
-      { name: 'lastTouchAt', render: 'stat', label: 'lastTouchAt', hint: 'ISO instant of the last interaction, from `candidate_interactions`. The field that makes "who have I gone quiet on" answerable.', bookkeeping: true },
+      { ...specFlags('hiring', 'candidate', 'lastTouchAt'), render: 'stat', label: 'lastTouchAt', hint: 'ISO instant of the last interaction, from `candidate_interactions`. The field that makes "who have I gone quiet on" answerable.' },
       ...CONSENT_FIELDS,
       {
         // NOT `demographics`. The academic vocabulary declares a field of that name for
@@ -119,15 +124,13 @@ export const HIRING_OBJECT_SPECS: readonly SpecObjectSpec[] = [
         // sharing the word would have forced one of two wrong outcomes: restrict a
         // benign aggregate everywhere, or leave a protected characteristic readable
         // here. The same lesson the `interview` rename records, caught by its test.
-        name: 'selfIdentification',
+        ...specFlags('hiring', 'candidate', 'selfIdentification'),
         render: 'rows',
         label: 'selfIdentification',
         columns: ['category', 'response'],
         hint: 'Self-identified EEO/diversity responses, captured directly from the candidate for statutory reporting.',
-        restricted: true,
-        bookkeeping: true,
       },
-      { name: 'notes', render: 'text', label: 'notes', hint: 'What you learned that the structured fields cannot hold. Job-related only — this is a record the candidate can request a copy of.' },
+      { ...specFlags('hiring', 'candidate', 'notes'), render: 'text', label: 'notes', hint: 'What you learned that the structured fields cannot hold. Job-related only — this is a record the candidate can request a copy of.' },
       SUMMARY_FIELD,
     ],
   },
@@ -139,12 +142,12 @@ export const HIRING_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     defaultStatus: 'defining',
     actions: ['search', 'refresh', 'shortlist'],
     fields: [
-      { name: 'criteria', render: 'text', label: 'criteria', hint: 'The search itself, written so someone else could run it: titles, seniority, skills, geography, exclusions. This is what makes the pool reproducible rather than a snapshot of one afternoon.' },
-      { name: 'channels', render: 'chips', label: 'channels', hint: 'Where this pool was sourced from: linkedin, github, referrals, past-applicants, community, agency.' },
-      { name: 'poolSize', render: 'stat', label: 'poolSize', hint: 'How many people the criteria matched. The number that says whether the search is too narrow before anyone is contacted.' },
-      { name: 'members', render: 'rows', label: 'members', columns: ['name', 'headline', 'location', 'source', 'status'], hint: 'The people found: {name, headline, location, source, status}. Only people actually returned by the search — never illustrative rows.' },
-      { name: 'exclusions', render: 'chips', label: 'exclusions', hint: 'Who was deliberately left out and why: current employees, off-limits accounts, opted-out, already-rejected-for-this-req.' },
-      { name: 'refreshedAt', render: 'stat', label: 'refreshedAt', hint: 'ISO instant the search last ran.', bookkeeping: true },
+      { ...specFlags('hiring', 'talentPool', 'criteria'), render: 'text', label: 'criteria', hint: 'The search itself, written so someone else could run it: titles, seniority, skills, geography, exclusions. This is what makes the pool reproducible rather than a snapshot of one afternoon.' },
+      { ...specFlags('hiring', 'talentPool', 'channels'), render: 'chips', label: 'channels', hint: 'Where this pool was sourced from: linkedin, github, referrals, past-applicants, community, agency.' },
+      { ...specFlags('hiring', 'talentPool', 'poolSize'), render: 'stat', label: 'poolSize', hint: 'How many people the criteria matched. The number that says whether the search is too narrow before anyone is contacted.' },
+      { ...specFlags('hiring', 'talentPool', 'members'), render: 'rows', label: 'members', columns: ['name', 'headline', 'location', 'source', 'status'], hint: 'The people found: {name, headline, location, source, status}. Only people actually returned by the search — never illustrative rows.' },
+      { ...specFlags('hiring', 'talentPool', 'exclusions'), render: 'chips', label: 'exclusions', hint: 'Who was deliberately left out and why: current employees, off-limits accounts, opted-out, already-rejected-for-this-req.' },
+      { ...specFlags('hiring', 'talentPool', 'refreshedAt'), render: 'stat', label: 'refreshedAt', hint: 'ISO instant the search last ran.' },
       SOURCES_FIELD,
       SUMMARY_FIELD,
     ],
@@ -169,32 +172,30 @@ export const HIRING_OBJECT_SPECS: readonly SpecObjectSpec[] = [
         // Bookkeeping rather than `derived`, matching `account.partyRef`: the model may
         // not INVENT one, and `canvas_sync_job_posting` has to be able to write the id
         // it just minted back onto the card in the same turn.
-        name: 'postingId',
+        ...specFlags('hiring', 'jobPosting', 'postingId'),
         render: 'stat',
         label: 'postingId',
         hint: 'The `job_postings` row this card IS, by id. Written by canvas_sync_job_posting and never by hand — an invented id resolves to nothing and a card without one has no applications to count. It is also the pipeline this posting\'s candidates move through, so `shortlist.postingRef` and the ATS board use the same value.',
-        bookkeeping: true,
       },
-      { name: 'level', render: 'stat', label: 'level', hint: 'Seniority as this company words it — "Senior (L5)", "Staff", "Graduate".' },
-      { name: 'location', render: 'stat', label: 'location', hint: 'Location and working pattern: "Berlin — hybrid, 2 days" or "Remote (EU timezones)". Both, because the second is what candidates filter on.' },
-      { name: 'employmentType', render: 'stat', label: 'employmentType', hint: 'permanent | fixed-term | contract | part-time | internship.' },
-      { name: 'headcount', render: 'stat', label: 'headcount', hint: 'How many people this requisition is approved for. One posting can be several hires.' },
-      { name: 'compBand', render: 'stat', label: 'compBand', hint: MONEY_HINT },
-      { name: 'hiringManager', render: 'stat', label: 'hiringManager', hint: 'Who decides. Named, because a requisition with no decision-maker is the single most common cause of a stalled search.' },
-      { name: 'targetStartDate', render: 'stat', label: 'targetStartDate', hint: 'ISO date the person is needed by. What makes a time-to-hire target real rather than aspirational.' },
-      { name: 'mustHaves', render: 'chips', label: 'mustHaves', hint: 'Requirements a candidate is rejected for lacking. Keep this list short and be able to defend every entry — each one narrows the pool and, if it is not truly required, narrows it discriminatorily.' },
-      { name: 'niceToHaves', render: 'chips', label: 'niceToHaves', hint: 'Genuinely optional. If you would still hire someone without it, it belongs here and not above.' },
-      { name: 'responsibilities', render: 'list', label: 'responsibilities', hint: 'What the person will actually do: [{title, detail}]. Written from the work, not from the last job description for a similar title.' },
+      { ...specFlags('hiring', 'jobPosting', 'level'), render: 'stat', label: 'level', hint: 'Seniority as this company words it — "Senior (L5)", "Staff", "Graduate".' },
+      { ...specFlags('hiring', 'jobPosting', 'location'), render: 'stat', label: 'location', hint: 'Location and working pattern: "Berlin — hybrid, 2 days" or "Remote (EU timezones)". Both, because the second is what candidates filter on.' },
+      { ...specFlags('hiring', 'jobPosting', 'employmentType'), render: 'stat', label: 'employmentType', hint: 'permanent | fixed-term | contract | part-time | internship.' },
+      { ...specFlags('hiring', 'jobPosting', 'headcount'), render: 'stat', label: 'headcount', hint: 'How many people this requisition is approved for. One posting can be several hires.' },
+      { ...specFlags('hiring', 'jobPosting', 'compBand'), render: 'stat', label: 'compBand', hint: MONEY_HINT },
+      { ...specFlags('hiring', 'jobPosting', 'hiringManager'), render: 'stat', label: 'hiringManager', hint: 'Who decides. Named, because a requisition with no decision-maker is the single most common cause of a stalled search.' },
+      { ...specFlags('hiring', 'jobPosting', 'targetStartDate'), render: 'stat', label: 'targetStartDate', hint: 'ISO date the person is needed by. What makes a time-to-hire target real rather than aspirational.' },
+      { ...specFlags('hiring', 'jobPosting', 'mustHaves'), render: 'chips', label: 'mustHaves', hint: 'Requirements a candidate is rejected for lacking. Keep this list short and be able to defend every entry — each one narrows the pool and, if it is not truly required, narrows it discriminatorily.' },
+      { ...specFlags('hiring', 'jobPosting', 'niceToHaves'), render: 'chips', label: 'niceToHaves', hint: 'Genuinely optional. If you would still hire someone without it, it belongs here and not above.' },
+      { ...specFlags('hiring', 'jobPosting', 'responsibilities'), render: 'list', label: 'responsibilities', hint: 'What the person will actually do: [{title, detail}]. Written from the work, not from the last job description for a similar title.' },
       {
-        name: 'distribution',
+        ...specFlags('hiring', 'jobPosting', 'distribution'),
         render: 'rows',
         label: 'distribution',
         columns: ['board', 'status', 'postedAt', 'url', 'applicants'],
         hint: 'Where this posting was published: {board, status, postedAt, url, applicants}. A projection of what each board itself confirmed, written by canvas_distribute_job_posting and canvas_sync_job_posting from the hiring domain — `posted` only when the board answered with its id for the posting, `failed` otherwise. `applicants` is the count of applications attributed to that board. Never author a row: a publication the board did not confirm cannot be found, updated or closed.',
-        bookkeeping: true,
       },
-      { name: 'postingUrl', render: 'stat', label: 'postingUrl', hint: 'The canonical public URL of the posting on the careers site.', bookkeeping: true },
-      { name: 'applicantCount', render: 'stat', label: 'applicantCount', hint: 'Applications received — a COUNT of `job_applications` joined on this card\'s `postingId`, written by canvas_sync_job_posting. Never type it: a hand-entered applicant number is the one figure on a requisition that gets quoted to a hiring manager, and a card with no `postingId` has nothing to count.', bookkeeping: true },
+      { ...specFlags('hiring', 'jobPosting', 'postingUrl'), render: 'stat', label: 'postingUrl', hint: 'The canonical public URL of the posting on the careers site.' },
+      { ...specFlags('hiring', 'jobPosting', 'applicantCount'), render: 'stat', label: 'applicantCount', hint: 'Applications received — a COUNT of `job_applications` joined on this card\'s `postingId`, written by canvas_sync_job_posting. Never type it: a hand-entered applicant number is the one figure on a requisition that gets quoted to a hiring manager, and a card with no `postingId` has nothing to count.' },
       SUMMARY_FIELD,
     ],
   },
@@ -206,23 +207,23 @@ export const HIRING_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     defaultStatus: 'notRanked',
     actions: ['rank', 'advance', 'reject'],
     fields: [
-      { name: 'postingRef', render: 'stat', label: 'postingRef', hint: 'The job posting every candidate here was ranked against, by id — the `postingId` off that `jobPosting` card, which is also its ATS pipeline. A ranking with no posting behind it is an opinion.', bookkeeping: true },
-      { name: 'method', render: 'text', label: 'method', hint: 'How the ranking was produced, in one paragraph a rejected candidate could be shown. Name the signals used and the ones deliberately ignored.' },
+      { ...specFlags('hiring', 'shortlist', 'postingRef'), render: 'stat', label: 'postingRef', hint: 'The job posting every candidate here was ranked against, by id — the `postingId` off that `jobPosting` card, which is also its ATS pipeline. A ranking with no posting behind it is an opinion.' },
+      { ...specFlags('hiring', 'shortlist', 'method'), render: 'text', label: 'method', hint: 'How the ranking was produced, in one paragraph a rejected candidate could be shown. Name the signals used and the ones deliberately ignored.' },
       {
-        name: 'ranked',
+        ...specFlags('hiring', 'shortlist', 'ranked'),
         render: 'rows',
         label: 'ranked',
         columns: ['rank', 'candidate', 'candidateRef', 'score', 'evidence', 'gaps'],
         hint: 'The ranking: {rank, candidate, candidateRef, score, evidence, gaps}. `candidateRef` is the `candidate` object this row is about, by id — written by the screen, and the join that lets a row be advanced, interviewed or offered to, rather than being a name in a table. `evidence` cites what in the résumé earned the score and `gaps` names what is missing — both required, because a score with no evidence cannot be defended and a gap left unstated becomes an unexplained rejection.',
       },
       {
-        name: 'knockouts',
+        ...specFlags('hiring', 'shortlist', 'knockouts'),
         render: 'rows',
         label: 'knockouts',
         columns: ['candidate', 'question', 'answer'],
         hint: 'Screening-question answers that removed someone: {candidate, question, answer}. Only genuine requirements belong here.',
       },
-      { name: 'reviewedCount', render: 'stat', label: 'reviewedCount', hint: 'How many applications were assessed to produce this list. The denominator that makes the shortlist meaningful.', bookkeeping: true },
+      { ...specFlags('hiring', 'shortlist', 'reviewedCount'), render: 'stat', label: 'reviewedCount', hint: 'How many applications were assessed to produce this list. The denominator that makes the shortlist meaningful.' },
       SUMMARY_FIELD,
     ],
   },
@@ -235,19 +236,19 @@ export const HIRING_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     actions: ['schedule', 'invite', 'reschedule'],
     fields: [
       {
-        name: 'stages',
+        ...specFlags('hiring', 'interviewLoop', 'stages'),
         render: 'rows',
         label: 'stages',
         columns: ['stage', 'interviewer', 'durationMinutes', 'focus'],
         hint: 'The loop: {stage, interviewer, durationMinutes, focus}. `focus` names the ONE competency that stage exists to assess — two interviewers assessing the same thing is the most common waste in a loop.',
       },
-      { name: 'candidateRef', render: 'stat', label: 'candidateRef', hint: "Who is being interviewed, by id or by the candidate card's exact title. Without it a loop, its scorecards and the offer that follows are three cards about a person none of them names.", bookkeeping: true },
-      { name: 'panel', render: 'chips', label: 'panel', hint: 'Everyone who will meet the candidate. Check this list for who is missing as much as for who is on it.' },
-      { name: 'candidateTimezone', render: 'stat', label: 'candidateTimezone', hint: 'IANA timezone of the candidate, e.g. "Europe/Berlin". Required before a slot is proposed: an offer of 9am in your timezone is 3am in theirs.' },
-      { name: 'kit', render: 'list', label: 'kit', hint: 'The questions each stage asks: [{title, detail}]. A structured kit asked of every candidate is the single highest-impact bias control available, and the only one that also improves signal.' },
-      { name: 'bookingUrl', render: 'stat', label: 'bookingUrl', hint: 'The candidate self-schedule link. Written by the schedule action against the availability solver — never author a URL, it will not resolve.', bookkeeping: true },
-      { name: 'bookingExpiresAt', render: 'stat', label: 'bookingExpiresAt', hint: 'ISO instant the self-schedule link stops working.', bookkeeping: true },
-      { name: 'scheduledAt', render: 'stat', label: 'scheduledAt', hint: 'ISO instant the candidate booked, once they have.', bookkeeping: true },
+      { ...specFlags('hiring', 'interviewLoop', 'candidateRef'), render: 'stat', label: 'candidateRef', hint: "Who is being interviewed, by id or by the candidate card's exact title. Without it a loop, its scorecards and the offer that follows are three cards about a person none of them names." },
+      { ...specFlags('hiring', 'interviewLoop', 'panel'), render: 'chips', label: 'panel', hint: 'Everyone who will meet the candidate. Check this list for who is missing as much as for who is on it.' },
+      { ...specFlags('hiring', 'interviewLoop', 'candidateTimezone'), render: 'stat', label: 'candidateTimezone', hint: 'IANA timezone of the candidate, e.g. "Europe/Berlin". Required before a slot is proposed: an offer of 9am in your timezone is 3am in theirs.' },
+      { ...specFlags('hiring', 'interviewLoop', 'kit'), render: 'list', label: 'kit', hint: 'The questions each stage asks: [{title, detail}]. A structured kit asked of every candidate is the single highest-impact bias control available, and the only one that also improves signal.' },
+      { ...specFlags('hiring', 'interviewLoop', 'bookingUrl'), render: 'stat', label: 'bookingUrl', hint: 'The candidate self-schedule link. Written by the schedule action against the availability solver — never author a URL, it will not resolve.' },
+      { ...specFlags('hiring', 'interviewLoop', 'bookingExpiresAt'), render: 'stat', label: 'bookingExpiresAt', hint: 'ISO instant the self-schedule link stops working.' },
+      { ...specFlags('hiring', 'interviewLoop', 'scheduledAt'), render: 'stat', label: 'scheduledAt', hint: 'ISO instant the candidate booked, once they have.' },
       SUMMARY_FIELD,
     ],
   },
@@ -259,19 +260,19 @@ export const HIRING_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     defaultStatus: 'notSubmitted',
     actions: ['score', 'submit'],
     fields: [
-      { name: 'candidateRef', render: 'stat', label: 'candidateRef', hint: "Who was interviewed, by id or by the candidate card's exact title. The join that makes a candidate's scorecards findable from the candidate rather than only from the loop.", bookkeeping: true },
-      { name: 'interviewerRef', render: 'stat', label: 'interviewerRef', hint: 'Who filled this in, by id. One scorecard is one interviewer — a shared one is a debrief, and a debrief written before everyone has submitted is the anchoring this object exists to prevent.', bookkeeping: true },
-      { name: 'stage', render: 'stat', label: 'stage', hint: 'Which stage of the loop this scores.' },
+      { ...specFlags('hiring', 'scorecard', 'candidateRef'), render: 'stat', label: 'candidateRef', hint: "Who was interviewed, by id or by the candidate card's exact title. The join that makes a candidate's scorecards findable from the candidate rather than only from the loop." },
+      { ...specFlags('hiring', 'scorecard', 'interviewerRef'), render: 'stat', label: 'interviewerRef', hint: 'Who filled this in, by id. One scorecard is one interviewer — a shared one is a debrief, and a debrief written before everyone has submitted is the anchoring this object exists to prevent.' },
+      { ...specFlags('hiring', 'scorecard', 'stage'), render: 'stat', label: 'stage', hint: 'Which stage of the loop this scores.' },
       {
-        name: 'attributes',
+        ...specFlags('hiring', 'scorecard', 'attributes'),
         render: 'rows',
         label: 'attributes',
         columns: ['attribute', 'rating', 'evidence'],
         hint: 'Per-competency assessment: {attribute, rating, evidence}. `evidence` must quote what the candidate actually said or did — a rating with no evidence is a feeling, and feelings are where bias lives.',
       },
-      { name: 'overall', render: 'meter', label: 'overall', hint: '0-100 overall. Derived from the attributes above, not decided first and justified after.' },
-      { name: 'recommendation', render: 'verdict', label: 'recommendation', hint: 'strong-hire | hire | no-hire | strong-no-hire, with one sentence of reasoning. Take a position — "maybe" moves the decision to someone with less information than you.' },
-      { name: 'submittedAt', render: 'stat', label: 'submittedAt', hint: 'ISO instant this was submitted and became visible to the rest of the panel.', bookkeeping: true },
+      { ...specFlags('hiring', 'scorecard', 'overall'), render: 'meter', label: 'overall', hint: '0-100 overall. Derived from the attributes above, not decided first and justified after.' },
+      { ...specFlags('hiring', 'scorecard', 'recommendation'), render: 'verdict', label: 'recommendation', hint: 'strong-hire | hire | no-hire | strong-no-hire, with one sentence of reasoning. Take a position — "maybe" moves the decision to someone with less information than you.' },
+      { ...specFlags('hiring', 'scorecard', 'submittedAt'), render: 'stat', label: 'submittedAt', hint: 'ISO instant this was submitted and became visible to the rest of the panel.' },
       SUMMARY_FIELD,
     ],
   },
@@ -287,26 +288,25 @@ export const HIRING_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     // act is advertised here, where the funnel ends, and the mapping lives in neither.
     actions: ['draft', 'approve', 'send', 'sign', 'hire'],
     fields: [
-      { name: 'candidateRef', render: 'stat', label: 'candidateRef', hint: "Who this offer is to, by id or by the candidate card's exact title. `hire` reads it to carry their skills and location onto the employment record; without it the offer names an email address and nothing else.", bookkeeping: true },
-      { name: 'postingRef', render: 'stat', label: 'postingRef', hint: 'The job posting this offer fills, by id. `hire` reads its title, location and employment type onto the employment record, so an offer with no posting produces an employee with no job title.', bookkeeping: true },
-      { name: 'candidateEmail', render: 'stat', label: 'candidateEmail', hint: "The candidate's real email — required for `send` to do anything. Never invent one; take it from the candidate's own record or ask." },
-      { name: 'baseSalary', render: 'stat', label: 'baseSalary', hint: MONEY_HINT },
-      { name: 'bonus', render: 'stat', label: 'bonus', hint: 'Variable compensation, with the basis it is earned on.' },
-      { name: 'equity', render: 'stat', label: 'equity', hint: 'Grant size and vesting, in the words the offer letter will use.' },
-      { name: 'startDate', render: 'stat', label: 'startDate', hint: 'ISO proposed start date.' },
-      { name: 'expiresAt', render: 'stat', label: 'expiresAt', hint: 'ISO instant the offer lapses. Exploding offers damage acceptance rates — set this generously or leave it empty. Bind a `trigger` with comparator "due-within" so the candidate is chased before it lapses.', deadline: true },
+      { ...specFlags('hiring', 'offer', 'candidateRef'), render: 'stat', label: 'candidateRef', hint: "Who this offer is to, by id or by the candidate card's exact title. `hire` reads it to carry their skills and location onto the employment record; without it the offer names an email address and nothing else." },
+      { ...specFlags('hiring', 'offer', 'postingRef'), render: 'stat', label: 'postingRef', hint: 'The job posting this offer fills, by id. `hire` reads its title, location and employment type onto the employment record, so an offer with no posting produces an employee with no job title.' },
+      { ...specFlags('hiring', 'offer', 'candidateEmail'), render: 'stat', label: 'candidateEmail', hint: "The candidate's real email — required for `send` to do anything. Never invent one; take it from the candidate's own record or ask." },
+      { ...specFlags('hiring', 'offer', 'baseSalary'), render: 'stat', label: 'baseSalary', hint: MONEY_HINT },
+      { ...specFlags('hiring', 'offer', 'bonus'), render: 'stat', label: 'bonus', hint: 'Variable compensation, with the basis it is earned on.' },
+      { ...specFlags('hiring', 'offer', 'equity'), render: 'stat', label: 'equity', hint: 'Grant size and vesting, in the words the offer letter will use.' },
+      { ...specFlags('hiring', 'offer', 'startDate'), render: 'stat', label: 'startDate', hint: 'ISO proposed start date.' },
+      { ...specFlags('hiring', 'offer', 'expiresAt'), render: 'stat', label: 'expiresAt', hint: 'ISO instant the offer lapses. Exploding offers damage acceptance rates — set this generously or leave it empty. Bind a `trigger` with comparator "due-within" so the candidate is chased before it lapses.' },
       {
-        name: 'approvals',
+        ...specFlags('hiring', 'offer', 'approvals'),
         render: 'rows',
         label: 'approvals',
         columns: ['approver', 'role', 'status', 'at'],
         hint: 'Who must sign off before this is sent: {approver, role, status, at}. Rows are written by the approve action — never mark an approval the approver did not give.',
-        bookkeeping: true,
       },
-      { name: 'terms', render: 'list', label: 'terms', hint: 'Everything else that was agreed: [{title, detail}] — notice period, relocation, remote allowance, probation, contingencies.' },
-      { name: 'signatureState', render: 'stat', label: 'signatureState', hint: 'unsigned | sent | signed | declined | expired. Written by the sign flow; a signature is a recorded event with an audit trail, never an asserted field.', bookkeeping: true },
-      { name: 'signedAt', render: 'stat', label: 'signedAt', hint: 'ISO instant the candidate signed.', bookkeeping: true },
-      { name: 'signatureRequestId', render: 'stat', label: 'signatureRequestId', hint: 'The signature_requests row `send` created. `sign` re-reads its progress from this rather than the candidate asserting completion.', bookkeeping: true },
+      { ...specFlags('hiring', 'offer', 'terms'), render: 'list', label: 'terms', hint: 'Everything else that was agreed: [{title, detail}] — notice period, relocation, remote allowance, probation, contingencies.' },
+      { ...specFlags('hiring', 'offer', 'signatureState'), render: 'stat', label: 'signatureState', hint: 'unsigned | sent | signed | declined | expired. Written by the sign flow; a signature is a recorded event with an audit trail, never an asserted field.' },
+      { ...specFlags('hiring', 'offer', 'signedAt'), render: 'stat', label: 'signedAt', hint: 'ISO instant the candidate signed.' },
+      { ...specFlags('hiring', 'offer', 'signatureRequestId'), render: 'stat', label: 'signatureRequestId', hint: 'The signature_requests row `send` created. `sign` re-reads its progress from this rather than the candidate asserting completion.' },
       SUMMARY_FIELD,
     ],
   },
@@ -318,24 +318,23 @@ export const HIRING_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     defaultStatus: 'pending',
     actions: ['record', 'invoice'],
     fields: [
-      { name: 'candidateRef', render: 'stat', label: 'candidateRef', hint: 'Who was placed, by id.', bookkeeping: true },
-      { name: 'postingRef', render: 'stat', label: 'postingRef', hint: 'What they were placed into, by id.', bookkeeping: true },
-      { name: 'client', render: 'stat', label: 'client', hint: `The employer paying the placement fee. ${COUNTERPARTY_HINT}` },
+      { ...specFlags('hiring', 'placement', 'candidateRef'), render: 'stat', label: 'candidateRef', hint: 'Who was placed, by id.' },
+      { ...specFlags('hiring', 'placement', 'postingRef'), render: 'stat', label: 'postingRef', hint: 'What they were placed into, by id.' },
+      { ...specFlags('hiring', 'placement', 'client'), render: 'stat', label: 'client', hint: `The employer paying the placement fee. ${COUNTERPARTY_HINT}` },
       counterpartyAccountField('client'),
-      { name: 'startedAt', render: 'stat', label: 'startedAt', hint: 'ISO date they actually started. The event the fee and the guarantee both run from.' },
-      { name: 'feeAmount', render: 'stat', label: 'feeAmount', hint: MONEY_HINT },
-      { name: 'feeBasis', render: 'stat', label: 'feeBasis', hint: 'How the fee was calculated: "20% of first-year base" or "fixed retainer, 3 instalments".' },
+      { ...specFlags('hiring', 'placement', 'startedAt'), render: 'stat', label: 'startedAt', hint: 'ISO date they actually started. The event the fee and the guarantee both run from.' },
+      { ...specFlags('hiring', 'placement', 'feeAmount'), render: 'stat', label: 'feeAmount', hint: MONEY_HINT },
+      { ...specFlags('hiring', 'placement', 'feeBasis'), render: 'stat', label: 'feeBasis', hint: 'How the fee was calculated: "20% of first-year base" or "fixed retainer, 3 instalments".' },
       {
-        name: 'splits',
+        ...specFlags('hiring', 'placement', 'splits'),
         render: 'rows',
         label: 'splits',
         columns: ['party', 'share', 'amount', 'status'],
         hint: 'How the fee divides: {party, share, amount, status}. READ-ONLY on the board — `placement_splits` is corrected by the service that owns the payout, never by an authored patch, because it is money.',
-        bookkeeping: true,
       },
-      { name: 'guaranteeDays', render: 'stat', label: 'guaranteeDays', hint: 'The rebate/replacement period in days. The number that decides whether this revenue is actually yours yet.' },
-      { name: 'guaranteeEndsAt', render: 'stat', label: 'guaranteeEndsAt', hint: 'ISO date the guarantee expires and the fee is finally earned.', bookkeeping: true },
-      { name: 'invoiceState', render: 'stat', label: 'invoiceState', hint: 'pending | invoiced | paid | rebated.', bookkeeping: true },
+      { ...specFlags('hiring', 'placement', 'guaranteeDays'), render: 'stat', label: 'guaranteeDays', hint: 'The rebate/replacement period in days. The number that decides whether this revenue is actually yours yet.' },
+      { ...specFlags('hiring', 'placement', 'guaranteeEndsAt'), render: 'stat', label: 'guaranteeEndsAt', hint: 'ISO date the guarantee expires and the fee is finally earned.' },
+      { ...specFlags('hiring', 'placement', 'invoiceState'), render: 'stat', label: 'invoiceState', hint: 'pending | invoiced | paid | rebated.' },
       SUMMARY_FIELD,
     ],
   },

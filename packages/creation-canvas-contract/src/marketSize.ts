@@ -45,7 +45,11 @@ export type MarketSizeVerdictKey =
   | 'triangulated'
   | 'divergent';
 
-const finite = (value: unknown): number | undefined => {
+/**
+ * A finite number from a number or a loosely typed string ("$1,200" -> 1200), or nothing. An empty string is NOT zero. The one
+ * parser every spec derivation and the market-size maths share, so a figure is read the same way wherever it is used.
+ */
+export const finite = (value: unknown): number | undefined => {
   if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
   const text = String(value ?? '').trim();
   if (!text) return undefined;

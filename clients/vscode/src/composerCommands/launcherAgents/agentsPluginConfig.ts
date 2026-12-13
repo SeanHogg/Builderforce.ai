@@ -143,9 +143,11 @@ export function agentWorldLabels(): WorldLabels {
   };
 }
 
-export function agentsPluginConfig(): AgentsPluginConfig {
+/** `projectId`: the Builderforce project the workspace is LINKED to; it qualifies the agents' platform memory. Unlinked: absent, the agents' memory stays on this device. */
+export function agentsPluginConfig(projectId?: string): AgentsPluginConfig {
   const t = vscode.l10n.t;
   return {
+    ...(projectId ? { projectId } : {}),
     tab: t("Agents"),
     failed: template("The agents could not start: {message}", "message"),
     budgetFailed: template("{message}: the edited budget could not be applied", "message"),

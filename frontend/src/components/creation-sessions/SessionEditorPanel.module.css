@@ -11,6 +11,13 @@
   line-height: 1.55;
 }
 
+/* Declared grants / object schedules: a plain list that wraps long ids and tool names at 360px. */
+.scheduleList {
+  padding-inline-start: var(--space-4);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .error {
   margin: 0;
   color: var(--danger-text);

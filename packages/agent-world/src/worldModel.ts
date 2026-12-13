@@ -1,6 +1,6 @@
 /**
  * The Agent World's model: the shapes of the state every view draws, the limits of its lists, and the state before
- * anything ran. Split from `state.ts` (which folds events into it) so the reducers (`reduceAgents.ts`, `reduceAsks.ts`)
+ * anything ran. Split from `state.ts` (which folds events into it) so the reducer (`reduceAgents.ts`)
  * and the views import the model without importing each other.
  *
  * Pure: no DOM, no I/O.
@@ -76,7 +76,7 @@ export interface WorldApproval {
   ts: number;
 }
 
-/** A line someone said in the world, oldest first: an agent's (`from` is its id) or the person's (`from` is `"user"`). */
+/** A line an agent said in the world, oldest first (`from` is its id). */
 export interface WorldSaid {
   seq: number;
   ts: number;
@@ -158,7 +158,7 @@ export interface WorldScope {
 }
 
 /** Whether the event belongs to the scope's workforce and session. */
-export function inScope(event: WorkforceEvent, scope: WorldScope | undefined): boolean {
+export function eventInScope(event: WorkforceEvent, scope: WorldScope | undefined): boolean {
   if (!scope) return true;
   const { workforceId, sessionId } = event;
   for (const [wanted, got] of [[scope.workforceId, workforceId], [scope.sessionId, sessionId]] as const) {

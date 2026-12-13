@@ -14,7 +14,7 @@
  * question-and-answer chat gets no checklist.
  */
 
-import { asksForChange, isContinuationDirective } from '@builderforce/agent-stall';
+import { asksForChange, isContinuationDirective, requestContextAt } from '@builderforce/agent-stall';
 import type { ChatCompletionMessage } from '../streamChatCompletion';
 import { latestUserText, userTextOf } from './convoText';
 
@@ -105,7 +105,7 @@ export function chatAsks(convo: readonly ChatCompletionMessage[]): string[] {
     const m = convo[i];
     if (m?.role !== 'user' || !personTurns.has(m)) continue;
     const text = userTextOf(m).replace(/\s+/g, ' ').trim();
-    if (!text || isContinuationDirective(text) || !asksForChange(text)) continue;
+    if (!text || isContinuationDirective(text) || !asksForChange(text, requestContextAt(convo, i))) continue;
     const key = text.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);

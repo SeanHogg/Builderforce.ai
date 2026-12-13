@@ -113,7 +113,7 @@ export function cloudSurfacePorts(d: CloudHookDeps): SurfacePorts {
     onEvent: ({ tool, detail, result }) => recordCloudToolEvent(db, { ...evt(run), toolName: tool, category: 'llm', detail, result }),
   };
 
-  const codeHealth = repoCtx && d.codeHealthBaseRef ? cloudCodeHealth({ db, run, repoCtx, baseRef: d.codeHealthBaseRef }) : undefined;
+  const codeHealth = repoCtx && d.codeHealthBaseRef ? cloudCodeHealth({ db, env, run, repoCtx, baseRef: d.codeHealthBaseRef }) : undefined;
   return {
     // The dropped middle is summarised on the free pool (or an admitted specialist — E2, which resolves per tenant).
     compaction: { summarize: (text) => buildGatewaySummarizer(env)(text, { tenantId: run.tenantId }) },

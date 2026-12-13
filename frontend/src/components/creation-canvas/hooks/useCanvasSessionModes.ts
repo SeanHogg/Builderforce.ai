@@ -1,32 +1,27 @@
 /** Auto-apply and chat/work mode. The Memory switch is `useCanvasMemorySwitch`'s. */
-import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { setBrainAutoApprove } from '@/lib/brain/autoApprove';
 import type { ChatMode } from '@/lib/brain';
 import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailure';
 import { updateLocalCreationSession } from '@/lib/pendingWork';
-import { type CreationSessionInvitation, creationSessionsApi, type CreationTemplate as ServerCreationTemplate } from '@/lib/builderforceApi';
+import { creationSessionsApi } from '@/lib/builderforceApi';
 import type { FramePreset } from '../canvasBoardTypes';
 import { faultText } from '@/lib/apiClient';
-import type { useTranslations } from 'next-intl';
+import { useCanvasI18nSlice, useCanvasMenusSlice, useCanvasNoticeWriters, useCanvasRefsSlice, useCanvasTemplatesSlice } from '../canvasBoardSlices';
+import { useCanvasRuntimeState } from '../canvasRuntimeState';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useSessionObjectsSlice, useSessionProposalsSlice } from '../chrome/canvasSessionSlices';
 
-export interface UseCanvasSessionModesDeps {
-  autoApplyRef: RefObject<boolean>;
-  persistence: 'local' | 'server';
-  sessionId: string;
-  sessionRole: 'viewer' | 'commenter' | 'editor' | 'runner' | 'owner';
-  setAutoApply: Dispatch<SetStateAction<boolean>>;
-  setDatasetRowLimit: Dispatch<SetStateAction<number>>;
-  setFramePresets: Dispatch<SetStateAction<FramePreset[]>>;
-  setNotice: (text: string) => void;
-  setPendingInvitations: Dispatch<SetStateAction<CreationSessionInvitation[]>>;
-  setServerTemplates: Dispatch<SetStateAction<ServerCreationTemplate[]>>;
-  setSessionMode_: Dispatch<SetStateAction<'chat' | 'work'>>;
-  shareOpen: boolean;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-  templateOpen: boolean;
-}
-
-export function useCanvasSessionModes({ autoApplyRef, persistence, sessionId, sessionRole, setAutoApply, setDatasetRowLimit, setFramePresets, setNotice, setPendingInvitations, setServerTemplates, setSessionMode_, shareOpen, t, templateOpen }: UseCanvasSessionModesDeps) {
+export function useCanvasSessionModes() {
+  const { sessionId, persistence, role: sessionRole } = useCanvasSessionFacts();
+  const { autoApplyRef } = useCanvasRefsSlice();
+  const { setNotice } = useCanvasNoticeWriters();
+  const { t } = useCanvasI18nSlice();
+  const { shareOpen } = useCanvasMenusSlice();
+  const { templateOpen, setFramePresets, setServerTemplates } = useCanvasTemplatesSlice();
+  const { setPendingInvitations } = useCanvasRuntimeState();
+  const { setAutoApply, setSessionMode_ } = useSessionProposalsSlice();
+  const { setDatasetRowLimit } = useSessionObjectsSlice();
   const setAutoApplyMode = useCallback((enabled: boolean) => {
     autoApplyRef.current = enabled;
     setAutoApply(enabled);

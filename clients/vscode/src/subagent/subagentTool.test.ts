@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { MISSING_ROLE_ERROR } from "@builderforce/agent-tools";
 import { subagentToolDef } from "./subagentTool";
 import type { ToolDef } from "../tools/fileTools";
-import type { ChildControls, ChildRequest } from "../child/childRunSpawner";
+import type { ChildControls, ChildRequest } from "../child/childRunContract";
 
 /**
  * Delegation on the MACHINE. A child is an ordinary run with an owner pointer, started
@@ -159,6 +159,104 @@ describe("subagentToolDef", () => {
       await subagentToolDef({ children, personaBrief }).execute({ label: "look", task: "find it", role: "explore" }, "/repo");
       expect(personaBrief).not.toHaveBeenCalled();
       expect(children.requests[0]!.asAgent).toBeUndefined();
+    });
+  });
+
+  describe("AE-G089: the writer is claimed when the spawn is REQUESTED, before approval", () => {
+    const TASK = "implement the parser module and add tests for it";
+    const claimable = () => {
+      const claims: Array<{ done: ReturnType<typeof vi.fn>; bind: ReturnType<typeof vi.fn> }> = [];
+      const children = fakeControls({
+        claimWriter: vi.fn(() => {
+          const claim = { done: vi.fn(), bind: vi.fn() };
+          claims.push(claim);
+          return claim;
+        }),
+      });
+      return { children, claims };
+    };
+
+    it("regression: a writer is claimed on request and the same claim rides the spawn", async () => {
+      const { children, claims } = claimable();
+      const tool = subagentToolDef({ children });
+      const args = { label: "parser", task: TASK, role: "code" };
+      tool.onRequested?.(args);
+      expect(children.claimWriter).toHaveBeenCalledTimes(1);
+      await tool.execute(args, "/repo");
+      expect(children.requests[0]!.writerClaim).toBe(claims[0]);
+      // Handed to the child: the child's settle ends it, not the tool.
+      expect(claims[0]!.done).not.toHaveBeenCalled();
+    });
+
+    it("regression: a declined writer settles its claim", () => {
+      const { children, claims } = claimable();
+      const tool = subagentToolDef({ children });
+      const args = { label: "parser", task: TASK, role: "code" };
+      tool.onRequested?.(args);
+      tool.onAbandoned?.(args);
+      expect(claims[0]!.done).toHaveBeenCalledTimes(1);
+    });
+
+    it("regression: a writer spawn that is refused after the request settles its claim, so no reviewer waits for it", async () => {
+      const { children, claims } = claimable();
+      children.spawn = vi.fn(() => ({ ok: false as const, error: "too deep" }));
+      const tool = subagentToolDef({ children });
+      const args = { label: "parser", task: TASK, role: "code" };
+      tool.onRequested?.(args);
+      const out = JSON.parse(await tool.execute(args, "/repo"));
+      expect(out.ok).toBe(false);
+      expect(claims[0]!.done).toHaveBeenCalledTimes(1);
+    });
+
+    it("regression: an owner that cannot spawn claims nothing (no flow state is made for a child that will never exist)", () => {
+      // `claimWriter` itself answers nothing for an owner that cannot spawn (childRunSpawner), so the tool carries no second `canSpawn` check.
+      const claimWriter = vi.fn(() => undefined);
+      const children = fakeControls({ canSpawn: false, claimWriter });
+      const tool = subagentToolDef({ children });
+      tool.onRequested?.({ label: "parser", task: TASK, role: "code" }, "c1");
+      tool.onSettled?.(["c1"]);
+      expect(claimWriter).toHaveBeenCalledTimes(1);
+      expect(claimWriter).toHaveReturnedWith(undefined);
+    });
+
+    it("regression: the claim is matched by tool_call id, so arguments a gate rewrote still take it", async () => {
+      const { children, claims } = claimable();
+      const tool = subagentToolDef({ children });
+      tool.onRequested?.({ label: "parser", task: TASK, role: "code" }, "c1");
+      tool.onDispatching?.("c1");
+      await tool.execute({ label: "parser", task: `${TASK} (with the directive's note)`, role: "code" }, "/repo");
+      expect(children.requests[0]!.writerClaim).toBe(claims[0]);
+      expect(children.claimWriter).toHaveBeenCalledTimes(1);
+    });
+
+    it("regression: a claim whose call the step skipped is settled by `onSettled`; one a child took is not", async () => {
+      const { children, claims } = claimable();
+      const tool = subagentToolDef({ children });
+      tool.onRequested?.({ label: "ran", task: TASK, role: "code" }, "ran");
+      tool.onRequested?.({ label: "skipped", task: TASK, role: "code" }, "skipped");
+      tool.onDispatching?.("ran");
+      await tool.execute({ label: "ran", task: TASK, role: "code" }, "/repo");
+      tool.onSettled?.(["ran", "skipped"]);
+      expect(claims[0]!.done).not.toHaveBeenCalled();
+      expect(claims[1]!.done).toHaveBeenCalledTimes(1);
+    });
+
+    it("regression: the claim's place in its batch rides the spawn, so a reviewer waits only for writers ordered before it", async () => {
+      const { children } = claimable();
+      const tool = subagentToolDef({ children });
+      tool.onRequested?.({ label: "look", task: "review the parser module", role: "review" }, "rev");
+      tool.onRequested?.({ label: "parser", task: TASK, role: "code" }, "wr");
+      tool.onDispatching?.("rev");
+      await tool.execute({ label: "look", task: "review the parser module", role: "review" }, "/repo");
+      expect(children.requests[0]!.batchOrder).toBe(0);
+    });
+
+    it("claims nothing for a read-only role or a named agent", () => {
+      const { children } = claimable();
+      const tool = subagentToolDef({ children });
+      tool.onRequested?.({ label: "look", task: "find the auth middleware", role: "explore" });
+      tool.onRequested?.({ label: "port", task: TASK, role: "code", as_agent: "Ada" });
+      expect(children.claimWriter).not.toHaveBeenCalled();
     });
   });
 });

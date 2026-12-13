@@ -9,9 +9,10 @@
  * one skips the run's one outcome row. The scan is value-agnostic (see `lib/executionLandingScan.mjs`, self-tested by
  * `executionLandingGuard.test.ts`). Not a ratchet: the baseline is EMPTY.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 import { scanExecutionStatusWrites } from './lib/executionLandingScan.mjs';
 
 const ROOT = join(fileURLToPath(new URL('.', import.meta.url)), '..', 'src');
@@ -22,12 +23,8 @@ const ALLOWED_FILES = new Set(['infrastructure/repositories/ExecutionRepository.
  */
 const ALLOWED_SITES = [];
 
-function* walk(dir) {
-  for (const name of readdirSync(dir)) {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) { if (name !== 'node_modules') yield* walk(path); } else if (/\.ts$/.test(name) && !/\.test\.ts$/.test(name)) yield path;
-  }
-}
+const walk = (dir) =>
+  collectSourceFiles(dir, { match: (name) => /\.ts$/.test(name) && !/\.test\.ts$/.test(name), skipDirs: ['node_modules'] });
 
 const violations = [];
 for (const file of walk(ROOT)) {

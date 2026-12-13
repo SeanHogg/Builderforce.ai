@@ -4,6 +4,7 @@
  * both ask it, so a role runs on the same model on every surface.
  */
 import { isLocalModelRef } from '@seanhogg/builderforce-local-inference';
+import { isReviewRole } from '@builderforce/agent-tools';
 import { BUILDERFORCE_FLOW_AGENT_ID } from '../agentFlow';
 import type { ChatModelSelection } from '../modelChoice';
 import { labelOf } from './flowDirective';
@@ -28,7 +29,7 @@ type FlowRoleName = 'executor' | 'reviewer';
 /** Which Agent Flow role a delegation role fills: a code slice is the executor's, a review/verify slice the reviewer's. */
 export function flowRoleOf(role: string): FlowRoleName | undefined {
   if (role === 'code') return 'executor';
-  if (role === 'review' || role === 'verify') return 'reviewer';
+  if (isReviewRole(role)) return 'reviewer';
   return undefined;
 }
 
@@ -111,15 +112,25 @@ export function childFlowPlan(run: AgentFlowRun, role: string, asAgent: string, 
   };
 }
 
+/** The model fields a child inherits from its owner. `pinned`: a PERSON chose `model` (the chat's strict pin, the sub-agent setting, a role pin). */
+export interface ChildBasePick { model?: string; modelStrict?: boolean; routingMode?: 'auto' | 'byo_pool'; pinned?: boolean }
+
+/** The base model a person pinned: the host's explicit `pinned` flag, else a strict model (strictness is only ever the person's choice here). */
+export function personPinnedModel(base: ChildBasePick): string | undefined {
+  return base.model && (base.pinned ?? base.modelStrict === true) ? base.model : undefined;
+}
+
 /** The model fields of a child's run: the owner's pick unless the role's plan replaces it; with `excludeModels` the reviewer never runs on the executor's model. */
 export function flowPickFields(
   flow: ChildFlowModel | undefined,
-  base: { model?: string; modelStrict?: boolean; routingMode?: 'auto' | 'byo_pool' },
+  base: ChildBasePick,
   /** The owner's requested model and/or the models that actually served its turns (`servedModelsOf`): under auto routing only the latter exist. */
   ownerModels: string | readonly string[] | undefined,
 ): { model?: string; modelStrict?: boolean; routingMode?: 'auto' | 'byo_pool'; excludeModels?: string[] } {
   const owner = (typeof ownerModels === 'string' ? [ownerModels] : [...(ownerModels ?? [])]).filter(Boolean);
-  const excluded = [...new Set([...(flow?.excludeModels ?? []), ...(flow?.excludeOwnerModel ? owner : [])])];
+  // A model the person pinned is never excluded, even when the plan demands a distinct review (`excludeOwnerModel`): it is their choice, told when it is no second opinion.
+  const kept = personPinnedModel(base);
+  const excluded = [...new Set([...(flow?.excludeModels ?? []), ...(flow?.excludeOwnerModel ? owner : [])])].filter((model) => model !== kept);
   const selection = flow?.selection;
   if (selection?.mode === 'model') return { model: selection.model, modelStrict: true, ...(excluded.length ? { excludeModels: excluded } : {}) };
   if (selection?.mode === 'byo_pool') return { routingMode: 'byo_pool', ...(excluded.length ? { excludeModels: excluded } : {}) };

@@ -21,6 +21,7 @@ import {
   stallShape,
   MAX_ANNOUNCEMENT_RECOVERIES,
   type ModelFallbackSurface,
+  type RequestContext,
   type StallShape,
 } from '@builderforce/agent-stall';
 import { reduceRunPolicy, type RunPolicyState } from './policy.js';
@@ -35,6 +36,8 @@ export interface StallTurn {
   availableToolNames: readonly string[];
   /** The request the run was given — never a nudge the loop wrote itself. */
   requestText?: string;
+  /** What the turn above that request says of it (`requestContextOfAsk`) - a bare "ok" after an answer is no change request. */
+  requestContext?: RequestContext;
   /** The model that answered, as the gateway resolved it (the only id under auto-select). */
   resolvedModel?: string;
 }
@@ -86,6 +89,7 @@ export function resolveStallStep(
     recoveriesUsed,
     availableToolNames: turn.availableToolNames,
     ...(turn.requestText !== undefined ? { requestText: turn.requestText } : {}),
+    ...(turn.requestContext ? { requestContext: turn.requestContext } : {}),
   };
   const shape = stallShape(input);
   const toolChoice = stallRecoveryToolChoice(input);

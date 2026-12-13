@@ -12,17 +12,11 @@ import FeatureCard from './FeatureCard';
 import NewsletterForm from './NewsletterForm';
 import { CAPABILITY_ICONS } from './capabilityIcons';
 import { AGENT_CAPABILITIES } from '@/lib/content/product';
-import { pageMetadata } from '@/lib/seo';
+import { catalogPageMetadata } from '@/lib/seo';
 import { routeMarketingSchema } from '@/lib/structured-data';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations('agents.seo');
-  return pageMetadata({
-    title: t('title'),
-    description: t('description'),
-    path: '/agents',
-    ogTitle: t('ogTitle'),
-  });
+  return catalogPageMetadata('agents.seo', '/agents', { ogTitle: 'ogTitle' });
 }
 
 type Capability = { title: string; description: string };

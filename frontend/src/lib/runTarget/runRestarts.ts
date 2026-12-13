@@ -5,6 +5,8 @@
  * when its manifest declared agents at start) asks here instead of reaching into a surface.
  */
 
+import { bindOwned } from '@builderforce/scoped-registry';
+
 export interface RestartableRun {
   /** Stop the run and start it again; resolves whether it is running again. */
   restart(): Promise<boolean>;
@@ -19,12 +21,7 @@ export type RunRestartOutcome = 'restarted' | 'not-running' | 'failed';
 const runs = new Map<string, RestartableRun>();
 
 /** Offer a project's run for restart. Returns the withdrawal (a no-op once another owner took the project). */
-export function registerRunRestart(projectId: string, run: RestartableRun): () => void {
-  runs.set(projectId, run);
-  return () => {
-    if (runs.get(projectId) === run) runs.delete(projectId);
-  };
-}
+export const registerRunRestart = (projectId: string, run: RestartableRun): (() => void) => bindOwned(runs, projectId, run);
 
 /** The project's restartable run in this tab, if one is held. */
 export function restartableRunFor(projectId: string): RestartableRun | undefined {

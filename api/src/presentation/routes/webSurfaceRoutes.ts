@@ -45,6 +45,8 @@ import { reportedFallback } from '../../application/observability/caughtErrorRep
 import { authMiddleware, requireRole } from '../middleware/authMiddleware';
 import { getClientIp } from '../middleware/requestClaims';
 import { TenantRole } from '../../domain/shared/types';
+import { str, num, positiveId } from '../../domain/shared/coerce';
+import { domainErrorHandler } from './domainErrorHandler';
 import type { Env, HonoEnv } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { resolveActorFromContext } from '../../application/activity/activityLog';
@@ -92,25 +94,9 @@ const SeoImpressionBody = z
 /** Per-IP ceiling on the anonymous beacon: a real visitor sends one per page view. */
 const SEO_IMPRESSION_RPM = 60;
 
-const handle = async (run: () => Promise<Response>): Promise<Response> => {
-  try {
-    return await run();
-  } catch (error) {
-    if (error instanceof WebSurfaceError) {
-      return Response.json({ error: error.message }, { status: error.status });
-    }
-    throw error;
-  }
-};
+const handle = domainErrorHandler(WebSurfaceError);
 
-const pageId = (raw: string): number => {
-  const id = Number(raw);
-  if (!Number.isFinite(id) || id <= 0) throw new WebSurfaceError('That is not a page id.', 400);
-  return Math.floor(id);
-};
-
-const str = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
-const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+const pageId = (raw: string): number => positiveId(raw, () => new WebSurfaceError('That is not a page id.', 400));
 
 /** A caller-supplied ISO date, or `null` to clear it. `undefined` means "leave it
  *  alone", which is why this cannot collapse to a single nullable return. */

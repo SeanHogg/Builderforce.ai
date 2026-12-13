@@ -11,11 +11,10 @@
  * (`bindWorkforceChat`, the canvas's `useWorkforceChat`). One stream, read once, for the room and the chat.
  */
 import { applyRemoteRun, type BrainRunSnapshot, type RunKey } from '@seanhogg/builderforce-brain-embedded';
-import { workforceLiveStatus, type WorkforceEvent } from '@builderforce/agent-workforce';
+import { workforceChatEntry, workforceGrantsEntry, workforceLiveStatus, type WorkforceChatEntry, type WorkforceEvent } from '@builderforce/agent-workforce';
 import { createStreamTracker } from '@builderforce/agent-world/stream';
 import { agentRunKey } from '@/lib/canvas/agentRunState';
-import type { LaunchedWorkforce } from './browserWorkforces';
-import { workforceChatEntry, workforceGrantsEntry, type WorkforceChatEntry } from './workforceChatEvents';
+import type { LaunchedWorkforce } from './tabWorkforces';
 import { foldRunTail, runSnapshotFor, runTailsOf, workforceAgentReadingsFromTails, type AgentRunReading } from './workforceRunSnapshots';
 
 /** Where snapshots are written: the Brain run store's mirror writer by default; a test hands its own. */
@@ -28,7 +27,7 @@ export const runStoreWriter: RunCellWriter = { write: applyRemoteRun };
 /** What the publisher reads of a launched workforce: its org and runtime, and its grant review when it has one. */
 export type PublishedWorkforce = Pick<LaunchedWorkforce, 'org' | 'workforce'> & Partial<Pick<LaunchedWorkforce, 'grants'>>;
 
-/** The workforce published under each room session, so a station or the chat can send its controls to it (`workforceAgentControl.ts`). */
+/** The workforce published under each room session, so a station or the chat can send its controls to it (`directWorkforceAgent`, agent-workforce). */
 const publishedBySession = new Map<string, PublishedWorkforce>();
 
 /** The workforce whose agents the room session shows, when one is published. */

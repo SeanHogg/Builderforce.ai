@@ -16,7 +16,7 @@ const RENDERER = /^(react|react-dom|three|troika-three-text|@react-three\/.+)(\/
 describe('kit/index.ts', () => {
   it('regression: nothing reachable from it imports react, three, troika or @react-three/* at runtime', () => {
     const files = reachableFiles(path.join(KIT, 'index.ts'));
-    expect(files.map((file) => path.basename(file))).toEqual(expect.arrayContaining(['rig.ts', 'pick.ts', 'lod.ts', 'tokens.ts', 'depth.ts']));
+    expect(files.map((file) => path.basename(file))).toEqual(expect.arrayContaining(['rig.ts', 'pick.ts', 'lod.ts', 'depth.ts']));
     const offenders = files.flatMap((file) => staticSpecifiers(readFileSync(file, 'utf8'), file)
       .filter((specifier) => RENDERER.test(specifier))
       .map((specifier) => `${path.basename(file)} → ${specifier}`));

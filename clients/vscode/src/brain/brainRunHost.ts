@@ -48,7 +48,7 @@ import { createLlmFailureLogger } from "../models/llmFailureLog";
 import { hostLog } from "../host/hostLog";
 import { messageOf } from "../shared/messageOf";
 import { childControls, ownerFinishHold } from "../child/childRunSpawner";
-import { createChildRunHost, ownerOf, type RunSpec } from "../child/childRunHost";
+import { createChildRunHost, ownerOfRun, type RunSpec } from "../child/childRunHost";
 import { createChildApprovalRelay } from "../child/childApprovalRelay";
 import { createRunWatches } from "../run/runWatches";
 import { appendedIdsOf } from "../run/hostRunLifecycle";
@@ -56,7 +56,7 @@ import { OWNER_NAME, type BrainRunHost, type BrainRunHostPorts } from "./brainRu
 import { runContextFields, startRunRepo } from "../run/runSetup";
 import { runRequestFields } from "../models/stageModels";
 import { createRunSteer } from "../run/runSteer";
-import { composeStopHooks } from "../runDelta/codeHealthStop";
+import { composeStopHooks } from "@builderforce/run-delta";
 import { createTurnQueue } from "../run/runTurnQueue";
 import { anchoredAsk, askedText } from "../run/runAsked";
 import { setupRunModel } from "./runModelSetup";
@@ -190,18 +190,19 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     const serverChatId = identity ? identity.serverChatId : chatId;
     // THIS run's sub-agents — and, for a sub-agent, its own (the pointer nests). Read at
     // call time: the run's abort controller is created by `startRun`, after this catalog.
-    const children = childControls(childHost, ownerOf(p, OWNER_NAME));
+    const children = childControls(childHost, ownerOfRun(p, OWNER_NAME));
     // The run's tool surface: its catalog, the gated runner and the confirm predicate (`hostRunTools.ts`).
-    const { defs, runTool, needsConfirm } = await bindHostRunTools(ports, p, { key, chatId, projectId, root, gates, directives, repo, identity, children, flag, broadcast, approvals });
+    const { defs, runTool, needsConfirm, onToolsRequested, onToolAbandoned, onToolDispatching, onToolsSettled } = await bindHostRunTools(ports, p, { key, chatId, projectId, root, gates, directives, repo, identity, children, flag, broadcast, approvals });
     // The run's model choice, transport and failover policy (`runModelSetup.ts`).
     const { pick, usage, stream, settings, requestFields: modelFields } = await setupRunModel(ports, p, key, chatId, projectId, broadcast);
     const runSettings = runRequestFields(settings);
-    // Code health first: a code fix matters more than a citation fix.
+    // The workspace's hooks, then the citation check. Code health is NOT a stop hook: it rides `codeHealth` below, the finish
+    // policy's one route.
     const onStop = composeStopHooks(
       directives?.hooks.onStop,
-      p.child ? undefined : ports.codeHealthStop?.(root || undefined, runId),
       p.child ? undefined : ports.groundingStop?.(root || undefined),
     );
+    const codeHealth = p.child ? undefined : ports.codeHealth?.(root || undefined, runId);
     try {
       // Stopped during the setup above: the loop never starts (`settled` drops what waits).
       if (steering.stopped(key)) return void (await stopBeforeStart(key, chatId, ports.persistence, undefined, runId));
@@ -221,6 +222,12 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
         ...modelFields,
         runTool,
         needsConfirm,
+        // Heard before any call of the turn is approved, so a spawn's writer is claimed ahead of its approval card.
+        onToolsRequested,
+        onToolAbandoned,
+        // The call that dispatches next, and the step's end (every claim its calls left untaken is settled).
+        onToolDispatching,
+        onToolsSettled,
         // PRD 45 ship-gate ports: post-edit diagnostics, the outgoing gate, the reviewer (PRD 46 §3.6).
         ...(ports.shipPorts && root ? ports.shipPorts({
           root,
@@ -253,8 +260,9 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
         ...(ports.reportRunRecord ? { reportRunRecord: (record: Parameters<NonNullable<BrainRunHostPorts["reportRunRecord"]>>[0]) => ports.reportRunRecord!(record) } : {}),
         ...runSettings,
         ...chatLedgerRequest(ports, chatId),
-        // The workspace's stop hooks first, then (top-level runs only) the FIX TURN: what the run's own changes made worse.
+        // The workspace's stop hooks (hooks.json, then the editor's grounding stop). Code health is the finish policy's `codeHealth` port, not a stop hook.
         ...(onStop ? { onStop } : {}),
+        ...(codeHealth ? { codeHealth } : {}),
       });
     } finally {
       // The loop has ended: a steer from here on is sent on once the run has settled.
@@ -320,6 +328,13 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     // A sub-agent's Stop is its own run's Stop, marked as on purpose so it reports
     // "stopped" rather than "failed".
     stop: (runKey) => steering.stop(runKey),
+    chatClosed: (chatId) => {
+      // The chat's OWN run stops first, whether or not it ever spawned (a chat with no flow state is invisible to the child host's
+      // owner sweep), then every owner in its tree is stopped and released.
+      steering.stop(chatId);
+      childHost.chatClosed?.(chatId);
+    },
+    chatDisposed: (chatId) => childHost.chatDisposed?.(chatId),
     confirm: (runKey, ok) => resolveRunConfirm(runKey, ok),
     // A settled run is no longer subscribed, so its cleared error is relayed here.
     clearError: (runKey) => {

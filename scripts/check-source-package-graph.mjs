@@ -77,6 +77,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles as walkFiles } from './lib/collectSourceFiles.mjs';
 import { collectSourceFiles, createImportScanner, loadTypeScript, packageRoot, toPosix } from './lib/moduleImports.mjs';
 import {
   declaredNames,
@@ -426,10 +427,7 @@ function publishedConsumers(root, sourceGraph) {
 
 /** Every emitted declaration file under a package's `dist`. */
 function collectDeclarationFiles(distDir) {
-  if (!existsSync(distDir)) return [];
-  return readdirSync(distDir, { withFileTypes: true, recursive: true })
-    .filter((entry) => entry.isFile() && /\.d\.[cm]?ts$/.test(entry.name))
-    .map((entry) => join(entry.parentPath ?? distDir, entry.name));
+  return walkFiles(distDir, { match: /\.d\.[cm]?ts$/, missingOk: true });
 }
 
 /** The nearest `package.json` at or above `dir`, stopping at the repo root. */

@@ -6,8 +6,9 @@
  * (`--bfw-*` aliases these), the 3D stage (`--stage-*` below, mapped onto `--bf-*`) and the shared brain-ui.
  *
  * ONE dialect. The canonical names are `-text-muted`, `-success`, `-warning`, `-danger`, `-surface-2`,
- * `-on-accent`. The retired spellings (`-muted`, `-ok`, `-warn`, `-error`, `-bg`, `-accent-text`) are
- * guarded out of the source tree by `legacyDialect.regression.test.ts`.
+ * `-on-accent` and the paired `-error-text` / `-error-bg` (they carry the app's own `--error-text` / `--error-bg`).
+ * The retired spellings are the BARE `-muted`, `-ok`, `-warn`, `-error`, `-bg`, `-accent-text` (and `-warn-text` /
+ * `-warn-bg` / `-warn-border`); `src/tokens.regression.test.ts` guards them out of the source tree.
  *
  * The colour bridge below maps onto the app's own palette (`--text-primary`, `--bg-elevated`, ...), which
  * flips with `html[data-theme]`, so a bridge entry needs no light twin. Only values that are LITERAL

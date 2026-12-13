@@ -20,6 +20,7 @@
  * prompt verbs (`Say`/`Play`), which is what makes an IVR menu possible at all.
  */
 import { escapeXml } from '@builderforce/creation-canvas-contract';
+import { num } from '../../domain/shared/coerce';
 
 /** Escape the five XML metacharacters. Applied to every text node and attribute. */
 export { escapeXml };
@@ -186,7 +187,6 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
 
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v.length > 0 ? v : undefined);
-const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 
 function parsePrompt(raw: unknown): TwimlPrompt | null {
   if (!isRecord(raw)) return null;

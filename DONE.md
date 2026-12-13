@@ -1,3 +1,46 @@
+## ✅ RESOLVED 2026-12-13: Agent World P0–P1, the shared editor and design system, the Canvas split back to baseline, and the duplicate sweep (AE-G083, AE-G084, AE-G085, AE-G086, AE-G089)
+
+No suite has been compiled or run yet: all of this was coded under the code-all-then-review strategy. Opus reviewed the whole diff once (0 blockers, 3 majors, 8 minors), and every finding went back to Sonnet and was fixed. The source-package graph guard passes (69 packages, 145 edges, 47 tsconfigs).
+
+- **AE-G083–086 (Agent World P0):**
+  - `visualizer_show` round-trips through a `viewSpec` reducer.
+  - The working-changes sheet is mounted.
+  - The VSIX Changes view receives the run's tool calls.
+  - The dead renderers are deleted.
+- **Agent World Protocol v1 (P1):**
+  - One `AgentWorldHub` holds a 1000-event O(1) ring. Join, status and open asks are pinned, and a chat agent's pin is released once its run settles.
+  - Replay frames are flagged `replayed`, and the link attaches its sink after replay.
+  - One table-driven `agentWorldSources.ts` replaces 8 adapters.
+  - The Agent World host messages have their own list.
+- **One code editor:** `@builderforce/code-editor` is the existing `CodeEditor`, `bundledMonaco`, kgv `CodeLayer` and `textDiff` moved into one package, not a new layer. It has one `diffOps` LCS and one virtualized reader. The editor area is 2,067 lines against 2,074 at baseline.
+- **Design system (part of AE-G087):** `@builderforce/design-system` holds the canonical `--bf-*`, `--stage-*` and `--stage-room-*` tokens and the icon registry. `canvasIcons.ts` and `ROOM_PALETTES` are gone.
+- **AE-G089, the Canvas split:** grouped contexts, regions, and a narrow presence group, so remote cursors do not re-render the board and Brain stream ticks do not re-render the flow. creation-canvas production lines are 67,675 → 67,591 at `3d7735de2` (`loc-baseline`), at or under baseline including the new object panel and site run/publish.
+- **Duplicate sweep** (`check-duplicate-implementations.mjs --base 3d7735de2`): 604 → 576 groups, touched files 31 → 1, clones, unused exports and unused files 0 → 0. The one group left is `AE-G092`, blocked on another session's edit.
+- **Shared test setup:** `hostedPackageConfig`, `peersFromHost` and `isBare` moved to `scripts/sourcePackages.mjs`, with peer roots generated from `sourcePackageRoots()`. Frontend tests now resolve `troika-three-text` from the frontend's own install.
+- **Lines over the whole measured scope:** production 323,616 → 324,447 (+831), tests +5,193.
+  - The 3D move nets −177: stage3d +2,900, knowledge-graph-view −3,077.
+  - The remaining growth is new capability: the Agent World hub and sources (+740), the design system (+712), and the object panel.
+  - The measured scope also includes other sessions' edits under `frontend/src/lib`.
+
+## ✅ RESOLVED 2026-12-13: Agents tab and Auto Flow, written once for VS Code and the web (VSIX 2026.11.263, AE-G091)
+
+Reviewed by Opus over five rounds and Sonnet over two. Targeted suites pass: agent-run 1016, agent-loop 321, agent-stall 208, brain-embedded 1163 (agent flow, run, runStore and parity), and the extension's child, subagent, brain and chat tests. The three parity snapshots `fold-summary-fails`, `stop-during-fold` and `fold-in-tool-loop` were regenerated with the user's approval, because a bare continuation such as "Carry on." now anchors to the last real ask.
+
+- **One Auto Flow.** The runtime lives once in `brain-embedded/src/agentFlowRuntime` behind ports: roster, viewer tier, own-account models, flow settings, hand-off and report. The VS Code extension binds them in `agents/agentFlowRunPorts.ts` and the web Canvas and Studio in `frontend/src/lib/agentFlow`. Shared pieces: `childRoles` (read-only reviewers on both hosts), `resolveFlowChild`, `ownerFlowState`, `spawnWriterClaims` and `writerClaims`.
+- **A reviewer never runs on a writer's model.** Writer and owner models are excluded, and the exclusion holds where the model is picked (`brainModelRules.ts`: failover, a transport's own picker, compaction). A pinned reviewer on a writer's model keeps the pin and always shows a notice. Signed out, a reviewer prefers a different on-device model, with hosted logins excluded.
+- **Writers are tracked from the moment they are asked for.** `ToolExtension.requested/dispatching/settled` in agent-run claim a writer by tool-call id before approval, and `orderSpawnCalls` runs writers before reviewers in one batch. Every path settles the claim: refusal, Stop, skip, a parked approval and run end. A reviewer waits only for writers that are running or ordered ahead of it, honours Stop and is capped at 2 minutes.
+- **Lifetimes.** Per-owner flow state survives wake turns and is released when the owner is idle with nothing unreported, when its chat is deleted, archived or disposed, or when the host is disposed. Stop cancels workforce hand-offs.
+- **Request reading.** `agent-stall/requestContext.ts` is the one rule: a bare "ok" or "yes" continues a request only after the assistant offered work. A bare "Fix" after a turn that finished is a new request. The progress panel, change budget, outcome grade, ship gate and stall recovery all use it.
+- **Also:** the Agents tab with paid, free and signed-out account states, diagrams and charts in replies, Up/Down prompt history, `hasQueuedSteering` as a read-only peek, and a release note plus a blog post in five languages.
+
+## ✅ RESOLVED 2026-12-12: full-stack previews no longer show "refused to connect" (HOST-G049)
+
+Reviewed by Opus over two rounds. Webcontainers CI (typecheck, test, .NET and Rust fixtures) is green on 15e8b77; released as `@seanhogg/builderforce-webcontainers` 2026.11.67.
+
+- **Framing.** The builder page runs with `Cross-Origin-Embedder-Policy: credentialless`, and preview responses from virtual Node and Python servers (`__port/<n>/`) carried no COEP or CORP, so Chrome blocked the frame (`ERR_BLOCKED_BY_RESPONSE`). The preview service worker's `stampPreviewResponse` now writes them: the app's own COEP only when it is exactly `require-corp` or `credentialless` (none of ours on a top-level navigation), and CORP `cross-origin` on navigations while a subresource keeps the app's own. The pair is spelled once (`PREVIEW_EMBED_HEADERS` in core), used by the dev server, the stamp and the API's preview-origin headers.
+- **Which service is framed.** The web Studio framed the first previewable service, so a template's Express API on port 8000 (whose `/` is a 404) was shown. The preview-choice rule (`preview: true`, else the first frontend or site; wait while it starts) moved to the package's `app/previewChoice.ts`, exported from `./app`; the Studio, the Live Preview panel's default tab and the runtime tools all use it through `frontend/src/lib/runTarget/previewService.ts`.
+- **Also fixed.** Webcontainers `main` was red since 003ae33: `transcripts.ts` imported `AppManifest` from the core root.
+
 ## ✅ RESOLVED 2026-12-12: every `/` command runs on the web (CHAT-G019)
 
 Reviewed by Opus over two rounds. The targeted typechecks and vitest suites pass in brain-embedded, composer-commands, brain-ui, the frontend and VS Code.

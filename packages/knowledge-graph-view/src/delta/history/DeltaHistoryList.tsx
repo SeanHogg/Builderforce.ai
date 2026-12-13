@@ -13,6 +13,7 @@ import type { RunDeltaLabels } from '../labels';
 import { repoDisplayName } from '../repoName';
 import { reasonTag, VerdictMark } from '../VerdictMark';
 import { BandMark } from './BandMark';
+import { duplicationText } from './duplicationText';
 import { defaultFormatNumber, defaultFormatTime, type DeltaFormatProps } from './formatters';
 import type { RunDeltaHistoryLabels } from './historyLabels';
 import { newestFirst, summaryKey } from './historyModel';
@@ -38,6 +39,7 @@ export function DeltaHistoryList(props: DeltaHistoryListProps) {
             {rows.map((item) => {
                 const key = summaryKey(item);
                 const time = formatTime(item.computedAt);
+                const duplication = duplicationText(historyLabels, item.duplication, formatNumber);
                 const body = (
                     <>
                         <span style={{ display: 'grid', gap: 2, flex: '1 1 150px', minWidth: 0 }}>
@@ -54,6 +56,9 @@ export function DeltaHistoryList(props: DeltaHistoryListProps) {
                         <BandMark band={item.blastRadius.band} labels={labels} />
                         {item.blocking.length > 0 && (
                             <span data-blocked style={{ ...reasonTag, color: cssVar('sev5'), borderColor: cssVar('sev5') }}>{historyLabels.blocked}</span>
+                        )}
+                        {duplication && (
+                            <span data-duplication style={{ ...TYPE.meta, flex: '1 1 100%', minWidth: 0, overflowWrap: 'anywhere' }}>{duplication}</span>
                         )}
                     </>
                 );

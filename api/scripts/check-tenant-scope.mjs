@@ -39,7 +39,8 @@
  * Run via `npm run check:tenant-scope`; wired into `npm test`.
  * `--update` rewrites the baseline (use when paying debt down in bulk).
  */
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -89,15 +90,7 @@ function tenantOwnedTables(schemaText) {
  * directory is covered too.
  */
 function allSchemaSources() {
-  const files = [];
-  const walk = (dir) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const full = resolve(dir, entry.name);
-      if (entry.isDirectory()) walk(full);
-      else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts')) files.push(full);
-    }
-  };
-  walk(srcDir);
+  const files = collectSourceFiles(srcDir, { match: (name) => name.endsWith('.ts') && !name.endsWith('.test.ts') });
   return files.map((f) => readFileSync(f, 'utf8')).join('\n');
 }
 
@@ -318,14 +311,7 @@ function violationsIn(source) {
 // 3 · Walk the tree and ratchet
 // ---------------------------------------------------------------------------
 
-function collect(dir, out = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = resolve(dir, entry.name);
-    if (entry.isDirectory()) collect(full, out);
-    else if (entry.name.endsWith('.ts')) out.push(full);
-  }
-  return out;
-}
+const collect = (dir) => collectSourceFiles(dir, { match: /\.ts$/ });
 
 /** path -> violation count */
 const current = new Map();

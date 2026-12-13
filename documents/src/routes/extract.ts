@@ -2,14 +2,14 @@ import { readDocument, zipEntryNames } from '@builderforce/documents';
 import {
   DocumentError, ExtractRequestSchema, MAX_DOCUMENT_UPLOAD_BYTES, type ExtractResult,
 } from '@builderforce/document-contract';
-import { readRequest, type DocumentsContext } from '../http';
+import { readDocumentRequest, type DocumentsContext } from '../http';
 
 /**
  * POST /extract — the text of the body's pdf / OOXML / ODF document, from the ONE extractor (`readDocument`). A file it
  * cannot read is an ANSWER (`unreadable` / `no-text`), not an error; only a transient failure is one.
  */
 export async function handleExtract(c: DocumentsContext): Promise<Response> {
-  const { request, bytes } = await readRequest(c, ExtractRequestSchema, MAX_DOCUMENT_UPLOAD_BYTES + 64 * 1024);
+  const { request, bytes } = await readDocumentRequest(c, ExtractRequestSchema, MAX_DOCUMENT_UPLOAD_BYTES + 64 * 1024);
   if (bytes.length > MAX_DOCUMENT_UPLOAD_BYTES) throw new DocumentError('PAYLOAD_TOO_LARGE', 'This document is too large to read.');
 
   let result: ExtractResult;

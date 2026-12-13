@@ -54,32 +54,44 @@ describe("reviewModelPin", () => {
 describe("modelForChildRun", () => {
   it("keeps an explicit parent pick even when the child's role is mapped", () => {
     expect(
-      modelForChildRun({ model: "user-opus", modelStrict: true }, "verify", env()),
+      modelForChildRun({ model: "user-opus", modelStrict: true }, "verify", env()).model,
     ).toBe("user-opus");
   });
 
   it("pins the child's role when the parent pick is not strict", () => {
-    expect(modelForChildRun({ model: "parent-sonnet" }, "verify", env())).toBe("gpt-4.1-mini");
-    expect(modelForChildRun({ model: "parent-sonnet", modelStrict: false }, "code", env())).toBe(
+    expect(modelForChildRun({ model: "parent-sonnet" }, "verify", env()).model).toBe("gpt-4.1-mini");
+    expect(modelForChildRun({ model: "parent-sonnet", modelStrict: false }, "code", env()).model).toBe(
       "claude-opus-4-8",
     );
   });
 
   it("inherits the parent model when the role has no pin", () => {
-    expect(modelForChildRun({ model: "parent-sonnet" }, "code", {})).toBe("parent-sonnet");
-    expect(modelForChildRun({ model: "parent-sonnet" }, "plan", { [ROLE_MODELS_ENV]: '{"code":"opus"}' })).toBe(
+    expect(modelForChildRun({ model: "parent-sonnet" }, "code", {}).model).toBe("parent-sonnet");
+    expect(modelForChildRun({ model: "parent-sonnet" }, "plan", { [ROLE_MODELS_ENV]: '{"code":"opus"}' }).model).toBe(
       "parent-sonnet",
     );
   });
 
   it("leaves a checking or reading child to the gateway's cheaper tier instead of the coder's model", () => {
     for (const role of ["verify", "explore", "utility"]) {
-      expect(modelForChildRun({ model: "parent-opus" }, role, {})).toBeUndefined();
+      expect(modelForChildRun({ model: "parent-opus" }, role, {}).model).toBeUndefined();
     }
   });
 
   it("leaves the child unpinned when neither side has a model", () => {
-    expect(modelForChildRun({}, "verify", {})).toBeUndefined();
+    expect(modelForChildRun({}, "verify", {}).model).toBeUndefined();
+  });
+
+  it("regression: pinned is true for a strict chat pick, the sub-agent setting and a role pin (the old childModelPinned branches)", () => {
+    expect(modelForChildRun({ model: "m/chat", modelStrict: true }, "review", {})).toEqual({ model: "m/chat", pinned: true });
+    expect(modelForChildRun({ model: "m/chat", subagentModel: "m/sub" }, "review", {})).toEqual({ model: "m/sub", pinned: true });
+    expect(modelForChildRun({ model: "m/chat" }, "verify", env())).toEqual({ model: "gpt-4.1-mini", pinned: true });
+  });
+
+  it("regression: an inherited parent model (not strict, no setting, no role pin) or no model at all is not a pin", () => {
+    expect(modelForChildRun({ model: "m/chat" }, "review", {})).toEqual({ model: "m/chat", pinned: false });
+    expect(modelForChildRun({}, "review", {})).toEqual({ model: undefined, pinned: false });
+    expect(modelForChildRun({ modelStrict: true }, "review", {}).pinned).toBe(false);
   });
 });
 

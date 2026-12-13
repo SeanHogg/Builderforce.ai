@@ -1,5 +1,5 @@
 import { canvasLensDefinition, canvasLensExit } from '@/lib/canvasLens';
-import { useCanvasBoardState } from '../canvasBoardContext';
+import { useCanvasSurfaceSlice } from '../canvasBoardSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
 /**
@@ -9,7 +9,7 @@ import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
  */
 export function useExitToBoard(): () => void {
   const { lens } = useCanvasSessionFacts();
-  const { surface, setSurface } = useCanvasBoardState();
+  const { surface, setSurface } = useCanvasSurfaceSlice();
   return () => {
     const target = canvasLensExit(canvasLensDefinition(lens), surface);
     if (target) setSurface(target);

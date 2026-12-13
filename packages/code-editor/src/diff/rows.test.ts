@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { diffLines, diffStat, sideBySide } from './rows';
+import { diffLines, diffStat, sideBySide } from './index';
 
 describe('diffLines', () => {
     it('numbers equal rows in both texts, removed rows in the old text and added rows in the new', () => {

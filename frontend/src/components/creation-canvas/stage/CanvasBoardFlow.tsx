@@ -1,19 +1,15 @@
-import { memo, useCallback, type Dispatch, type RefObject, type SetStateAction } from 'react';
-import { Background, BackgroundVariant, MarkerType, ReactFlow, type DefaultEdgeOptions, type Edge, type FitViewOptions, type Node, type NodeTypes, type OnEdgesChange, type ReactFlowInstance } from '@xyflow/react';
+import { memo, useCallback } from 'react';
+import { Background, BackgroundVariant, MarkerType, ReactFlow, type DefaultEdgeOptions, type Edge, type FitViewOptions, type Node, type ReactFlowInstance } from '@xyflow/react';
 import { CANVAS_FIT_MIN_ZOOM, CanvasCommands } from '@/components/canvas/CanvasCommands';
 import type { CreationFlowNode } from '../CreationNode';
 import type { CreationObjectKind } from '../types';
 import { RemoteCursors } from '../RemoteCursors';
-import { BrainSurfaceProvider } from '../brainSurfaceContext';
+import { useCanvasDrawingSlice, useCanvasFlowRefs, useCanvasGraph, useCanvasRefsSlice, useCanvasSurfaceSlice, useCanvasViewSlice } from '../canvasBoardSlices';
+import { useCanvasPresenceGroup } from '../canvasRuntimeContext';
+import { useCanvasActionGroup } from '../canvasActionsContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
-import type { useCanvasInteraction } from '../hooks/useCanvasInteraction';
-import type { useCanvasBrainSurface } from '../hooks/useCanvasBrainSurface';
-import type { useCanvasPresence } from '../hooks/useCanvasPresence';
 import { PhaseGhostCard } from '../phase/PhaseGhostCard';
 import { usePhaseLensEdges } from '../phase/usePhaseLensEdges';
-
-type Interaction = ReturnType<typeof useCanvasInteraction>;
-type Presence = ReturnType<typeof useCanvasPresence>;
 
 /* Module constants rather than literals in the JSX: React Flow compares these by
    identity, and a fresh object per render is a fresh option set per keystroke. */
@@ -33,78 +29,44 @@ export function canvasMinimapColor(node: CreationFlowNode): string {
   return MINIMAP_COLORS[node.data.kind] ?? 'var(--canvas-obj-unknown)';
 }
 
-export interface CanvasBoardFlowProps {
-  brainSurface: ReturnType<typeof useCanvasBrainSurface>['brainSurface'];
-  nodes: CreationFlowNode[];
-  edges: Edge[];
-  nodeTypes: NodeTypes;
-  onNodesChange: Interaction['onCanvasNodesChange'];
-  onEdgesChange: OnEdgesChange<Edge>;
-  onConnect: Interaction['onConnect'];
-  connectionProps: Interaction['connectionProps'];
-  onNodeClick: Interaction['onNodeClick'];
-  onSelectionChange: Interaction['onSelectionChange'];
-  onPaneClick: Interaction['clearSelection'];
-  onMoveEnd: Interaction['onViewportChange'];
-  interactionProps: Interaction['interactionProps'];
-  flowRef: RefObject<ReactFlowInstance<CreationFlowNode, Edge> | null>;
-  /** A viewport restored before React Flow was ready, applied the moment it is. */
-  pendingViewportRef: RefObject<{ x: number; y: number; zoom: number } | null>;
-  drawingMode: boolean;
-  liveMembers: Presence['liveMembers'];
-  presenceSelfId: Presence['presenceSelfId'];
-  minimapOpen: boolean;
-  setMinimapOpen: Dispatch<SetStateAction<boolean>>;
-  onCleanLayout: () => void;
-  /** The flat board is not what is being drawn, so its mini map stands down. */
-  threeDActive: boolean;
-}
-
-/** `interactionProps` is a rest-spread, so its identity is new every render while its
- *  members are memoized — compare it by member, and everything else by identity. */
-function sameFlowProps(previous: CanvasBoardFlowProps, next: CanvasBoardFlowProps): boolean {
-  for (const key of Object.keys(next) as Array<keyof CanvasBoardFlowProps>) {
-    if (key === 'interactionProps') {
-      const a = previous.interactionProps as Record<string, unknown>;
-      const b = next.interactionProps as Record<string, unknown>;
-      const keys = Object.keys(b);
-      if (keys.length !== Object.keys(a).length || keys.some((member) => a[member] !== b[member])) return false;
-    } else if (previous[key] !== next[key]) return false;
-  }
-  return true;
-}
-
 /**
  * The board itself — React Flow, its dots, everyone's pointer and the mini map.
  *
  * Rendered unconditionally whatever surface is up, so the viewport, the selection and
- * every node's state survive a trip through another surface and back. Memoized: a
- * keystroke in the composer re-renders the host, and must not reconcile the board.
+ * every node's state survive a trip through another surface and back. It takes NO props: it reads
+ * the board's slices and the `interaction` / `view` action groups, none of which carries the streaming
+ * Brain surface (it reaches the cards through `BrainSurfaceProvider`, placed by the stage region), so a
+ * Brain stream tick or a keystroke in the composer does not reconcile the board. (The board's own
+ * objects still change when the Brain Object mirrors the turn onto its card — that is an edit, not a prop.)
  */
-export const CanvasBoardFlow = memo(function CanvasBoardFlow({
-  brainSurface, nodes, edges, nodeTypes, onNodesChange, onEdgesChange, onConnect, connectionProps, onNodeClick, onSelectionChange,
-  onPaneClick, onMoveEnd, interactionProps, flowRef, pendingViewportRef, drawingMode, liveMembers, presenceSelfId, minimapOpen,
-  setMinimapOpen, onCleanLayout, threeDActive,
-}: CanvasBoardFlowProps) {
+export const CanvasBoardFlow = memo(function CanvasBoardFlow() {
   const { canEdit } = useCanvasSessionFacts();
-  const lensEdges = usePhaseLensEdges(nodes, edges);
+  const { onEdgesChange } = useCanvasGraph();
+  const { flowRef } = useCanvasFlowRefs();
+  const { pendingViewportRef } = useCanvasRefsSlice();
+  const { drawingMode } = useCanvasDrawingSlice();
+  const { minimapOpen, setMinimapOpen } = useCanvasViewSlice();
+  const { surfaceDef } = useCanvasSurfaceSlice();
+  const { liveMembers, presenceSelfId } = useCanvasPresenceGroup();
+  const interaction = useCanvasActionGroup('interaction');
+  const { boardFlowNodes: nodes, framedBoard, canvasNodeTypes: nodeTypes, cleanLayout } = useCanvasActionGroup('view');
+  const lensEdges = usePhaseLensEdges(nodes, framedBoard.edges);
   const onInit = useCallback((instance: ReactFlowInstance<CreationFlowNode, Edge>) => {
     flowRef.current = instance;
     if (pendingViewportRef.current) void instance.setViewport(pendingViewportRef.current);
   }, [flowRef, pendingViewportRef]);
-  return <BrainSurfaceProvider value={brainSurface}>
-        <ReactFlow<CreationFlowNode, Edge>
+  return <ReactFlow<CreationFlowNode, Edge>
           nodes={nodes}
           edges={lensEdges}
           nodeTypes={nodeTypes}
-          onNodesChange={onNodesChange}
+          onNodesChange={interaction.onCanvasNodesChange}
           onEdgesChange={onEdgesChange}
-          onConnect={onConnect}
-          {...connectionProps}
-          onNodeClick={onNodeClick}
-          onSelectionChange={onSelectionChange}
-          onPaneClick={onPaneClick}
-          onMoveEnd={onMoveEnd}
+          onConnect={interaction.onConnect}
+          {...interaction.connectionProps}
+          onNodeClick={interaction.onNodeClick}
+          onSelectionChange={interaction.onSelectionChange}
+          onPaneClick={interaction.clearSelection}
+          onMoveEnd={interaction.onViewportChange}
           onInit={onInit}
           fitView
           fitViewOptions={FIT_VIEW_OPTIONS}
@@ -118,7 +80,7 @@ export const CanvasBoardFlow = memo(function CanvasBoardFlow({
           // Pan/marquee, drag threshold and pinch behaviour come from ONE pure decision
           // (`canvasPointerMode.ts`) rather than being spelled out here, so they can be
           // asserted without mounting the board.
-          {...interactionProps}
+          {...interaction.interactionProps}
           proOptions={PRO_OPTIONS}
           onlyRenderVisibleElements
         >
@@ -132,14 +94,14 @@ export const CanvasBoardFlow = memo(function CanvasBoardFlow({
           <CanvasCommands
             minimapOpen={minimapOpen}
             setMinimapOpen={setMinimapOpen}
-            onCleanLayout={onCleanLayout}
+            onCleanLayout={cleanLayout}
             minimapNodeColor={canvasMinimapColor as (node: Node) => string}
             minimapMaskColor="var(--creation-minimap-mask, rgba(244,248,253,.72))"
             // All this gates now is the mini map, which is a map OF the flat board: it
             // stands down wherever that board is not what is being drawn, because the 3D
             // scene is its own map and a conversation has nothing to map. That is why it
             // reads the board flag rather than the 3D id.
-            threeDActive={threeDActive}
+            threeDActive={!surfaceDef.showsBoard}
             // `onToggleThreeD` is deliberately NOT passed: it would draw a second control
             // for the decision the surface switcher already owns.
             // NO RAIL, on any surface. Zoom, fit, arrange, the mini map toggle,
@@ -151,6 +113,5 @@ export const CanvasBoardFlow = memo(function CanvasBoardFlow({
             // rail: they have no bar of their own for it to move into.
             hideRail
           />
-        </ReactFlow>
-        </BrainSurfaceProvider>;
-}, sameFlowProps);
+        </ReactFlow>;
+});

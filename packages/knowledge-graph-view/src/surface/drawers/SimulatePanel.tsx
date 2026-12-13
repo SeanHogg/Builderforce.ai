@@ -15,7 +15,7 @@ import { stationNote } from '../pathNotes';
 import { hopRouteLabels } from '../sequenceText';
 import { LikelyWalk, StepControls } from '../StepControls';
 import { transitionTableOf } from '../transitionTable';
-import { simulate, stepAt } from '../simulate/simulateModel';
+import { simulate, simStepAt } from '../simulate/simulateModel';
 import { runRequest, saveTestRequest, testFileName } from '../simulate/simulateRequests';
 import { SimulateInputs } from '../simulate/SimulateInputs';
 import { SimulateCode, SimulateResult, SimulateVariables } from '../simulate/SimulateState';
@@ -58,7 +58,7 @@ export function SimulatePanel({ graph, labels, surface, source, rootId, sourcesT
 
     const last = stops.length - 1;
     const at = Math.min(Math.max(surface.step, 0), last);
-    const current = stepAt(steps, at - startAt)!;
+    const current = simStepAt(steps, at - startAt)!;
     const values = { ...Object.fromEntries((run?.values ?? []).filter((v) => v.direction === 'in').map((v) => [v.name, v.value])), ...edits };
     const stubNames = stops.filter((s) => stubs.has(s.id)).map((s) => s.name);
     const file = testFileName(surface.path);

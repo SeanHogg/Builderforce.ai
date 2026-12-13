@@ -4,28 +4,31 @@ import { FileChangeViewer } from './FileChangeViewer';
 
 const seen = vi.hoisted(() => ({ props: [] as Array<Record<string, unknown>>, content: { current: null as unknown } }));
 vi.mock('@builderforce/code-editor', () => ({
-  CodeSurface: (props: Record<string, unknown>) => { seen.props.push(props); return <div data-testid="code-surface" data-mode={String(props.mode)} />; },
+  MonacoDiff: (props: Record<string, unknown>) => { seen.props.push(props); return <div data-testid="code-diff" />; },
 }));
 vi.mock('@/lib/builderforceApi', () => ({ runtimeApi: { taskFileContent: () => Promise.resolve(seen.content.current) } }));
+vi.mock('@/components/ChunkErrorBoundary', () => ({ ChunkErrorBoundary: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock('@/lib/apiClient', () => ({ faultMessage: (_e: unknown, fallback: string) => fallback }));
 
-describe('regression: FileChangeViewer is the ONE code surface in diff mode', () => {
+describe('regression: FileChangeViewer is the ONE code editor\'s Monaco diff', () => {
   beforeEach(() => { seen.props.length = 0; });
 
-  it('shows a modified file as base vs current through CodeSurface mode "diff" with the Monaco loader', async () => {
+  it('shows a modified file as base vs current through MonacoDiff with the app\'s Monaco loader', async () => {
     seen.content.current = { bound: true, base: 'old', current: 'new', baseTruncated: false, currentTruncated: true };
     render(<FileChangeViewer taskId={5} path="src/a.ts" />);
-    expect(await screen.findByTestId('code-surface')).toBeTruthy();
+    expect(await screen.findByTestId('code-diff')).toBeTruthy();
     const props = seen.props.at(-1)!;
-    expect(props).toMatchObject({ mode: 'diff', before: 'old', after: 'new', language: 'typescript' });
-    expect(typeof props.loadMonaco).toBe('function');
+    expect(props).toMatchObject({ before: 'old', after: 'new', language: 'typescript' });
+    expect(typeof props.load).toBe('function');
+    render(props.loading as React.ReactElement);
+    expect(screen.getByText('fileChangeViewer.loadingEditor')).toBeTruthy();
     expect(screen.getByText('fileChangeViewer.truncated')).toBeTruthy();
   });
 
-  it('passes a created file as an absent base, and draws no surface when the task has no repo bound', async () => {
+  it('passes a created file as an absent base, and draws no diff when the task has no repo bound', async () => {
     seen.content.current = { bound: true, base: null, current: 'fresh' };
     const created = render(<FileChangeViewer taskId={5} path="src/new.ts" />);
-    await screen.findByTestId('code-surface');
+    await screen.findByTestId('code-diff');
     expect(seen.props.at(-1)).toMatchObject({ before: null, after: 'fresh' });
     created.unmount();
     seen.props.length = 0;

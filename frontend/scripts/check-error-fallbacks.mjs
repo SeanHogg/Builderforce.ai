@@ -33,9 +33,11 @@
  *
  * ZERO baseline, not a ratchet: every site was migrated on 2026-09-12.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
+import { stripComments } from '../../scripts/lib/stripComments.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const srcDir = resolve(here, '../src');
@@ -57,25 +59,8 @@ const isComponentFile = (rel, code) => /\.tsx$/.test(rel) || /\bfrom\s+['"]react
  */
 const BARE_ALLOWED = new Map([]);
 
-function collect(dir, out = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = resolve(dir, entry.name);
-    if (entry.isDirectory()) collect(full, out);
-    else if (/\.tsx?$/.test(entry.name)) out.push(full);
-  }
-  return out;
-}
-
-/** Blank out comments, keeping every newline so line numbers survive. A `//` only
- *  opens a comment at line start or after whitespace — `'https://…'` is a string. */
-function stripComments(text) {
-  return text
-    .replace(/\/\*[\s\S]*?\*\//g, (block) => block.replace(/[^\n]/g, ' '))
-    .replace(/(^|\s)\/\/.*$/gm, (_, lead) => lead);
-}
-
 const sites = [];
-for (const file of collect(srcDir)) {
+for (const file of collectSourceFiles(srcDir)) {
   const rel = relative(srcDir, file).split('\\').join('/');
   if (/\.test\.tsx?$/.test(rel)) continue;
   const code = stripComments(readFileSync(file, 'utf8'));

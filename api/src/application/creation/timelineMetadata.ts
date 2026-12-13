@@ -19,6 +19,39 @@ export function timelineRole(raw: unknown): TimelineRole {
   return raw === 'assistant' || raw === 'system' ? raw : 'user';
 }
 
+/**
+ * The id, role and body of one message a client sent, bounded — or null when it has no id or no body. ONE reading for
+ * `POST /:id/timeline` and `POST /:id/timeline/batch`, so the two can never accept different messages.
+ */
+export function readTimelineMessage(input: { clientMessageId?: unknown; role?: unknown; body?: unknown }): { clientMessageId: string; role: TimelineRole; body: string } | null {
+  const clientMessageId = typeof input.clientMessageId === 'string' ? input.clientMessageId.trim().slice(0, 128) : '';
+  const body = typeof input.body === 'string' ? input.body.trim().slice(0, 50_000) : '';
+  return clientMessageId && body ? { clientMessageId, role: timelineRole(input.role), body } : null;
+}
+
+const I18N_KEY = /^[A-Za-z][A-Za-z0-9_.]{0,127}$/;
+const I18N_PARAM_STRING_MAX = 4_000;
+const I18N_PARAMS_MAX = 8;
+
+/**
+ * A message the PLATFORM words (an agent's "took on …", a grant review's state): its catalog key and params, so every
+ * viewer reads it in their own language (`metadata.i18n`; the row's `body` carries the key as the fallback). Only an
+ * assistant or system row may carry one — a person's row is their own words — and the key must look like a catalog path.
+ */
+export function sanitizeTimelineI18n(raw: unknown, role: TimelineRole): { i18n: { key: string; params?: Record<string, string | number> } } | Record<string, never> {
+  if (role === 'user' || !raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const { key, params } = raw as { key?: unknown; params?: unknown };
+  if (typeof key !== 'string' || !I18N_KEY.test(key)) return {};
+  const kept: Record<string, string | number> = {};
+  if (params && typeof params === 'object' && !Array.isArray(params)) {
+    for (const [name, value] of Object.entries(params as Record<string, unknown>).slice(0, I18N_PARAMS_MAX)) {
+      if (typeof value === 'string') kept[name.slice(0, 40)] = value.slice(0, I18N_PARAM_STRING_MAX);
+      else if (typeof value === 'number' && Number.isFinite(value)) kept[name.slice(0, 40)] = value;
+    }
+  }
+  return { i18n: { key, ...(Object.keys(kept).length ? { params: kept } : {}) } };
+}
+
 const STEP_JSON_CAP = 4096;
 const STEP_STRING_KEYS = ['kind', 'runId', 'category', 'label', 'finishReason'] as const;
 const STEP_NUMBER_KEYS = ['durationMs', 'resultBytes', 'textChars', 'ttftMs'] as const;
@@ -109,6 +142,7 @@ export function sanitizeTimelineMetadata(
     ...(typeof meta.error === 'boolean' ? { error: meta.error } : {}),
     ...(role === 'system' ? stepEntry(meta.step) : {}),
     ...sanitizeComposerCommand(meta.composerCommand, role),
+    ...sanitizeTimelineI18n(meta.i18n, role),
     ...(role === 'user'
       ? { authoredBy: { kind: 'human', ref: human.userId, name: human.name || 'Collaborator' } }
       : author

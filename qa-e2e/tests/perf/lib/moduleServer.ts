@@ -9,7 +9,7 @@
  *   GET /pages/<file>     -> a harness page module
  *   GET /@fs/<abs path>   -> a file under an allowed root
  */
-import { buildSync } from 'esbuild';
+import { buildSync, transformSync } from 'esbuild';
 import { createServer, type Server } from 'node:http';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, extname, join, resolve as resolvePath, sep } from 'node:path';
@@ -23,6 +23,8 @@ export interface ModuleServerOptions {
   roots: readonly string[];
   /** Extra directories to look for packages in, after the importing file's own. */
   alsoLookIn: readonly string[];
+  /** Source-only packages (never built, no `dist`): specifier -> the TypeScript file it is. Served transformed to JavaScript. */
+  sourcePackages?: Readonly<Record<string, string>>;
 }
 
 export interface ModuleServer {
@@ -34,13 +36,19 @@ const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
+  '.ts': 'text/javascript; charset=utf-8',
   '.json': 'application/json',
   '.wasm': 'application/wasm',
   '.map': 'application/json',
   '.css': 'text/css; charset=utf-8',
 };
 
-const SCRIPT = new Set(['.js', '.mjs']);
+const SCRIPT = new Set(['.js', '.mjs', '.ts']);
+
+/** The JavaScript a served file is: a `.ts` file is type-stripped on the fly, anything else is served as written. */
+export function scriptSource(extension: string, source: string): string {
+  return extension === '.ts' ? transformSync(source, { loader: 'ts', format: 'esm', target: 'es2022' }).code : source;
+}
 
 export const pageShell = (name: string): string =>
   `<!doctype html><meta charset="utf-8"><title>perf ${name}</title><script type="module">
@@ -57,7 +65,7 @@ export function isInside(file: string, roots: readonly string[]): boolean {
 export async function startModuleServer(options: ModuleServerOptions): Promise<ModuleServer> {
   const roots = options.roots.map((root) => realpathSync(root));
   const pagesDir = realpathSync(options.pagesDir);
-  const resolver: Resolver = createResolver(options.alsoLookIn);
+  const resolver: Resolver = createResolver(options.alsoLookIn, options.sourcePackages);
 
   const inferenceBundles = new Map<string, string>();
 
@@ -86,7 +94,7 @@ export async function startModuleServer(options: ModuleServerOptions): Promise<M
     const type = MIME[extension] ?? 'application/octet-stream';
     if (!SCRIPT.has(extension)) return { status: 200, type, body: readFileSync(real) };
     const importerDir = dirname(real);
-    return { status: 200, type, body: rewriteSpecifiers(readFileSync(real, 'utf8'), (specifier) => resolver(specifier, importerDir)) };
+    return { status: 200, type, body: rewriteSpecifiers(scriptSource(extension, readFileSync(real, 'utf8')), (specifier) => resolver(specifier, importerDir)) };
   }
 
   const server: Server = createServer((request, response) => {

@@ -27,7 +27,7 @@
  * Framework-free (strings, Sets, predicates) so it is safe in every bundle.
  */
 
-import { asksForChange } from '@builderforce/agent-stall';
+import { asksForChange, type RequestContext } from '@builderforce/agent-stall';
 import { publishVerbOf, shipNudge, type ShipPolicy, type ShipReviewer } from '@builderforce/run-guards';
 import type { BrainTraceEvent } from './brainTriage';
 import { canShipHere } from './localWorkspaceTools';
@@ -83,6 +83,8 @@ export interface UnshippedChangeInput {
   toolNames: readonly string[];
   /** The user's own request for this run — never a nudge the loop injected. */
   requestText: string | null | undefined;
+  /** What the reply above the request says of it (`requestContextAt`) - a bare "ok" after an answer asked for no change. Absent ⇒ unknown. */
+  requestContext?: RequestContext;
   /** THIS run's trace events (not an earlier run's — see `brainRunStore.runTrace`). */
   events: readonly BrainTraceEvent[];
   /** The run's ship policy (`BrainRunContext.shipPolicy`) — already narrowed by any hold or sub-agent rule. */
@@ -105,7 +107,7 @@ export function leftChangeUnshipped(input: UnshippedChangeInput): boolean {
   return (
     input.codeChanged &&
     canShipHere(input.toolNames) &&
-    asksForChange(input.requestText) &&
+    asksForChange(input.requestText, input.requestContext) &&
     shipNudge(input.policy) != null &&
     !attemptedPublish(input.events)
   );

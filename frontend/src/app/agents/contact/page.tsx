@@ -3,11 +3,10 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import ProsePage from '../ProsePage';
 import { BRAND } from '@/lib/content/brand';
-import { pageMetadata } from '@/lib/seo';
+import { catalogPageMetadata } from '@/lib/seo';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations('agents.contact');
-  return pageMetadata({ title: t('metaTitle'), description: t('metaDescription'), path: '/agents/contact' });
+  return catalogPageMetadata('agents.contact', '/agents/contact', { title: 'metaTitle', description: 'metaDescription' });
 }
 
 /**

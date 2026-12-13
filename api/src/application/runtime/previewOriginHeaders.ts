@@ -11,23 +11,17 @@
  * (`presentation/middleware/browserPreviewOrigin`) only routes.
  *
  * Every set the runtime's own files get also carries `Cross-Origin-Embedder-Policy:
- * credentialless` and `Cross-Origin-Resource-Policy: cross-origin` ({@link EMBEDDABLE}): the
+ * credentialless` and `Cross-Origin-Resource-Policy: cross-origin` ({@link PREVIEW_EMBED_HEADERS}, one spelling shared with the dev server and the preview worker): the
  * app frames the relay from a cross-origin-isolated page (COEP), which refuses a nested
  * document or script that does not opt in itself. They add to the contract's headers, never
  * replace one.
  */
-import { PREVIEW_DEFAULT_EGRESS, previewHeaders, type HeaderSet } from '@seanhogg/builderforce-webcontainers/preview-headers';
+import { PREVIEW_DEFAULT_EGRESS, PREVIEW_EMBED_HEADERS, previewHeaders, type HeaderSet } from '@seanhogg/builderforce-webcontainers/preview-headers';
 import { appOrigins, isDevEnvironment } from '../shared/appOrigins';
 import { CSP_REPORT_PATH, CSP_REPORT_URL, PREVIEW_CSP_REPORTING } from './workerCsp';
 import type { WorkerEgressPolicy } from './workerEgressPolicy';
 
 export type { HeaderSet };
-
-/** What lets the cross-origin-isolated app frame and load the preview origin's files. */
-export const EMBEDDABLE: Readonly<HeaderSet> = Object.freeze({
-  'Cross-Origin-Embedder-Policy': 'credentialless',
-  'Cross-Origin-Resource-Policy': 'cross-origin',
-});
 
 /**
  * The header sets the API serves on its preview origins: `relay(frameAncestors)`,
@@ -38,7 +32,7 @@ export const EMBEDDABLE: Readonly<HeaderSet> = Object.freeze({
  * preview hosts (the .NET bundle's `https://<host>/dotnet/`) — never a bare origin.
  */
 export const PREVIEW_HEADERS = previewHeaders({
-  embed: EMBEDDABLE,
+  embed: PREVIEW_EMBED_HEADERS,
   reporting: PREVIEW_CSP_REPORTING,
   scriptType: 'text/javascript',
   workerScriptCache: 'public, max-age=300',

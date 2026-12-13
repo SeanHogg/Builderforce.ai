@@ -682,7 +682,7 @@ test('browser manifest restores command and HTTP job cursors after a renderer cr
     };
     const hits = () => served.evaluate(async () => (await fetch('/status')).json());
     const cursors = (host: Page) => host.evaluate(() => Object.keys(localStorage)
-      .filter(key => key.startsWith('builderforce.scheduler.'))
+      .filter(key => key.startsWith('bfwc.schedule.'))
       .map(key => JSON.parse(localStorage.getItem(key)!)).sort());
     await openService(page);
     await page.clock.setFixedTime(beforeTick + 60_000);

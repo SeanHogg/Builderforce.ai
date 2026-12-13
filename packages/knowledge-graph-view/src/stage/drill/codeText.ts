@@ -100,7 +100,7 @@ export function symbolCounts(ref: string, records: readonly SymbolRecord[]): Sym
 
 const SPANS = new WeakMap<readonly SymbolRecord[], ReadonlyMap<string, CodeTarget>>();
 
-/** Each of a file's symbols with its lines (`codeTargetOf`), computed once per `fileSymbols` array (`symbolsOfFile`). */
+/** Each of a file's symbols with its lines (`codeTargetOf`), computed once per `fileSymbols` array (`sortedRecordsOfFile`). */
 function spansOf(fileSymbols: readonly SymbolRecord[], records: readonly SymbolRecord[]): ReadonlyMap<string, CodeTarget> {
     const hit = SPANS.get(fileSymbols);
     if (hit) return hit;
@@ -237,7 +237,7 @@ export function fileTargetOf(target: CodeTarget): CodeTarget {
 }
 
 /** `path`'s loaded symbols, by start line (what {@link symbolAtLine} scans; computed once per records/path). */
-export function symbolsOfFile(records: readonly SymbolRecord[], path: string): SymbolRecord[] {
+export function sortedRecordsOfFile(records: readonly SymbolRecord[], path: string): SymbolRecord[] {
     return records
         .filter((r) => r.line > 0 && pathOf(fileRefOf(r.ref) as Parameters<typeof pathOf>[0]) === path)
         .sort((a, b) => a.line - b.line);

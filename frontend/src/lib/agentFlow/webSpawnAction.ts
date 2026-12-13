@@ -14,18 +14,22 @@ import {
   agentRosterNote,
   BUILDERFORCE_FLOW_AGENT_ID,
   briefOf,
+  claimsEarlyWriter,
   isWriterChild,
   resolveFlowChild,
   runSpawnAgent,
   SPAWN_AGENT_MUTATES,
+  spawnWriterClaims,
   type AgentFlowRun,
   type BrainAction,
+  type ChildBasePick,
   type ChildFlowModel,
   type FlowChildPick,
   type FlowHandOffResult,
   type OwnerFlowState,
+  type WriterHandle,
 } from '@seanhogg/builderforce-brain-embedded';
-import { DELEGATION_CAPABILITIES, requiredDelegationRole, schemaForCapabilities, spawnAgentTool } from '@builderforce/agent-tools';
+import { DELEGATION_CAPABILITIES, schemaForCapabilities, spawnAgentTool } from '@builderforce/agent-tools';
 import { CanvasRunAbortedError, isCanvasRunAborted } from '@/lib/canvasAiErrors';
 import { recordedFailure } from '@/lib/reportError';
 import { handOffToWorkforceAgent } from './webWorkforceRoster';
@@ -53,7 +57,7 @@ export interface WebSpawnDeps {
   /** The key of the next clone child of this owner run, and its ordinal. */
   nextChild(): { key: string; n: number };
   /** The owner's own model pick: a child keeps it unless its role's plan replaces it. */
-  ownerPick: { model?: string; modelStrict?: boolean; routingMode?: 'auto' | 'byo_pool' };
+  ownerPick: ChildBasePick;
   /** The model the owner itself runs on (a signed-out role may use it when it is a local model). */
   ownerModel?: string;
   signal?: AbortSignal;
@@ -64,16 +68,19 @@ export function webSpawnAction(deps: WebSpawnDeps): BrainAction<Record<string, u
   const schema = schemaForCapabilities(spawnAgentTool, new Set(DELEGATION_CAPABILITIES)).function;
   const roster = [...deps.run.spawnable];
   const rosterAgents = deps.run.agents.filter((agent) => deps.run.spawnable.has(agent.id.toLowerCase()));
-  /** The clone writer a spawn request is, claimed before anything is awaited; none for a non-editing role or a named agent. */
-  const claimWriter = (args: Record<string, unknown>): { key: string; n: number; writer: { done(): void } } | undefined => {
-    const role = requiredDelegationRole(args.role);
-    const named = typeof args.as_agent === 'string' ? args.as_agent.trim() : '';
-    if (!role || named || !isWriterChild(role, false)) return undefined;
-    const { key, n } = deps.nextChild();
-    return { key, n, writer: deps.flow.beginWriter(key) };
+  /**
+   * The writers claimed when their spawn was REQUESTED (`onRequested`, before the approval prompt), waiting for their call to run
+   * (the shared `spawnWriterClaims`: the editor binds the same one). A claim has no child key yet: the ordinal is allocated only once
+   * validation passes (`bind` below), so a refused spawn uses none; one the step's end finds untaken is settled (`onSettled`).
+   */
+  const claims = spawnWriterClaims<WriterHandle<string>>((order) => deps.flow.beginWriter(undefined, order), (what, error) => recordedFailure(what, undefined)(error));
+  /** The claim a running call takes, or - a call nobody requested ahead (a direct run) - one made now; none for a non-editing role or a named agent. */
+  const claimWriter = (args: Record<string, unknown>): { handle: WriterHandle<string> | undefined; order: number | undefined } => {
+    const taken = claims.take(args);
+    return { ...taken, handle: taken.handle ?? (claimsEarlyWriter(args) ? deps.flow.beginWriter() : undefined) };
   };
 
-  const spawn = (args: Record<string, unknown>, claimed: ReturnType<typeof claimWriter>): Promise<string> =>
+  const spawn = (args: Record<string, unknown>, claimed: WriterHandle<string> | undefined, order: number | undefined): Promise<string> =>
     runSpawnAgent(args, {
       resolve: async (asAgent, role) => {
         const child = await resolveFlowChild<{ as: Record<string, unknown> }>(deps.run, role, asAgent, deps.ownerModel, async (name) => {
@@ -94,11 +101,13 @@ export function webSpawnAction(deps: WebSpawnDeps): BrainAction<Record<string, u
             if (!deps.workforce) return { ok: false, error: `'${agent}' is not running in this tab: launch the app's team first, or omit as_agent for a BuilderForce clone.` };
             return handOffToWorkforceAgent(deps.workforce, agent, briefOf(request.task, request.context), deps.signal ? { signal: deps.signal } : {});
           }
-          // A writer claimed when the spawn was requested keeps its key; one that was not (a named flow agent) registers now.
-          const { key, n } = claimed ?? deps.nextChild();
-          const writer = claimed ? undefined : isWriterChild(request.role, false) ? deps.flow.beginWriter(key) : undefined;
+          // Validation passed: only now does the child take its key and ordinal. A writer claimed when the spawn was requested is bound to
+          // that key; one that was not (a named flow agent) registers now.
+          const { key, n } = deps.nextChild();
+          const writer = claimed ?? (isWriterChild(request.role, false) ? deps.flow.beginWriter() : undefined);
+          writer?.bind(key);
           try {
-            const pick = await deps.flow.pickFor(request.role, request.as.model as ChildFlowModel | undefined, deps.ownerPick, deps.signal);
+            const pick = await deps.flow.pickFor(request.role, request.as.model as ChildFlowModel | undefined, deps.ownerPick, deps.signal, order);
             // A Stop ended the reviewer's wait for the writers: it is not started.
             if (deps.signal?.aborted) throw new CanvasRunAbortedError();
             const report = await deps.runClone({ key, n, label: request.label, task: request.task, role: request.role, ...(request.context ? { context: request.context } : {}), pick });
@@ -122,11 +131,17 @@ export function webSpawnAction(deps: WebSpawnDeps): BrainAction<Record<string, u
     parameters: schema.parameters as Record<string, unknown>,
     // A spawn starts a run that edits and runs commands: it asks like any mutation (the shared catalog's verdict, the editor's too).
     mutates: SPAWN_AGENT_MUTATES,
+    // A clone writer is claimed when its spawn is REQUESTED - before the approval prompt of any call of the turn - so a reviewer asked
+    // alongside it can be approved first and still waits (AE-G089). A declined call settles it; whatever else is left when the turn
+    // ends is settled by the step's `onSettled` (the kernel's, on every path) or the flow's own `dispose`.
+    onRequested: claims.onRequested,
+    onAbandoned: claims.onAbandoned,
+    onDispatching: claims.onDispatching,
+    onSettled: claims.onSettled,
     run: (args) => {
-      // A clone writer is claimed the moment its spawn is requested (before the persona resolution and the hand-off awaits), so a
-      // reviewer asked alongside it, whichever reaches its pick first, always sees it. A refusal or failure settles it in `finally`.
-      const claimed = claimWriter(args);
-      return spawn(args, claimed).finally(() => claimed?.writer.done());
+      // The claim (made at the request, or now) is held until the child settles; a refusal or failure settles it in `finally`.
+      const { handle, order } = claimWriter(args);
+      return spawn(args, handle, order).finally(() => handle?.done());
     },
   };
 }

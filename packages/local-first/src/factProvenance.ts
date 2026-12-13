@@ -8,6 +8,7 @@
  * This module does not fetch, and it does not call a platform API.
  */
 
+import { fnv1a32 } from '@builderforce/code/hash';
 import type { EntityDestination, JournalEvent, LocalRecord } from './records.js';
 import { UNBOUND_DESTINATION } from './records.js';
 import type { LocalFirstStore } from './store.js';
@@ -62,12 +63,7 @@ export interface FactProvenance {
 /** FNV-1a over the fact's content, matching the store's payload hash alphabet. */
 export function factContentHash(content: Pick<FactValue, 'key' | 'statement'>): string {
   const text = JSON.stringify({ key: content.key, statement: content.statement });
-  let hash = 2166136261;
-  for (let index = 0; index < text.length; index += 1) {
-    hash ^= text.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
-  }
-  return `fnv1a:${(hash >>> 0).toString(16).padStart(8, '0')}`;
+  return `fnv1a:${fnv1a32(text).toString(16).padStart(8, '0')}`;
 }
 
 export interface MemoryFact {

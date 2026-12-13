@@ -1,12 +1,10 @@
 import { canvasNodeMessages, canvasNodeSettingsPanel } from '@/lib/canvasNodeAffordances';
-import { useCanvasBoard, useCanvasBoardState } from '../canvasBoardContext';
-import { useCanvasRuntime } from '../canvasRuntimeContext';
-import { useCanvasSites } from '../canvasSites';
+import { useCanvasGraph, useCanvasLiveSlice, useCanvasPanelsSlice, useCanvasSurfaceSlice } from '../canvasBoardSlices';
+import { useCanvasSync } from '../canvasRuntimeContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { CanvasNodePanel } from '../CanvasNodePanel';
 import { emptyShellProblem } from '../creationObjectAuthorship';
 import { Inspector } from '../inspector/CanvasInspector';
-import { CanvasInspectorProvider } from '../inspector/inspectorContext';
 
 /**
  * The anchored panel's two widths. They live here because the ANCHOR has to be clamped against whichever one is in play (a card
@@ -19,15 +17,16 @@ const NODE_PANEL_WIDE_WIDTH = 560;
 /**
  * THE object panel — config, schedule, messages or persona short, or the object's whole inspector wide, from one shell anchored to
  * one card. There is no second surface: the panel widens in place, so what you are editing is never in question. The wide body is
- * passed as CHILDREN rather than built inside the panel, and the inspector's actions come from the sites context, so nothing is
+ * passed as CHILDREN rather than built inside the panel, and the inspector's actions come from the inspector's own context, so nothing is
  * forwarded by props.
  */
 export function CanvasInspectorRegion() {
   const { canEdit } = useCanvasSessionFacts();
-  const { nodes } = useCanvasBoard();
-  const { nodePanel, setNodePanel, anchorFrom, presentMode, setInspectorFocus, setSurface } = useCanvasBoardState();
-  const { lockBlocked, updateNodeData } = useCanvasRuntime();
-  const { inspectorValue } = useCanvasSites();
+  const { nodes } = useCanvasGraph();
+  const { nodePanel, setNodePanel, anchorFrom, setInspectorFocus } = useCanvasPanelsSlice();
+  const { presentMode } = useCanvasLiveSlice();
+  const { setSurface } = useCanvasSurfaceSlice();
+  const { lockBlocked, updateNodeData } = useCanvasSync();
   if (!nodePanel || presentMode) return null;
   const target = nodes.find((node) => node.id === nodePanel.nodeId);
   if (!target) return null;
@@ -52,5 +51,5 @@ export function CanvasInspectorRegion() {
     expanded={expanded}
     onToggleExpanded={() => setNodePanel((current) => (current ? { ...current, expanded: !current.expanded } : current))}
     onOpenSurface={(surface) => setSurface(surface, nodePanel.nodeId)}
-  >{expanded ? <CanvasInspectorProvider value={inspectorValue}><Inspector node={target} /></CanvasInspectorProvider> : null}</CanvasNodePanel>;
+  >{expanded ? <Inspector node={target} /> : null}</CanvasNodePanel>;
 }

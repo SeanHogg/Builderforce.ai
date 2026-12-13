@@ -17,6 +17,7 @@ import { usageDatabaseOf, usageRequestCountSql } from '../llm/usageLedger';
 import { SERVED_WITHOUT_MODEL_SOURCES } from '../llm/savingsLedger';
 import { runTelemetryDatabase } from '../shared/runTelemetryDatabase';
 import { resultRows } from '../kernel/metricRollup';
+import { finiteOrNull } from '../../domain/shared/numeric';
 import { COST_METRIC_GROUPS, type CostMetricGroupBy } from './costMetricGroups';
 
 /** Groups one metrics read returns, most expensive first. */
@@ -45,7 +46,6 @@ export interface CostMetricRow {
 }
 
 const num = (v: unknown): number => (v == null ? 0 : Number(v) || 0);
-const numOrNull = (v: unknown): number | null => (v == null || !Number.isFinite(Number(v)) ? null : Number(v));
 
 /**
  * The ledger window a read covers: the trailing `days` up to now, or an explicit
@@ -127,12 +127,12 @@ export async function readCostMetricRows(db: Db, tenantId: number, window: CostM
     reasoningTokens: num(r.reasoning_tokens),
     reasoningReportedCompletion: num(r.reasoning_reported_completion),
     costMillicents: num(r.cost_millicents),
-    medianContextTokens: numOrNull(r.median_context_tokens),
+    medianContextTokens: finiteOrNull(r.median_context_tokens),
     completedRuns: num(r.completed_runs),
-    medianTurns: numOrNull(r.median_turns),
+    medianTurns: finiteOrNull(r.median_turns),
     mergedRuns: num(r.merged_runs),
     mergedCostMillicents: num(r.merged_cost),
-    medianMergedCostMillicents: numOrNull(r.median_merged_cost),
+    medianMergedCostMillicents: finiteOrNull(r.median_merged_cost),
   }));
 }
 

@@ -37,7 +37,7 @@ describe('CanvasObjectPanel — object mode', () => {
     render(<Harness open />);
     const dialog = await screen.findByRole('dialog', { name: 'Marketing site' });
     expect(screen.getByTestId('world')).toBeInTheDocument();
-    expect(within(dialog).getByTestId('site-marker')).toBeInTheDocument();
+    expect(screen.getByTestId('site-marker')).toBeInTheDocument();
     // The ONE left slide-out panel, wide and resizable.
     expect(dialog.style.left).toBe('0px');
     expect(dialog.style.width).toBe('var(--panel-width-wide)');
@@ -110,7 +110,7 @@ describe('CanvasObjectPanel — object mode', () => {
     const marker = screen.getByTestId('site-marker');
     fireEvent.click(screen.getByTestId('object-panel-fullscreen'));
     const layer = screen.getByTestId('object-panel-fullscreen-layer');
-    expect(within(layer).getByTestId('site-marker')).toBe(marker);
+    expect(screen.getByTestId('site-marker')).toBe(marker);
     expect(within(layer).getByTestId('object-panel-open-tab')).toBeInTheDocument();
     fireEvent.click(within(layer).getByRole('button', { name: 'Exit full screen' }));
     expect(screen.queryByTestId('object-panel-fullscreen-layer')).toBeNull();
@@ -121,6 +121,50 @@ describe('CanvasObjectPanel — object mode', () => {
     expect(screen.queryByTestId('object-panel-fullscreen-layer')).toBeNull();
     expect(screen.getByRole('dialog', { name: 'Marketing site' })).toBeInTheDocument();
     expect(screen.getByTestId('site-marker')).toBe(marker);
+  });
+
+  it('regression: full screen and close/re-open never re-parent the kept-alive host (an <iframe> would reload)', async () => {
+    function Frame() { return <iframe title="site" data-testid="site-frame" />; }
+    const harness = (open: boolean) => (
+      <CanvasSurfaceActionsProvider>
+        <CanvasObjectPanel open={open} onClose={vi.fn()} title="Marketing site" setSurface={vi.fn()}><Frame /></CanvasObjectPanel>
+      </CanvasSurfaceActionsProvider>
+    );
+    const { rerender } = render(harness(true));
+    await screen.findByRole('dialog', { name: 'Marketing site' });
+    const frame = screen.getByTestId('site-frame');
+    const parent = frame.parentNode;
+    expect(parent).toBe(screen.getByTestId('object-panel-park').firstElementChild);
+    fireEvent.click(screen.getByTestId('object-panel-fullscreen'));
+    expect(screen.getByTestId('site-frame')).toBe(frame);
+    expect(frame.parentNode).toBe(parent);
+    fireEvent.click(screen.getByTestId('object-panel-fullscreen'));
+    expect(frame.parentNode).toBe(parent);
+    rerender(harness(false));
+    expect(frame.parentNode).toBe(parent);
+    rerender(harness(true));
+    await screen.findByRole('dialog', { name: 'Marketing site' });
+    expect(screen.getByTestId('site-frame')).toBe(frame);
+    expect(frame.parentNode).toBe(parent);
+  });
+
+  it('regression: an idle open panel runs no requestAnimationFrame loop — the kept-alive host follows its slot by observer and events', async () => {
+    const raf = vi.spyOn(window, 'requestAnimationFrame');
+    const { rerender } = render(
+      <CanvasSurfaceActionsProvider>
+        <CanvasObjectPanel open onClose={vi.fn()} title="Marketing site" setSurface={vi.fn()}><div data-testid="idle-child" /></CanvasObjectPanel>
+      </CanvasSurfaceActionsProvider>,
+    );
+    await screen.findByRole('dialog', { name: 'Marketing site' });
+    await new Promise((resolve) => { setTimeout(resolve, 120); });
+    const settled = raf.mock.calls.length;
+    await new Promise((resolve) => { setTimeout(resolve, 120); });
+    expect(raf.mock.calls.length).toBe(settled);
+    // A window resize still repositions the host without any frame being requested for it.
+    fireEvent(window, new Event('resize'));
+    expect(raf.mock.calls.length).toBe(settled);
+    rerender(<CanvasSurfaceActionsProvider><div /></CanvasSurfaceActionsProvider>);
+    raf.mockRestore();
   });
 
   it('regression: no "Back to the world" control renders at 360px either', async () => {

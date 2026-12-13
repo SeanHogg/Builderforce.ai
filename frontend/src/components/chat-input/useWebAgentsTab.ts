@@ -6,7 +6,7 @@ import type { PromptOptionsAgents } from '@seanhogg/builderforce-brain-ui';
 import { noteWebFlowFacts, type WebFlowFacts } from '@/lib/agentFlow/webFlowFacts';
 import { webFlowSettingsPort, writeWebAgentFlow } from '@/lib/agentFlow/webAgentFlowSettings';
 import { workforceRosterPort } from '@/lib/agentFlow/webWorkforceRoster';
-import { subscribeWorkforces } from '@/lib/workforce/browserWorkforces';
+import { subscribeWorkforces } from '@/lib/workforce/tabWorkforces';
 import { recordedFailure } from '@/lib/reportError';
 import type { ChatInputProps } from './types';
 

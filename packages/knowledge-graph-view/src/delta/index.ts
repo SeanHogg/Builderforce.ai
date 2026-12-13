@@ -3,7 +3,7 @@
 export { RunDeltaCard, type RunDeltaCardProps } from './RunDeltaCard';
 export { RunDeltaStatusCard, type RunDeltaStatusCardProps } from './RunDeltaStatusCard';
 export { HeldNotice, type HeldNoticeProps } from './HeldNotice';
-export { RunDeltaPanel, groupFindings, type RunDeltaPanelProps } from './RunDeltaPanel';
+export { RunDeltaPanel, type RunDeltaPanelProps } from './RunDeltaPanel';
 export { DimensionRow, lineageCounts, type DimensionRowProps } from './DimensionRow';
 export { DeltaFindingItem, type RunDeltaCodeTarget } from './DeltaFindingItem';
 export { VerdictMark, VerdictIcon, VERDICT_TONE } from './VerdictMark';

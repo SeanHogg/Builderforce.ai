@@ -19,6 +19,7 @@ import { capturePreview, type PreviewCapture } from '@/lib/previewCapture/captur
 import { commandOf, runtimeRoot } from '../blueprintToApplicationSpec';
 import type { ActiveRun } from '../activeRun';
 import { readLogTail } from './logTail';
+import { defaultPreviewTabOf } from '../previewService';
 
 type Json = Record<string, unknown>;
 
@@ -46,7 +47,8 @@ const tail = (text: string, chars: number): string => (text.length > chars ? `â€
 
 function pickService(run: ActiveRun, args: Json): string | undefined {
   if (typeof args.serviceId === 'string' && args.serviceId.trim()) return args.serviceId.trim();
-  return run.session.services().find((service) => service.previewable)?.id;
+  const services = run.session.services();
+  return defaultPreviewTabOf(services)?.id;
 }
 
 /** The root an ad-hoc command runs in: the named service's, else the app's primary service's. */
@@ -161,7 +163,7 @@ export async function runBrowserRuntimeTool(run: ActiveRun, tool: RuntimeToolId,
     case 'runtime.workforce_assign':
     case 'runtime.workforce_stop': {
       // The app's own agents, launched in this run (`lib/workforce`); loaded on call, like the runtime itself.
-      const { runWorkforceTool } = await import('@/lib/workforce/workforceTools');
+      const { runWorkforceTool } = await import('./browserWorkforceTool');
       return runWorkforceTool(run, tool, args);
     }
   }

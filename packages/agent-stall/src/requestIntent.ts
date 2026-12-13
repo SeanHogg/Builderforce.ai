@@ -34,7 +34,7 @@
  * a paste full of change verbs can never turn a question into a work order.
  */
 
-import { classifyRequest, isContinuationText } from './classifyRequest.js';
+import { classifyRequest, isContinuationText, type RequestContext } from './classifyRequest.js';
 
 /**
  * Does this text ask for something to be CHANGED (as opposed to found, explained
@@ -44,8 +44,8 @@ import { classifyRequest, isContinuationText } from './classifyRequest.js';
  * whether "the run made no mutating call" is a finding or simply the shape of a
  * correct answer.
  */
-export function asksForChange(text: string | null | undefined): boolean {
-  return classifyRequest(text).intent === 'change';
+export function asksForChange(text: string | null | undefined, context?: RequestContext): boolean {
+  return classifyRequest(text, context).intent === 'change';
 }
 
 /**
@@ -83,6 +83,19 @@ export function promisesUnfinishedWork(text: string | null | undefined): boolean
   const t = (text ?? '').trim();
   if (!t) return false;
   return NOTHING_DONE.test(t) || DEFERRED_PROMISE.test(t) || BUDGET_EXHAUSTED.test(t);
+}
+
+/** A reply that REPORTS finished work: it opens with "Done"/"Fixed"/"Completed", or says the change landed or the tests pass. */
+const REPORTS_COMPLETED =
+  /^\s*(?:all )?(?:done|fixed|completed|finished|implemented|applied)\b|\b(?:tests? (?:now )?pass(?:ed|es)?|all tests pass|has been (?:fixed|applied|updated|implemented|completed)|have been (?:fixed|applied|updated|implemented|completed))\b/i;
+
+/**
+ * Does this reply say the work it was asked for is DONE, leaving nothing outstanding? False for a reply that also promises unfinished
+ * work ({@link promisesUnfinishedWork}). After such a reply a bare imperative ("Fix", "go") has no proposal to carry out: it is a NEW request.
+ */
+export function leftNothingOutstanding(text: string | null | undefined): boolean {
+  const t = (text ?? '').trim();
+  return !!t && REPORTS_COMPLETED.test(t) && !promisesUnfinishedWork(t);
 }
 
 /**

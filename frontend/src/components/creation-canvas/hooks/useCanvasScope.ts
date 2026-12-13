@@ -1,23 +1,15 @@
 /** What the Brain is looking at — the selection, the resolved scope and the objects in it. */
-import { type RefObject, useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { canvasNodeDimensions } from '../creationCanvasLayout';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import type { Edge } from '@xyflow/react';
-import type { useTranslations } from 'next-intl';
-import type { CanvasJournal } from '@/lib/canvasActionJournal';
+import { useCanvasGraph, useCanvasI18nSlice, useCanvasSelection, useCanvasViewSlice } from '../canvasBoardSlices';
+import { useCanvasActionHistory } from '../canvasHistoryContext';
 
-export interface UseCanvasScopeDeps {
-  edges: Edge[];
-  journalRef: RefObject<CanvasJournal>;
-  nodes: CanvasObject[];
-  scopeMode: 'auto' | 'canvas' | 'selection' | 'connected' | 'frame';
-  selectedId: string | null;
-  selectedIds: string[];
-  selectedNode: CanvasObject | null;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-}
-
-export function useCanvasScope({ edges, journalRef, nodes, scopeMode, selectedId, selectedIds, selectedNode, t }: UseCanvasScopeDeps) {
+export function useCanvasScope() {
+  const { nodes, edges } = useCanvasGraph();
+  const { selectedId, selectedIds, selectedNode } = useCanvasSelection();
+  const { scopeMode } = useCanvasViewSlice();
+  const { t } = useCanvasI18nSlice();
+  const { journalRef } = useCanvasActionHistory();
   const effectiveSelectedIds = useMemo(() => selectedIds.length ? selectedIds : selectedId ? [selectedId] : [], [selectedId, selectedIds]);
   /**
    * SELECTING THE CHAT IS NOT A SCOPING INTENT.

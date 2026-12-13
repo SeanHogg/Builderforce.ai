@@ -1,9 +1,10 @@
 /** The Brain's tool vocabulary for this board — the inline actions plus every tool-module family, built once per session/role/locale. */
 import { type RefObject, useMemo } from 'react';
 import type { CanvasTurnScope } from '@/lib/canvasTurnScope';
-import { useCanvasBoard, useCanvasBoardState } from '../canvasBoardContext';
+import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasRefsSlice } from '../canvasBoardSlices';
 import { useCanvasActionHistory } from '../canvasHistoryContext';
-import { useCanvasSessionControls, useCanvasSessionFacts, useCanvasSessionState } from '../chrome/canvasSessionContext';
+import { useCanvasSessionControls, useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import { canvasBuildActions, type BoundCanvasBuild } from '@/lib/canvasBuildTools';
 import { useConfirmShellCommand } from '@/hooks/useConfirmShellCommand';
 import type { BrainAction } from '@seanhogg/builderforce-brain-embedded';
@@ -25,30 +26,12 @@ import { canvasInlineActions } from '../actions';
 import { canvasToolRequiresAccount } from '@builderforce/creation-canvas-contract';
 import type { CanvasProposalStage } from '@/domains/canvas/application/CanvasProposalStage';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import type { CreationFlowNode } from '../CreationNode';
 import type { CanvasTextTranslator } from '@/domains/canvas/domain/canvasText';
-import type { socialApi, SocialFeedFilter } from '@/lib/socialApi';
 import type { CanvasSessionAppActions } from './useCanvasSessionApp';
+import type { useCanvasConnectedSources } from './useCanvasConnectedSources';
+import type { useCanvasDiagramConversion } from './useCanvasDiagramConversion';
 import { useLatestRef } from './useLatestRef';
-
-/**
- * What the vocabulary is built from beyond what it READS from the providers — the session and its role, the board, the history's
- * evidence, the translators, the turn refs and the dock panel setter are all theirs.
- */
-export interface UseCanvasBrainVocabularyDeps {
-  buildsRef: CanvasSessionAppActions['buildsRef'];
-  createApp: CanvasSessionAppActions['createApp'];
-  appWritten: CanvasSessionAppActions['appWritten'];
-  buildSocialFeedNode: (filter: SocialFeedFilter, opts?: { title?: string; x?: number; y?: number; }) => Promise<{ ok: true; node: CreationFlowNode; read: Awaited<ReturnType<typeof socialApi.feed>>; } | { ok: false; error: string; }>;
-  convertObjectToDiagram: (sourceId: string, requestedFormat?: string, requestedDiagramId?: string) => Promise<{ ok: boolean; diagramId?: string; error?: string; }>;
-  effectiveSelectedIds: string[];
-  localizedTourDefaults: () => Partial<CreationNodeData>;
-  nodesRef: RefObject<CanvasObject[]>;
-  resolvedScopeMode: 'frame' | 'selection' | 'canvas' | 'connected';
-  scopedNodeIds: Set<string>;
-  socialAccountGate: (tool: string) => { requiresAccount: true; tool: string; error: string; } | null;
-  stage: CanvasProposalStage;
-}
+import { useCanvasLensScope, useCanvasSync, useCanvasTourRuntime } from '../canvasRuntimeContext';
 
 /** Whether the session has an app yet. Module-level for the reason `buildActionsFor` gives. */
 function hasAppFor(buildsRef: RefObject<BoundCanvasBuild[]>): () => boolean {
@@ -111,13 +94,24 @@ function createCanvasOpsContext({ sessionId, persistence, canEdit, canvasText, s
   };
 }
 
-export function useCanvasBrainVocabulary({ buildsRef, createApp, appWritten, buildSocialFeedNode, convertObjectToDiagram, effectiveSelectedIds, localizedTourDefaults, nodesRef, resolvedScopeMode, scopedNodeIds, socialAccountGate, stage }: UseCanvasBrainVocabularyDeps) {
-  const { nodes, layoutViewportRef } = useCanvasBoard();
+/** Everything is read from the providers (the session and its app, the board, the lens scope, the history's evidence, the translators, the turn refs, the dock); only sibling hooks' results are carried. */
+export function useCanvasBrainVocabulary({ buildSocialFeedNode, convertObjectToDiagram, socialAccountGate }: {
+  buildSocialFeedNode: ReturnType<typeof useCanvasConnectedSources>['buildSocialFeedNode'];
+  convertObjectToDiagram: ReturnType<typeof useCanvasDiagramConversion>['convertObjectToDiagram'];
+  socialAccountGate: ReturnType<typeof useCanvasConnectedSources>['socialAccountGate'];
+}) {
+  const { stage, nodesRef } = useCanvasSync();
+  const { sessionApp, effectiveSelectedIds, resolvedScopeMode, scopedNodeIds } = useCanvasLensScope();
+  const { buildsRef, createApp, appWritten } = sessionApp;
+  const { localizedTourDefaults } = useCanvasTourRuntime();
+  const { nodes } = useCanvasGraph();
+  const { layoutViewportRef } = useCanvasFlowRefs();
   const { sessionId, persistence, canEdit, requireAccount } = useCanvasSessionFacts();
   const { openAccountGate } = useCanvasSessionControls();
   const { recentJournalEvidence } = useCanvasActionHistory();
-  const { canvasText, fmt, inFlightUseCaseIdRef, inFlightRequestRef, turnScopeRef, turnToolCallsRef, t, tSocial } = useCanvasBoardState();
-  const { setDockPanel } = useCanvasSessionState();
+  const { canvasText, fmt, t, tSocial } = useCanvasI18nSlice();
+  const { inFlightUseCaseIdRef, inFlightRequestRef, turnScopeRef, turnToolCallsRef } = useCanvasRefsSlice();
+  const { setDockPanel } = useSessionDockSlice();
   /**
    * The BUILD vocabulary — creating and editing the code behind a Builder object.
    *

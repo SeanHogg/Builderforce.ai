@@ -7,14 +7,19 @@
  * open canvas adopts the result through the room broadcast. One reducer, one argument schema per key: the MCP
  * catalog, the API's built-in tool slice and the API route all read these, never a copy.
  *
- * What it deliberately does NOT do: the per-kind authoring gates the Brain applies in the browser (empty-shell and
- * website checks, kind-specific field sanitising) live with the canvas's object registry. Here a call stores the
- * fields it is given (bounded, plain JSON, never overriding identity fields) and the board's own review applies.
- * `canvas.room.create` needs the room-design generator and stays an open-canvas tool: it answers `unsupported`.
+ * The authoring gates are the Brain's own (`canvasAuthoringGates.ts`, called by the browser's BrainActions too): misroutes,
+ * per-kind requirements, empty shells, duplicate titles. The one thing the browser alone still owns is the object
+ * registry's spec-driven kinds' field lists (derived from frontend specs). The hand-authored kinds' vocabulary is owned by
+ * `canvasObjectFieldVocabulary.ts` and read by the browser too: a kind it knows keeps only its accepted fields (the rest are
+ * named as dropped) and gets the real empty-shell check; any other kind stores the bounded plain-JSON fields it was given.
+ * `canvas.room.create` uses the shared theater generator.
  */
 import { CANVAS_OBJECT_AUTHOR_FIELD, canvasAgentToolOf } from './agentCanvasTools';
-import { canvasAddKindProblem, canvasTitleTwin, emptyShellProblem } from './canvasAuthoringGates';
-import { CREATION_CONNECTION_KINDS, CREATION_OBJECT_KINDS, isCreationConnectionKind, isCreationObjectKind } from './objectKinds';
+import { buildTheaterRoomDesign, canvasAddKindProblem, canvasTitleTwin, canvasUpdateKindProblem, emptyShellProblem, theaterRoomSummary } from './canvasAuthoringGates';
+import { sanitizeCanvasObjectFields } from './canvasObjectFields';
+import { CANVAS_FIELD_VOCABULARY, type CanvasFieldVocabulary } from './canvasObjectFieldVocabulary';
+import { CREATION_CONNECTION_KINDS, CREATION_OBJECT_KINDS, isCreationConnectionKind, isCreationObjectKind, type CreationObjectKind } from './objectKinds';
+import { ROOM_LAYOUT_CUSTOM } from './roomDesign';
 
 /** A stored board object, in the writer's row shape. */
 export interface CanvasBoardObject {
@@ -129,22 +134,47 @@ export interface CanvasBoardToolOptions {
   now?: () => string;
   /** The manifest's autonomy requires a person to approve a removal: `canvas.objects.delete` marks the object pending instead of deleting. */
   deleteNeedsApproval?: boolean;
+  /** The per-kind field vocabulary; defaults to `CANVAS_FIELD_VOCABULARY` (the hand-authored kinds, `canvasObjectFieldVocabulary.ts`). */
+  vocabulary?: CanvasFieldVocabulary;
 }
 
 /** The content field a pending removal is recorded in; the open board surfaces it for a person to accept. */
 export const CANVAS_PENDING_REMOVAL_FIELD = 'pendingRemoval';
 
-function add(graph: CanvasBoardGraph, args: Args, author: CanvasBoardToolAuthor, newId: () => string): CanvasBoardToolOutcome {
+/** Who asked for an object's removal, when its content carries a pending one; null otherwise. */
+export function canvasPendingRemoval(content: unknown): { by: string; name: string; at: string } | null {
+  const marker = isRecord(content) ? content[CANVAS_PENDING_REMOVAL_FIELD] : undefined;
+  if (!isRecord(marker)) return null;
+  const by = typeof marker.by === 'string' ? marker.by : '';
+  return { by, name: typeof marker.name === 'string' && marker.name ? marker.name : by, at: typeof marker.at === 'string' ? marker.at : '' };
+}
+
+/**
+ * The fields a call may store for `kind`: the registry's accepted fields when the vocabulary knows the kind (unknown ones are
+ * dropped and named), else the bounded plain-JSON fields it was given. `dropped` names what was not kept.
+ */
+function acceptedFields(kind: CreationObjectKind, raw: unknown, vocabulary: CanvasFieldVocabulary): { fields: Record<string, unknown>; dropped: string[] } | null {
+  const bounded = canvasBoardAuthoredFields(raw);
+  if (!bounded) return null;
+  const known = vocabulary[kind];
+  if (!known) return { fields: bounded, dropped: [] };
+  const fields = sanitizeCanvasObjectFields(kind, bounded, known.mutable);
+  return { fields, dropped: Object.keys(bounded).filter((key) => !(key in fields)) };
+}
+
+function add(graph: CanvasBoardGraph, args: Args, author: CanvasBoardToolAuthor, options: CanvasBoardToolOptions, newId: () => string): CanvasBoardToolOutcome {
   if (!isCreationObjectKind(args.kind)) return refuse('Unsupported canvas object kind');
   const kind = args.kind;
+  const vocabulary = options.vocabulary ?? CANVAS_FIELD_VOCABULARY;
   const title = text(args.title, 160);
-  const fields = canvasBoardAuthoredFields(args.fields);
-  if (!fields) return refuse(`The fields exceed ${CANVAS_BOARD_FIELDS_MAX_BYTES} bytes of JSON.`);
+  const accepted = acceptedFields(kind, args.fields, vocabulary);
+  if (!accepted) return refuse(`The fields exceed ${CANVAS_BOARD_FIELDS_MAX_BYTES} bytes of JSON.`);
+  const { fields, dropped } = accepted;
   if (!title && !Object.keys(fields).length) return refuse('A canvas object needs a title or authored fields; an empty shell is not added.');
   const authored = { ...fields, ...(title ? { title } : {}), ...(text(args.subtitle, 240) ? { subtitle: text(args.subtitle, 240) } : {}), ...(text(args.status, 48) ? { status: text(args.status, 48) } : {}) };
-  // The Brain's own authoring gates (`canvasAuthoringGates.ts`): misroutes, per-kind requirements, empty shells. The kind's
-  // content-field vocabulary is the browser registry's, so the generic "title or fields" rule above stands in for it here.
-  const gate = canvasAddKindProblem(kind, authored) ?? emptyShellProblem(kind, authored, []);
+  // The Brain's own authoring gates (`canvasAuthoringGates.ts`): misroutes, per-kind requirements, empty shells — the shell
+  // check over the registry's content fields for this kind when the vocabulary knows it.
+  const gate = canvasAddKindProblem(kind, authored) ?? emptyShellProblem(kind, authored, vocabulary[kind]?.content ?? []);
   if (gate) return refuse(gate, 'rejected_by_gate');
   const twin = args.allowDuplicateTitle === true
     ? undefined
@@ -167,22 +197,38 @@ function add(graph: CanvasBoardGraph, args: Args, author: CanvasBoardToolAuthor,
       [CANVAS_OBJECT_AUTHOR_FIELD]: { kind: 'agent', ref: author.ref, name: author.name },
     },
   };
-  return { graph: { ...graph, objects: [...graph.objects, object] }, result: { ok: true, object: { id: object.id, kind, title: title ?? '' } } };
+  return { graph: { ...graph, objects: [...graph.objects, object] }, result: { ok: true, object: { id: object.id, kind, title: title ?? '' }, ...(dropped.length ? { droppedFields: dropped, acceptedFields: vocabulary[kind]?.mutable, warning: `These fields are not accepted by ${kind} and were NOT saved: ${dropped.join(', ')}.` } : {}) } };
 }
 
-function update(graph: CanvasBoardGraph, args: Args): CanvasBoardToolOutcome {
+function update(graph: CanvasBoardGraph, args: Args, options: CanvasBoardToolOptions): CanvasBoardToolOutcome {
   const target = graph.objects.find((o) => o.id === args.objectId);
   if (!target) return refuse('Object not found', 'not_found');
-  const fields = canvasBoardAuthoredFields(args.fields);
-  if (!fields) return refuse(`The fields exceed ${CANVAS_BOARD_FIELDS_MAX_BYTES} bytes of JSON.`);
-  if (!Object.keys(fields).length) return refuse('No supported fields supplied.');
-  const next = { ...target, content: { ...contentOf(target), ...fields } };
-  return { graph: { ...graph, objects: graph.objects.map((o) => (o === target ? next : o)) }, result: { ok: true, objectId: target.id, updatedFields: Object.keys(fields) } };
+  const vocabulary = options.vocabulary ?? CANVAS_FIELD_VOCABULARY;
+  const accepted = isCreationObjectKind(target.kind) ? acceptedFields(target.kind, args.fields, vocabulary) : { fields: canvasBoardAuthoredFields(args.fields) ?? {}, dropped: [] as string[] };
+  if (!accepted) return refuse(`The fields exceed ${CANVAS_BOARD_FIELDS_MAX_BYTES} bytes of JSON.`);
+  const { fields, dropped } = accepted;
+  if (!Object.keys(fields).length) return refuse(`No supported fields supplied.${dropped.length ? ` Not accepted by ${target.kind}: ${dropped.join(', ')}.` : ''}`);
+  const merged = { ...contentOf(target), ...fields };
+  if (isCreationObjectKind(target.kind)) {
+    const gate = canvasUpdateKindProblem(target.kind, merged);
+    if (gate) return refuse(gate, 'rejected_by_gate');
+  }
+  const next = { ...target, content: merged };
+  return { graph: { ...graph, objects: graph.objects.map((o) => (o === target ? next : o)) }, result: { ok: true, objectId: target.id, updatedFields: Object.keys(fields), ...(dropped.length ? { droppedFields: dropped } : {}) } };
 }
 
-function remove(graph: CanvasBoardGraph, args: Args): CanvasBoardToolOutcome {
+function remove(graph: CanvasBoardGraph, args: Args, author: CanvasBoardToolAuthor, options: CanvasBoardToolOptions): CanvasBoardToolOutcome {
   const target = graph.objects.find((o) => o.id === args.objectId);
   if (!target) return refuse('Object not found', 'not_found');
+  if (options.deleteNeedsApproval) {
+    // The workforce's autonomy puts a person between an agent and a removal: the object stays, marked as awaiting that
+    // person, and the board (which adopts this write live) shows it for Accept.
+    const marked = { ...target, content: { ...contentOf(target), [CANVAS_PENDING_REMOVAL_FIELD]: { by: author.ref, name: author.name, at: (options.now ?? (() => new Date().toISOString()))() } } };
+    return {
+      graph: { ...graph, objects: graph.objects.map((o) => (o === target ? marked : o)) },
+      result: { ok: true, pending: true, objectId: target.id, reason: 'This workforce needs a person to approve a removal. The object is marked for removal and stays on the board until they accept.' },
+    };
+  }
   const connections = graph.connections.filter((c) => c.sourceObjectId !== target.id && c.targetObjectId !== target.id);
   return {
     graph: { objects: graph.objects.filter((o) => o !== target), connections },
@@ -242,6 +288,31 @@ function readObject(graph: CanvasBoardGraph, args: Args): CanvasBoardToolOutcome
   };
 }
 
+/** `canvas.room.create`: a theater room (seating facing a screen) built by the shared generator the browser's `canvas_create_room` uses. */
+function createRoom(graph: CanvasBoardGraph, args: Args, author: CanvasBoardToolAuthor, options: CanvasBoardToolOptions): CanvasBoardToolOutcome {
+  const design = buildTheaterRoomDesign(Number(args.seats));
+  const room = theaterRoomSummary(design);
+  const title = text(args.title, 160) ?? `Theater (${room.seats})`;
+  const at = nextPosition(graph.objects);
+  const n = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
+  const width = n(args.width), height = n(args.height);
+  const object: CanvasBoardObject = {
+    id: (options.newId ?? (() => crypto.randomUUID()))(),
+    kind: 'room',
+    canvasData: {
+      x: n(args.x) ?? at.x, y: n(args.y) ?? at.y,
+      width: width === undefined ? DEFAULT_SIZE.width : clamp(width, 240, 2_400),
+      height: height === undefined ? DEFAULT_SIZE.height : clamp(height, 130, 1_800),
+    },
+    content: {
+      kind: 'room', title, status: 'Ready', roomLayout: ROOM_LAYOUT_CUSTOM, roomDesign: design,
+      activatedAt: (options.now ?? (() => new Date().toISOString()))(),
+      [CANVAS_OBJECT_AUTHOR_FIELD]: { kind: 'agent', ref: author.ref, name: author.name },
+    },
+  };
+  return { graph: { ...graph, objects: [...graph.objects, object] }, result: { ok: true, object: { id: object.id, kind: 'room', title }, room } };
+}
+
 /**
  * Apply canvas tool `keyOrName` (a manifest key or its function name) to `graph`. Pure: the caller loads the graph,
  * persists `outcome.graph` when present, and returns `outcome.result` to the agent. A refusal is data, never a throw.
@@ -251,20 +322,22 @@ export function applyCanvasBoardTool(
   keyOrName: string,
   rawArgs: unknown,
   author: CanvasBoardToolAuthor,
-  newId: () => string = () => crypto.randomUUID(),
+  options: CanvasBoardToolOptions = {},
 ): CanvasBoardToolOutcome {
   const tool = canvasAgentToolOf(keyOrName);
   if (!tool) return refuse(`\`${keyOrName}\` is not a canvas tool.`, 'not_canvas_tool');
   const args: Args = isRecord(rawArgs) ? rawArgs : {};
+  const newId = options.newId ?? (() => crypto.randomUUID());
   switch (tool.key) {
     case 'canvas.board.read': return readBoard(graph);
     case 'canvas.objects.read': return readObject(graph, args);
-    case 'canvas.objects.add': return add(graph, args, author, newId);
-    case 'canvas.objects.update': return update(graph, args);
-    case 'canvas.objects.delete': return remove(graph, args);
+    case 'canvas.objects.add': return add(graph, args, author, options, newId);
+    case 'canvas.objects.update': return update(graph, args, options);
+    case 'canvas.objects.delete': return remove(graph, args, author, options);
     case 'canvas.objects.arrange': return arrange(graph, args);
     case 'canvas.objects.connect': return connect(graph, args, newId);
     case 'canvas.objects.disconnect': return disconnect(graph, args);
-    default: return refuse(`\`${tool.key}\` needs an open canvas (its room generator runs in the browser); open the board and try again.`, 'unsupported');
+    case 'canvas.room.create': return createRoom(graph, args, author, options);
+    default: return refuse(`\`${tool.key}\` is not served on a stored board.`, 'unsupported');
   }
 }

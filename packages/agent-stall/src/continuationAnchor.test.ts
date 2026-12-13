@@ -86,6 +86,22 @@ describe('resolveContinuation', () => {
     }
   });
 
+  it('regression: a bare "Fix" with no earlier ask after a completed reply is a new request, not a continuation', () => {
+    const r = resolveContinuation({ latest: 'Fix', priorAsks: [], previousAssistantText: 'Done — the cap is now min(56vh, 480px) and the tests pass.' });
+    expect(r.kind).toBe('none');
+    expect(r.anchored).toBe(false);
+  });
+
+  it('a bare "go" with no earlier ask after a plan that promises nothing (but reports nothing done) stays an imperative continuation', () => {
+    const r = resolveContinuation({ latest: 'go', priorAsks: [], previousAssistantText: 'Here is how the two agents coordinate.' });
+    expect(r.kind).toBe('imperative');
+  });
+
+  it('a bare "Fix" with no earlier ask after an unfinished proposal stays an imperative continuation', () => {
+    const r = resolveContinuation({ latest: 'Fix', priorAsks: [], previousAssistantText: 'The fix is a one-line change. Say the word and I will apply it.' });
+    expect(r.kind).toBe('imperative');
+  });
+
   it('a non-continuation is none', () => {
     expect(resolveContinuation({ latest: 'fix the login redirect', priorAsks: [ask] }).kind).toBe('none');
   });

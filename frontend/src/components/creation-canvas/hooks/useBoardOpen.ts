@@ -7,17 +7,18 @@
  * "load failed" over a board the device holds. The reads and writes themselves are `boardOpen`,
  * `boardSession` and `boardCommit`; this hook only puts their results into React state.
  */
-import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLatestRef } from './useLatestRef';
 import { trackActivity } from '@/lib/activity/tracker';
 import { canvasSurface } from '@/lib/canvasHost';
-import { creationSessionsApi, type CreationSessionSummary } from '@/lib/builderforceApi';
+import { creationSessionsApi } from '@/lib/builderforceApi';
 import type { CreationSessionCollaboration } from '@/lib/creationSessionCollaborationApi';
 import { faultText } from '@/lib/apiClient';
 import { useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import type { Edge, ReactFlowInstance } from '@xyflow/react';
-import type { CanvasTimelineMessage } from '../canvasBoardTypes';
+import { useCanvasBranchingSlice, useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasRefsSlice, useCanvasSelection, useCanvasSurfaceSlice, useCanvasViewSlice } from '../canvasBoardSlices';
+import { useCanvasRuntimeState } from '../canvasRuntimeState';
+import { useCanvasSessionControls, useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useSessionObjectsSlice, useSessionProposalsSlice, useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
 import { drainSessionBoardWrites } from '../sessionBoardWriters';
 import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailure';
 import { getStudioRuntime, studioDestination } from '@/lib/localFirst/studioRuntime';
@@ -27,45 +28,26 @@ import { readBoard } from '@/domains/canvas/infrastructure/localFirst/boardRepli
 import { isBoardAccepted } from '@/domains/canvas/infrastructure/localFirst/boardSyncOutcome';
 import { openBoardSession, setOnScreenBoard, onScreenBoardId, type BoardSession, type BoardState } from '@/domains/canvas/infrastructure/localFirst/boardSession';
 import { awaitBoardCreated, updateLocalCreationSession, writeLocalCreationSession } from '@/lib/pendingWork';
-import type { useTranslations } from 'next-intl';
 import { useBoardReadIn } from './useBoardReadIn';
 
-export interface UseBoardOpenDeps {
-  /** Whether this person's edits are saved at all: a viewer's screen is never "unsaved". */
-  canEdit: boolean;
-  commitRevision: (revision: number) => void;
-  currentGraphRef: RefObject<string>;
-  flowRef: RefObject<ReactFlowInstance<CanvasObject, Edge> | null>;
-  hydratedRef: RefObject<boolean>;
-  lastSavedGraphRef: RefObject<string>;
-  noteSaveState: () => void;
-  /** Told ONCE, with the board as it loaded (local snapshot or server copy) — never on later edits.
-   *  The loader is the one place that knows when "the board" stops meaning the starter. */
-  onBoardLoaded: (nodes: readonly CanvasObject[]) => void;
-  pendingViewportRef: RefObject<{ x: number; y: number; zoom: number; } | null>;
-  persistence: 'local' | 'server';
-  sessionId: string;
-  sessionOpenCorrelationRef: RefObject<string>;
-  setAllMembers: Dispatch<SetStateAction<{ userId: string; role: CreationSessionSummary['role']; displayName: string | null; avatarUrl?: string | null; lastSeenAt?: string; viewport?: Record<string, unknown>; cursor?: { x?: number; y?: number; } | null; selection?: string[]; typing?: boolean; watchState?: 'all' | 'mentions' | 'muted'; followingUserId?: string | null; }[]>>;
-  setBranchParentId: Dispatch<SetStateAction<string | null>>;
-  setCurrentUserId: Dispatch<SetStateAction<string | null>>;
-  setEdges: Dispatch<SetStateAction<Edge[]>>;
-  setLoadingSession: Dispatch<SetStateAction<boolean>>;
-  setMembers: Dispatch<SetStateAction<{ userId: string; role: CreationSessionSummary['role']; displayName: string | null; avatarUrl?: string | null; lastSeenAt?: string; viewport?: Record<string, unknown>; cursor?: { x?: number; y?: number; } | null; selection?: string[]; typing?: boolean; watchState?: 'all' | 'mentions' | 'muted'; followingUserId?: string | null; }[]>>;
-  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
-  setNotice: (text: string) => void;
-  setPersistedObjectIds: Dispatch<SetStateAction<Set<string>>>;
-  setSelectedId: Dispatch<SetStateAction<string | null>>;
-  setSelectedIds: Dispatch<SetStateAction<string[]>>;
-  setSessionMode_: Dispatch<SetStateAction<'chat' | 'work'>>;
-  setSessionRole: Dispatch<SetStateAction<'viewer' | 'commenter' | 'editor' | 'runner' | 'owner'>>;
-  setTimeline: Dispatch<SetStateAction<CanvasTimelineMessage[]>>;
-  setTitle: Dispatch<SetStateAction<string>>;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-  viewportRef: RefObject<{ x: number; y: number; zoom: number; }>;
-}
-
-export function useBoardOpen({ canEdit, commitRevision, currentGraphRef, flowRef, hydratedRef, lastSavedGraphRef, noteSaveState, onBoardLoaded, pendingViewportRef, persistence, sessionId, sessionOpenCorrelationRef, setAllMembers, setBranchParentId, setCurrentUserId, setEdges, setLoadingSession, setMembers, setNodes, setNotice, setPersistedObjectIds, setSelectedId, setSelectedIds, setSessionMode_, setSessionRole, setTimeline, setTitle, t, viewportRef }: UseBoardOpenDeps) {
+export function useBoardOpen() {
+  // The board, the session and the runtime's state are read, not carried. `canEdit`: whether this person's edits are saved at all — a viewer's screen is never "unsaved".
+  const { sessionId, persistence, canEdit } = useCanvasSessionFacts();
+  const { setRole: setSessionRole } = useCanvasSessionControls();
+  const { t } = useCanvasI18nSlice();
+  const { setNotice, noteSaveState } = useCanvasNoticeWriters();
+  const { setNodesOnScreen: setNodes, setEdgesOnScreen: setEdges } = useCanvasGraph();
+  const { setSelectedId, setSelectedIds } = useCanvasSelection();
+  const { flowRef } = useCanvasFlowRefs();
+  const { commitRevision, currentGraphRef, hydratedRef, lastSavedGraphRef, pendingViewportRef, sessionOpenCorrelationRef, viewportRef } = useCanvasRefsSlice();
+  const { setTitle } = useCanvasViewSlice();
+  const { setBranchParentId } = useCanvasBranchingSlice();
+  /** Told ONCE, with the board as it loaded (local snapshot or server copy) — never on later edits. The loader is the one place that knows when "the board" stops meaning the starter. */
+  const { settleLoadedPhase: onBoardLoaded } = useCanvasSurfaceSlice();
+  const { setTimelineOnScreen: setTimeline } = useSessionTimelineSlice();
+  const { setSessionMode_ } = useSessionProposalsSlice();
+  const { setPersistedObjectIds } = useSessionObjectsSlice();
+  const { setAllMembers, setCurrentUserId, setLoadingSession, setMembers } = useCanvasRuntimeState();
   /**
    * The board AS LOADED is on screen — STATE, not `hydratedRef`, because something has to
    * re-render on it: the entry app (`useCanvasEntryApp`) may only decide "this board has no

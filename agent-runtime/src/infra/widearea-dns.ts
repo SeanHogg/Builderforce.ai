@@ -1,7 +1,9 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fnv1a32 } from "@builderforce/code/hash";
 import { CONFIG_DIR, ensureDir } from "../utils.js";
+import { formatYmd } from "./format-ymd.js";
 
 export function normalizeWideAreaDomain(raw?: string | null): string | null {
   const trimmed = raw?.trim();
@@ -44,15 +46,8 @@ function txtQuote(value: string): string {
   return `"${escaped}"`;
 }
 
-function formatYyyyMmDd(date: Date): string {
-  const y = date.getUTCFullYear();
-  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
-  const d = String(date.getUTCDate()).padStart(2, "0");
-  return `${y}${m}${d}`;
-}
-
 function nextSerial(existingSerial: number | null, now: Date): number {
-  const today = formatYyyyMmDd(now);
+  const today = formatYmd(now, { utc: true });
   const base = Number.parseInt(`${today}01`, 10);
   if (!existingSerial || !Number.isFinite(existingSerial)) {
     return base;
@@ -80,12 +75,7 @@ function extractContentHash(zoneText: string): string | null {
 
 function computeContentHash(body: string): string {
   // Cheap stable hash; avoids importing crypto (and keeps deterministic across runtimes).
-  let h = 2166136261;
-  for (let i = 0; i < body.length; i++) {
-    h ^= body.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return (h >>> 0).toString(16).padStart(8, "0");
+  return fnv1a32(body).toString(16).padStart(8, "0");
 }
 
 export type WideAreaGatewayZoneOpts = {

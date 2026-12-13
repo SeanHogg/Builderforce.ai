@@ -1,3 +1,5 @@
 .bf-baseline-*/
 # The session container's built launcher plugin (`node session-container/buildPlugin.mjs`, run before the image build).
 session-container/plugins/
+# Build-time copy of qa-container/browserSessionState.mjs (session-container/syncShared.mjs).
+session-container/sessionBrowserState.mjs

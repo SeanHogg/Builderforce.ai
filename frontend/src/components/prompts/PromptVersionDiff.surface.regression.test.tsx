@@ -3,10 +3,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { PromptVersionDiff } from './PromptVersionDiff';
 
 const seen = vi.hoisted(() => ({ props: [] as Array<Record<string, unknown>> }));
-vi.mock('@builderforce/code-editor', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@builderforce/code-editor')>();
-  return { ...actual, CodeSurface: (props: Record<string, unknown>) => { seen.props.push(props); return <div data-testid="code-surface" data-view={String(props.view)} />; } };
-});
+vi.mock('@builderforce/code-editor', () => ({
+  LightDiff: (props: Record<string, unknown>) => { seen.props.push(props); return <div data-testid="light-diff" data-view={String(props.view)} />; },
+}));
 vi.mock('@/components/SlideOutPanel', () => ({ SlideOutPanel: ({ open, children }: { open: boolean; children: React.ReactNode }) => (open ? <div>{children}</div> : null) }));
 vi.mock('@/components/Select', () => ({ Select: (props: React.SelectHTMLAttributes<HTMLSelectElement>) => <select {...props} /> }));
 vi.mock('@/i18n/useFormat', () => ({ useFormat: () => ({ date: (d: string) => d }) }));
@@ -20,12 +19,13 @@ vi.mock('@/lib/builderforceApi', () => ({
   },
 }));
 
-describe('regression: prompt history\'s diff is the ONE code surface in diff mode', () => {
-  it('hands the previous and current body to CodeSurface mode "diff" (no Monaco loader), and switches to the split view', async () => {
+describe('regression: prompt history\'s diff is the ONE code editor\'s light diff over the ONE line diff', () => {
+  it('hands the rows of the previous and current body to LightDiff, and switches to the split view', async () => {
     render(<PromptVersionDiff promptId="p1" open onClose={vi.fn()} />);
-    await waitFor(() => expect(screen.getByTestId('code-surface')).toBeTruthy());
-    expect(seen.props.at(-1)).toMatchObject({ mode: 'diff', before: 'a\nb', after: 'a\nB\nc', view: 'unified' });
-    expect(seen.props.at(-1)).not.toHaveProperty('loadMonaco');
+    await waitFor(() => expect(screen.getByTestId('light-diff')).toBeTruthy());
+    const props = seen.props.at(-1)!;
+    expect(props).toMatchObject({ view: 'unified' });
+    expect((props.rows as Array<{ op: string; text: string }>).map((r) => `${r.op}:${r.text}`)).toEqual(['equal:a', 'remove:b', 'add:B', 'add:c']);
     fireEvent.click(screen.getByText('promptHistory.split'));
     expect(seen.props.at(-1)).toMatchObject({ view: 'split' });
   });

@@ -1,29 +1,26 @@
 /**
  * The code pane's source (PRD 43 B1a rule 9, deepest zoom): a file's source, read through the host's `readSource` port
  * (range by symbol span, `codeTargetOf`), filling the code pane (`CodeDock`). Read-only here (editing is the editing
- * PRD's). The lines are drawn by the ONE code surface's `read` mode (`@builderforce/code-editor`, AE-G060): this layer
- * reads the file through the port, draws the header and the notes, and hands the surface the graph's DECORATIONS
+ * PRD's). The lines are drawn by the ONE code editor's reader (`ReadSurface`, `@builderforce/code-editor`, AE-G060): this
+ * layer reads the file through the port, draws the header and the notes, and hands the reader the graph's DECORATIONS
  * (`codeDecorations`). "Open at line" hands over to the host's editor (`onOpenSource`); Escape in the lines is Out.
  *
- * The docked pane adds an editor's chrome, all optional: a type rail in the gutter (`rails`), a lens line above each
- * class and method (`lens`, one row tall like every row, so the virtualized panel stays fixed-height and a row index
- * stays an offset), a sticky header naming the enclosing symbols (`sticky`), and a clicked line read
- * instead of the reading line (`onPickLine` / `cursorLine`).
+ * The docked pane adds an editor's chrome, all optional: a type rail (`rails`), a lens line above each class and method
+ * (`lens`), a sticky header naming the enclosing symbols (`sticky`), and a clicked line read (`onPickLine` / `cursorLine`).
  *
  * No port (the web has no file contents) or a refused read: the panel shows `path:line`, says the code is not
  * available here, and still offers "Open at line" when the host can open one.
  */
 
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { CodeSurface, ROW_PX, type StickyLine } from '@builderforce/code-editor';
-import type { CodeMarks } from '@builderforce/code-editor/diff';
+import { ReadSurface, ROW_PX, type ReadSurfaceProps, type StickyLine } from '@builderforce/code-editor';
 import { fillTemplate, type KnowledgeGraphLabels } from '../../labels';
 import { cssVar } from '../../scene/themeColors';
 import { CONTROL } from '../../styles';
 import { actionGlyph } from '../../surface/ui/glyphs';
 import { TYPE } from '../../surface/ui/type';
 import type { SourceLocation, SourceReader, SourceText, SymbolRecord } from '../../types';
-import { KG_CODE_TONES, KG_CODE_TYPEFACE } from '../../surface/ui/codeTones';
+import { KG_CODE_STYLE } from '../../surface/ui/codeTones';
 import { RAIL_TONE, useCodeDecorations, type LensAction } from './codeDecorations';
 import type { CallStep, CodeTarget, Lens, RailKind } from './codeText';
 import type { LensCtx } from './lensActions';
@@ -31,44 +28,29 @@ import type { LensCtx } from './lensActions';
 export { ROW_PX, RAIL_TONE };
 export type { LensAction };
 
-export interface CodeLayerProps {
+/** The reader's own props, declared once on the code editor (`ReadSurfaceProps`): Escape (`onOut`), selection and the journey step (`scrollLine`), the reading line, the open method's `span`, the hovered `marked`, a clicked row, a sticky jump, and PRD 43 C8's `marks`. */
+type ReaderProps = Pick<ReadSurfaceProps, 'onOut' | 'scrollLine' | 'onReadingLine' | 'span' | 'marked' | 'onViewport' | 'onPickLine' | 'cursorLine' | 'railSpan' | 'onJump' | 'marks'>;
+
+export interface CodeLayerProps extends ReaderProps {
     target: CodeTarget;
     reader?: SourceReader | undefined;
     labels: KnowledgeGraphLabels;
     onOpenSource?: ((location: SourceLocation) => void) | undefined;
     onClose(): void;
-    /** Escape in the lines: out of the code level (or the drilled level). */
-    onOut?: (() => void) | undefined;
-    /** Scroll this source line into view (`scrollTopForLine`: the reading line when following, else the top). Selection and the journey step drive it. */
-    scrollLine?: number | undefined;
     /** Loaded symbols: a method name in the text drills to one (`drillRefForName`). */
     records?: readonly SymbolRecord[] | undefined;
     /** A method name in the text was clicked. */
     onDrill?: ((ref: string) => void) | undefined;
-    /** The source line on the reading line (`READING_AT` down the panel) whenever it changes; the panel highlights that row. */
-    onReadingLine?: ((line: number) => void) | undefined;
     /** The open method's numbered calls (`callStepsOf`): a badge in the gutter on each call's line. */
     steps?: readonly CallStep[] | undefined;
     /** The index into `steps` of the current call (`stepAt`), -1 for none. */
     currentStep?: number | undefined;
-    /** The open method's lines; rows outside it are dimmed. */
-    span?: { startLine: number; endLine: number } | null | undefined;
     /** A step number was clicked (its index into `steps`); the badges are buttons when given. */
     onStep?: ((index: number) => void) | undefined;
-    /** The lines of the symbol hovered on the stage; those rows are tinted. */
-    marked?: { startLine: number; endLine: number } | null | undefined;
-    /** The source lines on screen whenever they change (after a scroll or a measure). */
-    onViewport?: ((first: number, last: number) => void) | undefined;
     /** The text read, once per read. */
     onText?: ((text: SourceText) => void) | undefined;
-    /** A row was clicked: read that line (`useCodeReading.pickLine`). */
-    onPickLine?: ((line: number) => void) | undefined;
-    /** A clicked line: it is the reading row until the code scrolls. */
-    cursorLine?: number | null | undefined;
     /** The innermost symbol kind per line (`railKinds`): a type rail before the line number. */
     rails?: ReadonlyMap<number, RailKind> | null | undefined;
-    /** The lines of the symbol being read: their rail is the accent. */
-    railSpan?: { startLine: number; endLine: number } | null | undefined;
     /** A lens line above each class and method (`lensRows`). */
     lens?: ReadonlyMap<number, Lens> | null | undefined;
     /** A lens link was clicked. */
@@ -77,10 +59,6 @@ export interface CodeLayerProps {
     lensCtx?: LensCtx | null | undefined;
     /** The enclosing symbols pinned above the code for its top line (`stickyChain`). */
     sticky?: ((firstLine: number) => readonly SymbolRecord[]) | undefined;
-    /** A sticky row was clicked: go to its line. */
-    onJump?: ((line: number) => void) | undefined;
-    /** While comparing (PRD 43 C8): the lines of this version the other lacks, as data; tinted `--kg-diff-added` / `--kg-diff-removed`. */
-    marks?: CodeMarks | null | undefined;
     /** Comparing, and the earlier version cannot be read here: today's file is shown, and the pane says so. */
     diffNote?: boolean | undefined;
     /** A restructure: the new modules the marked (removed) definitions move to, named in a note. */
@@ -147,9 +125,8 @@ export function CodeLayer({
             {read.state === 'loading' && <div role="status" style={TYPE.monoMeta}>{t.loading}</div>}
             {read.state === 'none' && <div role="note" data-code-unavailable style={TYPE.monoMeta}>{t.unavailable}</div>}
             {read.state === 'ready' && (
-                <CodeSurface
-                    mode="read"
-                    path={target.path} lines={lines} firstLine={first} tones={KG_CODE_TONES} typeface={KG_CODE_TYPEFACE}
+                <ReadSurface
+                    lines={lines} firstLine={first} style={KG_CODE_STYLE}
                     {...decorations} railSpan={railSpan} span={span} marked={marked} marks={marks} callLine={steps?.[currentStep]?.line ?? null}
                     scrollLine={scrollLine} onReadingLine={onReadingLine} onViewport={onViewport} onPickLine={onPickLine} cursorLine={cursorLine} onOut={onOut}
                     sticky={stickyLines} onJump={onJump} stickyAria={t.stickyAria}

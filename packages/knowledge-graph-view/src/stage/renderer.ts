@@ -104,7 +104,7 @@ export interface WebGLStageOptions {
 }
 
 /** The palette as sRGB triples, written to the shader as-is (a ShaderMaterial does no colour-space conversion). */
-export function paletteOf(colors: ThemeColors, into: Vector3[]): void {
+export function writeShaderPalette(colors: ThemeColors, into: Vector3[]): void {
     const c = new Color(), rgb = { r: 0, g: 0, b: 0 };
     TONE_ORDER.forEach((tone, i) => {
         c.setStyle(colors[tone] ?? '#808080');
@@ -172,7 +172,7 @@ export function createWebGLStage(options: WebGLStageOptions = {}): StageRenderer
         setOverlay(state) { overlayState = state; overlay.set(state); marksLayer.setHover(state.hover); },
         setPalette(next) {
             colors = next;
-            paletteOf(next, uniforms.uPalette.value);
+            writeShaderPalette(next, uniforms.uPalette.value);
             resolveFixedColours(uniforms.uPalette.value, uniforms);
             const bg = new Color(), rgb = { r: 0, g: 0, b: 0 };
             bg.setStyle(next.bg ?? '#ffffff').getRGB(rgb, SRGBColorSpace);

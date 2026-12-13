@@ -12,13 +12,14 @@
  */
 
 import { resolve } from "node:path";
-import { sessionReport, type SessionDeltaReport } from "@builderforce/run-delta";
+import { sessionReport, type ConsolidationIntent, type SessionDeltaReport } from "@builderforce/run-delta";
 import { hostLog } from "../host/hostLog";
 import { gitLine, type ChangeSetRepoBaseline } from "../run/runChangeBaseline";
 import { computeInWorker } from "./deltaWorkerHost";
 import type { RepoHostSources } from "./deltaHostSources";
 import { repoGit } from "./gitSide";
 import { prepareRepoDelta, type PreparedBaseline } from "./prepareRepoDelta";
+import { withDuplicates } from "./analyzers/duplicatesPort";
 import { queuedAnalyze } from "./queuedAnalyze";
 import { measureSession, type SessionMeasureDeps } from "./sessionMeasure";
 import { sessionScope } from "./sessionPaths";
@@ -39,6 +40,8 @@ export interface SessionDeltaOptions {
   /** Run the L3 analyzers (import-graph, jscpd, knip, typescript, ...) too. Default true. */
   analyzers?: boolean;
   signal?: AbortSignal;
+  /** What the run's task is (`consolidationIntent`): a consolidation measures the packages it names too, and its named groups are reported. */
+  intent?: ConsolidationIntent;
   /** Default SESSION_DELTA_BUDGET_MS = 120_000; past it, analyzers still running are reported not measured and the static tier stands. */
   budgetMs?: number;
   /**
@@ -77,7 +80,8 @@ export async function resolveBaseline(
 async function analyzerPort(opts: SessionDeltaOptions): Promise<SessionMeasureDeps["analyze"]> {
   if (opts.analyzers === false) return undefined;
   // Lazy, like `editorRunDelta`: the delta host's module graph loads on the first session delta, not at registration.
-  return queuedAnalyze((await import("./runDeltaHost")).deltaL3);
+  // The duplicates measurement runs BESIDE the queued tools, never behind the L3 gate or a slow tool's budget (`duplicatesPort.ts`).
+  return withDuplicates(queuedAnalyze((await import("./runDeltaHost")).deltaToolsL3, opts.intent), reportError("analyzers"), opts.intent);
 }
 
 export async function computeSessionDelta(root: string, opts: SessionDeltaOptions = {}): Promise<SessionDeltaReport> {
@@ -109,5 +113,6 @@ export async function computeSessionDelta(root: string, opts: SessionDeltaOption
   });
   return sessionReport(delta, {
     repoRoot, ...(scope.paths ? { paths: scope.paths } : {}), ...(base.baseCommit ? { baseCommit: base.baseCommit } : {}),
+    ...(opts.intent ? { named: opts.intent.named } : {}),
   });
 }

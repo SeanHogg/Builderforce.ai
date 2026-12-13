@@ -26,6 +26,7 @@
  * composed. Handlers call application use cases only.
  */
 import { Hono } from 'hono';
+import { fnv1a32 } from '@builderforce/code/hash';
 import type { Context } from 'hono';
 import { tenantDoor, type FrontDoor } from '../middleware/frontDoor';
 import { personOf } from '../middleware/personOf';
@@ -77,9 +78,7 @@ const REF_MAX = 512;
  */
 function capRef(ref: string): string {
   if (ref.length <= REF_MAX) return ref;
-  let h = 0x811c9dc5;
-  for (let i = 0; i < ref.length; i++) { h ^= ref.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
-  const discriminator = h.toString(36);
+  const discriminator = fnv1a32(ref).toString(36);
   return `${ref.slice(0, Math.max(1, REF_MAX - discriminator.length - 1))}~${discriminator}`;
 }
 const zRef = z.string().min(5).regex(/^(src|ent|fact):/, 'a NodeRef (src: | ent: | fact:)').transform(capRef);

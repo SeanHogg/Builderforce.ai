@@ -32,22 +32,14 @@ import { DEFAULT_CANVAS_SURFACE, type CanvasSurfaceId } from '@/lib/canvasSurfac
 import { workspaceViewDefinition } from '@/lib/workspaceViews';
 import { readBrainDockPreferences, type BrainDockPreferences } from '../brainDockPreferences';
 import { useReadingRequest } from '../canvasSurfaceActions';
+import { useCanvasSurfaceSlice, useCanvasViewSlice } from '../canvasBoardSlices';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
+/** Only what the runtime builds beside it is carried; the lens, session, surface, phase and viewport are read from their slices. */
 export interface UseCanvasLensDeps {
-  lens: CanvasLens;
-  sessionId: string;
-  surface: CanvasSurfaceId;
-  /** Shows a surface WITHOUT persisting it as the person's preferred surface. */
-  showSurface: (surface: CanvasSurfaceId) => void;
-  /** The person's own move to a surface (persisted) — what leaving a surface is. */
-  chooseSurface: (surface: CanvasSurfaceId) => void;
-  phase: CanvasPhase;
-  setPhase: (phase: CanvasPhase, options?: { keepSurface?: boolean }) => void;
   /** The board as loaded is on screen (`useCanvasSession`) — the phase floor waits for it. */
   boardLoaded: boolean;
   updateBrainDock: (patch: Partial<BrainDockPreferences>, persist?: boolean) => void;
-  /** A phone never has the dock forced open over its board (the canvas's own rule). */
-  phoneViewport: boolean;
 }
 
 export interface CanvasLensState {
@@ -68,7 +60,12 @@ export function phaseBefore(phase: CanvasPhase, floor: CanvasPhase): boolean {
   return CANVAS_PHASES.indexOf(phase) < CANVAS_PHASES.indexOf(floor);
 }
 
-export function useCanvasLens({ lens, sessionId, surface, showSurface, chooseSurface, phase, setPhase, boardLoaded, updateBrainDock, phoneViewport }: UseCanvasLensDeps): CanvasLensState {
+export function useCanvasLens({ boardLoaded, updateBrainDock }: UseCanvasLensDeps): CanvasLensState {
+  const { lens, sessionId } = useCanvasSessionFacts();
+  // `showSurface` shows a surface WITHOUT persisting it as the person's preferred one; `chooseSurface` is the person's own (persisted) move.
+  const { surface, setSurfaceState: showSurface, setSurface: chooseSurface, phase, setPhase } = useCanvasSurfaceSlice();
+  // A phone never has the dock forced open over its board (the canvas's own rule).
+  const { phoneViewport } = useCanvasViewSlice();
   const def = canvasLensDefinition(lens);
   const { request: requestReading } = useReadingRequest();
   /** The dock is showing a LENS's presentation rather than the person's own. */

@@ -16,6 +16,7 @@
     "skipLibCheck": true,
     "noEmit": true,
     "paths": {
+      "@builderforce/code/hash": ["../code/src/hash/fnv.ts"],
       "@builderforce/code/scan": ["../code/src/scan/index.ts"],
       "@builderforce/code/parse": ["../code/src/parse/index.ts"],
       "@builderforce/code/measure": ["../code/src/measure/index.ts"],

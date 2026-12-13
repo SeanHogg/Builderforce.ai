@@ -18,13 +18,10 @@ import type { Db } from '../../infrastructure/database/connection';
 import { metricFacts } from '../../infrastructure/database/schema/kernel';
 import { customKpis } from '../../infrastructure/database/schema/finance';
 import { DAY_MS } from '../../domain/shared/time';
+import { finiteOrNull } from '../../domain/shared/numeric';
 
-/** A finite number from a numeric column / driver string, else null. */
-export function finiteOrNull(value: unknown): number | null {
-  if (value == null) return null;
-  const n = typeof value === 'number' ? value : Number(value);
-  return Number.isFinite(n) ? n : null;
-}
+// Kept as an export so this module's existing importers (and its tests) read it from where they always have.
+export { finiteOrNull };
 
 /** Ratio with a null (not zero) result when the denominator is absent or zero. */
 export function ratioOrNull(numerator: number | null, denominator: number | null): number | null {

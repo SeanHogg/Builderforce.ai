@@ -1,9 +1,8 @@
 import { ControlButton } from '@xyflow/react';
 import { useTranslations } from 'next-intl';
-import type { ComponentType } from 'react';
+import { Icon, type IconName } from '@/components/ui/Icon';
 import { useCanvas3DControls, type Canvas3DControls } from '../canvas3dControls';
 import { CanvasRailToggle } from './CanvasRailToggle';
-import { DepthIcon, DropToLayersIcon, LayerGuidesIcon, ResetViewIcon, ZoomInIcon, ZoomOutIcon } from './canvasIcons';
 
 /**
  * The scene's own commands, in rail order. A command the scene does not publish
@@ -20,14 +19,14 @@ type ThreeDRailCommand =
     inactiveTitle: string;
     pressed: (controls: Canvas3DControls) => boolean;
     run: (controls: Canvas3DControls) => () => void;
-    Icon: ComponentType;
+    icon: IconName;
   }
   | {
     kind: 'button';
     id: string;
     label: string;
     run: (controls: Canvas3DControls) => (() => void) | undefined;
-    Icon: ComponentType;
+    icon: IconName;
   };
 
 const THREE_D_RAIL_COMMANDS: readonly ThreeDRailCommand[] = [
@@ -39,7 +38,7 @@ const THREE_D_RAIL_COMMANDS: readonly ThreeDRailCommand[] = [
     inactiveTitle: 'threeD.depthGroupInactive',
     pressed: (c) => c.depthMode !== 'flow',
     run: (c) => c.toggleDepth,
-    Icon: DepthIcon,
+    icon: 'depth',
   },
   {
     kind: 'toggle',
@@ -49,12 +48,12 @@ const THREE_D_RAIL_COMMANDS: readonly ThreeDRailCommand[] = [
     inactiveTitle: 'threeD.layerGuidesInactive',
     pressed: (c) => c.layersVisible,
     run: (c) => c.toggleLayers,
-    Icon: LayerGuidesIcon,
+    icon: 'layer-guides',
   },
-  { kind: 'button', id: 'dropToLayers', label: 'threeD.dropToLayers', run: (c) => c.dropToLayers, Icon: DropToLayersIcon },
-  { kind: 'button', id: 'zoomIn', label: 'threeD.zoomIn', run: (c) => c.zoomIn, Icon: ZoomInIcon },
-  { kind: 'button', id: 'zoomOut', label: 'threeD.zoomOut', run: (c) => c.zoomOut, Icon: ZoomOutIcon },
-  { kind: 'button', id: 'reset', label: 'threeD.reset', run: (c) => c.resetView, Icon: ResetViewIcon },
+  { kind: 'button', id: 'dropToLayers', label: 'threeD.dropToLayers', run: (c) => c.dropToLayers, icon: 'drop-to-layers' },
+  { kind: 'button', id: 'zoomIn', label: 'threeD.zoomIn', run: (c) => c.zoomIn, icon: 'zoom-in' },
+  { kind: 'button', id: 'zoomOut', label: 'threeD.zoomOut', run: (c) => c.zoomOut, icon: 'zoom-out' },
+  { kind: 'button', id: 'reset', label: 'threeD.reset', run: (c) => c.resetView, icon: 'reset-view' },
 ];
 
 /**
@@ -69,7 +68,6 @@ export function ThreeDRailCommands({ threeDActive }: { threeDActive: boolean }) 
   if (!threeDActive || !threeD) return null;
   return <>
     {THREE_D_RAIL_COMMANDS.map((command) => {
-      const { Icon } = command;
       if (command.kind === 'toggle') {
         return <CanvasRailToggle
           key={command.id}
@@ -79,12 +77,12 @@ export function ThreeDRailCommands({ threeDActive }: { threeDActive: boolean }) 
           activeTitle={t(command.activeTitle)}
           inactiveTitle={t(command.inactiveTitle)}
         >
-          <Icon />
+          <Icon name={command.icon} size={null} />
         </CanvasRailToggle>;
       }
       const run = command.run(threeD);
       return run ? <ControlButton key={command.id} onClick={run} aria-label={t(command.label)} title={t(command.label)}>
-        <Icon />
+        <Icon name={command.icon} size={null} />
       </ControlButton> : null;
     })}
   </>;

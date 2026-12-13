@@ -1,6 +1,7 @@
 // No 'use client' directive: imported only from `BrainDock`, `BrainSurface`, `BrainSurfaceActions`,
 // `CanvasChatSurface` and `BrainObjectBody`, all inside the canvas's client boundary.
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { createRequiredContext } from './canvasSliceContext';
 import type { SyncConflict } from '@builderforce/local-first';
 import type { ConflictChoice } from '@/domains/canvas/infrastructure/localFirst/boardConflicts';
 import { useBoardConflicts } from '@/components/canvas/useBoardConflicts';
@@ -18,7 +19,8 @@ interface BrainSurfaceViewState {
   hiddenConflictCount: number;
 }
 
-const BrainSurfaceViewContext = createContext<BrainSurfaceViewState | null>(null);
+const [ViewContextProvider, useBrainSurfaceView] = createRequiredContext<BrainSurfaceViewState>('useBrainSurfaceView', 'BrainSurfaceViewProvider');
+export { useBrainSurfaceView };
 
 /**
  * WHICH VIEW ONE BRAIN SURFACE IS SHOWING, shared by its header and its body.
@@ -39,11 +41,5 @@ export function BrainSurfaceViewProvider({ boardId, children }: { boardId?: stri
   const value = useMemo<BrainSurfaceViewState>(() => ({
     view, setView, conflicts, resolveConflict: resolve, hiddenConflictCount: view === 'chat' ? 0 : conflicts.length,
   }), [view, conflicts, resolve]);
-  return <BrainSurfaceViewContext.Provider value={value}>{children}</BrainSurfaceViewContext.Provider>;
-}
-
-export function useBrainSurfaceView(): BrainSurfaceViewState {
-  const state = useContext(BrainSurfaceViewContext);
-  if (!state) throw new Error('useBrainSurfaceView must be used inside a BrainSurfaceViewProvider');
-  return state;
+  return <ViewContextProvider value={value}>{children}</ViewContextProvider>;
 }

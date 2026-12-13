@@ -1,19 +1,17 @@
 /** The Brain's surface on this board — placement, messages, roster, room speech and the surface context value. */
 import { canvasRunKey } from '../brainTurn/canvasRunKey';
-import { type BrainDockMode, type BrainDockPreferences, brainDockReservedWidth } from '../brainDockPreferences';
+import { type BrainDockMode, brainDockReservedWidth } from '../brainDockPreferences';
 import { type RefObject, useCallback, useEffect, useMemo, useState } from 'react';
-import { useCanvasBoard, useCanvasBoardState } from '../canvasBoardContext';
-import { useCanvasSessionFacts, useCanvasSessionState } from '../chrome/canvasSessionContext';
-import type { BrainMessage } from '@seanhogg/builderforce-brain-embedded';
-import { contextUsageOf, useRunSnapshot, type MessageRatings } from '@seanhogg/builderforce-brain-embedded';
+import { useCanvasGraph, useCanvasI18nSlice, useCanvasLiveSlice, useCanvasSelection, useCanvasSurfaceSlice, useCanvasTurnSlice, useCanvasViewSlice } from '../canvasBoardSlices';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useSessionDockSlice, useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
+import { contextUsageOf, useRunSnapshot } from '@seanhogg/builderforce-brain-embedded';
 import { useTranscriptReplies } from '@/lib/brain/useTranscriptReplies';
-import type { SurfaceComposerCommands } from '@/lib/brain/composerCommands/useSurfaceComposerCommands';
 import { boardAgentOccupants, boardAgents } from '@/lib/canvas/boardAgents';
 import { roomSpeech } from '@/lib/canvas/roomSpeech';
 import { useCanvasBoardBridgeFor } from '../canvasBoardBridge';
 import type { CanvasSpacePresenceValue } from '../canvasSpacePresence';
-import { type LivePresenceEntry, peerBrainRuns } from '@/lib/canvas/livePresence';
-import type { CreationSessionSummary } from '@/lib/builderforceApi';
+import { peerBrainRuns } from '@/lib/canvas/livePresence';
 import type { GuestSignupPrompt } from '@/components/GuestSignupCta';
 import { trackActivity } from '@/lib/activity/tracker';
 import { canvasSurface } from '@/lib/canvasHost';
@@ -22,56 +20,37 @@ import type { BrainSurfaceContextValue } from '../brainSurfaceContext';
 import { useCanvasRefusalBanner } from './useCanvasTurnGate';
 import { useWorkforceRoomRuns } from './useWorkforceRoomRuns';
 import { appManifestAgentNodes } from '@/lib/canvas/manifestAgents';
-import type { SharedCanvasRoom } from '@/domains/canvas/presentation/useSharedCanvasRoom';
 import type { CardActBoardBinding } from '../cardActRunner';
-import type { CreationNodeData } from '../types';
-import type { CanvasPresenceState } from '@builderforce/creation-canvas-contract';
+import { useCanvasComposerRuntime, useCanvasLensScope, useCanvasPresenceGroup, useCanvasRoom, useCanvasSync } from '../canvasRuntimeContext';
 
 /**
- * What the surface is built from beyond what it READS from the providers — the board, the session, the run, the dock, the
- * timeline, the guest limit and the no-model refusal are all theirs.
+ * What the surface carries are the results of other hooks (the card-act binding, the delete command, the dock opener, the turn
+ * starter's ref); the board, the session, the room, the run, the dock, the timeline, the conversation and the sync are read from the providers.
  */
-export interface UseCanvasBrainSurfaceDeps {
-  /** The transcript the canvas's `useBrainConversation` serves (`canvasTimelineAsBrainMessages`). */
-  brainMessages: BrainMessage[];
-  /** This viewer's thumbs and the press that files one: the shared conversation's `ratings` / `rateMessage` (`useCanvasBrainConversation`). */
-  brainRatings: MessageRatings;
-  rateBrainMessage: (message: BrainMessage, rating: 1 | -1 | 0) => void | Promise<void>;
-  /** The person's ONE "Show execution steps" choice (account preference, default ON). */
-  showExecutionSteps: boolean;
-  setShowExecutionSteps: (show: boolean) => void;
-  /** The board's `/` commands (`useCanvasComposerCommands`), published on the surface context for every placement. */
-  composerCommands: SurfaceComposerCommands;
+export function useCanvasBrainSurface({ cardActBoard, deleteObjects, openBrainDock, startCanvasTurnRef }: {
   cardActBoard: CardActBoardBinding;
-  cardsEditable: boolean;
-  currentUserId: string | null;
   deleteObjects: (ids: readonly string[]) => void;
-  evermindProjectId: number | null;
-  /**
-   * The session app, when the board has one: its workspace id (the project its run and workforce are keyed by when the
-   * board has no project card) and its workspace manifest text (the room's declared agents when its files are not
-   * code cards).
-   */
-  sessionApp: { id: string; manifest: string | null } | null;
-  inRoom: boolean;
-  joinedCollaborator: { userId: string; role: CreationSessionSummary['role']; displayName: string | null; avatarUrl?: string | null; lastSeenAt?: string; viewport?: Record<string, unknown>; cursor?: { x?: number; y?: number; } | null; selection?: string[]; typing?: boolean; watchState?: 'all' | 'mentions' | 'muted'; followingUserId?: string | null; } | null;
-  liveMembers: { userId: string; role: CreationSessionSummary['role']; displayName: string | null; avatarUrl?: string | null; lastSeenAt?: string; viewport?: Record<string, unknown>; cursor?: { x?: number; y?: number; } | null; selection?: string[]; typing?: boolean; watchState?: 'all' | 'mentions' | 'muted'; followingUserId?: string | null; }[];
-  livePresence: Readonly<Record<string, LivePresenceEntry>>;
-  members: { userId: string; role: CreationSessionSummary['role']; displayName: string | null; avatarUrl?: string | null; lastSeenAt?: string; viewport?: Record<string, unknown>; cursor?: { x?: number; y?: number; } | null; selection?: string[]; typing?: boolean; watchState?: 'all' | 'mentions' | 'muted'; followingUserId?: string | null; }[];
   openBrainDock: () => void;
-  presenceSelfId: string | null;
-  sendPresence: (state: CanvasPresenceState) => void;
-  sharedRoom: SharedCanvasRoom;
   startCanvasTurnRef: RefObject<(text?: string) => void>;
-  updateBrainDock: (patch: Partial<BrainDockPreferences>, persist?: boolean) => void;
-  updateNodeData: (nodeId: string, patch: Partial<CreationNodeData>) => void;
-}
-
-export function useCanvasBrainSurface({ brainMessages, brainRatings, rateBrainMessage, showExecutionSteps, setShowExecutionSteps, composerCommands, cardActBoard, cardsEditable, currentUserId, deleteObjects, evermindProjectId, sessionApp, inRoom, joinedCollaborator, liveMembers, livePresence, members, openBrainDock, presenceSelfId, sendPresence, sharedRoom, startCanvasTurnRef, updateBrainDock, updateNodeData }: UseCanvasBrainSurfaceDeps) {
-  const { nodes, edges, setSelectedId, setSelectedIds } = useCanvasBoard();
+}) {
+  const { sharedRoom, inRoom, members, livePresence, joinedCollaborator, currentUserId, sendPresence } = useCanvasRoom();
+  const { liveMembers, presenceSelfId } = useCanvasPresenceGroup();
+  const { cardsEditable, updateNodeData } = useCanvasSync();
+  const { evermindProjectId, roomSessionApp: sessionApp } = useCanvasLensScope();
+  const { updateBrainDock, runShapingControls, canvasConversation, canvasComposer } = useCanvasComposerRuntime();
+  const { showExecutionSteps, setShowExecutionSteps } = runShapingControls;
+  const { messages: brainMessages, ratings: brainRatings, rateMessage: rateBrainMessage } = canvasConversation;
+  const composerCommands = canvasComposer.composerCommands.surface;
+  const { nodes, edges } = useCanvasGraph();
+  const { setSelectedId, setSelectedIds } = useCanvasSelection();
   const { sessionId, persistence, boardPath } = useCanvasSessionFacts();
-  const { activeAgentIds, brainRunStartedAt, brainTrace, canvasComposerId, guestLimit, modelRefusal, presentMode, setModelRefusal, surfaceDef, t, thinking, title } = useCanvasBoardState();
-  const { brainDock, timeline } = useCanvasSessionState();
+  const { activeAgentIds, brainRunStartedAt, brainTrace, canvasComposerId, guestLimit, modelRefusal, setModelRefusal, thinking } = useCanvasTurnSlice();
+  const { presentMode } = useCanvasLiveSlice();
+  const { surfaceDef } = useCanvasSurfaceSlice();
+  const { t } = useCanvasI18nSlice();
+  const { title } = useCanvasViewSlice();
+  const { brainDock } = useSessionDockSlice();
+  const { timeline } = useSessionTimelineSlice();
   const brainNode = nodes.find((node) => node.data.kind === 'chat') ?? null;
   // The project's launched workforce lights the room's agent stations (each agent's state under `agentRunKey`).
   // Its project: the project card's, else the session app's own workspace (a board kept in this browser has no card).

@@ -9,7 +9,7 @@
  * (`manifest:<id>`, the ref the board, the room and the chat share).
  *
  * Wiring: the canvas connects its host while it is open (`useAgentCanvasToolHost`, CreationCanvas); a workforce
- * launched in this tab reaches it through `workforceCanvasPort` (`browserWorkforces.ts` → agent-workforce's
+ * launched in this tab reaches it through `workforceCanvasPort` (`tabWorkforces.ts` → agent-workforce's
  * `WorkforceCanvasPort`). No canvas connected ⇒ the call is refused as `unavailable`.
  */
 import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
@@ -202,10 +202,11 @@ export function workforceCanvasPort(grantsAccepted: () => boolean, boardSessionI
       if (!canvas && sessionId) {
         const decision = decideCanvasAgentToolCall(agent, name, grantsAccepted());
         if (!decision.allowed) return { ok: false, code: decision.code, reason: decision.reason };
-        const outcome = await callAgentCanvasToolApi({ sessionId, agent: { id: agent.id, tools: agent.tools }, tool: decision.tool.key, args, grantsAccepted: true });
+        const outcome = await callAgentCanvasToolApi({ sessionId, agent: { id: agent.id }, tool: decision.tool.key, args });
         if (outcome.ok) return outcome;
         // The workforce port speaks the in-tab refusal vocabulary: the API's extra codes read as `unavailable`, reason intact.
-        const code: CanvasAgentToolRefusalCode = outcome.code === 'not_found' || outcome.code === 'conflict' || outcome.code === 'unsupported' ? 'unavailable' : outcome.code;
+        const code: CanvasAgentToolRefusalCode = outcome.code === 'rejected_by_gate' ? 'invalid_arguments'
+          : outcome.code === 'not_found' || outcome.code === 'conflict' || outcome.code === 'unsupported' ? 'unavailable' : outcome.code;
         return { ok: false, code, reason: outcome.reason };
       }
       return executeAgentCanvasTool(agent, name, args, { grantsAccepted: grantsAccepted(), host: canvas?.host ?? null, ...(canvas ? { actions: canvas.actions() } : {}) });

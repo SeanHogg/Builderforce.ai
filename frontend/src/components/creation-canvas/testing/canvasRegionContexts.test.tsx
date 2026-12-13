@@ -7,9 +7,9 @@ vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')
   .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
 
 import { CanvasHostProvider, useCanvasHost } from '../canvasHostContext';
-import { useCanvasRuntime } from '../canvasRuntimeContext';
-import { useCanvasActions } from '../canvasActionsContext';
-import { useCanvasChat } from '../canvasChatContext';
+import { useCanvasSync } from '../canvasRuntimeContext';
+import { useCanvasActionGroup } from '../canvasActionsContext';
+import { useCanvasChatPlacement } from '../canvasChatContext';
 import { useExitToBoard } from '../regions/useExitToBoard';
 import { canvasLensDefinition, canvasLensExit } from '@/lib/canvasLens';
 import { CanvasTestValues } from './CanvasTestValues';
@@ -26,10 +26,10 @@ describe('the region-level contexts', () => {
   });
 
   it('regression: the runtime, the actions and the chat are read from their providers — never from props — and fail loudly outside them', () => {
-    expect(() => renderHook(() => useCanvasRuntime())).toThrow(/CanvasRuntimeProvider/);
-    expect(() => renderHook(() => useCanvasActions())).toThrow(/CanvasActionsProvider/);
-    expect(() => renderHook(() => useCanvasChat())).toThrow(/CanvasChatProvider/);
-    const { result } = renderHook(() => ({ actions: useCanvasActions(), chat: useCanvasChat(), runtime: useCanvasRuntime() }), {
+    expect(() => renderHook(() => useCanvasSync())).toThrow(/CanvasRuntimeProvider/);
+    expect(() => renderHook(() => useCanvasActionGroup('editing'))).toThrow(/CanvasActionsProvider/);
+    expect(() => renderHook(() => useCanvasChatPlacement())).toThrow(/CanvasChatProvider/);
+    const { result } = renderHook(() => ({ actions: { editing: useCanvasActionGroup('editing') }, chat: useCanvasChatPlacement(), runtime: useCanvasSync() }), {
       wrapper: ({ children }: { children: ReactNode }) => (
         <CanvasTestValues runtime={{ cardsEditable: true }} actions={{ editing: { undo: vi.fn() } as never }} chat={{ promptInBrainPanel: false }}>{children}</CanvasTestValues>
       ),

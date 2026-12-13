@@ -16,7 +16,8 @@ describe('sessionContainerRunBody', () => {
 
   it('regression: a session whose app declares agents sends the container its project files and the API origin, so it boots the runtime itself', () => {
     const body = sessionContainerRunBody(request, issued, { projectId: 9, files: { 'builderforce.json': '{}' }, apiBaseUrl: 'https://api.builderforce.ai' });
-    expect(body.workforce).toEqual({ projectId: 9, files: { 'builderforce.json': '{}' }, apiBaseUrl: 'https://api.builderforce.ai' });
+    // The session id rides with it: the workforce speaks in that board's chat (`chatPublisher.mjs`).
+    expect(body.workforce).toEqual({ projectId: 9, files: { 'builderforce.json': '{}' }, apiBaseUrl: 'https://api.builderforce.ai', sessionId: 's1' });
     expect(body.session.tenantToken).toBe('t');
   });
 });

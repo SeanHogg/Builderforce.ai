@@ -9314,6 +9314,7 @@
      "role": "code",
      "toolCalls": 0,
      "advertisedTools": 0,
+     "final": true,
      "catalogTools": 3
     },
     "result": "0 tool call(s) · 24 chars · finish: stop · prompt 10 tok",
@@ -10536,6 +10537,7 @@
      "role": "code",
      "toolCalls": 0,
      "advertisedTools": 0,
+     "final": true,
      "catalogTools": 3
     },
     "usage": {

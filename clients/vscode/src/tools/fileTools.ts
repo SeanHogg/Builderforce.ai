@@ -15,6 +15,7 @@ import { buildCoreToolRegistry, schemaForCapabilities } from "@builderforce/agen
 import { buildLocalCapabilityProvider, LOCAL_SURFACE_CAPS } from "./localCapabilities";
 import { findRipgrep } from "./ripgrep";
 import { toolMutating } from "./toolMutating";
+import { withChangedFiles } from "./commandChangedFiles";
 import { hostCostLeverOn } from "../host/hostCostLevers";
 import { outlineFirstReadsOn } from "./outlineFirstReads";
 import { resolveLocalSemantic } from "./localSemantic";
@@ -44,6 +45,14 @@ export interface ToolDef {
   /** Canonical provider name for a first-party platform or scoped Memory tool. */
   wireName?: string;
   execute: (args: Record<string, unknown>, root: string, run?: ToolRunOptions) => Promise<string>;
+  /** PRE-APPROVAL (`toolRequestPorts`): the model asked for this call, before the approval prompt of any call of the turn. A spawn claims its writer here. */
+  onRequested?(args: Record<string, unknown>, id?: string): void;
+  /** The call was declined: it will never run, so what `onRequested` claimed is settled. */
+  onAbandoned?(args: Record<string, unknown>, id?: string): void;
+  /** This call (the model's `tool_call` id) dispatches next: the `execute` that follows is its own. */
+  onDispatching?(id: string): void;
+  /** The step's calls of this tool are over (ran or skipped): settle what `onRequested` claimed that no `execute` took. */
+  onSettled?(ids: readonly string[]): void;
 }
 
 /** What the RUN lends one call, beyond the folder: its Stop and its default checkout. */
@@ -106,30 +115,36 @@ export const TOOL_DEFS: ToolDef[] = registry
       const research = editorResearchCapability(root);
       const compressLargeOutputs = hostCostLeverOn("c8_token_compression");
       const semantic = callUsesSemantic(def.requires, compressLargeOutputs) ? await resolveLocalSemantic(root) : undefined;
-      const result = await registry.dispatch(def.name, args, {
-        // The ripgrep VS Code ships (or one on PATH) backs `search_code`, so a repo-wide
-        // symbol search covers the whole workspace instead of the first 4,000 files.
-        caps: buildLocalCapabilityProvider(root, {
-          ripgrep: () => findRipgrep(),
-          // Desktop with its compressor when it answers, else `repo_map` from the symbol
-          // index — resolved only for a call that can use it (`callUsesSemantic`).
-          ...(semantic ? { semantic } : {}),
-          ...(research ? { research } : {}),
-          // `code_dossier` / `visualizer_show`: built only when this tool requires them.
-          ...knowledgeToolCaps(def.requires, root),
+      const dispatch = async (): Promise<string> => {
+        const result = await registry.dispatch(def.name, args, {
+          // The ripgrep VS Code ships (or one on PATH) backs `search_code`, so a repo-wide
+          // symbol search covers the whole workspace instead of the first 4,000 files.
+          caps: buildLocalCapabilityProvider(root, {
+            ripgrep: () => findRipgrep(),
+            // Desktop with its compressor when it answers, else `repo_map` from the symbol
+            // index — resolved only for a call that can use it (`callUsesSemantic`).
+            ...(semantic ? { semantic } : {}),
+            ...(research ? { research } : {}),
+            // `code_dossier` / `visualizer_show`: built only when this tool requires them.
+            ...knowledgeToolCaps(def.requires, root),
+            ...(run?.signal ? { signal: run.signal } : {}),
+            ...(run?.defaultRepo ? { defaultRepo: run.defaultRepo } : {}),
+            ...(run?.runKey !== undefined ? { jobOwner: run.runKey } : {}),
+          }),
+          workspaceRoot: root,
+          compressLargeOutputs,
+          // B2 (PRD 45 §4.7): a first whole-file read of a large file answers in outline
+          // when the `builderforce.agent.outlineFirstReads` setting (default true) is on.
+          outlineFirstReads: outlineFirstReadsOn(),
+          // Stop reaches the tool (and `run_command`'s process tree) through here.
           ...(run?.signal ? { signal: run.signal } : {}),
-          ...(run?.defaultRepo ? { defaultRepo: run.defaultRepo } : {}),
-          ...(run?.runKey !== undefined ? { jobOwner: run.runKey } : {}),
-        }),
-        workspaceRoot: root,
-        compressLargeOutputs,
-        // B2 (PRD 45 §4.7): a first whole-file read of a large file answers in outline
-        // when the `builderforce.agent.outlineFirstReads` setting (default true) is on.
-        outlineFirstReads: outlineFirstReadsOn(),
-        // Stop reaches the tool (and `run_command`'s process tree) through here.
-        ...(run?.signal ? { signal: run.signal } : {}),
-      });
-      return JSON.stringify(result.data);
+        });
+        return JSON.stringify(result.data);
+      };
+      // A command can rewrite files the run never named: its result reports them as `changedFiles` (`commandChangedFiles.ts`).
+      if (def.name !== "run_command") return dispatch();
+      const repo = typeof args.repo === "string" && args.repo.trim() ? args.repo : run?.defaultRepo;
+      return withChangedFiles(root, repo ? path.resolve(root, repo) : root, dispatch, args);
     },
   }));
 

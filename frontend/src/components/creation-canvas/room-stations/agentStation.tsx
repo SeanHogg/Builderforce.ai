@@ -6,7 +6,7 @@ import { ATTENTION_STATES, agentRunKey, agentStateFromSnapshot, type AgentRunSta
 import { runAgentControl, type AgentRunControl } from '@/lib/canvas/agentRunControl';
 import type { RoomStationInstance } from '@/lib/canvas/roomStations';
 import { publishedWorkforceFor } from '@/lib/workforce/publishWorkforceRuns';
-import { runWorkforceAgentControl } from '@/lib/workforce/workforceAgentControl';
+import { runWorkforceAgentControl } from '@builderforce/agent-workforce';
 import { useCanvasBoardBridge, type CanvasBoardBridge } from '../canvasBoardBridge';
 import { useCanvasPhase } from '../phase/CanvasPhaseContext';
 import { AcademicFace } from './academic/AcademicFace';

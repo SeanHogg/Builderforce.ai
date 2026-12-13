@@ -249,12 +249,12 @@ __export(src_exports, {
   childRoleMayEdit: () => childRoleMayEdit,
   childTaskBrief: () => childTaskBrief,
   chunkedSummary: () => chunkedSummary,
+  claimsEarlyWriter: () => claimsEarlyWriter,
   claimsMissingToolData: () => claimsMissingToolData,
   classifyComposerLine: () => classifyComposerLine,
   classifyModelFunding: () => classifyModelFunding,
   clearPendingWords: () => clearPendingWords,
   clearRunError: () => clearRunError,
-  codeChangeFile: () => codeChangeFile,
   codeChangesOf: () => codeChangesOf,
   coerceAskUserPayload: () => coerceAskUserPayload,
   commandRunStatus: () => commandRunStatus,
@@ -305,6 +305,7 @@ __export(src_exports, {
   createPayloadBudget: () => createPayloadBudget,
   createRunUsageLedger: () => createRunUsageLedger,
   createViewerTierReader: () => createViewerTierReader,
+  createWriterClaims: () => createWriterClaims,
   cutMiddleToFit: () => cutMiddleToFit,
   declinesReview: () => declinesReview,
   declinesShipping: () => declinesShipping,
@@ -312,12 +313,12 @@ __export(src_exports, {
   defaultQualityScorer: () => defaultQualityScorer,
   deferredLocalModelStore: () => deferredLocalModelStore,
   deriveChatTitle: () => deriveChatTitle,
+  describeCatalogTool: () => describeCatalogTool,
   describeComposerProblem: () => describeComposerProblem,
   describeFailoverPolicy: () => describeFailoverPolicy,
   describeLiveStep: () => describeLiveStep,
   describeNetworkError: () => describeNetworkError,
   describeStreamFailure: () => describeStreamFailure,
-  describeTool: () => describeTool,
   detectAnnouncedButUnmadeToolCall: () => detectAnnouncedButUnmadeToolCall,
   detectUnbackedTicketClaim: () => detectUnbackedTicketClaim,
   detectUnbackedWriteClaim: () => detectUnbackedWriteClaim,
@@ -392,6 +393,7 @@ __export(src_exports, {
   isActivityMessage: () => isActivityMessage,
   isBrainActionMutating: () => isBrainActionMutating,
   isChatMode: () => isChatMode,
+  isCloneReviewer: () => isCloneReviewer,
   isCodeChangeTool: () => isCodeChangeTool,
   isCoderReask: () => isCoderReask,
   isCommandLine: () => isCommandLine,
@@ -514,6 +516,7 @@ __export(src_exports, {
   payloadPriority: () => payloadPriority,
   perMillionUsd: () => perMillionUsd,
   persistableReply: () => persistableReply,
+  personPinnedModel: () => personPinnedModel,
   personaAgentOf: () => personaAgentOf,
   personaModalityOf: () => personaModalityOf,
   personaModel: () => personaModel,
@@ -550,7 +553,7 @@ __export(src_exports, {
   providerFailureTrace: () => providerFailureTrace,
   publishHold: () => publishHold,
   publishHoldFromPersonTurns: () => publishHoldFromPersonTurns,
-  queueRunSteering: () => queueRunSteering2,
+  queueRunSteering: () => queueRunSteering,
   ratedTurnContext: () => ratedTurnContext,
   ratedTurnTool: () => ratedTurnTool,
   readAgentFlowRun: () => readAgentFlowRun,
@@ -616,6 +619,7 @@ __export(src_exports, {
   shortenTarget: () => shortenTarget,
   signedBrainFileUrl: () => signedBrainFileUrl,
   slotKeyedRows: () => slotKeyedRows,
+  spawnWriterClaims: () => spawnWriterClaims,
   stableStringify: () => stableStringify,
   staffingSummaryInTrace: () => staffingSummaryInTrace,
   stallRecoveriesInTrace: () => stallRecoveriesInTrace,
@@ -656,7 +660,9 @@ __export(src_exports, {
   toolActivity: () => toolActivity,
   toolCallArgBytes: () => toolCallArgBytes,
   toolExposureInTrace: () => toolExposureInTrace,
+  toolNamed: () => toolNamed,
   toolNamesMentionedIn: () => toolNamesMentionedIn,
+  toolRequestPorts: () => toolRequestPorts,
   toolSchemaTokens: () => toolSchemaTokens2,
   toolSpecsFor: () => toolSpecsFor,
   traceWithPersistedSteps: () => traceWithPersistedSteps,
@@ -3002,18 +3008,16 @@ function parseEntityRef(v) {
   return null;
 }
 
-// ../packages/local-first/src/payloadHash.ts
-function fnv1a32(text2, seed = 2166136261) {
+// ../packages/code/src/hash/fnv.ts
+var FNV_OFFSET_BASIS = 2166136261;
+var FNV_PRIME = 16777619;
+function fnv1a32(text2, seed = FNV_OFFSET_BASIS) {
   let hash = seed >>> 0;
   for (let index = 0; index < text2.length; index += 1) {
     hash ^= text2.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
+    hash = Math.imul(hash, FNV_PRIME);
   }
   return hash >>> 0;
-}
-function hashPayload(payload) {
-  const text2 = JSON.stringify(payload) ?? "null";
-  return `fnv1a:${fnv1a32(text2).toString(16).padStart(8, "0")}`;
 }
 
 // ../packages/local-first/src/records.ts
@@ -3057,6 +3061,12 @@ function indexKeyOf(index, row2) {
   } catch {
     return void 0;
   }
+}
+
+// ../packages/local-first/src/payloadHash.ts
+function hashPayload(payload) {
+  const text2 = JSON.stringify(payload) ?? "null";
+  return `fnv1a:${fnv1a32(text2).toString(16).padStart(8, "0")}`;
 }
 
 // ../packages/local-first/src/recordPayloadMarker.ts
@@ -3246,67 +3256,67 @@ var isLiveOwnStub = (stub, deviceId) => !stub.deleted && isOwnStub(stub, deviceI
 function isImported(mapping) {
   return mapping !== void 0 && mapping.serverVersion > BOUND_ONLY_VERSION;
 }
-function unboundMarker(record5, operation) {
-  return { operation, ...unboundMarkerFields(record5.payload) };
+function unboundMarker(record4, operation) {
+  return { operation, ...unboundMarkerFields(record4.payload) };
 }
 function unboundMarkerFields(payload) {
   const text2 = JSON.stringify(payload) ?? "null";
   return { payloadSize: text2.length, payloadHash: hashPayload(payload), payload: null };
 }
-async function dropPending(tx, record5) {
-  const stale2 = await selectPendingOf(tx, record5.entityType, record5.id);
+async function dropPending(tx, record4) {
+  const stale2 = await selectPendingOf(tx, record4.entityType, record4.id);
   if (stale2.length > 0) await tx.acknowledge(stale2.map((event) => event.eventId));
 }
-async function queueImport(tx, record5, chatClientId, waitsOn = []) {
-  await dropPending(tx, record5);
-  if (record5.deletedAt) return;
-  if (record5.destination.kind === "bound") await ensureRecordPayloadFence(tx, record5.destination);
+async function queueImport(tx, record4, chatClientId, waitsOn = []) {
+  await dropPending(tx, record4);
+  if (record4.deletedAt) return;
+  if (record4.destination.kind === "bound") await ensureRecordPayloadFence(tx, record4.destination);
   await tx.append({
-    idempotencyKey: importKey(record5.entityType, record5.id),
-    clientEntityId: record5.id,
-    entityType: record5.entityType,
+    idempotencyKey: importKey(record4.entityType, record4.id),
+    clientEntityId: record4.id,
+    entityType: record4.entityType,
     operation: "import",
-    schemaVersion: record5.schemaVersion,
-    occurredAt: record5.occurredAt,
-    dependsOn: fencedDependsOn([...chatClientId && record5.entityType !== "chat" ? [importKey("chat", chatClientId)] : [], ...waitsOn]),
-    destination: record5.destination,
+    schemaVersion: record4.schemaVersion,
+    occurredAt: record4.occurredAt,
+    dependsOn: fencedDependsOn([...chatClientId && record4.entityType !== "chat" ? [importKey("chat", chatClientId)] : [], ...waitsOn]),
+    destination: record4.destination,
     ...recordPayloadMarker()
   });
 }
-async function journalWrite(tx, record5, operation, options) {
-  if (record5.destination.kind === "unbound") {
+async function journalWrite(tx, record4, operation, options) {
+  if (record4.destination.kind === "unbound") {
     await tx.append({
       idempotencyKey: options.key,
-      clientEntityId: record5.id,
-      entityType: record5.entityType,
-      schemaVersion: record5.schemaVersion,
-      occurredAt: record5.occurredAt,
-      ...record5.baseVersion !== void 0 ? { baseVersion: record5.baseVersion } : {},
+      clientEntityId: record4.id,
+      entityType: record4.entityType,
+      schemaVersion: record4.schemaVersion,
+      occurredAt: record4.occurredAt,
+      ...record4.baseVersion !== void 0 ? { baseVersion: record4.baseVersion } : {},
       dependsOn: options.dependsOn ?? [],
-      destination: record5.destination,
+      destination: record4.destination,
       // The marker carries size + a content hash of the real payload, never the
       // payload itself; the record is the only copy while unbound (module comment).
-      ...unboundMarker(record5, operation)
+      ...unboundMarker(record4, operation)
     });
     return;
   }
-  const mapping = await tx.mapping(record5.entityType, record5.id, record5.destination);
+  const mapping = await tx.mapping(record4.entityType, record4.id, record4.destination);
   if (!isImported(mapping)) {
-    await queueImport(tx, record5, options.chatClientId);
+    await queueImport(tx, record4, options.chatClientId);
     return;
   }
-  await dropPending(tx, record5);
+  await dropPending(tx, record4);
   await tx.append({
     idempotencyKey: `${options.key}:server`,
-    clientEntityId: record5.id,
-    entityType: record5.entityType,
+    clientEntityId: record4.id,
+    entityType: record4.entityType,
     operation,
-    schemaVersion: record5.schemaVersion,
-    occurredAt: record5.occurredAt,
+    schemaVersion: record4.schemaVersion,
+    occurredAt: record4.occurredAt,
     baseVersion: mapping.serverVersion,
     dependsOn: [],
-    destination: record5.destination,
-    payload: operation === "delete" && !PAYLOAD_ON_DELETE.has(record5.entityType) ? null : record5.payload
+    destination: record4.destination,
+    payload: operation === "delete" && !PAYLOAD_ON_DELETE.has(record4.entityType) ? null : record4.payload
   });
 }
 
@@ -5495,12 +5505,12 @@ function readAdvisoryThreadState(metadata) {
     }
   }
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const record5 = raw;
-  if (record5.marker !== ADVISORY_THREAD_MARKER) return null;
+  const record4 = raw;
+  if (record4.marker !== ADVISORY_THREAD_MARKER) return null;
   return {
-    confidentiality: advisoryThreadConfidentiality(record5.confidentiality),
-    founderInvitedAdvisor: record5.founderInvitedAdvisor === true,
-    hostRef: typeof record5.hostRef === "string" && record5.hostRef ? record5.hostRef : void 0
+    confidentiality: advisoryThreadConfidentiality(record4.confidentiality),
+    founderInvitedAdvisor: record4.founderInvitedAdvisor === true,
+    hostRef: typeof record4.hostRef === "string" && record4.hostRef ? record4.hostRef : void 0
   };
 }
 function advisoryThreadHistoryAdmitted(messages, boundary2 = "aiContext") {
@@ -5771,6 +5781,7 @@ var MARKETING_OBJECT_KINDS = [
   // invisible in exactly the place a person decides to press send.
   "audience"
 ];
+var BRAND_BINDING_FIELD = "brandKitRef";
 var BRAND_BOUND_KINDS = [
   // The `creative.*` capabilities — every one of them reaches `builtin_creative_compose`.
   "image",
@@ -5795,6 +5806,9 @@ var BRAND_BOUND_KINDS = [
   "mockupSet"
 ];
 var BRAND_BOUND_SET = new Set(BRAND_BOUND_KINDS);
+function isBrandBoundKind(kind) {
+  return typeof kind === "string" && BRAND_BOUND_SET.has(kind);
+}
 
 // ../packages/creation-canvas-contract/src/runtimeTools.ts
 var WORKFORCE_TASK_MAX_LENGTH = 8e3;
@@ -6482,6 +6496,1848 @@ var CREATION_CONNECTION_KINDS = [
   "verifies"
 ];
 
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/types.ts
+var SPEC_FLAGS = {
+  none: {},
+  bookkeeping: { bookkeeping: true },
+  derived: { derived: true },
+  derivedBookkeeping: { derived: true, bookkeeping: true },
+  restrictedBookkeeping: { restricted: true, bookkeeping: true },
+  deadline: { deadline: true },
+  bookkeepingDeadline: { bookkeeping: true, deadline: true },
+  derivedDeadline: { derived: true, deadline: true },
+  /** Computed at render time by a frontend `derive` closure: never stored, never authorable. */
+  computed: { computed: true },
+  /** A board-reference field the frontend computes (`boardRefField`): derived and computed. */
+  computedDerived: { derived: true, computed: true }
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/common.ts
+var COMMON_SPEC_FIELDS = {
+  /** Cited evidence: a claim about the world needs a source. */
+  sources: SPEC_FLAGS.bookkeeping,
+  summary: SPEC_FLAGS.none,
+  /** People vocabulary: the object's confidentiality level, authored per object. */
+  confidentiality: SPEC_FLAGS.bookkeeping,
+  /** People vocabulary: what proves each claim on an HR record. */
+  evidence: SPEC_FLAGS.bookkeeping,
+  /** People vocabulary: the `offer` an employment record began from; readable, never writable. */
+  offerRef: SPEC_FLAGS.derivedBookkeeping,
+  /** Founder money kinds: the ISO-4217 code every amount on the object is in; authored. */
+  currency: SPEC_FLAGS.none,
+  /** Sell-motion engagement: projected from the activity log by the share-engagement read; never authored. */
+  shareUrl: SPEC_FLAGS.derived,
+  shareOpens: SPEC_FLAGS.derived,
+  shareLastSeenAt: SPEC_FLAGS.derived,
+  engagementHotspots: SPEC_FLAGS.derived
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/academic.ts
+var ACADEMIC_SPEC_FLAGS = {
+  // ══ TEACHING ══
+  cohort: {
+    courseCode: SPEC_FLAGS.none,
+    term: SPEC_FLAGS.none,
+    enrolledCount: SPEC_FLAGS.none,
+    deliveryMode: SPEC_FLAGS.none,
+    instructors: SPEC_FLAGS.none,
+    roster: SPEC_FLAGS.none,
+    meetingPattern: SPEC_FLAGS.none,
+    progress: SPEC_FLAGS.computed,
+    ltiIssuer: SPEC_FLAGS.bookkeeping,
+    ltiMembershipsUrl: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  assignment: {
+    brief: SPEC_FLAGS.none,
+    cohortRef: SPEC_FLAGS.none,
+    releaseAt: SPEC_FLAGS.none,
+    dueAt: SPEC_FLAGS.deadline,
+    weight: SPEC_FLAGS.none,
+    maxMarks: SPEC_FLAGS.none,
+    attemptsAllowed: SPEC_FLAGS.none,
+    assessmentMode: SPEC_FLAGS.none,
+    rubricRef: SPEC_FLAGS.none,
+    outcomes: SPEC_FLAGS.none,
+    latePolicy: SPEC_FLAGS.none,
+    deliverables: SPEC_FLAGS.none,
+    submissionCount: SPEC_FLAGS.computed,
+    markedCount: SPEC_FLAGS.computed,
+    ltiLineItemUrl: SPEC_FLAGS.bookkeeping,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  rubric: { levels: SPEC_FLAGS.none, criteria: SPEC_FLAGS.none, totalMarks: SPEC_FLAGS.none, moderationRule: SPEC_FLAGS.none, outcomes: SPEC_FLAGS.none, summary: COMMON_SPEC_FIELDS.summary },
+  submission: {
+    learnerRef: SPEC_FLAGS.none,
+    learnerName: SPEC_FLAGS.none,
+    assignmentRef: SPEC_FLAGS.none,
+    submittedAt: SPEC_FLAGS.none,
+    attempt: SPEC_FLAGS.none,
+    artifacts: SPEC_FLAGS.none,
+    declaration: SPEC_FLAGS.none,
+    // Written by the canvas itself and by the marking action, never by a model patch: a mark or ledger a model can write is an unearned one.
+    integrity: SPEC_FLAGS.derived,
+    placements: SPEC_FLAGS.none,
+    mark: SPEC_FLAGS.derived,
+    markBreakdown: SPEC_FLAGS.derived,
+    feedback: SPEC_FLAGS.derived,
+    lateBy: SPEC_FLAGS.computed
+  },
+  gradebook: {
+    cohortRef: SPEC_FLAGS.none,
+    assignments: SPEC_FLAGS.none,
+    gradeBands: SPEC_FLAGS.none,
+    marks: SPEC_FLAGS.computed,
+    distribution: SPEC_FLAGS.computed,
+    mean: SPEC_FLAGS.computed,
+    median: SPEC_FLAGS.computed,
+    passRate: SPEC_FLAGS.computed,
+    moderation: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  accommodation: {
+    learnerRef: SPEC_FLAGS.none,
+    provisions: SPEC_FLAGS.none,
+    extraTimePercent: SPEC_FLAGS.none,
+    formats: SPEC_FLAGS.none,
+    approvedBy: SPEC_FLAGS.none,
+    expiresAt: SPEC_FLAGS.none,
+    evidenceHeld: SPEC_FLAGS.none
+  },
+  feedbackBank: { rubricRef: SPEC_FLAGS.none, comments: SPEC_FLAGS.none, tone: SPEC_FLAGS.none, usageCount: SPEC_FLAGS.derived },
+  lecture: {
+    cohortRef: SPEC_FLAGS.none,
+    sessionAt: SPEC_FLAGS.none,
+    durationMinutes: SPEC_FLAGS.none,
+    outcomes: SPEC_FLAGS.none,
+    outline: SPEC_FLAGS.none,
+    materials: SPEC_FLAGS.none,
+    recordingUrl: SPEC_FLAGS.none,
+    captionsUrl: SPEC_FLAGS.none,
+    attendanceCount: SPEC_FLAGS.derived,
+    attendanceRate: SPEC_FLAGS.computed,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  officeHours: { location: SPEC_FLAGS.none, bookingPolicy: SPEC_FLAGS.none, slots: SPEC_FLAGS.none, utilisation: SPEC_FLAGS.computed },
+  curriculumMap: {
+    programme: SPEC_FLAGS.none,
+    accreditor: SPEC_FLAGS.none,
+    reviewCycle: SPEC_FLAGS.none,
+    outcomes: SPEC_FLAGS.none,
+    mapping: SPEC_FLAGS.none,
+    coverage: SPEC_FLAGS.computed,
+    gaps: SPEC_FLAGS.computed,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  // ══ RESEARCH ══
+  grantProposal: {
+    funder: SPEC_FLAGS.none,
+    scheme: SPEC_FLAGS.none,
+    requestedAmount: SPEC_FLAGS.none,
+    durationMonths: SPEC_FLAGS.none,
+    deadlineAt: SPEC_FLAGS.deadline,
+    aims: SPEC_FLAGS.none,
+    workPackages: SPEC_FLAGS.none,
+    budget: SPEC_FLAGS.none,
+    coInvestigators: SPEC_FLAGS.none,
+    impact: SPEC_FLAGS.none,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  ethicsApproval: {
+    committee: SPEC_FLAGS.none,
+    referenceNumber: SPEC_FLAGS.none,
+    protocolRef: SPEC_FLAGS.none,
+    riskLevel: SPEC_FLAGS.none,
+    submittedAt: SPEC_FLAGS.none,
+    decisionAt: SPEC_FLAGS.none,
+    expiresAt: SPEC_FLAGS.none,
+    decision: SPEC_FLAGS.none,
+    conditions: SPEC_FLAGS.none,
+    participantsCovered: SPEC_FLAGS.none
+  },
+  preRegistration: {
+    registry: SPEC_FLAGS.none,
+    registrationId: SPEC_FLAGS.none,
+    registeredAt: SPEC_FLAGS.none,
+    timepoint: SPEC_FLAGS.none,
+    hypotheses: SPEC_FLAGS.none,
+    design: SPEC_FLAGS.none,
+    sampleSizeRationale: SPEC_FLAGS.none,
+    analysisPlan: SPEC_FLAGS.none,
+    exclusionRules: SPEC_FLAGS.none,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  protocol: {
+    objective: SPEC_FLAGS.none,
+    version: SPEC_FLAGS.none,
+    approvedBy: SPEC_FLAGS.none,
+    design: SPEC_FLAGS.none,
+    materials: SPEC_FLAGS.none,
+    procedure: SPEC_FLAGS.none,
+    measures: SPEC_FLAGS.none,
+    blinding: SPEC_FLAGS.none,
+    randomization: SPEC_FLAGS.none,
+    safety: SPEC_FLAGS.none,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  consentForm: {
+    audience: SPEC_FLAGS.none,
+    language: SPEC_FLAGS.none,
+    readingLevel: SPEC_FLAGS.none,
+    version: SPEC_FLAGS.none,
+    purposeStatement: SPEC_FLAGS.none,
+    risks: SPEC_FLAGS.none,
+    benefits: SPEC_FLAGS.none,
+    dataUse: SPEC_FLAGS.none,
+    withdrawalTerms: SPEC_FLAGS.none,
+    contact: SPEC_FLAGS.none,
+    approvedBy: SPEC_FLAGS.none
+  },
+  participantPool: {
+    targetN: SPEC_FLAGS.none,
+    recruitedN: SPEC_FLAGS.none,
+    consentedN: SPEC_FLAGS.none,
+    sourceDescription: SPEC_FLAGS.none,
+    inclusionCriteria: SPEC_FLAGS.none,
+    exclusionCriteria: SPEC_FLAGS.none,
+    recruitmentChannels: SPEC_FLAGS.none,
+    compensation: SPEC_FLAGS.none,
+    demographics: SPEC_FLAGS.none,
+    consentRate: SPEC_FLAGS.computed
+  },
+  dataManagementPlan: {
+    funderPolicy: SPEC_FLAGS.none,
+    dataTypes: SPEC_FLAGS.none,
+    personalData: SPEC_FLAGS.none,
+    storage: SPEC_FLAGS.none,
+    retentionYears: SPEC_FLAGS.none,
+    repository: SPEC_FLAGS.none,
+    doi: SPEC_FLAGS.none,
+    licence: SPEC_FLAGS.none,
+    accessConditions: SPEC_FLAGS.none,
+    sharingRestrictions: SPEC_FLAGS.none
+  },
+  literatureReview: {
+    question: SPEC_FLAGS.none,
+    databases: SPEC_FLAGS.none,
+    searchStrings: SPEC_FLAGS.none,
+    searchedAt: SPEC_FLAGS.none,
+    inclusionCriteria: SPEC_FLAGS.none,
+    screening: SPEC_FLAGS.none,
+    included: SPEC_FLAGS.none,
+    synthesis: SPEC_FLAGS.none,
+    gaps: SPEC_FLAGS.none,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  hypothesis: {
+    statement: SPEC_FLAGS.none,
+    variables: SPEC_FLAGS.none,
+    predictedDirection: SPEC_FLAGS.none,
+    falsifiableBy: SPEC_FLAGS.none,
+    priorEvidence: SPEC_FLAGS.none,
+    testResult: SPEC_FLAGS.none,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  manuscript: {
+    targetJournal: SPEC_FLAGS.none,
+    manuscriptType: SPEC_FLAGS.none,
+    abstract: SPEC_FLAGS.none,
+    keywords: SPEC_FLAGS.none,
+    authors: SPEC_FLAGS.none,
+    sections: SPEC_FLAGS.none,
+    citationStyle: SPEC_FLAGS.none,
+    wordCount: SPEC_FLAGS.none,
+    doi: SPEC_FLAGS.none,
+    preprintUrl: SPEC_FLAGS.none,
+    dataAvailability: SPEC_FLAGS.none,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  peerReview: {
+    manuscriptRef: SPEC_FLAGS.none,
+    venue: SPEC_FLAGS.none,
+    reviewerRole: SPEC_FLAGS.none,
+    dueAt: SPEC_FLAGS.deadline,
+    recommendation: SPEC_FLAGS.none,
+    summaryAssessment: SPEC_FLAGS.none,
+    majorPoints: SPEC_FLAGS.none,
+    minorPoints: SPEC_FLAGS.none,
+    competingInterests: SPEC_FLAGS.none,
+    confidentialToEditor: SPEC_FLAGS.none
+  },
+  // ══ SCHOLARLY PRIMITIVES ══
+  citation: {
+    citationType: SPEC_FLAGS.none,
+    authors: SPEC_FLAGS.none,
+    year: SPEC_FLAGS.none,
+    container: SPEC_FLAGS.none,
+    publisher: SPEC_FLAGS.none,
+    volume: SPEC_FLAGS.none,
+    issue: SPEC_FLAGS.none,
+    pages: SPEC_FLAGS.none,
+    doi: SPEC_FLAGS.none,
+    url: SPEC_FLAGS.none,
+    accessedAt: SPEC_FLAGS.none,
+    citationKey: SPEC_FLAGS.none,
+    citationStyle: SPEC_FLAGS.none,
+    formatted: SPEC_FLAGS.derived
+  },
+  bibliography: { citationStyle: SPEC_FLAGS.none, sortOrder: SPEC_FLAGS.none, entries: SPEC_FLAGS.none, entryCount: SPEC_FLAGS.computed, formatted: SPEC_FLAGS.derived },
+  equation: { tex: SPEC_FLAGS.none, equationNumber: SPEC_FLAGS.none, altText: SPEC_FLAGS.none, variables: SPEC_FLAGS.none, assumptions: SPEC_FLAGS.none, derivation: SPEC_FLAGS.none, sources: COMMON_SPEC_FIELDS.sources }
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/career.ts
+var CAREER_SPEC_FLAGS = {
+  job: {
+    employer: SPEC_FLAGS.none,
+    location: SPEC_FLAGS.none,
+    compensation: SPEC_FLAGS.none,
+    postingUrl: SPEC_FLAGS.none,
+    postedAt: SPEC_FLAGS.none,
+    closesAt: SPEC_FLAGS.deadline,
+    requirements: SPEC_FLAGS.none,
+    matchScore: SPEC_FLAGS.none,
+    matchedSkills: SPEC_FLAGS.none,
+    missingSkills: SPEC_FLAGS.none,
+    verdict: SPEC_FLAGS.none,
+    sources: COMMON_SPEC_FIELDS.sources,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  jobApplication: {
+    jobRef: SPEC_FLAGS.none,
+    // The lifecycle lives on the `job_proposals` row this projects; the card never asserts it.
+    proposalRef: SPEC_FLAGS.bookkeeping,
+    stage: SPEC_FLAGS.none,
+    submittedAt: SPEC_FLAGS.none,
+    lastResponseAt: SPEC_FLAGS.none,
+    followUpAt: SPEC_FLAGS.deadline,
+    channel: SPEC_FLAGS.none,
+    contact: SPEC_FLAGS.none,
+    resumeRef: SPEC_FLAGS.none,
+    coverLetterRef: SPEC_FLAGS.none,
+    offerTerms: SPEC_FLAGS.none,
+    daysSinceResponse: SPEC_FLAGS.computed,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  applicationPipeline: {
+    seeking: SPEC_FLAGS.none,
+    weeklyTarget: SPEC_FLAGS.none,
+    applications: SPEC_FLAGS.none,
+    total: SPEC_FLAGS.computed,
+    open: SPEC_FLAGS.computed,
+    responseRate: SPEC_FLAGS.computed,
+    interviewRate: SPEC_FLAGS.computed,
+    longestSilence: SPEC_FLAGS.computed,
+    bottleneck: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  coverLetter: {
+    jobRef: SPEC_FLAGS.none,
+    addressedTo: SPEC_FLAGS.none,
+    hook: SPEC_FLAGS.none,
+    body: SPEC_FLAGS.none,
+    evidence: SPEC_FLAGS.none,
+    referees: SPEC_FLAGS.none,
+    wordCount: SPEC_FLAGS.computed,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  interviewPrep: {
+    jobRef: SPEC_FLAGS.none,
+    interviewType: SPEC_FLAGS.none,
+    scheduledAt: SPEC_FLAGS.deadline,
+    panel: SPEC_FLAGS.none,
+    questions: SPEC_FLAGS.none,
+    riskAreas: SPEC_FLAGS.none,
+    questionsToAsk: SPEC_FLAGS.none,
+    stories: SPEC_FLAGS.none,
+    rehearsed: SPEC_FLAGS.computed,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  runway: {
+    currency: SPEC_FLAGS.bookkeeping,
+    savings: SPEC_FLAGS.none,
+    monthlyExpenses: SPEC_FLAGS.none,
+    monthlyIncome: SPEC_FLAGS.none,
+    expectedInflows: SPEC_FLAGS.none,
+    expectedOutflows: SPEC_FLAGS.none,
+    projection: SPEC_FLAGS.derived,
+    netMonthlyBurn: SPEC_FLAGS.computed,
+    weeksRemaining: SPEC_FLAGS.computed,
+    pressure: SPEC_FLAGS.computed,
+    assumptions: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  timecard: {
+    // The lifecycle lives on the `timecards` row this projects; a card that could set its own status would approve its own invoice.
+    timecardRef: SPEC_FLAGS.bookkeeping,
+    engagement: SPEC_FLAGS.none,
+    periodStart: SPEC_FLAGS.none,
+    periodEnd: SPEC_FLAGS.none,
+    state: SPEC_FLAGS.derived,
+    entries: SPEC_FLAGS.none,
+    rate: SPEC_FLAGS.none,
+    currency: SPEC_FLAGS.bookkeeping,
+    submittedAt: SPEC_FLAGS.derived,
+    approvedAt: SPEC_FLAGS.derived,
+    dueAt: SPEC_FLAGS.deadline,
+    rejectReason: SPEC_FLAGS.derived,
+    totalHours: SPEC_FLAGS.computed,
+    billableHours: SPEC_FLAGS.computed,
+    billableShare: SPEC_FLAGS.computed,
+    summary: COMMON_SPEC_FIELDS.summary
+  }
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/dataArchitecture.ts
+var DATA_ARCHITECTURE_SPEC_FLAGS = {
+  // `connectionId` binds a source to a real integration credential and is set by the connect flow, never asserted by a patch.
+  datasource: {
+    sql: SPEC_FLAGS.none,
+    tables: SPEC_FLAGS.none,
+    relationships: SPEC_FLAGS.none,
+    scanned: SPEC_FLAGS.none,
+    summary: SPEC_FLAGS.none,
+    columns: SPEC_FLAGS.none,
+    rows: SPEC_FLAGS.none,
+    rowCount: SPEC_FLAGS.none,
+    sampleRows: SPEC_FLAGS.none,
+    fetchedAt: SPEC_FLAGS.none,
+    lineage: SPEC_FLAGS.none,
+    producedAt: SPEC_FLAGS.none,
+    connectionId: SPEC_FLAGS.derived,
+    provider: SPEC_FLAGS.derived,
+    providerLabel: SPEC_FLAGS.derived
+  },
+  erd: { dataModel: SPEC_FLAGS.none, dialect: SPEC_FLAGS.none, notes: SPEC_FLAGS.none, summary: SPEC_FLAGS.none, sources: SPEC_FLAGS.none, sourceObjectId: SPEC_FLAGS.none, ddl: SPEC_FLAGS.derived, mermaid: SPEC_FLAGS.derived, issues: SPEC_FLAGS.derived },
+  dataContract: { dataContract: SPEC_FLAGS.none, violations: SPEC_FLAGS.none, verdict: SPEC_FLAGS.none, summary: SPEC_FLAGS.none, sourceDatasetId: SPEC_FLAGS.none, fetchedAt: SPEC_FLAGS.none },
+  dataQuality: { checks: SPEC_FLAGS.none, results: SPEC_FLAGS.none, verdict: SPEC_FLAGS.none, score: SPEC_FLAGS.none, summary: SPEC_FLAGS.none, sourceDatasetId: SPEC_FLAGS.none, lastRunAt: SPEC_FLAGS.none },
+  // The DEFINITION of a number, not a reading of one; `value`/`series` are the last evaluation, written by the compute action.
+  metric: { definition: SPEC_FLAGS.none, sourceObjectId: SPEC_FLAGS.none, value: SPEC_FLAGS.none, series: SPEC_FLAGS.none, summary: SPEC_FLAGS.none, fetchedAt: SPEC_FLAGS.none, lineage: SPEC_FLAGS.none, producedAt: SPEC_FLAGS.none },
+  lineage: { lineageNodes: SPEC_FLAGS.none, lineageEdges: SPEC_FLAGS.none, staleDerivatives: SPEC_FLAGS.none, summary: SPEC_FLAGS.none, focusObjectId: SPEC_FLAGS.none }
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/dataScience.ts
+var DATA_SCIENCE_SPEC_FLAGS = {
+  notebook: {
+    language: SPEC_FLAGS.none,
+    sourceObjectId: SPEC_FLAGS.none,
+    cells: SPEC_FLAGS.none,
+    outputs: SPEC_FLAGS.derived,
+    lastRunAt: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  model: {
+    task: SPEC_FLAGS.none,
+    baseModel: SPEC_FLAGS.none,
+    lifecycle: SPEC_FLAGS.none,
+    hyperparameters: SPEC_FLAGS.none,
+    trainingDatasetId: SPEC_FLAGS.none,
+    metrics: SPEC_FLAGS.none,
+    intendedUse: SPEC_FLAGS.none,
+    limitations: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  // What a training job recorded is evidence: readable, never authorable.
+  trainingRun: {
+    jobId: SPEC_FLAGS.derived,
+    datasetObjectId: SPEC_FLAGS.none,
+    baseModel: SPEC_FLAGS.derived,
+    hyperparameters: SPEC_FLAGS.derived,
+    runStatus: SPEC_FLAGS.derived,
+    lossCurve: SPEC_FLAGS.derived,
+    scorecard: SPEC_FLAGS.derived,
+    evaluatedAt: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  runComparison: {
+    rankBy: SPEC_FLAGS.none,
+    baselineRunId: SPEC_FLAGS.none,
+    runs: SPEC_FLAGS.derived,
+    verdict: SPEC_FLAGS.derived,
+    recommendations: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  labelSet: {
+    sourceDatasetId: SPEC_FLAGS.none,
+    question: SPEC_FLAGS.none,
+    options: SPEC_FLAGS.none,
+    guidelines: SPEC_FLAGS.none,
+    samples: SPEC_FLAGS.derived,
+    labels: SPEC_FLAGS.derived,
+    // Computed from the labels on the card, never stored.
+    agreement: SPEC_FLAGS.computedDerived,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  prompt: {
+    body: SPEC_FLAGS.none,
+    variables: SPEC_FLAGS.none,
+    // Bookkeeping rather than derived: the prompt library, not the card, is the record, and the tools that write them read FROM it.
+    entryId: SPEC_FLAGS.bookkeeping,
+    versions: SPEC_FLAGS.bookkeeping,
+    activeVersion: SPEC_FLAGS.none,
+    evaluationId: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  }
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/founder.ts
+var FOUNDER_SPEC_FLAGS = {
+  company: {
+    legalName: SPEC_FLAGS.none,
+    sector: SPEC_FLAGS.none,
+    stage: SPEC_FLAGS.none,
+    headcount: SPEC_FLAGS.none,
+    arr: SPEC_FLAGS.none,
+    website: SPEC_FLAGS.none,
+    geography: SPEC_FLAGS.none,
+    offerings: SPEC_FLAGS.none,
+    differentiators: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  competitor: {
+    website: SPEC_FLAGS.none,
+    headquarters: SPEC_FLAGS.none,
+    estimatedRevenue: SPEC_FLAGS.none,
+    employeeRange: SPEC_FLAGS.none,
+    positioning: SPEC_FLAGS.none,
+    locations: SPEC_FLAGS.none,
+    pricingModel: SPEC_FLAGS.none,
+    strengths: SPEC_FLAGS.none,
+    weaknesses: SPEC_FLAGS.none,
+    segmentsServed: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  customerSegment: {
+    sizeEstimate: SPEC_FLAGS.none,
+    valueEstimate: SPEC_FLAGS.none,
+    fitScore: SPEC_FLAGS.none,
+    geography: SPEC_FLAGS.none,
+    pains: SPEC_FLAGS.none,
+    buyingTriggers: SPEC_FLAGS.none,
+    channels: SPEC_FLAGS.none,
+    currentProvider: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  gtmPlan: {
+    motion: SPEC_FLAGS.none,
+    salesCycleDays: SPEC_FLAGS.none,
+    targetCac: SPEC_FLAGS.none,
+    targetLtv: SPEC_FLAGS.none,
+    segments: SPEC_FLAGS.none,
+    channels: SPEC_FLAGS.none,
+    offer: SPEC_FLAGS.none,
+    proofPoints: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  marketSize: {
+    method: SPEC_FLAGS.none,
+    potentialCustomers: SPEC_FLAGS.none,
+    serviceableCustomers: SPEC_FLAGS.none,
+    reachableCustomers: SPEC_FLAGS.none,
+    arpa: SPEC_FLAGS.none,
+    achievableShare: SPEC_FLAGS.none,
+    topDownMarket: SPEC_FLAGS.none,
+    topDownShare: SPEC_FLAGS.none,
+    // TAM / SAM / SOM and the triangulation gap are computed by the contract's `computeMarketSize`; the card never stores them.
+    tam: SPEC_FLAGS.computedDerived,
+    sam: SPEC_FLAGS.computedDerived,
+    som: SPEC_FLAGS.computedDerived,
+    triangulationGap: SPEC_FLAGS.computedDerived,
+    sizeCheck: SPEC_FLAGS.computed,
+    summary: COMMON_SPEC_FIELDS.summary,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  exitScenario: {
+    companyRef: SPEC_FLAGS.bookkeeping,
+    exitValue: SPEC_FLAGS.none,
+    debt: SPEC_FLAGS.none,
+    vesting: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  battlecard: {
+    againstCompetitor: SPEC_FLAGS.none,
+    wedge: SPEC_FLAGS.none,
+    targetSegments: SPEC_FLAGS.none,
+    switchTriggers: SPEC_FLAGS.none,
+    talkTrack: SPEC_FLAGS.none,
+    objections: SPEC_FLAGS.none,
+    switchOffer: SPEC_FLAGS.none,
+    doNotSay: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  idea: {
+    stage: SPEC_FLAGS.bookkeeping,
+    scratch: SPEC_FLAGS.none,
+    problem: SPEC_FLAGS.none,
+    segment: SPEC_FLAGS.none,
+    riskiestAssumptions: SPEC_FLAGS.none,
+    nextStep: SPEC_FLAGS.none,
+    testedBy: SPEC_FLAGS.none,
+    evidence: SPEC_FLAGS.computed,
+    promotedTo: SPEC_FLAGS.none,
+    capturedAt: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  customerInterview: {
+    participant: SPEC_FLAGS.none,
+    segment: SPEC_FLAGS.none,
+    heldAt: SPEC_FLAGS.none,
+    questions: SPEC_FLAGS.none,
+    painsHeard: SPEC_FLAGS.none,
+    quotes: SPEC_FLAGS.none,
+    verdict: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  experiment: {
+    hypothesis: SPEC_FLAGS.none,
+    primaryMetric: SPEC_FLAGS.none,
+    sampleSize: SPEC_FLAGS.none,
+    result: SPEC_FLAGS.none,
+    abTestKey: SPEC_FLAGS.bookkeeping,
+    trafficAllocation: SPEC_FLAGS.derived,
+    variants: SPEC_FLAGS.none,
+    evidence: SPEC_FLAGS.computed,
+    significance: SPEC_FLAGS.computed,
+    verdict: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  decision: {
+    question: SPEC_FLAGS.none,
+    chosen: SPEC_FLAGS.none,
+    decidedBy: SPEC_FLAGS.none,
+    decidedAt: SPEC_FLAGS.none,
+    reversibility: SPEC_FLAGS.none,
+    options: SPEC_FLAGS.none,
+    rationale: SPEC_FLAGS.none,
+    revisitWhen: SPEC_FLAGS.none,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  risk: {
+    description: SPEC_FLAGS.none,
+    likelihood: SPEC_FLAGS.none,
+    impact: SPEC_FLAGS.none,
+    owner: SPEC_FLAGS.none,
+    mitigation: SPEC_FLAGS.none,
+    reviewedAt: SPEC_FLAGS.none,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  objective: {
+    owner: SPEC_FLAGS.none,
+    period: SPEC_FLAGS.none,
+    progress: SPEC_FLAGS.none,
+    keyResults: SPEC_FLAGS.none,
+    rationale: SPEC_FLAGS.none,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  liveMetric: {
+    value: SPEC_FLAGS.none,
+    unit: SPEC_FLAGS.none,
+    target: SPEC_FLAGS.none,
+    trend: SPEC_FLAGS.none,
+    binding: SPEC_FLAGS.none,
+    series: SPEC_FLAGS.bookkeeping,
+    fetchedAt: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  trigger: {
+    watches: SPEC_FLAGS.none,
+    watchesField: SPEC_FLAGS.none,
+    comparator: SPEC_FLAGS.none,
+    threshold: SPEC_FLAGS.none,
+    state: SPEC_FLAGS.bookkeeping,
+    lastEvaluatedAt: SPEC_FLAGS.bookkeeping,
+    thenDo: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  pricing: {
+    model: SPEC_FLAGS.none,
+    grossMargin: SPEC_FLAGS.none,
+    paybackMonths: SPEC_FLAGS.none,
+    tiers: SPEC_FLAGS.none,
+    unitEconomics: SPEC_FLAGS.none,
+    competitorPricing: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary,
+    sources: COMMON_SPEC_FIELDS.sources
+  },
+  capTable: {
+    // The one authored field: the join to the company this card is the cap table OF. Everything else is folded from the ledger.
+    companyRef: SPEC_FLAGS.bookkeeping,
+    asOf: SPEC_FLAGS.derived,
+    holders: SPEC_FLAGS.derived,
+    issued: SPEC_FLAGS.derived,
+    fullyDiluted: SPEC_FLAGS.derived,
+    poolAuthorized: SPEC_FLAGS.derived,
+    poolUnallocated: SPEC_FLAGS.derived,
+    convertibles: SPEC_FLAGS.derived,
+    ownershipCheck: SPEC_FLAGS.computed,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  equityGrant: {
+    reference: SPEC_FLAGS.bookkeeping,
+    holder: SPEC_FLAGS.none,
+    shareClass: SPEC_FLAGS.none,
+    instrument: SPEC_FLAGS.none,
+    quantity: SPEC_FLAGS.derived,
+    vested: SPEC_FLAGS.derived,
+    vestingStartAt: SPEC_FLAGS.none,
+    vestingMonths: SPEC_FLAGS.none,
+    cliffMonths: SPEC_FLAGS.none,
+    vestingFrequency: SPEC_FLAGS.none,
+    acceleration: SPEC_FLAGS.none,
+    // The cliff is written by the sync and is the first ownership date a `trigger` can watch.
+    cliffAt: SPEC_FLAGS.derivedDeadline,
+    daysToCliff: SPEC_FLAGS.computed,
+    unvested: SPEC_FLAGS.computed,
+    vestedPercent: SPEC_FLAGS.computed,
+    pricePerShare: SPEC_FLAGS.none,
+    fmvPerShare: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  convertible: {
+    reference: SPEC_FLAGS.bookkeeping,
+    instrumentKind: SPEC_FLAGS.none,
+    holder: SPEC_FLAGS.none,
+    principal: SPEC_FLAGS.none,
+    valuationCap: SPEC_FLAGS.none,
+    discountPercent: SPEC_FLAGS.none,
+    postMoney: SPEC_FLAGS.none,
+    interestRate: SPEC_FLAGS.none,
+    maturesAt: SPEC_FLAGS.deadline,
+    convertsInto: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  fundingRound: {
+    roundType: SPEC_FLAGS.none,
+    instrument: SPEC_FLAGS.bookkeeping,
+    leadInvestor: SPEC_FLAGS.bookkeeping,
+    roundStatus: SPEC_FLAGS.bookkeeping,
+    targetAmount: SPEC_FLAGS.none,
+    committed: SPEC_FLAGS.bookkeeping,
+    valuation: SPEC_FLAGS.none,
+    closeTarget: SPEC_FLAGS.deadline,
+    useOfFunds: SPEC_FLAGS.none,
+    investors: SPEC_FLAGS.derived,
+    syncedAt: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  investorUpdate: {
+    period: SPEC_FLAGS.none,
+    highlights: SPEC_FLAGS.none,
+    lowlights: SPEC_FLAGS.none,
+    metrics: SPEC_FLAGS.none,
+    asks: SPEC_FLAGS.none,
+    recipients: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  dataRoom: {
+    audience: SPEC_FLAGS.none,
+    dataRoomId: SPEC_FLAGS.bookkeeping,
+    readiness: SPEC_FLAGS.derived,
+    documents: SPEC_FLAGS.derived,
+    unstampable: SPEC_FLAGS.derived,
+    ndaRequired: SPEC_FLAGS.derived,
+    watermark: SPEC_FLAGS.derived,
+    expiresAt: SPEC_FLAGS.derivedDeadline,
+    recipientName: SPEC_FLAGS.bookkeeping,
+    recipientEmail: SPEC_FLAGS.bookkeeping,
+    ndaState: SPEC_FLAGS.bookkeeping,
+    ndaSignatureRequestId: SPEC_FLAGS.bookkeeping,
+    shares: SPEC_FLAGS.derived,
+    views: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  budget: {
+    period: SPEC_FLAGS.none,
+    currency: COMMON_SPEC_FIELDS.currency,
+    plannedTotal: SPEC_FLAGS.none,
+    actualTotal: SPEC_FLAGS.bookkeeping,
+    variance: SPEC_FLAGS.none,
+    lines: SPEC_FLAGS.none,
+    assumptions: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  forecast: {
+    horizon: SPEC_FLAGS.none,
+    currency: COMMON_SPEC_FIELDS.currency,
+    basis: SPEC_FLAGS.none,
+    runwayMonths: SPEC_FLAGS.none,
+    drivers: SPEC_FLAGS.none,
+    scenarios: SPEC_FLAGS.none,
+    periods: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  invoice: {
+    customer: SPEC_FLAGS.none,
+    // Board-reference fields the frontend computes (`counterpartyAccountField`, `boardRefField`): derived and computed.
+    customerAccount: SPEC_FLAGS.computedDerived,
+    invoiceNumber: SPEC_FLAGS.none,
+    contractRef: SPEC_FLAGS.none,
+    obligationRef: SPEC_FLAGS.none,
+    contractObligation: SPEC_FLAGS.computedDerived,
+    customerEmail: SPEC_FLAGS.none,
+    currency: COMMON_SPEC_FIELDS.currency,
+    amount: SPEC_FLAGS.none,
+    issuedAt: SPEC_FLAGS.none,
+    dueAt: SPEC_FLAGS.deadline,
+    paidAmount: SPEC_FLAGS.none,
+    ageingDays: SPEC_FLAGS.bookkeeping,
+    lineItems: SPEC_FLAGS.none,
+    collection: SPEC_FLAGS.bookkeeping,
+    collectionMode: SPEC_FLAGS.none,
+    issuedBy: SPEC_FLAGS.bookkeeping,
+    paymentLink: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  bill: {
+    vendor: SPEC_FLAGS.none,
+    vendorAccount: SPEC_FLAGS.computedDerived,
+    reference: SPEC_FLAGS.none,
+    contractRef: SPEC_FLAGS.none,
+    obligationRef: SPEC_FLAGS.none,
+    contractObligation: SPEC_FLAGS.computedDerived,
+    currency: COMMON_SPEC_FIELDS.currency,
+    amount: SPEC_FLAGS.none,
+    dueAt: SPEC_FLAGS.deadline,
+    category: SPEC_FLAGS.none,
+    approvedBy: SPEC_FLAGS.bookkeeping,
+    recurring: SPEC_FLAGS.none,
+    risks: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  payRun: {
+    source: SPEC_FLAGS.none,
+    externalRef: SPEC_FLAGS.bookkeeping,
+    currency: COMMON_SPEC_FIELDS.currency,
+    periodStart: SPEC_FLAGS.none,
+    periodEnd: SPEC_FLAGS.none,
+    paidAt: SPEC_FLAGS.none,
+    grossAmount: SPEC_FLAGS.none,
+    employerTaxes: SPEC_FLAGS.none,
+    totalCost: SPEC_FLAGS.none,
+    employeeCount: SPEC_FLAGS.none,
+    lines: SPEC_FLAGS.none,
+    syncedAt: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  contract: {
+    reference: SPEC_FLAGS.none,
+    counterparty: SPEC_FLAGS.none,
+    counterpartyAccount: SPEC_FLAGS.computedDerived,
+    contractType: SPEC_FLAGS.none,
+    effectiveAt: SPEC_FLAGS.none,
+    renewsAt: SPEC_FLAGS.deadline,
+    currency: COMMON_SPEC_FIELDS.currency,
+    valueAmount: SPEC_FLAGS.none,
+    obligations: SPEC_FLAGS.none,
+    // The earliest obligation still owed: computed from `obligations` by the shared engine, and the second clock a `trigger` can watch.
+    nextObligationAt: { deadline: true, computed: true },
+    obligationCoverage: SPEC_FLAGS.computed,
+    documentBody: SPEC_FLAGS.none,
+    templateKey: SPEC_FLAGS.bookkeeping,
+    risks: SPEC_FLAGS.none,
+    signatureState: SPEC_FLAGS.bookkeeping,
+    signatureRequestId: SPEC_FLAGS.bookkeeping,
+    signedAt: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  account: {
+    partyRef: SPEC_FLAGS.none,
+    relationship: SPEC_FLAGS.none,
+    legalName: SPEC_FLAGS.none,
+    owner: SPEC_FLAGS.none,
+    website: SPEC_FLAGS.none,
+    segment: SPEC_FLAGS.none,
+    since: SPEC_FLAGS.none,
+    alsoKnownAs: SPEC_FLAGS.none,
+    contacts: SPEC_FLAGS.none,
+    history: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary,
+    sources: COMMON_SPEC_FIELDS.sources
+  }
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/hiring.ts
+var HIRING_SPEC_FLAGS = {
+  candidate: {
+    headline: SPEC_FLAGS.none,
+    location: SPEC_FLAGS.none,
+    source: SPEC_FLAGS.none,
+    stage: SPEC_FLAGS.none,
+    yearsExperience: SPEC_FLAGS.none,
+    fitScore: SPEC_FLAGS.none,
+    skills: SPEC_FLAGS.none,
+    links: SPEC_FLAGS.none,
+    postingRef: SPEC_FLAGS.bookkeeping,
+    resumeRef: SPEC_FLAGS.bookkeeping,
+    lastTouchAt: SPEC_FLAGS.bookkeeping,
+    consentBasis: SPEC_FLAGS.bookkeeping,
+    consentAt: SPEC_FLAGS.bookkeeping,
+    retainUntil: SPEC_FLAGS.bookkeeping,
+    // Self-identified EEO data: it must exist so the data has a lawful home, and the model must neither write nor read it.
+    selfIdentification: SPEC_FLAGS.restrictedBookkeeping,
+    notes: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  talentPool: {
+    criteria: SPEC_FLAGS.none,
+    channels: SPEC_FLAGS.none,
+    poolSize: SPEC_FLAGS.none,
+    members: SPEC_FLAGS.none,
+    exclusions: SPEC_FLAGS.none,
+    refreshedAt: SPEC_FLAGS.bookkeeping,
+    sources: COMMON_SPEC_FIELDS.sources,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  jobPosting: {
+    postingId: SPEC_FLAGS.bookkeeping,
+    level: SPEC_FLAGS.none,
+    location: SPEC_FLAGS.none,
+    employmentType: SPEC_FLAGS.none,
+    headcount: SPEC_FLAGS.none,
+    compBand: SPEC_FLAGS.none,
+    hiringManager: SPEC_FLAGS.none,
+    targetStartDate: SPEC_FLAGS.none,
+    mustHaves: SPEC_FLAGS.none,
+    niceToHaves: SPEC_FLAGS.none,
+    responsibilities: SPEC_FLAGS.none,
+    distribution: SPEC_FLAGS.bookkeeping,
+    postingUrl: SPEC_FLAGS.bookkeeping,
+    applicantCount: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  shortlist: {
+    postingRef: SPEC_FLAGS.bookkeeping,
+    method: SPEC_FLAGS.none,
+    ranked: SPEC_FLAGS.none,
+    knockouts: SPEC_FLAGS.none,
+    reviewedCount: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  interviewLoop: {
+    stages: SPEC_FLAGS.none,
+    candidateRef: SPEC_FLAGS.bookkeeping,
+    panel: SPEC_FLAGS.none,
+    candidateTimezone: SPEC_FLAGS.none,
+    kit: SPEC_FLAGS.none,
+    bookingUrl: SPEC_FLAGS.bookkeeping,
+    bookingExpiresAt: SPEC_FLAGS.bookkeeping,
+    scheduledAt: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  scorecard: {
+    candidateRef: SPEC_FLAGS.bookkeeping,
+    interviewerRef: SPEC_FLAGS.bookkeeping,
+    stage: SPEC_FLAGS.none,
+    attributes: SPEC_FLAGS.none,
+    overall: SPEC_FLAGS.none,
+    recommendation: SPEC_FLAGS.none,
+    submittedAt: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  offer: {
+    candidateRef: SPEC_FLAGS.bookkeeping,
+    postingRef: SPEC_FLAGS.bookkeeping,
+    candidateEmail: SPEC_FLAGS.none,
+    baseSalary: SPEC_FLAGS.none,
+    bonus: SPEC_FLAGS.none,
+    equity: SPEC_FLAGS.none,
+    startDate: SPEC_FLAGS.none,
+    expiresAt: SPEC_FLAGS.deadline,
+    approvals: SPEC_FLAGS.bookkeeping,
+    terms: SPEC_FLAGS.none,
+    signatureState: SPEC_FLAGS.bookkeeping,
+    signedAt: SPEC_FLAGS.bookkeeping,
+    signatureRequestId: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  placement: {
+    candidateRef: SPEC_FLAGS.bookkeeping,
+    postingRef: SPEC_FLAGS.bookkeeping,
+    client: SPEC_FLAGS.none,
+    // The frontend's shared counterparty resolver computes this from `client`; it is read-only.
+    clientAccount: SPEC_FLAGS.computedDerived,
+    startedAt: SPEC_FLAGS.none,
+    feeAmount: SPEC_FLAGS.none,
+    feeBasis: SPEC_FLAGS.none,
+    splits: SPEC_FLAGS.bookkeeping,
+    guaranteeDays: SPEC_FLAGS.none,
+    guaranteeEndsAt: SPEC_FLAGS.bookkeeping,
+    invoiceState: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  }
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/legal.ts
+var LEGAL_SPEC_FLAGS = {
+  // Every field describes a real uploaded file and the real events that happened to it, so all of it is bookkeeping.
+  legalDocument: {
+    category: SPEC_FLAGS.bookkeeping,
+    entityId: SPEC_FLAGS.bookkeeping,
+    matterId: SPEC_FLAGS.bookkeeping,
+    ipId: SPEC_FLAGS.bookkeeping,
+    documentId: SPEC_FLAGS.bookkeeping,
+    artifactId: SPEC_FLAGS.bookkeeping,
+    checksum: SPEC_FLAGS.bookkeeping,
+    mime: SPEC_FLAGS.bookkeeping,
+    byteSize: SPEC_FLAGS.bookkeeping,
+    documentStatus: SPEC_FLAGS.bookkeeping,
+    signatureRequestId: SPEC_FLAGS.bookkeeping,
+    signedAt: SPEC_FLAGS.bookkeeping,
+    activeShares: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  legalEntity: {
+    recordId: SPEC_FLAGS.bookkeeping,
+    legalName: SPEC_FLAGS.bookkeeping,
+    entityType: SPEC_FLAGS.bookkeeping,
+    jurisdiction: SPEC_FLAGS.bookkeeping,
+    registrationNumber: SPEC_FLAGS.bookkeeping,
+    formedAt: SPEC_FLAGS.bookkeeping,
+    registeredAgent: SPEC_FLAGS.bookkeeping,
+    registeredAddress: SPEC_FLAGS.bookkeeping,
+    renewsAt: SPEC_FLAGS.bookkeepingDeadline,
+    entityStatus: SPEC_FLAGS.bookkeeping,
+    parentEntity: SPEC_FLAGS.bookkeeping,
+    registrations: SPEC_FLAGS.bookkeeping,
+    notes: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  ipAsset: {
+    recordId: SPEC_FLAGS.bookkeeping,
+    ipKind: SPEC_FLAGS.bookkeeping,
+    jurisdiction: SPEC_FLAGS.bookkeeping,
+    classification: SPEC_FLAGS.bookkeeping,
+    registrationNumber: SPEC_FLAGS.bookkeeping,
+    filedAt: SPEC_FLAGS.bookkeeping,
+    grantedAt: SPEC_FLAGS.bookkeeping,
+    renewsAt: SPEC_FLAGS.bookkeepingDeadline,
+    ipStatus: SPEC_FLAGS.bookkeeping,
+    assignedFrom: SPEC_FLAGS.bookkeeping,
+    assignedAt: SPEC_FLAGS.bookkeeping,
+    owner: SPEC_FLAGS.bookkeeping,
+    entityName: SPEC_FLAGS.bookkeeping,
+    // Computed from `assignedFrom` and `assignedAt` on the card.
+    assignment: SPEC_FLAGS.computed,
+    notes: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  legalMatter: {
+    recordId: SPEC_FLAGS.bookkeeping,
+    matterKind: SPEC_FLAGS.bookkeeping,
+    counterparty: SPEC_FLAGS.bookkeeping,
+    // The frontend's shared counterparty resolver computes this from `counterparty`; it is read-only.
+    counterpartyAccount: SPEC_FLAGS.computedDerived,
+    counsel: SPEC_FLAGS.bookkeeping,
+    owner: SPEC_FLAGS.bookkeeping,
+    matterStatus: SPEC_FLAGS.bookkeeping,
+    exposure: SPEC_FLAGS.bookkeeping,
+    currency: SPEC_FLAGS.bookkeeping,
+    exposureAmount: SPEC_FLAGS.bookkeeping,
+    spendToDate: SPEC_FLAGS.bookkeeping,
+    // Arithmetic over `spendToDate` and `exposureAmount` on the card.
+    spendAgainstExposure: SPEC_FLAGS.computed,
+    openedAt: SPEC_FLAGS.bookkeeping,
+    nextActionAt: SPEC_FLAGS.bookkeepingDeadline,
+    closedAt: SPEC_FLAGS.bookkeeping,
+    timeline: SPEC_FLAGS.bookkeeping,
+    entityName: SPEC_FLAGS.bookkeeping,
+    notes: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  }
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/marketing.ts
+var MARKETING_SPEC_FLAGS = {
+  brandKit: {
+    brandKitId: SPEC_FLAGS.bookkeeping,
+    palette: SPEC_FLAGS.none,
+    typography: SPEC_FLAGS.none,
+    logoUrl: SPEC_FLAGS.none,
+    logoDarkUrl: SPEC_FLAGS.none,
+    voice: SPEC_FLAGS.none,
+    doNotSay: SPEC_FLAGS.none,
+    // Counted from the board by a `derive` closure, never typed.
+    boundObjects: SPEC_FLAGS.computed,
+    sources: COMMON_SPEC_FIELDS.sources,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  audience: {
+    audienceId: SPEC_FLAGS.bookkeeping,
+    rules: SPEC_FLAGS.none,
+    consentBasis: SPEC_FLAGS.none,
+    consentEvidence: SPEC_FLAGS.none,
+    // Written by the refresh, never typed.
+    size: SPEC_FLAGS.derived,
+    suppressedCount: SPEC_FLAGS.derived,
+    sendableCount: SPEC_FLAGS.computed,
+    suppressedShare: SPEC_FLAGS.computed,
+    refreshedAt: SPEC_FLAGS.derived,
+    sources: COMMON_SPEC_FIELDS.sources,
+    summary: COMMON_SPEC_FIELDS.summary
+  }
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/model.ts
+var MODEL_SPEC_FLAGS = {
+  llm: {
+    model: SPEC_FLAGS.none,
+    instructions: SPEC_FLAGS.none,
+    parameters: SPEC_FLAGS.none,
+    promptObjectId: SPEC_FLAGS.none,
+    costPerMillionInput: SPEC_FLAGS.none,
+    costPerMillionOutput: SPEC_FLAGS.none,
+    tokensPerRequestIn: SPEC_FLAGS.none,
+    tokensPerRequestOut: SPEC_FLAGS.none,
+    monthlyRequests: SPEC_FLAGS.none,
+    cacheHitRate: SPEC_FLAGS.none,
+    latencyP50Ms: SPEC_FLAGS.none,
+    latencyP95Ms: SPEC_FLAGS.none,
+    costPerRequest: SPEC_FLAGS.computed,
+    projectedMonthlyCost: SPEC_FLAGS.computed,
+    monthlyTokens: SPEC_FLAGS.computed,
+    outputShare: SPEC_FLAGS.computed,
+    summary: COMMON_SPEC_FIELDS.summary
+  }
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/operations.ts
+var OPERATIONS_SPEC_FLAGS = {
+  serviceAsset: {
+    assetTag: SPEC_FLAGS.none,
+    assetClass: SPEC_FLAGS.none,
+    discipline: SPEC_FLAGS.bookkeeping,
+    site: SPEC_FLAGS.none,
+    makeModel: SPEC_FLAGS.none,
+    serialNumber: SPEC_FLAGS.none,
+    installedAt: SPEC_FLAGS.none,
+    warrantyUntil: SPEC_FLAGS.none,
+    criticality: SPEC_FLAGS.none,
+    condition: SPEC_FLAGS.none,
+    meterReading: SPEC_FLAGS.none,
+    nextServiceDue: SPEC_FLAGS.none,
+    serviceHistory: SPEC_FLAGS.bookkeeping,
+    lifetimeCost: SPEC_FLAGS.computed,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  workOrder: {
+    orderType: SPEC_FLAGS.none,
+    discipline: SPEC_FLAGS.bookkeeping,
+    priority: SPEC_FLAGS.none,
+    customerRef: SPEC_FLAGS.bookkeeping,
+    assetRef: SPEC_FLAGS.bookkeeping,
+    agreementRef: SPEC_FLAGS.bookkeeping,
+    site: SPEC_FLAGS.none,
+    reportedFault: SPEC_FLAGS.none,
+    slaDueAt: SPEC_FLAGS.none,
+    assignedTo: SPEC_FLAGS.none,
+    tasks: SPEC_FLAGS.none,
+    partsUsed: SPEC_FLAGS.none,
+    labourHours: SPEC_FLAGS.none,
+    labourRate: SPEC_FLAGS.none,
+    costToServe: SPEC_FLAGS.computed,
+    billable: SPEC_FLAGS.none,
+    resolution: SPEC_FLAGS.none,
+    firstTimeFix: SPEC_FLAGS.derived,
+    completedAt: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  visit: {
+    workOrderRef: SPEC_FLAGS.bookkeeping,
+    engineer: SPEC_FLAGS.none,
+    scheduledStart: SPEC_FLAGS.none,
+    arrivalWindow: SPEC_FLAGS.none,
+    durationMinutes: SPEC_FLAGS.none,
+    travelMinutes: SPEC_FLAGS.none,
+    site: SPEC_FLAGS.none,
+    access: SPEC_FLAGS.none,
+    checkInAt: SPEC_FLAGS.derived,
+    checkOutAt: SPEC_FLAGS.derived,
+    onSiteMinutes: SPEC_FLAGS.computed,
+    outcome: SPEC_FLAGS.none,
+    onSiteNotes: SPEC_FLAGS.none,
+    evidence: COMMON_SPEC_FIELDS.evidence,
+    signedBy: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  dispatchBoard: {
+    day: SPEC_FLAGS.none,
+    discipline: SPEC_FLAGS.bookkeeping,
+    area: SPEC_FLAGS.none,
+    engineers: SPEC_FLAGS.none,
+    unassigned: SPEC_FLAGS.none,
+    utilisation: SPEC_FLAGS.computed,
+    atRisk: SPEC_FLAGS.computed,
+    constraints: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  serviceAgreement: {
+    customerRef: SPEC_FLAGS.bookkeeping,
+    coverage: SPEC_FLAGS.none,
+    coveredAssets: SPEC_FLAGS.none,
+    cadence: SPEC_FLAGS.none,
+    responseHours: SPEC_FLAGS.none,
+    resolutionHours: SPEC_FLAGS.none,
+    price: SPEC_FLAGS.none,
+    billingCycle: SPEC_FLAGS.none,
+    startsAt: SPEC_FLAGS.none,
+    endsAt: SPEC_FLAGS.none,
+    noticeDays: SPEC_FLAGS.none,
+    entitlements: SPEC_FLAGS.none,
+    consumed: SPEC_FLAGS.computed,
+    renewalRisk: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  estimate: {
+    customerRef: SPEC_FLAGS.bookkeeping,
+    workOrderRef: SPEC_FLAGS.bookkeeping,
+    scope: SPEC_FLAGS.none,
+    lines: SPEC_FLAGS.none,
+    exclusions: SPEC_FLAGS.none,
+    total: SPEC_FLAGS.computed,
+    validUntil: SPEC_FLAGS.none,
+    terms: SPEC_FLAGS.none,
+    winProbability: SPEC_FLAGS.none,
+    acceptedAt: SPEC_FLAGS.derived,
+    declineReason: SPEC_FLAGS.none,
+    sources: COMMON_SPEC_FIELDS.sources,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  inspection: {
+    inspectionType: SPEC_FLAGS.none,
+    assetRef: SPEC_FLAGS.bookkeeping,
+    standard: SPEC_FLAGS.none,
+    inspector: SPEC_FLAGS.none,
+    performedAt: SPEC_FLAGS.none,
+    lines: SPEC_FLAGS.none,
+    passRate: SPEC_FLAGS.computed,
+    outcome: SPEC_FLAGS.none,
+    remedialWork: SPEC_FLAGS.none,
+    certificateRef: SPEC_FLAGS.bookkeeping,
+    nextDueAt: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  certification: {
+    holder: SPEC_FLAGS.none,
+    credentialType: SPEC_FLAGS.none,
+    issuer: SPEC_FLAGS.none,
+    reference: SPEC_FLAGS.none,
+    scope: SPEC_FLAGS.none,
+    issuedAt: SPEC_FLAGS.none,
+    expiresAt: SPEC_FLAGS.none,
+    validity: SPEC_FLAGS.computed,
+    verifiedAt: SPEC_FLAGS.derived,
+    evidence: COMMON_SPEC_FIELDS.evidence,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  inventoryItem: {
+    sku: SPEC_FLAGS.none,
+    location: SPEC_FLAGS.none,
+    onHand: SPEC_FLAGS.none,
+    onOrder: SPEC_FLAGS.none,
+    reorderPoint: SPEC_FLAGS.none,
+    leadTimeDays: SPEC_FLAGS.none,
+    unitCost: SPEC_FLAGS.none,
+    supplierRef: SPEC_FLAGS.bookkeeping,
+    stockCoverage: SPEC_FLAGS.computed,
+    stockValue: SPEC_FLAGS.computed,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  supplier: {
+    contact: SPEC_FLAGS.none,
+    supplies: SPEC_FLAGS.none,
+    leadTimeDays: SPEC_FLAGS.none,
+    minimumOrder: SPEC_FLAGS.none,
+    terms: SPEC_FLAGS.none,
+    onTimeRate: SPEC_FLAGS.none,
+    approvals: SPEC_FLAGS.bookkeeping,
+    riskNotes: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  purchaseOrder: {
+    supplierRef: SPEC_FLAGS.bookkeeping,
+    orderNumber: SPEC_FLAGS.none,
+    raisedAt: SPEC_FLAGS.none,
+    promisedAt: SPEC_FLAGS.none,
+    lines: SPEC_FLAGS.none,
+    total: SPEC_FLAGS.computed,
+    approvedBy: SPEC_FLAGS.derived,
+    receivedAt: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  shipment: {
+    purchaseOrderRef: SPEC_FLAGS.bookkeeping,
+    carrier: SPEC_FLAGS.none,
+    trackingRef: SPEC_FLAGS.none,
+    dispatchedAt: SPEC_FLAGS.none,
+    promisedAt: SPEC_FLAGS.none,
+    deliveredAt: SPEC_FLAGS.derived,
+    daysLate: SPEC_FLAGS.computed,
+    destination: SPEC_FLAGS.none,
+    contents: SPEC_FLAGS.none,
+    proofOfDelivery: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  incident: {
+    incidentType: SPEC_FLAGS.none,
+    severity: SPEC_FLAGS.none,
+    occurredAt: SPEC_FLAGS.none,
+    site: SPEC_FLAGS.none,
+    assetRef: SPEC_FLAGS.bookkeeping,
+    workOrderRef: SPEC_FLAGS.bookkeeping,
+    account: SPEC_FLAGS.none,
+    immediateAction: SPEC_FLAGS.none,
+    rootCause: SPEC_FLAGS.none,
+    correctiveActions: SPEC_FLAGS.none,
+    openActions: SPEC_FLAGS.computed,
+    reportable: SPEC_FLAGS.none,
+    reportedAt: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary
+  }
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/people.ts
+var PEOPLE_SPEC_FLAGS = {
+  employee: {
+    personRef: SPEC_FLAGS.none,
+    jobTitle: SPEC_FLAGS.none,
+    department: SPEC_FLAGS.none,
+    managerRef: SPEC_FLAGS.none,
+    employment: SPEC_FLAGS.none,
+    location: SPEC_FLAGS.none,
+    startedAt: SPEC_FLAGS.none,
+    endedAt: SPEC_FLAGS.none,
+    band: SPEC_FLAGS.none,
+    competencies: SPEC_FLAGS.none,
+    offerRef: COMMON_SPEC_FIELDS.offerRef,
+    summary: COMMON_SPEC_FIELDS.summary,
+    confidentiality: COMMON_SPEC_FIELDS.confidentiality,
+    evidence: COMMON_SPEC_FIELDS.evidence
+  },
+  orgChart: {
+    scope: SPEC_FLAGS.none,
+    asOf: SPEC_FLAGS.none,
+    scenario: SPEC_FLAGS.none,
+    headcount: SPEC_FLAGS.derived,
+    layers: SPEC_FLAGS.derived,
+    averageSpan: SPEC_FLAGS.derived,
+    nodes: SPEC_FLAGS.derived,
+    findings: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary,
+    confidentiality: COMMON_SPEC_FIELDS.confidentiality
+  },
+  headcountPlan: {
+    period: SPEC_FLAGS.none,
+    approvedTotal: SPEC_FLAGS.none,
+    actualTotal: SPEC_FLAGS.derived,
+    budgetTotal: SPEC_FLAGS.none,
+    currency: SPEC_FLAGS.none,
+    annualCost: SPEC_FLAGS.derived,
+    loadingRate: SPEC_FLAGS.none,
+    teams: SPEC_FLAGS.none,
+    roles: SPEC_FLAGS.none,
+    assumptions: SPEC_FLAGS.none,
+    risks: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary,
+    confidentiality: COMMON_SPEC_FIELDS.confidentiality
+  },
+  compBand: {
+    roleFamily: SPEC_FLAGS.none,
+    level: SPEC_FLAGS.none,
+    minimum: SPEC_FLAGS.none,
+    midpoint: SPEC_FLAGS.none,
+    maximum: SPEC_FLAGS.none,
+    currency: SPEC_FLAGS.none,
+    geoDifferential: SPEC_FLAGS.none,
+    benchmarkSource: SPEC_FLAGS.none,
+    placement: SPEC_FLAGS.derived,
+    equityFindings: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary,
+    confidentiality: COMMON_SPEC_FIELDS.confidentiality
+  },
+  policy: {
+    policyType: SPEC_FLAGS.none,
+    jurisdictions: SPEC_FLAGS.none,
+    owner: SPEC_FLAGS.none,
+    version: SPEC_FLAGS.none,
+    effectiveAt: SPEC_FLAGS.none,
+    reviewAt: SPEC_FLAGS.deadline,
+    appliesTo: SPEC_FLAGS.none,
+    body: SPEC_FLAGS.none,
+    acknowledgementRate: SPEC_FLAGS.derived,
+    roster: SPEC_FLAGS.derived,
+    signatureState: SPEC_FLAGS.bookkeeping,
+    signatureRequestId: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary,
+    confidentiality: COMMON_SPEC_FIELDS.confidentiality,
+    evidence: COMMON_SPEC_FIELDS.evidence
+  },
+  employeeLifecycle: {
+    direction: SPEC_FLAGS.none,
+    personRef: SPEC_FLAGS.none,
+    anchorDate: SPEC_FLAGS.none,
+    completion: SPEC_FLAGS.derived,
+    steps: SPEC_FLAGS.none,
+    accessRevocation: SPEC_FLAGS.none,
+    blockers: SPEC_FLAGS.none,
+    offerRef: COMMON_SPEC_FIELDS.offerRef,
+    summary: COMMON_SPEC_FIELDS.summary,
+    confidentiality: COMMON_SPEC_FIELDS.confidentiality,
+    evidence: COMMON_SPEC_FIELDS.evidence
+  },
+  absencePlan: {
+    period: SPEC_FLAGS.none,
+    team: SPEC_FLAGS.none,
+    minimumCover: SPEC_FLAGS.none,
+    coverageRisk: SPEC_FLAGS.derived,
+    absences: SPEC_FLAGS.none,
+    gaps: SPEC_FLAGS.derived,
+    accruedLiability: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary,
+    confidentiality: COMMON_SPEC_FIELDS.confidentiality
+  },
+  performanceReview: {
+    personRef: SPEC_FLAGS.none,
+    reviewType: SPEC_FLAGS.none,
+    period: SPEC_FLAGS.none,
+    reviewer: SPEC_FLAGS.none,
+    overallRating: SPEC_FLAGS.derived,
+    ratings: SPEC_FLAGS.derived,
+    achievements: SPEC_FLAGS.none,
+    developmentAreas: SPEC_FLAGS.none,
+    goals: SPEC_FLAGS.none,
+    calibrationNote: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary,
+    confidentiality: COMMON_SPEC_FIELDS.confidentiality,
+    evidence: COMMON_SPEC_FIELDS.evidence
+  },
+  skillsMatrix: {
+    scope: SPEC_FLAGS.none,
+    criticalGaps: SPEC_FLAGS.derived,
+    busFactor: SPEC_FLAGS.derived,
+    matrix: SPEC_FLAGS.derived,
+    gaps: SPEC_FLAGS.derived,
+    requiredCompetencies: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary,
+    confidentiality: COMMON_SPEC_FIELDS.confidentiality
+  },
+  case: {
+    caseType: SPEC_FLAGS.none,
+    reference: SPEC_FLAGS.none,
+    raisedAt: SPEC_FLAGS.none,
+    handler: SPEC_FLAGS.none,
+    stage: SPEC_FLAGS.none,
+    dueAt: SPEC_FLAGS.none,
+    timeline: SPEC_FLAGS.none,
+    outcome: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary,
+    confidentiality: COMMON_SPEC_FIELDS.confidentiality,
+    evidence: COMMON_SPEC_FIELDS.evidence
+  },
+  obligation: {
+    jurisdiction: SPEC_FLAGS.none,
+    authority: SPEC_FLAGS.none,
+    obligationType: SPEC_FLAGS.none,
+    triggeredBy: SPEC_FLAGS.none,
+    dueAt: SPEC_FLAGS.deadline,
+    cadence: SPEC_FLAGS.none,
+    owner: SPEC_FLAGS.none,
+    penalty: SPEC_FLAGS.none,
+    status: SPEC_FLAGS.none,
+    summary: COMMON_SPEC_FIELDS.summary,
+    evidence: COMMON_SPEC_FIELDS.evidence
+  },
+  form: {
+    purpose: SPEC_FLAGS.none,
+    audience: SPEC_FLAGS.none,
+    anonymous: SPEC_FLAGS.none,
+    questions: SPEC_FLAGS.none,
+    opensAt: SPEC_FLAGS.none,
+    closesAt: SPEC_FLAGS.none,
+    recipients: SPEC_FLAGS.none,
+    confirmationMessage: SPEC_FLAGS.none,
+    shareUrl: SPEC_FLAGS.derived,
+    responseCount: SPEC_FLAGS.derived,
+    completionRate: SPEC_FLAGS.derived,
+    distribution: SPEC_FLAGS.derived,
+    responses: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary,
+    confidentiality: COMMON_SPEC_FIELDS.confidentiality
+  }
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/sellMotion.ts
+var SELL_MOTION_SPEC_FLAGS = {
+  quote: {
+    presentation: SPEC_FLAGS.bookkeeping,
+    buyer: SPEC_FLAGS.none,
+    buyerContact: SPEC_FLAGS.none,
+    currency: SPEC_FLAGS.bookkeeping,
+    lines: SPEC_FLAGS.none,
+    termMonths: SPEC_FLAGS.none,
+    subtotalCents: SPEC_FLAGS.computed,
+    discountCents: SPEC_FLAGS.computed,
+    totalCents: SPEC_FLAGS.computed,
+    contractValueCents: SPEC_FLAGS.computed,
+    expiresAt: SPEC_FLAGS.deadline,
+    // Written only by the send and the buyer-facing accept flows: a model that could assert an acceptance could close a deal nobody agreed to.
+    quoteState: SPEC_FLAGS.derived,
+    acceptedAt: SPEC_FLAGS.derived,
+    acceptedBy: SPEC_FLAGS.derived,
+    terms: SPEC_FLAGS.none,
+    shareUrl: COMMON_SPEC_FIELDS.shareUrl,
+    shareOpens: COMMON_SPEC_FIELDS.shareOpens,
+    shareLastSeenAt: COMMON_SPEC_FIELDS.shareLastSeenAt,
+    engagementHotspots: COMMON_SPEC_FIELDS.engagementHotspots,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  call: {
+    counterparty: SPEC_FLAGS.none,
+    heldAt: SPEC_FLAGS.none,
+    durationMinutes: SPEC_FLAGS.none,
+    recordingUrl: SPEC_FLAGS.bookkeeping,
+    // An LLM-authored transcript is a fabricated quotation attributed to a named human being.
+    transcript: SPEC_FLAGS.derived,
+    talkRatioPercent: SPEC_FLAGS.derived,
+    objections: SPEC_FLAGS.none,
+    commitment: SPEC_FLAGS.none,
+    nextStep: SPEC_FLAGS.deadline,
+    sentiment: SPEC_FLAGS.none,
+    shareUrl: COMMON_SPEC_FIELDS.shareUrl,
+    shareOpens: COMMON_SPEC_FIELDS.shareOpens,
+    shareLastSeenAt: COMMON_SPEC_FIELDS.shareLastSeenAt,
+    engagementHotspots: COMMON_SPEC_FIELDS.engagementHotspots,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  trial: {
+    prospect: SPEC_FLAGS.none,
+    sourceSessionId: SPEC_FLAGS.bookkeeping,
+    workspaceId: SPEC_FLAGS.derived,
+    startsAt: SPEC_FLAGS.derived,
+    expiresAt: SPEC_FLAGS.deadline,
+    daysRemaining: SPEC_FLAGS.computed,
+    activationCriteria: SPEC_FLAGS.none,
+    activation: SPEC_FLAGS.derived,
+    activationPercent: SPEC_FLAGS.computed,
+    outcome: SPEC_FLAGS.none,
+    shareUrl: COMMON_SPEC_FIELDS.shareUrl,
+    shareOpens: COMMON_SPEC_FIELDS.shareOpens,
+    shareLastSeenAt: COMMON_SPEC_FIELDS.shareLastSeenAt,
+    engagementHotspots: COMMON_SPEC_FIELDS.engagementHotspots,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  trustPacket: {
+    buyer: SPEC_FLAGS.none,
+    frameworks: SPEC_FLAGS.none,
+    controls: SPEC_FLAGS.derived,
+    documents: SPEC_FLAGS.bookkeeping,
+    subprocessors: SPEC_FLAGS.derived,
+    questionnaire: SPEC_FLAGS.none,
+    readyPercent: SPEC_FLAGS.computed,
+    openGaps: SPEC_FLAGS.computed,
+    assembledAt: SPEC_FLAGS.derived,
+    shareUrl: COMMON_SPEC_FIELDS.shareUrl,
+    shareOpens: COMMON_SPEC_FIELDS.shareOpens,
+    shareLastSeenAt: COMMON_SPEC_FIELDS.shareLastSeenAt,
+    engagementHotspots: COMMON_SPEC_FIELDS.engagementHotspots,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  mutualActionPlan: {
+    buyer: SPEC_FLAGS.none,
+    targetGoLiveAt: SPEC_FLAGS.deadline,
+    milestones: SPEC_FLAGS.none,
+    completionPercent: SPEC_FLAGS.computed,
+    nextDue: SPEC_FLAGS.computed,
+    planRisk: SPEC_FLAGS.computed,
+    handoffSessionId: SPEC_FLAGS.derived,
+    shareUrl: COMMON_SPEC_FIELDS.shareUrl,
+    shareOpens: COMMON_SPEC_FIELDS.shareOpens,
+    shareLastSeenAt: COMMON_SPEC_FIELDS.shareLastSeenAt,
+    engagementHotspots: COMMON_SPEC_FIELDS.engagementHotspots,
+    summary: COMMON_SPEC_FIELDS.summary
+  }
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/shared.ts
+var SHARED_SPEC_FLAGS = {
+  sequence: {
+    direction: SPEC_FLAGS.none,
+    sequenceState: SPEC_FLAGS.bookkeeping,
+    audience: SPEC_FLAGS.none,
+    steps: SPEC_FLAGS.none,
+    stopOnReply: SPEC_FLAGS.none,
+    // The runner's cursor: a model editing it could re-send to somebody who already replied.
+    enrolments: SPEC_FLAGS.derived,
+    enrolled: SPEC_FLAGS.computed,
+    replyRate: SPEC_FLAGS.computed,
+    sequenceProgress: SPEC_FLAGS.computed,
+    lastRunAt: SPEC_FLAGS.derived,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  poll: {
+    prompt: SPEC_FLAGS.none,
+    pollFormat: SPEC_FLAGS.none,
+    options: SPEC_FLAGS.none,
+    scaleMax: SPEC_FLAGS.none,
+    gridXLabel: SPEC_FLAGS.none,
+    gridYLabel: SPEC_FLAGS.none,
+    anonymous: SPEC_FLAGS.none,
+    showResultsLive: SPEC_FLAGS.none,
+    closesAt: SPEC_FLAGS.none,
+    joinUrl: SPEC_FLAGS.derived,
+    responseCount: SPEC_FLAGS.derived,
+    results: SPEC_FLAGS.derived,
+    answers: SPEC_FLAGS.derived,
+    correctRate: SPEC_FLAGS.computed,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  funnel: {
+    funnelDomain: SPEC_FLAGS.none,
+    stages: SPEC_FLAGS.none,
+    sourceBreakdown: SPEC_FLAGS.none,
+    totalEntered: SPEC_FLAGS.bookkeeping,
+    totalConverted: SPEC_FLAGS.bookkeeping,
+    overallConversion: SPEC_FLAGS.bookkeeping,
+    medianCycleDays: SPEC_FLAGS.bookkeeping,
+    dateRange: SPEC_FLAGS.bookkeeping,
+    bottleneck: SPEC_FLAGS.none,
+    fetchedAt: SPEC_FLAGS.bookkeeping,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  book: {
+    author: SPEC_FLAGS.none,
+    coverImageUrl: SPEC_FLAGS.none,
+    coverDpi: SPEC_FLAGS.none,
+    pages: SPEC_FLAGS.none,
+    figures: SPEC_FLAGS.none,
+    contents: SPEC_FLAGS.none,
+    samplePages: SPEC_FLAGS.none,
+    formats: SPEC_FLAGS.none,
+    trimSize: SPEC_FLAGS.none,
+    pageCount: SPEC_FLAGS.computed,
+    figureCount: SPEC_FLAGS.computed,
+    wordCount: SPEC_FLAGS.computed,
+    summary: COMMON_SPEC_FIELDS.summary
+  },
+  calendar: {
+    source: SPEC_FLAGS.none,
+    defaultView: SPEC_FLAGS.none,
+    events: SPEC_FLAGS.none,
+    eventCount: SPEC_FLAGS.computed,
+    nextEvent: SPEC_FLAGS.computed,
+    summary: COMMON_SPEC_FIELDS.summary
+  }
+};
+
+// ../packages/creation-canvas-contract/src/canvasSpecVocabulary/index.ts
+var SPEC_FAMILY_TABLES = {
+  founder: FOUNDER_SPEC_FLAGS,
+  academic: ACADEMIC_SPEC_FLAGS,
+  hiring: HIRING_SPEC_FLAGS,
+  career: CAREER_SPEC_FLAGS,
+  people: PEOPLE_SPEC_FLAGS,
+  shared: SHARED_SPEC_FLAGS,
+  dataScience: DATA_SCIENCE_SPEC_FLAGS,
+  operations: OPERATIONS_SPEC_FLAGS,
+  legal: LEGAL_SPEC_FLAGS,
+  sellMotion: SELL_MOTION_SPEC_FLAGS,
+  model: MODEL_SPEC_FLAGS,
+  marketing: MARKETING_SPEC_FLAGS,
+  dataArchitecture: DATA_ARCHITECTURE_SPEC_FLAGS
+};
+var KIND_TABLES = new Map(
+  Object.values(SPEC_FAMILY_TABLES).flatMap((kinds) => Object.entries(kinds))
+);
+function specKindFlags(kind) {
+  return KIND_TABLES.get(kind);
+}
+var namesOf = (kind, keep2) => Object.entries(specKindFlags(kind) ?? {}).filter(([, flags]) => keep2(flags)).map(([name]) => name);
+var isAuthorable = (flags) => !flags.derived && !flags.computed && !flags.restricted;
+function specKindMutableFields(kind) {
+  return specKindFlags(kind) ? ["content", ...namesOf(kind, isAuthorable)] : void 0;
+}
+function specKindBookkeepingFields(kind) {
+  return namesOf(kind, (flags) => !!(flags.bookkeeping || flags.derived || flags.computed));
+}
+function specKindContentFields(kind, own2) {
+  const bookkeeping2 = new Set(specKindBookkeepingFields(kind));
+  return own2.filter((field2) => !bookkeeping2.has(field2));
+}
+
+// ../packages/creation-canvas-contract/src/canvasObjectFieldVocabulary.ts
+var CANVAS_COMMON_FIELDS = ["title", "subtitle", "status", "deliverables", "altText"];
+var CANVAS_NON_SUBSTANTIVE_FIELDS = /* @__PURE__ */ new Set([
+  ...CANVAS_COMMON_FIELDS,
+  "sources",
+  "fetchedAt",
+  "sourceDatasetId",
+  // A practice set whose only authored field is its MODE is still an empty shell — the questions are the work.
+  "practiceMode"
+]);
+var HAND_KIND_FIELDS = {
+  // NOT `steps`: a free-form step list on a card with no editor is an instruction with no surface. Brain authors `flowStep` objects.
+  workflow: ["content", "approvalMode", "runTarget"],
+  flowStep: ["content", "stepKind", "stepConfig", "stepInputs", "stepOutputs"],
+  // `abTestKey`/`variantKey` are the SPLIT half of the `experiment` binding: the page names which arm of the test it IS.
+  website: ["content", "websiteHeadline", "websiteBody", "websiteCta", "websiteAccent", "websiteTheme", "activeWebsitePageId", "viewport", "pages", "subdomain", "url", "siteUrl", "pathUrl", "abTestKey", "variantKey"],
+  // `ideProjectId` is a legacy persistence name retained until that data contract is migrated.
+  build: ["content", "modality", "template", "ideProjectId", "storageProjectId", "storageProjectPublicId", "containerProjectId", "fileCount", "previewUrl", "subdomain", "url", "siteUrl", "pathUrl"],
+  chat: ["content", "aiResponse", "messages", "trace"],
+  // Governance state Brain MAY author (classifications, dataContract, lineage, dataUse) and the reproducibility pair (basis, datasetVersion).
+  dataset: ["content", "columns", "rows", "sampleRows", "rowCount", "profile", "summary", "fileName", "mimeType", "classifications", "dataContract", "violations", "fetchedAt", "lineage", "producedAt", "sourceUri", "fixtureCases", "dataUse", "basis", "datasetVersion"],
+  table: ["content", "columns", "rows", "rowCount", "sampleRows", "highlightRules", "summary", "sourceDatasetId", "sources", "classifications", "lineage", "producedAt", "fetchedAt", "basis"],
+  spreadsheet: ["content", "columns", "rows", "formulas", "rowCount", "highlightRules", "summary"],
+  // `widgets` is the dashboard's own model; `kpis` / `chartLabels` / `chartValues` are the flat wire format folded into widgets on read.
+  // `lineage`/`producedAt`/`basis`/`intervals`/`sampleSize` travel with a derived artifact so it can be recomputed, go stale, and show its uncertainty.
+  chart: ["content", "chartType", "chartTitle", "xAxisLabel", "yAxisLabel", "chartLabels", "chartValues", "kpis", "widgets", "sources", "summary", "sourceDatasetId", "lineage", "producedAt", "metricId", "basis", "intervals", "sampleSize"],
+  map: ["content", "mapPoints", "mapTitle", "mapValueLabel", "mapRegion", "mapRegionName", "mapOutline", "mapAttribution", "sources", "summary", "sourceDatasetId", "lineage", "producedAt"],
+  kpi: ["content", "value", "target", "unit", "trend", "sources", "summary", "sourceDatasetId", "lineage", "producedAt", "metricId", "basis", "ciLow", "ciHigh", "sampleSize"],
+  dashboard: ["content", "kpis", "chartLabels", "chartValues", "widgets", "sources", "fetchedAt", "dateRange", "chartTitle", "xAxisLabel", "yAxisLabel", "summary", "sourceDatasetId", "lineage", "producedAt", "basis"],
+  report: ["content", "markdown", "chartLabels", "chartValues", "widgets", "sources", "lineage", "producedAt"],
+  // An evaluation evaluates a SYSTEM, not one answer: golden set, judge identity, slices, baseline + gate, cost and latency.
+  evaluation: ["content", "criteria", "verdict", "gaps", "recommendations", "sources", "testResults", "passRate", "runCount", "lastRunAt", "goldenDatasetId", "judgeModel", "judgeVersion", "slices", "baselineEvaluationId", "baselinePassRate", "gate", "costPerCase", "latencyMs", "subjectObjectId"],
+  projectComparison: ["content", "projects", "sources", "fetchedAt", "recommendations"],
+  roadmap: ["content", "items", "milestones", "sources"],
+  note: ["content", "markdown"],
+  prototype: ["content", "websiteHeadline", "websiteBody", "websiteCta", "websiteAccent", "websiteTheme", "activeWebsitePageId", "viewport", "pages", "abTestKey", "variantKey"],
+  code: ["content", "code", "language", "path"],
+  browser: ["content", "url", "viewport", "pageTitle"],
+  repository: ["content", "url", "branch"],
+  pullRequest: ["content", "url", "number", "branch", "baseBranch", "author", "mergedAt"],
+  ciRun: ["content", "url", "branch", "commitSha", "conclusion", "startedAt", "finishedAt"],
+  deployment: ["content", "environmentName", "version", "url", "deployedAt", "deployedBy"],
+  productionIncident: ["content", "severity", "startedAt", "resolvedAt", "owner", "postmortemUrl"],
+  deliveryRollup: [
+    "content",
+    "scopeKind",
+    "scopeId",
+    "totalTasks",
+    "completedCount",
+    "openCount",
+    "avgCycleTimeHours",
+    "throughputPerWeek",
+    "agentLlmCostUsd",
+    "deploymentFrequencyPerDay",
+    "leadTimeHours",
+    "changeFailureRatePct",
+    "mttrHours",
+    "avgOkrProgress",
+    "fetchedAt"
+  ],
+  environment: ["content", "environmentUrl", "environmentKind", "branch"],
+  selection: ["content", "code", "language", "path", "range"],
+  // `auditFindings` lands on `diagnostics` because that is what a diagnostic IS here — scored findings plus next steps.
+  diagnostics: ["content", "diagnostics", "findings", "checks", "items", "severity", "result", "results", "summary", "verdict", "nextSteps", "recommendations", "actions", "remediation", "path", "qualityScore", "qualityLabel", "qualityHeadline", "diagnosticCount", "gapCount", "auditFindings", "auditScore", "auditPassed", "auditTarget"],
+  terminal: ["content", "exitCode"],
+  service: ["content", "url", "port", "viewport", "pageTitle"],
+  course: ["content", "course", "exportStandards"],
+  // `attempts` is absent on purpose: it is the learner's record, and a model that could write it could report mastery nobody demonstrated.
+  practice: ["content", "practiceMode", "questions", "sourceObjectId", "summary"],
+  guidedTour: ["content", "tour"],
+  project: ["content", "projectLens", "sources", "qualityScore", "qualityLabel", "qualityHeadline", "diagnosticCount", "gapCount", "diagnostics", "recommendations", "qualityUpdatedAt"],
+  salesPipeline: ["content", "ownerUserId", "stages", "pipelineCounts", "recommendations", "sources"],
+  salesContact: ["content", "ownerUserId", "contactId", "email", "company", "market", "stage", "lastTouchAt"],
+  salesCampaign: ["content", "ownerUserId", "campaignId", "market", "subject", "sent", "replies", "scheduledAt"],
+  targetMarket: ["content", "ownerUserId", "market", "segments", "channels", "recommendations", "sources"],
+  salesGoal: ["content", "ownerUserId", "outreachTarget", "contactsTarget", "meetingsTarget", "revenueGoalCents", "referralLink", "salesLink", "progress", "recommendations"],
+  salesMeeting: ["content", "ownerUserId", "contactId", "scheduledAt", "durationMinutes", "attendees", "meetingUrl"],
+  inbox: ["content", "connectionId", "accountEmail", "provider", "filter", "messages", "unreadCount", "fetchedAt", "summary"],
+  email: ["content", "messageId", "connectionId", "accountEmail", "from", "fromName", "to", "subject", "receivedAt", "bodyText", "unread", "hasAttachments", "webUrl", "summary"],
+  // `audienceId`/`audienceName` are the BINDING and the only audience fields here on purpose: size, suppression count and lawful basis
+  // are read off the `audience` card at render time, so no patch can assert that nobody unsubscribed.
+  emailCampaign: ["content", "campaignId", "audienceId", "audienceName", "templateId", "subject", "bodyHtml", "transport", "senderIdentityId", "mailboxConnectionId", "connectorConnectionId", "fromName", "recipients", "sent", "failed", "opened", "clicked", "blockers"],
+  emailTemplate: ["content", "templateId", "subject", "bodyHtml", "mergeFields", "assetId", "logoUrl"],
+  socialFeed: ["content", "filter", "posts", "accounts", "networks", "engagement", "topPost", "postCount", "fetchedAt", "summary"],
+  socialPost: ["content", "postId", "connectionId", "network", "accountName", "authorName", "text", "permalink", "publishedAt", "metrics", "mediaUrls", "thumbnailUrl", "summary"],
+  socialCampaign: ["content", "campaignId", "body", "linkUrl", "mediaUrls", "variants", "targets", "posts", "scheduledAt", "publishedCount", "failedCount", "blockers"],
+  // `startDate`/`dueDate`/`storyPoints`/`sprintId` mirror `tasksApi.update`'s scheduling triple plus sprint assignment.
+  task: ["content", "role", "assignee", "agentName", "agentRef", "priority", "acceptanceCriteria", "taskKey", "prdTitle", "prdStatus", "prdSummary", "prdCount", "startDate", "dueDate", "storyPoints", "sprintId", "investorMilestone"],
+  prd: ["content", "markdown", "requirements", "userStories"],
+  release: ["content", "items", "milestones", "releaseDate"],
+  mockup: ["content", "items", "viewport", "sources", "deliveryProjectRef", "deliveryProjectName", "mockupAgentRef", "mockupAgentName"],
+  mockupSet: ["content", "items", "sources"],
+  featureSummary: ["content", "items", "sources"],
+  pitch: ["content", "competitionId", "beats", "sources", "summary"],
+  pitchScorecard: ["content", "competitionId", "criteria", "recommendations", "sources", "summary"],
+  pitchQa: ["content", "competitionId", "questions", "sources", "summary"],
+  pitchApplication: ["content", "competitionId", "answers", "eligibility", "category", "sources", "summary"],
+  staff: ["content", "role", "focus", "accent"],
+  team: ["content", "participants", "summary"],
+  // `loadedCost` (salary plus employer costs) and `startAt` are the SAME facts `headcountPlan` rolls up, held once on the role.
+  role: ["content", "role", "responsibilities", "currency", "salary", "loadedCost", "startAt", "level", "team", "headcountStatus"],
+  standup: ["content", "participants", "summary"],
+  agent: ["content", "model", "personality", "instructions", "tools", "autonomy", "testPrompt", "testExpected", "testResponse", "testStatus", "testHistory"],
+  voice: ["content", "transcript", "voiceId", "audioUrl"],
+  // `serverRenderJobId` / `youtubeUploadId` keep a render or upload alive past the tab that started it; `captionsUrl` records WCAG 1.2.2
+  // captions; `talktrack` holds a recording's timing and `transcript` the same narration as prose.
+  video: ["content", "prompt", "videoUrl", "duration", "modelSlug", "maxFrames", "frameCount", "videoWidth", "videoHeight", "generatedFrames", "mediaKind", "capabilityId", "videoTimeline", "videoSources", "selectedVideoClipId", "renderedVideoUrl", "renderedVideoStorageKey", "renderedVideoMimeType", "youtubeVideoId", "youtubeUrl", "youtubePrivacyStatus", "serverRenderJobId", "youtubeUploadId", "captionsUrl", "talktrack", "transcript"],
+  // `imageEdit` is the non-destructive edit stack the image editor renders over `outputUrl`.
+  image: ["content", "prompt", "mediaKind", "capabilityId", "provider", "templateId", "outputFormat", "outputUrl", "thumbnailUrl", "imageEdit", "imageWidth", "imageHeight", "outputFileName", "outputMimeType", "mcpServer", "mcpTool", "mcpArguments"],
+  // The frame strip (`data.animation`) is deliberately NOT here: each frame is a PNG data URL and a patch truncates strings at 40k.
+  animation: ["content", "prompt", "mediaKind", "capabilityId", "provider", "templateId", "outputFormat", "outputUrl", "thumbnailUrl", "duration", "mcpServer", "mcpTool", "mcpArguments"],
+  podcast: ["content", "prompt", "mediaKind", "capabilityId", "provider", "templateId", "outputFormat", "outputUrl", "duration", "transcript", "podcastTimeline", "podcastSources", "podcastEpisode", "podcastShow", "mcpServer", "mcpTool", "mcpArguments"],
+  comic: ["content", "prompt", "mediaKind", "capabilityId", "provider", "templateId", "outputFormat", "outputUrl", "thumbnailUrl", "pages", "comicPages", "comicWidth", "comicHeight", "mcpServer", "mcpTool", "mcpArguments"],
+  game: ["content", "prompt", "gamePlatform", "mediaKind", "capabilityId", "provider", "templateId", "outputFormat", "outputUrl", "thumbnailUrl", "mcpServer", "mcpTool", "mcpArguments"],
+  cad: ["content", "prompt", "mediaKind", "capabilityId", "provider", "templateId", "outputFormat", "outputUrl", "thumbnailUrl", "cadState", "units", "mcpServer", "mcpTool", "mcpArguments"],
+  model3d: ["content", "prompt", "mediaKind", "capabilityId", "provider", "templateId", "outputFormat", "outputUrl", "thumbnailUrl", "modelState", "units", "mcpServer", "mcpTool", "mcpArguments"],
+  // `world` is the whole authored state, same as `website`/`document`.
+  world: ["content", "world"],
+  // A preset by name, or the whole design; and when it was last chosen as the room.
+  room: ["content", "roomLayout", "roomDesign", "activatedAt"],
+  // AI generation, not authoring: the whole `CanvasSceneSpec` lives under the one `scene` field.
+  scene: ["content", "scene"],
+  // `tailoredFor` names the `job` this variant was cut for by that card's title — a REFERENCE, empty on the master résumé.
+  resume: ["content", "markdown", "resumeDocument", "tailoredFor", "prompt", "mediaKind", "capabilityId", "provider", "templateId", "outputFormat", "outputUrl", "thumbnailUrl", "resumeId", "fileName", "mimeType", "fileSize", "mcpServer", "mcpTool", "mcpArguments"],
+  template: ["content", "prompt", "mediaKind", "capabilityId", "provider", "templateId", "templateCategory", "outputFormat", "thumbnailUrl", "mcpServer", "mcpTool", "mcpArguments"],
+  document: ["content", "markdown", "sources"],
+  slides: ["content", "markdown", "items", "sources"],
+  diagram: ["content", "markdown", "diagram", "diagramXml", "diagramFormat", "sources", "sourceImageIds", "fileName", "mimeType"],
+  knowledge: ["content", "markdown", "sources"],
+  file: ["content", "fileName", "mimeType", "url", "fileSize", "summary"],
+  url: ["content", "url", "sources", "viewport", "pageTitle"],
+  // `presentationOrder` is authorable so a model can number a walkthrough's frames.
+  frame: ["content", "framePurpose", "frameColor", "frameBorder", "presentationOrder", "approvalMode", "runTarget"],
+  // `stickyShape` records what the object was on the board it was imported from.
+  sticky: ["content", "stickyColor", "stickyShape"],
+  drawing: ["content", "points", "drawingWidth", "drawingHeight", "stroke", "strokeWidth"],
+  comment: ["content", "resolved", "mentions"],
+  // Liveness is `durationMs` + `startedAt` + `baseElapsedMs`, all authorable so a model can set the box AND start it.
+  timer: ["content", "durationMs", "startedAt", "baseElapsedMs"],
+  stopwatch: ["content", "startedAt", "baseElapsedMs"],
+  transclusion: ["content", "documentId"],
+  component: ["content", "componentId"],
+  mcp: ["content", "toolName", "operation", "arguments"],
+  evermind: ["content", "model", "instructions", "teacherModel", "inferenceEnabled", "evermindVersion", "evermindSeeded", "contributions", "pendingContributions", "recentLearnings", "trainingLoss", "learningMode", "lastLearnedAt", "quarantinedAt", "quarantineReason", "evalPoint", "stages", "sources"],
+  // `gateVerdict`, `passRate` and `lastRunAt` are absent from the QA objects on purpose: a model that could write its own gate verdict
+  // could report a release as green that nothing ran. They are written by `planGateVerdict` from the runs on the board.
+  testPlan: ["content", "targetUrl", "routes", "exitCriteria", "summary", "sources", "planSlug"],
+  // `spec` IS authorable, but every canvas path that changes `steps` re-lowers it through `relowerCase`.
+  testCase: ["content", "targetUrl", "route", "steps", "spec", "priority", "intent", "caseId", "summary", "sources"],
+  testRun: ["content", "targetUrl", "results", "browser", "commitSha", "startedAt", "finishedAt", "summary", "explorationId", "planObjectId"],
+  defect: ["content", "severity", "defectType", "route", "targetUrl", "expected", "actual", "reproSteps", "fingerprint", "caseId", "evidenceUrl", "assignee", "resolution", "summary", "journal"]
+};
+function canvasKindMutableFields(kind, own2) {
+  return [...CANVAS_COMMON_FIELDS, ...own2, ...isBrandBoundKind(kind) ? [BRAND_BINDING_FIELD] : []];
+}
+function canvasKindContentFields(own2) {
+  return own2.filter((field2) => !CANVAS_NON_SUBSTANTIVE_FIELDS.has(field2));
+}
+var SPEC_KINDS = CREATION_OBJECT_KINDS.filter((kind) => specKindMutableFields(kind));
+var CANVAS_FIELD_VOCABULARY = Object.fromEntries([
+  ...Object.entries(HAND_KIND_FIELDS).map(([kind, own2]) => [kind, { mutable: canvasKindMutableFields(kind, own2), content: canvasKindContentFields(own2) }]),
+  ...SPEC_KINDS.map((kind) => {
+    const own2 = specKindMutableFields(kind) ?? [];
+    return [kind, { mutable: canvasKindMutableFields(kind, own2), content: specKindContentFields(kind, canvasKindContentFields(own2)) }];
+  })
+]);
+
 // ../packages/creation-canvas-contract/src/canvasBoardTools.ts
 var STR = { type: "string" };
 var NUM = { type: "number" };
@@ -6870,13 +8726,13 @@ function parseComposerCommandRow(msg) {
     return null;
   }
   if (typeof meta !== "object" || meta === null) return null;
-  const record5 = meta;
-  const kind = record5[COMPOSER_COMMAND_META_KEY];
+  const record4 = meta;
+  const kind = record4[COMPOSER_COMMAND_META_KEY];
   if (kind !== "input" && kind !== "reply") return null;
   return {
     kind,
-    ...typeof record5.jobId === "string" ? { jobId: record5.jobId } : {},
-    ...record5.reply !== void 0 ? { reply: record5.reply } : {}
+    ...typeof record4.jobId === "string" ? { jobId: record4.jobId } : {},
+    ...record4.reply !== void 0 ? { reply: record4.reply } : {}
   };
 }
 function isComposerCommandMessage(msg) {
@@ -7208,8 +9064,8 @@ function createLocalChatIdentity(options) {
         return SCAN_STOP;
       }
     });
-    const record5 = queued ? (await liveRecords(tx, "chat", deviceId, (row2) => row2.id === clientId))[0] : void 0;
-    if (record5) await queueImport(tx, record5);
+    const record4 = queued ? (await liveRecords(tx, "chat", deviceId, (row2) => row2.id === clientId))[0] : void 0;
+    if (record4) await queueImport(tx, record4);
   };
   const awaitImportBinding = (localId) => new Promise((resolve2, reject) => {
     let settled2 = false;
@@ -7865,7 +9721,7 @@ var LocalFirstUnavailableError = class extends Error {
 async function runLocalFirst(plan, run, options = {}) {
   if (plan.length === 0) throw new LocalFirstUnavailableError();
   const attempts = [];
-  const record5 = (entry) => {
+  const record4 = (entry) => {
     attempts.push(entry);
     options.onAttempt?.(entry);
   };
@@ -7878,13 +9734,13 @@ async function runLocalFirst(plan, run, options = {}) {
         state.committed = true;
       });
       if (state.committed || isLast || (options.accept?.(result) ?? true)) {
-        record5({ attempt, outcome: "served" });
+        record4({ attempt, outcome: "served" });
         return { result, served: attempt, attempts };
       }
-      record5({ attempt, outcome: "refused", detail: "empty_response" });
+      record4({ attempt, outcome: "refused", detail: "empty_response" });
     } catch (e) {
       const detail = e instanceof Error ? e.message : String(e);
-      record5({ attempt, outcome: "failed", detail });
+      record4({ attempt, outcome: "failed", detail });
       if (options.signal?.aborted || state.committed || isLast) throw e;
     }
   }
@@ -8067,7 +9923,7 @@ function createRunUsageLedger(options) {
             savedCostMc: computeCostMillicents(pricing, { promptTokens, completionTokens, totalTokens: promptTokens + completionTokens })
           };
         }
-        const record5 = newLocalRecord({
+        const record4 = newLocalRecord({
           id,
           entityType: "usage",
           payload: value,
@@ -8075,9 +9931,9 @@ function createRunUsageLedger(options) {
           destination: chat.destination,
           occurredAt: at2
         });
-        await tx.put(record5);
+        await tx.put(record4);
         if (syncsToPlatform(value)) {
-          await journalWrite(tx, record5, "create", { key: `usage:${id}`, dependsOn: [`chat:${chat.id}`], chatClientId: chat.id });
+          await journalWrite(tx, record4, "create", { key: `usage:${id}`, dependsOn: [`chat:${chat.id}`], chatClientId: chat.id });
         }
       });
     },
@@ -8187,7 +10043,7 @@ async function usageRowsByChat(tx, deviceId, clientIds) {
 function reportServerSpendFailure(error) {
   console.warn(`BuilderForce chat spend: server spend read failed (${errorMessage(error)})`);
 }
-var chatValue = (record5) => record5.payload.chat;
+var chatValue = (record4) => record4.payload.chat;
 var MESSAGE_ID_CHECK_LIMIT = 64;
 function createLocalBrainPersistence(options) {
   const destination = options.destination ?? UNBOUND_DESTINATION;
@@ -8226,12 +10082,12 @@ function createLocalBrainPersistence(options) {
   };
   const projectionInputs = async (tx, rows) => {
     const account = options.accountDestination?.();
-    const usage = await usageRowsByChat(tx, options.deviceId, new Set(rows.map((record5) => record5.id)));
-    return Promise.all(rows.map(async (record5) => {
-      const serverId = await boundServerId(tx, record5.id, account);
-      const chatUsage = usage.get(record5.id) ?? [];
+    const usage = await usageRowsByChat(tx, options.deviceId, new Set(rows.map((record4) => record4.id)));
+    return Promise.all(rows.map(async (record4) => {
+      const serverId = await boundServerId(tx, record4.id, account);
+      const chatUsage = usage.get(record4.id) ?? [];
       return {
-        record: record5,
+        record: record4,
         serverId,
         usage: chatUsage,
         imported: serverId !== void 0 && account ? await importedUsageIds(tx, chatUsage, account) : /* @__PURE__ */ new Set()
@@ -8245,8 +10101,8 @@ function createLocalBrainPersistence(options) {
       server = options.serverSpendSync?.() ?? null;
       if (!server) void options.serverSpend(bound).catch(reportServerSpendFailure);
     }
-    return inputs2.map(({ record: record5, serverId, usage, imported }) => {
-      const chat = chatValue(record5);
+    return inputs2.map(({ record: record4, serverId, usage, imported }) => {
+      const chat = chatValue(record4);
       const fromServer = serverId !== void 0 ? server?.get(serverId) ?? null : null;
       const local = ledgerSpend(usage, {
         excludeGateway: fromServer !== null,
@@ -8256,7 +10112,7 @@ function createLocalBrainPersistence(options) {
       const spend = fromServer && local ? combineSpendSavings(fromServer, local) : fromServer ?? local;
       return {
         ...chat,
-        clientId: record5.id,
+        clientId: record4.id,
         ...serverId !== void 0 ? { serverId } : {},
         ...spend ? { spend } : {}
       };
@@ -8304,7 +10160,7 @@ function createLocalBrainPersistence(options) {
           createdAt: stamp,
           updatedAt: stamp
         };
-        const record5 = newLocalRecord({
+        const record4 = newLocalRecord({
           id: clientId,
           entityType: "chat",
           payload: { clientId, chat },
@@ -8312,8 +10168,8 @@ function createLocalBrainPersistence(options) {
           destination,
           occurredAt: stamp
         });
-        await tx.put(record5);
-        await journalWrite(tx, record5, "create", { key: `chat:${clientId}` });
+        await tx.put(record4);
+        await journalWrite(tx, record4, "create", { key: `chat:${clientId}` });
         if (body.bindPending) await claimChatBind(tx, clientId, now2(), BIND_PENDING_HOLDER);
         return chat;
       });
@@ -8452,7 +10308,7 @@ function createLocalBrainPersistence(options) {
         for (const [index, message2] of added.entries()) {
           const eventKey = keys[index];
           const clientId = newId();
-          const record5 = newLocalRecord({
+          const record4 = newLocalRecord({
             id: clientId,
             entityType: "message",
             payload: { clientId, chatId, chatClientId: chat.id, eventKey, message: message2 },
@@ -8460,8 +10316,8 @@ function createLocalBrainPersistence(options) {
             destination: chat.destination,
             occurredAt: stamp
           });
-          await tx.put(record5);
-          await journalWrite(tx, record5, "create", { key: eventKey, dependsOn: [`chat:${chat.id}`], chatClientId: chat.id });
+          await tx.put(record4);
+          await journalWrite(tx, record4, "create", { key: eventKey, dependsOn: [`chat:${chat.id}`], chatClientId: chat.id });
         }
         if (added.length > 0) {
           const nextChat = { ...chat, version: chat.version + 1, updatedAt: stamp, payload: { ...chat.payload, chat: { ...chat.payload.chat, updatedAt: stamp } } };
@@ -8494,15 +10350,15 @@ function createLocalBrainPersistence(options) {
       const url = options.createObjectURL?.(file);
       if (url) blobs.set(key, url);
       await options.store.transact(async (tx) => {
-        const record5 = newLocalRecord({
+        const record4 = newLocalRecord({
           id: key,
           entityType: "attachment-manifest",
           payload: { key, name: file.name, type: file.type, size: file.size },
           deviceId: options.deviceId,
           destination
         });
-        await tx.put(record5);
-        await journalWrite(tx, record5, "create", { key: `attachment:${key}` });
+        await tx.put(record4);
+        await journalWrite(tx, record4, "create", { key: `attachment:${key}` });
       });
       return { key, name: file.name, type: file.type };
     },
@@ -8757,13 +10613,13 @@ function statesDesiredChange(head) {
 }
 var POINTS_BELOW = /\b(below|the following|as follows)\b|\bthis\b/i;
 var ASK_HEAD_CHARS = 600;
-var CONTINUATION = /^\s*(?:ok(?:ay)?[,\s]*)?(?:please\s+)?(?:now\s+)?(?:just\s+)?(?:go\s+ahead|carry\s+on|keep\s+going|make\s+it\s+so|do\s+it|do\s+that|do\s+so|fix\s+it|fix\s+that|apply\s+it|apply\s+that|apply|fix|go|proceed|continue|yes|yep|yeah|y|sure|confirm(?:ed)?|approved?|ship\s+it|send\s+it|run\s+it|do\s+the\s+fix|make\s+the\s+change|implement(?:\s+(?:it|that|this|them|the\s+plan|the\s+fix|the\s+changes))?|build(?:\s+(?:it|that|this))?|start|begin|execute|do\s+the\s+work|go\s+for\s+it|let'?s\s+do\s+it|let'?s\s+go|make\s+it\s+happen)\s*[.!]*\s*$/i;
+var CONTINUATION = /^\s*(?:ok(?:ay)?[,\s]*)?(?:please\s+)?(?:now\s+)?(?:just\s+)?(?:go\s+ahead|carry\s+on|keep\s+going|make\s+it\s+so|do\s+it|do\s+that|do\s+so|fix\s+it|fix\s+that|apply\s+it|apply\s+that|apply|fix|go|proceed|continue|yes|yep|yeah|y|sure|confirm(?:ed)?|approved?|ship\s+it|send\s+it|run\s+it|do\s+the\s+fix|make\s+the\s+change|implement(?:\s+(?:it|that|this|them|the\s+plan|the\s+fix|the\s+changes))?|build(?:\s+(?:it|that|this))?|start|begin|execute|do\s+the\s+work|go\s+for\s+it|let'?s\s+do\s+it|let'?s\s+go|make\s+it\s+happen|ok(?:ay)?)\s*[.!]*\s*$/i;
 var MAX_CONTINUATION_CHARS = 40;
 function isContinuationText(text2) {
   const t = text2.trim();
   return !!t && t.length <= MAX_CONTINUATION_CHARS && CONTINUATION.test(t);
 }
-var AFFIRMATION = /^\s*(?:ok(?:ay)?[,\s]*)?(?:please\s+)?(?:yes|yep|yeah|y|sure|confirm(?:ed)?|approved?)\s*[.!]*\s*$/i;
+var AFFIRMATION = /^\s*(?:ok(?:ay)?[,\s]*)?(?:please\s+)?(?:yes|yep|yeah|y|sure|confirm(?:ed)?|approved?|ok(?:ay)?)\s*[.!]*\s*$/i;
 function isAffirmationText(text2) {
   const t = text2.trim();
   return !!t && t.length <= MAX_CONTINUATION_CHARS && AFFIRMATION.test(t);
@@ -8779,7 +10635,7 @@ function splitAskAndContext(text2) {
   }
   return { ask: t, context: "" };
 }
-function classifyRequest(text2) {
+function classifyRequest(text2, known = {}) {
   const { ask: ask3, context } = splitAskAndContext(text2 ?? "");
   const head = ask3.slice(0, ASK_HEAD_CHARS);
   const interrogative = INTERROGATIVE.test(head);
@@ -8793,7 +10649,8 @@ function classifyRequest(text2) {
   const changeVerb = CHANGE_VERB.test(head);
   const desiredChange = statesDesiredChange(head);
   const aimedAtUs = CHANGE_VERB_AIMED.test(head) || chainedChange || finishOrder;
-  const continuation = isContinuationText(ask3);
+  const acknowledgement = known.previousOffersWork === false && isAffirmationText(ask3);
+  const continuation = isContinuationText(ask3) && !acknowledgement;
   const signals = {
     questionLead: interrogative || modal || lead,
     questionMark,
@@ -8807,7 +10664,7 @@ function classifyRequest(text2) {
     askSplit: context.length > 0
   };
   const verdict = (intent) => ({ intent, ask: ask3, context, signals });
-  if (!ask3) return verdict("question");
+  if (!ask3 || acknowledgement) return verdict("question");
   if (continuation) return verdict("change");
   if (resumesWork) return verdict("change");
   if (DO_WORK_ORDER.test(ask3)) return verdict("change");
@@ -8819,8 +10676,8 @@ function classifyRequest(text2) {
 }
 
 // ../packages/agent-stall/src/requestIntent.ts
-function asksForChange(text2) {
-  return classifyRequest(text2).intent === "change";
+function asksForChange(text2, context) {
+  return classifyRequest(text2, context).intent === "change";
 }
 var NOTHING_DONE = /\b(nothing (has been|was|is) (changed|modified|applied|edited|written|saved)|no (changes?|edits?) (have been|were|was) (made|applied|written|saved)|(not|never) (yet )?(been )?(applied|written|saved|committed)|has not been (changed|applied|modified)|before (applying|making) the edit)\b/i;
 var DEFERRED_PROMISE = /\b(re-?run me|run me again|ask me again|in a follow-?up|next run|on the next turn|say the word|let me know and I'?ll|I'?ll (then )?(apply|make|write|implement|create|edit|fix|update|do|proceed|carry)|I will (then )?(apply|make|write|implement|create|edit|fix|update|proceed))\b/i;
@@ -8829,6 +10686,11 @@ function promisesUnfinishedWork(text2) {
   const t = (text2 ?? "").trim();
   if (!t) return false;
   return NOTHING_DONE.test(t) || DEFERRED_PROMISE.test(t) || BUDGET_EXHAUSTED.test(t);
+}
+var REPORTS_COMPLETED = /^\s*(?:all )?(?:done|fixed|completed|finished|implemented|applied)\b|\b(?:tests? (?:now )?pass(?:ed|es)?|all tests pass|has been (?:fixed|applied|updated|implemented|completed)|have been (?:fixed|applied|updated|implemented|completed))\b/i;
+function leftNothingOutstanding(text2) {
+  const t = (text2 ?? "").trim();
+  return !!t && REPORTS_COMPLETED.test(t) && !promisesUnfinishedWork(t);
 }
 function isContinuationDirective(text2) {
   return isContinuationText(text2 ?? "");
@@ -8924,7 +10786,7 @@ function handsWorkToUser(text2) {
 }
 function delegatesExecutableWork(text2, ctx) {
   if (!canExecuteCommands(ctx.availableToolNames)) return false;
-  if (!asksForChange(ctx.requestText)) return false;
+  if (!asksForChange(ctx.requestText, ctx.requestContext)) return false;
   return handsWorkToUser(text2);
 }
 function handoffRecoveryNudge(lastChance) {
@@ -8994,7 +10856,7 @@ function askUserAdvertised(toolNames) {
   return (toolNames ?? []).some((n2) => n2.toLowerCase() === ASK_USER_TOOL_NAME);
 }
 function asksPermissionForRequestedWork(text2, ctx) {
-  if (!asksForChange(ctx.requestText)) return false;
+  if (!asksForChange(ctx.requestText, ctx.requestContext)) return false;
   if (!offersMenuInsteadOfActing(text2)) return false;
   if (pausesOnUsersOwnChoice(text2) && !askUserAdvertised(ctx.availableToolNames)) return false;
   return true;
@@ -9060,18 +10922,12 @@ function whatItDid(shape2) {
       return `described tool calls instead of making them, ${rounds}`;
   }
 }
-function whatYouGot(shape2) {
-  switch (shape2) {
-    case "empty":
-      return "there is no answer above to show you.";
-    case "handed-off":
-      return "the steps above are still yours to run \u2014 treat the change as UNVERIFIED.";
-    case "asked-permission":
-      return "the work you asked for has NOT been started \u2014 the answer above is an offer to start it.";
-    default:
-      return "the answer above is only a description of intended actions.";
-  }
-}
+var WHAT_YOU_GOT = {
+  empty: "there is no answer above to show you.",
+  "handed-off": "the steps above are still yours to run \u2014 treat the change as UNVERIFIED.",
+  "asked-permission": "the work you asked for has NOT been started \u2014 the answer above is an offer to start it."
+};
+var whatYouGot = (shape2) => WHAT_YOU_GOT[shape2] ?? "the answer above is only a description of intended actions.";
 function modelFailoverNotice(from, to, shape2 = false) {
   const who = from && from !== "default" ? `\`${from}\`` : "The previous model";
   return `${who} ${whatItDid(resolveShape(shape2))}, so it cannot complete this request. Retrying on \`${to}\`.`;
@@ -9119,6 +10975,28 @@ function chooseStallFailover(input) {
   return next && !input.tried.includes(next) ? next : void 0;
 }
 
+// ../packages/agent-stall/src/requestContext.ts
+var textOf = (turn) => typeof turn.content === "string" ? turn.content : "";
+function requestContextAfter(previousAssistantText) {
+  if (!previousAssistantText || !previousAssistantText.trim()) return {};
+  return { previousOffersWork: promisesUnfinishedWork(previousAssistantText) };
+}
+function requestContextAt(turns, index) {
+  for (let i = Math.min(index, turns.length) - 1; i >= 0; i--) {
+    const turn = turns[i];
+    if (turn.role === "assistant" && textOf(turn).trim()) return requestContextAfter(textOf(turn));
+  }
+  return {};
+}
+function requestContextOfAsk(turns, ask3) {
+  const wanted = (ask3 ?? "").trim();
+  if (!wanted) return {};
+  for (let i = turns.length - 1; i >= 0; i--) {
+    if (turns[i].role === "user" && textOf(turns[i]).trim() === wanted) return requestContextAt(turns, i);
+  }
+  return {};
+}
+
 // ../packages/agent-stall/src/continuationAnchor.ts
 var MAX_PRIOR_CHARS = 2e3;
 function anchorContinuation(latest, priorPersonAsks) {
@@ -9145,7 +11023,10 @@ function resolveContinuation(input) {
   if (affirmation && !promisesUnfinishedWork(previousAssistantText)) return none;
   const kind = affirmation ? "affirmation" : "imperative";
   const found = anchorContinuation(latest, priorAsks);
-  if (!found.anchored || !found.prior) return { ...none, kind };
+  if (!found.anchored || !found.prior) {
+    if (!affirmation && leftNothingOutstanding(previousAssistantText)) return none;
+    return { ...none, kind };
+  }
   if (affirmation && classifyRequest(found.prior).intent !== "change") return { ...none, kind };
   return { ...found, kind, anchor: found.prior };
 }
@@ -9857,7 +11738,7 @@ async function foldChatUsage(tx, deviceId, clientChatId, cut, book2 = snapshotPr
     for (const row2 of rows) aggregate = addToAggregate(aggregate, row2.payload, id, { book: book2, destinationKey: destination });
     const payload = { ...aggregate, fold: { ...aggregate.fold, imported } };
     const first = rows[0];
-    const record5 = newLocalRecord({
+    const record4 = newLocalRecord({
       id,
       entityType: "usage",
       payload,
@@ -9866,7 +11747,7 @@ async function foldChatUsage(tx, deviceId, clientChatId, cut, book2 = snapshotPr
       occurredAt: existing?.occurredAt ?? payload.at
     });
     const updatedAt = (/* @__PURE__ */ new Date()).toISOString();
-    await tx.put(existing ? { ...record5, version: existing.version + 1, updatedAt } : record5, existing?.version);
+    await tx.put(existing ? { ...record4, version: existing.version + 1, updatedAt } : record4, existing?.version);
     for (const row2 of rows) await tx.delete("usage", row2.id);
     folded += rows.length;
   }
@@ -10243,7 +12124,8 @@ function resolveStallStep(policy, turn, recoveriesUsed, source = {}) {
     availableToolCount: turn.availableToolNames.length,
     recoveriesUsed,
     availableToolNames: turn.availableToolNames,
-    ...turn.requestText !== void 0 ? { requestText: turn.requestText } : {}
+    ...turn.requestText !== void 0 ? { requestText: turn.requestText } : {},
+    ...turn.requestContext ? { requestContext: turn.requestContext } : {}
   };
   const shape2 = stallShape(input);
   const toolChoice = stallRecoveryToolChoice(input);
@@ -10829,6 +12711,10 @@ function requiredDelegationRole(raw) {
 var DELEGATION_EDITING_ROLES = /* @__PURE__ */ new Set(["code", "utility"]);
 function roleMayEdit(role) {
   return isModelRole(role) && DELEGATION_EDITING_ROLES.has(role);
+}
+var DELEGATION_REVIEW_ROLES = /* @__PURE__ */ new Set(["review", "verify"]);
+function isReviewRole(role) {
+  return isModelRole(role) && DELEGATION_REVIEW_ROLES.has(role);
 }
 
 // ../packages/agent-tools/src/agentRoleManifest.ts
@@ -11500,19 +13386,14 @@ function stableStringify(value) {
     return stableStringify({ type: "Uint8Array", data: Array.from(value) });
   }
   if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
-  const record5 = value;
-  const keys = Object.keys(record5).filter((k) => record5[k] !== void 0).sort();
-  return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify(record5[k])}`).join(",")}}`;
+  const record4 = value;
+  const keys = Object.keys(record4).filter((k) => record4[k] !== void 0).sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify(record4[k])}`).join(",")}}`;
 }
 
 // ../packages/agent-tools/src/policyGateCallKey.ts
 function hash32(s) {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619) >>> 0;
-  }
-  return h.toString(16).padStart(8, "0");
+  return fnv1a32(s).toString(16).padStart(8, "0");
 }
 function policyGateCallKey(gateId, toolName, args) {
   return `${gateId}|${toolName}|${hash32(stableStringify(args))}`;
@@ -18038,10 +19919,10 @@ var import_knowledge19 = require("@seanhogg/builderforce-memory/knowledge");
 // ../packages/agent-tools/src/knowledge/rules/unusedItems.ts
 var import_knowledge18 = require("@seanhogg/builderforce-memory/knowledge");
 var codeFiles = (g) => g.nodes.filter((n2) => n2.pack === CODE_PACK_ID && n2.kind === "file").sort((a, b) => (0, import_knowledge18.compareStr)(a.ref, b.ref));
-var namesOf = (n2, badge2) => [...new Set(String(n2.badges?.[badge2] ?? "").split(",").filter(Boolean))].sort(import_knowledge18.compareStr);
+var namesOf2 = (n2, badge2) => [...new Set(String(n2.badges?.[badge2] ?? "").split(",").filter(Boolean))].sort(import_knowledge18.compareStr);
 function itemFindings(n2, item2) {
   const ref2 = n2.ref;
-  const names = namesOf(n2, item2.names);
+  const names = namesOf2(n2, item2.names);
   if (names.length === 0) {
     const count2 = Number(n2.badges?.[item2.count] ?? 0) || 0;
     return count2 > 0 ? [(0, import_knowledge18.finding)(item2.kind, CODE_PACK_ID, [ref2], "info", { count: count2, files: 1 }, void 0, (0, import_knowledge18.refAnchor)(ref2))] : [];
@@ -18996,12 +20877,12 @@ function estimateTokensFromChars(charCount) {
 }
 
 // src/localFirstTraces.ts
-function summarizeLocalFirstAttempt(record5) {
-  const { attempt } = record5;
+function summarizeLocalFirstAttempt(record4) {
+  const { attempt } = record4;
   return {
     target: attempt.kind === "local" ? attempt.ref : attempt.model ?? GATEWAY_ATTEMPT_TARGET,
-    outcome: record5.outcome,
-    ...record5.detail ? { detail: record5.detail } : {}
+    outcome: record4.outcome,
+    ...record4.detail ? { detail: record4.detail } : {}
   };
 }
 function localFallbackTrace(ts, step, attempts) {
@@ -19319,11 +21200,11 @@ function createLocalFirstStream(input) {
     if (plan.length === 0) throw new Error(input.noModel ?? NOT_SIGNED_IN);
     const state = { cloudError: void 0, trailCommitted: false, servingCloud: false };
     const failedAccounts = { lead: [], trail: [] };
-    const onAttempt = (record5) => {
-      if (accountPool && record5.outcome !== "served" && record5.attempt.kind === "local") {
-        (state.cloudError ? failedAccounts.trail : failedAccounts.lead).push(record5);
+    const onAttempt = (record4) => {
+      if (accountPool && record4.outcome !== "served" && record4.attempt.kind === "local") {
+        (state.cloudError ? failedAccounts.trail : failedAccounts.lead).push(record4);
       }
-      input.onAttempt?.(record5);
+      input.onAttempt?.(record4);
     };
     let ran;
     try {
@@ -19476,12 +21357,7 @@ function costLeverEnvKey(id) {
 }
 function costLeverBucket(id, tenantId) {
   const s = `${id}:${tenantId}`;
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619) >>> 0;
-  }
-  return h % 100;
+  return fnv1a32(s) % 100;
 }
 function readEnv(env, key) {
   const v = env?.[key];
@@ -19868,8 +21744,8 @@ function hybridLocalSuccessTurn(router, probes, signal, deferred = deferredLocal
         return plan;
       }
     },
-    onAttempt(record5) {
-      records.push(record5);
+    onAttempt(record4) {
+      records.push(record4);
     },
     settle(error) {
       if (!assessed || signal?.aborted) return;
@@ -20248,9 +22124,9 @@ function createHostModelStream(input) {
         probes,
         call2.signal
       ) : null;
-      const onAttempt = learned || input.onAttempt ? (record5) => {
-        learned?.onAttempt(record5);
-        input.onAttempt?.(record5);
+      const onAttempt = learned || input.onAttempt ? (record4) => {
+        learned?.onAttempt(record4);
+        input.onAttempt?.(record4);
       } : void 0;
       const stream = localFirst(probes, accounts, onAttempt, learned?.gate);
       if (!learned) return stream(call2, h);
@@ -20419,133 +22295,6 @@ var CONFORMANCE_ENTRY_TRACE = [
   ...CONFORMANCE_TRACE.slice(1)
 ];
 
-// ../packages/agent-run/src/telemetry/workflowMetrics.ts
-var WORKFLOW_STAGES = ["surface", "start", "route", "work", "opening", "compose", "kernel", "dispatch", "spawn", "ledger", "finish", "settle", "grade", "outcome"];
-var WORKFLOW_OPERATIONS = {
-  model_request: "kernel",
-  model_synthesis: "kernel",
-  context_pack: "opening",
-  governance_check: "dispatch",
-  guard_check: "dispatch",
-  platform_preflight: "dispatch",
-  approval_wait: "dispatch",
-  human_wait: "dispatch",
-  store_save: "settle",
-  memory_consolidate: "settle",
-  memory_commit: "settle",
-  host_settle: "settle",
-  close_out: "finish"
-};
-function workflowScope(input, step = 0) {
-  return { runId: input.task.runId, entryPoint: input.policy?.entryPoint ?? "unknown", step };
-}
-var sequence = 0;
-function report(sink, metric) {
-  try {
-    void Promise.resolve(sink?.workflow?.(metric)).catch(() => {
-    });
-  } catch {
-  }
-}
-function beginWorkflowStage(sink, scope, stage, now2 = Date.now) {
-  if (!sink?.workflow) return (_status, _counters) => {
-  };
-  const startedAt = now2();
-  const metric = { schemaVersion: 1, id: `${startedAt}:${++sequence}`, ...scope, stage, status: "running", startedAt };
-  report(sink, metric);
-  let ended = false;
-  return (status2 = "completed", counters2) => {
-    if (ended) return;
-    ended = true;
-    const endedAt = now2();
-    report(sink, { ...metric, status: status2, endedAt, durationMs: Math.max(0, endedAt - startedAt), ...counters2 ? { counters: counters2 } : {} });
-  };
-}
-function finishMeasurement(done, value, verdict, counters2) {
-  try {
-    done(verdict?.(value) ?? "completed", counters2?.(value));
-  } catch {
-    done("completed");
-  }
-}
-async function measureWorkflow(sink, scope, stage, action, verdict, signal, counters2) {
-  if (!sink?.workflow) return action();
-  const done = beginWorkflowStage(sink, scope, stage);
-  try {
-    const value = await action();
-    finishMeasurement(done, value, signal?.aborted ? () => "cancelled" : verdict, counters2);
-    return value;
-  } catch (error) {
-    done(signal?.aborted ? "cancelled" : "failed");
-    throw error;
-  }
-}
-function measureWorkflowSync(sink, scope, stage, action, counters2, verdict) {
-  if (!sink?.workflow) return action();
-  const done = beginWorkflowStage(sink, scope, stage);
-  try {
-    const value = action();
-    finishMeasurement(done, value, verdict, counters2);
-    return value;
-  } catch (error) {
-    done("failed");
-    throw error;
-  }
-}
-function workflowMetricOf(value) {
-  if (!value || typeof value !== "object") return null;
-  const m = value;
-  if (m.schemaVersion !== 1 || typeof m.id !== "string" || !m.id || m.id.length > 200 || !WORKFLOW_STAGES.includes(m.stage) || !["running", "completed", "failed", "blocked", "cancelled"].includes(m.status) || typeof m.entryPoint !== "string" || !Number.isInteger(m.step) || m.step < 0 || !Number.isFinite(m.startedAt) || m.runId !== void 0 && typeof m.runId !== "string") return null;
-  if (m.operation !== void 0 && (!Object.hasOwn(WORKFLOW_OPERATIONS, m.operation) || WORKFLOW_OPERATIONS[m.operation] !== m.stage)) return null;
-  if (m.status !== "running" && (!Number.isFinite(m.endedAt) || !Number.isFinite(m.durationMs) || m.durationMs < 0)) return null;
-  const counters2 = m.counters && typeof m.counters === "object" ? Object.fromEntries(Object.entries(m.counters).filter(([key, value2]) => /^[a-zA-Z][a-zA-Z0-9_]{0,63}$/.test(key) && typeof value2 === "number" && Number.isFinite(value2)).slice(0, 32)) : void 0;
-  return {
-    schemaVersion: 1,
-    id: m.id,
-    stage: m.stage,
-    status: m.status,
-    step: m.step,
-    entryPoint: m.entryPoint,
-    startedAt: m.startedAt,
-    ...m.runId !== void 0 ? { runId: m.runId } : {},
-    ...m.operation !== void 0 ? { operation: m.operation } : {},
-    ...m.status !== "running" ? { endedAt: m.endedAt, durationMs: m.durationMs } : {},
-    ...counters2 ? { counters: counters2 } : {}
-  };
-}
-function summarizeWorkflow(metrics) {
-  const attempts = /* @__PURE__ */ new Map();
-  for (const metric of metrics) {
-    const key = `${metric.runId ?? ""}:${metric.entryPoint}:${metric.id}`;
-    const prior = attempts.get(key);
-    if (!prior || prior.status === "running") attempts.set(key, metric);
-  }
-  const summarize = (observed) => {
-    const durations = observed.flatMap((m) => m.durationMs === void 0 ? [] : [m.durationMs]);
-    const count2 = (status2) => observed.filter((m) => m.status === status2).length;
-    const latest = observed.reduce((a, b) => !a || b.startedAt >= a.startedAt ? b : a, void 0);
-    return {
-      status: !observed.length ? "not_observed" : count2("running") ? "incomplete" : latest.status,
-      attempts: observed.length,
-      completed: count2("completed"),
-      failed: count2("failed"),
-      blocked: count2("blocked"),
-      cancelled: count2("cancelled"),
-      running: count2("running"),
-      totalMs: durations.length ? durations.reduce((sum, ms) => sum + ms, 0) : null,
-      maxMs: durations.length ? Math.max(...durations) : null,
-      ...latest?.counters ? { latestCounters: latest.counters } : {}
-    };
-  };
-  const stages2 = WORKFLOW_STAGES.map((stage) => {
-    const observed = [...attempts.values()].filter((m) => m.stage === stage);
-    const primary = summarize(observed.filter((m) => !m.operation));
-    const operations = [...new Set(observed.flatMap((m) => m.operation ? [m.operation] : []))].map((operation) => ({ operation, ...summarize(observed.filter((m) => m.operation === operation)) }));
-    return { stage, ...primary, ...!primary.attempts && operations.length ? { status: "partial" } : {}, ...operations.length ? { operations } : {} };
-  });
-  return { schemaVersion: 1, observedStages: stages2.filter((s) => s.attempts > 0 || s.operations?.length).length, totalStages: stages2.length, runIds: [...new Set(metrics.flatMap((m) => m.runId ? [m.runId] : []))], stages: stages2 };
-}
-
 // ../packages/run-guards/src/fingerprint.ts
 function callFingerprint(tool, args) {
   let text2;
@@ -20557,12 +22306,7 @@ function callFingerprint(tool, args) {
   return `${tool}:${text2}`;
 }
 function contentHash3(text2) {
-  let h = 2166136261;
-  for (let i = 0; i < text2.length; i++) {
-    h ^= text2.charCodeAt(i);
-    h = Math.imul(h, 16777619) >>> 0;
-  }
-  return `${text2.length.toString(36)}.${h.toString(36)}`;
+  return `${text2.length.toString(36)}.${fnv1a32(text2).toString(36)}`;
 }
 function pathArgOf(args) {
   return callPathOf(args);
@@ -20816,8 +22560,8 @@ function isReadOnlyShellCommand(command) {
 }
 function isReadOnlyShellCall(tool, args) {
   if (tool !== "run_command" || !args || typeof args !== "object") return false;
-  const record5 = args;
-  const command = typeof record5.command === "string" ? record5.command : typeof record5.cmd === "string" ? record5.cmd : "";
+  const record4 = args;
+  const command = typeof record4.command === "string" ? record4.command : typeof record4.cmd === "string" ? record4.cmd : "";
   return isReadOnlyShellCommand(command);
 }
 
@@ -21079,6 +22823,9 @@ function pathsOf(files2) {
 function delegatedChangedPathsOf(tool, result) {
   return isDelegationTool(tool) ? pathsOf(recordOf2(result)?.changedFiles) : [];
 }
+function commandChangedPathsOf(tool, result) {
+  return tool === "run_command" ? pathsOf(recordOf2(result)?.changedFiles) : [];
+}
 function reportMovedWork(report4) {
   const r = recordOf2(report4);
   return !!r && (r.state === "done" || pathsOf(r.changedFiles).length > 0);
@@ -21090,6 +22837,19 @@ function delegationReportedOf(tool, result) {
 }
 function childReportProgressOf(report4) {
   return { changedPaths: pathsOf(report4.changedFiles), moved: reportMovedWork(report4) };
+}
+
+// ../packages/run-guards/src/changedFiles.ts
+var DIRECT_WRITE_TOOLS = new Set(WORKSPACE_CODE_WRITE_TOOLS);
+function isDirectWriteTool(tool) {
+  return DIRECT_WRITE_TOOLS.has(tool);
+}
+function namedWritePathsOf(args) {
+  return [...new Set(callWriteEntriesOf(args).map((e) => e.path).filter((p) => p !== null))];
+}
+function changedFilesOfCall(tool, args, result, isWriter = isDirectWriteTool) {
+  const named2 = isWriter(tool) ? namedWritePathsOf(args) : [];
+  return [.../* @__PURE__ */ new Set([...named2, ...delegatedChangedPathsOf(tool, result), ...commandChangedPathsOf(tool, result)])];
 }
 
 // ../packages/run-guards/src/verifiedWork.ts
@@ -22707,23 +24467,23 @@ function createEvidenceLedger(resume) {
       e.latestHash = null;
       e.byHash.clear();
     },
-    record(path, contentHash6, check2) {
+    record(path, contentHash7, check2) {
       const e = entryFor(path);
-      if (e.latestHash !== null && e.latestHash !== contentHash6) return;
-      e.latestHash = contentHash6;
+      if (e.latestHash !== null && e.latestHash !== contentHash7) return;
+      e.latestHash = contentHash7;
       const capped2 = {
         ...check2,
         findings: check2.findings.slice(0, MAX_CHECK_FINDINGS),
         ...check2.outputTail ? { outputTail: check2.outputTail.slice(-MAX_CHECK_OUTPUT_TAIL) } : {}
       };
-      const list2 = e.byHash.get(contentHash6);
+      const list2 = e.byHash.get(contentHash7);
       if (list2) list2.push(capped2);
-      else e.byHash.set(contentHash6, [capped2]);
+      else e.byHash.set(contentHash7, [capped2]);
     },
-    for(path, contentHash6) {
+    for(path, contentHash7) {
       const e = entries.get(normalizeEvidencePath(path));
-      if (!e || e.latestHash !== contentHash6) return [];
-      return e.byHash.get(contentHash6) ?? [];
+      if (!e || e.latestHash !== contentHash7) return [];
+      return e.byHash.get(contentHash7) ?? [];
     },
     current(path) {
       const key = normalizeEvidencePath(path);
@@ -22867,16 +24627,16 @@ function outgoingGate(files2, ledger, policy) {
         unavailable2.push(`${file.absPath}: ${kind} (no record \u2014 verifier unavailable)`);
         continue;
       }
-      const record5 = records.reduce((a, b) => b.at >= a.at ? b : a);
-      if (record5.outcome === "fail") {
-        const detail = record5.exitCode != null ? ` (exit ${record5.exitCode})` : "";
-        return refuse(checkFailureReason(file.absPath, record5, detail));
+      const record4 = records.reduce((a, b) => b.at >= a.at ? b : a);
+      if (record4.outcome === "fail") {
+        const detail = record4.exitCode != null ? ` (exit ${record4.exitCode})` : "";
+        return refuse(checkFailureReason(file.absPath, record4, detail));
       }
-      if (record5.outcome === "unavailable") {
-        unavailable2.push(`${file.absPath}: ${record5.name} (${kind}) unavailable`);
+      if (record4.outcome === "unavailable") {
+        unavailable2.push(`${file.absPath}: ${record4.name} (${kind}) unavailable`);
       }
       if (kind === "diagnostics") {
-        if (record5.findings.some(isErrorFinding)) return refuse(checkFailureReason(file.absPath, record5, " (LSP error)"));
+        if (record4.findings.some(isErrorFinding)) return refuse(checkFailureReason(file.absPath, record4, " (LSP error)"));
       }
     }
     if (needsTest(file, policy)) {
@@ -23365,251 +25125,599 @@ function evaluateRunBudget(usage, limits) {
   return { ok: false, exhausted: breach.kind, used: breach.used, cap: breach.cap, blocker: runBudgetBlocker(breach.kind, breach.used, breach.cap) };
 }
 
-// ../packages/agent-run/src/policy/compaction/history.ts
-var import_working8 = require("@seanhogg/builderforce-memory/working");
-var foldLimits = { summaryMs: 15e3 };
-function compactionSavedTokens(full, working, historyBudgetTokens = import_working8.HISTORY_TOKEN_BUDGET) {
-  return Math.max(0, Math.min((0, import_working8.transcriptTokens)(full), historyBudgetTokens) - (0, import_working8.transcriptTokens)(working));
+// ../packages/agent-run/src/runContext.ts
+function policyContext(input, state, view, step, turn) {
+  return {
+    task: input.task,
+    policy: input.policy,
+    state,
+    ports: input.ports,
+    step,
+    turn,
+    messages: view.messages,
+    tools: view.tools,
+    signal: input.signal
+  };
 }
-function linkedAbort(parent) {
-  const own2 = new AbortController();
-  const onParent = () => own2.abort();
-  if (parent?.aborted) own2.abort();
-  else parent?.addEventListener("abort", onParent, { once: true });
-  return { signal: own2.signal, abort: () => own2.abort(), release: () => parent?.removeEventListener("abort", onParent) };
+function applyCompaction(state, view, result, step) {
+  view.messages.splice(0, view.messages.length, ...result.messages);
+  state.messages = view.messages;
+  if (result.noteOnly) return;
+  if (result.reused) return;
+  state.compaction = {
+    compactions: state.compaction.compactions + 1,
+    lastCompactedStep: step,
+    ...result.reserveTokens !== void 0 ? { reserveTokens: result.reserveTokens } : {},
+    droppedMessages: result.dropped
+  };
 }
-async function summaryWithin(ms, summarize, parent, onLate, onError) {
-  const link = linkedAbort(parent);
-  let timer;
-  const late = new Promise((resolve2) => {
-    timer = setTimeout(() => resolve2("late"), ms);
-  });
-  try {
-    const out = await Promise.race([
-      summarize(link.signal).catch((reason) => {
-        onError?.(reason);
-        return null;
-      }),
-      late
-    ]);
-    if (out !== "late") return out;
-    link.abort();
-    onLate();
-    return null;
-  } finally {
-    clearTimeout(timer);
-    link.release();
+function currentView(transcript, offered) {
+  return { messages: transcript, tools: offered };
+}
+function toPolicyCall(call2) {
+  return { id: call2.id, name: call2.name, args: call2.args };
+}
+function appendRows(input, transcript, ...rows) {
+  for (const row2 of rows) {
+    transcript.push(row2);
+    announceRow(input, row2);
   }
 }
-function sameRows(a, b) {
-  if (a.length !== b.length) return false;
-  return a.every((row2, i) => {
-    const other = b[i];
-    return row2.role === other.role && row2.content === other.content && row2.toolCallId === other.toolCallId && (row2.toolCalls ?? []).map((call2) => call2.id).join() === (other.toolCalls ?? []).map((call2) => call2.id).join();
+function announceRow(input, row2) {
+  try {
+    input.ports.store.appended?.(row2);
+  } catch {
+  }
+  return row2;
+}
+async function emit(events, event, meta) {
+  try {
+    await events.emit(event, meta);
+  } catch {
+  }
+}
+
+// ../packages/agent-run/src/kernelHelpers.ts
+async function emitCompacted(events, step, compacted) {
+  await emit(events, {
+    kind: "context.compacted",
+    step,
+    dropped: compacted.dropped,
+    ...compacted.budgetExceeded ? { budgetExceeded: compacted.budgetExceeded } : {},
+    ...compacted.beforeTokens !== void 0 ? { beforeTokens: compacted.beforeTokens } : {},
+    ...compacted.afterTokens !== void 0 ? { afterTokens: compacted.afterTokens } : {},
+    ...compacted.summarized !== void 0 ? { summarized: compacted.summarized } : {},
+    ...compacted.masked ? { masked: compacted.masked } : {},
+    ...compacted.note ? { note: compacted.note } : {},
+    ...compacted.covered !== void 0 ? { covered: compacted.covered } : {}
   });
 }
-function createHistoryCompactionHook(ports) {
-  let timedOut = false;
+var MUTATING_TOOLS = /* @__PURE__ */ new Set(["write_file", "edit_file", "delete_file"]);
+function isMutationCall(name, args) {
+  if (MUTATING_TOOLS.has(name)) return true;
+  return !isReadOnlyShellCall(name, args);
+}
+var ASK_TOOLS = /* @__PURE__ */ new Set(["ask_human", "ask_user"]);
+function asLoopControl(control) {
+  return control;
+}
+function optionsOf(control) {
+  const options = control.options;
+  return Array.isArray(options) ? options.filter((o) => typeof o === "string") : void 0;
+}
+function rewriteRow(row2, data, verbatim) {
+  row2.content = verbatim && typeof data === "string" ? data : JSON.stringify(data ?? null);
+}
+function finalSource(menu, guardsFinal, forcedMenu) {
+  if (menu?.final === true) return forcedMenu?.final === true ? "forced" : "surface";
+  if (menu?.toolChoice === "required") return void 0;
+  return guardsFinal() ? "guards" : void 0;
+}
+function readOnlyPort(run) {
+  const guards = run.hooks.guards;
+  if (!guards.isReadOnly) return void 0;
+  return (call2) => guards.isReadOnly?.(policyContext(run.input, run.state, currentView(run.transcript, run.offered), run.state.step, 0), call2.name) ?? false;
+}
+
+// ../packages/agent-run/src/telemetry/workflowMetrics.ts
+var WORKFLOW_STAGES = ["surface", "start", "route", "work", "opening", "compose", "kernel", "dispatch", "spawn", "ledger", "finish", "settle", "grade", "outcome"];
+var WORKFLOW_OPERATIONS = {
+  model_request: "kernel",
+  model_synthesis: "kernel",
+  context_pack: "opening",
+  governance_check: "dispatch",
+  guard_check: "dispatch",
+  platform_preflight: "dispatch",
+  approval_wait: "dispatch",
+  human_wait: "dispatch",
+  store_save: "settle",
+  memory_consolidate: "settle",
+  memory_commit: "settle",
+  host_settle: "settle",
+  close_out: "finish"
+};
+function workflowScope(input, step = 0) {
+  return { runId: input.task.runId, entryPoint: input.policy?.entryPoint ?? "unknown", step };
+}
+var sequence = 0;
+function report(sink, metric) {
+  try {
+    void Promise.resolve(sink?.workflow?.(metric)).catch(() => {
+    });
+  } catch {
+  }
+}
+function beginWorkflowStage(sink, scope, stage, now2 = Date.now) {
+  if (!sink?.workflow) return (_status, _counters) => {
+  };
+  const startedAt = now2();
+  const metric = { schemaVersion: 1, id: `${startedAt}:${++sequence}`, ...scope, stage, status: "running", startedAt };
+  report(sink, metric);
+  let ended = false;
+  return (status2 = "completed", counters2) => {
+    if (ended) return;
+    ended = true;
+    const endedAt = now2();
+    report(sink, { ...metric, status: status2, endedAt, durationMs: Math.max(0, endedAt - startedAt), ...counters2 ? { counters: counters2 } : {} });
+  };
+}
+function finishMeasurement(done, value, verdict, counters2) {
+  try {
+    done(verdict?.(value) ?? "completed", counters2?.(value));
+  } catch {
+    done("completed");
+  }
+}
+async function measureWorkflow(sink, scope, stage, action, verdict, signal, counters2) {
+  if (!sink?.workflow) return action();
+  const done = beginWorkflowStage(sink, scope, stage);
+  try {
+    const value = await action();
+    finishMeasurement(done, value, signal?.aborted ? () => "cancelled" : verdict, counters2);
+    return value;
+  } catch (error) {
+    done(signal?.aborted ? "cancelled" : "failed");
+    throw error;
+  }
+}
+function measureWorkflowSync(sink, scope, stage, action, counters2, verdict) {
+  if (!sink?.workflow) return action();
+  const done = beginWorkflowStage(sink, scope, stage);
+  try {
+    const value = action();
+    finishMeasurement(done, value, verdict, counters2);
+    return value;
+  } catch (error) {
+    done("failed");
+    throw error;
+  }
+}
+function workflowMetricOf(value) {
+  if (!value || typeof value !== "object") return null;
+  const m = value;
+  if (m.schemaVersion !== 1 || typeof m.id !== "string" || !m.id || m.id.length > 200 || !WORKFLOW_STAGES.includes(m.stage) || !["running", "completed", "failed", "blocked", "cancelled"].includes(m.status) || typeof m.entryPoint !== "string" || !Number.isInteger(m.step) || m.step < 0 || !Number.isFinite(m.startedAt) || m.runId !== void 0 && typeof m.runId !== "string") return null;
+  if (m.operation !== void 0 && (!Object.hasOwn(WORKFLOW_OPERATIONS, m.operation) || WORKFLOW_OPERATIONS[m.operation] !== m.stage)) return null;
+  if (m.status !== "running" && (!Number.isFinite(m.endedAt) || !Number.isFinite(m.durationMs) || m.durationMs < 0)) return null;
+  const counters2 = m.counters && typeof m.counters === "object" ? Object.fromEntries(Object.entries(m.counters).filter(([key, value2]) => /^[a-zA-Z][a-zA-Z0-9_]{0,63}$/.test(key) && typeof value2 === "number" && Number.isFinite(value2)).slice(0, 32)) : void 0;
   return {
-    async compact(ctx) {
-      let folded = false;
-      const working = await (0, import_working8.buildWorkingTranscript)(
-        ports.state,
-        ports.systemPrompt,
-        (messages) => {
-          if (timedOut) return Promise.resolve(null);
-          ports.activity(ctx.step);
-          const limit = foldLimits.summaryMs;
-          return summaryWithin(
-            limit,
-            (signal) => ports.summarize(messages, signal),
-            ports.signal ?? ctx.signal,
-            () => {
-              timedOut = true;
-              ports.timeout(ctx.step, limit, messages.length);
-            },
-            (reason) => ports.error(ctx.step, messages.length, reason)
-          );
-        },
-        (fold) => {
-          folded = true;
-          ports.recordFold(fold);
-        }
-      );
-      ports.savedTokens(ports.state.compactMemo ? compactionSavedTokens([{ role: "system", content: ports.systemPrompt }, ...ports.state.transcript], working) : 0);
-      const rows = (0, import_working8.foldWorkingTranscript)(working).map((row2) => ports.toRunMessage(row2));
-      if (sameRows(ctx.messages, rows)) return void 0;
-      return { messages: rows, dropped: Math.max(0, ctx.messages.length - rows.length), ...folded ? {} : { reused: true } };
-    }
+    schemaVersion: 1,
+    id: m.id,
+    stage: m.stage,
+    status: m.status,
+    step: m.step,
+    entryPoint: m.entryPoint,
+    startedAt: m.startedAt,
+    ...m.runId !== void 0 ? { runId: m.runId } : {},
+    ...m.operation !== void 0 ? { operation: m.operation } : {},
+    ...m.status !== "running" ? { endedAt: m.endedAt, durationMs: m.durationMs } : {},
+    ...counters2 ? { counters: counters2 } : {}
+  };
+}
+function summarizeWorkflow(metrics) {
+  const attempts = /* @__PURE__ */ new Map();
+  for (const metric of metrics) {
+    const key = `${metric.runId ?? ""}:${metric.entryPoint}:${metric.id}`;
+    const prior = attempts.get(key);
+    if (!prior || prior.status === "running") attempts.set(key, metric);
+  }
+  const summarize = (observed) => {
+    const durations = observed.flatMap((m) => m.durationMs === void 0 ? [] : [m.durationMs]);
+    const count2 = (status2) => observed.filter((m) => m.status === status2).length;
+    const latest = observed.reduce((a, b) => !a || b.startedAt >= a.startedAt ? b : a, void 0);
+    return {
+      status: !observed.length ? "not_observed" : count2("running") ? "incomplete" : latest.status,
+      attempts: observed.length,
+      completed: count2("completed"),
+      failed: count2("failed"),
+      blocked: count2("blocked"),
+      cancelled: count2("cancelled"),
+      running: count2("running"),
+      totalMs: durations.length ? durations.reduce((sum, ms) => sum + ms, 0) : null,
+      maxMs: durations.length ? Math.max(...durations) : null,
+      ...latest?.counters ? { latestCounters: latest.counters } : {}
+    };
+  };
+  const stages2 = WORKFLOW_STAGES.map((stage) => {
+    const observed = [...attempts.values()].filter((m) => m.stage === stage);
+    const primary = summarize(observed.filter((m) => !m.operation));
+    const operations = [...new Set(observed.flatMap((m) => m.operation ? [m.operation] : []))].map((operation) => ({ operation, ...summarize(observed.filter((m) => m.operation === operation)) }));
+    return { stage, ...primary, ...!primary.attempts && operations.length ? { status: "partial" } : {}, ...operations.length ? { operations } : {} };
+  });
+  return { schemaVersion: 1, observedStages: stages2.filter((s) => s.attempts > 0 || s.operations?.length).length, totalStages: stages2.length, runIds: [...new Set(metrics.flatMap((m) => m.runId ? [m.runId] : []))], stages: stages2 };
+}
+
+// ../packages/agent-run/src/runRequest.ts
+function measureModelRequest(input, step, request, operation = "model_request") {
+  return measureWorkflow(
+    input.ports.events,
+    { ...workflowScope(input, step), operation },
+    "kernel",
+    () => input.ports.model.complete(request, input.signal),
+    void 0,
+    input.signal
+  );
+}
+function adoptServedModel(policy, state, served) {
+  if (policy.modelStart?.plain) return;
+  if (served && served !== "default" && !state.model.strictPin) state.model = { ...state.model, model: served };
+}
+function withoutToolChoiceIf(drop, fields) {
+  if (!drop || !("toolChoice" in fields)) return fields;
+  const { toolChoice: _dropped, ...rest } = fields;
+  return rest;
+}
+function askFields(ask3) {
+  if (!ask3) return {};
+  return {
+    ...ask3.role ? { role: ask3.role } : {},
+    ...ask3.phase ? { phase: ask3.phase } : {},
+    ...ask3.toolChoice ? { toolChoice: ask3.toolChoice } : {},
+    ...ask3.strict ? { strict: true } : {},
+    ...ask3.excludeModels && ask3.excludeModels.length > 0 ? { excludeModels: ask3.excludeModels } : {}
   };
 }
 
 // ../packages/agent-run/src/policy/compaction/pack.ts
 var import_handoff8 = require("@seanhogg/builderforce-memory/handoff");
 
-// ../packages/agent-run/src/policy/compaction/summary.ts
-var import_working9 = require("@seanhogg/builderforce-memory/working");
-var COMPACTION_SUMMARY_SYSTEM = "You compress an in-progress coding agent transcript into a concise memory. Preserve, as terse bullet points: files read/edited and the key facts learned from them, decisions made, commands/checks run and their outcomes, and anything still TODO. Drop chatter and raw file dumps. Output ONLY the memory, no preamble.";
-function summaryRequest(system, source, maxTokens) {
-  return {
-    messages: [
-      { role: "system", content: system },
-      { role: "user", content: source }
-    ],
-    maxTokens
-  };
+// ../packages/agent-run/src/policy/verify/specValidation.ts
+function planSpecValidation(task) {
+  const { ask: ask3 } = classifyRequest(task.request ?? task.prompt);
+  if (/^\s*(?:how|why|when|where|what)\b/i.test(ask3) || /\b(?:do not|don't|never)\s+(?:validate|verify|revalidate|re-validate)\b/i.test(ask3)) return void 0;
+  if (!/\b(?:validate|verify|revalidate|re-validate)\b[^!?\r\n]{0,200}\b(?:prd|spec(?:ification)?s?)\b/i.test(ask3) && !/(?:^|[\n.!?])\s*(?:please\s+)?(?:prds?|spec(?:ification)?s?)\b[^.!?\r\n]{0,100}\bvalidation\b/i.test(ask3)) return void 0;
+  const target2 = /\b[\w-]*(?:prd|spec)[\w.-]*\.md\b/i.exec(ask3)?.[0].toLowerCase();
+  return target2 ? { target: target2 } : {};
 }
-function compactionSummaryRequest(conversationText) {
-  const { messages, maxTokens } = summaryRequest(COMPACTION_SUMMARY_SYSTEM, conversationText, 700);
-  return { messages, max_tokens: maxTokens };
+function checkCommand(command) {
+  if (/[|;&<>\r\n]/.test(command)) return false;
+  const [exe, script] = executableTokensOf(command);
+  return runsCheck(command) || (exe === "node" || exe === "tsx") && /^\.?[\\/]?scripts[\\/]check-[\w.-]+\.[cm]?[jt]s$/.test(script ?? "");
+}
+function record2(validation, check2, exitCode) {
+  const checks = validation.completed ?? [];
+  validation.completed = [
+    ...checks.filter((item2) => item2.command !== check2.command || item2.cwd !== check2.cwd),
+    { ...check2, exitCode }
+  ].slice(-24);
+}
+function readAcceptanceChecks(validation, path, content) {
+  if (typeof path !== "string" || typeof content !== "string") return;
+  const name = path.split(/[\\/]/).at(-1)?.toLowerCase();
+  if (validation.target && name !== validation.target) return;
+  if (validation.target) validation.readTarget = true;
+  if (validation.required) return;
+  const manifest = /(?:^|\n)```builderforce-acceptance[^\S\n]*\r?\n([\s\S]*?)\r?\n```/.exec(content.slice(0, 12e3));
+  if (!manifest) return;
+  try {
+    const rows = JSON.parse(manifest[1]);
+    if (!Array.isArray(rows) || rows.length > 24) return;
+    const checks = rows.filter((row2) => row2 && typeof row2.command === "string" && checkCommand(row2.command) && typeof row2.cwd === "string" && row2.cwd.length <= 300);
+    if (checks.length && checks.length === rows.length) {
+      validation.required = checks;
+      validation.root = /^(.*)[\\/]docs[\\/]specs[\\/]/i.exec(path)?.[1];
+    }
+  } catch {
+  }
+}
+function missingChecks(state) {
+  const validation = state.specValidation;
+  const normalize = normalizeRelPathKey;
+  return (validation?.required ?? []).filter((required) => !validation?.completed?.some((actual) => {
+    if (actual.command.trim().replace(/\s+/g, " ") !== required.command.trim().replace(/\s+/g, " ")) return false;
+    const cwd = normalize(actual.cwd ?? ".");
+    const directory = normalize(required.cwd ?? ".");
+    const root = normalize(validation.root ?? "").split("/").at(-1);
+    const rooted = root ? directory === "." ? root : `${root}/${directory}` : "";
+    return cwd === directory || rooted !== "" && (cwd === rooted || cwd.endsWith(`/${rooted}`));
+  }));
+}
+function resultRecord(value) {
+  if (typeof value === "string") {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return {};
+    }
+  }
+  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+function observeSpecCheck(state, call2, value, details, succeeded10) {
+  const validation = state.specValidation;
+  if (!validation) return;
+  const result = resultRecord(value);
+  const meta = resultRecord(details);
+  if (call2.name === "read_file" && succeeded10) {
+    readAcceptanceChecks(validation, result.path ?? call2.args.path, result.content);
+    return;
+  }
+  if (result.aborted || result.timedOut) return;
+  if (call2.name === "run_checks" && result.ran === true && typeof result.ok === "boolean") {
+    record2(validation, { command: "run_checks (host static checks / CI)" }, result.ok && succeeded10 ? 0 : 1);
+    return;
+  }
+  const id = typeof result.id === "string" ? result.id : void 0;
+  if (call2.name === "command_status") {
+    const requested = typeof call2.args.id === "string" ? call2.args.id.trim() : "";
+    const pending = validation.pending;
+    if (!pending || requested !== id || !Object.hasOwn(pending, requested)) return;
+    const check3 = pending[requested];
+    const exit2 = result.exitCode;
+    if (result.status === "exited" && typeof exit2 === "number" && Number.isInteger(exit2) && (succeeded10 || exit2 !== 0)) {
+      record2(validation, check3, exit2);
+    }
+    if (result.status === "exited" || result.status === "killed" || result.status === "unknown") delete pending[requested];
+    return;
+  }
+  if (call2.name !== "run_command") return;
+  const command = shellCommandOf(call2.args).trim();
+  if (!checkCommand(command)) return;
+  const cwd = call2.args.cwd ?? result.cwd;
+  const check2 = { command, ...typeof cwd === "string" ? { cwd } : {} };
+  const exit = result.exitCode ?? meta.exitCode;
+  if (typeof exit === "number" && Number.isInteger(exit) && (succeeded10 || exit !== 0)) {
+    record2(validation, check2, exit);
+  } else if (succeeded10 && id && result.status === "running") {
+    validation.pending = Object.fromEntries([...Object.entries(validation.pending ?? {}), [id, check2]].slice(-24));
+  }
+}
+var INSTRUCTIONS = "For this PRD/spec validation, read its acceptance criteria and execute the named suites and repository guards through authorized tools. Run each check as a separate command in its package directory and wait for its exit result. Map each claim to its observed result. Label each missing or blocked check unverified, report failures, and never turn a source search, a started job, or a static check into a passing runtime test.";
+function specValidationSection(state) {
+  const validation = state.specValidation;
+  if (!validation) return void 0;
+  const evidence = validation.completed?.map(({ command, cwd, exitCode }) => `- ${command}${cwd ? ` (cwd: ${cwd})` : ""} exited ${exitCode}`);
+  const missing = missingChecks(state);
+  return [
+    INSTRUCTIONS,
+    ...validation.target && !validation.readTarget ? [`Read the named specification ${validation.target} before reporting a verdict.`] : [],
+    evidence?.length ? "Completed checks for this run:" : "No executable check has completed in this run.",
+    ...evidence ?? [],
+    ...missing.length ? ["Declared acceptance checks still unverified:", ...missing.map(({ command, cwd }) => `- ${command} (cwd: ${cwd})`)] : []
+  ].join("\n");
+}
+function missingSpecEvidence(state) {
+  const validation = state.specValidation;
+  return !!validation && (!validation.completed?.length || !!validation.target && !validation.readTarget || missingChecks(state).length > 0);
+}
+function specUnverifiedReason(state) {
+  const validation = state.specValidation;
+  if (validation?.target && !validation.readTarget) return `PRD validation is unverified because ${validation.target} was not read.`;
+  const missing = missingChecks(state).length;
+  return missing ? `PRD validation is unverified because ${missing} declared acceptance check(s) did not complete.` : "PRD validation is unverified because no executable acceptance check completed.";
+}
+function specValidationRetry(state) {
+  const validation = state.specValidation;
+  if (!validation || !missingSpecEvidence(state)) return null;
+  const reason = specUnverifiedReason(state);
+  if (validation.prompted) return reason;
+  validation.prompted = true;
+  return `${reason} ${INSTRUCTIONS} If the host cannot execute the checks, explain the blocker.`;
+}
+function unverifiedSpecCheckCount(state) {
+  return missingChecks(state).length;
 }
 
-// ../packages/agent-run/src/policy/compaction/compact.ts
-var C9_TIER_LEVER = "c9_price_tier_budget";
-function taskRowIndex(rows) {
-  const marked = rows.findIndex((m) => m.task === true);
-  return marked >= 0 ? marked : rows.findIndex((m) => m.role === "user" && m.custom !== true);
-}
-var CLOUD_COMPACT_DEFAULTS = {
-  maxTokens: 4e4,
-  reserveOutputTokens: DEFAULT_HANDOFF_RESERVE_TOKENS,
-  timeoutMs: 3e4
-};
-var estimateTokens2 = import_handoff8.defaultEstimateTokens;
-function toolsTokensOf(tools) {
-  if (tools == null) return 0;
-  if (Array.isArray(tools) && tools.length === 0) return 0;
-  return estimateTokens2(JSON.stringify(tools) ?? "");
-}
-function messagesTokens(messages) {
-  return (0, import_handoff8.tokensOf)(messages, estimateTokens2);
-}
-var elisionNote = (chars) => ` \u2026[${chars} chars elided to fit the context budget]`;
-var ELIDE_CAPS = [4e3, 1e3, 200];
-function elideToFit(messages, budget2, pinnedBrief) {
-  const out = [...messages];
-  let latestUser = -1;
-  for (let i = out.length - 1; i >= 0; i--) if (out[i]?.role === "user") {
-    latestUser = i;
-    break;
+// ../packages/agent-run/src/turnContext.ts
+var import_handoff9 = require("@seanhogg/builderforce-memory/handoff");
+var EMPTY_PACK2 = { focus: [], facts: [], recall: [] };
+async function buildContextPack(input, hooks, state, offered) {
+  let pack;
+  try {
+    pack = await input.ports.context.pack(input.task);
+  } catch {
+    pack = EMPTY_PACK2;
   }
-  const candidates2 = (toolsOnly) => out.map((m, i) => ({ m, i })).filter(({ m, i }) => i !== latestUser && m !== pinnedBrief && m.role !== "system" && typeof m.content === "string" && (toolsOnly ? m.role === "tool" : m.role !== "tool")).sort((a, b) => b.m.content.length - a.m.content.length || a.i - b.i).map(({ i }) => i);
-  let total = messagesTokens(out);
-  for (const toolsOnly of [true, false]) {
-    for (const cap2 of ELIDE_CAPS) {
-      for (const i of candidates2(toolsOnly)) {
-        if (total <= budget2) return out;
-        const msg = out[i];
-        const content = msg.content;
-        if (content.length <= cap2) continue;
-        const next = { ...msg, content: content.slice(0, cap2) + elisionNote(content.length - cap2) };
-        total += messagesTokens([next]) - messagesTokens([msg]);
-        out[i] = next;
-      }
+  const built = pack;
+  const once = { ...input, ports: { ...input.ports, context: { pack: () => built } } };
+  let recalled = void 0;
+  try {
+    recalled = await hooks.context.recall(policyContext(once, state, { messages: [], tools: offered }, state.step, 0));
+  } catch {
+    recalled = void 0;
+  }
+  return recalled && recalled.length > 0 ? { ...pack, recall: [...pack.recall, ...recalled] } : pack;
+}
+function openingRows(task, gates) {
+  const system = [];
+  const governance = renderPolicyDirectives(gates);
+  const persona = task.persona?.trim() ?? "";
+  if (governance && persona !== governance && !persona.startsWith(`${governance}
+
+`)) system.push(governance);
+  if (persona) system.push(persona);
+  return [
+    ...system.length > 0 ? [{ role: "system", content: system.join("\n\n") }] : [],
+    ...task.transcript?.length ? task.transcript : [{ role: "user", content: task.prompt }]
+  ];
+}
+function turnContextBlock(pack, brief, sections = []) {
+  const lines = [];
+  for (const file of pack.focus) {
+    if (file.content !== void 0) {
+      lines.push(`## ${file.path}`, file.content);
+    } else if (file.outline && file.outline.length > 0) {
+      lines.push(`## ${file.path} (outline)`);
+      for (const entry of file.outline) lines.push(`- ${entry.heading} (line ${entry.line})`);
     }
   }
-  return out;
-}
-var OBSERVATION_MASK_TURNS = 6;
-var MASK_PREFIX = "[masked tool output";
-var MIN_MASK_CHARS = 400;
-function maskOldObservations(messages, turns = OBSERVATION_MASK_TURNS) {
-  const assistants = messages.reduce((n2, m) => n2 + (m.role === "assistant" ? 1 : 0), 0);
-  const boundary2 = Math.floor(assistants / turns) * turns - turns;
-  if (turns <= 0 || boundary2 <= 0) return { messages, masked: 0 };
-  const calls = /* @__PURE__ */ new Map();
-  let ordinal = 0;
-  let masked = 0;
-  const out = messages.map((m) => {
-    if (m.role === "assistant") {
-      ordinal += 1;
-      for (const tc of Array.isArray(m.tool_calls) ? m.tool_calls : []) {
-        if (tc.id) calls.set(tc.id, { name: tc.function?.name ?? "tool", args: tc.function?.arguments ?? "" });
-      }
-      return m;
-    }
-    if (m.role !== "tool" || ordinal > boundary2 || typeof m.content !== "string") return m;
-    const content = m.content;
-    if (content.length < MIN_MASK_CHARS || content.startsWith(MASK_PREFIX)) return m;
-    const call2 = calls.get(typeof m.tool_call_id === "string" ? m.tool_call_id : "");
-    const args = (call2?.args ?? "").replace(/\s+/g, " ").slice(0, 120);
-    masked += 1;
-    return { ...m, content: `${MASK_PREFIX}: ${call2?.name ?? "tool"}(${args}) \u2014 ${content.length} chars; re-run the tool to see it again]` };
-  });
-  return masked > 0 ? { messages: out, masked } : { messages, masked: 0 };
-}
-function renderForSummary2(middle) {
-  const PER_MSG = 1500;
-  const TOTAL = 3e4;
-  const parts = [];
-  let total = 0;
-  for (const m of middle) {
-    const role = typeof m.role === "string" ? m.role : "unknown";
-    let body = typeof m.content === "string" ? m.content : JSON.stringify(m.content ?? "");
-    if (Array.isArray(m.tool_calls)) body += ` [called: ${m.tool_calls.map((t) => t.function?.name ?? "?").join(", ")}]`;
-    const line2 = `${role}: ${body.slice(0, PER_MSG)}`;
-    if (total + line2.length > TOTAL) break;
-    parts.push(line2);
-    total += line2.length;
+  if (pack.chat) {
+    lines.push(`## chat`, `${pack.chat.tickets.length} linked tickets, ${pack.chat.runs.length} runs`);
   }
-  return parts.join("\n");
-}
-function compactionBudget(opts) {
-  const tierCap = opts.targetModel && opts.env !== void 0 && isCostLeverOn(opts.env, "c9_price_tier_budget", opts.tenantId);
-  const boundary2 = tierCap && opts.targetModel ? priceTierBoundary(opts.targetModel) : opts.priceTierBoundary;
-  return handoffTokenBudget({
-    costCapTokens: opts.maxTokens,
-    contextWindow: opts.contextWindow ?? (opts.targetModel ? opts.window?.(opts.targetModel) : void 0),
-    reserveOutputTokens: opts.reserveOutputTokens,
-    ...boundary2 !== void 0 ? { priceTierBoundary: boundary2 } : {}
-  }) ?? opts.maxTokens;
-}
-async function compactMessages(messages, opts = CLOUD_COMPACT_DEFAULTS, summarize) {
-  const toolsTokens = toolsTokensOf(opts.tools);
-  const beforeTokens = messagesTokens(messages) + toolsTokens;
-  const budget2 = compactionBudget(opts);
-  const overflow = (estimatedTokens) => estimatedTokens > budget2 ? { budgetExceeded: { limitTokens: budget2, estimatedTokens } } : {};
-  const untouched = () => ({ messages: [...messages], compacted: false, summarized: false, beforeTokens, afterTokens: beforeTokens, droppedMessages: 0, ...overflow(beforeTokens) });
-  const mask = opts.maskObservationsAfterTurns ? maskOldObservations(messages, opts.maskObservationsAfterTurns) : { messages, masked: 0 };
-  const source = mask.messages;
-  const maskedTokens = mask.masked > 0 ? messagesTokens(source) + toolsTokens : beforeTokens;
-  if (source.length === 0 || maskedTokens <= budget2) {
-    return mask.masked > 0 ? { messages: [...source], compacted: true, summarized: false, beforeTokens, afterTokens: maskedTokens, droppedMessages: 0, maskedObservations: mask.masked } : untouched();
+  for (const repo of pack.repos ?? []) {
+    lines.push(`## repo ${repo.repo}`, `branch ${repo.branch}`, repo.dirty.length > 0 ? `dirty: ${repo.dirty.join(", ")}` : "clean");
   }
-  const briefIdx = opts.pinTaskBrief ? taskRowIndex(source) : -1;
-  const brief = briefIdx >= 0 ? source[briefIdx] : void 0;
-  const pack = await (0, import_handoff8.packHandoff)({
-    messages: source,
-    ...brief ? { pinned: (_m, i) => i === briefIdx } : {},
-    targetContextTokens: budget2,
-    reserveOutputTokens: 0,
-    toolsTokens,
-    estimateTokens: estimateTokens2,
-    ...summarize ? {
-      summarize: async (dropped) => {
-        const summary = await summarize(renderForSummary2(dropped), { tenantId: opts.tenantId }).catch(() => null);
-        return summary && summary.trim() ? `[Compressed memory of ${dropped.length} earlier step(s) \u2014 the task and recent steps are retained verbatim]
-${summary.trim()}` : "";
-      }
-    } : {},
-    ...opts.recall ? { recall: opts.recall } : {},
-    ...opts.timeoutMs ? { timeoutMs: opts.timeoutMs } : {}
+  for (const fact of pack.facts) lines.push(`## ${fact.key}`, fact.content);
+  if (pack.recall.length > 0) lines.push("## recall", ...pack.recall);
+  if (brief && brief.trim()) lines.push("## brief", brief.trim());
+  for (const section of sections) if (section.trim()) lines.push(section.trim());
+  if (lines.length === 0) return null;
+  return lines.join("\n");
+}
+function withVolatileTail(transcript, pack, brief, sections = []) {
+  const tail = (0, import_handoff9.volatileTail)([turnContextBlock(pack, brief, sections)]);
+  return tail ? [...transcript, tail] : [...transcript];
+}
+
+// ../packages/agent-run/src/workPlan.ts
+var MAX_OPEN_WORK_HOLDS = 6;
+function recordWorkSnapshot(state, source, assigned, evidence) {
+  state.workObservations = {
+    ...state.workObservations,
+    [source]: applyWorkEvidence(planWork(assigned), evidence)
+  };
+}
+function planWork(assigned) {
+  const items = /* @__PURE__ */ new Map();
+  for (const item2 of assigned) {
+    const id = item2.id.trim();
+    if (!id) throw new Error("Assigned work requires an id");
+    const criteria = [...items.get(id)?.criteria ?? [], ...item2.criteria];
+    items.set(id, { id, criteria: [...new Set(criteria.map((entry) => entry.trim()).filter(Boolean))] });
+  }
+  return [...items.values()];
+}
+function applyWorkEvidence(plan, evidence) {
+  const byId = new Map(evidence.filter((item2) => ["done", "blocked", "in_review"].includes(item2.status) && item2.detail.trim()).map((item2) => [item2.id, item2]));
+  return plan.map(({ id, criteria }) => {
+    const current = byId.get(id);
+    return { id, criteria, ...current ? { evidence: current } : {} };
   });
-  const packed = pack.dropped > 0 ? pack.messages : [...source];
-  const messageBudget = Math.max(0, budget2 - toolsTokens);
-  const out = !pack.fits || messagesTokens(packed) > messageBudget ? elideToFit(packed, messageBudget, brief) : packed;
-  const elided = out.some((m, i) => m !== packed[i]);
-  if (pack.dropped === 0 && !elided && mask.masked === 0) return untouched();
-  const afterTokens = messagesTokens(out) + toolsTokens;
-  if (afterTokens > budget2) return untouched();
+}
+function assignedWorkSection(plan) {
+  const open2 = plan.filter((item2) => !item2.evidence);
+  if (!open2.length) return "";
+  const items = open2.slice(0, 15).map(({ id, criteria }) => `- ${JSON.stringify(id)}${criteria.length ? `: ${JSON.stringify(criteria).slice(0, 1500)}` : ""}`);
+  if (open2.length > items.length) items.push(`- ${open2.length - items.length} more assigned items`);
+  return items.join("\n");
+}
+function outstandingWork(plan) {
+  const section = assignedWorkSection(plan);
+  return section ? `Assigned work still needs evidence. Continue the open items or record the reason each item is blocked or in review.
+${section}` : null;
+}
+function workSupportsRoutingSample(work, completed) {
+  return !completed || !work || work.open + work.blocked === 0;
+}
+function evaluateRun(plan) {
+  if (!plan.length) return void 0;
+  const score2 = { assigned: plan.length, done: 0, blocked: 0, inReview: 0, open: 0 };
+  for (const { evidence } of plan) {
+    if (evidence?.status === "done") score2.done++;
+    else if (evidence?.status === "blocked") score2.blocked++;
+    else if (evidence?.status === "in_review") score2.inReview++;
+    else score2.open++;
+  }
+  return score2;
+}
+function evaluateRunWork(state) {
+  const observed = Object.values(state.workObservations ?? {}).flat();
+  return evaluateRun([...new Map([...observed, ...state.work ?? []].map((item2) => [item2.id, item2])).values()]);
+}
+
+// ../packages/agent-run/src/turnExtras.ts
+function tailSections(ports, state, menuTail = []) {
+  const work = assignedWorkSection(state.work ?? []);
+  const validation = specValidationSection(state);
+  return [...ports.context.turnSections?.() ?? [], ...work ? [`### Assigned work
+${work}`] : [], ...validation ? [validation] : [], ...menuTail];
+}
+async function turnExtras(input, state, hooks, pctx, menuTail = []) {
+  const brief = await hooks.memory.brief(pctx);
+  return { brief: brief ?? null, sections: tailSections(input.ports, state, menuTail) };
+}
+function closingSections(input, state) {
+  const validation = specValidationSection(state);
+  return [...input.ports.context.turnSections?.() ?? [], ...validation ? [validation] : []];
+}
+function tailTokens(pack, extras) {
+  const block = turnContextBlock(pack, extras.brief, extras.sections);
+  return block ? (0, import_handoff8.defaultEstimateTokens)(block) : 0;
+}
+
+// ../packages/agent-run/src/turnModel.ts
+function clampReply(decision, granted) {
+  return { ...decision, replyCap: Math.min(granted, decision.replyCap ?? granted) };
+}
+function sentMaxTokens(decision) {
+  const caps = [decision?.value?.maxTokens, decision?.replyCap].filter((cap2) => cap2 !== void 0);
+  return caps.length > 0 ? Math.min(...caps) : void 0;
+}
+function modelContext(pctx, tools, finalBy) {
+  return { ...pctx, tools: [...tools], ...finalBy === "guards" || finalBy === "forced" ? { finalTurn: true } : {} };
+}
+async function decideModel(hooks, mctx) {
+  return { value: await hooks.model.resolve(mctx) ?? void 0 };
+}
+
+// ../packages/agent-run/src/runCatalog.ts
+var CORE_REGISTRY = buildCoreToolRegistry();
+for (const tool of [...SKILL_TOOLS, ...SUBAGENT_TOOLS]) CORE_REGISTRY.register(tool);
+var REGISTRIES = /* @__PURE__ */ new WeakMap();
+function registryOf(ports) {
+  const extra = ports.tools;
+  if (!extra || extra.length === 0) return CORE_REGISTRY;
+  let registry2 = REGISTRIES.get(extra);
+  if (!registry2) {
+    registry2 = buildCoreToolRegistry();
+    for (const tool of extra) registry2.register(tool);
+    REGISTRIES.set(extra, registry2);
+  }
+  return registry2;
+}
+function ownsCall(ports, name) {
+  const platform = ports.platform;
+  return platform !== void 0 && (platform.closed === true || !registryOf(ports).has(name));
+}
+function offeredSchemas(ports, progress = { rungs: {} }) {
+  const seen = /* @__PURE__ */ new Set();
+  const registry2 = ports.platform?.closed || !ports.capabilities ? [] : registryOf(ports).schemasFor(ports.capabilities);
+  return [...registry2, ...ports.extensions?.schemas() ?? [], ...ports.platform?.schemas(progress) ?? []].filter((schema) => {
+    const name = schema.function?.name;
+    if (!name || seen.has(name)) return false;
+    seen.add(name);
+    return true;
+  });
+}
+
+// ../packages/agent-run/src/runRows.ts
+var nativeResults = /* @__PURE__ */ new WeakMap();
+var killedResults = /* @__PURE__ */ new WeakSet();
+function nativeOfTurn(meta) {
+  const m = meta && typeof meta === "object" ? meta : void 0;
+  return { ...m?.parts ? { parts: m.parts } : {}, ...m?.native ? { meta: m.native } : {} };
+}
+function toolRow(callId, result, verbatim = false) {
+  const native = nativeResults.get(result);
+  const stopped = killedResults.has(result);
   return {
-    messages: out,
-    compacted: true,
-    summarized: pack.summarized && pack.dropped > 0,
-    beforeTokens,
-    afterTokens,
-    droppedMessages: pack.dropped,
-    ...mask.masked > 0 ? { maskedObservations: mask.masked } : {}
+    role: "tool",
+    toolCallId: callId,
+    content: (native || verbatim) && typeof result.data === "string" ? result.data : JSON.stringify(result.data ?? null),
+    ...native?.parts && !stopped ? { parts: native.parts } : {},
+    ...native?.meta ? { meta: native.meta } : {},
+    // A call that did not run because the person steered, or that its signal killed, is answered as a failed one: the row says it
+    // did not do its work. The dispatch result itself is not an error, so neither is counted as a failure - and the kernel clears the
+    // failure streak on it, as on any call that did not fail (a kill resets the streak to 0).
+    ...result.isError || stopped || result.data?.skipped === true ? { isError: true } : {}
   };
 }
 
@@ -23968,6 +26076,1720 @@ function createModelHook(options = {}) {
   return recorded ? { ...modelHook, preflight: (ctx) => recordModelPreflight(ctx, recorded) } : modelHook;
 }
 
+// ../packages/agent-run/src/policy/model/handoff.ts
+function asModelRunState(state) {
+  return { policy: state.model, stallRecoveries: 0, preflightNotices: [] };
+}
+function askOf(req, phase) {
+  return {
+    ...req.model ? { model: req.model } : {},
+    role: req.role,
+    phase,
+    ...req.strict ? { strict: true } : {},
+    ...req.excludeModels.length > 0 ? { excludeModels: req.excludeModels } : {},
+    ...req.toolChoice ? { toolChoice: req.toolChoice } : {}
+  };
+}
+function routeAround(state, status2) {
+  const request = nextTurn(state.model, { hasTools: true });
+  const routed = routeAroundFailure(asModelRunState(state), request, { kind: "transport", ...status2 !== void 0 ? { status: status2 } : {} });
+  state.model = routed.state.policy;
+  const outcome = retryOutcome(routed.state);
+  if (!routed.retry || !outcome) return null;
+  const released = outcome.released;
+  return {
+    retry: askOf(routed.retry, state.model.phase),
+    from: typeof released === "string" ? released : null,
+    released: Boolean(released)
+  };
+}
+function turnSucceeded(state, served) {
+  state.model = recordSuccess(asModelRunState(state), {
+    ...served.model ? { model: served.model } : {},
+    acted: served.acted,
+    ...served.durationMs !== void 0 ? { durationMs: served.durationMs } : {}
+  }).policy;
+  delete state.forceToolChoice;
+}
+
+// ../packages/agent-run/src/policy/model/reask.ts
+function parsedArgs(raw) {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return void 0;
+  }
+}
+function changesCode(tools, call2) {
+  return tools.includes(call2.name) || isMutatingShellCall(call2.name, parsedArgs(call2.arguments));
+}
+function changedCode(policy, completion) {
+  const tools = policy.codeChangeTools;
+  return !!tools && tools.length > 0 && (completion.toolCalls ?? []).some((call2) => changesCode(tools, call2));
+}
+function reaskAsCoder(state, policy, completion, asked) {
+  if (asked.role !== "plan" || !changedCode(policy, completion)) return void 0;
+  state.model = reduceRunPolicy(state.model, { type: "code_change_attempted" });
+  if (state.model.outcome.kind !== "reask_as_coder") return void 0;
+  const next = nextTurn(state.model, { hasTools: asked.hasTools });
+  const calls = (completion.toolCalls ?? []).map((call2) => ({ name: call2.name, args: call2.arguments }));
+  return {
+    ask: {
+      ...next.model ? { model: next.model } : {},
+      role: next.role,
+      phase: state.model.phase,
+      ...next.strict ? { strict: true } : {},
+      ...next.excludeModels.length > 0 ? { excludeModels: next.excludeModels } : {}
+    },
+    brief: { role: "user", content: coderHandoffBrief(completion.content ?? "", calls) }
+  };
+}
+
+// ../packages/agent-run/src/policy/steering/runSteering.ts
+var inboxes = /* @__PURE__ */ new Map();
+var interrupting = /* @__PURE__ */ new Set();
+var interruptListeners = /* @__PURE__ */ new Map();
+function newSteerKey() {
+  return `steer:${crypto.randomUUID()}`;
+}
+function queueSteerMessage(runKey, text2, opts) {
+  const trimmed = text2.trim();
+  if (!trimmed) return void 0;
+  const eventKey = opts?.eventKey ?? (opts?.persist ? newSteerKey() : void 0);
+  const message2 = { text: trimmed, attachments: opts?.attachments, ...opts?.fromPerson ? { fromPerson: true } : {}, ...opts?.persist ? { persist: true } : {}, ...opts?.saved ? { saved: true } : {}, ...eventKey ? { eventKey } : {}, ...opts?.childReport ? { childReport: opts.childReport } : {} };
+  const queue = inboxes.get(runKey) ?? [];
+  queue.push(message2);
+  inboxes.set(runKey, queue);
+  if (!opts?.interrupt) return message2;
+  interrupting.add(runKey);
+  for (const listener of [...interruptListeners.get(runKey) ?? []]) listener();
+  return message2;
+}
+function requeueRunSteering(runKey, messages) {
+  if (messages.length === 0) return;
+  inboxes.set(runKey, [...messages, ...inboxes.get(runKey) ?? []]);
+}
+function childWorkRefs(messages) {
+  return [...new Set(messages.flatMap(({ childReport }) => childReport?.ticket ? [childReport.ticket] : []))];
+}
+function drainRunSteering(runKey) {
+  interrupting.delete(runKey);
+  const queue = inboxes.get(runKey);
+  if (!queue?.length) return [];
+  inboxes.delete(runKey);
+  return queue;
+}
+function hasQueuedSteering(runKey) {
+  return (inboxes.get(runKey)?.length ?? 0) > 0;
+}
+function hasRunInterrupt(runKey) {
+  return interrupting.has(runKey);
+}
+function onRunInterrupt(runKey, listener) {
+  const set = interruptListeners.get(runKey) ?? /* @__PURE__ */ new Set();
+  set.add(listener);
+  interruptListeners.set(runKey, set);
+  return () => {
+    set.delete(listener);
+    if (set.size === 0) interruptListeners.delete(runKey);
+  };
+}
+function runSteeringSource(runKey) {
+  return {
+    drain: () => {
+      const interrupt = hasRunInterrupt(runKey);
+      return drainRunSteering(runKey).map((m) => ({
+        text: m.text,
+        ...m.attachments !== void 0 ? { attachments: m.attachments } : {},
+        ...interrupt ? { interrupt: true } : {}
+      }));
+    },
+    hasInterrupt: () => hasRunInterrupt(runKey),
+    onInterrupt: (listener) => onRunInterrupt(runKey, listener)
+  };
+}
+
+// ../packages/agent-run/src/policy/steering/steerInterrupt.ts
+function runInterruptWatch(runKey) {
+  return { hasInterrupt: () => hasRunInterrupt(runKey), onInterrupt: (listener) => onRunInterrupt(runKey, listener) };
+}
+var INTERRUPTED_BY_STEER = "Interrupted by the user's new message: the command did not run to completion (it was stopped, or it had not started when the message arrived). Read the message that follows and do what it asks; re-run the command only if it still applies.";
+var STOPPED_BY_USER = "Stopped by the user: the command was killed before it finished.";
+var WAIT_INTERRUPTED_BY_STEER = "Wait interrupted by the user's new message: the background job is STILL RUNNING. Read the message that follows and do what it asks; check the job later with command_status, or stop it with command_stop.";
+var SKIPPED_BY_STEER = "Not run: the user sent a new message while this turn was running. Read it and decide what to do next.";
+function argsOf2(args) {
+  return args && typeof args === "object" && !Array.isArray(args) ? args : {};
+}
+function isWaitCall(name, a) {
+  if (name === "run_command") return a.background !== true && a.yieldMs != null;
+  return name === "command_status" && typeof a.waitMs === "number" && a.waitMs > 0;
+}
+function isInterruptibleCall(name, args) {
+  const a = argsOf2(args);
+  if (isWaitCall(name, a)) return true;
+  return name === "run_command" && a.background !== true;
+}
+function interruptedResult(out) {
+  const base = out && typeof out === "object" && !Array.isArray(out) ? out : out === void 0 ? {} : { output: out };
+  return { ...base, ok: false, aborted: true, interrupted: true, error: INTERRUPTED_BY_STEER };
+}
+function notStartedResult() {
+  return { ...interruptedResult(void 0), skipped: true };
+}
+function stoppedResult(out) {
+  const base = out && typeof out === "object" && !Array.isArray(out) ? out : out === void 0 ? {} : { output: out };
+  return { ...base, ok: false, aborted: true, stopped: true, error: STOPPED_BY_USER };
+}
+function waitInterruptedResult(out) {
+  const base = out && typeof out === "object" && !Array.isArray(out) ? out : { output: out };
+  return { ...base, interrupted: true, note: WAIT_INTERRUPTED_BY_STEER };
+}
+function cameBackAborted(out) {
+  return !!out && typeof out === "object" && out.aborted === true;
+}
+async function runToolWithWatch(runTool2, watch, runSignal, name, args, surfaceInterruptible) {
+  if (!isInterruptibleCall(name, args) && !surfaceInterruptible?.(name, argsOf2(args))) return runTool2(name, args);
+  if (watch.hasInterrupt()) return notStartedResult();
+  const wait = isWaitCall(name, argsOf2(args));
+  const step = new AbortController();
+  let interrupted = false;
+  const onStop = () => step.abort();
+  if (runSignal?.aborted) step.abort();
+  runSignal?.addEventListener("abort", onStop, { once: true });
+  const off = watch.onInterrupt(() => {
+    interrupted = true;
+    step.abort();
+  });
+  try {
+    const out = await runTool2(name, args, step.signal);
+    if (!interrupted) return out;
+    const restated = () => out.stopped === true ? out : interruptedResult(out);
+    if (wait) return cameBackAborted(out) ? restated() : waitInterruptedResult(out);
+    return cameBackAborted(out) ? restated() : out;
+  } finally {
+    off();
+    runSignal?.removeEventListener("abort", onStop);
+  }
+}
+function runToolInterruptibly(runTool2, runKey, runSignal, name, args) {
+  return runToolWithWatch(runTool2, runInterruptWatch(runKey), runSignal, name, args);
+}
+function steerSkip(watch) {
+  if (!watch.hasInterrupt()) return void 0;
+  return { skipRemaining: { data: { ok: false, skipped: true, error: SKIPPED_BY_STEER }, isError: false } };
+}
+
+// ../packages/agent-run/src/policy/steering/index.ts
+function steerInput(raw) {
+  return typeof raw === "string" ? { text: raw } : raw;
+}
+function portInterruptWatch(source) {
+  return {
+    hasInterrupt: () => source?.hasInterrupt?.() ?? false,
+    onInterrupt: (listener) => source?.onInterrupt?.(listener) ?? (() => void 0)
+  };
+}
+function isStopSteer(steered) {
+  return steered.some((text2) => stopIntent(text2));
+}
+var steeringHook = {
+  inject(_ctx, steered) {
+    if (steered.length === 0) return void 0;
+    return steered.map((text2) => ({ role: "user", content: text2 }));
+  }
+};
+
+// ../packages/agent-run/src/policy/compaction/summary.ts
+var import_working8 = require("@seanhogg/builderforce-memory/working");
+var COMPACTION_SUMMARY_SYSTEM = "You compress an in-progress coding agent transcript into a concise memory. Preserve, as terse bullet points: files read/edited and the key facts learned from them, decisions made, commands/checks run and their outcomes, and anything still TODO. Drop chatter and raw file dumps. Output ONLY the memory, no preamble.";
+function summaryRequest(system, source, maxTokens) {
+  return {
+    messages: [
+      { role: "system", content: system },
+      { role: "user", content: source }
+    ],
+    maxTokens
+  };
+}
+function compactionSummaryRequest(conversationText) {
+  const { messages, maxTokens } = summaryRequest(COMPACTION_SUMMARY_SYSTEM, conversationText, 700);
+  return { messages, max_tokens: maxTokens };
+}
+
+// ../packages/agent-run/src/policy/compaction/compact.ts
+var C9_TIER_LEVER = "c9_price_tier_budget";
+function taskRowIndex(rows) {
+  const marked = rows.findIndex((m) => m.task === true);
+  return marked >= 0 ? marked : rows.findIndex((m) => m.role === "user" && m.custom !== true);
+}
+var CLOUD_COMPACT_DEFAULTS = {
+  maxTokens: 4e4,
+  reserveOutputTokens: DEFAULT_HANDOFF_RESERVE_TOKENS,
+  timeoutMs: 3e4
+};
+var estimateTokens2 = import_handoff8.defaultEstimateTokens;
+function toolsTokensOf(tools) {
+  if (tools == null) return 0;
+  if (Array.isArray(tools) && tools.length === 0) return 0;
+  return estimateTokens2(JSON.stringify(tools) ?? "");
+}
+function messagesTokens(messages) {
+  return (0, import_handoff8.tokensOf)(messages, estimateTokens2);
+}
+var elisionNote = (chars) => ` \u2026[${chars} chars elided to fit the context budget]`;
+var ELIDE_CAPS = [4e3, 1e3, 200];
+function elideToFit(messages, budget2, pinnedBrief) {
+  const out = [...messages];
+  let latestUser = -1;
+  for (let i = out.length - 1; i >= 0; i--) if (out[i]?.role === "user") {
+    latestUser = i;
+    break;
+  }
+  const candidates2 = (toolsOnly) => out.map((m, i) => ({ m, i })).filter(({ m, i }) => i !== latestUser && m !== pinnedBrief && m.role !== "system" && typeof m.content === "string" && (toolsOnly ? m.role === "tool" : m.role !== "tool")).sort((a, b) => b.m.content.length - a.m.content.length || a.i - b.i).map(({ i }) => i);
+  let total = messagesTokens(out);
+  for (const toolsOnly of [true, false]) {
+    for (const cap2 of ELIDE_CAPS) {
+      for (const i of candidates2(toolsOnly)) {
+        if (total <= budget2) return out;
+        const msg = out[i];
+        const content = msg.content;
+        if (content.length <= cap2) continue;
+        const next = { ...msg, content: content.slice(0, cap2) + elisionNote(content.length - cap2) };
+        total += messagesTokens([next]) - messagesTokens([msg]);
+        out[i] = next;
+      }
+    }
+  }
+  return out;
+}
+var OBSERVATION_MASK_TURNS = 6;
+var MASK_PREFIX = "[masked tool output";
+var MIN_MASK_CHARS = 400;
+function maskOldObservations(messages, turns = OBSERVATION_MASK_TURNS) {
+  const assistants = messages.reduce((n2, m) => n2 + (m.role === "assistant" ? 1 : 0), 0);
+  const boundary2 = Math.floor(assistants / turns) * turns - turns;
+  if (turns <= 0 || boundary2 <= 0) return { messages, masked: 0 };
+  const calls = /* @__PURE__ */ new Map();
+  let ordinal = 0;
+  let masked = 0;
+  const out = messages.map((m) => {
+    if (m.role === "assistant") {
+      ordinal += 1;
+      for (const tc of Array.isArray(m.tool_calls) ? m.tool_calls : []) {
+        if (tc.id) calls.set(tc.id, { name: tc.function?.name ?? "tool", args: tc.function?.arguments ?? "" });
+      }
+      return m;
+    }
+    if (m.role !== "tool" || ordinal > boundary2 || typeof m.content !== "string") return m;
+    const content = m.content;
+    if (content.length < MIN_MASK_CHARS || content.startsWith(MASK_PREFIX)) return m;
+    const call2 = calls.get(typeof m.tool_call_id === "string" ? m.tool_call_id : "");
+    const args = (call2?.args ?? "").replace(/\s+/g, " ").slice(0, 120);
+    masked += 1;
+    return { ...m, content: `${MASK_PREFIX}: ${call2?.name ?? "tool"}(${args}) \u2014 ${content.length} chars; re-run the tool to see it again]` };
+  });
+  return masked > 0 ? { messages: out, masked } : { messages, masked: 0 };
+}
+function renderForSummary2(middle) {
+  const PER_MSG = 1500;
+  const TOTAL = 3e4;
+  const parts = [];
+  let total = 0;
+  for (const m of middle) {
+    const role = typeof m.role === "string" ? m.role : "unknown";
+    let body = typeof m.content === "string" ? m.content : JSON.stringify(m.content ?? "");
+    if (Array.isArray(m.tool_calls)) body += ` [called: ${m.tool_calls.map((t) => t.function?.name ?? "?").join(", ")}]`;
+    const line2 = `${role}: ${body.slice(0, PER_MSG)}`;
+    if (total + line2.length > TOTAL) break;
+    parts.push(line2);
+    total += line2.length;
+  }
+  return parts.join("\n");
+}
+function compactionBudget(opts) {
+  const tierCap = opts.targetModel && opts.env !== void 0 && isCostLeverOn(opts.env, "c9_price_tier_budget", opts.tenantId);
+  const boundary2 = tierCap && opts.targetModel ? priceTierBoundary(opts.targetModel) : opts.priceTierBoundary;
+  return handoffTokenBudget({
+    costCapTokens: opts.maxTokens,
+    contextWindow: opts.contextWindow ?? (opts.targetModel ? opts.window?.(opts.targetModel) : void 0),
+    reserveOutputTokens: opts.reserveOutputTokens,
+    ...boundary2 !== void 0 ? { priceTierBoundary: boundary2 } : {}
+  }) ?? opts.maxTokens;
+}
+async function compactMessages(messages, opts = CLOUD_COMPACT_DEFAULTS, summarize) {
+  const toolsTokens = toolsTokensOf(opts.tools);
+  const beforeTokens = messagesTokens(messages) + toolsTokens;
+  const budget2 = compactionBudget(opts);
+  const overflow = (estimatedTokens) => estimatedTokens > budget2 ? { budgetExceeded: { limitTokens: budget2, estimatedTokens } } : {};
+  const untouched = () => ({ messages: [...messages], compacted: false, summarized: false, beforeTokens, afterTokens: beforeTokens, droppedMessages: 0, ...overflow(beforeTokens) });
+  const mask = opts.maskObservationsAfterTurns ? maskOldObservations(messages, opts.maskObservationsAfterTurns) : { messages, masked: 0 };
+  const source = mask.messages;
+  const maskedTokens = mask.masked > 0 ? messagesTokens(source) + toolsTokens : beforeTokens;
+  if (source.length === 0 || maskedTokens <= budget2) {
+    return mask.masked > 0 ? { messages: [...source], compacted: true, summarized: false, beforeTokens, afterTokens: maskedTokens, droppedMessages: 0, maskedObservations: mask.masked } : untouched();
+  }
+  const briefIdx = opts.pinTaskBrief ? taskRowIndex(source) : -1;
+  const brief = briefIdx >= 0 ? source[briefIdx] : void 0;
+  const pack = await (0, import_handoff8.packHandoff)({
+    messages: source,
+    ...brief ? { pinned: (_m, i) => i === briefIdx } : {},
+    targetContextTokens: budget2,
+    reserveOutputTokens: 0,
+    toolsTokens,
+    estimateTokens: estimateTokens2,
+    ...summarize ? {
+      summarize: async (dropped) => {
+        const summary = await summarize(renderForSummary2(dropped), { tenantId: opts.tenantId }).catch(() => null);
+        return summary && summary.trim() ? `[Compressed memory of ${dropped.length} earlier step(s) \u2014 the task and recent steps are retained verbatim]
+${summary.trim()}` : "";
+      }
+    } : {},
+    ...opts.recall ? { recall: opts.recall } : {},
+    ...opts.timeoutMs ? { timeoutMs: opts.timeoutMs } : {}
+  });
+  const packed = pack.dropped > 0 ? pack.messages : [...source];
+  const messageBudget = Math.max(0, budget2 - toolsTokens);
+  const out = !pack.fits || messagesTokens(packed) > messageBudget ? elideToFit(packed, messageBudget, brief) : packed;
+  const elided = out.some((m, i) => m !== packed[i]);
+  if (pack.dropped === 0 && !elided && mask.masked === 0) return untouched();
+  const afterTokens = messagesTokens(out) + toolsTokens;
+  if (afterTokens > budget2) return untouched();
+  return {
+    messages: out,
+    compacted: true,
+    summarized: pack.summarized && pack.dropped > 0,
+    beforeTokens,
+    afterTokens,
+    droppedMessages: pack.dropped,
+    ...mask.masked > 0 ? { maskedObservations: mask.masked } : {}
+  };
+}
+
+// ../packages/agent-run/src/policy/tools/searchHelpers.ts
+var TOOL_SEARCH_MAX = 15;
+var TOOL_SEARCH_DEFAULT_LIMIT = 8;
+function promptNamedTools(text2) {
+  const out = /* @__PURE__ */ new Set();
+  for (const match of text2.toLowerCase().matchAll(/\b[a-z][a-z0-9_]{2,}\b/g)) {
+    out.add(match[0]);
+  }
+  return [...out];
+}
+function runToolSearch(catalog, advertised, args) {
+  const query = typeof args.query === "string" ? args.query.trim() : "";
+  if (!query) return { data: { ok: false, error: "query is required" }, load: [] };
+  const limit = Math.max(1, Math.min(TOOL_SEARCH_MAX, typeof args.limit === "number" ? Math.trunc(args.limit) : TOOL_SEARCH_DEFAULT_LIMIT));
+  const matches = searchToolSchemas(catalog.filter((t) => !advertised.has(t.function.name)), query, limit);
+  return {
+    data: {
+      ok: true,
+      query,
+      matches: matches.map((t) => t.function),
+      note: matches.length ? "These tools are now loaded and callable for the rest of the run." : "No unloaded tool matched \u2014 try other keywords, or use the tools you already have."
+    },
+    load: matches.map((t) => t.function.name)
+  };
+}
+
+// ../packages/agent-run/src/policy/tools/catalog.ts
+var ALWAYS_CORE_TOOLS = [
+  "read_file",
+  "search_code",
+  "list_files",
+  "edit_file",
+  "run_checks",
+  "run_command",
+  "finish",
+  "ask_human",
+  "spawn_agent"
+];
+var ROLE_CORE_TOOLS = {
+  explore: ["repo_map", "memory_recall", "workspace_read", "web_search", "web_fetch"],
+  code: ["repo_map", "write_file", "delete_file", "update_prd", "memory_recall", "memory_remember", "claim_resource", "release_resource", "workspace_note"],
+  verify: ["memory_recall", "workspace_read"],
+  plan: ["spawn_agents", "wait_agents", "message_agent", "update_prd", "memory_recall", "memory_remember", "workspace_note", "workspace_read"]
+};
+function deferredToolRole(role) {
+  if (role === "review") return "verify";
+  return role === "explore" || role === "verify" || role === "plan" ? role : "code";
+}
+function coreToolNames(role) {
+  return [.../* @__PURE__ */ new Set([...ALWAYS_CORE_TOOLS, ...ROLE_CORE_TOOLS[deferredToolRole(role)]])].slice(0, 20);
+}
+function hasSymbolsCapability(caps) {
+  return caps.has("repo.symbols");
+}
+function selectCatalog(catalog, role, caps, opts = {}) {
+  const byName = /* @__PURE__ */ new Map();
+  for (const tool of catalog) {
+    const name = tool.function?.name;
+    if (name && !byName.has(name)) byName.set(name, tool);
+  }
+  const core = new Set(coreToolNames(role));
+  if (hasSymbolsCapability(caps)) core.add("find_symbol");
+  core.add(TOOL_SEARCH_TOOL);
+  for (const name of opts.pinned ?? []) core.add(name);
+  for (const name of opts.required ?? []) core.add(name);
+  for (const name of promptNamedTools(opts.prompt ?? "")) {
+    if (byName.has(name)) core.add(name);
+  }
+  const out = [];
+  for (const tool of catalog) {
+    const name = tool.function?.name;
+    if (name && core.has(name)) {
+      out.push(tool);
+      core.delete(name);
+    }
+  }
+  if (core.has(TOOL_SEARCH_TOOL)) {
+    out.push(TOOL_SEARCH_SCHEMA);
+    core.delete(TOOL_SEARCH_TOOL);
+  }
+  return out;
+}
+
+// ../packages/agent-run/src/policy/subagents/delegationRequest.ts
+var SPAWN_TOOLS = /* @__PURE__ */ new Set(["spawn_agent", "spawn_agents"]);
+var SUBAGENT_NOUN = String.raw`(?:sub[- ]?agents?|(?:parallel|concurrent)\s+(?:agents?|workers?))`;
+var ASKS_FOR_SUBAGENTS = new RegExp(
+  String.raw`\b(?:use|using|with|via|through|delegate(?:\s+(?:it|this|them|the\s+\w+))?\s+to|run|launch|start|dispatch|employ)\s+` + String.raw`(?:(?:the|some|a|few|several|multiple|more|\d+)\s+){0,2}` + SUBAGENT_NOUN + String.raw`\b` + String.raw`|\bspawn(?:_agents?|\s+(?:agents?|workers?|children|sub[- ]?agents?))\b` + String.raw`|\bfan[- ]?out\s+(?:the|these|this|it|them|across|over|to)\b`,
+  "i"
+);
+var DECLINES_SUBAGENTS = /\b(?:no|without|don'?t\s+use|do\s+not\s+use|never\s+use|skip(?:\s+the)?)\s+(?:any\s+)?sub[- ]?agents?\b/i;
+function asksForSubagents(text2) {
+  const t = text2 ?? "";
+  return ASKS_FOR_SUBAGENTS.test(t) && !DECLINES_SUBAGENTS.test(t);
+}
+function canSpawnHere(toolNames) {
+  return toolNames.some((n2) => SPAWN_TOOLS.has(n2));
+}
+function isSpawnTool(name) {
+  return SPAWN_TOOLS.has(name);
+}
+function attemptedDelegation(events) {
+  return events.some((e) => e.category === "tool" && SPAWN_TOOLS.has(e.label));
+}
+function leftDelegationUndone(input) {
+  return canSpawnHere(input.toolNames) && asksForSubagents(input.requestText) && !attemptedDelegation(input.events);
+}
+function undelegatedRequestNudge(toolNames) {
+  const fanOut2 = toolNames.includes("spawn_agents");
+  const call2 = fanOut2 ? 'Call spawn_agents NOW: one workstream per open ticket whose files do not overlap \u2014 ticket=<id>, a complete standalone task brief, role "code". Each child is a clone of you and makes its change itself. It takes up to 4 per call and returns at once \u2014 the children run in the background, so start the next batch right away if there are more. Use spawn_agent for a slice that must run alone.' : 'Call spawn_agent NOW, one slice at a time, with a complete standalone task brief and role "code". The child is a clone of you and makes its change itself.';
+  return `The user asked for this work to be done by SUB-AGENTS, and none has been started. Do not ask how to proceed \u2014 the user already said. A sub-agent here is a LOCAL child run on this machine: it needs no cloud dispatch, no ticket assignment and no Developer on the roster. The workspace execution kill-switch and every \`autoRun: execution_disabled\` verdict stop CLOUD runs only \u2014 they do not apply to it. as_agent is optional: with no fitting teammate, OMIT it \u2014 the spawn tools staff the role on this project themselves (a capable teammate, or a Developer hired into the workspace and project, with the ticket assigned) and the child runs AS that agent. ${call2} ${delegationShape(fanOut2 ? "spawn_agents" : "spawn_agent")} Keep working while they run; when their reports are in (they arrive on their own, or call wait_agents), verify their changes and report what each child delivered, per ticket.`;
+}
+function delegationShape(spawnTool) {
+  return `The shape of this run: you read only the document the request names and the chat state already in your context \u2014 no source files. Research (reading code, searching, tracing callers) goes to children: ${spawnTool} with role "explore", one per question, each brief stating the question, the files or folders to start from, what is already known and ruled out, and the answer's shape (paths with line numbers, short excerpts, a word cap). When they report, write the deliverable the request names (the document or plan edit) yourself in that same turn \u2014 filing tickets is not the deliverable.`;
+}
+function earlyDelegationNudge(toolNames, reads) {
+  return `STOP READING AND DELEGATE. This run has made ${reads} read calls and started no sub-agent. ${undelegatedRequestNudge(toolNames)}`;
+}
+
+// ../packages/agent-run/src/policy/subagents/child.ts
+var CHILD_SPAWN_REFUSAL = "Only root runs can spawn sub-agents";
+function blocksChildSpawn(dispatch, tool) {
+  return (dispatch.source === "subagent" || dispatch.parentRunId !== void 0) && (isSpawnTool(tool) || tool === "sessions_spawn" || tool === "Task");
+}
+
+// ../packages/agent-run/src/policy/tools/toolVocabulary.ts
+var EQUIVALENCE_CLASSES = [
+  // The work item itself. `ticket` is the product's word and `task` is the catalog's;
+  // this one class is what makes every `tasks.*` tool reachable from a ticket question.
+  ["task", "ticket", "issue", "story", "backlog", "todo"],
+  // The board and its geography.
+  ["kanban", "board", "lane", "swimlane", "column", "card"],
+  // Source control.
+  ["repo", "repository", "codebase", "git"],
+  ["branch", "commit", "merge", "rebase"],
+  ["pr", "pull", "pullrequest"],
+  // People. `member` is the catalog's word; the rest are what users type.
+  ["member", "teammate", "colleague", "people", "person", "staff"],
+  // Conversations.
+  ["chat", "conversation", "thread"],
+  // Delivery planning. `epic` stays OUT of the objective class on purpose — objectives/
+  // OKRs and epics are different entities with different tools.
+  ["epic", "feature"],
+  ["objective", "okr", "keyresult"],
+  // Runs.
+  ["execution", "run", "dispatch"]
+];
+var SYNONYMS = (() => {
+  const map = /* @__PURE__ */ new Map();
+  for (const group2 of EQUIVALENCE_CLASSES) {
+    for (const term of group2) {
+      const existing = map.get(term) ?? [];
+      for (const other of group2) if (!existing.includes(other)) existing.push(other);
+      map.set(term, existing);
+    }
+  }
+  return map;
+})();
+function synonymsFor(stem2) {
+  return SYNONYMS.get(stem2) ?? [];
+}
+function expandWithSynonyms(stems) {
+  const expanded = /* @__PURE__ */ new Set();
+  for (const stem2 of stems) {
+    for (const synonym of synonymsFor(stem2)) {
+      if (!stems.has(synonym)) expanded.add(synonym);
+    }
+  }
+  return expanded;
+}
+
+// ../packages/agent-run/src/policy/tools/selectTools.ts
+var DEFAULT_TOOL_LIMIT = 64;
+var PINNED_OVERFLOW = 16;
+var NAME_HIT = LEXICAL_WEIGHTS.name;
+var NAME_SYNONYM_HIT = 7;
+var DESCRIPTION_HIT = LEXICAL_WEIGHTS.description;
+function scoreTool(toolName, description, stems, synonyms) {
+  let score2 = 0;
+  for (const token of lexicalStems(toolName)) {
+    if (stems.has(token)) score2 += NAME_HIT;
+    else if (synonyms.has(token)) score2 += NAME_SYNONYM_HIT;
+  }
+  for (const token of lexicalStems(description)) {
+    if (stems.has(token)) score2 += DESCRIPTION_HIT;
+    else if (synonyms.has(token)) score2 += Math.ceil(DESCRIPTION_HIT / 2);
+  }
+  return score2;
+}
+function selectToolsForTurn(tools, options = {}) {
+  const catalog = tools ?? [];
+  const available = catalog.length;
+  if (available === 0) return { tools: [], trimmed: false, available: 0 };
+  const limit = Math.max(1, Math.floor(options.limit ?? DEFAULT_TOOL_LIMIT));
+  if (available <= limit) {
+    return { tools: [...catalog], trimmed: false, available };
+  }
+  const byName = /* @__PURE__ */ new Map();
+  for (const tool of catalog) {
+    const name = tool.function?.name;
+    if (name && !byName.has(name)) byName.set(name, tool);
+  }
+  const query = (options.query ?? "").toLowerCase();
+  const stems = lexicalStems(query);
+  const synonyms = expandWithSynonyms(stems);
+  const wanted = [];
+  const seen = /* @__PURE__ */ new Set();
+  const push = (tool) => {
+    const name = tool?.function?.name;
+    if (!tool || !name || seen.has(name)) return;
+    seen.add(name);
+    wanted.push(tool);
+  };
+  if (options.capRequired) {
+    const required = new Set(options.required ?? []);
+    for (const tool of catalog) {
+      if (wanted.length >= limit) break;
+      if (required.has(tool.function?.name ?? "")) push(tool);
+    }
+  } else {
+    for (const name of options.required ?? []) push(byName.get(name));
+  }
+  const roomAfterRequired = Math.max(0, limit - wanted.length);
+  const rest = catalog.filter((t) => t.function?.name && !seen.has(t.function.name));
+  const ranked2 = options.rank ? options.rank(rest, options.query ?? "") : [...rest].map((tool) => ({
+    tool,
+    score: scoreTool(tool.function?.name ?? "", tool.function?.description ?? "", stems, synonyms)
+  })).filter((entry) => options.backfill !== false || entry.score > 0).sort((a, b) => b.score - a.score || (a.tool.function?.name ?? "").localeCompare(b.tool.function?.name ?? "")).map((entry) => entry.tool);
+  for (const tool of ranked2.slice(0, roomAfterRequired)) push(tool);
+  const inFixed = new Set(wanted.map((t) => t.function?.name));
+  if (options.backfill !== false) {
+    for (const tool of catalog) {
+      const name = tool.function?.name;
+      if (name && !inFixed.has(name) && wanted.length < limit) push(tool);
+    }
+  }
+  const fixed = [];
+  const fixedNames = new Set(wanted.map((t) => t.function?.name));
+  for (const tool of catalog) {
+    const name = tool.function?.name;
+    if (name && fixedNames.has(name)) fixed.push(tool);
+  }
+  const overflowCap = limit + PINNED_OVERFLOW;
+  const pinnedOut = [];
+  for (const name of options.pinned ?? []) {
+    if (pinnedOut.length >= Math.max(0, overflowCap - fixed.length)) break;
+    const tool = byName.get(name);
+    const toolName = tool?.function?.name;
+    if (!tool || !toolName || fixedNames.has(toolName)) continue;
+    if (pinnedOut.some((t) => t.function?.name === toolName)) continue;
+    pinnedOut.push(tool);
+  }
+  return { tools: [...fixed, ...pinnedOut], trimmed: true, available };
+}
+
+// ../packages/agent-run/src/policy/tools/roleCap.ts
+var ROLE_TOOL_LIMIT = { code: 22, verify: 18 };
+var ROLE_COMPANION_TOOLS = {
+  code: [
+    "find_symbol",
+    "file_outline",
+    "command_status",
+    "command_stop",
+    "git_status",
+    "git_diff",
+    "recall_facts",
+    "ask_user"
+  ],
+  verify: [
+    "find_symbol",
+    "file_outline",
+    "command_status",
+    "command_stop",
+    "git_status",
+    "git_diff",
+    "git_history",
+    "recall_facts",
+    "ask_user"
+  ]
+};
+var ROLE_GUARANTEED_TOOLS = [
+  "git_commit",
+  "git_push",
+  "output_filter",
+  "wait_agents",
+  "hand_off"
+];
+var ROLE_MATCH_ROOM = { code: 6, verify: 4 };
+function isCappedToolRole(role) {
+  return role === "code" || role === "verify";
+}
+function roleToolLimit(role) {
+  return isCappedToolRole(role) ? ROLE_TOOL_LIMIT[role] : DEFAULT_TOOL_LIMIT;
+}
+function roleToolNames(role) {
+  return [.../* @__PURE__ */ new Set([...coreToolNames(role), ...ROLE_COMPANION_TOOLS[role], ...ROLE_GUARANTEED_TOOLS])];
+}
+function roleCappedSelection(role, catalogNames, keep2 = [], surfaceRequired2 = []) {
+  const present = new Set(catalogNames);
+  const required = [.../* @__PURE__ */ new Set([...surfaceRequired2, ...roleToolNames(role), ...keep2])].filter((n2) => present.has(n2));
+  return { limit: Math.max(ROLE_TOOL_LIMIT[role], required.length + ROLE_MATCH_ROOM[role]), required, backfill: false };
+}
+
+// ../packages/agent-run/src/policy/tools/workCore.ts
+function workCoreToolNames(role) {
+  return [
+    .../* @__PURE__ */ new Set([
+      ...coreToolNames(role),
+      // The companions follow the core row: `verify` and `review` read; every other role codes.
+      ...ROLE_COMPANION_TOOLS[deferredToolRole(role) === "verify" ? "verify" : "code"]
+    ])
+  ];
+}
+function ensureWorkCoreSet(selected, catalog, opts) {
+  if (opts.work === false) return [...selected];
+  const core = workCoreToolNames(opts.role ?? "code");
+  const byName = /* @__PURE__ */ new Map();
+  for (const tool of catalog) {
+    const name = tool.function?.name;
+    if (name && !byName.has(name)) byName.set(name, tool);
+  }
+  const have = new Set(selected.map((t) => t.function?.name ?? ""));
+  const capacity = opts.capacity ?? Number.POSITIVE_INFINITY;
+  const out = [...selected];
+  for (const name of core) {
+    const tool = byName.get(name);
+    if (!tool || have.has(name)) continue;
+    if (out.length >= capacity) {
+      opts.onDropped?.(name, `work-mode window could not fit the core tool set (${out.length} of ${out.length + 1} advertised)`);
+      continue;
+    }
+    out.push(tool);
+    have.add(name);
+  }
+  return out;
+}
+
+// ../packages/agent-run/src/policy/tools/platform.ts
+function selectPlatformCatalog(ctx, pinned) {
+  const platform = ctx.ports.platform;
+  if (!platform?.closed) return void 0;
+  const catalog = platform.schemas({ rungs: ctx.state.stall?.rungs ?? {} }).filter((schema) => !blocksChildSpawn(ctx.task.dispatch, schema.function.name));
+  const selection = platform.selection;
+  const { query } = selection;
+  const capped2 = isCappedToolRole(selection.role) ? roleCappedSelection(selection.role, catalog.map((t) => t.function?.name ?? ""), selection.roleKeep ?? [], selection.required) : void 0;
+  const limit = capped2?.limit ?? selection.limit;
+  const required = capped2?.required ?? [...selection.required];
+  const selected = selectToolsForTurn(catalog, { query, limit, pinned: selection.pinned ? [...selection.pinned] : pinned, required, ...selection.rank ? { rank: selection.rank } : {}, ...selection.capRequired ? { capRequired: true } : {}, ...capped2 ? { backfill: false } : {} }).tools;
+  return ensureWorkCoreSet(selected, catalog, {
+    role: selection.role,
+    work: isCappedToolRole(selection.role),
+    onDropped: (name, reason) => ctx.ports.events.emit({ kind: "context.tools", step: ctx.state.step ?? 0, advertised: selected.length, catalog: catalog.length, toolsTokens: 0, loaded: [`${name}: ${reason}`] })
+  });
+}
+
+// ../packages/agent-run/src/policy/tools/taskState.ts
+var UPDATE_TASK_STATE_TOOL = "update_task_state";
+var TASK_STATE_MAX_TOKENS = 600;
+var LIST_FIELDS = ["constraints", "decisions", "filesTouched", "openQuestions"];
+var TEXT_FIELDS = ["goal", "nextStep"];
+var list = (description) => ({ type: "array", items: { type: "string" }, description });
+var UPDATE_TASK_STATE_SCHEMA = {
+  type: "function",
+  function: {
+    name: UPDATE_TASK_STATE_TOOL,
+    description: "Record your structured task state: the goal, constraints, decisions made, files touched, open questions and the next step. It is shown to you on every turn and survives context compaction, so keep it current after each meaningful step instead of re-deriving it. Fields you omit keep their previous value. Keep it under ~600 tokens.",
+    parameters: {
+      type: "object",
+      properties: {
+        goal: { type: "string", description: "The task goal in one or two sentences." },
+        constraints: list("Rules and limits the work must respect."),
+        decisions: list("Decisions already made, so they are not revisited."),
+        filesTouched: list("Repo paths you changed."),
+        openQuestions: list("What is still unknown."),
+        nextStep: { type: "string", description: "The very next action." }
+      }
+    }
+  }
+};
+var LABELS = {
+  goal: "Goal",
+  constraints: "Constraints",
+  decisions: "Decisions",
+  filesTouched: "Files touched",
+  openQuestions: "Open questions",
+  nextStep: "Next step"
+};
+function renderTaskState(state) {
+  if (!state) return "";
+  const lines = [];
+  for (const key of ["goal", ...LIST_FIELDS, "nextStep"]) {
+    const value = state[key];
+    if (typeof value === "string" && value.trim()) lines.push(`${LABELS[key]}: ${value.trim()}`);
+    else if (Array.isArray(value) && value.length) lines.push(`${LABELS[key]}:
+${value.map((v) => `- ${v}`).join("\n")}`);
+  }
+  return lines.length ? `### Task state
+${lines.join("\n")}` : "";
+}
+function applyTaskStateUpdate(current, args) {
+  const next = { ...current ?? {} };
+  for (const key of TEXT_FIELDS) {
+    if (typeof args[key] === "string") next[key] = args[key].trim();
+  }
+  for (const key of LIST_FIELDS) {
+    const value = args[key];
+    if (Array.isArray(value)) next[key] = value.filter((v) => typeof v === "string" && v.trim() !== "").map((v) => v.trim());
+  }
+  const tokens = (0, import_handoff8.defaultEstimateTokens)(renderTaskState(next));
+  if (tokens > TASK_STATE_MAX_TOKENS) {
+    return { ok: false, error: `task state would be ~${tokens} tokens (limit ${TASK_STATE_MAX_TOKENS}) \u2014 summarise it more tightly and retry` };
+  }
+  return { ok: true, state: next };
+}
+
+// ../packages/agent-run/src/policy/tools/toolset.ts
+var CHAT_REPLY_SCOPED_TOOLS = [
+  "chats.get_messages",
+  "chats.list_tickets",
+  "chats.link_ticket",
+  "chats.unlink_ticket",
+  "chats.ticket_lineage",
+  "chats.list_agents",
+  // Why the LAST run on this chat did not finish — read-only, consulted BEFORE the
+  // failed attempt is repeated.
+  "chats.diagnostics",
+  // What has already RUN on this chat's tickets and who started it.
+  "chats.runs",
+  // The addressed agent's hands: steer/resume the agent's OWN run on a linked ticket or
+  // start a follow-up on the same branch. NOT the unattended executions.post_message.
+  "chats.execute_as_agent"
+];
+function isChatReplyScope(toolScope) {
+  return toolScope === "chat-reply";
+}
+
+// ../packages/agent-run/src/policy/tools/readCoverage.ts
+var DEDUPABLE_READS = /* @__PURE__ */ new Set(["read_file", "list_files", "search_code", "find_symbol", "file_outline"]);
+var UNSCOPED_MUTATIONS = /* @__PURE__ */ new Set(["run_command", "git_checkout", "git_merge", "git_rebase", "git_reset", "git_stash", "git_pull", "apply_patch"]);
+var CODE_CHANGES = /* @__PURE__ */ new Set(["write_file", "edit_file", "delete_file", "create_file", "move_file"]);
+var PUBLISHES = /* @__PURE__ */ new Set(["git_commit", "git_push", "create_pull_request"]);
+var REPO_STATE_READS = /* @__PURE__ */ new Set(["git_status", "git_log", "git_branch"]);
+var SEPARATOR = " \u220B ";
+function pathOf(args) {
+  const a = args && typeof args === "object" ? args : {};
+  const path = typeof a.path === "string" ? a.path : typeof a.scope === "string" ? a.scope : void 0;
+  return path?.trim() || void 0;
+}
+var AGENT_READ_TRAITS = {
+  visitTarget: (args) => {
+    const path = pathOf(args) ?? "";
+    const query = args && typeof args === "object" ? args.query : void 0;
+    return typeof query === "string" && query.trim() ? `${path}${SEPARATOR}${query.trim()}` : path || void 0;
+  },
+  activityTarget: pathOf,
+  questionSeparator: SEPARATOR,
+  // A shell command that provably only reads changes no file: it forgets no read.
+  isUnscopedMutation: (tool, args) => UNSCOPED_MUTATIONS.has(tool) && !isReadOnlyShellCall(tool, args),
+  isCodeChangeTool: (tool) => CODE_CHANGES.has(tool),
+  isLocalWorkspaceTool: (tool) => DEDUPABLE_READS.has(tool) || CODE_CHANGES.has(tool) || UNSCOPED_MUTATIONS.has(tool) || tool.startsWith("git_"),
+  isRepoPublishTool: (tool) => PUBLISHES.has(tool),
+  isRepoStateReadTool: (tool) => REPO_STATE_READS.has(tool)
+};
+function servedKey(tool, args) {
+  return `${tool}\0${JSON.stringify(canonicalReadArgs(tool, args))}`;
+}
+function parseKey(key) {
+  const at2 = key.indexOf("\0");
+  if (at2 < 0) return null;
+  try {
+    return { tool: key.slice(0, at2), args: JSON.parse(key.slice(at2 + 1)) };
+  } catch {
+    return null;
+  }
+}
+var sessions = /* @__PURE__ */ new WeakMap();
+function coverageOf(state) {
+  let coverage = sessions.get(state);
+  if (coverage) return coverage;
+  coverage = new ReadCoverage(AGENT_READ_TRAITS);
+  for (const [key, entry] of Object.entries(state.reads.served)) {
+    const read2 = parseKey(key);
+    if (!read2) continue;
+    coverage.record(read2.tool, read2.args);
+    if (entry.cached) coverage.cacheResult(read2.tool, read2.args, entry.cached);
+  }
+  sessions.set(state, coverage);
+  return coverage;
+}
+function stillServed(ctx, anchor) {
+  return ctx.messages.some((m) => m.role === "tool" && m.toolCallId === anchor);
+}
+function coveredReadAnswer(ctx, call2) {
+  if (!DEDUPABLE_READS.has(call2.name)) return void 0;
+  const answer3 = coveredAnswer(ctx, call2);
+  if (answer3) ctx.state.reads = { ...ctx.state.reads, stubCount: (ctx.state.reads.stubCount ?? 0) + 1 };
+  return answer3;
+}
+function coveredAnswer(ctx, call2) {
+  const coverage = coverageOf(ctx.state);
+  if (coverage.isRepeat(call2.name, call2.args)) {
+    const cached2 = coverage.cachedResult(call2.name, call2.args);
+    if (cached2 && !stillServed(ctx, cached2.anchor)) {
+      const note = `Replayed from this run's read cache: this exact ${call2.name} call succeeded earlier in the run, but its result was compressed out of the working context, so here it is again \u2014 served from memory, not re-read. Act on it now; do not request it again.`;
+      return { data: withNote(cached2.served ?? cached2.result, note) };
+    }
+    return {
+      data: {
+        note: `Duplicate ${call2.name} call \u2014 identical arguments to an earlier call this run, whose result is already in the conversation above. Reuse that result instead of re-reading; do not repeat it.`
+      }
+    };
+  }
+  const covered = coverage.coveredRead(call2.name, call2.args);
+  if (!covered) return void 0;
+  coverage.record(call2.name, call2.args);
+  if (covered.cached && !stillServed(ctx, covered.cached.anchor)) {
+    const served = covered.cached.served ?? covered.cached.result;
+    const requested = isReadFileResult(served) ? sliceReadFile(served, covered.start, covered.end) : served;
+    return { data: withNote(requested, covered.note) };
+  }
+  return { data: { note: covered.note } };
+}
+function withNote(result, note) {
+  return result && typeof result === "object" && !Array.isArray(result) ? { ...result, note } : { output: result, note };
+}
+function servedSpan(served) {
+  if (!isReadFileResult(served)) return { start: 0, end: 0 };
+  const start = typeof served.offset === "number" && served.offset > 0 ? Math.floor(served.offset) : 1;
+  return { start, end: start + served.content.split("\n").length - 1 };
+}
+function failed4(result) {
+  return !!result && typeof result === "object" && result.ok === false;
+}
+function cutToCap(result) {
+  return !!result && typeof result === "object" && result.truncated === true;
+}
+function recordShellPrint(ctx, coverage, call2, served) {
+  const read2 = shellPrintAsRead(call2.name, call2.args, served, !cutToCap(served));
+  if (!read2) return;
+  coverage.record("read_file", read2.args);
+  const cached2 = { result: read2.result, served: read2.result, anchor: call2.id };
+  coverage.cacheResult("read_file", read2.args, cached2);
+  const entry = { ...servedSpan(read2.result), cached: cached2, note: "" };
+  const reads = ctx.state.reads;
+  ctx.state.reads = { ...reads, served: { ...reads.served, [servedKey("read_file", read2.args)]: entry } };
+}
+function recordServedRead(ctx, call2, served, isError) {
+  const coverage = coverageOf(ctx.state);
+  const reads = ctx.state.reads;
+  if (DEDUPABLE_READS.has(call2.name)) {
+    if (isError || failed4(served)) return;
+    coverage.record(call2.name, call2.args);
+    const cached2 = { result: served, served, anchor: call2.id };
+    coverage.cacheResult(call2.name, call2.args, cached2);
+    const entry = { ...servedSpan(served), cached: cached2, note: "" };
+    ctx.state.reads = { ...reads, served: { ...reads.served, [servedKey(call2.name, call2.args)]: entry } };
+    return;
+  }
+  coverage.invalidate(call2.name, call2.args);
+  const kept = {};
+  for (const [key, entry] of Object.entries(reads.served)) {
+    const read2 = parseKey(key);
+    if (read2 && coverage.isRepeat(read2.tool, read2.args)) kept[key] = entry;
+  }
+  ctx.state.reads = { ...reads, served: kept };
+  if (!isError && !failed4(served)) recordShellPrint(ctx, coverage, call2, served);
+}
+
+// ../packages/agent-run/src/policy/stall/refusal.ts
+var GATE_REFUSED_ID = "gate_refused";
+function noteGateRefusal(ctx) {
+  const said = ctx.state.stall?.said ?? [];
+  if (said.includes(GATE_REFUSED_ID)) return;
+  ctx.state.stall = { ...ctx.state.stall ?? { recoveriesUsed: 0 }, said: [...said, GATE_REFUSED_ID] };
+}
+function gateRefused(ctx) {
+  return (ctx.state.stall?.said ?? []).includes(GATE_REFUSED_ID) || Object.keys(ctx.state.refusedCalls ?? {}).length > 0;
+}
+
+// ../packages/agent-run/src/policy/tools/gateToolNames.ts
+var TOOL_NAME_SYNONYMS = {
+  write: ["write_file", "Write"],
+  write_file: ["write", "Write"],
+  Write: ["write", "write_file"],
+  delete_file: ["write_file", "write", "Write"],
+  // A patch is a write and an edit at once: a gate authored on either covers it.
+  apply_patch: ["write_file", "write", "Write", "edit_file", "edit", "Edit"],
+  // A write gate covers an edit (an edit rewrites a file); an edit gate does not cover a plain write.
+  edit: ["edit_file", "Edit", "write", "write_file", "Write"],
+  edit_file: ["edit", "Edit", "write", "write_file", "Write"],
+  Edit: ["edit", "edit_file", "write", "write_file", "Write"],
+  exec: ["run_command", "Bash", "bash"],
+  Bash: ["run_command", "exec", "bash"],
+  bash: ["run_command", "exec", "Bash"],
+  run_command: ["exec", "Bash", "bash"],
+  read: ["read_file", "Read"],
+  Read: ["read", "read_file"],
+  read_file: ["read", "Read"],
+  Task: ["spawn_agent", "spawn_agents", "sessions_spawn"],
+  spawn_agent: ["Task", "spawn_agents", "sessions_spawn"],
+  spawn_agents: ["Task", "spawn_agent", "sessions_spawn"],
+  sessions_spawn: ["Task", "spawn_agent", "spawn_agents"],
+  Glob: ["list_files", "find", "ls"],
+  list_files: ["Glob", "find", "ls"],
+  find: ["list_files", "Glob"],
+  ls: ["list_files", "Glob"],
+  Grep: ["search_code", "grep"],
+  search_code: ["Grep", "grep"],
+  grep: ["search_code", "Grep"]
+};
+var ACTION_RULES = [
+  // `process` drives a running exec session: writing to it, submitting to it or killing it acts on a command (listing, polling and reading its log do not).
+  ...["write", "send-keys", "submit", "paste", "kill", "remove"].map((action) => ({ tool: "process", when: { action }, as: "exec" })),
+  { tool: "nodes", when: { action: "run" }, as: "exec" },
+  { tool: "nodes", when: { action: "invoke", invokeCommand: { startsWith: "system." } }, as: "exec" }
+];
+function ruleMatches(rule, args) {
+  return Object.entries(rule.when).every(([key, want]) => {
+    const have = typeof args?.[key] === "string" ? args[key].trim().toLowerCase() : "";
+    return typeof want === "string" ? have === want : have.startsWith(want.startsWith);
+  });
+}
+var SYNONYMS_BY_NAME = new Map(
+  Object.entries(TOOL_NAME_SYNONYMS).map(([name, same]) => [normalizeToolName(name), same])
+);
+function candidateToolNames(toolName, args) {
+  const called = normalizeToolName(toolName);
+  const families = ACTION_RULES.filter((r) => r.tool === called && ruleMatches(r, args)).map((r) => r.as);
+  const names = [toolName.trim(), resolveToolAlias(toolName), ...families].flatMap((n2) => [n2, ...SYNONYMS_BY_NAME.get(normalizeToolName(n2)) ?? []]);
+  return [...new Set(names.filter(Boolean))];
+}
+
+// ../packages/agent-run/src/policy/tools/gates.ts
+var INPUT_PATH_TOOLS = /* @__PURE__ */ new Set(["apply_patch"]);
+var CONTROL_TOOLS = new Set(CONTROL_TOOL_NAMES);
+function policyRefusalMessage(d) {
+  if (d.action === "block") {
+    return `Policy gate ${d.gateId} blocked this tool call: ${d.reason}`;
+  }
+  return `Policy gate ${d.gateId} requires human approval before this tool call (${d.reason}). No approver is available on this host (no approval pause), so the call was refused.`;
+}
+function declaredBy(ports, name) {
+  return name ? ports.platform?.declared?.(name) ?? ports.extensions?.declared?.(name) : void 0;
+}
+function gatesFor(gates, toolName) {
+  const all = gates ?? [];
+  return CONTROL_TOOLS.has(toolName) ? all.filter((g) => g.tool && g.tool !== "*") : all;
+}
+function callSideEffect(toolName, args, declared) {
+  const cataloged = candidateToolNames(toolName, args).find((n2) => toolSideEffect(n2) !== void 0);
+  return classifyTool(cataloged ?? toolName, declared, args);
+}
+function resolveSideEffectGates(gates, toolName, args, declared) {
+  if (!gates.some((g) => g.sideEffect)) return [...gates];
+  const effect = callSideEffect(toolName, args, declared);
+  return gates.filter((g) => !g.sideEffect || g.sideEffect === effect).map(({ sideEffect: _class, ...rest }) => rest);
+}
+function evaluatePolicyGateSeam(gates, toolName, args, workspaceRoot, declared) {
+  const paths2 = toolCallPaths(args);
+  const pathArg = paths2.length ? paths2 : void 0;
+  const unreadable = INPUT_PATH_TOOLS.has(toolName) && typeof args?.input === "string" && args.input.trim().length > 0 && paths2.length === 0;
+  const applicable = resolveSideEffectGates(gatesFor(gates, toolName), toolName, args, declared).map((g) => {
+    if (!unreadable || !g.paths) return g;
+    const { paths: _scope, ...unscoped } = g;
+    return unscoped;
+  });
+  let approval;
+  for (const name of candidateToolNames(toolName, args)) {
+    const d = evaluatePolicyGate(applicable, name, pathArg, workspaceRoot);
+    if (d.action === "block") return d;
+    if (d.action === "require-approval") approval = d;
+  }
+  return approval ?? { action: "allow" };
+}
+function isToolWithheld(gates, toolName, declared) {
+  const blocking = resolveSideEffectGates(gatesFor(gates, toolName), toolName, void 0, declared).filter((g) => g.effect === "block" && !(g.paths && g.paths.length));
+  if (blocking.length === 0) return false;
+  if (blocking.some((g) => !g.tool || g.tool === "*")) return true;
+  const blocked = new Set(blocking.map((g) => normalizeToolName(g.tool ?? "")));
+  return candidateToolNames(toolName).some((n2) => blocked.has(normalizeToolName(n2)));
+}
+var DO_NOT_RETRY = "Do not ask for this again \u2014 accomplish the task another way, or finish and explain why it cannot proceed.";
+function approvalRefusalMessage(refusal2, tool, gateId, answer3) {
+  if (refusal2 === "timed_out") return `No approver answered "${tool}" in time (governance gate ${gateId}), so it was not run. ${DO_NOT_RETRY}`;
+  if (refusal2 === "stopped") return `The run was stopped before "${tool}" was approved (governance gate ${gateId}), so it was not run.`;
+  if (refusal2 === "unreachable") return `No approver could be reached for "${tool}" (governance gate ${gateId}), so it was not run. ${DO_NOT_RETRY}`;
+  return `The approver declined "${tool}" (governance gate ${gateId}).${answer3 ? ` ${answer3}` : ""} ${DO_NOT_RETRY}`;
+}
+async function refuseApproval(ctx, call2, decision, key, error) {
+  ctx.state.refusedCalls = { ...ctx.state.refusedCalls ?? {}, [key]: error };
+  ctx.ports.refusals?.remember(key, error);
+  await emit(ctx.ports.events, { kind: "policy.blocked", step: ctx.step, tool: call2.name, gateId: decision.gateId, reason: error });
+  return { data: { ok: false, gate: decision.gateId, error }, isError: true };
+}
+async function gateCall(ctx, call2) {
+  const gates = ctx.policy.approvalGates;
+  if (!gates || gates.length === 0) return void 0;
+  const platform = ctx.ports.platform;
+  const handledByPolicy = call2.name === TOOL_SEARCH_TOOL || call2.name === UPDATE_TASK_STATE_TOOL && ctx.policy.levers.includes("c3_task_state");
+  if (platform?.closed && platform.governanceAfterRewrite && !handledByPolicy && !ctx.ports.extensions?.handles(call2.name)) return void 0;
+  const decision = evaluatePolicyGateSeam(gates, call2.name, call2.args, ctx.task.workspace?.defaultRepo, declaredBy(ctx.ports, call2.name));
+  if (decision.action === "block") {
+    noteGateRefusal(ctx);
+    await emit(ctx.ports.events, { kind: "policy.blocked", step: ctx.step, tool: call2.name, gateId: decision.gateId, reason: decision.reason });
+    return {
+      data: { ok: false, gate: decision.gateId, error: `Blocked by governance policy: ${decision.reason}. Do not retry this tool \u2014 accomplish the task another way, or finish and explain why it cannot proceed.` },
+      isError: true
+    };
+  }
+  if (decision.action !== "require-approval") return void 0;
+  const key = policyGateCallKey(decision.gateId, call2.name, call2.args);
+  if ((ctx.state.approvedCalls ?? []).includes(key)) return void 0;
+  const refusedBefore = ctx.state.refusedCalls?.[key] ?? ctx.ports.refusals?.recall(key);
+  if (refusedBefore) return { data: { ok: false, gate: decision.gateId, error: refusedBefore }, isError: true };
+  const gate = gates.find((g) => g.id === decision.gateId || g.baseGateId === decision.gateId) ?? { id: decision.gateId, effect: "require-approval", reason: decision.reason };
+  const question = `Approve the agent's use of "${call2.name}"? ${decision.reason}`;
+  const human = ctx.ports.human;
+  const parkedOn = ctx.state.parkedCalls?.[key];
+  const answer3 = await measureWorkflow(
+    ctx.ports.events,
+    { ...workflowScope(ctx, ctx.step), operation: "approval_wait" },
+    "dispatch",
+    () => human.approve ? human.approve(gate, { tool: call2.name, args: call2.args, reason: decision.reason, ...parkedOn ? { approvalId: parkedOn } : {} }) : human.ask(question),
+    (reply) => reply?.kind === "answered" && reply.approved === true ? "completed" : "blocked",
+    ctx.signal
+  );
+  if (!answer3) return refuseApproval(ctx, call2, decision, key, `${policyRefusalMessage(decision)} ${DO_NOT_RETRY}`);
+  if (answer3.kind === "answered") {
+    if (parkedOn) {
+      const { [key]: _settled, ...rest } = ctx.state.parkedCalls ?? {};
+      ctx.state.parkedCalls = rest;
+    }
+    if (answer3.approved === true) {
+      ctx.state.approvedCalls = [...ctx.state.approvedCalls ?? [], key];
+      return void 0;
+    }
+    return refuseApproval(ctx, call2, decision, key, approvalRefusalMessage(answer3.refusal ?? "declined", call2.name, decision.gateId, answer3.answer));
+  }
+  const approvalId = answer3.approvalId ?? parkedOn;
+  if (approvalId) ctx.state.parkedCalls = { ...ctx.state.parkedCalls ?? {}, [key]: approvalId };
+  else ctx.state.approvedCalls = [...ctx.state.approvedCalls ?? [], key];
+  return {
+    data: { ok: false, error: `Paused for human approval of "${call2.name}" (governance gate ${decision.gateId}).` },
+    isError: true,
+    // `parked`: the approver's channel already parked the run — the kernel settles `paused`, it never asks a second time.
+    control: { kind: "ask_human", question, parked: true, ...approvalId ? { approvalId } : {} }
+  };
+}
+
+// ../packages/agent-run/src/policy/tools/caps.ts
+function resultCapFor(tool, model, servingModel2, data) {
+  const window2 = servingModel2 && typeof model.window === "function" ? model.window(servingModel2) : void 0;
+  return windowedCap(tool, resultTableCap(tool, data), window2);
+}
+var ERROR_CHARS = 500;
+function failedResult(data) {
+  if (!data || typeof data !== "object" || data.ok !== false) return null;
+  const error = data.error;
+  return typeof error === "string" ? { error: error.slice(0, ERROR_CHARS) } : {};
+}
+function fittedText(text2, failed6, maxChars, originalChars) {
+  const note = truncatedResultNote(originalChars, maxChars);
+  const head = failed6 ? { ok: false, ...failed6 } : {};
+  let body = text2;
+  for (; ; ) {
+    const result = { ...head, truncated: true, note, output: body };
+    const over = JSON.stringify(result).length - maxChars;
+    if (over <= 0 || body.length === 0) return result;
+    body = body.slice(0, Math.max(0, body.length - over - 1));
+  }
+}
+function capToolResult(tool, data, maxChars) {
+  const shaped = shapeToolResult(tool, data, { maxChars });
+  if (!shaped.truncated) return data;
+  const failed6 = failedResult(data);
+  let parsed;
+  try {
+    parsed = JSON.parse(shaped.content);
+  } catch {
+    return fittedText(shaped.content, failed6, maxChars, shaped.bytes);
+  }
+  if (failed6 && parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+    return { ...parsed, ok: false };
+  }
+  return failed6 ? fittedText(shaped.content, failed6, maxChars, shaped.bytes) : parsed;
+}
+
+// ../packages/agent-run/src/policy/tools/index.ts
+var SIGNOFF_TOOL = "builtin_kanban_signoff";
+function selectedTools(ctx, offered) {
+  const { policy, task } = ctx;
+  const tools = offered.filter((t) => !isToolWithheld(policy.approvalGates, t.function?.name ?? "", declaredBy(ctx.ports, t.function?.name)));
+  if (isChatReplyScope(policy.toolScope)) {
+    const allowed = new Set(CHAT_REPLY_SCOPED_TOOLS);
+    const extension = ctx.ports.extensions;
+    return tools.filter((t) => {
+      const name = t.function?.name;
+      return name ? allowed.has(name) || Boolean(extension?.handles(name)) : false;
+    });
+  }
+  const required = policy.signoff ? [SIGNOFF_TOOL] : [];
+  const pinned = [...pinnedNames(ctx), ...required];
+  const own2 = selectPlatformCatalog(ctx, pinned);
+  if (own2) return own2.filter((t) => !isToolWithheld(policy.approvalGates, t.function?.name ?? "", declaredBy(ctx.ports, t.function?.name)));
+  const prompt = [task.persona, task.prompt].filter(Boolean).join("\n");
+  const catalog = selectCatalog(tools, policy.role, catalogCaps(ctx), { pinned, required, prompt });
+  const selected = selectToolsForTurn(catalog, { query: task.prompt, pinned });
+  return policy.levers.includes("c3_task_state") ? [...selected.tools, UPDATE_TASK_STATE_SCHEMA] : selected.tools;
+}
+function toolSearchAnswer(ctx, call2) {
+  if (call2.name === UPDATE_TASK_STATE_TOOL && ctx.policy.levers.includes("c3_task_state")) {
+    const updated = applyTaskStateUpdate(ctx.state.taskState, call2.args);
+    if (!updated.ok) return { data: { ok: false, error: updated.error } };
+    ctx.state.taskState = updated.state;
+    return { data: { ok: true, note: "Task state saved \u2014 it is shown to you every turn and kept through compaction." } };
+  }
+  if (call2.name !== TOOL_SEARCH_TOOL) return void 0;
+  const advertised = new Set(selectedTools(ctx, ctx.tools).map((t) => t.function.name));
+  const found = runToolSearch(ctx.tools, advertised, call2.args);
+  if (found.load.length > 0) ctx.state.loadedTools = [.../* @__PURE__ */ new Set([...ctx.state.loadedTools ?? [], ...found.load])];
+  return { data: found.data };
+}
+function loadCalledDeferredTool(ctx, call2) {
+  if (call2.name === TOOL_SEARCH_TOOL || call2.name === UPDATE_TASK_STATE_TOOL) return;
+  if ((ctx.state.loadedTools ?? []).includes(call2.name)) return;
+  if (!ctx.tools.some((t) => t.function?.name === call2.name)) return;
+  if (selectedTools(ctx, ctx.tools).some((t) => t.function?.name === call2.name)) return;
+  ctx.state.loadedTools = [...ctx.state.loadedTools ?? [], call2.name];
+}
+var toolsHook = {
+  select: selectedTools,
+  beforeDispatch: (ctx, call2) => {
+    loadCalledDeferredTool(ctx, call2);
+    return ctx.ports.platform?.readsCovered ? void 0 : coveredReadAnswer(ctx, call2);
+  },
+  meta: toolSearchAnswer,
+  observe: (ctx, call2, result, isError) => ctx.ports.platform?.readsCovered ? void 0 : recordServedRead(ctx, call2, result, isError),
+  gate: gateCall
+};
+function catalogCaps(ctx) {
+  return ctx.ports.capabilities?.capabilities ?? /* @__PURE__ */ new Set();
+}
+function pinnedNames(ctx) {
+  const names = new Set(ctx.state.loadedTools ?? []);
+  for (const message2 of ctx.messages) {
+    for (const call2 of message2.toolCalls ?? []) if (call2.name) names.add(call2.name);
+  }
+  return [...names];
+}
+
+// ../packages/agent-run/src/turnTail.ts
+var measured = /* @__PURE__ */ new WeakMap();
+function measureTurnTail(state, request) {
+  const last = request.at(-1);
+  measured.set(state, last !== void 0 && (0, import_handoff8.isVolatileTail)(last) ? (0, import_handoff8.messageTokens)(last, import_handoff8.defaultEstimateTokens) : 0);
+  return request;
+}
+function turnTailTokens(state) {
+  return measured.get(state) ?? 0;
+}
+
+// ../packages/agent-run/src/policy/guards/forced/blocker.ts
+var REPORT_BLOCKER_TOOL = {
+  type: "function",
+  function: {
+    name: "report_blocker",
+    description: "End this run as incomplete when a concrete obstacle prevents the requested edit. Call this alone. Summarize the evidence without including credentials or other secrets.",
+    parameters: {
+      type: "object",
+      properties: {
+        reason: { type: "string", enum: [...AGENT_BLOCKER_KINDS] },
+        evidence: { type: "string", maxLength: RUN_BLOCKER_DETAIL_MAX },
+        nextAction: { type: "string", maxLength: RUN_BLOCKER_DETAIL_MAX }
+      },
+      required: ["reason", "evidence", "nextAction"]
+    }
+  }
+};
+var BLOCKER_BRIEF = "If a concrete obstacle prevents the requested edit, call report_blocker alone with what you observed and the action needed to continue.";
+var INVALID_BLOCKER_TURN = "The requested change was not made. The required turn must call an offered change tool or submit a valid blocker report on its own.";
+function parseRunBlocker(args) {
+  if (Object.keys(args).length !== 3) return void 0;
+  const reason = AGENT_BLOCKER_KINDS.find((candidate) => candidate === args.reason);
+  const evidence = typeof args.evidence === "string" ? args.evidence.trim() : "";
+  const nextAction = typeof args.nextAction === "string" ? args.nextAction.trim() : "";
+  if (!reason || !evidence || !nextAction || evidence.length > RUN_BLOCKER_DETAIL_MAX || nextAction.length > RUN_BLOCKER_DETAIL_MAX) return void 0;
+  return { reason, evidence: redactSecrets(evidence), nextAction: redactSecrets(nextAction) };
+}
+function blockerMessage(report4) {
+  return `${report4.evidence}
+${report4.nextAction}`;
+}
+
+// ../packages/agent-run/src/runTurn.ts
+var callKinds = /* @__PURE__ */ new WeakMap();
+var observedToolData = /* @__PURE__ */ new WeakMap();
+var causes = /* @__PURE__ */ new WeakMap();
+function isResumable(input, err) {
+  return !(err instanceof ModelTransportError) && input.ports.store.isResumable?.(err) === true;
+}
+function causeOf(state) {
+  return causes.get(state);
+}
+async function completeTurn(input, state, hooks, ctx, offered, transcript, pack, made) {
+  const view = currentView(transcript, offered);
+  const pctx = policyContext(input, state, view, ctx.step, ctx.stepInCall);
+  const selected = made ? made.tools : await hooks.tools.select(pctx, offered);
+  const tools = selected ? [...selected] : offered;
+  const advertisedSet = tools.map((t) => t.function?.name ?? "").join(",");
+  if (state.advertisedSignature !== advertisedSet) {
+    state.advertisedSignature = advertisedSet;
+    await emit(input.ports.events, { kind: "context.tools", step: ctx.step, advertised: tools.length, catalog: offered.length, toolsTokens: toolsTokensOf(tools), loaded: state.loadedTools ?? [] });
+  }
+  const mctx = modelContext(pctx, tools, made?.finalBy);
+  const decided = made?.decision ?? await decideModel(hooks, mctx);
+  const decision = decided.value;
+  const model = decision ? decision.model : input.policy.pinnedModel;
+  const requestMaxTokens = sentMaxTokens(decided);
+  const { brief, sections } = made?.extras ?? await turnExtras(input, state, hooks, pctx, made?.tail);
+  const fields = hooks.model.turnFields?.(mctx);
+  const reasoning = hooks.guards.reasoning?.(pctx);
+  const firstAsk = {
+    ...decision?.role ? { role: decision.role } : {},
+    ...decision?.strict ? { strict: true } : {},
+    ...decision?.excludeModels && decision.excludeModels.length > 0 ? { excludeModels: [...decision.excludeModels] } : {},
+    ...fields ?? {}
+  };
+  const progressNote = renderTaskState(state.taskState);
+  const requestFor = (askedModel, ask3, extra = []) => ({
+    messages: measureTurnTail(state, withVolatileTail(extra.length > 0 ? [...transcript, ...extra] : transcript, pack, brief ?? null, sections)),
+    ...askedModel ? { model: askedModel, strict: ask3?.strict ?? false } : {},
+    ...tools.length > 0 ? { tools } : {},
+    ...requestMaxTokens !== void 0 ? { maxTokens: requestMaxTokens } : {},
+    // A tool choice means nothing without tools (and a provider may refuse it): a turn advertising none never sends one.
+    ...withoutToolChoiceIf(tools.length === 0, askFields(ask3)),
+    ...tools.length > 0 && made?.toolChoice && !ask3?.toolChoice ? { toolChoice: made.toolChoice } : {},
+    ...reasoning ? { reasoning } : {},
+    ...progressNote ? { progress: progressNote } : {},
+    // A deliberate final turn offers no tools ON PURPOSE: the transport records it so diagnostics do not read the empty menu as a fault.
+    ...made?.finalBy ? { final: true } : {}
+  });
+  let asked = model;
+  let completion;
+  let startedAt = Date.now();
+  try {
+    completion = await measureModelRequest(input, ctx.step, requestFor(model, firstAsk));
+  } catch (err) {
+    if (input.signal?.aborted) throw err;
+    const reason = err instanceof Error ? err.message : String(err);
+    if (isResumable(input, err)) causes.set(state, err);
+    if (isTransportFailure(err) && hooks.model.recoverFailure) {
+      const route = hooks.model.recoverFailure(pctx, err.failure, err.failure.model ?? model, reason);
+      if (route.kind === "retry") {
+        if (route.note) appendRows(input, transcript, { role: "system", content: route.note });
+        if (made) made.retried = true;
+        return { skip: true };
+      }
+      return { failed: `provider failed: ${reason}` };
+    }
+    const routed = err instanceof ModelTransportError && err.routable ? routeAround(state, err.status) : null;
+    if (!routed) return { failed: reason };
+    await emit(input.ports.events, { kind: "model.cascade", step: ctx.step, from: routed.from, status: err instanceof ModelTransportError ? err.status ?? null : null, released: routed.released });
+    asked = routed.retry.model;
+    startedAt = Date.now();
+    try {
+      completion = await measureModelRequest(input, ctx.step, requestFor(routed.retry.model, routed.retry));
+    } catch (retryErr) {
+      if (input.signal?.aborted) throw retryErr;
+      if (isResumable(input, retryErr)) causes.set(state, retryErr);
+      return { failed: retryErr instanceof Error ? retryErr.message : String(retryErr) };
+    }
+  }
+  const reask = reaskAsCoder(state, input.policy, completion, { role: firstAsk.role, hasTools: tools.length > 0 });
+  if (reask) {
+    await emit(input.ports.events, { kind: "model.coder_reask", step: ctx.step, ...completion.model ? { model: completion.model } : {} });
+    asked = reask.ask.model;
+    startedAt = Date.now();
+    try {
+      completion = await measureModelRequest(input, ctx.step, requestFor(reask.ask.model, reask.ask, [reask.brief]));
+    } catch (err) {
+      if (input.signal?.aborted) throw err;
+      if (isResumable(input, err)) causes.set(state, err);
+      return { failed: err instanceof Error ? err.message : String(err) };
+    }
+  }
+  turnSucceeded(state, { acted: (completion.toolCalls ?? []).length > 0, durationMs: Date.now() - startedAt, ...completion.model ? { model: completion.model } : {} });
+  adoptServedModel(input.policy, state, completion.model);
+  const downgrade = hooks.model.downgrade?.(pctx, asked, completion.model);
+  if (downgrade) await emit(input.ports.events, downgrade);
+  return {
+    content: completion.content ?? "",
+    toolCalls: (completion.toolCalls ?? []).map((call2) => ({
+      id: call2.id,
+      name: call2.name,
+      arguments: call2.name === REPORT_BLOCKER_TOOL.function.name ? redactJsonText(call2.arguments) : call2.arguments
+    })),
+    meta: { model: completion.model, usage: completion.usage, interrupted: completion.interrupted, ...completion.finishReason ? { finishReason: completion.finishReason } : {}, ...completion.parts ? { parts: completion.parts } : {}, ...completion.meta ? { native: completion.meta } : {} }
+  };
+}
+async function dispatchCall(input, state, call2, watch, facts = { refused: false }, step = state.step) {
+  const invoke = () => dispatchCallCore(input, state, call2, watch, facts, step);
+  const verdict = (result) => result.isError || result.data?.ok === false ? "failed" : "completed";
+  return measureWorkflow(input.ports.events, workflowScope(input, step), "dispatch", () => isSpawnTool(call2.name) ? measureWorkflow(input.ports.events, workflowScope(input, step), "spawn", invoke, verdict, input.signal) : invoke(), verdict, input.signal);
+}
+async function dispatchCallCore(input, state, call2, watch, facts, step) {
+  const { ports, signal } = input;
+  if (call2.malformed) return declineMalformedCall(ports, call2, facts, step);
+  if (blocksChildSpawn(input.task.dispatch, call2.name)) {
+    return { data: { ok: false, error: CHILD_SPAWN_REFUSAL }, isError: true };
+  }
+  const platform = ports.platform;
+  const own2 = ownsCall(ports, call2.name);
+  if (platform && own2 && platform.handsOff?.(call2.name) && state.model.phase === "plan") {
+    state.model = reduceRunPolicy(state.model, { type: "hand_off" });
+  }
+  try {
+    const box = {};
+    const exec = async (name, args, stepSignal) => {
+      const run = stepSignal ?? signal;
+      const extension = ports.extensions;
+      if (extension?.handles(name)) {
+        const ran = await extension.dispatch(name, args, run);
+        if (ran.isError) box.failed = true;
+        if (ran.control) box.control = ran.control;
+        return ran.data;
+      }
+      if (platform && own2) {
+        const result2 = await platform.execute(name, args, { ...run ? { signal: run } : {}, progress: { rungs: state.stall?.rungs ?? {} }, callId: call2.id, step });
+        box.failed = result2.isError === true;
+        box.observedData = result2.observedData;
+        if (result2.parts || result2.meta) box.native = { ...result2.parts ? { parts: result2.parts } : {}, ...result2.meta ? { meta: result2.meta } : {} };
+        if (result2.cached) box.kind = "cached";
+        else if (result2.neutral) box.kind = "neutral";
+        if (result2.aborted) {
+          box.killed = true;
+          return signal?.aborted ? stoppedResult(result2.data) : interruptedResult(result2.data);
+        }
+        return result2.data;
+      }
+      if (!ports.capabilities) return { ok: false, error: "This run has no registry tool provider." };
+      const result = await registryOf(ports).dispatch(name, args, { caps: ports.capabilities, ...run ? { signal: run } : {} });
+      box.control = result.control;
+      return extension?.shape ? extension.shape(name, result.data) : result.data;
+    };
+    const data = own2 && platform?.watchesItself ? await exec(call2.name, call2.args) : await runToolWithWatch(exec, watch, signal, call2.name, call2.args, own2 ? platform?.interruptible : void 0);
+    const servingModel2 = facts.model && facts.model !== "default" ? facts.model : state.model.model;
+    const surfaceCap = own2 ? platform?.resultCap?.(servingModel2) : void 0;
+    const capped2 = capToolResult(call2.name, data, surfaceCap ?? resultCapFor(call2.name, ports.model, servingModel2, data));
+    const failed6 = box.failed === true || !own2 && !!capped2 && capped2.ok === false && capped2.skipped !== true;
+    const dispatched = { data: capped2, ...box.control ? { control: box.control } : {}, ...failed6 ? { isError: true } : {} };
+    if (box.kind) callKinds.set(dispatched, box.kind);
+    if (state.specValidation && !box.killed) observedToolData.set(dispatched, box.observedData ?? data);
+    if (box.native) nativeResults.set(dispatched, box.native);
+    if (box.killed) killedResults.add(dispatched);
+    return dispatched;
+  } catch (err) {
+    if (signal?.aborted || isResumable(input, err)) throw err;
+    const reason = err instanceof Error ? err.message : String(err);
+    return { data: { ok: false, error: reason }, isError: true };
+  }
+}
+async function declineMalformedCall(ports, call2, facts, step) {
+  const truncated = facts.interruption === "truncated";
+  const policy = ports.platform?.malformed;
+  const answered2 = await policy?.answer?.({ id: call2.id, name: call2.name, arguments: call2.raw.arguments }, { step, truncated });
+  if (answered2) {
+    facts.refused = true;
+    return { data: answered2.data, ...answered2.isError ? { isError: true } : {} };
+  }
+  const outcome = malformedCallOutcome(call2, truncated, truncated ? policy?.retryHint : void 0);
+  facts.refused = true;
+  policy?.refused?.({ name: call2.name, arguments: call2.raw.arguments }, truncated, outcome);
+  return { data: outcome, isError: true };
+}
+
+// ../packages/agent-run/src/kernelToolHooks.ts
+var SPAWN_AGENT = spawnAgentTool.name;
+var workstreamRoles = (call2) => {
+  const streams = call2.args.workstreams;
+  return Array.isArray(streams) ? streams.map((stream) => requiredDelegationRole(stream?.role)) : [];
+};
+var isSpawn = (call2) => !call2.malformed && (call2.name === SPAWN_AGENT || call2.name === SPAWN_AGENTS_TOOL);
+var isReviewSpawn = (call2) => {
+  if (call2.name !== SPAWN_AGENTS_TOOL) return isReviewRole(requiredDelegationRole(call2.args.role));
+  const roles = workstreamRoles(call2);
+  return roles.length > 0 && !roles.some((role) => roleMayEdit(role)) && roles.every((role) => isReviewRole(role));
+};
+function orderSpawnCalls(calls) {
+  const slots = calls.flatMap((call2, index) => isSpawn(call2) ? [index] : []);
+  if (slots.length < 2) return;
+  const spawns = slots.map((slot) => calls[slot]);
+  const ordered = [...spawns.filter((call2) => !isReviewSpawn(call2)), ...spawns.filter(isReviewSpawn)];
+  slots.forEach((slot, n2) => {
+    calls[slot] = ordered[n2];
+  });
+}
+async function callExtension(run, step, hook, invoke) {
+  const extensions = run.input.ports.extensions;
+  if (!extensions) return;
+  try {
+    invoke(extensions);
+  } catch (err) {
+    await emit(run.input.ports.events, { kind: "run.extension_hook_failed", step, hook, reason: err instanceof Error ? err.message : String(err) });
+  }
+}
+async function settleRequested(run, step) {
+  const requested = run.requested;
+  if (!requested?.length) return;
+  run.requested = void 0;
+  await callExtension(run, step, "settled", (extensions) => extensions.settled?.(requested));
+}
+async function settleCall(run, step, id) {
+  const at2 = run.requested?.findIndex((entry) => entry.id === id) ?? -1;
+  if (at2 < 0) return;
+  const [answered2] = run.requested.splice(at2, 1);
+  await callExtension(run, step, "settled", (extensions) => extensions.settled?.([answered2]));
+}
+function toolCallHooks(run, shared) {
+  const { input, hooks } = run;
+  const { ports } = input;
+  const { contextAt, takers, starts, stubs, held } = shared;
+  const stopBefore = async (step, decision) => {
+    await settleRequested(run, step);
+    return decision;
+  };
+  const decisions = {
+    beforeToolCalls: async (ctx, turn, calls) => {
+      orderSpawnCalls(calls);
+      const asked = calls.filter((c) => !c.malformed).map((c) => ({ id: c.id, name: c.name, args: c.args }));
+      if (asked.length) {
+        run.requested = asked.map(({ id, name }) => ({ id, name }));
+        await callExtension(run, ctx.step, "requested", (extensions) => extensions.requested?.(asked));
+      }
+      const menu = run.selection?.tools;
+      if (menu?.includes(REPORT_BLOCKER_TOOL)) {
+        if (calls.some((call2) => ASK_TOOLS.has(call2.name) || resolveToolAlias(call2.name) === "finish")) {
+          return stopBefore(ctx.step, { action: "stop", ok: false, output: INVALID_BLOCKER_TURN });
+        }
+        const request = calls.find((call2) => call2.name === REPORT_BLOCKER_TOOL.function.name);
+        if (request) {
+          const report4 = calls.length === 1 && !request.malformed ? parseRunBlocker(request.args) : void 0;
+          if (!report4) return stopBefore(ctx.step, { action: "stop", ok: false, output: INVALID_BLOCKER_TURN });
+          const steered = await takers.takeSteers(ctx);
+          if (steered === "stop") return stopBefore(ctx.step, { action: "stop", ok: false, output: RUN_CANCELLED_REASON });
+          if (steered === "applied" || await takers.takeFollowUps(ctx) || await hooks.finish.liveChildren?.(contextAt(ctx.step, ctx.stepInCall))) {
+            await settleRequested(run, ctx.step);
+            return void 0;
+          }
+          run.blocker = report4;
+          return stopBefore(ctx.step, { action: "stop", ok: false, output: blockerMessage(report4) });
+        }
+      }
+      const output = ports.extensions?.terminalTurn?.({ content: turn.content ?? "" }, calls.map((c) => ({ name: c.name, args: c.args, malformed: c.malformed })));
+      if (output === void 0) return void 0;
+      return stopBefore(ctx.step, { action: "stop", ok: true, output, finished: true });
+    },
+    /** The decision for one call before it dispatches: an answer of its own (`result`), a rewrite, or nothing (dispatch as asked). */
+    beforeDispatch: async (call2, ctx) => {
+      starts.set(call2.id, Date.now());
+      if (call2.name === REPORT_BLOCKER_TOOL.function.name) {
+        return { result: { data: { ok: false, error: "A blocker report is only accepted on the offered forced change turn while no child work is running." }, isError: true } };
+      }
+      const menu = run.selection?.tools;
+      if (menu?.includes(REPORT_BLOCKER_TOOL) && !menu.some((tool) => tool.function.name === call2.name)) {
+        return { result: { data: { ok: false, error: INVALID_BLOCKER_TURN }, isError: true } };
+      }
+      if (blocksChildSpawn(input.task.dispatch, call2.name)) {
+        return { result: { data: { ok: false, error: CHILD_SPAWN_REFUSAL }, isError: true } };
+      }
+      const pctx = contextAt(ctx.step, ctx.stepInCall);
+      const pcall = toPolicyCall(call2);
+      const scope = workflowScope(input, ctx.step);
+      const gated = hooks.tools.gate && await measureWorkflow(
+        ports.events,
+        { ...scope, operation: "governance_check" },
+        "dispatch",
+        () => hooks.tools.gate(pctx, pcall),
+        (result) => result ? "blocked" : "completed",
+        input.signal
+      );
+      if (gated) {
+        const refused = { data: gated.data, isError: true, ...gated.control ? { control: asLoopControl(gated.control) } : {} };
+        if (gated.control) held.add(refused);
+        return { result: refused };
+      }
+      const decision = hooks.guards.beforeDispatch && await measureWorkflow(
+        ports.events,
+        { ...scope, operation: "guard_check" },
+        "dispatch",
+        () => hooks.guards.beforeDispatch(pctx, pcall),
+        (result) => result?.skip ? "blocked" : "completed",
+        input.signal
+      );
+      if (decision?.skip) {
+        const { data, isError, control } = decision.skip;
+        const skipped2 = { data, isError: isError ?? true, ...control ? { control: asLoopControl(control) } : {} };
+        if (control) held.add(skipped2);
+        return { result: skipped2 };
+      }
+      if (ASK_TOOLS.has(call2.name)) {
+        const note = hooks.subagents.backstop(pctx);
+        if (note) return { result: { data: { ok: false, error: note }, isError: true } };
+      }
+      const meta = hooks.tools.meta?.(pctx, pcall);
+      if (meta) return { result: { data: meta.data } };
+      const covered = hooks.tools.beforeDispatch?.(pctx, pcall);
+      if (covered) {
+        const stub = { data: covered.data };
+        stubs.add(stub);
+        run.cache.served(ctx.step);
+        return { result: stub };
+      }
+      const platform = ports.platform;
+      if (platform?.preflight && ownsCall(ports, call2.name)) {
+        const pre = await measureWorkflow(
+          ports.events,
+          { ...scope, operation: "platform_preflight" },
+          "dispatch",
+          () => platform.preflight({ id: call2.id, name: call2.name, args: call2.args, arguments: call2.raw.arguments, malformed: call2.malformed }, { step: ctx.step }),
+          (result) => result && "result" in result && result.result.isError ? "blocked" : "completed",
+          input.signal
+        );
+        if (pre && "result" in pre) return { result: { data: pre.result.data, ...pre.result.isError ? { isError: true } : {} } };
+        if (pre && "rewrite" in pre) {
+          const { name, args } = pre.rewrite;
+          const rewritten = { ...call2, name, args, raw: { ...call2.raw, name, arguments: JSON.stringify(args) } };
+          await callExtension(run, ctx.step, "dispatching", (extensions) => extensions.dispatching?.({ id: rewritten.id, name, args }));
+          return { rewrite: rewritten };
+        }
+      }
+      if (!call2.malformed) await callExtension(run, ctx.step, "dispatching", (extensions) => extensions.dispatching?.({ id: call2.id, name: call2.name, args: call2.args }));
+      return void 0;
+    }
+  };
+  return {
+    ...decisions,
+    beforeDispatch: async (call2, ctx) => {
+      const decision = await decisions.beforeDispatch(call2, ctx);
+      if (decision && "result" in decision) {
+        if (!held.has(decision.result)) await settleCall(run, ctx.step, call2.id);
+      }
+      return decision;
+    }
+  };
+}
+
+// ../packages/agent-run/src/policy/compaction/history.ts
+var import_working9 = require("@seanhogg/builderforce-memory/working");
+var foldLimits = { summaryMs: 15e3 };
+function compactionSavedTokens(full, working, historyBudgetTokens = import_working9.HISTORY_TOKEN_BUDGET) {
+  return Math.max(0, Math.min((0, import_working9.transcriptTokens)(full), historyBudgetTokens) - (0, import_working9.transcriptTokens)(working));
+}
+function linkedAbort(parent) {
+  const own2 = new AbortController();
+  const onParent = () => own2.abort();
+  if (parent?.aborted) own2.abort();
+  else parent?.addEventListener("abort", onParent, { once: true });
+  return { signal: own2.signal, abort: () => own2.abort(), release: () => parent?.removeEventListener("abort", onParent) };
+}
+async function summaryWithin(ms, summarize, parent, onLate, onError) {
+  const link = linkedAbort(parent);
+  let timer;
+  const late = new Promise((resolve2) => {
+    timer = setTimeout(() => resolve2("late"), ms);
+  });
+  try {
+    const out = await Promise.race([
+      summarize(link.signal).catch((reason) => {
+        onError?.(reason);
+        return null;
+      }),
+      late
+    ]);
+    if (out !== "late") return out;
+    link.abort();
+    onLate();
+    return null;
+  } finally {
+    clearTimeout(timer);
+    link.release();
+  }
+}
+function sameRows(a, b) {
+  if (a.length !== b.length) return false;
+  return a.every((row2, i) => {
+    const other = b[i];
+    return row2.role === other.role && row2.content === other.content && row2.toolCallId === other.toolCallId && (row2.toolCalls ?? []).map((call2) => call2.id).join() === (other.toolCalls ?? []).map((call2) => call2.id).join();
+  });
+}
+function createHistoryCompactionHook(ports) {
+  let timedOut = false;
+  return {
+    async compact(ctx) {
+      let folded = false;
+      const working = await (0, import_working9.buildWorkingTranscript)(
+        ports.state,
+        ports.systemPrompt,
+        (messages) => {
+          if (timedOut) return Promise.resolve(null);
+          ports.activity(ctx.step);
+          const limit = foldLimits.summaryMs;
+          return summaryWithin(
+            limit,
+            (signal) => ports.summarize(messages, signal),
+            ports.signal ?? ctx.signal,
+            () => {
+              timedOut = true;
+              ports.timeout(ctx.step, limit, messages.length);
+            },
+            (reason) => ports.error(ctx.step, messages.length, reason)
+          );
+        },
+        (fold) => {
+          folded = true;
+          ports.recordFold(fold);
+        }
+      );
+      ports.savedTokens(ports.state.compactMemo ? compactionSavedTokens([{ role: "system", content: ports.systemPrompt }, ...ports.state.transcript], working) : 0);
+      const rows = (0, import_working9.foldWorkingTranscript)(working).map((row2) => ports.toRunMessage(row2));
+      if (sameRows(ctx.messages, rows)) return void 0;
+      return { messages: rows, dropped: Math.max(0, ctx.messages.length - rows.length), ...folded ? {} : { reused: true } };
+    }
+  };
+}
+
 // ../packages/agent-run/src/policy/compaction/rows.ts
 function transcriptTokens2(rows) {
   return (0, import_handoff8.tokensOf)(rows.map(toHandoffView), import_handoff8.defaultEstimateTokens);
@@ -24050,71 +27872,8 @@ async function foldRows(rows, options, summarize) {
   return { result, messages: result.messages.map(toRunRow), ...fold ? { fold } : {} };
 }
 
-// ../packages/agent-run/src/runContext.ts
-function policyContext(input, state, view, step, turn) {
-  return {
-    task: input.task,
-    policy: input.policy,
-    state,
-    ports: input.ports,
-    step,
-    turn,
-    messages: view.messages,
-    tools: view.tools,
-    signal: input.signal
-  };
-}
-function applyCompaction(state, view, result, step) {
-  view.messages.splice(0, view.messages.length, ...result.messages);
-  state.messages = view.messages;
-  if (result.noteOnly) return;
-  if (result.reused) return;
-  state.compaction = {
-    compactions: state.compaction.compactions + 1,
-    lastCompactedStep: step,
-    ...result.reserveTokens !== void 0 ? { reserveTokens: result.reserveTokens } : {},
-    droppedMessages: result.dropped
-  };
-}
-function currentView(transcript, offered) {
-  return { messages: transcript, tools: offered };
-}
-function toPolicyCall(call2) {
-  return { id: call2.id, name: call2.name, args: call2.args };
-}
-function appendRows(input, transcript, ...rows) {
-  for (const row2 of rows) {
-    transcript.push(row2);
-    announceRow(input, row2);
-  }
-}
-function announceRow(input, row2) {
-  try {
-    input.ports.store.appended?.(row2);
-  } catch {
-  }
-  return row2;
-}
-async function emit(events, event, meta) {
-  try {
-    await events.emit(event, meta);
-  } catch {
-  }
-}
-
-// ../packages/agent-run/src/turnTail.ts
-var measured = /* @__PURE__ */ new WeakMap();
-function measureTurnTail(state, request) {
-  const last = request.at(-1);
-  measured.set(state, last !== void 0 && (0, import_handoff8.isVolatileTail)(last) ? (0, import_handoff8.messageTokens)(last, import_handoff8.defaultEstimateTokens) : 0);
-  return request;
-}
-function turnTailTokens(state) {
-  return measured.get(state) ?? 0;
-}
-
 // ../packages/agent-run/src/policy/compaction/handoff.ts
-var import_handoff9 = require("@seanhogg/builderforce-memory/handoff");
+var import_handoff11 = require("@seanhogg/builderforce-memory/handoff");
 function packTargetTokens2(contextWindow, boundary2, reserve) {
   const budget2 = handoffTokenBudget({ contextWindow, reserveOutputTokens: reserve, priceTierBoundary: boundary2 });
   return budget2 === void 0 ? contextWindow : Math.min(contextWindow, budget2 + reserve);
@@ -24128,13 +27887,13 @@ async function packForModelHandoff(input, access) {
     return view;
   });
   const all = [system, ...mapped];
-  const beforeTokens = (0, import_handoff9.tokensOf)(all, import_handoff9.defaultEstimateTokens);
+  const beforeTokens = (0, import_handoff11.tokensOf)(all, import_handoff11.defaultEstimateTokens);
   const reserve = handoffReserveTokens(input.maxTokens);
-  const pack = await (0, import_handoff9.packHandoff)({
+  const pack = await (0, import_handoff11.packHandoff)({
     messages: all,
     targetContextTokens: packTargetTokens2(input.contextWindow, input.priceTierBoundary, reserve),
     reserveOutputTokens: reserve,
-    toolsTokens: toolSchemaTokens(input.tools, import_handoff9.defaultEstimateTokens) + (input.extraTokens ?? 0),
+    toolsTokens: toolSchemaTokens(input.tools, import_handoff11.defaultEstimateTokens) + (input.extraTokens ?? 0),
     from: input.from,
     to: input.to,
     ...input.pinned ? { pinned: (view) => {
@@ -24159,13 +27918,13 @@ async function packForModelHandoff(input, access) {
 }
 var WIDEST_DROPPED = 99999;
 function noteText(from, to, dropped) {
-  const line2 = (0, import_handoff9.handoffLine)(from, to);
+  const line2 = (0, import_handoff11.handoffLine)(from, to);
   return line2 ? `${line2}
-${dropped > 0 ? (0, import_handoff9.elisionMarker)(dropped) : "Nothing was dropped."}` : "";
+${dropped > 0 ? (0, import_handoff11.elisionMarker)(dropped) : "Nothing was dropped."}` : "";
 }
 function handoffNoteTokens(from, to) {
   const text2 = noteText(from, to, WIDEST_DROPPED);
-  return text2 ? (0, import_handoff9.messageTokens)({ role: "user", content: text2 }, import_handoff9.defaultEstimateTokens) : 0;
+  return text2 ? (0, import_handoff11.messageTokens)({ role: "user", content: text2 }, import_handoff11.defaultEstimateTokens) : 0;
 }
 function withHandoffNote(rows, from, to, dropped, access) {
   const text2 = noteText(from, to, dropped);
@@ -24173,7 +27932,7 @@ function withHandoffNote(rows, from, to, dropped, access) {
   const views2 = rows.map((row2) => access.toHandoff(row2));
   let at2 = -1;
   for (let i = views2.length - 1; i >= 0; i -= 1) {
-    if (views2[i].role === "user" && !(0, import_handoff9.isVolatileTail)(views2[i])) {
+    if (views2[i].role === "user" && !(0, import_handoff11.isVolatileTail)(views2[i])) {
       at2 = i;
       break;
     }
@@ -24334,17 +28093,6 @@ function createCompactionHook(hookOptions = {}) {
 }
 var compactionHook = createCompactionHook();
 
-// ../packages/agent-run/src/policy/stall/refusal.ts
-var GATE_REFUSED_ID = "gate_refused";
-function noteGateRefusal(ctx) {
-  const said = ctx.state.stall?.said ?? [];
-  if (said.includes(GATE_REFUSED_ID)) return;
-  ctx.state.stall = { ...ctx.state.stall ?? { recoveriesUsed: 0 }, said: [...said, GATE_REFUSED_ID] };
-}
-function gateRefused(ctx) {
-  return (ctx.state.stall?.said ?? []).includes(GATE_REFUSED_ID) || Object.keys(ctx.state.refusedCalls ?? {}).length > 0;
-}
-
 // ../packages/agent-run/src/policy/stall/index.ts
 function currentModel(ctx) {
   return ctx.state.model?.model ?? void 0;
@@ -24448,6 +28196,7 @@ function narrationRecover(ctx, only) {
       availableToolNames: toolNames,
       // Whether the user asked for a change decides what handing the work back means.
       requestText: ctx.task.request ?? ctx.task.prompt,
+      requestContext: requestContextOfAsk(ctx.messages, ctx.task.request ?? ctx.task.prompt),
       ...resolvedModel ? { resolvedModel } : {}
     },
     budget2.recoveriesUsed,
@@ -24495,157 +28244,6 @@ ${step.nudge}`,
   }
 }
 
-// ../packages/agent-run/src/policy/steering/runSteering.ts
-var inboxes = /* @__PURE__ */ new Map();
-var interrupting = /* @__PURE__ */ new Set();
-var interruptListeners = /* @__PURE__ */ new Map();
-function newSteerKey() {
-  return `steer:${crypto.randomUUID()}`;
-}
-function queueRunSteering(runKey, text2, opts) {
-  const trimmed = text2.trim();
-  if (!trimmed) return void 0;
-  const eventKey = opts?.eventKey ?? (opts?.persist ? newSteerKey() : void 0);
-  const message2 = { text: trimmed, attachments: opts?.attachments, ...opts?.fromPerson ? { fromPerson: true } : {}, ...opts?.persist ? { persist: true } : {}, ...opts?.saved ? { saved: true } : {}, ...eventKey ? { eventKey } : {}, ...opts?.childReport ? { childReport: opts.childReport } : {} };
-  const queue = inboxes.get(runKey) ?? [];
-  queue.push(message2);
-  inboxes.set(runKey, queue);
-  if (!opts?.interrupt) return message2;
-  interrupting.add(runKey);
-  for (const listener of [...interruptListeners.get(runKey) ?? []]) listener();
-  return message2;
-}
-function requeueRunSteering(runKey, messages) {
-  if (messages.length === 0) return;
-  inboxes.set(runKey, [...messages, ...inboxes.get(runKey) ?? []]);
-}
-function childWorkRefs(messages) {
-  return [...new Set(messages.flatMap(({ childReport }) => childReport?.ticket ? [childReport.ticket] : []))];
-}
-function drainRunSteering(runKey) {
-  interrupting.delete(runKey);
-  const queue = inboxes.get(runKey);
-  if (!queue?.length) return [];
-  inboxes.delete(runKey);
-  return queue;
-}
-function hasRunInterrupt(runKey) {
-  return interrupting.has(runKey);
-}
-function onRunInterrupt(runKey, listener) {
-  const set = interruptListeners.get(runKey) ?? /* @__PURE__ */ new Set();
-  set.add(listener);
-  interruptListeners.set(runKey, set);
-  return () => {
-    set.delete(listener);
-    if (set.size === 0) interruptListeners.delete(runKey);
-  };
-}
-function runSteeringSource(runKey) {
-  return {
-    drain: () => {
-      const interrupt = hasRunInterrupt(runKey);
-      return drainRunSteering(runKey).map((m) => ({
-        text: m.text,
-        ...m.attachments !== void 0 ? { attachments: m.attachments } : {},
-        ...interrupt ? { interrupt: true } : {}
-      }));
-    },
-    hasInterrupt: () => hasRunInterrupt(runKey),
-    onInterrupt: (listener) => onRunInterrupt(runKey, listener)
-  };
-}
-
-// ../packages/agent-run/src/policy/steering/steerInterrupt.ts
-function runInterruptWatch(runKey) {
-  return { hasInterrupt: () => hasRunInterrupt(runKey), onInterrupt: (listener) => onRunInterrupt(runKey, listener) };
-}
-var INTERRUPTED_BY_STEER = "Interrupted by the user's new message: the command did not run to completion (it was stopped, or it had not started when the message arrived). Read the message that follows and do what it asks; re-run the command only if it still applies.";
-var STOPPED_BY_USER = "Stopped by the user: the command was killed before it finished.";
-var WAIT_INTERRUPTED_BY_STEER = "Wait interrupted by the user's new message: the background job is STILL RUNNING. Read the message that follows and do what it asks; check the job later with command_status, or stop it with command_stop.";
-var SKIPPED_BY_STEER = "Not run: the user sent a new message while this turn was running. Read it and decide what to do next.";
-function argsOf2(args) {
-  return args && typeof args === "object" && !Array.isArray(args) ? args : {};
-}
-function isWaitCall(name, a) {
-  if (name === "run_command") return a.background !== true && a.yieldMs != null;
-  return name === "command_status" && typeof a.waitMs === "number" && a.waitMs > 0;
-}
-function isInterruptibleCall(name, args) {
-  const a = argsOf2(args);
-  if (isWaitCall(name, a)) return true;
-  return name === "run_command" && a.background !== true;
-}
-function interruptedResult(out) {
-  const base = out && typeof out === "object" && !Array.isArray(out) ? out : out === void 0 ? {} : { output: out };
-  return { ...base, ok: false, aborted: true, interrupted: true, error: INTERRUPTED_BY_STEER };
-}
-function notStartedResult() {
-  return { ...interruptedResult(void 0), skipped: true };
-}
-function stoppedResult(out) {
-  const base = out && typeof out === "object" && !Array.isArray(out) ? out : out === void 0 ? {} : { output: out };
-  return { ...base, ok: false, aborted: true, stopped: true, error: STOPPED_BY_USER };
-}
-function waitInterruptedResult(out) {
-  const base = out && typeof out === "object" && !Array.isArray(out) ? out : { output: out };
-  return { ...base, interrupted: true, note: WAIT_INTERRUPTED_BY_STEER };
-}
-function cameBackAborted(out) {
-  return !!out && typeof out === "object" && out.aborted === true;
-}
-async function runToolWithWatch(runTool2, watch, runSignal, name, args, surfaceInterruptible) {
-  if (!isInterruptibleCall(name, args) && !surfaceInterruptible?.(name, argsOf2(args))) return runTool2(name, args);
-  if (watch.hasInterrupt()) return notStartedResult();
-  const wait = isWaitCall(name, argsOf2(args));
-  const step = new AbortController();
-  let interrupted = false;
-  const onStop = () => step.abort();
-  if (runSignal?.aborted) step.abort();
-  runSignal?.addEventListener("abort", onStop, { once: true });
-  const off = watch.onInterrupt(() => {
-    interrupted = true;
-    step.abort();
-  });
-  try {
-    const out = await runTool2(name, args, step.signal);
-    if (!interrupted) return out;
-    const restated = () => out.stopped === true ? out : interruptedResult(out);
-    if (wait) return cameBackAborted(out) ? restated() : waitInterruptedResult(out);
-    return cameBackAborted(out) ? restated() : out;
-  } finally {
-    off();
-    runSignal?.removeEventListener("abort", onStop);
-  }
-}
-function runToolInterruptibly(runTool2, runKey, runSignal, name, args) {
-  return runToolWithWatch(runTool2, runInterruptWatch(runKey), runSignal, name, args);
-}
-function steerSkip(watch) {
-  if (!watch.hasInterrupt()) return void 0;
-  return { skipRemaining: { data: { ok: false, skipped: true, error: SKIPPED_BY_STEER }, isError: false } };
-}
-
-// ../packages/agent-run/src/policy/steering/index.ts
-function steerInput(raw) {
-  return typeof raw === "string" ? { text: raw } : raw;
-}
-function portInterruptWatch(source) {
-  return {
-    hasInterrupt: () => source?.hasInterrupt?.() ?? false,
-    onInterrupt: (listener) => source?.onInterrupt?.(listener) ?? (() => void 0)
-  };
-}
-function isStopSteer(steered) {
-  return steered.some((text2) => stopIntent(text2));
-}
-var steeringHook = {
-  inject(_ctx, steered) {
-    if (steered.length === 0) return void 0;
-    return steered.map((text2) => ({ role: "user", content: text2 }));
-  }
-};
-
 // ../packages/agent-run/src/policy/ask/index.ts
 var askHook = {
   async answer(ctx, question, options) {
@@ -24667,48 +28265,6 @@ var askHook = {
 function isReadOnlyCloudTool(name) {
   const canonical = resolveToolAlias(name);
   return toolSideEffect(canonical) === "read" && !CONTROL_TOOL_NAMES.includes(canonical) && canonical !== "wait_agents";
-}
-
-// ../packages/agent-run/src/policy/subagents/delegationRequest.ts
-var SPAWN_TOOLS = /* @__PURE__ */ new Set(["spawn_agent", "spawn_agents"]);
-var SUBAGENT_NOUN = String.raw`(?:sub[- ]?agents?|(?:parallel|concurrent)\s+(?:agents?|workers?))`;
-var ASKS_FOR_SUBAGENTS = new RegExp(
-  String.raw`\b(?:use|using|with|via|through|delegate(?:\s+(?:it|this|them|the\s+\w+))?\s+to|run|launch|start|dispatch|employ)\s+` + String.raw`(?:(?:the|some|a|few|several|multiple|more|\d+)\s+){0,2}` + SUBAGENT_NOUN + String.raw`\b` + String.raw`|\bspawn(?:_agents?|\s+(?:agents?|workers?|children|sub[- ]?agents?))\b` + String.raw`|\bfan[- ]?out\s+(?:the|these|this|it|them|across|over|to)\b`,
-  "i"
-);
-var DECLINES_SUBAGENTS = /\b(?:no|without|don'?t\s+use|do\s+not\s+use|never\s+use|skip(?:\s+the)?)\s+(?:any\s+)?sub[- ]?agents?\b/i;
-function asksForSubagents(text2) {
-  const t = text2 ?? "";
-  return ASKS_FOR_SUBAGENTS.test(t) && !DECLINES_SUBAGENTS.test(t);
-}
-function canSpawnHere(toolNames) {
-  return toolNames.some((n2) => SPAWN_TOOLS.has(n2));
-}
-function isSpawnTool(name) {
-  return SPAWN_TOOLS.has(name);
-}
-function attemptedDelegation(events) {
-  return events.some((e) => e.category === "tool" && SPAWN_TOOLS.has(e.label));
-}
-function leftDelegationUndone(input) {
-  return canSpawnHere(input.toolNames) && asksForSubagents(input.requestText) && !attemptedDelegation(input.events);
-}
-function undelegatedRequestNudge(toolNames) {
-  const fanOut2 = toolNames.includes("spawn_agents");
-  const call2 = fanOut2 ? 'Call spawn_agents NOW: one workstream per open ticket whose files do not overlap \u2014 ticket=<id>, a complete standalone task brief, role "code". Each child is a clone of you and makes its change itself. It takes up to 4 per call and returns at once \u2014 the children run in the background, so start the next batch right away if there are more. Use spawn_agent for a slice that must run alone.' : 'Call spawn_agent NOW, one slice at a time, with a complete standalone task brief and role "code". The child is a clone of you and makes its change itself.';
-  return `The user asked for this work to be done by SUB-AGENTS, and none has been started. Do not ask how to proceed \u2014 the user already said. A sub-agent here is a LOCAL child run on this machine: it needs no cloud dispatch, no ticket assignment and no Developer on the roster. The workspace execution kill-switch and every \`autoRun: execution_disabled\` verdict stop CLOUD runs only \u2014 they do not apply to it. as_agent is optional: with no fitting teammate, OMIT it \u2014 the spawn tools staff the role on this project themselves (a capable teammate, or a Developer hired into the workspace and project, with the ticket assigned) and the child runs AS that agent. ${call2} ${delegationShape(fanOut2 ? "spawn_agents" : "spawn_agent")} Keep working while they run; when their reports are in (they arrive on their own, or call wait_agents), verify their changes and report what each child delivered, per ticket.`;
-}
-function delegationShape(spawnTool) {
-  return `The shape of this run: you read only the document the request names and the chat state already in your context \u2014 no source files. Research (reading code, searching, tracing callers) goes to children: ${spawnTool} with role "explore", one per question, each brief stating the question, the files or folders to start from, what is already known and ruled out, and the answer's shape (paths with line numbers, short excerpts, a word cap). When they report, write the deliverable the request names (the document or plan edit) yourself in that same turn \u2014 filing tickets is not the deliverable.`;
-}
-function earlyDelegationNudge(toolNames, reads) {
-  return `STOP READING AND DELEGATE. This run has made ${reads} read calls and started no sub-agent. ${undelegatedRequestNudge(toolNames)}`;
-}
-
-// ../packages/agent-run/src/policy/subagents/child.ts
-var CHILD_SPAWN_REFUSAL = "Only root runs can spawn sub-agents";
-function blocksChildSpawn(dispatch, tool) {
-  return (dispatch.source === "subagent" || dispatch.parentRunId !== void 0) && (isSpawnTool(tool) || tool === "sessions_spawn" || tool === "Task");
 }
 
 // ../packages/agent-run/src/policy/subagents/index.ts
@@ -25047,6 +28603,22 @@ async function evaluateFinishGates(a) {
   return absorbed ? { block: null, writtenPaths: absorbed } : { block: null };
 }
 
+// ../packages/agent-run/src/policy/finish/codeHealth.ts
+var MAX_CODE_HEALTH_ROUNDS = 4;
+async function askCodeHealth(port, ctx, touchedFiles) {
+  if (!port) return null;
+  const roundsSpent = ctx.state.finish.codeHealthRounds ?? 0;
+  if (roundsSpent >= MAX_CODE_HEALTH_ROUNDS) return null;
+  const prompt = await port({
+    codeChanged: touchedFiles.length > 0,
+    touchedFiles,
+    roundsSpent,
+    task: ctx.task.request ?? ctx.task.prompt
+  });
+  if (prompt) ctx.state.finish = { ...ctx.state.finish, codeHealthRounds: roundsSpent + 1 };
+  return prompt;
+}
+
 // ../packages/agent-run/src/policy/verify/runEndMemory.ts
 var SHELL_SURFACES = /* @__PURE__ */ new Set(["sandbox", "on-prem"]);
 var hasShell = (surface2) => SHELL_SURFACES.has(surface2);
@@ -25087,60 +28659,152 @@ function applyVerifyPhase(state) {
   return reduceRunPolicy(state, { type: "verify_started" });
 }
 
-// ../packages/agent-run/src/workPlan.ts
-var MAX_OPEN_WORK_HOLDS = 6;
-function recordWorkSnapshot(state, source, assigned, evidence) {
-  state.workObservations = {
-    ...state.workObservations,
-    [source]: applyWorkEvidence(planWork(assigned), evidence)
+// ../packages/agent-run/src/telemetry/costTally.ts
+function foldTurnCost(running, turnCostMc) {
+  if (running === null || turnCostMc === void 0) return null;
+  return (running ?? 0) + turnCostMc;
+}
+function reportedRunCost(running) {
+  return running ?? void 0;
+}
+
+// ../packages/agent-run/src/telemetry/runTally.ts
+function freshTally() {
+  return { toolCalls: 0, toolErrors: 0, tokens: 0, cacheReadTokens: 0, shellFileReads: 0, repoErrors: 0, mutations: 0, costLatch: true };
+}
+function resumeTally(saved) {
+  const tally = { ...freshTally(), ...saved ?? {} };
+  const tookTurns = !!saved && (saved.costMc != null || (saved.tokens ?? 0) > 0 || saved.model !== void 0 || (saved.toolCalls ?? 0) > 0);
+  if (saved && saved.costLatch !== true && tookTurns) tally.costMc = null;
+  return tally;
+}
+function tallyTurn(tally, model, usage) {
+  if (model) tally.model = model;
+  tally.costMc = foldTurnCost(tally.costMc, usage?.costMc);
+  if (!usage) return;
+  tally.tokens += (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0);
+  tally.cacheReadTokens += usage.cacheReadTokens ?? 0;
+}
+function tallyCall(tally, step, name, args, data, ok) {
+  tally.toolCalls += 1;
+  if (!ok) tally.toolErrors += 1;
+  if (isSpawnTool(name) && tally.firstSpawnTurn === void 0) tally.firstSpawnTurn = step;
+  if (resolveToolAlias(name) === "run_command" && typeof args.command === "string" && parseShellFileRead(args.command)) {
+    tally.shellFileReads += 1;
+  }
+  if (!ok && isNotARepo(errorText(data))) tally.repoErrors += 1;
+}
+function tallyVerify(tally, ok) {
+  tally.verify = ok ? "passed" : "failed";
+}
+function bumpMutations(tally) {
+  tally.mutations += 1;
+}
+function errorText(data) {
+  if (typeof data === "string") return { error: data };
+  if (!data || typeof data !== "object") return {};
+  const d = data;
+  const str8 = (v) => typeof v === "string" ? v : "";
+  return { stdout: `${str8(d.stdout)} ${str8(d.stderr)}`, error: str8(d.error) };
+}
+
+// ../packages/agent-run/src/runState.ts
+function freshState(policy) {
+  return {
+    messages: [],
+    step: 0,
+    guards: {},
+    finish: initialFinishGateState(void 0),
+    model: initialModelState(policy),
+    memory: { memory: { created: [], edited: [], deleted: [], read: [], searched: [] }, tools: [] },
+    compaction: { compactions: 0 },
+    writtenPaths: [],
+    askedGates: [],
+    reads: freshReads(),
+    telemetry: freshTally()
   };
 }
-function planWork(assigned) {
-  const items = /* @__PURE__ */ new Map();
-  for (const item2 of assigned) {
-    const id = item2.id.trim();
-    if (!id) throw new Error("Assigned work requires an id");
-    const criteria = [...items.get(id)?.criteria ?? [], ...item2.criteria];
-    items.set(id, { id, criteria: [...new Set(criteria.map((entry) => entry.trim()).filter(Boolean))] });
+function initialModelState(policy) {
+  const start = policy.modelStart;
+  if (!start) return initialRunPolicy({ pinnedModel: policy.pinnedModel, ...policy.modelOptions ?? {} });
+  const model = start.model ?? policy.pinnedModel ?? "";
+  if (start.plain) {
+    const review = reviewPhaseModel(start.phaseModels);
+    return initialRunPolicy({
+      pinnedModel: model,
+      ...start.strict ? { strictPin: true } : {},
+      ...start.startPhase ? { startPhase: start.startPhase } : {},
+      ...policy.modelOptions ?? {},
+      ...start.phaseModels ? { phaseModels: start.phaseModels, ...review ? { reviewModel: review } : {} } : {}
+    });
   }
-  return [...items.values()];
+  return initialModelRunState({
+    pick: { model, strict: start.strict ?? false },
+    delegatedRole: start.delegatedRole,
+    ...start.startPhase && !start.delegatedRole ? { startPhase: start.startPhase } : {},
+    ...start.phaseModels ? { phaseModels: start.phaseModels } : {}
+  }).policy;
 }
-function applyWorkEvidence(plan, evidence) {
-  const byId = new Map(evidence.filter((item2) => ["done", "blocked", "in_review"].includes(item2.status) && item2.detail.trim()).map((item2) => [item2.id, item2]));
-  return plan.map(({ id, criteria }) => {
-    const current = byId.get(id);
-    return { id, criteria, ...current ? { evidence: current } : {} };
-  });
+function freshReads() {
+  return { served: {}, readsWithoutSpawn: { reads: 0, spawned: false, nudged: false } };
 }
-function assignedWorkSection(plan) {
-  const open2 = plan.filter((item2) => !item2.evidence);
-  if (!open2.length) return "";
-  const items = open2.slice(0, 15).map(({ id, criteria }) => `- ${JSON.stringify(id)}${criteria.length ? `: ${JSON.stringify(criteria).slice(0, 1500)}` : ""}`);
-  if (open2.length > items.length) items.push(`- ${open2.length - items.length} more assigned items`);
-  return items.join("\n");
+function resumeState(saved, policy) {
+  const fresh = freshState(policy);
+  return {
+    ...fresh,
+    ...saved,
+    guards: saved.guards ?? fresh.guards,
+    finish: saved.finish ?? fresh.finish,
+    model: saved.model ?? fresh.model,
+    memory: saved.memory ?? fresh.memory,
+    compaction: saved.compaction ?? fresh.compaction,
+    writtenPaths: saved.writtenPaths ?? [],
+    askedGates: saved.askedGates ?? [],
+    reads: saved.reads ?? fresh.reads,
+    telemetry: resumeTally(saved.telemetry),
+    messages: Array.isArray(saved.messages) ? saved.messages : []
+  };
 }
-function outstandingWork(plan) {
-  const section = assignedWorkSection(plan);
-  return section ? `Assigned work still needs evidence. Continue the open items or record the reason each item is blocked or in review.
-${section}` : null;
-}
-function workSupportsRoutingSample(work, completed) {
-  return !completed || !work || work.open + work.blocked === 0;
-}
-function evaluateRun(plan) {
-  if (!plan.length) return void 0;
-  const score2 = { assigned: plan.length, done: 0, blocked: 0, inReview: 0, open: 0 };
-  for (const { evidence } of plan) {
-    if (evidence?.status === "done") score2.done++;
-    else if (evidence?.status === "blocked") score2.blocked++;
-    else if (evidence?.status === "in_review") score2.inReview++;
-    else score2.open++;
+function asMessages(raw) {
+  const out = [];
+  for (const row2 of raw) {
+    if (!row2 || typeof row2 !== "object") continue;
+    const r = row2;
+    if (r.role !== "system" && r.role !== "user" && r.role !== "assistant" && r.role !== "tool") continue;
+    out.push({
+      role: r.role,
+      content: typeof r.content === "string" ? r.content : "",
+      ...Array.isArray(r.toolCalls) ? { toolCalls: r.toolCalls } : {},
+      ...typeof r.toolCallId === "string" ? { toolCallId: r.toolCallId } : {},
+      ...Array.isArray(r.parts) ? { parts: r.parts } : {},
+      ...r.meta && typeof r.meta === "object" ? { meta: r.meta } : {},
+      ...r.isError ? { isError: true } : {}
+    });
   }
-  return score2;
+  return out;
 }
-function evaluateRunWork(state) {
-  const observed = Object.values(state.workObservations ?? {}).flat();
-  return evaluateRun([...new Map([...observed, ...state.work ?? []].map((item2) => [item2.id, item2])).values()]);
+function rememberWrite(state, call2, ok) {
+  if (!ok) return;
+  if (call2.name === "delete_file") {
+    const gone = namedWritePathsOf(call2.args);
+    if (gone.length > 0) state.writtenPaths = state.writtenPaths.filter((p) => !gone.includes(p));
+    return;
+  }
+  if (call2.name !== "write_file" && call2.name !== "edit_file") return;
+  const fresh = namedWritePathsOf(call2.args).filter((p) => !state.writtenPaths.includes(p));
+  if (fresh.length > 0) state.writtenPaths = [...state.writtenPaths, ...fresh];
+}
+function newApprovalId(state) {
+  return `approval-${state.askedGates.length + 1}`;
+}
+function rememberChange(state, call2, ok, data) {
+  rememberWrite(state, call2, ok);
+  const added = changedFilesOfCall(call2.name, call2.args, data, ok ? isDirectWriteTool : () => false);
+  if (added.length === 0) return;
+  state.changedPaths = [.../* @__PURE__ */ new Set([...state.changedPaths ?? [], ...added])];
+}
+function codeHealthPathsOf(state) {
+  return [.../* @__PURE__ */ new Set([...state.changedPaths ?? [], ...state.writtenPaths ?? []])];
 }
 
 // ../packages/agent-run/src/policy/finish/index.ts
@@ -25228,7 +28892,7 @@ function createFinishHook(ports = {}) {
       return block;
     },
     // A run never ends while the tickets it owns are open — on `finish` (below, after every other gate) or in prose (the kernel).
-    openWork: async (ctx) => await openWork(ctx) ?? ports.codeHealth?.(ctx) ?? null,
+    openWork: async (ctx) => await openWork(ctx) ?? await askCodeHealth(ports.codeHealth, ctx, codeHealthPathsOf(ctx.state)),
     async gate(ctx) {
       noteSignoff(ctx);
       const verdict = await evaluateFinishGates({
@@ -25251,7 +28915,7 @@ function createFinishHook(ports = {}) {
         return verdict.block;
       }
       const owed = await openWork(ctx);
-      const repair = owed ? null : await ports.codeHealth?.(ctx);
+      const repair = owed ? null : await askCodeHealth(ports.codeHealth, ctx, codeHealthPathsOf(ctx.state));
       lastReasons.set(ctx.state, owed ? LINKED_WORK_OPEN : repair ? "code_health" : verdict.reason);
       return owed ?? repair ?? null;
     }
@@ -25860,28 +29524,61 @@ function reasonsFor(rule, reasons) {
 var import_knowledge63 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/run-delta/src/engine/findingFacts.ts
-var import_knowledge61 = require("@seanhogg/builderforce-memory/knowledge");
-var memberPath = (member) => (0, import_knowledge61.pathOfRef)(member) ?? member.split("#")[0];
-var isFresh = (f) => !f.waiver && (f.lineage === "introduced" || f.lineage === "changed");
-var isOpen = (f) => !f.waiver && f.lineage !== "present";
+var import_knowledge62 = require("@seanhogg/builderforce-memory/knowledge");
 
-// ../packages/run-delta/src/engine/redact.ts
-var CACHE_LIMIT = 4096;
-var MEMO_MAX_LENGTH = 512;
-var cache2 = /* @__PURE__ */ new Map();
-function redact(s) {
-  if (s.length === 0) return s;
-  if (s.length > MEMO_MAX_LENGTH) return redactText(s);
-  const hit = cache2.get(s);
-  if (hit !== void 0) return hit;
-  if (cache2.size >= CACHE_LIMIT) cache2.clear();
-  const out = redactText(s);
-  cache2.set(s, out);
-  return out;
-}
+// ../packages/run-delta/src/registry/analyzers.ts
+var ANALYZER_TOOLS = {
+  osv: "osv-scanner",
+  gitleaks: "gitleaks",
+  jscpd: "jscpd",
+  knip: "knip",
+  importGraph: "import-graph",
+  typescript: "typescript",
+  coverage: "coverage",
+  semgrep: "semgrep",
+  codeql: "codeql",
+  duplicates: "duplicates"
+};
+var DUPLICATE_KIND = "duplicate-implementation";
+var OSV_MAX_DATA_AGE_DAYS = 14;
+var ANALYZER_RULES = [
+  // C5.4: known vulnerabilities of the lockfiles' packages, from the offline database (stale after 14 days).
+  { tool: ANALYZER_TOOLS.osv, kinds: { "vulnerable-dependency": { dimension: "security", version: 1 } }, maxDataAgeDays: OSV_MAX_DATA_AGE_DAYS },
+  // C5.5: secrets in the run's changed files (both sides, so a removed secret reads as resolved).
+  { tool: ANALYZER_TOOLS.gitleaks, kinds: { "secret-leak": { dimension: "security", version: 1 } }, scope: "impact" },
+  // C7 reusability: clone groups (a group gaining a member is `changed (grew)`).
+  { tool: ANALYZER_TOOLS.jscpd, kinds: { "clone-group": { dimension: "ilities.maintainability", version: 1 } } },
+  // C8.1 unused exports, files and dependencies (kept in maintainability, where the static-tier kinds sit).
+  {
+    tool: ANALYZER_TOOLS.knip,
+    kinds: {
+      "unused-dependency": { dimension: "ilities.maintainability", version: 1 },
+      "unused-export": { dimension: "ilities.maintainability", version: 1 },
+      "unused-file": { dimension: "ilities.maintainability", version: 1 }
+    }
+  },
+  // AE-G090: duplicate implementations (exact / near / same-name), measured on both sides so a removed copy reads as resolved.
+  // Scope `impact` (lineage keeps every measured group): a copy OUTSIDE the touched files still counts, and a consolidation names it.
+  { tool: ANALYZER_TOOLS.duplicates, kinds: { [DUPLICATE_KIND]: { dimension: "ilities.maintainability", version: 1 } }, scope: "impact" },
+  // C7 modularity: the L3 cross-check of the B5 graph rules.
+  {
+    tool: ANALYZER_TOOLS.importGraph,
+    kinds: {
+      "dependency-cycle": { dimension: "ilities.maintainability", version: 1 },
+      "forbidden-dependency": { dimension: "ilities.maintainability", version: 1 }
+    }
+  },
+  // C5.2 / C12 deep analysis through SARIF, when the tool is installed (Semgrep on the repo's own rules; CodeQL on a database).
+  { tool: ANALYZER_TOOLS.semgrep, kinds: { "semgrep-finding": { dimension: "security", version: 1 } }, scope: "impact" },
+  { tool: ANALYZER_TOOLS.codeql, kinds: { "codeql-finding": { dimension: "security", version: 1 } } },
+  // C8.1 type errors in the changed files.
+  { tool: ANALYZER_TOOLS.typescript, kinds: { "type-error": { dimension: "quality", version: 1 } }, scope: "impact" },
+  // C8.4 diff coverage: the share of the run's changed lines a test executed (after side only).
+  { tool: ANALYZER_TOOLS.coverage, kinds: {}, metrics: { "coverage.diff": "quality" }, scope: "impact", sides: "after" }
+];
 
 // ../packages/run-delta/src/engine/text.ts
-var import_knowledge62 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge61 = require("@seanhogg/builderforce-memory/knowledge");
 function normalizeEol(text2) {
   return text2.indexOf("\r") < 0 ? text2 : text2.replace(/\r\n?/g, "\n");
 }
@@ -25900,17 +29597,55 @@ function lineOf(starts, offset) {
   return lo + 1;
 }
 function sortedUnique2(values) {
-  return [...new Set(values)].sort(import_knowledge62.compareStr);
+  return [...new Set(values)].sort(import_knowledge61.compareStr);
+}
+
+// ../packages/run-delta/src/engine/findingFacts.ts
+var memberPath = (member) => (0, import_knowledge62.pathOfRef)(member) ?? member.split("#")[0];
+function grewOf(f) {
+  if (f.lineage !== "changed") return false;
+  if (f.change === "grew") return true;
+  const copies = (side) => f.evidence.filter((e) => e.side === side).length;
+  const before = copies("before");
+  return before > 0 && copies("after") > before;
+}
+var isFresh = (f) => {
+  if (f.waiver) return false;
+  if (f.lineage === "introduced") return true;
+  return f.lineage === "changed" && (f.ruleId !== DUPLICATE_KIND || grewOf(f));
+};
+var isOpen = (f) => !f.waiver && f.lineage !== "present";
+var sessionPath = (path) => path.replace(/\\/g, "/").replace(/^(\.\/)+/, "");
+function filesOf(f) {
+  const paths2 = /* @__PURE__ */ new Set();
+  for (const e of f.evidence) paths2.add(e.path);
+  for (const m of f.identity.members) paths2.add(memberPath(m));
+  return sortedUnique2(paths2);
+}
+
+// ../packages/run-delta/src/engine/redact.ts
+var CACHE_LIMIT = 4096;
+var MEMO_MAX_LENGTH = 512;
+var cache2 = /* @__PURE__ */ new Map();
+function redact(s) {
+  if (s.length === 0) return s;
+  if (s.length > MEMO_MAX_LENGTH) return redactText(s);
+  const hit = cache2.get(s);
+  if (hit !== void 0) return hit;
+  if (cache2.size >= CACHE_LIMIT) cache2.clear();
+  const out = redactText(s);
+  cache2.set(s, out);
+  return out;
 }
 
 // ../packages/run-delta/src/engine/findingLineage.ts
 function bySideId(list2) {
   const out = /* @__PURE__ */ new Map();
-  for (const f of [...list2].sort((a, b) => (0, import_knowledge62.compareStr)(a.identity.id, b.identity.id))) if (!out.has(f.identity.id)) out.set(f.identity.id, f);
+  for (const f of [...list2].sort((a, b) => (0, import_knowledge61.compareStr)(a.identity.id, b.identity.id))) if (!out.has(f.identity.id)) out.set(f.identity.id, f);
   return out;
 }
 function compareEvidence(a, b) {
-  return (0, import_knowledge62.compareStr)(a.side, b.side) || (0, import_knowledge62.compareStr)(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0) || (0, import_knowledge62.compareStr)(a.note ?? "", b.note ?? "") || (0, import_knowledge62.compareStr)(a.snippet ?? "", b.snippet ?? "");
+  return (0, import_knowledge61.compareStr)(a.side, b.side) || (0, import_knowledge61.compareStr)(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0) || (0, import_knowledge61.compareStr)(a.note ?? "", b.note ?? "") || (0, import_knowledge61.compareStr)(a.snippet ?? "", b.snippet ?? "");
 }
 var paths = (f) => [...f.identity.members.map(memberPath), ...f.evidence.map((e) => e.path)];
 var touchesAny = (f, set) => paths(f).some((p) => set.has(p));
@@ -26001,7 +29736,7 @@ function stale(row2, after, asOf) {
   return !(age <= row2.maxDataAgeDays);
 }
 function dimensionsOf(row2) {
-  return [.../* @__PURE__ */ new Set([...Object.values(row2.kinds).map((k) => k.dimension), ...Object.values(row2.metrics ?? {})])].sort(import_knowledge62.compareStr);
+  return [.../* @__PURE__ */ new Set([...Object.values(row2.kinds).map((k) => k.dimension), ...Object.values(row2.metrics ?? {})])].sort(import_knowledge61.compareStr);
 }
 function ofKind(list2, kind, dimension) {
   const own2 = list2.filter((f) => f.kind === kind);
@@ -26022,7 +29757,7 @@ function contribution(run, staticIds, scope, asOf, tier2) {
   const each = (fn) => {
     for (const c of out.values()) fn(c);
   };
-  const kinds = Object.keys(row2.kinds).sort(import_knowledge62.compareStr);
+  const kinds = Object.keys(row2.kinds).sort(import_knowledge61.compareStr);
   const own2 = (kind) => !staticIds.has(kind);
   if (run.state === "pending") {
     each((c) => {
@@ -26068,7 +29803,7 @@ function contribution(run, staticIds, scope, asOf, tier2) {
     tier2.status.set(kind, comparable3 ? "ok" : "not-comparable");
   }
   const beforeMetrics = new Map((before?.status === "ok" ? before.metrics ?? [] : []).map((m) => [m.metricId, m]));
-  for (const m of [...after.metrics ?? []].sort((a, b) => (0, import_knowledge62.compareStr)(a.metricId, b.metricId))) {
+  for (const m of [...after.metrics ?? []].sort((a, b) => (0, import_knowledge61.compareStr)(a.metricId, b.metricId))) {
     const dimension = row2.metrics?.[m.metricId];
     if (!dimension) continue;
     any = true;
@@ -26098,7 +29833,7 @@ function contribution(run, staticIds, scope, asOf, tier2) {
 }
 async function analyzerTier(rows, ports, scope, opts) {
   const tier2 = { contributions: [], status: /* @__PURE__ */ new Map(), superseded: /* @__PURE__ */ new Set() };
-  const sorted = [...rows].sort((a, b) => (0, import_knowledge62.compareStr)(a.tool, b.tool));
+  const sorted = [...rows].sort((a, b) => (0, import_knowledge61.compareStr)(a.tool, b.tool));
   const runs = await Promise.all(sorted.map(async (row2) => {
     if (opts.analyzers === "pending") return { row: row2, state: "pending" };
     if (!ports.analyze) return { row: row2, state: "absent" };
@@ -26150,7 +29885,7 @@ function percentile(sorted, p) {
 function blastRadius(input) {
   const centrality = fileCentrality(input.before, input.after);
   let sum = 0;
-  for (const f of [...input.changedFiles].sort(import_knowledge62.compareStr)) {
+  for (const f of [...input.changedFiles].sort(import_knowledge61.compareStr)) {
     const churn = Math.max(0, input.churn.get(f) ?? 0);
     sum += (centrality.get(f) ?? 0) * (1 + Math.log2(1 + churn));
   }
@@ -26286,7 +30021,7 @@ function worseClause(d, integrityRules) {
     const cur = byRule.get(f.ruleId) ?? { severity: 2, count: 0 };
     byRule.set(f.ruleId, { severity: Math.min(cur.severity, SEVERITY_RANK[f.severity]), count: cur.count + 1 });
   }
-  const top = [...byRule].sort((a, b) => a[1].severity - b[1].severity || b[1].count - a[1].count || (0, import_knowledge62.compareStr)(a[0], b[0]))[0];
+  const top = [...byRule].sort((a, b) => a[1].severity - b[1].severity || b[1].count - a[1].count || (0, import_knowledge61.compareStr)(a[0], b[0]))[0];
   if (top) return { code: top[0], count: top[1].count };
   const metric = d.metrics.find((m) => metricLevels(m).regression !== void 0);
   return metric ? { code: `metric:${metric.metricId}`, count: 1 } : { code: "worse", count: 0 };
@@ -26305,8 +30040,8 @@ function clauseOf(d, integrityRules) {
   return { ...base, code: notComparableCode(d.reasons), count: d.findings.filter((f) => f.lineage === "present").length };
 }
 function headlineModel(dimensions, integrityRules) {
-  const sorted = [...dimensions].sort((a, b) => (0, import_knowledge62.compareStr)(a.id, b.id));
-  const clauses = sorted.filter((d) => d.verdict === "worse" || d.verdict === "not_comparable" || d.verdict === "better").map((d) => clauseOf(d, integrityRules)).sort((a, b) => HEADLINE_ORDER.indexOf(a.verdict) - HEADLINE_ORDER.indexOf(b.verdict) || (0, import_knowledge62.compareStr)(a.dimension, b.dimension));
+  const sorted = [...dimensions].sort((a, b) => (0, import_knowledge61.compareStr)(a.id, b.id));
+  const clauses = sorted.filter((d) => d.verdict === "worse" || d.verdict === "not_comparable" || d.verdict === "better").map((d) => clauseOf(d, integrityRules)).sort((a, b) => HEADLINE_ORDER.indexOf(a.verdict) - HEADLINE_ORDER.indexOf(b.verdict) || (0, import_knowledge61.compareStr)(a.dimension, b.dimension));
   return {
     verdict: worst(sorted.map((d) => d.verdict)),
     clauses,
@@ -26328,7 +30063,7 @@ function reverseImports(...sides) {
       }
     }
   }
-  return new Map([...rev].map(([k, v]) => [k, [...v].sort(import_knowledge62.compareStr)]));
+  return new Map([...rev].map(([k, v]) => [k, [...v].sort(import_knowledge61.compareStr)]));
 }
 function hasEntryBadge(path, sides) {
   for (const side of sides) {
@@ -26357,7 +30092,7 @@ function impactSet(changedFiles, before, after) {
         if (!changed2.has(importer)) dependents.add(importer);
       }
     }
-    frontier = next.sort(import_knowledge62.compareStr);
+    frontier = next.sort(import_knowledge61.compareStr);
   }
   const reaches2 = new Set(changedFiles);
   const stack = sortedUnique2(changedFiles).reverse();
@@ -26369,8 +30104,8 @@ function impactSet(changedFiles, before, after) {
       stack.push(importer);
     }
   }
-  const entryPoints = [...reaches2].filter((p) => hasEntryBadge(p, [after, before])).sort(import_knowledge62.compareStr);
-  return { dependents: [...dependents].sort(import_knowledge62.compareStr), entryPoints };
+  const entryPoints = [...reaches2].filter((p) => hasEntryBadge(p, [after, before])).sort(import_knowledge61.compareStr);
+  return { dependents: [...dependents].sort(import_knowledge61.compareStr), entryPoints };
 }
 
 // ../packages/run-delta/src/engine/renames.ts
@@ -26386,8 +30121,8 @@ function tokenSet2(text2) {
   return text2 === void 0 ? void 0 : new Set((0, import_retrieval4.tokenize)(text2));
 }
 function matchRenames(deleted, added) {
-  const olds = [...deleted].sort((a, b) => (0, import_knowledge62.compareStr)(a.path, b.path));
-  const news = [...added].sort((a, b) => (0, import_knowledge62.compareStr)(a.path, b.path));
+  const olds = [...deleted].sort((a, b) => (0, import_knowledge61.compareStr)(a.path, b.path));
+  const news = [...added].sort((a, b) => (0, import_knowledge61.compareStr)(a.path, b.path));
   const oldHash = olds.map(hashOf), newHash = news.map(hashOf);
   const oldTokens = olds.map((f) => tokenSet2(f.text)), newTokens = news.map((f) => tokenSet2(f.text));
   const candidates2 = [];
@@ -26405,7 +30140,7 @@ function matchRenames(deleted, added) {
       if (inter >= RENAME_MIN_JACCARD * union2) candidates2.push({ from: olds[i].path, to: news[j].path, exact: false, inter, union: union2 });
     }
   }
-  candidates2.sort((p, q) => Number(q.exact) - Number(p.exact) || q.inter * p.union - p.inter * q.union || (0, import_knowledge62.compareStr)(p.from, q.from) || (0, import_knowledge62.compareStr)(p.to, q.to));
+  candidates2.sort((p, q) => Number(q.exact) - Number(p.exact) || q.inter * p.union - p.inter * q.union || (0, import_knowledge61.compareStr)(p.from, q.from) || (0, import_knowledge61.compareStr)(p.to, q.to));
   const usedFrom = /* @__PURE__ */ new Set(), usedTo = /* @__PURE__ */ new Set();
   const out = [];
   for (const c of candidates2) {
@@ -26414,7 +30149,7 @@ function matchRenames(deleted, added) {
     usedTo.add(c.to);
     out.push({ from: c.from, to: c.to, kind: c.exact ? "exact" : "similar" });
   }
-  return out.sort((p, q) => (0, import_knowledge62.compareStr)(p.to, q.to));
+  return out.sort((p, q) => (0, import_knowledge61.compareStr)(p.to, q.to));
 }
 
 // ../packages/run-delta/src/engine/resolve.ts
@@ -26422,15 +30157,15 @@ var UNRESOLVED_BEFORE = /* @__PURE__ */ new Set(["preimage-too-large", "preimage
 var isUnresolved = (v) => "reason" in v;
 function normalizedFiles(files2) {
   const byPath = /* @__PURE__ */ new Map();
-  const sorted = files2.map((f) => ({ ...f, path: (0, import_knowledge62.normalizePath)(f.path) })).sort((a, b) => (0, import_knowledge62.compareStr)(a.path, b.path));
+  const sorted = files2.map((f) => ({ ...f, path: (0, import_knowledge61.normalizePath)(f.path) })).sort((a, b) => (0, import_knowledge61.compareStr)(a.path, b.path));
   for (const f of sorted) if (!byPath.has(f.path)) byPath.set(f.path, f);
   return [...byPath.values()];
 }
 function normalizedReply(reply) {
   const out = /* @__PURE__ */ new Map();
-  for (const key of [...reply.keys()].sort(import_knowledge62.compareStr)) {
+  for (const key of [...reply.keys()].sort(import_knowledge61.compareStr)) {
     const v = reply.get(key);
-    const path = (0, import_knowledge62.normalizePath)(key);
+    const path = (0, import_knowledge61.normalizePath)(key);
     if (out.has(path)) continue;
     out.set(path, isUnresolved(v) ? { path, reason: v.reason } : { path, ...v.hash ? { hash: v.hash } : {}, ...v.text !== void 0 ? { text: normalizeEol(v.text) } : {} });
   }
@@ -26490,11 +30225,11 @@ async function resolveSides(input, ports) {
     before.delete(from);
   }
   return {
-    changed: [...byPath.values()].sort((a, b) => (0, import_knowledge62.compareStr)(a.path, b.path)),
+    changed: [...byPath.values()].sort((a, b) => (0, import_knowledge61.compareStr)(a.path, b.path)),
     before,
     after,
-    excluded: [...excluded.values()].sort((a, b) => (0, import_knowledge62.compareStr)(a.path, b.path)),
-    unknownBefore: unknownBefore.sort(import_knowledge62.compareStr),
+    excluded: [...excluded.values()].sort((a, b) => (0, import_knowledge61.compareStr)(a.path, b.path)),
+    unknownBefore: unknownBefore.sort(import_knowledge61.compareStr),
     renamed: pairs.map(({ from, to }) => ({ from, to })),
     inRunCount: inRun.length
   };
@@ -26503,14 +30238,14 @@ async function resolveSides(input, ports) {
 // ../packages/run-delta/src/engine/computeRunDelta.ts
 function normalizedFacts(f) {
   const imports = /* @__PURE__ */ new Map();
-  for (const [from, to] of f.imports) imports.set((0, import_knowledge62.normalizePath)(from), sortedUnique2([...imports.get((0, import_knowledge62.normalizePath)(from)) ?? [], ...to.map(import_knowledge62.normalizePath)]));
+  for (const [from, to] of f.imports) imports.set((0, import_knowledge61.normalizePath)(from), sortedUnique2([...imports.get((0, import_knowledge61.normalizePath)(from)) ?? [], ...to.map(import_knowledge61.normalizePath)]));
   const badges = /* @__PURE__ */ new Map();
-  for (const [p, b] of f.badges) badges.set((0, import_knowledge62.normalizePath)(p), b);
-  const fileFacts = f.fileFacts ? new Map([...f.fileFacts].map(([p, ff]) => [(0, import_knowledge62.normalizePath)(p), (0, import_knowledge67.canonicalFileFacts)(ff)])) : void 0;
+  for (const [p, b] of f.badges) badges.set((0, import_knowledge61.normalizePath)(p), b);
+  const fileFacts = f.fileFacts ? new Map([...f.fileFacts].map(([p, ff]) => [(0, import_knowledge61.normalizePath)(p), (0, import_knowledge67.canonicalFileFacts)(ff)])) : void 0;
   return { ...f, imports, badges, ...fileFacts ? { fileFacts } : {} };
 }
 function compareFinding(a, b) {
-  return (0, import_knowledge62.compareStr)(a.ruleId, b.ruleId) || (0, import_knowledge62.compareStr)(a.identity.anchor, b.identity.anchor) || (0, import_knowledge62.compareStr)(a.identity.id, b.identity.id) || (0, import_knowledge62.compareStr)(a.lineage, b.lineage);
+  return (0, import_knowledge61.compareStr)(a.ruleId, b.ruleId) || (0, import_knowledge61.compareStr)(a.identity.anchor, b.identity.anchor) || (0, import_knowledge61.compareStr)(a.identity.id, b.identity.id) || (0, import_knowledge61.compareStr)(a.lineage, b.lineage);
 }
 function blockingCodes(input, registry2, findings2, status2) {
   if (input.mode !== "autonomous") return [];
@@ -26540,7 +30275,7 @@ async function computeRunDelta(input, registry2, ports, options = {}) {
     unknownBefore: new Set(sides.unknownBefore)
   };
   const [churnRaw, pastScores] = await Promise.all([ports.churn(changedFiles), ports.pastScores()]);
-  const churn = new Map([...churnRaw].map(([p, n2]) => [(0, import_knowledge62.normalizePath)(p), n2]));
+  const churn = new Map([...churnRaw].map(([p, n2]) => [(0, import_knowledge61.normalizePath)(p), n2]));
   const dimensionIds = sortedUnique2(registry2.dimensions);
   const buckets = new Map(dimensionIds.map((id) => [id, {
     ran: 0,
@@ -26566,7 +30301,7 @@ async function computeRunDelta(input, registry2, ports, options = {}) {
       registries: registry2.registries,
       runKind: input.kind ?? "standard",
       churn,
-      ...input.plannedPaths ? { plannedPaths: input.plannedPaths.map(import_knowledge62.normalizePath) } : {}
+      ...input.plannedPaths ? { plannedPaths: input.plannedPaths.map(import_knowledge61.normalizePath) } : {}
     };
     const reasons = metaReasons(beforeFacts.meta, afterFacts.meta);
     const fail = (bucket2, id, version2) => {
@@ -26575,7 +30310,7 @@ async function computeRunDelta(input, registry2, ports, options = {}) {
       bucket2.measuredBy.push({ tool: id, version: String(version2), status: "failed", reason: "rule-threw" });
       status2.set(id, "not-comparable");
     };
-    for (const rule of [...registry2.rules].sort((a, b) => (0, import_knowledge62.compareStr)(a.id, b.id))) {
+    for (const rule of [...registry2.rules].sort((a, b) => (0, import_knowledge61.compareStr)(a.id, b.id))) {
       const bucket2 = buckets.get(rule.dimension);
       if (!bucket2 || superseded.has(rule.id)) continue;
       if (rule.applies && !rule.applies(ruleInput)) {
@@ -26596,7 +30331,7 @@ async function computeRunDelta(input, registry2, ports, options = {}) {
       bucket2.measuredBy.push({ tool: rule.id, version: String(rule.version), status: "ok" });
       status2.set(rule.id, gate.length === 0 ? "ok" : "not-comparable");
     }
-    for (const metric of [...registry2.metrics].sort((a, b) => (0, import_knowledge62.compareStr)(a.id, b.id))) {
+    for (const metric of [...registry2.metrics].sort((a, b) => (0, import_knowledge61.compareStr)(a.id, b.id))) {
       const bucket2 = buckets.get(metric.dimension);
       if (!bucket2) continue;
       let values;
@@ -26636,8 +30371,8 @@ async function computeRunDelta(input, registry2, ports, options = {}) {
   const dimensions = dimensionIds.map((id) => {
     const b = buckets.get(id);
     const findings2 = b.findings.sort(compareFinding);
-    const metrics = b.metrics.sort((x, y) => (0, import_knowledge62.compareStr)(x.metricId, y.metricId));
-    const measuredBy = b.measuredBy.sort((x, y) => (0, import_knowledge62.compareStr)(x.tool, y.tool) || (0, import_knowledge62.compareStr)(x.side ?? "", y.side ?? ""));
+    const metrics = b.metrics.sort((x, y) => (0, import_knowledge61.compareStr)(x.metricId, y.metricId));
+    const measuredBy = b.measuredBy.sort((x, y) => (0, import_knowledge61.compareStr)(x.tool, y.tool) || (0, import_knowledge61.compareStr)(x.side ?? "", y.side ?? ""));
     if (input.headSwitched) return { id, verdict: "not_comparable", reasons: ["head-switched"], findings: findings2, metrics, measuredBy };
     let { verdict, reasons } = dimensionVerdict({
       id,
@@ -29669,7 +33404,7 @@ var routeSchemaChanged = {
 var WORD = /[Tt]imeout|[Rr]etr(?:y|ies)|[Bb]ackoff|[Dd]eadline/g;
 var SCHEDULING = /* @__PURE__ */ new Set(["setTimeout", "clearTimeout"]);
 var isIdent = (c) => c !== void 0 && /[\w$]/.test(c);
-function namesOf2(view) {
+function namesOf3(view) {
   const { bare } = view;
   const out = /* @__PURE__ */ new Map();
   let next = 0;
@@ -29694,7 +33429,7 @@ var timeoutRetryChanged = {
     const after = [];
     for (const p of filePairs(input)) {
       if (!p.before || !p.after || !isJsPath(p.path) || isTestPath(p.path)) continue;
-      const b = namesOf2(p.before), a = namesOf2(p.after);
+      const b = namesOf3(p.before), a = namesOf3(p.after);
       const changes = [
         ...[...b].filter(([n2]) => !a.has(n2)).map(([name, offset]) => ({ name, change: "removed", side: "before", offset })),
         ...[...a].filter(([n2]) => !b.has(n2)).map(([name, offset]) => ({ name, change: "added", side: "after", offset }))
@@ -30913,52 +34648,6 @@ var BUILT_IN_RULES = [
 ];
 var BUILT_IN_METRICS = [complexityMetric, todoMetric, anyCastMetric, couplingMetric, hotspotMetric, codeLinesMetric];
 
-// ../packages/run-delta/src/registry/analyzers.ts
-var ANALYZER_TOOLS = {
-  osv: "osv-scanner",
-  gitleaks: "gitleaks",
-  jscpd: "jscpd",
-  knip: "knip",
-  importGraph: "import-graph",
-  typescript: "typescript",
-  coverage: "coverage",
-  semgrep: "semgrep",
-  codeql: "codeql"
-};
-var OSV_MAX_DATA_AGE_DAYS = 14;
-var ANALYZER_RULES = [
-  // C5.4: known vulnerabilities of the lockfiles' packages, from the offline database (stale after 14 days).
-  { tool: ANALYZER_TOOLS.osv, kinds: { "vulnerable-dependency": { dimension: "security", version: 1 } }, maxDataAgeDays: OSV_MAX_DATA_AGE_DAYS },
-  // C5.5: secrets in the run's changed files (both sides, so a removed secret reads as resolved).
-  { tool: ANALYZER_TOOLS.gitleaks, kinds: { "secret-leak": { dimension: "security", version: 1 } }, scope: "impact" },
-  // C7 reusability: clone groups (a group gaining a member is `changed (grew)`).
-  { tool: ANALYZER_TOOLS.jscpd, kinds: { "clone-group": { dimension: "ilities.maintainability", version: 1 } } },
-  // C8.1 unused exports, files and dependencies (kept in maintainability, where the static-tier kinds sit).
-  {
-    tool: ANALYZER_TOOLS.knip,
-    kinds: {
-      "unused-dependency": { dimension: "ilities.maintainability", version: 1 },
-      "unused-export": { dimension: "ilities.maintainability", version: 1 },
-      "unused-file": { dimension: "ilities.maintainability", version: 1 }
-    }
-  },
-  // C7 modularity: the L3 cross-check of the B5 graph rules.
-  {
-    tool: ANALYZER_TOOLS.importGraph,
-    kinds: {
-      "dependency-cycle": { dimension: "ilities.maintainability", version: 1 },
-      "forbidden-dependency": { dimension: "ilities.maintainability", version: 1 }
-    }
-  },
-  // C5.2 / C12 deep analysis through SARIF, when the tool is installed (Semgrep on the repo's own rules; CodeQL on a database).
-  { tool: ANALYZER_TOOLS.semgrep, kinds: { "semgrep-finding": { dimension: "security", version: 1 } }, scope: "impact" },
-  { tool: ANALYZER_TOOLS.codeql, kinds: { "codeql-finding": { dimension: "security", version: 1 } } },
-  // C8.1 type errors in the changed files.
-  { tool: ANALYZER_TOOLS.typescript, kinds: { "type-error": { dimension: "quality", version: 1 } }, scope: "impact" },
-  // C8.4 diff coverage: the share of the run's changed lines a test executed (after side only).
-  { tool: ANALYZER_TOOLS.coverage, kinds: {}, metrics: { "coverage.diff": "quality" }, scope: "impact", sides: "after" }
-];
-
 // ../packages/run-delta/src/registry/dimensions.ts
 var ALL_DIMENSIONS = [
   "ilities.compatibility",
@@ -30995,18 +34684,92 @@ var STEP_UP = Math.log(SPRT_P1 / SPRT_P0);
 var STEP_DOWN = Math.log((1 - SPRT_P1) / (1 - SPRT_P0));
 var SPRT_MIN_REJECT_PAIRS = Math.ceil(LOG_A / STEP_UP);
 
+// ../packages/run-delta/src/engine/duplication.ts
+var DUPLICATES_TOOL = ANALYZER_TOOLS.duplicates;
+var BEFORE_LINEAGES = /* @__PURE__ */ new Set(["resolved", "persisting", "changed"]);
+var AFTER_LINEAGES = /* @__PURE__ */ new Set(["introduced", "persisting", "changed", "present"]);
+var emptySide = () => ({
+  groups: 0,
+  members: 0,
+  byMatch: { exact: 0, near: 0, "same-name": 0 },
+  cloneGroups: 0,
+  unusedExports: 0,
+  unusedFiles: 0
+});
+var paramNumber = (f, key) => {
+  const v = f.params[key];
+  return typeof v === "number" ? v : void 0;
+};
+function addTo(side, f) {
+  switch (f.ruleId) {
+    case DUPLICATE_KIND: {
+      side.groups += 1;
+      side.members += paramNumber(f, "members") ?? f.identity.members.length;
+      const match = f.params.match;
+      if (match === "exact" || match === "near" || match === "same-name") side.byMatch[match] += 1;
+      break;
+    }
+    case "clone-group":
+      side.cloneGroups += 1;
+      break;
+    case "unused-export":
+      side.unusedExports += 1;
+      break;
+    case "unused-file":
+      side.unusedFiles += 1;
+      break;
+    default:
+      break;
+  }
+}
+function memberRefs(f) {
+  const at2 = f.evidence.filter((e) => e.side === "after");
+  if (at2.length === 0) return filesOf(f);
+  return [...new Set(at2.map((e) => e.line !== void 0 ? `${e.path}:${e.line}` : e.path))].sort();
+}
+var namedBy = (f, named2) => named2.size > 0 && (typeof f.params.name === "string" && named2.has(f.params.name) || filesOf(f).some((p) => named2.has(p)));
+function duplicationCounts(delta, paths2, named2) {
+  const wanted = paths2 ? new Set(paths2.map(sessionPath)) : void 0;
+  const nameSet = new Set((named2 ?? []).map(sessionPath));
+  const touching2 = (f) => !wanted || filesOf(f).some((p) => wanted.has(p));
+  const out = {
+    measured: false,
+    before: emptySide(),
+    after: emptySide(),
+    scopeBefore: emptySide(),
+    scopeAfter: emptySide(),
+    survivors: []
+  };
+  out.measured = delta.dimensions.some((d) => d.measuredBy.some((m) => m.tool === DUPLICATES_TOOL && m.status === "ok"));
+  for (const f of delta.dimensions.flatMap((d) => d.findings)) {
+    const inScope2 = touching2(f);
+    if (BEFORE_LINEAGES.has(f.lineage)) {
+      addTo(out.before, f);
+      if (inScope2) addTo(out.scopeBefore, f);
+    }
+    if (AFTER_LINEAGES.has(f.lineage)) {
+      addTo(out.after, f);
+      if (inScope2) addTo(out.scopeAfter, f);
+      if (f.ruleId === DUPLICATE_KIND && (inScope2 || namedBy(f, nameSet))) {
+        const name = f.params.name;
+        out.survivors.push({
+          match: String(f.params.match ?? "unknown"),
+          ...name !== void 0 ? { name: String(name) } : {},
+          members: memberRefs(f),
+          lineage: f.lineage === "introduced" || f.lineage === "changed" ? f.lineage : "persisting",
+          ...grewOf(f) ? { grew: true } : {}
+        });
+      }
+    }
+  }
+  return out;
+}
+
 // ../packages/run-delta/src/session.ts
 var SESSION_FINDINGS_LIMIT = 50;
 var PENDING_PREFIX = "analyzer-pending:";
 var SEVERITY_RANK2 = { error: 0, warn: 1, info: 2 };
 var STATUS_RANK = { failed: 0, skipped: 1, pending: 2, ok: 3 };
-var sessionPath = (path) => path.replace(/\\/g, "/").replace(/^(\.\/)+/, "");
-function filesOf(f) {
-  const paths2 = /* @__PURE__ */ new Set();
-  for (const e of f.evidence) paths2.add(e.path);
-  for (const m of f.identity.members) paths2.add(memberPath(m));
-  return [...paths2].sort(import_knowledge62.compareStr);
-}
 var makesRuleBlock = (f, blocking) => isFresh(f) && f.severity === "error" && blocking.has(f.ruleId);
 function toSessionFinding(f, blocking) {
   const at2 = f.evidence.find((e) => e.side === "after") ?? f.evidence[0];
@@ -31020,11 +34783,12 @@ function toSessionFinding(f, blocking) {
     ...at2?.snippet !== void 0 ? { snippet: at2.snippet } : {},
     params: f.params,
     blocking: makesRuleBlock(f, blocking),
-    confidence: f.confidence
+    confidence: f.confidence,
+    ...f.ruleId === DUPLICATE_KIND && grewOf(f) ? { grew: true } : {}
   };
 }
 function compareFindings(a, b) {
-  return Number(b.blocking) - Number(a.blocking) || SEVERITY_RANK2[a.severity] - SEVERITY_RANK2[b.severity] || (0, import_knowledge62.compareStr)(a.files[0] ?? "", b.files[0] ?? "") || (a.line ?? 0) - (b.line ?? 0) || (0, import_knowledge62.compareStr)(a.ruleId, b.ruleId);
+  return Number(b.blocking) - Number(a.blocking) || SEVERITY_RANK2[a.severity] - SEVERITY_RANK2[b.severity] || (0, import_knowledge61.compareStr)(a.files[0] ?? "", b.files[0] ?? "") || (a.line ?? 0) - (b.line ?? 0) || (0, import_knowledge61.compareStr)(a.ruleId, b.ruleId);
 }
 function analyzersOf(delta) {
   const byTool = /* @__PURE__ */ new Map();
@@ -31032,7 +34796,7 @@ function analyzersOf(delta) {
     const held = byTool.get(row2.tool);
     if (!held || (STATUS_RANK[row2.status] ?? 3) < (STATUS_RANK[held.status] ?? 3)) byTool.set(row2.tool, row2);
   }
-  return [...byTool.values()].sort((a, b) => (0, import_knowledge62.compareStr)(a.tool, b.tool)).map((r) => ({ tool: r.tool, status: r.status, ...r.reason ? { reason: r.reason } : {} }));
+  return [...byTool.values()].sort((a, b) => (0, import_knowledge61.compareStr)(a.tool, b.tool)).map((r) => ({ tool: r.tool, status: r.status, ...r.reason ? { reason: r.reason } : {} }));
 }
 function sessionReport(delta, opts = {}) {
   const limit = opts.limit ?? SESSION_FINDINGS_LIMIT;
@@ -31055,7 +34819,8 @@ function sessionReport(delta, opts = {}) {
     findings: fresh.slice(0, limit),
     truncated: fresh.length > limit,
     counts: counts2,
-    analyzers: analyzersOf(delta)
+    analyzers: analyzersOf(delta),
+    duplication: duplicationCounts(delta, opts.paths, opts.named)
   };
 }
 
@@ -31094,7 +34859,9 @@ async function report2(files2, options) {
       status: before ? after ? "modified" : "deleted" : "added"
     });
   }
-  const { analyzers: _analyzers, ...registry2 } = defaultDimensionRegistry(options.registries);
+  const { analyzers, ...rest } = defaultDimensionRegistry(options.registries);
+  const tools = options.analyzerTools && new Set(options.analyzerTools);
+  const registry2 = options.analyze ? { ...rest, analyzers: tools ? analyzers?.filter((row2) => tools.has(row2.tool)) : analyzers } : rest;
   const selected = options.ruleIds && new Set(options.ruleIds);
   const delta = await computeRunDelta(
     { runId: options.runId ?? "static-session", mode: "interactive", files: changed2 },
@@ -31103,16 +34870,31 @@ async function report2(files2, options) {
       texts: async (side) => texts[side],
       facts: async () => EMPTY_FACTS,
       churn: async () => /* @__PURE__ */ new Map(),
-      pastScores: async () => []
+      pastScores: async () => [],
+      ...options.analyze ? { analyze: options.analyze } : {}
     }
   );
   options.signal?.throwIfAborted();
-  return sessionReport(delta);
+  return sessionReport(delta, options.analyze ? { paths: files2.map((f) => f.path), ...options.named ? { named: options.named } : {} } : {});
 }
 async function fileFindings(file, ruleIds) {
   if (!isJsPath(file.path) || isTestPath(file.path) || file.before === file.after) return [];
   return (await report2([file], { ruleIds })).findings;
 }
+
+// ../packages/run-delta/src/analysis/duplicatesAnalyzer.ts
+var import_knowledge71 = require("@seanhogg/builderforce-memory/knowledge");
+
+// ../packages/code/src/duplicates/types.ts
+var DETECTOR_VERSION = 2;
+
+// ../packages/code/src/duplicates/units.ts
+var MINIFIED_LINE_LENGTH = 500;
+var MINIFIED = new RegExp(`[^\\n]{${MINIFIED_LINE_LENGTH + 1}}`);
+
+// ../packages/run-delta/src/analysis/duplicatesAnalyzer.ts
+var DUPLICATES_VERSION = `duplicates@${DETECTOR_VERSION}`;
+var encoder4 = new TextEncoder();
 
 // ../packages/agent-run/src/policy/guards/postEdit.ts
 var EDIT_TOOLS = /* @__PURE__ */ new Set(["write_file", "edit_file"]);
@@ -31293,38 +35075,6 @@ function noProgressTurn(env, step, selected, cache4) {
   cache4.consume();
   env.note("loop.no_progress", { step, streak: n2, forced: out.forced }, `${n2} consecutive call(s) answered from the read cache \u2014 this turn offers ${out.forced === "hand_off" ? "hand_off alone" : "the change tools alone"} and requires a call.`);
   return out.turn;
-}
-
-// ../packages/agent-run/src/policy/guards/forced/blocker.ts
-var REPORT_BLOCKER_TOOL = {
-  type: "function",
-  function: {
-    name: "report_blocker",
-    description: "End this run as incomplete when a concrete obstacle prevents the requested edit. Call this alone. Summarize the evidence without including credentials or other secrets.",
-    parameters: {
-      type: "object",
-      properties: {
-        reason: { type: "string", enum: [...AGENT_BLOCKER_KINDS] },
-        evidence: { type: "string", maxLength: RUN_BLOCKER_DETAIL_MAX },
-        nextAction: { type: "string", maxLength: RUN_BLOCKER_DETAIL_MAX }
-      },
-      required: ["reason", "evidence", "nextAction"]
-    }
-  }
-};
-var BLOCKER_BRIEF = "If a concrete obstacle prevents the requested edit, call report_blocker alone with what you observed and the action needed to continue.";
-var INVALID_BLOCKER_TURN = "The requested change was not made. The required turn must call an offered change tool or submit a valid blocker report on its own.";
-function parseRunBlocker(args) {
-  if (Object.keys(args).length !== 3) return void 0;
-  const reason = AGENT_BLOCKER_KINDS.find((candidate) => candidate === args.reason);
-  const evidence = typeof args.evidence === "string" ? args.evidence.trim() : "";
-  const nextAction = typeof args.nextAction === "string" ? args.nextAction.trim() : "";
-  if (!reason || !evidence || !nextAction || evidence.length > RUN_BLOCKER_DETAIL_MAX || nextAction.length > RUN_BLOCKER_DETAIL_MAX) return void 0;
-  return { reason, evidence: redactSecrets(evidence), nextAction: redactSecrets(nextAction) };
-}
-function blockerMessage(report4) {
-  return `${report4.evidence}
-${report4.nextAction}`;
 }
 
 // ../packages/agent-run/src/policy/guards/forced/ladder.ts
@@ -31708,19 +35458,19 @@ var RunGuards = class {
     this.progress?.observe(call2.name, call2.args, { data: result, ...isError ? { isError: true } : {} });
   }
 };
-var sessions = /* @__PURE__ */ new WeakMap();
+var sessions2 = /* @__PURE__ */ new WeakMap();
 function sessionOf(ctx, ports) {
-  let s = sessions.get(ctx.state);
+  let s = sessions2.get(ctx.state);
   if (!s) {
     const question = !ctx.state.specValidation && hasExplicitQuestionIntent(classifyRequest(ctx.task.request ?? ctx.task.prompt));
     s = new RunGuards(guardLeversOf(ctx.policy.levers), ctx.state.guards, ports, question);
-    sessions.set(ctx.state, s);
+    sessions2.set(ctx.state, s);
     ctx.state.guards = s.snapshot();
   }
   return s;
 }
 function guardsTurnNote(ctx) {
-  const s = sessions.get(ctx.state) ?? new RunGuards(guardLeversOf(ctx.policy.levers), ctx.state.guards);
+  const s = sessions2.get(ctx.state) ?? new RunGuards(guardLeversOf(ctx.policy.levers), ctx.state.guards);
   return s.tailSections().filter((part) => part.trim().length > 0).join("\n\n");
 }
 function portsOf(ctx, ports) {
@@ -31870,59 +35620,6 @@ function recordVerifyEvents(outcome) {
   };
 }
 
-// ../packages/agent-run/src/policy/tools/gateToolNames.ts
-var TOOL_NAME_SYNONYMS = {
-  write: ["write_file", "Write"],
-  write_file: ["write", "Write"],
-  Write: ["write", "write_file"],
-  delete_file: ["write_file", "write", "Write"],
-  // A patch is a write and an edit at once: a gate authored on either covers it.
-  apply_patch: ["write_file", "write", "Write", "edit_file", "edit", "Edit"],
-  // A write gate covers an edit (an edit rewrites a file); an edit gate does not cover a plain write.
-  edit: ["edit_file", "Edit", "write", "write_file", "Write"],
-  edit_file: ["edit", "Edit", "write", "write_file", "Write"],
-  Edit: ["edit", "edit_file", "write", "write_file", "Write"],
-  exec: ["run_command", "Bash", "bash"],
-  Bash: ["run_command", "exec", "bash"],
-  bash: ["run_command", "exec", "Bash"],
-  run_command: ["exec", "Bash", "bash"],
-  read: ["read_file", "Read"],
-  Read: ["read", "read_file"],
-  read_file: ["read", "Read"],
-  Task: ["spawn_agent", "spawn_agents", "sessions_spawn"],
-  spawn_agent: ["Task", "spawn_agents", "sessions_spawn"],
-  spawn_agents: ["Task", "spawn_agent", "sessions_spawn"],
-  sessions_spawn: ["Task", "spawn_agent", "spawn_agents"],
-  Glob: ["list_files", "find", "ls"],
-  list_files: ["Glob", "find", "ls"],
-  find: ["list_files", "Glob"],
-  ls: ["list_files", "Glob"],
-  Grep: ["search_code", "grep"],
-  search_code: ["Grep", "grep"],
-  grep: ["search_code", "Grep"]
-};
-var ACTION_RULES = [
-  // `process` drives a running exec session: writing to it, submitting to it or killing it acts on a command (listing, polling and reading its log do not).
-  ...["write", "send-keys", "submit", "paste", "kill", "remove"].map((action) => ({ tool: "process", when: { action }, as: "exec" })),
-  { tool: "nodes", when: { action: "run" }, as: "exec" },
-  { tool: "nodes", when: { action: "invoke", invokeCommand: { startsWith: "system." } }, as: "exec" }
-];
-function ruleMatches(rule, args) {
-  return Object.entries(rule.when).every(([key, want]) => {
-    const have = typeof args?.[key] === "string" ? args[key].trim().toLowerCase() : "";
-    return typeof want === "string" ? have === want : have.startsWith(want.startsWith);
-  });
-}
-var SYNONYMS_BY_NAME = new Map(
-  Object.entries(TOOL_NAME_SYNONYMS).map(([name, same]) => [normalizeToolName(name), same])
-);
-function candidateToolNames(toolName, args) {
-  const called = normalizeToolName(toolName);
-  const families = ACTION_RULES.filter((r) => r.tool === called && ruleMatches(r, args)).map((r) => r.as);
-  const names = [toolName.trim(), resolveToolAlias(toolName), ...families].flatMap((n2) => [n2, ...SYNONYMS_BY_NAME.get(normalizeToolName(n2)) ?? []]);
-  return [...new Set(names.filter(Boolean))];
-}
-
 // ../packages/agent-run/src/policy/verify/nativeChecks.ts
 var SCRIPTS = new Set(IN_RUN_VERIFY_SCRIPT_NAMES);
 function scriptOf(value) {
@@ -31975,7 +35672,7 @@ async function verifyRunWork(input, ports = {}) {
   }
   return runVerifyPhase({ surface: "durable", writtenPaths, ciVerified });
 }
-async function record2(ports, outcome) {
+async function record3(ports, outcome) {
   if (!ports.recordEvents) return;
   const events = recordVerifyEvents(outcome);
   await ports.recordEvents(events.started);
@@ -31993,72 +35690,12 @@ function createVerifyHook(ports = {}) {
       const writtenPaths = writtenPathsOf2(ctx);
       if (writtenPaths.length === 0) return void 0;
       const outcome = await verifyRunWork({ writtenPaths, declaredChecks: ctx.policy.verify === "declared-checks" }, ports);
-      await record2(ports, outcome);
+      await record3(ports, outcome);
       return { ok: outcome.mayFinish, note: outcome.note, ran: outcome.kind === "ran" };
     }
   };
 }
 var verifyHook = createVerifyHook();
-
-// ../packages/agent-run/src/policy/tools/taskState.ts
-var UPDATE_TASK_STATE_TOOL = "update_task_state";
-var TASK_STATE_MAX_TOKENS = 600;
-var LIST_FIELDS = ["constraints", "decisions", "filesTouched", "openQuestions"];
-var TEXT_FIELDS = ["goal", "nextStep"];
-var list = (description) => ({ type: "array", items: { type: "string" }, description });
-var UPDATE_TASK_STATE_SCHEMA = {
-  type: "function",
-  function: {
-    name: UPDATE_TASK_STATE_TOOL,
-    description: "Record your structured task state: the goal, constraints, decisions made, files touched, open questions and the next step. It is shown to you on every turn and survives context compaction, so keep it current after each meaningful step instead of re-deriving it. Fields you omit keep their previous value. Keep it under ~600 tokens.",
-    parameters: {
-      type: "object",
-      properties: {
-        goal: { type: "string", description: "The task goal in one or two sentences." },
-        constraints: list("Rules and limits the work must respect."),
-        decisions: list("Decisions already made, so they are not revisited."),
-        filesTouched: list("Repo paths you changed."),
-        openQuestions: list("What is still unknown."),
-        nextStep: { type: "string", description: "The very next action." }
-      }
-    }
-  }
-};
-var LABELS = {
-  goal: "Goal",
-  constraints: "Constraints",
-  decisions: "Decisions",
-  filesTouched: "Files touched",
-  openQuestions: "Open questions",
-  nextStep: "Next step"
-};
-function renderTaskState(state) {
-  if (!state) return "";
-  const lines = [];
-  for (const key of ["goal", ...LIST_FIELDS, "nextStep"]) {
-    const value = state[key];
-    if (typeof value === "string" && value.trim()) lines.push(`${LABELS[key]}: ${value.trim()}`);
-    else if (Array.isArray(value) && value.length) lines.push(`${LABELS[key]}:
-${value.map((v) => `- ${v}`).join("\n")}`);
-  }
-  return lines.length ? `### Task state
-${lines.join("\n")}` : "";
-}
-function applyTaskStateUpdate(current, args) {
-  const next = { ...current ?? {} };
-  for (const key of TEXT_FIELDS) {
-    if (typeof args[key] === "string") next[key] = args[key].trim();
-  }
-  for (const key of LIST_FIELDS) {
-    const value = args[key];
-    if (Array.isArray(value)) next[key] = value.filter((v) => typeof v === "string" && v.trim() !== "").map((v) => v.trim());
-  }
-  const tokens = (0, import_handoff8.defaultEstimateTokens)(renderTaskState(next));
-  if (tokens > TASK_STATE_MAX_TOKENS) {
-    return { ok: false, error: `task state would be ~${tokens} tokens (limit ${TASK_STATE_MAX_TOKENS}) \u2014 summarise it more tightly and retry` };
-  }
-  return { ok: true, state: next };
-}
 
 // ../packages/agent-run/src/policy/memory/knowledge.ts
 function knowledgeRecorderFor(memory) {
@@ -32310,690 +35947,6 @@ var contextHook = {
   }
 };
 
-// ../packages/agent-run/src/policy/tools/searchHelpers.ts
-var TOOL_SEARCH_MAX = 15;
-var TOOL_SEARCH_DEFAULT_LIMIT = 8;
-function promptNamedTools(text2) {
-  const out = /* @__PURE__ */ new Set();
-  for (const match of text2.toLowerCase().matchAll(/\b[a-z][a-z0-9_]{2,}\b/g)) {
-    out.add(match[0]);
-  }
-  return [...out];
-}
-function runToolSearch(catalog, advertised, args) {
-  const query = typeof args.query === "string" ? args.query.trim() : "";
-  if (!query) return { data: { ok: false, error: "query is required" }, load: [] };
-  const limit = Math.max(1, Math.min(TOOL_SEARCH_MAX, typeof args.limit === "number" ? Math.trunc(args.limit) : TOOL_SEARCH_DEFAULT_LIMIT));
-  const matches = searchToolSchemas(catalog.filter((t) => !advertised.has(t.function.name)), query, limit);
-  return {
-    data: {
-      ok: true,
-      query,
-      matches: matches.map((t) => t.function),
-      note: matches.length ? "These tools are now loaded and callable for the rest of the run." : "No unloaded tool matched \u2014 try other keywords, or use the tools you already have."
-    },
-    load: matches.map((t) => t.function.name)
-  };
-}
-
-// ../packages/agent-run/src/policy/tools/catalog.ts
-var ALWAYS_CORE_TOOLS = [
-  "read_file",
-  "search_code",
-  "list_files",
-  "edit_file",
-  "run_checks",
-  "run_command",
-  "finish",
-  "ask_human",
-  "spawn_agent"
-];
-var ROLE_CORE_TOOLS = {
-  explore: ["repo_map", "memory_recall", "workspace_read", "web_search", "web_fetch"],
-  code: ["repo_map", "write_file", "delete_file", "update_prd", "memory_recall", "memory_remember", "claim_resource", "release_resource", "workspace_note"],
-  verify: ["memory_recall", "workspace_read"],
-  plan: ["spawn_agents", "wait_agents", "message_agent", "update_prd", "memory_recall", "memory_remember", "workspace_note", "workspace_read"]
-};
-function deferredToolRole(role) {
-  if (role === "review") return "verify";
-  return role === "explore" || role === "verify" || role === "plan" ? role : "code";
-}
-function coreToolNames(role) {
-  return [.../* @__PURE__ */ new Set([...ALWAYS_CORE_TOOLS, ...ROLE_CORE_TOOLS[deferredToolRole(role)]])].slice(0, 20);
-}
-function hasSymbolsCapability(caps) {
-  return caps.has("repo.symbols");
-}
-function selectCatalog(catalog, role, caps, opts = {}) {
-  const byName = /* @__PURE__ */ new Map();
-  for (const tool of catalog) {
-    const name = tool.function?.name;
-    if (name && !byName.has(name)) byName.set(name, tool);
-  }
-  const core = new Set(coreToolNames(role));
-  if (hasSymbolsCapability(caps)) core.add("find_symbol");
-  core.add(TOOL_SEARCH_TOOL);
-  for (const name of opts.pinned ?? []) core.add(name);
-  for (const name of opts.required ?? []) core.add(name);
-  for (const name of promptNamedTools(opts.prompt ?? "")) {
-    if (byName.has(name)) core.add(name);
-  }
-  const out = [];
-  for (const tool of catalog) {
-    const name = tool.function?.name;
-    if (name && core.has(name)) {
-      out.push(tool);
-      core.delete(name);
-    }
-  }
-  if (core.has(TOOL_SEARCH_TOOL)) {
-    out.push(TOOL_SEARCH_SCHEMA);
-    core.delete(TOOL_SEARCH_TOOL);
-  }
-  return out;
-}
-
-// ../packages/agent-run/src/policy/tools/toolVocabulary.ts
-var EQUIVALENCE_CLASSES = [
-  // The work item itself. `ticket` is the product's word and `task` is the catalog's;
-  // this one class is what makes every `tasks.*` tool reachable from a ticket question.
-  ["task", "ticket", "issue", "story", "backlog", "todo"],
-  // The board and its geography.
-  ["kanban", "board", "lane", "swimlane", "column", "card"],
-  // Source control.
-  ["repo", "repository", "codebase", "git"],
-  ["branch", "commit", "merge", "rebase"],
-  ["pr", "pull", "pullrequest"],
-  // People. `member` is the catalog's word; the rest are what users type.
-  ["member", "teammate", "colleague", "people", "person", "staff"],
-  // Conversations.
-  ["chat", "conversation", "thread"],
-  // Delivery planning. `epic` stays OUT of the objective class on purpose — objectives/
-  // OKRs and epics are different entities with different tools.
-  ["epic", "feature"],
-  ["objective", "okr", "keyresult"],
-  // Runs.
-  ["execution", "run", "dispatch"]
-];
-var SYNONYMS = (() => {
-  const map = /* @__PURE__ */ new Map();
-  for (const group2 of EQUIVALENCE_CLASSES) {
-    for (const term of group2) {
-      const existing = map.get(term) ?? [];
-      for (const other of group2) if (!existing.includes(other)) existing.push(other);
-      map.set(term, existing);
-    }
-  }
-  return map;
-})();
-function synonymsFor(stem2) {
-  return SYNONYMS.get(stem2) ?? [];
-}
-function expandWithSynonyms(stems) {
-  const expanded = /* @__PURE__ */ new Set();
-  for (const stem2 of stems) {
-    for (const synonym of synonymsFor(stem2)) {
-      if (!stems.has(synonym)) expanded.add(synonym);
-    }
-  }
-  return expanded;
-}
-
-// ../packages/agent-run/src/policy/tools/selectTools.ts
-var DEFAULT_TOOL_LIMIT = 64;
-var PINNED_OVERFLOW = 16;
-var NAME_HIT = LEXICAL_WEIGHTS.name;
-var NAME_SYNONYM_HIT = 7;
-var DESCRIPTION_HIT = LEXICAL_WEIGHTS.description;
-function scoreTool(toolName, description, stems, synonyms) {
-  let score2 = 0;
-  for (const token of lexicalStems(toolName)) {
-    if (stems.has(token)) score2 += NAME_HIT;
-    else if (synonyms.has(token)) score2 += NAME_SYNONYM_HIT;
-  }
-  for (const token of lexicalStems(description)) {
-    if (stems.has(token)) score2 += DESCRIPTION_HIT;
-    else if (synonyms.has(token)) score2 += Math.ceil(DESCRIPTION_HIT / 2);
-  }
-  return score2;
-}
-function selectToolsForTurn(tools, options = {}) {
-  const catalog = tools ?? [];
-  const available = catalog.length;
-  if (available === 0) return { tools: [], trimmed: false, available: 0 };
-  const limit = Math.max(1, Math.floor(options.limit ?? DEFAULT_TOOL_LIMIT));
-  if (available <= limit) {
-    return { tools: [...catalog], trimmed: false, available };
-  }
-  const byName = /* @__PURE__ */ new Map();
-  for (const tool of catalog) {
-    const name = tool.function?.name;
-    if (name && !byName.has(name)) byName.set(name, tool);
-  }
-  const query = (options.query ?? "").toLowerCase();
-  const stems = lexicalStems(query);
-  const synonyms = expandWithSynonyms(stems);
-  const wanted = [];
-  const seen = /* @__PURE__ */ new Set();
-  const push = (tool) => {
-    const name = tool?.function?.name;
-    if (!tool || !name || seen.has(name)) return;
-    seen.add(name);
-    wanted.push(tool);
-  };
-  if (options.capRequired) {
-    const required = new Set(options.required ?? []);
-    for (const tool of catalog) {
-      if (wanted.length >= limit) break;
-      if (required.has(tool.function?.name ?? "")) push(tool);
-    }
-  } else {
-    for (const name of options.required ?? []) push(byName.get(name));
-  }
-  const roomAfterRequired = Math.max(0, limit - wanted.length);
-  const rest = catalog.filter((t) => t.function?.name && !seen.has(t.function.name));
-  const ranked2 = options.rank ? options.rank(rest, options.query ?? "") : [...rest].map((tool) => ({
-    tool,
-    score: scoreTool(tool.function?.name ?? "", tool.function?.description ?? "", stems, synonyms)
-  })).filter((entry) => options.backfill !== false || entry.score > 0).sort((a, b) => b.score - a.score || (a.tool.function?.name ?? "").localeCompare(b.tool.function?.name ?? "")).map((entry) => entry.tool);
-  for (const tool of ranked2.slice(0, roomAfterRequired)) push(tool);
-  const inFixed = new Set(wanted.map((t) => t.function?.name));
-  if (options.backfill !== false) {
-    for (const tool of catalog) {
-      const name = tool.function?.name;
-      if (name && !inFixed.has(name) && wanted.length < limit) push(tool);
-    }
-  }
-  const fixed = [];
-  const fixedNames = new Set(wanted.map((t) => t.function?.name));
-  for (const tool of catalog) {
-    const name = tool.function?.name;
-    if (name && fixedNames.has(name)) fixed.push(tool);
-  }
-  const overflowCap = limit + PINNED_OVERFLOW;
-  const pinnedOut = [];
-  for (const name of options.pinned ?? []) {
-    if (pinnedOut.length >= Math.max(0, overflowCap - fixed.length)) break;
-    const tool = byName.get(name);
-    const toolName = tool?.function?.name;
-    if (!tool || !toolName || fixedNames.has(toolName)) continue;
-    if (pinnedOut.some((t) => t.function?.name === toolName)) continue;
-    pinnedOut.push(tool);
-  }
-  return { tools: [...fixed, ...pinnedOut], trimmed: true, available };
-}
-
-// ../packages/agent-run/src/policy/tools/roleCap.ts
-var ROLE_TOOL_LIMIT = { code: 22, verify: 18 };
-var ROLE_COMPANION_TOOLS = {
-  code: [
-    "find_symbol",
-    "file_outline",
-    "command_status",
-    "command_stop",
-    "git_status",
-    "git_diff",
-    "recall_facts",
-    "ask_user"
-  ],
-  verify: [
-    "find_symbol",
-    "file_outline",
-    "command_status",
-    "command_stop",
-    "git_status",
-    "git_diff",
-    "git_history",
-    "recall_facts",
-    "ask_user"
-  ]
-};
-var ROLE_GUARANTEED_TOOLS = [
-  "git_commit",
-  "git_push",
-  "output_filter",
-  "wait_agents",
-  "hand_off"
-];
-var ROLE_MATCH_ROOM = { code: 6, verify: 4 };
-function isCappedToolRole(role) {
-  return role === "code" || role === "verify";
-}
-function roleToolLimit(role) {
-  return isCappedToolRole(role) ? ROLE_TOOL_LIMIT[role] : DEFAULT_TOOL_LIMIT;
-}
-function roleToolNames(role) {
-  return [.../* @__PURE__ */ new Set([...coreToolNames(role), ...ROLE_COMPANION_TOOLS[role], ...ROLE_GUARANTEED_TOOLS])];
-}
-function roleCappedSelection(role, catalogNames, keep2 = [], surfaceRequired2 = []) {
-  const present = new Set(catalogNames);
-  const required = [.../* @__PURE__ */ new Set([...surfaceRequired2, ...roleToolNames(role), ...keep2])].filter((n2) => present.has(n2));
-  return { limit: Math.max(ROLE_TOOL_LIMIT[role], required.length + ROLE_MATCH_ROOM[role]), required, backfill: false };
-}
-
-// ../packages/agent-run/src/policy/tools/workCore.ts
-function workCoreToolNames(role) {
-  return [
-    .../* @__PURE__ */ new Set([
-      ...coreToolNames(role),
-      // The companions follow the core row: `verify` and `review` read; every other role codes.
-      ...ROLE_COMPANION_TOOLS[deferredToolRole(role) === "verify" ? "verify" : "code"]
-    ])
-  ];
-}
-function ensureWorkCoreSet(selected, catalog, opts) {
-  if (opts.work === false) return [...selected];
-  const core = workCoreToolNames(opts.role ?? "code");
-  const byName = /* @__PURE__ */ new Map();
-  for (const tool of catalog) {
-    const name = tool.function?.name;
-    if (name && !byName.has(name)) byName.set(name, tool);
-  }
-  const have = new Set(selected.map((t) => t.function?.name ?? ""));
-  const capacity = opts.capacity ?? Number.POSITIVE_INFINITY;
-  const out = [...selected];
-  for (const name of core) {
-    const tool = byName.get(name);
-    if (!tool || have.has(name)) continue;
-    if (out.length >= capacity) {
-      opts.onDropped?.(name, `work-mode window could not fit the core tool set (${out.length} of ${out.length + 1} advertised)`);
-      continue;
-    }
-    out.push(tool);
-    have.add(name);
-  }
-  return out;
-}
-
-// ../packages/agent-run/src/policy/tools/platform.ts
-function selectPlatformCatalog(ctx, pinned) {
-  const platform = ctx.ports.platform;
-  if (!platform?.closed) return void 0;
-  const catalog = platform.schemas({ rungs: ctx.state.stall?.rungs ?? {} }).filter((schema) => !blocksChildSpawn(ctx.task.dispatch, schema.function.name));
-  const selection = platform.selection;
-  const { query } = selection;
-  const capped2 = isCappedToolRole(selection.role) ? roleCappedSelection(selection.role, catalog.map((t) => t.function?.name ?? ""), selection.roleKeep ?? [], selection.required) : void 0;
-  const limit = capped2?.limit ?? selection.limit;
-  const required = capped2?.required ?? [...selection.required];
-  const selected = selectToolsForTurn(catalog, { query, limit, pinned: selection.pinned ? [...selection.pinned] : pinned, required, ...selection.rank ? { rank: selection.rank } : {}, ...selection.capRequired ? { capRequired: true } : {}, ...capped2 ? { backfill: false } : {} }).tools;
-  return ensureWorkCoreSet(selected, catalog, {
-    role: selection.role,
-    work: isCappedToolRole(selection.role),
-    onDropped: (name, reason) => ctx.ports.events.emit({ kind: "context.tools", step: ctx.state.step ?? 0, advertised: selected.length, catalog: catalog.length, toolsTokens: 0, loaded: [`${name}: ${reason}`] })
-  });
-}
-
-// ../packages/agent-run/src/policy/tools/toolset.ts
-var CHAT_REPLY_SCOPED_TOOLS = [
-  "chats.get_messages",
-  "chats.list_tickets",
-  "chats.link_ticket",
-  "chats.unlink_ticket",
-  "chats.ticket_lineage",
-  "chats.list_agents",
-  // Why the LAST run on this chat did not finish — read-only, consulted BEFORE the
-  // failed attempt is repeated.
-  "chats.diagnostics",
-  // What has already RUN on this chat's tickets and who started it.
-  "chats.runs",
-  // The addressed agent's hands: steer/resume the agent's OWN run on a linked ticket or
-  // start a follow-up on the same branch. NOT the unattended executions.post_message.
-  "chats.execute_as_agent"
-];
-function isChatReplyScope(toolScope) {
-  return toolScope === "chat-reply";
-}
-
-// ../packages/agent-run/src/policy/tools/readCoverage.ts
-var DEDUPABLE_READS = /* @__PURE__ */ new Set(["read_file", "list_files", "search_code", "find_symbol", "file_outline"]);
-var UNSCOPED_MUTATIONS = /* @__PURE__ */ new Set(["run_command", "git_checkout", "git_merge", "git_rebase", "git_reset", "git_stash", "git_pull", "apply_patch"]);
-var CODE_CHANGES = /* @__PURE__ */ new Set(["write_file", "edit_file", "delete_file", "create_file", "move_file"]);
-var PUBLISHES = /* @__PURE__ */ new Set(["git_commit", "git_push", "create_pull_request"]);
-var REPO_STATE_READS = /* @__PURE__ */ new Set(["git_status", "git_log", "git_branch"]);
-var SEPARATOR = " \u220B ";
-function pathOf(args) {
-  const a = args && typeof args === "object" ? args : {};
-  const path = typeof a.path === "string" ? a.path : typeof a.scope === "string" ? a.scope : void 0;
-  return path?.trim() || void 0;
-}
-var AGENT_READ_TRAITS = {
-  visitTarget: (args) => {
-    const path = pathOf(args) ?? "";
-    const query = args && typeof args === "object" ? args.query : void 0;
-    return typeof query === "string" && query.trim() ? `${path}${SEPARATOR}${query.trim()}` : path || void 0;
-  },
-  activityTarget: pathOf,
-  questionSeparator: SEPARATOR,
-  // A shell command that provably only reads changes no file: it forgets no read.
-  isUnscopedMutation: (tool, args) => UNSCOPED_MUTATIONS.has(tool) && !isReadOnlyShellCall(tool, args),
-  isCodeChangeTool: (tool) => CODE_CHANGES.has(tool),
-  isLocalWorkspaceTool: (tool) => DEDUPABLE_READS.has(tool) || CODE_CHANGES.has(tool) || UNSCOPED_MUTATIONS.has(tool) || tool.startsWith("git_"),
-  isRepoPublishTool: (tool) => PUBLISHES.has(tool),
-  isRepoStateReadTool: (tool) => REPO_STATE_READS.has(tool)
-};
-function servedKey(tool, args) {
-  return `${tool}\0${JSON.stringify(canonicalReadArgs(tool, args))}`;
-}
-function parseKey(key) {
-  const at2 = key.indexOf("\0");
-  if (at2 < 0) return null;
-  try {
-    return { tool: key.slice(0, at2), args: JSON.parse(key.slice(at2 + 1)) };
-  } catch {
-    return null;
-  }
-}
-var sessions2 = /* @__PURE__ */ new WeakMap();
-function coverageOf(state) {
-  let coverage = sessions2.get(state);
-  if (coverage) return coverage;
-  coverage = new ReadCoverage(AGENT_READ_TRAITS);
-  for (const [key, entry] of Object.entries(state.reads.served)) {
-    const read2 = parseKey(key);
-    if (!read2) continue;
-    coverage.record(read2.tool, read2.args);
-    if (entry.cached) coverage.cacheResult(read2.tool, read2.args, entry.cached);
-  }
-  sessions2.set(state, coverage);
-  return coverage;
-}
-function stillServed(ctx, anchor) {
-  return ctx.messages.some((m) => m.role === "tool" && m.toolCallId === anchor);
-}
-function coveredReadAnswer(ctx, call2) {
-  if (!DEDUPABLE_READS.has(call2.name)) return void 0;
-  const answer3 = coveredAnswer(ctx, call2);
-  if (answer3) ctx.state.reads = { ...ctx.state.reads, stubCount: (ctx.state.reads.stubCount ?? 0) + 1 };
-  return answer3;
-}
-function coveredAnswer(ctx, call2) {
-  const coverage = coverageOf(ctx.state);
-  if (coverage.isRepeat(call2.name, call2.args)) {
-    const cached2 = coverage.cachedResult(call2.name, call2.args);
-    if (cached2 && !stillServed(ctx, cached2.anchor)) {
-      const note = `Replayed from this run's read cache: this exact ${call2.name} call succeeded earlier in the run, but its result was compressed out of the working context, so here it is again \u2014 served from memory, not re-read. Act on it now; do not request it again.`;
-      return { data: withNote(cached2.served ?? cached2.result, note) };
-    }
-    return {
-      data: {
-        note: `Duplicate ${call2.name} call \u2014 identical arguments to an earlier call this run, whose result is already in the conversation above. Reuse that result instead of re-reading; do not repeat it.`
-      }
-    };
-  }
-  const covered = coverage.coveredRead(call2.name, call2.args);
-  if (!covered) return void 0;
-  coverage.record(call2.name, call2.args);
-  if (covered.cached && !stillServed(ctx, covered.cached.anchor)) {
-    const served = covered.cached.served ?? covered.cached.result;
-    const requested = isReadFileResult(served) ? sliceReadFile(served, covered.start, covered.end) : served;
-    return { data: withNote(requested, covered.note) };
-  }
-  return { data: { note: covered.note } };
-}
-function withNote(result, note) {
-  return result && typeof result === "object" && !Array.isArray(result) ? { ...result, note } : { output: result, note };
-}
-function servedSpan(served) {
-  if (!isReadFileResult(served)) return { start: 0, end: 0 };
-  const start = typeof served.offset === "number" && served.offset > 0 ? Math.floor(served.offset) : 1;
-  return { start, end: start + served.content.split("\n").length - 1 };
-}
-function failed4(result) {
-  return !!result && typeof result === "object" && result.ok === false;
-}
-function cutToCap(result) {
-  return !!result && typeof result === "object" && result.truncated === true;
-}
-function recordShellPrint(ctx, coverage, call2, served) {
-  const read2 = shellPrintAsRead(call2.name, call2.args, served, !cutToCap(served));
-  if (!read2) return;
-  coverage.record("read_file", read2.args);
-  const cached2 = { result: read2.result, served: read2.result, anchor: call2.id };
-  coverage.cacheResult("read_file", read2.args, cached2);
-  const entry = { ...servedSpan(read2.result), cached: cached2, note: "" };
-  const reads = ctx.state.reads;
-  ctx.state.reads = { ...reads, served: { ...reads.served, [servedKey("read_file", read2.args)]: entry } };
-}
-function recordServedRead(ctx, call2, served, isError) {
-  const coverage = coverageOf(ctx.state);
-  const reads = ctx.state.reads;
-  if (DEDUPABLE_READS.has(call2.name)) {
-    if (isError || failed4(served)) return;
-    coverage.record(call2.name, call2.args);
-    const cached2 = { result: served, served, anchor: call2.id };
-    coverage.cacheResult(call2.name, call2.args, cached2);
-    const entry = { ...servedSpan(served), cached: cached2, note: "" };
-    ctx.state.reads = { ...reads, served: { ...reads.served, [servedKey(call2.name, call2.args)]: entry } };
-    return;
-  }
-  coverage.invalidate(call2.name, call2.args);
-  const kept = {};
-  for (const [key, entry] of Object.entries(reads.served)) {
-    const read2 = parseKey(key);
-    if (read2 && coverage.isRepeat(read2.tool, read2.args)) kept[key] = entry;
-  }
-  ctx.state.reads = { ...reads, served: kept };
-  if (!isError && !failed4(served)) recordShellPrint(ctx, coverage, call2, served);
-}
-
-// ../packages/agent-run/src/policy/tools/gates.ts
-var INPUT_PATH_TOOLS = /* @__PURE__ */ new Set(["apply_patch"]);
-var CONTROL_TOOLS = new Set(CONTROL_TOOL_NAMES);
-function policyRefusalMessage(d) {
-  if (d.action === "block") {
-    return `Policy gate ${d.gateId} blocked this tool call: ${d.reason}`;
-  }
-  return `Policy gate ${d.gateId} requires human approval before this tool call (${d.reason}). No approver is available on this host (no approval pause), so the call was refused.`;
-}
-function declaredBy(ports, name) {
-  return name ? ports.platform?.declared?.(name) ?? ports.extensions?.declared?.(name) : void 0;
-}
-function gatesFor(gates, toolName) {
-  const all = gates ?? [];
-  return CONTROL_TOOLS.has(toolName) ? all.filter((g) => g.tool && g.tool !== "*") : all;
-}
-function callSideEffect(toolName, args, declared) {
-  const cataloged = candidateToolNames(toolName, args).find((n2) => toolSideEffect(n2) !== void 0);
-  return classifyTool(cataloged ?? toolName, declared, args);
-}
-function resolveSideEffectGates(gates, toolName, args, declared) {
-  if (!gates.some((g) => g.sideEffect)) return [...gates];
-  const effect = callSideEffect(toolName, args, declared);
-  return gates.filter((g) => !g.sideEffect || g.sideEffect === effect).map(({ sideEffect: _class, ...rest }) => rest);
-}
-function evaluatePolicyGateSeam(gates, toolName, args, workspaceRoot, declared) {
-  const paths2 = toolCallPaths(args);
-  const pathArg = paths2.length ? paths2 : void 0;
-  const unreadable = INPUT_PATH_TOOLS.has(toolName) && typeof args?.input === "string" && args.input.trim().length > 0 && paths2.length === 0;
-  const applicable = resolveSideEffectGates(gatesFor(gates, toolName), toolName, args, declared).map((g) => {
-    if (!unreadable || !g.paths) return g;
-    const { paths: _scope, ...unscoped } = g;
-    return unscoped;
-  });
-  let approval;
-  for (const name of candidateToolNames(toolName, args)) {
-    const d = evaluatePolicyGate(applicable, name, pathArg, workspaceRoot);
-    if (d.action === "block") return d;
-    if (d.action === "require-approval") approval = d;
-  }
-  return approval ?? { action: "allow" };
-}
-function isToolWithheld(gates, toolName, declared) {
-  const blocking = resolveSideEffectGates(gatesFor(gates, toolName), toolName, void 0, declared).filter((g) => g.effect === "block" && !(g.paths && g.paths.length));
-  if (blocking.length === 0) return false;
-  if (blocking.some((g) => !g.tool || g.tool === "*")) return true;
-  const blocked = new Set(blocking.map((g) => normalizeToolName(g.tool ?? "")));
-  return candidateToolNames(toolName).some((n2) => blocked.has(normalizeToolName(n2)));
-}
-var DO_NOT_RETRY = "Do not ask for this again \u2014 accomplish the task another way, or finish and explain why it cannot proceed.";
-function approvalRefusalMessage(refusal2, tool, gateId, answer3) {
-  if (refusal2 === "timed_out") return `No approver answered "${tool}" in time (governance gate ${gateId}), so it was not run. ${DO_NOT_RETRY}`;
-  if (refusal2 === "stopped") return `The run was stopped before "${tool}" was approved (governance gate ${gateId}), so it was not run.`;
-  if (refusal2 === "unreachable") return `No approver could be reached for "${tool}" (governance gate ${gateId}), so it was not run. ${DO_NOT_RETRY}`;
-  return `The approver declined "${tool}" (governance gate ${gateId}).${answer3 ? ` ${answer3}` : ""} ${DO_NOT_RETRY}`;
-}
-async function refuseApproval(ctx, call2, decision, key, error) {
-  ctx.state.refusedCalls = { ...ctx.state.refusedCalls ?? {}, [key]: error };
-  ctx.ports.refusals?.remember(key, error);
-  await emit(ctx.ports.events, { kind: "policy.blocked", step: ctx.step, tool: call2.name, gateId: decision.gateId, reason: error });
-  return { data: { ok: false, gate: decision.gateId, error }, isError: true };
-}
-async function gateCall(ctx, call2) {
-  const gates = ctx.policy.approvalGates;
-  if (!gates || gates.length === 0) return void 0;
-  const platform = ctx.ports.platform;
-  const handledByPolicy = call2.name === TOOL_SEARCH_TOOL || call2.name === UPDATE_TASK_STATE_TOOL && ctx.policy.levers.includes("c3_task_state");
-  if (platform?.closed && platform.governanceAfterRewrite && !handledByPolicy && !ctx.ports.extensions?.handles(call2.name)) return void 0;
-  const decision = evaluatePolicyGateSeam(gates, call2.name, call2.args, ctx.task.workspace?.defaultRepo, declaredBy(ctx.ports, call2.name));
-  if (decision.action === "block") {
-    noteGateRefusal(ctx);
-    await emit(ctx.ports.events, { kind: "policy.blocked", step: ctx.step, tool: call2.name, gateId: decision.gateId, reason: decision.reason });
-    return {
-      data: { ok: false, gate: decision.gateId, error: `Blocked by governance policy: ${decision.reason}. Do not retry this tool \u2014 accomplish the task another way, or finish and explain why it cannot proceed.` },
-      isError: true
-    };
-  }
-  if (decision.action !== "require-approval") return void 0;
-  const key = policyGateCallKey(decision.gateId, call2.name, call2.args);
-  if ((ctx.state.approvedCalls ?? []).includes(key)) return void 0;
-  const refusedBefore = ctx.state.refusedCalls?.[key] ?? ctx.ports.refusals?.recall(key);
-  if (refusedBefore) return { data: { ok: false, gate: decision.gateId, error: refusedBefore }, isError: true };
-  const gate = gates.find((g) => g.id === decision.gateId || g.baseGateId === decision.gateId) ?? { id: decision.gateId, effect: "require-approval", reason: decision.reason };
-  const question = `Approve the agent's use of "${call2.name}"? ${decision.reason}`;
-  const human = ctx.ports.human;
-  const parkedOn = ctx.state.parkedCalls?.[key];
-  const answer3 = await measureWorkflow(
-    ctx.ports.events,
-    { ...workflowScope(ctx, ctx.step), operation: "approval_wait" },
-    "dispatch",
-    () => human.approve ? human.approve(gate, { tool: call2.name, args: call2.args, reason: decision.reason, ...parkedOn ? { approvalId: parkedOn } : {} }) : human.ask(question),
-    (reply) => reply?.kind === "answered" && reply.approved === true ? "completed" : "blocked",
-    ctx.signal
-  );
-  if (!answer3) return refuseApproval(ctx, call2, decision, key, `${policyRefusalMessage(decision)} ${DO_NOT_RETRY}`);
-  if (answer3.kind === "answered") {
-    if (parkedOn) {
-      const { [key]: _settled, ...rest } = ctx.state.parkedCalls ?? {};
-      ctx.state.parkedCalls = rest;
-    }
-    if (answer3.approved === true) {
-      ctx.state.approvedCalls = [...ctx.state.approvedCalls ?? [], key];
-      return void 0;
-    }
-    return refuseApproval(ctx, call2, decision, key, approvalRefusalMessage(answer3.refusal ?? "declined", call2.name, decision.gateId, answer3.answer));
-  }
-  const approvalId = answer3.approvalId ?? parkedOn;
-  if (approvalId) ctx.state.parkedCalls = { ...ctx.state.parkedCalls ?? {}, [key]: approvalId };
-  else ctx.state.approvedCalls = [...ctx.state.approvedCalls ?? [], key];
-  return {
-    data: { ok: false, error: `Paused for human approval of "${call2.name}" (governance gate ${decision.gateId}).` },
-    isError: true,
-    // `parked`: the approver's channel already parked the run — the kernel settles `paused`, it never asks a second time.
-    control: { kind: "ask_human", question, parked: true, ...approvalId ? { approvalId } : {} }
-  };
-}
-
-// ../packages/agent-run/src/policy/tools/caps.ts
-function resultCapFor(tool, model, servingModel2, data) {
-  const window2 = servingModel2 && typeof model.window === "function" ? model.window(servingModel2) : void 0;
-  return windowedCap(tool, resultTableCap(tool, data), window2);
-}
-var ERROR_CHARS = 500;
-function failedResult(data) {
-  if (!data || typeof data !== "object" || data.ok !== false) return null;
-  const error = data.error;
-  return typeof error === "string" ? { error: error.slice(0, ERROR_CHARS) } : {};
-}
-function fittedText(text2, failed6, maxChars, originalChars) {
-  const note = truncatedResultNote(originalChars, maxChars);
-  const head = failed6 ? { ok: false, ...failed6 } : {};
-  let body = text2;
-  for (; ; ) {
-    const result = { ...head, truncated: true, note, output: body };
-    const over = JSON.stringify(result).length - maxChars;
-    if (over <= 0 || body.length === 0) return result;
-    body = body.slice(0, Math.max(0, body.length - over - 1));
-  }
-}
-function capToolResult(tool, data, maxChars) {
-  const shaped = shapeToolResult(tool, data, { maxChars });
-  if (!shaped.truncated) return data;
-  const failed6 = failedResult(data);
-  let parsed;
-  try {
-    parsed = JSON.parse(shaped.content);
-  } catch {
-    return fittedText(shaped.content, failed6, maxChars, shaped.bytes);
-  }
-  if (failed6 && parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-    return { ...parsed, ok: false };
-  }
-  return failed6 ? fittedText(shaped.content, failed6, maxChars, shaped.bytes) : parsed;
-}
-
-// ../packages/agent-run/src/policy/tools/index.ts
-var SIGNOFF_TOOL = "builtin_kanban_signoff";
-function selectedTools(ctx, offered) {
-  const { policy, task } = ctx;
-  const tools = offered.filter((t) => !isToolWithheld(policy.approvalGates, t.function?.name ?? "", declaredBy(ctx.ports, t.function?.name)));
-  if (isChatReplyScope(policy.toolScope)) {
-    const allowed = new Set(CHAT_REPLY_SCOPED_TOOLS);
-    const extension = ctx.ports.extensions;
-    return tools.filter((t) => {
-      const name = t.function?.name;
-      return name ? allowed.has(name) || Boolean(extension?.handles(name)) : false;
-    });
-  }
-  const required = policy.signoff ? [SIGNOFF_TOOL] : [];
-  const pinned = [...pinnedNames(ctx), ...required];
-  const own2 = selectPlatformCatalog(ctx, pinned);
-  if (own2) return own2.filter((t) => !isToolWithheld(policy.approvalGates, t.function?.name ?? "", declaredBy(ctx.ports, t.function?.name)));
-  const prompt = [task.persona, task.prompt].filter(Boolean).join("\n");
-  const catalog = selectCatalog(tools, policy.role, catalogCaps(ctx), { pinned, required, prompt });
-  const selected = selectToolsForTurn(catalog, { query: task.prompt, pinned });
-  return policy.levers.includes("c3_task_state") ? [...selected.tools, UPDATE_TASK_STATE_SCHEMA] : selected.tools;
-}
-function toolSearchAnswer(ctx, call2) {
-  if (call2.name === UPDATE_TASK_STATE_TOOL && ctx.policy.levers.includes("c3_task_state")) {
-    const updated = applyTaskStateUpdate(ctx.state.taskState, call2.args);
-    if (!updated.ok) return { data: { ok: false, error: updated.error } };
-    ctx.state.taskState = updated.state;
-    return { data: { ok: true, note: "Task state saved \u2014 it is shown to you every turn and kept through compaction." } };
-  }
-  if (call2.name !== TOOL_SEARCH_TOOL) return void 0;
-  const advertised = new Set(selectedTools(ctx, ctx.tools).map((t) => t.function.name));
-  const found = runToolSearch(ctx.tools, advertised, call2.args);
-  if (found.load.length > 0) ctx.state.loadedTools = [.../* @__PURE__ */ new Set([...ctx.state.loadedTools ?? [], ...found.load])];
-  return { data: found.data };
-}
-function loadCalledDeferredTool(ctx, call2) {
-  if (call2.name === TOOL_SEARCH_TOOL || call2.name === UPDATE_TASK_STATE_TOOL) return;
-  if ((ctx.state.loadedTools ?? []).includes(call2.name)) return;
-  if (!ctx.tools.some((t) => t.function?.name === call2.name)) return;
-  if (selectedTools(ctx, ctx.tools).some((t) => t.function?.name === call2.name)) return;
-  ctx.state.loadedTools = [...ctx.state.loadedTools ?? [], call2.name];
-}
-var toolsHook = {
-  select: selectedTools,
-  beforeDispatch: (ctx, call2) => {
-    loadCalledDeferredTool(ctx, call2);
-    return ctx.ports.platform?.readsCovered ? void 0 : coveredReadAnswer(ctx, call2);
-  },
-  meta: toolSearchAnswer,
-  observe: (ctx, call2, result, isError) => ctx.ports.platform?.readsCovered ? void 0 : recordServedRead(ctx, call2, result, isError),
-  gate: gateCall
-};
-function catalogCaps(ctx) {
-  return ctx.ports.capabilities?.capabilities ?? /* @__PURE__ */ new Set();
-}
-function pinnedNames(ctx) {
-  const names = new Set(ctx.state.loadedTools ?? []);
-  for (const message2 of ctx.messages) {
-    for (const call2 of message2.toolCalls ?? []) if (call2.name) names.add(call2.name);
-  }
-  return [...names];
-}
-
 // ../packages/agent-run/src/policy/index.ts
 function defaultPolicyModules() {
   return {
@@ -33027,712 +35980,6 @@ function composePolicyHooks(overrides = {}) {
     tools: modules.tools,
     model: modules.model
   };
-}
-
-// ../packages/agent-run/src/telemetry/costTally.ts
-function foldTurnCost(running, turnCostMc) {
-  if (running === null || turnCostMc === void 0) return null;
-  return (running ?? 0) + turnCostMc;
-}
-function reportedRunCost(running) {
-  return running ?? void 0;
-}
-
-// ../packages/agent-run/src/telemetry/runTally.ts
-function freshTally() {
-  return { toolCalls: 0, toolErrors: 0, tokens: 0, cacheReadTokens: 0, shellFileReads: 0, repoErrors: 0, mutations: 0, costLatch: true };
-}
-function resumeTally(saved) {
-  const tally = { ...freshTally(), ...saved ?? {} };
-  const tookTurns = !!saved && (saved.costMc != null || (saved.tokens ?? 0) > 0 || saved.model !== void 0 || (saved.toolCalls ?? 0) > 0);
-  if (saved && saved.costLatch !== true && tookTurns) tally.costMc = null;
-  return tally;
-}
-function tallyTurn(tally, model, usage) {
-  if (model) tally.model = model;
-  tally.costMc = foldTurnCost(tally.costMc, usage?.costMc);
-  if (!usage) return;
-  tally.tokens += (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0);
-  tally.cacheReadTokens += usage.cacheReadTokens ?? 0;
-}
-function tallyCall(tally, step, name, args, data, ok) {
-  tally.toolCalls += 1;
-  if (!ok) tally.toolErrors += 1;
-  if (isSpawnTool(name) && tally.firstSpawnTurn === void 0) tally.firstSpawnTurn = step;
-  if (resolveToolAlias(name) === "run_command" && typeof args.command === "string" && parseShellFileRead(args.command)) {
-    tally.shellFileReads += 1;
-  }
-  if (!ok && isNotARepo(errorText(data))) tally.repoErrors += 1;
-}
-function tallyVerify(tally, ok) {
-  tally.verify = ok ? "passed" : "failed";
-}
-function bumpMutations(tally) {
-  tally.mutations += 1;
-}
-function errorText(data) {
-  if (typeof data === "string") return { error: data };
-  if (!data || typeof data !== "object") return {};
-  const d = data;
-  const str8 = (v) => typeof v === "string" ? v : "";
-  return { stdout: `${str8(d.stdout)} ${str8(d.stderr)}`, error: str8(d.error) };
-}
-
-// ../packages/agent-run/src/runState.ts
-function freshState(policy) {
-  return {
-    messages: [],
-    step: 0,
-    guards: {},
-    finish: initialFinishGateState(void 0),
-    model: initialModelState(policy),
-    memory: { memory: { created: [], edited: [], deleted: [], read: [], searched: [] }, tools: [] },
-    compaction: { compactions: 0 },
-    writtenPaths: [],
-    askedGates: [],
-    reads: freshReads(),
-    telemetry: freshTally()
-  };
-}
-function initialModelState(policy) {
-  const start = policy.modelStart;
-  if (!start) return initialRunPolicy({ pinnedModel: policy.pinnedModel, ...policy.modelOptions ?? {} });
-  const model = start.model ?? policy.pinnedModel ?? "";
-  if (start.plain) {
-    const review = reviewPhaseModel(start.phaseModels);
-    return initialRunPolicy({
-      pinnedModel: model,
-      ...start.strict ? { strictPin: true } : {},
-      ...start.startPhase ? { startPhase: start.startPhase } : {},
-      ...policy.modelOptions ?? {},
-      ...start.phaseModels ? { phaseModels: start.phaseModels, ...review ? { reviewModel: review } : {} } : {}
-    });
-  }
-  return initialModelRunState({
-    pick: { model, strict: start.strict ?? false },
-    delegatedRole: start.delegatedRole,
-    ...start.startPhase && !start.delegatedRole ? { startPhase: start.startPhase } : {},
-    ...start.phaseModels ? { phaseModels: start.phaseModels } : {}
-  }).policy;
-}
-function freshReads() {
-  return { served: {}, readsWithoutSpawn: { reads: 0, spawned: false, nudged: false } };
-}
-function resumeState(saved, policy) {
-  const fresh = freshState(policy);
-  return {
-    ...fresh,
-    ...saved,
-    guards: saved.guards ?? fresh.guards,
-    finish: saved.finish ?? fresh.finish,
-    model: saved.model ?? fresh.model,
-    memory: saved.memory ?? fresh.memory,
-    compaction: saved.compaction ?? fresh.compaction,
-    writtenPaths: saved.writtenPaths ?? [],
-    askedGates: saved.askedGates ?? [],
-    reads: saved.reads ?? fresh.reads,
-    telemetry: resumeTally(saved.telemetry),
-    messages: Array.isArray(saved.messages) ? saved.messages : []
-  };
-}
-function asMessages(raw) {
-  const out = [];
-  for (const row2 of raw) {
-    if (!row2 || typeof row2 !== "object") continue;
-    const r = row2;
-    if (r.role !== "system" && r.role !== "user" && r.role !== "assistant" && r.role !== "tool") continue;
-    out.push({
-      role: r.role,
-      content: typeof r.content === "string" ? r.content : "",
-      ...Array.isArray(r.toolCalls) ? { toolCalls: r.toolCalls } : {},
-      ...typeof r.toolCallId === "string" ? { toolCallId: r.toolCallId } : {},
-      ...Array.isArray(r.parts) ? { parts: r.parts } : {},
-      ...r.meta && typeof r.meta === "object" ? { meta: r.meta } : {},
-      ...r.isError ? { isError: true } : {}
-    });
-  }
-  return out;
-}
-function rememberWrite(state, call2, ok) {
-  if (!ok) return;
-  if (call2.name === "delete_file") {
-    const gone = typeof call2.args.path === "string" ? call2.args.path : void 0;
-    if (gone) state.writtenPaths = state.writtenPaths.filter((p) => p !== gone);
-    return;
-  }
-  if (call2.name !== "write_file" && call2.name !== "edit_file") return;
-  const path = typeof call2.args.path === "string" ? call2.args.path : void 0;
-  if (path && !state.writtenPaths.includes(path)) state.writtenPaths = [...state.writtenPaths, path];
-}
-function newApprovalId(state) {
-  return `approval-${state.askedGates.length + 1}`;
-}
-
-// ../packages/agent-run/src/runRequest.ts
-function measureModelRequest(input, step, request, operation = "model_request") {
-  return measureWorkflow(
-    input.ports.events,
-    { ...workflowScope(input, step), operation },
-    "kernel",
-    () => input.ports.model.complete(request, input.signal),
-    void 0,
-    input.signal
-  );
-}
-function adoptServedModel(policy, state, served) {
-  if (policy.modelStart?.plain) return;
-  if (served && served !== "default" && !state.model.strictPin) state.model = { ...state.model, model: served };
-}
-function withoutToolChoiceIf(drop, fields) {
-  if (!drop || !("toolChoice" in fields)) return fields;
-  const { toolChoice: _dropped, ...rest } = fields;
-  return rest;
-}
-function askFields(ask3) {
-  if (!ask3) return {};
-  return {
-    ...ask3.role ? { role: ask3.role } : {},
-    ...ask3.phase ? { phase: ask3.phase } : {},
-    ...ask3.toolChoice ? { toolChoice: ask3.toolChoice } : {},
-    ...ask3.strict ? { strict: true } : {},
-    ...ask3.excludeModels && ask3.excludeModels.length > 0 ? { excludeModels: ask3.excludeModels } : {}
-  };
-}
-
-// ../packages/agent-run/src/policy/verify/specValidation.ts
-function planSpecValidation(task) {
-  const { ask: ask3 } = classifyRequest(task.request ?? task.prompt);
-  if (/^\s*(?:how|why|when|where|what)\b/i.test(ask3) || /\b(?:do not|don't|never)\s+(?:validate|verify|revalidate|re-validate)\b/i.test(ask3)) return void 0;
-  if (!/\b(?:validate|verify|revalidate|re-validate)\b[^!?\r\n]{0,200}\b(?:prd|spec(?:ification)?s?)\b/i.test(ask3) && !/(?:^|[\n.!?])\s*(?:please\s+)?(?:prds?|spec(?:ification)?s?)\b[^.!?\r\n]{0,100}\bvalidation\b/i.test(ask3)) return void 0;
-  const target2 = /\b[\w-]*(?:prd|spec)[\w.-]*\.md\b/i.exec(ask3)?.[0].toLowerCase();
-  return target2 ? { target: target2 } : {};
-}
-function checkCommand(command) {
-  if (/[|;&<>\r\n]/.test(command)) return false;
-  const [exe, script] = executableTokensOf(command);
-  return runsCheck(command) || (exe === "node" || exe === "tsx") && /^\.?[\\/]?scripts[\\/]check-[\w.-]+\.[cm]?[jt]s$/.test(script ?? "");
-}
-function record3(validation, check2, exitCode) {
-  const checks = validation.completed ?? [];
-  validation.completed = [
-    ...checks.filter((item2) => item2.command !== check2.command || item2.cwd !== check2.cwd),
-    { ...check2, exitCode }
-  ].slice(-24);
-}
-function readAcceptanceChecks(validation, path, content) {
-  if (typeof path !== "string" || typeof content !== "string") return;
-  const name = path.split(/[\\/]/).at(-1)?.toLowerCase();
-  if (validation.target && name !== validation.target) return;
-  if (validation.target) validation.readTarget = true;
-  if (validation.required) return;
-  const manifest = /(?:^|\n)```builderforce-acceptance[^\S\n]*\r?\n([\s\S]*?)\r?\n```/.exec(content.slice(0, 12e3));
-  if (!manifest) return;
-  try {
-    const rows = JSON.parse(manifest[1]);
-    if (!Array.isArray(rows) || rows.length > 24) return;
-    const checks = rows.filter((row2) => row2 && typeof row2.command === "string" && checkCommand(row2.command) && typeof row2.cwd === "string" && row2.cwd.length <= 300);
-    if (checks.length && checks.length === rows.length) {
-      validation.required = checks;
-      validation.root = /^(.*)[\\/]docs[\\/]specs[\\/]/i.exec(path)?.[1];
-    }
-  } catch {
-  }
-}
-function missingChecks(state) {
-  const validation = state.specValidation;
-  const normalize = normalizeRelPathKey;
-  return (validation?.required ?? []).filter((required) => !validation?.completed?.some((actual) => {
-    if (actual.command.trim().replace(/\s+/g, " ") !== required.command.trim().replace(/\s+/g, " ")) return false;
-    const cwd = normalize(actual.cwd ?? ".");
-    const directory = normalize(required.cwd ?? ".");
-    const root = normalize(validation.root ?? "").split("/").at(-1);
-    const rooted = root ? directory === "." ? root : `${root}/${directory}` : "";
-    return cwd === directory || rooted !== "" && (cwd === rooted || cwd.endsWith(`/${rooted}`));
-  }));
-}
-function resultRecord(value) {
-  if (typeof value === "string") {
-    try {
-      value = JSON.parse(value);
-    } catch {
-      return {};
-    }
-  }
-  return value && typeof value === "object" && !Array.isArray(value) ? value : {};
-}
-function observeSpecCheck(state, call2, value, details, succeeded10) {
-  const validation = state.specValidation;
-  if (!validation) return;
-  const result = resultRecord(value);
-  const meta = resultRecord(details);
-  if (call2.name === "read_file" && succeeded10) {
-    readAcceptanceChecks(validation, result.path ?? call2.args.path, result.content);
-    return;
-  }
-  if (result.aborted || result.timedOut) return;
-  if (call2.name === "run_checks" && result.ran === true && typeof result.ok === "boolean") {
-    record3(validation, { command: "run_checks (host static checks / CI)" }, result.ok && succeeded10 ? 0 : 1);
-    return;
-  }
-  const id = typeof result.id === "string" ? result.id : void 0;
-  if (call2.name === "command_status") {
-    const requested = typeof call2.args.id === "string" ? call2.args.id.trim() : "";
-    const pending = validation.pending;
-    if (!pending || requested !== id || !Object.hasOwn(pending, requested)) return;
-    const check3 = pending[requested];
-    const exit2 = result.exitCode;
-    if (result.status === "exited" && typeof exit2 === "number" && Number.isInteger(exit2) && (succeeded10 || exit2 !== 0)) {
-      record3(validation, check3, exit2);
-    }
-    if (result.status === "exited" || result.status === "killed" || result.status === "unknown") delete pending[requested];
-    return;
-  }
-  if (call2.name !== "run_command") return;
-  const command = shellCommandOf(call2.args).trim();
-  if (!checkCommand(command)) return;
-  const cwd = call2.args.cwd ?? result.cwd;
-  const check2 = { command, ...typeof cwd === "string" ? { cwd } : {} };
-  const exit = result.exitCode ?? meta.exitCode;
-  if (typeof exit === "number" && Number.isInteger(exit) && (succeeded10 || exit !== 0)) {
-    record3(validation, check2, exit);
-  } else if (succeeded10 && id && result.status === "running") {
-    validation.pending = Object.fromEntries([...Object.entries(validation.pending ?? {}), [id, check2]].slice(-24));
-  }
-}
-var INSTRUCTIONS = "For this PRD/spec validation, read its acceptance criteria and execute the named suites and repository guards through authorized tools. Run each check as a separate command in its package directory and wait for its exit result. Map each claim to its observed result. Label each missing or blocked check unverified, report failures, and never turn a source search, a started job, or a static check into a passing runtime test.";
-function specValidationSection(state) {
-  const validation = state.specValidation;
-  if (!validation) return void 0;
-  const evidence = validation.completed?.map(({ command, cwd, exitCode }) => `- ${command}${cwd ? ` (cwd: ${cwd})` : ""} exited ${exitCode}`);
-  const missing = missingChecks(state);
-  return [
-    INSTRUCTIONS,
-    ...validation.target && !validation.readTarget ? [`Read the named specification ${validation.target} before reporting a verdict.`] : [],
-    evidence?.length ? "Completed checks for this run:" : "No executable check has completed in this run.",
-    ...evidence ?? [],
-    ...missing.length ? ["Declared acceptance checks still unverified:", ...missing.map(({ command, cwd }) => `- ${command} (cwd: ${cwd})`)] : []
-  ].join("\n");
-}
-function missingSpecEvidence(state) {
-  const validation = state.specValidation;
-  return !!validation && (!validation.completed?.length || !!validation.target && !validation.readTarget || missingChecks(state).length > 0);
-}
-function specUnverifiedReason(state) {
-  const validation = state.specValidation;
-  if (validation?.target && !validation.readTarget) return `PRD validation is unverified because ${validation.target} was not read.`;
-  const missing = missingChecks(state).length;
-  return missing ? `PRD validation is unverified because ${missing} declared acceptance check(s) did not complete.` : "PRD validation is unverified because no executable acceptance check completed.";
-}
-function specValidationRetry(state) {
-  const validation = state.specValidation;
-  if (!validation || !missingSpecEvidence(state)) return null;
-  const reason = specUnverifiedReason(state);
-  if (validation.prompted) return reason;
-  validation.prompted = true;
-  return `${reason} ${INSTRUCTIONS} If the host cannot execute the checks, explain the blocker.`;
-}
-function unverifiedSpecCheckCount(state) {
-  return missingChecks(state).length;
-}
-
-// ../packages/agent-run/src/turnContext.ts
-var import_handoff11 = require("@seanhogg/builderforce-memory/handoff");
-var EMPTY_PACK2 = { focus: [], facts: [], recall: [] };
-async function buildContextPack(input, hooks, state, offered) {
-  let pack;
-  try {
-    pack = await input.ports.context.pack(input.task);
-  } catch {
-    pack = EMPTY_PACK2;
-  }
-  const built = pack;
-  const once = { ...input, ports: { ...input.ports, context: { pack: () => built } } };
-  let recalled = void 0;
-  try {
-    recalled = await hooks.context.recall(policyContext(once, state, { messages: [], tools: offered }, state.step, 0));
-  } catch {
-    recalled = void 0;
-  }
-  return recalled && recalled.length > 0 ? { ...pack, recall: [...pack.recall, ...recalled] } : pack;
-}
-function openingRows(task, gates) {
-  const system = [];
-  const governance = renderPolicyDirectives(gates);
-  const persona = task.persona?.trim() ?? "";
-  if (governance && persona !== governance && !persona.startsWith(`${governance}
-
-`)) system.push(governance);
-  if (persona) system.push(persona);
-  return [
-    ...system.length > 0 ? [{ role: "system", content: system.join("\n\n") }] : [],
-    ...task.transcript?.length ? task.transcript : [{ role: "user", content: task.prompt }]
-  ];
-}
-function turnContextBlock(pack, brief, sections = []) {
-  const lines = [];
-  for (const file of pack.focus) {
-    if (file.content !== void 0) {
-      lines.push(`## ${file.path}`, file.content);
-    } else if (file.outline && file.outline.length > 0) {
-      lines.push(`## ${file.path} (outline)`);
-      for (const entry of file.outline) lines.push(`- ${entry.heading} (line ${entry.line})`);
-    }
-  }
-  if (pack.chat) {
-    lines.push(`## chat`, `${pack.chat.tickets.length} linked tickets, ${pack.chat.runs.length} runs`);
-  }
-  for (const repo of pack.repos ?? []) {
-    lines.push(`## repo ${repo.repo}`, `branch ${repo.branch}`, repo.dirty.length > 0 ? `dirty: ${repo.dirty.join(", ")}` : "clean");
-  }
-  for (const fact of pack.facts) lines.push(`## ${fact.key}`, fact.content);
-  if (pack.recall.length > 0) lines.push("## recall", ...pack.recall);
-  if (brief && brief.trim()) lines.push("## brief", brief.trim());
-  for (const section of sections) if (section.trim()) lines.push(section.trim());
-  if (lines.length === 0) return null;
-  return lines.join("\n");
-}
-function withVolatileTail(transcript, pack, brief, sections = []) {
-  const tail = (0, import_handoff11.volatileTail)([turnContextBlock(pack, brief, sections)]);
-  return tail ? [...transcript, tail] : [...transcript];
-}
-
-// ../packages/agent-run/src/turnExtras.ts
-function tailSections(ports, state, menuTail = []) {
-  const work = assignedWorkSection(state.work ?? []);
-  const validation = specValidationSection(state);
-  return [...ports.context.turnSections?.() ?? [], ...work ? [`### Assigned work
-${work}`] : [], ...validation ? [validation] : [], ...menuTail];
-}
-async function turnExtras(input, state, hooks, pctx, menuTail = []) {
-  const brief = await hooks.memory.brief(pctx);
-  return { brief: brief ?? null, sections: tailSections(input.ports, state, menuTail) };
-}
-function closingSections(input, state) {
-  const validation = specValidationSection(state);
-  return [...input.ports.context.turnSections?.() ?? [], ...validation ? [validation] : []];
-}
-function tailTokens(pack, extras) {
-  const block = turnContextBlock(pack, extras.brief, extras.sections);
-  return block ? (0, import_handoff8.defaultEstimateTokens)(block) : 0;
-}
-
-// ../packages/agent-run/src/turnModel.ts
-function clampReply(decision, granted) {
-  return { ...decision, replyCap: Math.min(granted, decision.replyCap ?? granted) };
-}
-function sentMaxTokens(decision) {
-  const caps = [decision?.value?.maxTokens, decision?.replyCap].filter((cap2) => cap2 !== void 0);
-  return caps.length > 0 ? Math.min(...caps) : void 0;
-}
-function modelContext(pctx, tools, finalBy) {
-  return { ...pctx, tools: [...tools], ...finalBy === "guards" || finalBy === "forced" ? { finalTurn: true } : {} };
-}
-async function decideModel(hooks, mctx) {
-  return { value: await hooks.model.resolve(mctx) ?? void 0 };
-}
-
-// ../packages/agent-run/src/runCatalog.ts
-var CORE_REGISTRY = buildCoreToolRegistry();
-for (const tool of [...SKILL_TOOLS, ...SUBAGENT_TOOLS]) CORE_REGISTRY.register(tool);
-var REGISTRIES = /* @__PURE__ */ new WeakMap();
-function registryOf(ports) {
-  const extra = ports.tools;
-  if (!extra || extra.length === 0) return CORE_REGISTRY;
-  let registry2 = REGISTRIES.get(extra);
-  if (!registry2) {
-    registry2 = buildCoreToolRegistry();
-    for (const tool of extra) registry2.register(tool);
-    REGISTRIES.set(extra, registry2);
-  }
-  return registry2;
-}
-function ownsCall(ports, name) {
-  const platform = ports.platform;
-  return platform !== void 0 && (platform.closed === true || !registryOf(ports).has(name));
-}
-function offeredSchemas(ports, progress = { rungs: {} }) {
-  const seen = /* @__PURE__ */ new Set();
-  const registry2 = ports.platform?.closed || !ports.capabilities ? [] : registryOf(ports).schemasFor(ports.capabilities);
-  return [...registry2, ...ports.extensions?.schemas() ?? [], ...ports.platform?.schemas(progress) ?? []].filter((schema) => {
-    const name = schema.function?.name;
-    if (!name || seen.has(name)) return false;
-    seen.add(name);
-    return true;
-  });
-}
-
-// ../packages/agent-run/src/runRows.ts
-var nativeResults = /* @__PURE__ */ new WeakMap();
-var killedResults = /* @__PURE__ */ new WeakSet();
-function nativeOfTurn(meta) {
-  const m = meta && typeof meta === "object" ? meta : void 0;
-  return { ...m?.parts ? { parts: m.parts } : {}, ...m?.native ? { meta: m.native } : {} };
-}
-function toolRow(callId, result, verbatim = false) {
-  const native = nativeResults.get(result);
-  const stopped = killedResults.has(result);
-  return {
-    role: "tool",
-    toolCallId: callId,
-    content: (native || verbatim) && typeof result.data === "string" ? result.data : JSON.stringify(result.data ?? null),
-    ...native?.parts && !stopped ? { parts: native.parts } : {},
-    ...native?.meta ? { meta: native.meta } : {},
-    // A call that did not run because the person steered, or that its signal killed, is answered as a failed one: the row says it
-    // did not do its work. The dispatch result itself is not an error, so neither is counted as a failure - and the kernel clears the
-    // failure streak on it, as on any call that did not fail (a kill resets the streak to 0).
-    ...result.isError || stopped || result.data?.skipped === true ? { isError: true } : {}
-  };
-}
-
-// ../packages/agent-run/src/policy/model/handoff.ts
-function asModelRunState(state) {
-  return { policy: state.model, stallRecoveries: 0, preflightNotices: [] };
-}
-function askOf(req, phase) {
-  return {
-    ...req.model ? { model: req.model } : {},
-    role: req.role,
-    phase,
-    ...req.strict ? { strict: true } : {},
-    ...req.excludeModels.length > 0 ? { excludeModels: req.excludeModels } : {},
-    ...req.toolChoice ? { toolChoice: req.toolChoice } : {}
-  };
-}
-function routeAround(state, status2) {
-  const request = nextTurn(state.model, { hasTools: true });
-  const routed = routeAroundFailure(asModelRunState(state), request, { kind: "transport", ...status2 !== void 0 ? { status: status2 } : {} });
-  state.model = routed.state.policy;
-  const outcome = retryOutcome(routed.state);
-  if (!routed.retry || !outcome) return null;
-  const released = outcome.released;
-  return {
-    retry: askOf(routed.retry, state.model.phase),
-    from: typeof released === "string" ? released : null,
-    released: Boolean(released)
-  };
-}
-function turnSucceeded(state, served) {
-  state.model = recordSuccess(asModelRunState(state), {
-    ...served.model ? { model: served.model } : {},
-    acted: served.acted,
-    ...served.durationMs !== void 0 ? { durationMs: served.durationMs } : {}
-  }).policy;
-  delete state.forceToolChoice;
-}
-
-// ../packages/agent-run/src/policy/model/reask.ts
-function parsedArgs(raw) {
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return void 0;
-  }
-}
-function changesCode(tools, call2) {
-  return tools.includes(call2.name) || isMutatingShellCall(call2.name, parsedArgs(call2.arguments));
-}
-function changedCode(policy, completion) {
-  const tools = policy.codeChangeTools;
-  return !!tools && tools.length > 0 && (completion.toolCalls ?? []).some((call2) => changesCode(tools, call2));
-}
-function reaskAsCoder(state, policy, completion, asked) {
-  if (asked.role !== "plan" || !changedCode(policy, completion)) return void 0;
-  state.model = reduceRunPolicy(state.model, { type: "code_change_attempted" });
-  if (state.model.outcome.kind !== "reask_as_coder") return void 0;
-  const next = nextTurn(state.model, { hasTools: asked.hasTools });
-  const calls = (completion.toolCalls ?? []).map((call2) => ({ name: call2.name, args: call2.arguments }));
-  return {
-    ask: {
-      ...next.model ? { model: next.model } : {},
-      role: next.role,
-      phase: state.model.phase,
-      ...next.strict ? { strict: true } : {},
-      ...next.excludeModels.length > 0 ? { excludeModels: next.excludeModels } : {}
-    },
-    brief: { role: "user", content: coderHandoffBrief(completion.content ?? "", calls) }
-  };
-}
-
-// ../packages/agent-run/src/runTurn.ts
-var callKinds = /* @__PURE__ */ new WeakMap();
-var observedToolData = /* @__PURE__ */ new WeakMap();
-var causes = /* @__PURE__ */ new WeakMap();
-function isResumable(input, err) {
-  return !(err instanceof ModelTransportError) && input.ports.store.isResumable?.(err) === true;
-}
-function causeOf(state) {
-  return causes.get(state);
-}
-async function completeTurn(input, state, hooks, ctx, offered, transcript, pack, made) {
-  const view = currentView(transcript, offered);
-  const pctx = policyContext(input, state, view, ctx.step, ctx.stepInCall);
-  const selected = made ? made.tools : await hooks.tools.select(pctx, offered);
-  const tools = selected ? [...selected] : offered;
-  const advertisedSet = tools.map((t) => t.function?.name ?? "").join(",");
-  if (state.advertisedSignature !== advertisedSet) {
-    state.advertisedSignature = advertisedSet;
-    await emit(input.ports.events, { kind: "context.tools", step: ctx.step, advertised: tools.length, catalog: offered.length, toolsTokens: toolsTokensOf(tools), loaded: state.loadedTools ?? [] });
-  }
-  const mctx = modelContext(pctx, tools, made?.finalBy);
-  const decided = made?.decision ?? await decideModel(hooks, mctx);
-  const decision = decided.value;
-  const model = decision ? decision.model : input.policy.pinnedModel;
-  const requestMaxTokens = sentMaxTokens(decided);
-  const { brief, sections } = made?.extras ?? await turnExtras(input, state, hooks, pctx, made?.tail);
-  const fields = hooks.model.turnFields?.(mctx);
-  const reasoning = hooks.guards.reasoning?.(pctx);
-  const firstAsk = {
-    ...decision?.role ? { role: decision.role } : {},
-    ...decision?.strict ? { strict: true } : {},
-    ...decision?.excludeModels && decision.excludeModels.length > 0 ? { excludeModels: [...decision.excludeModels] } : {},
-    ...fields ?? {}
-  };
-  const progressNote = renderTaskState(state.taskState);
-  const requestFor = (askedModel, ask3, extra = []) => ({
-    messages: measureTurnTail(state, withVolatileTail(extra.length > 0 ? [...transcript, ...extra] : transcript, pack, brief ?? null, sections)),
-    ...askedModel ? { model: askedModel, strict: ask3?.strict ?? false } : {},
-    ...tools.length > 0 ? { tools } : {},
-    ...requestMaxTokens !== void 0 ? { maxTokens: requestMaxTokens } : {},
-    // A tool choice means nothing without tools (and a provider may refuse it): a turn advertising none never sends one.
-    ...withoutToolChoiceIf(tools.length === 0, askFields(ask3)),
-    ...tools.length > 0 && made?.toolChoice && !ask3?.toolChoice ? { toolChoice: made.toolChoice } : {},
-    ...reasoning ? { reasoning } : {},
-    ...progressNote ? { progress: progressNote } : {},
-    // A deliberate final turn offers no tools ON PURPOSE: the transport records it so diagnostics do not read the empty menu as a fault.
-    ...made?.finalBy ? { final: true } : {}
-  });
-  let asked = model;
-  let completion;
-  let startedAt = Date.now();
-  try {
-    completion = await measureModelRequest(input, ctx.step, requestFor(model, firstAsk));
-  } catch (err) {
-    if (input.signal?.aborted) throw err;
-    const reason = err instanceof Error ? err.message : String(err);
-    if (isResumable(input, err)) causes.set(state, err);
-    if (isTransportFailure(err) && hooks.model.recoverFailure) {
-      const route = hooks.model.recoverFailure(pctx, err.failure, err.failure.model ?? model, reason);
-      if (route.kind === "retry") {
-        if (route.note) appendRows(input, transcript, { role: "system", content: route.note });
-        if (made) made.retried = true;
-        return { skip: true };
-      }
-      return { failed: `provider failed: ${reason}` };
-    }
-    const routed = err instanceof ModelTransportError && err.routable ? routeAround(state, err.status) : null;
-    if (!routed) return { failed: reason };
-    await emit(input.ports.events, { kind: "model.cascade", step: ctx.step, from: routed.from, status: err instanceof ModelTransportError ? err.status ?? null : null, released: routed.released });
-    asked = routed.retry.model;
-    startedAt = Date.now();
-    try {
-      completion = await measureModelRequest(input, ctx.step, requestFor(routed.retry.model, routed.retry));
-    } catch (retryErr) {
-      if (input.signal?.aborted) throw retryErr;
-      if (isResumable(input, retryErr)) causes.set(state, retryErr);
-      return { failed: retryErr instanceof Error ? retryErr.message : String(retryErr) };
-    }
-  }
-  const reask = reaskAsCoder(state, input.policy, completion, { role: firstAsk.role, hasTools: tools.length > 0 });
-  if (reask) {
-    await emit(input.ports.events, { kind: "model.coder_reask", step: ctx.step, ...completion.model ? { model: completion.model } : {} });
-    asked = reask.ask.model;
-    startedAt = Date.now();
-    try {
-      completion = await measureModelRequest(input, ctx.step, requestFor(reask.ask.model, reask.ask, [reask.brief]));
-    } catch (err) {
-      if (input.signal?.aborted) throw err;
-      if (isResumable(input, err)) causes.set(state, err);
-      return { failed: err instanceof Error ? err.message : String(err) };
-    }
-  }
-  turnSucceeded(state, { acted: (completion.toolCalls ?? []).length > 0, durationMs: Date.now() - startedAt, ...completion.model ? { model: completion.model } : {} });
-  adoptServedModel(input.policy, state, completion.model);
-  const downgrade = hooks.model.downgrade?.(pctx, asked, completion.model);
-  if (downgrade) await emit(input.ports.events, downgrade);
-  return {
-    content: completion.content ?? "",
-    toolCalls: (completion.toolCalls ?? []).map((call2) => ({
-      id: call2.id,
-      name: call2.name,
-      arguments: call2.name === REPORT_BLOCKER_TOOL.function.name ? redactJsonText(call2.arguments) : call2.arguments
-    })),
-    meta: { model: completion.model, usage: completion.usage, interrupted: completion.interrupted, ...completion.finishReason ? { finishReason: completion.finishReason } : {}, ...completion.parts ? { parts: completion.parts } : {}, ...completion.meta ? { native: completion.meta } : {} }
-  };
-}
-async function dispatchCall(input, state, call2, watch, facts = { refused: false }, step = state.step) {
-  const invoke = () => dispatchCallCore(input, state, call2, watch, facts, step);
-  const verdict = (result) => result.isError || result.data?.ok === false ? "failed" : "completed";
-  return measureWorkflow(input.ports.events, workflowScope(input, step), "dispatch", () => isSpawnTool(call2.name) ? measureWorkflow(input.ports.events, workflowScope(input, step), "spawn", invoke, verdict, input.signal) : invoke(), verdict, input.signal);
-}
-async function dispatchCallCore(input, state, call2, watch, facts, step) {
-  const { ports, signal } = input;
-  if (call2.malformed) return declineMalformedCall(ports, call2, facts, step);
-  if (blocksChildSpawn(input.task.dispatch, call2.name)) {
-    return { data: { ok: false, error: CHILD_SPAWN_REFUSAL }, isError: true };
-  }
-  const platform = ports.platform;
-  const own2 = ownsCall(ports, call2.name);
-  if (platform && own2 && platform.handsOff?.(call2.name) && state.model.phase === "plan") {
-    state.model = reduceRunPolicy(state.model, { type: "hand_off" });
-  }
-  try {
-    const box = {};
-    const exec = async (name, args, stepSignal) => {
-      const run = stepSignal ?? signal;
-      const extension = ports.extensions;
-      if (extension?.handles(name)) {
-        const ran = await extension.dispatch(name, args, run);
-        if (ran.isError) box.failed = true;
-        if (ran.control) box.control = ran.control;
-        return ran.data;
-      }
-      if (platform && own2) {
-        const result2 = await platform.execute(name, args, { ...run ? { signal: run } : {}, progress: { rungs: state.stall?.rungs ?? {} }, callId: call2.id, step });
-        box.failed = result2.isError === true;
-        box.observedData = result2.observedData;
-        if (result2.parts || result2.meta) box.native = { ...result2.parts ? { parts: result2.parts } : {}, ...result2.meta ? { meta: result2.meta } : {} };
-        if (result2.cached) box.kind = "cached";
-        else if (result2.neutral) box.kind = "neutral";
-        if (result2.aborted) {
-          box.killed = true;
-          return signal?.aborted ? stoppedResult(result2.data) : interruptedResult(result2.data);
-        }
-        return result2.data;
-      }
-      if (!ports.capabilities) return { ok: false, error: "This run has no registry tool provider." };
-      const result = await registryOf(ports).dispatch(name, args, { caps: ports.capabilities, ...run ? { signal: run } : {} });
-      box.control = result.control;
-      return extension?.shape ? extension.shape(name, result.data) : result.data;
-    };
-    const data = own2 && platform?.watchesItself ? await exec(call2.name, call2.args) : await runToolWithWatch(exec, watch, signal, call2.name, call2.args, own2 ? platform?.interruptible : void 0);
-    const servingModel2 = facts.model && facts.model !== "default" ? facts.model : state.model.model;
-    const surfaceCap = own2 ? platform?.resultCap?.(servingModel2) : void 0;
-    const capped2 = capToolResult(call2.name, data, surfaceCap ?? resultCapFor(call2.name, ports.model, servingModel2, data));
-    const failed6 = box.failed === true || !own2 && !!capped2 && capped2.ok === false && capped2.skipped !== true;
-    const dispatched = { data: capped2, ...box.control ? { control: box.control } : {}, ...failed6 ? { isError: true } : {} };
-    if (box.kind) callKinds.set(dispatched, box.kind);
-    if (state.specValidation && !box.killed) observedToolData.set(dispatched, box.observedData ?? data);
-    if (box.native) nativeResults.set(dispatched, box.native);
-    if (box.killed) killedResults.add(dispatched);
-    return dispatched;
-  } catch (err) {
-    if (signal?.aborted || isResumable(input, err)) throw err;
-    const reason = err instanceof Error ? err.message : String(err);
-    return { data: { ok: false, error: reason }, isError: true };
-  }
-}
-async function declineMalformedCall(ports, call2, facts, step) {
-  const truncated = facts.interruption === "truncated";
-  const policy = ports.platform?.malformed;
-  const answered2 = await policy?.answer?.({ id: call2.id, name: call2.name, arguments: call2.raw.arguments }, { step, truncated });
-  if (answered2) {
-    facts.refused = true;
-    return { data: answered2.data, ...answered2.isError ? { isError: true } : {} };
-  }
-  const outcome = malformedCallOutcome(call2, truncated, truncated ? policy?.retryHint : void 0);
-  facts.refused = true;
-  policy?.refused?.({ name: call2.name, arguments: call2.raw.arguments }, truncated, outcome);
-  return { data: outcome, isError: true };
 }
 
 // ../packages/agent-run/src/replySize.ts
@@ -33999,48 +36246,6 @@ async function settleCore(input, hooks, state, transcript, kind, extra) {
   return { kind, reason: extra.reason ?? "failed", state, ...extra.cause !== void 0 ? { cause: extra.cause } : {}, ...extra.exhausted ? { exhausted: true } : {}, ...extra.failureStreak !== void 0 ? { failureStreak: extra.failureStreak } : {}, ...extra.blocker ? { blocker: extra.blocker } : {} };
 }
 
-// ../packages/agent-run/src/kernelHelpers.ts
-async function emitCompacted(events, step, compacted) {
-  await emit(events, {
-    kind: "context.compacted",
-    step,
-    dropped: compacted.dropped,
-    ...compacted.budgetExceeded ? { budgetExceeded: compacted.budgetExceeded } : {},
-    ...compacted.beforeTokens !== void 0 ? { beforeTokens: compacted.beforeTokens } : {},
-    ...compacted.afterTokens !== void 0 ? { afterTokens: compacted.afterTokens } : {},
-    ...compacted.summarized !== void 0 ? { summarized: compacted.summarized } : {},
-    ...compacted.masked ? { masked: compacted.masked } : {},
-    ...compacted.note ? { note: compacted.note } : {},
-    ...compacted.covered !== void 0 ? { covered: compacted.covered } : {}
-  });
-}
-var MUTATING_TOOLS = /* @__PURE__ */ new Set(["write_file", "edit_file", "delete_file"]);
-function isMutationCall(name, args) {
-  if (MUTATING_TOOLS.has(name)) return true;
-  return !isReadOnlyShellCall(name, args);
-}
-var ASK_TOOLS = /* @__PURE__ */ new Set(["ask_human", "ask_user"]);
-function asLoopControl(control) {
-  return control;
-}
-function optionsOf(control) {
-  const options = control.options;
-  return Array.isArray(options) ? options.filter((o) => typeof o === "string") : void 0;
-}
-function rewriteRow(row2, data, verbatim) {
-  row2.content = verbatim && typeof data === "string" ? data : JSON.stringify(data ?? null);
-}
-function finalSource(menu, guardsFinal, forcedMenu) {
-  if (menu?.final === true) return forcedMenu?.final === true ? "forced" : "surface";
-  if (menu?.toolChoice === "required") return void 0;
-  return guardsFinal() ? "guards" : void 0;
-}
-function readOnlyPort(run) {
-  const guards = run.hooks.guards;
-  if (!guards.isReadOnly) return void 0;
-  return (call2) => guards.isReadOnly?.(policyContext(run.input, run.state, currentView(run.transcript, run.offered), run.state.step, 0), call2.name) ?? false;
-}
-
 // ../packages/agent-run/src/kernelStep.ts
 async function prepareTurn(run, selection, advertised, at2) {
   const { input, state, hooks, transcript, offered } = run;
@@ -34265,6 +36470,7 @@ function kernelHooks(run) {
   return {
     beforeTurn: async (ctx) => {
       run.turnOpen = false;
+      await settleRequested(run, ctx.step);
       if (await takeSteers(ctx) === "stop") return { action: "stop", ok: false, output: RUN_CANCELLED_REASON, finished: true };
       const stopped = await budgetPrecheck(run, ctx);
       if (stopped) return stopped;
@@ -34321,99 +36527,8 @@ function kernelHooks(run) {
     onRepetitionLoop: async (ctx, loop) => {
       await emit(ports.events, { kind: "loop.repetition", step: ctx.step, copies: loop.copies, block: loop.block });
     },
-    beforeToolCalls: async (ctx, turn, calls) => {
-      const menu = run.selection?.tools;
-      if (menu?.includes(REPORT_BLOCKER_TOOL)) {
-        if (calls.some((call2) => ASK_TOOLS.has(call2.name) || resolveToolAlias(call2.name) === "finish")) {
-          return { action: "stop", ok: false, output: INVALID_BLOCKER_TURN };
-        }
-        const request = calls.find((call2) => call2.name === REPORT_BLOCKER_TOOL.function.name);
-        if (request) {
-          const report4 = calls.length === 1 && !request.malformed ? parseRunBlocker(request.args) : void 0;
-          if (!report4) return { action: "stop", ok: false, output: INVALID_BLOCKER_TURN };
-          const steered = await takeSteers(ctx);
-          if (steered === "stop") return { action: "stop", ok: false, output: RUN_CANCELLED_REASON };
-          if (steered === "applied" || await takeFollowUps(ctx) || await hooks.finish.liveChildren?.(contextAt(ctx.step, ctx.stepInCall))) return void 0;
-          run.blocker = report4;
-          return { action: "stop", ok: false, output: blockerMessage(report4) };
-        }
-      }
-      const output = ports.extensions?.terminalTurn?.({ content: turn.content ?? "" }, calls.map((c) => ({ name: c.name, args: c.args, malformed: c.malformed })));
-      return output === void 0 ? void 0 : { action: "stop", ok: true, output, finished: true };
-    },
-    beforeDispatch: async (call2, ctx) => {
-      starts.set(call2.id, Date.now());
-      if (call2.name === REPORT_BLOCKER_TOOL.function.name) {
-        return { result: { data: { ok: false, error: "A blocker report is only accepted on the offered forced change turn while no child work is running." }, isError: true } };
-      }
-      const menu = run.selection?.tools;
-      if (menu?.includes(REPORT_BLOCKER_TOOL) && !menu.some((tool) => tool.function.name === call2.name)) {
-        return { result: { data: { ok: false, error: INVALID_BLOCKER_TURN }, isError: true } };
-      }
-      if (blocksChildSpawn(input.task.dispatch, call2.name)) {
-        return { result: { data: { ok: false, error: CHILD_SPAWN_REFUSAL }, isError: true } };
-      }
-      const pctx = contextAt(ctx.step, ctx.stepInCall);
-      const pcall = toPolicyCall(call2);
-      const scope = workflowScope(input, ctx.step);
-      const gated = hooks.tools.gate && await measureWorkflow(
-        ports.events,
-        { ...scope, operation: "governance_check" },
-        "dispatch",
-        () => hooks.tools.gate(pctx, pcall),
-        (result) => result ? "blocked" : "completed",
-        input.signal
-      );
-      if (gated) {
-        const refused = { data: gated.data, isError: true, ...gated.control ? { control: asLoopControl(gated.control) } : {} };
-        if (gated.control) held.add(refused);
-        return { result: refused };
-      }
-      const decision = hooks.guards.beforeDispatch && await measureWorkflow(
-        ports.events,
-        { ...scope, operation: "guard_check" },
-        "dispatch",
-        () => hooks.guards.beforeDispatch(pctx, pcall),
-        (result) => result?.skip ? "blocked" : "completed",
-        input.signal
-      );
-      if (decision?.skip) {
-        const { data, isError, control } = decision.skip;
-        const skipped2 = { data, isError: isError ?? true, ...control ? { control: asLoopControl(control) } : {} };
-        if (control) held.add(skipped2);
-        return { result: skipped2 };
-      }
-      if (ASK_TOOLS.has(call2.name)) {
-        const note = hooks.subagents.backstop(pctx);
-        if (note) return { result: { data: { ok: false, error: note }, isError: true } };
-      }
-      const meta = hooks.tools.meta?.(pctx, pcall);
-      if (meta) return { result: { data: meta.data } };
-      const covered = hooks.tools.beforeDispatch?.(pctx, pcall);
-      if (covered) {
-        const stub = { data: covered.data };
-        stubs.add(stub);
-        run.cache.served(ctx.step);
-        return { result: stub };
-      }
-      const platform = ports.platform;
-      if (platform?.preflight && ownsCall(ports, call2.name)) {
-        const pre = await measureWorkflow(
-          ports.events,
-          { ...scope, operation: "platform_preflight" },
-          "dispatch",
-          () => platform.preflight({ id: call2.id, name: call2.name, args: call2.args, arguments: call2.raw.arguments, malformed: call2.malformed }, { step: ctx.step }),
-          (result) => result && "result" in result && result.result.isError ? "blocked" : "completed",
-          input.signal
-        );
-        if (pre && "result" in pre) return { result: { data: pre.result.data, ...pre.result.isError ? { isError: true } : {} } };
-        if (pre && "rewrite" in pre) {
-          const { name, args } = pre.rewrite;
-          return { rewrite: { ...call2, name, args, raw: { ...call2.raw, name, arguments: JSON.stringify(args) } } };
-        }
-      }
-      return void 0;
-    },
+    // The tool-call hooks (`kernelToolHooks.ts`): the model's calls arrive, and each is decided before it dispatches.
+    ...toolCallHooks(run, { contextAt, takers: { takeSteers, takeFollowUps }, starts, stubs, held }),
     onFinish: async (ctx, summary, call2) => {
       const pctx = contextAt(ctx.step, ctx.stepInCall);
       pctx.content = summary;
@@ -34470,7 +36585,7 @@ function kernelHooks(run) {
           if (state.specValidation) observeSpecCheck(state, { ...pcall, name: resolveToolAlias(pcall.name) }, observedToolData.get(result), message2.meta?.details, ok);
         }
         if (!ownsCall(ports, call2.name)) await hooks.memory.observe?.(pctx, pcall, result.data, result.isError);
-        rememberWrite(state, call2, ok);
+        rememberChange(state, call2, ok, result.data);
       }
       if (held.has(result) && result.control?.parked) {
         return { skipRemaining: { data: { ok: false, skipped: true, error: "Not run: the run is parked on an approval." }, isError: false } };
@@ -34478,6 +36593,7 @@ function kernelHooks(run) {
       return steerSkip(run.watch);
     },
     afterToolCalls: async (ctx) => {
+      await settleRequested(run, ctx.step);
       await flushFinishDirections(ctx.step);
       const pctx = contextAt(ctx.step, ctx.stepInCall);
       await hooks.guards.endTurn?.(pctx, run.turnContent);
@@ -34744,8 +36860,10 @@ async function runAgent(input) {
       ...signal ? { signal } : {}
     });
     kernelDone(loopResult.cancelled || signal?.aborted ? "cancelled" : loopResult.finished && !loopResult.ok ? "failed" : "completed", { steps: loopResult.step - state.step, toolCalls: tally.toolCalls, toolErrors: tally.toolErrors, tokens: tally.tokens });
+    await settleRequested(run, loopResult.step);
   } catch (err) {
     kernelDone(signal?.aborted ? "cancelled" : "failed");
+    await settleRequested(run, state.step);
     if (signal?.aborted && run.turnOpen) budget2?.forfeit();
     else budget2?.release();
     const reason = err instanceof Error ? err.message : String(err);
@@ -36692,6 +38810,7 @@ function chunkedSummary(input) {
 }
 
 // ../packages/json-schema/src/index.ts
+var jsonRecord = (value) => isPlainObject2(value) ? value : {};
 function conformsToJsonSchema(value, schema) {
   return validateJsonSchema(value, schema, { maxErrors: 1 }).length === 0;
 }
@@ -37258,11 +39377,11 @@ function inBandError(e) {
   if (!(e instanceof PageEngineError)) return { message: errorMessage(e) };
   return { code: e.code, message: e.message.includes(e.code) ? e.message : `${e.code}: ${e.message}` };
 }
-var encoder4 = new TextEncoder();
-var sseFrame = (data) => encoder4.encode(`data: ${JSON.stringify(data)}
+var encoder5 = new TextEncoder();
+var sseFrame = (data) => encoder5.encode(`data: ${JSON.stringify(data)}
 
 `);
-var DONE_FRAME = encoder4.encode("data: [DONE]\n\n");
+var DONE_FRAME = encoder5.encode("data: [DONE]\n\n");
 function sseBody(first, chunks, signal) {
   let pending = first;
   return new ReadableStream({
@@ -38819,7 +40938,7 @@ function kvBytesPerToken(layers, kvDim, elementBytes = 1) {
   return layers * kvDim * 2 * elementBytes;
 }
 var FNV_OFFSET = 2166136261;
-var FNV_PRIME = 16777619;
+var FNV_PRIME2 = 16777619;
 var MIX_SEED = 2538058380;
 var MIX_PRIME = 1540483477;
 function chainHash(parent, tokens) {
@@ -38827,7 +40946,7 @@ function chainHash(parent, tokens) {
   let b = MIX_SEED ^ tokens.length;
   for (let i = 0; i < parent.length; i++) {
     const c = parent.charCodeAt(i);
-    a = Math.imul(a ^ c, FNV_PRIME);
+    a = Math.imul(a ^ c, FNV_PRIME2);
     b = Math.imul(b ^ c, MIX_PRIME);
     b ^= b >>> 13;
   }
@@ -38835,7 +40954,7 @@ function chainHash(parent, tokens) {
     const t = token | 0;
     for (let shift = 0; shift < 32; shift += 8) {
       const byte = t >>> shift & 255;
-      a = Math.imul(a ^ byte, FNV_PRIME);
+      a = Math.imul(a ^ byte, FNV_PRIME2);
       b = Math.imul(b ^ byte, MIX_PRIME);
       b ^= b >>> 15;
     }
@@ -41042,7 +43161,12 @@ function liveAction(name, latest) {
       const action = current();
       if (!action) return { error: `Unknown tool: ${name}` };
       return action.run(args);
-    }
+    },
+    // The pre-approval hooks read through to the newest handler too; an action without them is a no-op.
+    onRequested: (args, id) => current()?.onRequested?.(args, id),
+    onAbandoned: (args, id) => current()?.onAbandoned?.(args, id),
+    onDispatching: (id) => current()?.onDispatching?.(id),
+    onSettled: (ids2) => current()?.onSettled?.(ids2)
   };
 }
 function useRegisterBrainActions(actions) {
@@ -41292,7 +43416,7 @@ function findTools(catalog, query, limit = FIND_LIMIT) {
   });
   return scored.sort((a, b) => b.score - a.score || a.index - b.index).slice(0, limit).map((e) => e.m);
 }
-function describeTool(catalog, name) {
+function describeCatalogTool(catalog, name) {
   const resolved = resolveAdvertisedToolName(name, toolNameSet(catalog, (t) => t.function?.name));
   return resolved === null ? null : catalog.find((t) => t.function?.name === resolved) ?? null;
 }
@@ -41307,7 +43431,7 @@ function handleRouterCall(catalog, name, args) {
   }
   if (name === TOOL_ROUTER_DESCRIBE) {
     const target3 = typeof a.name === "string" ? a.name : "";
-    const spec3 = describeTool(catalog, target3);
+    const spec3 = describeCatalogTool(catalog, target3);
     return {
       result: spec3 ? { name: spec3.function?.name ?? target3, description: spec3.function?.description ?? "", parameters: spec3.function?.parameters ?? {} } : { error: `Unknown tool "${target3}". Use ${TOOL_ROUTER_FIND} to look up the exact name.` }
     };
@@ -41317,7 +43441,7 @@ function handleRouterCall(catalog, name, args) {
   if (isRouterTool(target2)) {
     return { result: { error: `${target2} cannot be invoked through the router.` } };
   }
-  const spec2 = describeTool(catalog, target2);
+  const spec2 = describeCatalogTool(catalog, target2);
   const resolved = spec2?.function?.name;
   if (!resolved) {
     return { result: { error: `Unknown tool "${target2}". Use ${TOOL_ROUTER_FIND} to look up the exact name.` } };
@@ -41521,11 +43645,11 @@ function toolResultRecord(result) {
   return result && typeof result === "object" ? result : null;
 }
 function entityIdsOf(result) {
-  const record5 = toolResultRecord(result);
-  if (!record5) return { localId: null, syncId: null };
-  const idRef = parseEntityRef(record5.id);
-  const syncId = parseSyncId(record5.syncId) ?? parseSyncId(record5.taskId) ?? (idRef && "sync" in idRef ? idRef.sync : null);
-  const localId = isLocalId(record5.localId) ? record5.localId : idRef && "local" in idRef ? idRef.local : null;
+  const record4 = toolResultRecord(result);
+  if (!record4) return { localId: null, syncId: null };
+  const idRef = parseEntityRef(record4.id);
+  const syncId = parseSyncId(record4.syncId) ?? parseSyncId(record4.taskId) ?? (idRef && "sync" in idRef ? idRef.sync : null);
+  const localId = isLocalId(record4.localId) ? record4.localId : idRef && "local" in idRef ? idRef.local : null;
   return { localId, syncId };
 }
 
@@ -41707,26 +43831,6 @@ var REVIEWED_TASK_STATUSES = /* @__PURE__ */ new Set(["in_progress", "in_review"
 function linkedTicketsReviewedComplete(listResult, reviewedTaskIds) {
   const reviewed = new Set(reviewedTaskIds.map(String));
   return refsOf(selectLinkedTasks(listResult, inLane(REVIEWED_TASK_STATUSES)).filter((ticket) => reviewed.has(ticket.ref)));
-}
-function codeChangeFile(args) {
-  if (args && typeof args === "object" && "path" in args) {
-    const p = args.path;
-    if (typeof p === "string" && p.trim()) return p;
-  }
-  return null;
-}
-function codeChangeFiles(args) {
-  const files2 = [];
-  const top = codeChangeFile(args);
-  if (top) files2.push(top);
-  const edits = args && typeof args === "object" ? args.edits : void 0;
-  if (Array.isArray(edits)) {
-    for (const edit of edits) {
-      const p = codeChangeFile(edit);
-      if (p && !files2.includes(p)) files2.push(p);
-    }
-  }
-  return files2;
 }
 function chatWorkObligationTools(chatId, tickets = SERVER_TICKET_TOOLS) {
   const linked = chatId != null;
@@ -41970,8 +44074,8 @@ function lineagePersistence(base, lineage, onPersisted) {
 }
 
 // src/runSteering.ts
-function queueRunSteering2(runKey, text2, opts) {
-  const queued = queueRunSteering(runKey, text2, opts);
+function queueRunSteering(runKey, text2, opts) {
+  const queued = queueSteerMessage(runKey, text2, opts);
   if (queued?.persist && queued.eventKey) rememberPendingWords(runKey, queued.eventKey, queued.text, savedChatOf(runKey, cells.get(runKey)?.lastRequest?.lineage));
 }
 function requeueRunSteering2(runKey, steers) {
@@ -41981,9 +44085,7 @@ function drainRunSteering2(runKey) {
   return drainRunSteering(runKey);
 }
 function hasQueuedRunSteering(runKey) {
-  const waiting2 = drainRunSteering(runKey);
-  if (waiting2.length) requeueRunSteering(runKey, waiting2);
-  return waiting2.length > 0;
+  return hasQueuedSteering(runKey);
 }
 function steerModelContent(msg) {
   const imageAtts = (msg.attachments ?? []).filter((a) => a.imageUrl);
@@ -42034,14 +44136,14 @@ function shortenTarget(value, max = MAX_DETAIL) {
 }
 function activityTarget(args) {
   if (!args || typeof args !== "object" || Array.isArray(args)) return void 0;
-  const record5 = args;
+  const record4 = args;
   for (const key of TARGET_KEYS) {
-    const value = record5[key];
+    const value = record4[key];
     if (typeof value === "string" && value.trim()) return shortenTarget(value);
     if (typeof value === "number" && Number.isFinite(value)) return String(value);
   }
-  if (Array.isArray(record5.paths)) {
-    const names = record5.paths.filter((p) => typeof p === "string" && p.trim() !== "");
+  if (Array.isArray(record4.paths)) {
+    const names = record4.paths.filter((p) => typeof p === "string" && p.trim() !== "");
     if (names.length) return shortenTarget(names.join(", "));
   }
   return void 0;
@@ -42051,9 +44153,9 @@ var VISIT_QUESTION_SEPARATOR = " \u220B ";
 function visitTarget(args) {
   const scope = activityTarget(args);
   if (!scope) return void 0;
-  const record5 = args;
+  const record4 = args;
   for (const key of QUESTION_KEYS) {
-    const value = record5[key];
+    const value = record4[key];
     if (typeof value !== "string" || !value.trim()) continue;
     const question = shortenTarget(value);
     return question === scope ? scope : `${scope}${VISIT_QUESTION_SEPARATOR}${question}`;
@@ -44249,73 +46351,33 @@ function isMutationTool(name) {
 function isBookkeepingWrite(name) {
   return !isCodeChangeTool(name) && isWorkItemWrite(name);
 }
-function hasEditIntent(messages) {
-  return messages.some((m) => m.role === "user" && asksForChange(m.content));
+function hasEditIntent(messages, chat = messages) {
+  const positions = chat === messages ? null : new Map(chat.map((c, i) => [c, i]));
+  return messages.some((m, index) => {
+    if (m.role !== "user") return false;
+    const inChat = positions ? positions.get(m) ?? -1 : index;
+    return asksForChange(m.content, inChat >= 0 ? requestContextAt(chat, inChat) : {});
+  });
+}
+function inheritsChatIntent(ask3, all, at2) {
+  if (!isContinuationDirective(ask3)) return false;
+  if (!isAffirmationText(ask3)) return true;
+  if (at2 !== void 0 && at2 < 0) return true;
+  let index = at2 ?? -1;
+  if (index < 0) {
+    for (let i = all.length - 1; i >= 0; i--) if (all[i].role === "user" && all[i].content === ask3) {
+      index = i;
+      break;
+    }
+  }
+  if (index < 0) return true;
+  return requestContextAt(all, index).previousOffersWork !== false;
 }
 function asksForWorkItemsIn(messages) {
   return messages.some((m) => m.role === "user" && asksForWorkItems(m.content));
 }
 
-// src/codeChanges.ts
-function codeChangesOf(name, args, out) {
-  if (isCodeChangeTool(name)) {
-    if (isFailedToolResult(out)) return null;
-    const files2 = codeChangeFiles(args);
-    const real = files2.filter((f) => !isScratchScriptPath(f));
-    if (files2.length > 0 && real.length === 0) return null;
-    return real;
-  }
-  const named2 = delegatedChangedPathsOf(name, out).filter((f) => !isScratchScriptPath(f));
-  return named2.length ? named2 : null;
-}
-
-// src/runSlices.ts
-var at = (iso) => {
-  const t = Date.parse(iso);
-  return Number.isFinite(t) ? t : Number.NaN;
-};
-var stepOf = (ev) => {
-  if (ev.label !== "llm.complete") return null;
-  const step = ev.args?.step;
-  return typeof step === "number" && Number.isFinite(step) ? step : null;
-};
-function runStarts(events, persons) {
-  const turns = events.map((ev) => ({ t: at(ev.ts), step: stepOf(ev) })).filter((x) => x.step !== null && Number.isFinite(x.t)).sort((a, b) => a.t - b.t);
-  if (turns.length === 0) return persons.map((m) => ({ t: at(m.createdAt), ask: m.content }));
-  const starts = [];
-  let prevStep = Number.POSITIVE_INFINITY;
-  let prevTurn = Number.NEGATIVE_INFINITY;
-  let prevStart = Number.NEGATIVE_INFINITY;
-  for (const turn of turns) {
-    const messaged = persons.some((m) => at(m.createdAt) > prevTurn && at(m.createdAt) <= turn.t);
-    const reset = starts.length === 0 || turn.step < prevStep || turn.step === prevStep && messaged;
-    prevStep = turn.step;
-    prevTurn = turn.t;
-    if (!reset) continue;
-    const asked = [...persons].reverse().find((m) => at(m.createdAt) <= turn.t && at(m.createdAt) > prevStart);
-    const t = asked ? at(asked.createdAt) : turn.t;
-    starts.push({ t, ask: asked?.content ?? "" });
-    prevStart = t;
-  }
-  return starts;
-}
-function splitRuns(events, messages) {
-  const persons = messages.filter((m) => m.role === "user" && Number.isFinite(at(m.createdAt))).sort((a, b) => at(a.createdAt) - at(b.createdAt));
-  const starts = persons.length === 0 ? [] : runStarts(events, persons);
-  if (starts.length <= 1) return [{ ask: starts[0]?.ask ?? persons[0]?.content ?? "", events: [...events], messages: [...messages] }];
-  const slices = starts.map((s) => ({ ask: s.ask, events: [], messages: [] }));
-  const sliceAt = (iso) => {
-    const t = at(iso);
-    let i = 0;
-    if (Number.isFinite(t)) while (i + 1 < starts.length && starts[i + 1].t <= t) i++;
-    return slices[i];
-  };
-  for (const ev of events) sliceAt(ev.ts).events.push(ev);
-  for (const m of messages) sliceAt(m.createdAt).messages.push(m);
-  return slices;
-}
-
-// src/runProgress.ts
+// src/runCallTarget.ts
 function callSignature(ev) {
   return callFingerprint(ev.label, ev.args);
 }
@@ -44345,144 +46407,6 @@ function isCacheAnswered(ev) {
   if (!r || typeof r !== "object") return false;
   const o = r;
   return o.covered === true || o.replayed === true || o.derived === true || o.skipped === true && typeof o.note === "string" || typeof o.note === "string" && /^Duplicate \S+ call/.test(o.note);
-}
-var IDLE_GAP_MS = 12e4;
-function computeRunProgress(events, messages = []) {
-  const slices = splitRuns(events, messages);
-  if (slices.length === 1) return { ...progressOf(events, hasEditIntent(messages), asksForWorkItemsIn(messages)), runs: [] };
-  const askedIn = (ask3, own2, asked) => asked(own2) || isContinuationDirective(ask3) && asked(messages);
-  const each = slices.map((s) => ({ s, p: progressOf(s.events, askedIn(s.ask, s.messages, hasEditIntent), askedIn(s.ask, s.messages, asksForWorkItemsIn)) }));
-  const runs = each.map(({ s, p }) => ({
-    ask: s.ask,
-    turns: s.events.filter((e) => e.label === "llm.complete").length,
-    calls: s.events.filter((e) => e.category === "tool").length,
-    cacheAnswered: p.cacheAnswered,
-    mutationsSucceeded: p.mutationsSucceeded,
-    bookkeepingWrites: p.bookkeepingWrites,
-    spinning: p.spinning,
-    activeMs: Math.max(0, p.wallClockMs - p.idleMs)
-  }));
-  return { ...each[each.length - 1].p, runs };
-}
-function progressOf(events, editIntent, workItemsAsked) {
-  const tools = events.filter((e) => e.category === "tool");
-  const seenCalls = /* @__PURE__ */ new Map();
-  let duplicateCalls = 0;
-  let cacheAnswered = 0;
-  const targetCounts = /* @__PURE__ */ new Map();
-  const sinceEdit = /* @__PURE__ */ new Map();
-  const revisitsOf = /* @__PURE__ */ new Map();
-  let revisits = 0;
-  let targetedCalls = 0;
-  let mutationsAttempted = 0;
-  let mutationsSucceeded = 0;
-  let bookkeepingWrites = 0;
-  let streaks2 = 0;
-  let longestStreak = null;
-  let current = null;
-  const waits = new WaitCeiling();
-  const changed2 = (subject) => {
-    for (const key of sinceEdit.keys()) if (key.endsWith(`:${subject}`)) sinceEdit.set(key, 0);
-    for (const [s, t] of seenCalls) if (t === subject) seenCalls.delete(s);
-  };
-  for (const ev of tools) {
-    const sig2 = callSignature(ev);
-    const subject = subjectOf(ev);
-    const digest = ev.isError ? null : waitDigestOf(ev.label, ev.result);
-    if (digest === null || delegationReportedOf(ev.label, ev.result) || delegatedChangedPathsOf(ev.label, ev.result).length > 0) waits.reset();
-    const waiting2 = digest !== null && waits.waited(digest);
-    if (!waiting2) {
-      if (seenCalls.has(sig2)) duplicateCalls += 1;
-      else seenCalls.set(sig2, subject);
-    }
-    const cached2 = isCacheAnswered(ev);
-    if (cached2) cacheAnswered += 1;
-    const failed6 = Boolean(ev.isError) || isFailedToolResult(ev.result);
-    if (waiting2) {
-      current = null;
-    } else if (current && current.sig === sig2) {
-      current.streak.count += 1;
-      if (failed6) current.streak.failed += 1;
-      if (current.streak.count === 2) streaks2 += 1;
-      if (!longestStreak || current.streak.count > longestStreak.count) longestStreak = current.streak;
-    } else {
-      current = { sig: sig2, streak: { label: ev.label, count: 1, failed: failed6 ? 1 : 0 } };
-    }
-    const target2 = targetSignature(ev);
-    if (target2) {
-      targetedCalls += 1;
-      targetCounts.set(target2, (targetCounts.get(target2) ?? 0) + 1);
-      const seen = sinceEdit.get(target2) ?? 0;
-      if (seen > 0) {
-        revisits += 1;
-        revisitsOf.set(target2, (revisitsOf.get(target2) ?? 0) + 1);
-      }
-      sinceEdit.set(target2, seen + 1);
-    }
-    const delegated = isDelegationTool(ev.label) ? codeChangesOf(ev.label, ev.args, ev.result) ?? [] : [];
-    if (delegated.length > 0 && !isMutationTool(ev.label)) {
-      mutationsAttempted += 1;
-      mutationsSucceeded += 1;
-      for (const file of delegated) changed2(oneSpelling(file));
-    }
-    if (isMutationTool(ev.label)) {
-      mutationsAttempted += 1;
-      if (!cached2 && !ev.isError && !isFailedToolResult(ev.result)) {
-        mutationsSucceeded += 1;
-        if (isBookkeepingWrite(ev.label)) bookkeepingWrites += 1;
-        if (subject) changed2(subject);
-      }
-    }
-  }
-  const repeatedTargets = [...revisitsOf.entries()].map(([label, again]) => ({ label, count: again + 1 })).sort((a, b) => b.count - a.count);
-  const distinctTargets = targetCounts.size;
-  const revisitRatio = targetedCalls > 0 ? revisits / targetedCalls : 0;
-  let modelMs = 0;
-  let toolMs = 0;
-  let slowestStep = null;
-  const timed = [];
-  for (const ev of events) {
-    const ms = typeof ev.durationMs === "number" && Number.isFinite(ev.durationMs) ? ev.durationMs : 0;
-    const t = Date.parse(ev.ts);
-    if (Number.isFinite(t)) timed.push({ t, ms });
-    if (ev.category === "llm") modelMs += ms;
-    else if (ev.category === "tool") toolMs += ms;
-    if (ms > 0 && (!slowestStep || ms > slowestStep.ms)) slowestStep = { label: ev.label, ms };
-  }
-  timed.sort((a, b) => a.t - b.t);
-  let idleMs = 0;
-  for (let i = 1; i < timed.length; i++) {
-    const uncovered = timed[i].t - timed[i - 1].t - timed[i].ms;
-    if (uncovered > IDLE_GAP_MS) idleMs += uncovered;
-  }
-  const wallClockMs = timed.length > 1 ? timed[timed.length - 1].t - timed[0].t : 0;
-  const didWork = tools.length > 0;
-  const effects = mutationsSucceeded - (workItemsAsked ? 0 : bookkeepingWrites);
-  const noEffect = editIntent && didWork && effects === 0;
-  const stuckOnCall = longestStreak !== null && longestStreak.count >= BACK_TO_BACK_AT;
-  const spinning = targetedCalls >= 6 && revisitRatio >= 0.4 || stuckOnCall;
-  return {
-    duplicateCalls,
-    cacheAnswered,
-    longestStreak,
-    streaks: streaks2,
-    stuckOnCall,
-    repeatedTargets,
-    distinctTargets,
-    targetedCalls,
-    revisitRatio,
-    mutationsAttempted,
-    mutationsSucceeded,
-    bookkeepingWrites,
-    editIntent,
-    noEffect,
-    spinning,
-    wallClockMs,
-    idleMs,
-    modelMs,
-    toolMs,
-    slowestStep
-  };
 }
 
 // src/brainVerdict.ts
@@ -44850,6 +46774,52 @@ function formatWorkflowDiagnostics(workflow) {
     "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
     ...workflow.stages.flatMap((s) => [row2(s.stage, s), ...(s.operations ?? []).map((op) => row2(`${s.stage}.${op.operation}`, op))])
   ];
+}
+
+// src/runSlices.ts
+var at = (iso) => {
+  const t = Date.parse(iso);
+  return Number.isFinite(t) ? t : Number.NaN;
+};
+var stepOf = (ev) => {
+  if (ev.label !== "llm.complete") return null;
+  const step = ev.args?.step;
+  return typeof step === "number" && Number.isFinite(step) ? step : null;
+};
+function runStarts(events, persons) {
+  const turns = events.map((ev) => ({ t: at(ev.ts), step: stepOf(ev) })).filter((x) => x.step !== null && Number.isFinite(x.t)).sort((a, b) => a.t - b.t);
+  if (turns.length === 0) return persons.map((m) => ({ t: at(m.createdAt), ask: m.content }));
+  const starts = [];
+  let prevStep = Number.POSITIVE_INFINITY;
+  let prevTurn = Number.NEGATIVE_INFINITY;
+  let prevStart = Number.NEGATIVE_INFINITY;
+  for (const turn of turns) {
+    const messaged = persons.some((m) => at(m.createdAt) > prevTurn && at(m.createdAt) <= turn.t);
+    const reset = starts.length === 0 || turn.step < prevStep || turn.step === prevStep && messaged;
+    prevStep = turn.step;
+    prevTurn = turn.t;
+    if (!reset) continue;
+    const asked = [...persons].reverse().find((m) => at(m.createdAt) <= turn.t && at(m.createdAt) > prevStart);
+    const t = asked ? at(asked.createdAt) : turn.t;
+    starts.push({ t, ask: asked?.content ?? "" });
+    prevStart = t;
+  }
+  return starts;
+}
+function splitRuns(events, messages) {
+  const persons = messages.filter((m) => m.role === "user" && Number.isFinite(at(m.createdAt))).sort((a, b) => at(a.createdAt) - at(b.createdAt));
+  const starts = persons.length === 0 ? [] : runStarts(events, persons);
+  if (starts.length <= 1) return [{ ask: starts[0]?.ask ?? persons[0]?.content ?? "", events: [...events], messages: [...messages] }];
+  const slices = starts.map((s) => ({ ask: s.ask, events: [], messages: [] }));
+  const sliceAt = (iso) => {
+    const t = at(iso);
+    let i = 0;
+    if (Number.isFinite(t)) while (i + 1 < starts.length && starts[i + 1].t <= t) i++;
+    return slices[i];
+  };
+  for (const ev of events) sliceAt(ev.ts).events.push(ev);
+  for (const m of messages) sliceAt(m.createdAt).messages.push(m);
+  return slices;
 }
 
 // src/providerFailureCause.ts
@@ -45379,6 +47349,163 @@ function formatBrainProvenance(events, opts = {}) {
   return lines;
 }
 
+// src/codeChanges.ts
+function codeChangesOf(name, args, out) {
+  const files2 = changedFilesOfCall(name, args, out, isCodeChangeTool);
+  if (isCodeChangeTool(name)) {
+    if (isFailedToolResult(out)) return null;
+    const real = files2.filter((f) => !isScratchScriptPath(f));
+    if (files2.length > 0 && real.length === 0) return null;
+    return real;
+  }
+  const named2 = files2.filter((f) => !isScratchScriptPath(f));
+  return named2.length ? named2 : null;
+}
+
+// src/runProgress.ts
+var IDLE_GAP_MS = 12e4;
+function computeRunProgress(events, messages = []) {
+  const slices = splitRuns(events, messages);
+  if (slices.length === 1) return { ...progressOf(events, hasEditIntent(messages), asksForWorkItemsIn(messages)), runs: [] };
+  const positions = new Map(messages.map((m, i) => [m, i]));
+  const askedIn = (s, asked) => {
+    const starter = s.messages.find((m) => m.role === "user" && m.content === s.ask);
+    return asked(s.messages, messages) || inheritsChatIntent(s.ask, messages, starter ? positions.get(starter) ?? -1 : -1) && asked(messages, messages);
+  };
+  const each = slices.map((s) => ({ s, p: progressOf(s.events, askedIn(s, hasEditIntent), askedIn(s, asksForWorkItemsIn)) }));
+  const runs = each.map(({ s, p }) => ({
+    ask: s.ask,
+    turns: s.events.filter((e) => e.label === "llm.complete").length,
+    calls: s.events.filter((e) => e.category === "tool").length,
+    cacheAnswered: p.cacheAnswered,
+    mutationsSucceeded: p.mutationsSucceeded,
+    bookkeepingWrites: p.bookkeepingWrites,
+    spinning: p.spinning,
+    activeMs: Math.max(0, p.wallClockMs - p.idleMs)
+  }));
+  return { ...each[each.length - 1].p, runs };
+}
+function progressOf(events, editIntent, workItemsAsked) {
+  const tools = events.filter((e) => e.category === "tool");
+  const seenCalls = /* @__PURE__ */ new Map();
+  let duplicateCalls = 0;
+  let cacheAnswered = 0;
+  const targetCounts = /* @__PURE__ */ new Map();
+  const sinceEdit = /* @__PURE__ */ new Map();
+  const revisitsOf = /* @__PURE__ */ new Map();
+  let revisits = 0;
+  let targetedCalls = 0;
+  let mutationsAttempted = 0;
+  let mutationsSucceeded = 0;
+  let bookkeepingWrites = 0;
+  let streaks2 = 0;
+  let longestStreak = null;
+  let current = null;
+  const waits = new WaitCeiling();
+  const changed2 = (subject) => {
+    for (const key of sinceEdit.keys()) if (key.endsWith(`:${subject}`)) sinceEdit.set(key, 0);
+    for (const [s, t] of seenCalls) if (t === subject) seenCalls.delete(s);
+  };
+  for (const ev of tools) {
+    const sig2 = callSignature(ev);
+    const subject = subjectOf(ev);
+    const digest = ev.isError ? null : waitDigestOf(ev.label, ev.result);
+    if (digest === null || delegationReportedOf(ev.label, ev.result) || delegatedChangedPathsOf(ev.label, ev.result).length > 0) waits.reset();
+    const waiting2 = digest !== null && waits.waited(digest);
+    if (!waiting2) {
+      if (seenCalls.has(sig2)) duplicateCalls += 1;
+      else seenCalls.set(sig2, subject);
+    }
+    const cached2 = isCacheAnswered(ev);
+    if (cached2) cacheAnswered += 1;
+    const failed6 = Boolean(ev.isError) || isFailedToolResult(ev.result);
+    if (waiting2) {
+      current = null;
+    } else if (current && current.sig === sig2) {
+      current.streak.count += 1;
+      if (failed6) current.streak.failed += 1;
+      if (current.streak.count === 2) streaks2 += 1;
+      if (!longestStreak || current.streak.count > longestStreak.count) longestStreak = current.streak;
+    } else {
+      current = { sig: sig2, streak: { label: ev.label, count: 1, failed: failed6 ? 1 : 0 } };
+    }
+    const target2 = targetSignature(ev);
+    if (target2) {
+      targetedCalls += 1;
+      targetCounts.set(target2, (targetCounts.get(target2) ?? 0) + 1);
+      const seen = sinceEdit.get(target2) ?? 0;
+      if (seen > 0) {
+        revisits += 1;
+        revisitsOf.set(target2, (revisitsOf.get(target2) ?? 0) + 1);
+      }
+      sinceEdit.set(target2, seen + 1);
+    }
+    const delegated = isDelegationTool(ev.label) ? codeChangesOf(ev.label, ev.args, ev.result) ?? [] : [];
+    if (delegated.length > 0 && !isMutationTool(ev.label)) {
+      mutationsAttempted += 1;
+      mutationsSucceeded += 1;
+      for (const file of delegated) changed2(oneSpelling(file));
+    }
+    if (isMutationTool(ev.label)) {
+      mutationsAttempted += 1;
+      if (!cached2 && !ev.isError && !isFailedToolResult(ev.result)) {
+        mutationsSucceeded += 1;
+        if (isBookkeepingWrite(ev.label)) bookkeepingWrites += 1;
+        if (subject) changed2(subject);
+      }
+    }
+  }
+  const repeatedTargets = [...revisitsOf.entries()].map(([label, again]) => ({ label, count: again + 1 })).sort((a, b) => b.count - a.count);
+  const distinctTargets = targetCounts.size;
+  const revisitRatio = targetedCalls > 0 ? revisits / targetedCalls : 0;
+  let modelMs = 0;
+  let toolMs = 0;
+  let slowestStep = null;
+  const timed = [];
+  for (const ev of events) {
+    const ms = typeof ev.durationMs === "number" && Number.isFinite(ev.durationMs) ? ev.durationMs : 0;
+    const t = Date.parse(ev.ts);
+    if (Number.isFinite(t)) timed.push({ t, ms });
+    if (ev.category === "llm") modelMs += ms;
+    else if (ev.category === "tool") toolMs += ms;
+    if (ms > 0 && (!slowestStep || ms > slowestStep.ms)) slowestStep = { label: ev.label, ms };
+  }
+  timed.sort((a, b) => a.t - b.t);
+  let idleMs = 0;
+  for (let i = 1; i < timed.length; i++) {
+    const uncovered = timed[i].t - timed[i - 1].t - timed[i].ms;
+    if (uncovered > IDLE_GAP_MS) idleMs += uncovered;
+  }
+  const wallClockMs = timed.length > 1 ? timed[timed.length - 1].t - timed[0].t : 0;
+  const didWork = tools.length > 0;
+  const effects = mutationsSucceeded - (workItemsAsked ? 0 : bookkeepingWrites);
+  const noEffect = editIntent && didWork && effects === 0;
+  const stuckOnCall = longestStreak !== null && longestStreak.count >= BACK_TO_BACK_AT;
+  const spinning = targetedCalls >= 6 && revisitRatio >= 0.4 || stuckOnCall;
+  return {
+    duplicateCalls,
+    cacheAnswered,
+    longestStreak,
+    streaks: streaks2,
+    stuckOnCall,
+    repeatedTargets,
+    distinctTargets,
+    targetedCalls,
+    revisitRatio,
+    mutationsAttempted,
+    mutationsSucceeded,
+    bookkeepingWrites,
+    editIntent,
+    noEffect,
+    spinning,
+    wallClockMs,
+    idleMs,
+    modelMs,
+    toolMs,
+    slowestStep
+  };
+}
+
 // src/runFindings/policy.ts
 var import_working15 = require("@seanhogg/builderforce-memory/working");
 var RUN_FINDING_POLICY = Object.freeze({
@@ -45814,7 +47941,6 @@ var RUN_FINDING_REGISTRY = [
 // src/runFindings/runView.ts
 var HAND_OFF_DUE = "loop.hand_off_due";
 var ROLE_HANDOFF = "llm.role_handoff";
-var record4 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : {};
 function jsonBytes2(v) {
   try {
     return utf8ByteLength2(JSON.stringify(v ?? null));
@@ -45828,9 +47954,9 @@ function isCheck(ev) {
 }
 function callOf(ev, step, turn) {
   const ok = !ev.isError && !isFailedToolResult(ev.result);
-  const args = record4(ev.args);
+  const args = jsonRecord(ev.args);
   const write2 = ok && isCodeChangeTool(ev.label) && !isCacheAnswered(ev);
-  const err = record4(ev.result).error;
+  const err = jsonRecord(ev.result).error;
   return {
     step,
     turn,
@@ -45864,7 +47990,7 @@ function buildRunView(events, messages = []) {
       continue;
     }
     if (ev.label === STOPPED_TURN_STEP) {
-      const model = record4(ev.args).model;
+      const model = jsonRecord(ev.args).model;
       stopped = { step, ...typeof model === "string" ? { model } : {} };
       continue;
     }
@@ -45896,7 +48022,7 @@ function buildRunView(events, messages = []) {
       continue;
     }
     if (ev.label === "agent.message" && typeof ev.result === "string" && !current.text) current.text = ev.result;
-    else if (ev.label === ROLE_HANDOFF && typeof record4(ev.args).via === "string") current.handOffVia = record4(ev.args).via;
+    else if (ev.label === ROLE_HANDOFF && typeof jsonRecord(ev.args).via === "string") current.handOffVia = jsonRecord(ev.args).via;
     else if (ev.category === "tool") {
       const call2 = callOf(ev, step, current.index);
       current.calls.push(call2);
@@ -46507,6 +48633,14 @@ function traceStepFor(event, ts) {
         args: { step: event.step, reason: event.reason },
         result: `The run's close-out failed before the finish gate (${event.reason}); the finish went on without it.`
       };
+    case "run.extension_hook_failed":
+      return {
+        ts,
+        category: "message",
+        label: "run.extension_hook_failed",
+        args: { step: event.step, hook: event.hook },
+        result: `A tool-extension hook (${event.hook}) failed: ${event.reason}. The turn went on without it.`
+      };
     default:
       return null;
   }
@@ -46577,7 +48711,7 @@ function turnOptimizationDirective() {
 // src/restatedReply.ts
 var RESTATED_MIN_WORDS = 40;
 var RESTATED_CONTAINMENT = 0.6;
-function textOf(content) {
+function textOf2(content) {
   if (typeof content === "string") return content;
   if (Array.isArray(content)) {
     return content.map((p) => p && typeof p === "object" && "text" in p && typeof p.text === "string" ? p.text : "").join(" ");
@@ -46591,7 +48725,7 @@ function previousReplyText(convo) {
     const m = convo[i];
     if (m.role === "user") return "";
     if (m.role === "assistant") {
-      const text2 = textOf(m.content).trim();
+      const text2 = textOf2(m.content).trim();
       if (text2) return text2;
     }
   }
@@ -46681,7 +48815,7 @@ function chatAsks(convo) {
     const m = convo[i];
     if (m?.role !== "user" || !personTurns.has(m)) continue;
     const text2 = userTextOf(m).replace(/\s+/g, " ").trim();
-    if (!text2 || isContinuationDirective(text2) || !asksForChange(text2)) continue;
+    if (!text2 || isContinuationDirective(text2) || !asksForChange(text2, requestContextAt(convo, i))) continue;
     const key = text2.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
@@ -46912,12 +49046,12 @@ async function call(ports, name, args) {
   ports.step?.(name, { ...args, auto: true, reason: "hand_off" }, out, now2() - start);
   return out;
 }
-function filedTicketRef(record5, local) {
-  const { localId, syncId } = entityIdsOf(record5);
+function filedTicketRef(record4, local) {
+  const { localId, syncId } = entityIdsOf(record4);
   if (!local) return syncId ?? void 0;
   if (localId) return localId;
   if (syncId != null) return syncId;
-  const opaque = record5?.id;
+  const opaque = record4?.id;
   return typeof opaque === "string" && opaque.trim() ? opaque : void 0;
 }
 async function fileTickets(plan, ports) {
@@ -46933,9 +49067,9 @@ async function fileTickets(plan, ports) {
       description: ticketDescription(task, plan.summary),
       taskType: "task"
     });
-    const record5 = toolResultRecord(out);
-    const failed6 = isFailed(record5 ?? out);
-    ids2.push(failed6 ? void 0 : filedTicketRef(record5, vocabulary.local));
+    const record4 = toolResultRecord(out);
+    const failed6 = isFailed(record4 ?? out);
+    ids2.push(failed6 ? void 0 : filedTicketRef(record4, vocabulary.local));
     if (!failed6) await ports.afterCreate?.(createTool, out).catch(() => void 0);
   }
   return ids2;
@@ -46996,19 +49130,23 @@ ${inlineTaskList(plan, all, ids2, brief)}`
 }
 
 // src/runStore/changeRequest.ts
-function isChangeRequest(mode, text2) {
-  return mode !== "chat" && classifyRequest(text2).intent === "change";
+function isChangeRequest(mode, text2, context) {
+  return mode !== "chat" && classifyRequest(text2, context).intent === "change";
 }
 function budgeted2(run) {
-  return isChangeRequest(run.metadata.mode, run.userRequest);
+  return isChangeRequest(run.metadata.mode, run.userRequest, run.userRequestContext);
 }
 function progressed(run) {
   return run.c.codeChanged || run.usedTools.has(HAND_OFF_TOOL) && run.handOffInline !== true;
 }
 
 // src/runStore/requestReading.ts
+function latestRequestContext(convo) {
+  return requestContextAt(convo, convo.map((m) => m.role).lastIndexOf("user"));
+}
 function readRequest(c, convo, mode) {
   const userRequest = latestUserText(convo);
+  const requestContext = latestRequestContext(convo);
   const directives = [];
   const previousAssistantText = lastAssistantText(convo);
   const anchored = resolveContinuation({ latest: userRequest, priorAsks: personAsksOf(convo), previousAssistantText });
@@ -47029,11 +49167,11 @@ function readRequest(c, convo, mode) {
       ...anchored.anchored && anchored.prior ? { args: { anchoredTo: anchored.prior.slice(0, 200) } } : {}
     });
   }
-  const changeRequest = isChangeRequest(mode, userRequest);
+  const changeRequest = isChangeRequest(mode, userRequest, requestContext);
   const asks = changeRequest ? chatAsksDirective(convo) : null;
   if (asks) directives.push(asks);
   const goal = anchored.anchored ? anchored.request : changeRequest ? chatGoalText(convo) : userRequest;
-  return { userRequest, directives, goal };
+  return { userRequest, requestContext, directives, goal };
 }
 
 // src/placeholderGuard.ts
@@ -47627,8 +49765,8 @@ async function answerDeterministically(chatId, c, req, runId, runKey = chatId) {
 function recordAvoided(c, req, actionId, runId) {
   if (!req.recordAvoidedCall) return;
   const model = routedModel(c, req);
-  const record5 = req.recordAvoidedCall;
-  bestEffort(c, "avoided-call", () => record5({
+  const record4 = req.recordAvoidedCall;
+  bestEffort(c, "avoided-call", () => record4({
     source: "deterministic",
     actionId,
     ...runId ? { runId } : {},
@@ -48283,7 +50421,7 @@ function unquotedText(text2) {
   return (text2 ?? "").split(/\r?\n/).filter((line2) => !/^\s*>/.test(line2)).join("\n");
 }
 function leftChangeUnshipped(input) {
-  return input.codeChanged && canShipHere(input.toolNames) && asksForChange(input.requestText) && shipNudge(input.policy) != null && !attemptedPublish(input.events);
+  return input.codeChanged && canShipHere(input.toolNames) && asksForChange(input.requestText, input.requestContext) && shipNudge(input.policy) != null && !attemptedPublish(input.events);
 }
 
 // src/runStore/publishHold.ts
@@ -48362,7 +50500,7 @@ ${turnOptimizationDirective()}`;
   const canShip = canShipHere(catalogToolNames);
   const hold = publishHold(convo);
   c.publishHold = hold;
-  const questionRun = hasExplicitQuestionIntent(classifyRequest(latestUserText(convo)));
+  const questionRun = hasExplicitQuestionIntent(classifyRequest(latestUserText(convo), latestRequestContext(convo)));
   const resolvedShip = runShipPolicy(req, hold);
   c.shipPolicy = questionRun ? { ...resolvedShip, mode: "leave_uncommitted", merge: "never" } : resolvedShip;
   if (canShip) {
@@ -48499,6 +50637,7 @@ ${part}`;
   const { previewReview, hold } = folded;
   const reading = readRequest(c, convo, runMode);
   const { userRequest } = reading;
+  c.requestContext = reading.requestContext;
   for (const directive of reading.directives) {
     if (stablePrefix) turnParts.push(directive);
     else intoPrompt(directive);
@@ -48543,6 +50682,7 @@ ${part}`;
     recallBlockTokens,
     memoryReplay,
     userRequest,
+    userRequestContext: reading.requestContext,
     publishHold: hold,
     shipPolicy: c.shipPolicy,
     // The goal a hand-off states to coders who see none of this chat: the latest
@@ -48690,7 +50830,7 @@ function deliveryGates(run) {
       // sub-agent land on), when a commit/push/PR was attempted, and on a host that cannot commit.
       id: "brain.ship",
       entersVerify: true,
-      applies: () => !run.shipRecoveryUsed && leftChangeUnshipped({ ...facts(), policy: run.shipPolicy }),
+      applies: () => !run.shipRecoveryUsed && leftChangeUnshipped({ ...facts(), requestContext: run.userRequestContext, policy: run.shipPolicy }),
       nudge: () => shipNudge(run.shipPolicy, "editor", shipReviewerOf(run.req)) ?? "",
       trace: { label: "loop.recover_unshipped_change", args: files2, result: "Run changed code and ended without shipping it under its ship policy \u2014 re-prompted to verify, self-review and ship as the policy says." },
       spend: () => {
@@ -49829,6 +51969,7 @@ function callPreflight(run) {
       const ok = await requestRunConfirm(runKey, { name: call2.name, args, ...ship.evidence ? { evidence: ship.evidence } : {} }, { step: iter });
       if (!ok) {
         if (call2.name === "git_push") noteGatedPublish(run, null);
+        req.onToolAbandoned?.({ id: call2.id, name: call2.name, args });
         const declined = { cancelled: true, reason: "User declined this action." };
         pushTrace(c, { ts: nowIso(), category: "tool", label: call2.name, args, result: declined });
         return { result: { data: declined } };
@@ -49939,20 +52080,20 @@ async function postEditDiagnostics(call2, verifier) {
   if (!verifier || !EDIT_TOOLS2.has(call2.name) || !succeeded8(call2.result)) return null;
   const paths2 = editedPathsOf(call2.name, call2.args);
   if (!paths2.length) return null;
-  let record5;
+  let record4;
   try {
-    record5 = await verifier.diagnostics(paths2);
+    record4 = await verifier.diagnostics(paths2);
   } catch {
     return null;
   }
-  if (!record5 || record5.outcome !== "fail") return null;
-  return postEditNote2(record5);
+  if (!record4 || record4.outcome !== "fail") return null;
+  return postEditNote2(record4);
 }
-function postEditNote2(record5) {
-  const lines = record5.findings.slice(0, NOTE_ERRORS2).map((f) => `- ${f}`);
-  const more = record5.findings.length > NOTE_ERRORS2 ? `
-- \u2026and ${record5.findings.length - NOTE_ERRORS2} more` : "";
-  return `Post-edit check FAILED (${record5.name}${record5.exitCode != null ? `, exit ${record5.exitCode}` : ""}) \u2014 fix this before building on it:
+function postEditNote2(record4) {
+  const lines = record4.findings.slice(0, NOTE_ERRORS2).map((f) => `- ${f}`);
+  const more = record4.findings.length > NOTE_ERRORS2 ? `
+- \u2026and ${record4.findings.length - NOTE_ERRORS2} more` : "";
+  return `Post-edit check FAILED (${record4.name}${record4.exitCode != null ? `, exit ${record4.exitCode}` : ""}) \u2014 fix this before building on it:
 ${lines.join("\n")}${more}`;
 }
 
@@ -50634,7 +52775,7 @@ function brainGuardPorts(run) {
       isUnscopedMutation,
       isPlatformProgress: isMutatingPlatformTool,
       // Only a run asked for a CHANGE trips on a read-only streak — a review reads and answers.
-      expectsChange: () => asksForChange(run.userRequest),
+      expectsChange: () => asksForChange(run.userRequest, run.userRequestContext),
       // A child's report delivered to the inbox (not through `wait_agents`): its files and outcome reach the detector as data.
       childReports: () => run.childReports.splice(0),
       facts: {
@@ -50671,6 +52812,8 @@ function brainFinishPorts(req, openWork) {
     // (`parentRunId`), holds its end for them.
     ...req.liveChildren ? { delegated: true, liveChildren: req.liveChildren } : {},
     ...work ? { openWork: work } : {},
+    // The ONE route of the code-health fix turn (the finish policy asks it); `onStop` carries the workspace's hooks only.
+    ...req.codeHealth ? { codeHealth: req.codeHealth } : {},
     ...req.work ? workFinishPorts(req.work) : {}
   };
 }
@@ -51876,6 +54019,11 @@ async function runPrepared(run) {
       schemas: () => [],
       handles: () => false,
       dispatch: async () => ({ data: null }),
+      // The turn's calls, before any is approved or dispatched (`toolRequestPorts`).
+      requested: (calls) => req.onToolsRequested?.(calls),
+      // The call that dispatches next, and the calls whose step is over (the claims they left are settled): `toolRequestPorts`.
+      dispatching: (call2) => req.onToolDispatching?.(call2),
+      settled: (calls) => req.onToolsSettled?.(calls),
       terminalTurn: () => {
         if (last.keepFailed !== void 0) throw last.keepFailed;
         const reply = last.terminal;
@@ -51962,7 +54110,7 @@ function handTurnToLiveRun(runKey, request) {
   const turn = request.userTurn;
   if (turn === void 0) return;
   const pictures = typeof turn === "string" ? [] : turn.flatMap((p) => p.type === "image_url" ? [{ key: p.image_url.url, name: "image", type: "image", imageUrl: p.image_url.url }] : []);
-  queueRunSteering2(runKey, recordedModelText(turn), {
+  queueRunSteering(runKey, recordedModelText(turn), {
     interrupt: true,
     fromPerson: true,
     // A row exists (the send saved it): it is shown already. Without one, the run saves it as it reads it.
@@ -52058,7 +54206,7 @@ async function startRun(runKey, request, claim) {
         shipped,
         trace: finalTrace,
         projectId: req.projectId,
-        askedForChange: !wakeTurn && asksForChange(requestText)
+        askedForChange: !wakeTurn && asksForChange(requestText, c.requestContext)
       });
       if (outcome) {
         const routingSignal = workSupportsRoutingSample(agentRow?.work, outcome.terminalStatus === "completed");
@@ -52069,8 +54217,8 @@ async function startRun(runKey, request, claim) {
         }).catch(() => void 0);
       } else if (agentRow && req.reportRunRecord) {
         const held = agentRow.model?.trim() ? agentRow : { ...agentRow, model: askedModelOf2(req.model, trace2) };
-        const record5 = runOutcomeRequestOf(held, { clientRunId: c.runId, stopped: aborted, projectId: req.projectId });
-        if (record5) void req.reportRunRecord({ ...record5, steps: completedTurns(trace2).length, routingSignal: false }).catch((e) => unrecorded(c, e));
+        const record4 = runOutcomeRequestOf(held, { clientRunId: c.runId, stopped: aborted, projectId: req.projectId });
+        if (record4) void req.reportRunRecord({ ...record4, steps: completedTurns(trace2).length, routingSignal: false }).catch((e) => unrecorded(c, e));
       }
       reportRunEnd(c, req, { aborted, failed: c.error !== "" });
       c.persistStep = null;
@@ -52107,7 +54255,7 @@ function handToChat(chat, turns) {
     })));
     return;
   }
-  const inbox = (turn, interrupt) => queueRunSteering2(chat, turn.text, {
+  const inbox = (turn, interrupt) => queueRunSteering(chat, turn.text, {
     fromPerson: true,
     persist: true,
     ...interrupt ? { interrupt: true } : {},
@@ -53804,7 +55952,7 @@ function failed5(ev) {
 }
 function rememberNewest(facts, fact) {
   facts.delete(fact.key);
-  facts.set(fact.key, fact.content.slice(0, MAX_FACT));
+  facts.set(fact.key, fact.content.replace(/\s+/g, " ").slice(0, MAX_FACT));
 }
 var newestFacts = (facts) => [...facts].slice(-RESUME_FACTS).map(([key, content]) => ({ key, content }));
 function resumeStateOf(ask3, events) {
@@ -54124,6 +56272,9 @@ var import_working25 = require("@seanhogg/builderforce-memory/working");
 var DEFAULT_AGENT_FLOW = { mode: "auto", disabled: [] };
 var BUILDERFORCE_FLOW_AGENT_ID = "builderforce";
 var AUTO_FLOW_PREFERENCE = ["claude-code", "codex", "kimi", "gemini"];
+function isCloneReviewer(plan) {
+  return plan.reviewer === null || plan.reviewer.clone === true;
+}
 function cleanId(value) {
   return typeof value === "string" && value.trim() ? value.trim() : void 0;
 }
@@ -54179,6 +56330,11 @@ function pinnable(agents, id) {
   return id === BUILDERFORCE_FLOW_AGENT_ID || agents.some((agent) => agent.id === id && agent.available);
 }
 var AUTO_MODEL = { mode: "auto" };
+function bfCloneReviewerRole(policy, modelFor) {
+  if (policy.mode !== "manual" || !policy.reviewerModel) return null;
+  const model = modelFor(BUILDERFORCE_FLOW_AGENT_ID, policy.reviewerModel, true, "reviewer");
+  return typeof model === "object" && model.mode !== "auto" ? { agent: BUILDERFORCE_FLOW_AGENT_ID, model, clone: true } : null;
+}
 function planAgentFlow(agents, policy, tier2 = "free", byoIds) {
   const roster = autoRoster(agents, policy.disabled);
   const reasons = [];
@@ -54186,6 +56342,7 @@ function planAgentFlow(agents, policy, tier2 = "free", byoIds) {
   let reviewer;
   let pinnedExecutor = false;
   let pinnedReviewer = false;
+  let sameAsExecutor;
   if (policy.mode === "manual") {
     if (policy.executor) {
       if (pinnable(agents, policy.executor)) {
@@ -54198,7 +56355,8 @@ function planAgentFlow(agents, policy, tier2 = "free", byoIds) {
     reviewer = reviewerFor(executor, roster);
     if (policy.reviewer) {
       if (policy.reviewer === executor) {
-        reasons.push(`${nameOf(agents, policy.reviewer)} is already the executor, so ${reviewer ? nameOf(agents, reviewer) : "an independent BuilderForce clone"} reviews instead.`);
+        const name = nameOf(agents, policy.reviewer);
+        sameAsExecutor = { index: reasons.push(`${name} is already the executor, so ${reviewer ? nameOf(agents, reviewer) : "an independent BuilderForce clone"} reviews instead.`) - 1, name };
       } else if (!pinnable(agents, policy.reviewer)) {
         reasons.push(`${nameOf(agents, policy.reviewer)} is not ready, so ${reviewer ? nameOf(agents, reviewer) : "an independent BuilderForce clone"} reviews instead.`);
       } else {
@@ -54222,7 +56380,11 @@ function planAgentFlow(agents, policy, tier2 = "free", byoIds) {
     return AUTO_MODEL;
   };
   const executorRole = { agent: executor, model: modelFor(executor, policy.executorModel, policy.mode === "manual" && (pinnedExecutor || !policy.executor), "executor") };
-  const reviewerRole = reviewer ? { agent: reviewer, model: modelFor(reviewer, policy.reviewerModel, policy.mode === "manual" && (pinnedReviewer || !policy.reviewer), "reviewer") } : null;
+  const reviewerRole = reviewer ? { agent: reviewer, model: modelFor(reviewer, policy.reviewerModel, policy.mode === "manual" && (pinnedReviewer || !policy.reviewer), "reviewer") } : bfCloneReviewerRole(policy, modelFor);
+  if (sameAsExecutor && !reviewer && reviewerRole) {
+    const pinnedModel = typeof reviewerRole.model === "object" && reviewerRole.model.mode === "model";
+    reasons[sameAsExecutor.index] = `${sameAsExecutor.name} is already the executor, so the independent reviewer stays pinned to ${pinnedModel ? "the model" : "the pool"} you chose.`;
+  }
   return {
     mode: policy.mode,
     coordinator: "builderforce",
@@ -54294,14 +56456,17 @@ function labelOf(run, id) {
   return label && label !== id ? `${label} (${id})` : id;
 }
 function roleLine(run, name, spawnRole, role) {
-  const reviewerClone = role === null;
-  if (!reviewerClone && role.agent !== BUILDERFORCE_FLOW_AGENT_ID) {
+  const reviewerClone = name === "Reviewer" && isCloneReviewer(run.plan);
+  if (role && !reviewerClone && role.agent !== BUILDERFORCE_FLOW_AGENT_ID) {
     return `- ${name}: ${labelOf(run, role.agent)}. Start it with spawn_agent as_agent="${role.agent}" role="${spawnRole}".`;
   }
-  const where = reviewerClone ? "an independent BuilderForce clone on a different model" : "BuilderForce";
-  const how = name === "Executor" ? "You make the changes yourself (or delegate slices to clones of yourself)." : `Start it with spawn_agent role="${spawnRole}" and no as_agent; it must not be the model that wrote the change.`;
   const model = role?.model;
-  const note = model === "none" ? " It cannot run on the BuilderForce pool: the person is signed out and chose no model on this device." : model && typeof model === "object" && model.mode === "model" ? ` It runs on the model the person pinned (${model.model}).` : "";
+  const pinned = !!model && typeof model === "object" && model.mode === "model" ? model.model : void 0;
+  const clonePinned = reviewerClone && !!role && !!pinned;
+  const clonePool = reviewerClone && !!role && !clonePinned && typeof model === "object" && model.mode !== "auto";
+  const where = !reviewerClone ? "BuilderForce" : clonePinned ? `an independent BuilderForce clone running on the model the person pinned (${pinned})` : clonePool ? "an independent BuilderForce clone on a different model, from the pool the person pinned" : "an independent BuilderForce clone on a different model";
+  const how = name === "Executor" ? "You make the changes yourself (or delegate slices to clones of yourself)." : `Start it with spawn_agent role="${spawnRole}" and no as_agent${clonePinned ? "." : "; it must not be the model that wrote the change."}`;
+  const note = model === "none" ? " It cannot run on the BuilderForce pool: the person is signed out and chose no model on this device." : pinned && !clonePinned ? ` It runs on the model the person pinned (${pinned}).` : "";
   return `- ${name}: ${where}. ${how}${note}`;
 }
 function agentFlowDirective(run, scope, chatMode) {
@@ -54325,7 +56490,7 @@ function withAgentFlowDirective(base, run, scope, chatMode, empty) {
 // src/agentFlowRuntime/childFlowPlan.ts
 function flowRoleOf(role) {
   if (role === "code") return "executor";
-  if (role === "review" || role === "verify") return "reviewer";
+  if (isReviewRole(role)) return "reviewer";
   return void 0;
 }
 var SIGN_IN_FIX = "sign in, or choose a model on this device (a local model) for this role in the Agents tab";
@@ -54386,9 +56551,13 @@ function childFlowPlan(run, role, asAgent, ownerModel) {
     }
   };
 }
+function personPinnedModel(base) {
+  return base.model && (base.pinned ?? base.modelStrict === true) ? base.model : void 0;
+}
 function flowPickFields(flow, base, ownerModels) {
   const owner2 = (typeof ownerModels === "string" ? [ownerModels] : [...ownerModels ?? []]).filter(Boolean);
-  const excluded = [.../* @__PURE__ */ new Set([...flow?.excludeModels ?? [], ...flow?.excludeOwnerModel ? owner2 : []])];
+  const kept = personPinnedModel(base);
+  const excluded = [.../* @__PURE__ */ new Set([...flow?.excludeModels ?? [], ...flow?.excludeOwnerModel ? owner2 : []])].filter((model) => model !== kept);
   const selection = flow?.selection;
   if (selection?.mode === "model") return { model: selection.model, modelStrict: true, ...excluded.length ? { excludeModels: excluded } : {} };
   if (selection?.mode === "byo_pool") return { routingMode: "byo_pool", ...excluded.length ? { excludeModels: excluded } : {} };
@@ -54435,39 +56604,47 @@ var sleep = (ms, signal) => new Promise((resolve2) => {
 });
 function createOwnerFlowState(ports) {
   const writers = [];
+  const writerServed = () => writers.flatMap((writer) => writer.key === void 0 ? [] : [...ports.servedBy(writer.key)]);
   const told = /* @__PURE__ */ new Set();
   const noteSameModel = (model) => {
     if (told.has(model)) return;
     told.add(model);
     ports.notifySameModel(model);
   };
-  const waitForWriters = async (signal) => {
+  const waitForWriters = async (signal, order) => {
     const startedAt = Date.now();
     const maxWaitMs = ports.maxWaitMs ?? 12e4;
+    const counts2 = (writer) => writer.key !== void 0 || order === void 0 || writer.order === void 0 || writer.order < order;
     for (; ; ) {
-      const pending = writers.filter((writer) => !writer.settled && ports.servedBy(writer.key).length === 0);
+      const pending = writers.filter((writer) => !writer.settled && counts2(writer) && (writer.key === void 0 || ports.servedBy(writer.key).length === 0));
       if (!pending.length || signal?.aborted) return;
       if (Date.now() - startedAt >= maxWaitMs) {
-        ports.report("a code child had not served a turn in time; the reviewer routes without its models", new Error(`waited ${maxWaitMs} ms for ${pending.map((writer) => String(writer.key)).join(", ")}`));
+        ports.report("a code child had not served a turn in time; the reviewer routes without its models", new Error(`waited ${maxWaitMs} ms for ${pending.map((writer) => String(writer.key ?? "a spawn not yet started")).join(", ")}`));
         return;
       }
       await sleep(ports.pollMs ?? 150, signal);
     }
   };
   return {
-    beginWriter(key) {
-      const writer = { key, settled: false };
+    beginWriter(key, order) {
+      const writer = { key, settled: false, order };
       writers.push(writer);
-      return { done: () => {
+      return { bind: (bound) => {
+        writer.key = bound;
+      }, done: () => {
         writer.settled = true;
       } };
     },
-    async pickFor(role, flow, base, signal) {
+    async pickFor(role, flow, base, signal, order) {
       const reviewer = flowRoleOf(role) === "reviewer";
-      if (reviewer) await waitForWriters(signal);
-      const known = reviewer ? reviewerExcludedModels(ports.ownerRequested(), ports.ownerServed(), writers.flatMap((writer) => [...ports.servedBy(writer.key)])) : [];
-      const pick3 = flowPickFields(flow, base, known);
-      const same = reviewer ? flow?.sameModelReview ?? sameModelReviewOf(flow, known) : void 0;
+      if (reviewer) await waitForWriters(signal, order);
+      const known = reviewer ? reviewerExcludedModels(ports.ownerRequested(), ports.ownerServed(), writerServed()) : [];
+      const personPin = personPinnedModel(base);
+      const pinnedToModel = flow?.selection?.mode === "model" || !!personPin;
+      const planned = reviewer && !pinnedToModel ? { ...flow, excludeOwnerModel: true } : flow;
+      const pick3 = flowPickFields(planned, base, known);
+      const basePinSame = personPin && flow?.selection?.mode !== "model" && known.includes(personPin) ? personPin : void 0;
+      const same = reviewer ? flow?.sameModelReview ?? sameModelReviewOf(flow, known) ?? basePinSame : void 0;
       if (same) noteSameModel(same);
       if (!reviewer || !pick3.excludeModels?.length) return pick3;
       return {
@@ -54482,6 +56659,111 @@ function createOwnerFlowState(ports) {
     dispose() {
       writers.length = 0;
       told.clear();
+    }
+  };
+}
+
+// src/agentFlowRuntime/writerClaims.ts
+function callKeyOf(args, report4) {
+  try {
+    return JSON.stringify(args ?? {});
+  } catch (error) {
+    report4?.("a writer claim could not key its call arguments", error);
+    return String(args);
+  }
+}
+function createWriterClaims(report4) {
+  const callKey = (args) => callKeyOf(args, report4);
+  let waiting2 = [];
+  const take = (args, id) => {
+    const key = callKey(args);
+    const index = waiting2.findIndex((claim2) => id !== void 0 ? claim2.id === id : claim2.argsKey === key);
+    if (index < 0) return void 0;
+    const [claim] = waiting2.splice(index, 1);
+    return claim?.handle;
+  };
+  return {
+    request(args, handle, id) {
+      waiting2.push({ id, argsKey: callKey(args), handle });
+    },
+    take,
+    abandon: (args, id) => take(args, id)?.done(),
+    settle(ids2) {
+      const over = new Set(ids2);
+      const rest = [];
+      for (const claim of waiting2) {
+        if (claim.id === void 0 || over.has(claim.id)) claim.handle.done();
+        else rest.push(claim);
+      }
+      waiting2 = rest;
+    }
+  };
+}
+function claimsEarlyWriter(args) {
+  const record4 = args && typeof args === "object" ? args : {};
+  const role = requiredDelegationRole(record4.role);
+  const named2 = typeof record4.as_agent === "string" ? record4.as_agent.trim() : "";
+  return !!role && !named2 && isWriterChild(role, false);
+}
+
+// src/agentFlowRuntime/spawnWriterClaims.ts
+function spawnWriterClaims(begin, report4) {
+  const claims = createWriterClaims(report4);
+  const orders = /* @__PURE__ */ new Map();
+  let next = 0;
+  let dispatching;
+  return {
+    onRequested(args, id) {
+      const order = next++;
+      if (id !== void 0) orders.set(id, order);
+      if (!claimsEarlyWriter(args)) return;
+      const handle = begin(order);
+      if (handle) claims.request(args, handle, id);
+    },
+    onAbandoned(args, id) {
+      claims.abandon(args, id);
+      if (id !== void 0 && dispatching === id) dispatching = void 0;
+    },
+    onDispatching(id) {
+      dispatching = id;
+    },
+    onSettled(ids2) {
+      claims.settle(ids2);
+      if (dispatching !== void 0 && ids2.includes(dispatching)) dispatching = void 0;
+      for (const id of ids2) orders.delete(id);
+    },
+    take(args) {
+      const id = dispatching;
+      dispatching = void 0;
+      return { handle: claims.take(args, id), order: id === void 0 ? void 0 : orders.get(id) };
+    }
+  };
+}
+
+// src/agentFlowRuntime/toolRequestPorts.ts
+function toolNamed(tools, name) {
+  for (const tool of tools) if (tool.name === name || tool.wireName === name) return tool;
+  return void 0;
+}
+function toolRequestPorts(find, report4) {
+  const guarded = (name, invoke) => {
+    try {
+      const hooks = find(name);
+      if (hooks) invoke(hooks);
+    } catch (error) {
+      report4(name, error);
+    }
+  };
+  return {
+    onToolsRequested: (calls) => {
+      for (const call2 of calls) guarded(call2.name, (hooks) => hooks.onRequested?.(call2.args, call2.id));
+    },
+    onToolAbandoned: (call2) => guarded(call2.name, (hooks) => hooks.onAbandoned?.(call2.args, call2.id)),
+    onToolDispatching: (call2) => guarded(call2.name, (hooks) => hooks.onDispatching?.(call2.id)),
+    onToolsSettled: (calls) => {
+      const byName = /* @__PURE__ */ new Map();
+      for (const call2 of calls) byName.set(call2.name, [...byName.get(call2.name) ?? [], call2.id]);
+      for (const [name, ids2] of byName) guarded(name, (hooks) => hooks.onSettled?.(ids2));
     }
   };
 }
@@ -54832,15 +57114,15 @@ async function gatherChatDiagnostics(src) {
 function withoutPath(value, path) {
   const [head, ...rest] = path.split(".");
   if (head === void 0 || !(head in value)) return null;
-  const record5 = value;
+  const record4 = value;
   if (rest.length === 0) {
-    const { [head]: _dropped, ...kept } = record5;
+    const { [head]: _dropped, ...kept } = record4;
     return kept;
   }
-  const child = record5[head];
+  const child = record4[head];
   if (!child || typeof child !== "object") return null;
   const next = withoutPath(child, rest.join("."));
-  return next ? { ...record5, [head]: next } : null;
+  return next ? { ...record4, [head]: next } : null;
 }
 function fitJson(payload, opts) {
   let json = JSON.stringify(payload);
@@ -55267,10 +57549,10 @@ function createDraftBinding() {
 var NO_DRAFTS = createDraftBinding();
 
 // src/useQueuedTurns.ts
-function turnBody(turn, textOf2) {
-  return (typeof turn === "string" ? turn : textOf2?.(turn) ?? "").trim();
+function turnBody(turn, textOf3) {
+  return (typeof turn === "string" ? turn : textOf3?.(turn) ?? "").trim();
 }
-function useQueuedTurns({ running, send, resetKey = null, textOf: textOf2, mayFlush, handOff: handOff2, drafts = NO_DRAFTS, landDraft }) {
+function useQueuedTurns({ running, send, resetKey = null, textOf: textOf3, mayFlush, handOff: handOff2, drafts = NO_DRAFTS, landDraft }) {
   const [queued, setQueued] = (0, import_react22.useState)([]);
   const queueRef = (0, import_react22.useRef)([]);
   const update = (0, import_react22.useCallback)((change) => {
@@ -55282,8 +57564,8 @@ function useQueuedTurns({ running, send, resetKey = null, textOf: textOf2, mayFl
   const nextId = (0, import_react22.useRef)(0);
   const sendRef = (0, import_react22.useRef)(send);
   sendRef.current = send;
-  const textOfRef = (0, import_react22.useRef)(textOf2);
-  textOfRef.current = textOf2;
+  const textOfRef = (0, import_react22.useRef)(textOf3);
+  textOfRef.current = textOf3;
   const handOffRef = (0, import_react22.useRef)(handOff2);
   handOffRef.current = handOff2;
   const mayFlushRef = (0, import_react22.useRef)(mayFlush);
@@ -55460,9 +57742,9 @@ function steersByDefault(turn) {
 function chatDoorLiveness(conv, extraInFlight = false) {
   return { running: conv.sending || extraInFlight, steerable: conv.runLive };
 }
-function useChatTurns({ running, steerable = running, runKey, drafts, send, steer, stop, restore, join: join2, textOf: textOf2, isDirected, attachmentsOf }) {
-  const ports = (0, import_react25.useRef)({ send, steer, stop, restore, join: join2, textOf: textOf2, isDirected, attachmentsOf, runKey, running, steerable, drafts });
-  ports.current = { send, steer, stop, restore, join: join2, textOf: textOf2, isDirected, attachmentsOf, runKey, running, steerable, drafts };
+function useChatTurns({ running, steerable = running, runKey, drafts, send, steer, stop, restore, join: join2, textOf: textOf3, isDirected, attachmentsOf }) {
+  const ports = (0, import_react25.useRef)({ send, steer, stop, restore, join: join2, textOf: textOf3, isDirected, attachmentsOf, runKey, running, steerable, drafts });
+  ports.current = { send, steer, stop, restore, join: join2, textOf: textOf3, isDirected, attachmentsOf, runKey, running, steerable, drafts };
   const marks = useDoorStopMarks(running);
   const { stoppingRef } = marks;
   const requeueRef = (0, import_react25.useRef)(() => void 0);
@@ -55512,7 +57794,7 @@ function useChatTurns({ running, steerable = running, runKey, drafts, send, stee
     },
     resetKey: runKey,
     drafts,
-    textOf: textOf2,
+    textOf: textOf3,
     mayFlush: () => flushingIn(ports.current.runKey) === 0,
     handOff: handOff2,
     landDraft
@@ -55555,7 +57837,7 @@ function useChatTurns({ running, steerable = running, runKey, drafts, send, stee
       const turn = item2.value;
       if (!blocked) {
         const carries = steersByDefault({ directed: !!directed?.(turn), held: 0, attachments: attached2?.(turn) });
-        if (carries && (route ? route(turn) : (queueRunSteering2(key, turnBody(turn, text2), { interrupt: true, fromPerson: true, persist: true, attachments: attached2?.(turn) }), true))) {
+        if (carries && (route ? route(turn) : (queueRunSteering(key, turnBody(turn, text2), { interrupt: true, fromPerson: true, persist: true, attachments: attached2?.(turn) }), true))) {
           remove(item2.id);
           continue;
         }
@@ -55579,7 +57861,7 @@ function useChatTurns({ running, steerable = running, runKey, drafts, send, stee
       return true;
     }
     if (!route && typeof key === "number" && steers({ directed: !!directed?.(turn), attachments: attached2?.(turn) })) {
-      queueRunSteering2(key, body, { interrupt: true, fromPerson: true, persist: true, attachments: attached2?.(turn) });
+      queueRunSteering(key, body, { interrupt: true, fromPerson: true, persist: true, attachments: attached2?.(turn) });
       return true;
     }
     if (holdForDraft(turn, !stoppingRef.current && !directed?.(turn))) return true;
@@ -55988,12 +58270,12 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   childRoleMayEdit,
   childTaskBrief,
   chunkedSummary,
+  claimsEarlyWriter,
   claimsMissingToolData,
   classifyComposerLine,
   classifyModelFunding,
   clearPendingWords,
   clearRunError,
-  codeChangeFile,
   codeChangesOf,
   coerceAskUserPayload,
   commandRunStatus,
@@ -56044,6 +58326,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   createPayloadBudget,
   createRunUsageLedger,
   createViewerTierReader,
+  createWriterClaims,
   cutMiddleToFit,
   declinesReview,
   declinesShipping,
@@ -56051,12 +58334,12 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   defaultQualityScorer,
   deferredLocalModelStore,
   deriveChatTitle,
+  describeCatalogTool,
   describeComposerProblem,
   describeFailoverPolicy,
   describeLiveStep,
   describeNetworkError,
   describeStreamFailure,
-  describeTool,
   detectAnnouncedButUnmadeToolCall,
   detectUnbackedTicketClaim,
   detectUnbackedWriteClaim,
@@ -56131,6 +58414,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   isActivityMessage,
   isBrainActionMutating,
   isChatMode,
+  isCloneReviewer,
   isCodeChangeTool,
   isCoderReask,
   isCommandLine,
@@ -56253,6 +58537,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   payloadPriority,
   perMillionUsd,
   persistableReply,
+  personPinnedModel,
   personaAgentOf,
   personaModalityOf,
   personaModel,
@@ -56355,6 +58640,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   shortenTarget,
   signedBrainFileUrl,
   slotKeyedRows,
+  spawnWriterClaims,
   stableStringify,
   staffingSummaryInTrace,
   stallRecoveriesInTrace,
@@ -56395,7 +58681,9 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   toolActivity,
   toolCallArgBytes,
   toolExposureInTrace,
+  toolNamed,
   toolNamesMentionedIn,
+  toolRequestPorts,
   toolSchemaTokens,
   toolSpecsFor,
   traceWithPersistedSteps,

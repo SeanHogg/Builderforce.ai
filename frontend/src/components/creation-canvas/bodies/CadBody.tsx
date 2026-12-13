@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { STAGE_TOKENS } from '@builderforce/stage3d/kit';
+import { STAGE_TOKENS } from '@builderforce/design-system/tokens';
 import { useStageTokens } from '@builderforce/stage3d/stage';
 import { useTranslations } from 'next-intl';
 import styles from '../styles/creativeEditors.module.css';

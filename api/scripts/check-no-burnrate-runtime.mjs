@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /** Prevent the retired BurnRateOS host seam from returning to runtime code. */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { extname, join, relative, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { extname, relative, resolve } from 'node:path';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 
 const repo = resolve(import.meta.dirname, '..', '..');
 const roots = ['api/src', 'frontend/src'];
@@ -12,13 +13,8 @@ const forbidden = [
   { label: 'BurnRateOS network URL', pattern: /https?:\/\/[^\s'"`]*burnrateos\.com\/(?:api|v1)\b/i },
 ];
 
-function filesUnder(path) {
-  return readdirSync(path).flatMap((name) => {
-    const full = join(path, name);
-    if (name === 'node_modules' || name === 'dist' || name === '.next') return [];
-    return statSync(full).isDirectory() ? filesUnder(full) : [full];
-  });
-}
+const filesUnder = (path) =>
+  collectSourceFiles(path, { match: (name) => extensions.has(extname(name)), skipDirs: ['node_modules', 'dist', '.next'] });
 
 const violations = [];
 for (const root of roots) {

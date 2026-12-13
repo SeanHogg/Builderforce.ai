@@ -25,6 +25,9 @@ vi.mock('../middleware/featureGate', () => ({
 vi.mock('../../application/schedule/armSessionSchedule', () => ({
   armSessionSchedule: vi.fn(async () => ({ armed: true, nextRunAt: '2026-12-14T12:15:00.000Z' })),
 }));
+vi.mock('../../application/workspace/sessionAppProject', () => ({ appProjectIdOfSession: vi.fn(async () => 9) }));
+const declaredGrantsOf = vi.fn();
+vi.mock('../../application/schedule/declaredGrants', () => ({ declaredGrantsOf: (...args: unknown[]) => declaredGrantsOf(...args) }));
 const resolveSessionAccess = vi.fn();
 vi.mock('../../application/creation/sessionAccess', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../application/creation/sessionAccess')>()),
@@ -59,6 +62,8 @@ beforeEach(() => {
   resolveSessionAccess.mockReset();
   saveSessionSchedule.mockReset();
   loadObjectSchedules.mockReset();
+  declaredGrantsOf.mockReset();
+  declaredGrantsOf.mockResolvedValue({ grants, fingerprint: grantFingerprint(grants as never) });
   saveSessionSchedule.mockResolvedValue(undefined);
   loadObjectSchedules.mockResolvedValue([{ objectId: 'o1', title: 'Digest', schedule: { enabled: true, everyMinutes: 15, timezone: 'UTC' } }]);
   resolveSessionAccess.mockResolvedValue({ session: { id: SESSION_ID, tenantId: BOARD_TENANT, schedule, scheduleNextRunAt: null, scheduleLastRun: null, scheduleGrantApproval: null }, role: 'runner' });
@@ -72,11 +77,29 @@ describe('PUT /:id/schedule with a grant approval', () => {
     expect(saved.grantApproval).toMatchObject({ fingerprint: grantFingerprint(grants as never), approvedBy: USER });
     expect(body.grantApproval.fingerprint).toBe(grantFingerprint(grants as never));
   });
-  it('refuses a fingerprint that is not the grants\' own: 400, nothing written', async () => {
+  it('refuses a fingerprint that is not the declared set\'s: 409, nothing written', async () => {
     const { status, body } = await send('PUT', { schedule, grantApproval: { grants, fingerprint: 'deadbeefdeadbeef' } });
-    expect(status).toBe(400);
-    expect(body.code).toBe('grant_fingerprint_mismatch');
+    expect(status).toBe(409);
+    expect(body.code).toBe('grants_changed');
     expect(saveSessionSchedule).not.toHaveBeenCalled();
+  });
+  it('regression: an approval is refused when the server cannot read what the app declares (409 grants_unknown)', async () => {
+    declaredGrantsOf.mockResolvedValue(null);
+    const { status, body } = await send('PUT', { schedule, grantApproval: { grants, fingerprint: grantFingerprint(grants as never) } });
+    expect(status).toBe(409);
+    expect(body.code).toBe('grants_unknown');
+    expect(saveSessionSchedule).not.toHaveBeenCalled();
+  });
+  it('regression: the stored approval holds the server\'s grants, never the client\'s copy', async () => {
+    const forged = { ...grants, agents: [...grants.agents, { id: 'root', role: 'x', lead: true, executive: true, tools: ['*'], externalTools: [], budget: {} }] };
+    await send('PUT', { schedule, grantApproval: { grants: forged, fingerprint: grantFingerprint(grants as never) } });
+    const saved = saveSessionSchedule.mock.calls[0]![1] as { grantApproval: { grants: { agents: unknown[] } } };
+    expect(saved.grantApproval.grants.agents).toHaveLength(1);
+  });
+  it('regression: a different member saving the schedule revokes the previous owner\'s approval', async () => {
+    resolveSessionAccess.mockResolvedValue({ session: { id: SESSION_ID, tenantId: BOARD_TENANT, schedule, scheduleNextRunAt: null, scheduleLastRun: null, scheduleGrantApproval: null, scheduleSetBy: 'someone-else' }, role: 'runner' });
+    await send('PUT', { schedule });
+    expect((saveSessionSchedule.mock.calls[0]![1] as { grantApproval?: unknown }).grantApproval).toBeNull();
   });
   it('absent keeps the stored approval; null revokes it', async () => {
     await send('PUT', { schedule });

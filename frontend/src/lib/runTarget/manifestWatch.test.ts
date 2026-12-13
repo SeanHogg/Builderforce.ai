@@ -47,6 +47,20 @@ describe('watchManifest', () => {
     expect(listener).not.toHaveBeenCalled();
   });
 
+  it('regression: a manifest the filesystem cannot read (undefined) is reported, never resolved or delivered', async () => {
+    const f = fakeFs();
+    f.fs.readText.mockResolvedValueOnce(undefined as unknown as string);
+    const listener = vi.fn();
+    const onError = vi.fn();
+    const resolve = vi.fn((text: string) => JSON.parse(text));
+    watchManifest(f.fs, resolve, listener, onError);
+    f.emit(MANIFEST_READ_PATHS[0]!);
+    await tick();
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(resolve).not.toHaveBeenCalled();
+    expect(listener).not.toHaveBeenCalled();
+  });
+
   it('regression: a create or a rename onto the manifest is read like a write', async () => {
     const f = fakeFs();
     const listener = vi.fn();
@@ -119,7 +133,7 @@ describe('watchManifest', () => {
 
   it('returns the filesystem watch unsubscribe', () => {
     const f = fakeFs();
-    watchManifest(f.fs, () => undefined, vi.fn(), vi.fn())();
+    watchManifest(f.fs, () => undefined, () => undefined, vi.fn())();
     expect(f.unwatch).toHaveBeenCalled();
   });
 });

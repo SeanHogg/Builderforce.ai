@@ -11,7 +11,7 @@
  * The short TTLs are the floor for writers that predate those hooks.
  */
 import type { Env } from '../../env';
-import { invalidateCached } from '../../infrastructure/cache/readThroughCache';
+import { invalidateCached, invalidateCachedAll } from '../../infrastructure/cache/readThroughCache';
 import { buildDatabase, type Db } from '../../infrastructure/database/connection';
 import { tenantMembers } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
@@ -34,7 +34,7 @@ export async function invalidateNavigationFeatures(env: Env | undefined, tenantI
 
 export async function invalidateMyWorkspaces(env: Env | undefined, userIds: readonly string[]): Promise<void> {
   if (!env) return;
-  await Promise.all(userIds.map((userId) => invalidateCached(env, myWorkspacesKey(userId))));
+  await invalidateCachedAll(env, userIds.map(myWorkspacesKey));
 }
 
 /**

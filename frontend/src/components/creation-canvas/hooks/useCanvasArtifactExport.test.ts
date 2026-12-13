@@ -6,7 +6,7 @@ import { canvasActionOutcomes } from '@builderforce/creation-canvas-contract';
 import { canvasActOutcomeBodies } from '@/lib/recordCanvasActOutcome';
 import { OfficeExportUnavailableError } from '@/lib/exportApi';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import { useCanvasArtifactExport, type UseCanvasArtifactExportDeps } from './useCanvasArtifactExport';
+import { useCanvasArtifactExport } from './useCanvasArtifactExport';
 
 const mocks = vi.hoisted(() => ({
   recordCanvasActOutcomes: vi.fn(),
@@ -49,7 +49,7 @@ vi.mock('@/lib/exportApi', async (importOriginal) => {
   };
 });
 
-const t = ((key: string) => key) as UseCanvasArtifactExportDeps['t'];
+const t = ((key: string) => key) as never;
 
 function note(id = 'n-1', extra: Record<string, unknown> = {}): CanvasObject {
   return {
@@ -68,8 +68,9 @@ function harness(
   const setNodes = vi.fn();
   // The board and the session are read from context, so the same values the old arguments carried are provided there.
   const sessionId = Object.prototype.hasOwnProperty.call(overrides, 'sessionId') ? overrides.sessionId : 'ses-1';
-  const hook = renderHook(() => useCanvasArtifactExport({ t }), {
+  const hook = renderHook(() => useCanvasArtifactExport(), {
     wrapper: ({ children }: { children: ReactNode }) => createElement(CanvasTestValues, {
+      boardState: { t },
       board: { nodes: nodes as never, edges: [], setNodes: setNodes as never, setNotice },
       session: { persistence: overrides.persistence ?? 'server', sessionId: sessionId as string },
       children,

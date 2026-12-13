@@ -9,6 +9,25 @@
 /** The gateway's OpenAI-compatible completions route, under the API origin. */
 export const CHAT_COMPLETIONS_PATH = '/llm/v1/chat/completions';
 
+/**
+ * The container's platform call for the workforce's agent memory (`createLocalLauncher({ platformFetch })`, WC-G021): the
+ * page asks, THIS calls the API with the run-scoped tenant session (the launcher only relays allowlisted workforce paths).
+ * The token is never in the page nor in an error message.
+ */
+export function gatewayPlatformFetch({ apiBaseUrl, tenantToken, readJsonResponse, fetchImpl = fetch }) {
+  const base = apiBaseUrl.replace(/\/$/, '');
+  return async function platformFetch(request, signal) {
+    const response = await fetchImpl(`${base}${request.path}`, {
+      method: request.method ?? 'GET',
+      headers: { Authorization: `Bearer ${tenantToken}`, ...(request.body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+      ...(request.body !== undefined ? { body: request.body } : {}),
+      signal,
+    });
+    // The ONE reading of a platform answer (agent-workforce `readJsonResponse`, injected: this module runs unbundled).
+    return readJsonResponse(response);
+  };
+}
+
 export function gatewayForwardAi({ apiBaseUrl, tenantToken, fetchImpl = fetch }) {
   const url = `${apiBaseUrl.replace(/\/$/, '')}${CHAT_COMPLETIONS_PATH}`;
   return async function* forwardAi(request, signal) {

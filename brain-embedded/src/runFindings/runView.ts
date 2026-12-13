@@ -8,13 +8,14 @@
  * ticket/dispatch picture from {@link staffingSummaryInTrace} — no second copy of any of them. Pure.
  */
 import { editedPathsOf } from '@builderforce/code/edit';
+import { jsonRecord as record } from '@builderforce/json-schema';
 import type { BrainTraceEvent } from '../brainTriage';
 import { isFailedToolResult } from '../toolFailure';
 import { utf8ByteLength } from '../composingActivity';
 import { isCodeChangeTool } from '../localWorkspaceTools';
 import { modelTurnLog } from '../modelScorecard';
 import { routingByRole } from '../routingByRole';
-import { isCacheAnswered } from '../runProgress';
+import { isCacheAnswered } from '../runCallTarget';
 import { commandOf } from '../shipVerification';
 import { staffingSummaryInTrace } from '../staffingSummary';
 import { STOPPED_TURN_STEP } from '../stoppedTurn';
@@ -24,9 +25,6 @@ import type { RunTurnKind, RunView, ViewCall, ViewTurn } from './types';
 
 const HAND_OFF_DUE = 'loop.hand_off_due';
 const ROLE_HANDOFF = 'llm.role_handoff';
-
-const record = (v: unknown): Record<string, unknown> =>
-  v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 
 function jsonBytes(v: unknown): number {
   try {

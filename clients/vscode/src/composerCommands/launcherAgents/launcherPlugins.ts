@@ -14,7 +14,7 @@ import { agentsPluginConfig } from "./agentsPluginConfig";
 export const AGENTS_PLUGIN_FILE = path.join("plugins", "agents.js");
 
 /** The plugins for one launch. A missing bundle (a dev build that skipped it) launches without them, and says so. */
-export function launcherPlugins(distDir: string, log: (line: string) => void, read: (file: string) => string = (file) => readFileSync(file, "utf8")): LauncherPluginSource[] {
+export function launcherPlugins(distDir: string, log: (line: string) => void, read: (file: string) => string = (file) => readFileSync(file, "utf8"), projectId?: string): LauncherPluginSource[] {
   let module: string;
   try {
     module = read(path.join(distDir, AGENTS_PLUGIN_FILE));
@@ -22,5 +22,5 @@ export function launcherPlugins(distDir: string, log: (line: string) => void, re
     log(`[launch] the agents plugin is not in this build (${error instanceof Error ? error.message : String(error)}); launching without the Agent World.`);
     return [];
   }
-  return [{ id: "agents", module, style: WORLD_CSS, config: agentsPluginConfig() }];
+  return [{ id: "agents", module, style: WORLD_CSS, config: agentsPluginConfig(projectId) }];
 }

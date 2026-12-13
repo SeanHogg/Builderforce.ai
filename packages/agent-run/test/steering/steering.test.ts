@@ -5,7 +5,7 @@
  * predicate follow (a late steer is never lost; a stop command is recognised).
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { drainRunSteering, hasRunInterrupt, queueRunSteering, resetRunSteering } from '../../src/policy/steering/index.js';
+import { drainRunSteering, hasRunInterrupt, queueSteerMessage as queueRunSteering, resetRunSteering } from '../../src/policy/steering/index.js';
 import { INTERRUPTED_BY_STEER, SKIPPED_BY_STEER, WAIT_INTERRUPTED_BY_STEER, isInterruptibleCall, runToolInterruptibly, skipOnSteer } from '../../src/policy/steering/index.js';
 import { isStopSteer, steeringHook } from '../../src/policy/steering/index.js';
 import { requeueRunSteering } from '../../src/policy/steering/index.js';

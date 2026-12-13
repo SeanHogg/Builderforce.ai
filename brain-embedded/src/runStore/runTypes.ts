@@ -19,7 +19,7 @@ import type { ServedRead } from './hostRunContext';
 import type { BrainRunOpening } from './openingSections';
 import type { PackageDirProbe } from '../handOffParallelism';
 import type { PrefetchPort } from '@builderforce/prefetch';
-import type { DeliveryTurn, LadderRung, ModelPreflightResult, RunRef, RunWorkPort } from '@builderforce/agent-run';
+import type { DeliveryTurn, FinishPorts, LadderRung, ModelPreflightResult, RunRef, RunWorkPort } from '@builderforce/agent-run';
 import type { CheckRecord, EvidencePolicy, OutgoingFile, ReviewVerdict, ShipPolicy } from '@builderforce/run-guards';
 
 /** The verifier port every deterministic run gate reads (PRD 45 §4.4). */
@@ -210,6 +210,17 @@ export interface BrainRunRequest {
    */
   needsConfirm?: (req: { name: string; args: unknown; shipPolicy?: ShipPolicy }) => boolean;
   /**
+   * PRE-APPROVAL (`toolRequestPorts`): the model's calls of a turn, ALL of them, before any is approved or dispatched.
+   * A spawn claims its writer here so a reviewer asked in the same batch waits for it however the approvals are answered.
+   */
+  onToolsRequested?: (calls: ReadonlyArray<{ id?: string; name: string; args: Record<string, unknown> }>) => void;
+  /** A call the person declined at the approval prompt: it never runs, so what {@link onToolsRequested} claimed for it is settled. `id`: the model's `tool_call` id. */
+  onToolAbandoned?: (call: { id?: string; name: string; args: Record<string, unknown> }) => void;
+  /** The call that dispatches next (its approval and gates passed): the tool that took its claim is matched by `id`. */
+  onToolDispatching?: (call: { id: string; name: string; args: Record<string, unknown> }) => void;
+  /** The step's calls are over (ran or skipped, a Stop, a failed run): whatever {@link onToolsRequested} claimed for them and no running call took is settled. */
+  onToolsSettled?: (calls: ReadonlyArray<{ id: string; name: string }>) => void;
+  /**
    * Auto-answer resolver for the conversational `ask_user` tool — the counterpart to
    * {@link needsConfirm}, which only gates DISPATCHED tool calls. `ask_user` is terminal:
    * without this the run settles on the question and waits for a human click. When the
@@ -397,9 +408,16 @@ export interface BrainRunRequest {
   /**
    * The host's STOP HOOK (`stopHooks.ts`) — asked each time the run is about to end; a
    * returned instruction holds it for another turn (bounded per run). The VS Code host
-   * feeds it from the workspace's committed `.builderforce/hooks.json`. Omit for none.
+   * feeds it from the workspace's committed `.builderforce/hooks.json`. Omit for none. The WORKSPACE's hooks only: the
+   * end-of-run code-health fix turn is {@link codeHealth}, never composed in here.
    */
   onStop?: RunStopHook;
+  /**
+   * The end-of-run CODE-HEALTH stop: the ONE route of the fix turn on every surface (the agent's finish policy asks it on
+   * `finish` and on a prose end, `FinishPorts.codeHealth`). The host binds the measurement; the policy maps the run's written
+   * paths, rounds spent and request onto its input. Omit for none (a sub-agent, a host without a measurement).
+   */
+  codeHealth?: FinishPorts['codeHealth'];
   /**
    * The SERVER chat this run's server-addressed work names (PRD 36) — the gateway's
    * `metadata.chatId`, the model's chatId, the ticket backstops' links, the prompt-cache

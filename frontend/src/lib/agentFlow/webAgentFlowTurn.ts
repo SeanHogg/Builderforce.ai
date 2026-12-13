@@ -13,6 +13,7 @@ import {
   servedModelsOf,
   type AgentFlowPorts,
   type BrainAction,
+  type ChildBasePick,
 } from '@seanhogg/builderforce-brain-embedded';
 import { recordedFailure } from '@/lib/reportError';
 import { publishedWorkforceFor } from '@/lib/workforce/publishWorkforceRuns';
@@ -36,7 +37,7 @@ export interface WebFlowTurnInput {
   sessionMode: 'chat' | 'work';
   /** The owner's run key (its served models are the writer's). */
   runKey: string;
-  ownerPick: { model?: string; modelStrict?: boolean; routingMode?: 'auto' | 'byo_pool' };
+  ownerPick: ChildBasePick;
   /** The run key of the n-th clone child of this turn. */
   childKey(n: number): string;
   runClone(child: WebCloneChild): Promise<string>;

@@ -24,7 +24,8 @@
  *   node scripts/check-redundant-use-client.mjs         # report, exit 1 if any
  *   node scripts/check-redundant-use-client.mjs --fix   # strip them
  */
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 import { dirname, posix, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -32,17 +33,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const src = resolve(here, '../src');
 const fix = process.argv.includes('--fix');
 
-function collect(dir, out = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = resolve(dir, entry.name);
-    if (entry.isDirectory()) collect(full, out);
-    else if (/\.tsx?$/.test(entry.name) && !/\.(?:test|spec)\.tsx?$/.test(entry.name)) out.push(full);
-  }
-  return out;
-}
-
 const rel = (file) => relative(src, file).split('\\').join('/');
-const source = new Map(collect(src).map((file) => [rel(file), readFileSync(file, 'utf8')]));
+const productionTs = (name) => /\.tsx?$/.test(name) && !/\.(?:test|spec)\.tsx?$/.test(name);
+const source = new Map(collectSourceFiles(src, { match: productionTs }).map((file) => [rel(file), readFileSync(file, 'utf8')]));
 const DIRECTIVE = /^\s*['"]use client['"];?[^\S\r\n]*(?:\r?\n)?(?:[^\S\r\n]*\r?\n)?/;
 const hasDirective = (file) => DIRECTIVE.test(source.get(file));
 

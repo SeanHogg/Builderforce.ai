@@ -1035,25 +1035,17 @@
  *   build loudly until the directive is added back, so the inferred boundary cannot
  *   ship a broken page, while the declared one was breaking the build weekly.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 import { printDelta, readTallies, tallyByFile, writeTallies } from './lib/ratchetDelta.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const src = resolve(here, '../src');
 const baseline = JSON.parse(readFileSync(resolve(here, '.frontend-architecture-baseline.json'), 'utf8'));
 
-function collect(dir, out = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = resolve(dir, entry.name);
-    if (entry.isDirectory()) collect(full, out);
-    else if (/\.tsx?$/.test(entry.name)) out.push(full);
-  }
-  return out;
-}
-
-const files = collect(src);
+const files = collectSourceFiles(src);
 const source = new Map(files.map((file) => [file, readFileSync(file, 'utf8')]));
 const rel = (file) => relative(src, file).split('\\').join('/');
 const production = files.filter((file) => !/\.(?:test|spec)\.tsx?$/.test(file));

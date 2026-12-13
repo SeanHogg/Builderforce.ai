@@ -12,7 +12,7 @@
  */
 
 import { fileRefOf, type Finding, type KEdge, type KnowledgeGraph, type KNode, type NodeRef } from '@seanhogg/builderforce-memory/knowledge';
-import { nodeIndex, pathOf } from '../../graphModel';
+import { fileNameOf, nodeIndex, pathOf } from '../../graphModel';
 import { cmp } from '../../order';
 import { LAYER_ORDER, layerRank } from '../../surface/layers';
 import type { SymbolRecord } from '../../types';
@@ -137,12 +137,10 @@ function moduleRef(file: string, lead: string, taken: ReadonlySet<string>): stri
     return ref;
 }
 
-const tail = (ref: string): string => { const p = pathOf(ref as NodeRef) ?? ref; return p.slice(p.lastIndexOf('/') + 1); };
-
 /** The file's label with its file name swapped for the module's (a label that is the whole path stays a path). */
 function relabel(label: string, file: string, ref: string): string {
-    const old = tail(file);
-    return label.endsWith(old) ? `${label.slice(0, label.length - old.length)}${tail(ref)}` : tail(ref);
+    const old = fileNameOf(file);
+    return label.endsWith(old) ? `${label.slice(0, label.length - old.length)}${fileNameOf(ref)}` : fileNameOf(ref);
 }
 /** The measures that made it a god module do not carry over to its parts. */
 const SIZE_BADGES = new Set(['lines', 'exports', 'complexity', 'maxComplexity']);

@@ -6,25 +6,7 @@
  */
 
 import type { MetricDef } from './metricRegistry';
-import { latestDeclaredValue } from './declaredKpi';
-
-function declaredMetric(
-  key: string,
-  label: string,
-  unit: string,
-  description: string,
-  goodWhenUp: boolean,
-): MetricDef {
-  return {
-    label,
-    unit,
-    description,
-    goodWhenUp,
-    async compute(db, tenantId) {
-      return latestDeclaredValue(db, tenantId, key);
-    },
-  };
-}
+import { declaredMetric } from './declaredKpi';
 
 export const AI_METRICS: Record<string, MetricDef> = {
   'ai.inferenceMarginPct': declaredMetric(

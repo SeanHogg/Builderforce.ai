@@ -33,6 +33,7 @@ import { headerHints } from '../../application/email/emailLocaleResolver';
 import { ArtifactNotFoundError, loadAndDecryptArtifact } from '../../application/artifacts/artifactStore';
 import { isSignatureIntent } from '@builderforce/creation-canvas-contract';
 import { parseBody, z, zJsonObject } from './requestBody';
+import { domainErrorHandler } from './domainErrorHandler';
 
 /** The signer's decision. Anything but 'decline' is 'agree'; the name and the
  *  reason are kept only when they are strings — so each stays untyped here. */
@@ -42,15 +43,7 @@ const SignerDecisionBody = z.object({
   declineReason: z.unknown().optional(),
 });
 
-const handle = async (run: () => Promise<Response>): Promise<Response> => {
-  try {
-    return await run();
-  } catch (error) {
-    if (error instanceof SignatureError) return Response.json({ error: error.message }, { status: error.status });
-    if (error instanceof ArtifactNotFoundError) return Response.json({ error: error.message }, { status: 404 });
-    throw error;
-  }
-};
+const handle = domainErrorHandler(SignatureError, [ArtifactNotFoundError, 404]);
 
 export function createSignatureRoutes(db: Db): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();

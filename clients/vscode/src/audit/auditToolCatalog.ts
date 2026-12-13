@@ -3,6 +3,7 @@ import type { ToolDef } from '../tools/fileTools';
 import { toolMutating } from '../tools/toolMutating';
 import { authed } from '../bfApi';
 import { classifyTool, type CodeAnalysisSnapshot } from '@builderforce/agent-tools';
+import { bindOwned } from '@builderforce/scoped-registry';
 import type { LocalFirstStore } from '@builderforce/local-first';
 import { saveLocalAuditFindings } from './localAuditStore';
 
@@ -21,12 +22,7 @@ export interface AuditFindingsSink {
  */
 const localSinks = new Map<string, AuditFindingsSink>();
 
-export function registerAuditFindingsSink(runId: string, sink: AuditFindingsSink): () => void {
-  localSinks.set(runId, sink);
-  return () => {
-    if (localSinks.get(runId) === sink) localSinks.delete(runId);
-  };
-}
+export const registerAuditFindingsSink = (runId: string, sink: AuditFindingsSink): (() => void) => bindOwned(localSinks, runId, sink);
 
 /** Audits can inspect source and request command approval, but cannot edit source or dispatch more work. */
 export function auditToolCatalog(secrets: vscode.SecretStorage, tools: readonly ToolDef[], projectId: number,

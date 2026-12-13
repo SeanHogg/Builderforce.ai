@@ -24,6 +24,8 @@ import { CanvasRuntimeProvider } from './canvasRuntimeContext';
 import { CanvasActionsProvider } from './canvasActionsContext';
 import { CanvasChatProvider } from './canvasChatContext';
 import { CanvasSessionHost } from './chrome/CanvasSessionHost';
+import { CanvasHandlersProvider } from './chrome/useCanvasSessionActionHandlers';
+import { CanvasInspectorBoard } from './inspector/inspectorContext';
 import { CanvasShellRegion } from './regions/CanvasShellRegion';
 import { CanvasHeaderRegion } from './regions/CanvasHeaderRegion';
 import { CanvasInspectorRegion } from './regions/CanvasInspectorRegion';
@@ -40,7 +42,7 @@ export { CREATION_CANVAS_TOUR } from './canvasSeed';
  */
 function CanvasInner() {
   return (
-    <CanvasRuntimeProvider><CanvasActionsProvider><CanvasChatProvider>
+    <CanvasRuntimeProvider><CanvasActionsProvider><CanvasHandlersProvider><CanvasInspectorBoard><CanvasChatProvider>
       <CanvasShellRegion>
         <CanvasHeaderRegion />
         <CanvasInspectorRegion />
@@ -51,7 +53,7 @@ function CanvasInner() {
           <CanvasComposerRegion />
         </CanvasStageRegion>
       </CanvasShellRegion>
-    </CanvasChatProvider></CanvasActionsProvider></CanvasRuntimeProvider>
+    </CanvasChatProvider></CanvasInspectorBoard></CanvasHandlersProvider></CanvasActionsProvider></CanvasRuntimeProvider>
   );
 }
 

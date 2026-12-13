@@ -60,6 +60,11 @@ export async function runPrepared(run: BrainRunContext): Promise<void> {
       schemas: () => [],
       handles: () => false,
       dispatch: async () => ({ data: null }),
+      // The turn's calls, before any is approved or dispatched (`toolRequestPorts`).
+      requested: (calls) => req.onToolsRequested?.(calls),
+      // The call that dispatches next, and the calls whose step is over (the claims they left are settled): `toolRequestPorts`.
+      dispatching: (call) => req.onToolDispatching?.(call),
+      settled: (calls) => req.onToolsSettled?.(calls),
       terminalTurn: () => {
         if (last.keepFailed !== undefined) throw last.keepFailed;
         const reply = last.terminal;

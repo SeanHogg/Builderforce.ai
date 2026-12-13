@@ -11,6 +11,7 @@
  * Everything an item says is UNTRUSTED data. `untrustedEnvelope` is the only shape items reach a model in: it says so, and
  * the agents' briefs say so too. An instruction found in a post, an issue or a page is never a command.
  */
+import { fnv1a32 } from "@builderforce/code/hash";
 import type { WorkforceSource } from "./org.js";
 
 export type SourceCapability = "discover" | "fetch" | "subscribe" | "publish";
@@ -100,12 +101,7 @@ export const SOURCE_READ_LIMIT = 50;
 /** FNV-1a over the normalised title and URL: the same story from the same place hashes the same. Not a security hash. */
 export function contentHash(title: string, url?: string): string {
   const input = `${title.trim().toLowerCase().replace(/\s+/g, " ")}\u0000${(url ?? "").trim().toLowerCase()}`;
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < input.length; index += 1) {
-    hash ^= input.charCodeAt(index);
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
-  return hash.toString(16).padStart(8, "0");
+  return fnv1a32(input).toString(16).padStart(8, "0");
 }
 
 export function createSourceRegistry(options: { sources: readonly WorkforceSource[]; connectors: readonly SourceConnector[]; context?: ConnectorContext; now?: () => number }) {

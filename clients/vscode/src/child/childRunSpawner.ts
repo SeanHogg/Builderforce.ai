@@ -20,7 +20,6 @@ import {
   isModelReply,
   noteRunStep,
   queueRunSteering,
-  type ChildFlowModel,
   type RunLineage,
 } from "@seanhogg/builderforce-brain-embedded";
 import { parseSubagentReport } from "@builderforce/agent-loop";
@@ -40,98 +39,11 @@ import {
 import { childSettledState, realChangedFiles, REPORT_NOW_STEER, unfinishedReportReason } from "./childDoneEvidence";
 import { coverageChars, coverageOf } from "./childCoverage";
 import { noteChildFailure, saveCollectedData } from "./childDataFile";
-import type { ChildReport, ChildRuns } from "./childRuns";
+import type { ChildReport } from "./childRuns";
+import type { ChildControls, ChildOwner, ChildRequest, ChildRunHost } from "./childRunContract";
 import { messageOf } from "../shared/messageOf";
 import { createChildLedger, type ChildLedger } from "./childLedger";
 import { createLiveChildrenHold, hungChildrenNote, type HeldChild } from "./liveChildrenFinish";
-
-/** One delegation, as the spawn tools describe it. */
-export interface ChildRequest {
-  label: string;
-  task: string;
-  role: string;
-  persona?: { name: string; brief: string };
-  asAgent?: { ref: string; name: string };
-  ticket?: string;
-  /** Facts the owner states it already established — first in the child's hand-off block. */
-  context?: string;
-  /** Set when the child runs ON an installed local ACP agent (Codex, Gemini CLI, ...) instead of as a BuilderForce clone run. */
-  runtime?: ChildRuntime;
-  /** The model the Agent Flow plan gives the role this child fills (`agentFlowRuntime/`, brain-embedded); absent ⇒ the owner's pick. */
-  flowModel?: ChildFlowModel;
-}
-
-/** The installed local ACP agent a child runs on (`LocalAgentOption.id` and its label). */
-export interface ChildRuntime {
-  agentId: string;
-  label: string;
-}
-
-export type SpawnResult = { ok: true; handle: string; name: string; label: string } | { ok: false; error: string };
-
-/** What an owner can do about its children. */
-export interface ChildControls {
-  /** Whether this run may spawn children. */
-  readonly canSpawn: boolean;
-  /** Start a child. Returns at once; the child works alongside the owner. */
-  spawn(req: ChildRequest): SpawnResult;
-  /** Redirect a running child — the text is in front of its next turn. */
-  message(handle: string, text: string, from: "owner" | "person"): { ok: true } | { ok: false; error: string };
-  /** Stop children by handle (`all` = every live child of this owner). Returns who was stopped. */
-  stop(handles: readonly string[] | "all"): string[];
-  /** Block until the named (or all live) children settle, or the timeout. */
-  wait(handles: readonly string[], timeoutMs: number, signal?: AbortSignal): Promise<{ reports: ChildReport[]; running: string[]; note?: string }>;
-  /** The refusal for an owner `run_command` a live child of this owner already owns
-   *  (briefed to run, or started) — `duplicateOfLiveChild`; null when none does. `cwd` is the owner's `run_command` cwd. */
-  runningCommand(command: string, cwd?: string): string | null;
-}
-
-/** The run a set of controls acts for. */
-export interface ChildOwner {
-  /** The owner's run key (its chat id for a top-level run). */
-  key: number;
-  /** The chat the whole tree lives in. */
-  rootChatId: number;
-  /** The owner's name, as the chat shows it. */
-  name: string;
-  /** 0 for a top-level run. */
-  depth: number;
-}
-
-/** What the host lends the spawner. Every member is the host's own run machinery. */
-export interface ChildRunHost {
-  registry: ChildRuns;
-  /** Start the child as an ordinary run. Resolves when it settles. */
-  startChild(key: number, lineage: RunLineage, owner: ChildOwner, req: ChildRequest): Promise<void>;
-  stop(key: number): void;
-  /** Make sure an owner hears its inbox: start a turn for it if idle, or once its current
-   *  run settles. False when this host cannot start one (the native participant). */
-  wake(ownerKey: number): boolean;
-  /** Show a direction in the chat — who said what, to which child (or, with `to` null,
-   *  the person steering the chat's own run). Best-effort. */
-  postDirection(rootChatId: number, from: "owner" | "person", fromName: string, to: { ref: string; name: string } | null, text: string): void;
-  /** The chat's set of live children changed. */
-  changed(rootChatId: number): void;
-  /**
-   * Run ONE more turn of a settled-but-unfinished child with `text` as its turn (the
-   * report-now steer). Resolves when that turn's run settles. Absent ⇒ no extra turn.
-   */
-  resumeChild?(key: number, text: string): Promise<void>;
-  /**
-   * Save the data a child collected where its owner can `read_file` it; resolves to that
-   * workspace-relative path, or undefined when this host has nowhere to put it.
-   */
-  saveChildData?(rootChatId: number, handle: string, text: string): Promise<string | undefined>;
-  /** The owner run `ownerKey` ended: forget what this host kept for it (the writers its reviewers avoid, the notices told). */
-  ownerEnded?(ownerKey: number): void;
-  /** One of `ownerKey`'s children settled and its report (if any) is queued or the owner woken: a deferred `ownerEnded` may now complete. */
-  childSettled?(ownerKey: number): void;
-  /** The host is closing: drop everything kept for every owner and stop every pending child start. */
-  dispose?(): void;
-  /** Every child's brief, commands and outcome — persisted with the parent run when the
-   *  host wires a `persist` port (`childRunJournal.ts`). Absent ⇒ an in-memory ledger per host. */
-  ledger?: ChildLedger;
-}
 
 /** The ledger a host without one of its own shares across every owner's controls. */
 const hostLedgers = new WeakMap<ChildRunHost, ChildLedger>();
@@ -220,8 +132,13 @@ export function childControls(host: ChildRunHost, owner: ChildOwner): ChildContr
     host.wake(owner.key);
   };
 
+  // The ONE decision whether this owner may spawn: the tool catalog, the claim and the spawn tool all read it.
+  const canSpawn = canSpawnChild(owner.depth);
   return {
-    canSpawn: canSpawnChild(owner.depth),
+    canSpawn,
+    // An owner that cannot spawn never has a child to claim for: no flow state is made for it.
+    claimWriter: (order) => (canSpawn ? host.claimWriter?.(owner, order) : undefined),
+    report: (what, error) => noteChildFailure(owner.key, "run.child_claim_failed", new Error(`${what}: ${messageOf(error)}`)),
 
     spawn(req) {
       const depth = owner.depth + 1;

@@ -8,7 +8,7 @@
  */
 
 import { classifyRequest, isAffirmationText, isContinuationText } from './classifyRequest.js';
-import { promisesUnfinishedWork } from './requestIntent.js';
+import { leftNothingOutstanding, promisesUnfinishedWork } from './requestIntent.js';
 
 /** Longest the earlier ask is carried; a pasted transcript is not the request. */
 const MAX_PRIOR_CHARS = 2000;
@@ -78,7 +78,11 @@ export function resolveContinuation(input: ContinuationInput): ContinuationResol
   if (affirmation && !promisesUnfinishedWork(previousAssistantText)) return none;
   const kind: ContinuationKind = affirmation ? 'affirmation' : 'imperative';
   const found = anchorContinuation(latest, priorAsks);
-  if (!found.anchored || !found.prior) return { ...none, kind };
+  if (!found.anchored || !found.prior) {
+    // An imperative with no earlier ask to point at rides on the reply above it: a reply that reported its work DONE (nothing outstanding) makes it a NEW request. A plan that merely promises nothing still reads as the go-ahead to it.
+    if (!affirmation && leftNothingOutstanding(previousAssistantText)) return none;
+    return { ...none, kind };
+  }
   if (affirmation && classifyRequest(found.prior).intent !== 'change') return { ...none, kind };
   return { ...found, kind, anchor: found.prior };
 }

@@ -46,6 +46,7 @@ import { companies } from '../../infrastructure/database/schema';
 import { acrossTenants, scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { bumpCacheVersion } from '../../infrastructure/cache/readThroughCache';
 import { recordActivity, type ActorIdentity } from '../activity/activityLog';
+import { numOrNull } from '../../domain/shared/numeric';
 import { CompanyError, companyObjectId } from './companyWorkspace';
 import { STARTUP_DIRECTORY_VERSION_KEY } from './startupDirectoryCache';
 import { runwayVersionKey } from '../finance/runwayCache';
@@ -108,12 +109,6 @@ export const LISTING_REQUIRED_FIELDS = ['name', 'tagline', 'description', 'stage
 /** The rest of what a good profile carries — counted, never required. */
 export const LISTING_OPTIONAL_FIELDS = ['website', 'businessStage', 'city', 'foundedAt', 'headcount', 'foundersCount', 'seeking', 'finance'] as const;
 
-const num = (v: string | number | null | undefined): number | null => {
-  if (v === null || v === undefined || v === '') return null;
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
-};
-
 const iso = (d: Date | null | undefined): string | null => (d ? d.toISOString() : null);
 
 export function listingCompleteness(facet: Pick<StartupListingFacet,
@@ -139,10 +134,10 @@ type CompanyRow = typeof companies.$inferSelect;
 
 export function facetFromRow(row: CompanyRow): StartupListingFacet {
   const finance: DeclaredFinance = {
-    cashOnHand: num(row.cashOnHand),
-    monthlyBudget: num(row.monthlyBudget),
-    monthlyRevenue: num(row.monthlyRevenue),
-    teamCost: num(row.teamCost),
+    cashOnHand: numOrNull(row.cashOnHand),
+    monthlyBudget: numOrNull(row.monthlyBudget),
+    monthlyRevenue: numOrNull(row.monthlyRevenue),
+    teamCost: numOrNull(row.teamCost),
     declaredAt: iso(row.financeDeclaredAt),
   };
   const base = {
@@ -163,8 +158,8 @@ export function facetFromRow(row: CompanyRow): StartupListingFacet {
     headcount: row.headcount,
     foundersCount: row.foundersCount,
     seeking: Array.isArray(row.seeking) ? row.seeking.filter(isSeekingType) : [],
-    fundingGoal: num(row.fundingGoal),
-    totalFundingRaised: num(row.totalFundingRaised),
+    fundingGoal: numOrNull(row.fundingGoal),
+    totalFundingRaised: numOrNull(row.totalFundingRaised),
     finance,
     runway: computeRunway(finance),
     isPubliclyListed: row.isPubliclyListed,

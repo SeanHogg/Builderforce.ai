@@ -1,17 +1,10 @@
-import { type Dispatch, type SetStateAction, useCallback } from 'react';
-import type { useTranslations } from 'next-intl';
+import { useCallback } from 'react';
 import { syncSocialCampaign as syncCampaignUseCase } from '@/domains/marketing/application/SyncSocialCampaign';
 import { socialCampaignGateway } from '@/domains/marketing/infrastructure/socialCampaignGateway';
 import type { CanvasTextTranslator } from '@/domains/canvas/domain/canvasText';
 import { socialCampaignNodeData } from '@/lib/canvasSocial';
-import type { CreationFlowNode } from '../CreationNode';
 import type { CreationNodeData } from '../types';
-
-export interface UseCanvasSocialCampaignSyncDeps {
-  setNodes: Dispatch<SetStateAction<CreationFlowNode[]>>;
-  setNotice: (text: string) => void;
-  tSocial: ReturnType<typeof useTranslations<'creationCanvas.social'>>;
-}
+import { useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters } from '../canvasBoardSlices';
 
 /**
  * A social campaign's copy lives on the SERVER, not on the tile.
@@ -22,7 +15,10 @@ export interface UseCanvasSocialCampaignSyncDeps {
  * campaign (whose blockers and target count may have changed) is what lands back on
  * the tile. Everything else about a campaign object is a read-only reflection.
  */
-export function useCanvasSocialCampaignSync({ setNodes, setNotice, tSocial }: UseCanvasSocialCampaignSyncDeps) {
+export function useCanvasSocialCampaignSync() {
+  const { setNodes } = useCanvasGraph();
+  const { setNotice } = useCanvasNoticeWriters();
+  const { tSocial } = useCanvasI18nSlice();
   return useCallback(async (campaignId: number, nodeId: string, patch: Partial<CreationNodeData>) => {
     // WHICH fields of an edited card may be sent — and why an untouched
     // `scheduledAt` must not be one of them — is the marketing context's rule.

@@ -1,6 +1,6 @@
 // No 'use client' directive: rendered only inside the `CreationCanvas` client boundary.
 import { useTranslations } from 'next-intl';
-import { RunCanvasIcon } from '@/components/canvas/CanvasCommands';
+import { Icon } from '@/components/ui/Icon';
 import styles from '../styles/chrome.module.css';
 
 /**
@@ -16,5 +16,5 @@ export function CanvasRunButton({ onRun }: { onRun: () => void }) {
     aria-label={t('runCanvasLabel')}
     title={t('runCanvasTitle')}
     onClick={onRun}
-  ><RunCanvasIcon /><span>{t('runCanvas')}</span></button>;
+  ><Icon name="run" size={null} /><span>{t('runCanvas')}</span></button>;
 }

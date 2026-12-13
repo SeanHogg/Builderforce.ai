@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { SPAWN_AGENT_MUTATES } from "@seanhogg/builderforce-brain-embedded";
 import { subagentToolDef } from "./subagentTool";
-import type { ChildControls } from "../child/childRunSpawner";
+import type { ChildControls } from "../child/childRunContract";
 
 describe("spawn_agent approval on the editor", () => {
   it("regression: the editor's spawn_agent asks like a mutation, in agreement with the shared verdict the web binds", () => {

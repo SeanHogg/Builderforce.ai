@@ -95,6 +95,7 @@ export {
 // workload's action classifier and the Brain run preamble all read this, never their
 // own verb lists.
 export {
+  type RequestContext,
   classifyRequest,
   hasExplicitQuestionIntent,
   splitAskAndContext,
@@ -104,6 +105,9 @@ export {
   type RequestSignals,
   type RequestClassification,
 } from './classifyRequest.js';
+
+// The ONE derivation of a request's context (does the reply above it offer work?) from the conversation.
+export { type ChatTurnLike, requestContextAfter, requestContextAt, requestContextOfAsk } from './requestContext.js';
 
 // What a bare continuation refers to — the person's own earlier ask — and THE one
 // continuation decision every surface shares (`resolveContinuation`).

@@ -21020,11 +21020,10 @@
   },
   "codeEditor": {
     "loading": "Cargando editor…",
-    "selectFile": "Selecciona un archivo para empezar a editar",
-    "loadFailed": "No se pudo cargar el editor",
-    "retry": "Reintentar"
+    "selectFile": "Selecciona un archivo para empezar a editar"
   },
   "fileChangeViewer": {
+    "loadingEditor": "Cargando el editor…",
     "loadFailed": "No se pudo cargar el archivo",
     "loadingFile": "Cargando {path}…",
     "noContent": "Sin contenido.",
@@ -25036,6 +25035,11 @@
       "messageCount": "{count} mensajes en este objeto",
       "insertAfter": "Anadir un paso despues de {title}",
       "openSettings": "Ajustes de {title}",
+      "pendingRemoval": "{name} quiere eliminar esto",
+      "pendingRemovalAccept": "Aceptar eliminacion",
+      "pendingRemovalKeep": "Conservar",
+      "pendingRemovalAcceptLabel": "Aceptar la eliminacion de {title}",
+      "pendingRemovalKeepLabel": "Conservar {title} en el tablero",
       "deleteObject": "Quitar {title} del lienzo",
       "deleteLocked": "{title} está bloqueado en su sitio: desbloquéalo para quitarlo",
       "websiteMarkupFrameTitle": "Contenido incrustado",
@@ -32702,7 +32706,25 @@
     },
     "upgradeTitle": "Las ejecuciones programadas son de pago",
     "upgradeBody": "En Free, una sesión se ejecuta mientras está abierta o cuando pulsas Ejecutar ahora. Mejora tu plan para ejecutarla según una programación en la nube.",
-    "upgradeCta": "Mejorar a {plan}"
+    "upgradeCta": "Mejorar a {plan}",
+    "grantsTitle": "Permisos para ejecuciones programadas",
+    "grantsIntro": "Una ejecución desatendida no puede esperar a que revises lo que pide el equipo de agentes. Aprueba los permisos de abajo para que las ejecuciones programadas acepten exactamente estos. Si la aplicación pide más después, la ejecución se detiene y te pide aprobar de nuevo.",
+    "grantsUnknown": "La aplicación de esta sesión no declara agentes ni permisos, así que no hay nada que aprobar. Las ejecuciones programadas no necesitan aprobación.",
+    "grantsAutonomy": "Autonomía: {mode}",
+    "grantsAgent": "{id} ({role}): {tools, plural, one {# herramienta} other {# herramientas}}",
+    "grantsExternal": "Acción externa {tool}: {effect}",
+    "grantsCeiling": "Límite de gasto diario: {usd}",
+    "approveLabel": "Aprobar estos permisos para ejecuciones programadas",
+    "approvalNone": "Aún sin aprobación: una ejecución programada que requiera revisar permisos fallará.",
+    "approvalCurrent": "Aprobado el {when}.",
+    "approvalStale": "La aplicación ahora pide permisos más allá de lo que aprobaste. Las ejecuciones programadas necesitan una nueva aprobación.",
+    "objectsTitle": "Objetos que se ejecutan por su cuenta",
+    "objectsNone": "Ningún objeto tiene su propia programación.",
+    "objectsHint": "Configúralo desde «Ejecutar por su cuenta» de un objeto. Comparten la única programación de esta sesión y el mismo plan y minutos de contenedor.",
+    "objectRow": "{title} · cada {every}",
+    "grantsChanged": "Los permisos de la aplicación cambiaron desde que se mostraron. Revisa la lista actualizada y aprueba de nuevo.",
+    "grantsUnreadable": "No se pudieron leer los permisos de la aplicación, así que no se aprobó nada. Comprueba que la aplicación tenga un manifiesto e inténtalo de nuevo.",
+    "objectNext":"{title} · cada {every} · próxima ejecución {when}"
   },
   "sessionManagement": {
     "schedule": "Programación",
@@ -42748,6 +42770,8 @@
       "counts": "{introduced} nuevos · {resolved} resueltos",
       "blocked": "Bloqueada",
       "openRun": "Abrir los cambios de la ejecución del {time}",
+      "duplication": "Implementaciones duplicadas {before} → {after} (ámbito tocado {scopeBefore} → {scopeAfter}) · exportaciones sin usar {unusedBefore} → {unusedAfter}",
+      "duplicationNotMeasured": "Implementaciones duplicadas: no medidas",
       "surfaces": {
         "vscode": "En el editor",
         "cloud": "En la nube",

@@ -14,6 +14,8 @@ import * as fs from 'node:fs';
 import { createRequire } from 'node:module';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runtimePinProblem } from './pinCheck.mjs';
+import { syncShared } from './syncShared.mjs';
 import { pinnedInstallResolve, sourcePackageAliasMap, sourcePackageRoots } from '../../scripts/sourcePackages.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -43,14 +45,28 @@ const sourcePackageTsResolve = {
 export const PLUGIN_ENTRY = path.join(here, 'plugin', 'agentsPlugin.mjs');
 export const PLUGIN_OUT = path.join(here, 'plugins', 'agents.js');
 
+/** The Node-side bundle of agent-workforce's `readJsonResponse` for the unbundled host code (`modelRelay.mjs`). */
+export const READ_JSON_ENTRY = path.join(here, 'plugin', 'readJson.entry.mjs');
+export const READ_JSON_OUT = path.join(here, 'plugins', 'readJson.mjs');
+
+const readVersion = (file) => {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')).version; } catch { return undefined; }
+};
+
+/** Refuse to bundle against a runtime other than the one the container installs (`pinCheck.mjs`). */
+function assertOneRuntime() {
+  const installed = readVersion(path.join(apiRoot, 'node_modules', '@seanhogg', 'builderforce-webcontainers', 'package.json'));
+  const pinned = JSON.parse(fs.readFileSync(path.join(here, 'package.json'), 'utf8')).dependencies?.['@seanhogg/builderforce-webcontainers'];
+  const problem = runtimePinProblem({ installed, pinned });
+  if (problem) throw new Error(problem);
+}
+
 export async function buildPlugin() {
-  await esbuild.build({
-    entryPoints: [PLUGIN_ENTRY],
+  assertOneRuntime();
+  syncShared();
+  const shared = {
     bundle: true,
-    outfile: PLUGIN_OUT,
-    platform: 'browser',
     format: 'esm',
-    target: 'es2022',
     alias: sourcePackageAliasMap(repoRoot),
     // The pinned runtime and memory engine come from the api's install, whoever imports them.
     nodePaths: [path.join(apiRoot, 'node_modules')],
@@ -59,7 +75,9 @@ export async function buildPlugin() {
     treeShaking: true,
     legalComments: 'none',
     logLevel: 'warning',
-  });
+  };
+  await esbuild.build({ ...shared, entryPoints: [PLUGIN_ENTRY], outfile: PLUGIN_OUT, platform: 'browser', target: 'es2022' });
+  await esbuild.build({ ...shared, entryPoints: [READ_JSON_ENTRY], outfile: READ_JSON_OUT, platform: 'node', target: 'node24' });
   return PLUGIN_OUT;
 }
 

@@ -37,9 +37,11 @@
  *   node scripts/check-collection-surfaces.mjs --update   # record a shrink (lower-only)
  *   --src <dir> / --allowlist <file>                      # point at a fixture tree
  */
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
+import { stripComments } from '../../scripts/lib/stripComments.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 
@@ -189,25 +191,7 @@ const RULE_HELP = {
 
 // ── Scanning ─────────────────────────────────────────────────────────────────
 
-function collect(dir, out = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = resolve(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (entry.name !== 'node_modules') collect(full, out);
-    } else if (entry.name.endsWith('.tsx') && !/\.(test|spec)\.tsx$/.test(entry.name)) out.push(full);
-  }
-  return out;
-}
-
-/**
- * Blank out comments, keeping every newline so line numbers survive. Block and JSX
- * comments go whole; a `//` comment only when it starts a line or follows
- * whitespace/`;`/`{`, so `https://` inside a string is left alone.
- */
-export function stripComments(text) {
-  const noBlocks = text.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
-  return noBlocks.replace(/(^|[\s;{}])\/\/[^\n]*/g, (m, lead) => lead + ' '.repeat(m.length - lead.length));
-}
+const productionTsx = (name) => name.endsWith('.tsx') && !/\.(test|spec)\.tsx$/.test(name);
 
 const lineAt = (text, index) => text.slice(0, index).split('\n').length;
 
@@ -260,7 +244,7 @@ export function measure(root) {
   const counts = new Map();
   const sites = new Map();
   const files = [];
-  for (const file of collect(root)) {
+  for (const file of collectSourceFiles(root, { match: productionTsx, skipDirs: ['node_modules'] })) {
     const rel = relative(root, file).split('\\').join('/');
     files.push(rel);
     if (rel.startsWith(COLLECTION_HOME)) continue;

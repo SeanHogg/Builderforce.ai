@@ -8,6 +8,7 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { jsonRecord as mRec } from '@builderforce/json-schema';
 import { SlideOutPanel } from '@/components/SlideOutPanel';
 import { usePermission } from '@/lib/rbac';
 import type { WorkflowDefinitionGraph } from '@/lib/builderforceApi';
@@ -260,8 +261,6 @@ export function EvermindBuildPanel({ open, onClose, graph, workflowName, project
 const mNum = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const mNumArray = (v: unknown): number[] =>
   Array.isArray(v) ? v.filter((x): x is number => typeof x === 'number' && Number.isFinite(x)) : [];
-const mRec = (v: unknown): Record<string, unknown> =>
-  v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 
 function BuildMetrics({ metrics }: { metrics: Record<string, unknown> }) {
   const fmt = useFormat();

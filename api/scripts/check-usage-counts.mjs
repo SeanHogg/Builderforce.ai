@@ -21,9 +21,10 @@
  *
  * Run via `npm run check:usage-counts` and wired into `npm test`.
  */
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { resolve, join, relative } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const srcDir = resolve(here, '../src');
@@ -34,14 +35,7 @@ const LEDGER = 'application/llm/usageLedger.ts';
 const COUNT_STAR = /count\s*\(\s*\*\s*\)/i;
 const ALLOW = /usage-count-ok/;
 
-const files = [];
-(function walk(dir) {
-  for (const name of readdirSync(dir)) {
-    const p = join(dir, name);
-    if (statSync(p).isDirectory()) { walk(p); continue; }
-    if (p.endsWith('.ts') && !p.endsWith('.test.ts')) files.push(p);
-  }
-})(srcDir);
+const files = collectSourceFiles(srcDir, { match: (name) => name.endsWith('.ts') && !name.endsWith('.test.ts') });
 
 const failures = [];
 

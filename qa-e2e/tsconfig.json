@@ -11,7 +11,8 @@
     "types": ["node"],
     "resolveJsonModule": true,
     "paths": {
-      "@builderforce/creation-canvas-contract": ["../packages/creation-canvas-contract/src/index.ts"]
+      "@builderforce/creation-canvas-contract": ["../packages/creation-canvas-contract/src/index.ts"],
+      "@builderforce/code/hash": ["../packages/code/src/hash/fnv.ts"]
     }
   },
   "include": ["src", "tests", "knowledge", "*.ts"]

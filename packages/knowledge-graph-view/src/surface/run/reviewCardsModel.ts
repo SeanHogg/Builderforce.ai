@@ -25,7 +25,7 @@ export function whatText(labels: KnowledgeGraphLabels, what: RunWhat): string {
 }
 
 /** The files a run read: its report's count, else how far its read phase got. */
-export const filesOf = (run: Pick<ReviewRunSummary, 'phases' | 'startedAt' | 'endedAt' | 'updatedAt' | 'report'>): number =>
+export const filesReadOf = (run: Pick<ReviewRunSummary, 'phases' | 'startedAt' | 'endedAt' | 'updatedAt' | 'report'>): number =>
     run.report?.extracted ?? extractProgress(run)?.done ?? 0;
 
 /** The runs that finished (a run still going, or one that stopped or failed, is not "the last review"). */

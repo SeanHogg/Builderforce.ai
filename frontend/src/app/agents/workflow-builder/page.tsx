@@ -1,20 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { pageMetadata } from '@/lib/seo';
+import { catalogPageMetadata } from '@/lib/seo';
 import FeatureCard from '../FeatureCard';
 import { NODE_KINDS, NODE_GROUPS } from '@/domains/workflow/domain/stepCatalog';
 import { INTEGRATIONS, INTEGRATION_CATEGORIES } from '@/domains/workflow/domain/stepIntegrations';
 import { Icon } from '@/components/ui/Icon';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations('agents.workflowBuilder');
-  return pageMetadata({
-    title: t('metaTitle'),
-    description: t('metaDescription'),
-    path: '/agents/workflow-builder',
-    ogTitle: t('metaTitle'),
-  });
+  return catalogPageMetadata('agents.workflowBuilder', '/agents/workflow-builder', { title: 'metaTitle', description: 'metaDescription', ogTitle: 'metaTitle' });
 }
 
 /**

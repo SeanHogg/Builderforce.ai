@@ -5,7 +5,11 @@
  * the full delta rides along only on {@link StoredRunDelta}. Pure: the caller supplies `computedAt`.
  */
 
+import { duplicationCounts, hasDuplicationData, type DuplicationCounts } from './engine/duplication.js';
 import type { DimensionId, HeadlineModel, RunDelta, Verdict } from './contract.js';
+
+/** The most surviving duplicate groups a stored summary lists; the counts stay whole. */
+export const MAX_SUMMARY_SURVIVORS = 20;
 
 /** Where the delta was computed. */
 export type RunDeltaSurface = 'vscode' | 'cloud' | 'web';
@@ -25,6 +29,8 @@ export interface RunDeltaSummary {
     blastRadius: { score: number; band: 'low' | 'medium' | 'high' };
     blocking: string[];
     digest: string;
+    /** Before/after duplicate, clone and unused-code counts of the measured directories. Absent when nothing was measured or counted, and on summaries stored before this field existed. */
+    duplication?: DuplicationCounts;
 }
 
 export interface StoredRunDelta extends RunDeltaSummary {
@@ -45,6 +51,9 @@ export function summarizeRunDelta(
             else if (f.lineage === 'resolved') resolved += 1;
         }
     }
+    // Scoped to the run's changed files (the same scope the session report uses); only the stored survivor LIST is capped.
+    const counts = duplicationCounts(delta, delta.impact.changedFiles);
+    const duplication = { ...counts, survivors: counts.survivors.slice(0, MAX_SUMMARY_SURVIVORS) };
     return {
         runId: delta.runId,
         repoKey: meta.repoKey,
@@ -58,5 +67,6 @@ export function summarizeRunDelta(
         blastRadius: { score: delta.blastRadius.score, band: delta.blastRadius.band },
         blocking: [...delta.blocking],
         digest: delta.digest,
+        ...(hasDuplicationData(duplication) ? { duplication } : {}),
     };
 }

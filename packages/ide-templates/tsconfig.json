@@ -6,6 +6,7 @@
 {
   "compilerOptions": {
     "paths": {
+      "@builderforce/code/hash": ["../code/src/hash/fnv.ts"],
       "@builderforce/app-detect/manifest": ["../app-detect/src/manifest/manifestShape.ts"],
       "@builderforce/creation-canvas-contract": ["../creation-canvas-contract/src/index.ts"]
     },

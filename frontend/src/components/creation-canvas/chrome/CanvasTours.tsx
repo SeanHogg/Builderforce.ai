@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { SectionTour, type SectionTourStep } from '@/components/onboarding/SectionTour';
-import type { useSectionTour } from '@/components/onboarding/useSectionTour';
 import { CanvasWalkthrough } from '../CanvasWalkthrough';
-import type { useCanvasFiles } from '../hooks/useCanvasFiles';
-
-type Files = ReturnType<typeof useCanvasFiles>;
+import { useCanvasTurnSlice } from '../canvasBoardSlices';
+import { useCanvasRoom, useCanvasTourRuntime } from '../canvasRuntimeContext';
+import { useCanvasActionGroup } from '../canvasActionsContext';
+import { useCanvasSessionFacts } from './canvasSessionContext';
 
 /** What each of the six steps points at, in order. */
 const TOUR_TARGETS = [
@@ -17,19 +17,6 @@ const TOUR_TARGETS = [
   '[data-tour="creation-share"]',
 ] as const;
 
-export interface CanvasToursProps {
-  tour: ReturnType<typeof useSectionTour>;
-  /** Clear the chrome a step needs out of the way, or open what it points at. */
-  onStepChange: (step: number) => void;
-  walkthroughRef: Files['walkthroughRef'];
-  boardId: string;
-  /** Whose "already seen" history applies — the signed-in user, a guest, or nobody yet. */
-  audienceId: string | null;
-  stops: Files['walkthroughStops'];
-  busy: boolean;
-  onReveal: (nodeId: string) => void;
-}
-
 /**
  * TWO TOURS, TWO SUBJECTS. The section tour teaches the CANVAS — dock, palette,
  * Share — and is offered on somebody's first board. The walkthrough walks what the
@@ -38,8 +25,16 @@ export interface CanvasToursProps {
  * "where is the palette" and "what are these twenty-four things" are asked by
  * different people at different moments.
  */
-export function CanvasTours({ tour, onStepChange, walkthroughRef, boardId, audienceId, stops, busy, onReveal }: CanvasToursProps) {
+export function CanvasTours() {
   const t = useTranslations('creationCanvas');
+  // `prepareTourStep` clears the chrome a step needs out of the way, or opens what it points at.
+  const { sectionTour: tour, prepareTourStep: onStepChange } = useCanvasTourRuntime();
+  const { walkthroughRef, walkthroughStops: stops, revealObject: onReveal } = useCanvasActionGroup('files');
+  const { sessionId: boardId, persistence } = useCanvasSessionFacts();
+  const { currentUserId } = useCanvasRoom();
+  const { thinking: busy } = useCanvasTurnSlice();
+  /** Whose "already seen" history applies — the signed-in user, a guest, or nobody yet. */
+  const audienceId = currentUserId || (persistence === 'local' ? 'guest' : null);
   const tourSteps = useMemo<SectionTourStep[]>(() => TOUR_TARGETS.map((target, index) => ({
     title: t(`tourTitle${index + 1}` as 'tourTitle1'),
     body: t(`tourBody${index + 1}` as 'tourBody1'),

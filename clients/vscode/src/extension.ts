@@ -66,6 +66,7 @@ import { SessionsTreeProvider, chatOfSessionNode, type SessionTreeNode } from ".
 import { InboxQuickActionsProvider, InboxTreeProvider } from "./tickets/inboxTree";
 import { AttentionPoller, onLocalRunsChange, managerAttention } from "./diagnostics/attention";
 import { confirmChatDelete } from "./chat/chatDeletion";
+import { removeLocalChat } from "./chat/chatRemoval";
 import { localChatOf, openableLocalChat, openServerChatOnWeb, type SessionChat } from "./sessions/sessionChats";
 import { registerTaskActions } from "./tickets/taskActions";
 import { ClosedTasksTreeProvider } from "./tickets/closedTasksTree";
@@ -103,9 +104,7 @@ import { startStallMonitor } from "./run/stallMonitor";
 // differs. Used by the Visualization panel.
 import { renderWebviewHtml } from "./panels/webviewShared";
 import { VisualizationPanel } from "./panels/visualizationPanel";
-import { installAgentWorld } from "./agentWorld/installAgentWorld";
-import { workforceReportSink } from "./agentWorld/workforceAdapter";
-import { hostLog } from "./host/hostLog";
+import { installAgentWorld } from "./agentWorld/agentWorldSources";
 import { registerKnowledgeCommands } from "./knowledge/knowledgeCommands";
 import { registerHeapDiagnostics } from "./diagnostics/heapDiagnosticsHost";
 import { shutdownKnowledge } from "./knowledge/folderKnowledge";
@@ -413,7 +412,7 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
   context.subscriptions.push({ dispose: runHost.attach(agentWorld.runSink) }, { dispose: () => agentWorld.dispose() });
   VisualizationPanel.useAgentWorld(agentWorld.hub);
   // A launched workforce (in the launcher page) reports its events through the launch's report channel into the same hub.
-  setLauncherReportSink(workforceReportSink(agentWorld.hub, hostLog));
+  setLauncherReportSink(agentWorld.workforce);
   // A change in which local agents exist or are installed re-pushes init (the composer's agent picker) to every surface.
   context.subscriptions.push(localAgentServices(context).registry.onDidChange(() => refreshWorkspaceSurfaces()));
   configureWorkspaceSurfaces({
@@ -577,7 +576,7 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
   registerDeadLetterExport(context, localFirst.store);
   registerSyncSummary(context, localFirst.durableStore);
   registerPlatformHealthStatus(context);
-  registerLocalWork(context);
+  registerLocalWork(context, (localChatId) => activeRunHost?.chatClosed(localChatId));
 
   context.subscriptions.push(
     vscode.commands.registerCommand("builderforce.refreshInbox", () => { inbox.refresh(); meetings?.refresh(); }),
@@ -747,11 +746,8 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
         tree.refresh();
         // The tree names the SERVER chat; the panel knows its local copy, if this machine has one.
         const localId = await localChatOf(context, id);
-        if (localId !== undefined) {
-          await localBrainApplication(context).persistence.deleteChat(localId);
-          // Only a panel showing THIS chat leaves it; every other one just re-reads its list.
-          notifyChatDeleted(localId);
-        }
+        // Stops the chat's runs first, then persists and notifies (`chatRemoval.ts`).
+        if (localId !== undefined) await removeLocalChat("delete", localId, { runHost: activeRunHost, persistence: localBrainApplication(context).persistence, notifyChatDeleted });
       } catch (e) {
         surfaceError(e, "command:deleteSession", `BuilderForce: could not delete chat (${(e as Error).message}).`);
       }
@@ -789,11 +785,7 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
         tree.archiveSession(`chat:${chat.id}`);
         tree.refresh();
         const localId = await localChatOf(context, chat.id);
-        if (localId !== undefined) {
-          await localBrainApplication(context).persistence.archiveChat(localId);
-          // Only a panel showing THIS chat leaves it; every other one just re-reads its list.
-          notifyChatDeleted(localId);
-        }
+        if (localId !== undefined) await removeLocalChat("archive", localId, { runHost: activeRunHost, persistence: localBrainApplication(context).persistence, notifyChatDeleted });
       } catch (e) {
         surfaceError(e, "command:archiveSession", `BuilderForce: could not archive chat (${(e as Error).message}).`);
       }

@@ -3,7 +3,7 @@
   "version": "2026.12.0",
   "private": true,
   "type": "module",
-  "description": "The ONE code surface (AE-G060): `CodeSurface` in read, edit and diff modes, and the ONE line diff every host shares (the knowledge graph's code pane, the web IDE editor, the change viewer, prompt history, the run report). Read is the light virtualized reader with symbol rails, lens rows, steps and diff marks as decorations; edit and diff are Monaco, loaded lazily through a loader the HOST hands in, so the package imports no Monaco and the VS Code webview mounts read and the light diff without it. Source-only; react is the only peer.",
+  "description": "The ONE code editor (AE-G060), moved out of the hosts so the VS Code webview and the knowledge graph can share it: the light virtualized reader (`ReadSurface`), Monaco's editor and diff (`MonacoEdit`, `MonacoDiff`, loaded through a loader the HOST hands in, so the package imports no Monaco), the light diff tables (`LightDiff`, `HunkView`), and the ONE line diff (`./diff`). Source-only; react is the only peer.",
   "exports": {
     ".": "./src/index.ts",
     "./diff": "./src/diff/index.ts"

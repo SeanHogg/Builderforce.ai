@@ -51,9 +51,8 @@ export function canvasApiHost(options: {
   token: string;
   /** The board (creation session) the tools act on. */
   sessionId: string;
-  /** The calling agent and its manifest grants; omit for a person's own MCP client. */
-  agent?: { id: string; tools: readonly string[]; name?: string };
-  grantsAccepted?: boolean;
+  /** The calling manifest agent (its id only: the API reads its grants and autonomy from the board's stored manifest); omit for a person's own MCP client. */
+  agent?: { id: string; name?: string };
   fetch?: (input: string, init: RequestInit) => Promise<Response>;
 }): CanvasMcpHost {
   const fetcher = options.fetch ?? fetch;
@@ -67,7 +66,6 @@ export function canvasApiHost(options: {
           tool: key,
           arguments: args,
           ...(options.agent ? { agent: options.agent } : {}),
-          ...(options.grantsAccepted === undefined ? {} : { grantsAccepted: options.grantsAccepted }),
         }),
       });
       if (!response.ok) return { ok: false, code: "unavailable", reason: `The canvas API refused the call (HTTP ${response.status}). Nothing changed.` };

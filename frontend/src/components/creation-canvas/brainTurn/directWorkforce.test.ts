@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Assignment, Workforce, WorkforceOrg } from '@builderforce/agent-workforce';
 import { mentionedWorkforceAgents } from '@/lib/canvas/agentMentions';
-import { directMentionedAgents } from '@/lib/workforce/workforceAgentControl';
-import { directedPrompt } from './directWorkforce';
+import { directedPrompt, directMentionedAgents } from './directWorkforce';
 
 const org = {
   name: 'Growth', autonomy: 'supervised',
   agents: [{ id: 'research', role: 'Researcher', tools: [], triggers: [] }, { id: 'sales', role: 'Sales Lead', tools: [], triggers: [] }],
 } as unknown as WorkforceOrg;
+
 
 function workforce(assign: Workforce['assign'], assignments: Partial<Assignment>[] = []) {
   return { assign, assignments: () => assignments as Assignment[] };

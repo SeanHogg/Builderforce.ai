@@ -11,6 +11,7 @@
  * persists that form (`.builderforce/research-cache.json` on the editor).
  */
 
+import { fnv1a32 } from "@builderforce/code/hash";
 import type { ResearchFileFingerprint } from "./research-capability.js";
 
 /** Entries kept before the least recently used is dropped. */
@@ -18,12 +19,7 @@ export const RESEARCH_CACHE_MAX_ENTRIES = 200;
 
 /** FNV-1a 32-bit as 8 hex chars — a short map key; the full material is compared on read. */
 function fnv1a(s: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return h.toString(16).padStart(8, "0");
+  return fnv1a32(s).toString(16).padStart(8, "0");
 }
 
 /**

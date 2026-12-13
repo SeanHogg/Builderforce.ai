@@ -19,10 +19,12 @@ export { bindManifestFollower, bindWorkforceSchedule, createManifestWorkforceRun
 export { createProjectWorkforces, workforceRunStopped, type LaunchedWorkforce, type ProjectWorkforces, type ProjectWorkforcesDeps, type WorkforceLaunch, type WorkforceRun } from "./projectWorkforces.js";
 import { createWorkforce, type Workforce, type WorkforceSnapshot, type WorkforceStore } from "./workforce.js";
 import type { WorkforceCanvasPort } from "./tools.js";
-import { isAgentMemoryClient, type AgentMemoryClient } from "./connectedMemory.js";
+import { createAgentMemoryHttpClient, isAgentMemoryClient, type AgentMemoryClient } from "./connectedMemory.js";
+import type { FetchJson } from "./fetchJson.js";
 export { createAgentMemoryHttpClient, type AgentMemoryHttpOptions } from "./connectedMemory.js";
 import { createGrantGate, GRANTS_DECLINED_MESSAGE, GRANTS_FAILED_MESSAGE, GRANTS_PENDING_MESSAGE, requestedGrants, type GrantGate } from "./grants.js";
 import { workforceStatus } from "./status.js";
+import { createAgentConversation, type ConversationTurn, type TranscriptSink } from "./conversation.js";
 
 /** The host's model relay: structurally the webcontainers `HostRelay.forwardAi`. */
 export interface AiForwarder {
@@ -45,6 +47,25 @@ export function relayFetchSource(relay: unknown): SourceFetch | undefined {
   // The relay's wire shape is `{ status, body }`; the connectors read a `fetch`-like response (one adapter, `sourceFetchOf`).
   return sourceFetchOf((request) => (candidate as SourceRead).call(relay, request));
 }
+
+/**
+ * The host relay's platform call (`relay.platformFetch`: the launcher's host makes it with the signed-in session), as the
+ * workforce's ONE `FetchJson`; none when the relay has none (signed out, or a host that predates it).
+ */
+export function relayFetchJson(relay: unknown): FetchJson | undefined {
+  const candidate = (relay as { platformFetch?: unknown } | null | undefined)?.platformFetch;
+  if (typeof candidate !== "function") return undefined;
+  return (path, init) => (candidate as (request: { path: string; method?: string; body?: string }) => Promise<{ status: number; body: unknown }>).call(relay, { path, ...(init?.method ? { method: init.method } : {}), ...(typeof init?.body === "string" ? { body: init.body } : {}) });
+}
+
+/** The agent-memory client over a host relay's platform call; none when the relay has none (offline: the host store). */
+export function relayAgentMemory(relay: unknown): AgentMemoryClient | undefined {
+  const fetchJson = relayFetchJson(relay);
+  return fetchJson ? createAgentMemoryHttpClient({ fetchJson }) : undefined;
+}
+
+/** Why a signed-in host's agents keep their memory in the host store: the app is not linked to a platform project. */
+export const PLATFORM_MEMORY_UNSCOPED = "This app is not linked to a Builderforce project, so its agents keep their memory on this device only.";
 
 /** The manifest's first `ai` resource: the model relay's target. */
 export function aiResourceOf(manifest: { resources?: Record<string, unknown> }): AiResourceRef | undefined {
@@ -153,6 +174,12 @@ export interface BrowserWorkforceHost {
   canvas?: WorkforceCanvasPort;
   /** The platform's agent-scoped memory, when the host is signed in (see {@link createAgentMemoryHttpClient}); absent: each agent's memory is the host store's. */
   memory?: AgentMemoryClient | undefined;
+  /** The PLATFORM project/session id the platform memory is qualified by. Without it there is no platform memory (reported; the host store serves). */
+  memoryScope?: string | undefined;
+  /** Durable transcripts (`state.transcripts`): the runtime's port each conversation turn is appended to. Absent: conversations stay in memory. */
+  transcripts?: TranscriptSink | undefined;
+  /** The saved turns per agent the runtime read back at launch; each agent's first run starts after its restored conversation. */
+  restoredTranscripts?: Record<string, ConversationTurn[]> | undefined;
 }
 
 /** Seams for TESTS only (never part of what a host declares): the second argument of {@link startBrowserWorkforce}. */
@@ -192,8 +219,11 @@ export async function startBrowserWorkforce(host: BrowserWorkforceHost, testing:
   const ai = aiResourceOf(host.manifest);
   if (!ai || !host.relay) return { ok: false, code: "no-model", org };
 
+  if (host.memory && !host.memoryScope) host.report("diagnostics", "agents", PLATFORM_MEMORY_UNSCOPED);
+  const conversation = createAgentConversation(host.transcripts, host.restoredTranscripts);
   const workforce = createWorkforce({
     org,
+    ...(conversation ? { conversation } : {}),
     model: createRelayModelTransport({ complete: relayCompletion(host.relay, ai) }),
     // An unpriced turn counts at the dearest model the manifest's `ai` resource allows (the relay's own price book).
     priceBook: bundledTieredPrices(),
@@ -201,8 +231,9 @@ export async function startBrowserWorkforce(host: BrowserWorkforceHost, testing:
     environment: (agent) => host.environmentPort(agent),
     instructions: (agent) => briefOf(host, agent),
     ...(host.canvas ? { canvas: host.canvas } : {}),
-    // A signed-in host's agent memory (`agent_memory`, scope `agent`), qualified by the application; offline: the host store.
-    ...(host.memory ? { memoryClient: host.memory, memoryScope: host.applicationId } : {}),
+    // A signed-in host's agent memory (`agent_memory`, scope `agent`), qualified by the platform project/session; offline, or with no
+    // such scope (an unlinked project): the host store — and the person hears why, never a silent downgrade.
+    ...(host.memory && host.memoryScope ? { memoryClient: host.memory, memoryScope: host.memoryScope } : {}),
     store: checkpointStore({
       durable: host.durable,
       key: checkpointKey(org.name, host.environment),
@@ -219,6 +250,8 @@ export async function startBrowserWorkforce(host: BrowserWorkforceHost, testing:
   workforce.events.subscribe((event) => {
     if (event.type === "run.event" && event.kind === "policy.blocked") host.blocked?.({ agentId: event.agentId, ...(event.tool ? { tool: event.tool } : {}), ...(event.gateId ? { gateId: event.gateId } : {}) });
     if (event.type === "run.settled" && event.outcome === "failed") host.report("error", `agent:${event.agentId}`, event.error ?? "failed");
+    // A tool call is a turn of the agent's conversation too (its verdict; the arguments never leave the run).
+    if (event.type === "run.event" && event.kind === "tool.dispatched" && event.tool) conversation?.record(event.agentId, { role: "tool", toolName: event.tool, content: event.ok === false ? "failed" : "ok" });
   });
   if (!host.awaitGrantAcceptance) {
     // A checkpoint puts its history back before anyone draws the world from it.

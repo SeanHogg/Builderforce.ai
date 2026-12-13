@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   chatWorkLinkingDirective,
   isTicketRecordingTool,
-  codeChangeFile,
   stampRunChat,
   createLinkedToChat,
   CHAT_STAMPED_CREATE_TOOLS,
@@ -125,17 +124,6 @@ describe('createLinkedToChat', () => {
     expect(createLinkedToChat('builtin_tasks_create', { id: 5 })).toBe(false);
     expect(createLinkedToChat('builtin_tasks_update', { chatLink: { linked: true } })).toBe(false);
     expect(createLinkedToChat('builtin_tasks_create', 'not json')).toBe(false);
-  });
-});
-
-describe('codeChangeFile', () => {
-  it('extracts a usable path and rejects everything else', () => {
-    expect(codeChangeFile({ path: 'src/app.ts' })).toBe('src/app.ts');
-    expect(codeChangeFile({ path: '  ' })).toBeNull();
-    expect(codeChangeFile({ path: 42 })).toBeNull();
-    expect(codeChangeFile({})).toBeNull();
-    expect(codeChangeFile(null)).toBeNull();
-    expect(codeChangeFile('nope')).toBeNull();
   });
 });
 

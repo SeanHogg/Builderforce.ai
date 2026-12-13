@@ -4,14 +4,12 @@
  * memory's and the code pack's rules run inside the graph build, in the graph worker (`graphWorker.ts`).
  */
 
+import { bindOwned } from "@builderforce/scoped-registry";
 import type { FactIndex } from "./factIndex";
 
 const indexes = new Map<string, FactIndex>();
 
 /** The root's fact index while its background indexer runs. */
-export function registerFactIndex(rootId: string, index: FactIndex): () => void {
-  indexes.set(rootId, index);
-  return () => { if (indexes.get(rootId) === index) indexes.delete(rootId); };
-}
+export const registerFactIndex = (rootId: string, index: FactIndex): (() => void) => bindOwned(indexes, rootId, index);
 
 export const factIndexOf = (rootId: string): FactIndex | undefined => indexes.get(rootId);

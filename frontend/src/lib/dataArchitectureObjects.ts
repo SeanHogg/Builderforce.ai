@@ -22,6 +22,8 @@
  */
 
 import type { CanvasObjectData as CreationNodeData, CreationObjectKind } from '@/domains/canvas/domain/canvasObject';
+// The fields' names and flags (authored vs written by a generator) are the contract's, so the API's canvas tools read the same lists.
+import { specKindAuthoredFields, specKindStoredDerivedFields } from '@builderforce/creation-canvas-contract';
 
 /** The six kinds this module owns, named so the registry can PROVE it covered them all
  *  rather than spreading an index-signature map that satisfies any key at all. */
@@ -39,9 +41,9 @@ export interface DataArchitectureSpec {
    *  rather than the generic "object ready" fallback. */
   seed?: Record<string, unknown>;
   actions: readonly string[];
-  /** Fields Brain may author. `content` is added by the registry for every kind. */
+  /** Fields Brain may author, from the contract. `content` is added by the registry for every kind. */
   mutable: readonly string[];
-  /** Fields a generator writes and Brain may only read. */
+  /** Fields a generator writes and Brain may only read, from the contract. */
   derived?: readonly string[];
 }
 
@@ -56,8 +58,8 @@ export const DATA_ARCHITECTURE_SPECS: readonly DataArchitectureSpec[] = [
     status: 'Choose a connection',
     seed: { tables: [], sql: '' },
     actions: ['connect', 'introspect', 'query', 'refresh'],
-    mutable: ['sql', 'tables', 'relationships', 'scanned', 'summary', 'columns', 'rows', 'rowCount', 'sampleRows', 'fetchedAt', 'lineage', 'producedAt'],
-    derived: ['connectionId', 'provider', 'providerLabel'],
+    mutable: specKindAuthoredFields('datasource'),
+    derived: specKindStoredDerivedFields('datasource'),
   },
   {
     kind: 'erd',
@@ -66,8 +68,8 @@ export const DATA_ARCHITECTURE_SPECS: readonly DataArchitectureSpec[] = [
     status: 'Empty model',
     seed: { dialect: 'postgres', dataModel: { entities: [], relationships: [] } },
     actions: ['validate', 'ddl', 'export', 'introspect'],
-    mutable: ['dataModel', 'dialect', 'notes', 'summary', 'sources', 'sourceObjectId'],
-    derived: ['ddl', 'mermaid', 'issues'],
+    mutable: specKindAuthoredFields('erd'),
+    derived: specKindStoredDerivedFields('erd'),
   },
   {
     kind: 'dataContract',
@@ -76,7 +78,7 @@ export const DATA_ARCHITECTURE_SPECS: readonly DataArchitectureSpec[] = [
     status: 'Not declared',
     seed: { dataContract: { columns: [] }, violations: [] },
     actions: ['infer', 'evaluate'],
-    mutable: ['dataContract', 'violations', 'verdict', 'summary', 'sourceDatasetId', 'fetchedAt'],
+    mutable: specKindAuthoredFields('dataContract'),
   },
   {
     kind: 'dataQuality',
@@ -85,7 +87,7 @@ export const DATA_ARCHITECTURE_SPECS: readonly DataArchitectureSpec[] = [
     status: 'Not run',
     seed: { checks: [], results: [] },
     actions: ['run', 'suggest'],
-    mutable: ['checks', 'results', 'verdict', 'score', 'summary', 'sourceDatasetId', 'lastRunAt'],
+    mutable: specKindAuthoredFields('dataQuality'),
   },
   {
     // The DEFINITION of a number — not a reading of one. `liveMetric` is the
@@ -98,7 +100,7 @@ export const DATA_ARCHITECTURE_SPECS: readonly DataArchitectureSpec[] = [
     status: 'Not defined',
     seed: { definition: null },
     actions: ['define', 'compute', 'chart'],
-    mutable: ['definition', 'sourceObjectId', 'value', 'series', 'summary', 'fetchedAt', 'lineage', 'producedAt'],
+    mutable: specKindAuthoredFields('metric'),
   },
   {
     kind: 'lineage',
@@ -107,7 +109,7 @@ export const DATA_ARCHITECTURE_SPECS: readonly DataArchitectureSpec[] = [
     status: 'Nothing traced',
     seed: { lineageNodes: [], lineageEdges: [] },
     actions: ['trace', 'refresh'],
-    mutable: ['lineageNodes', 'lineageEdges', 'staleDerivatives', 'summary', 'focusObjectId'],
+    mutable: specKindAuthoredFields('lineage'),
   },
 ];
 

@@ -29,7 +29,8 @@ import type { Db } from '../../infrastructure/database/connection';
 import { replayLive, replayRecordings, replayReleases } from '../../infrastructure/database/schema';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { NotFoundError } from '../../domain/shared/errors';
-import { isUuid, type ReplayScope } from '../../domain/replay/replayScope';
+import type { ReplayScope } from '../../domain/replay/replayScope';
+import { loadRecordingRow } from './findInSite';
 import { bumpSiteVersion, replayReadKeys } from './replayCacheKeys';
 import { getChunk, getMarks, listChunkSeqs } from './replayChunkStore';
 import { replayTelemetryDb } from './replayDatabase';
@@ -103,19 +104,8 @@ export class ReplayReadService {
     }, LIST_TTL);
   }
 
-  private async row(scope: ReplayScope, recordingId: string): Promise<RecordingRow> {
-    if (!isUuid(recordingId)) throw new NotFoundError('Recording', recordingId);
-    const [row] = await this.store
-      .select()
-      .from(replayRecordings)
-      .where(and(
-        eq(replayRecordings.tenantId, scope.tenantId),
-        eq(replayRecordings.siteId, scope.siteId),
-        eq(replayRecordings.id, recordingId),
-      ))
-      .limit(1);
-    if (!row) throw new NotFoundError('Recording', recordingId);
-    return row;
+  private row(scope: ReplayScope, recordingId: string): Promise<RecordingRow> {
+    return loadRecordingRow(this.store, scope, recordingId);
   }
 
   /** One recording with its timeline (`marks.json`) and its stored chunk seqs. 404 outside the scope. */

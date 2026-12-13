@@ -52,6 +52,7 @@
  */
 
 import { asksForChange } from './requestIntent.js';
+import type { RequestContext } from './classifyRequest.js';
 
 /**
  * How much of the reply's tail is scanned. Matches `handoff.ts` rather than
@@ -177,6 +178,8 @@ export interface PermissionMenuContext {
   availableToolNames?: readonly string[];
   /** The user's own request for this run — NOT a nudge the loop injected. */
   requestText?: string | null;
+  /** What the turn above the request says of it (`requestContextOfAsk`): a bare "ok" after an answer is no change request. Absent ⇒ unknown. */
+  requestContext?: RequestContext;
 }
 
 /** The conversational question tool, where a host injects it. */
@@ -204,7 +207,7 @@ export function askUserAdvertised(toolNames: readonly string[] | undefined): boo
  * buttons without ending.
  */
 export function asksPermissionForRequestedWork(text: string, ctx: PermissionMenuContext): boolean {
-  if (!asksForChange(ctx.requestText)) return false;
+  if (!asksForChange(ctx.requestText, ctx.requestContext)) return false;
   if (!offersMenuInsteadOfActing(text)) return false;
   if (pausesOnUsersOwnChoice(text) && !askUserAdvertised(ctx.availableToolNames)) return false;
   return true;

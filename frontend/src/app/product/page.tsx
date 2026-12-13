@@ -15,7 +15,7 @@ import {
   homePatternStyles,
 } from '@/components/home/HomePatterns';
 import { productSchema } from '@/lib/structured-data';
-import { pageMetadata } from '@/lib/seo';
+import { catalogPageMetadata } from '@/lib/seo';
 import { contentKey } from '@/lib/content/copy';
 import {
   INTEGRATION_CAPABILITY_PROOF,
@@ -28,13 +28,7 @@ import {
 } from '@/lib/content/product';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations('product.seo');
-  return pageMetadata({
-    title: t('title'),
-    description: t('description'),
-    path: '/product',
-    ogTitle: t('ogTitle'),
-  });
+  return catalogPageMetadata('product.seo', '/product', { ogTitle: 'ogTitle' });
 }
 
 type DiscoveryFeature = { title: string; longDesc: string };

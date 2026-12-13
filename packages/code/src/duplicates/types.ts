@@ -1,0 +1,100 @@
+/**
+ * The vocabulary of the duplicate-implementation detector: what a unit is, what a file fingerprints to, what a group
+ * is, and the constants that decide what counts. Pure types and constants.
+ */
+
+/**
+ * The detector revision: bump it whenever normalization, shingling or grouping changes what a fingerprint holds or a group
+ * means. Hosts derive their fingerprint cache key from it, so a bump invalidates every cached fingerprint.
+ */
+export const DETECTOR_VERSION = 2;
+
+/** Units with fewer normalized tokens are ignored (and never stored in a fingerprint). */
+export const MIN_UNIT_TOKENS = 50;
+/** MinHash-estimated Jaccard at or above which two units are the same implementation, rewritten. */
+export const NEAR_THRESHOLD = 0.8;
+/** A unit with fewer DISTINCT 5-gram shingles is too repetitive (a table, a literal) to be called near anything. */
+export const MIN_NEAR_SHINGLES = 12;
+/** Two near candidates must also share at least this fraction of their identifier names (identifier-bag Jaccard). */
+export const NEAR_IDENTIFIER_JACCARD = 0.3;
+/** Same-name copies are the same thing when their bodies are at least this similar (near-stream Jaccard)... */
+export const SAME_NAME_BODY_JACCARD = 0.3;
+/** ...or at least this similar when they also take the same number of parameters. */
+export const SAME_NAME_ARITY_JACCARD = 0.2;
+
+export type UnitKind = "function" | "method" | "class" | "component" | "arrow";
+
+/** The broad family of a kind: a class is never the same implementation as a callable (a host class vs a component). */
+export type UnitFamily = "class" | "callable";
+
+export const unitFamily = (kind: UnitKind): UnitFamily => (kind === "class" ? "class" : "callable");
+
+export interface CodeUnit {
+  path: string;
+  name: string;
+  kind: UnitKind;
+  exported: boolean;
+  /** 1-based, inclusive. */
+  startLine: number;
+  endLine: number;
+  /** Normalized token count. */
+  tokens: number;
+  /** Hash of the normalized token stream: the exact-match key. */
+  hash: string;
+  /**
+   * MinHash signature (fixed length) over 5-gram shingles of the NEAR token stream: free identifiers are `ID`, member names
+   * (`.foo`) and object-literal keys stay literal.
+   */
+  signature: readonly number[];
+  /** Distinct 5-gram shingles of the near stream (a repetitive unit has few). Absent on hand-built units: no floor then. */
+  shingles?: number;
+  /** MinHash signature over the unit's distinct identifier names (the identifier bag). Absent: no confirmation then. */
+  idSignature?: readonly number[];
+  /** The parameter count of a callable; absent for a class or when it cannot be read. */
+  arity?: number;
+  /** The unit's own file imports this unit's name (a wrapper or decorator over the imported one). */
+  importsOwnName?: true;
+}
+
+export interface FileFingerprint {
+  path: string;
+  contentHash: string;
+  units: CodeUnit[];
+}
+
+export type DuplicateMatch = "exact" | "near" | "same-name";
+
+export interface DuplicateMember {
+  path: string;
+  name: string;
+  startLine: number;
+  endLine: number;
+}
+
+export interface DuplicateGroup {
+  /** Stable: `${match}:${anchor}`. */
+  id: string;
+  match: DuplicateMatch;
+  /** exact: the shared hash; near: the hash of the lexicographically-first member's unit; same-name: `name:<symbol>`. */
+  anchor: string;
+  /** Same-name groups, and any group whose members all share one name. */
+  name?: string;
+  /** Sorted by path then startLine; at least 2. */
+  members: DuplicateMember[];
+  /** Duplicated lines: the sum of the members' line spans minus the largest one. */
+  lines: number;
+}
+
+export interface DuplicateOptions {
+  nearThreshold?: number;
+  /** Raises the floor above {@link MIN_UNIT_TOKENS}; a fingerprint never holds smaller units. */
+  minTokens?: number;
+  includeTests?: boolean;
+}
+
+/** Conventional per-module export names: many modules define them, and that is not duplication. */
+export const SAME_NAME_IGNORE: ReadonlySet<string> = new Set([
+  "default", "index", "main", "handler", "GET", "POST", "PUT", "PATCH", "DELETE",
+  "loader", "action", "metadata", "generateMetadata", "config",
+  "activate", "deactivate", "Page", "Layout", "RootLayout", "generateStaticParams", "middleware", "revalidate", "dynamic",
+]);

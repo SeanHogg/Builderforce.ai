@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { BROWSER_RUN_NOT_ATTACHED, WORKFORCE_NO_MODEL, WORKFORCE_NOT_DECLARED, WORKFORCE_NOT_LAUNCHED } from '@builderforce/creation-canvas-contract';
+import {
+  BROWSER_RUN_NOT_ATTACHED, WORKFORCE_NO_MODEL, WORKFORCE_NO_MODEL_REASON, WORKFORCE_NOT_DECLARED, WORKFORCE_NOT_DECLARED_REASON,
+  WORKFORCE_NOT_LAUNCHED, WORKFORCE_NOT_LAUNCHED_REASON,
+} from '@builderforce/creation-canvas-contract';
 import { containerWorkforceAnswer, runContainerWorkforceTool, workforceArgsOf, type ContainerWorkforceHost } from './containerWorkforce';
 import { workforceNotAttached } from './runtimePreviewTools';
 
@@ -25,6 +28,15 @@ describe('containerWorkforceAnswer — the runtime\'s result mapped onto the con
     expect(refuse('invalid-argument', 'pass agentId')).toMatchObject({ code: 'invalid_argument', reason: 'pass agentId' });
     expect(refuse('refused', 'no such agent', 'pending')).toMatchObject({ code: 'refused', agentId: 'exec', reason: 'no such agent', grants: 'pending' });
     expect(refuse('unknown-tool', 'nope')).toMatchObject({ code: 'unknown-tool', reason: 'nope' });
+  });
+});
+
+describe('containerWorkforceAnswer — one mapping, shared with the browser executor', () => {
+  it('regression: the container answers with the contract\'s own reasons, not a restated copy', () => {
+    const refuse = (code: string) => containerWorkforceAnswer({ ok: false, refusal: { code, detail: 'd' } }, {});
+    expect(refuse('not-declared')).toMatchObject({ target: 'container', reason: WORKFORCE_NOT_DECLARED_REASON });
+    expect(refuse('no-model')).toMatchObject({ reason: WORKFORCE_NO_MODEL_REASON });
+    expect(refuse('not-launched')).toMatchObject({ reason: WORKFORCE_NOT_LAUNCHED_REASON });
   });
 });
 

@@ -27,6 +27,8 @@ export interface RunContext {
   root: string;
   /** git's file list of the working tree; undefined when git cannot list it. */
   universe: string[] | undefined;
+  /** The BEFORE side's file list: the universe less the files the run created, plus the in-run files it deleted (absent from git's list after a `git rm`). */
+  beforeUniverse?: string[] | undefined;
   /** Folders git ignores in the working tree. */
   ignored: string[];
   /** Configuration as of the BEFORE side. */
@@ -38,6 +40,16 @@ export interface RunContext {
 }
 
 const isText = (v: SideText | UnresolvedFile | undefined): v is SideText => !!v && !("reason" in v);
+
+/** The before side's file list: what git lists now, less the files the run created, plus the in-run files that existed before. Pure. */
+export function beforeUniverseOf(universe: readonly string[], inRun: readonly { path: string; beforeHash?: string | undefined }[]): string[] {
+  const files = new Set(universe);
+  for (const f of inRun) {
+    if (f.beforeHash === undefined) files.delete(f.path);
+    else files.add(f.path);
+  }
+  return [...files];
+}
 
 export async function runContextOf(root: string, prepared: Pick<PreparedDelta, "input" | "texts">): Promise<RunContext> {
   const before = new Map(prepared.texts.before);
@@ -51,6 +63,7 @@ export async function runContextOf(root: string, prepared: Pick<PreparedDelta, "
     return isText(b) ? b.text : working(rel); // an unreadable before side keeps the working bytes (its findings are `present`)
   };
   const [universe, ignored] = await Promise.all([treeFiles(root), ignoredFolders(root)]);
+  const beforeUniverse = universe && beforeUniverseOf(universe, [...inRun.values()]);
   const partitionsText = await textOf("before", CODE_PARTITIONS_FILE);
   let partitions: PartitionRegistry | undefined;
   try { partitions = loadCodePartitions(partitionsText); } catch { partitions = loadCodePartitions(); }
@@ -58,7 +71,7 @@ export async function runContextOf(root: string, prepared: Pick<PreparedDelta, "
   let semgrep: string | undefined;
   for (const name of SEMGREP_CONFIGS) if ((semgrep = await textOf("before", name)) !== undefined) break;
   return {
-    root, universe, ignored,
+    root, universe, ...(beforeUniverse ? { beforeUniverse } : {}), ignored,
     before: {
       partitions,
       ...(config !== undefined || ignore !== undefined ? { gitleaks: { ...(config !== undefined ? { config } : {}), ...(ignore !== undefined ? { ignore } : {}) } } : {}),

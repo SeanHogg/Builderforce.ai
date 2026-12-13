@@ -1,5 +1,5 @@
 /** Applying template packs, frame presets and server templates to the board. */
-import { type Dispatch, type RefObject, type SetStateAction, useCallback } from 'react';
+import { useCallback } from 'react';
 import type { CreationTemplate } from '@/lib/templates/creationTemplates';
 import { expandTemplateWorkflows } from '../expandTemplateWorkflows';
 import { newNode } from '../canvasNodeHelpers';
@@ -12,27 +12,20 @@ import { persistedGraphFromBoard } from '@/domains/canvas/domain/canvasBoard';
 import { creationSessionsApi, type CreationTemplate as ServerCreationTemplate } from '@/lib/builderforceApi';
 import { faultText } from '@/lib/apiClient';
 import { flowFromSession } from '../canvasBoardLoad';
-import type { useTranslations } from 'next-intl';
-import type { CanvasTextTranslator } from '@/domains/canvas/domain/canvasText';
-import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasRefsSlice, useCanvasSelection, useCanvasTemplatesSlice } from '../canvasBoardSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useSessionObjectsSlice } from '../chrome/canvasSessionSlices';
 
-/** The board and the session are read from context; what varies per call is the revision and the template state. */
-export interface UseCanvasTemplatesDeps {
-  commitRevision: (revision: number) => void;
-  canvasText: CanvasTextTranslator;
-  locale: string;
-  revisionRef: RefObject<number>;
-  setFramePresets: Dispatch<SetStateAction<FramePreset[]>>;
-  setPersistedObjectIds: Dispatch<SetStateAction<Set<string>>>;
-  setServerTemplates: Dispatch<SetStateAction<ServerCreationTemplate[]>>;
-  setTemplateOpen: Dispatch<SetStateAction<boolean>>;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-  templateText: (template: CreationTemplate, field: 'name' | 'description') => string;
-}
-
-export function useCanvasTemplates({ commitRevision, canvasText, locale, revisionRef, setFramePresets, setPersistedObjectIds, setServerTemplates, setTemplateOpen, t, templateText }: UseCanvasTemplatesDeps) {
-  const { selectedNode, setNodes, setEdges, setNotice, setSelectedId, flowRef, placeAppendedRef } = useCanvasBoard();
+/** Everything is read from context: the board, the session, the revision and the template state. */
+export function useCanvasTemplates() {
+  const { commitRevision, revisionRef } = useCanvasRefsSlice();
+  const { canvasText, locale, t, templateText } = useCanvasI18nSlice();
+  const { setFramePresets, setServerTemplates, setTemplateOpen } = useCanvasTemplatesSlice();
+  const { setPersistedObjectIds } = useSessionObjectsSlice();
+  const { setNodes, setEdges } = useCanvasGraph();
+  const { selectedNode, setSelectedId } = useCanvasSelection();
+  const { setNotice } = useCanvasNoticeWriters();
+  const { flowRef, placeAppendedRef } = useCanvasFlowRefs();
   const { sessionId, persistence, canEdit } = useCanvasSessionFacts();
   const applyTemplate = useCallback((pack: CreationTemplate) => {
     if (!canEdit) return;

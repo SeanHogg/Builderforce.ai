@@ -40,6 +40,10 @@ export interface RunDeltaHistoryLabels {
     blocked: string;
     /** `{time}`: a row's accessible name when it opens the run's delta. */
     openRun: string;
+    /** `{before}`, `{after}`, `{scopeBefore}`, `{scopeAfter}` duplicate groups; `{unusedBefore}`, `{unusedAfter}` unused exports. */
+    duplication: string;
+    /** The run's duplicates measurement did not run. */
+    duplicationNotMeasured: string;
     surfaces: { vscode: string; cloud: string; web: string };
 }
 
@@ -65,6 +69,8 @@ export const DEFAULT_RUN_DELTA_HISTORY_LABELS: RunDeltaHistoryLabels = {
     counts: '{introduced} new · {resolved} resolved',
     blocked: 'Blocked',
     openRun: 'Open the run delta from {time}',
+    duplication: 'Duplicate implementations {before} → {after} (touched scope {scopeBefore} → {scopeAfter}) · unused exports {unusedBefore} → {unusedAfter}',
+    duplicationNotMeasured: 'Duplicate implementations: not measured',
     surfaces: { vscode: 'In the editor', cloud: 'In the cloud', web: 'In the browser' },
 };
 

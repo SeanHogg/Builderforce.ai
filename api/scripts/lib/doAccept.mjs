@@ -8,6 +8,7 @@
  * evicts the object between frames (zero-cost-platform §3.2). The base every room stands
  * on is `infrastructure/rooms/HibernatingRoom.ts`.
  */
+import { stripComments } from '../../../scripts/lib/stripComments.mjs';
 
 /** A raw WebSocket accept: `<anything>.accept()` with no arguments. */
 const RAW_ACCEPT = /\.accept\(\s*\)/g;
@@ -15,10 +16,8 @@ const RAW_ACCEPT = /\.accept\(\s*\)/g;
 /** A class that is a Durable Object: declared as one, or built on the shared room base. */
 const DURABLE_OBJECT = /\b(?:implements\s+DurableObject|extends\s+(?:DurableObject|HibernatingRoom|Container)\b)/;
 
-/** Strip comments so the rule reads CODE, not the prose that explains it. */
-export function stripComments(source) {
-  return source.replace(/\/\*[\s\S]*?\*\//g, (block) => block.replace(/[^\n]/g, ' ')).replace(/^[ \t]*\/\/.*$/gm, (line) => ' '.repeat(line.length));
-}
+/** Comments are blanked so the rule reads CODE, not the prose that explains it (the ONE stripper, re-exported). */
+export { stripComments };
 
 /** Whether the source declares a Durable Object class. */
 export function isDurableObjectSource(source) {

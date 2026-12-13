@@ -1,22 +1,14 @@
 /** Who is here — following a collaborator's viewport, the self id, the live member list. */
-import { type RefObject, useEffect, useMemo } from 'react';
-import { type LivePresenceEntry, mergeLivePresence } from '@/lib/canvas/livePresence';
-import type { CreationSessionDetail, CreationSessionSummary } from '@/lib/builderforceApi';
-import type { Edge, ReactFlowInstance } from '@xyflow/react';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import type { SharedCanvasRoom } from '@/domains/canvas/presentation/useSharedCanvasRoom';
+import { useEffect, useMemo } from 'react';
+import { mergeLivePresence } from '@/lib/canvas/livePresence';
+import type { CreationSessionDetail } from '@/lib/builderforceApi';
+import { useCanvasFlowRefs, useCanvasLiveSlice } from '../canvasBoardSlices';
+import { useCanvasRuntimeState } from '../canvasRuntimeState';
 
-export interface UseCanvasPresenceDeps {
-  currentUserId: string | null;
-  flowRef: RefObject<ReactFlowInstance<CanvasObject, Edge> | null>;
-  followingUserId: string | null;
-  inRoom: boolean;
-  livePresence: Readonly<Record<string, LivePresenceEntry>>;
-  members: { userId: string; role: CreationSessionSummary['role']; displayName: string | null; avatarUrl?: string | null; lastSeenAt?: string; viewport?: Record<string, unknown>; cursor?: { x?: number; y?: number; } | null; selection?: string[]; typing?: boolean; watchState?: 'all' | 'mentions' | 'muted'; followingUserId?: string | null; }[];
-  sharedRoom: SharedCanvasRoom;
-}
-
-export function useCanvasPresence({ currentUserId, flowRef, followingUserId, inRoom, livePresence, members, sharedRoom }: UseCanvasPresenceDeps) {
+export function useCanvasPresence() {
+  const { flowRef } = useCanvasFlowRefs();
+  const { followingUserId } = useCanvasLiveSlice();
+  const { currentUserId, inRoom, livePresence, members, sharedRoom } = useCanvasRuntimeState();
   /**
    * Follow, driven live. The poll's copy of this only runs when the relay is down,
    * so a follower moves WITH the person they are following rather than catching up

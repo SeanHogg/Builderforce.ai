@@ -12,6 +12,7 @@
  * Pure; runs in the worker.
  */
 
+import { fnv1a32 } from '@builderforce/code/hash';
 import type { KNode, KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import { buildDirs, dirParts, walkDirs, type Dir } from '../../map/folderTree';
 import { pathOf } from '../../graphModel';
@@ -35,12 +36,10 @@ const baseName = (ref: string): string => { const p = pathOf(ref as never) ?? re
  * new MarkSet generation that every placement is cached by.
  */
 export function stringsDigest(strings: Readonly<Record<string, string>>): string {
-    let h = 0x811c9dc5;
-    for (const k of Object.keys(strings).sort()) {
-        const s = `${k}\u0000${strings[k]}\u0001`;
-        for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
-    }
-    return (h >>> 0).toString(36);
+    let h = fnv1a32('');
+    // One running hash across the entries: each entry continues from the previous hash as its seed.
+    for (const k of Object.keys(strings).sort()) h = fnv1a32(`${k}\u0000${strings[k]}\u0001`, h);
+    return h.toString(36);
 }
 
 /** The key of a folder slot. */

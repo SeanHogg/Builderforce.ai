@@ -143,6 +143,11 @@ function mayRunAdHoc(caller: RuntimeToolCaller): boolean {
   return caller.isAgent === true;
 }
 
+/** The ONE role gate of the tools that act (an ad-hoc command, a workforce launch/assign/stop): a `forbidden` answer, or null when the caller may. */
+function developerOnly(caller: RuntimeToolCaller, error: string): Json | null {
+  return mayRunAdHoc(caller) ? null : { ok: false, code: 'forbidden', error };
+}
+
 async function verifyCommands(deps: ContainerRuntimeDeps, env: Env, projectId: number, args: Json): Promise<string[]> {
   if (typeof args.command === 'string' && args.command.trim()) return [args.command.trim()];
   const blueprint = await deps.getLatestBlueprint(env, projectId);
@@ -224,16 +229,14 @@ export async function runContainerRuntimeTool(
     return { ok: false, error: 'Project not found in this workspace', projectId };
   }
   if (WORKFORCE_TOOLS.has(tool)) {
-    if (WORKFORCE_MUTATING.has(tool) && !mayRunAdHoc(caller)) {
-      return { ok: false, code: 'forbidden', error: 'Launching, assigning to or stopping a workforce needs the developer role or above; runtime.workforce_status is open to everyone.' };
-    }
-    return runContainerWorkforceTool(deps.workforce?.(caller), tool, projectId, args, workforceNotAttached);
+    const refused = WORKFORCE_MUTATING.has(tool)
+      ? developerOnly(caller, 'Launching, assigning to or stopping a workforce needs the developer role or above; runtime.workforce_status is open to everyone.')
+      : null;
+    return refused ?? runContainerWorkforceTool(deps.workforce?.(caller), tool, projectId, args, workforceNotAttached);
   }
-  if (tool === 'runtime.run_verify' && typeof args.command === 'string' && args.command.trim() && !mayRunAdHoc(caller)) {
-    return {
-      ok: false, code: 'forbidden',
-      error: "Running a command of your own needs the developer role or above; run_verify without `command` runs the app's declared verify commands.",
-    };
+  if (tool === 'runtime.run_verify' && typeof args.command === 'string' && args.command.trim()) {
+    const refused = developerOnly(caller, "Running a command of your own needs the developer role or above; run_verify without `command` runs the app's declared verify commands.");
+    if (refused) return refused;
   }
   if (!(await deps.hasLivePreview(caller))) {
     return {

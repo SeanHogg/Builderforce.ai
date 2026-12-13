@@ -233,6 +233,8 @@ export function callPreflight(run: BrainRunContext): NonNullable<LoopHooks<ChatC
       if (!ok) {
         // A declined push never ran: drop the hash the gate remembered for it.
         if (call.name === 'git_push') noteGatedPublish(run, null);
+        // What the call claimed when it was requested (a spawn's writer) is settled: it will never run.
+        req.onToolAbandoned?.({ id: call.id, name: call.name, args: args as Record<string, unknown> });
         const declined = { cancelled: true, reason: 'User declined this action.' };
         pushTrace(c, { ts: nowIso(), category: 'tool', label: call.name, args, result: declined });
         return { result: { data: declined } };

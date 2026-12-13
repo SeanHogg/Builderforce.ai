@@ -13,6 +13,8 @@
  * After-side results of the whole-tree tools are cached under the after tree's hash: the next run's before side. Nothing
  * is cached when the trees are not content-addressed (no knowledge root), or a tree changed while its tools ran.
  *
+ * The duplicates measurement is NOT here: it runs beside this tier, outside the L3 queue (`duplicatesPort.ts`).
+ *
  * Never rejects: a tool that cannot run is a `failed`/`skipped` result. Disposal is never awaited on the result path.
  */
 
@@ -244,5 +246,8 @@ export async function analyzeRepo(root: string, prepared: PreparedDelta, deps: R
     const keep = byTool.get(r.tool)?.relevant;
     return keep && r.status === "ok" ? { ...r, findings: r.findings.filter((f) => keep(f, changedPaths)) } : r;
   };
-  return { before: b.map(relevant), after: a.map(relevant) };
+  return {
+    before: b.map(relevant),
+    after: a.map(relevant),
+  };
 }

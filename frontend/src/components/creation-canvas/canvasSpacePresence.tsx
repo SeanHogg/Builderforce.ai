@@ -1,8 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
+import { createOptionalContext } from './canvasSliceContext';
 import { useTranslations } from 'next-intl';
 import type { CanvasPresencePlay, CanvasPresenceState } from '@builderforce/creation-canvas-contract';
 import { peerPlayCollected, peerPlayWon, spatialPeers, type LivePresenceMap } from '@/lib/canvas/livePresence';
-import { ROOM_PALETTES, bodyColor } from '@builderforce/stage3d/pure';
+import { ROOM_LIGHTING, peerBodyColor } from '@builderforce/stage3d/pure';
 import { useTheme } from '@/lib/useTheme';
 import { useBodyAnnouncer } from './room/useBodyAnnouncer';
 
@@ -29,11 +30,7 @@ export interface CanvasSpacePresenceValue {
   send: (state: CanvasPresenceState) => void;
 }
 
-const SpacePresenceContext = createContext<CanvasSpacePresenceValue | null>(null);
-
-export function CanvasSpacePresenceProvider({ value, children }: { value: CanvasSpacePresenceValue; children: ReactNode }) {
-  return <SpacePresenceContext.Provider value={value}>{children}</SpacePresenceContext.Provider>;
-}
+export const [CanvasSpacePresenceProvider, useCanvasSpacePresenceValue] = createOptionalContext<CanvasSpacePresenceValue>();
 
 /** Another person, drawn in a walked space. */
 export interface WorldPeer {
@@ -67,10 +64,11 @@ const noop = () => {};
  * no canvas to be present on, or no space named (the walker is not walking).
  */
 export function useSpacePresence(space: string | undefined): SpacePresence | null {
-  const value = useContext(SpacePresenceContext);
+  const value = useCanvasSpacePresenceValue();
   const t = useTranslations('creationCanvas.surface.room');
   const { theme } = useTheme();
-  const palette = ROOM_PALETTES[theme === 'light' ? 'light' : 'dark'];
+  // A peer's body is a hue at the theme's lightness: no token is read, so no palette is needed here.
+  const bodyLightness = ROOM_LIGHTING[theme === 'light' ? 'light' : 'dark'].bodyLightness;
   const active = !!value && !!space;
   const announce = useBodyAnnouncer(value?.send ?? noop, active);
 
@@ -80,12 +78,12 @@ export function useSpacePresence(space: string | undefined): SpacePresence | nul
     return spatialPeers(value.live, value.selfId, space).map((peer) => ({
       userId: peer.userId,
       label: byId.get(peer.userId)?.displayName || t('unknown'),
-      color: bodyColor(peer.userId, palette, false),
+      color: peerBodyColor(peer.userId, bodyLightness),
       avatarUrl: byId.get(peer.userId)?.avatarUrl || null,
       position: peer.spatial.position,
       yaw: peer.spatial.yaw,
     }));
-  }, [palette, space, t, value]);
+  }, [bodyLightness, space, t, value]);
 
   const onMove = useCallback((position: [number, number, number], yaw: number) => {
     if (space) announce({ position, yaw, space });

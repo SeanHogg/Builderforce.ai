@@ -3,6 +3,10 @@ import { usePolledResource } from '@/hooks/usePolledResource';
 import { shouldAcquireCanvasObjectLock } from '@/domains/canvas/domain/selection';
 import { creationSessionsApi } from '@/lib/builderforceApi';
 import { faultText } from '@/lib/apiClient';
+import { recordedFailure } from '@/lib/reportError';
+import { useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasSelection } from '../canvasBoardSlices';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useSessionObjectsSlice } from '../chrome/canvasSessionSlices';
 
 /** How often a held lease is renewed. */
 const LOCK_RENEW_MS = 45_000;
@@ -18,16 +22,14 @@ const LOCK_RENEW_MS = 45_000;
  * `lockBlocked` is DERIVED rather than cleared by the effect: an object that needs no lock
  * is never blocked, and a refusal only ever applies to the object it was asked for.
  */
-export function useCanvasObjectLock({ persistence, selectedId, canEdit, persistedObjectIds, sessionId, setNotice, lockedNotice }: {
-  persistence: 'local' | 'server';
-  selectedId: string | null;
-  canEdit: boolean;
-  persistedObjectIds: Set<string>;
-  sessionId: string;
-  setNotice: (text: string) => void;
+export function useCanvasObjectLock(): { lockBlocked: boolean } {
+  const { selectedId } = useCanvasSelection();
+  const { setNotice } = useCanvasNoticeWriters();
+  const { t } = useCanvasI18nSlice();
+  const { sessionId, persistence, canEdit } = useCanvasSessionFacts();
+  const { persistedObjectIds } = useSessionObjectsSlice();
   /** What the pill says when another editor holds the object. */
-  lockedNotice: string;
-}): { lockBlocked: boolean } {
+  const lockedNotice = t('noticeObjectLocked');
   const [lockRefusal, setLockRefusal] = useState<{ objectId: string; blocked: boolean } | null>(null);
   const lockObjectId = shouldAcquireCanvasObjectLock(persistence, selectedId, canEdit, persistedObjectIds) ? selectedId : null;
   const lockBlocked = lockObjectId !== null && lockRefusal?.objectId === lockObjectId && lockRefusal.blocked;
@@ -49,7 +51,7 @@ export function useCanvasObjectLock({ persistence, selectedId, canEdit, persiste
     if (lockObjectId === null) return undefined;
     return () => {
       heldRef.current = null;
-      void creationSessionsApi.lock(sessionId, lockObjectId, 'release').catch(() => undefined);
+      void creationSessionsApi.lock(sessionId, lockObjectId, 'release').catch(recordedFailure('Releasing the object lock', undefined));
     };
   }, [lockObjectId, sessionId]);
   return { lockBlocked };

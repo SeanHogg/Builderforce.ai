@@ -1,27 +1,24 @@
 /** The Brain dock preferences and full-screen mode. */
-import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { isBrainAutoApprove } from '@/lib/brain/autoApprove';
 import { type BrainDockPreferences, readBrainDockPreferences, writeBrainDockPreferences } from '../brainDockPreferences';
-import { type CanvasSurfaceId, readCanvasSurface } from '@/lib/canvasSurfaces';
+import { readCanvasSurface } from '@/lib/canvasSurfaces';
 import { trackActivity } from '@/lib/activity/tracker';
 import { canvasSurface } from '@/lib/canvasHost';
+import { useCanvasRefsSlice, useCanvasSurfaceSlice, useCanvasViewSlice } from '../canvasBoardSlices';
+import { useCanvasHost } from '../canvasHostContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useSessionDisplaySlice, useSessionDockSlice, useSessionProposalsSlice } from '../chrome/canvasSessionSlices';
 
-export interface UseCanvasDockAndFullscreenDeps {
-  autoApplyRef: RefObject<boolean>;
-  comparisonModelIds: string[];
-  fullscreen: boolean;
-  initialSurface: CanvasSurfaceId | undefined;
-  nativeFullscreenRef: RefObject<boolean>;
-  phoneViewport: boolean;
-  sessionId: string;
-  setAutoApply: Dispatch<SetStateAction<boolean>>;
-  setBrainDock: Dispatch<SetStateAction<BrainDockPreferences>>;
-  setFullscreen: Dispatch<SetStateAction<boolean>>;
-  setSurfaceState: Dispatch<SetStateAction<CanvasSurfaceId>>;
-  shellRef: RefObject<HTMLDivElement | null>;
-}
-
-export function useCanvasDockAndFullscreen({ autoApplyRef, comparisonModelIds, fullscreen, initialSurface, nativeFullscreenRef, phoneViewport, sessionId, setAutoApply, setBrainDock, setFullscreen, setSurfaceState, shellRef }: UseCanvasDockAndFullscreenDeps) {
+export function useCanvasDockAndFullscreen() {
+  const { initialSurface } = useCanvasHost();
+  const { sessionId } = useCanvasSessionFacts();
+  const { autoApplyRef, shellRef } = useCanvasRefsSlice();
+  const { comparisonModelIds, setSurfaceState } = useCanvasSurfaceSlice();
+  const { phoneViewport } = useCanvasViewSlice();
+  const { fullscreen, setFullscreen, nativeFullscreenRef } = useSessionDisplaySlice();
+  const { setBrainDock } = useSessionDockSlice();
+  const { setAutoApply } = useSessionProposalsSlice();
   useEffect(() => {
     const enabled = isBrainAutoApprove();
     autoApplyRef.current = enabled;

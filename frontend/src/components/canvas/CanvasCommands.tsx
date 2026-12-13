@@ -3,25 +3,16 @@ import { useTranslations } from 'next-intl';
 import { useCallback, type CSSProperties, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { CanvasMiniMapPanel } from './commands/CanvasMiniMapPanel';
 import { CanvasRailToggle } from './commands/CanvasRailToggle';
-import { CleanLayoutIcon, MinimapIcon, ThreeDIcon } from './commands/canvasIcons';
+import { Icon } from '@/components/ui/Icon';
 import { ThreeDRailCommands } from './commands/ThreeDRailCommands';
 import styles from './CanvasCommands.module.css';
 
 /*
  * THE path every canvas imports its commands from. The pieces live in `./commands/`
- * — the icon set, the rail toggle, the 3D commands, the mini map and the arrange
- * layout — and are re-exported here so no importer has to know how they are split.
+ * — the rail toggle, the 3D commands, the mini map and the arrange layout — and are
+ * re-exported here so no importer has to know how they are split. Icons are not
+ * re-exported: draw one with `<Icon name>` from the design system.
  */
-export {
-  MinimapIcon, CleanLayoutIcon, ThreeDIcon, ChatSurfaceIcon, GraphSurfaceIcon, AppSurfaceIcon, DepthIcon,
-  MarqueeSelectIcon, LayerGuidesIcon, DropToLayersIcon, ZoomInIcon, ZoomOutIcon, ResetViewIcon, FitViewIcon,
-  FullscreenIcon, ExitFullscreenIcon, CanvasFilesIcon, CanvasDriveIcon, CanvasMiroIcon, CanvasSocialIcon, CanvasAdsIcon,
-  UndoIcon, RedoIcon, WalkthroughIcon, OutcomeMetricsIcon, DiagnosticsIcon, StartCallIcon, StandupIcon,
-  RecordTalktrackIcon, MoreActionsIcon, ShareCanvasIcon, ProveIdeaIcon, DrawIcon, PresentIcon, PublishCanvasIcon,
-  RunCanvasIcon, CollapseBarIcon, ExpandBarIcon, DisclosureIcon, AddObjectIcon, ClosePaletteIcon,
-  PreviewReadingIcon, CodeReadingIcon, ConsoleReadingIcon, ViewportDesktopIcon, ViewportTabletIcon,
-  ViewportMobileIcon, AccessibleOutlineIcon,
-} from './commands/canvasIcons';
 export { CanvasRailToggle } from './commands/CanvasRailToggle';
 export { CANVAS_FIT_MIN_ZOOM, canvasLayoutOrientation, cleanCanvasLayout, type CanvasLayoutOrientation } from './commands/cleanCanvasLayout';
 export { useCanvasCleanLayout } from './commands/useCanvasCleanLayout';
@@ -104,7 +95,7 @@ export function CanvasCommands({
       showInteractive={showInteractive && !threeDActive}
     >
       <ControlButton onClick={onCleanLayout} aria-label={t('cleanLayout')} title={t('cleanLayout')}>
-        <CleanLayoutIcon />
+        <Icon name="clean-layout" size={null} />
       </ControlButton>
       {onToggleThreeD && <CanvasRailToggle
         pressed={threeDActive}
@@ -113,7 +104,7 @@ export function CanvasCommands({
         activeTitle={t('threeD.exit')}
         inactiveTitle={t('threeD.enter')}
       >
-        <ThreeDIcon />
+        <Icon name="three-d" size={null} />
       </CanvasRailToggle>}
       <ThreeDRailCommands threeDActive={threeDActive} />
       {!threeDActive && <CanvasRailToggle
@@ -123,7 +114,7 @@ export function CanvasCommands({
         activeTitle={t('hideMiniMap')}
         inactiveTitle={t('showMiniMap')}
       >
-        <MinimapIcon />
+        <Icon name="minimap" size={null} />
       </CanvasRailToggle>}
       {extraControls}
     </Controls>}

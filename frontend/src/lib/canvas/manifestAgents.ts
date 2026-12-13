@@ -1,5 +1,6 @@
 import { AGENT_BUDGET_KEYS } from '@seanhogg/builderforce-webcontainers-core';
 import { MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
+import { manifestAgentRef } from '@builderforce/agent-workforce';
 import { canvasAppFiles } from '../canvasApp';
 
 /**
@@ -112,12 +113,8 @@ export function manifestAgents(nodes: BoardNodes, appManifest?: string | null): 
 // THE PROJECTION — one manifest agent, one agent node (Agent World convergence, phase C).
 // ---------------------------------------------------------------------------
 
-/** The key a manifest agent is read by on every surface (board card, room figure + desk, chat): `manifest:<id>`. */
-export const MANIFEST_AGENT_REF_PREFIX = 'manifest:';
-export const manifestAgentRef = (agentId: string): string => `${MANIFEST_AGENT_REF_PREFIX}${agentId}`;
-export const isManifestAgentRef = (ref: string | null | undefined): ref is string => typeof ref === 'string' && ref.startsWith(MANIFEST_AGENT_REF_PREFIX);
-/** The declaration id a `manifest:<id>` ref names, or null when it is not one. */
-export const manifestAgentIdOf = (ref: string | null | undefined): string | null => (isManifestAgentRef(ref) ? ref.slice(MANIFEST_AGENT_REF_PREFIX.length) || null : null);
+/** The key a manifest agent is read by on every surface (board card, room figure + desk, chat): `manifest:<id>`. One copy, in `@builderforce/agent-workforce` (`chatEvents.ts`). */
+export { MANIFEST_AGENT_REF_PREFIX, manifestAgentRef, isManifestAgentRef, manifestAgentIdOf } from '@builderforce/agent-workforce';
 
 /**
  * A manifest agent as an agent NODE: the shape a board agent card has (`kind: 'agent'`, a title, an `agentRef`), so

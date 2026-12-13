@@ -53,8 +53,9 @@ import { companies, investmentOpportunities } from '../../infrastructure/databas
 import { listTenantRecipients, MANAGER_NOTIFICATION_ROLES } from '../tenant/tenantRecipients';
 import { acrossTenants } from '../../infrastructure/database/tenantScope';
 import { getCacheVersion, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
-import { fnv1a32 } from '../../domain/shared/strings';
+import { fnv1a32 } from '@builderforce/code/hash';
 import { notify } from '../notifications/notify';
+import { numOrNull } from '../../domain/shared/numeric';
 import { INVESTOR_INQUIRY_SOURCE, publicInquiryCounts, recordDealFlow } from '../sales/revenueIntelligence';
 import type { BenchmarkRating } from '../insights/benchmarkingInsights';
 import { CompanyError } from './companyWorkspace';
@@ -188,12 +189,6 @@ function isBenchmarkRating(value: unknown): value is BenchmarkRating {
   return typeof value === 'string' && (BENCHMARK_RATINGS as readonly string[]).includes(value);
 }
 
-const num = (v: string | number | null | undefined): number | null => {
-  if (v === null || v === undefined || v === '') return null;
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
-};
-
 /**
  * One company row, redacted for the reader. The ONLY place the tier rule lives:
  * the directory and the profile both go through it, so neither can leak a field
@@ -206,9 +201,9 @@ export function toPublicProfile(
   benchmarkRating: BenchmarkRating | null = null,
 ): StartupCard & Pick<StartupProfile, 'investorContactName' | 'investorContactEmail' | 'financeDeclaredAt'> {
   const finance = {
-    cashOnHand: num(row.cashOnHand),
-    monthlyBudget: num(row.monthlyBudget),
-    monthlyRevenue: num(row.monthlyRevenue),
+    cashOnHand: numOrNull(row.cashOnHand),
+    monthlyBudget: numOrNull(row.monthlyBudget),
+    monthlyRevenue: numOrNull(row.monthlyRevenue),
   };
   const declared = row.financeDeclaredAt != null;
   const runway = declared ? computeRunway(finance) : null;
@@ -232,8 +227,8 @@ export function toPublicProfile(
     seeking: Array.isArray(row.seeking) ? row.seeking.filter(isSeekingType) : [],
     isSeekingInvestment: row.isSeekingInvestment,
     acceptsInquiries: row.isSeekingInvestment && row.allowInvestorInquiries,
-    fundingGoal: num(row.fundingGoal),
-    totalFundingRaised: num(row.totalFundingRaised),
+    fundingGoal: numOrNull(row.fundingGoal),
+    totalFundingRaised: numOrNull(row.totalFundingRaised),
     monthlyRevenue: finance.monthlyRevenue,
     runwayHealth: runway?.health ?? null,
     runwayMonths: member && runway ? runway.runwayMonths : null,
@@ -405,7 +400,7 @@ async function loadListedCompany(db: Db, slug: string): Promise<ListedCompanyBun
   return {
     row,
     inquiryCount: counts.get(row.id) ?? 0,
-    openRounds: rounds.map((r) => ({ name: r.name, round: r.round, askAmount: num(r.askAmount), currency: r.currency, status: r.status })),
+    openRounds: rounds.map((r) => ({ name: r.name, round: r.round, askAmount: numOrNull(r.askAmount), currency: r.currency, status: r.status })),
   };
 }
 

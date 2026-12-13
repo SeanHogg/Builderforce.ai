@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { spanOf, STAGGER_MS, STAGGER_STEPS, staggerAt, TWEEN_MS, Tween } from './tween';
+import { easeInOut, spanOf, STAGGER_MS, STAGGER_STEPS, staggerAt, TWEEN_MS, Tween } from './tween';
+
+describe('easeInOut', () => {
+    it('regression: the one ease serves the quad (flat tilt) and the cubic (tween), both landing on 0, 1/2 and 1', () => {
+        for (const power of [2, 3]) {
+            expect(easeInOut(0, power)).toBe(0);
+            expect(easeInOut(0.5, power)).toBeCloseTo(0.5);
+            expect(easeInOut(1, power)).toBe(1);
+        }
+        expect(easeInOut(0.25, 2)).toBeCloseTo(2 * 0.25 ** 2);
+        expect(easeInOut(0.75, 2)).toBeCloseTo(1 - ((-2 * 0.75 + 2) ** 2) / 2);
+        expect(easeInOut(0.25, 3)).toBeCloseTo(4 * 0.25 ** 3);
+    });
+});
 
 describe('the placement tween (760 ms, cubic in-out, 45 ms stagger by index)', () => {
     it('one mark runs 760 ms; the whole tween adds the stagger, and 0 (reduced motion) stays 0', () => {

@@ -33,18 +33,12 @@ import {
   type LtiRegistrationInput,
 } from '../../application/lti/ltiRegistrationAdmin';
 import { parseOptionalBody, z } from './requestBody';
+import { domainErrorHandler } from './domainErrorHandler';
 
 /** `readInput` String()-coerces each field itself, so any JSON object is the shape. */
 const RegistrationBody = z.record(z.string(), z.unknown());
 
-const handle = async (run: () => Promise<Response>): Promise<Response> => {
-  try {
-    return await run();
-  } catch (error) {
-    if (error instanceof LtiAdminError) return Response.json({ error: error.message }, { status: error.status });
-    throw error;
-  }
-};
+const handle = domainErrorHandler(LtiAdminError);
 
 /** Read the six fields an LMS administrator copies out of their tool
  *  configuration screen. Validation lives in the service — this only shapes. */

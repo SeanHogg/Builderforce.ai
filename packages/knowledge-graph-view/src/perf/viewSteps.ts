@@ -16,7 +16,7 @@ import { buildCard } from '../surface/transit/cardModel';
 import { placeCard } from '../surface/transit/cardPlacement';
 import { describesLinks, docStations } from '../surface/transit/docs';
 import { roundedPath } from '../surface/transit/geometry';
-import { placeLabels, type Box, type LabelItem } from '../surface/transit/labelPlacement';
+import { placeTransitLabels, type Box, type LabelItem } from '../surface/transit/labelPlacement';
 import { groupTermini } from '../surface/transit/termini';
 import { placeTerminus, terminusBox } from '../surface/transit/terminusPlace';
 import { byDepth, towerBox } from '../surface/transit/towerHeight';
@@ -78,7 +78,7 @@ export function runTransitSteps(rec: Recorder, p: PerfGraph, s: Shared): void {
                 const style = st.get(d.id);
                 return [{ id: d.id, x: pos.x, y: pos.y, r: (style?.size ?? 8) + 4, mark: tower && style ? towerBox(pos, style, d.cx) : undefined, name: d.name, note: stationNote(d, L) }];
             });
-            return placeLabels(items, { width: lay.width, height: lay.height, obstacles });
+            return placeTransitLabels(items, { width: lay.width, height: lay.height, obstacles });
         });
     }
     rec.time('byDepth (Tower paint order)', 'Tower map', `drawn=${drawn.length}`, () => byDepth(drawn, lay.positions));

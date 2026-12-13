@@ -21,6 +21,7 @@ import type { PlayOutcome, PlaySession } from './workspacePlay';
 import { reportBackgroundFailure } from '../reportError';
 import type { CloudScheduleDue } from '../runTarget/cloudScheduleHost';
 import { reviewUnattended, type GrantApproval } from '@builderforce/agent-workforce/grant-approval';
+import { foldDueWork, workforceRunReport } from '@builderforce/agent-workforce';
 
 /** The global the session container polls (`api/session-container/server.mjs` RESULT_GLOBAL). */
 export const SCHEDULED_RUN_GLOBAL = '__BF_SCHEDULED_RUN__';
@@ -99,10 +100,7 @@ const message = (error: unknown): string => (error instanceof Error ? error.mess
 
 /** What a finished workforce's assignments say about the run. */
 function workforceReport(outcome: Extract<PlayOutcome, { launched: unknown }>): ScheduledRunReport {
-  const assignments = outcome.launched.workforce.assignments();
-  const failed = assignments.filter((entry) => entry.status === 'failed').length;
-  if (failed > 0) return { status: 'failed', detail: `${failed} of ${assignments.length} assignments failed` };
-  return { status: 'succeeded', detail: `the workforce finished ${assignments.length} assignment${assignments.length === 1 ? '' : 's'}` };
+  return workforceRunReport({ assignments: outcome.launched.workforce.assignments() });
 }
 
 /** Turn a Play outcome into the run's answer — waiting for the workforce when it is working. */
@@ -154,10 +152,7 @@ async function withDueObjects(played: ScheduledRunReport, objectIds: string[], r
   } catch (error) {
     return { status: 'failed', detail: `${played.detail}; the due objects could not run: ${message(error)}` };
   }
-  if (outcome.failures.length > 0) {
-    return { status: 'failed', detail: `${played.detail}; ${outcome.failures.length} of ${objectIds.length} scheduled objects failed: ${outcome.failures.join('; ')}` };
-  }
-  return { status: 'succeeded', detail: `${played.detail}; ${outcome.ran} scheduled object${outcome.ran === 1 ? '' : 's'} ran` };
+  return foldDueWork(played, { ran: outcome.ran, total: objectIds.length, failures: outcome.failures, noun: 'object', verb: 'ran', always: true });
 }
 
 /**

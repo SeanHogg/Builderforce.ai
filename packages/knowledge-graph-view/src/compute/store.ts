@@ -11,7 +11,7 @@ import type { Finding, KEdge, KNode, KnowledgeGraph } from '@seanhogg/builderfor
 import { mapEdges } from '../surface/outlineGraph';
 import { indexOfArray, type Element, type Field } from './fields';
 import { mapBack } from './codecs/codec';
-import { Lru } from './lru';
+import { Lru } from '@builderforce/code/cache';
 import type { GraphId, LoadField, Refs, StationLookup } from './protocol';
 
 /** Graphs held at once: the one on screen, its Before/After twin and a stand-alone array set (a view mounted without a graph). */

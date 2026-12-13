@@ -20,7 +20,7 @@ export interface RunToolCall {
   ts: string;
 }
 
-/** The agent id the host gives a chat's run (`agentWorld/agentIds.ts`). */
+/** The agent id the host gives a chat's run (`runAgentId` in `agentWorld/agentWorldHub.ts`). */
 const chatAgentId = (chatId: number): string => `chat:${chatId}`;
 
 /** Whether an agent is one this panel shows: the named chat's own run, or (no chat named) any chat's run or sub-agent. */

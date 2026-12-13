@@ -22,6 +22,8 @@ export { continuesTruncated, MAX_FINAL_CONTINUATIONS, MAX_INTERRUPTED_RETRIES, n
 
 // The ONE scripted task every entry point's conformance case runs (PRD 35 §3.3), and the trace fold it is compared by.
 export * from "./conformanceTask.js";
+// The order a batch's spawns dispatch in (a review after the writer it reviews): hosts' tests drive the same rule the kernel applies.
+export { orderSpawnCalls } from "./kernelToolHooks.js";
 export * from "./telemetry/workflowMetrics.js";
 export { tapEvents, type EventTap } from "./tapEvents.js";
 
@@ -76,7 +78,7 @@ export {
 // The ENGINE ports an adapter binds a module with (`composePolicyHooks({ finish: createFinishHook(ports) })`):
 // the module stays the policy's; the adapter only hands it the couplings its surface has.
 export { replacementAntiPatternNote } from "./policy/guards/postEdit.js";
-export { createFinishHook, workFinishPorts, type FinishPorts } from "./policy/finish/index.js";
+export { createFinishHook, workFinishPorts, type CodeHealthPort, type CodeHealthStopInput, type FinishPorts } from "./policy/finish/index.js";
 export { createGuardsHook, FINISH_RECORD_BRIEF, FINISH_RECORD_TURNS, PROGRESS_FORCED_LABEL, type GuardPorts, type ProgressBinding, type ProgressFacts, type ProgressTurnOptions } from "./policy/guards/index.js";
 export { createVerifyHook, verifyRunWork, type VerifyPorts } from "./policy/verify/index.js";
 export { recordVerifyEvents } from "./policy/verify/recordVerifyEvents.js";
@@ -103,6 +105,7 @@ export {
   type RequiredReviewSignoff,
 } from "./policy/finish/gates.js";
 export { assertsUnrunVerification, hasNoCodeDeliverable } from "./policy/finish/finishTools.js";
+export { MAX_CODE_HEALTH_ROUNDS } from "./policy/finish/codeHealth.js";
 export {
   createModelHook,
   type RecordedModelPreflight,
@@ -172,8 +175,8 @@ export {
 } from "./policy/compaction/compact.js";
 
 // The in-process steering queue as a `SteeringSource` port — what a surface that keeps
-// its composer queue in memory hands the agent (`queueRunSteering` posts to it).
-export { queueRunSteering, runSteeringSource } from "./policy/steering/index.js";
+// its composer queue in memory hands the agent (`queueSteerMessage` posts to it).
+export { queueSteerMessage, runSteeringSource } from "./policy/steering/index.js";
 export { childWorkRefs } from "./policy/steering/runSteering.js";
 
 // What an adapter needs to run a child (never to decide behaviour): what a child run is
@@ -241,6 +244,7 @@ export {
 // ONE copy: `brain-embedded` re-exports these, it keeps no queue of its own.
 export {
   drainRunSteering,
+  hasQueuedSteering,
   hasRunInterrupt,
   newSteerKey,
   onRunInterrupt,

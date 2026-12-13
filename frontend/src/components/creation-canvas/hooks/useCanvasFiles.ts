@@ -1,26 +1,22 @@
 /** The session's files, the walkthrough stops, and downloading a file. */
-import { type Dispatch, type RefObject, type SetStateAction, useCallback, useInsertionEffect, useMemo, useRef } from 'react';
+import { useCallback, useInsertionEffect, useMemo, useRef } from 'react';
 import { type CanvasFile, canvasFiles } from '@/lib/canvasDocuments';
 import { canvasWalkthroughStops } from '@/lib/canvasWalkthrough';
 import type { CanvasWalkthroughHandle } from '../CanvasWalkthrough';
 import { navigableArtifactUrl } from '@/lib/creationDeliverables';
 import { type CanvasExportAction, defaultExportAction } from '@/lib/canvasExports';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
-import type { useTranslations } from 'next-intl';
-import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasPanelsSlice, useCanvasRefsSlice, useCanvasSelection, useCanvasSurfaceSlice } from '../canvasBoardSlices';
 
-/** The board is read from context; what is carried is the export seam, the reveal ref and the surface/inspector doors. */
-export interface UseCanvasFilesDeps {
-  exportArtifact: (nodeId: string, action: CanvasExportAction) => Promise<string>;
-  revealObjectRef: RefObject<(objectId: string) => void>;
-  setInspectorFocus: Dispatch<SetStateAction<'knowledge' | 'test' | 'evaluation' | 'delivery' | null>>;
-  setSurface: (next: CanvasSurfaceId, targetId?: string | null, origin?: CanvasSurfaceId | null) => void;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-}
-
-export function useCanvasFiles({ exportArtifact, revealObjectRef, setInspectorFocus, setSurface, t }: UseCanvasFilesDeps) {
-  const { nodes, edges, setSelectedId, setSelectedIds, setNotice, flowRef } = useCanvasBoard();
+/** The board, the reveal ref and the surface/inspector doors are read from context; only the export seam (`exportArtifact`, a sibling hook's result) is carried. */
+export function useCanvasFiles({ exportArtifact }: { exportArtifact: (nodeId: string, action: CanvasExportAction) => Promise<string> }) {
+  const { revealObjectRef } = useCanvasRefsSlice();
+  const { setInspectorFocus } = useCanvasPanelsSlice();
+  const { setSurface } = useCanvasSurfaceSlice();
+  const { t } = useCanvasI18nSlice();
+  const { nodes, edges } = useCanvasGraph();
+  const { setSelectedId, setSelectedIds } = useCanvasSelection();
+  const { setNotice } = useCanvasNoticeWriters();
+  const { flowRef } = useCanvasFlowRefs();
   /** Every file this session holds, derived from the objects themselves so a new
    * document, deck, diagram, or sheet appears in the library the moment Brain
    * authors it — no separate registration step to forget. */

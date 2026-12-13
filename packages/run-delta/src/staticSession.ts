@@ -1,5 +1,5 @@
 import { contentHash } from '@seanhogg/builderforce-memory/knowledge';
-import type { ChangedFileInput, DeltaRegistries, SideFacts, SideText } from './contract.js';
+import type { ChangedFileInput, DeltaPorts, DeltaRegistries, SideFacts, SideText } from './contract.js';
 import { computeRunDelta } from './engine/computeRunDelta.js';
 import { normalizeEol } from './engine/text.js';
 import { defaultDimensionRegistry } from './registry/dimensions.js';
@@ -23,6 +23,15 @@ interface StaticOptions {
     registries?: DeltaRegistries;
     ruleIds?: readonly string[];
     signal?: AbortSignal;
+    /** The host's L3 analyzer port (e.g. the duplicates analyzer), fed through the same engine path. */
+    analyze?: DeltaPorts['analyze'];
+    /**
+     * With an `analyze` port: the analyzer rows to enable, by tool (cloud and the CLI pass `['duplicates']`). Any other row would
+     * report `not_measured` for a tool the host never bound. Absent: every row.
+     */
+    analyzerTools?: readonly string[];
+    /** What a consolidation task names (`ConsolidationIntent.named`): a duplicate group named so is reported even outside the touched files. */
+    named?: readonly string[];
 }
 
 function sideText(path: string, value: string | null): SideText | undefined {
@@ -49,7 +58,10 @@ async function report(files: readonly FileSides[], options: StaticOptions): Prom
         });
     }
 
-    const { analyzers: _analyzers, ...registry } = defaultDimensionRegistry(options.registries);
+    const { analyzers, ...rest } = defaultDimensionRegistry(options.registries);
+    // The analyzer rows stay only when the host feeds an analyze port; otherwise the static tier alone runs.
+    const tools = options.analyzerTools && new Set(options.analyzerTools);
+    const registry = options.analyze ? { ...rest, analyzers: tools ? analyzers?.filter((row) => tools.has(row.tool)) : analyzers } : rest;
     const selected = options.ruleIds && new Set(options.ruleIds);
     const delta = await computeRunDelta(
         { runId: options.runId ?? 'static-session', mode: 'interactive', files: changed },
@@ -59,10 +71,12 @@ async function report(files: readonly FileSides[], options: StaticOptions): Prom
             facts: async () => EMPTY_FACTS,
             churn: async () => new Map(),
             pastScores: async () => [],
+            ...(options.analyze ? { analyze: options.analyze } : {}),
         },
     );
     options.signal?.throwIfAborted();
-    return sessionReport(delta);
+    // With an analyzer port the delta spans whole trees, so the session's scope is the files this run touched.
+    return sessionReport(delta, options.analyze ? { paths: files.map((f) => f.path), ...(options.named ? { named: options.named } : {}) } : {});
 }
 
 interface StaticSides {

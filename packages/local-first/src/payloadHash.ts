@@ -4,17 +4,10 @@
  * Byte-identical to the server's `hashSyncPayload` (`api/src/domain/sync/syncProtocol.ts`), so
  * the server can VERIFY the `payloadHash` a batch carries. The store stamps it on a journal
  * frame, the unbound marker keeps it, and `ingestServerRecords` compares payloads by it.
- * `fnv1a32` is the same loop with a caller's seed, for a stable id.
+ * The FNV-1a loop itself is `@builderforce/code/hash`'s `fnv1a32`, the repo's one.
  */
 
-export function fnv1a32(text: string, seed = 2166136261): number {
-  let hash = seed >>> 0;
-  for (let index = 0; index < text.length; index += 1) {
-    hash ^= text.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
-  }
-  return hash >>> 0;
-}
+import { fnv1a32 } from '@builderforce/code/hash';
 
 export function hashPayload(payload: unknown): string {
   const text = JSON.stringify(payload) ?? 'null';

@@ -8315,6 +8315,8 @@ export interface CreationTimelineMessage {
     tools?: string[];
     error?: boolean;
     authoredBy?: { kind: 'agent' | 'brain' | 'human'; ref: string; name: string };
+    /** A message the PLATFORM words (an agent's "took on …", a grant review's step): a catalog key + params the viewer's language renders; `body` is the key. */
+    i18n?: { key: string; params?: Record<string, string | number> };
     step?: Record<string, unknown>; // An execution STEP of a turn (tool call, recall, retry), never a message: the model transcript and thread skip it.
     /**
      * A `/` composer command's row: the line the person typed (`input`) or the host's answer (`reply`, with its structured

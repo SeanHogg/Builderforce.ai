@@ -22,6 +22,7 @@
  * Pure: the loader that reads configs is `moduleAliasLoader.ts`.
  */
 
+import { fnv1a32 } from '@builderforce/code/hash';
 import { resolveRelativePath } from '@seanhogg/builderforce-memory/knowledge';
 import { parseJsonc } from './jsonc.js';
 import { dirOf, joinRootPath } from './systemPaths.js';
@@ -267,7 +268,5 @@ export function resolveImportPath(
 export function moduleAliasesDigest(aliases: ModuleAliases): string {
     if (aliases.scopes.length === 0) return '';
     const text = JSON.stringify(aliases.scopes);
-    let h = 0x811c9dc5;
-    for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
-    return `${aliases.scopes.length}:${h.toString(16)}`;
+    return `${aliases.scopes.length}:${fnv1a32(text).toString(16)}`;
 }

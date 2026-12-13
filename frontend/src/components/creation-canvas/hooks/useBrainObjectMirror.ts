@@ -12,13 +12,13 @@
  */
 import { useEffect } from 'react';
 import { applyBrainMirror, brainMirrorData } from '@/lib/canvasBrainMirror';
-import { useCanvasBoard, useCanvasBoardState } from '../canvasBoardContext';
-import { useCanvasSessionState } from '../chrome/canvasSessionContext';
+import { useCanvasGraph, useCanvasTurnSlice } from '../canvasBoardSlices';
+import { useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
 
 export function useBrainObjectMirror(): void {
-  const { setNodes } = useCanvasBoard();
-  const { brainRunStartedAt, brainTrace, thinking } = useCanvasBoardState();
-  const { timeline } = useCanvasSessionState();
+  const { setNodes } = useCanvasGraph();
+  const { brainRunStartedAt, brainTrace, thinking } = useCanvasTurnSlice();
+  const { timeline } = useSessionTimelineSlice();
   useEffect(() => {
     setNodes((current) => applyBrainMirror(current, (node) =>
       brainMirrorData({ timeline, trace: brainTrace, running: thinking, runStartedAt: brainRunStartedAt, priorAiResponse: node.data.aiResponse })));

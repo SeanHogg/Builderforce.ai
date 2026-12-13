@@ -1,7 +1,7 @@
 // No 'use client' directive: drawn only in `CanvasComposer`'s leading slot, inside the
 // `CreationCanvas` client boundary — the same reason its neighbours state at their tops.
 import { useTranslations } from 'next-intl';
-import { AddObjectIcon, ClosePaletteIcon } from '@/components/canvas/CanvasCommands';
+import { Icon } from '@/components/ui/Icon';
 import styles from './styles/composer.module.css';
 
 /**
@@ -41,6 +41,6 @@ export function CanvasActionsTrigger({ open, onToggle }: CanvasActionsTriggerPro
       aria-label={label}
       title={label}
       onClick={onToggle}
-    >{open ? <ClosePaletteIcon /> : <AddObjectIcon />}</button>
+    ><Icon name={open ? 'chevron-left' : 'add-object'} size={null} /></button>
   );
 }

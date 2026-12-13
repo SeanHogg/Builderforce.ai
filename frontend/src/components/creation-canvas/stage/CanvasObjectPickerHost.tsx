@@ -1,14 +1,7 @@
-import { CanvasObjectPicker, type CanvasObjectPickerProps } from '../CanvasObjectPicker';
+import { CanvasObjectPicker } from '../CanvasObjectPicker';
 import { CANVAS_DND_MIME } from '../hooks/useCanvasBoardDrop';
-import type { useCanvasNodePanels } from '../hooks/useCanvasNodePanels';
-
-type NodePanels = ReturnType<typeof useCanvasNodePanels>;
-
-export interface CanvasObjectPickerHostProps {
-  objectPicker: NodePanels['objectPicker'];
-  setObjectPicker: NodePanels['setObjectPicker'];
-  onPick: CanvasObjectPickerProps['onPick'];
-}
+import { useCanvasPanelsSlice } from '../canvasBoardSlices';
+import { useCanvasActionGroup } from '../canvasActionsContext';
 
 /**
  * ONE picker, two doors: a node's `+` (insert, connected) and everything else
@@ -18,7 +11,9 @@ export interface CanvasObjectPickerHostProps {
  * second, drifting rendering of it. Contents from `CREATION_PALETTE_GROUPS`, so
  * it can never fall behind the object registry.
  */
-export function CanvasObjectPickerHost({ objectPicker, setObjectPicker, onPick }: CanvasObjectPickerHostProps) {
+export function CanvasObjectPickerHost() {
+  const { objectPicker, setObjectPicker } = useCanvasPanelsSlice();
+  const { pickObject: onPick } = useCanvasActionGroup('intake');
   if (!objectPicker) return null;
   return <CanvasObjectPicker
         anchor={objectPicker.anchor}

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useMemo } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { assessmentGate } from '@/lib/academic/assessment';
@@ -34,17 +35,19 @@ type CanvasProps = { closedBook: boolean; evaluate: (text?: string) => void; rev
 
 // The turn queue reads the session, the run, the prompt and the pill from the canvas providers, so it is mounted under them.
 function Canvas(props: CanvasProps) {
-  return <CanvasTestProviders sessionId="s1" persistence="local"><CanvasUnderTest {...props} /></CanvasTestProviders>;
+  const runtime = useMemo(() => ({
+    appendTimeline: vi.fn(() => 'id'),
+    assistantGate: assessmentGate(props.closedBook ? 'closed' : 'open'),
+    resolvedScopeMode: 'canvas' as const,
+    scopedNodeIds: new Set<string>(),
+  }), [props.closedBook]);
+  return <CanvasTestProviders sessionId="s1" persistence="local" runtime={runtime as never}><CanvasUnderTest {...props} /></CanvasTestProviders>;
 }
 
-function CanvasUnderTest({ closedBook, evaluate, reveal }: CanvasProps) {
+function CanvasUnderTest({ evaluate, reveal }: CanvasProps) {
   const { startCanvasTurn } = useCanvasTurnQueue({
-    appendTimeline: vi.fn(() => 'id'),
-    assistantGate: assessmentGate(closedBook ? 'closed' : 'open'),
     evaluateCanvas: evaluate,
     exportArtifact: vi.fn(async () => ''),
-    resolvedScopeMode: 'canvas',
-    scopedNodeIds: new Set(),
   });
   return (
     <CanvasProviders

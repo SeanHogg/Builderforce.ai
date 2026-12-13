@@ -6,8 +6,8 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import {
-  ROOM_EYE_HEIGHT, ROOM_PALETTES, RoomFurnitureLayer, RoomGeometryProvider, RoomScene, StageViewport,
-  assignRoomSeats, roomSeatPlacement,
+  ROOM_EYE_HEIGHT, RoomFurnitureLayer, RoomGeometryProvider, RoomScene, StageViewport,
+  assignRoomSeats, roomSeatPlacement, useRoomPalette,
   type RoomOccupant, type RoomSpeech,
 } from '@builderforce/stage3d';
 import { WalkerTouchControls, useDragLook } from '@builderforce/stage3d/walk/controls';
@@ -152,7 +152,7 @@ export function CanvasRoomSurface<T extends Canvas3DNode>({
   const t = useTranslations('creationCanvas.surface.room');
   const touchLabels = useWalkerTouchLabels();
   const { theme } = useTheme();
-  const palette = ROOM_PALETTES[theme === 'light' ? 'light' : 'dark'];
+  const palette = useRoomPalette(theme === 'light' ? 'light' : 'dark');
   // Safe during the first render: this surface is only reached through a `ssr: false`
   // dynamic import, and the probe guards for a missing document anyway.
   const [webgl] = useState(canRenderWebgl);

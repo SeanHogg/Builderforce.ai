@@ -5,6 +5,7 @@
  */
 
 import type { KEdge } from '@seanhogg/builderforce-memory/knowledge';
+import { runToEnd } from '../idle';
 import { EDGE_SLICE } from './canonicalEdges';
 import { strideSample } from './stride';
 
@@ -69,7 +70,5 @@ export function layoutSpringsTask(
 
 /** The springs in one go (tests, small graphs). */
 export function layoutSprings(edges: readonly KEdge[], index: ReadonlyMap<string, number>, max: number = LAYOUT_MAX_SPRINGS): Pair[] {
-    const task = layoutSpringsTask(edges, index, max);
-    while (!task.step());
-    return task.result();
+    return runToEnd(layoutSpringsTask(edges, index, max));
 }

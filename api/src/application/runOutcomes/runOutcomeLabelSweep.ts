@@ -21,6 +21,7 @@
  * the device and syncs them.
  */
 
+import { stringList as textArray } from '@builderforce/creation-canvas-contract';
 import { and, desc, eq, gte, isNotNull, lt, or, sql, type SQL } from 'drizzle-orm';
 import { finalizeCensored, labelCiRedAfterMerge, labelReviewRejected, type RunOutcomeLabel } from '@builderforce/run-delta/predict';
 import type { Db } from '../../infrastructure/database/connection';
@@ -78,8 +79,6 @@ export interface LabelCandidate {
   /** Server kinds already final for this run (skipped). */
   finalKinds: string[];
 }
-
-const textArray = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
 
 /**
  * The window of `ids` (sorted ascending) this pass covers: `cap` ids starting at

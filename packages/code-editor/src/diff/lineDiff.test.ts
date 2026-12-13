@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { diffOps, diffOpsOrReplace, MAX_CELLS, toLines } from './lineDiff';
+import { diffOps, diffOpsOrReplace, MAX_CELLS, toLines } from './index';
 
 const ops = (a: string[], b: string[]) => diffOps(a, b)!.map((o) => `${o.op[0]}${o.oldIndex ?? '-'}${o.newIndex ?? '-'}`);
 

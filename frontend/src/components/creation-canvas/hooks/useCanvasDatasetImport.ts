@@ -1,28 +1,20 @@
 /** Importing a tabular file as a dataset object. */
 import { type AttachmentBytesStrategy, type CanvasMediaSink, importCanvasFile } from '@/domains/canvas/application/ImportCanvasFile';
-import { type Dispatch, type SetStateAction, useCallback } from 'react';
+import { useCallback } from 'react';
 import { profileTabular, type TabularSource } from '@/lib/canvasTabularData';
 import { createDefaultCreationData } from '../creationObjectRegistry';
 import { classificationSummary, classifyTabular } from '@/lib/canvasDataGovernance';
 import { faultText } from '@/lib/apiClient';
-import type { CanvasTextTranslator } from '@/domains/canvas/domain/canvasText';
-import type { useTranslations } from 'next-intl';
-import type { Formatter } from '@/i18n/format';
-import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasSelection } from '../canvasBoardSlices';
+import { useSessionObjectsSlice } from '../chrome/canvasSessionSlices';
 
-/** The board is read from context; what is carried is the translators, the row limit and the media sink. */
-export interface UseCanvasDatasetImportDeps {
-  canvasText: CanvasTextTranslator;
-  datasetRowLimit: number;
-  fmt: Formatter;
-  importLabel: CanvasTextTranslator;
-  /** The board's media sink (`boardMediaSink`): where a retained file's bytes go. */
-  mediaSink: CanvasMediaSink;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-}
-
-export function useCanvasDatasetImport({ canvasText, datasetRowLimit, fmt, importLabel, mediaSink, t }: UseCanvasDatasetImportDeps) {
-  const { selectedId, setNodes, setNotice } = useCanvasBoard();
+/** Everything is read from context; only the board's media sink (`boardMediaSink`: where a retained file's bytes go) is carried. */
+export function useCanvasDatasetImport({ mediaSink }: { mediaSink: CanvasMediaSink }) {
+  const { selectedId } = useCanvasSelection();
+  const { setNodes } = useCanvasGraph();
+  const { setNotice } = useCanvasNoticeWriters();
+  const { canvasText, fmt, importLabel, t } = useCanvasI18nSlice();
+  const { datasetRowLimit } = useSessionObjectsSlice();
   /**
    * How a dropped file's bytes survive past the import that could not read
    * them, so a later tool can still escalate it (OCR on a scan, a multimodal

@@ -1,5 +1,6 @@
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
+import { createRequiredContext } from './canvasSliceContext';
 import type { CanvasSurfaceNodes } from './CanvasSurfaceRouter';
 
 /**
@@ -19,21 +20,13 @@ export interface CanvasHostValue {
   workspaceSwitcher: ReactNode;
 }
 
-const CanvasHostContext = createContext<CanvasHostValue | null>(null);
-
 /** The raw provider, for a test that already holds the value. */
-export const CanvasHostValueProvider = CanvasHostContext.Provider;
+export const [CanvasHostValueProvider, useCanvasHost] = createRequiredContext<CanvasHostValue>('useCanvasHost', 'CanvasHostProvider');
 
 export function CanvasHostProvider({ hostSurfaces, initialSurface, initialFocusId, initialPrompt, stageActive, onExitToLibrary, workspaceSwitcher, children }: CanvasHostValue & { children: ReactNode }) {
   const value = useMemo(
     () => ({ hostSurfaces, initialSurface, initialFocusId, initialPrompt, stageActive, onExitToLibrary, workspaceSwitcher }),
     [hostSurfaces, initialFocusId, initialPrompt, initialSurface, onExitToLibrary, stageActive, workspaceSwitcher],
   );
-  return <CanvasHostContext.Provider value={value}>{children}</CanvasHostContext.Provider>;
-}
-
-export function useCanvasHost(): CanvasHostValue {
-  const value = useContext(CanvasHostContext);
-  if (!value) throw new Error('useCanvasHost must be read inside CanvasHostProvider');
-  return value;
+  return <CanvasHostValueProvider value={value}>{children}</CanvasHostValueProvider>;
 }

@@ -3,17 +3,13 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withRunScope, workforceRunReport } from './runReport.mjs';
+import { withRunScope } from './runReport.mjs';
 import { pluginConfig } from './workforceRun.mjs';
-
-test('a declined or failed-to-start grant review is a failed run that says so', () => {
-  assert.match(workforceRunReport({ grants: 'declined', assignments: [] }).detail, /declined/);
-  assert.match(workforceRunReport({ grants: 'failed', assignments: [] }).detail, /could not start/);
-});
 
 test('regression: the plugin gets the approved grants and the due objects, and nothing it does not need', () => {
   const approvedGrants = { fingerprint: 'f', grants: {}, approvedBy: 'u', approvedAt: 't' };
-  assert.deepEqual(pluginConfig({ approvedGrants, dueObjectIds: ['o1'], sessionDue: false }), { autostart: true, approvedGrants, dueObjectIds: ['o1'], sessionDue: false });
+  // An objects-only wake does not start the whole team on its objectives.
+  assert.deepEqual(pluginConfig({ approvedGrants, dueObjectIds: ['o1'], sessionDue: false }), { autostart: false, approvedGrants, dueObjectIds: ['o1'], sessionDue: false });
   assert.deepEqual(pluginConfig({}), { autostart: true });
   assert.deepEqual(pluginConfig({ approvedGrants: null, dueObjectIds: [], sessionDue: true }), { autostart: true });
 });

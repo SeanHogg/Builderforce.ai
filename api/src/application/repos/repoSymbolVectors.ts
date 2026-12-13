@@ -27,7 +27,7 @@
 import type { MapSymbol, RepoGraph } from '@builderforce/code/graph';
 import { sha256Hex, type IndexDoc } from '@seanhogg/builderforce-memory/knowledge';
 import type { Env } from '../../env';
-import { fnv1a32 } from '../../domain/shared/strings';
+import { fnv1a32 } from '@builderforce/code/hash';
 import { MEMORY_EMBEDDING_FINGERPRINT, embedMemoryTexts, isMemoryEmbeddingCurrent, type EmbeddingEnv } from '../memory/memoryEmbedding';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { KNOWLEDGE_EMBED_LINK, cloudFailoverEmbedder, knowledgeEmbeddingAvailable } from '../knowledge/knowledgeEmbedder';

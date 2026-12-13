@@ -41,6 +41,7 @@
  * verdict is stored nowhere else: the feed is its only record.
  */
 import { and, desc, eq, gte, isNull, sql } from 'drizzle-orm';
+import { fnv1a32 } from '@builderforce/code/hash';
 import type { Db } from '../../infrastructure/database/connection';
 import { managerActions } from '../../infrastructure/database/schema';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
@@ -90,13 +91,8 @@ export async function recordManagerAction(db: Db, a: ManagerActionInput): Promis
 export function stateFingerprint(parts: readonly unknown[]): string {
   // FNV-1a, 32-bit. Not a security primitive — it distinguishes one verdict from the
   // next, and a collision costs one suppressed duplicate rather than a wrong decision.
-  let h = 0x811c9dc5;
   const text = parts.map((p) => (typeof p === 'string' ? p : JSON.stringify(p) ?? 'null')).join('');
-  for (let i = 0; i < text.length; i += 1) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return h.toString(16).padStart(8, '0');
+  return fnv1a32(text).toString(16).padStart(8, '0');
 }
 
 /** How the fingerprint is carried in `detail`, and how it is read back out. */

@@ -11,7 +11,7 @@
 import { DELEGATION_DELIVERY_ROLES, staffDelegation, type ModelRole } from "@builderforce/agent-tools";
 import { resolveFlowChild, type AgentFlowRun, type ChildFlowModel, type LocalAgentOption } from "@seanhogg/builderforce-brain-embedded";
 import { BUILDERFORCE_AGENT_ID } from "../agents/localAgentTypes";
-import type { ChildControls, ChildRequest, ChildRuntime } from "./childRunSpawner";
+import type { ChildControls, ChildRequest, ChildRuntime } from "./childRunContract";
 
 /** One workspace agent as a child runs AS it. */
 export interface ResolvedPersona {

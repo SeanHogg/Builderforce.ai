@@ -11,9 +11,10 @@
  * count may only fall. `node scripts/check-raw-storage.mjs --update` re-locks
  * the baseline after a migration.
  */
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const srcDir = resolve(here, '../src');
@@ -23,17 +24,8 @@ const update = process.argv.includes('--update');
 const ALLOWED = new Set(['lib/storage.ts']);
 const RAW = /\b(localStorage|sessionStorage)\./;
 
-function collect(dir, out = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = resolve(dir, entry.name);
-    if (entry.isDirectory()) collect(full, out);
-    else if (/\.tsx?$/.test(entry.name)) out.push(full);
-  }
-  return out;
-}
-
 const sites = [];
-for (const file of collect(srcDir)) {
+for (const file of collectSourceFiles(srcDir)) {
   const rel = relative(srcDir, file).split('\\').join('/');
   if (ALLOWED.has(rel) || /\.test\.tsx?$/.test(rel)) continue;
   readFileSync(file, 'utf8').split(/\r?\n/).forEach((line, i) => {

@@ -35,6 +35,7 @@ import {
 } from '../../application/investor/dataRoomSharing';
 import { requestDocuments } from '../../application/documents/requestDocuments';
 import { parseBody, z } from './requestBody';
+import { positiveId } from '../../domain/shared/coerce';
 import { requireTenantId } from '../middleware/tenantContext';
 
 /** `POST /:id/share` — `shareDataRoom` owns the required-recipient rules. */
@@ -48,11 +49,7 @@ const ShareDataRoomBody = z.object({
   purpose: z.string().nullish(),
 });
 
-const roomId = (raw: string): number => {
-  const id = Number(raw);
-  if (!Number.isFinite(id) || id <= 0) throw new DataRoomError('That is not a data-room id.', 400);
-  return Math.floor(id);
-};
+const roomId = (raw: string): number => positiveId(raw, () => new DataRoomError('That is not a data-room id.', 400));
 
 export function createDataRoomRoutes(db: Db): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();

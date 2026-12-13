@@ -1,6 +1,4 @@
-import { useCanvasBoardState } from '../canvasBoardContext';
-import { useCanvasActions } from '../canvasActionsContext';
-import { useCanvasChat } from '../canvasChatContext';
+import { useCanvasChatComposer, useCanvasChatPlacement } from '../canvasChatContext';
 import { CanvasPhoneActions } from '../chrome/CanvasPhoneActions';
 
 /**
@@ -9,11 +7,7 @@ import { CanvasPhoneActions } from '../chrome/CanvasPhoneActions';
  * composer twice. The phone's "+" sheet, which the composer opens, is drawn beside it. No props.
  */
 export function CanvasComposerRegion() {
-  const { surface, actionsOpen, closeActionsSheet, setObjectPicker, setNodePanel } = useCanvasBoardState();
-  const { handlers } = useCanvasActions();
-  const { promptInBrainPanel, composer } = useCanvasChat();
-  return <>
-    {!promptInBrainPanel && composer}
-    <CanvasPhoneActions open={actionsOpen} surface={surface} handlers={handlers} onClose={closeActionsSheet} setObjectPicker={setObjectPicker} setNodePanel={setNodePanel} />
-  </>;
+  const { promptInBrainPanel } = useCanvasChatPlacement();
+  const { composer } = useCanvasChatComposer();
+  return <>{!promptInBrainPanel && composer}<CanvasPhoneActions /></>;
 }

@@ -4,7 +4,7 @@
  * architecture ratchet counts but nothing imports.
  */
 import { useTranslations } from 'next-intl';
-import { ViewportDesktopIcon, ViewportMobileIcon, ViewportTabletIcon } from '@/components/canvas/CanvasCommands';
+import { Icon, type IconName } from '@/components/ui/Icon';
 import { CANVAS_VIEWPORTS, type CanvasViewport } from '@builderforce/creation-canvas-contract';
 import styles from './styles/surfaces.module.css';
 
@@ -32,10 +32,10 @@ export interface CanvasViewportSwitcherProps {
   onChange: (viewport: CanvasViewport) => void;
 }
 
-const VIEWPORT_ICON: Record<CanvasViewport, () => React.ReactElement> = {
-  desktop: ViewportDesktopIcon,
-  tablet: ViewportTabletIcon,
-  mobile: ViewportMobileIcon,
+const VIEWPORT_ICON: Record<CanvasViewport, IconName> = {
+  desktop: 'viewport-desktop',
+  tablet: 'viewport-tablet',
+  mobile: 'viewport-mobile',
 };
 
 export function CanvasViewportSwitcher({ value, onChange }: CanvasViewportSwitcherProps) {
@@ -43,7 +43,7 @@ export function CanvasViewportSwitcher({ value, onChange }: CanvasViewportSwitch
   return (
     <div className={styles.segmentedGroup} role="group" aria-label={t('previewWidth')}>
       {CANVAS_VIEWPORTS.map((option) => {
-        const Glyph = VIEWPORT_ICON[option];
+        const glyph = VIEWPORT_ICON[option];
         const name = t(`viewportName.${option}` as 'viewportName.desktop');
         return (
           <button
@@ -53,7 +53,7 @@ export function CanvasViewportSwitcher({ value, onChange }: CanvasViewportSwitch
             aria-pressed={value === option}
             aria-label={name}
             title={name}
-          ><Glyph /></button>
+          ><Icon name={glyph} size={null} /></button>
         );
       })}
     </div>

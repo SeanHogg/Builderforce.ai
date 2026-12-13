@@ -27,8 +27,8 @@ import {
   publicCanvasVersionKey,
 } from '../../infrastructure/cache/readThroughCache';
 import { broadcastRoom, creationSessionRoomName } from '../../infrastructure/relay/broadcastRoom';
+import { commitBoardGraph } from '../canvas/commitBoardGraph';
 import {
-  creationGraphStatements,
   CREATION_UUID_RE as UUID_RE,
   type GraphConnectionInput,
   type GraphObjectInput,
@@ -211,7 +211,7 @@ export async function commitPublicBoardGraph(
   idempotencyKey: string | null,
 ): Promise<number> {
   const revision = board.canvasRevision + 1;
-  const statements = creationGraphStatements(db, {
+  await commitBoardGraph(db, env, {
     sessionId: board.id,
     tenantId: board.tenantId,
     objects, connections,
@@ -227,7 +227,6 @@ export async function commitPublicBoardGraph(
     // its own retry; the revision conflict below is what tells it to re-read.
     snapshotOnConflictDoNothing: true,
   });
-  await db.batch(statements as unknown as Parameters<typeof db.batch>[0]);
 
   waitUntil(Promise.all([
     broadcastRoom(

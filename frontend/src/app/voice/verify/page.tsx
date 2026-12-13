@@ -1,16 +1,10 @@
 import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
-import { pageMetadata } from '@/lib/seo';
+import { catalogPageMetadata } from '@/lib/seo';
 import VoiceVerifyClient from './VoiceVerifyClient';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations('voice.provenance.verifyPage');
-  return pageMetadata({
-    title: t('metaTitle'),
-    description: t('metaDescription'),
-    path: '/voice/verify',
-  });
+  return catalogPageMetadata('voice.provenance.verifyPage', '/voice/verify', { title: 'metaTitle', description: 'metaDescription' });
 }
 
 export default function VoiceVerifyPage() {

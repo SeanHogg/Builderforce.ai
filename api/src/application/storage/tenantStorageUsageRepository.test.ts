@@ -5,6 +5,7 @@ vi.mock('../../infrastructure/cache/readThroughCache', () => ({
   // No KV in a unit test: the loader runs every time, which is the behaviour under test here.
   getOrSetCached: async (_env: unknown, _key: string, loader: () => Promise<unknown>) => loader(),
   invalidateCached: invalidate,
+  invalidateCachedAll: async (env: unknown, keys: readonly string[]) => { await Promise.all(keys.map((key) => invalidate(env, key))); },
 }));
 
 import {

@@ -77,7 +77,7 @@ export const GRANTS_FAILED_MESSAGE = "The workforce could not start after the gr
 
 /**
  * THE grant-review prose a model is told (Agent World convergence D6) — read by every host's agent-team flow (the web
- * canvas's `workforceFlow.ts`, VS Code's `launchAppTool.ts` / `addAgentTeamTool.ts`), so what a person must do before
+ * canvas's `agentTeamFlow.ts` (via `canvasReplyStyleRule`), VS Code's `launchAppTool.ts` / `addAgentTeamTool.ts`), so what a person must do before
  * a workforce runs is worded once. Model-facing: English, not localized. The button labels are the Agent World's own.
  */
 export const GRANTS_ACCEPT_BUTTON = "Accept and activate";

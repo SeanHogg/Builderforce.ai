@@ -8,6 +8,7 @@ import type { Env } from '../../env';
 vi.mock('../../application/observability/caughtErrorReporter', () => ({ reportCaughtError: vi.fn() }));
 
 const { SessionScheduleDO } = await import('./SessionScheduleDO');
+const { SCHEDULE_FLOOR_MINUTES } = await import('../../application/schedule/sessionSchedule');
 type Deps = import('./SessionScheduleDO').SessionScheduleDeps;
 
 const SESSION = '11111111-2222-4333-8444-555555555555';
@@ -42,5 +43,37 @@ describe('SessionScheduleDO — object schedules share the one alarm', () => {
     expect(fireDue).toHaveBeenCalledWith(SESSION, objectDue.getTime());
     expect(fire).not.toHaveBeenCalled();
     expect(fake.alarm()).toBe(T0 + 30 * 60_000);
+  });
+
+  it('regression: after a failed wake the schedule\'s next fire is armed WITH its instant, so the objects due then still run', async () => {
+    const due = new Date(T0 + 15 * 60_000);
+    const retryAt = new Date(T0 + 20 * 60_000);
+    const fireDue = vi.fn(async () => { throw new Error('database down'); });
+    const fire = vi.fn(async () => null);
+    const nextRunAt = vi.fn(async () => due).mockResolvedValueOnce(due).mockResolvedValueOnce(retryAt);
+    const fake = fakeState();
+    const object = new SessionScheduleDO(fake.state, {} as Env, { now: () => T0, nextRunAt, fire, fireDue });
+
+    await object.fetch(new Request('https://session-schedule/arm', { method: 'POST', body: JSON.stringify({ sessionId: SESSION }) }));
+    await object.alarm();
+    expect(fake.alarm()).toBe(retryAt.getTime());
+
+    await object.alarm();
+    expect(fireDue).toHaveBeenLastCalledWith(SESSION, retryAt.getTime());
+    expect(fire).not.toHaveBeenCalled();
+  });
+
+  it('when even the schedule cannot be read, the floor retry carries the failed instant and the error is reported', async () => {
+    const due = new Date(T0 + 15 * 60_000);
+    const fireDue = vi.fn(async () => { throw new Error('database down'); });
+    const nextRunAt = vi.fn(async () => due).mockResolvedValueOnce(due).mockRejectedValueOnce(new Error('schedule unreadable'));
+    const fake = fakeState();
+    const object = new SessionScheduleDO(fake.state, {} as Env, { now: () => T0, nextRunAt, fire: vi.fn(async () => null), fireDue });
+
+    await object.fetch(new Request('https://session-schedule/arm', { method: 'POST', body: JSON.stringify({ sessionId: SESSION }) }));
+    await object.alarm();
+    expect(fake.alarm()).toBe(T0 + SCHEDULE_FLOOR_MINUTES * 60_000);
+    await object.alarm();
+    expect(fireDue).toHaveBeenLastCalledWith(SESSION, due.getTime());
   });
 });

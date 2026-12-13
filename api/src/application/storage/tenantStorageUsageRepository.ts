@@ -11,7 +11,7 @@ import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { Env } from '../../env';
 import { siblingDatabase, type Db } from '../../infrastructure/database/connection';
 import { tenantStorageUsage } from '../../infrastructure/database/schema';
-import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
+import { getOrSetCached, invalidateCached, invalidateCachedAll } from '../../infrastructure/cache/readThroughCache';
 import { utcMonthStart } from '../llm/tokenUsage';
 
 export interface TenantStorageUsage {
@@ -116,7 +116,7 @@ export async function recordTenantStorageMeasurements(
       notified100At: prior && sameUtcMonth(prior.notified100At, now) ? new Date(prior.notified100At as string) : null,
     };
   }));
-  await Promise.all(measurements.map((m) => invalidateCached(env, tenantStorageUsageCacheKey(m.tenantId))));
+  await invalidateCachedAll(env, measurements.map((m) => tenantStorageUsageCacheKey(m.tenantId)));
 }
 
 /** Stamp the newest row of a tenant as notified at `threshold`. */

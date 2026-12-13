@@ -14,18 +14,19 @@ describe('callAgentCanvasToolApi', () => {
 
   it('posts the tool, arguments, agent and grants to the board\'s agent-canvas-tool route', async () => {
     apiRequest.mockResolvedValue({ ok: true, result: { ok: true } });
-    const out = await callAgentCanvasToolApi({ sessionId: 's/1', agent, tool: 'canvas.objects.add', args, grantsAccepted: true });
+    const out = await callAgentCanvasToolApi({ sessionId: 's/1', agent: { id: agent.id }, tool: 'canvas.objects.add', args });
     expect(out).toEqual({ ok: true, result: { ok: true } });
     const [path, options] = apiRequest.mock.calls[0]!;
     expect(path).toBe('/api/creation-sessions/s%2F1/agent-canvas-tool');
-    expect(JSON.parse(options.body)).toEqual({ tool: 'canvas.objects.add', arguments: args, agent, grantsAccepted: true });
+    // Only the agent's id is sent: grants and autonomy come from the stored manifest.
+    expect(JSON.parse(options.body)).toEqual({ tool: 'canvas.objects.add', arguments: args, agent: { id: 'content' } });
   });
 
   it('returns a refusal as data and a transport failure as unavailable', async () => {
     apiRequest.mockResolvedValueOnce({ ok: false, code: 'not_granted', reason: 'no grant' });
-    expect(await callAgentCanvasToolApi({ sessionId: 's', agent, tool: 'canvas.objects.add', args, grantsAccepted: true })).toEqual({ ok: false, code: 'not_granted', reason: 'no grant' });
+    expect(await callAgentCanvasToolApi({ sessionId: 's', agent: { id: 'content' }, tool: 'canvas.objects.add', args })).toEqual({ ok: false, code: 'not_granted', reason: 'no grant' });
     apiRequest.mockRejectedValueOnce(new Error('offline'));
-    expect(await callAgentCanvasToolApi({ sessionId: 's', agent, tool: 'canvas.objects.add', args, grantsAccepted: true })).toMatchObject({ ok: false, code: 'unavailable' });
+    expect(await callAgentCanvasToolApi({ sessionId: 's', agent: { id: 'content' }, tool: 'canvas.objects.add', args })).toMatchObject({ ok: false, code: 'unavailable' });
   });
 });
 

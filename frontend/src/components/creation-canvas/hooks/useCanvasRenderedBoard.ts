@@ -1,9 +1,11 @@
 /** The board as it is DRAWN — critical-path styling, framing, the 3D projection and zoom controls. */
-import { type RefObject, useCallback, useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { analyzeDependencies, type DependencyAnalysis } from '@builderforce/creation-canvas-contract';
 import { useFramedBoard } from '../useFramedBoard';
-import { useCanvasBoard, useCanvasBoardState } from '../canvasBoardContext';
-import { useCanvasSessionFacts, useCanvasSessionState } from '../chrome/canvasSessionContext';
+import { useCanvasFlowRefs, useCanvasGraph, useCanvasSelection } from '../canvasBoardSlices';
+import { useCanvasFocusSlice, useCanvasI18nSlice, useCanvasPanelsSlice, useCanvasSurfaceSlice, useCanvasTurnSlice, useCanvasViewSlice } from '../canvasBoardSlices';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useSessionDockSlice, useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
 import type { CreationFlowNode } from '../CreationNode';
 import { applyCanvas3DMoves, canvas3dDepthOffset, type Canvas3DDescriptor, type Canvas3DSceneInput } from '@/lib/canvas/canvas3d';
 import { creationObjectDefinition } from '../creationObjectRegistry';
@@ -12,20 +14,25 @@ import { canvasNodeDimensions, canvasPlacementUnlocked } from '../creationCanvas
 import { roomCreationsOf } from '../roomCreationsOf';
 import type { RoomCreation } from '@/lib/canvas/roomCreations';
 import type { Canvas3DMove } from '@/components/canvas/Canvas3DView';
-import type { Canvas3DControls } from '@/components/canvas/canvas3dControls';
+import { useCanvas3DControls } from '@/components/canvas/canvas3dControls';
+import { canvasMinimapColor as minimapColor } from '../stage/CanvasBoardFlow';
+import { useCanvasSync } from '../canvasRuntimeContext';
 
-/** The board, the viewer's role, the panels, the timeline and the translator are READ from their providers; these are the render's own. */
-export interface UseCanvasRenderedBoardDeps {
-  framedBoardRef: RefObject<{ memberIdsOf: (frameId: string) => string[]; }>;
-  minimapColor: (node: CreationFlowNode) => string;
-  threeDControls: Canvas3DControls | null;
-}
-
-export function useCanvasRenderedBoard({ framedBoardRef, minimapColor, threeDControls }: UseCanvasRenderedBoardDeps) {
-  const { nodes, edges, setNodes, setSelectedId, setSelectedIds, flowRef } = useCanvasBoard();
+export function useCanvasRenderedBoard() {
+  const { framedBoardRef } = useCanvasSync();
+  const threeDControls = useCanvas3DControls();
+  const { nodes, edges, setNodes } = useCanvasGraph();
+  const { setSelectedId, setSelectedIds } = useCanvasSelection();
+  const { flowRef } = useCanvasFlowRefs();
   const { canEdit } = useCanvasSessionFacts();
-  const { activeAgentIds, comparisonModelIds, evermindLiveByNodeId, frameFocus, setInspectorFocus, setSurface, showHidden, t } = useCanvasBoardState();
-  const { dockPanel, outlineHighlightIds, timeline } = useCanvasSessionState();
+  const { activeAgentIds } = useCanvasTurnSlice();
+  const { comparisonModelIds, setSurface } = useCanvasSurfaceSlice();
+  const { evermindLiveByNodeId, showHidden } = useCanvasViewSlice();
+  const { frameFocus } = useCanvasFocusSlice();
+  const { setInspectorFocus } = useCanvasPanelsSlice();
+  const { t } = useCanvasI18nSlice();
+  const { dockPanel, outlineHighlightIds } = useSessionDockSlice();
+  const { timeline } = useSessionTimelineSlice();
   /**
    * The board-level half of the `blocks` edge (see its doc comment in
    * `CREATION_CONNECTION_KINDS`): the same `analyzeDependencies` primitive the PMO
@@ -122,7 +129,7 @@ export function useCanvasRenderedBoard({ framedBoardRef, minimapColor, threeDCon
       depthOffset: canvas3dDepthOffset(node),
       locked: !canvasPlacementUnlocked(node),
     };
-  }, [minimapColor, t]);
+  }, [t]);
   /**
    * WHAT STANDS IN THE ROOM besides the session: every 3D creation on the board —
    * games, worlds, AI scenes and models (see `lib/canvas/roomCreations.ts`). Opening

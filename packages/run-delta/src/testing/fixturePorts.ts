@@ -3,6 +3,7 @@
  * tests. Not exported from the package.
  */
 
+import { fnv1a32 } from '@builderforce/code/hash';
 import { contentHash } from '@seanhogg/builderforce-memory/knowledge';
 import type { ChangedFileInput, DeltaPorts, RunChangeSetInput, SideFacts, SideText, UnresolvedFile } from '../contract.js';
 
@@ -26,9 +27,7 @@ const encoder = new TextEncoder();
 const hash = (text: string): string => {
     if (text.length < 65_536) return contentHash(encoder.encode(text));
     const s = text.replace(/\r\n?/g, '\n');
-    let h = 0x811c9dc5;
-    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
-    return `fnv:${s.length}:${h.toString(16)}`;
+    return `fnv:${s.length}:${fnv1a32(s).toString(16)}`;
 };
 
 export function facts(partial: Partial<SideFacts> = {}): SideFacts {

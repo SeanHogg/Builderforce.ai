@@ -435,6 +435,17 @@ jobs:
         with:
           mode: restore
 
+      - name: Install extension dependencies
+        working-directory: clients/vscode
+        run: pnpm install --frozen-lockfile
+
+      # `.build-inputs` stamps are gitignored and prepare-brain builds only brain-ui, so the other linked dists
+      # (studio, …) have no stamp here: vitest's globalSetup (`--check`) would report them stale. Build + stamp them.
+      - name: Build and stamp linked packages
+        if: ${{ matrix.script == 'test' }}
+        working-directory: clients/vscode
+        run: node ../../scripts/ensure-linked-builds.mjs
+
       - name: ${{ matrix.script }}
         working-directory: clients/vscode
         env:
@@ -455,9 +466,7 @@ jobs:
           # process inherits NODE_OPTIONS from its own env at spawn, unlike a worker
           # thread, so setting it here reaches vitest's workers too.
           NODE_OPTIONS: --max-old-space-size=6144
-        run: |
-          pnpm install --frozen-lockfile
-          npm run ${{ matrix.script }}
+        run: npm run ${{ matrix.script }}
 
   package-extension:
     name: Package VS Code extension

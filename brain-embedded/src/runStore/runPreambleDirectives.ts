@@ -6,6 +6,7 @@
  */
 
 import { classifyRequest, hasExplicitQuestionIntent } from '@builderforce/agent-stall';
+import { latestRequestContext } from './requestReading';
 import { shipDirective, shipSourceLabel } from '@builderforce/run-guards';
 import { chatModeDirective, type ChatMode } from '../chatMode';
 import { turnOptimizationDirective } from '../turnOptimization';
@@ -74,7 +75,7 @@ export function foldRunDirectives(
   // The SHIP POLICY (`runShipPolicy.ts`): a sub-agent ships nothing, its owner ships once
   // after verifying the fan-out; otherwise the host's policy (the project's setting) or the
   // default. A chat hold narrows either to uncommitted.
-  const questionRun = hasExplicitQuestionIntent(classifyRequest(latestUserText(convo)));
+  const questionRun = hasExplicitQuestionIntent(classifyRequest(latestUserText(convo), latestRequestContext(convo)));
   const resolvedShip = runShipPolicy(req, hold);
   c.shipPolicy = questionRun ? { ...resolvedShip, mode: 'leave_uncommitted', merge: 'never' } : resolvedShip;
   if (canShip) {

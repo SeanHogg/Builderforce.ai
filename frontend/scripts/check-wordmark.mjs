@@ -25,6 +25,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve, dirname, relative, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = resolve(ROOT, '..');
@@ -51,23 +52,17 @@ const ROOTS = [resolve(ROOT, 'src'), resolve(REPO, 'api', 'src'), ...clientSrcs]
 
 const hits = [];
 
-function walk(dir) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = resolve(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (entry.name === 'node_modules' || entry.name === '.next') continue;
-      walk(full);
-    } else if (EXTENSIONS.has(extname(entry.name))) {
-      const repoRelative = relative(REPO, full).split(sep).join('/');
-      if (LEGAL_DOCUMENT_FILES.has(repoRelative)) continue;
-      readFileSync(full, 'utf8').split('\n').forEach((line, index) => {
-        if (WRONG.test(line.split(LEGAL_DBA).join(''))) hits.push(`${repoRelative}:${index + 1}`);
-      });
-    }
+function scan(dir) {
+  for (const full of collectSourceFiles(dir, { match: (name) => EXTENSIONS.has(extname(name)), skipDirs: ['node_modules', '.next'] })) {
+    const repoRelative = relative(REPO, full).split(sep).join('/');
+    if (LEGAL_DOCUMENT_FILES.has(repoRelative)) continue;
+    readFileSync(full, 'utf8').split('\n').forEach((line, index) => {
+      if (WRONG.test(line.split(LEGAL_DBA).join(''))) hits.push(`${repoRelative}:${index + 1}`);
+    });
   }
 }
 
-for (const dir of ROOTS) walk(dir);
+for (const dir of ROOTS) scan(dir);
 
 if (hits.length > 0) {
   console.error(`❌  Wordmark check failed (${hits.length}): write \`Builderforce.ai\` (BRAND.name), not \`BuilderForce.ai\`.\n`);

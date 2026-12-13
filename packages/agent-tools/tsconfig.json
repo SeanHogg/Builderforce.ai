@@ -11,6 +11,7 @@
     "noEmit": true,
     "types": ["node"],
     "paths": {
+      "@builderforce/code/hash": ["../code/src/hash/fnv.ts"],
       "@builderforce/code/chunk": ["../code/src/chunk/index.ts"],
       "@seanhogg/builderforce-local-inference": ["../local-inference/src/index.ts"],
       "@seanhogg/builderforce-local-inference/model-store": ["../local-inference/src/modelStore/index.ts"],

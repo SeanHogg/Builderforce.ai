@@ -306,6 +306,11 @@ export async function invalidateCached(env: CacheEnv, key: string, opts?: Invali
   return cache.invalidate(cacheL2Kv(env), key, opts);
 }
 
+/** {@link invalidateCached} for every key in `keys`, concurrently: one list a writer must orphan, never half of it. */
+export async function invalidateCachedAll(env: CacheEnv, keys: readonly string[]): Promise<void> {
+  await Promise.all(keys.map((key) => invalidateCached(env, key)));
+}
+
 /**
  * {@link invalidateCached} that THROWS when the KV delete fails after its retries. For the
  * writers an outage-stale entry's correctness hangs on — a membership removal, a revoked

@@ -9,6 +9,11 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+/** The ONE test-file name rule: `x.test.ts`, `x.spec.tsx`, `x.test-util.mjs` (any js/ts flavour). */
+export function isTestSourceName(name) {
+  return /\.(test|spec)(-util)?\.[cm]?[jt]sx?$/.test(name);
+}
+
 /** sha256 hex of a file's bytes. Throws when it cannot be read. */
 export function sha256File(file) {
   return createHash('sha256').update(readFileSync(file)).digest('hex');

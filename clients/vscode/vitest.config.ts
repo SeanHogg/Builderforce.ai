@@ -49,6 +49,8 @@ export default defineConfig({
   test: {
     // The harness drives the run loop headlessly — no DOM, no extension host.
     environment: 'node',
+    // A stale linked dist (brain-embedded, ...) fails the run up front instead of running old code under new tests.
+    globalSetup: ['./scripts/vitestLinkedBuilds.mjs'],
     include: ['harness/**/*.test.ts', 'src/**/*.test.ts', 'webview/src/**/*.test.ts', 'webview/src/**/*.test.tsx'],
     passWithNoTests: true,
     // The default worker count is the runner's CPU count (4 on the release job's

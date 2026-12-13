@@ -1,26 +1,20 @@
 /** Branching a board and reviewing the merge back into its parent. */
-import { type Dispatch, type SetStateAction, useCallback } from 'react';
+import { useCallback } from 'react';
 import { creationSessionsApi } from '@/lib/builderforceApi';
 import { canvasNavigate } from '@/lib/canvasHost';
 import { faultText } from '@/lib/apiClient';
 import { flowFromSession } from '../canvasBoardLoad';
-import type { MergeItem, MergeReview } from '../canvasBoardTypes';
+import type { MergeItem } from '../canvasBoardTypes';
 import { persistedGraphFromBoard } from '@/domains/canvas/domain/canvasBoard';
-import type { useTranslations } from 'next-intl';
-import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasBranchingSlice, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasViewSlice } from '../canvasBoardSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
-/** The board and the session are read from context; what varies per call is the branch review. */
-export interface UseCanvasBranchingDeps {
-  branchParentId: string | null;
-  mergeReview: MergeReview | null;
-  setMergeReview: Dispatch<SetStateAction<MergeReview | null>>;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-  title: string;
-}
-
-export function useCanvasBranching({ branchParentId, mergeReview, setMergeReview, t, title }: UseCanvasBranchingDeps) {
-  const { nodes, edges, setNotice } = useCanvasBoard();
+export function useCanvasBranching() {
+  const { branchParentId, mergeReview, setMergeReview } = useCanvasBranchingSlice();
+  const { title } = useCanvasViewSlice();
+  const { t } = useCanvasI18nSlice();
+  const { nodes, edges } = useCanvasGraph();
+  const { setNotice } = useCanvasNoticeWriters();
   const { sessionId, persistence, requireAccount } = useCanvasSessionFacts();
   const createBranch = useCallback(() => {
     if (persistence !== 'server') { requireAccount('branch', 'Create an account to branch this canvas', 'Branches need durable version history so you can compare and merge safely without losing your local work.'); return; }

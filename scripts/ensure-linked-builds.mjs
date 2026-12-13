@@ -24,8 +24,9 @@
  *
  * A failed build FAILS this script: shipping a stale dist is the bug this exists to stop.
  *
- * Usage: `node scripts/ensure-linked-builds.mjs [--include-roots] [consumerDir ...]` (default: cwd). Pass
- * every consumer of one build in a single run so shared links are walked once.
+ * Usage: `node scripts/ensure-linked-builds.mjs [--include-roots] [--check] [consumerDir ...]` (default: cwd). Pass
+ * every consumer of one build in a single run so shared links are walked once. `--check` compares each digest with its
+ * stamp WITHOUT building and exits non-zero naming the stale packages (the vitest globalSetup of `clients/vscode`).
  */
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -35,6 +36,7 @@ import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sha256File, walkFiles } from './lib/hashTree.mjs';
 import { linkedTargets, readManifest } from './linkedPackages.mjs';
+import { checkVerdict, isBuildInputName, isDistCurrent } from './lib/linkedBuildStamp.mjs';
 import { readSourcePackages } from './sourcePackages.mjs';
 
 const repo = fileURLToPath(new URL('..', import.meta.url));
@@ -48,7 +50,7 @@ function* packageInputs(dir, manifest, seen = new Set()) {
   const key = realpathSync(dir);
   if (seen.has(key)) return;
   seen.add(key);
-  yield* walkFiles(join(dir, 'src'), { skipDirs: SKIP_DIRS });
+  yield* walkFiles(join(dir, 'src'), { skipDirs: SKIP_DIRS, accept: isBuildInputName });
   yield* PACKAGE_INPUTS.map((file) => join(dir, file)).filter(existsSync);
   for (const target of linkedTargets(dir, manifest)) {
     const child = readManifest(target);
@@ -122,7 +124,7 @@ function plan(dir) {
   const outputs = shippedFiles(dir, manifest);
   const complete = () => outputs.every(existsSync);
   const digest = inputDigest(dir, manifest);
-  if (complete() && existsSync(stamp) && readFileSync(stamp, 'utf8').trim() === digest) {
+  if (isDistCurrent({ complete: complete(), stamp: existsSync(stamp) ? readFileSync(stamp, 'utf8') : undefined, digest })) {
     levelOf.set(key, below);
     return below;
   }
@@ -182,7 +184,8 @@ async function buildPending() {
 // source tree walked, and its build checked, once.
 const includeRoots = process.argv.includes('--include-roots');
 const cacheKey = process.argv.includes('--cache-key');
-const dirs = process.argv.slice(2).filter((arg) => arg !== '--include-roots' && arg !== '--cache-key');
+const checkOnly = process.argv.includes('--check');
+const dirs = process.argv.slice(2).filter((arg) => !['--include-roots', '--cache-key', '--check'].includes(arg));
 const roots = (dirs.length ? dirs : [process.cwd()]).map((dir) => resolve(dir));
 const consumers = roots.map((root) => {
   const manifest = readManifest(root);
@@ -205,6 +208,13 @@ for (const { root, manifest } of consumers) {
   // an EARLIER consumer links is still checked as that one's link, as a separate run would.
   visited.add(realpathSync(root));
   for (const target of linkedTargets(root, manifest)) plan(target);
+}
+if (checkOnly) {
+  // Compare, never build: a test run that would import a stale dist must stop and say so.
+  const fix = `node scripts/ensure-linked-builds.mjs ${roots.map((root) => relative(repo, root).split(sep).join('/') || '.').join(' ')}`;
+  const verdict = checkVerdict(pending.flat().map((job) => job.name), fix);
+  (verdict.ok ? console.log : console.error)(verdict.message);
+  process.exit(verdict.ok ? 0 : 1);
 }
 await buildPending();
 

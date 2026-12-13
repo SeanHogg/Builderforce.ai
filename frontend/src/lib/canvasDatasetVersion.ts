@@ -23,6 +23,7 @@
  * and a derived artifact carrying neither is a number without a denominator.
  */
 
+import { FNV_OFFSET_BASIS, fnv1a32 } from '@builderforce/code/hash';
 import { MAX_MATERIALIZED_ROWS, type TabularRow, type TabularSource } from './canvasTabularData';
 
 /**
@@ -41,14 +42,10 @@ import { MAX_MATERIALIZED_ROWS, type TabularRow, type TabularSource } from './ca
  * though every cell is unchanged.
  */
 export function hashFrame(source: TabularSource): string {
-  let hash = 0x811c9dc5;
+  let hash = FNV_OFFSET_BASIS;
+  // Chained: each piece continues from the previous hash, so the result equals one pass over the concatenation.
   const feed = (text: string): void => {
-    for (let index = 0; index < text.length; index += 1) {
-      hash ^= text.charCodeAt(index);
-      // The FNV prime, as shifts — `Math.imul` keeps it a 32-bit multiply rather than
-      // silently losing precision through a float.
-      hash = Math.imul(hash, 0x01000193);
-    }
+    hash = fnv1a32(text, hash);
   };
   feed(source.columns.join(''));
   for (const row of source.rows) {
@@ -59,7 +56,7 @@ export function hashFrame(source: TabularSource): string {
       feed('');
     }
   }
-  return (hash >>> 0).toString(16).padStart(8, '0');
+  return hash.toString(16).padStart(8, '0');
 }
 
 /**

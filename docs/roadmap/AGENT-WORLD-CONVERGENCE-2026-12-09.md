@@ -43,8 +43,8 @@ The recent work (web `/launch`, Accept → Start, Agents view in the preview, ag
 | D2 | Manifest shape | core, app-detect, ide-templates, agent-workforce | core types, imported (app-detect stays the pure *path* constants only) |
 | D3 | `AgentTrigger` | core, agent-workforce, ide-templates | core |
 | D4 | Agent-team write tool | `canvas_add_agent_team`, `workspace_add_agent_team`, `app_manifest.add_agent_team` (all call `applyAgentTeam`) | one tool id in `creation-canvas-contract`, three thin bindings |
-| D5 | Workforce host assembly + kickoff-after-accept + stop-on-run-stop | `browserRunTarget.ts`/`workforceTools.ts`/`browserWorkforces.ts` vs `launcherAgents/plugin.ts` | one `runManifestWorkforce(host)` in `agent-workforce/browser` |
-| D6 | Grant-review prose | `workforceFlow.ts`, `launchAppTool.ts`, `addAgentTeamTool.ts` | `agent-workforce` (already owns `GRANTS_*`) |
+| D5 | Workforce host assembly + kickoff-after-accept + stop-on-run-stop | `browserRunTarget.ts`/`browserWorkforceTool.ts`/`tabWorkforces.ts` vs `launcherAgents/plugin.ts` | one `runManifestWorkforce(host)` in `agent-workforce/browser` |
+| D6 | Grant-review prose | `agentTeamFlow.ts (agent-workforce)`, `launchAppTool.ts`, `addAgentTeamTool.ts` | `agent-workforce` (already owns `GRANTS_*`) |
 | D7 | "Manifest declares agents" | `manifestFilesDeclareAgents` (web) vs `declaredAgents` (VSIX) | `declaresAgents` in `agent-workforce` over core's parsed manifest |
 | D8 | Launch UIs for the same workforce | preview `AgentsView` launch, room `AgentWorkforceSection` launch, web `/launch`, chat tool | one Play (§5) with the review inline; the rest call it |
 | D9 | Run records / schedules / orchestrators | 7 run tables, 7 schedule stores, 4 orchestration paths (platform-wide) | out of scope here; note only — manifest agents must not add an eighth |
@@ -120,7 +120,7 @@ Order: A and B first (they remove duplication and are prerequisites for everythi
 
 - **Keep:** web `/launch` fix (a Play alias in D); Monaco/CSP and deploy fixes; agents-only run phase fix; `/starter-kit` → `/launch` hint; diagnostics of `/` commands; Agents view in the preview (a rendering).
 - **Fold into C:** the room's agent stations, and the uncommitted 2026-12-09 change adding manifest agents as room occupants (`useAppManifestText` is reused by the projection; the occupant/station wiring is replaced).
-- **Replace in B/D:** `frontend/src/lib/workforce/browserWorkforces.ts` launch registry, `workforceTools.ts` dispatch, `browserJobs.ts`, VS Code `launcherAgents/plugin.ts` (all move into the runtime capability); `workspaceLaunch.ts` wait-and-launch.
+- **Replace in B/D:** `packages/agent-workforce/src/projectWorkforces.ts` (bound per tab by `frontend/src/lib/workforce/tabWorkforces.ts`) launch registry, `browserWorkforceTool.ts` dispatch, `browserJobs.ts`, VS Code `launcherAgents/plugin.ts` (all move into the runtime capability); `workspaceLaunch.ts` wait-and-launch.
 
 ## 9. % complete against this model
 

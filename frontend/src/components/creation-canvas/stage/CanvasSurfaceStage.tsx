@@ -1,10 +1,11 @@
+import type { ComponentType } from 'react';
 import { CanvasSurfaceRouter } from '../CanvasSurfaceRouter';
 import { CanvasChatSurface } from '../CanvasChatSurface';
 import { CanvasInsightsSurface } from '../CanvasInsightsSurface';
 import { CanvasVisitorsSurface } from '../CanvasVisitorsSurface';
 import { CanvasOperateSurface } from '../CanvasOperateSurface';
 import { CanvasLaunchSurface, type CanvasPlaceDoors } from '../CanvasLaunchSurface';
-import { CanvasRoomRegion } from '../regions/CanvasRoomRegion';
+import { CanvasRoomStage } from './CanvasRoomStage';
 import { CanvasIdeasSurface } from '../CanvasIdeasSurface';
 import { CanvasPageSurface } from '../CanvasPageSurface';
 import { CanvasPlaySurface } from '../CanvasPlaySurface';
@@ -15,14 +16,17 @@ import { CanvasCalendarSurface } from '../CanvasCalendarSurface';
 import { CanvasKnowledgeSurface, CanvasModel3dSurface, CanvasSceneGeneratorPanel, CanvasTimelineSurface, CanvasWorldView } from '../canvasLazyPanels';
 import type { CreationNodeData } from '../types';
 import type { SceneMovieDraft } from '@/hooks/useCloudScene';
-import { useCanvasBoard, useCanvasBoardState } from '../canvasBoardContext';
+import { useCanvasGraph, useCanvasI18nSlice, useCanvasMenusSlice, useCanvasPromptSlice, useCanvasSurfaceSlice } from '../canvasBoardSlices';
 import { useCanvasHost } from '../canvasHostContext';
-import { useCanvasRuntime } from '../canvasRuntimeContext';
-import { useCanvasActions } from '../canvasActionsContext';
-import { useCanvasChat } from '../canvasChatContext';
-import { useCanvasSites } from '../canvasSites';
-import { useCanvasSessionControls, useCanvasSessionState } from '../chrome/canvasSessionContext';
+import { useCanvasLensScope, useCanvasSync } from '../canvasRuntimeContext';
+import { useCanvasActionGroup, useCanvasSites } from '../canvasActionsContext';
+import { useCanvasHandlers } from '../chrome/useCanvasSessionActionHandlers';
+import { useCanvasChatComposer, useCanvasChatConversation, useCanvasChatPlacement } from '../canvasChatContext';
+import { useCanvasSessionControls } from '../chrome/canvasSessionContext';
+import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import { useExitToBoard } from '../regions/useExitToBoard';
+
+interface ObjectScopedProps { data: CreationNodeData; onExit: () => void; onEdit?: (patch: Partial<CreationNodeData>) => void }
 
 /**
  * The runtime that takes the centre. The board itself is not in the map — it is the React Flow tree above, rendered
@@ -34,13 +38,24 @@ import { useExitToBoard } from '../regions/useExitToBoard';
 export function CanvasSurfaceStage() {
   const { hostSurfaces } = useCanvasHost();
   const { connectedAccountGate } = useCanvasSessionControls();
-  const { nodes } = useCanvasBoard();
-  const { surface, setSurface, exitSurface, setShareOpen, setPrompt, setPromptPlacement, surfaceDef, tSocial } = useCanvasBoardState();
-  const { setDockPanel } = useCanvasSessionState();
-  const { surfaceNode, cardsEditable: editable, updateNodeData, evermindProjectId: projectId } = useCanvasRuntime();
-  const { intake, files, publishing, resume, brain, handlers } = useCanvasActions();
+  const { nodes } = useCanvasGraph();
+  const { surface, setSurface, exitSurface, setPromptPlacement, surfaceDef } = useCanvasSurfaceSlice();
+  const { setShareOpen } = useCanvasMenusSlice();
+  const { setPrompt } = useCanvasPromptSlice();
+  const { tSocial } = useCanvasI18nSlice();
+  const { setDockPanel } = useSessionDockSlice();
+  const { surfaceNode, cardsEditable: editable, updateNodeData } = useCanvasSync();
+  const { evermindProjectId: projectId } = useCanvasLensScope();
+  const intake = useCanvasActionGroup('intake');
+  const files = useCanvasActionGroup('files');
+  const publishing = useCanvasActionGroup('publishing');
+  const resume = useCanvasActionGroup('resume');
+  const brain = useCanvasActionGroup('brain');
+  const handlers = useCanvasHandlers();
   const { publishSite } = useCanvasSites();
-  const { composer, conversation, promptInBrainPanel, effectivePromptPlacement } = useCanvasChat();
+  const { composer } = useCanvasChatComposer();
+  const { conversation } = useCanvasChatConversation();
+  const { promptInBrainPanel, effectivePromptPlacement } = useCanvasChatPlacement();
   const { appendAtCenter } = intake;
   const { revealObject } = files;
   const { openGamePanel } = publishing;
@@ -58,11 +73,22 @@ export function CanvasSurfaceStage() {
   };
   /** Put a draft in THE ONE composer (and show it): a closed prompt floats open. Measure ▸ Visitors' "Apply in composer". */
   const composeDraft = (text: string) => { setPrompt(text); if (effectivePromptPlacement === 'closed') setPromptPlacement('float'); };
-  const room = <CanvasRoomRegion />;
   /** The object-scoped runtimes' one write, offered only where the edit can land. */
   const editSurfaceNode: { onEdit?: (patch: Partial<CreationNodeData>) => void } = surfaceNode && editable
     ? { onEdit: (patch: Partial<CreationNodeData>) => updateNodeData(surfaceNode.id, patch) }
     : {};
+  /**
+   * The object-scoped runtimes: each takes the object the surface is ABOUT, the exit and the one write, and is rendered only
+   * when an object resolves (`surfaceNode` going null is what the effect above turns back into the board). `extra` is what
+   * one runtime adds on top, from the object's id.
+   */
+  const objectScoped = <P extends ObjectScopedProps>(Surface: ComponentType<P>, extra?: (id: string) => Omit<P, keyof ObjectScopedProps>) => {
+    if (!surfaceNode) return null;
+    const props = { data: surfaceNode.data, onExit: exitSurface, ...editSurfaceNode, ...extra?.(surfaceNode.id) } as unknown as P;
+    return <Surface {...props} />;
+  };
+  /** The runtimes that also name the object they publish from. */
+  const withObjectId = (id: string) => ({ objectId: id });
   return <>
     <CanvasSurfaceRouter
           surface={surface}
@@ -118,75 +144,40 @@ export function CanvasSurfaceStage() {
                 onUpdate: updateNodeData,
               } : {})}
             />,
-            room,
-            // The five medium runtimes. Each takes the object the surface is ABOUT, so
-            // each is rendered only when one resolves — `surfaceNode` going null is what
-            // the effect above turns back into the board.
-            page: surfaceNode ? <CanvasPageSurface
-              data={surfaceNode.data}
-              onExit={exitSurface}
-              {...editSurfaceNode}
-              onTailor={(prompt: string) => resume.tailorResumeFromNode(surfaceNode.id, prompt)}
-              onDetach={(patch: Partial<CreationNodeData>) => resume.detachResumeFromNode(surfaceNode.id, patch)}
-              shareActions={{
-                create: (kind: 'view' | 'embed') => resume.createResumeShare(surfaceNode.id, kind),
-                list: () => resume.listResumeShares(surfaceNode.id),
-                revoke: (shareId: string) => resume.revokeResumeShare(surfaceNode.id, shareId),
-              }}
-            /> : null,
-            play: surfaceNode ? <CanvasPlaySurface
-              data={surfaceNode.data}
-              onExit={exitSurface}
-              // Shipping opens OVER the surfacerather than replacing it: distribution is
-              // a panel about a build you are still looking at.
-              onShip={() => openGamePanel(surfaceNode.id)}
-              // Who is on this canvas, and the canvas's OWN invite door — not a second
-              // sharing model for games. Playing is when a person wants both.
-              players={roster}
-              onInvite={() => setShareOpen(true)}
-              objectId={surfaceNode.id}
-            /> : null,
-            site: surfaceNode ? <CanvasSiteSurface
-              data={surfaceNode.data}
-              onExit={exitSurface}
-              {...editSurfaceNode}
-            /> : null,
-            timeline: surfaceNode ? <CanvasTimelineSurface
-              data={surfaceNode.data}
-              onExit={exitSurface}
-              {...editSurfaceNode}
-            /> : null,
-            world: surfaceNode ? <CanvasWorldView
-              data={surfaceNode.data}
-              onExit={exitSurface}
-              {...editSurfaceNode}
-            /> : null,
-            // A hand-built 3D model: the part of a `model3d` a card cannot draw is the
-            // turn. Same object-scoped shape as the world above, and the same single write.
-            model3d: surfaceNode ? <CanvasModel3dSurface
-              data={surfaceNode.data}
-              onExit={exitSurface}
-              {...editSurfaceNode}
-            /> : null,
+            // THE ROOM surface: the 3D projection of the board with the people and agents seated in it.
+            room: <CanvasRoomStage />,
+            // The medium runtimes. Each takes the object the surface is ABOUT (see `objectScoped`).
+            page: objectScoped(CanvasPageSurface, (id) => ({
+              onTailor: (prompt: string) => resume.tailorResumeFromNode(id, prompt),
+              onDetach: (patch: Partial<CreationNodeData>) => resume.detachResumeFromNode(id, patch),
+              shareActions: {
+                create: (kind: 'view' | 'embed') => resume.createResumeShare(id, kind),
+                list: () => resume.listResumeShares(id),
+                revoke: (shareId: string) => resume.revokeResumeShare(id, shareId),
+              },
+            })),
+            // Shipping opens OVER the surface rather than replacing it: distribution is a panel about a build you are still
+            // looking at. Who is on this canvas, and the canvas's OWN invite door — not a second sharing model for games.
+            play: objectScoped(CanvasPlaySurface, (id) => ({
+              onShip: () => openGamePanel(id),
+              players: roster,
+              onInvite: () => setShareOpen(true),
+              objectId: id,
+            })),
+            site: objectScoped(CanvasSiteSurface),
+            timeline: objectScoped(CanvasTimelineSurface),
+            world: objectScoped(CanvasWorldView),
+            // A hand-built 3D model: the part of a `model3d` a card cannot draw is the turn.
+            model3d: objectScoped(CanvasModel3dSurface),
             // THE ROOM. Same object-scoped shape as the four above, and the same reason
             // for it: a poll's own axis is the people answering it, which is not a thing
             // a ~340px card can be. `objectId` goes down so the published question set
             // points back at the card it came from.
-            facilitate: surfaceNode ? <CanvasFacilitateSurface
-              data={surfaceNode.data}
-              objectId={surfaceNode.id}
-              onExit={exitSurface}
-              {...editSurfaceNode}
-            /> : null,
+            facilitate: objectScoped(CanvasFacilitateSurface, withObjectId),
             // THE FORM. Twin of facilitate: the card is the draft, this is the room
             // the form is RUN from. Publish/collect/close go through CardActs so Brain
             // and a person cannot disagree about what the card's `questions` mean.
-            form: surfaceNode ? <CanvasFormSurface
-              data={surfaceNode.data}
-              objectId={surfaceNode.id}
-              onExit={exitSurface}
-              {...editSurfaceNode}
-            /> : null,
+            form: objectScoped(CanvasFormSurface, withObjectId),
             // THE MONTH. It used to be a BOARD surface in the rail — one grid welded to
             // one reading of one board. A calendar is a thing a person can have several
             // of (releases, sends, leave, on-call) and a rail entry is a mode you can
@@ -197,16 +188,11 @@ export function CanvasSurfaceStage() {
             // reads its own window and routes its own writes. That is deliberate — this
             // file is the standing god class, and "know how the calendar fetches" is the
             // kind of knowledge that made it one.
-            calendar: surfaceNode ? <CanvasCalendarSurface
-              data={surfaceNode.data}
-              nodes={nodes}
-              onExit={exitSurface}
-              onOpenObject={revealObject}
-              {...(editable ? {
-                ...editSurfaceNode,
-                onEditObject: updateNodeData,
-              } : {})}
-            /> : null,
+            calendar: objectScoped(CanvasCalendarSurface, () => ({
+              nodes,
+              onOpenObject: revealObject,
+              ...(editable ? { onEditObject: updateNodeData } : {}),
+            })),
           }}
         />
   </>;

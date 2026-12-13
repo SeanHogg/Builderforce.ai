@@ -1,8 +1,4 @@
-/**
- * What the knowledge graph adds to the ONE code surface's read mode (`@builderforce/code-editor`): its theme tones, and
- * its symbol rails, lens lines, call badges, gutter glyphs and drillable names as DECORATIONS (data and render slots).
- * The surface knows rows and tints; what a symbol, a call or a lens is stays here, in the graph's records.
- */
+/** What the graph adds to the ONE code editor's reader (`@builderforce/code-editor`): rails, lens lines, call badges, gutter glyphs and drillable names as DECORATIONS. What a symbol, a call or a lens is stays here, in the graph's records. */
 
 import { Fragment, useMemo, type CSSProperties, type ReactNode } from 'react';
 import { ROW_PX, type LensMark, type ReadDecorations, type Token } from '@builderforce/code-editor';
@@ -12,7 +8,8 @@ import { ShapeGlyph } from '../../surface/LegendGlyph';
 import { actionGlyph, type ActionGlyphName } from '../../surface/ui/glyphs';
 import { TYPE } from '../../surface/ui/type';
 import type { SymbolRecord } from '../../types';
-import { drillRefForName, railShape, type CallStep, type Lens, type RailKind } from './codeText';
+import { drillRefForName, railShape, type Lens, type RailKind } from './codeText';
+import type { CodeLayerProps } from './CodeLayer';
 import { visibleLensActions, type LensActionId, type LensCtx } from './lensActions';
 import { LINK_BUTTON } from './linkButton';
 
@@ -56,19 +53,9 @@ function LensLine({ lens, labels, ctx, onLens }: { lens: Lens; labels: Knowledge
     );
 }
 
-export interface DecorationInput {
-    path: string;
-    labels: KnowledgeGraphLabels;
-    records: readonly SymbolRecord[];
-    onDrill?: ((ref: string) => void) | undefined;
-    steps?: readonly CallStep[] | undefined;
-    currentStep: number;
-    onStep?: ((index: number) => void) | undefined;
-    rails?: ReadonlyMap<number, RailKind> | null | undefined;
-    lens?: ReadonlyMap<number, Lens> | null | undefined;
-    onLens?: ((action: LensAction, lens: Lens) => void) | undefined;
-    lensCtx: LensCtx | null;
-}
+/** What the decorations read of the layer's props (`CodeLayerProps`), with `records` and `lensCtx` settled. */
+export type DecorationInput = Pick<CodeLayerProps, 'labels' | 'onDrill' | 'steps' | 'onStep' | 'rails' | 'lens' | 'onLens'>
+    & { path: string; records: readonly SymbolRecord[]; currentStep: number; lensCtx: LensCtx | null };
 
 /** The graph's decorations for one open file: rails, lens lines, call badges, the gutter's glyphs and drillable names. */
 export function useCodeDecorations({ path, labels, records, onDrill, steps, currentStep, onStep, rails, lens, onLens, lensCtx }: DecorationInput): ReadDecorations {
@@ -108,7 +95,7 @@ export function useCodeDecorations({ path, labels, records, onDrill, steps, curr
     return {
         rails: railMarks,
         lens,
-        renderLens: (mark: LensMark) => { const l = lensByRef.get(mark.ref); return l ? <LensLine lens={l} labels={labels} ctx={lensCtx} onLens={onLens} /> : null; },
+        renderLens: (mark: LensMark) => { const l = lensByRef.get(mark.ref); return l ? <span style={TYPE.meta}><LensLine lens={l} labels={labels} ctx={lensCtx} onLens={onLens} /></span> : null; },
         gutterGlyph,
         badges,
         badgeColumn: (steps?.length ?? 0) > 0,

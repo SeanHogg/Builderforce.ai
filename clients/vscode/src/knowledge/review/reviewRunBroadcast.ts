@@ -4,6 +4,7 @@
  * Ports only, no `vscode`.
  */
 
+import { notifyAll } from "../../shared/notifyAll";
 import type { KnowledgeStoredRun } from "../knowledgeProtocol";
 
 type Listener = (run: KnowledgeStoredRun) => void;
@@ -20,11 +21,5 @@ export function onUnattendedRun(listener: Listener): () => void {
  * never stops the others; the error goes to `onError`, never swallowed.
  */
 export function broadcastUnattendedRun(run: KnowledgeStoredRun, onError: (error: unknown) => void): void {
-  for (const listener of [...listeners]) {
-    try {
-      listener(run);
-    } catch (error) {
-      onError(error);
-    }
-  }
+  notifyAll(listeners, run, onError);
 }

@@ -25,23 +25,13 @@ export interface HumanRequestRowContext {
   compact: boolean;
 }
 
-function statusClass(status: ApprovalStatus): string {
-  switch (status) {
-    case 'pending': return 'badge-yellow';
-    case 'approved': return 'badge-green';
-    case 'rejected': return 'badge-red';
-    case 'answered': return 'badge-blue';
-    default: return 'badge-muted'; // expired
-  }
-}
-
-function kindClass(kind: RequestKind): string {
-  switch (kind) {
-    case 'question': return 'badge-blue';
-    case 'feedback': return 'badge-gray';
-    default: return 'badge-muted'; // approval
-  }
-}
+const STATUS_CLASS: Partial<Record<ApprovalStatus, string>> = {
+  pending: 'badge-yellow', approved: 'badge-green', rejected: 'badge-red', answered: 'badge-blue',
+};
+const KIND_CLASS: Partial<Record<RequestKind, string>> = { question: 'badge-blue', feedback: 'badge-gray' };
+/** `expired` and `approval` fall to the muted badge. */
+const statusClass = (status: ApprovalStatus): string => STATUS_CLASS[status] ?? 'badge-muted';
+const kindClass = (kind: RequestKind): string => KIND_CLASS[kind] ?? 'badge-muted';
 
 const label: CSSProperties = { fontSize: 10, color: 'var(--text-muted)', marginBottom: 2 };
 const value: CSSProperties = { fontSize: 12, color: 'var(--text-primary)', overflowWrap: 'anywhere' };

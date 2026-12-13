@@ -11,6 +11,12 @@ interface IdleGlobals {
     cancelIdleCallback?: (handle: number) => void;
 }
 
+/** Steps a task until it is done and returns its result: the one synchronous driver for work that is otherwise run in idle slices. */
+export function runToEnd<T>(task: { step(): boolean; result(): T }): T {
+    while (!task.step());
+    return task.result();
+}
+
 export function scheduleIdle(cb: () => void): () => void {
     const g = globalThis as IdleGlobals;
     if (g.requestIdleCallback) {

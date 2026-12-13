@@ -38,6 +38,18 @@ export interface BrainAction<A = unknown, R = unknown> {
    */
   mutates: boolean | ((args: A) => boolean);
   run(args: A): Promise<R> | R;
+  /**
+   * PRE-APPROVAL hook: the model asked for this call - called synchronously for every call of the turn, before the approval prompt
+   * of any of them and before any is dispatched. A spawn claims its writer here, so a reviewer approved first still waits for it.
+   * Optional; a failure is reported, never fatal (`toolRequestPorts`).
+   */
+  onRequested?(args: A, id?: string): void;
+  /** The call was declined: it will never run, so whatever {@link onRequested} claimed is settled. */
+  onAbandoned?(args: A, id?: string): void;
+  /** This call (by the model's `tool_call` id) dispatches next: the `run` that follows is its own. */
+  onDispatching?(id: string): void;
+  /** The step's calls of this action are over (ran or skipped): settle whatever {@link onRequested} claimed for them that no `run` took. */
+  onSettled?(ids: readonly string[]): void;
 }
 
 export interface BrainActionsContextValue {
@@ -206,6 +218,11 @@ function liveAction(name: string, latest: { current: BrainAction[] }): BrainActi
       if (!action) return { error: `Unknown tool: ${name}` };
       return action.run(args);
     },
+    // The pre-approval hooks read through to the newest handler too; an action without them is a no-op.
+    onRequested: (args: unknown, id?: string) => current()?.onRequested?.(args, id),
+    onAbandoned: (args: unknown, id?: string) => current()?.onAbandoned?.(args, id),
+    onDispatching: (id: string) => current()?.onDispatching?.(id),
+    onSettled: (ids: readonly string[]) => current()?.onSettled?.(ids),
   };
 }
 

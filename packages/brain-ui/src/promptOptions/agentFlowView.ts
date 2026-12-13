@@ -4,6 +4,7 @@
  */
 import {
   BUILDERFORCE_FLOW_AGENT_ID,
+  isCloneReviewer,
   productModelName,
   type AgentFlowPlan,
   type AgentFlowPolicy,
@@ -57,7 +58,7 @@ export function flowChipLabel(input: {
     return modelName ? fillTokens(labels.agentsChipAuto, { model: modelName }) : labels.agentsChipAutoNone;
   }
   const executor = flowAgentName(plan.executor.agent, agents, labels);
-  if (!plan.reviewer) return fillTokens(labels.agentsChipManualSolo, { executor });
+  if (!plan.reviewer || isCloneReviewer(plan)) return fillTokens(labels.agentsChipManualSolo, { executor });
   const reviewer = flowAgentName(plan.reviewer.agent, agents, labels);
   return fillTokens(labels.agentsChipManual, { executor, reviewer });
 }

@@ -34,8 +34,8 @@ describe("explicitRoleModelPin", () => {
 
 describe("modelForChildRun with a sub-agent stage model", () => {
   it("the sub-agent model wins unless the owner's pick is strict", () => {
-    expect(modelForChildRun({ model: "parent", subagentModel: "sub" }, "verify", {})).toBe("sub");
-    expect(modelForChildRun({ model: "parent", modelStrict: true, subagentModel: "sub" }, "verify", {})).toBe("parent");
+    expect(modelForChildRun({ model: "parent", subagentModel: "sub" }, "verify", {}).model).toBe("sub");
+    expect(modelForChildRun({ model: "parent", modelStrict: true, subagentModel: "sub" }, "verify", {}).model).toBe("parent");
   });
 });
 

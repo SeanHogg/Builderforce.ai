@@ -16,7 +16,7 @@
  * one thing to the validator and another to the column it is stored in.
  */
 
-import { fnv1a32 as fnv1a } from '../shared/strings';
+import { fnv1a32 as fnv1a } from '@builderforce/code/hash';
 
 // ---------------------------------------------------------------------------
 // Domain types

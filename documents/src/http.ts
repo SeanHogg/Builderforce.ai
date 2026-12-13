@@ -18,7 +18,7 @@ export async function readBody(c: DocumentsContext, maxBytes: number): Promise<U
 }
 
 /** Read and validate a request: the envelope from `x-document-request`, the content and bytes from the body. */
-export async function readRequest<T>(c: DocumentsContext, schema: ZodType<T>, maxBytes: number): Promise<{ request: T; bytes: Uint8Array }> {
+export async function readDocumentRequest<T>(c: DocumentsContext, schema: ZodType<T>, maxBytes: number): Promise<{ request: T; bytes: Uint8Array }> {
   return decodeDocumentRequest(schema, c.req.header(DOCUMENT_REQUEST_HEADER), await readBody(c, maxBytes));
 }
 

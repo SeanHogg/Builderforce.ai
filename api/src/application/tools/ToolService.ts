@@ -2,7 +2,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { and, eq, desc, isNotNull, inArray } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
-import { getOrSetCached, invalidateCached, projectScoreCacheKey, tenantRollupCacheKey } from '../../infrastructure/cache/readThroughCache';
+import { getOrSetCached, invalidateCached, invalidateCachedAll, projectScoreCacheKey, tenantRollupCacheKey } from '../../infrastructure/cache/readThroughCache';
 import { toolRuns, projects, tasks } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import { deriveRemediation, type RemediationSummary, type RemediationTaskRow } from './remediationStatus';
@@ -393,7 +393,7 @@ export class ToolService {
    *  the other four would hide a just-saved run from every other reader until the
    *  TTL expired. */
   private async invalidateRuns(env: Env, tenantId: number, toolId: string, projectId: number | null): Promise<void> {
-    await Promise.all(TOOL_LOCALES.map((locale) => invalidateCached(env, runsKey(tenantId, toolId, projectId, locale))));
+    await invalidateCachedAll(env, TOOL_LOCALES.map((locale) => runsKey(tenantId, toolId, projectId, locale)));
   }
 
   /**

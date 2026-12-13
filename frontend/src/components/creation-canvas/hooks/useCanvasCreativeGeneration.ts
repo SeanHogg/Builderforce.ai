@@ -1,24 +1,24 @@
 /** Generating creative output — video and the per-kind creative actions. */
-import { type Dispatch, type SetStateAction, useCallback } from 'react';
+import { useCallback } from 'react';
 import { buildBrowserCreativeArtifact, type CreationDeliverable, type CreativeArtifact, creativeBrief, EVERMIND_CREATIVE_KINDS, evermindMediaArtifact, generateEvermindMedia, generateServerCreativeArtifact, mediaFrameDataUrl, navigableArtifactUrl, SERVER_CREATIVE_KINDS, withCreationDeliverable } from '@/lib/creationDeliverables';
 import { creationSessionsApi } from '@/lib/builderforceApi';
 import { listEvermindModels } from '@/lib/studioModelsApi';
 import { appendCanvasVideoSource, canvasVideoDuration, type CanvasVideoSource, canvasVideoSourcesFrom, canvasVideoTimelineFrom } from '@builderforce/creation-canvas-contract';
 import { CREATIVE_GENERATOR_KINDS } from '@/lib/creationObjectGroups';
 import { brandForNode, brandViolationsIn } from '@/lib/canvasMarketing';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import type { useTranslations } from 'next-intl';
-import { useCanvasBoard } from '../canvasBoardContext';
+import { recordedFailure } from '@/lib/reportError';
+import { useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasSelection } from '../canvasBoardSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
-/** The board and the session are read from context; what is carried is the error words and the translator. */
-export interface UseCanvasCreativeGenerationDeps {
-  errorText: (error: unknown) => string;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-}
+const reportOutcomeFailure = recordedFailure('Recording a creative generation outcome', undefined);
+const reportServerFailure = recordedFailure('Generating a creative artifact on the server (falling back to the browser)', undefined);
 
-export function useCanvasCreativeGeneration({ errorText, t }: UseCanvasCreativeGenerationDeps) {
-  const { nodes, setNodes, selectedNode, setNotice } = useCanvasBoard();
+/** Everything is read from context: the board, the session, the error words and the translator. */
+export function useCanvasCreativeGeneration() {
+  const { errorText, t } = useCanvasI18nSlice();
+  const { nodes, setNodes } = useCanvasGraph();
+  const { selectedNode } = useCanvasSelection();
+  const { setNotice } = useCanvasNoticeWriters();
   const { sessionId, persistence, requireAccount } = useCanvasSessionFacts();
   const generateVideo = useCallback((videoId?: string) => {
     const target = nodes.find((node) => node.id === videoId && node.data.kind === 'video')
@@ -31,7 +31,7 @@ export function useCanvasCreativeGeneration({ errorText, t }: UseCanvasCreativeG
     const started: CreationDeliverable = { id: deliveryId, action: 'generate', artifactKind: 'video', status: 'running', createdAt: new Date().toISOString(), provider: 'evermind' };
     setNodes((current) => current.map((node) => node.id === target.id ? { ...node, data: { ...node.data, status: 'Generating…', deliverables: withCreationDeliverable(node.data, started) } } : node));
     setNotice(t('noticeGeneratingVideo'));
-    void creationSessionsApi.recordOutcome(sessionId, { correlationId, action: 'video.generate', phase: 'started', artifactId: target.id }).catch(() => undefined);
+    void creationSessionsApi.recordOutcome(sessionId, { correlationId, action: 'video.generate', phase: 'started', artifactId: target.id }).catch(reportOutcomeFailure);
     void listEvermindModels().then((models) => {
       const configured = typeof target.data.modelSlug === 'string' ? target.data.modelSlug : typeof target.data.model === 'string' ? target.data.model : '';
       const model = models.find((candidate) => candidate.slug === configured || candidate.name === configured) ?? models[0];
@@ -62,13 +62,13 @@ export function useCanvasCreativeGeneration({ errorText, t }: UseCanvasCreativeG
         return { ...node, data: { ...node.data, status: 'Generated · Editable', modelSlug: model.slug, frameCount: media.frameCount, videoWidth: media.width, videoHeight: media.height, generatedFrames: media.frames, videoSources: [...priorSources, ...aiSources], videoTimeline: nextTimeline, duration: canvasVideoDuration(nextTimeline), ...(previewUrl ? { videoUrl: previewUrl } : {}), deliverables: withCreationDeliverable(node.data, delivered) } };
       }));
       setNotice(t('noticeVideoGenerated', { frames: media.frameCount, model: model.name }));
-      void creationSessionsApi.recordOutcome(sessionId, { correlationId, action: 'video.generate', phase: 'succeeded', actorType: 'system', artifactId: target.id, durationMs: performance.now() - startedAt, metricKey: 'deliverables_completed', metricValue: 1, unit: 'count', metadata: { model: model.slug, frameCount: media.frameCount } }).catch(() => undefined);
+      void creationSessionsApi.recordOutcome(sessionId, { correlationId, action: 'video.generate', phase: 'succeeded', actorType: 'system', artifactId: target.id, durationMs: performance.now() - startedAt, metricKey: 'deliverables_completed', metricValue: 1, unit: 'count', metadata: { model: model.slug, frameCount: media.frameCount } }).catch(reportOutcomeFailure);
     }).catch((error) => {
       const message = errorText(error);
       const failed: CreationDeliverable = { ...started, status: 'failed', completedAt: new Date().toISOString(), error: message, validation: { status: 'failed', detail: message } };
       setNodes((current) => current.map((node) => node.id === target.id ? { ...node, data: { ...node.data, status: 'Generation failed', deliverables: withCreationDeliverable(node.data, failed) } } : node));
       setNotice(message);
-      void creationSessionsApi.recordOutcome(sessionId, { correlationId, action: 'video.generate', phase: 'failed', actorType: 'system', artifactId: target.id, durationMs: performance.now() - startedAt }).catch(() => undefined);
+      void creationSessionsApi.recordOutcome(sessionId, { correlationId, action: 'video.generate', phase: 'failed', actorType: 'system', artifactId: target.id, durationMs: performance.now() - startedAt }).catch(reportOutcomeFailure);
     });
   }, [errorText, nodes, persistence, requireAccount, selectedNode, sessionId, setNodes, setNotice, t]);
 
@@ -115,7 +115,7 @@ export function useCanvasCreativeGeneration({ errorText, t }: UseCanvasCreativeG
     setNodes((current) => current.map((node) => node.id === target.id ? { ...node, data: { ...node.data, status: t('creativeGenerating'), deliverables: withCreationDeliverable(node.data, started) } } : node));
     setNotice(t('creativeGenerating'));
     if (persistence === 'server') {
-      void creationSessionsApi.recordOutcome(sessionId, { correlationId, action: `creative.${action}`, phase: 'started', artifactId: target.id }).catch(() => undefined);
+      void creationSessionsApi.recordOutcome(sessionId, { correlationId, action: `creative.${action}`, phase: 'started', artifactId: target.id }).catch(reportOutcomeFailure);
     }
 
     const generate = async (): Promise<CreativeArtifact> => {
@@ -141,7 +141,7 @@ export function useCanvasCreativeGeneration({ errorText, t }: UseCanvasCreativeG
       // A generator that is unavailable must not leave the object empty: the
       // browser baseline is a real file, and saying which one produced it is the
       // difference between a fallback and a silent downgrade.
-      .catch(() => ({ artifact: { ...buildBrowserCreativeArtifact(target.data, brand), provider: 'builderforce-browser' } as CreativeArtifact, fellBack: true }))
+      .catch((error) => { reportServerFailure(error); return { artifact: { ...buildBrowserCreativeArtifact(target.data, brand), provider: 'builderforce-browser' } as CreativeArtifact, fellBack: true }; })
       .then(({ artifact, fellBack }) => {
         // ── THE CHECK HALF OF THE BRAND BINDING ────────────────────────────────
         // The directive told the generator what it may not claim. This asks whether it
@@ -177,7 +177,7 @@ export function useCanvasCreativeGeneration({ errorText, t }: UseCanvasCreativeG
           ? t('brandClaimViolation', { claims: violations.join('; ') })
           : fellBack ? t('creativeGeneratedOffline', { file: artifact.fileName }) : t('creativeGenerated', { file: artifact.fileName }));
         if (persistence === 'server') {
-          void creationSessionsApi.recordOutcome(sessionId, { correlationId, action: `creative.${action}`, phase: 'succeeded', actorType: 'system', artifactId: target.id, durationMs: performance.now() - startedAt, metricKey: 'deliverables_completed', metricValue: 1, unit: 'count', metadata: { provider: artifact.provider, outputFormat: artifact.outputFormat } }).catch(() => undefined);
+          void creationSessionsApi.recordOutcome(sessionId, { correlationId, action: `creative.${action}`, phase: 'succeeded', actorType: 'system', artifactId: target.id, durationMs: performance.now() - startedAt, metricKey: 'deliverables_completed', metricValue: 1, unit: 'count', metadata: { provider: artifact.provider, outputFormat: artifact.outputFormat } }).catch(reportOutcomeFailure);
         }
       });
   }, [nodes, persistence, selectedNode, sessionId, setNodes, setNotice, t]);

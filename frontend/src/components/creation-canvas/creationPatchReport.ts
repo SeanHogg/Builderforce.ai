@@ -1,6 +1,6 @@
 import type { CreationObjectKind } from './types';
 import { creationObjectMutableFields, isSensitiveMutationKey } from './creationObjectRegistry';
-import { applyFieldAliases, CREATION_FIELD_ALIASES } from './creationObjectFieldAliases';
+import { applyFieldAliases, CREATION_FIELD_ALIASES } from '@builderforce/creation-canvas-contract';
 
 /**
  * What `sanitizeCreationObjectPatch` threw away, so a tool can SAY so.

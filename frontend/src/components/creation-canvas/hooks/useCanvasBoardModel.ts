@@ -1,5 +1,5 @@
 /** The board model — live refs, the proposal stage, and the primitive writes every surface goes through. */
-import { type Dispatch, type RefObject, type SetStateAction, useCallback, useRef, useState } from 'react';
+import { type RefObject, useCallback, useRef, useState } from 'react';
 import type { CreationFlowNode } from '../CreationNode';
 import type { Edge } from '@xyflow/react';
 import { CanvasProposalStage } from '@/domains/canvas/application/CanvasProposalStage';
@@ -13,28 +13,15 @@ import { pipelineFieldsFrom } from '@/lib/canvasFounderOpsTools';
 import { faultText } from '@/lib/apiClient';
 import type { CreationTimelineMessage } from '@/lib/builderforceApi';
 import type { CanvasTimelineMessage } from '../canvasBoardTypes';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import type { CanvasTextTranslator } from '@/domains/canvas/domain/canvasText';
 import type { CanvasLayoutViewport } from '@/lib/canvasGridFit';
-import type { useTranslations } from 'next-intl';
 import { authorshipSourceFromPatch, patchWithIntegrity } from '@/lib/academic/integrity';
 import { useLatestRef } from './useLatestRef';
-
-export interface UseCanvasBoardModelDeps {
-  canEdit: boolean;
-  canvasTextRef: RefObject<CanvasTextTranslator>;
-  cardsEditable: boolean;
-  edges: Edge[];
-  layoutViewportRef: RefObject<() => CanvasLayoutViewport>;
-  lockBlocked: boolean;
-  nodes: CanvasObject[];
-  noteSaveState: () => void;
-  setNodes: Dispatch<SetStateAction<CanvasObject[]>>;
-  setNotice: (text: string) => void;
-  setTimeline: Dispatch<SetStateAction<CanvasTimelineMessage[]>>;
-  syncSocialCampaign: (campaignId: number, nodeId: string, patch: Partial<CreationNodeData>) => Promise<void>;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-}
+import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters } from '../canvasBoardSlices';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
+import { useCanvasObjectLock } from './useCanvasObjectLock';
+import { useCanvasSocialCampaignSync } from './useCanvasSocialCampaignSync';
 
 /**
  * The proposal stage over the live board. Module-level so the board is read through the
@@ -64,7 +51,17 @@ function useBoardStage(
   return stage;
 }
 
-export function useCanvasBoardModel({ canEdit, canvasTextRef, cardsEditable, edges, layoutViewportRef, lockBlocked, nodes, noteSaveState, setNodes, setNotice, setTimeline, syncSocialCampaign, t }: UseCanvasBoardModelDeps) {
+export function useCanvasBoardModel() {
+  const { nodes, setNodes, edges } = useCanvasGraph();
+  const { setNotice, noteSaveState } = useCanvasNoticeWriters();
+  const { layoutViewportRef } = useCanvasFlowRefs();
+  const { t, canvasTextRef } = useCanvasI18nSlice();
+  const { canEdit } = useCanvasSessionFacts();
+  const { setTimeline } = useSessionTimelineSlice();
+  // One gate for whether a direct edit made ON a card can land at all: `updateNodeData` enforces it, the cards use it to decide whether an editing control exists.
+  const { lockBlocked } = useCanvasObjectLock();
+  const cardsEditable = canEdit && !lockBlocked;
+  const syncSocialCampaign = useCanvasSocialCampaignSync();
   /**
    * The board, read WITHOUT depending on it.
    *
@@ -208,5 +205,5 @@ export function useCanvasBoardModel({ canEdit, canvasTextRef, cardsEditable, edg
     // row (an immutable record keyed by `clientMessageId`) and the journal carries it to the server.
     return clientMessageId;
   }, [setTimeline]);
-  return { nodesRef, framedBoardRef, stage, appendTimeline, edgesRef, updateNodeData, moveDealFromNode, updateWebsiteViewport };
+  return { nodesRef, framedBoardRef, stage, appendTimeline, edgesRef, updateNodeData, moveDealFromNode, updateWebsiteViewport, lockBlocked, cardsEditable };
 }

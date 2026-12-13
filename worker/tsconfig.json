@@ -10,6 +10,7 @@
     "noEmit": true,
     "isolatedModules": true,
     "paths": {
+      "@builderforce/code/hash": ["../packages/code/src/hash/fnv.ts"],
       "@builderforce/ide-templates": ["../packages/ide-templates/src/index.ts"],
       "@builderforce/app-detect/manifest": ["../packages/app-detect/src/manifest/manifestShape.ts"],
       "@builderforce/creation-canvas-contract": ["../packages/creation-canvas-contract/src/index.ts"],

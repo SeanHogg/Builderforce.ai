@@ -6,20 +6,16 @@
  * that uses `state.acceptWebSocket()` (via `HibernatingRoom`) hibernates between frames. The
  * rule and its matcher are `lib/doAccept.mjs`, pinned by `lib/doAccept.test.mjs`.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { extname, join, relative, resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { extname, relative, resolve } from 'node:path';
 import { findRawAccepts } from './lib/doAccept.mjs';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 
 const api = resolve(import.meta.dirname, '..');
 const root = resolve(api, 'src');
 
-function filesUnder(path) {
-  return readdirSync(path).flatMap((name) => {
-    const full = join(path, name);
-    if (name === 'node_modules' || name === 'dist') return [];
-    return statSync(full).isDirectory() ? filesUnder(full) : [full];
-  });
-}
+const filesUnder = (path) =>
+  collectSourceFiles(path, { match: (name) => name.endsWith('.ts'), skipDirs: ['node_modules', 'dist'] });
 
 const violations = [];
 for (const file of filesUnder(root)) {

@@ -14,6 +14,7 @@
  * block is gone so there is exactly one contract to keep the page against.
  */
 
+import { fnv1a32 } from '@builderforce/code/hash';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { bumpCacheVersion, getOrSetCached } from '../../infrastructure/cache/readThroughCache';
@@ -204,12 +205,7 @@ export function listImportKinds(): ImportKind[] {
 /** FNV-1a over the wire projection. The registry is static per deploy, so a
  *  cached `/kinds` read keyed on this is exactly as fresh as the code. */
 function fingerprint(text: string): string {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i += 1) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
-  return hash.toString(16).padStart(8, '0');
+  return fnv1a32(text).toString(16).padStart(8, '0');
 }
 
 /** Changes whenever a column, its type, requiredness or example changes. */

@@ -1,5 +1,5 @@
 /** Canvas diagnostics and outcome metrics. */
-import { type Dispatch, type RefObject, type SetStateAction, useCallback } from 'react';
+import { useCallback } from 'react';
 import { canvasDiagnosticsSection } from '@/lib/canvasDiagnosticsSection';
 import { composeCanvasReport } from '@/lib/canvasReportCompose';
 import { buildEvidenceLabelsFrom } from '@/lib/canvasBuildEvidenceSection';
@@ -8,65 +8,38 @@ import { captureDiagnosticsContext } from '@/lib/diagnosticsCapture';
 import { APP_VERSION, fetchApiVersion } from '@/lib/appVersions';
 import { getStoredTenant, getStoredUser } from '@/lib/auth';
 import { fetchConsumptionSnapshot } from '@/lib/useConsumption';
-import { type CreationOutcomeMetrics, type CreationSessionInvitation, creationSessionsApi, type CreationSessionSummary } from '@/lib/builderforceApi';
+import { creationSessionsApi } from '@/lib/builderforceApi';
 import { buildProofJourneyDiagnosticsReport } from '@/lib/proofJourneyDiagnostics';
 import { copyTextToClipboard } from '@/lib/useCopyToClipboard';
 import { faultMessage } from '@/lib/apiClient';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import type { Edge } from '@xyflow/react';
-import type { ProposedCanvasChange } from '@/domains/canvas/domain/canvasChange';
 import {
   chatDiagnosticsSection,
   gatherChatDiagnostics,
   getMcpToolStatus,
   type BrainAction,
-  type ChatDiagnosticsModelSurface,
-  type FailoverPolicy,
-  type UseBrainConversation,
 } from '@seanhogg/builderforce-brain-embedded';
-import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasGraph, useCanvasI18nSlice, useCanvasRefsSlice, useCanvasTurnSlice, useCanvasViewSlice } from '../canvasBoardSlices';
 import { useCanvasActionHistory } from '../canvasHistoryContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
-import type { ToastApi } from '@/components/ToastProvider';
+import { useSessionMetricsSlice, useSessionPanelsSlice, useSessionProposalsSlice } from '../chrome/canvasSessionSlices';
+import { useCanvasComposerRuntime, useCanvasLensScope, useCanvasRoom } from '../canvasRuntimeContext';
 import { useTranslations } from 'next-intl';
 
-export interface UseCanvasDiagnosticsDeps {
-  allMembers: { userId: string; role: CreationSessionSummary['role']; displayName: string | null; avatarUrl?: string | null; lastSeenAt?: string; viewport?: Record<string, unknown>; cursor?: { x?: number; y?: number; } | null; selection?: string[]; typing?: boolean; watchState?: 'all' | 'mentions' | 'muted'; followingUserId?: string | null; }[];
-  canvasActions: BrainAction<unknown, unknown>[];
-  /** The canvas session's shared Brain conversation (`useBrainConversation(runKey = sessionId)`):
-   *  its messages, trace and `buildTriageReport` are the shared report's inputs. */
-  conv: Pick<UseBrainConversation, 'messages' | 'trace' | 'buildTriageReport'>;
-  /** The funding failover policy in force; the shared report states it. */
-  failoverPolicy?: FailoverPolicy;
-  /** The model surface the pickers already loaded — reused, never re-fetched. */
-  modelSurface?: ChatDiagnosticsModelSurface | null;
-  currentGraphRef: RefObject<string>;
-  effectiveSelectedIds: string[];
-  lastSavedGraphRef: RefObject<string>;
-  pendingInvitations: CreationSessionInvitation[];
-  proposedChanges: ProposedCanvasChange[];
-  realtimeState: 'local' | 'connecting' | 'online' | 'reconnecting' | 'offline';
-  resolvedScopeMode: 'frame' | 'selection' | 'canvas' | 'connected';
-  revisionRef: RefObject<number>;
-  saveInFlightRef: RefObject<boolean>;
-  scopedNodes: CanvasObject[];
-  sessionMode: 'chat' | 'work';
-  setDiagnosticsOpen: Dispatch<SetStateAction<boolean>>;
-  setHistoryOpen: Dispatch<SetStateAction<boolean>>;
-  setOutcomeMetrics: Dispatch<SetStateAction<CreationOutcomeMetrics | null>>;
-  setOutcomeMetricsError: Dispatch<SetStateAction<string | null>>;
-  setOutcomeMetricsLoading: Dispatch<SetStateAction<boolean>>;
-  setOutcomeMetricsOpen: Dispatch<SetStateAction<boolean>>;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-  thinking: boolean;
-  title: string;
-  toast: ToastApi;
-}
-
-export function useCanvasDiagnostics({ allMembers, canvasActions, conv, currentGraphRef, effectiveSelectedIds, failoverPolicy, lastSavedGraphRef, modelSurface, pendingInvitations, proposedChanges, realtimeState, resolvedScopeMode, revisionRef, saveInFlightRef, scopedNodes, sessionMode, setDiagnosticsOpen, setHistoryOpen, setOutcomeMetrics, setOutcomeMetricsError, setOutcomeMetricsLoading, setOutcomeMetricsOpen, t, thinking, title, toast }: UseCanvasDiagnosticsDeps) {
-  const { nodes, edges } = useCanvasBoard();
+/** `canvasActions` is the Brain vocabulary hook's result; everything else is read from the providers. */
+export function useCanvasDiagnostics({ canvasActions }: { canvasActions: BrainAction<unknown, unknown>[] }) {
+  const { nodes, edges } = useCanvasGraph();
   const { journalRef, undoStackRef } = useCanvasActionHistory();
   const { sessionId, persistence, role: sessionRole } = useCanvasSessionFacts();
+  const { allMembers, pendingInvitations, realtimeState } = useCanvasRoom();
+  const { effectiveSelectedIds, resolvedScopeMode, scopedNodes } = useCanvasLensScope();
+  const { canvasConversation: conv, canvasModelSurface: modelSurface, failoverPolicy } = useCanvasComposerRuntime();
+  const { revisionRef, lastSavedGraphRef, currentGraphRef, saveInFlightRef } = useCanvasRefsSlice();
+  const { t, toast } = useCanvasI18nSlice();
+  const { thinking } = useCanvasTurnSlice();
+  const { title } = useCanvasViewSlice();
+  const { setHistoryOpen, setDiagnosticsOpen } = useSessionPanelsSlice();
+  const { setOutcomeMetricsOpen, setOutcomeMetrics, setOutcomeMetricsLoading, setOutcomeMetricsError } = useSessionMetricsSlice();
+  const { proposedChanges, sessionMode } = useSessionProposalsSlice();
   // The build-evidence block's words: `raw`, so the `{count}`-style placeholders reach the builder to fill.
   const evidenceText = useTranslations('buildEvidenceReport');
   /**

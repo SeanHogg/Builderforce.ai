@@ -42,5 +42,4 @@ export function useCanvasComposerCommands({ prompt, setPrompt, appendTimeline, m
   return { commands, modelSubmitRef };
 }
 
-export type CanvasComposerCommands = ReturnType<typeof useCanvasComposerCommands>['commands'];
 export type CanvasModelSubmitRef = MutableRefObject<(text?: string) => void>;

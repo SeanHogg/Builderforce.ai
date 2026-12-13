@@ -11,6 +11,7 @@
  * this needs no i18n catalog entries.
  */
 
+import { fnv1a32 } from '@builderforce/code/hash';
 import { BRAND } from '@/lib/content/brand';
 
 // Deterministic palette set (accent pairs over the dark brand base).
@@ -24,12 +25,7 @@ const PALETTES: ReadonlyArray<{ a: string; b: string; accent: string }> = [
 
 /** Stable non-negative hash of a string (FNV-1a). */
 function hash(str: string): number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < str.length; i++) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return h >>> 0;
+  return fnv1a32(str);
 }
 
 /** Greedy word-wrap into at most `maxLines` lines of ~`maxChars` characters. */

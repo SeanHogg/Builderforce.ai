@@ -19,7 +19,8 @@
 
 import {
   drainRunSteering as drainQueue,
-  queueRunSteering as queueMessage,
+  hasQueuedSteering as peekQueue,
+  queueSteerMessage as queueMessage,
   requeueRunSteering as requeueMessages,
   type RunSteerMessage as QueuedSteerMessage,
 } from '@builderforce/agent-run';
@@ -72,9 +73,7 @@ export function drainRunSteering(runKey: number | string): RunSteerMessage[] {
 
 /** Whether messages are waiting for a run's next turn (a look, not a take: what is queued stays queued, in order). */
 export function hasQueuedRunSteering(runKey: number | string): boolean {
-  const waiting = drainQueue(runKey) as RunSteerMessage[];
-  if (waiting.length) requeueMessages(runKey, waiting);
-  return waiting.length > 0;
+  return peekQueue(runKey);
 }
 
 /**

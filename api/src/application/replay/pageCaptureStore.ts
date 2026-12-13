@@ -27,7 +27,9 @@ import type { Db } from '../../infrastructure/database/connection';
 import { replayPageCaptures } from '../../infrastructure/database/schema';
 import { NotFoundError, ServiceUnavailableError, ValidationError } from '../../domain/shared/errors';
 import { asJsonObject } from '../../domain/shared/json';
-import { isUuid, type ReplayScope } from '../../domain/replay/replayScope';
+import type { ReplayScope } from '../../domain/replay/replayScope';
+import { finiteNumberOrNull } from '../../domain/shared/numeric';
+import { findInSite } from './findInSite';
 
 export type CaptureRow = typeof replayPageCaptures.$inferSelect;
 
@@ -140,16 +142,8 @@ export async function listCaptures(db: Db, siteId: string, opts: { paths?: reado
 }
 
 /** One capture inside the scope; 404 outside it. */
-export async function findCapture(db: Db, scope: ReplayScope, captureId: string): Promise<CaptureRow> {
-  if (!isUuid(captureId)) throw new NotFoundError('Capture', captureId);
-  const [row] = await db
-    .select()
-    .from(replayPageCaptures)
-    .where(and(eq(replayPageCaptures.siteId, scope.siteId), eq(replayPageCaptures.id, captureId)))
-    .limit(1);
-  if (!row) throw new NotFoundError('Capture', captureId);
-  return row;
-}
+export const findCapture = (db: Db, scope: ReplayScope, captureId: string): Promise<CaptureRow> =>
+  findInSite(db, replayPageCaptures, 'Capture', scope, captureId);
 
 /** A member-authorised asset URL (`REPLAY_PATHS.capturesAsset`). */
 export function captureAssetUrl(siteId: string, captureId: string, asset: CaptureAsset | AfterAsset): string {
@@ -161,8 +155,7 @@ const facts = <T extends object>(raw: unknown): T | null => asJsonObject<T>(raw)
 export function scoreOf(raw: unknown): ReplayPageScoreDto | null {
   const s = asJsonObject<Record<string, unknown>>(raw);
   if (!s || typeof s.total !== 'number') return null;
-  const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-  return { total: s.total, conversion: n(s.conversion), frustration: n(s.frustration), seo: n(s.seo), performance: n(s.performance), accessibility: n(s.accessibility) };
+  return { total: s.total, conversion: finiteNumberOrNull(s.conversion), frustration: finiteNumberOrNull(s.frustration), seo: finiteNumberOrNull(s.seo), performance: finiteNumberOrNull(s.performance), accessibility: finiteNumberOrNull(s.accessibility) };
 }
 
 export function toCaptureDto(row: CaptureRow): ReplayPageCaptureDto {

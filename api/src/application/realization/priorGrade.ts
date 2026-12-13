@@ -15,6 +15,7 @@
 import type { ProofPattern } from '@builderforce/interaction-contract';
 import type { RealizationTarget } from './realizationTarget';
 import { isRealizationVerdict, type RealizationVerdict, type Row } from './realizationStore';
+import { finiteNumberOrNull } from '../../domain/shared/numeric';
 
 export interface PriorGrade {
   realizationId: string;
@@ -62,14 +63,12 @@ export const PRIOR_GRADE_RULES: readonly PriorGradeRule[] = [
   },
 ];
 
-const numOrNull = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
-
 /** The grade a realization row carries, as the next read needs it. */
 export function priorGradeFromRow(row: Pick<Row, 'id' | 'targetKey' | 'verdict' | 'verdictMetric'>): PriorGrade {
   const metric = (row.verdictMetric ?? {}) as Record<string, unknown>;
   const measured = metric.measured === true;
-  const sampleN = numOrNull(metric.sample);
-  const sampleMin = numOrNull(metric.sampleMin);
+  const sampleN = finiteNumberOrNull(metric.sample);
+  const sampleMin = finiteNumberOrNull(metric.sampleMin);
   const evidence = (metric.evidence ?? {}) as { patterns?: ProofPattern[] };
   const held = metric.held === 'sample_not_reached' ? 'sample_not_reached' : null;
   return {
@@ -78,8 +77,8 @@ export function priorGradeFromRow(row: Pick<Row, 'id' | 'targetKey' | 'verdict' 
     verdict: isRealizationVerdict(row.verdict) ? row.verdict : null,
     held,
     sampleReached: held ? false : measured && sampleN !== null && sampleMin !== null ? sampleN >= sampleMin : null,
-    value: numOrNull(metric.metricValue),
-    target: numOrNull(metric.target),
+    value: finiteNumberOrNull(metric.metricValue),
+    target: finiteNumberOrNull(metric.target),
     sampleN,
     firstPattern: Array.isArray(evidence.patterns) && typeof evidence.patterns[0]?.text === 'string'
       ? evidence.patterns[0].text.slice(0, 240)

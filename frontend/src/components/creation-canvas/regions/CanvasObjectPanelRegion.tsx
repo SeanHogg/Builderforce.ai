@@ -1,6 +1,6 @@
-import { useCanvasBoard, useCanvasBoardState } from '../canvasBoardContext';
-import { useCanvasRuntime } from '../canvasRuntimeContext';
-import { useCanvasActions } from '../canvasActionsContext';
+import { useCanvasGraph, useCanvasSurfaceSlice, useCanvasViewSlice } from '../canvasBoardSlices';
+import { useCanvasLensScope, useCanvasSync } from '../canvasRuntimeContext';
+import { useCanvasActionGroup } from '../canvasActionsContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { CanvasAppSurface } from '../CanvasAppSurface';
 import { CanvasObjectPanel } from '../stage/CanvasObjectPanel';
@@ -14,10 +14,12 @@ import { useExitToBoard } from './useExitToBoard';
  */
 export function CanvasObjectPanelRegion() {
   const { persistence } = useCanvasSessionFacts();
-  const { nodes } = useCanvasBoard();
-  const { surface, setSurface, title } = useCanvasBoardState();
-  const { sessionApp, entryApp, cardsEditable } = useCanvasRuntime();
-  const { intake } = useCanvasActions();
+  const { nodes } = useCanvasGraph();
+  const { surface, setSurface } = useCanvasSurfaceSlice();
+  const { title } = useCanvasViewSlice();
+  const { sessionApp, entryApp } = useCanvasLensScope();
+  const { cardsEditable } = useCanvasSync();
+  const intake = useCanvasActionGroup('intake');
   const exitToBoard = useExitToBoard();
   return (
     <CanvasObjectPanel open={surface === 'app'} onClose={exitToBoard} title={sessionApp.app?.title ?? title} setSurface={setSurface}>

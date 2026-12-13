@@ -12,7 +12,7 @@
  * journal as a person's edit.
  */
 import { useEffect } from 'react';
-import { useCanvasBoard, useCanvasBoardState } from '../canvasBoardContext';
+import { useCanvasGraph, useCanvasRefsSlice } from '../canvasBoardSlices';
 import { useCanvasActionHistory } from '../canvasHistoryContext';
 import type { Edge } from '@xyflow/react';
 import { describeGraphChange } from '@/lib/canvasActionJournal';
@@ -27,8 +27,8 @@ const UNDO_LIMIT = 50;
 const CHECKPOINT_SETTLE_MS = 500;
 
 export function useCanvasHistoryCheckpoint(): void {
-  const { nodes, edges } = useCanvasBoard();
-  const { hydratedRef } = useCanvasBoardState();
+  const { nodes, edges } = useCanvasGraph();
+  const { hydratedRef } = useCanvasRefsSlice();
   const { historyApplyingRef, historyBaselineRef, journalRef, redoStackRef, undoStackRef } = useCanvasActionHistory();
   useEffect(() => {
     if (!hydratedRef.current || historyApplyingRef.current) return;

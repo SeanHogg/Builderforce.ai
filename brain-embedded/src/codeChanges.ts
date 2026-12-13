@@ -3,39 +3,44 @@
  * code-change backstop (open a ticket on the first edit, remember the touched files)
  * takes, on every surface.
  *
- * Two shapes of call change code. A direct writer (`write_file` / `edit_file` /
- * `delete_file`) names its file in `args.path`. A DELEGATION (`spawn_agent` with a
- * writable child) changes code INSIDE one call: the child's writes run in its own loop,
- * so the parent's dispatch never sees them as calls and — before this reading existed —
- * a child could rewrite half the workspace with no ticket opened and no file recorded.
- * The editor's delegation tool therefore reports every file its child wrote in the
- * result's `changedFiles`, and this is where the parent reads it.
+ * The reading itself is run-guards' `changedFilesOfCall`, which covers four ways a call
+ * changes code: a direct writer (`write_file` / `edit_file` / `delete_file`) naming its
+ * file in the args `path`; a batched `edit_file({ edits: [...] })` naming one per entry;
+ * a DELEGATION (`spawn_agent`, `wait_agents`, ...) reporting what its children wrote in
+ * the result's `changedFiles` (the child's writes run in its own loop, so the parent's
+ * dispatch never sees them as calls); and a `run_command` reporting the files it changed
+ * in its result's `changedFiles`.
  *
- * A failed direct write changed nothing, so it yields nothing. Pure: no I/O.
+ * A failed direct write changed nothing, so it yields nothing; a delegation or command is
+ * read by what it REPORTS. Pure: no I/O.
  */
 
-import { delegatedChangedPathsOf, isScratchScriptPath } from '@builderforce/run-guards';
+import { changedFilesOfCall, isScratchScriptPath } from '@builderforce/run-guards';
 import { isFailedToolResult } from './brainTriage';
-import { codeChangeFiles } from './chatWorkLinking';
 import { isCodeChangeTool } from './localWorkspaceTools';
 
 /**
  * The files a finished call changed, or `null` when the call changes no code at all.
  * An empty array means "a code change happened, but no path could be read from it"
  * — still a code change for the backstop, just not one with a file to name.
+ *
+ * Which files a call changed is `changedFilesOfCall` (`@builderforce/run-guards`), the SAME
+ * reading the run loop's code-health gate takes; this adds only what the backstop owns: this
+ * surface's writers (the canvas build-file tools too), a failed write changing nothing, and
+ * the throwaway-helper exemption.
  */
 export function codeChangesOf(name: string, args: unknown, out: unknown): string[] | null {
+  const files = changedFilesOfCall(name, args, out, isCodeChangeTool);
   if (isCodeChangeTool(name)) {
     if (isFailedToolResult(out)) return null;
-    const files = codeChangeFiles(args);
     // A throwaway helper is not a change to the project (VS Code chat #275: a `_split.cjs`
     // helper opened "Code change (1 file)" before any real file changed).
     const real = files.filter((f) => !isScratchScriptPath(f));
     if (files.length > 0 && real.length === 0) return null;
     return real;
   }
-  // A delegation (`DELEGATION_TOOLS`, `@builderforce/run-guards`) is read by what it REPORTS, not by whether it succeeded: a
-  // child that wrote two files and then ran out of budget still moved the tree. THE reader, which is empty for any other tool.
-  const named = delegatedChangedPathsOf(name, out).filter((f) => !isScratchScriptPath(f));
+  // A delegation or a command is read by what it REPORTS, not by whether it succeeded: a child that wrote two files and then
+  // ran out of budget still moved the tree. The reading is empty for any other tool.
+  const named = files.filter((f) => !isScratchScriptPath(f));
   return named.length ? named : null;
 }

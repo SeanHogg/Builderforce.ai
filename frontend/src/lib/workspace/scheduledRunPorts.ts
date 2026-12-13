@@ -5,8 +5,8 @@
 import type { GrantApproval } from '@builderforce/agent-workforce/grant-approval';
 import { creationSessionsApi } from '@/lib/builderforceApi';
 import { creationSessionScheduleApi } from '@/lib/creationSessionScheduleApi';
-import { workforceFor } from '@/lib/workforce/browserWorkforces';
-import { runDueObjects } from './scheduledObjectRun';
+import { workforceFor } from '@/lib/workforce/tabWorkforces';
+import { runDueObjects } from '@builderforce/agent-workforce';
 import type { ScheduledObjectsOutcome } from './scheduledPlay';
 
 export function scheduledRunPorts(sessionId: string, projectId: string): {

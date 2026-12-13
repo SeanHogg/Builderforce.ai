@@ -1,14 +1,8 @@
-/**
- * THE CHANGE TREE — the Visualization panel's Changes view (Epic #5330, AC4): every file
- * the run touched, its place in the graph, and the before/after of each hunk. Split from
- * `VisualizationPanel.tsx`, which now switches between three views.
- */
 import { useMemo, useState } from 'react';
-import { CodeSurface } from '@builderforce/code-editor';
+import { HunkView } from '@builderforce/code-editor';
 import { makeT } from '../chat/chatLabels';
 import type { LabelBundle } from '../bridge/vscodeBridge';
 import type { ChangeGraph } from './changeGraph';
-import { VSCODE_CODE_TONES } from './codeTones';
 
 /** Git's status word, as the Source Control view beside it words it. */
 const STATUS_GLYPH: Record<string, string> = {
@@ -16,11 +10,11 @@ const STATUS_GLYPH: Record<string, string> = {
 };
 
 /**
- * THE CHANGE TREE — every file the run touched, its place in the graph, and the
- * before/after of each hunk.
+ * THE CHANGE TREE — the Visualization panel's Changes view (Epic #5330, AC4): every file the run touched, its place in
+ * the graph, and the before/after of each hunk. Split from `VisualizationPanel.tsx`, which switches between three views.
  *
- * The diff ROWS are rendered, not summarised, by the ONE code surface's diff mode
- * (`@builderforce/code-editor`): `+`/`-`/` ` per line with the line number on each side
+ * The diff ROWS are rendered, not summarised, by the ONE code editor's `HunkView`
+ * (`@builderforce/code-editor`, tinted by the `--bf-*` tokens `index.css` points at the editor's theme): `+`/`-`/` ` per line with the line number on each side
  * is the only representation of a change that reconciles with the Source Control view
  * the user has open in the same window.
  */
@@ -93,7 +87,7 @@ export function ChangeTree({ graph, labels, hasEverWritten }: { graph: ChangeGra
                 <div className="bf-viz__diff" role="group" aria-label={t('viz.diffLabel', 'Before and after')}>
                   {node.diff.hunks.length === 0
                     ? <p className="bf-viz__nodiff">{t('viz.noDiff', 'No diff to show (untracked file).')}</p>
-                    : <CodeSurface mode="diff" hunks={node.diff.hunks} tones={VSCODE_CODE_TONES} />}
+                    : <HunkView hunks={node.diff.hunks} />}
                 </div>
               )}
             </li>

@@ -98,8 +98,9 @@ export function callRunner(run: BrainRunContext): (...args: Parameters<LoopPorts
     // file-change marks the run as code-changing (and remembers the file), while
     // the model recording its own delta/link/review clears the need for the
     // auto-capture. `codeChangesOf` is the ONE reading of "what did this call
-    // change" — a direct write names its path, a delegated child's writes arrive
-    // as the `spawn_agent` result's `changedFiles` — and a failed direct write yields none.
+    // change" (run-guards `changedFilesOfCall`): a direct write names its path, a batched
+    // edit names one per entry, a delegation's or a `run_command`'s changes arrive as the
+    // result's `changedFiles` — and a failed direct write yields none.
     const changed = codeChangesOf(call.name, args, out);
     if (changed) {
       const first = !c.codeChanged;

@@ -7,7 +7,8 @@ import { MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
 
 export interface ManifestWatchFs {
   watch(listener: (change: { path: string; type: string; /** A rename's old path. */ from?: string }) => void): () => void;
-  readText(path: string): Promise<string> | string;
+  /** `undefined` when the file is not there (the virtual filesystem's own read). */
+  readText(path: string): Promise<string | undefined> | string | undefined;
 }
 
 /** The environment's own manifest out of a parsed file (the shape `resolveEnvironment` gives). */
@@ -44,7 +45,9 @@ export function watchManifest(
     const deliver = typeof listener === 'function' ? listener : listener.read();
     void (async () => {
       try {
-        const manifest = await resolve(await fs.readText(change.path));
+        const text = await fs.readText(change.path);
+        if (text === undefined) throw new Error(`The manifest at "${change.path}" could not be read.`);
+        const manifest = await resolve(text);
         if (manifest !== undefined) deliver(manifest);
       } catch (error) {
         onError(error);

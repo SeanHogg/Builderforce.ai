@@ -173,7 +173,7 @@ export function findTools(catalog: BrainToolSpec[], query: string, limit = FIND_
  * the shared `resolveAdvertisedToolName`, so a catalog id (`tasks.archive_many`) or the unprefixed
  * form reaches `builtin_tasks_archive_many`; the returned spec carries the ADVERTISED name.
  */
-export function describeTool(catalog: BrainToolSpec[], name: string): BrainToolSpec | null {
+export function describeCatalogTool(catalog: BrainToolSpec[], name: string): BrainToolSpec | null {
   const resolved = resolveAdvertisedToolName(name, toolNameSet(catalog, (t) => t.function?.name));
   return resolved === null ? null : catalog.find((t) => t.function?.name === resolved) ?? null;
 }
@@ -204,7 +204,7 @@ export function handleRouterCall(
   }
   if (name === TOOL_ROUTER_DESCRIBE) {
     const target = typeof a.name === 'string' ? a.name : '';
-    const spec = describeTool(catalog, target);
+    const spec = describeCatalogTool(catalog, target);
     return {
       result: spec
         ? { name: spec.function?.name ?? target, description: spec.function?.description ?? '', parameters: spec.function?.parameters ?? {} }
@@ -217,7 +217,7 @@ export function handleRouterCall(
   if (isRouterTool(target)) {
     return { result: { error: `${target} cannot be invoked through the router.` } };
   }
-  const spec = describeTool(catalog, target);
+  const spec = describeCatalogTool(catalog, target);
   const resolved = spec?.function?.name;
   if (!resolved) {
     return { result: { error: `Unknown tool "${target}". Use ${TOOL_ROUTER_FIND} to look up the exact name.` } };

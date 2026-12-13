@@ -5,17 +5,14 @@ import { canvasDiagram } from '@/lib/canvasDocuments';
 import { appendImageToDrawioCanvas, createDrawioImageCanvas } from '@/lib/drawioImageCanvas';
 import { newNode } from '../canvasNodeHelpers';
 import { safeDownloadName } from '../canvasArtifactExport';
-import type { useTranslations } from 'next-intl';
-import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasSelection } from '../canvasBoardSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
-/** Reads the board and the session itself; only the translator varies per call. */
-export interface UseCanvasDiagramConversionDeps {
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-}
-
-export function useCanvasDiagramConversion({ t }: UseCanvasDiagramConversionDeps) {
-  const { nodes, setNodes, setEdges, setSelectedId, setSelectedIds, setNotice } = useCanvasBoard();
+export function useCanvasDiagramConversion() {
+  const { t } = useCanvasI18nSlice();
+  const { nodes, setNodes, setEdges } = useCanvasGraph();
+  const { setSelectedId, setSelectedIds } = useCanvasSelection();
+  const { setNotice } = useCanvasNoticeWriters();
   const { canEdit } = useCanvasSessionFacts();
   /**
    * Convert an object into a diagram, in any notation that can be written.

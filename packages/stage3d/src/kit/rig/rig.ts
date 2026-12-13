@@ -19,26 +19,17 @@
 import { RESTING_DEPTH } from '../depth';
 import { now as clock, Tween, TWEEN_MS } from '../tween';
 import type { Projector, ScreenFrame } from '../pick';
-import { orbitBasis, orbitDistanceFor, orbitFitDistance, orbitPxPerWorld, projectGround, projectOrbit, type GroundView, type OrbitPose } from '../projection';
+import { orbitDistanceFor, orbitFitDistance, orbitPxPerWorld, projectGround, projectOrbit, type GroundView, type OrbitPose } from '../projection';
 import type { CameraRig } from '../types';
+import { fillPose, type OrbitState, type RigPose, type RigView } from './rigPose';
 import {
-    CAMERA_DISTANCE, clamp, DEFAULT_FOV, DOLLY_MAX, DOLLY_MIN, FLAT_PITCH, groundProjector, lerp, lerpAngle, MAX_ZOOM_FACTOR, MIN_ZOOM_FACTOR,
+    clamp, DEFAULT_FOV, DOLLY_MAX, DOLLY_MIN, FLAT_PITCH, groundProjector, lerp, lerpAngle, MAX_ZOOM_FACTOR, MIN_ZOOM_FACTOR,
     ORBIT_DEG_PER_PX, orbitDepthAt, orbitProjector,
 } from './rigMath';
 
 export { CAMERA_DISTANCE, DEFAULT_FOV, FLAT_PITCH, MAX_ZOOM_FACTOR, MIN_ZOOM_FACTOR, ORBIT_DEG_PER_PX, ORBIT_KEY_DEG } from './rigMath';
 
-export interface RigView { cx: number; cz: number; zoom: number }
-export interface RigPose {
-    projection: 'orthographic' | 'perspective';
-    position: [number, number, number]; target: [number, number, number]; up: [number, number, number];
-    /** Orthographic zoom (1 for perspective). */
-    zoom: number;
-    /** Perspective vertical field of view, degrees. */
-    fov: number;
-}
-/** An orbit view in world terms (no box size). */
-export type OrbitState = Omit<OrbitPose, 'width' | 'height'>;
+export type { OrbitState, RigPose, RigView } from './rigPose';
 
 export class RigController {
     private view: RigView = { cx: 0, cz: 0, zoom: 1 };
@@ -356,21 +347,7 @@ export class RigController {
      * rewritten per call (the frame loop reads it every frame).
      */
     pose(): Readonly<RigPose> {
-        const p = this.scratchPose;
-        if (this.projection === 'perspective') {
-            const o = this.orbitPose();
-            orbitBasis(o, p.position, p.up, this.scratchFwd);
-            p.target[0] = o.tx; p.target[1] = o.ty; p.target[2] = o.tz;
-            p.projection = 'perspective'; p.zoom = 1; p.fov = o.fov;
-            return p;
-        }
-        const a = (this.tilt * Math.PI) / 180, v = this.view;
-        p.projection = 'orthographic';
-        p.position[0] = v.cx; p.position[1] = CAMERA_DISTANCE * Math.cos(a); p.position[2] = v.cz + CAMERA_DISTANCE * Math.sin(a);
-        p.target[0] = v.cx; p.target[1] = 0; p.target[2] = v.cz;
-        p.up[0] = 0; p.up[1] = 0; p.up[2] = -1;
-        p.zoom = v.zoom;
-        return p;
+        return fillPose(this.scratchPose, this.scratchFwd, this.projection === 'perspective' ? this.orbitPose() : null, this.view, this.tilt);
     }
 
     private readonly scratchView: GroundView = { cx: 0, cz: 0, zoom: 1, tilt: 0, width: 0, height: 0 };

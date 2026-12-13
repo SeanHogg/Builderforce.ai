@@ -1,10 +1,16 @@
 /**
  * What the Brain (the coordinator) is told after an `@agent` request was handed to the app's own workforce agents. The
- * handing-over itself is the one shared control, `directMentionedAgents` (`lib/workforce/workforceAgentControl`), which
+ * handing-over itself is the one shared control, `directWorkforceAgent` (`@builderforce/agent-workforce`), which
  * the chat send path (`runCanvasGroupTurn`) and the room's Steer both use; the agents then answer in Chat under their own
  * names (`useWorkforceChat`).
  */
-import type { DirectedWorkforceAgent } from '@/lib/workforce/workforceAgentControl';
+import { directWorkforceAgent, type DirectableWorkforce, type DirectedWorkforceAgent, type WorkforceOrg } from '@builderforce/agent-workforce';
+import { mentionedWorkforceAgents } from '@/lib/canvas/agentMentions';
+
+/** Direct every workforce agent the prompt names ("@research find …") with the whole prompt; a prompt that names none directs nothing. The chat send path's one call (`runCanvasGroupTurn`). */
+export function directMentionedAgents(prompt: string, agents: WorkforceOrg['agents'], control: DirectableWorkforce): DirectedWorkforceAgent[] {
+  return mentionedWorkforceAgents(prompt, agents).map((agent) => directWorkforceAgent(agent.id, prompt, control));
+}
 
 /** The request, as the Brain is asked it once the named workforce agents have it. */
 export function directedPrompt(request: string, directed: readonly DirectedWorkforceAgent[]): string {

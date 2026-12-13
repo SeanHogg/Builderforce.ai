@@ -1,5 +1,5 @@
 /** Exporting an object as an artifact in the format the person asked for. */
-import { type Dispatch, type SetStateAction, useCallback } from 'react';
+import { useCallback } from 'react';
 import { type CanvasExportAction, EXPORT_EXTENSION, EXPORT_MIME, pdfExportStrategy, SERVER_RENDERED_ACTIONS } from '@/lib/canvasExports';
 import { objectMayCross } from '@/lib/canvasConfidentiality';
 import { evaluateDatasetUse, normalizeClassifications, normalizeUsePolicy } from '@/lib/canvasDataGovernance';
@@ -17,18 +17,13 @@ import { normalizeExitCriteria, releaseEvidence } from '@/lib/canvasQa';
 import { buildScormPackage, courseFromNode } from '@/lib/courseLms';
 import { type CreationDeliverable, withCreationDeliverable } from '@/lib/creationDeliverables';
 import { recordCanvasActOutcomes } from '@/lib/recordCanvasActOutcome';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import type { useTranslations } from 'next-intl';
-import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters } from '../canvasBoardSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
-/** The board and the session are read from context; the only thing carried is the translator. */
-export interface UseCanvasArtifactExportDeps {
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-}
-
-export function useCanvasArtifactExport({ t }: UseCanvasArtifactExportDeps) {
-  const { nodes, setNodes, edges, setNotice } = useCanvasBoard();
+export function useCanvasArtifactExport() {
+  const { t } = useCanvasI18nSlice();
+  const { nodes, setNodes, edges } = useCanvasGraph();
+  const { setNotice } = useCanvasNoticeWriters();
   const { sessionId, persistence } = useCanvasSessionFacts();
   /**
    * The one export path for an authored object. The inspector's buttons, Brain's

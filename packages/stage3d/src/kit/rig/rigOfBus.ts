@@ -4,15 +4,13 @@
  * the SAME camera the wheel moves and the zoom watcher can read the zoom point. One rig per bus (one stage per renderer).
  */
 
+import { bindOwned } from '@builderforce/scoped-registry';
 import type { RigController } from './rig';
 
 const RIGS = new WeakMap<object, RigController>();
 
 /** Binds `rig` to `bus`; returns the unbind (only this rig's binding is released). */
-export function bindRig(bus: object, rig: RigController): () => void {
-    RIGS.set(bus, rig);
-    return () => { if (RIGS.get(bus) === rig) RIGS.delete(bus); };
-}
+export const bindRig = (bus: object, rig: RigController): (() => void) => bindOwned(RIGS, bus, rig);
 
 /** The rig of `bus`'s stage; null before the stage mounts (or with no stage). */
 export const rigOf = (bus: object): RigController | null => RIGS.get(bus) ?? null;

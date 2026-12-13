@@ -37,6 +37,16 @@ describe('flowChipLabel', () => {
     const policy: AgentFlowPolicy = { mode: 'manual', disabled: [], executor: 'builderforce', reviewer: 'codex' };
     expect(chip(policy, [CODEX])).toBe('Manual · BuilderForce → Codex');
   });
+
+  it('regression: a clone reviewer holding the person\'s model pin reads like the solo/clone case, never "BuilderForce → BuilderForce"', () => {
+    const pinned: AgentFlowPolicy = { mode: 'manual', disabled: [], executor: 'builderforce', reviewerModel: { mode: 'model', model: 'gpt-x' } };
+    const plan = planAgentFlow([], pinned, 'paid');
+    expect(plan.reviewer).toMatchObject({ agent: 'builderforce', clone: true });
+    const unpinned: AgentFlowPolicy = { mode: 'manual', disabled: [], executor: 'builderforce' };
+    const label = flowChipLabel({ plan, policy: pinned, agents: [], labels: L });
+    expect(label).toBe(flowChipLabel({ plan: planAgentFlow([], unpinned, 'paid'), policy: unpinned, agents: [], labels: L }));
+    expect(label).not.toContain('BuilderForce → BuilderForce');
+  });
 });
 
 describe('fillTokens', () => {

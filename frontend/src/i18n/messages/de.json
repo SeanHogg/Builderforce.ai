@@ -20700,8 +20700,8 @@
     "importLabel": "Importieren",
     "builderRun": "Ausführen",
     "addNode": "Hinzufuegen",
-    "addNodeTitle": "Einen Schritt zu diesem Workflow hinzufuegen",
-    "canvasHintLine1": "Hier ist noch nichts — auf + Hinzufuegen tippen fuer einen Schritt.",
+    "addNodeTitle": "Einen Schritt zu diesem Workflow hinzufügen",
+    "canvasHintLine1": "Hier ist noch nichts — auf + Hinzufügen tippen für einen Schritt.",
     "canvasHintLine2": "Verbinden Sie sie und speichern & führen Sie dann aus.",
     "statusSaved": "Gespeichert.",
     "statusSaveFailed": "Speichern fehlgeschlagen",
@@ -20752,7 +20752,7 @@
       "categories": "Kategorien",
       "allGroups": "Alles",
       "noMatches": "Nichts passt zu „{query}“.",
-      "addLabel": "Einen Schritt hinzufuegen"
+      "addLabel": "Einen Schritt hinzufügen"
     },
     "nodeKind": {
       "trigger": {
@@ -21020,11 +21020,10 @@
   },
   "codeEditor": {
     "loading": "Editor wird geladen…",
-    "selectFile": "Wählen Sie eine Datei aus, um mit der Bearbeitung zu beginnen",
-    "loadFailed": "Der Editor konnte nicht geladen werden",
-    "retry": "Erneut versuchen"
+    "selectFile": "Wählen Sie eine Datei aus, um mit der Bearbeitung zu beginnen"
   },
   "fileChangeViewer": {
+    "loadingEditor": "Editor wird geladen…",
     "loadFailed": "Datei konnte nicht geladen werden",
     "loadingFile": "{path} wird geladen…",
     "noContent": "Kein Inhalt.",
@@ -25034,8 +25033,13 @@
       "scheduleThis": "Diesen Schritt planen",
       "scheduledEvery": "Laeuft alle {minutes} Minuten",
       "messageCount": "{count} Meldungen an diesem Objekt",
-      "insertAfter": "Einen Schritt nach {title} hinzufuegen",
-      "openSettings": "Einstellungen fuer {title}",
+      "insertAfter": "Einen Schritt nach {title} hinzufügen",
+      "openSettings": "Einstellungen für {title}",
+      "pendingRemoval": "{name} möchte dies entfernen",
+      "pendingRemovalAccept": "Entfernung annehmen",
+      "pendingRemovalKeep": "Behalten",
+      "pendingRemovalAcceptLabel": "Entfernung von {title} annehmen",
+      "pendingRemovalKeepLabel": "{title} auf dem Board behalten",
       "deleteObject": "{title} vom Board entfernen",
       "deleteLocked": "{title} ist an seiner Position gesperrt — zum Entfernen entsperren",
       "websiteMarkupFrameTitle": "Eingebetteter Inhalt",
@@ -30206,7 +30210,7 @@
       "advanced": "Erweitert",
       "noMessages": "Zu diesem Objekt gibt es nichts zu melden.",
       "fixThis": "Beheben",
-      "runOnItsOwn": "Von selbst ausfuehren",
+      "runOnItsOwn": "Von selbst ausführen",
       "scheduleOn": "An",
       "scheduleOff": "Aus",
       "every": "Alle",
@@ -30242,10 +30246,10 @@
       "allGroups": "Alles",
       "noMatches": "Nichts passt zu {query}.",
       "insertLabel": "Waehle, was als Naechstes kommt",
-      "addLabel": "Zum Board hinzufuegen"
+      "addLabel": "Zum Board hinzufügen"
     },
     "dockPrompt": "Den Prompt an Brain andocken",
-    "floatPrompt": "Den Prompt ueber dem Board schweben lassen",
+    "floatPrompt": "Den Prompt über dem Board schweben lassen",
     "hidePrompt": "Den Prompt ausblenden",
     "showPrompt": "Den Prompt einblenden",
     "backToLibrary": "Zurück zu deinen Canvas",
@@ -32702,7 +32706,25 @@
     },
     "upgradeTitle": "Geplante Ausführungen sind kostenpflichtig",
     "upgradeBody": "Im Free-Tarif läuft eine Sitzung, solange sie geöffnet ist, oder wenn du „Jetzt ausführen“ drückst. Upgrade, um sie nach Zeitplan in der Cloud auszuführen.",
-    "upgradeCta": "Auf {plan} upgraden"
+    "upgradeCta": "Auf {plan} upgraden",
+    "grantsTitle": "Berechtigungen für geplante Ausführungen",
+    "grantsIntro": "Eine unbeaufsichtigte Ausführung kann nicht warten, bis du prüfst, was das Agententeam anfordert. Genehmige die Berechtigungen unten, damit geplante Ausführungen genau diese annehmen. Verlangt die App später mehr, stoppt die Ausführung und bittet dich um erneute Genehmigung.",
+    "grantsUnknown": "Die App dieser Sitzung deklariert keine Agenten oder Berechtigungen, es gibt also nichts zu genehmigen. Geplante Läufe brauchen keine Genehmigung.",
+    "grantsAutonomy": "Autonomie: {mode}",
+    "grantsAgent": "{id} ({role}): {tools, plural, one {# Werkzeug} other {# Werkzeuge}}",
+    "grantsExternal": "Externe Aktion {tool}: {effect}",
+    "grantsCeiling": "Tägliches Ausgabenlimit: {usd}",
+    "approveLabel": "Diese Berechtigungen für geplante Ausführungen genehmigen",
+    "approvalNone": "Noch nicht genehmigt: Eine geplante Ausführung, die eine Berechtigungsprüfung braucht, schlägt fehl.",
+    "approvalCurrent": "Genehmigt am {when}.",
+    "approvalStale": "Die App verlangt jetzt mehr, als du genehmigt hast. Geplante Ausführungen brauchen eine erneute Genehmigung.",
+    "objectsTitle": "Objekte, die von selbst laufen",
+    "objectsNone": "Kein Objekt hat einen eigenen Zeitplan.",
+    "objectsHint": "Stelle es unter „Von selbst ausführen“ eines Objekts ein. Sie teilen sich den einen Zeitplan dieser Sitzung sowie denselben Tarif und dieselben Container-Minuten.",
+    "objectRow": "{title} · alle {every}",
+    "grantsChanged": "Die Berechtigungen der App haben sich geändert, seit sie angezeigt wurden. Prüfe die aktualisierte Liste und genehmige erneut.",
+    "grantsUnreadable": "Die Berechtigungen der App konnten nicht gelesen werden, daher wurde nichts genehmigt. Prüfe, ob die App ein Manifest hat, und versuche es erneut.",
+    "objectNext":"{title} · alle {every} · nächste Ausführung {when}"
   },
   "sessionManagement": {
     "schedule": "Zeitplan",
@@ -42748,6 +42770,8 @@
       "counts": "{introduced} neu · {resolved} behoben",
       "blocked": "Blockiert",
       "openRun": "Lauf-Delta vom {time} öffnen",
+      "duplication": "Doppelte Implementierungen {before} → {after} (betroffener Bereich {scopeBefore} → {scopeAfter}) · ungenutzte Exporte {unusedBefore} → {unusedAfter}",
+      "duplicationNotMeasured": "Doppelte Implementierungen: nicht gemessen",
       "surfaces": {
         "vscode": "Im Editor",
         "cloud": "In der Cloud",

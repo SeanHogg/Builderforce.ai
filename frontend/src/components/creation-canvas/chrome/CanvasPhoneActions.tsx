@@ -1,30 +1,22 @@
-import { memo, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
-import { AddObjectIcon } from '@/components/canvas/CanvasCommands';
-import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
-import type { CanvasSessionActionId } from '@/lib/canvasSessionActions';
+import { Icon } from '@/components/ui/Icon';
 import { CanvasActionsSheet } from '../CanvasActionsSheet';
-import type { CanvasBarGroupSlots, CanvasSessionActionHandler } from '../CanvasSessionActions';
-import type { useCanvasNodePanels } from '../hooks/useCanvasNodePanels';
-
-type NodePanels = ReturnType<typeof useCanvasNodePanels>;
-
-export interface CanvasPhoneActionsProps {
-  open: boolean;
-  surface: CanvasSurfaceId;
-  handlers: Record<CanvasSessionActionId, CanvasSessionActionHandler>;
-  onClose: () => void;
-  setObjectPicker: NodePanels['setObjectPicker'];
-  setNodePanel: NodePanels['setNodePanel'];
-}
+import type { CanvasBarGroupSlots } from '../CanvasSessionActions';
+import { useCanvasMenusSlice, useCanvasPanelsSlice, useCanvasSurfaceSlice } from '../canvasBoardSlices';
+import { useCanvasHandlers } from './useCanvasSessionActionHandlers';
 
 /**
  * THE PHONE'S COMMAND BAR: one sheet, opened from the composer's "+", holding
  * every registry action under the same arc captions the desktop bar uses.
  * Mounted only while open.
  */
-export const CanvasPhoneActions = memo(function CanvasPhoneActions({ open, surface, handlers, onClose, setObjectPicker, setNodePanel }: CanvasPhoneActionsProps) {
+export function CanvasPhoneActions() {
   const t = useTranslations('creationCanvas');
+  const { surface } = useCanvasSurfaceSlice();
+  const { actionsOpen: open, closeActionsSheet: onClose } = useCanvasMenusSlice();
+  const { setObjectPicker, setNodePanel } = useCanvasPanelsSlice();
+  const handlers = useCanvasHandlers();
   // The one door the registry does not own: the palette opens against the
   // pressed button's own screen rect, so the chrome that draws the button
   // contributes it — through the same `CanvasBarGroupSlots` seam the bar uses.
@@ -40,7 +32,7 @@ export const CanvasPhoneActions = memo(function CanvasPhoneActions({ open, surfa
           setNodePanel(null);
           setObjectPicker({ anchor: { x: Math.max(12, Math.min(rect.left, window.innerWidth - 412)), y: Math.max(12, rect.top - 330) } });
         }}
-      ><span aria-hidden><AddObjectIcon /></span>{t('quickAdd')}</button> : undefined,
+      ><span aria-hidden><Icon name="add-object" size={null} /></span>{t('quickAdd')}</button> : undefined,
     },
   }), [onClose, setNodePanel, setObjectPicker, surface, t]);
   if (!open) return null;
@@ -50,4 +42,4 @@ export const CanvasPhoneActions = memo(function CanvasPhoneActions({ open, surfa
     slots={slots}
     onClose={onClose}
   />;
-});
+}

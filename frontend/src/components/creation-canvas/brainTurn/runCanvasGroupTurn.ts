@@ -24,8 +24,7 @@ import type { CreationFlowNode } from '../CreationNode';
 import type { CanvasTurnDeps } from '../hooks/useCanvasBrainTurn';
 import { canonicalTurnAgents } from './turnParticipants';
 import { publishedWorkforceFor } from '@/lib/workforce/publishWorkforceRuns';
-import { directMentionedAgents } from '@/lib/workforce/workforceAgentControl';
-import { directedPrompt } from './directWorkforce';
+import { directedPrompt, directMentionedAgents } from './directWorkforce';
 
 /** What one group turn reads: the board's live deps plus the facts this turn fixed when it began. */
 export interface CanvasGroupTurnContext extends Pick<CanvasTurnDeps,

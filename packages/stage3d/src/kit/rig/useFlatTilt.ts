@@ -13,7 +13,7 @@
 
 import { useEffect, useRef } from 'react';
 import { RESTING_DEPTH } from '../depth';
-import { now, TWEEN_MS } from '../tween';
+import { easeInOut, now, TWEEN_MS } from '../tween';
 import type { RigController } from './rig';
 
 export interface FlatTiltInput {
@@ -30,7 +30,6 @@ export interface FlatTiltInput {
     invalidate(): void;
 }
 
-const ease = (t: number): number => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 
 export function useFlatTilt({ rig, flat, ready, reducedMotion, tilt, setDepth, invalidate }: FlatTiltInput): void {
     const apply = useRef(setDepth);
@@ -58,7 +57,7 @@ export function useFlatTilt({ rig, flat, ready, reducedMotion, tilt, setDepth, i
         const start = now();
         const step = (): void => {
             const t = Math.min(1, (now() - start) / ms);
-            apply.current(from + (to - from) * ease(t));
+            apply.current(from + (to - from) * easeInOut(t, 2));
             frame.current = t < 1 ? requestAnimationFrame(step) : null;
         };
         frame.current = requestAnimationFrame(step);

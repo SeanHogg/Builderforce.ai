@@ -1,46 +1,14 @@
-import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { useTranslations } from 'next-intl';
-import { MoreActionsIcon } from '@/components/canvas/CanvasCommands';
+import { Icon } from '@/components/ui/Icon';
+import { CanvasAppPanel } from '@/components/apps/CanvasAppPanel';
 import { CanvasMenuSheet } from '../CanvasMenuSheet';
-import { CanvasBoardMenuBody, type CanvasBoardMenuBodyProps, type CanvasDockPanel } from '../CanvasBoardMenuBody';
-import type { CanvasGesture } from '../canvasPointerMode';
+import { CanvasBoardMenuBody } from '../CanvasBoardMenuBody';
+import { useCanvasMenusSlice, useCanvasViewSlice } from '../canvasBoardSlices';
+import { useCanvasHost } from '../canvasHostContext';
+import { useCanvasSessionFacts } from './canvasSessionContext';
+import { CanvasTemplateMenu } from './CanvasTemplateMenu';
 import styles from '../styles/chrome.module.css';
 import commandBarStyles from '../styles/commandBar.module.css';
-
-export interface CanvasBoardMenuProps {
-  open: boolean;
-  /** Opens or closes the sheet, closing the invite sheet. */
-  onToggle: () => void;
-  onClose: () => void;
-  /** A phone hosts this in its app bar, where the sheet is full width. */
-  phoneViewport: boolean;
-  showsBoard: boolean;
-  onZoomIn: () => void;
-  onZoomOut: () => void;
-  onFit: () => void;
-  onArrange: () => void;
-  minimapOpen: boolean;
-  setMinimapOpen: Dispatch<SetStateAction<boolean>>;
-  gesture: CanvasGesture;
-  setGesture: Dispatch<SetStateAction<CanvasGesture>>;
-  threeD: CanvasBoardMenuBodyProps['view']['threeD'];
-  dockPanel: CanvasDockPanel | null;
-  toggleDockPanel: (panel: CanvasDockPanel) => void;
-  allowPanel: (source: string) => boolean;
-  onTemplates: () => void;
-  setConversationOpen: Dispatch<SetStateAction<boolean>>;
-  onHistory: () => void;
-  onTutorial: () => void;
-  showHidden: boolean;
-  setShowHidden: Dispatch<SetStateAction<boolean>>;
-  onBranch: () => void;
-  /** Absent on a board that is not a branch. */
-  onMerge?: () => void;
-  connectors: CanvasBoardMenuBodyProps['connectors'];
-  /** The template browser, which anchors against this same group. */
-  children?: ReactNode;
-  projectActions?: ReactNode;
-}
 
 /**
  * THE BOARD MENU — the ••• trigger and its sheet, wherever that sheet is hosted.
@@ -50,7 +18,8 @@ export interface CanvasBoardMenuProps {
  * under on the desktop bar has a caption of its own instead of a stage's — a control
  * that answers no stage's question must not be given a stage's name, which is how the
  * old `Tools` shelf formed. The body itself, and the reasoning for what is in it, is
- * `CanvasBoardMenuBody`.
+ * `CanvasBoardMenuBody`. It reads the board, the session and the actions itself; the template browser
+ * anchors against this same group.
  *
  * ── ONE HOST AT A TIME ──────────────────────────────────────────────────────────
  * On a desktop it is contributed to the command bar's `Board` group. A phone does not
@@ -58,15 +27,15 @@ export interface CanvasBoardMenuProps {
  * exactly one of the two (`phoneViewport`), never rendered in both and hidden in one:
  * `display:none` would leave two ••• buttons and two sheets in one document.
  */
-export function CanvasBoardMenu({
-  open, onToggle, onClose, phoneViewport, showsBoard, onZoomIn, onZoomOut, onFit, onArrange, minimapOpen, setMinimapOpen,
-  gesture, setGesture, threeD, dockPanel, toggleDockPanel, allowPanel, onTemplates, setConversationOpen, onHistory, onTutorial,
-  showHidden, setShowHidden, onBranch, onMerge, connectors, children, projectActions,
-}: CanvasBoardMenuProps) {
+export function CanvasBoardMenu() {
   const t = useTranslations('creationCanvas');
+  const { hostSurfaces } = useCanvasHost();
+  const { sessionId, persistence } = useCanvasSessionFacts();
+  const { phoneViewport } = useCanvasViewSlice();
+  const { moreOpen: open, toggleMoreMenu: onToggle, closeMoreMenu: onClose } = useCanvasMenusSlice();
   return (
       <span className={commandBarStyles.handoffGroup} data-testid="canvas-board-menu">
-          <button type="button" className={styles.sessionActionButton} aria-expanded={open} aria-haspopup="menu" aria-label={t('moreActions')} title={t('moreActions')} onClick={onToggle}><MoreActionsIcon /></button>
+          <button type="button" className={styles.sessionActionButton} aria-expanded={open} aria-haspopup="menu" aria-label={t('moreActions')} title={t('moreActions')} onClick={onToggle}><Icon name="more-horizontal" size={null} /></button>
           {/* NO SAVE BUTTON HERE: a guest board is kept by taking an account, and the
               header's CTA already becomes "Keep your work" the moment this browser holds
               a local board. The pill SAYS where the board lives; saying it is not the
@@ -84,38 +53,10 @@ export function CanvasBoardMenu({
             {/* ONE body, two hosts — `CanvasBoardMenuBody`. Its phone-only session-action
                 section is gone: it carried what a 360px command bar could not fit, and
                 that bar is not drawn at this width any more. */}
-            <CanvasBoardMenuBody
-              showsBoard={showsBoard}
-              view={{
-                onZoomIn,
-                onZoomOut,
-                onFit: phoneViewport || !showsBoard ? onFit : undefined,
-                onArrange,
-                minimapOpen,
-                onToggleMinimap: () => setMinimapOpen((value) => !value),
-                marquee: gesture === 'select',
-                onToggleGesture: () => setGesture((current) => (current === 'select' ? 'pan' : 'select')),
-                threeD,
-              }}
-              panels={{ open: dockPanel, onToggle: toggleDockPanel, allow: allowPanel }}
-              create={{
-                onTemplates,
-                onConversation: () => setConversationOpen((value) => !value),
-              }}
-              session={{
-                onHistory,
-                onTutorial,
-                hiddenShown: showHidden,
-                onToggleHidden: () => setShowHidden((value) => !value),
-                onBranch,
-                ...(onMerge ? { onMerge } : {}),
-              }}
-              connectors={connectors}
-              onDismiss={onClose}
-            />
-            {projectActions}
+            <CanvasBoardMenuBody onDismiss={onClose} />
+            {(phoneViewport || hostSurfaces) && persistence === 'server' && <CanvasAppPanel sessionId={sessionId} />}
           </CanvasMenuSheet>}
-          {children}
+          <CanvasTemplateMenu />
       </span>
   );
 }

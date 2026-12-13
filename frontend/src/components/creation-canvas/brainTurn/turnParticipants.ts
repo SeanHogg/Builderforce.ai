@@ -3,7 +3,7 @@ import type { Edge } from '@xyflow/react';
 import { mentionedBoardAgents } from '@/lib/canvas/agentMentions';
 import { boardAgents } from '@/lib/canvas/boardAgents';
 import type { CanvasAgentParticipant } from '@/lib/creationAgentChat';
-import { isManifestAgentRef } from '@/lib/workforce/workforceChatEvents';
+import { isManifestAgentRef } from '@builderforce/agent-workforce';
 import type { CreationFlowNode } from '../CreationNode';
 
 /**

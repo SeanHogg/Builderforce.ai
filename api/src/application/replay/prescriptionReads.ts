@@ -40,6 +40,8 @@ import { ReplayReadService } from './ReplayReadService';
 import { visualOf } from './pageVisual';
 import { getSiteForTenant } from './replaySites';
 import { holdBuildPreviewWhileRunning } from './prescriptionFixRuns';
+import { finiteNumberOrNull } from '../../domain/shared/numeric';
+import { findInSite } from './findInSite';
 
 export type PrescriptionRow = typeof replayPrescriptions.$inferSelect;
 
@@ -52,7 +54,6 @@ const ACTION_KINDS: readonly ReplayPrescriptionActionKind[] = ['fix', 'test', 'f
 
 const record = (raw: unknown): Record<string, unknown> =>
   (raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {});
-const numOrNull = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const strOrNull = (v: unknown): string | null => (typeof v === 'string' && v ? v : null);
 const iso = (v: Date | string) => (v instanceof Date ? v : new Date(String(v))).toISOString();
 
@@ -75,9 +76,9 @@ export function impactOf(raw: unknown): ReplayImpactDto {
   const i = record(raw);
   const confidence = i.confidence === 'high' || i.confidence === 'medium' ? i.confidence : 'low';
   return {
-    estimate: numOrNull(i.estimate),
-    low: numOrNull(i.low),
-    high: numOrNull(i.high),
+    estimate: finiteNumberOrNull(i.estimate),
+    low: finiteNumberOrNull(i.low),
+    high: finiteNumberOrNull(i.high),
     unit: typeof i.unit === 'string' ? i.unit : 'conversions',
     confidence,
     horizonDays: Number(i.horizonDays) || 30,
@@ -90,9 +91,9 @@ export function measuredOf(raw: unknown): ReplayPrescriptionMeasuredDto | null {
   if (m.verdict !== 'worked' && m.verdict !== 'no_effect' && m.verdict !== 'worse') return null;
   const source = m.source === 'ab_test' || m.source === 'follow_up' ? m.source : 'ticket_effect';
   return {
-    before: numOrNull(m.before),
-    after: numOrNull(m.after),
-    delta: numOrNull(m.delta),
+    before: finiteNumberOrNull(m.before),
+    after: finiteNumberOrNull(m.after),
+    delta: finiteNumberOrNull(m.delta),
     verdict: m.verdict,
     source,
     releaseKey: strOrNull(m.releaseKey),
@@ -215,16 +216,8 @@ export function rankRows(rows: readonly PrescriptionRow[]): PrescriptionRow[] {
 }
 
 /** One row of the scope, uncached (for the writers). 404 outside the site. */
-export async function loadPrescriptionRow(db: Db, scope: ReplayScope, prescriptionId: string): Promise<PrescriptionRow> {
-  if (!isUuid(prescriptionId)) throw new NotFoundError('Prescription', prescriptionId);
-  const [row] = await db
-    .select()
-    .from(replayPrescriptions)
-    .where(and(eq(replayPrescriptions.siteId, scope.siteId), eq(replayPrescriptions.id, prescriptionId)))
-    .limit(1);
-  if (!row) throw new NotFoundError('Prescription', prescriptionId);
-  return row;
-}
+export const loadPrescriptionRow = (db: Db, scope: ReplayScope, prescriptionId: string): Promise<PrescriptionRow> =>
+  findInSite(db, replayPrescriptions, 'Prescription', scope, prescriptionId);
 
 /**
  * Open prescriptions first (proposed → measuring), then the decided ones, ranked within each.

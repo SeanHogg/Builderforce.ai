@@ -3,6 +3,7 @@ import { type RefObject, useState } from 'react';
 import { CANVAS_PRESENCE_FRAME, type CanvasPresenceState } from '@builderforce/creation-canvas-contract';
 import { createPresenceRelay, type PresenceRelay } from '@/domains/canvas/application/PresenceRelay';
 import { PRESENCE_SEND_INTERVAL_MS } from '@/lib/canvas/livePresence';
+import { recordedFailure } from '@/lib/reportError';
 
 /**
  * The TRANSPORT under the relay: this board's socket, or — for an account-less board
@@ -18,7 +19,7 @@ function createCanvasPresenceRelay(
       const socket = liveSocketRef.current;
       if (!socket || socket.readyState !== WebSocket.OPEN) return sendRoomPresenceRef.current(state);
       try { socket.send(JSON.stringify({ type: CANVAS_PRESENCE_FRAME, ...state })); return true; }
-      catch { return false; } // the socket is closing; the poll takes over
+      catch (error) { return recordedFailure('Sending a presence frame on the live socket', false)(error); } // the socket is closing; the poll takes over
     },
   }, { intervalMs: PRESENCE_SEND_INTERVAL_MS });
 }

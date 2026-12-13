@@ -17,7 +17,7 @@ const registry = vi.hoisted(() => {
 
 const publish = vi.hoisted(() => vi.fn());
 
-vi.mock('@/lib/workforce/browserWorkforces', () => ({
+vi.mock('@/lib/workforce/tabWorkforces', () => ({
   workforceFor: (key: string) => registry.held.get(key),
   launchedWorkforces: () => [...registry.held.values()],
   runDeclaresAgents: () => false,

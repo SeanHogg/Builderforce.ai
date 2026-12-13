@@ -126,7 +126,7 @@ describe('the captioned groups on the bar', () => {
   });
 
   /** Who is here, how to invite somebody and where the work GOES are in the header. */
-  it('gathers the people and the doors out in the header', () => {
+  it('regression: the header gathers the people and the doors but no longer offers Publish (moved to the object panel, user decision 2026-12-12)', () => {
     render(<CreationCanvas sessionId="bar-group-reach-test" persistence="local" />);
 
     const header = screen.getByTestId('studio-header');

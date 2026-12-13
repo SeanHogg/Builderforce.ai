@@ -15,6 +15,10 @@
  * compute. Turning it off never needs either entitlement, only the role. The cursors are the
  * scheduler's own state, read and written by the scheduled run (which acts as the schedule's
  * owner), so both need the `runner` role too.
+ *
+ * The view also carries `declaredGrants` (what the session's app declares NOW, read from its manifest through the one
+ * manifest port, with its fingerprint) and the stored `grantApproval`. A PUT that approves grants must carry the
+ * fingerprint of the set currently declared, else 409 `grants_changed` (WC-G020).
  */
 import { Hono, type Context } from 'hono';
 import { isLocalId } from '@builderforce/local-first';
@@ -23,9 +27,11 @@ import { requireFeature, tenantHasFeature } from '../middleware/featureGate';
 import { parseBody, z } from './requestBody';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env, HonoEnv } from '../../env';
+import { sessionManifestSourceFor } from '../../application/workspace/manifestSource';
 import { grantReadFor, resolveSessionAccess, SESSION_ROLE_RANK, type SessionRole } from '../../application/creation/sessionAccess';
 import { SCHEDULE_INTERVALS, scheduleProblem, type SessionSchedule } from '../../application/schedule/sessionSchedule';
-import { approvalFromRequest } from '../../application/schedule/grantApprovalRequest';
+import { approveGrants } from '@builderforce/agent-workforce/grant-approval';
+import { declaredGrantsOf } from '../../application/schedule/declaredGrants';
 import {
   loadObjectSchedules, objectScheduleZone, readGrantApproval, readScheduleCursors, saveScheduleCursors, saveSessionSchedule, sessionScheduleView,
   SCHEDULE_CURSOR_KEY_MAX, SCHEDULE_CURSORS_MAX,
@@ -33,6 +39,9 @@ import {
 import { armSessionSchedule } from '../../application/schedule/armSessionSchedule';
 
 const HH_MM = z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/);
+
+/** What the owner approves for unattended runs: the grant set the UI showed, and its fingerprint (null revokes; absent keeps). */
+const GrantApprovalBody = z.object({ grants: z.record(z.string(), z.unknown()), fingerprint: z.string().min(1).max(64) });
 
 const ScheduleBody = z.object({
   schedule: z.object({
@@ -46,9 +55,6 @@ const ScheduleBody = z.object({
   }),
   grantApproval: GrantApprovalBody.nullable().optional(),
 });
-
-/** What the owner approves for unattended runs: the grant set the UI showed, and its fingerprint (null revokes; absent keeps). */
-const GrantApprovalBody = z.object({ grants: z.record(z.string(), z.unknown()), fingerprint: z.string().min(1).max(64) });
 
 const CursorsBody = z.object({
   cursors: z.record(z.string().min(1).max(SCHEDULE_CURSOR_KEY_MAX), z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER))
@@ -67,12 +73,18 @@ export function createSessionScheduleRoutes(db: Db): Hono<HonoEnv> {
     return access.session;
   };
 
+  /** The grants the session's app declares NOW (cached by the manifest's content hash), read through the one manifest port. */
+  const declaredFor = (c: Context<HonoEnv>, session: { tenantId: number; id: string }) => {
+    const env = c.env as Env;
+    return declaredGrantsOf(env, sessionManifestSourceFor(db, env), session.tenantId, session.id);
+  };
+
   router.get('/:id/schedule', async (c) => {
     const session = await sessionFor(c, 'viewer');
     if (!session) return c.json({ error: 'Session not found' }, 404);
     const entitled = await tenantHasFeature(c.env as Env, session.tenantId, c.get('userId') as string, 'scheduledRuns');
     const objects = await loadObjectSchedules(db, session.id, objectScheduleZone(sessionScheduleView(session).schedule));
-    return c.json({ ...sessionScheduleView(session, objects), entitled });
+    return c.json({ ...sessionScheduleView(session, objects), entitled, declaredGrants: await declaredFor(c, session) });
   });
 
   router.put('/:id/schedule', async (c) => {
@@ -88,14 +100,24 @@ export function createSessionScheduleRoutes(db: Db): Hono<HonoEnv> {
     if (problem) return c.json({ error: 'Invalid schedule', code: problem }, 400);
     // undefined keeps the stored approval; null revokes it; a request is validated and stamped here (the one grant model).
     let approval: ReturnType<typeof readGrantApproval> | undefined;
+    const declared = await declaredFor(c, session);
+    const userId = c.get('userId') as string;
     if (grantApproval) {
-      const decision = approvalFromRequest(grantApproval, c.get('userId') as string, new Date());
-      if (!decision.ok) return c.json({ error: 'Invalid grant approval', code: decision.code }, 400);
-      approval = decision.approval;
+      // Nothing the server can read to approve against (no app, no manifest, unreadable): never store the client's copy.
+      if (!declared) return c.json({ error: 'The app\'s grants are not known, so none can be approved', code: 'grants_unknown' }, 409);
+      // What the owner approved must be what the app declares NOW: a manifest edited since the settings were shown is refused.
+      if (grantApproval.fingerprint !== declared.fingerprint) {
+        return c.json({ error: 'The app\'s grants changed since they were shown', code: 'grants_changed', declaredGrants: declared }, 409);
+      }
+      // The approval stores the SERVER's grant set (the client only vouched for its fingerprint).
+      approval = approveGrants(declared.grants, userId, new Date());
     } else if (grantApproval === null) {
       approval = null;
+    } else if (session.scheduleSetBy && session.scheduleSetBy !== userId) {
+      // Another member now owns the schedule: the previous owner's approval does not carry over to them.
+      approval = null;
     }
-    await saveSessionSchedule(db, { tenantId: session.tenantId, sessionId: session.id, schedule: next, setBy: c.get('userId') as string, grantApproval: approval });
+    await saveSessionSchedule(db, { tenantId: session.tenantId, sessionId: session.id, schedule: next, setBy: userId, grantApproval: approval });
     const armed = await armSessionSchedule(c.env as Env, session.id);
     const objects = await loadObjectSchedules(db, session.id, objectScheduleZone(next));
     return c.json({
@@ -106,8 +128,9 @@ export function createSessionScheduleRoutes(db: Db): Hono<HonoEnv> {
         scheduleGrantApproval: approval === undefined ? session.scheduleGrantApproval : approval,
       }, objects),
       // An enabled schedule passed the gate above; a disabled one may be saved on any plan.
-      entitled: next.enabled || await tenantHasFeature(c.env as Env, session.tenantId, c.get('userId') as string, 'scheduledRuns'),
+      entitled: next.enabled || await tenantHasFeature(c.env as Env, session.tenantId, userId, 'scheduledRuns'),
       armed: armed.armed,
+      declaredGrants: declared,
     });
   });
 

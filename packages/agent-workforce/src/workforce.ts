@@ -23,8 +23,8 @@ import type { AgentConversationPort } from "./conversation.js";
 import { clipText } from "@builderforce/spend-contract";
 import { createEventLog, type WorkforceEvent, type WorkforceEventScope } from "./events.js";
 import { BUILTIN_CONNECTORS, createSourceRegistry, type ConnectorContext, type SourceConnector, type SourceItem } from "./intel.js";
-import { createConnectedAgentMemory, type AgentMemoryClient } from "./connectedMemory.js";
-import { createHostAgentMemory, createKnowledgeStore, type AgentMemoryPort, type KnowledgeKind, type KnowledgeRecord } from "./knowledge.js";
+import { createWorkforceMemory, type AgentMemoryClient } from "./connectedMemory.js";
+import { createKnowledgeStore, type AgentMemoryPort, type KnowledgeRecord } from "./knowledge.js";
 import { subscribersOf, type WorkforceAgent, type WorkforceOrg } from "./org.js";
 import { organisationBrief } from "./persona.js";
 import { MC_PER_USD, type PriceLookup } from "./pricing.js";
@@ -122,13 +122,14 @@ export function createWorkforce(deps: WorkforceDeps) {
   const sources = createSourceRegistry({ sources: org.sources, connectors: [...BUILTIN_CONNECTORS, ...(deps.connectors ?? [])], context: deps.connectorContext, now });
   const audit = createAuditTrail({ now });
   const agents = new Map(org.agents.map((agent) => [agent.id, agent]));
-  const hostMemory = createHostAgentMemory(knowledge, (agentId) => agents.get(agentId)?.memory);
-  const reportMemory = (error: unknown, detail: { operation: string; agentId: string }) =>
-    log.emit({ type: "runtime.error", where: "memory", agentId: detail.agentId, reason: clipText(`${detail.operation}: ${error instanceof Error ? error.message : String(error)}`) });
-  const connectedMemory = deps.memoryClient
-    ? createConnectedAgentMemory({ client: deps.memoryClient, scope: deps.memoryScope ?? deps.workforceId ?? org.name, fallback: hostMemory, report: reportMemory })
-    : undefined;
-  const memory = deps.memory ?? connectedMemory ?? hostMemory;
+  const { memory, rememberPrivate } = createWorkforceMemory({
+    injected: deps.memory,
+    client: deps.memoryClient,
+    scope: deps.memoryScope ?? deps.workforceId ?? org.name,
+    knowledge,
+    namespaceOf: (agentId) => agents.get(agentId)?.memory,
+    onError: (agentId, reason) => log.emit({ type: "runtime.error", where: "memory", agentId, reason: clipText(reason) }),
+  });
   const assignments: Assignment[] = [];
   const published = new Set<string>();
   const approvals = new Map<string, PendingApproval & { settle(answer: HumanAnswer): void; timer: ReturnType<typeof setTimeout> }>();
@@ -241,7 +242,7 @@ export function createWorkforce(deps: WorkforceDeps) {
       dispatch.bindRun(runId);
       return spend.runMeter(agents.get(declaration.id)!, runId);
     },
-    extensions: (declaration, runId) => workforceExtension({ agent: agents.get(declaration.id)!, runId }, { log, knowledge, sources, audit, publish: (from, event, summary, payload, fromRunId) => publishFrom(from.id, event, summary, payload, fromRunId), ...(deps.canvas ? { canvas: deps.canvas } : {}), ...(connectedMemory && !deps.memory ? { rememberPrivate: (agentId: string, fact: { title: string; body: string; kind: KnowledgeKind }) => void connectedMemory.remember(agentId, fact).catch((error: unknown) => reportMemory(error, { operation: "remember", agentId })) } : {}) }),
+    extensions: (declaration, runId) => workforceExtension({ agent: agents.get(declaration.id)!, runId }, { log, knowledge, sources, audit, publish: (from, event, summary, payload, fromRunId) => publishFrom(from.id, event, summary, payload, fromRunId), ...(deps.canvas ? { canvas: deps.canvas } : {}), ...(rememberPrivate ? { rememberPrivate } : {}) }),
   });
 
   /** What an agent's own memory recalls for a task, as recall lines; a memory that cannot be read is reported and the run goes on without it. */

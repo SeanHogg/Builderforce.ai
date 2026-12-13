@@ -4,17 +4,11 @@ import JsonLd from '@/components/JsonLd';
 import RelatedArticles from '@/components/blog/RelatedArticles';
 import MarketingDeck from '@/components/marketing/MarketingDeck';
 import { DemoShowcase } from '@/components/demo/DemoShowcase';
-import { pageMetadata } from '@/lib/seo';
+import { catalogPageMetadata } from '@/lib/seo';
 import { BRAND } from '@/lib/content/brand';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations('marketingDeck.seo');
-  return pageMetadata({
-    title: t('title'),
-    description: t('description'),
-    path: '/demo',
-    ogTitle: t('ogTitle'),
-  });
+  return catalogPageMetadata('marketingDeck.seo', '/demo', { ogTitle: 'ogTitle' });
 }
 
 interface DeckSlide {

@@ -1,7 +1,6 @@
-/** Shipping from the board — game, publish and release panels, website publishing, build workspaces. */
-import { type Dispatch, type RefObject, type SetStateAction, useCallback, useMemo } from 'react';
+/** Shipping from the board — website publishing and build workspaces (the panels are `useCanvasShipPanels`). */
+import { useCallback } from 'react';
 import { canvasProjectId, canvasProjectPatch, connectedCanvasProjectNode } from '@/lib/canvasProjectRef';
-import { gamePayloadFrom } from '@/lib/gameTargets';
 import type { CreationFlowNode } from '../CreationNode';
 import { buildWebsiteAssets, type CreationDeliverable, withCreationDeliverable } from '@/lib/creationDeliverables';
 import { creationSessionsApi } from '@/lib/builderforceApi';
@@ -14,104 +13,35 @@ import { addEdge, type Edge } from '@xyflow/react';
 import { canvasBuildBinding, canvasBuildModality, canvasBuildPatch } from '@/lib/canvasBuild';
 import { canvasAppLocalKey, LOCAL_APP_KEY_FIELD, sessionApps } from '@/lib/canvasSessionApp';
 import { discardLocalWorkspace } from '@/lib/workspace/localFileStore';
-import type { CanvasSessionAppActions } from './useCanvasSessionApp';
 import { faultText } from '@/lib/apiClient';
 import type { IdeProject } from '@/lib/types';
 import { nextCanvasObjectPosition } from '../creationCanvasLayout';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import type { useTranslations } from 'next-intl';
 import { useConfirm } from '@/components/ConfirmProvider';
 import { useErrorText } from '@/i18n/useErrorMessage';
-import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasBranchingSlice, useCanvasDrawingSlice, useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasSelection } from '../canvasBoardSlices';
+import { useCanvasLensScope } from '../canvasRuntimeContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { sendWorkspaceCommand } from '@/lib/workspace/workspaceCommands';
 import { useRecordAppDeployments } from './useRecordAppDeployments';
 import { useLatestRef } from './useLatestRef';
-import { reportBackgroundFailure } from '@/lib/reportError';
+import { recordedFailure, reportBackgroundFailure } from '@/lib/reportError';
 
-/** The board and the session are read from context; what is carried is the ship panels' focus, the app seam and the translator. */
-export interface UseCanvasPublishingDeps {
-  /** This viewer may change the board AND the selected object is not locked — a publish recorded as a deployment card writes it. */
-  canEdit: boolean;
-  connectionKind: 'presentation' | 'data' | 'delivery' | 'control' | 'reference' | 'membership' | 'blocks' | 'verifies';
-  creatingBuild: boolean;
-  gameShipFocus: string | null;
-  /** Show a Builder object's workspace — the App surface, on that object. */
-  openApp: (nodeId: string) => void;
-  provisionApp: CanvasSessionAppActions['provisionApp'];
-  setCreatingBuild: Dispatch<SetStateAction<boolean>>;
-  setGameShipFocus: Dispatch<SetStateAction<string | null>>;
-  setPublishFocus: Dispatch<SetStateAction<string | null>>;
-  setReleaseFocus: Dispatch<SetStateAction<string | null>>;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-}
+const reportOutcomeFailure = recordedFailure('Recording a website publish outcome', undefined);
 
-export function useCanvasPublishing({ canEdit, connectionKind, creatingBuild, gameShipFocus, openApp, provisionApp, setCreatingBuild, setGameShipFocus, setPublishFocus, setReleaseFocus, t }: UseCanvasPublishingDeps) {
-  const { nodes, setNodes, edges, setEdges, selectedNode, setSelectedId, setSelectedIds, setNotice, layoutViewportRef, placeAppendedRef } = useCanvasBoard();
+/** Publishing and the build workspace — everything is read from context (the board, the session, the app seam, the translator). */
+export function useCanvasPublishing() {
+  const { nodes, setNodes, edges, setEdges } = useCanvasGraph();
+  const { selectedNode, setSelectedId, setSelectedIds } = useCanvasSelection();
+  const { setNotice } = useCanvasNoticeWriters();
+  const { layoutViewportRef, placeAppendedRef } = useCanvasFlowRefs();
   const { sessionId, persistence, requireAccount } = useCanvasSessionFacts();
+  const { t } = useCanvasI18nSlice();
+  const { connectionKind } = useCanvasDrawingSlice();
+  const { creatingBuild, setCreatingBuild } = useCanvasBranchingSlice();
+  const { openApp, sessionApp: { provisionApp } } = useCanvasLensScope();
   // The two app-wide readers (the confirm dialog and the error words) are read where they are used, not carried.
   const confirm = useConfirm();
   const errorText = useErrorText();
-  /**
-   * Open the ship-to-device panel for a game object.
-   *
-   * Guarded here rather than inside the panel so the two things that make it
-   * impossible are said in the canvas's own voice: a guest session has no
-   * project to write files into, and a game with no connected project has
-   * nowhere to publish to. The panel itself stays a pure view of a project.
-   */
-  const openGamePanel = useCallback((gameId: string) => {
-    const target = nodes.find((node) => node.id === gameId && node.data.kind === 'game');
-    if (!target) { setNotice(t('game.selectFirst')); return; }
-    if (persistence !== 'server') {
-      requireAccount('publish', t('game.accountTitle'), t('game.accountBody'));
-      return;
-    }
-    setGameShipFocus(gameId);
-  }, [nodes, persistence, requireAccount, setGameShipFocus, setNotice, t]);
-
-  /**
-   * Open the sell-it panel for one object, or for the whole board.
-   *
-   * Guarded here for the same reason `openGamePanel` is: a guest session has
-   * nothing on a server to publish FROM, and the honest place to say so is the
-   * canvas rather than a panel that would open onto an error. The panel itself
-   * stays a pure view of a saved session.
-   */
-  const openPublishPanel = useCallback((nodeId?: string) => {
-    if (persistence !== 'server' || !sessionId) {
-      requireAccount('publish', t('publish.accountTitle'), t('publish.accountBody'));
-      return;
-    }
-    setPublishFocus(nodeId ?? '');
-  }, [persistence, requireAccount, sessionId, setPublishFocus, t]);
-
-  /**
-   * Build → Stage → Live for one card.
-   *
-   * Gated on the same account requirement as publishing, and for the same reason:
-   * a release is a snapshot in the object registry, and a board saved only to this
-   * device has nowhere to keep one.
-   */
-  const openReleasesPanel = useCallback((nodeId?: string) => {
-    if (persistence !== 'server' || !sessionId) {
-      requireAccount('publish', t('publish.accountTitle'), t('publish.accountBody'));
-      return;
-    }
-    setReleaseFocus(nodeId ?? '');
-  }, [persistence, requireAccount, sessionId, setReleaseFocus, t]);
-
-  /** The project a game ships into, and the game as it stands right now. */
-  const gamePanelTarget = useMemo(() => {
-    const target = gameShipFocus ? nodes.find((node) => node.id === gameShipFocus) : null;
-    if (!target) return null;
-    const connectedProject = connectedCanvasProjectNode(nodes, edges, target.id);
-    return {
-      projectId: connectedProject ? canvasProjectId(connectedProject.data) : null,
-      game: gamePayloadFrom(target.data),
-    };
-  }, [edges, gameShipFocus, nodes]);
-
   /** The publish itself, once the target project is known. Split from
    *  `publishWebsite` so provisioning a project on demand does not fork the
    *  delivery/outcome bookkeeping into a second copy. */
@@ -123,19 +53,19 @@ export function useCanvasPublishing({ canEdit, connectionKind, creatingBuild, ga
     setNodes((current) => current.map((node) => node.id === target.id ? { ...node, data: { ...node.data, status: 'Publishing…', deliverables: withCreationDeliverable(node.data, started) } } : node));
     // Canonical delivery action is `artifact.publish` — `website.publish` is a
     // fourth spelling the metric contract refuses to count as a real deliverable.
-    void creationSessionsApi.recordOutcome(sessionId, { correlationId, action: 'artifact.publish', phase: 'started', artifactId: target.id, projectId: Number(projectId), metadata: { kind: 'website' } }).catch(() => undefined);
+    void creationSessionsApi.recordOutcome(sessionId, { correlationId, action: 'artifact.publish', phase: 'started', artifactId: target.id, projectId: Number(projectId), metadata: { kind: 'website' } }).catch(reportOutcomeFailure);
     const subdomain = typeof target.data.subdomain === 'string' ? target.data.subdomain : undefined;
     return publishSite(projectId, buildWebsiteAssets(target.data), subdomain).then((site) => {
       const delivered: CreationDeliverable = { ...started, status: 'delivered', completedAt: new Date().toISOString(), url: site.url, pathUrl: site.pathUrl, mimeType: 'text/html', resourceRef: `site:${site.subdomain}`, validation: { status: 'passed', detail: `${site.assetCount} assets published (${site.totalBytes} bytes)` }, metadata: { versionToken: site.versionToken, assetCount: site.assetCount, totalBytes: site.totalBytes } };
       setNodes((current) => current.map((node) => node.id === target.id ? { ...node, data: { ...node.data, status: 'Published', url: site.url, siteUrl: site.url, pathUrl: site.pathUrl, subdomain: site.subdomain, deliverables: withCreationDeliverable(node.data, delivered) } } : node));
       setNotice(t('noticeWebsitePublished', { url: site.url }));
-      void creationSessionsApi.recordOutcome(sessionId, { correlationId, action: 'artifact.publish', phase: 'succeeded', artifactId: target.id, projectId: Number(projectId), durationMs: performance.now() - startedAt, metricKey: 'deliverables_completed', metricValue: 1, unit: 'count', metadata: { kind: 'website', url: site.url, versionToken: site.versionToken } }).catch(() => undefined);
+      void creationSessionsApi.recordOutcome(sessionId, { correlationId, action: 'artifact.publish', phase: 'succeeded', artifactId: target.id, projectId: Number(projectId), durationMs: performance.now() - startedAt, metricKey: 'deliverables_completed', metricValue: 1, unit: 'count', metadata: { kind: 'website', url: site.url, versionToken: site.versionToken } }).catch(reportOutcomeFailure);
     }).catch((error) => {
       const message = errorText(error);
       const failed: CreationDeliverable = { ...started, status: 'failed', completedAt: new Date().toISOString(), error: message, validation: { status: 'failed', detail: message } };
       setNodes((current) => current.map((node) => node.id === target.id ? { ...node, data: { ...node.data, status: 'Publish failed', deliverables: withCreationDeliverable(node.data, failed) } } : node));
       setNotice(message);
-      void creationSessionsApi.recordOutcome(sessionId, { correlationId, action: 'artifact.publish', phase: 'failed', artifactId: target.id, projectId: Number(projectId), durationMs: performance.now() - startedAt, metadata: { kind: 'website' } }).catch(() => undefined);
+      void creationSessionsApi.recordOutcome(sessionId, { correlationId, action: 'artifact.publish', phase: 'failed', artifactId: target.id, projectId: Number(projectId), durationMs: performance.now() - startedAt, metadata: { kind: 'website' } }).catch(reportOutcomeFailure);
     });
   }, [errorText, sessionId, setNodes, setNotice, t]);
 
@@ -170,7 +100,7 @@ export function useCanvasPublishing({ canEdit, connectionKind, creatingBuild, ga
     // would race that adoption for the same resource.
     const appProject = await embeddedAppsApi.sessionAppState(sessionId)
       .then((state) => state.app)
-      .catch(() => null);
+      .catch(recordedFailure('Reading the session\'s app project before publishing', null));
     if (appProject) return appProject.projectId;
     const project = await createProject({ name: name.trim().slice(0, 120) || 'Untitled project', origin: 'canvas' });
     // Tie the new project to this board BEFORE the publish records outcomes about
@@ -262,7 +192,7 @@ export function useCanvasPublishing({ canEdit, connectionKind, creatingBuild, ga
   const publishAppRef = useLatestRef(publishAppNow);
   const publishApp = useCallback((buildId?: string) => publishAppRef.current(buildId), [publishAppRef]);
 
-  useRecordAppDeployments({ editable: canEdit, edges, nodes, placeAppendedRef, setEdges, setNodes, setNotice, t });
+  useRecordAppDeployments();
 
   /** Bind a Builder object to a legacy build record that already exists, instead of
    *  provisioning a second workspace for work that is already under way. */
@@ -316,5 +246,5 @@ export function useCanvasPublishing({ canEdit, connectionKind, creatingBuild, ga
     setSelectedIds([build.id]);
     setNotice(t('build.addedFromWebsite'));
   }, [edges, layoutViewportRef, nodes, openBuild, placeAppendedRef, setEdges, setNodes, setNotice, setSelectedId, setSelectedIds, t]);
-  return { publishWebsite, publishApp, openBuild, openReleasesPanel, attachBuild, deleteBuildWorkspace, buildWebsiteWithCode, openGamePanel, openPublishPanel, gamePanelTarget };
+  return { publishWebsite, publishApp, openBuild, attachBuild, deleteBuildWorkspace, buildWebsiteWithCode };
 }

@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { Logger as TsLogger } from "tslog";
 import { resolveStateDir } from "../config/paths.js";
+import { formatYmd } from "../infra/format-ymd.js";
 import type { BuilderForceAgentsConfig } from "../config/types.js";
 import { readLoggingConfig } from "./config.js";
 import type { ConsoleStyle } from "./console.js";
@@ -275,15 +276,8 @@ export function registerLogTransport(transport: LogTransport): () => void {
   };
 }
 
-function formatLocalDate(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
 function defaultRollingPathForToday(): string {
-  const today = formatLocalDate(new Date());
+  const today = formatYmd(new Date(), { separator: "-" });
   return path.join(DEFAULT_LOG_DIR, `${LOG_PREFIX}-${today}${LOG_SUFFIX}`);
 }
 

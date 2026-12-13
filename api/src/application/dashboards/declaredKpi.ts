@@ -13,6 +13,7 @@
 import { and, eq } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { customKpis } from '../../infrastructure/database/schema/finance';
+import type { MetricDef } from './metricRegistry';
 
 /** The latest declared value for `key`, or `null` when none was declared. */
 export async function latestDeclaredValue(db: Db, tenantId: number, key: string): Promise<number | null> {
@@ -24,4 +25,23 @@ export async function latestDeclaredValue(db: Db, tenantId: number, key: string)
   if (!row || row.target == null) return null;
   const value = Number(row.target);
   return Number.isFinite(value) ? value : null;
+}
+
+/** A metric whose value is the founder's declared KPI for `key` (null, "Not measured", when undeclared). */
+export function declaredMetric(
+  key: string,
+  label: string,
+  unit: string,
+  description: string,
+  goodWhenUp: boolean,
+): MetricDef {
+  return {
+    label,
+    unit,
+    description,
+    goodWhenUp,
+    async compute(db, tenantId) {
+      return latestDeclaredValue(db, tenantId, key);
+    },
+  };
 }

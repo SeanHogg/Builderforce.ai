@@ -42,6 +42,7 @@
  *
  * Pure string maths, no IO, no clock.
  */
+import { fnv1a32 } from '@builderforce/code/hash';
 import { buildProducerRequestInstruction, buildSignoffRequestInstruction } from './signoffRequest';
 
 /**
@@ -62,13 +63,7 @@ const FINGERPRINT_SPEC = {
 
 /** FNV-1a (32-bit), hex. Small, dependency-free, and stable across isolates/deploys. */
 function fingerprint(text: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i += 1) {
-    h ^= text.charCodeAt(i);
-    // 32-bit FNV prime multiply, kept in range with Math.imul.
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return h.toString(16).padStart(8, '0');
+  return fnv1a32(text).toString(16).padStart(8, '0');
 }
 
 /**

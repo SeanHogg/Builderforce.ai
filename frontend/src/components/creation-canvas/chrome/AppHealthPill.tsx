@@ -8,17 +8,11 @@ import { useBuildFailures } from '@/components/builder/useBuildFailures';
 import workspaceStyles from '@/components/builder/workspaceChrome.module.css';
 import type { BottomPanelTab } from '@/lib/workspace/workspaceCommands';
 import type { WorkspaceId } from '@/lib/workspace/workspaceId';
+import { useCanvasLensScope } from '../canvasRuntimeContext';
 import { openAppPanel } from './openAppPanel';
 import { BrainModelStatus } from './BrainModelStatus';
 import { StudioPopover } from './StudioPopover';
 import styles from '../styles/studioHeader.module.css';
-
-export interface AppHealthPillProps {
-  /** The session app's workspace id, or null while the board has no app. The failures it records are keyed on it. */
-  appId: WorkspaceId | null;
-  /** Open the App surface — the terminal and the problems list live in its workspace panel. */
-  openApp: () => void;
-}
 
 interface HealthPopoverProps {
   problems: number;
@@ -62,9 +56,12 @@ function AppHealth({ appId, openPanel }: { appId: WorkspaceId; openPanel: Health
  * the SAME components, not copies — and the two that act (Problems, Terminal) bring the
  * workspace forward and ask it for that panel (`openAppPanel`, delivered once it has
  * mounted). Run state reads `idle` by construction: the runtime belongs to the App surface's
- * workspace, which is not mounted while another view is open.
+ * workspace, which is not mounted while another view is open. The session app's workspace id (null while the board has no
+ * app) keys the failures it records; `showApp` opens the App surface, where the terminal and the problems list live.
  */
-export function AppHealthPill({ appId, openApp }: AppHealthPillProps) {
+export function AppHealthPill() {
+  const { sessionApp, showApp: openApp } = useCanvasLensScope();
+  const appId = sessionApp.app?.store.id ?? null;
   if (appId === null) return <HealthPopover problems={0} openPanel={openApp} />;
   const openPanel = (panel: BottomPanelTab) => openAppPanel(appId, openApp, panel);
   return <AppHealth appId={appId} openPanel={openPanel} />;

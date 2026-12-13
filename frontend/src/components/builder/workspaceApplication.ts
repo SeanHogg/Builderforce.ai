@@ -58,6 +58,8 @@ export function createWorkspaceApplication(store: WorkspaceFileStore, changed: (
     ]);
     const result = await startRun(null, {
       projectId,
+      // Only a server workspace is a platform project; a local one has an id the platform would refuse (403).
+      ...(store.kind === 'server' ? { platformProjectId: projectId } : {}),
       loadManifestFiles,
       loadFiles: () => readStoreFiles(store, path => !isGeneratedPath(path)),
     }, { requested: true, targets: [RUN_TARGETS.browser] });

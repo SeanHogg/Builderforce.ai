@@ -1,3 +1,5 @@
+import { agentTeamFlow, launchTeamNext } from '@builderforce/agent-workforce';
+import { CANVAS_AGENT_TEAM_TOOL } from '@builderforce/creation-canvas-contract';
 /**
  * The rule for HOW the Brain talks about its own work, shared by the canvas system prompt and its tests.
  *
@@ -38,3 +40,9 @@ export const STARTER_FILES_NEXT = 'The workspace is seeded and runnable. Edit it
 
 /** The result text for a manifest that is not a JSON object, phrased as an outcome the reply can repeat. */
 export const manifestInvalidError = (path: string): string => `${path} is not a valid JSON object. Fix that file with the build file editor first.`;
+
+/** The launch step of the agent-team flow, for a result that carries the build's `projectId`; the grant-review wording is agent-workforce's (D6). */
+export const LAUNCH_TEAM_NEXT = launchTeamNext(INTERNAL_STEP_SUFFIX);
+
+/** The agent-team flow, for a system prompt (wording owned by `@builderforce/agent-workforce`). */
+export const AGENT_TEAM_FLOW = agentTeamFlow(CANVAS_AGENT_TEAM_TOOL);

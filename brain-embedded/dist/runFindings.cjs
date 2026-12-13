@@ -913,18 +913,16 @@ var LOCAL_FIRST_POLICY = Object.freeze({
   gitRemotes: false
 });
 
-// ../packages/local-first/src/payloadHash.ts
-function fnv1a32(text, seed = 2166136261) {
+// ../packages/code/src/hash/fnv.ts
+var FNV_OFFSET_BASIS = 2166136261;
+var FNV_PRIME = 16777619;
+function fnv1a32(text, seed = FNV_OFFSET_BASIS) {
   let hash = seed >>> 0;
   for (let index = 0; index < text.length; index += 1) {
     hash ^= text.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
+    hash = Math.imul(hash, FNV_PRIME);
   }
   return hash >>> 0;
-}
-function hashPayload(payload) {
-  const text = JSON.stringify(payload) ?? "null";
-  return `fnv1a:${fnv1a32(text).toString(16).padStart(8, "0")}`;
 }
 
 // ../packages/local-first/src/records.ts
@@ -935,6 +933,12 @@ var CANVAS_ENTITY_TYPES = [
   "canvas-timeline",
   "canvas-media"
 ];
+
+// ../packages/local-first/src/payloadHash.ts
+function hashPayload(payload) {
+  const text = JSON.stringify(payload) ?? "null";
+  return `fnv1a:${fnv1a32(text).toString(16).padStart(8, "0")}`;
+}
 
 // ../packages/local-first/src/recordPayloadMarker.ts
 var NULL_PAYLOAD_HASH = hashPayload(null);
@@ -1531,9 +1535,9 @@ function stableStringify(value) {
     return stableStringify({ type: "Uint8Array", data: Array.from(value) });
   }
   if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
-  const record4 = value;
-  const keys = Object.keys(record4).filter((k) => record4[k] !== void 0).sort();
-  return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify(record4[k])}`).join(",")}}`;
+  const record3 = value;
+  const keys = Object.keys(record3).filter((k) => record3[k] !== void 0).sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify(record3[k])}`).join(",")}}`;
 }
 
 // ../packages/agent-tools/src/workspace-memory-tools.ts
@@ -6882,12 +6886,7 @@ function callFingerprint(tool, args) {
   return `${tool}:${text}`;
 }
 function contentHash3(text) {
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 16777619) >>> 0;
-  }
-  return `${text.length.toString(36)}.${h.toString(36)}`;
+  return `${text.length.toString(36)}.${fnv1a32(text).toString(36)}`;
 }
 function pathArgOf(args) {
   return callPathOf(args);
@@ -7141,8 +7140,8 @@ function isReadOnlyShellCommand(command) {
 }
 function isReadOnlyShellCall(tool, args) {
   if (tool !== "run_command" || !args || typeof args !== "object") return false;
-  const record4 = args;
-  const command = typeof record4.command === "string" ? record4.command : typeof record4.cmd === "string" ? record4.cmd : "";
+  const record3 = args;
+  const command = typeof record3.command === "string" ? record3.command : typeof record3.cmd === "string" ? record3.cmd : "";
   return isReadOnlyShellCommand(command);
 }
 
@@ -7416,6 +7415,9 @@ function delegationReportedOf(tool, result) {
 function childReportProgressOf(report3) {
   return { changedPaths: pathsOf(report3.changedFiles), moved: reportMovedWork(report3) };
 }
+
+// ../packages/run-guards/src/changedFiles.ts
+var DIRECT_WRITE_TOOLS = new Set(WORKSPACE_CODE_WRITE_TOOLS);
 
 // ../packages/run-guards/src/verifiedWork.ts
 var VerifiedWork = class {
@@ -8884,6 +8886,12 @@ var RUN_FINDING_REGISTRY = [
   { kind: "review_cap_hit", detect: reviewCapHit }
 ];
 
+// ../packages/json-schema/src/index.ts
+var jsonRecord = (value) => isPlainObject(value) ? value : {};
+function isPlainObject(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 // src/modelScorecard.ts
 function modelOf(ev) {
   const m = ev.args?.model;
@@ -8956,6 +8964,14 @@ var CONFORMANCE_ENTRY_TRACE = [
   "run.routed",
   ...CONFORMANCE_TRACE.slice(1)
 ];
+
+// ../packages/agent-run/src/runContext.ts
+async function emit(events, event, meta) {
+  try {
+    await events.emit(event, meta);
+  } catch {
+  }
+}
 
 // ../packages/agent-loop/src/runNarration.ts
 var NARRATION_OPENER = new RegExp(
@@ -9131,11 +9147,16 @@ function statesDesiredChange(head) {
 }
 var POINTS_BELOW = /\b(below|the following|as follows)\b|\bthis\b/i;
 var ASK_HEAD_CHARS = 600;
-var CONTINUATION = /^\s*(?:ok(?:ay)?[,\s]*)?(?:please\s+)?(?:now\s+)?(?:just\s+)?(?:go\s+ahead|carry\s+on|keep\s+going|make\s+it\s+so|do\s+it|do\s+that|do\s+so|fix\s+it|fix\s+that|apply\s+it|apply\s+that|apply|fix|go|proceed|continue|yes|yep|yeah|y|sure|confirm(?:ed)?|approved?|ship\s+it|send\s+it|run\s+it|do\s+the\s+fix|make\s+the\s+change|implement(?:\s+(?:it|that|this|them|the\s+plan|the\s+fix|the\s+changes))?|build(?:\s+(?:it|that|this))?|start|begin|execute|do\s+the\s+work|go\s+for\s+it|let'?s\s+do\s+it|let'?s\s+go|make\s+it\s+happen)\s*[.!]*\s*$/i;
+var CONTINUATION = /^\s*(?:ok(?:ay)?[,\s]*)?(?:please\s+)?(?:now\s+)?(?:just\s+)?(?:go\s+ahead|carry\s+on|keep\s+going|make\s+it\s+so|do\s+it|do\s+that|do\s+so|fix\s+it|fix\s+that|apply\s+it|apply\s+that|apply|fix|go|proceed|continue|yes|yep|yeah|y|sure|confirm(?:ed)?|approved?|ship\s+it|send\s+it|run\s+it|do\s+the\s+fix|make\s+the\s+change|implement(?:\s+(?:it|that|this|them|the\s+plan|the\s+fix|the\s+changes))?|build(?:\s+(?:it|that|this))?|start|begin|execute|do\s+the\s+work|go\s+for\s+it|let'?s\s+do\s+it|let'?s\s+go|make\s+it\s+happen|ok(?:ay)?)\s*[.!]*\s*$/i;
 var MAX_CONTINUATION_CHARS = 40;
 function isContinuationText(text) {
   const t = text.trim();
   return !!t && t.length <= MAX_CONTINUATION_CHARS && CONTINUATION.test(t);
+}
+var AFFIRMATION = /^\s*(?:ok(?:ay)?[,\s]*)?(?:please\s+)?(?:yes|yep|yeah|y|sure|confirm(?:ed)?|approved?|ok(?:ay)?)\s*[.!]*\s*$/i;
+function isAffirmationText(text) {
+  const t = text.trim();
+  return !!t && t.length <= MAX_CONTINUATION_CHARS && AFFIRMATION.test(t);
 }
 function splitAskAndContext(text) {
   const t = text.trim();
@@ -9148,7 +9169,7 @@ function splitAskAndContext(text) {
   }
   return { ask: t, context: "" };
 }
-function classifyRequest(text) {
+function classifyRequest(text, known = {}) {
   const { ask: ask2, context } = splitAskAndContext(text ?? "");
   const head = ask2.slice(0, ASK_HEAD_CHARS);
   const interrogative = INTERROGATIVE.test(head);
@@ -9162,7 +9183,8 @@ function classifyRequest(text) {
   const changeVerb = CHANGE_VERB.test(head);
   const desiredChange = statesDesiredChange(head);
   const aimedAtUs = CHANGE_VERB_AIMED.test(head) || chainedChange || finishOrder;
-  const continuation = isContinuationText(ask2);
+  const acknowledgement = known.previousOffersWork === false && isAffirmationText(ask2);
+  const continuation = isContinuationText(ask2) && !acknowledgement;
   const signals = {
     questionLead: interrogative || modal || lead,
     questionMark,
@@ -9176,7 +9198,7 @@ function classifyRequest(text) {
     askSplit: context.length > 0
   };
   const verdict = (intent) => ({ intent, ask: ask2, context, signals });
-  if (!ask2) return verdict("question");
+  if (!ask2 || acknowledgement) return verdict("question");
   if (continuation) return verdict("change");
   if (resumesWork) return verdict("change");
   if (DO_WORK_ORDER.test(ask2)) return verdict("change");
@@ -9636,83 +9658,84 @@ function cascadeSteer(kind, verdict, from, to, exhausted) {
 ${who} Read the failure above, correct exactly what it names, and verify again before moving on.`;
 }
 
-// ../packages/agent-run/src/policy/compaction/history.ts
-var import_working7 = require("@seanhogg/builderforce-memory/working");
-var foldLimits = { summaryMs: 15e3 };
-function compactionSavedTokens(full, working, historyBudgetTokens = import_working7.HISTORY_TOKEN_BUDGET) {
-  return Math.max(0, Math.min((0, import_working7.transcriptTokens)(full), historyBudgetTokens) - (0, import_working7.transcriptTokens)(working));
-}
-function linkedAbort(parent) {
-  const own2 = new AbortController();
-  const onParent = () => own2.abort();
-  if (parent?.aborted) own2.abort();
-  else parent?.addEventListener("abort", onParent, { once: true });
-  return { signal: own2.signal, abort: () => own2.abort(), release: () => parent?.removeEventListener("abort", onParent) };
-}
-async function summaryWithin(ms, summarize, parent, onLate, onError) {
-  const link = linkedAbort(parent);
-  let timer;
-  const late = new Promise((resolve2) => {
-    timer = setTimeout(() => resolve2("late"), ms);
+// ../packages/agent-run/src/policy/compaction/pack.ts
+var import_handoff3 = require("@seanhogg/builderforce-memory/handoff");
+
+// ../packages/agent-run/src/turnContext.ts
+var import_handoff4 = require("@seanhogg/builderforce-memory/handoff");
+
+// ../packages/agent-run/src/workPlan.ts
+var MAX_OPEN_WORK_HOLDS = 6;
+function applyWorkEvidence(plan, evidence) {
+  const byId = new Map(evidence.filter((item2) => ["done", "blocked", "in_review"].includes(item2.status) && item2.detail.trim()).map((item2) => [item2.id, item2]));
+  return plan.map(({ id, criteria }) => {
+    const current = byId.get(id);
+    return { id, criteria, ...current ? { evidence: current } : {} };
   });
-  try {
-    const out = await Promise.race([
-      summarize(link.signal).catch((reason) => {
-        onError?.(reason);
-        return null;
-      }),
-      late
-    ]);
-    if (out !== "late") return out;
-    link.abort();
-    onLate();
-    return null;
-  } finally {
-    clearTimeout(timer);
-    link.release();
+}
+function assignedWorkSection(plan) {
+  const open = plan.filter((item2) => !item2.evidence);
+  if (!open.length) return "";
+  const items = open.slice(0, 15).map(({ id, criteria }) => `- ${JSON.stringify(id)}${criteria.length ? `: ${JSON.stringify(criteria).slice(0, 1500)}` : ""}`);
+  if (open.length > items.length) items.push(`- ${open.length - items.length} more assigned items`);
+  return items.join("\n");
+}
+function outstandingWork(plan) {
+  const section = assignedWorkSection(plan);
+  return section ? `Assigned work still needs evidence. Continue the open items or record the reason each item is blocked or in review.
+${section}` : null;
+}
+
+// ../packages/agent-run/src/runCatalog.ts
+var CORE_REGISTRY = buildCoreToolRegistry();
+for (const tool of [...SKILL_TOOLS, ...SUBAGENT_TOOLS]) CORE_REGISTRY.register(tool);
+
+// ../packages/agent-run/src/policy/compaction/reserve.ts
+var compactReserveTokens = handoffReserveTokens;
+var DEFAULT_PI_COMPACTION_RESERVE_TOKENS_FLOOR = 2e4;
+function ensureCompactionReserveTokens(params) {
+  const minReserveTokens = params.minReserveTokens ?? DEFAULT_PI_COMPACTION_RESERVE_TOKENS_FLOOR;
+  const current = params.settingsManager.getCompactionReserveTokens();
+  if (current >= minReserveTokens) {
+    return { didOverride: false, reserveTokens: current };
   }
-}
-function sameRows(a, b) {
-  if (a.length !== b.length) return false;
-  return a.every((row2, i) => {
-    const other = b[i];
-    return row2.role === other.role && row2.content === other.content && row2.toolCallId === other.toolCallId && (row2.toolCalls ?? []).map((call) => call.id).join() === (other.toolCalls ?? []).map((call) => call.id).join();
+  params.settingsManager.applyOverrides({
+    compaction: { reserveTokens: minReserveTokens }
   });
+  return { didOverride: true, reserveTokens: minReserveTokens };
 }
-function createHistoryCompactionHook(ports) {
-  let timedOut = false;
-  return {
-    async compact(ctx) {
-      let folded = false;
-      const working = await (0, import_working7.buildWorkingTranscript)(
-        ports.state,
-        ports.systemPrompt,
-        (messages) => {
-          if (timedOut) return Promise.resolve(null);
-          ports.activity(ctx.step);
-          const limit = foldLimits.summaryMs;
-          return summaryWithin(
-            limit,
-            (signal) => ports.summarize(messages, signal),
-            ports.signal ?? ctx.signal,
-            () => {
-              timedOut = true;
-              ports.timeout(ctx.step, limit, messages.length);
-            },
-            (reason) => ports.error(ctx.step, messages.length, reason)
-          );
-        },
-        (fold) => {
-          folded = true;
-          ports.recordFold(fold);
-        }
-      );
-      ports.savedTokens(ports.state.compactMemo ? compactionSavedTokens([{ role: "system", content: ports.systemPrompt }, ...ports.state.transcript], working) : 0);
-      const rows = (0, import_working7.foldWorkingTranscript)(working).map((row2) => ports.toRunMessage(row2));
-      if (sameRows(ctx.messages, rows)) return void 0;
-      return { messages: rows, dropped: Math.max(0, ctx.messages.length - rows.length), ...folded ? {} : { reused: true } };
-    }
-  };
+function resolveCompactionReserveTokensFloor(cfg) {
+  const raw = cfg?.agents?.defaults?.compaction?.reserveTokensFloor;
+  if (typeof raw === "number" && Number.isFinite(raw) && raw >= 0) {
+    return Math.floor(raw);
+  }
+  return DEFAULT_PI_COMPACTION_RESERVE_TOKENS_FLOOR;
+}
+function compactionReserve(maxTokens, cfg) {
+  let reserveTokens = compactReserveTokens(maxTokens);
+  return ensureCompactionReserveTokens({
+    settingsManager: {
+      getCompactionReserveTokens: () => reserveTokens,
+      applyOverrides: (o) => {
+        reserveTokens = o.compaction.reserveTokens;
+      }
+    },
+    minReserveTokens: resolveCompactionReserveTokensFloor(cfg)
+  }).reserveTokens;
+}
+function servingModel(ctx) {
+  return ctx.state.model?.model ?? ctx.policy.pinnedModel ?? "";
+}
+function replyReserve(ctx) {
+  if (!ctx.policy.modelHandoff) return ctx.policy.budgets.reserveTokens ?? compactionReserve(void 0);
+  const window = ctx.ports.model.window?.(servingModel(ctx));
+  const floor = DEFAULT_PI_COMPACTION_RESERVE_TOKENS_FLOOR;
+  return window && window > 0 ? Math.max(1, Math.min(floor, Math.floor(window / 4))) : floor;
+}
+
+// ../packages/agent-run/src/policy/model/index.ts
+function turnRouting(state, hasTools) {
+  return nextTurn(state, { hasTools });
 }
 
 // ../packages/cost-levers/src/index.ts
@@ -9759,12 +9782,7 @@ function costLeverEnvKey(id) {
 }
 function costLeverBucket(id, tenantId) {
   const s = `${id}:${tenantId}`;
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619) >>> 0;
-  }
-  return h % 100;
+  return fnv1a32(s) % 100;
 }
 function readEnv(env, key) {
   const v = env?.[key];
@@ -9790,11 +9808,8 @@ function isCostLeverOn(env, id, tenantId) {
   return costLeverBucket(id, tenantId) < rollout;
 }
 
-// ../packages/agent-run/src/policy/compaction/pack.ts
-var import_handoff3 = require("@seanhogg/builderforce-memory/handoff");
-
 // ../packages/agent-run/src/policy/compaction/summary.ts
-var import_working8 = require("@seanhogg/builderforce-memory/working");
+var import_working7 = require("@seanhogg/builderforce-memory/working");
 var COMPACTION_SUMMARY_SYSTEM = "You compress an in-progress coding agent transcript into a concise memory. Preserve, as terse bullet points: files read/edited and the key facts learned from them, decisions made, commands/checks run and their outcomes, and anything still TODO. Drop chatter and raw file dumps. Output ONLY the memory, no preamble.";
 function summaryRequest(system, source, maxTokens) {
   return {
@@ -9959,52 +9974,299 @@ ${summary.trim()}` : "";
   };
 }
 
-// ../packages/agent-run/src/policy/compaction/reserve.ts
-var compactReserveTokens = handoffReserveTokens;
-var DEFAULT_PI_COMPACTION_RESERVE_TOKENS_FLOOR = 2e4;
-function ensureCompactionReserveTokens(params) {
-  const minReserveTokens = params.minReserveTokens ?? DEFAULT_PI_COMPACTION_RESERVE_TOKENS_FLOOR;
-  const current = params.settingsManager.getCompactionReserveTokens();
-  if (current >= minReserveTokens) {
-    return { didOverride: false, reserveTokens: current };
+// ../packages/agent-run/src/policy/subagents/delegationRequest.ts
+var SUBAGENT_NOUN = String.raw`(?:sub[- ]?agents?|(?:parallel|concurrent)\s+(?:agents?|workers?))`;
+var ASKS_FOR_SUBAGENTS = new RegExp(
+  String.raw`\b(?:use|using|with|via|through|delegate(?:\s+(?:it|this|them|the\s+\w+))?\s+to|run|launch|start|dispatch|employ)\s+` + String.raw`(?:(?:the|some|a|few|several|multiple|more|\d+)\s+){0,2}` + SUBAGENT_NOUN + String.raw`\b` + String.raw`|\bspawn(?:_agents?|\s+(?:agents?|workers?|children|sub[- ]?agents?))\b` + String.raw`|\bfan[- ]?out\s+(?:the|these|this|it|them|across|over|to)\b`,
+  "i"
+);
+
+// ../packages/learned-routing/src/actionTypes.ts
+var ACTION_TYPES = [
+  "sql",
+  "frontend_ui",
+  "backend_api",
+  "refactor",
+  "bugfix",
+  "tests",
+  "docs",
+  "devops_ci",
+  "data_migration",
+  "analysis",
+  "provisioning",
+  "decision",
+  "other"
+];
+var ACTION_TYPE_SET = new Set(ACTION_TYPES);
+
+// ../packages/learned-routing/src/exploration.ts
+var import_stats = require("@seanhogg/builderforce-memory/stats");
+
+// ../packages/learned-routing/src/recencyDecay.ts
+var import_retrieval2 = require("@seanhogg/builderforce-memory/retrieval");
+var ROUTING_HALF_LIFE_DAYS = 30;
+var DECAYED_WINDOW_DAYS = 4 * ROUTING_HALF_LIFE_DAYS;
+var DAY_MS2 = 24 * 60 * 60 * 1e3;
+
+// ../packages/learned-routing/src/recencyDecaySql.ts
+var DAY_SECONDS = 24 * 60 * 60;
+
+// ../packages/learned-routing/src/runOutcomeTelemetry.ts
+var ALL_ENTRY_POINTS = ["vscode", "web", "rovr", "canvas", "on-prem", "cloud"];
+var CLIENT_ENTRY_POINTS = ALL_ENTRY_POINTS.filter(
+  (entryPoint) => entryPoint !== "cloud"
+);
+
+// ../packages/learned-routing/src/rateLimitFailure.ts
+var TENANT_BUDGET_CODES = [
+  "ai_credits_exhausted",
+  "container_minutes_exhausted",
+  "storage_cap_reached",
+  "byo_fee_unfunded",
+  "api_balance_exhausted",
+  "api_key_budget_exceeded",
+  "plan_feature_unavailable",
+  "auto_window_exhausted",
+  "daily_token_limit_reached",
+  "seat_spend_cap_reached",
+  "error_events_cap_reached",
+  "realtime_editor_limit_reached",
+  "outbound_fetches_cap_reached",
+  "feedback_submissions_cap_reached"
+];
+var BUDGET_CODE = new RegExp(`\\b(?:${TENANT_BUDGET_CODES.join("|")})\\b`);
+var BUDGET_WORDING = new RegExp(
+  [
+    /(?:plan|daily|monthly|agenthost)\b[^.]{0,30}\btoken limit reached/,
+    /generation limit reached/,
+    /allowance reached/,
+    /spend cap reached/,
+    /premium-model budget exhausted/
+  ].map((re) => re.source).join("|"),
+  "i"
+);
+
+// ../packages/agent-run/src/policy/tools/toolVocabulary.ts
+var EQUIVALENCE_CLASSES = [
+  // The work item itself. `ticket` is the product's word and `task` is the catalog's;
+  // this one class is what makes every `tasks.*` tool reachable from a ticket question.
+  ["task", "ticket", "issue", "story", "backlog", "todo"],
+  // The board and its geography.
+  ["kanban", "board", "lane", "swimlane", "column", "card"],
+  // Source control.
+  ["repo", "repository", "codebase", "git"],
+  ["branch", "commit", "merge", "rebase"],
+  ["pr", "pull", "pullrequest"],
+  // People. `member` is the catalog's word; the rest are what users type.
+  ["member", "teammate", "colleague", "people", "person", "staff"],
+  // Conversations.
+  ["chat", "conversation", "thread"],
+  // Delivery planning. `epic` stays OUT of the objective class on purpose — objectives/
+  // OKRs and epics are different entities with different tools.
+  ["epic", "feature"],
+  ["objective", "okr", "keyresult"],
+  // Runs.
+  ["execution", "run", "dispatch"]
+];
+var SYNONYMS = (() => {
+  const map = /* @__PURE__ */ new Map();
+  for (const group2 of EQUIVALENCE_CLASSES) {
+    for (const term of group2) {
+      const existing = map.get(term) ?? [];
+      for (const other of group2) if (!existing.includes(other)) existing.push(other);
+      map.set(term, existing);
+    }
   }
-  params.settingsManager.applyOverrides({
-    compaction: { reserveTokens: minReserveTokens }
-  });
-  return { didOverride: true, reserveTokens: minReserveTokens };
-}
-function resolveCompactionReserveTokensFloor(cfg) {
-  const raw = cfg?.agents?.defaults?.compaction?.reserveTokensFloor;
-  if (typeof raw === "number" && Number.isFinite(raw) && raw >= 0) {
-    return Math.floor(raw);
-  }
-  return DEFAULT_PI_COMPACTION_RESERVE_TOKENS_FLOOR;
-}
-function compactionReserve(maxTokens, cfg) {
-  let reserveTokens = compactReserveTokens(maxTokens);
-  return ensureCompactionReserveTokens({
-    settingsManager: {
-      getCompactionReserveTokens: () => reserveTokens,
-      applyOverrides: (o) => {
-        reserveTokens = o.compaction.reserveTokens;
+  return map;
+})();
+
+// ../packages/agent-run/src/policy/tools/selectTools.ts
+var NAME_HIT = LEXICAL_WEIGHTS.name;
+var DESCRIPTION_HIT = LEXICAL_WEIGHTS.description;
+
+// ../packages/agent-run/src/policy/tools/taskState.ts
+var UPDATE_TASK_STATE_TOOL = "update_task_state";
+var list = (description) => ({ type: "array", items: { type: "string" }, description });
+var UPDATE_TASK_STATE_SCHEMA = {
+  type: "function",
+  function: {
+    name: UPDATE_TASK_STATE_TOOL,
+    description: "Record your structured task state: the goal, constraints, decisions made, files touched, open questions and the next step. It is shown to you on every turn and survives context compaction, so keep it current after each meaningful step instead of re-deriving it. Fields you omit keep their previous value. Keep it under ~600 tokens.",
+    parameters: {
+      type: "object",
+      properties: {
+        goal: { type: "string", description: "The task goal in one or two sentences." },
+        constraints: list("Rules and limits the work must respect."),
+        decisions: list("Decisions already made, so they are not revisited."),
+        filesTouched: list("Repo paths you changed."),
+        openQuestions: list("What is still unknown."),
+        nextStep: { type: "string", description: "The very next action." }
       }
-    },
-    minReserveTokens: resolveCompactionReserveTokensFloor(cfg)
-  }).reserveTokens;
+    }
+  }
+};
+
+// ../packages/agent-run/src/policy/tools/gateToolNames.ts
+var TOOL_NAME_SYNONYMS = {
+  write: ["write_file", "Write"],
+  write_file: ["write", "Write"],
+  Write: ["write", "write_file"],
+  delete_file: ["write_file", "write", "Write"],
+  // A patch is a write and an edit at once: a gate authored on either covers it.
+  apply_patch: ["write_file", "write", "Write", "edit_file", "edit", "Edit"],
+  // A write gate covers an edit (an edit rewrites a file); an edit gate does not cover a plain write.
+  edit: ["edit_file", "Edit", "write", "write_file", "Write"],
+  edit_file: ["edit", "Edit", "write", "write_file", "Write"],
+  Edit: ["edit", "edit_file", "write", "write_file", "Write"],
+  exec: ["run_command", "Bash", "bash"],
+  Bash: ["run_command", "exec", "bash"],
+  bash: ["run_command", "exec", "Bash"],
+  run_command: ["exec", "Bash", "bash"],
+  read: ["read_file", "Read"],
+  Read: ["read", "read_file"],
+  read_file: ["read", "Read"],
+  Task: ["spawn_agent", "spawn_agents", "sessions_spawn"],
+  spawn_agent: ["Task", "spawn_agents", "sessions_spawn"],
+  spawn_agents: ["Task", "spawn_agent", "sessions_spawn"],
+  sessions_spawn: ["Task", "spawn_agent", "spawn_agents"],
+  Glob: ["list_files", "find", "ls"],
+  list_files: ["Glob", "find", "ls"],
+  find: ["list_files", "Glob"],
+  ls: ["list_files", "Glob"],
+  Grep: ["search_code", "grep"],
+  search_code: ["Grep", "grep"],
+  grep: ["search_code", "Grep"]
+};
+var ACTION_RULES = [
+  // `process` drives a running exec session: writing to it, submitting to it or killing it acts on a command (listing, polling and reading its log do not).
+  ...["write", "send-keys", "submit", "paste", "kill", "remove"].map((action) => ({ tool: "process", when: { action }, as: "exec" })),
+  { tool: "nodes", when: { action: "run" }, as: "exec" },
+  { tool: "nodes", when: { action: "invoke", invokeCommand: { startsWith: "system." } }, as: "exec" }
+];
+function ruleMatches(rule, args) {
+  return Object.entries(rule.when).every(([key, want]) => {
+    const have = typeof args?.[key] === "string" ? args[key].trim().toLowerCase() : "";
+    return typeof want === "string" ? have === want : have.startsWith(want.startsWith);
+  });
 }
-function servingModel(ctx) {
-  return ctx.state.model?.model ?? ctx.policy.pinnedModel ?? "";
-}
-function replyReserve(ctx) {
-  if (!ctx.policy.modelHandoff) return ctx.policy.budgets.reserveTokens ?? compactionReserve(void 0);
-  const window = ctx.ports.model.window?.(servingModel(ctx));
-  const floor = DEFAULT_PI_COMPACTION_RESERVE_TOKENS_FLOOR;
-  return window && window > 0 ? Math.max(1, Math.min(floor, Math.floor(window / 4))) : floor;
+var SYNONYMS_BY_NAME = new Map(
+  Object.entries(TOOL_NAME_SYNONYMS).map(([name, same]) => [normalizeToolName(name), same])
+);
+function candidateToolNames(toolName, args) {
+  const called = normalizeToolName(toolName);
+  const families = ACTION_RULES.filter((r) => r.tool === called && ruleMatches(r, args)).map((r) => r.as);
+  const names = [toolName.trim(), resolveToolAlias(toolName), ...families].flatMap((n) => [n, ...SYNONYMS_BY_NAME.get(normalizeToolName(n)) ?? []]);
+  return [...new Set(names.filter(Boolean))];
 }
 
-// ../packages/agent-run/src/policy/model/index.ts
-function turnRouting(state, hasTools) {
-  return nextTurn(state, { hasTools });
+// ../packages/agent-run/src/policy/tools/gates.ts
+var CONTROL_TOOLS = new Set(CONTROL_TOOL_NAMES);
+
+// ../packages/agent-run/src/turnTail.ts
+var measured = /* @__PURE__ */ new WeakMap();
+function turnTailTokens(state) {
+  return measured.get(state) ?? 0;
+}
+
+// ../packages/agent-run/src/policy/guards/forced/blocker.ts
+var REPORT_BLOCKER_TOOL = {
+  type: "function",
+  function: {
+    name: "report_blocker",
+    description: "End this run as incomplete when a concrete obstacle prevents the requested edit. Call this alone. Summarize the evidence without including credentials or other secrets.",
+    parameters: {
+      type: "object",
+      properties: {
+        reason: { type: "string", enum: [...AGENT_BLOCKER_KINDS] },
+        evidence: { type: "string", maxLength: RUN_BLOCKER_DETAIL_MAX },
+        nextAction: { type: "string", maxLength: RUN_BLOCKER_DETAIL_MAX }
+      },
+      required: ["reason", "evidence", "nextAction"]
+    }
+  }
+};
+var BLOCKER_BRIEF = "If a concrete obstacle prevents the requested edit, call report_blocker alone with what you observed and the action needed to continue.";
+
+// ../packages/agent-run/src/kernelToolHooks.ts
+var SPAWN_AGENT = spawnAgentTool.name;
+
+// ../packages/agent-run/src/policy/compaction/history.ts
+var import_working8 = require("@seanhogg/builderforce-memory/working");
+var foldLimits = { summaryMs: 15e3 };
+function compactionSavedTokens(full, working, historyBudgetTokens = import_working8.HISTORY_TOKEN_BUDGET) {
+  return Math.max(0, Math.min((0, import_working8.transcriptTokens)(full), historyBudgetTokens) - (0, import_working8.transcriptTokens)(working));
+}
+function linkedAbort(parent) {
+  const own2 = new AbortController();
+  const onParent = () => own2.abort();
+  if (parent?.aborted) own2.abort();
+  else parent?.addEventListener("abort", onParent, { once: true });
+  return { signal: own2.signal, abort: () => own2.abort(), release: () => parent?.removeEventListener("abort", onParent) };
+}
+async function summaryWithin(ms, summarize, parent, onLate, onError) {
+  const link = linkedAbort(parent);
+  let timer;
+  const late = new Promise((resolve2) => {
+    timer = setTimeout(() => resolve2("late"), ms);
+  });
+  try {
+    const out = await Promise.race([
+      summarize(link.signal).catch((reason) => {
+        onError?.(reason);
+        return null;
+      }),
+      late
+    ]);
+    if (out !== "late") return out;
+    link.abort();
+    onLate();
+    return null;
+  } finally {
+    clearTimeout(timer);
+    link.release();
+  }
+}
+function sameRows(a, b) {
+  if (a.length !== b.length) return false;
+  return a.every((row2, i) => {
+    const other = b[i];
+    return row2.role === other.role && row2.content === other.content && row2.toolCallId === other.toolCallId && (row2.toolCalls ?? []).map((call) => call.id).join() === (other.toolCalls ?? []).map((call) => call.id).join();
+  });
+}
+function createHistoryCompactionHook(ports) {
+  let timedOut = false;
+  return {
+    async compact(ctx) {
+      let folded = false;
+      const working = await (0, import_working8.buildWorkingTranscript)(
+        ports.state,
+        ports.systemPrompt,
+        (messages) => {
+          if (timedOut) return Promise.resolve(null);
+          ports.activity(ctx.step);
+          const limit = foldLimits.summaryMs;
+          return summaryWithin(
+            limit,
+            (signal) => ports.summarize(messages, signal),
+            ports.signal ?? ctx.signal,
+            () => {
+              timedOut = true;
+              ports.timeout(ctx.step, limit, messages.length);
+            },
+            (reason) => ports.error(ctx.step, messages.length, reason)
+          );
+        },
+        (fold) => {
+          folded = true;
+          ports.recordFold(fold);
+        }
+      );
+      ports.savedTokens(ports.state.compactMemo ? compactionSavedTokens([{ role: "system", content: ports.systemPrompt }, ...ports.state.transcript], working) : 0);
+      const rows = (0, import_working8.foldWorkingTranscript)(working).map((row2) => ports.toRunMessage(row2));
+      if (sameRows(ctx.messages, rows)) return void 0;
+      return { messages: rows, dropped: Math.max(0, ctx.messages.length - rows.length), ...folded ? {} : { reused: true } };
+    }
+  };
 }
 
 // ../packages/agent-run/src/policy/compaction/rows.ts
@@ -10089,22 +10351,8 @@ async function foldRows(rows, options, summarize) {
   return { result, messages: result.messages.map(toRunRow), ...fold ? { fold } : {} };
 }
 
-// ../packages/agent-run/src/runContext.ts
-async function emit(events, event, meta) {
-  try {
-    await events.emit(event, meta);
-  } catch {
-  }
-}
-
-// ../packages/agent-run/src/turnTail.ts
-var measured = /* @__PURE__ */ new WeakMap();
-function turnTailTokens(state) {
-  return measured.get(state) ?? 0;
-}
-
 // ../packages/agent-run/src/policy/compaction/handoff.ts
-var import_handoff4 = require("@seanhogg/builderforce-memory/handoff");
+var import_handoff6 = require("@seanhogg/builderforce-memory/handoff");
 function packTargetTokens(contextWindow, boundary2, reserve) {
   const budget = handoffTokenBudget({ contextWindow, reserveOutputTokens: reserve, priceTierBoundary: boundary2 });
   return budget === void 0 ? contextWindow : Math.min(contextWindow, budget + reserve);
@@ -10118,13 +10366,13 @@ async function packForModelHandoff(input, access) {
     return view;
   });
   const all = [system, ...mapped];
-  const beforeTokens = (0, import_handoff4.tokensOf)(all, import_handoff4.defaultEstimateTokens);
+  const beforeTokens = (0, import_handoff6.tokensOf)(all, import_handoff6.defaultEstimateTokens);
   const reserve = handoffReserveTokens(input.maxTokens);
-  const pack = await (0, import_handoff4.packHandoff)({
+  const pack = await (0, import_handoff6.packHandoff)({
     messages: all,
     targetContextTokens: packTargetTokens(input.contextWindow, input.priceTierBoundary, reserve),
     reserveOutputTokens: reserve,
-    toolsTokens: toolSchemaTokens(input.tools, import_handoff4.defaultEstimateTokens) + (input.extraTokens ?? 0),
+    toolsTokens: toolSchemaTokens(input.tools, import_handoff6.defaultEstimateTokens) + (input.extraTokens ?? 0),
     from: input.from,
     to: input.to,
     ...input.pinned ? { pinned: (view) => {
@@ -10149,13 +10397,13 @@ async function packForModelHandoff(input, access) {
 }
 var WIDEST_DROPPED = 99999;
 function noteText(from, to, dropped) {
-  const line = (0, import_handoff4.handoffLine)(from, to);
+  const line = (0, import_handoff6.handoffLine)(from, to);
   return line ? `${line}
-${dropped > 0 ? (0, import_handoff4.elisionMarker)(dropped) : "Nothing was dropped."}` : "";
+${dropped > 0 ? (0, import_handoff6.elisionMarker)(dropped) : "Nothing was dropped."}` : "";
 }
 function handoffNoteTokens(from, to) {
   const text = noteText(from, to, WIDEST_DROPPED);
-  return text ? (0, import_handoff4.messageTokens)({ role: "user", content: text }, import_handoff4.defaultEstimateTokens) : 0;
+  return text ? (0, import_handoff6.messageTokens)({ role: "user", content: text }, import_handoff6.defaultEstimateTokens) : 0;
 }
 function withHandoffNote(rows, from, to, dropped, access) {
   const text = noteText(from, to, dropped);
@@ -10163,7 +10411,7 @@ function withHandoffNote(rows, from, to, dropped, access) {
   const views2 = rows.map((row2) => access.toHandoff(row2));
   let at = -1;
   for (let i = views2.length - 1; i >= 0; i -= 1) {
-    if (views2[i].role === "user" && !(0, import_handoff4.isVolatileTail)(views2[i])) {
+    if (views2[i].role === "user" && !(0, import_handoff6.isVolatileTail)(views2[i])) {
       at = i;
       break;
     }
@@ -10329,78 +10577,6 @@ function isReadOnlyCloudTool(name) {
   const canonical = resolveToolAlias(name);
   return toolSideEffect(canonical) === "read" && !CONTROL_TOOL_NAMES.includes(canonical) && canonical !== "wait_agents";
 }
-
-// ../packages/agent-run/src/policy/subagents/delegationRequest.ts
-var SUBAGENT_NOUN = String.raw`(?:sub[- ]?agents?|(?:parallel|concurrent)\s+(?:agents?|workers?))`;
-var ASKS_FOR_SUBAGENTS = new RegExp(
-  String.raw`\b(?:use|using|with|via|through|delegate(?:\s+(?:it|this|them|the\s+\w+))?\s+to|run|launch|start|dispatch|employ)\s+` + String.raw`(?:(?:the|some|a|few|several|multiple|more|\d+)\s+){0,2}` + SUBAGENT_NOUN + String.raw`\b` + String.raw`|\bspawn(?:_agents?|\s+(?:agents?|workers?|children|sub[- ]?agents?))\b` + String.raw`|\bfan[- ]?out\s+(?:the|these|this|it|them|across|over|to)\b`,
-  "i"
-);
-
-// ../packages/learned-routing/src/actionTypes.ts
-var ACTION_TYPES = [
-  "sql",
-  "frontend_ui",
-  "backend_api",
-  "refactor",
-  "bugfix",
-  "tests",
-  "docs",
-  "devops_ci",
-  "data_migration",
-  "analysis",
-  "provisioning",
-  "decision",
-  "other"
-];
-var ACTION_TYPE_SET = new Set(ACTION_TYPES);
-
-// ../packages/learned-routing/src/exploration.ts
-var import_stats = require("@seanhogg/builderforce-memory/stats");
-
-// ../packages/learned-routing/src/recencyDecay.ts
-var import_retrieval2 = require("@seanhogg/builderforce-memory/retrieval");
-var ROUTING_HALF_LIFE_DAYS = 30;
-var DECAYED_WINDOW_DAYS = 4 * ROUTING_HALF_LIFE_DAYS;
-var DAY_MS2 = 24 * 60 * 60 * 1e3;
-
-// ../packages/learned-routing/src/recencyDecaySql.ts
-var DAY_SECONDS = 24 * 60 * 60;
-
-// ../packages/learned-routing/src/runOutcomeTelemetry.ts
-var ALL_ENTRY_POINTS = ["vscode", "web", "rovr", "canvas", "on-prem", "cloud"];
-var CLIENT_ENTRY_POINTS = ALL_ENTRY_POINTS.filter(
-  (entryPoint) => entryPoint !== "cloud"
-);
-
-// ../packages/learned-routing/src/rateLimitFailure.ts
-var TENANT_BUDGET_CODES = [
-  "ai_credits_exhausted",
-  "container_minutes_exhausted",
-  "storage_cap_reached",
-  "byo_fee_unfunded",
-  "api_balance_exhausted",
-  "api_key_budget_exceeded",
-  "plan_feature_unavailable",
-  "auto_window_exhausted",
-  "daily_token_limit_reached",
-  "seat_spend_cap_reached",
-  "error_events_cap_reached",
-  "realtime_editor_limit_reached",
-  "outbound_fetches_cap_reached",
-  "feedback_submissions_cap_reached"
-];
-var BUDGET_CODE = new RegExp(`\\b(?:${TENANT_BUDGET_CODES.join("|")})\\b`);
-var BUDGET_WORDING = new RegExp(
-  [
-    /(?:plan|daily|monthly|agenthost)\b[^.]{0,30}\btoken limit reached/,
-    /generation limit reached/,
-    /allowance reached/,
-    /spend cap reached/,
-    /premium-model budget exhausted/
-  ].map((re) => re.source).join("|"),
-  "i"
-);
 
 // ../packages/agent-run/src/policy/guards/sourcePolicy.ts
 var JSON_EXT = /\.json$/i;
@@ -10682,6 +10858,22 @@ async function evaluateFinishGates(a) {
   return absorbed ? { block: null, writtenPaths: absorbed } : { block: null };
 }
 
+// ../packages/agent-run/src/policy/finish/codeHealth.ts
+var MAX_CODE_HEALTH_ROUNDS = 4;
+async function askCodeHealth(port, ctx, touchedFiles) {
+  if (!port) return null;
+  const roundsSpent = ctx.state.finish.codeHealthRounds ?? 0;
+  if (roundsSpent >= MAX_CODE_HEALTH_ROUNDS) return null;
+  const prompt = await port({
+    codeChanged: touchedFiles.length > 0,
+    touchedFiles,
+    roundsSpent,
+    task: ctx.task.request ?? ctx.task.prompt
+  });
+  if (prompt) ctx.state.finish = { ...ctx.state.finish, codeHealthRounds: roundsSpent + 1 };
+  return prompt;
+}
+
 // ../packages/agent-run/src/policy/verify/runEndMemory.ts
 var SHELL_SURFACES = /* @__PURE__ */ new Set(["sandbox", "on-prem"]);
 var hasShell = (surface) => SHELL_SURFACES.has(surface);
@@ -10722,26 +10914,9 @@ function applyVerifyPhase(state) {
   return reduceRunPolicy(state, { type: "verify_started" });
 }
 
-// ../packages/agent-run/src/workPlan.ts
-var MAX_OPEN_WORK_HOLDS = 6;
-function applyWorkEvidence(plan, evidence) {
-  const byId = new Map(evidence.filter((item2) => ["done", "blocked", "in_review"].includes(item2.status) && item2.detail.trim()).map((item2) => [item2.id, item2]));
-  return plan.map(({ id, criteria }) => {
-    const current = byId.get(id);
-    return { id, criteria, ...current ? { evidence: current } : {} };
-  });
-}
-function assignedWorkSection(plan) {
-  const open = plan.filter((item2) => !item2.evidence);
-  if (!open.length) return "";
-  const items = open.slice(0, 15).map(({ id, criteria }) => `- ${JSON.stringify(id)}${criteria.length ? `: ${JSON.stringify(criteria).slice(0, 1500)}` : ""}`);
-  if (open.length > items.length) items.push(`- ${open.length - items.length} more assigned items`);
-  return items.join("\n");
-}
-function outstandingWork(plan) {
-  const section = assignedWorkSection(plan);
-  return section ? `Assigned work still needs evidence. Continue the open items or record the reason each item is blocked or in review.
-${section}` : null;
+// ../packages/agent-run/src/runState.ts
+function codeHealthPathsOf(state) {
+  return [.../* @__PURE__ */ new Set([...state.changedPaths ?? [], ...state.writtenPaths ?? []])];
 }
 
 // ../packages/agent-run/src/policy/finish/index.ts
@@ -10823,7 +10998,7 @@ function createFinishHook(ports = {}) {
       return block;
     },
     // A run never ends while the tickets it owns are open — on `finish` (below, after every other gate) or in prose (the kernel).
-    openWork: async (ctx) => await openWork(ctx) ?? ports.codeHealth?.(ctx) ?? null,
+    openWork: async (ctx) => await openWork(ctx) ?? await askCodeHealth(ports.codeHealth, ctx, codeHealthPathsOf(ctx.state)),
     async gate(ctx) {
       noteSignoff(ctx);
       const verdict = await evaluateFinishGates({
@@ -10846,7 +11021,7 @@ function createFinishHook(ports = {}) {
         return verdict.block;
       }
       const owed = await openWork(ctx);
-      const repair = owed ? null : await ports.codeHealth?.(ctx);
+      const repair = owed ? null : await askCodeHealth(ports.codeHealth, ctx, codeHealthPathsOf(ctx.state));
       lastReasons.set(ctx.state, owed ? LINKED_WORK_OPEN : repair ? "code_health" : verdict.reason);
       return owed ?? repair ?? null;
     }
@@ -11455,28 +11630,61 @@ function reasonsFor(rule, reasons) {
 var import_knowledge63 = require("@seanhogg/builderforce-memory/knowledge");
 
 // ../packages/run-delta/src/engine/findingFacts.ts
-var import_knowledge61 = require("@seanhogg/builderforce-memory/knowledge");
-var memberPath = (member) => (0, import_knowledge61.pathOfRef)(member) ?? member.split("#")[0];
-var isFresh = (f) => !f.waiver && (f.lineage === "introduced" || f.lineage === "changed");
-var isOpen = (f) => !f.waiver && f.lineage !== "present";
+var import_knowledge62 = require("@seanhogg/builderforce-memory/knowledge");
 
-// ../packages/run-delta/src/engine/redact.ts
-var CACHE_LIMIT = 4096;
-var MEMO_MAX_LENGTH = 512;
-var cache2 = /* @__PURE__ */ new Map();
-function redact(s) {
-  if (s.length === 0) return s;
-  if (s.length > MEMO_MAX_LENGTH) return redactText(s);
-  const hit = cache2.get(s);
-  if (hit !== void 0) return hit;
-  if (cache2.size >= CACHE_LIMIT) cache2.clear();
-  const out = redactText(s);
-  cache2.set(s, out);
-  return out;
-}
+// ../packages/run-delta/src/registry/analyzers.ts
+var ANALYZER_TOOLS = {
+  osv: "osv-scanner",
+  gitleaks: "gitleaks",
+  jscpd: "jscpd",
+  knip: "knip",
+  importGraph: "import-graph",
+  typescript: "typescript",
+  coverage: "coverage",
+  semgrep: "semgrep",
+  codeql: "codeql",
+  duplicates: "duplicates"
+};
+var DUPLICATE_KIND = "duplicate-implementation";
+var OSV_MAX_DATA_AGE_DAYS = 14;
+var ANALYZER_RULES = [
+  // C5.4: known vulnerabilities of the lockfiles' packages, from the offline database (stale after 14 days).
+  { tool: ANALYZER_TOOLS.osv, kinds: { "vulnerable-dependency": { dimension: "security", version: 1 } }, maxDataAgeDays: OSV_MAX_DATA_AGE_DAYS },
+  // C5.5: secrets in the run's changed files (both sides, so a removed secret reads as resolved).
+  { tool: ANALYZER_TOOLS.gitleaks, kinds: { "secret-leak": { dimension: "security", version: 1 } }, scope: "impact" },
+  // C7 reusability: clone groups (a group gaining a member is `changed (grew)`).
+  { tool: ANALYZER_TOOLS.jscpd, kinds: { "clone-group": { dimension: "ilities.maintainability", version: 1 } } },
+  // C8.1 unused exports, files and dependencies (kept in maintainability, where the static-tier kinds sit).
+  {
+    tool: ANALYZER_TOOLS.knip,
+    kinds: {
+      "unused-dependency": { dimension: "ilities.maintainability", version: 1 },
+      "unused-export": { dimension: "ilities.maintainability", version: 1 },
+      "unused-file": { dimension: "ilities.maintainability", version: 1 }
+    }
+  },
+  // AE-G090: duplicate implementations (exact / near / same-name), measured on both sides so a removed copy reads as resolved.
+  // Scope `impact` (lineage keeps every measured group): a copy OUTSIDE the touched files still counts, and a consolidation names it.
+  { tool: ANALYZER_TOOLS.duplicates, kinds: { [DUPLICATE_KIND]: { dimension: "ilities.maintainability", version: 1 } }, scope: "impact" },
+  // C7 modularity: the L3 cross-check of the B5 graph rules.
+  {
+    tool: ANALYZER_TOOLS.importGraph,
+    kinds: {
+      "dependency-cycle": { dimension: "ilities.maintainability", version: 1 },
+      "forbidden-dependency": { dimension: "ilities.maintainability", version: 1 }
+    }
+  },
+  // C5.2 / C12 deep analysis through SARIF, when the tool is installed (Semgrep on the repo's own rules; CodeQL on a database).
+  { tool: ANALYZER_TOOLS.semgrep, kinds: { "semgrep-finding": { dimension: "security", version: 1 } }, scope: "impact" },
+  { tool: ANALYZER_TOOLS.codeql, kinds: { "codeql-finding": { dimension: "security", version: 1 } } },
+  // C8.1 type errors in the changed files.
+  { tool: ANALYZER_TOOLS.typescript, kinds: { "type-error": { dimension: "quality", version: 1 } }, scope: "impact" },
+  // C8.4 diff coverage: the share of the run's changed lines a test executed (after side only).
+  { tool: ANALYZER_TOOLS.coverage, kinds: {}, metrics: { "coverage.diff": "quality" }, scope: "impact", sides: "after" }
+];
 
 // ../packages/run-delta/src/engine/text.ts
-var import_knowledge62 = require("@seanhogg/builderforce-memory/knowledge");
+var import_knowledge61 = require("@seanhogg/builderforce-memory/knowledge");
 function normalizeEol(text) {
   return text.indexOf("\r") < 0 ? text : text.replace(/\r\n?/g, "\n");
 }
@@ -11495,17 +11703,55 @@ function lineOf(starts, offset) {
   return lo + 1;
 }
 function sortedUnique2(values) {
-  return [...new Set(values)].sort(import_knowledge62.compareStr);
+  return [...new Set(values)].sort(import_knowledge61.compareStr);
+}
+
+// ../packages/run-delta/src/engine/findingFacts.ts
+var memberPath = (member) => (0, import_knowledge62.pathOfRef)(member) ?? member.split("#")[0];
+function grewOf(f) {
+  if (f.lineage !== "changed") return false;
+  if (f.change === "grew") return true;
+  const copies = (side) => f.evidence.filter((e) => e.side === side).length;
+  const before = copies("before");
+  return before > 0 && copies("after") > before;
+}
+var isFresh = (f) => {
+  if (f.waiver) return false;
+  if (f.lineage === "introduced") return true;
+  return f.lineage === "changed" && (f.ruleId !== DUPLICATE_KIND || grewOf(f));
+};
+var isOpen = (f) => !f.waiver && f.lineage !== "present";
+var sessionPath = (path) => path.replace(/\\/g, "/").replace(/^(\.\/)+/, "");
+function filesOf(f) {
+  const paths2 = /* @__PURE__ */ new Set();
+  for (const e of f.evidence) paths2.add(e.path);
+  for (const m of f.identity.members) paths2.add(memberPath(m));
+  return sortedUnique2(paths2);
+}
+
+// ../packages/run-delta/src/engine/redact.ts
+var CACHE_LIMIT = 4096;
+var MEMO_MAX_LENGTH = 512;
+var cache2 = /* @__PURE__ */ new Map();
+function redact(s) {
+  if (s.length === 0) return s;
+  if (s.length > MEMO_MAX_LENGTH) return redactText(s);
+  const hit = cache2.get(s);
+  if (hit !== void 0) return hit;
+  if (cache2.size >= CACHE_LIMIT) cache2.clear();
+  const out = redactText(s);
+  cache2.set(s, out);
+  return out;
 }
 
 // ../packages/run-delta/src/engine/findingLineage.ts
 function bySideId(list2) {
   const out = /* @__PURE__ */ new Map();
-  for (const f of [...list2].sort((a, b) => (0, import_knowledge62.compareStr)(a.identity.id, b.identity.id))) if (!out.has(f.identity.id)) out.set(f.identity.id, f);
+  for (const f of [...list2].sort((a, b) => (0, import_knowledge61.compareStr)(a.identity.id, b.identity.id))) if (!out.has(f.identity.id)) out.set(f.identity.id, f);
   return out;
 }
 function compareEvidence(a, b) {
-  return (0, import_knowledge62.compareStr)(a.side, b.side) || (0, import_knowledge62.compareStr)(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0) || (0, import_knowledge62.compareStr)(a.note ?? "", b.note ?? "") || (0, import_knowledge62.compareStr)(a.snippet ?? "", b.snippet ?? "");
+  return (0, import_knowledge61.compareStr)(a.side, b.side) || (0, import_knowledge61.compareStr)(a.path, b.path) || (a.line ?? 0) - (b.line ?? 0) || (0, import_knowledge61.compareStr)(a.note ?? "", b.note ?? "") || (0, import_knowledge61.compareStr)(a.snippet ?? "", b.snippet ?? "");
 }
 var paths = (f) => [...f.identity.members.map(memberPath), ...f.evidence.map((e) => e.path)];
 var touchesAny = (f, set) => paths(f).some((p) => set.has(p));
@@ -11596,7 +11842,7 @@ function stale(row2, after, asOf) {
   return !(age <= row2.maxDataAgeDays);
 }
 function dimensionsOf(row2) {
-  return [.../* @__PURE__ */ new Set([...Object.values(row2.kinds).map((k) => k.dimension), ...Object.values(row2.metrics ?? {})])].sort(import_knowledge62.compareStr);
+  return [.../* @__PURE__ */ new Set([...Object.values(row2.kinds).map((k) => k.dimension), ...Object.values(row2.metrics ?? {})])].sort(import_knowledge61.compareStr);
 }
 function ofKind(list2, kind, dimension) {
   const own2 = list2.filter((f) => f.kind === kind);
@@ -11617,7 +11863,7 @@ function contribution(run, staticIds, scope, asOf, tier2) {
   const each = (fn) => {
     for (const c of out.values()) fn(c);
   };
-  const kinds = Object.keys(row2.kinds).sort(import_knowledge62.compareStr);
+  const kinds = Object.keys(row2.kinds).sort(import_knowledge61.compareStr);
   const own2 = (kind) => !staticIds.has(kind);
   if (run.state === "pending") {
     each((c) => {
@@ -11663,7 +11909,7 @@ function contribution(run, staticIds, scope, asOf, tier2) {
     tier2.status.set(kind, comparable3 ? "ok" : "not-comparable");
   }
   const beforeMetrics = new Map((before?.status === "ok" ? before.metrics ?? [] : []).map((m) => [m.metricId, m]));
-  for (const m of [...after.metrics ?? []].sort((a, b) => (0, import_knowledge62.compareStr)(a.metricId, b.metricId))) {
+  for (const m of [...after.metrics ?? []].sort((a, b) => (0, import_knowledge61.compareStr)(a.metricId, b.metricId))) {
     const dimension = row2.metrics?.[m.metricId];
     if (!dimension) continue;
     any = true;
@@ -11693,7 +11939,7 @@ function contribution(run, staticIds, scope, asOf, tier2) {
 }
 async function analyzerTier(rows, ports, scope, opts) {
   const tier2 = { contributions: [], status: /* @__PURE__ */ new Map(), superseded: /* @__PURE__ */ new Set() };
-  const sorted = [...rows].sort((a, b) => (0, import_knowledge62.compareStr)(a.tool, b.tool));
+  const sorted = [...rows].sort((a, b) => (0, import_knowledge61.compareStr)(a.tool, b.tool));
   const runs = await Promise.all(sorted.map(async (row2) => {
     if (opts.analyzers === "pending") return { row: row2, state: "pending" };
     if (!ports.analyze) return { row: row2, state: "absent" };
@@ -11745,7 +11991,7 @@ function percentile(sorted, p) {
 function blastRadius(input) {
   const centrality = fileCentrality(input.before, input.after);
   let sum = 0;
-  for (const f of [...input.changedFiles].sort(import_knowledge62.compareStr)) {
+  for (const f of [...input.changedFiles].sort(import_knowledge61.compareStr)) {
     const churn = Math.max(0, input.churn.get(f) ?? 0);
     sum += (centrality.get(f) ?? 0) * (1 + Math.log2(1 + churn));
   }
@@ -11881,7 +12127,7 @@ function worseClause(d, integrityRules) {
     const cur = byRule.get(f.ruleId) ?? { severity: 2, count: 0 };
     byRule.set(f.ruleId, { severity: Math.min(cur.severity, SEVERITY_RANK[f.severity]), count: cur.count + 1 });
   }
-  const top = [...byRule].sort((a, b) => a[1].severity - b[1].severity || b[1].count - a[1].count || (0, import_knowledge62.compareStr)(a[0], b[0]))[0];
+  const top = [...byRule].sort((a, b) => a[1].severity - b[1].severity || b[1].count - a[1].count || (0, import_knowledge61.compareStr)(a[0], b[0]))[0];
   if (top) return { code: top[0], count: top[1].count };
   const metric = d.metrics.find((m) => metricLevels(m).regression !== void 0);
   return metric ? { code: `metric:${metric.metricId}`, count: 1 } : { code: "worse", count: 0 };
@@ -11900,8 +12146,8 @@ function clauseOf(d, integrityRules) {
   return { ...base, code: notComparableCode(d.reasons), count: d.findings.filter((f) => f.lineage === "present").length };
 }
 function headlineModel(dimensions, integrityRules) {
-  const sorted = [...dimensions].sort((a, b) => (0, import_knowledge62.compareStr)(a.id, b.id));
-  const clauses = sorted.filter((d) => d.verdict === "worse" || d.verdict === "not_comparable" || d.verdict === "better").map((d) => clauseOf(d, integrityRules)).sort((a, b) => HEADLINE_ORDER.indexOf(a.verdict) - HEADLINE_ORDER.indexOf(b.verdict) || (0, import_knowledge62.compareStr)(a.dimension, b.dimension));
+  const sorted = [...dimensions].sort((a, b) => (0, import_knowledge61.compareStr)(a.id, b.id));
+  const clauses = sorted.filter((d) => d.verdict === "worse" || d.verdict === "not_comparable" || d.verdict === "better").map((d) => clauseOf(d, integrityRules)).sort((a, b) => HEADLINE_ORDER.indexOf(a.verdict) - HEADLINE_ORDER.indexOf(b.verdict) || (0, import_knowledge61.compareStr)(a.dimension, b.dimension));
   return {
     verdict: worst(sorted.map((d) => d.verdict)),
     clauses,
@@ -11923,7 +12169,7 @@ function reverseImports(...sides) {
       }
     }
   }
-  return new Map([...rev].map(([k, v]) => [k, [...v].sort(import_knowledge62.compareStr)]));
+  return new Map([...rev].map(([k, v]) => [k, [...v].sort(import_knowledge61.compareStr)]));
 }
 function hasEntryBadge(path, sides) {
   for (const side of sides) {
@@ -11952,7 +12198,7 @@ function impactSet(changedFiles, before, after) {
         if (!changed.has(importer)) dependents.add(importer);
       }
     }
-    frontier = next.sort(import_knowledge62.compareStr);
+    frontier = next.sort(import_knowledge61.compareStr);
   }
   const reaches2 = new Set(changedFiles);
   const stack = sortedUnique2(changedFiles).reverse();
@@ -11964,8 +12210,8 @@ function impactSet(changedFiles, before, after) {
       stack.push(importer);
     }
   }
-  const entryPoints = [...reaches2].filter((p) => hasEntryBadge(p, [after, before])).sort(import_knowledge62.compareStr);
-  return { dependents: [...dependents].sort(import_knowledge62.compareStr), entryPoints };
+  const entryPoints = [...reaches2].filter((p) => hasEntryBadge(p, [after, before])).sort(import_knowledge61.compareStr);
+  return { dependents: [...dependents].sort(import_knowledge61.compareStr), entryPoints };
 }
 
 // ../packages/run-delta/src/engine/renames.ts
@@ -11981,8 +12227,8 @@ function tokenSet(text) {
   return text === void 0 ? void 0 : new Set((0, import_retrieval4.tokenize)(text));
 }
 function matchRenames(deleted, added) {
-  const olds = [...deleted].sort((a, b) => (0, import_knowledge62.compareStr)(a.path, b.path));
-  const news = [...added].sort((a, b) => (0, import_knowledge62.compareStr)(a.path, b.path));
+  const olds = [...deleted].sort((a, b) => (0, import_knowledge61.compareStr)(a.path, b.path));
+  const news = [...added].sort((a, b) => (0, import_knowledge61.compareStr)(a.path, b.path));
   const oldHash = olds.map(hashOf), newHash = news.map(hashOf);
   const oldTokens = olds.map((f) => tokenSet(f.text)), newTokens = news.map((f) => tokenSet(f.text));
   const candidates2 = [];
@@ -12000,7 +12246,7 @@ function matchRenames(deleted, added) {
       if (inter >= RENAME_MIN_JACCARD * union2) candidates2.push({ from: olds[i].path, to: news[j].path, exact: false, inter, union: union2 });
     }
   }
-  candidates2.sort((p, q) => Number(q.exact) - Number(p.exact) || q.inter * p.union - p.inter * q.union || (0, import_knowledge62.compareStr)(p.from, q.from) || (0, import_knowledge62.compareStr)(p.to, q.to));
+  candidates2.sort((p, q) => Number(q.exact) - Number(p.exact) || q.inter * p.union - p.inter * q.union || (0, import_knowledge61.compareStr)(p.from, q.from) || (0, import_knowledge61.compareStr)(p.to, q.to));
   const usedFrom = /* @__PURE__ */ new Set(), usedTo = /* @__PURE__ */ new Set();
   const out = [];
   for (const c of candidates2) {
@@ -12009,7 +12255,7 @@ function matchRenames(deleted, added) {
     usedTo.add(c.to);
     out.push({ from: c.from, to: c.to, kind: c.exact ? "exact" : "similar" });
   }
-  return out.sort((p, q) => (0, import_knowledge62.compareStr)(p.to, q.to));
+  return out.sort((p, q) => (0, import_knowledge61.compareStr)(p.to, q.to));
 }
 
 // ../packages/run-delta/src/engine/resolve.ts
@@ -12017,15 +12263,15 @@ var UNRESOLVED_BEFORE = /* @__PURE__ */ new Set(["preimage-too-large", "preimage
 var isUnresolved = (v) => "reason" in v;
 function normalizedFiles(files2) {
   const byPath = /* @__PURE__ */ new Map();
-  const sorted = files2.map((f) => ({ ...f, path: (0, import_knowledge62.normalizePath)(f.path) })).sort((a, b) => (0, import_knowledge62.compareStr)(a.path, b.path));
+  const sorted = files2.map((f) => ({ ...f, path: (0, import_knowledge61.normalizePath)(f.path) })).sort((a, b) => (0, import_knowledge61.compareStr)(a.path, b.path));
   for (const f of sorted) if (!byPath.has(f.path)) byPath.set(f.path, f);
   return [...byPath.values()];
 }
 function normalizedReply(reply) {
   const out = /* @__PURE__ */ new Map();
-  for (const key of [...reply.keys()].sort(import_knowledge62.compareStr)) {
+  for (const key of [...reply.keys()].sort(import_knowledge61.compareStr)) {
     const v = reply.get(key);
-    const path = (0, import_knowledge62.normalizePath)(key);
+    const path = (0, import_knowledge61.normalizePath)(key);
     if (out.has(path)) continue;
     out.set(path, isUnresolved(v) ? { path, reason: v.reason } : { path, ...v.hash ? { hash: v.hash } : {}, ...v.text !== void 0 ? { text: normalizeEol(v.text) } : {} });
   }
@@ -12085,11 +12331,11 @@ async function resolveSides(input, ports) {
     before.delete(from);
   }
   return {
-    changed: [...byPath.values()].sort((a, b) => (0, import_knowledge62.compareStr)(a.path, b.path)),
+    changed: [...byPath.values()].sort((a, b) => (0, import_knowledge61.compareStr)(a.path, b.path)),
     before,
     after,
-    excluded: [...excluded.values()].sort((a, b) => (0, import_knowledge62.compareStr)(a.path, b.path)),
-    unknownBefore: unknownBefore.sort(import_knowledge62.compareStr),
+    excluded: [...excluded.values()].sort((a, b) => (0, import_knowledge61.compareStr)(a.path, b.path)),
+    unknownBefore: unknownBefore.sort(import_knowledge61.compareStr),
     renamed: pairs.map(({ from, to }) => ({ from, to })),
     inRunCount: inRun.length
   };
@@ -12098,14 +12344,14 @@ async function resolveSides(input, ports) {
 // ../packages/run-delta/src/engine/computeRunDelta.ts
 function normalizedFacts(f) {
   const imports = /* @__PURE__ */ new Map();
-  for (const [from, to] of f.imports) imports.set((0, import_knowledge62.normalizePath)(from), sortedUnique2([...imports.get((0, import_knowledge62.normalizePath)(from)) ?? [], ...to.map(import_knowledge62.normalizePath)]));
+  for (const [from, to] of f.imports) imports.set((0, import_knowledge61.normalizePath)(from), sortedUnique2([...imports.get((0, import_knowledge61.normalizePath)(from)) ?? [], ...to.map(import_knowledge61.normalizePath)]));
   const badges = /* @__PURE__ */ new Map();
-  for (const [p, b] of f.badges) badges.set((0, import_knowledge62.normalizePath)(p), b);
-  const fileFacts = f.fileFacts ? new Map([...f.fileFacts].map(([p, ff]) => [(0, import_knowledge62.normalizePath)(p), (0, import_knowledge67.canonicalFileFacts)(ff)])) : void 0;
+  for (const [p, b] of f.badges) badges.set((0, import_knowledge61.normalizePath)(p), b);
+  const fileFacts = f.fileFacts ? new Map([...f.fileFacts].map(([p, ff]) => [(0, import_knowledge61.normalizePath)(p), (0, import_knowledge67.canonicalFileFacts)(ff)])) : void 0;
   return { ...f, imports, badges, ...fileFacts ? { fileFacts } : {} };
 }
 function compareFinding(a, b) {
-  return (0, import_knowledge62.compareStr)(a.ruleId, b.ruleId) || (0, import_knowledge62.compareStr)(a.identity.anchor, b.identity.anchor) || (0, import_knowledge62.compareStr)(a.identity.id, b.identity.id) || (0, import_knowledge62.compareStr)(a.lineage, b.lineage);
+  return (0, import_knowledge61.compareStr)(a.ruleId, b.ruleId) || (0, import_knowledge61.compareStr)(a.identity.anchor, b.identity.anchor) || (0, import_knowledge61.compareStr)(a.identity.id, b.identity.id) || (0, import_knowledge61.compareStr)(a.lineage, b.lineage);
 }
 function blockingCodes(input, registry, findings2, status) {
   if (input.mode !== "autonomous") return [];
@@ -12135,7 +12381,7 @@ async function computeRunDelta(input, registry, ports, options = {}) {
     unknownBefore: new Set(sides.unknownBefore)
   };
   const [churnRaw, pastScores] = await Promise.all([ports.churn(changedFiles), ports.pastScores()]);
-  const churn = new Map([...churnRaw].map(([p, n]) => [(0, import_knowledge62.normalizePath)(p), n]));
+  const churn = new Map([...churnRaw].map(([p, n]) => [(0, import_knowledge61.normalizePath)(p), n]));
   const dimensionIds = sortedUnique2(registry.dimensions);
   const buckets = new Map(dimensionIds.map((id) => [id, {
     ran: 0,
@@ -12161,7 +12407,7 @@ async function computeRunDelta(input, registry, ports, options = {}) {
       registries: registry.registries,
       runKind: input.kind ?? "standard",
       churn,
-      ...input.plannedPaths ? { plannedPaths: input.plannedPaths.map(import_knowledge62.normalizePath) } : {}
+      ...input.plannedPaths ? { plannedPaths: input.plannedPaths.map(import_knowledge61.normalizePath) } : {}
     };
     const reasons = metaReasons(beforeFacts.meta, afterFacts.meta);
     const fail = (bucket, id, version) => {
@@ -12170,7 +12416,7 @@ async function computeRunDelta(input, registry, ports, options = {}) {
       bucket.measuredBy.push({ tool: id, version: String(version), status: "failed", reason: "rule-threw" });
       status.set(id, "not-comparable");
     };
-    for (const rule of [...registry.rules].sort((a, b) => (0, import_knowledge62.compareStr)(a.id, b.id))) {
+    for (const rule of [...registry.rules].sort((a, b) => (0, import_knowledge61.compareStr)(a.id, b.id))) {
       const bucket = buckets.get(rule.dimension);
       if (!bucket || superseded.has(rule.id)) continue;
       if (rule.applies && !rule.applies(ruleInput)) {
@@ -12191,7 +12437,7 @@ async function computeRunDelta(input, registry, ports, options = {}) {
       bucket.measuredBy.push({ tool: rule.id, version: String(rule.version), status: "ok" });
       status.set(rule.id, gate.length === 0 ? "ok" : "not-comparable");
     }
-    for (const metric of [...registry.metrics].sort((a, b) => (0, import_knowledge62.compareStr)(a.id, b.id))) {
+    for (const metric of [...registry.metrics].sort((a, b) => (0, import_knowledge61.compareStr)(a.id, b.id))) {
       const bucket = buckets.get(metric.dimension);
       if (!bucket) continue;
       let values;
@@ -12231,8 +12477,8 @@ async function computeRunDelta(input, registry, ports, options = {}) {
   const dimensions = dimensionIds.map((id) => {
     const b = buckets.get(id);
     const findings2 = b.findings.sort(compareFinding);
-    const metrics = b.metrics.sort((x, y) => (0, import_knowledge62.compareStr)(x.metricId, y.metricId));
-    const measuredBy = b.measuredBy.sort((x, y) => (0, import_knowledge62.compareStr)(x.tool, y.tool) || (0, import_knowledge62.compareStr)(x.side ?? "", y.side ?? ""));
+    const metrics = b.metrics.sort((x, y) => (0, import_knowledge61.compareStr)(x.metricId, y.metricId));
+    const measuredBy = b.measuredBy.sort((x, y) => (0, import_knowledge61.compareStr)(x.tool, y.tool) || (0, import_knowledge61.compareStr)(x.side ?? "", y.side ?? ""));
     if (input.headSwitched) return { id, verdict: "not_comparable", reasons: ["head-switched"], findings: findings2, metrics, measuredBy };
     let { verdict, reasons } = dimensionVerdict({
       id,
@@ -16508,52 +16754,6 @@ var BUILT_IN_RULES = [
 ];
 var BUILT_IN_METRICS = [complexityMetric, todoMetric, anyCastMetric, couplingMetric, hotspotMetric, codeLinesMetric];
 
-// ../packages/run-delta/src/registry/analyzers.ts
-var ANALYZER_TOOLS = {
-  osv: "osv-scanner",
-  gitleaks: "gitleaks",
-  jscpd: "jscpd",
-  knip: "knip",
-  importGraph: "import-graph",
-  typescript: "typescript",
-  coverage: "coverage",
-  semgrep: "semgrep",
-  codeql: "codeql"
-};
-var OSV_MAX_DATA_AGE_DAYS = 14;
-var ANALYZER_RULES = [
-  // C5.4: known vulnerabilities of the lockfiles' packages, from the offline database (stale after 14 days).
-  { tool: ANALYZER_TOOLS.osv, kinds: { "vulnerable-dependency": { dimension: "security", version: 1 } }, maxDataAgeDays: OSV_MAX_DATA_AGE_DAYS },
-  // C5.5: secrets in the run's changed files (both sides, so a removed secret reads as resolved).
-  { tool: ANALYZER_TOOLS.gitleaks, kinds: { "secret-leak": { dimension: "security", version: 1 } }, scope: "impact" },
-  // C7 reusability: clone groups (a group gaining a member is `changed (grew)`).
-  { tool: ANALYZER_TOOLS.jscpd, kinds: { "clone-group": { dimension: "ilities.maintainability", version: 1 } } },
-  // C8.1 unused exports, files and dependencies (kept in maintainability, where the static-tier kinds sit).
-  {
-    tool: ANALYZER_TOOLS.knip,
-    kinds: {
-      "unused-dependency": { dimension: "ilities.maintainability", version: 1 },
-      "unused-export": { dimension: "ilities.maintainability", version: 1 },
-      "unused-file": { dimension: "ilities.maintainability", version: 1 }
-    }
-  },
-  // C7 modularity: the L3 cross-check of the B5 graph rules.
-  {
-    tool: ANALYZER_TOOLS.importGraph,
-    kinds: {
-      "dependency-cycle": { dimension: "ilities.maintainability", version: 1 },
-      "forbidden-dependency": { dimension: "ilities.maintainability", version: 1 }
-    }
-  },
-  // C5.2 / C12 deep analysis through SARIF, when the tool is installed (Semgrep on the repo's own rules; CodeQL on a database).
-  { tool: ANALYZER_TOOLS.semgrep, kinds: { "semgrep-finding": { dimension: "security", version: 1 } }, scope: "impact" },
-  { tool: ANALYZER_TOOLS.codeql, kinds: { "codeql-finding": { dimension: "security", version: 1 } } },
-  // C8.1 type errors in the changed files.
-  { tool: ANALYZER_TOOLS.typescript, kinds: { "type-error": { dimension: "quality", version: 1 } }, scope: "impact" },
-  // C8.4 diff coverage: the share of the run's changed lines a test executed (after side only).
-  { tool: ANALYZER_TOOLS.coverage, kinds: {}, metrics: { "coverage.diff": "quality" }, scope: "impact", sides: "after" }
-];
-
 // ../packages/run-delta/src/registry/dimensions.ts
 var ALL_DIMENSIONS = [
   "ilities.compatibility",
@@ -16590,18 +16790,92 @@ var STEP_UP = Math.log(SPRT_P1 / SPRT_P0);
 var STEP_DOWN = Math.log((1 - SPRT_P1) / (1 - SPRT_P0));
 var SPRT_MIN_REJECT_PAIRS = Math.ceil(LOG_A / STEP_UP);
 
+// ../packages/run-delta/src/engine/duplication.ts
+var DUPLICATES_TOOL = ANALYZER_TOOLS.duplicates;
+var BEFORE_LINEAGES = /* @__PURE__ */ new Set(["resolved", "persisting", "changed"]);
+var AFTER_LINEAGES = /* @__PURE__ */ new Set(["introduced", "persisting", "changed", "present"]);
+var emptySide = () => ({
+  groups: 0,
+  members: 0,
+  byMatch: { exact: 0, near: 0, "same-name": 0 },
+  cloneGroups: 0,
+  unusedExports: 0,
+  unusedFiles: 0
+});
+var paramNumber = (f, key) => {
+  const v = f.params[key];
+  return typeof v === "number" ? v : void 0;
+};
+function addTo(side, f) {
+  switch (f.ruleId) {
+    case DUPLICATE_KIND: {
+      side.groups += 1;
+      side.members += paramNumber(f, "members") ?? f.identity.members.length;
+      const match = f.params.match;
+      if (match === "exact" || match === "near" || match === "same-name") side.byMatch[match] += 1;
+      break;
+    }
+    case "clone-group":
+      side.cloneGroups += 1;
+      break;
+    case "unused-export":
+      side.unusedExports += 1;
+      break;
+    case "unused-file":
+      side.unusedFiles += 1;
+      break;
+    default:
+      break;
+  }
+}
+function memberRefs(f) {
+  const at = f.evidence.filter((e) => e.side === "after");
+  if (at.length === 0) return filesOf(f);
+  return [...new Set(at.map((e) => e.line !== void 0 ? `${e.path}:${e.line}` : e.path))].sort();
+}
+var namedBy = (f, named2) => named2.size > 0 && (typeof f.params.name === "string" && named2.has(f.params.name) || filesOf(f).some((p) => named2.has(p)));
+function duplicationCounts(delta, paths2, named2) {
+  const wanted = paths2 ? new Set(paths2.map(sessionPath)) : void 0;
+  const nameSet = new Set((named2 ?? []).map(sessionPath));
+  const touching2 = (f) => !wanted || filesOf(f).some((p) => wanted.has(p));
+  const out = {
+    measured: false,
+    before: emptySide(),
+    after: emptySide(),
+    scopeBefore: emptySide(),
+    scopeAfter: emptySide(),
+    survivors: []
+  };
+  out.measured = delta.dimensions.some((d) => d.measuredBy.some((m) => m.tool === DUPLICATES_TOOL && m.status === "ok"));
+  for (const f of delta.dimensions.flatMap((d) => d.findings)) {
+    const inScope2 = touching2(f);
+    if (BEFORE_LINEAGES.has(f.lineage)) {
+      addTo(out.before, f);
+      if (inScope2) addTo(out.scopeBefore, f);
+    }
+    if (AFTER_LINEAGES.has(f.lineage)) {
+      addTo(out.after, f);
+      if (inScope2) addTo(out.scopeAfter, f);
+      if (f.ruleId === DUPLICATE_KIND && (inScope2 || namedBy(f, nameSet))) {
+        const name = f.params.name;
+        out.survivors.push({
+          match: String(f.params.match ?? "unknown"),
+          ...name !== void 0 ? { name: String(name) } : {},
+          members: memberRefs(f),
+          lineage: f.lineage === "introduced" || f.lineage === "changed" ? f.lineage : "persisting",
+          ...grewOf(f) ? { grew: true } : {}
+        });
+      }
+    }
+  }
+  return out;
+}
+
 // ../packages/run-delta/src/session.ts
 var SESSION_FINDINGS_LIMIT = 50;
 var PENDING_PREFIX = "analyzer-pending:";
 var SEVERITY_RANK2 = { error: 0, warn: 1, info: 2 };
 var STATUS_RANK = { failed: 0, skipped: 1, pending: 2, ok: 3 };
-var sessionPath = (path) => path.replace(/\\/g, "/").replace(/^(\.\/)+/, "");
-function filesOf(f) {
-  const paths2 = /* @__PURE__ */ new Set();
-  for (const e of f.evidence) paths2.add(e.path);
-  for (const m of f.identity.members) paths2.add(memberPath(m));
-  return [...paths2].sort(import_knowledge62.compareStr);
-}
 var makesRuleBlock = (f, blocking) => isFresh(f) && f.severity === "error" && blocking.has(f.ruleId);
 function toSessionFinding(f, blocking) {
   const at = f.evidence.find((e) => e.side === "after") ?? f.evidence[0];
@@ -16615,11 +16889,12 @@ function toSessionFinding(f, blocking) {
     ...at?.snippet !== void 0 ? { snippet: at.snippet } : {},
     params: f.params,
     blocking: makesRuleBlock(f, blocking),
-    confidence: f.confidence
+    confidence: f.confidence,
+    ...f.ruleId === DUPLICATE_KIND && grewOf(f) ? { grew: true } : {}
   };
 }
 function compareFindings(a, b) {
-  return Number(b.blocking) - Number(a.blocking) || SEVERITY_RANK2[a.severity] - SEVERITY_RANK2[b.severity] || (0, import_knowledge62.compareStr)(a.files[0] ?? "", b.files[0] ?? "") || (a.line ?? 0) - (b.line ?? 0) || (0, import_knowledge62.compareStr)(a.ruleId, b.ruleId);
+  return Number(b.blocking) - Number(a.blocking) || SEVERITY_RANK2[a.severity] - SEVERITY_RANK2[b.severity] || (0, import_knowledge61.compareStr)(a.files[0] ?? "", b.files[0] ?? "") || (a.line ?? 0) - (b.line ?? 0) || (0, import_knowledge61.compareStr)(a.ruleId, b.ruleId);
 }
 function analyzersOf(delta) {
   const byTool = /* @__PURE__ */ new Map();
@@ -16627,7 +16902,7 @@ function analyzersOf(delta) {
     const held = byTool.get(row2.tool);
     if (!held || (STATUS_RANK[row2.status] ?? 3) < (STATUS_RANK[held.status] ?? 3)) byTool.set(row2.tool, row2);
   }
-  return [...byTool.values()].sort((a, b) => (0, import_knowledge62.compareStr)(a.tool, b.tool)).map((r) => ({ tool: r.tool, status: r.status, ...r.reason ? { reason: r.reason } : {} }));
+  return [...byTool.values()].sort((a, b) => (0, import_knowledge61.compareStr)(a.tool, b.tool)).map((r) => ({ tool: r.tool, status: r.status, ...r.reason ? { reason: r.reason } : {} }));
 }
 function sessionReport(delta, opts = {}) {
   const limit = opts.limit ?? SESSION_FINDINGS_LIMIT;
@@ -16650,7 +16925,8 @@ function sessionReport(delta, opts = {}) {
     findings: fresh.slice(0, limit),
     truncated: fresh.length > limit,
     counts,
-    analyzers: analyzersOf(delta)
+    analyzers: analyzersOf(delta),
+    duplication: duplicationCounts(delta, opts.paths, opts.named)
   };
 }
 
@@ -16689,7 +16965,9 @@ async function report(files2, options) {
       status: before ? after ? "modified" : "deleted" : "added"
     });
   }
-  const { analyzers: _analyzers, ...registry } = defaultDimensionRegistry(options.registries);
+  const { analyzers, ...rest } = defaultDimensionRegistry(options.registries);
+  const tools = options.analyzerTools && new Set(options.analyzerTools);
+  const registry = options.analyze ? { ...rest, analyzers: tools ? analyzers?.filter((row2) => tools.has(row2.tool)) : analyzers } : rest;
   const selected = options.ruleIds && new Set(options.ruleIds);
   const delta = await computeRunDelta(
     { runId: options.runId ?? "static-session", mode: "interactive", files: changed },
@@ -16698,16 +16976,31 @@ async function report(files2, options) {
       texts: async (side) => texts[side],
       facts: async () => EMPTY_FACTS,
       churn: async () => /* @__PURE__ */ new Map(),
-      pastScores: async () => []
+      pastScores: async () => [],
+      ...options.analyze ? { analyze: options.analyze } : {}
     }
   );
   options.signal?.throwIfAborted();
-  return sessionReport(delta);
+  return sessionReport(delta, options.analyze ? { paths: files2.map((f) => f.path), ...options.named ? { named: options.named } : {} } : {});
 }
 async function fileFindings(file, ruleIds) {
   if (!isJsPath(file.path) || isTestPath(file.path) || file.before === file.after) return [];
   return (await report([file], { ruleIds })).findings;
 }
+
+// ../packages/run-delta/src/analysis/duplicatesAnalyzer.ts
+var import_knowledge71 = require("@seanhogg/builderforce-memory/knowledge");
+
+// ../packages/code/src/duplicates/types.ts
+var DETECTOR_VERSION = 2;
+
+// ../packages/code/src/duplicates/units.ts
+var MINIFIED_LINE_LENGTH = 500;
+var MINIFIED = new RegExp(`[^\\n]{${MINIFIED_LINE_LENGTH + 1}}`);
+
+// ../packages/run-delta/src/analysis/duplicatesAnalyzer.ts
+var DUPLICATES_VERSION = `duplicates@${DETECTOR_VERSION}`;
+var encoder4 = new TextEncoder();
 
 // ../packages/agent-run/src/policy/guards/postEdit.ts
 var EDIT_TOOLS = /* @__PURE__ */ new Set(["write_file", "edit_file"]);
@@ -16883,25 +17176,6 @@ function noProgressTurn(env, step, selected, cache3) {
   env.note("loop.no_progress", { step, streak: n, forced: out.forced }, `${n} consecutive call(s) answered from the read cache \u2014 this turn offers ${out.forced === "hand_off" ? "hand_off alone" : "the change tools alone"} and requires a call.`);
   return out.turn;
 }
-
-// ../packages/agent-run/src/policy/guards/forced/blocker.ts
-var REPORT_BLOCKER_TOOL = {
-  type: "function",
-  function: {
-    name: "report_blocker",
-    description: "End this run as incomplete when a concrete obstacle prevents the requested edit. Call this alone. Summarize the evidence without including credentials or other secrets.",
-    parameters: {
-      type: "object",
-      properties: {
-        reason: { type: "string", enum: [...AGENT_BLOCKER_KINDS] },
-        evidence: { type: "string", maxLength: RUN_BLOCKER_DETAIL_MAX },
-        nextAction: { type: "string", maxLength: RUN_BLOCKER_DETAIL_MAX }
-      },
-      required: ["reason", "evidence", "nextAction"]
-    }
-  }
-};
-var BLOCKER_BRIEF = "If a concrete obstacle prevents the requested edit, call report_blocker alone with what you observed and the action needed to continue.";
 
 // ../packages/agent-run/src/policy/guards/forced/ladder.ts
 var FORCED_MENU = {
@@ -17442,59 +17716,6 @@ function recordVerifyEvents(outcome) {
   };
 }
 
-// ../packages/agent-run/src/policy/tools/gateToolNames.ts
-var TOOL_NAME_SYNONYMS = {
-  write: ["write_file", "Write"],
-  write_file: ["write", "Write"],
-  Write: ["write", "write_file"],
-  delete_file: ["write_file", "write", "Write"],
-  // A patch is a write and an edit at once: a gate authored on either covers it.
-  apply_patch: ["write_file", "write", "Write", "edit_file", "edit", "Edit"],
-  // A write gate covers an edit (an edit rewrites a file); an edit gate does not cover a plain write.
-  edit: ["edit_file", "Edit", "write", "write_file", "Write"],
-  edit_file: ["edit", "Edit", "write", "write_file", "Write"],
-  Edit: ["edit", "edit_file", "write", "write_file", "Write"],
-  exec: ["run_command", "Bash", "bash"],
-  Bash: ["run_command", "exec", "bash"],
-  bash: ["run_command", "exec", "Bash"],
-  run_command: ["exec", "Bash", "bash"],
-  read: ["read_file", "Read"],
-  Read: ["read", "read_file"],
-  read_file: ["read", "Read"],
-  Task: ["spawn_agent", "spawn_agents", "sessions_spawn"],
-  spawn_agent: ["Task", "spawn_agents", "sessions_spawn"],
-  spawn_agents: ["Task", "spawn_agent", "sessions_spawn"],
-  sessions_spawn: ["Task", "spawn_agent", "spawn_agents"],
-  Glob: ["list_files", "find", "ls"],
-  list_files: ["Glob", "find", "ls"],
-  find: ["list_files", "Glob"],
-  ls: ["list_files", "Glob"],
-  Grep: ["search_code", "grep"],
-  search_code: ["Grep", "grep"],
-  grep: ["search_code", "Grep"]
-};
-var ACTION_RULES = [
-  // `process` drives a running exec session: writing to it, submitting to it or killing it acts on a command (listing, polling and reading its log do not).
-  ...["write", "send-keys", "submit", "paste", "kill", "remove"].map((action) => ({ tool: "process", when: { action }, as: "exec" })),
-  { tool: "nodes", when: { action: "run" }, as: "exec" },
-  { tool: "nodes", when: { action: "invoke", invokeCommand: { startsWith: "system." } }, as: "exec" }
-];
-function ruleMatches(rule, args) {
-  return Object.entries(rule.when).every(([key, want]) => {
-    const have = typeof args?.[key] === "string" ? args[key].trim().toLowerCase() : "";
-    return typeof want === "string" ? have === want : have.startsWith(want.startsWith);
-  });
-}
-var SYNONYMS_BY_NAME = new Map(
-  Object.entries(TOOL_NAME_SYNONYMS).map(([name, same]) => [normalizeToolName(name), same])
-);
-function candidateToolNames(toolName, args) {
-  const called = normalizeToolName(toolName);
-  const families = ACTION_RULES.filter((r) => r.tool === called && ruleMatches(r, args)).map((r) => r.as);
-  const names = [toolName.trim(), resolveToolAlias(toolName), ...families].flatMap((n) => [n, ...SYNONYMS_BY_NAME.get(normalizeToolName(n)) ?? []]);
-  return [...new Set(names.filter(Boolean))];
-}
-
 // ../packages/agent-run/src/policy/verify/nativeChecks.ts
 var SCRIPTS = new Set(IN_RUN_VERIFY_SCRIPT_NAMES);
 function scriptOf(value) {
@@ -17572,28 +17793,6 @@ function createVerifyHook(ports = {}) {
 }
 var verifyHook = createVerifyHook();
 
-// ../packages/agent-run/src/policy/tools/taskState.ts
-var UPDATE_TASK_STATE_TOOL = "update_task_state";
-var list = (description) => ({ type: "array", items: { type: "string" }, description });
-var UPDATE_TASK_STATE_SCHEMA = {
-  type: "function",
-  function: {
-    name: UPDATE_TASK_STATE_TOOL,
-    description: "Record your structured task state: the goal, constraints, decisions made, files touched, open questions and the next step. It is shown to you on every turn and survives context compaction, so keep it current after each meaningful step instead of re-deriving it. Fields you omit keep their previous value. Keep it under ~600 tokens.",
-    parameters: {
-      type: "object",
-      properties: {
-        goal: { type: "string", description: "The task goal in one or two sentences." },
-        constraints: list("Rules and limits the work must respect."),
-        decisions: list("Decisions already made, so they are not revisited."),
-        filesTouched: list("Repo paths you changed."),
-        openQuestions: list("What is still unknown."),
-        nextStep: { type: "string", description: "The very next action." }
-      }
-    }
-  }
-};
-
 // ../packages/agent-run/src/policy/memory/learnedFacts.ts
 var MEMORY_COMMIT_SYSTEM = [
   "You extract durable project facts from a finished coding or investigation run.",
@@ -17605,54 +17804,6 @@ var MEMORY_COMMIT_SYSTEM = [
   "Only emit a fact the evidence (the excerpt, or the Conclusion of a read-only run) actually supports. Do not invent, and do not restate the file list.",
   "Return [] when the run learned nothing durable."
 ].join(" ");
-
-// ../packages/agent-run/src/policy/tools/toolVocabulary.ts
-var EQUIVALENCE_CLASSES = [
-  // The work item itself. `ticket` is the product's word and `task` is the catalog's;
-  // this one class is what makes every `tasks.*` tool reachable from a ticket question.
-  ["task", "ticket", "issue", "story", "backlog", "todo"],
-  // The board and its geography.
-  ["kanban", "board", "lane", "swimlane", "column", "card"],
-  // Source control.
-  ["repo", "repository", "codebase", "git"],
-  ["branch", "commit", "merge", "rebase"],
-  ["pr", "pull", "pullrequest"],
-  // People. `member` is the catalog's word; the rest are what users type.
-  ["member", "teammate", "colleague", "people", "person", "staff"],
-  // Conversations.
-  ["chat", "conversation", "thread"],
-  // Delivery planning. `epic` stays OUT of the objective class on purpose — objectives/
-  // OKRs and epics are different entities with different tools.
-  ["epic", "feature"],
-  ["objective", "okr", "keyresult"],
-  // Runs.
-  ["execution", "run", "dispatch"]
-];
-var SYNONYMS = (() => {
-  const map = /* @__PURE__ */ new Map();
-  for (const group2 of EQUIVALENCE_CLASSES) {
-    for (const term of group2) {
-      const existing = map.get(term) ?? [];
-      for (const other of group2) if (!existing.includes(other)) existing.push(other);
-      map.set(term, existing);
-    }
-  }
-  return map;
-})();
-
-// ../packages/agent-run/src/policy/tools/selectTools.ts
-var NAME_HIT = LEXICAL_WEIGHTS.name;
-var DESCRIPTION_HIT = LEXICAL_WEIGHTS.description;
-
-// ../packages/agent-run/src/policy/tools/gates.ts
-var CONTROL_TOOLS = new Set(CONTROL_TOOL_NAMES);
-
-// ../packages/agent-run/src/turnContext.ts
-var import_handoff6 = require("@seanhogg/builderforce-memory/handoff");
-
-// ../packages/agent-run/src/runCatalog.ts
-var CORE_REGISTRY = buildCoreToolRegistry();
-for (const tool of [...SKILL_TOOLS, ...SUBAGENT_TOOLS]) CORE_REGISTRY.register(tool);
 
 // ../packages/pipeline-route/src/score.ts
 var import_stats4 = require("@seanhogg/builderforce-memory/stats");
@@ -17876,74 +18027,12 @@ function toolResultRecord(result) {
   return result && typeof result === "object" ? result : null;
 }
 
-// src/types.ts
-var STEP_MESSAGE_ROLE = "tool";
-function isStepMessage(m) {
-  return m.role === STEP_MESSAGE_ROLE;
-}
-
-// src/persistedSteps.ts
-function stepSig(category, label, tsIso) {
-  return `${category}|${label}|${tsIso ?? ""}`;
-}
-function parseStepMessage(metadata) {
-  if (!metadata) return null;
-  try {
-    const m = JSON.parse(metadata);
-    if (m.kind !== "step" || typeof m.category !== "string") return null;
-    return {
-      step: {
-        ...typeof m.runId === "string" ? { runId: m.runId } : {},
-        category: m.category,
-        label: typeof m.label === "string" ? m.label : m.category,
-        args: m.args,
-        result: m.result,
-        isError: m.isError,
-        durationMs: m.durationMs,
-        resultBytes: m.resultBytes,
-        truncated: m.truncated,
-        usage: m.usage,
-        finishReason: m.finishReason,
-        textChars: m.textChars,
-        ttftMs: m.ttftMs
-      },
-      tsIso: typeof m.ts === "string" ? m.ts : void 0
-    };
-  } catch {
-    return null;
-  }
-}
-function traceWithPersistedSteps(messages, trace) {
-  const seen = /* @__PURE__ */ new Set();
-  for (const ev of trace) seen.add(stepSig(ev.category, ev.label, ev.ts));
-  const fromMessages = [];
-  for (const message of messages) {
-    if (!isStepMessage(message)) continue;
-    const parsed = parseStepMessage(message.metadata);
-    if (!parsed) continue;
-    const sig2 = stepSig(parsed.step.category, parsed.step.label, parsed.tsIso);
-    if (seen.has(sig2)) continue;
-    seen.add(sig2);
-    const s = parsed.step;
-    fromMessages.push({
-      ts: parsed.tsIso ?? message.createdAt ?? "",
-      recovered: true,
-      category: s.category,
-      label: s.label,
-      args: s.args,
-      result: s.result,
-      ...s.isError ? { isError: true } : {},
-      ...s.durationMs != null ? { durationMs: s.durationMs } : {},
-      ...s.ttftMs != null ? { ttftMs: s.ttftMs } : {},
-      ...s.resultBytes != null ? { resultBytes: s.resultBytes } : {},
-      ...s.truncated ? { truncated: true } : {},
-      ...s.usage ? { usage: s.usage } : {},
-      ...s.finishReason !== void 0 ? { finishReason: s.finishReason } : {},
-      ...s.textChars != null ? { textChars: s.textChars } : {}
-    });
-  }
-  if (fromMessages.length === 0) return trace;
-  return [...trace, ...fromMessages].sort((a, b) => a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0);
+// src/runCallTarget.ts
+function isCacheAnswered(ev) {
+  const r = ev.result;
+  if (!r || typeof r !== "object") return false;
+  const o = r;
+  return o.covered === true || o.replayed === true || o.derived === true || o.skipped === true && typeof o.note === "string" || typeof o.note === "string" && /^Duplicate \S+ call/.test(o.note);
 }
 
 // src/shipVerification.ts
@@ -18026,28 +18115,9 @@ function staffingSummaryInTrace(events) {
   return { ticketsCreated, filedLocally, dispatchAttempts, dispatched, dispatchRefusals, personaSubagents, verdict };
 }
 
-// src/brainDiagnosticsText.ts
-var import_working10 = require("@seanhogg/builderforce-memory/working");
-
-// src/brainVerdict.ts
-var import_working9 = require("@seanhogg/builderforce-memory/working");
-var CONTEXT_PROMPT_PEAK = Math.round(import_working9.HISTORY_TOKEN_BUDGET * 1.5);
-
-// src/modelReply.ts
-var import_working11 = require("@seanhogg/builderforce-memory/working");
-
-// src/runProgress.ts
-function isCacheAnswered(ev) {
-  const r = ev.result;
-  if (!r || typeof r !== "object") return false;
-  const o = r;
-  return o.covered === true || o.replayed === true || o.derived === true || o.skipped === true && typeof o.note === "string" || typeof o.note === "string" && /^Duplicate \S+ call/.test(o.note);
-}
-
 // src/runFindings/runView.ts
 var HAND_OFF_DUE = "loop.hand_off_due";
 var ROLE_HANDOFF = "llm.role_handoff";
-var record3 = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : {};
 function jsonBytes2(v) {
   try {
     return utf8ByteLength(JSON.stringify(v ?? null));
@@ -18061,9 +18131,9 @@ function isCheck(ev) {
 }
 function callOf(ev, step, turn) {
   const ok = !ev.isError && !isFailedToolResult(ev.result);
-  const args = record3(ev.args);
+  const args = jsonRecord(ev.args);
   const write = ok && isCodeChangeTool(ev.label) && !isCacheAnswered(ev);
-  const err = record3(ev.result).error;
+  const err = jsonRecord(ev.result).error;
   return {
     step,
     turn,
@@ -18097,7 +18167,7 @@ function buildRunView(events, messages = []) {
       continue;
     }
     if (ev.label === STOPPED_TURN_STEP) {
-      const model = record3(ev.args).model;
+      const model = jsonRecord(ev.args).model;
       stopped = { step, ...typeof model === "string" ? { model } : {} };
       continue;
     }
@@ -18129,7 +18199,7 @@ function buildRunView(events, messages = []) {
       continue;
     }
     if (ev.label === "agent.message" && typeof ev.result === "string" && !current.text) current.text = ev.result;
-    else if (ev.label === ROLE_HANDOFF && typeof record3(ev.args).via === "string") current.handOffVia = record3(ev.args).via;
+    else if (ev.label === ROLE_HANDOFF && typeof jsonRecord(ev.args).via === "string") current.handOffVia = jsonRecord(ev.args).via;
     else if (ev.category === "tool") {
       const call = callOf(ev, step, current.index);
       current.calls.push(call);
@@ -18187,6 +18257,76 @@ function detectRunFindings(events, messages = [], identity = {}) {
     findings: findings2,
     files: fileLedger(view).map((f) => ({ path: f.path, writes: f.writes, checked: f.checked }))
   };
+}
+
+// src/types.ts
+var STEP_MESSAGE_ROLE = "tool";
+function isStepMessage(m) {
+  return m.role === STEP_MESSAGE_ROLE;
+}
+
+// src/persistedSteps.ts
+function stepSig(category, label, tsIso) {
+  return `${category}|${label}|${tsIso ?? ""}`;
+}
+function parseStepMessage(metadata) {
+  if (!metadata) return null;
+  try {
+    const m = JSON.parse(metadata);
+    if (m.kind !== "step" || typeof m.category !== "string") return null;
+    return {
+      step: {
+        ...typeof m.runId === "string" ? { runId: m.runId } : {},
+        category: m.category,
+        label: typeof m.label === "string" ? m.label : m.category,
+        args: m.args,
+        result: m.result,
+        isError: m.isError,
+        durationMs: m.durationMs,
+        resultBytes: m.resultBytes,
+        truncated: m.truncated,
+        usage: m.usage,
+        finishReason: m.finishReason,
+        textChars: m.textChars,
+        ttftMs: m.ttftMs
+      },
+      tsIso: typeof m.ts === "string" ? m.ts : void 0
+    };
+  } catch {
+    return null;
+  }
+}
+function traceWithPersistedSteps(messages, trace) {
+  const seen = /* @__PURE__ */ new Set();
+  for (const ev of trace) seen.add(stepSig(ev.category, ev.label, ev.ts));
+  const fromMessages = [];
+  for (const message of messages) {
+    if (!isStepMessage(message)) continue;
+    const parsed = parseStepMessage(message.metadata);
+    if (!parsed) continue;
+    const sig2 = stepSig(parsed.step.category, parsed.step.label, parsed.tsIso);
+    if (seen.has(sig2)) continue;
+    seen.add(sig2);
+    const s = parsed.step;
+    fromMessages.push({
+      ts: parsed.tsIso ?? message.createdAt ?? "",
+      recovered: true,
+      category: s.category,
+      label: s.label,
+      args: s.args,
+      result: s.result,
+      ...s.isError ? { isError: true } : {},
+      ...s.durationMs != null ? { durationMs: s.durationMs } : {},
+      ...s.ttftMs != null ? { ttftMs: s.ttftMs } : {},
+      ...s.resultBytes != null ? { resultBytes: s.resultBytes } : {},
+      ...s.truncated ? { truncated: true } : {},
+      ...s.usage ? { usage: s.usage } : {},
+      ...s.finishReason !== void 0 ? { finishReason: s.finishReason } : {},
+      ...s.textChars != null ? { textChars: s.textChars } : {}
+    });
+  }
+  if (fromMessages.length === 0) return trace;
+  return [...trace, ...fromMessages].sort((a, b) => a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0);
 }
 // Annotate the CommonJS export names for ESM import in node:
 0 && (module.exports = {

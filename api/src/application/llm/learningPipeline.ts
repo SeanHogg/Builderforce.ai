@@ -7,6 +7,9 @@
  * computed from the ledger rows, never invented.
  */
 
+import { fnv1a32 } from '@builderforce/code/hash';
+import { median } from '../shared/stats';
+
 export interface BaselineFact {
   key: string;
   content: string;
@@ -32,12 +35,7 @@ function slugKey(raw: string): string {
 }
 
 function hash8(value: string): string {
-  let hash = 2166136261;
-  for (let i = 0; i < value.length; i++) {
-    hash ^= value.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  return (hash >>> 0).toString(16).padStart(8, '0');
+  return fnv1a32(value).toString(16).padStart(8, '0');
 }
 
 function sentences(text: string): string[] {
@@ -117,22 +115,13 @@ function round1(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
-/** Median of a non-empty ascending list. Even counts average the two middle values. */
-export function median(sorted: readonly number[]): number | null {
-  if (sorted.length === 0) return null;
-  const mid = Math.floor(sorted.length / 2);
-  if (sorted.length % 2 === 1) return sorted[mid]!;
-  return (sorted[mid - 1]! + sorted[mid]!) / 2;
-}
-
 export function pipelineMetrics(rows: readonly (PipelineRunRow | PipelineCandidateRow)[]): PipelineMetrics {
   const runs = rows.filter((row): row is PipelineRunRow => row.kind === 'run');
   const candidates = rows.filter((row): row is PipelineCandidateRow => row.kind === 'candidate');
   const produced = runs.filter((row) => row.produced).length;
   const reviews = candidates
     .map((row) => (row.reviewedAt ? (Date.parse(row.reviewedAt) - Date.parse(row.createdAt)) / 3_600_000 : NaN))
-    .filter((hours) => Number.isFinite(hours) && hours >= 0)
-    .sort((a, b) => a - b);
+    .filter((hours) => Number.isFinite(hours) && hours >= 0);
   const reviewMedian = median(reviews);
   const contradictions = candidates.filter((row) => row.contradicts).length;
   const uplifts = candidates

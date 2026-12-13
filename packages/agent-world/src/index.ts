@@ -5,7 +5,6 @@ export * from "./worldModel.js";
 export * from "./state.js";
 export * from "./mapWorkforce.js";
 export * from "./reduceAgents.js";
-export * from "./reduceAsks.js";
 export * from "./labels.js";
 export * from "./geometry.js";
 export * from "./view.js";

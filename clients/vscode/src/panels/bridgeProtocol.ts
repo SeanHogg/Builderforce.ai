@@ -28,6 +28,7 @@
 
 import type { BrainPersistenceAdapter } from '@seanhogg/builderforce-brain-embedded';
 import type { ComposerJobReply } from '@seanhogg/builderforce-brain-embedded/composerCommands';
+import { AGENT_WORLD_REPLAY_REQUEST } from './agentWorldFrames';
 
 /** Answered by every surface — see `webviewHostBridge.handleSharedHostMessage`. */
 export const SHARED_HOST_MESSAGES = [
@@ -281,9 +282,14 @@ export const CANVAS_HOST_MESSAGES = [
 
 /**
  * The Visualization panel's Knowledge view (`knowledge/knowledgeProtocol.ts`): one typed call, and the confirmation of a ViewSpec it applied (`knowledgeDossierProtocol.ts`).
- * `agentWorld.replay`: the Agent World hook (`useAgentWorld`) asks, on mount, for the hub's whole event log (answered with `agentWorld.event` frames).
  */
-export const KNOWLEDGE_HOST_MESSAGES = ['knowledge.call', 'knowledge.viewApplied', 'agentWorld.replay'] as const;
+export const KNOWLEDGE_HOST_MESSAGES = ['knowledge.call', 'knowledge.viewApplied'] as const;
+
+/**
+ * The Agent World protocol's own webview → host messages. `agentWorld.replay`: the Agent World hook (`useAgentWorld`) asks, on mount,
+ * for the hub's whole event log (answered with `agentWorld.event` frames).
+ */
+export const AGENT_WORLD_HOST_MESSAGES = [AGENT_WORLD_REPLAY_REQUEST] as const;
 
 /** Every message the webview may send to a host. */
 export const HOST_MESSAGES = [
@@ -297,6 +303,7 @@ export const HOST_MESSAGES = [
   ...AUDIT_HOST_MESSAGES,
   ...CANVAS_HOST_MESSAGES,
   ...KNOWLEDGE_HOST_MESSAGES,
+  ...AGENT_WORLD_HOST_MESSAGES,
 ] as const;
 
 export type SharedHostMessage = (typeof SHARED_HOST_MESSAGES)[number];
@@ -334,33 +341,7 @@ export interface ComposerReplyFrame extends ComposerJobReply {
   type: typeof COMPOSER_REPLY_FRAME;
 }
 
-/**
- * HOST → WEBVIEW: one Agent World Protocol v1 event (`@builderforce/agent-world` `ProtocolEvent`), from the host's
- * `AgentWorldHub` (`agentWorld/agentWorldHub.ts`). A panel that attaches is first sent the hub's whole log, one frame per
- * event, then every new event. Paths and ranges only: no file contents, no secrets.
- */
-export const AGENT_WORLD_EVENT_FRAME = 'agentWorld.event' as const;
-
-/**
- * The envelope every event carries. The full union (`ProtocolEvent`) lives in `@builderforce/agent-world`; this file is
- * compiled by the webview too, where that source-only package is not part of this graph, so the frame names the shape
- * structurally and the Agent World surface narrows it with the package's own `isProtocolEvent`.
- */
-export interface AgentWorldWireEvent {
-  v: 1;
-  seq: number;
-  ts: number;
-  stream?: string;
-  type: string;
-  [field: string]: unknown;
-}
-
-export interface AgentWorldEventFrame {
-  type: typeof AGENT_WORLD_EVENT_FRAME;
-  event: AgentWorldWireEvent;
-  /** Set on frames answering `agentWorld.replay`: history, not live activity (a panel must not auto-swap on it). */
-  replayed?: true;
-}
+// The Agent World frames (`agentWorld.event`, the `agentWorld.replay` request) live in `./agentWorldFrames`.
 
 /** One launcher output line, as the Environments panel's log view reads it (same shape as the canvas `RunLogLine`). */
 export interface LauncherEnvironmentLogLine {

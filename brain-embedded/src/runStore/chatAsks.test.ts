@@ -33,6 +33,11 @@ describe('chatAsks', () => {
     expect(chatAsksDirective(qa)).toBeNull();
   });
 
+  it('regression: each ask is judged with the reply above it (an acknowledgement after an answer is no ask)', () => {
+    expect(chatAsks([person('fix the header'), reply('Fixed the header.'), person('okay'), reply('Anything else?'), person('thanks, add a footer')]))
+      .toEqual(['fix the header', 'thanks, add a footer']);
+  });
+
   it('skips a bare directive — it carries no ask of its own', () => {
     expect(chatAsks([person('fix the header'), reply('ok'), person('go ahead')])).toEqual(['fix the header']);
   });

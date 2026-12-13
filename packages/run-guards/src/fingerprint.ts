@@ -4,6 +4,7 @@
  * and the report written about the same run can never disagree on what "identical" means.
  */
 import { stableStringify } from "@builderforce/agent-tools";
+import { fnv1a32 } from "@builderforce/code/hash";
 import { callPathOf } from "@builderforce/code/parse";
 
 /** Same tool, same arguments in any key order. Never throws (a cyclic argument object
@@ -24,12 +25,7 @@ export function callFingerprint(tool: string, args: unknown): string {
  * guard state rides durable storage between steps, so it must stay small.
  */
 export function contentHash(text: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return `${text.length.toString(36)}.${h.toString(36)}`;
+  return `${text.length.toString(36)}.${fnv1a32(text).toString(36)}`;
 }
 
 /** The path a call names (`path`, else the `file_path` / `filePath` aliases) — trimmed, `/`-separated, without a leading `./` — or

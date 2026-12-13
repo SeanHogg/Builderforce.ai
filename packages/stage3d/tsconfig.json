@@ -10,6 +10,7 @@
     "skipLibCheck": true,
     "noEmit": true,
     "paths": {
+      "@builderforce/code/hash": ["../code/src/hash/fnv.ts"],
       "react": ["../../frontend/node_modules/@types/react"],
       "react/*": ["../../frontend/node_modules/@types/react/*"],
       "three": ["../../frontend/node_modules/@types/three"],
@@ -18,6 +19,7 @@
       "@react-three/rapier": ["../../frontend/node_modules/@react-three/rapier"],
       "@builderforce/creation-canvas-contract": ["../creation-canvas-contract/src/index.ts"],
       "@builderforce/stage3d": ["./src/index.ts"],
+      "@builderforce/scoped-registry": ["../scoped-registry/src/index.ts"],
       "@builderforce/design-system/tokens": ["../design-system/src/tokens.ts"]
     }
   },

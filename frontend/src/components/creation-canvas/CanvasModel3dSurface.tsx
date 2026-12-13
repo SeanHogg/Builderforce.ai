@@ -3,8 +3,8 @@
  * imported only through `canvasLazyPanels.ts` as a `dynamic(..., { ssr: false })` import
  * (WebGL has no server-side render), under `CreationCanvas.tsx`, which declares the boundary.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { STAGE_TOKENS } from '@builderforce/stage3d/kit';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { STAGE_TOKENS } from '@builderforce/design-system/tokens';
 import { useStageTokens } from '@builderforce/stage3d/stage';
 import { useTranslations } from 'next-intl';
 import styles from './styles/creativeEditors.module.css';
@@ -34,15 +34,15 @@ export interface CanvasModel3dSurfaceProps {
  */
 export function CanvasModel3dSurface({ data, onExit, onEdit }: CanvasModel3dSurfaceProps) {
   const t = useTranslations('canvas.kinds.model3d');
-  const stageRef = useRef<HTMLDivElement>(null);
-  // The shell declares `--stage-*` (plain colours, never the board's gradient); the one token reader resolves them.
-  const [stageEl, setStageEl] = useState<Element | null>(null);
-  useEffect(() => { setStageEl(stageRef.current); }, []);
+  // A callback ref, as `CadBody` does: the element is state, so the token reader re-runs when it mounts. `stageRef` is the same element for the full-screen action.
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const [stageEl, setStageEl] = useState<HTMLDivElement | null>(null);
+  const bindStage = useCallback((element: HTMLDivElement | null) => { stageRef.current = element; setStageEl(element); }, []);
+  // The shell declares `--stage-*` (plain colours, never the board's gradient); the one token reader resolves them. Until it has, nothing is drawn — no placeholder colours.
   const tokens = useStageTokens(stageEl, STAGE_TOKENS);
-  const colors = useMemo(() => ({
-    background: tokens?.bg ?? 'gray', grid: tokens?.grid ?? 'gray', gridSection: tokens?.gridSection ?? 'gray',
-    envelope: tokens?.envelope ?? 'gray', accent: tokens?.accent ?? 'gray',
-  }), [tokens]);
+  const colors = useMemo(() => (tokens
+    ? { background: tokens.bg, grid: tokens.grid, gridSection: tokens.gridSection, envelope: tokens.envelope, accent: tokens.accent }
+    : null), [tokens]);
   const model = useModel3dEditor(data, onEdit);
   const { state, editable, selection, setSelection, actions } = model;
   const selected = useMemo(() => new Set(selection), [selection]);
@@ -55,15 +55,15 @@ export function CanvasModel3dSurface({ data, onExit, onEdit }: CanvasModel3dSurf
   const clear = useCallback(() => setSelection([]), [setSelection]);
 
   return <CanvasObjectSurface surface="model3d" data={data} onExit={onExit} actions={<CanvasFullscreenAction target={stageRef} />}>
-    <div className={editor.stage} ref={stageRef}>
-      <Model3dViewport
+    <div className={editor.stage} ref={bindStage}>
+      {colors ? <Model3dViewport
         state={state}
         selection={selected}
         colors={colors}
         label={t('viewportLabel', { title: String(data.title ?? '') })}
         onSelect={pick}
         onClearSelection={clear}
-      />
+      /> : null}
       <div className={editor.panel}>
         <p className={editor.panelHint}>{t(editable ? 'hint' : 'viewOnlyHint')}</p>
         <Model3dParts

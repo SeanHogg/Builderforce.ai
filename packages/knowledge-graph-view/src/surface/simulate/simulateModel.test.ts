@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { RecordedRun } from '../../fixPorts';
 import { DEFAULT_KNOWLEDGE_GRAPH_LABELS as L } from '../../labels';
 import type { PathModel } from '../path';
-import { argumentNames, simulate, stepAt } from './simulateModel';
+import { argumentNames, simulate, simStepAt } from './simulateModel';
 import { saveTestRequest, runRequest, testFileName, valuesText } from './simulateRequests';
 
 const path: PathModel = {
@@ -64,11 +64,11 @@ describe('simulate', () => {
         expect(steps[0]!.lines[1]!.note).toContain('PUT 1.4 MB');
     });
 
-    it('stepAt clamps into the walk', () => {
+    it('simStepAt clamps into the walk', () => {
         const steps = walk();
-        expect(stepAt(steps, -3)).toBe(steps[0]);
-        expect(stepAt(steps, 99)).toBe(steps[2]);
-        expect(stepAt([], 0)).toBeNull();
+        expect(simStepAt(steps, -3)).toBe(steps[0]);
+        expect(simStepAt(steps, 99)).toBe(steps[2]);
+        expect(simStepAt([], 0)).toBeNull();
     });
 });
 

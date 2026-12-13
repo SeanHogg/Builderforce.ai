@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AUTO_FLOW_PREFERENCE,
   DEFAULT_AGENT_FLOW,
+  isCloneReviewer,
   normalizeAgentFlow,
   pinAgentRole,
   pinRoleModel,
@@ -67,6 +68,16 @@ describe('planAgentFlow (auto)', () => {
       const plan = planAgentFlow(set, DEFAULT_AGENT_FLOW);
       expect(plan.reviewer?.agent).not.toBe(plan.executor.agent);
     }
+  });
+
+  it('never makes the reviewer the executor, except the marked clone a manual reviewer-model pin produces', () => {
+    for (const set of [[], [CLAUDE], [CLAUDE, CODEX]]) {
+      const plan = planAgentFlow(set, manual({ reviewerModel: GPT }), PAID);
+      if (plan.reviewer?.agent === plan.executor.agent) expect(plan.reviewer).toMatchObject({ clone: true });
+      else expect(plan.reviewer?.clone).toBeUndefined();
+    }
+    const clone = planAgentFlow([], manual({ reviewerModel: GPT }), PAID);
+    expect(clone.reviewer).toEqual({ agent: 'builderforce', model: GPT, clone: true });
   });
 
   it('on a single-agent machine the one agent executes and BuilderForce reviews', () => {
@@ -358,5 +369,47 @@ describe('pinRoleModel', () => {
   it('clears the pin for auto', () => {
     const pinned = pinRoleModel(DEFAULT_AGENT_FLOW, 'executor', GPT);
     expect(pinRoleModel(pinned, 'executor', { mode: 'auto' }).executorModel).toBeUndefined();
+  });
+});
+
+describe('a reviewer model pin when BuilderForce executes', () => {
+  it('regression: the pin of a reviewer clone is kept (no separate reviewer agent), not dropped', () => {
+    const plan = planAgentFlow([], pinRoleModel(DEFAULT_AGENT_FLOW, 'reviewer', GPT), PAID);
+    expect(plan.executor.agent).toBe('builderforce');
+    expect(plan.reviewer).toEqual({ agent: 'builderforce', model: GPT, clone: true });
+  });
+
+  it('regression: a reviewer pinned to builderforce with BuilderForce executing keeps its model pin', () => {
+    const plan = planAgentFlow([], manual({ reviewer: 'builderforce', reviewerModel: GPT }), PAID);
+    expect(plan.reviewer).toEqual({ agent: 'builderforce', model: GPT, clone: true });
+  });
+
+  it('regression: the pinned clone is marked clone, so isCloneReviewer tells it apart from a reviewer that really is the executor', () => {
+    const pinned = planAgentFlow([], pinRoleModel(DEFAULT_AGENT_FLOW, 'reviewer', GPT), PAID);
+    expect(pinned.reviewer?.agent).toBe(pinned.executor.agent); // the marker, not the agent id, says it is the clone
+    expect(isCloneReviewer(pinned)).toBe(true);
+    expect(isCloneReviewer(planAgentFlow([], DEFAULT_AGENT_FLOW, PAID))).toBe(true); // reviewer null
+    expect(isCloneReviewer(planAgentFlow([CLAUDE], DEFAULT_AGENT_FLOW, PAID))).toBe(false); // BuilderForce reviews claude-code
+    expect(isCloneReviewer(planAgentFlow([CLAUDE, CODEX], DEFAULT_AGENT_FLOW, PAID))).toBe(false);
+  });
+
+  it('regression: a clone reviewer holding the person\'s model pin says it stays pinned, not that "an independent clone reviews instead"', () => {
+    const pinned = planAgentFlow([], manual({ reviewer: 'builderforce', reviewerModel: GPT }), PAID);
+    expect(pinned.reasons.join(' ')).toContain('stays pinned to the model you chose');
+    expect(pinned.reasons.join(' ')).not.toContain('an independent BuilderForce clone reviews instead');
+    const unpinned = planAgentFlow([], manual({ reviewer: 'builderforce' }), PAID);
+    expect(unpinned.reasons.join(' ')).toContain('an independent BuilderForce clone reviews instead');
+  });
+
+  it('regression: a clone pinned to a POOL says it stays on the pool, not "the model you chose" (only a pinned model beats the distinct-review rule)', () => {
+    const plan = planAgentFlow([], manual({ reviewer: 'builderforce', reviewerModel: { mode: 'byo_pool' } }), PAID);
+    expect(plan.reviewer).toEqual({ agent: 'builderforce', model: { mode: 'byo_pool' }, clone: true });
+    expect(plan.reasons.join(' ')).toContain('stays pinned to the pool you chose');
+    expect(plan.reasons.join(' ')).not.toContain('the model you chose');
+  });
+
+  it('with no pin the clone stays reviewer null, and a pin the tier cannot use falls back to null', () => {
+    expect(planAgentFlow([], manual({}), PAID).reviewer).toBeNull();
+    expect(planAgentFlow([], manual({ reviewerModel: GPT }), OUT).reviewer).toBeNull();
   });
 });

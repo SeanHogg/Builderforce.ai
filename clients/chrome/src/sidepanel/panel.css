@@ -4,12 +4,15 @@
  * (surface, timeline, composer, history) read the same tokens the panel's own rules do.
  * Works from ~320px wide: everything wraps, nothing scrolls sideways.
  *
+ * `--rovr-bg`, `--rovr-error` and `--rovr-font` are THIS host's own palette (no canonical
+ * `--bf-*` role); they are named `--rovr-*` so they never collide with the design system's dialect.
+ *
  * The Knowledge view's `--kg-*` colours are the package's own (`tokens.css`, imported by
  * `main.tsx`); they alias the `--bf-*` tokens below and flip with `html[data-theme]`, which
  * `main.tsx` mirrors from the browser's colour scheme, live.
  */
 :root {
-  --bf-bg: #ffffff;
+  --rovr-bg: #ffffff;
   --bf-surface: #f5f7fb;
   --bf-surface-2: #eaeef6;
   --bf-text: #111827;
@@ -23,11 +26,11 @@
   --bf-success-bg: rgba(19, 122, 58, 0.12);
   --bf-warning: #8a5a00;
   --bf-warning-bg: rgba(200, 140, 0, 0.16);
-  --bf-error: #b42318;
+  --rovr-error: #b42318;
   --bf-error-bg: rgba(180, 35, 24, 0.1);
   --bf-focus: #2457d6;
   --bf-radius: 8px;
-  --bf-font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --rovr-font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --bf-font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* The contract's other names, for the shared parts that read them. */
@@ -36,14 +39,14 @@
   --bf-accent-border: var(--bf-accent);
   --bf-accent-contrast: var(--bf-on-accent);
   --bf-link: var(--bf-accent);
-  --bf-error-text: var(--bf-error);
-  --bf-danger: var(--bf-error);
+  --bf-error-text: var(--rovr-error);
+  --bf-danger: var(--rovr-error);
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bf-bg: #0f1420;
+    --rovr-bg: #0f1420;
     --bf-surface: #161d2c;
     --bf-surface-2: #1e2738;
     --bf-text: #e6e9ef;
@@ -57,7 +60,7 @@
     --bf-success-bg: rgba(95, 208, 138, 0.14);
     --bf-warning: #f0c060;
     --bf-warning-bg: rgba(240, 192, 96, 0.14);
-    --bf-error: #ff8a7a;
+    --rovr-error: #ff8a7a;
     --bf-error-bg: rgba(255, 138, 122, 0.12);
     --bf-focus: #7aa2ff;
     color-scheme: dark;
@@ -78,9 +81,9 @@ body,
 }
 
 body {
-  background: var(--bf-bg);
+  background: var(--rovr-bg);
   color: var(--bf-text);
-  font: 14px/1.45 var(--bf-font);
+  font: 14px/1.45 var(--rovr-font);
   min-width: 300px;
   overflow-x: hidden;
 }
@@ -215,7 +218,7 @@ body {
 .rovr-chat__error {
   padding: 10px;
   border-radius: var(--bf-radius);
-  border: 1px solid var(--bf-error);
+  border: 1px solid var(--rovr-error);
   background: var(--bf-error-bg);
 }
 
@@ -246,7 +249,7 @@ body {
 }
 
 .rovr-card--failed {
-  border-color: var(--bf-error);
+  border-color: var(--rovr-error);
 }
 
 .rovr-card--declined {
@@ -285,7 +288,7 @@ body {
 
 .rovr-error {
   margin: 0;
-  color: var(--bf-error);
+  color: var(--rovr-error);
 }
 
 .rovr-h2 {

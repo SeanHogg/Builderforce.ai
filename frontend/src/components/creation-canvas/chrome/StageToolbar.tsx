@@ -1,6 +1,6 @@
 // No 'use client' directive: rendered only inside the `CreationCanvas` client boundary.
 import { useTranslations } from 'next-intl';
-import { ProveIdeaIcon } from '@/components/canvas/CanvasCommands';
+import { Icon } from '@/components/ui/Icon';
 import type { CanvasSessionActionHandler } from '../CanvasSessionActions';
 import type { ReactNode } from 'react';
 import { surfacesForPhase, type CanvasPhase } from '@/lib/canvasPhases';
@@ -28,7 +28,7 @@ export function StageToolbar({ phase, promptControl, prove, ...view }: StageTool
       } />
       {view.surface === 'ideas' && prove && prove.available !== false && (
         <button type="button" className={styles.pill} disabled={prove.disabled} onClick={prove.run}>
-          <ProveIdeaIcon />{t('proveIt')}
+          <Icon name="prove-idea" size={null} />{t('proveIt')}
         </button>
       )}
       {promptControl}

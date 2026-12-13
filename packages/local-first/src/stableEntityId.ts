@@ -2,13 +2,13 @@
  * THE deterministic client entity id: a UUID-shaped id derived from a text key, so writing the same logical record twice
  * (here, or on another device) is one record. Every client entity id the sync envelope accepts is a UUID; this one is a
  * CUSTOM id (version nibble 8, variant bits set; NOT a UUIDv5): four seeded passes of the package's one FNV-1a
- * (`payloadHash.ts`), all a stable id needs (an identity, not a secret).
+ * (`@builderforce/code/hash`), all a stable id needs (an identity, not a secret).
  *
  * Used by the chat-ticket link (`chatTicketLinkId`) and by any record keyed by a natural key (a run's outcome per
  * repository).
  */
 
-import { fnv1a32 } from './payloadHash.js';
+import { fnv1a32 } from '@builderforce/code/hash';
 
 export function stableEntityId(key: string): string {
   const hex = [2166136261, 3339675911, 2654435761, 1013904223]

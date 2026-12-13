@@ -4,7 +4,10 @@
  * ── WHAT THIS SET IS FOR ─────────────────────────────────────────────────────────
  * `packages/creation-canvas-contract/src/people.ts` argues why the kinds exist. This is
  * the half that says what each one HOLDS: the fields the node body draws, the fields the
- * model is taught to author, and the fields the empty-shell rule counts as work.
+ * model is taught to author, and the fields the empty-shell rule counts as work. Each
+ * field's NAME and FLAGS (derived, restricted, bookkeeping, deadline) come from the
+ * contract's `canvasSpecVocabulary/people.ts` through `specFlags`, so the API's canvas
+ * tools accept and refuse the same fields; this file keeps what needs a browser.
  *
  * ── THE RULE THAT SHAPED EVERY HINT HERE ────────────────────────────────────────
  * Every other vocabulary on this canvas describes things: a competitor, a rubric, a test
@@ -28,6 +31,7 @@
  */
 
 import {
+  specCommonFlags, specFlags,
   type PeopleObjectKind,
 } from '@builderforce/creation-canvas-contract';
 import {
@@ -67,21 +71,19 @@ const OWNER_HINT = 'Who is accountable for this — a named person or role, not 
  * page as the basis for a fact about an employee, which is precisely wrong.
  */
 const EVIDENCE_FIELD: SpecField = {
-  name: 'evidence',
+  ...specCommonFlags('evidence'),
   render: 'rows',
   label: 'evidence',
   columns: ['item', 'reference', 'collectedAt'],
   hint: 'What proves each claim on this card: {item, reference, collectedAt}. `reference` names a signature request, a form response, or a document already on this board — never a description of one. An HR record whose evidence column is empty is an assertion, and an assertion is what an appeal overturns.',
-  bookkeeping: true,
 };
 
 /** Confidentiality is authored per object; the field documents the rule to the model. */
 const CONFIDENTIALITY_FIELD: SpecField = {
-  name: 'confidentiality',
+  ...specCommonFlags('confidentiality'),
   render: 'stat',
   label: 'confidentiality',
   hint: 'public | internal | restricted. Governs whether this card may be exported, shared by link, or read by a guest — see canvasConfidentiality. Objects in this vocabulary start at the safest level their kind allows; RAISE it when the content is more sensitive than the kind implies, and lower it only when the user explicitly asks. Never lower it to publish something more easily.',
-  bookkeeping: true,
 };
 
 // ---------------------------------------------------------------------------
@@ -102,18 +104,17 @@ const CONFIDENTIALITY_FIELD: SpecField = {
  * dependency does: the employment record is created by the funnel and outlives it, and an
  * `offer` holding a list of the employees it produced would be the hiring vocabulary
  * carrying HR state.
+ *
+ * It is `derived` (in the contract), not merely `bookkeeping`: the model must be able to
+ * READ where an employment record came from and must never assert it, which is the same
+ * rule `placement.splits` is held to and for the same reason — a reference a model can
+ * write is a reference that can be made to point at the wrong offer.
  */
 const OFFER_REF_FIELD: SpecField = {
-  name: 'offerRef',
+  ...specCommonFlags('offerRef'),
   render: 'stat',
   label: 'offerRef',
   hint: 'The `offer` object this employment began from, by id. Written by `offer.hire` and readable, never writable: a hand-typed reference is the one thing that can make the idempotence check miss and hire the same person twice.',
-  // `derived`, not merely `bookkeeping`: the model must be able to READ where an
-  // employment record came from and must never assert it, which is the same rule
-  // `placement.splits` is held to and for the same reason — a reference a model can write
-  // is a reference that can be made to point at the wrong offer.
-  derived: true,
-  bookkeeping: true,
 };
 
 export const PEOPLE_OBJECT_SPECS: readonly SpecObjectSpec[] = [
@@ -125,19 +126,19 @@ export const PEOPLE_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     defaultStatus: 'active',
     actions: ['sync', 'lifecycle'],
     fields: [
-      { name: 'personRef', render: 'stat', label: 'personRef', hint: PERSON_REF_HINT },
-      { name: 'jobTitle', render: 'stat', label: 'jobTitle', hint: 'The title on the contract, not the aspirational one.' },
-      { name: 'department', render: 'stat', label: 'department', hint: 'The team this person is budgeted to. Must match the team names used by the headcountPlan on this board or the plan cannot reconcile.' },
+      { ...specFlags('people', 'employee', 'personRef'), render: 'stat', label: 'personRef', hint: PERSON_REF_HINT },
+      { ...specFlags('people', 'employee', 'jobTitle'), render: 'stat', label: 'jobTitle', hint: 'The title on the contract, not the aspirational one.' },
+      { ...specFlags('people', 'employee', 'department'), render: 'stat', label: 'department', hint: 'The team this person is budgeted to. Must match the team names used by the headcountPlan on this board or the plan cannot reconcile.' },
       {
-        name: 'managerRef', render: 'stat', label: 'managerRef',
+        ...specFlags('people', 'employee', 'managerRef'), render: 'stat', label: 'managerRef',
         hint: 'The `personRef` of this person\'s manager. THIS IS THE EDGE AN ORG CHART IS DRAWN FROM — canvas_build_org_chart reads it and nothing else. An employee with no manager is treated as a root, so leaving it blank on someone who has a manager silently creates a second top of the organisation.',
       },
-      { name: 'employment', render: 'stat', label: 'employment', hint: 'full_time | part_time | contract | intern. Mirrors people_employees.employment so a synced object and an authored one are the same shape.' },
-      { name: 'location', render: 'stat', label: 'location', hint: 'Work location, specific enough to decide which employment law applies — "Austin, TX", not "remote".' },
-      { name: 'startedAt', render: 'stat', label: 'startedAt', hint: 'ISO start date. The anchor an onboarding employeeLifecycle counts its steps from.' },
-      { name: 'endedAt', render: 'stat', label: 'endedAt', hint: 'ISO leaving date, when there is one. The anchor an offboarding lifecycle counts BACKWARDS from, which is why an empty value here on a known leaver leaves access revocation undated.' },
-      { name: 'band', render: 'stat', label: 'band', hint: 'The title of the compBand object this role sits in. This is what makes pay equity computable — an employee with no band cannot be compared to anyone.' },
-      { name: 'competencies', render: 'chips', label: 'competencies', hint: 'Capabilities this person actually has, in the same words the skillsMatrix uses. Different words for the same skill is how a matrix reports a gap that is not there.' },
+      { ...specFlags('people', 'employee', 'employment'), render: 'stat', label: 'employment', hint: 'full_time | part_time | contract | intern. Mirrors people_employees.employment so a synced object and an authored one are the same shape.' },
+      { ...specFlags('people', 'employee', 'location'), render: 'stat', label: 'location', hint: 'Work location, specific enough to decide which employment law applies — "Austin, TX", not "remote".' },
+      { ...specFlags('people', 'employee', 'startedAt'), render: 'stat', label: 'startedAt', hint: 'ISO start date. The anchor an onboarding employeeLifecycle counts its steps from.' },
+      { ...specFlags('people', 'employee', 'endedAt'), render: 'stat', label: 'endedAt', hint: 'ISO leaving date, when there is one. The anchor an offboarding lifecycle counts BACKWARDS from, which is why an empty value here on a known leaver leaves access revocation undated.' },
+      { ...specFlags('people', 'employee', 'band'), render: 'stat', label: 'band', hint: 'The title of the compBand object this role sits in. This is what makes pay equity computable — an employee with no band cannot be compared to anyone.' },
+      { ...specFlags('people', 'employee', 'competencies'), render: 'chips', label: 'competencies', hint: 'Capabilities this person actually has, in the same words the skillsMatrix uses. Different words for the same skill is how a matrix reports a gap that is not there.' },
       OFFER_REF_FIELD,
       SUMMARY_FIELD,
       CONFIDENTIALITY_FIELD,
@@ -151,21 +152,19 @@ export const PEOPLE_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     defaultStatus: 'buildChart',
     actions: ['build', 'compare'],
     fields: [
-      { name: 'scope', render: 'stat', label: 'scope', hint: 'What this chart covers — the whole company, or one department. A chart whose scope is unstated reads as the whole org and is usually a slice.' },
-      { name: 'asOf', render: 'stat', label: 'asOf', hint: 'ISO date this structure represents. A reorg scenario and today\'s org are the same shape, and the date is the only thing that distinguishes them.' },
-      { name: 'scenario', render: 'stat', label: 'scenario', hint: 'current | proposed. A `proposed` chart may be edited freely; a `current` one is a claim about how the company is actually structured today and must match the employee objects.' },
-      { name: 'headcount', render: 'stat', label: 'headcount', hint: 'People in scope.', derived: true },
-      { name: 'layers', render: 'stat', label: 'layers', hint: 'Depth from the root to the deepest report.', derived: true },
-      { name: 'averageSpan', render: 'stat', label: 'averageSpan', hint: 'Mean direct reports per manager.', derived: true },
+      { ...specFlags('people', 'orgChart', 'scope'), render: 'stat', label: 'scope', hint: 'What this chart covers — the whole company, or one department. A chart whose scope is unstated reads as the whole org and is usually a slice.' },
+      { ...specFlags('people', 'orgChart', 'asOf'), render: 'stat', label: 'asOf', hint: 'ISO date this structure represents. A reorg scenario and today\'s org are the same shape, and the date is the only thing that distinguishes them.' },
+      { ...specFlags('people', 'orgChart', 'scenario'), render: 'stat', label: 'scenario', hint: 'current | proposed. A `proposed` chart may be edited freely; a `current` one is a claim about how the company is actually structured today and must match the employee objects.' },
+      { ...specFlags('people', 'orgChart', 'headcount'), render: 'stat', label: 'headcount', hint: 'People in scope.' },
+      { ...specFlags('people', 'orgChart', 'layers'), render: 'stat', label: 'layers', hint: 'Depth from the root to the deepest report.' },
+      { ...specFlags('people', 'orgChart', 'averageSpan'), render: 'stat', label: 'averageSpan', hint: 'Mean direct reports per manager.' },
       {
-        name: 'nodes', render: 'rows', label: 'nodes', columns: ['person', 'title', 'manager', 'department', 'directReports'],
+        ...specFlags('people', 'orgChart', 'nodes'), render: 'rows', label: 'nodes', columns: ['person', 'title', 'manager', 'department', 'directReports'],
         hint: 'One row per person in the chart, computed by canvas_build_org_chart from the `employee` objects on this board: {person, title, manager, department, directReports}. Do not hand-author this — a typed hierarchy disagrees with the employee cards the moment either changes.',
-        derived: true,
       },
       {
-        name: 'findings', render: 'list', label: 'findings', columns: undefined,
+        ...specFlags('people', 'orgChart', 'findings'), render: 'list', label: 'findings', columns: undefined,
         hint: 'What the structure shows: [{title, detail}]. Say the uncomfortable ones — a manager with eleven reports, a layer with one person in it, an employee whose manager is not on the board. These are the reason to draw a chart rather than to look at a list.',
-        derived: true,
       },
       SUMMARY_FIELD,
       CONFIDENTIALITY_FIELD,
@@ -193,31 +192,30 @@ export const PEOPLE_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     defaultStatus: 'draft',
     actions: ['plan', 'reconcile', 'cost', 'approve'],
     fields: [
-      { name: 'period', render: 'stat', label: 'period', hint: 'The budget period this plan covers, e.g. "FY26" or "Q3 2026".' },
-      { name: 'approvedTotal', render: 'stat', label: 'approvedTotal', hint: 'Approved headcount across every team, as an integer. The number finance signed off, not the number the plan adds up to — if they differ, that IS the finding.' },
-      { name: 'actualTotal', render: 'stat', label: 'actualTotal', hint: 'People actually employed today, as an integer.', derived: true },
-      { name: 'budgetTotal', render: 'stat', label: 'budgetTotal', hint: PAY_HINT },
+      { ...specFlags('people', 'headcountPlan', 'period'), render: 'stat', label: 'period', hint: 'The budget period this plan covers, e.g. "FY26" or "Q3 2026".' },
+      { ...specFlags('people', 'headcountPlan', 'approvedTotal'), render: 'stat', label: 'approvedTotal', hint: 'Approved headcount across every team, as an integer. The number finance signed off, not the number the plan adds up to — if they differ, that IS the finding.' },
+      { ...specFlags('people', 'headcountPlan', 'actualTotal'), render: 'stat', label: 'actualTotal', hint: 'People actually employed today, as an integer.' },
+      { ...specFlags('people', 'headcountPlan', 'budgetTotal'), render: 'stat', label: 'budgetTotal', hint: PAY_HINT },
       // ── The finance half ────────────────────────────────────────────────────────
-      { name: 'currency', render: 'stat', label: 'currency', hint: 'ISO-4217 code for every cost figure on this plan, e.g. "USD". One currency per plan — a mixed-currency total is refused rather than silently added.' },
+      { ...specFlags('people', 'headcountPlan', 'currency'), render: 'stat', label: 'currency', hint: 'ISO-4217 code for every cost figure on this plan, e.g. "USD". One currency per plan — a mixed-currency total is refused rather than silently added.' },
       {
-        name: 'annualCost', render: 'stat', label: 'annualCost',
+        ...specFlags('people', 'headcountPlan', 'annualCost'), render: 'stat', label: 'annualCost',
         hint: 'Fully-loaded cost of the whole plan for the period, as a plain number in the plan currency (no symbols, no "k"/"M"). Computed from `roles` with their start dates — this is the line that consumes most of what a round is raised for, so `fundingRound.useOfFunds` should agree with it.',
-        derived: true,
       },
       {
-        name: 'loadingRate', render: 'stat', label: 'loadingRate',
+        ...specFlags('people', 'headcountPlan', 'loadingRate'), render: 'stat', label: 'loadingRate',
         hint: 'The multiplier from salary to fully-loaded cost — employer taxes, benefits, equipment — e.g. 1.25. State it once here rather than burying it in every row, so a reviewer can challenge the one assumption instead of twenty numbers.',
       },
       {
-        name: 'teams', render: 'rows', label: 'teams', columns: ['team', 'approved', 'actual', 'open', 'budget'],
+        ...specFlags('people', 'headcountPlan', 'teams'), render: 'rows', label: 'teams', columns: ['team', 'approved', 'actual', 'open', 'budget'],
         hint: 'One row per team: {team, approved, actual, open, budget}. `open` is approved minus actual and is the row a requisition is granted from. Team names must match the `department` on the employee objects, or nothing reconciles.',
       },
       {
-        name: 'roles', render: 'rows', label: 'roles', columns: ['role', 'team', 'level', 'startAt', 'salary', 'loadedCost', 'status'],
+        ...specFlags('people', 'headcountPlan', 'roles'), render: 'rows', label: 'roles', columns: ['role', 'team', 'level', 'startAt', 'salary', 'loadedCost', 'status'],
         hint: 'One row per PLANNED HIRE: {role, team, level, startAt, salary, loadedCost, status}. `startAt` is an ISO date and it is the field that makes the cost correct — a hire starting in month 11 costs a twelfth of one starting in month 1, and a plan that ignores start dates overstates the year by roughly a third. `salary` and `loadedCost` are plain numbers in the plan currency; `status` is planned | approved | open | offered | filled.',
       },
-      { name: 'assumptions', render: 'list', label: 'assumptions', hint: 'What this plan takes for granted: [{title, detail}] — attrition rate, time to hire, ramp. A headcount plan is an assumption stack, and the assumption is what turns out to be wrong.' },
-      { name: 'risks', render: 'chips', label: 'risks', hint: 'What would break the plan — a key departure, a hiring freeze, a slipped funding round.' },
+      { ...specFlags('people', 'headcountPlan', 'assumptions'), render: 'list', label: 'assumptions', hint: 'What this plan takes for granted: [{title, detail}] — attrition rate, time to hire, ramp. A headcount plan is an assumption stack, and the assumption is what turns out to be wrong.' },
+      { ...specFlags('people', 'headcountPlan', 'risks'), render: 'chips', label: 'risks', hint: 'What would break the plan — a key departure, a hiring freeze, a slipped funding round.' },
       SUMMARY_FIELD,
       CONFIDENTIALITY_FIELD,
     ],
@@ -229,23 +227,21 @@ export const PEOPLE_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     defaultStatus: 'draft',
     actions: ['benchmark', 'checkEquity'],
     fields: [
-      { name: 'roleFamily', render: 'stat', label: 'roleFamily', hint: 'The job family this band governs, e.g. "Software Engineering" or "Customer Support".' },
-      { name: 'level', render: 'stat', label: 'level', hint: 'The level within the family, in the company\'s own scale, e.g. "L4" or "Senior".' },
-      { name: 'minimum', render: 'stat', label: 'minimum', hint: PAY_HINT },
-      { name: 'midpoint', render: 'stat', label: 'midpoint', hint: `${PAY_HINT} The midpoint is what comparatio is measured against, so an invented one silently invents every comparatio computed from it.` },
-      { name: 'maximum', render: 'stat', label: 'maximum', hint: PAY_HINT },
-      { name: 'currency', render: 'stat', label: 'currency', hint: 'ISO currency code. Its own field because a band compared across currencies without one is arithmetic on incomparable numbers.' },
-      { name: 'geoDifferential', render: 'text', label: 'geoDifferential', hint: 'How this band moves by location, if it does. Say "one global band" when it does not — an unstated differential is read as none and then contradicted by the first offer.' },
-      { name: 'benchmarkSource', render: 'stat', label: 'benchmarkSource', hint: 'Which survey or dataset the band was set from, with its date. A band with no benchmark is a preference.' },
+      { ...specFlags('people', 'compBand', 'roleFamily'), render: 'stat', label: 'roleFamily', hint: 'The job family this band governs, e.g. "Software Engineering" or "Customer Support".' },
+      { ...specFlags('people', 'compBand', 'level'), render: 'stat', label: 'level', hint: 'The level within the family, in the company\'s own scale, e.g. "L4" or "Senior".' },
+      { ...specFlags('people', 'compBand', 'minimum'), render: 'stat', label: 'minimum', hint: PAY_HINT },
+      { ...specFlags('people', 'compBand', 'midpoint'), render: 'stat', label: 'midpoint', hint: `${PAY_HINT} The midpoint is what comparatio is measured against, so an invented one silently invents every comparatio computed from it.` },
+      { ...specFlags('people', 'compBand', 'maximum'), render: 'stat', label: 'maximum', hint: PAY_HINT },
+      { ...specFlags('people', 'compBand', 'currency'), render: 'stat', label: 'currency', hint: 'ISO currency code. Its own field because a band compared across currencies without one is arithmetic on incomparable numbers.' },
+      { ...specFlags('people', 'compBand', 'geoDifferential'), render: 'text', label: 'geoDifferential', hint: 'How this band moves by location, if it does. Say "one global band" when it does not — an unstated differential is read as none and then contradicted by the first offer.' },
+      { ...specFlags('people', 'compBand', 'benchmarkSource'), render: 'stat', label: 'benchmarkSource', hint: 'Which survey or dataset the band was set from, with its date. A band with no benchmark is a preference.' },
       {
-        name: 'placement', render: 'rows', label: 'placement', columns: ['person', 'pay', 'comparatio', 'flag'],
+        ...specFlags('people', 'compBand', 'placement'), render: 'rows', label: 'placement', columns: ['person', 'pay', 'comparatio', 'flag'],
         hint: 'Where people actually sit in this band: {person, pay, comparatio, flag}. `comparatio` is pay ÷ midpoint. Written by canvas_check_pay_equity from the employee objects on the board, because a hand-typed comparatio is the one number in HR nobody re-checks.',
-        derived: true,
       },
       {
-        name: 'equityFindings', render: 'list', label: 'equityFindings',
+        ...specFlags('people', 'compBand', 'equityFindings'), render: 'list', label: 'equityFindings',
         hint: 'What the placement shows: [{title, detail}] — who is below the minimum, who is above the maximum, and where comparatio clusters differ between groups. Report the DISPERSION, never an individual\'s protected characteristic, and never infer one.',
-        derived: true,
       },
       SUMMARY_FIELD,
       CONFIDENTIALITY_FIELD,
@@ -259,28 +255,26 @@ export const PEOPLE_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     defaultStatus: 'draft',
     actions: ['publish', 'acknowledge'],
     fields: [
-      { name: 'policyType', render: 'stat', label: 'policyType', hint: 'handbook | code-of-conduct | leave | expenses | remote-work | security | health-safety | equal-opportunity | whistleblowing | other.' },
-      { name: 'jurisdictions', render: 'chips', label: 'jurisdictions', hint: 'Every jurisdiction this policy is written for, e.g. ["California", "Ontario"]. THE field that makes a policy library auditable: the same policy is lawful in one place and not in another, and a policy with no jurisdiction is applied everywhere by default.' },
-      { name: 'owner', render: 'stat', label: 'owner', hint: OWNER_HINT },
-      { name: 'version', render: 'stat', label: 'version', hint: 'The version people acknowledged. An acknowledgement of v1 is not an acknowledgement of v2, which is the whole reason this field is not decoration.' },
-      { name: 'effectiveAt', render: 'stat', label: 'effectiveAt', hint: 'ISO date this version takes effect.' },
-      { name: 'reviewAt', render: 'stat', label: 'reviewAt', hint: 'ISO date this must be reviewed by. Bind a `trigger` with comparator "due-within" to it — the failure mode of a policy library is not a bad policy, it is a stale one nobody re-read.', deadline: true },
-      { name: 'appliesTo', render: 'chips', label: 'appliesTo', hint: 'Which populations it binds — departments, employment types, locations. "Everyone" is a legitimate answer and must be written rather than left blank.' },
-      { name: 'body', render: 'text', label: 'body', hint: 'The policy itself, in plain language a person can follow. Say what someone must DO, not what the company values.' },
-      { name: 'acknowledgementRate', render: 'meter', label: 'acknowledgementRate', hint: 'Percentage of the required roster who have acknowledged this version.', derived: true },
+      { ...specFlags('people', 'policy', 'policyType'), render: 'stat', label: 'policyType', hint: 'handbook | code-of-conduct | leave | expenses | remote-work | security | health-safety | equal-opportunity | whistleblowing | other.' },
+      { ...specFlags('people', 'policy', 'jurisdictions'), render: 'chips', label: 'jurisdictions', hint: 'Every jurisdiction this policy is written for, e.g. ["California", "Ontario"]. THE field that makes a policy library auditable: the same policy is lawful in one place and not in another, and a policy with no jurisdiction is applied everywhere by default.' },
+      { ...specFlags('people', 'policy', 'owner'), render: 'stat', label: 'owner', hint: OWNER_HINT },
+      { ...specFlags('people', 'policy', 'version'), render: 'stat', label: 'version', hint: 'The version people acknowledged. An acknowledgement of v1 is not an acknowledgement of v2, which is the whole reason this field is not decoration.' },
+      { ...specFlags('people', 'policy', 'effectiveAt'), render: 'stat', label: 'effectiveAt', hint: 'ISO date this version takes effect.' },
+      { ...specFlags('people', 'policy', 'reviewAt'), render: 'stat', label: 'reviewAt', hint: 'ISO date this must be reviewed by. Bind a `trigger` with comparator "due-within" to it — the failure mode of a policy library is not a bad policy, it is a stale one nobody re-read.' },
+      { ...specFlags('people', 'policy', 'appliesTo'), render: 'chips', label: 'appliesTo', hint: 'Which populations it binds — departments, employment types, locations. "Everyone" is a legitimate answer and must be written rather than left blank.' },
+      { ...specFlags('people', 'policy', 'body'), render: 'text', label: 'body', hint: 'The policy itself, in plain language a person can follow. Say what someone must DO, not what the company values.' },
+      { ...specFlags('people', 'policy', 'acknowledgementRate'), render: 'meter', label: 'acknowledgementRate', hint: 'Percentage of the required roster who have acknowledged this version.' },
       {
-        name: 'roster', render: 'rows', label: 'roster', columns: ['person', 'requiredBy', 'status', 'acknowledgedAt'],
+        ...specFlags('people', 'policy', 'roster'), render: 'rows', label: 'roster', columns: ['person', 'requiredBy', 'status', 'acknowledgedAt'],
         hint: 'Who must acknowledge and who has: {person, requiredBy, status, acknowledgedAt}. Written by the signature subsystem, never by hand — an acknowledgement typed by the person chasing it is exactly the record that proves nothing.',
-        derived: true,
       },
       {
-        name: 'signatureState',
+        ...specFlags('people', 'policy', 'signatureState'),
         render: 'stat',
         label: 'signatureState',
         hint: 'unsent | sent | completed | declined | expired. Written by the acknowledgement flow over `signature_requests` — never asserted, because an acknowledgement is a recorded event with its own audit trail. Declared alongside `signatureRequestId` because the generic signature tool discovers the kinds it serves from THIS pair: without it, `policy.acknowledge` was an advertised act with nothing behind it.',
-        bookkeeping: true,
       },
-      { name: 'signatureRequestId', render: 'stat', label: 'signatureRequestId', hint: 'The signature_requests row this acknowledgement round created.', bookkeeping: true },
+      { ...specFlags('people', 'policy', 'signatureRequestId'), render: 'stat', label: 'signatureRequestId', hint: 'The signature_requests row this acknowledgement round created.' },
       SUMMARY_FIELD,
       CONFIDENTIALITY_FIELD,
       EVIDENCE_FIELD,
@@ -294,21 +288,21 @@ export const PEOPLE_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     actions: ['plan', 'progress'],
     fields: [
       {
-        name: 'direction', render: 'stat', label: 'direction',
+        ...specFlags('people', 'employeeLifecycle', 'direction'), render: 'stat', label: 'direction',
         hint: 'onboarding | offboarding. Decides which way the steps count from `anchorDate`, and which half is compliance-critical: onboarding owes right-to-work evidence before day one, offboarding owes access revocation on the last day.',
       },
-      { name: 'personRef', render: 'stat', label: 'personRef', hint: PERSON_REF_HINT },
-      { name: 'anchorDate', render: 'stat', label: 'anchorDate', hint: 'ISO start date (onboarding) or last working day (offboarding). Every step is dated relative to this, so a plan with no anchor has no due dates at all.' },
-      { name: 'completion', render: 'meter', label: 'completion', hint: 'Percentage of steps done.', derived: true },
+      { ...specFlags('people', 'employeeLifecycle', 'personRef'), render: 'stat', label: 'personRef', hint: PERSON_REF_HINT },
+      { ...specFlags('people', 'employeeLifecycle', 'anchorDate'), render: 'stat', label: 'anchorDate', hint: 'ISO start date (onboarding) or last working day (offboarding). Every step is dated relative to this, so a plan with no anchor has no due dates at all.' },
+      { ...specFlags('people', 'employeeLifecycle', 'completion'), render: 'meter', label: 'completion', hint: 'Percentage of steps done.' },
       {
-        name: 'steps', render: 'rows', label: 'steps', columns: ['step', 'owner', 'dueOffset', 'status', 'evidence'],
+        ...specFlags('people', 'employeeLifecycle', 'steps'), render: 'rows', label: 'steps', columns: ['step', 'owner', 'dueOffset', 'status', 'evidence'],
         hint: 'One row per step: {step, owner, dueOffset, status, evidence}. `dueOffset` is days relative to the anchor and may be negative ("-3" = three days before start). Cover the four categories that actually get missed: equipment, system access, payroll/benefits, and statutory checks. `evidence` names what proves the step happened — for access revocation, the system it was revoked in.',
       },
       {
-        name: 'accessRevocation', render: 'rows', label: 'accessRevocation', columns: ['system', 'owner', 'revokedAt', 'confirmedBy'],
+        ...specFlags('people', 'employeeLifecycle', 'accessRevocation'), render: 'rows', label: 'accessRevocation', columns: ['system', 'owner', 'revokedAt', 'confirmedBy'],
         hint: 'Offboarding only, and its own field rather than a step category because it is the one with real risk: {system, owner, revokedAt, confirmedBy}. List EVERY system the person could reach, including the ones granted informally. An empty row here on a completed offboarding is an open account.',
       },
-      { name: 'blockers', render: 'chips', label: 'blockers', hint: 'What is stopping a step — an unreturned laptop, a missing document, an unsigned form.' },
+      { ...specFlags('people', 'employeeLifecycle', 'blockers'), render: 'chips', label: 'blockers', hint: 'What is stopping a step — an unreturned laptop, a missing document, an unsigned form.' },
       OFFER_REF_FIELD,
       SUMMARY_FIELD,
       CONFIDENTIALITY_FIELD,
@@ -322,20 +316,19 @@ export const PEOPLE_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     defaultStatus: 'draft',
     actions: ['plan', 'checkCoverage'],
     fields: [
-      { name: 'period', render: 'stat', label: 'period', hint: 'The window this covers, e.g. "December 2026".' },
-      { name: 'team', render: 'stat', label: 'team', hint: 'Whose coverage is being planned. Must match a `department` used by the employee objects.' },
-      { name: 'minimumCover', render: 'stat', label: 'minimumCover', hint: 'The fewest people who must be available on any working day, as an integer. Without it "is it covered?" has no answer and every absence looks acceptable.' },
-      { name: 'coverageRisk', render: 'meter', label: 'coverageRisk', hint: '0-100, higher is worse: how close the worst-covered day comes to breaching `minimumCover`.', derived: true },
+      { ...specFlags('people', 'absencePlan', 'period'), render: 'stat', label: 'period', hint: 'The window this covers, e.g. "December 2026".' },
+      { ...specFlags('people', 'absencePlan', 'team'), render: 'stat', label: 'team', hint: 'Whose coverage is being planned. Must match a `department` used by the employee objects.' },
+      { ...specFlags('people', 'absencePlan', 'minimumCover'), render: 'stat', label: 'minimumCover', hint: 'The fewest people who must be available on any working day, as an integer. Without it "is it covered?" has no answer and every absence looks acceptable.' },
+      { ...specFlags('people', 'absencePlan', 'coverageRisk'), render: 'meter', label: 'coverageRisk', hint: '0-100, higher is worse: how close the worst-covered day comes to breaching `minimumCover`.' },
       {
-        name: 'absences', render: 'rows', label: 'absences', columns: ['person', 'type', 'from', 'to', 'status'],
+        ...specFlags('people', 'absencePlan', 'absences'), render: 'rows', label: 'absences', columns: ['person', 'type', 'from', 'to', 'status'],
         hint: 'One row per absence: {person, type, from, to, status}. `type` is annual | sick | parental | unpaid | public-holiday | other. Record the TYPE but never a medical reason — the reason is health data and belongs in a restricted `case`, not on a rota.',
       },
       {
-        name: 'gaps', render: 'rows', label: 'gaps', columns: ['date', 'available', 'required', 'shortfall'],
+        ...specFlags('people', 'absencePlan', 'gaps'), render: 'rows', label: 'gaps', columns: ['date', 'available', 'required', 'shortfall'],
         hint: 'Days that breach minimum cover: {date, available, required, shortfall}. Computed, and the actual output of the object — a calendar that shows absences without showing which days break is a calendar you still have to read manually.',
-        derived: true,
       },
-      { name: 'accruedLiability', render: 'stat', label: 'accruedLiability', hint: `Untaken leave carried as a cost. ${PAY_HINT}` },
+      { ...specFlags('people', 'absencePlan', 'accruedLiability'), render: 'stat', label: 'accruedLiability', hint: `Untaken leave carried as a cost. ${PAY_HINT}` },
       SUMMARY_FIELD,
       CONFIDENTIALITY_FIELD,
     ],
@@ -348,20 +341,19 @@ export const PEOPLE_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     defaultStatus: 'draft',
     actions: ['draft', 'calibrate'],
     fields: [
-      { name: 'personRef', render: 'stat', label: 'personRef', hint: PERSON_REF_HINT },
-      { name: 'reviewType', render: 'stat', label: 'reviewType', hint: 'annual | mid-year | probation | one-on-one | 360. A one-to-one is this kind at this cadence, not a kind of its own.' },
-      { name: 'period', render: 'stat', label: 'period', hint: 'The period being assessed, e.g. "H1 2026".' },
-      { name: 'reviewer', render: 'stat', label: 'reviewer', hint: 'Who is writing it. A review with no named reviewer cannot be appealed, which is the same as saying it cannot be relied on.' },
-      { name: 'overallRating', render: 'stat', label: 'overallRating', hint: 'The rating in the company\'s own scale. NEVER author or alter this from an AI turn: a rating is a judgement a manager makes and owns. Draft the evidence, propose wording, and leave this to the human.', derived: true },
+      { ...specFlags('people', 'performanceReview', 'personRef'), render: 'stat', label: 'personRef', hint: PERSON_REF_HINT },
+      { ...specFlags('people', 'performanceReview', 'reviewType'), render: 'stat', label: 'reviewType', hint: 'annual | mid-year | probation | one-on-one | 360. A one-to-one is this kind at this cadence, not a kind of its own.' },
+      { ...specFlags('people', 'performanceReview', 'period'), render: 'stat', label: 'period', hint: 'The period being assessed, e.g. "H1 2026".' },
+      { ...specFlags('people', 'performanceReview', 'reviewer'), render: 'stat', label: 'reviewer', hint: 'Who is writing it. A review with no named reviewer cannot be appealed, which is the same as saying it cannot be relied on.' },
+      { ...specFlags('people', 'performanceReview', 'overallRating'), render: 'stat', label: 'overallRating', hint: 'The rating in the company\'s own scale. NEVER author or alter this from an AI turn: a rating is a judgement a manager makes and owns. Draft the evidence, propose wording, and leave this to the human.' },
       {
-        name: 'ratings', render: 'matrix', label: 'ratings',
+        ...specFlags('people', 'performanceReview', 'ratings'), render: 'matrix', label: 'ratings',
         hint: 'The per-dimension picture: `columns` are the rating scale points and each row is {label, ref, cells} for one competency. Draw what the reviewer recorded; never fill a cell that was left blank.',
-        derived: true,
       },
-      { name: 'achievements', render: 'list', label: 'achievements', hint: 'What was actually delivered: [{title, detail}] with an outcome in each detail. "Worked hard" is not an achievement; "cut onboarding from 9 days to 3" is.' },
-      { name: 'developmentAreas', render: 'list', label: 'developmentAreas', hint: 'Where growth is needed: [{title, detail}] where detail is a specific, observable behaviour and not a personality trait. The line between the two is the line between a development plan and a discrimination claim.' },
-      { name: 'goals', render: 'rows', label: 'goals', columns: ['goal', 'measure', 'due'], hint: 'What comes next: {goal, measure, due}. A goal with no measure is a hope.' },
-      { name: 'calibrationNote', render: 'text', label: 'calibrationNote', hint: 'What changed in calibration and why. This is the field that makes a distribution defensible — a rating moved without a recorded reason is the one an appeal wins.' },
+      { ...specFlags('people', 'performanceReview', 'achievements'), render: 'list', label: 'achievements', hint: 'What was actually delivered: [{title, detail}] with an outcome in each detail. "Worked hard" is not an achievement; "cut onboarding from 9 days to 3" is.' },
+      { ...specFlags('people', 'performanceReview', 'developmentAreas'), render: 'list', label: 'developmentAreas', hint: 'Where growth is needed: [{title, detail}] where detail is a specific, observable behaviour and not a personality trait. The line between the two is the line between a development plan and a discrimination claim.' },
+      { ...specFlags('people', 'performanceReview', 'goals'), render: 'rows', label: 'goals', columns: ['goal', 'measure', 'due'], hint: 'What comes next: {goal, measure, due}. A goal with no measure is a hope.' },
+      { ...specFlags('people', 'performanceReview', 'calibrationNote'), render: 'text', label: 'calibrationNote', hint: 'What changed in calibration and why. This is the field that makes a distribution defensible — a rating moved without a recorded reason is the one an appeal wins.' },
       SUMMARY_FIELD,
       CONFIDENTIALITY_FIELD,
       EVIDENCE_FIELD,
@@ -374,20 +366,18 @@ export const PEOPLE_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     defaultStatus: 'buildMatrix',
     actions: ['build', 'planGaps'],
     fields: [
-      { name: 'scope', render: 'stat', label: 'scope', hint: 'Which team or capability area this covers.' },
-      { name: 'criticalGaps', render: 'stat', label: 'criticalGaps', hint: 'Count of competencies with no proficient holder.', derived: true },
-      { name: 'busFactor', render: 'stat', label: 'busFactor', hint: 'The smallest number of departures that would leave a required competency with nobody. This is the number a leadership team acts on and it is almost always lower than anyone expects.', derived: true },
+      { ...specFlags('people', 'skillsMatrix', 'scope'), render: 'stat', label: 'scope', hint: 'Which team or capability area this covers.' },
+      { ...specFlags('people', 'skillsMatrix', 'criticalGaps'), render: 'stat', label: 'criticalGaps', hint: 'Count of competencies with no proficient holder.' },
+      { ...specFlags('people', 'skillsMatrix', 'busFactor'), render: 'stat', label: 'busFactor', hint: 'The smallest number of departures that would leave a required competency with nobody. This is the number a leadership team acts on and it is almost always lower than anyone expects.' },
       {
-        name: 'matrix', render: 'matrix', label: 'matrix',
+        ...specFlags('people', 'skillsMatrix', 'matrix'), render: 'matrix', label: 'matrix',
         hint: 'The grid: `columns` are competency names and each row is {label, ref, cells} for one person, cells holding a proficiency 0-4. Built by canvas_build_skills_matrix from the `competencies` on the employee objects — do not hand-author it, or it disagrees with the people it claims to describe.',
-        derived: true,
       },
       {
-        name: 'gaps', render: 'rows', label: 'gaps', columns: ['competency', 'required', 'proficient', 'shortfall', 'action'],
+        ...specFlags('people', 'skillsMatrix', 'gaps'), render: 'rows', label: 'gaps', columns: ['competency', 'required', 'proficient', 'shortfall', 'action'],
         hint: 'One row per shortfall: {competency, required, proficient, shortfall, action}. `action` is the build-vs-buy answer and must be one of: train | hire | contract | accept. THIS is what the rest of the company acts on, and an "action" of "monitor" is what a matrix produces when nobody has decided.',
-        derived: true,
       },
-      { name: 'requiredCompetencies', render: 'chips', label: 'requiredCompetencies', hint: 'The capabilities this scope must have, in the same words the employee objects use. Author these — they are a judgement about what the work needs, not something computable from who happens to be here.' },
+      { ...specFlags('people', 'skillsMatrix', 'requiredCompetencies'), render: 'chips', label: 'requiredCompetencies', hint: 'The capabilities this scope must have, in the same words the employee objects use. Author these — they are a judgement about what the work needs, not something computable from who happens to be here.' },
       SUMMARY_FIELD,
       CONFIDENTIALITY_FIELD,
     ],
@@ -399,17 +389,17 @@ export const PEOPLE_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     defaultStatus: 'open',
     actions: ['record', 'close'],
     fields: [
-      { name: 'caseType', render: 'stat', label: 'caseType', hint: 'grievance | investigation | accommodation | disciplinary | performance-plan. A PIP is this kind with `performance-plan`, which is why there is no separate pip kind.' },
-      { name: 'reference', render: 'stat', label: 'reference', hint: 'The case reference used in correspondence. Use the reference and NOT the person\'s name in the object title wherever the process allows it.' },
-      { name: 'raisedAt', render: 'stat', label: 'raisedAt', hint: 'ISO date the matter was raised. Statutory clocks run from this, not from when it was opened here.' },
-      { name: 'handler', render: 'stat', label: 'handler', hint: `${OWNER_HINT} The handler must not be in the reporting line of anyone involved, and if they are, say so in \`summary\`.` },
-      { name: 'stage', render: 'stat', label: 'stage', hint: 'Where it has reached in the company\'s own procedure — informal | formal | hearing | appeal | closed. Following the published procedure is most of what makes an outcome stand.' },
-      { name: 'dueAt', render: 'stat', label: 'dueAt', hint: 'ISO date of the next procedural deadline. Bind a `trigger` to it: missed timescales are the single most common reason a well-handled case is lost.' },
+      { ...specFlags('people', 'case', 'caseType'), render: 'stat', label: 'caseType', hint: 'grievance | investigation | accommodation | disciplinary | performance-plan. A PIP is this kind with `performance-plan`, which is why there is no separate pip kind.' },
+      { ...specFlags('people', 'case', 'reference'), render: 'stat', label: 'reference', hint: 'The case reference used in correspondence. Use the reference and NOT the person\'s name in the object title wherever the process allows it.' },
+      { ...specFlags('people', 'case', 'raisedAt'), render: 'stat', label: 'raisedAt', hint: 'ISO date the matter was raised. Statutory clocks run from this, not from when it was opened here.' },
+      { ...specFlags('people', 'case', 'handler'), render: 'stat', label: 'handler', hint: `${OWNER_HINT} The handler must not be in the reporting line of anyone involved, and if they are, say so in \`summary\`.` },
+      { ...specFlags('people', 'case', 'stage'), render: 'stat', label: 'stage', hint: 'Where it has reached in the company\'s own procedure — informal | formal | hearing | appeal | closed. Following the published procedure is most of what makes an outcome stand.' },
+      { ...specFlags('people', 'case', 'dueAt'), render: 'stat', label: 'dueAt', hint: 'ISO date of the next procedural deadline. Bind a `trigger` to it: missed timescales are the single most common reason a well-handled case is lost.' },
       {
-        name: 'timeline', render: 'rows', label: 'timeline', columns: ['date', 'event', 'actor', 'record'],
+        ...specFlags('people', 'case', 'timeline'), render: 'rows', label: 'timeline', columns: ['date', 'event', 'actor', 'record'],
         hint: 'What happened and when: {date, event, actor, record}. Contemporaneous and factual. Record what was SAID and DONE, never what was inferred about anyone\'s motive — an inference in a case file is read out at a tribunal in the company\'s own words.',
       },
-      { name: 'outcome', render: 'verdict', label: 'outcome', hint: 'What was decided and on what basis. NEVER author this from an AI turn: an outcome is a human decision with legal effect. Draft the chronology, summarise the evidence, and leave the finding to the handler.', derived: true },
+      { ...specFlags('people', 'case', 'outcome'), render: 'verdict', label: 'outcome', hint: 'What was decided and on what basis. NEVER author this from an AI turn: an outcome is a human decision with legal effect. Draft the chronology, summarise the evidence, and leave the finding to the handler.' },
       SUMMARY_FIELD,
       CONFIDENTIALITY_FIELD,
       EVIDENCE_FIELD,
@@ -422,15 +412,15 @@ export const PEOPLE_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     defaultStatus: 'tracking',
     actions: ['research', 'schedule'],
     fields: [
-      { name: 'jurisdiction', render: 'stat', label: 'jurisdiction', hint: 'The authority that imposes this, e.g. "California", "Ontario", "US Federal". The whole point of the kind: an obligation with no jurisdiction cannot be triggered by hiring somewhere new.' },
-      { name: 'authority', render: 'stat', label: 'authority', hint: 'The body that enforces it — EEOC, OSHA, WSIB, HMRC, a state labour department.' },
-      { name: 'obligationType', render: 'stat', label: 'obligationType', hint: 'filing | posting | training | record-keeping | insurance | registration.' },
-      { name: 'triggeredBy', render: 'text', label: 'triggeredBy', hint: 'What makes this apply to us — a headcount threshold, a first hire in a state, a contract type. Write the threshold, because "applies to larger employers" is not something anyone can check against the board.' },
-      { name: 'dueAt', render: 'stat', label: 'dueAt', hint: 'ISO date of the next deadline. Bind a `trigger` with comparator "due-within" to it so the board warns before rather than reporting after.', deadline: true },
-      { name: 'cadence', render: 'stat', label: 'cadence', hint: 'once | annual | quarterly | monthly | on-event. Decides whether meeting it once is the end of it.' },
-      { name: 'owner', render: 'stat', label: 'owner', hint: OWNER_HINT },
-      { name: 'penalty', render: 'text', label: 'penalty', hint: 'What happens if it is missed, with the figure where one is published. This is what makes a compliance calendar get read.' },
-      { name: 'status', render: 'verdict', label: 'obligationStatus', hint: 'met | due | overdue | not-applicable, and the reason. "Not applicable" is a real and useful answer, and recording WHY is what stops it being re-researched every quarter.' },
+      { ...specFlags('people', 'obligation', 'jurisdiction'), render: 'stat', label: 'jurisdiction', hint: 'The authority that imposes this, e.g. "California", "Ontario", "US Federal". The whole point of the kind: an obligation with no jurisdiction cannot be triggered by hiring somewhere new.' },
+      { ...specFlags('people', 'obligation', 'authority'), render: 'stat', label: 'authority', hint: 'The body that enforces it — EEOC, OSHA, WSIB, HMRC, a state labour department.' },
+      { ...specFlags('people', 'obligation', 'obligationType'), render: 'stat', label: 'obligationType', hint: 'filing | posting | training | record-keeping | insurance | registration.' },
+      { ...specFlags('people', 'obligation', 'triggeredBy'), render: 'text', label: 'triggeredBy', hint: 'What makes this apply to us — a headcount threshold, a first hire in a state, a contract type. Write the threshold, because "applies to larger employers" is not something anyone can check against the board.' },
+      { ...specFlags('people', 'obligation', 'dueAt'), render: 'stat', label: 'dueAt', hint: 'ISO date of the next deadline. Bind a `trigger` with comparator "due-within" to it so the board warns before rather than reporting after.' },
+      { ...specFlags('people', 'obligation', 'cadence'), render: 'stat', label: 'cadence', hint: 'once | annual | quarterly | monthly | on-event. Decides whether meeting it once is the end of it.' },
+      { ...specFlags('people', 'obligation', 'owner'), render: 'stat', label: 'owner', hint: OWNER_HINT },
+      { ...specFlags('people', 'obligation', 'penalty'), render: 'text', label: 'penalty', hint: 'What happens if it is missed, with the figure where one is published. This is what makes a compliance calendar get read.' },
+      { ...specFlags('people', 'obligation', 'status'), render: 'verdict', label: 'obligationStatus', hint: 'met | due | overdue | not-applicable, and the reason. "Not applicable" is a real and useful answer, and recording WHY is what stops it being re-researched every quarter.' },
       SUMMARY_FIELD,
       EVIDENCE_FIELD,
     ],
@@ -443,25 +433,24 @@ export const PEOPLE_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     defaultStatus: 'draft',
     actions: ['publish', 'collect', 'close', 'send', 'post'],
     fields: [
-      { name: 'purpose', render: 'text', label: 'purpose', hint: 'What this form is for, in the words the RESPONDENT will read. It is shown to them above the questions, and a form that does not say why it is asking gets answered badly or not at all.' },
-      { name: 'audience', render: 'stat', label: 'audience', hint: 'anyoneWithLink | workspace | namedRecipients. Who may submit. `workspace` requires the responder to be signed in to this workspace; `namedRecipients` additionally requires them to be on `recipients`.' },
-      { name: 'anonymous', render: 'stat', label: 'anonymous', hint: 'true | false. An IDENTITY setting, not a privacy one: when true the response is stored with no respondent reference AT ALL, even for a signed-in responder. Use it for engagement pulses and exit feedback; it makes a policy acknowledgement worthless, so never set it on one.' },
+      { ...specFlags('people', 'form', 'purpose'), render: 'text', label: 'purpose', hint: 'What this form is for, in the words the RESPONDENT will read. It is shown to them above the questions, and a form that does not say why it is asking gets answered badly or not at all.' },
+      { ...specFlags('people', 'form', 'audience'), render: 'stat', label: 'audience', hint: 'anyoneWithLink | workspace | namedRecipients. Who may submit. `workspace` requires the responder to be signed in to this workspace; `namedRecipients` additionally requires them to be on `recipients`.' },
+      { ...specFlags('people', 'form', 'anonymous'), render: 'stat', label: 'anonymous', hint: 'true | false. An IDENTITY setting, not a privacy one: when true the response is stored with no respondent reference AT ALL, even for a signed-in responder. Use it for engagement pulses and exit feedback; it makes a policy acknowledgement worthless, so never set it on one.' },
       {
-        name: 'questions', render: 'rows', label: 'questions', columns: ['id', 'type', 'label', 'required', 'options'],
+        ...specFlags('people', 'form', 'questions'), render: 'rows', label: 'questions', columns: ['id', 'type', 'label', 'required', 'options'],
         hint: 'The questions, in order: {id, type, label, required, options}. `type` is one of shortText, longText, email, number, date, select, multiSelect, scale, boolean. `id` is a stable slug — responses are keyed by it, so renaming an id after responses exist orphans every answer already collected.',
       },
-      { name: 'opensAt', render: 'stat', label: 'opensAt', hint: 'ISO date submissions open. Leave empty to open on publish.' },
-      { name: 'closesAt', render: 'stat', label: 'closesAt', hint: 'ISO date submissions close. A form with no close date is one nobody ever chases, because there is no moment at which it is late.' },
-      { name: 'recipients', render: 'chips', label: 'recipients', hint: 'Who is expected to respond, when `audience` is namedRecipients. THE field that makes chasing possible: without the expected list, a response count cannot become "these six have not answered".' },
-      { name: 'confirmationMessage', render: 'text', label: 'confirmationMessage', hint: 'Shown after a successful submit. Say what happens NEXT and by when — "thanks" is the least useful thing a respondent can be told.' },
-      { name: 'shareUrl', render: 'stat', label: 'shareUrl', hint: 'The public URL, written when the form is published (`form.publish`).', derived: true },
-      { name: 'responseCount', render: 'stat', label: 'responseCount', hint: 'Submissions received.', derived: true },
-      { name: 'completionRate', render: 'meter', label: 'completionRate', hint: 'Responses as a percentage of `recipients`. Absent when the audience is open, because a rate with no denominator is a number pretending to be one.', derived: true },
-      { name: 'distribution', render: 'bars', label: 'distribution', hint: 'Answer counts for the summarised question: [{label, value}].', derived: true },
+      { ...specFlags('people', 'form', 'opensAt'), render: 'stat', label: 'opensAt', hint: 'ISO date submissions open. Leave empty to open on publish.' },
+      { ...specFlags('people', 'form', 'closesAt'), render: 'stat', label: 'closesAt', hint: 'ISO date submissions close. A form with no close date is one nobody ever chases, because there is no moment at which it is late.' },
+      { ...specFlags('people', 'form', 'recipients'), render: 'chips', label: 'recipients', hint: 'Who is expected to respond, when `audience` is namedRecipients. THE field that makes chasing possible: without the expected list, a response count cannot become "these six have not answered".' },
+      { ...specFlags('people', 'form', 'confirmationMessage'), render: 'text', label: 'confirmationMessage', hint: 'Shown after a successful submit. Say what happens NEXT and by when — "thanks" is the least useful thing a respondent can be told.' },
+      { ...specFlags('people', 'form', 'shareUrl'), render: 'stat', label: 'shareUrl', hint: 'The public URL, written when the form is published (`form.publish`).' },
+      { ...specFlags('people', 'form', 'responseCount'), render: 'stat', label: 'responseCount', hint: 'Submissions received.' },
+      { ...specFlags('people', 'form', 'completionRate'), render: 'meter', label: 'completionRate', hint: 'Responses as a percentage of `recipients`. Absent when the audience is open, because a rate with no denominator is a number pretending to be one.' },
+      { ...specFlags('people', 'form', 'distribution'), render: 'bars', label: 'distribution', hint: 'Answer counts for the summarised question: [{label, value}].' },
       {
-        name: 'responses', render: 'rows', label: 'responses', columns: ['respondent', 'submittedAt', 'summary'],
+        ...specFlags('people', 'form', 'responses'), render: 'rows', label: 'responses', columns: ['respondent', 'submittedAt', 'summary'],
         hint: 'Responses pulled onto the board: {respondent, submittedAt, summary}. `respondent` is empty on an anonymous form and MUST stay empty — a respondent inferred from timing or wording defeats the guarantee the form made.',
-        derived: true,
       },
       SUMMARY_FIELD,
       CONFIDENTIALITY_FIELD,

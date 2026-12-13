@@ -1,70 +1,52 @@
-/**
- * The light diff (AE-G060): one change as a unified or side-by-side table, over the ONE line diff. It is the diff mode
- * wherever Monaco is not loaded (the VS Code webview, a short text such as a prompt's history) and it is what Monaco's
- * DiffEditor falls back to being: the same rows, the same marks, the same tokens. Lines wrap, so it reads at 360px.
- */
+/** The rows of one change (`diffLines`) as a unified or side-by-side table, for a short text such as a prompt's history. Lines wrap, so it reads at 360px. */
 
 import { useMemo, type CSSProperties } from 'react';
-import { diffLines, sideBySide, type DiffRow } from '../diff';
-import { DEFAULT_TONES, DEFAULT_TYPEFACE, tint, type CodeTones, type CodeTypeface } from '../tones';
-
-export type DiffView = 'unified' | 'split';
+import { sideBySide, type DiffRow } from '../diff';
+import { CODE_FONT, GUTTER, tint } from '../theme';
 
 export interface LightDiffProps {
-    before: string | null;
-    after: string | null;
-    view?: DiffView | undefined;
-    tones?: CodeTones | undefined;
-    typeface?: CodeTypeface | undefined;
+    rows: readonly DiffRow[];
+    view?: 'unified' | 'split' | undefined;
+    /** The host's own theme: `--bf-*` overrides and type. */
+    style?: CSSProperties | undefined;
 }
 
 const SIGN: Record<DiffRow['op'], string> = { add: '+', remove: '−', equal: ' ' };
+const ADDED = tint('--bf-success', 16), REMOVED = tint('--bf-danger', 16);
+const TABLE: CSSProperties = { borderCollapse: 'collapse', width: '100%', whiteSpace: 'pre-wrap', wordBreak: 'break-word' };
+const GUTTER_CELL: CSSProperties = { ...GUTTER, padding: '1px 8px' };
 
-export function LightDiff({ before, after, view = 'unified', tones = DEFAULT_TONES, typeface = DEFAULT_TYPEFACE }: LightDiffProps) {
-    const rows = useMemo(() => diffLines(before ?? '', after ?? ''), [before, after]);
-    const mono: CSSProperties = { ...typeface.mono, whiteSpace: 'pre-wrap', wordBreak: 'break-word' };
-    const gutter: CSSProperties = { userSelect: 'none', color: tones.muted, textAlign: 'right', padding: '1px 8px', minWidth: 38, borderRight: `1px solid ${tones.border}` };
-    const added = tint(tones.diffAdded, 16), removed = tint(tones.diffRemoved, 16);
+export function LightDiff({ rows, view = 'unified', style }: LightDiffProps) {
+    const pairs = useMemo(() => (view === 'split' ? sideBySide(rows) : []), [rows, view]);
     return (
-        <div data-code-diff={view} style={{ overflowX: 'auto', border: `1px solid ${tones.border}`, borderRadius: 8, background: tones.panel, color: tones.text }}>
-            {view === 'split' ? <Split rows={rows} mono={mono} gutter={gutter} tones={tones} added={added} removed={removed} /> : <Unified rows={rows} mono={mono} gutter={gutter} tones={tones} added={added} removed={removed} />}
+        <div data-code-diff={view} style={{ ...CODE_FONT, overflowX: 'auto', border: '1px solid var(--bf-border)', borderRadius: 8, background: 'var(--bf-surface-2)', color: 'var(--bf-text)', ...style }}>
+            {view === 'split' ? (
+                <table style={{ ...TABLE, tableLayout: 'fixed' }}>
+                    <tbody>
+                        {pairs.map((p, i) => (
+                            <tr key={i}>
+                                <td style={GUTTER_CELL}>{p.left?.line ?? ''}</td>
+                                <td style={{ padding: '1px 10px', width: '50%', background: p.changed && p.left ? REMOVED : 'transparent', borderRight: '1px solid var(--bf-border)' }}>{p.left?.text || ' '}</td>
+                                <td style={GUTTER_CELL}>{p.right?.line ?? ''}</td>
+                                <td style={{ padding: '1px 10px', width: '50%', background: p.changed && p.right ? ADDED : 'transparent' }}>{p.right?.text || ' '}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            ) : (
+                <table style={TABLE}>
+                    <tbody>
+                        {rows.map((r, i) => (
+                            <tr key={i} data-diff-row={r.op} style={{ background: r.op === 'add' ? ADDED : r.op === 'remove' ? REMOVED : 'transparent' }}>
+                                <td style={GUTTER_CELL}>{r.oldLine ?? ''}</td>
+                                <td style={GUTTER_CELL}>{r.newLine ?? ''}</td>
+                                <td aria-hidden="true" style={{ padding: '1px 4px 1px 8px', color: 'var(--bf-text-muted)' }}>{SIGN[r.op]}</td>
+                                <td style={{ padding: '1px 10px 1px 0', width: '100%' }}>{r.text || ' '}</td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            )}
         </div>
-    );
-}
-
-interface TableProps { rows: readonly DiffRow[]; mono: CSSProperties; gutter: CSSProperties; tones: CodeTones; added: string; removed: string }
-
-function Unified({ rows, mono, gutter, tones, added, removed }: TableProps) {
-    return (
-        <table style={{ borderCollapse: 'collapse', width: '100%', ...mono }}>
-            <tbody>
-                {rows.map((r, i) => (
-                    <tr key={i} data-diff-row={r.op} style={{ background: r.op === 'add' ? added : r.op === 'remove' ? removed : 'transparent' }}>
-                        <td style={gutter}>{r.oldLine ?? ''}</td>
-                        <td style={gutter}>{r.newLine ?? ''}</td>
-                        <td aria-hidden="true" style={{ padding: '1px 4px 1px 8px', color: tones.muted }}>{SIGN[r.op]}</td>
-                        <td style={{ padding: '1px 10px 1px 0', width: '100%' }}>{r.text || ' '}</td>
-                    </tr>
-                ))}
-            </tbody>
-        </table>
-    );
-}
-
-function Split({ rows, mono, gutter, tones, added, removed }: TableProps) {
-    const pairs = useMemo(() => sideBySide(rows), [rows]);
-    return (
-        <table style={{ borderCollapse: 'collapse', width: '100%', tableLayout: 'fixed', ...mono }}>
-            <tbody>
-                {pairs.map((p, i) => (
-                    <tr key={i}>
-                        <td style={gutter}>{p.left?.line ?? ''}</td>
-                        <td style={{ padding: '1px 10px', width: '50%', background: p.changed && p.left ? removed : 'transparent', borderRight: `1px solid ${tones.border}` }}>{p.left?.text || ' '}</td>
-                        <td style={gutter}>{p.right?.line ?? ''}</td>
-                        <td style={{ padding: '1px 10px', width: '50%', background: p.changed && p.right ? added : 'transparent' }}>{p.right?.text || ' '}</td>
-                    </tr>
-                ))}
-            </tbody>
-        </table>
     );
 }

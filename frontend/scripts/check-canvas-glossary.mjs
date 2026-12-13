@@ -24,9 +24,10 @@
  *    answers about the same change — a correctness bug. Only `CanvasEvent` crosses
  *    the wire, and this asserts it.
  */
-import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const srcDir = resolve(here, '..', 'src');
@@ -95,14 +96,7 @@ for (const context of contexts) {
 }
 
 // ── the tree ─────────────────────────────────────────────────────────────────
-const files = [];
-(function walk(dir) {
-  for (const entry of readdirSync(dir)) {
-    const full = join(dir, entry);
-    if (statSync(full).isDirectory()) { walk(full); continue; }
-    if (/\.(ts|tsx)$/.test(entry)) files.push(full);
-  }
-})(srcDir);
+const files = collectSourceFiles(srcDir);
 
 const terms = [...new Set(contexts.flatMap((c) => c.terms))];
 

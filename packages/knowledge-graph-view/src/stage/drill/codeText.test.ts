@@ -3,7 +3,7 @@ import type { SymbolRecord } from '../../types';
 import { codeRows, READING_AT, readingLineAt, scrollTopForLine } from '@builderforce/code-editor';
 import {
     callerIndex, callStepsOf, codeTargetOf, fileTargetOf, isAwaited, lensRows, MAX_SPAN, railKindOf, railKinds, refsInView,
-    spanInFile, stepAt, stepOfCallee, stickyChain, STICKY_MAX, symbolAtLine, symbolChain, symbolsOfFile, type CallStep,
+    spanInFile, stepAt, stepOfCallee, stickyChain, STICKY_MAX, symbolAtLine, symbolChain, sortedRecordsOfFile, type CallStep,
 } from './codeText';
 
 const records: SymbolRecord[] = [
@@ -21,12 +21,12 @@ describe('the docked panel reads the whole file', () => {
         expect(fileTargetOf({ ...t, endLine: MAX_SPAN + 50 }).endLine).toBe(MAX_SPAN + 50);
     });
 
-    it('symbolsOfFile drops other files and sorts by line', () => {
-        expect(symbolsOfFile(records, path).map((r) => r.line)).toEqual([3, 10, 20]);
+    it('sortedRecordsOfFile drops other files and sorts by line', () => {
+        expect(sortedRecordsOfFile(records, path).map((r) => r.line)).toEqual([3, 10, 20]);
     });
 
     it('symbolAtLine names the latest definition at or above the line', () => {
-        const sorted = symbolsOfFile(records, path);
+        const sorted = sortedRecordsOfFile(records, path);
         expect(symbolAtLine(sorted, 2)).toBeNull();
         expect(symbolAtLine(sorted, 3)).toBe('src:sys::order.ts#Order');
         expect(symbolAtLine(sorted, 12)).toBe('src:sys::order.ts#place');
@@ -135,7 +135,7 @@ describe('the editor chrome read off the records', () => {
         { ref: 'src:sys::other.ts#boot', name: 'boot', kind: 'function', parent: 'src:sys::other.ts', line: 9, exported: false, relations: [calls(`${FILE}#place`), calls(ORDER)] },
     ];
     const chromePath = codeTargetOf(ORDER, chrome)!.path;
-    const fileSymbols = symbolsOfFile(chrome, chromePath);
+    const fileSymbols = sortedRecordsOfFile(chrome, chromePath);
     const byRef = new Map(chrome.map((r) => [r.ref, r]));
 
     it('callerIndex inverts the calls, once per caller, and is built once per records array', () => {
@@ -200,7 +200,7 @@ describe('the editor chrome read off the records', () => {
         const deep: SymbolRecord[] = [
             rec('A', 'class', FILE, 1), rec('B', 'class', `${FILE}#A`, 2), rec('C', 'class', `${FILE}#B`, 3), rec('m', 'method', `${FILE}#C`, 4),
         ];
-        const deepSorted = symbolsOfFile(deep, chromePath);
+        const deepSorted = sortedRecordsOfFile(deep, chromePath);
         expect(stickyChain(deepSorted, new Map(deep.map((r) => [r.ref, r])), 6).map((r) => r.name)).toEqual(['C', 'm']);
         expect(STICKY_MAX).toBe(2);
     });

@@ -18,7 +18,8 @@
  */
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { collectSourceFiles } from './drizzleSchema.mjs';
+import { collectSchemaFiles } from './drizzleSchema.mjs';
+import { stripComments } from '../../../scripts/lib/stripComments.mjs';
 
 /**
  * The consolidation series. Migration 0418 is `0418_kernel_primitives.sql`; every
@@ -47,12 +48,9 @@ const ENTITY_LAYER = /\/application\/domains\/[^/]+\/entities\.ts$/;
  *  reference from a sentence about one. */
 const SQL_KEYWORDS = ['FROM', 'INTO', 'UPDATE', 'JOIN', 'TABLE'];
 
-/** Comments are prose. A table named in a comment is documentation, not a code
- *  path, and counting it would inflate the only number this module exists to
- *  report honestly. */
-function stripComments(text) {
-  return text.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[^:])\/\/[^\n]*/g, '$1 ');
-}
+/* Comments are prose. A table named in a comment is documentation, not a code
+ * path, and counting it would inflate the only number this module exists to
+ * report honestly — so `stripComments` (the shared one) blanks them before any scan. */
 
 /**
  * Every table the consolidation migrations create AND LEAVE BEHIND, by name.
@@ -141,7 +139,7 @@ function stripSqlLiterals(text) {
 /** table name -> exported Drizzle identifier, for the schema modules only. */
 export function collectTableExports(schemaDir) {
   const varFor = new Map();
-  for (const file of collectSourceFiles(schemaDir)) {
+  for (const file of collectSchemaFiles(schemaDir)) {
     const text = readFileSync(file, 'utf8');
     for (const m of text.matchAll(/export const (\w+)\s*=\s*pgTable\(\s*'([^']+)'/g)) {
       varFor.set(m[2], m[1]);
@@ -178,7 +176,7 @@ export function analyseTableAdoption({ srcDir, migrationsDir, schemaDir }) {
   };
 
   const schemaPrefix = resolve(schemaDir);
-  for (const file of collectSourceFiles(srcDir)) {
+  for (const file of collectSchemaFiles(srcDir)) {
     if (file.startsWith(schemaPrefix)) continue; // the declaration is not a use of it
     const rel = file.slice(resolve(srcDir, '..').length + 1).replace(/\\/g, '/');
     const text = stripComments(readFileSync(file, 'utf8'));

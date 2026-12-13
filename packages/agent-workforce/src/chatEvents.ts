@@ -15,13 +15,8 @@
 import type { WorkforceEvent } from "./events.js";
 import type { GrantDecision } from "./grants.js";
 
-/** The key a manifest agent is read by on every surface (board, room, chat): `manifest:<id>`. */
-export const MANIFEST_AGENT_REF_PREFIX = "manifest:";
-export const manifestAgentRef = (agentId: string): string => `${MANIFEST_AGENT_REF_PREFIX}${agentId}`;
-export const isManifestAgentRef = (ref: string | null | undefined): ref is string => typeof ref === "string" && ref.startsWith(MANIFEST_AGENT_REF_PREFIX);
-/** The agent id behind a `manifest:<id>` ref, or null. */
-export const manifestAgentIdOf = (ref: string | null | undefined): string | null => (isManifestAgentRef(ref) ? ref.slice(MANIFEST_AGENT_REF_PREFIX.length) || null : null);
-
+/** The key a manifest agent is read by on every surface (board, room, chat): `manifest:<id>` — defined in the leaf `agentRef.ts`. */
+export { MANIFEST_AGENT_REF_PREFIX, manifestAgentRef, isManifestAgentRef, manifestAgentIdOf } from "./agentRef.js";
 export type WorkforceChatEntry =
   | { id: string; kind: "assignment"; agentId: string; task: string }
   | { id: string; kind: "report"; agentId: string; output: string }

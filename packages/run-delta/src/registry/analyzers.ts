@@ -20,7 +20,11 @@ export const ANALYZER_TOOLS = {
     coverage: 'coverage',
     semgrep: 'semgrep',
     codeql: 'codeql',
+    duplicates: 'duplicates',
 } as const;
+
+/** The finding kind of a second implementation of one thing (same name, near or exact body); severity error. */
+export const DUPLICATE_KIND = 'duplicate-implementation';
 
 /** C5.4: an offline vulnerability database older than this makes the vulnerability kind `not_comparable`. */
 export const OSV_MAX_DATA_AGE_DAYS = 14;
@@ -41,6 +45,9 @@ export const ANALYZER_RULES: readonly AnalyzerRule[] = [
             'unused-file': { dimension: 'ilities.maintainability', version: 1 },
         },
     },
+    // AE-G090: duplicate implementations (exact / near / same-name), measured on both sides so a removed copy reads as resolved.
+    // Scope `impact` (lineage keeps every measured group): a copy OUTSIDE the touched files still counts, and a consolidation names it.
+    { tool: ANALYZER_TOOLS.duplicates, kinds: { [DUPLICATE_KIND]: { dimension: 'ilities.maintainability', version: 1 } }, scope: 'impact' },
     // C7 modularity: the L3 cross-check of the B5 graph rules.
     {
         tool: ANALYZER_TOOLS.importGraph,

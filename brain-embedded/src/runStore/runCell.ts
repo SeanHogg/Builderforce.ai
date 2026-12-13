@@ -17,6 +17,7 @@ import type { PendingTurn } from '../usePendingTurns';
 import type { PendingGateOutcome } from './prefetchGate';
 import type { RunClaim } from './runClaim';
 import type { PublishHold } from './publishHold';
+import type { RequestContext } from '@builderforce/agent-stall';
 import { DEFAULT_SHIP_POLICY, type ReviewVerdict, type ShipPolicy } from '@builderforce/run-guards';
 
 /** The completion streaming right now — and, once the gateway names it, the model serving it. */
@@ -56,6 +57,8 @@ export interface RunCell {
    * the transcript, so dropping it on the next run would lose them a second time.
    */
   priorResearch: string | null;
+  /** What the reply above the run's own request says of it (`requestContextAt`), set once in the preamble: every run-side classifier of that request (change budget, progress, outcome grade, ship gate) reads this one fact. Absent ⇒ unknown. */
+  requestContext?: RequestContext;
   trace: BrainTraceEvent[];
   /** Workflow stage spans of the chat's runs (`pushWorkflowSpan`): measurement beside the trace, never persisted as steps. */
   workflow: BrainTraceEvent[];

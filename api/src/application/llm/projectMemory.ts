@@ -1,3 +1,4 @@
+import { fnv1a32 } from '@builderforce/code/hash';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 /**
  * projectMemory — the ONE shared "answer from memory, skip the LLM" capability.
@@ -94,12 +95,7 @@ function normalizeQuestion(question: string): string {
 /** Deterministic FNV-1a hash → 8-char hex. Stable across processes (no Date/random),
  *  so the same question always maps to the same cache key on every surface. */
 function hashQuestion(normalized: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < normalized.length; i++) {
-    h ^= normalized.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return (h >>> 0).toString(16).padStart(8, '0');
+  return fnv1a32(normalized).toString(16).padStart(8, '0');
 }
 
 /**

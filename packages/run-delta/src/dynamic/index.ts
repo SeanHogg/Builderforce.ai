@@ -2,7 +2,7 @@
 
 export * from './contract.js';
 export { isMandated, optInScheduler, planDynamicTier, dynamicPolicyOf, type DynamicPolicyResult } from './schedule.js';
-export { pairedEffect, withinNoise, median, seedOf, SIGNIFICANCE_ALPHA, BOOTSTRAP_ITERATIONS, BOOTSTRAP_CONFIDENCE, type PairedEffect } from './significance.js';
+export { pairedEffect, withinNoise, medianOrZero, seedOf, SIGNIFICANCE_ALPHA, BOOTSTRAP_ITERATIONS, BOOTSTRAP_CONFIDENCE, type PairedEffect } from './significance.js';
 export { benchmarkDelta, benchMetricId, BENCH_STEP, type PairedSamples } from './benchmarkMetric.js';
 export { changedLines } from './changedLines.js';
 export {

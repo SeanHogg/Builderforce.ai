@@ -11,11 +11,14 @@
 
 export { callFingerprint, contentHash, pathArgOf } from "./fingerprint.js";
 export { callChangesOf, changedPathsOf, type CallChange } from "./callChanges.js";
+// THE reading of which files one finished call changed (direct writers, batched edits, delegations, run_command).
+export { DIRECT_WRITE_TOOLS, changedFilesOfCall, isDirectWriteTool, namedWritePathsOf } from "./changedFiles.js";
 // What a delegation's RESULT says its children changed / reported (VS Code chat #157440).
 export {
   DELEGATION_TOOLS,
   WAIT_POLL_TOOLS,
   childReportProgressOf,
+  commandChangedPathsOf,
   delegatedChangedPathsOf,
   delegationReportedOf,
   isDelegationTool,

@@ -9,7 +9,7 @@
 import { HISTORY_TOKEN_BUDGET } from '@seanhogg/builderforce-memory/working';
 import type { BrainTraceEvent } from './brainTriage';
 import { isFailedToolResult } from './toolFailure';
-import { callTargetKey } from './runProgress';
+import { callTargetKey } from './runCallTarget';
 import type { RunFindingKind } from './runFindings/types';
 
 /**

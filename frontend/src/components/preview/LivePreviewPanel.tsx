@@ -25,11 +25,12 @@ import { RunTargetNote } from './RunTargetNote';
 import { RunLogsView } from './RunLogsView';
 import { AgentsView } from '@/components/workforce/AgentsView';
 import { useLaunchedWorkforce } from '@/components/workforce/useLaunchedWorkforce';
-import { runDeclaresAgents } from '@/lib/workforce/browserWorkforces';
+import { runDeclaresAgents } from '@/lib/workforce/tabWorkforces';
 import { ServiceCard } from '@/components/environments/ServiceCard';
 import { useEnvironmentView } from '@/components/environments/useEnvironmentView';
 import { useServiceControls } from '@/components/environments/useServiceControls';
 import { allServicesStopped, overlayEnvironmentState } from '@/lib/runTarget/environmentState';
+import { defaultPreviewTabOf } from '@/lib/runTarget/previewService';
 import styles from './LivePreviewPanel.module.css';
 
 export function LivePreviewPanel({
@@ -65,7 +66,7 @@ export function LivePreviewPanel({
   // does not carry — previewable, formFactor, label, the url a tab frames, and the exposed (previewable) filter.
   const services = useMemo(() => overlayEnvironmentState(preview.services, environment), [preview.services, environment]);
   const tabs = useMemo(() => services.filter((s) => s.previewable), [services]);
-  const active = tabs.find((s) => s.id === serviceId) ?? tabs[0];
+  const active = tabs.find((s) => s.id === serviceId) ?? defaultPreviewTabOf(tabs);
   const expo = active?.url ? isExpoPreviewUrl(active.url) : false;
   // A phone app opens in the phone frame once per service; the viewer can still switch.
   const phoneServiceId = active?.formFactor === 'phone' ? active.id : null;

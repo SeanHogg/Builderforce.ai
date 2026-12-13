@@ -21,6 +21,8 @@
  * than none of them.
  */
 
+import { fnv1a32 } from '@builderforce/code/hash';
+
 export type CostLeverId =
   | 'a2_run_budget'
   | 'a3_progress_detector'
@@ -116,12 +118,7 @@ export function costLeverEnvKey(id: CostLeverId): string {
 /** FNV-1a 32-bit, mapped to a 0–99 bucket. Stable across runtimes. */
 export function costLeverBucket(id: CostLeverId, tenantId: string | number): number {
   const s = `${id}:${tenantId}`;
-  let h = 0x811c9dc5;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return h % 100;
+  return fnv1a32(s) % 100;
 }
 
 function readEnv(env: unknown, key: string): string | undefined {

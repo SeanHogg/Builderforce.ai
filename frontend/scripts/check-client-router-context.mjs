@@ -7,9 +7,10 @@
  * bootstrap and page entries confirmed by the manifests. Keep shared chunks and
  * unlisted lazy chunks in the scan so a second App Router instance still fails CI.
  */
-import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { resolve, relative, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const buildDir = resolve(root, '.next');
@@ -32,16 +33,8 @@ const signatures = {
   'hooks-client-context': /PathParamsContext:function\(\)\{[^}]*\},PathnameContext:function\(\)\{[^}]*\},SearchParamsContext:function\(\)\{/g,
 };
 
-function* jsFiles(dir) {
-  for (const name of readdirSync(dir)) {
-    const full = join(dir, name);
-    if (statSync(full).isDirectory()) yield* jsFiles(full);
-    else if (name.endsWith('.js')) yield full;
-  }
-}
-
 const copies = new Map(Object.keys(signatures).map((name) => [name, []]));
-for (const file of jsFiles(chunksDir)) {
+for (const file of collectSourceFiles(chunksDir, { match: /\.js$/ })) {
   if (pagesOnly.has(relative(buildDir, file).split(sep).join('/'))) continue;
   const source = readFileSync(file, 'utf8');
   for (const [name, signature] of Object.entries(signatures)) {

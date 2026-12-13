@@ -7,19 +7,11 @@
  * Pure: no IO. The one place the rule lives; the client sends the two parts and never composes the ref.
  */
 
+import { fnv1a64Hex } from '@builderforce/code/hash';
+
 export const WORKFORCE_AGENT_REF_MAX = 64;
 const PREFIX = 'wf:';
 const TAIL_CHARS = 40;
-
-/** 32-bit FNV-1a with a seed, as 8 hex chars. Two seeds make a 64-bit tag: collisions are not a practical concern here. */
-function fnv1a(text: string, seed: number): string {
-  let hash = seed >>> 0;
-  for (let i = 0; i < text.length; i += 1) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
-  return hash.toString(16).padStart(8, '0');
-}
 
 export function workforceAgentRef(scope: string, agentId: string): string {
   const scopeId = scope.trim();
@@ -27,5 +19,5 @@ export function workforceAgentRef(scope: string, agentId: string): string {
   const plain = `${PREFIX}${scopeId}:${agent}`;
   if (plain.length <= WORKFORCE_AGENT_REF_MAX) return plain;
   const whole = `${scopeId}\u0000${agent}`;
-  return `${PREFIX}${fnv1a(whole, 0x811c9dc5)}${fnv1a(whole, 0x9747b28c)}:${agent.slice(-TAIL_CHARS)}`;
+  return `${PREFIX}${fnv1a64Hex(whole)}:${agent.slice(-TAIL_CHARS)}`;
 }

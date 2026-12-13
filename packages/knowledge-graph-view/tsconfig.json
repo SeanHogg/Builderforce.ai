@@ -13,6 +13,7 @@
     "noEmit": true,
     "typeRoots": ["../../frontend/node_modules/@types"],
     "paths": {
+      "@builderforce/code/hash": ["../code/src/hash/fnv.ts"],
       // Source-only: the peers live in the HOST's install, as `vitest.config.ts` resolves
       // them, so `tsc -p .` reads them from `frontend/node_modules` too (react and three
       // through their `@types/*`). Named one by one: no catch-all `*` for a source package.
@@ -27,6 +28,7 @@
       "@builderforce/code-editor": ["../code-editor/src/index.ts"],
       "@builderforce/code-editor/diff": ["../code-editor/src/diff/index.ts"],
       "@builderforce/stage3d": ["../stage3d/src/index.ts"],
+      "@builderforce/scoped-registry": ["../scoped-registry/src/index.ts"],
       "@builderforce/design-system/tokens": ["../design-system/src/tokens.ts"],
       "@builderforce/design-system/react": ["../design-system/src/react/index.ts"],
       "@builderforce/stage3d/stage": ["../stage3d/src/stage.ts"],
@@ -46,6 +48,8 @@
       "@builderforce/secret-redaction": ["../secret-redaction/src/index.ts"],
       "@builderforce/code/parse": ["../code/src/parse/index.ts"],
       "@builderforce/code/measure": ["../code/src/measure/index.ts"],
+      "@builderforce/code/duplicates": ["../code/src/duplicates/index.ts"],
+      "@builderforce/code/cache": ["../code/src/cache/index.ts"],
       "@builderforce/agent-tools/commit-intent": ["../agent-tools/src/knowledge/dossier/algorithms/commitIntent.ts"],
       "@builderforce/agent-tools/sampling": ["../agent-tools/src/sampling.ts"],
       "@builderforce/code/walk": ["../code/src/walk/index.ts"],

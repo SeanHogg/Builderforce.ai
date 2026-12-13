@@ -1,6 +1,7 @@
 /** The order of the 3D layout's planes (placements: a partition, else a community — `placementKeyOf`), as steps so the edge tally never blocks for the whole edge list. */
 
 import type { KEdge, KNode } from '@seanhogg/builderforce-memory/knowledge';
+import { runToEnd } from '../idle';
 import { cmp } from '../order';
 import { EDGE_SLICE } from './canonicalEdges';
 import { placementRankOf, planeKeyOf } from '../placement';
@@ -70,7 +71,5 @@ export function planeOrderTask(nodes: readonly KNode[], edges: readonly KEdge[],
 
 /** The whole order in one go. */
 export function planeOrder(nodes: readonly KNode[], edges: readonly KEdge[], explicit?: readonly string[]): string[] {
-    const task = planeOrderTask(nodes, edges, explicit);
-    while (!task.step());
-    return task.result();
+    return runToEnd(planeOrderTask(nodes, edges, explicit));
 }

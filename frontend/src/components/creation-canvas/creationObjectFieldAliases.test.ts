@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyFieldAliases } from './creationObjectFieldAliases';
+import { applyFieldAliases } from '@builderforce/creation-canvas-contract';
 import { sanitizeCreationObjectPatch } from './creationObjectRegistry';
 import { acceptedFieldsGuidance, droppedFieldsReport, droppedPatchKeys } from './creationPatchReport';
 import { agentIsConfigured, resolveAgentStatus } from './agentStatus';

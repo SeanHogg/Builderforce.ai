@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { diffToHunks, tooLargeToDiff, MAX_DIFFABLE_LINES } from './hunks';
+import { diffToHunks, tooLargeToDiff, MAX_DIFFABLE_LINES } from './index';
 
 const lines = (n: number, edit?: Record<number, string>) =>
   Array.from({ length: n }, (_, i) => edit?.[i + 1] ?? `line ${i + 1}`).join('\n');

@@ -1,5 +1,6 @@
-import { createContext, useContext, useMemo, useRef, type ReactNode, type RefObject } from 'react';
+import { useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import { useCanvasBrainRuntime } from './hooks/useCanvasBrainRuntime';
+import { createRequiredContext } from './canvasSliceContext';
 
 /**
  * WHAT HAPPENED ON THIS BOARD — the action journal (what a bug report reads) and the undo / redo stacks (what Ctrl+Z reads).
@@ -15,10 +16,8 @@ export interface CanvasHistoryValue extends ReturnType<typeof useCanvasBrainRunt
   historyApplyingRef: RefObject<boolean>;
 }
 
-const CanvasHistoryContext = createContext<CanvasHistoryValue | null>(null);
-
 /** The raw provider, for a test that already holds the value. */
-export const CanvasHistoryValueProvider = CanvasHistoryContext.Provider;
+export const [CanvasHistoryValueProvider, useCanvasActionHistory] = createRequiredContext<CanvasHistoryValue>('useCanvasActionHistory', 'CanvasHistoryProvider');
 
 export function CanvasHistoryProvider({ sessionId, children }: { sessionId: string; children: ReactNode }) {
   const { journalRef, recentJournalEvidence } = useCanvasBrainRuntime({ sessionId });
@@ -30,11 +29,5 @@ export function CanvasHistoryProvider({ sessionId, children }: { sessionId: stri
     () => ({ journalRef, recentJournalEvidence, undoStackRef, redoStackRef, historyBaselineRef, historyApplyingRef }),
     [journalRef, recentJournalEvidence],
   );
-  return <CanvasHistoryContext.Provider value={value}>{children}</CanvasHistoryContext.Provider>;
-}
-
-export function useCanvasActionHistory(): CanvasHistoryValue {
-  const value = useContext(CanvasHistoryContext);
-  if (!value) throw new Error('useCanvasActionHistory must be read inside CanvasHistoryProvider');
-  return value;
+  return <CanvasHistoryValueProvider value={value}>{children}</CanvasHistoryValueProvider>;
 }

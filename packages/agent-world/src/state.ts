@@ -13,15 +13,13 @@
 import type { WorkforceEvent } from "@builderforce/agent-workforce";
 import { isProtocolEvent, type ProtocolEvent } from "./protocol.js";
 import { mapWorkforceEvent } from "./mapWorkforce.js";
-import { foldProtocol } from "./reduceAgents.js";
-import { withAsks } from "./reduceAsks.js";
+import { foldProtocol, withAsks } from "./reduceAgents.js";
 import type { AgentRunState } from "./runState.js";
 import { createStreamTracker, streamOf } from "./stream.js";
-import { FEED_TYPES, WORLD_LIMITS, initialWorld, inScope, tail, withAgent, type WorldScope, type WorldSource, type WorldState } from "./worldModel.js";
+import { FEED_TYPES, WORLD_LIMITS, initialWorld, eventInScope, tail, withAgent, type WorldScope, type WorldSource, type WorldState } from "./worldModel.js";
 
-// The model lives in `worldModel.ts`; these re-exports keep the names this module has always answered to.
-export { FEED_TYPES, WORLD_LIMITS, initialWorld, inScope } from "./worldModel.js";
-export type { WorldAgent, WorldApproval, WorldAsk, WorldDepartment, WorldFileChange, WorldMessage, WorldSaid, WorldScope, WorldSource, WorldState } from "./worldModel.js";
+// The model lives in `worldModel.ts` (the ONE world type); the store's constructor keeps answering here.
+export { initialWorld } from "./worldModel.js";
 
 /** What the one reducer folds: a workforce's event, or a Protocol v1 event. */
 export type WorldEvent = WorkforceEvent | ProtocolEvent;
@@ -71,7 +69,7 @@ export function reduceWorld(previous: WorldState, event: WorldEvent, scope?: Wor
   const protocol = isProtocolEvent(event);
   const stream = protocol ? (event.stream ?? "") : streamOf(event as WorkforceEvent);
   if (event.seq <= (previous.streams[stream] ?? 0)) return previous;
-  if (!protocol && !inScope(event as WorkforceEvent, scope)) return previous;
+  if (!protocol && !eventInScope(event as WorkforceEvent, scope)) return previous;
   const state: WorldState = {
     ...previous,
     seq: event.seq,
@@ -116,7 +114,7 @@ export function createWorldStore(source: WorldEventSource, org?: Parameters<type
   };
   const off = source.subscribe((event) => {
     // Not redundant with `reduceWorld`'s own check: a foreign event must not reach the tracker, whose per-stream seqs it would corrupt.
-    if (!inScope(event, scope)) return;
+    if (!eventInScope(event, scope)) return;
     // The tracker says whether the stream skipped numbers (or still has a hole the history may have filled): fold the history
     // again rather than draw a world that skipped them. It includes the live event when the history lags its own stream.
     const plan = tracker.observe(event, () => source.history());

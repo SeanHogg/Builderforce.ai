@@ -1,22 +1,19 @@
 import { useCallback, useMemo } from 'react';
-import type { useTranslations } from 'next-intl';
 import { parseResourceRef } from '@builderforce/creation-canvas-contract';
 import { ceremonySessionsApi } from '@/lib/ceremonyApi';
 import { faultText } from '@/lib/apiClient';
 import { canvasProjectId, canvasProjectNodes } from '@/lib/canvasProjectRef';
 import { resolveStandupProject } from '@/lib/canvas/standupProject';
 import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
-import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasSelection } from '../canvasBoardSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
-/** The board and the session are read from context; only the translator varies per call. */
-export interface UseCanvasStandupDeps {
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-}
-
-/** The selected stand-up card's Start, and which project this board is about. */
-export function useCanvasStandup({ t }: UseCanvasStandupDeps) {
-  const { nodes, selectedNode, setNodes, setEdges, setNotice } = useCanvasBoard();
+/** The selected stand-up card's Start, and which project this board is about. Handed nothing: the board, the translator and the session are read from context. */
+export function useCanvasStandup() {
+  const { t } = useCanvasI18nSlice();
+  const { nodes, setNodes, setEdges } = useCanvasGraph();
+  const { selectedNode } = useCanvasSelection();
+  const { setNotice } = useCanvasNoticeWriters();
   const { persistence, requireAccount } = useCanvasSessionFacts();
   /**
    * WHICH PROJECT this canvas is about, when it says so on the board itself.

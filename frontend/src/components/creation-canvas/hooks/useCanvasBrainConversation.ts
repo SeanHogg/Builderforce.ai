@@ -52,7 +52,10 @@ export function useCanvasBrainConversation({ sessionId, timeline, modelSelection
       return next;
     });
   }, []);
-  const transcript = useMemo(() => canvasTimelineAsBrainMessages(timeline, feedback), [timeline, feedback]);
+  // Rows the platform worded (`metadata.i18n`) are read through the whole catalog, in this viewer's language.
+  const tAll = useTranslations();
+  const translateRow = useCallback((key: string, params?: Record<string, string | number>) => tAll(key as never, params as never), [tAll]);
+  const transcript = useMemo(() => canvasTimelineAsBrainMessages(timeline, feedback, translateRow), [timeline, feedback, translateRow]);
   // The transcript as it is when a thumb is pressed (the adapter looks the row up in it).
   const latestTranscript = useLatestRef(transcript);
   const hostRatingPersistence = useMemo(

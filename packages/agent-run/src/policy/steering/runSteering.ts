@@ -37,7 +37,7 @@ export interface RunSteerMessage {
    */
   saved?: boolean;
   /**
-   * The key the saved ROW is stored under (the server upserts on `(chat, event_key)`), minted ONCE: by `queueRunSteering`
+   * The key the saved ROW is stored under (the server upserts on `(chat, event_key)`), minted ONCE: by `queueSteerMessage`
    * when the words the run will save (`persist`) are first enqueued, or - for a steer with none (an owner's, a child's) -
    * by the continuation just before its FIRST save attempt, and kept through every requeue. A save that is
    * retried, after a timeout or a requeue, therefore never makes a second row.
@@ -69,7 +69,7 @@ export function newSteerKey(): string {
  * saved, timed out and saved again from a requeue is the same row. A caller that already has the key
  * (a requeue) passes it. Returns the message as queued - its key included - or undefined for blank text.
  */
-export function queueRunSteering(runKey: number | string, text: string, opts?: { interrupt?: boolean; attachments?: unknown; fromPerson?: boolean; persist?: boolean; saved?: boolean; eventKey?: string; childReport?: RunSteerMessage["childReport"] }): RunSteerMessage | undefined {
+export function queueSteerMessage(runKey: number | string, text: string, opts?: { interrupt?: boolean; attachments?: unknown; fromPerson?: boolean; persist?: boolean; saved?: boolean; eventKey?: string; childReport?: RunSteerMessage["childReport"] }): RunSteerMessage | undefined {
   const trimmed = text.trim();
   if (!trimmed) return undefined;
   const eventKey = opts?.eventKey ?? (opts?.persist ? newSteerKey() : undefined);
@@ -104,6 +104,14 @@ export function drainRunSteering(runKey: number | string): RunSteerMessage[] {
   if (!queue?.length) return [];
   inboxes.delete(runKey);
   return queue;
+}
+
+/**
+ * A read-only look: are messages waiting for the run's next turn? Takes nothing, reorders nothing, keeps the interrupt flag and
+ * fires no listener (the old drain-and-requeue look lost the flag and rebuilt the queue).
+ */
+export function hasQueuedSteering(runKey: number | string): boolean {
+  return (inboxes.get(runKey)?.length ?? 0) > 0;
 }
 
 /** True while an interrupting message waits for the run's next turn. */

@@ -16,9 +16,10 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gatewayForwardAi } from './modelRelay.mjs';
+import { gatewayForwardAi, gatewayPlatformFetch } from './modelRelay.mjs';
 import { writeProjectFiles } from './projectFiles.mjs';
 import { pollForResult } from './runResult.mjs';
+import { createChatPublisher, startChatFlush } from './chatPublisher.mjs';
 
 const DEFAULT_MAX_RUN_MS = 15 * 60_000;
 export const PLUGIN_ID = 'agents';
@@ -33,6 +34,17 @@ const PLUGIN_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'plu
  * (Node, `modelRelay.mjs`) with full TLS verification, never by the page.
  */
 export const LOOPBACK_ONLY_RULES = 'MAP * ~NOTFOUND , EXCLUDE localhost , EXCLUDE *.localhost , EXCLUDE 127.0.0.1';
+
+/**
+ * Chromium's launch arguments. Beyond the host-resolver rule, every non-loopback request is sent to a proxy that is not
+ * there (`127.0.0.1:9`, the discard port), with loopback bypassing it — so an IP-literal address, which a host-resolver
+ * rule never sees, and a service worker's fetch, which the context's route does not see, still cannot leave loopback.
+ */
+export const BROWSER_ARGS = [
+  `--host-resolver-rules=${LOOPBACK_ONLY_RULES}`,
+  '--proxy-server=127.0.0.1:9',
+  '--proxy-bypass-list=localhost;*.localhost;127.0.0.1',
+];
 
 /** Whether `url` is on a loopback origin (`localhost`, `*.localhost`, `127.0.0.1`) — or is not a network URL at all (`data:`, `blob:`). */
 export function isLoopbackUrl(url) {
@@ -56,8 +68,10 @@ export async function confineToLoopback(context, log) {
 // The heavy imports load on first use, so the module (and its tests, which inject every dependency) loads without them.
 const defaultDeps = {
   createLauncher: async (options) => (await import('@seanhogg/builderforce-webcontainers/launcher/server')).createLocalLauncher(options),
-  launchBrowser: async () => (await import('playwright')).chromium.launch({ headless: true, args: [`--host-resolver-rules=${LOOPBACK_ONLY_RULES}`] }),
+  launchBrowser: async () => (await import('playwright')).chromium.launch({ headless: true, args: BROWSER_ARGS }),
   readPlugin: () => readFile(PLUGIN_FILE, 'utf8'),
+  // agent-workforce's `readJsonResponse`, as the build bundles it for Node (`plugin/readJson.entry.mjs`).
+  readJsonResponse: async () => (await import('./plugins/readJson.mjs')).readJsonResponse,
   log: (line) => console.log(line),
 };
 
@@ -75,20 +89,28 @@ export function pageWorkforceCall(page) {
 }
 
 /** The agents plugin's config: autostart, plus the wake's scope when it carries one (each key only when present). */
-export function pluginConfig({ approvedGrants, dueObjectIds, sessionDue }) {
+export function pluginConfig({ approvedGrants, dueObjectIds, sessionDue, dueAgents, unsupportedObjects, projectId, runId }) {
+  const objectsOnly = sessionDue === false;
   return {
-    autostart: true,
+    // Names this run's grant-review chat entries (one review per run is said once).
+    ...(runId ? { runId } : {}),
+    // A wake for objects only does NOT start the whole team on its objectives: the plugin directs exactly `dueAgents`.
+    autostart: !objectsOnly,
     ...(approvedGrants ? { approvedGrants } : {}),
     ...(Array.isArray(dueObjectIds) && dueObjectIds.length > 0 ? { dueObjectIds } : {}),
-    ...(sessionDue === false ? { sessionDue: false } : {}),
+    ...(objectsOnly ? { sessionDue: false } : {}),
+    ...(Array.isArray(dueAgents) && dueAgents.length > 0 ? { dueAgents } : {}),
+    ...(Array.isArray(unsupportedObjects) && unsupportedObjects.length > 0 ? { unsupportedObjects } : {}),
+    ...(projectId !== undefined ? { projectId } : {}),
   };
 }
 
 export async function runWorkforceSession(body, channel, deps = defaultDeps) {
   const maxRunMs = Number.isFinite(body.maxRunMs) && body.maxRunMs > 0 ? body.maxRunMs : DEFAULT_MAX_RUN_MS;
   const deadline = Date.now() + maxRunMs;
-  const { files, apiBaseUrl, approvedGrants, dueObjectIds, sessionDue } = body.workforce;
+  const { files, apiBaseUrl, approvedGrants, dueObjectIds, sessionDue, dueAgents, unsupportedObjects, projectId, sessionId } = body.workforce;
   const dir = await mkdtemp(path.join(tmpdir(), 'bf-session-'));
+  let stopChat;
   let launcher;
   let browser;
   let detach;
@@ -99,9 +121,10 @@ export async function runWorkforceSession(body, channel, deps = defaultDeps) {
       projectDir: path.join(dir, 'project'),
       tls: { storeDir: path.join(dir, 'ca') },
       forwardAi: gatewayForwardAi({ apiBaseUrl, tenantToken: body.session.tenantToken }),
+      platformFetch: gatewayPlatformFetch({ apiBaseUrl, tenantToken: body.session.tenantToken, readJsonResponse: await deps.readJsonResponse() }),
       // The owner's pre-approved grant set (WC-G020) and the due objects (WC-G023) reach the plugin as config: grants and
       // object ids are data, never a credential, so they may sit in the page (the tenant token never does).
-      plugins: [{ id: PLUGIN_ID, module, config: pluginConfig({ approvedGrants, dueObjectIds, sessionDue }) }],
+      plugins: [{ id: PLUGIN_ID, module, config: pluginConfig({ approvedGrants, dueObjectIds, sessionDue, dueAgents, unsupportedObjects, projectId, runId: body.runId }) }],
       // A page's error report or an unanswered request: the message only (never a token — the relay's errors carry a status).
       onError: (error) => deps.log(`[session-runner] launcher: ${String(error instanceof Error ? error.message : error).slice(0, 300)}`),
     });
@@ -112,9 +135,18 @@ export async function runWorkforceSession(body, channel, deps = defaultDeps) {
     await confineToLoopback(context, deps.log);
     const page = await context.newPage();
     detach = channel.attach(pageWorkforceCall(page));
+    // The workforce's chat: the page queues entries, this posts them to the session's timeline (no tab needed).
+    if (sessionId) {
+      stopChat = startChatFlush(page, createChatPublisher({ apiBaseUrl, sessionId, tenantToken: body.session.tenantToken, fetchImpl: deps.fetch, log: deps.log }), { log: deps.log, everyMs: deps.chatFlushMs });
+    }
     await page.goto(launcher.url, { waitUntil: 'domcontentloaded', timeout: Math.min(60_000, maxRunMs) });
-    return await pollForResult(page, deadline, { ceilingDetail: 'the run passed its ceiling before the workforce reported' });
+    const outcome = await pollForResult(page, deadline, { ceilingDetail: 'the run passed its ceiling before the workforce reported' });
+    // The report an agent settled with just before the run ended still reaches the chat.
+    await stopChat?.();
+    stopChat = undefined;
+    return outcome;
   } finally {
+    await stopChat?.().catch((error) => deps.log(`[session-runner] chat flush: ${String(error instanceof Error ? error.message : error).slice(0, 200)}`));
     detach?.();
     await browser?.close().catch((error) => deps.log(`[session-runner] browser close: ${String(error instanceof Error ? error.message : error).slice(0, 200)}`));
     await launcher?.close().catch((error) => deps.log(`[session-runner] launcher close: ${String(error instanceof Error ? error.message : error).slice(0, 200)}`));

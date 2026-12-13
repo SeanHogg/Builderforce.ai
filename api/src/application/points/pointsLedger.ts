@@ -34,10 +34,11 @@
  */
 
 import { and, desc, eq, gte, like, sql } from 'drizzle-orm';
+import { fnv1a32 } from '@builderforce/code/hash';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { ledgerEntries } from '../../infrastructure/database/schema';
-import { getOrSetCached, invalidateCached } from '../../infrastructure/cache/readThroughCache';
+import { getOrSetCached, invalidateCachedAll } from '../../infrastructure/cache/readThroughCache';
 import { POINTS } from '../kernel/denominations';
 
 /** `ledger_entries.reference` is varchar(160). A composed reference that would
@@ -72,12 +73,7 @@ export function pointsReference(userId: string, action: string, refId?: string |
 /** Small, dependency-free, stable hash. Not cryptographic — it only has to keep
  *  two different caller refs from composing the same reference. */
 function fnv1a(input: string): string {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < input.length; i += 1) {
-    hash ^= input.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
-  return hash.toString(36);
+  return fnv1a32(input).toString(36);
 }
 
 /** The prefix that selects every entry a person has from ONE action. */
@@ -90,10 +86,10 @@ const balanceKey = (tenantId: number, userId: string) => `points:balance:t:${ten
 /** Everything a points write must orphan. One list, so a new writer cannot
  *  invalidate half of it. */
 export async function invalidatePointsCaches(env: Env, tenantId: number, userId: string): Promise<void> {
-  await Promise.all([
-    invalidateCached(env, balanceKey(tenantId, userId)),
-    invalidateCached(env, `points:summary:t:${tenantId}:u:${userId}`),
-    invalidateCached(env, `points:leaderboard:t:${tenantId}`),
+  await invalidateCachedAll(env, [
+    balanceKey(tenantId, userId),
+    `points:summary:t:${tenantId}:u:${userId}`,
+    `points:leaderboard:t:${tenantId}`,
   ]);
 }
 

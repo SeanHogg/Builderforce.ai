@@ -48,6 +48,7 @@ import {
   type SsoConnectionInput,
 } from '../../application/auth/enterpriseSso';
 import { parseOptionalBody, z } from './requestBody';
+import { domainErrorHandler } from './domainErrorHandler';
 
 /** `readInput` reads each connection field itself (String()-coerced or
  *  typeof-checked), so any JSON object is the shape. */
@@ -56,14 +57,7 @@ const ConnectionBody = z.record(z.string(), z.unknown());
 /** `String(body.domain ?? '')` — what that coercion took, the schema takes. */
 const DomainBody = z.object({ domain: z.union([z.string(), z.number()]).nullish() });
 
-const handle = async (run: () => Promise<Response>): Promise<Response> => {
-  try {
-    return await run();
-  } catch (error) {
-    if (error instanceof SsoError) return Response.json({ error: error.message }, { status: error.status });
-    throw error;
-  }
-};
+const handle = domainErrorHandler(SsoError);
 
 // ---------------------------------------------------------------------------
 // The public half — signing in

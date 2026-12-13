@@ -5,7 +5,7 @@ import { getTranslations } from 'next-intl/server';
 import JsonLd from '@/components/JsonLd';
 import MethodologySection from '@/components/marketing/MethodologySection';
 import { BRAND } from '@/lib/content/brand';
-import { pageMetadata } from '@/lib/seo';
+import { catalogPageMetadata } from '@/lib/seo';
 import styles from './sell-builderforce.module.css';
 import { signInHref } from '@/lib/auth';
 
@@ -38,13 +38,7 @@ const MATERIALS = [
 const STEP_IDS = ['one', 'two', 'three'] as const;
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations('sell.seo');
-  return pageMetadata({
-    title: t('title'),
-    description: t('description'),
-    path: '/sell-builderforce',
-    ogTitle: t('ogTitle'),
-  });
+  return catalogPageMetadata('sell.seo', '/sell-builderforce', { ogTitle: 'ogTitle' });
 }
 
 export default async function SellBuilderforcePage() {

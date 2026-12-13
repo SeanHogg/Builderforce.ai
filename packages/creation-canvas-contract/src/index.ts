@@ -1,5 +1,6 @@
 /** Shared, transport-neutral Creation Canvas contract used by web and VSIX. */
 export * from './video';
+export * from './stringList';
 export * from './talktrack';
 export * from './world';
 export * from './roomDesign';
@@ -136,6 +137,10 @@ export * from './workforceToolAnswer';
 export * from './canvasBoardTools';
 // The authoring gates (empty shell, room, misroute, duplicate title) and the theater room generator: ONE rule set for the browser's BrainActions and the server reducer.
 export * from './canvasAuthoringGates';
+// What an authored patch may carry per kind: the sanitiser, aliases, secret-key rule, and the registry's vocabulary snapshot.
+export * from './canvasObjectFields';
+export * from './canvasObjectFieldVocabulary';
+export * from './canvasSpecVocabulary/index';
 
 export * from './slug';
 // Least squares and the trailing mean — the arithmetic every forecast shares.

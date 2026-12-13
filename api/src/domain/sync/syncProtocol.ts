@@ -17,6 +17,7 @@
  *   - retention windows       → `syncRetention.ts`
  */
 
+import { fnv1a32 } from '@builderforce/code/hash';
 import {
   CANVAS_ENTITY_TYPES,
   SYNC_PROTOCOL_VERSION,
@@ -68,12 +69,7 @@ export const MAX_SUPPORTED_SCHEMA_VERSION = 1;
  */
 export function hashSyncPayload(payload: unknown): string {
   const text = JSON.stringify(payload) ?? 'null';
-  let hash = 2166136261;
-  for (let index = 0; index < text.length; index += 1) {
-    hash ^= text.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
-  }
-  return `fnv1a:${(hash >>> 0).toString(16).padStart(8, '0')}`;
+  return `fnv1a:${fnv1a32(text).toString(16).padStart(8, '0')}`;
 }
 
 // ── Destination binding (G10/G11: the client NAMES its destination; the server decides) ──

@@ -1,4 +1,3 @@
-import type { Dispatch, SetStateAction } from 'react';
 import { useTranslations } from 'next-intl';
 import { Icon } from '@/components/ui/Icon';
 import { CopyButton } from '@/components/CopyButton';
@@ -14,21 +13,11 @@ import {
   type OutcomeTranslator,
 } from '@/lib/outcomeMetrics';
 import { CanvasAttributedOutcomes } from '../CanvasAttributedOutcomes';
+import { useCanvasActionGroup } from '../canvasActionsContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
-import type { useCanvasDiagnostics } from '../hooks/useCanvasDiagnostics';
+import { useSessionMetricsSlice } from '../chrome/canvasSessionSlices';
 import styles from '../styles/stage.module.css';
 import shellStyles from '../CreationCanvas.module.css';
-
-export interface CanvasOutcomeMetricsPanelProps {
-  open: boolean;
-  setOpen: Dispatch<SetStateAction<boolean>>;
-  metrics: CreationOutcomeMetrics | null;
-  loading: boolean;
-  error: string | null;
-  /** Fetch again — the panel's Retry. */
-  onRetry: () => void;
-  buildProofJourneyDiagnostics: ReturnType<typeof useCanvasDiagnostics>['buildProofJourneyDiagnostics'];
-}
 
 /** The north star first, then the acts of the method in order. */
 function OutcomeMetricList({ metrics }: { metrics: CreationOutcomeMetrics }) {
@@ -63,9 +52,12 @@ function OutcomeMetricList({ metrics }: { metrics: CreationOutcomeMetrics }) {
   </div>;
 }
 
-export function CanvasOutcomeMetricsPanel({ open, setOpen, metrics, loading, error, onRetry, buildProofJourneyDiagnostics }: CanvasOutcomeMetricsPanelProps) {
+export function CanvasOutcomeMetricsPanel() {
   const t = useTranslations('creationCanvas');
   const { sessionId, persistence, requireAccount } = useCanvasSessionFacts();
+  const { outcomeMetricsOpen: open, setOutcomeMetricsOpen: setOpen, outcomeMetrics: metrics, outcomeMetricsLoading: loading, outcomeMetricsError: error } = useSessionMetricsSlice();
+  /** Fetch again — the panel's Retry. */
+  const { openOutcomeMetrics: onRetry, buildProofJourneyDiagnostics } = useCanvasActionGroup('diagnostics');
   if (!open) return null;
   return <aside className={`${styles.historyPanel} ${styles.outcomeMetricsPanel}`} aria-label={t('sessionOutcomeMetrics')}>
           <header><div><strong>{t('ideaToDelivery')}</strong><small>{metrics ? t('sessionVsTenant', { count: metrics.sampleSize }) : t('valueGenerated')}</small></div><span className={styles.panelHeaderActions}>{persistence === 'server' && <CopyButton compact label={t('copyDiagnostics')} ariaLabel={t('copyProofJourneyDiagnostics')} getText={buildProofJourneyDiagnostics} />}<button onClick={() => setOpen(false)} aria-label={t('closeOutcomeMetrics')}>×</button></span></header>

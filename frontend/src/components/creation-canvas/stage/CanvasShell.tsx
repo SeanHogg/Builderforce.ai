@@ -1,28 +1,35 @@
-import type { CSSProperties, ReactNode, RefObject } from 'react';
-import type { BrainDockSide } from '../brainDockPreferences';
-import type { CanvasLens } from '@/lib/canvasLens';
-import { CanvasPhaseProvider, type CanvasPhaseProviderProps } from '../phase/CanvasPhaseContext';
+import type { CSSProperties, ReactNode } from 'react';
+import { CanvasPhaseProvider } from '../phase/CanvasPhaseContext';
+import { useCanvasRefsSlice, useCanvasSurfaceSlice } from '../canvasBoardSlices';
+import { useCanvasHost } from '../canvasHostContext';
+import { useCanvasSync } from '../canvasRuntimeContext';
+import { useCanvasActionGroup, useCanvasSites } from '../canvasActionsContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useSessionDisplaySlice, useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import styles from '../CreationCanvas.module.css';
 
-export interface CanvasShellProps {
-  shellRef: RefObject<HTMLDivElement | null>;
-  fullscreen: boolean;
-  /** An embedding host (VS Code) supplies surfaces — keep the desktop chrome at any width. */
-  hosted: boolean;
-  /** How the board is presented (`lib/canvasLens.ts`), published to the stylesheet as
-   *  `data-lens` — the bands and insets a lens changes are CSS, not branches here. */
-  lens: CanvasLens;
-  brainDockSide: BrainDockSide;
-  /** Width the Brain dock takes from its edge, in px; zero while it takes none. */
-  brainDockReserved: number;
-  /** The canvas's phase, published to everything inside the shell (`CanvasPhaseContext`)
-   *  and to the stylesheet (`data-phase`). */
-  phase: Omit<CanvasPhaseProviderProps, 'children'>;
-  children: ReactNode;
-}
-
-/** The canvas's outermost box — every floating piece of chrome and the board are its children. */
-export function CanvasShell({ shellRef, fullscreen, hosted, lens, brainDockSide, brainDockReserved, phase, children }: CanvasShellProps) {
+/**
+ * The canvas's outermost box — every floating piece of chrome and the board are its children. It reads everything else itself: the
+ * element ref, fullscreen, whether an embedding host (VS Code) supplies the surfaces (so the desktop chrome stays at any width), the
+ * lens (published to the stylesheet as `data-lens` — the bands and insets a lens changes are CSS, not branches here), the Brain dock's
+ * edge and the width it reserves, and the canvas's phase (published to everything inside through `CanvasPhaseContext` and to the
+ * stylesheet as `data-phase`).
+ */
+export function CanvasShell({ children }: { children: ReactNode }) {
+  const { hostSurfaces } = useCanvasHost();
+  const { lens } = useCanvasSessionFacts();
+  const { shellRef } = useCanvasRefsSlice();
+  const { setSurface, phase: currentPhase, setPhase, phaseReadiness } = useCanvasSurfaceSlice();
+  const { fullscreen } = useSessionDisplaySlice();
+  const { brainDock } = useSessionDockSlice();
+  const { publishSite } = useCanvasSites();
+  const { cardsEditable } = useCanvasSync();
+  const { brainDockReserved } = useCanvasActionGroup('brain');
+  const { startCanvasTurn } = useCanvasActionGroup('turns');
+  const { appendAtCenter } = useCanvasActionGroup('intake');
+  const hosted = !!hostSurfaces;
+  const brainDockSide = brainDock.side;
+  const phase = { phase: currentPhase, setPhase, readiness: phaseReadiness, askBrain: startCanvasTurn, publishApp: publishSite, appendAtCenter: cardsEditable ? appendAtCenter : null, openSurface: setSurface };
   // THE SHELL PUBLISHES THE PHASE, twice: to the stylesheet as `data-phase` (the lens ring,
   // the ghost card and the path card read `--canvas-phase-hue` off it) and to every piece of
   // chrome and surface inside it as `CanvasPhaseContext` — so nothing threads it as a prop.

@@ -13,34 +13,15 @@
  *     browser storage — this function takes the `selfTest` object and nothing else.
  */
 
-/** The localStorage / cookie keys the SPA reads (`frontend/src/lib/auth.ts`). */
-export const WEB_TOKEN_KEY = 'bf_web_token';
-export const TENANT_TOKEN_KEY = 'bf_tenant_token';
-export const USER_KEY = 'bf_user';
-export const TENANT_KEY = 'bf_tenant';
+import { browserSessionState } from './browserSessionState.mjs';
+
+export { TENANT_KEY, TENANT_TOKEN_KEY, USER_KEY, WEB_TOKEN_KEY } from './browserSessionState.mjs';
 
 /** Fallback only for a bundle that predates `ttlSeconds`; the API's session TTL is the truth. */
 const DEFAULT_COOKIE_SECONDS = 60 * 90;
 
 export function selfTestState(selfTest) {
-  const { hostname, origin } = new URL(selfTest.appBaseUrl);
-  // The cookies expire with the session they carry (the API's TTL, passed in the bundle).
-  const cookieSeconds = Number.isFinite(selfTest.ttlSeconds) && selfTest.ttlSeconds > 0 ? selfTest.ttlSeconds : DEFAULT_COOKIE_SECONDS;
-  const localStorage = [
-    { name: WEB_TOKEN_KEY, value: selfTest.webToken },
-    { name: TENANT_TOKEN_KEY, value: selfTest.tenantToken },
-    { name: USER_KEY, value: JSON.stringify(selfTest.user) },
-    { name: TENANT_KEY, value: JSON.stringify(selfTest.tenant) },
-  ];
-  const cookie = (name, value) => ({
-    name, value, domain: hostname, path: '/',
-    expires: Math.floor(Date.now() / 1000) + cookieSeconds,
-    httpOnly: false, secure: hostname !== 'localhost', sameSite: 'Lax',
-  });
-  return {
-    cookies: [cookie(WEB_TOKEN_KEY, selfTest.webToken), cookie(TENANT_TOKEN_KEY, selfTest.tenantToken)],
-    origins: [{ origin, localStorage }],
-  };
+  return browserSessionState(selfTest, DEFAULT_COOKIE_SECONDS);
 }
 
 /**

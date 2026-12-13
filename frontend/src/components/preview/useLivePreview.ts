@@ -103,6 +103,7 @@ export function useLivePreview(opts: {
       try {
         const outcome = await startRun(blueprint, {
           projectId: hasProject ? String(projectId) : '',
+          ...(hasProject ? { platformProjectId: String(projectId) } : {}),
           executionId,
           loadFiles: () => loadProjectRunFiles(projectId ?? ''),
           loadManifestFiles: () => loadProjectRunFiles(projectId ?? '', true),

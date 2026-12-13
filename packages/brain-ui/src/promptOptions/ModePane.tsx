@@ -3,6 +3,7 @@
  * (Chat | Work), persistent memory, auto-approve, and the two actions that act on the
  * conversation itself (consolidate, fork). Presentational; the host wires each section.
  */
+import type { ReactNode } from 'react';
 import type { PromptOptionsLabels } from './types';
 
 /** One selectable conversation mode. `value` is the host's stable, non-translatable id. */
@@ -65,12 +66,17 @@ export interface PromptOptionsSession {
 }
 
 /* Consolidate = collapse the conversation inward into a compact summary. */
-const IconConsolidate = () => (
-  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M2 5.5 4.5 8 2 10.5M14 5.5 11.5 8 14 10.5M6.5 3v10M9.5 3v10" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg>
+const ActionIcon = ({ children }: { children: ReactNode }) => (
+  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">{children}</svg>
 );
+const ICON_STROKE = { stroke: 'currentColor', strokeWidth: 1.3, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+const IconConsolidate = () => <ActionIcon><path d="M2 5.5 4.5 8 2 10.5M14 5.5 11.5 8 14 10.5M6.5 3v10M9.5 3v10" {...ICON_STROKE} /></ActionIcon>;
 /* Fork = branch the conversation into a new one (git-branch glyph). */
 const IconFork = () => (
-  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="4" cy="3.5" r="1.5" fill="currentColor" /><circle cx="4" cy="12.5" r="1.5" fill="currentColor" /><circle cx="12" cy="3.5" r="1.5" fill="currentColor" /><path d="M4 5v6M4 8h4.5A3.5 3.5 0 0 0 12 4.5V5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg>
+  <ActionIcon>
+    <circle cx="4" cy="3.5" r="1.5" fill="currentColor" /><circle cx="4" cy="12.5" r="1.5" fill="currentColor" /><circle cx="12" cy="3.5" r="1.5" fill="currentColor" />
+    <path d="M4 5v6M4 8h4.5A3.5 3.5 0 0 0 12 4.5V5" {...ICON_STROKE} />
+  </ActionIcon>
 );
 
 export interface ModePaneProps {

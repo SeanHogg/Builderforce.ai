@@ -161,3 +161,37 @@ describe('classifyRequest — one classifier, ask vs pasted context (W2)', () =>
     expect(isContinuationDirective('fix the login redirect')).toBe(false);
   });
 });
+
+// A bare "ok" is a continuation ONLY when the turn above offered or promised work (`promisesUnfinishedWork`, the rule
+// `resolveContinuation` reads): after an answer it is an acknowledgement, never a change request.
+describe('a bare affirmation and what the turn above offered', () => {
+  const ACKS = ['ok', 'okay', 'yes', 'sure', 'thanks', 'got it'];
+
+  it('regression: question -> answer -> "ok" is NOT a change (nothing was offered)', () => {
+    for (const ack of ACKS) {
+      expect(classifyRequest(ack, { previousOffersWork: false }).intent, ack).toBe('question');
+      expect(classifyRequest(ack, { previousOffersWork: false }).signals.continuation, ack).toBe(false);
+    }
+  });
+
+  it('regression: proposal -> "ok" IS a continuation of the real ask', () => {
+    for (const ack of ['ok', 'okay', 'yes', 'sure']) {
+      expect(classifyRequest(ack, { previousOffersWork: true }).intent, ack).toBe('change');
+    }
+  });
+
+  it('regression: "ok, now build a login page" is a new change request, whatever the turn above said', () => {
+    expect(classifyRequest('ok, now build a login page', { previousOffersWork: false }).intent).toBe('change');
+    expect(classifyRequest('ok, now build a login page', { previousOffersWork: true }).intent).toBe('change');
+  });
+
+  it('an imperative continuation ("go ahead") is not an affirmation: it continues without an offer', () => {
+    expect(classifyRequest('go ahead', { previousOffersWork: false }).intent).toBe('change');
+  });
+
+  it('with nothing known about the turn above, a bare affirmation reads as before', () => {
+    expect(classifyRequest('ok').intent).toBe('change');
+    expect(asksForChange('yes')).toBe(true);
+    expect(asksForChange('yes', { previousOffersWork: false })).toBe(false);
+  });
+});

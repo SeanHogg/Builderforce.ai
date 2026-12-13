@@ -41,6 +41,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 
 /** Functions that can start a billable agent run. */
 const DISPATCHERS = new Set([
@@ -100,15 +101,7 @@ const SINGLE_DOOR_MODULE = 'laneEntryTrigger';
 const SINGLE_DOOR_OWNER = path.join('src', 'application', 'swimlane', 'laneEntryTrigger.ts');
 
 const sourceRoot = path.resolve('src');
-const files = [];
-function walk(dir) {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) walk(full);
-    else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts')) files.push(full);
-  }
-}
-walk(sourceRoot);
+const files = collectSourceFiles(sourceRoot, { match: (name) => name.endsWith('.ts') && !name.endsWith('.test.ts') });
 
 const inScope = (file) => {
   const rel = path.relative(process.cwd(), file);

@@ -64,24 +64,20 @@ export function primaryBtn(disabled: boolean): React.CSSProperties {
   };
 }
 
-export function secondaryBtn(disabled: boolean): React.CSSProperties {
+/** The outlined button both the secondary and the danger action are: transparent, bordered, dimmed while disabled. */
+function outlineBtn(disabled: boolean, border: string, color: string): React.CSSProperties {
   return {
     padding: '8px 14px', fontSize: '0.8rem', fontWeight: 600, borderRadius: 8,
-    border: `1px solid ${C.border}`, background: 'transparent',
-    color: disabled ? C.text2 : C.text,
+    border: `1px solid ${border}`, background: 'transparent',
+    color: disabled ? C.text2 : color,
     cursor: disabled ? 'not-allowed' : 'pointer', whiteSpace: 'nowrap', opacity: disabled ? 0.7 : 1,
   };
 }
 
+export const secondaryBtn = (disabled: boolean): React.CSSProperties => outlineBtn(disabled, C.border, C.text);
+
 /** A destructive action (re-seed, purge): reads as dangerous without shouting. */
-export function dangerBtn(disabled: boolean): React.CSSProperties {
-  return {
-    padding: '8px 14px', fontSize: '0.8rem', fontWeight: 600, borderRadius: 8,
-    border: `1px solid ${disabled ? C.border : C.danger}`, background: 'transparent',
-    color: disabled ? C.text2 : C.danger,
-    cursor: disabled ? 'not-allowed' : 'pointer', whiteSpace: 'nowrap', opacity: disabled ? 0.7 : 1,
-  };
-}
+export const dangerBtn = (disabled: boolean): React.CSSProperties => outlineBtn(disabled, disabled ? C.border : C.danger, C.danger);
 
 export const ghostBtn: React.CSSProperties = {
   marginLeft: 'auto', padding: '2px 8px', fontSize: '0.9rem', lineHeight: 1,

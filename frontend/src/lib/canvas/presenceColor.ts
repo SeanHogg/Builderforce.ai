@@ -12,6 +12,8 @@
  * looked up in a legend.
  */
 
+import { fnv1a32Bucket } from '@builderforce/code/hash';
+
 export const PRESENCE_COLOR_COUNT = 4;
 
 /** A stable `var(--canvas-presence-N)` for this user id. */
@@ -24,10 +26,5 @@ export function presenceColorIndex(userId: string): number {
   // FNV-1a over the id. Any stable hash would do; this one is short, has no
   // dependencies and spreads short ids (which real user ids often are) better
   // than summing char codes.
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < userId.length; index += 1) {
-    hash ^= userId.charCodeAt(index);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return Math.abs(hash) % PRESENCE_COLOR_COUNT;
+  return Math.abs(fnv1a32Bucket(userId)) % PRESENCE_COLOR_COUNT;
 }

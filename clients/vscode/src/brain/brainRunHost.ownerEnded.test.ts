@@ -4,7 +4,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const ended = vi.hoisted(() => ({ keys: [] as number[], disposed: 0 }));
+const ended = vi.hoisted(() => ({ keys: [] as number[], disposed: 0, closed: [] as number[], disposedChats: [] as number[] }));
 
 vi.mock("../child/childRunHost", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../child/childRunHost")>();
@@ -16,6 +16,8 @@ vi.mock("../child/childRunHost", async (importOriginal) => {
         ...real,
         ownerEnded: (key: number) => { ended.keys.push(key); real.ownerEnded?.(key); },
         dispose: () => { ended.disposed += 1; real.dispose?.(); },
+        chatClosed: (chatId: number) => { ended.closed.push(chatId); real.chatClosed?.(chatId); },
+        chatDisposed: (chatId: number) => { ended.disposedChats.push(chatId); real.chatDisposed?.(chatId); },
       };
     },
   };
@@ -30,6 +32,8 @@ beforeEach(() => {
   resetBrainRunStore();
   ended.keys.length = 0;
   ended.disposed = 0;
+  ended.closed.length = 0;
+  ended.disposedChats.length = 0;
 });
 
 function hostWith(extra: Record<string, unknown> = {}) {
@@ -57,6 +61,19 @@ describe("brainRunHost: the owner-run end reaches the child host", () => {
     // `start` reports a run that never started (`run.failed`) and settles, so the finally (and `ownerEnded`) still ran.
     await host.start({ chatId: 7302, systemPrompt: "s", userTurn: "hi", autoApprove: true, evermind: false });
     expect(ended.keys).toEqual([7302]);
+  });
+
+  it("regression: closing a chat routes to the child host so an owner that never ends releases its flow state (AE-G089)", () => {
+    const host = hostWith();
+    host.chatClosed(7303);
+    expect(ended.closed).toEqual([7303]);
+  });
+
+  it("regression: disposing a chat session is a soft close that reaches the child host, not the hard release", () => {
+    const host = hostWith();
+    host.chatDisposed(7304);
+    expect(ended.disposedChats).toEqual([7304]);
+    expect(ended.closed).toEqual([]);
   });
 
   it("regression: disposing the host disposes the child host's per-owner state", () => {

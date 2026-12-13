@@ -5,7 +5,7 @@
  * ({@link screenMatrixOf}) so a settle projects every slot in one tight loop with the matrix inlined. Pure, no DOM, no three.
  */
 
-import { fitView, groundScreenMatrix, projectGround, type GroundView } from './projection';
+import { fitGroundView, groundScreenMatrix, projectGround, type GroundView } from './projection';
 import type { Placement } from './types';
 
 /** The orthographic top-down frame the stage fits a placement into. */
@@ -15,7 +15,7 @@ const groundOf = (f: ScreenFrame): GroundView => ({ cx: f.cx, cz: f.cz, zoom: f.
 
 /** The frame that fits `p`'s bounds into a `width` × `height` box (world x → screen x, world z → screen y). */
 export function frameOf(p: Pick<Placement, 'bounds'>, width: number, height: number): ScreenFrame {
-    return { ...fitView(p.bounds, width, height), width, height };
+    return { ...fitGroundView(p.bounds, width, height), width, height };
 }
 
 export function toScreen(f: ScreenFrame, x: number, z: number): [number, number] {

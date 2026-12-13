@@ -3,14 +3,15 @@ import { useTranslations } from 'next-intl';
 import { SlideOutPanel } from '@/components/SlideOutPanel';
 import { Select } from '@/components/Select';
 import { promptLibraryApi, type PromptVersion } from '@/lib/builderforceApi';
-import { CodeSurface, diffLines, diffStat, type DiffRow } from '@builderforce/code-editor';
+import { LightDiff } from '@builderforce/code-editor';
+import { diffLines, diffStat } from '@builderforce/code-editor/diff';
 import { useFormat } from "@/i18n/useFormat";
 import { useErrorMessage } from '@/i18n/useErrorMessage';
 /**
  * PromptVersionDiff — version history + line diff for a prompt, in the canonical
  * SlideOutPanel. Lists every version and shows a unified OR side-by-side line
- * diff between any two chosen versions (defaults to previous → current). The diff
- * is the ONE code surface's diff mode (`@builderforce/code-editor`), computed client-side.
+ * diff between any two chosen versions (defaults to previous → current). The rows
+ * are the ONE line diff, drawn by the ONE code editor's `LightDiff` (`@builderforce/code-editor`).
  */
 
 
@@ -55,9 +56,7 @@ export function PromptVersionDiff({ promptId, open, onClose }: PromptVersionDiff
     return m;
   }, [versions]);
 
-  const before = fromV == null ? '' : byVersion.get(fromV)?.body ?? '';
-  const after = toV == null ? '' : byVersion.get(toV)?.body ?? '';
-  const rows: DiffRow[] = useMemo(() => (fromV == null || toV == null ? [] : diffLines(before, after)), [fromV, toV, before, after]);
+  const rows = useMemo(() => (fromV == null || toV == null ? [] : diffLines(byVersion.get(fromV)?.body ?? '', byVersion.get(toV)?.body ?? '')), [fromV, toV, byVersion]);
 
   const stat = useMemo(() => diffStat(rows), [rows]);
 
@@ -97,9 +96,7 @@ export function PromptVersionDiff({ promptId, open, onClose }: PromptVersionDiff
             </div>
 
             {/* Diff body */}
-            <div style={{ overflowX: 'auto', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-lg)' }}>
-              <CodeSurface mode="diff" before={before} after={after} view={mode} />
-            </div>
+            <LightDiff rows={rows} view={mode} style={{ borderColor: 'var(--border-subtle)', borderRadius: 'var(--radius-lg)' }} />
 
             {/* Version notes list */}
             <div>

@@ -1,8 +1,8 @@
 /** Editing the board — undo/redo, selection operations, frames, locks and visibility. */
-import { type Dispatch, type RefObject, type SetStateAction, useCallback, useRef } from 'react';
+import { useCallback, useRef } from 'react';
 import type { CreationFlowNode } from '../CreationNode';
 import type { Edge } from '@xyflow/react';
-import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasFlowRefs, useCanvasGraph, useCanvasNoticeWriters, useCanvasSelection } from '../canvasBoardSlices';
 import { useCanvasActionHistory } from '../canvasHistoryContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useExpandFramesOnPlacement } from '@/domains/canvas/presentation/useExpandFramesOnPlacement';
@@ -10,22 +10,20 @@ import { toFrameBox } from '../useFramedBoard';
 import { alignCanvasNodesLeft, canvasNodeDimensions, canvasPlacementUnlocked } from '../creationCanvasLayout';
 import { CANVAS_FIT_MIN_ZOOM } from '@/components/canvas/CanvasCommands';
 import { newNode } from '../canvasNodeHelpers';
-import { type CanvasObject, canvasPlacementFlags } from '@/domains/canvas/domain/canvasObject';
-import type { useTranslations } from 'next-intl';
-import type { CanvasNodePanelId } from '@/lib/canvasNodeAffordances';
+import { canvasPlacementFlags } from '@/domains/canvas/domain/canvasObject';
+import { useCanvasFocusSlice, useCanvasI18nSlice, useCanvasPanelsSlice, useCanvasViewSlice } from '../canvasBoardSlices';
+import { useCanvasSync } from '../canvasRuntimeContext';
 
-/** The board, its history and the session are read from context; what varies per call is below. */
-export interface UseCanvasEditingDeps {
-  cardsEditable: boolean;
-  nodesRef: RefObject<CanvasObject[]>;
-  setFrameFocus: Dispatch<SetStateAction<string | null>>;
-  setNodePanel: Dispatch<SetStateAction<{ nodeId: string; panel: CanvasNodePanelId | null; box: { top: number; right: number; } | null; expanded: boolean; } | null>>;
-  setScopeMode: Dispatch<SetStateAction<'auto' | 'canvas' | 'selection' | 'connected' | 'frame'>>;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-}
-
-export function useCanvasEditing({ cardsEditable, nodesRef, setFrameFocus, setNodePanel, setScopeMode, t }: UseCanvasEditingDeps) {
-  const { nodes, setNodes, edges, setEdges, selectedId, setSelectedId, selectedIds, setSelectedIds, setNotice, flowRef, placeAppendedRef } = useCanvasBoard();
+export function useCanvasEditing() {
+  const { cardsEditable, nodesRef } = useCanvasSync();
+  const { setFrameFocus } = useCanvasFocusSlice();
+  const { setNodePanel } = useCanvasPanelsSlice();
+  const { setScopeMode } = useCanvasViewSlice();
+  const { t } = useCanvasI18nSlice();
+  const { nodes, setNodes, edges, setEdges } = useCanvasGraph();
+  const { selectedId, setSelectedId, selectedIds, setSelectedIds } = useCanvasSelection();
+  const { setNotice } = useCanvasNoticeWriters();
+  const { flowRef, placeAppendedRef } = useCanvasFlowRefs();
   const { journalRef, undoStackRef, redoStackRef, historyBaselineRef, historyApplyingRef } = useCanvasActionHistory();
   const { canEdit } = useCanvasSessionFacts();
   /** The copied objects live here alone: only copy and paste ever touch them. */

@@ -116,7 +116,7 @@ function useHostPendingChanges(hostValue: PendingChangeSet | null | undefined): 
   return host;
 }
 
-export function VisualizationPanel({
+export function VisualizationColumn({
   labels,
   pendingChanges,
   diffText = '',
@@ -241,4 +241,4 @@ export function VisualizationPanel({
   );
 }
 
-export default VisualizationPanel;
+export default VisualizationColumn;

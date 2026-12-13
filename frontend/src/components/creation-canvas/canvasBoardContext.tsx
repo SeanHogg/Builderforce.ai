@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type Dispatch, type ReactNode, type RefObject, type SetStateAction } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { Edge, ReactFlowInstance } from '@xyflow/react';
 import { useLocale } from 'next-intl';
 import { useRouter } from 'next/navigation';
@@ -19,6 +19,7 @@ import type { CreationTemplate as ServerCreationTemplate } from '@/lib/builderfo
 import type { CreationFlowNode } from './CreationNode';
 import type { CanvasSurfaceNodes } from './CanvasSurfaceRouter';
 import { canvasRunKey } from './brainTurn/canvasRunKey';
+import { CanvasBoardValueProvider } from './canvasBoardSlices';
 import type { FramePreset, MergeReview } from './canvasBoardTypes';
 import { initialEdges, initialNodes } from './canvasSeed';
 import type { CanvasGesture } from './canvasPointerMode';
@@ -42,30 +43,15 @@ import { useCanvasTurnGate } from './hooks/useCanvasTurnGate';
 import { useCanvasTurnRefs } from './hooks/useCanvasTurnRefs';
 import { useLatestRef } from './hooks/useLatestRef';
 
-type NodesState = ReturnType<typeof useSessionNodesState<CreationFlowNode>>;
-type EdgesState = ReturnType<typeof useSessionEdgesState<Edge>>;
-
 /**
- * THE BOARD — what every action that touches the board reads: the objects and connections, what is selected, how a new
- * object is placed against the rest, and the pill that reports what happened. ONE concern; the leaf hooks read it
- * themselves instead of being handed fifteen of its fields each.
+ * THE BOARD — what every action that touches the board reads, published as GROUPS (`canvasBoardSlices` reads one each): the objects
+ * and connections, what is selected, the pill that reports what happened, how a new object is placed against the rest
+ * (`useBoardGraph`) — and, from `useBoardState`, everything else the canvas's own state holds. The leaf hooks read it themselves
+ * instead of being handed fifteen of its fields each.
  *
- * Deliberately not here: the session (`canvasSessionContext`), the Brain run, the panels. Those change for other reasons.
+ * Deliberately not here: the session (`canvasSessionContext`), the panels' session state. Those change for other reasons.
  */
-export interface CanvasBoardValue {
-  nodes: NodesState[0]; setNodes: NodesState[1]; onNodesChange: NodesState[2]; setNodesOnScreen: NodesState[3];
-  edges: EdgesState[0]; setEdges: EdgesState[1]; onEdgesChange: EdgesState[2]; setEdgesOnScreen: EdgesState[3];
-  selectedId: string | null; setSelectedId: Dispatch<SetStateAction<string | null>>;
-  selectedIds: string[]; setSelectedIds: Dispatch<SetStateAction<string[]>>;
-  /** The object `selectedId` names, or null — derived, never stored beside the id. */
-  selectedNode: CreationFlowNode | null;
-  notice: string; setNotice: (text: string) => void; noteSaveState: () => void;
-  /** The React Flow instance once the board is mounted, the element it is measured through, and the placement helpers built on both. */
-  flowRef: RefObject<ReactFlowInstance<CreationFlowNode, Edge> | null>;
-  flowWrapRef: RefObject<HTMLDivElement | null>;
-  layoutViewportRef: RefObject<ReturnType<typeof useCanvasLayoutViewport>>;
-  placeAppendedRef: RefObject<(current: readonly CreationFlowNode[], additions: readonly CreationFlowNode[]) => CreationFlowNode[]>;
-}
+export type CanvasBoardValue = ReturnType<typeof useBoardState> & ReturnType<typeof useBoardGraph>;
 
 /** What the provider is keyed and seeded by: the entry the host asked for, never read again once the state exists. */
 interface BoardEntry {
@@ -96,16 +82,19 @@ function useBoardRefs(flowWrapRef: RefObject<HTMLDivElement | null>) {
   const { composerDockRef, topChromeSpaceRef } = useCanvasChromeBands({ boardRef: flowWrapRef, shellRef });
   const { inFlightRequestRef, inFlightUseCaseIdRef, turnScopeRef, turnToolCallsRef } = useCanvasTurnRefs();
   return {
-    shellRef, hydratedRef, revisionRef, revision, commitRevision, revealObjectRef, composerDockRef, topChromeSpaceRef,
-    inFlightRequestRef, inFlightUseCaseIdRef, turnScopeRef, turnToolCallsRef,
-    lastSavedGraphRef: useRef(''), sessionOpenCorrelationRef: useRef(crypto.randomUUID()), currentGraphRef: useRef(''), saveInFlightRef: useRef(false),
-    activePresenceInitializedRef: useRef(false), activeMemberIdsRef: useRef<Set<string>>(new Set()), viewportRef: useRef({ x: 0, y: 0, zoom: 1 }),
-    cursorRef: useRef<{ x: number; y: number } | null>(null),
-    /** The live socket, when it is open — the channel pointer frames go out on. */
-    liveSocketRef: useRef<WebSocket | null>(null),
-    pendingViewportRef: useRef<{ x: number; y: number; zoom: number } | null>(null),
-    drawingPointsRef: useRef<Array<{ x: number; y: number }>>([]), initialPromptSubmittedRef: useRef(false), modelComparisonStartedRef: useRef(false),
-    autoApplyRef: useRef(true), mobileViewportFittedRef: useRef(false),
+    revision: { revision },
+    refs: {
+      shellRef, hydratedRef, revisionRef, commitRevision, revealObjectRef, composerDockRef, topChromeSpaceRef,
+      inFlightRequestRef, inFlightUseCaseIdRef, turnScopeRef, turnToolCallsRef,
+      lastSavedGraphRef: useRef(''), sessionOpenCorrelationRef: useRef(crypto.randomUUID()), currentGraphRef: useRef(''), saveInFlightRef: useRef(false),
+      activePresenceInitializedRef: useRef(false), activeMemberIdsRef: useRef<Set<string>>(new Set()), viewportRef: useRef({ x: 0, y: 0, zoom: 1 }),
+      cursorRef: useRef<{ x: number; y: number } | null>(null),
+      /** The live socket, when it is open — the channel pointer frames go out on. */
+      liveSocketRef: useRef<WebSocket | null>(null),
+      pendingViewportRef: useRef<{ x: number; y: number; zoom: number } | null>(null),
+      drawingPointsRef: useRef<Array<{ x: number; y: number }>>([]), initialPromptSubmittedRef: useRef(false), modelComparisonStartedRef: useRef(false),
+      autoApplyRef: useRef(true), mobileViewportFittedRef: useRef(false),
+    },
   };
 }
 
@@ -119,10 +108,10 @@ function useBoardState({ sessionId, initialShareOpen, initialPresent, initialMod
   const fmt = useFormat();
   /** The board's language — recorded on content minted INTO the board (the worked course's `language`), alongside the copy `canvasText` mints in it. */
   const locale = useLocale();
-  const { t, canvasText, canvasTextRef, canvasNotices, templateText, tMiro, tSocial, tStep, tPoll, importLabel } = useCanvasTranslators();
+  const translators = useCanvasTranslators();
   const errorText = useErrorText();
   const router = useRouter();
-  const { guestLimit, setGuestLimit, describeTurnError, modelRefusal, setModelRefusal, modeGate, composerId: canvasComposerId } = useCanvasTurnGate({ sessionId, t });
+  const { composerId: canvasComposerId, ...turnGate } = useCanvasTurnGate({ sessionId, t: translators.t });
   const toast = useToast();
   const [evermindLiveByNodeId, setEvermindLiveByNodeId] = useState<Record<string, Partial<CreationNodeData>>>({});
   /** Which inspector section a wide panel was opened AT — set together with, and read together with, the panel state. */
@@ -177,33 +166,34 @@ function useBoardState({ sessionId, initialShareOpen, initialPresent, initialMod
   const [activeAgentIds, setActiveAgentIds] = useState<Set<string>>(() => new Set());
   const [modelSelection, setModelSelection] = useState<ChatModelSelection>({ mode: 'auto' });
   const { options: canvasModelOptions, identity: modelIdentity } = useChatModelOptions();
+  // One group per concern, each field named once; a hook's own result IS its group where it holds exactly that concern.
   return {
-    ...useBoardRefs(flowWrapRef), ...surfaceState, ...menus, ...nodePanels, ...liveControls, ...focusState,
-    fmt, locale, t, canvasText, canvasTextRef, canvasNotices, templateText, tMiro, tSocial, tStep, tPoll, importLabel, errorText, router, guestLimit, setGuestLimit,
-    describeTurnError, modelRefusal, setModelRefusal, modeGate, canvasComposerId, toast, evermindLiveByNodeId, setEvermindLiveByNodeId, inspectorFocus, setInspectorFocus,
-    scopeMode, setScopeMode, connectionKind, setConnectionKind, connectionStyle, setConnectionStyleState, title, setTitle, minimapOpen, setMinimapOpen,
-    phoneViewport, templateOpen, setTemplateOpen, templateBrowser, runnableApp, liveRoom, drawing, setDrawing, drawingMode: drawing !== null, canvasGesture, setCanvasGesture,
-    showHidden, setShowHidden, branchParentId, setBranchParentId, mergeReview, setMergeReview, creatingBuild, setCreatingBuild, framePresets, setFramePresets,
-    serverTemplates, setServerTemplates, inviteDraft, prompt, setPrompt, twilioPromptSelected, setTwilioPromptSelected, canvasRun, thinking, brainRunStartedAt,
-    brainTrace: canvasRun.trace, activeAgentIds, setActiveAgentIds, modelSelection, setModelSelection, canvasModelOptions, modelIdentity,
+    ...useBoardRefs(flowWrapRef),
+    surface: surfaceState,
+    menus,
+    templates: { templateOpen, setTemplateOpen, templateBrowser, serverTemplates, setServerTemplates, framePresets, setFramePresets, inviteDraft },
+    panels: { ...nodePanels, inspectorFocus, setInspectorFocus },
+    focus: focusState,
+    live: { ...liveControls, liveRoom },
+    drawing: { drawing, setDrawing, drawingMode: drawing !== null, canvasGesture, setCanvasGesture, connectionKind, setConnectionKind, connectionStyle, setConnectionStyleState },
+    view: { minimapOpen, setMinimapOpen, showHidden, setShowHidden, phoneViewport, runnableApp, title, setTitle, scopeMode, setScopeMode, evermindLiveByNodeId, setEvermindLiveByNodeId },
+    branching: { branchParentId, setBranchParentId, mergeReview, setMergeReview, creatingBuild, setCreatingBuild },
+    i18n: { fmt, locale, ...translators, errorText, router, toast },
+    turn: { ...turnGate, canvasComposerId, canvasRun, thinking, brainRunStartedAt, brainTrace: canvasRun.trace, activeAgentIds, setActiveAgentIds },
+    model: { modelSelection, setModelSelection, canvasModelOptions, modelIdentity },
+    prompt: { prompt, setPrompt, twilioPromptSelected, setTwilioPromptSelected },
   };
 }
-
-/** Everything the canvas's own state holds — read through `useCanvasBoardState()`. */
-export type CanvasBoardState = ReturnType<typeof useBoardState>;
-
-const CanvasBoardContext = createContext<CanvasBoardValue | null>(null);
-const CanvasBoardStateContext = createContext<CanvasBoardState | null>(null);
-
-/** The raw providers, for a host or a test that already holds the value. */
-export const CanvasBoardValueProvider = CanvasBoardContext.Provider;
-export const CanvasBoardStateValueProvider = CanvasBoardStateContext.Provider;
 
 /** A stable "no comparison" — the surface state memoises the ids on identity. */
 const NO_MODEL_COMPARISON: readonly string[] = [];
 
-/** Owns the board's state and publishes it; everything under it reads `useCanvasBoard()` / `useCanvasBoardState()`. */
-export function CanvasBoardProvider({ sessionId, persistence, initialShareOpen = false, initialPresent = false, initialModelComparisonIds = NO_MODEL_COMPARISON, hostSurfaces, initialSurface, children }: Partial<BoardEntry> & Pick<BoardEntry, 'sessionId' | 'persistence'> & { children: ReactNode }) {
+/**
+ * The board itself: the objects and connections and their writers, what is selected (`selectedNode` is derived, never stored beside
+ * the id), the pill, and the React Flow instance once the board is mounted with the element it is measured through and the placement
+ * helpers built on both.
+ */
+function useBoardGraph(sessionId: string, persistence: 'local' | 'server') {
   const { canvasText } = useCanvasTranslators();
   const [nodes, setNodes, onNodesChange, setNodesOnScreen] = useSessionNodesState<CreationFlowNode>(sessionId, persistence, persistence === 'local' ? initialNodes(canvasText) : []);
   const [edges, setEdges, onEdgesChange, setEdgesOnScreen] = useSessionEdgesState<Edge>(sessionId, persistence, persistence === 'local' ? initialEdges(canvasText) : []);
@@ -223,23 +213,17 @@ export function CanvasBoardProvider({ sessionId, persistence, initialShareOpen =
     (current, additions) => placeAppendedCanvasNodes(current, additions, layoutViewport()),
   );
   const selectedNode = useMemo(() => nodes.find((node) => node.id === selectedId) ?? null, [nodes, selectedId]);
-  const value = useMemo<CanvasBoardValue>(() => ({
-    nodes, setNodes, onNodesChange, setNodesOnScreen, edges, setEdges, onEdgesChange, setEdgesOnScreen, selectedId, setSelectedId, selectedIds, setSelectedIds, selectedNode,
-    notice, setNotice, noteSaveState, flowRef, flowWrapRef, layoutViewportRef, placeAppendedRef,
-  }), [nodes, setNodes, onNodesChange, setNodesOnScreen, edges, setEdges, onEdgesChange, setEdgesOnScreen, selectedId, selectedIds, selectedNode, notice, setNotice, noteSaveState, layoutViewportRef, placeAppendedRef]);
-  // Re-built when the provider renders — i.e. when the state it owns changes — which is exactly when its readers must.
-  const state = useBoardState({ sessionId, persistence, initialShareOpen, initialPresent, initialModelComparisonIds, hostSurfaces, initialSurface, nodes, selectedId, flowWrapRef });
-  return <CanvasBoardContext.Provider value={value}><CanvasBoardStateContext.Provider value={state}>{children}</CanvasBoardStateContext.Provider></CanvasBoardContext.Provider>;
+  return {
+    graph: { nodes, setNodes, onNodesChange, setNodesOnScreen, edges, setEdges, onEdgesChange, setEdgesOnScreen },
+    selection: { selectedId, setSelectedId, selectedIds, setSelectedIds, selectedNode },
+    noticeText: { notice }, noticeWriters: { setNotice, noteSaveState }, flow: { flowRef, flowWrapRef, layoutViewportRef, placeAppendedRef },
+  };
 }
 
-export function useCanvasBoard(): CanvasBoardValue {
-  const value = useContext(CanvasBoardContext);
-  if (!value) throw new Error('useCanvasBoard must be read inside CanvasBoardProvider');
-  return value;
-}
-
-export function useCanvasBoardState(): CanvasBoardState {
-  const value = useContext(CanvasBoardStateContext);
-  if (!value) throw new Error('useCanvasBoardState must be read inside CanvasBoardProvider');
-  return value;
+/** Owns the board's state and publishes it; everything under it reads the slice hooks of `canvasBoardSlices`. */
+export function CanvasBoardProvider({ sessionId, persistence, initialShareOpen = false, initialPresent = false, initialModelComparisonIds = NO_MODEL_COMPARISON, hostSurfaces, initialSurface, children }: Partial<BoardEntry> & Pick<BoardEntry, 'sessionId' | 'persistence'> & { children: ReactNode }) {
+  const graph = useBoardGraph(sessionId, persistence);
+  // Re-built when the provider renders — i.e. when the state it owns changes; each group is kept the same object until one of ITS fields does.
+  const state = useBoardState({ sessionId, persistence, initialShareOpen, initialPresent, initialModelComparisonIds, hostSurfaces, initialSurface, nodes: graph.graph.nodes, selectedId: graph.selection.selectedId, flowWrapRef: graph.flow.flowWrapRef });
+  return <CanvasBoardValueProvider value={{ ...graph, ...state }}>{children}</CanvasBoardValueProvider>;
 }

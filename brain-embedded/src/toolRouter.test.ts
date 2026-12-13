@@ -4,7 +4,7 @@ import {
   isRouterTool,
   handleRouterCall,
   findTools,
-  describeTool,
+  describeCatalogTool,
   TOOL_ROUTER_FIND,
   TOOL_ROUTER_DESCRIBE,
   TOOL_ROUTER_INVOKE,
@@ -123,6 +123,6 @@ describe('isRouterTool / describeTool', () => {
   });
 
   it('returns null for a name the catalog does not carry', () => {
-    expect(describeTool(catalog, 'builtin_nope')).toBeNull();
+    expect(describeCatalogTool(catalog, 'builtin_nope')).toBeNull();
   });
 });

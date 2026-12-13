@@ -207,6 +207,7 @@ export async function prepareBrainRun(chatId: number, c: RunCell, req: BrainRunR
   // (`requestReading.ts`). The directives ride the same channel as every other.
   const reading = readRequest(c, convo, runMode);
   const { userRequest } = reading;
+  c.requestContext = reading.requestContext;
   for (const directive of reading.directives) {
     if (stablePrefix) turnParts.push(directive);
     else intoPrompt(directive);
@@ -258,6 +259,7 @@ export async function prepareBrainRun(chatId: number, c: RunCell, req: BrainRunR
     recallBlockTokens,
     memoryReplay,
     userRequest,
+    userRequestContext: reading.requestContext,
     publishHold: hold,
     shipPolicy: c.shipPolicy,
     // The goal a hand-off states to coders who see none of this chat: the latest

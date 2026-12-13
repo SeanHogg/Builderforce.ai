@@ -20995,11 +20995,10 @@
   },
   "codeEditor": {
     "loading": "Loading editor…",
-    "selectFile": "Select a file to start editing",
-    "loadFailed": "Could not load the editor",
-    "retry": "Retry"
+    "selectFile": "Select a file to start editing"
   },
   "fileChangeViewer": {
+    "loadingEditor": "Loading editor…",
     "loadFailed": "Failed to load file",
     "loadingFile": "Loading {path}…",
     "noContent": "No content.",
@@ -25011,6 +25010,11 @@
       "messageCount": "{count} messages on this object",
       "insertAfter": "Add a step after {title}",
       "openSettings": "Settings for {title}",
+      "pendingRemoval": "{name} wants to remove this",
+      "pendingRemovalAccept": "Accept removal",
+      "pendingRemovalKeep": "Keep it",
+      "pendingRemovalAcceptLabel": "Accept removal of {title}",
+      "pendingRemovalKeepLabel": "Keep {title} on the board",
       "deleteObject": "Remove {title} from the board",
       "deleteLocked": "{title} is locked in place — unlock it to remove it",
       "websiteMarkupFrameTitle": "Embedded content",
@@ -31960,7 +31964,25 @@
     },
     "upgradeTitle": "Scheduled runs are a paid feature",
     "upgradeBody": "On Free, a session runs while it is open, or when you press Run now. Upgrade to run it on a schedule in the cloud.",
-    "upgradeCta": "Upgrade to {plan}"
+    "upgradeCta": "Upgrade to {plan}",
+    "grantsTitle": "Grants for scheduled runs",
+    "grantsIntro": "An unattended run cannot wait for you to review what the agent team asks for. Approve the grants below to let scheduled runs accept exactly these. If the app later asks for more, the run stops and asks you to approve again.",
+    "grantsUnknown": "This session's app declares no agents or grants, so there is nothing to approve. Scheduled runs need no approval.",
+    "grantsAutonomy": "Autonomy: {mode}",
+    "grantsAgent": "{id} ({role}): {tools, plural, one {# tool} other {# tools}}",
+    "grantsExternal": "External action {tool}: {effect}",
+    "grantsCeiling": "Daily spending ceiling: {usd}",
+    "approveLabel": "Approve these grants for scheduled runs",
+    "approvalNone": "No approval yet: a scheduled run that needs grant review will fail.",
+    "approvalCurrent": "Approved on {when}.",
+    "approvalStale": "The app now asks for grants beyond what you approved. Scheduled runs need re-approval.",
+    "objectsTitle": "Objects that run on their own",
+    "objectsNone": "No object has its own schedule.",
+    "objectsHint": "Set one from an object's “Run on its own”. They share this session's single schedule and the same plan and container minutes.",
+    "objectRow": "{title} · every {every}",
+    "grantsChanged": "The app's grants changed since they were shown. Review the updated list and approve again.",
+    "grantsUnreadable": "The app's grants could not be read, so nothing was approved. Check that the app has a manifest and try again.",
+    "objectNext":"{title} · every {every} · next run {when}"
   },
   "sessionManagement": {
     "schedule": "Schedule",
@@ -41819,6 +41841,8 @@
       "counts": "{introduced} new · {resolved} resolved",
       "blocked": "Blocked",
       "openRun": "Open the run delta from {time}",
+      "duplication": "Duplicate implementations {before} → {after} (touched scope {scopeBefore} → {scopeAfter}) · unused exports {unusedBefore} → {unusedAfter}",
+      "duplicationNotMeasured": "Duplicate implementations: not measured",
       "surfaces": {
         "vscode": "In the editor",
         "cloud": "In the cloud",

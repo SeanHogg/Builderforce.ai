@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { WorkforceOrg } from '@builderforce/agent-workforce/org';
 import type { BoardGraph, RewriteBoardGraphInput } from './rewriteBoardGraph';
 
 const rewrite = vi.hoisted(() => vi.fn());
 vi.mock('./rewriteBoardGraph', () => ({ rewriteBoardGraph: rewrite }));
+vi.mock('../../infrastructure/relay/sessionContainerWorkforceSpec', () => ({ appProjectIdOfSession: vi.fn() }));
+vi.mock('../creation/sessionAccess', () => ({ requireSessionRole: vi.fn() }));
 
-import { agentCanvasToolMutates, runAgentCanvasTool } from './runAgentCanvasTool';
+import { removalNeedsPerson, runAgentCanvasTool, type AgentCanvasToolDeps } from './runAgentCanvasTool';
 
 const db = {} as never;
 const env = {} as never;
@@ -20,43 +23,90 @@ function useGraph(graph: BoardGraph, revision = 4) {
   });
 }
 
+function org(overrides: Partial<WorkforceOrg> & { tools?: string[] } = {}): WorkforceOrg {
+  const { tools = ['canvas.board.read', 'canvas.objects.add', 'canvas.objects.delete'], ...rest } = overrides;
+  return {
+    name: 'Workforce', autonomy: 'autonomous', departments: [], approvals: [], objectives: [], budget: {}, sources: [], packs: [], preview: 'auto',
+    agents: [{ id: 'content', role: 'writer', tools, triggers: [], lead: false, executive: false }],
+    ...rest,
+  };
+}
+
+/** Board role `role` held by the caller (or none), and the manifest `declared`. */
+function deps(role: 'viewer' | 'editor' | null, declared: WorkforceOrg | null = org()): AgentCanvasToolDeps {
+  const rank = { viewer: 0, editor: 1 };
+  return {
+    hasBoardRole: async (_user, minimum) => role !== null && rank[role] >= rank[minimum as 'viewer' | 'editor'],
+    loadOrg: async () => declared,
+  };
+}
+
 const base = { tenantId: 7, sessionId: 's1', userId: 'u1' };
-const agent = { id: 'content', tools: ['canvas.board.read', 'canvas.objects.add'] };
+const add = { tool: 'canvas_objects_add', args: { kind: 'sticky', title: 'Launch' } };
 
 describe('runAgentCanvasTool', () => {
   beforeEach(() => rewrite.mockReset());
 
   it('regression: an agent canvas tool reaches the board through the API when no tab holds the canvas', async () => {
     useGraph(emptyGraph);
-    const out = await runAgentCanvasTool(db, env, { ...base, tool: 'canvas_objects_add', args: { kind: 'note', title: 'Launch' }, agent });
-    expect(out).toMatchObject({ status: 'ok', written: true, revision: 5, result: { ok: true, object: { kind: 'note', title: 'Launch' } } });
+    const out = await runAgentCanvasTool(db, env, { ...base, ...add, agent: { id: 'content' } }, deps('editor'));
+    expect(out).toMatchObject({ status: 'ok', written: true, revision: 5, result: { ok: true, object: { kind: 'sticky', title: 'Launch' } } });
     const input = rewrite.mock.calls[0]![2] as RewriteBoardGraphInput<unknown>;
     expect(input).toMatchObject({ tenantId: 7, sessionId: 's1', eventType: 'canvas.agent_tool', actor: { type: 'agent', ref: 'manifest:content', userId: null } });
   });
 
-  it('refuses an ungranted tool and a pending grant review as data, never touching the board', async () => {
-    expect(await runAgentCanvasTool(db, env, { ...base, tool: 'canvas.objects.delete', args: { objectId: 'x' }, agent })).toMatchObject({ status: 'refused', code: 'not_granted' });
-    expect(await runAgentCanvasTool(db, env, { ...base, tool: 'canvas.objects.add', args: { kind: 'note', title: 'x' }, agent, grantsAccepted: false })).toMatchObject({ status: 'refused', code: 'grants_pending' });
+  it('regression: a client-asserted canvas grant is ignored; the stored manifest decides', async () => {
+    useGraph(emptyGraph);
+    // The client claims the grant in every shape it can; the manifest grants this agent only a read.
+    const claimed = { ...base, ...add, agent: { id: 'research', tools: ['canvas.objects.add'], grantsAccepted: true } } as never;
+    const readOnly = org({ tools: ['canvas.board.read'] });
+    readOnly.agents[0]!.id = 'research';
+    expect(await runAgentCanvasTool(db, env, claimed, deps('editor', readOnly))).toMatchObject({ status: 'refused', code: 'not_granted' });
+    // An agent the manifest does not declare holds nothing, however it is named; a missing manifest likewise.
+    expect(await runAgentCanvasTool(db, env, { ...base, ...add, agent: { id: 'ghost' } }, deps('editor'))).toMatchObject({ status: 'refused', code: 'not_granted' });
+    expect(await runAgentCanvasTool(db, env, { ...base, ...add, agent: { id: 'content' } }, deps('editor', null))).toMatchObject({ status: 'refused', code: 'not_granted' });
     expect(rewrite).not.toHaveBeenCalled();
   });
 
-  it('a read writes nothing and a person/MCP client call is not grant-gated', async () => {
-    useGraph({ objects: [{ id: 'a', kind: 'note', content: { title: 'A' } }], connections: [] });
-    const out = await runAgentCanvasTool(db, env, { ...base, tool: 'canvas.board.read', args: {} });
-    expect(out).toMatchObject({ status: 'ok', written: false, revision: 4, result: { objects: [{ id: 'a' }] } });
+  it('regression: the MCP canvas tool refuses a tenant member without editor role on the board', async () => {
+    useGraph(emptyGraph);
+    expect(await runAgentCanvasTool(db, env, { ...base, ...add }, deps('viewer'))).toMatchObject({ status: 'refused', code: 'not_found' });
+    expect(await runAgentCanvasTool(db, env, { ...base, ...add }, deps(null))).toMatchObject({ status: 'refused', code: 'not_found' });
+    expect(await runAgentCanvasTool(db, env, { ...base, ...add, userId: null }, deps('editor'))).toMatchObject({ status: 'refused', code: 'not_found' });
+    expect(rewrite).not.toHaveBeenCalled();
+    // A viewer may read; an editor may write.
+    expect(await runAgentCanvasTool(db, env, { ...base, tool: 'canvas.board.read', args: {} }, deps('viewer'))).toMatchObject({ status: 'ok', written: false });
+    expect(await runAgentCanvasTool(db, env, { ...base, ...add }, deps('editor'))).toMatchObject({ status: 'ok', written: true });
   });
 
-  it('reports a missing board and a lost revision race as refusals', async () => {
+  it('regression: a removal that needs a person is recorded as pending when the manifest is not autonomous', async () => {
+    const graph: BoardGraph = { objects: [{ id: 'o1', kind: 'note', content: { title: 'Keep' } }], connections: [] };
+    useGraph(graph);
+    const supervised = await runAgentCanvasTool(db, env, { ...base, tool: 'canvas.objects.delete', args: { objectId: 'o1' }, agent: { id: 'content' } }, deps('editor', org({ autonomy: 'supervised' })));
+    expect(supervised).toMatchObject({ status: 'ok', result: { pending: true, objectId: 'o1' } });
+    await expect(rewrite.mock.results[0]!.value as Promise<{ graph: BoardGraph }>).resolves.toMatchObject({ graph: { objects: [{ id: 'o1', content: { pendingRemoval: { by: 'manifest:content' } } }] } });
+
+    rewrite.mockClear();
+    useGraph(graph);
+    const autonomous = await runAgentCanvasTool(db, env, { ...base, tool: 'canvas.objects.delete', args: { objectId: 'o1' }, agent: { id: 'content' } }, deps('editor', org({ autonomy: 'autonomous' })));
+    expect(autonomous).toMatchObject({ status: 'ok', result: { ok: true, objectId: 'o1' } });
+    expect(autonomous.status === 'ok' && autonomous.result.pending).toBeUndefined();
+  });
+
+  it('refuses a pending grant-less name, reports a missing board and a lost revision race', async () => {
+    expect(await runAgentCanvasTool(db, env, { ...base, tool: 'fs.write', args: {} }, deps('editor'))).toMatchObject({ status: 'refused', code: 'not_canvas_tool' });
     rewrite.mockResolvedValueOnce({ status: 'missing' });
-    expect(await runAgentCanvasTool(db, env, { ...base, tool: 'canvas.board.read', args: {} })).toMatchObject({ status: 'refused', code: 'not_found' });
+    expect(await runAgentCanvasTool(db, env, { ...base, tool: 'canvas.board.read', args: {} }, deps('viewer'))).toMatchObject({ status: 'refused', code: 'not_found' });
     rewrite.mockResolvedValueOnce({ status: 'conflict', revision: 4, result: {} });
-    expect(await runAgentCanvasTool(db, env, { ...base, tool: 'canvas.objects.add', args: { kind: 'note', title: 'x' } })).toMatchObject({ status: 'refused', code: 'conflict' });
+    expect(await runAgentCanvasTool(db, env, { ...base, ...add }, deps('editor'))).toMatchObject({ status: 'refused', code: 'conflict' });
   });
+});
 
-  it('rejects a name that is not a canvas tool; agentCanvasToolMutates tells writes from reads', async () => {
-    expect(await runAgentCanvasTool(db, env, { ...base, tool: 'fs.write', args: {} })).toMatchObject({ status: 'refused', code: 'not_canvas_tool' });
-    expect(agentCanvasToolMutates('canvas_objects_add')).toBe(true);
-    expect(agentCanvasToolMutates('canvas.board.read')).toBe(false);
-    expect(agentCanvasToolMutates('nope')).toBe(false);
+describe('removalNeedsPerson', () => {
+  it('waits unless the workforce is autonomous and does not list the tool under approvals', () => {
+    expect(removalNeedsPerson({ autonomy: 'advisory', approvals: [] })).toBe(true);
+    expect(removalNeedsPerson({ autonomy: 'supervised', approvals: [] })).toBe(true);
+    expect(removalNeedsPerson({ autonomy: 'autonomous', approvals: [] })).toBe(false);
+    expect(removalNeedsPerson({ autonomy: 'autonomous', approvals: ['canvas.objects.delete'] })).toBe(true);
   });
 });

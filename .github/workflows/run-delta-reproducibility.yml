@@ -48,6 +48,11 @@ jobs:
       - name: Install VS Code test dependencies
         working-directory: clients/vscode
         run: pnpm install --frozen-lockfile
+      # vitest's globalSetup (`--check`) fails on a linked dist with no `.build-inputs` stamp (gitignored, absent on a
+      # fresh checkout; prepare-brain builds only brain-ui). Build + stamp every linked package first.
+      - name: Build and stamp linked packages
+        working-directory: clients/vscode
+        run: node ../../scripts/ensure-linked-builds.mjs
       - name: Install run-delta test dependencies
         working-directory: packages/run-delta
         run: pnpm install --frozen-lockfile

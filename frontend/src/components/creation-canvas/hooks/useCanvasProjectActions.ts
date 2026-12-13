@@ -1,7 +1,8 @@
-/** Project objects — expand, compare, load quality, deliver and expand mockups. */
-import { type Dispatch, type RefObject, type SetStateAction, useCallback } from 'react';
+/** Project objects — expand, compare and load quality (mockups are `useCanvasMockupActions`). */
+import { useCallback } from 'react';
 import { canvasProjectId, canvasProjectNodes } from '@/lib/canvasProjectRef';
-import { agileMetricsApi, creationSessionsApi, isAwaitingApprovalExecution, runtimeApi, tasksApi, taskSpecsApi, toolsApi } from '@/lib/builderforceApi';
+import { agileMetricsApi, creationSessionsApi, tasksApi, taskSpecsApi, toolsApi } from '@/lib/builderforceApi';
+import { recordedFailure } from '@/lib/reportError';
 import type { CreationNodeData, CreationObjectKind } from '../types';
 import type { CreationFlowNode } from '../CreationNode';
 import { formatResourceRef } from '@builderforce/creation-canvas-contract';
@@ -12,21 +13,19 @@ import { createFlowStepData } from '@/domains/workflow/domain/flowStepObject';
 import { fetchProjects } from '@/lib/api';
 import { computeProjectHealth } from '@/lib/projectHealth';
 import { newNode } from '../canvasNodeHelpers';
-import { type CreationDeliverable, withCreationDeliverable } from '@/lib/creationDeliverables';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import type { useTranslations } from 'next-intl';
-import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasPanelsSlice, useCanvasSelection } from '../canvasBoardSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
-/** The board and the session are read from context; what is carried is the error words, the inspector door and the translator. */
-export interface UseCanvasProjectActionsDeps {
-  errorText: (error: unknown) => string;
-  openNodeInspector: (nodeId: string, focus?: 'knowledge' | 'test' | 'evaluation' | 'delivery' | null, rect?: DOMRect) => void;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-}
+const reportOutcomeFailure = recordedFailure('Recording a project outcome', undefined);
 
-export function useCanvasProjectActions({ errorText, openNodeInspector, t }: UseCanvasProjectActionsDeps) {
-  const { nodes, setNodes, setEdges, selectedNode, setSelectedId, setNotice, placeAppendedRef } = useCanvasBoard();
+/** Project objects — everything is read from context (the board, the session, the translator, the inspector door). */
+export function useCanvasProjectActions() {
+  const { nodes, setNodes, setEdges } = useCanvasGraph();
+  const { selectedNode, setSelectedId } = useCanvasSelection();
+  const { setNotice } = useCanvasNoticeWriters();
+  const { placeAppendedRef } = useCanvasFlowRefs();
+  const { t } = useCanvasI18nSlice();
+  const { openNodeInspector } = useCanvasPanelsSlice();
   const { sessionId, persistence, requireAccount } = useCanvasSessionFacts();
   const expandProject = useCallback(() => {
     const project = selectedNode?.data.kind === 'project' ? selectedNode : nodes.find((node) => node.data.kind === 'project');
@@ -46,7 +45,7 @@ export function useCanvasProjectActions({ errorText, openNodeInspector, t }: Use
           const taskId = Number(item.resourceId);
           if (!Number.isInteger(taskId) || taskId <= 0) return;
           try {
-            const [task, specs] = await Promise.all([tasksApi.get(taskId), taskSpecsApi.list(taskId).catch(() => [])]);
+            const [task, specs] = await Promise.all([tasksApi.get(taskId), taskSpecsApi.list(taskId).catch(recordedFailure('Reading a task\'s specs for the project expansion', [] as Awaited<ReturnType<typeof taskSpecsApi.list>>))]);
             const primaryPrd = specs.find((spec) => spec.isPrimary) ?? specs[0];
             const agentNode = expanded.resources.find((resource) => resource.kind === 'agent' && String(resource.resourceId) === String(task.assignedAgentRef));
             taskDetails.set(String(item.resourceId), {
@@ -60,7 +59,7 @@ export function useCanvasProjectActions({ errorText, openNodeInspector, t }: Use
               prdSummary: primaryPrd?.prd?.replace(/[#*_`>\[\]]/g, '').trim().slice(0, 240) || undefined,
               prdCount: specs.length,
             });
-          } catch { /* Keep the relationship card available when task detail is inaccessible. */ }
+          } catch (error) { reportOutcomeFailure(error); /* Keep the relationship card available when task detail is inaccessible. */ }
         }));
         const related: CreationFlowNode[] = [
           ...expanded.resources.slice(0, 24).map((item, index): CreationFlowNode => ({
@@ -125,9 +124,9 @@ export function useCanvasProjectActions({ errorText, openNodeInspector, t }: Use
         const project = byId.get(projectId);
         if (!project) throw new Error(`Project ${projectId} is no longer accessible`);
         const [velocity, tasks, quality] = await Promise.all([
-          agileMetricsApi.derivedVelocity(projectId).catch(() => null),
-          tasksApi.list(projectId).catch(() => []),
-          toolsApi.projectScore(projectId).catch(() => null),
+          agileMetricsApi.derivedVelocity(projectId).catch(recordedFailure('Reading a project\'s velocity for the comparison', null)),
+          tasksApi.list(projectId).catch(recordedFailure('Reading a project\'s tasks for the comparison', [] as Awaited<ReturnType<typeof tasksApi.list>>)),
+          toolsApi.projectScore(projectId).catch(recordedFailure('Reading a project\'s quality for the comparison', null)),
         ]);
         const health = computeProjectHealth(project);
         const diagnostics = quality?.diagnostics.map((diagnostic) => ({
@@ -180,7 +179,7 @@ export function useCanvasProjectActions({ errorText, openNodeInspector, t }: Use
     }
     const validationCorrelationId = crypto.randomUUID();
     const validationStartedAt = performance.now();
-    void creationSessionsApi.recordOutcome(sessionId, { correlationId: validationCorrelationId, action: 'artifact.validate', phase: 'started', projectId: Number(projectId), artifactId: project.id }).catch(() => undefined);
+    void creationSessionsApi.recordOutcome(sessionId, { correlationId: validationCorrelationId, action: 'artifact.validate', phase: 'started', projectId: Number(projectId), artifactId: project.id }).catch(reportOutcomeFailure);
     setNotice(t('noticeLoadingQuality'));
     void toolsApi.projectScore(Number(projectId)).then((quality) => {
       const diagnostics = quality.diagnostics.map((diagnostic) => ({
@@ -206,108 +205,12 @@ export function useCanvasProjectActions({ errorText, openNodeInspector, t }: Use
       setSelectedId(qualityNode.id);
       openNodeInspector(qualityNode.id);
       setNotice(diagnostics.length ? `${diagnostics.length} quality diagnostics added to the canvas` : t('noticeQualityCardAdded'));
-      void creationSessionsApi.recordOutcome(sessionId, { correlationId: validationCorrelationId, action: 'artifact.validate', phase: 'validated', projectId: Number(projectId), artifactId: project.id, durationMs: performance.now() - validationStartedAt, metricKey: 'validation_pass', metricValue: Number(quality.result.score ?? 0) >= 70 ? 1 : 0, unit: 'boolean', metadata: { score: quality.result.score, diagnosticCount: diagnostics.length } }).catch(() => undefined);
+      void creationSessionsApi.recordOutcome(sessionId, { correlationId: validationCorrelationId, action: 'artifact.validate', phase: 'validated', projectId: Number(projectId), artifactId: project.id, durationMs: performance.now() - validationStartedAt, metricKey: 'validation_pass', metricValue: Number(quality.result.score ?? 0) >= 70 ? 1 : 0, unit: 'boolean', metadata: { score: quality.result.score, diagnosticCount: diagnostics.length } }).catch(reportOutcomeFailure);
     }).catch((error) => {
-      void creationSessionsApi.recordOutcome(sessionId, { correlationId: validationCorrelationId, action: 'artifact.validate', phase: 'failed', projectId: Number(projectId), artifactId: project.id, durationMs: performance.now() - validationStartedAt }).catch(() => undefined);
+      void creationSessionsApi.recordOutcome(sessionId, { correlationId: validationCorrelationId, action: 'artifact.validate', phase: 'failed', projectId: Number(projectId), artifactId: project.id, durationMs: performance.now() - validationStartedAt }).catch(reportOutcomeFailure);
       setNotice(faultText(error, t('noticeLoadQualityFailed')));
     });
   }, [nodes, openNodeInspector, persistence, requireAccount, selectedNode, sessionId, setEdges, setNodes, setNotice, setSelectedId, t]);
 
-  const deliverMockup = useCallback(() => {
-    if (!selectedNode || (selectedNode.data.kind !== 'mockup' && selectedNode.data.kind !== 'mockupSet')) return;
-    if (persistence === 'local') { requireAccount('deliver', 'Create an account to deliver this mockup', 'Delivery creates a durable project task, assigns an authorized Agent, and keeps execution status connected to this canvas.'); return; }
-    const configuredProjectRef = typeof selectedNode.data.deliveryProjectRef === 'string' ? selectedNode.data.deliveryProjectRef : null;
-    const configuredAgentRef = typeof selectedNode.data.mockupAgentRef === 'string' ? selectedNode.data.mockupAgentRef : null;
-    const project = configuredProjectRef == null
-      ? nodes.find((node) => node.data.kind === 'project')
-      : nodes.find((node) => node.data.kind === 'project' && (node.data.resourceId || node.id) === configuredProjectRef);
-    const agent = configuredAgentRef == null
-      ? nodes.find((node) => node.data.kind === 'agent')
-      : nodes.find((node) => node.data.kind === 'agent' && (node.data.resourceId || node.id) === configuredAgentRef);
-    const projectId = (project ? canvasProjectId(project.data) : null) ?? NaN;
-    const addTaskNode = (resourceId: string, status: string, detail: Partial<CreationNodeData> = {}) => {
-      const taskId = crypto.randomUUID();
-      const task: CreationFlowNode = {
-        id: taskId, type: 'creation', position: { x: selectedNode.position.x + 330, y: selectedNode.position.y + 40 },
-        data: { kind: 'task', title: `Build ${selectedNode.data.title}`, status, role: agent?.data.title || 'Available agent', assignee: agent?.data.title, agentRef: agent?.data.resourceId?.replace(/^agent:/, ''), priority: 'high', content: selectedNode.data.subtitle || 'Implement the approved canvas mockup.', subtitle: project ? `Deliver to ${project.data.title}.` : 'Attach a project when ready.', ...detail, resourceId },
-      };
-      setNodes((current) => { const base = current.map((node) => node.id === selectedNode.id ? { ...node, data: { ...node.data, status } } : node); return [...base, ...placeAppendedRef.current(base, [task])]; });
-      setEdges((current) => [...current, { id: crypto.randomUUID(), source: selectedNode.id, target: taskId, type: 'smoothstep', animated: true }]);
-      setSelectedId(taskId);
-      openNodeInspector(taskId);
-      return taskId;
-    };
-    if (persistence === 'server' && Number.isInteger(projectId) && projectId > 0) {
-      const deliveryCorrelationId = crypto.randomUUID();
-      const deliveryStartedAt = performance.now();
-      const deliverable: CreationDeliverable = { id: deliveryCorrelationId, action: 'deliver', artifactKind: 'project-task', status: 'running', createdAt: new Date().toISOString(), provider: 'builderforce-tasks', resourceRef: `project:${projectId}` };
-      setNodes((current) => current.map((node) => node.id === selectedNode.id ? { ...node, data: { ...node.data, status: 'Delivering…', deliverables: withCreationDeliverable(node.data, deliverable) } } : node));
-      void creationSessionsApi.recordOutcome(sessionId, { correlationId: deliveryCorrelationId, action: 'artifact.deliver', phase: 'started', projectId, artifactId: selectedNode.id, metadata: { kind: selectedNode.data.kind } }).catch(() => undefined);
-      setNotice(t('noticeCreatingDelivery'));
-      const agentRef = agent?.data.resourceId?.startsWith('agent:') ? agent.data.resourceId.slice('agent:'.length) : undefined;
-      void tasksApi.create({
-        projectId,
-        title: `Build ${selectedNode.data.title}`,
-        description: `${selectedNode.data.subtitle || 'Implement the approved canvas mockup.'}\n\nSource creation session: ${sessionId}\nSource canvas object: ${selectedNode.id}`,
-        priority: 'high',
-        ...(agentRef ? { assignedAgentRef: agentRef } : {}),
-      }).then(async (created) => {
-        const delivered: CreationDeliverable = { ...deliverable, status: 'delivered', completedAt: new Date().toISOString(), resourceRef: `task:${created.id}`, validation: { status: 'passed', detail: `Task ${created.key || created.id} created in ${project?.data.title || `project ${projectId}`}` }, metadata: { projectId, taskId: created.id, agentRef: agentRef || null } };
-        setNodes((current) => current.map((node) => node.id === selectedNode.id ? { ...node, data: { ...node.data, status: 'Delivered', deliverables: withCreationDeliverable(node.data, delivered) } } : node));
-        const canvasTaskId = addTaskNode(`task:${created.id}`, created.status || (agentRef ? 'Assigned' : 'Ready'), { taskKey: created.key, priority: created.priority, content: created.description || undefined, agentRef: created.assignedAgentRef || undefined });
-        trackActivity('creation_artifact_delivered', { sessionId, metadata: { clientSurface: canvasSurface(), objectKinds: [selectedNode.data.kind], projectId } });
-        void creationSessionsApi.recordOutcome(sessionId, { correlationId: deliveryCorrelationId, action: 'artifact.deliver', phase: 'succeeded', projectId, artifactId: selectedNode.id, durationMs: performance.now() - deliveryStartedAt, metricKey: 'delivered_outcomes', metricValue: 1, unit: 'count', metadata: { taskId: created.id, agentAssigned: !!agentRef } }).catch(() => undefined);
-        if (agentRef) {
-          trackActivity('creation_agent_assigned', { sessionId, metadata: { clientSurface: canvasSurface(), projectId } });
-          let execution;
-          try {
-            execution = await runtimeApi.submitExecution({ taskId: created.id, sessionId });
-          } catch (error) {
-            setNodes((current) => current.map((node) => node.id === canvasTaskId ? { ...node, data: { ...node.data, status: 'Agent start failed' } } : node));
-            setNotice(t('noticeDeliveryAgentFailed', { id: created.id, reason: error instanceof Error ? error.message : t('runtimeUnavailable') }));
-            return;
-          }
-          if (isAwaitingApprovalExecution(execution)) {
-            setNodes((current) => current.map((node) => node.id === canvasTaskId ? { ...node, data: { ...node.data, status: 'Awaiting approval' } } : node));
-            setNotice(t('noticeDeliveryAwaitingApproval'));
-          } else {
-            setNotice(t('noticeDeliveryStarted'));
-            const follow = async (remaining = 80) => {
-              try {
-                const live = await runtimeApi.get(execution.id);
-                const status = String(live.status || 'running').replaceAll('_', ' ');
-                setNodes((current) => current.map((node) => node.id === canvasTaskId ? { ...node, data: { ...node.data, status, executionId: execution.id, executionUpdatedAt: new Date().toISOString() } } : node));
-                if (!['completed', 'failed', 'cancelled', 'canceled'].includes(String(live.status)) && remaining > 0) window.setTimeout(() => void follow(remaining - 1), 3_000);
-                else setNotice(t('noticeAgentDelivery', { status }));
-              } catch { if (remaining > 0) window.setTimeout(() => void follow(remaining - 1), 5_000); }
-            };
-            void follow();
-          }
-        } else {
-          setNotice(t('noticeMockupDelivered'));
-        }
-      }).catch((error) => {
-        const message = errorText(error);
-        const failed: CreationDeliverable = { ...deliverable, status: 'failed', completedAt: new Date().toISOString(), error: message, validation: { status: 'failed', detail: message } };
-        setNodes((current) => current.map((node) => node.id === selectedNode.id ? { ...node, data: { ...node.data, status: 'Delivery failed', deliverables: withCreationDeliverable(node.data, failed) } } : node));
-        void creationSessionsApi.recordOutcome(sessionId, { correlationId: deliveryCorrelationId, action: 'artifact.deliver', phase: 'failed', projectId, artifactId: selectedNode.id, durationMs: performance.now() - deliveryStartedAt }).catch(() => undefined);
-        setNotice(message);
-      });
-      return;
-    }
-    addTaskNode(`draft-task:${crypto.randomUUID()}`, 'Draft');
-    setNotice(t('noticeNeedProjectForDelivery'));
-  }, [errorText, nodes, openNodeInspector, persistence, placeAppendedRef, requireAccount, selectedNode, sessionId, setEdges, setNodes, setNotice, setSelectedId, t]);
-
-  const expandMockupSet = useCallback(() => {
-    if (!selectedNode || selectedNode.data.kind !== 'mockupSet') return;
-    const labels = Array.isArray(selectedNode.data.items) && selectedNode.data.items.length
-      ? selectedNode.data.items.map(String).slice(0, 10)
-      : ['Smart onboarding','Team analytics','Approval inbox','Voice commands','Custom dashboards','Agent handoffs','Mobile review','Audit history','Templates','Live collaboration'];
-    const additions = labels.map((label, index): CreationFlowNode => ({ id: crypto.randomUUID(), type: 'creation', position: { x: selectedNode.position.x + 440 + (index % 2) * 330, y: selectedNode.position.y - 180 + Math.floor(index / 2) * 220 }, data: { kind: 'mockup', title: label, status: 'Ready for review', subtitle: `High-fidelity concept ${index + 1} of ${labels.length}.` } }));
-    setNodes((current) => [...current, ...placeAppendedRef.current(current, additions)]);
-    setEdges((current) => [...current, ...additions.map((node) => ({ id: crypto.randomUUID(), source: selectedNode.id, target: node.id, type: 'smoothstep', label: 'contains', animated: true }))]);
-    setNotice(t('noticeMockupsExpanded', { count: additions.length }));
-  }, [placeAppendedRef, selectedNode, setEdges, setNodes, setNotice, t]);
-  return { expandProject, compareProjects, expandMockupSet, deliverMockup, loadProjectQuality };
+  return { expandProject, compareProjects, loadProjectQuality };
 }

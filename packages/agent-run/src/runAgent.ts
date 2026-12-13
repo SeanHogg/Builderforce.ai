@@ -48,6 +48,7 @@ import { causeOf, completeTurn, dispatchCall, isResumable, offeredSchemas } from
 import { SYNTHESIS_MAX_TOKENS, synthesizeFinal } from "./runSynthesis.js";
 import { closingSections, tailTokens } from "./turnExtras.js";
 import { grantedReply, holdTurn } from "./kernelBudget.js";
+import { settleRequested } from "./kernelToolHooks.js";
 import { blocksChildSpawn } from "./policy/subagents/child.js";
 import { nativeOfTurn, toolRow } from "./runRows.js";
 import { settle } from "./runSettle.js";
@@ -178,8 +179,11 @@ export async function runAgent(input: RunAgentInput): Promise<RunOutcome> {
       ...(signal ? { signal } : {}),
     });
     kernelDone(loopResult.cancelled || signal?.aborted ? 'cancelled' : loopResult.finished && !loopResult.ok ? 'failed' : 'completed', { steps: loopResult.step - state.step, toolCalls: tally.toolCalls, toolErrors: tally.toolErrors, tokens: tally.tokens });
+    // A Stop mid-batch ends the loop without `afterToolCalls`: what the step's calls claimed is settled here.
+    await settleRequested(run, loopResult.step);
   } catch (err) {
     kernelDone(signal?.aborted ? 'cancelled' : 'failed');
+    await settleRequested(run, state.step);
     // A turn that errored was never charged: its reservation on a shared ledger goes back. One abandoned by an abort while its
     // request was OUT may still be billed by the provider: that hold is charged as an estimate instead (`forfeit`), never silently returned.
     if (signal?.aborted && run.turnOpen) budget?.forfeit();

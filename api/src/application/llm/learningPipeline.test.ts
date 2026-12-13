@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { extractCandidate, median, pipelineMetrics, type BaselineFact } from './learningPipeline';
+import { extractCandidate, pipelineMetrics, type BaselineFact } from './learningPipeline';
+import { median } from '../shared/stats';
 
 const BASELINE: BaselineFact[] = [
   { key: 'deploy-window', content: 'Deploys happen on Tuesday mornings.' },

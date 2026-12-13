@@ -90,7 +90,7 @@ export {
   hasRunInterrupt,
   newSteerKey,
   onRunInterrupt,
-  queueRunSteering,
+  queueSteerMessage,
   requeueRunSteering,
   resetRunSteering,
   runSteeringSource,

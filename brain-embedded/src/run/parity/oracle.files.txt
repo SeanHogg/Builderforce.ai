@@ -24,6 +24,7 @@ brain-embedded/src/run/excludeModelsFailover.test.ts
 brain-embedded/src/run/foldParity.test.ts
 brain-embedded/src/run/modelToolNames.test.ts
 brain-embedded/src/run/parallelReads.test.ts
+brain-embedded/src/run/requestedTools.test.ts
 brain-embedded/src/run/turnParity.test.ts
 brain-embedded/src/run/turnRecordParity.test.ts
 brain-embedded/src/run/turnWireParity.test.ts
@@ -63,6 +64,7 @@ brain-embedded/src/useChatTurns.waiting.test.tsx
 brain-embedded/src/useContinuation.test.tsx
 clients/chrome/src/host/rovrRunHost.entryPoint.test.ts
 clients/chrome/src/host/rovrRunHost.test.ts
+clients/vscode/src/brain/brainRunHost.codeHealth.test.ts
 clients/vscode/src/brain/brainRunHost.entryPoint.test.ts
 clients/vscode/src/brain/brainRunHost.identityTimeout.test.ts
 clients/vscode/src/brain/brainRunHost.relayEngineRun.test.ts

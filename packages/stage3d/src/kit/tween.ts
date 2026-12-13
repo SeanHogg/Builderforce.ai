@@ -26,7 +26,11 @@ export function staggerAt(c: StaggerClock, index: number): number {
 /** The stage's ONE clock (ms): the tween, the rig, the label fade and decorative motion all read it. */
 export const now = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
-const ease = (x: number): number => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+/** The stage's ease-in-out on 0..1: `power` 2 is the gentle quad, 3 the cubic every tween and stagger uses. */
+export const easeInOut = (x: number, power: number): number =>
+  (x < 0.5 ? Math.pow(2, power - 1) * Math.pow(x, power) : 1 - Math.pow(-2 * x + 2, power) / 2);
+
+const ease = (x: number): number => easeInOut(x, 3);
 
 export class Tween {
     private start = 0;

@@ -28,6 +28,7 @@ import { getSsmMemoryService } from "./ssm-memory-service.js";
 import { globalPersonaRegistry } from "../builderforce/personas.js";
 import { getRoleProfile } from "../builderforce/psychometrics.js";
 import { limbicTraits } from "@builderforce/agent-tools";
+import { fnv1a32 } from "@builderforce/code/hash";
 import type { LimbicSample } from "@seanhogg/builderforce-memory-engine";
 import {
   LIMBIC_DIM_NAMES,
@@ -495,12 +496,8 @@ export function hashedEmbedding(text: string, dim: number): Float32Array {
   const s = text.toLowerCase();
   for (let i = 0; i < s.length; i++) {
     const tri = s.slice(i, i + 3);
-    let h = 2166136261;
-    for (let j = 0; j < tri.length; j++) {
-      h ^= tri.charCodeAt(j);
-      h = Math.imul(h, 16777619);
-    }
-    const idx = (h >>> 0) % dim;
+    const h = fnv1a32(tri);
+    const idx = h % dim;
     v[idx] = v[idx]! + (((h >>> 24) & 1) === 0 ? 1 : -1);
   }
   let norm = 0;

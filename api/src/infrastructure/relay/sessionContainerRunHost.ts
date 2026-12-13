@@ -13,7 +13,12 @@
  */
 import type { GrantApproval } from '@builderforce/agent-workforce/grant-approval';
 import { resolveApiOrigin, type Env } from '../../env';
-import { buildDatabase } from '../database/connection';
+import { and, eq, inArray } from 'drizzle-orm';
+import { declaredAgentIdsOfManifest } from '@builderforce/agent-workforce/declared';
+import { resolveDueObjects, unsupportedLine, type DueAgent } from '@builderforce/agent-workforce/due-objects';
+import { buildDatabase, type Db } from '../database/connection';
+import { creationSessionObjects } from '../database/schema';
+import { cachedSessionManifest, sessionManifestSourceFor } from '../../application/workspace/manifestSource';
 import type { SessionRunHost, SessionRunOutcome, SessionRunRequest } from '../../application/schedule/scheduledSessionRun';
 import { issueScheduledRunSession, revokeScheduledRunSession, type ScheduledRunBrowserSession } from '../../application/schedule/scheduledRunSession';
 import { SESSION_CONTAINER_PREFIX } from './SessionContainerDO';
@@ -32,7 +37,7 @@ export interface SessionContainerRunBody {
    * over these files and runs the workforce itself, with the API only as model relay (`apiBaseUrl`, the metered
    * gateway) — it never loads `sessionUrl`. Absent: the board-driven Play of `sessionUrl`.
    */
-  workforce?: WorkforceRunSpec & { apiBaseUrl: string } & ScheduledRunScope;
+  workforce?: WorkforceRunSpec & { apiBaseUrl: string; /** The board the workforce speaks in (its chat: `POST /api/creation-sessions/:id/timeline`). */ sessionId: string } & ScheduledRunScope;
   /**
    * The same scope for the board-driven path (no `workforce`): which wake this is. The board also reads it from
    * `sessionUrl` (`objects=`, `session=0`), so a page that only has the URL sees the scope too.
@@ -52,6 +57,14 @@ export interface ScheduledRunScope {
   approvedGrants?: GrantApproval | null;
   dueObjectIds?: string[];
   sessionDue?: boolean;
+  /**
+   * Workforce body only: the due objects that are agent cards, resolved to the manifest agent the runner must direct
+   * (agent-workforce `resolveDueObjects`). When `sessionDue` is false the plugin does NOT autostart the team: it assigns
+   * exactly these (`runtime.workforce_assign { agentId, task: brief }`).
+   */
+  dueAgents?: DueAgent[];
+  /** Workforce body only: due objects the container cannot run, by name and why — the run reports them as unsupported. */
+  unsupportedObjects?: string[];
 }
 
 /** The scope of a request: only what the wake actually carries, so a plain session-level run's body is unchanged. */
@@ -67,7 +80,7 @@ export function runScopeOf(request: SessionRunRequest): ScheduledRunScope {
 export function sessionContainerRunBody(
   request: SessionRunRequest,
   issued: Omit<ScheduledRunBrowserSession, 'authSessionId'>,
-  workforce: (WorkforceRunSpec & { apiBaseUrl: string }) | null,
+  workforce: (WorkforceRunSpec & { apiBaseUrl: string } & Pick<ScheduledRunScope, 'dueAgents' | 'unsupportedObjects'>) | null,
 ): SessionContainerRunBody {
   const scope = runScopeOf(request);
   return {
@@ -75,7 +88,7 @@ export function sessionContainerRunBody(
     sessionUrl: scheduledRunUrl(issued.appBaseUrl, request.sessionId, request.runId, scope),
     maxRunMs: request.maxRunMs,
     session: issued,
-    ...(workforce ? { workforce: { ...workforce, ...scope } } : {}),
+    ...(workforce ? { workforce: { ...workforce, sessionId: request.sessionId, ...scope } } : {}),
     ...(!workforce && Object.keys(scope).length > 0 ? { scope } : {}),
   };
 }
@@ -88,6 +101,21 @@ export function scheduledRunUrl(appBaseUrl: string, sessionId: string, runId: st
   const base = `${appBaseUrl}/create/${encodeURIComponent(sessionId)}?play=scheduled&run=${encodeURIComponent(runId)}`;
   const objects = scope.dueObjectIds && scope.dueObjectIds.length > 0 ? `&objects=${scope.dueObjectIds.map(encodeURIComponent).join(',')}` : '';
   return `${base}${objects}${scope.sessionDue === false ? '&session=0' : ''}`;
+}
+
+/**
+ * The due objects as the manifest agents to direct, read from the board (the container has no board of its own) against the
+ * session's cached, parsed manifest — the same reading the declared grants and the agent-tool org use.
+ */
+async function resolveDueAgentsFor(db: Db, env: Env, tenantId: number, sessionId: string, objectIds: readonly string[]): Promise<Pick<ScheduledRunScope, 'dueAgents' | 'unsupportedObjects'>> {
+  const rows = await db
+    .select({ id: creationSessionObjects.id, kind: creationSessionObjects.kind, content: creationSessionObjects.content })
+    .from(creationSessionObjects)
+    .where(and(eq(creationSessionObjects.sessionId, sessionId), inArray(creationSessionObjects.id, [...objectIds])));
+  const session = await cachedSessionManifest(env, sessionManifestSourceFor(db, env), tenantId, sessionId);
+  const { agents, unsupported } = resolveDueObjects(rows, declaredAgentIdsOfManifest(session?.manifest));
+  const gone = objectIds.filter((id) => !rows.some((row) => row.id === id)).map((id) => `${id}: the object is no longer on the board`);
+  return { dueAgents: agents, unsupportedObjects: [...gone, ...unsupported.map((entry) => unsupportedLine(entry, 'the container'))] };
 }
 
 export function sessionContainerRunHost(env: Env): SessionRunHost {
@@ -103,7 +131,8 @@ export function sessionContainerRunHost(env: Env): SessionRunHost {
       try {
         const { authSessionId: _authSessionId, ...session } = issued;
         const spec = await loadWorkforceRunSpec(db, env, request.tenantId, request.sessionId);
-        const body = sessionContainerRunBody(request, session, spec ? { ...spec, apiBaseUrl: resolveApiOrigin(env) } : null);
+        const due = spec && request.dueObjectIds?.length ? await resolveDueAgentsFor(db, env, request.tenantId, request.sessionId, request.dueObjectIds) : null;
+        const body = sessionContainerRunBody(request, session, spec ? { ...spec, apiBaseUrl: resolveApiOrigin(env), ...(due ?? {}) } : null);
         const stub = ns.get(ns.idFromName(`${SESSION_CONTAINER_PREFIX}${request.sessionId}`));
         const res = await stub.fetch('https://session-container/run', {
           method: 'POST',

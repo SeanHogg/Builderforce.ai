@@ -82,6 +82,10 @@ export interface RunService {
   previewable: boolean;
   /** `phone` opens the preview in a phone frame. Absent = no preference. */
   formFactor?: FormFactor;
+  /** The service's role (`frontend`, `backend`, `site`, …), as the runtime reports it: the preview picks the website by it. */
+  role?: string;
+  /** The manifest's `"preview": true`: the service the preview shows. */
+  preview?: boolean;
   /** Where a browser reaches it, once it listens. Absent for databases and one-off tasks. */
   url?: string;
   /** The last failure, until the service is live again. */
@@ -198,6 +202,11 @@ export interface RunSession {
 /** What a target needs to start an app, beyond the blueprint. */
 export interface RunContext {
   projectId: string;
+  /**
+   * The PLATFORM (server) project this run belongs to; absent for a local workspace, whose `projectId` is a local id the
+   * platform does not know. It qualifies the workforce's platform memory: absent, the agents' memory stays on this device.
+   */
+  platformProjectId?: string;
   /** The run whose container holds the preview (container target), when known. */
   executionId?: number | null;
   /** The project's files, path → content (browser target). */

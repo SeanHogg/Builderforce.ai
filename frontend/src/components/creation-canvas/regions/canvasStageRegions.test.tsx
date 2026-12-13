@@ -9,9 +9,24 @@ vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')
 // Leaves are real elsewhere; what is guarded here is that each REGION places them from its providers and hands them the right pieces.
 const shell = vi.hoisted(() => vi.fn());
 vi.mock('../CanvasProviders', () => ({ CanvasProviders: ({ children }: { children: ReactNode }) => <div data-testid="providers">{children}</div> }));
-vi.mock('../stage/CanvasShell', () => ({ CanvasShell: (props: { children: ReactNode }) => { shell(props); return <div data-testid="shell">{props.children}</div>; } }));
+// The shell takes no props: its mock reads, from the same contexts the real shell reads, the four facts the region test is about.
+vi.mock('../stage/CanvasShell', async () => {
+  const { useCanvasHost } = await import('../canvasHostContext');
+  const { useCanvasSessionFacts } = await import('../chrome/canvasSessionContext');
+  const { useSessionDockSlice } = await import('../chrome/canvasSessionSlices');
+  const { useCanvasActionGroup } = await import('../canvasActionsContext');
+  return {
+    CanvasShell: ({ children }: { children: ReactNode }) => {
+      const { hostSurfaces } = useCanvasHost();
+      const { lens } = useCanvasSessionFacts();
+      const { brainDock } = useSessionDockSlice();
+      const { brainDockReserved } = useCanvasActionGroup('brain');
+      shell({ hosted: !!hostSurfaces, lens, brainDockSide: brainDock.side, brainDockReserved });
+      return <div data-testid="shell">{children}</div>;
+    },
+  };
+});
 vi.mock('../chrome/CanvasTours', () => ({ CanvasTours: () => <div data-testid="tours" /> }));
-vi.mock('../stage/CanvasBoardStage', () => ({ CanvasBoardStage: ({ children, brainSide }: { children: ReactNode; brainSide: string }) => <div data-testid="board-stage" data-brain-side={brainSide}>{children}</div> }));
 vi.mock('../stage/CanvasBoardFlow', () => ({ CanvasBoardFlow: () => <div data-testid="board-flow" /> }));
 vi.mock('../stage/CanvasBoardNotices', () => ({ CanvasFrameFocusBar: () => null, CanvasIntakeNotices: () => null, CanvasLargeSessionNotice: () => null, CanvasLoadingSkeleton: () => null }));
 vi.mock('../stage/CanvasDrawingToolbar', () => ({ CanvasDrawingToolbar: () => null }));
@@ -26,8 +41,17 @@ vi.mock('../stage/CanvasHistoryPanel', () => ({ CanvasHistoryPanel: () => null }
 vi.mock('../stage/CanvasOutcomeMetricsPanel', () => ({ CanvasOutcomeMetricsPanel: () => null }));
 vi.mock('../stage/CanvasSessionPanels', () => ({ CanvasConversationPanel: () => null, CanvasDiagnosticsPanel: () => null }));
 vi.mock('../stage/CanvasReviewPanels', () => ({ CanvasChangeSetPanel: () => <div data-testid="changeset" />, CanvasMergePanel: () => null }));
-vi.mock('../stage/CanvasBrainDockHost', () => ({ CanvasBrainDockHost: ({ drawn, promptInPanel }: { drawn: boolean; promptInPanel: boolean }) => <div data-testid="dock" data-drawn={String(drawn)} data-prompt-in-panel={String(promptInPanel)} /> }));
-vi.mock('../stage/CanvasBrainLauncher', () => ({ CanvasBrainLauncher: ({ visible }: { visible: boolean }) => <div data-testid="launcher" data-visible={String(visible)} /> }));
+// The dock takes no props: its mock reads the chat placement from context, as the real dock does.
+vi.mock('../stage/CanvasBrainDockHost', async () => {
+  const { useCanvasChatPlacement } = await import('../canvasChatContext');
+  return {
+    CanvasBrainDockHost: () => {
+      const { brainDockDrawn, promptInBrainPanel } = useCanvasChatPlacement();
+      return <div data-testid="dock" data-drawn={String(brainDockDrawn)} data-prompt-in-panel={String(promptInBrainPanel)} />;
+    },
+  };
+});
+vi.mock('../stage/CanvasBrainLauncher', () => ({ CanvasBrainLauncher: () => <div data-testid="launcher" /> }));
 
 const { CanvasTestValues } = await import('../testing/CanvasTestValues');
 const { CanvasShellRegion } = await import('./CanvasShellRegion');
@@ -40,7 +64,7 @@ afterEach(() => { cleanup(); shell.mockClear(); });
 const noop = vi.fn();
 
 describe('the stage-side regions render from their providers', () => {
-  it('regression: the shell region wraps its children in the providers and shell, and draws tours only when the lens has them', () => {
+  it('regression: the shell region wraps its children in the providers and shell, and draws tours only when the lens has them, read from context (AE-G089)', () => {
     const values = (tours: boolean) => ({
       boardState: { shellRef: { current: null }, surface: 'graph', setSurface: noop, phase: 'idea', setPhase: noop, phaseReadiness: {}, thinking: false } as never,
       sessionState: { fullscreen: false, brainDock: { side: 'right', open: false } } as never,
@@ -62,7 +86,7 @@ describe('the stage-side regions render from their providers', () => {
     expect(screen.getByTestId('tours')).toBeInTheDocument();
   });
 
-  it('regression: the stage region lays the board, the object panel and the surface router inside the board stage, with its children over them', () => {
+  it('regression: the stage region lays the board, the object panel and the surface router inside the board stage, with its children over them, read from context (AE-G089)', () => {
     const view = { fitViewAction: noop, objectsOnScreen: true, framedBoard: { memberIdsOf: noop, edges: [] }, boardFlowNodes: [], canvasNodeTypes: {}, cleanLayout: noop };
     render(
       <CanvasTestValues
@@ -73,7 +97,8 @@ describe('the stage-side regions render from their providers', () => {
         chat={{ brainDockDrawn: true } as never}
       ><CanvasStageRegion><div data-testid="over" /></CanvasStageRegion></CanvasTestValues>,
     );
-    const stage = screen.getByTestId('board-stage');
+    // The REAL board stage: it reads the dock's edge and the reservation from context, so the edge is asserted on its own element.
+    const stage = document.querySelector('[data-tour="creation-board"]') as HTMLElement;
     expect(stage).toHaveAttribute('data-brain-side', 'left');
     for (const id of ['view-controls', 'board-flow', 'object-panel-region', 'surface-stage', 'over']) expect(stage).toContainElement(screen.getByTestId(id));
   });
@@ -91,7 +116,7 @@ describe('the stage-side regions render from their providers', () => {
     expect(screen.getByTestId('changeset')).toBeInTheDocument();
   });
 
-  it('regression: the Brain region draws the dock from the chat and offers the launcher only while the dock is shut', () => {
+  it('regression: the Brain region draws the dock from the chat and places the launcher beside it, read from context (AE-G089)', () => {
     const values = (open: boolean) => ({
       boardState: { presentMode: false, surfaceDef: { brainIsSurface: false }, thinking: false, setPresentMode: noop } as never,
       sessionState: { brainDock: { open, side: 'right' } } as never,
@@ -101,9 +126,9 @@ describe('the stage-side regions render from their providers', () => {
     });
     render(<CanvasTestValues {...values(false)}><CanvasBrainRegion /></CanvasTestValues>);
     expect(screen.getByTestId('dock')).toHaveAttribute('data-prompt-in-panel', 'true');
-    expect(screen.getByTestId('launcher')).toHaveAttribute('data-visible', 'true');
+    expect(screen.getByTestId('launcher')).toBeInTheDocument();
     cleanup();
     render(<CanvasTestValues {...values(true)}><CanvasBrainRegion /></CanvasTestValues>);
-    expect(screen.getByTestId('launcher')).toHaveAttribute('data-visible', 'false');
+    expect(screen.getByTestId('dock')).toHaveAttribute('data-drawn', 'true');
   });
 });

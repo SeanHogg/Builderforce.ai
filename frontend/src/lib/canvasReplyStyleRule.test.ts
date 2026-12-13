@@ -2,12 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { canvasSystemMessages, promptNamedTools } from './canvasAiSystemPrompt';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { LAUNCH_TEAM_NEXT } from './workforce/workforceFlow';
 import { MISSING_PATHS_NEXT } from './canvasBuildReads';
 import { undeclaredDependenciesNext } from './canvasBuildContext';
 import { AGENT_BUILD_NEXT } from './canvasCreateBuild';
 import { RUN_NEXT } from './canvasAgentTeamTool';
-import { AGENT_TEAM_MODEL_NOTE, INTERNAL_STEP_SUFFIX, REPLY_STYLE_RULE, STARTER_FILES_NEXT, manifestInvalidError } from './canvasReplyStyleRule';
+import { AGENT_TEAM_MODEL_NOTE, INTERNAL_STEP_SUFFIX, LAUNCH_TEAM_NEXT, REPLY_STYLE_RULE, STARTER_FILES_NEXT, manifestInvalidError } from './canvasReplyStyleRule';
 
 const IDENTIFIER = /\b(?:canvas|builtin)_[a-z0-9_]+\b/;
 

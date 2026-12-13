@@ -14,7 +14,7 @@
 
 import { RUN_COMMAND_TOOL } from "@builderforce/agent-tools";
 import type { ToolDef } from "../tools/fileTools";
-import type { ChildControls } from "../child/childRunSpawner";
+import type { ChildControls } from "../child/childRunContract";
 
 /** `defs` with `run_command` refusing a command a live child of `children`' owner already owns. */
 export function withChildCommandGuard(defs: readonly ToolDef[], children: Pick<ChildControls, "runningCommand"> | undefined): ToolDef[] {

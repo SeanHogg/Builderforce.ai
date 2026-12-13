@@ -3,7 +3,7 @@
  * so no fragment program carries the palette array or indexes it with a uniform. A fragment-stage `uPalette[int(uSomeTone)]`
  * made ANGLE's D3D11 compile (D3DCompiler_47) overflow its stack and kill the GPU process on some AMD drivers (VSIX
  * 2026.11.223); a vertex shader's per-instance lookup is unaffected and stays. ONE table, ONE writer: a theme flip is
- * `resolveFixedColours` after `paletteOf`, and a fragment that needs another theme colour adds a row here, never a lookup.
+ * `resolveFixedColours` after `writeShaderPalette`, and a fragment that needs another theme colour adds a row here, never a lookup.
  */
 
 import { Vector3, type IUniform } from 'three';

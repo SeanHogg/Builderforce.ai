@@ -2,16 +2,10 @@ import type { Metadata } from 'next';
 import Image from 'next/image';
 import { getTranslations } from 'next-intl/server';
 import { MEDIA_KIT } from '@/lib/content/brand';
-import { pageMetadata } from '@/lib/seo';
+import { catalogPageMetadata } from '@/lib/seo';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations('media.seo');
-  return pageMetadata({
-    title: t('title'),
-    description: t('description'),
-    path: '/media',
-    ogTitle: t('ogTitle'),
-  });
+  return catalogPageMetadata('media.seo', '/media', { ogTitle: 'ogTitle' });
 }
 
 /**

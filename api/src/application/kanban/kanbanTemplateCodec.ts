@@ -9,6 +9,7 @@
  * one place that layout is spelled, in both directions, and it is pure so the
  * migration's mapping is pinned by a unit test rather than by a deploy.
  */
+import { jsonRecord as record } from '@builderforce/json-schema';
 import type { TemplateValues } from '../templates/catalogTemplateStore';
 import { templateVisibility, type StoredTemplate } from '../templates/templateKinds';
 import type {
@@ -34,8 +35,6 @@ export interface KanbanTemplateBody {
 
 const REQUIREMENT_GATES: readonly RequirementGate[] = ['off', 'soft', 'hard'];
 
-const record = (value: unknown): Record<string, unknown> =>
-  value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 const str = (value: unknown): string | null => (typeof value === 'string' && value.length > 0 ? value : null);
 const int = (value: unknown, fallback: number): number =>
   typeof value === 'number' && Number.isFinite(value) ? Math.trunc(value) : fallback;

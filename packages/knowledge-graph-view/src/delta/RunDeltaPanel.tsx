@@ -7,7 +7,7 @@
  */
 
 import { rankFindings } from '@builderforce/run-delta/predict';
-import type { DeltaFinding, DimensionResult, RunDelta, RunDeltaOverrides } from '@builderforce/run-delta/contract';
+import { groupInOrder, type DimensionResult, type RunDelta, type RunDeltaOverrides } from '@builderforce/run-delta/contract';
 import { cssVar } from '../scene/themeColors';
 import { Panel } from '../Sheet';
 import { list, muted } from '../styles';
@@ -26,17 +26,12 @@ import { VerdictMark } from './VerdictMark';
 /** Lineage groups in reading order; `present` (C9: no lineage) is its own last group. */
 const GROUPS: readonly LineageGroup[] = ['introduced', 'changed', 'resolved', 'persisting', 'present'];
 
-/** A dimension's findings by lineage group, in {@link GROUPS} order, empty groups dropped. */
-export function groupFindings(findings: readonly DeltaFinding[]): Array<{ group: LineageGroup; findings: DeltaFinding[] }> {
-    return GROUPS.map((group) => ({ group, findings: findings.filter((f) => lineageGroup(f) === group) })).filter((g) => g.findings.length > 0);
-}
-
 const subheading = { ...TYPE.sectionHeading, marginTop: 4 } as const;
 
 function DimensionSection({ dimension, labels, onOpenCode }: { dimension: DimensionResult; labels: RunDeltaLabels; onOpenCode?: ((t: RunDeltaCodeTarget) => void) | undefined }) {
     // §D10.1: findings rank highest-value first; ties break by findingId (the engine's own order is otherwise kept).
     const ranked = rankFindings(dimension.findings);
-    const groups = groupFindings(ranked);
+    const groups = groupInOrder(GROUPS, ranked, lineageGroup);
     const total = dimension.findings.length;
     return (
         <section data-dimension={dimension.id} style={{ display: 'grid', gap: 6, minWidth: 0 }}>
@@ -49,11 +44,11 @@ function DimensionSection({ dimension, labels, onOpenCode }: { dimension: Dimens
             )}
             {total > 1 && <p data-ranked style={{ ...TYPE.meta, margin: 0 }}>{fillTemplate(labels.rankedNote, { k: total })}</p>}
             {groups.length === 0 && dimension.metrics.length === 0 && <p style={{ ...muted, margin: 0 }}>{labels.noFindings}</p>}
-            {groups.map(({ group, findings }) => (
+            {groups.map(({ group, items }) => (
                 <div key={group} data-lineage={group} style={{ display: 'grid', gap: 2, minWidth: 0 }}>
                     <h4 style={subheading}>{labels.lineages[group]}</h4>
                     <ul style={{ listStyle: 'none', margin: 0, padding: 0, minWidth: 0 }}>
-                        {findings.map((f) => <DeltaFindingItem key={f.identity.id} finding={f} labels={labels} onOpenCode={onOpenCode} />)}
+                        {items.map((f) => <DeltaFindingItem key={f.identity.id} finding={f} labels={labels} onOpenCode={onOpenCode} />)}
                     </ul>
                 </div>
             ))}

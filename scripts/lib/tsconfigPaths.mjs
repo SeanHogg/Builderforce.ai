@@ -14,7 +14,8 @@
  * written to prevent, and which had already fallen four projects behind.
  */
 import { SKIP_DIRS } from './skipDirs.mjs';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { collectSourceFiles } from './collectSourceFiles.mjs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 
 
@@ -214,31 +215,20 @@ export function aliasedSourceDirs(tsconfigFile, config, repoRoot) {
 export function findTsconfigProjects(repoRoot) {
   /** @type {TsconfigProject[]} */
   const projects = [];
-  const pending = [repoRoot];
-  while (pending.length) {
-    const current = /** @type {string} */ (pending.pop());
-    for (const entry of readdirSync(current, { withFileTypes: true })) {
-      const full = join(current, entry.name);
-      if (entry.isDirectory()) {
-        if (!SKIP_DIRS.has(entry.name)) pending.push(full);
-        continue;
-      }
-      if (!/^tsconfig(\..+)?\.json$/.test(entry.name)) continue;
-
-      let config;
-      try {
-        config = readTsconfig(full);
-      } catch {
-        continue; // Unparseable configs are not this guard's business to report.
-      }
-      projects.push({
-        file: full,
-        relative: relative(repoRoot, full).split('\\').join('/'),
-        dir: dirname(full),
-        paths: config.compilerOptions?.paths ?? {},
-        sources: [...includedDirs(full, config), ...aliasedSourceDirs(full, config, repoRoot)],
-      });
+  for (const full of collectSourceFiles(repoRoot, { match: /^tsconfig(\..+)?\.json$/, skipDirs: SKIP_DIRS })) {
+    let config;
+    try {
+      config = readTsconfig(full);
+    } catch {
+      continue; // Unparseable configs are not this guard's business to report.
     }
+    projects.push({
+      file: full,
+      relative: relative(repoRoot, full).split('\\').join('/'),
+      dir: dirname(full),
+      paths: config.compilerOptions?.paths ?? {},
+      sources: [...includedDirs(full, config), ...aliasedSourceDirs(full, config, repoRoot)],
+    });
   }
   return projects.sort((a, b) => a.relative.localeCompare(b.relative));
 }

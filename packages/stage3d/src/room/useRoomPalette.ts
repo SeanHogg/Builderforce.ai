@@ -8,12 +8,16 @@ const UNRESOLVED = Object.fromEntries(Object.keys(ROOM_TOKENS).map((role) => [ro
 
 /**
  * The room's palette for `theme`, READ from the `--stage-room-*` tokens on `<html>` (the theme attribute lives there)
- * and re-read when the theme flips. The first render reads synchronously, so a surface never paints with no palette.
+ * and re-read when the theme flips or a token changes. The colours and the lighting come from the SAME synchronous read in the
+ * SAME memo, keyed on the theme: when the theme flips there is never a frame with the old theme's colours under the new
+ * lighting. `live` (the observer's read) is only the trigger to read again — it is never the source of a stale colour.
  */
 export function useRoomPalette(theme: 'light' | 'dark'): RoomPalette {
   const root = typeof document !== 'undefined' ? document.documentElement : null;
   const live = useStageTokens(root, ROOM_TOKENS);
-  const first = useMemo(() => (root ? readTokenColors(root, ROOM_TOKENS) : UNRESOLVED), [root, theme]);
-  const colors = live ?? first;
-  return useMemo(() => composeRoomPalette(colors, theme), [colors, theme]);
+  return useMemo(() => {
+    const colors = root ? readTokenColors(root, ROOM_TOKENS) : UNRESOLVED;
+    return composeRoomPalette(colors, theme);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `live` only schedules a re-read.
+  }, [root, theme, live]);
 }

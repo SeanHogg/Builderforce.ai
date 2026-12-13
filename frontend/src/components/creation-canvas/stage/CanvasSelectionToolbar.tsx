@@ -1,23 +1,9 @@
-import { memo } from 'react';
 import { useTranslations } from 'next-intl';
-import type { CreationFlowNode } from '../CreationNode';
+import { useCanvasGraph, useCanvasLiveSlice } from '../canvasBoardSlices';
+import { useCanvasLensScope } from '../canvasRuntimeContext';
+import { useCanvasActionGroup } from '../canvasActionsContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import styles from '../styles/stage.module.css';
-
-export interface CanvasSelectionToolbarProps {
-  presentMode: boolean;
-  /** The objects are on screen and workable — see `objectsOnScreen` in the host. */
-  objectsOnScreen: boolean;
-  selectedIds: readonly string[];
-  nodes: readonly CreationFlowNode[];
-  onFocus: () => void;
-  onDuplicate: () => void;
-  onAlign: () => void;
-  onFrame: () => void;
-  onTogglePlacementLock: () => void;
-  onToggleHidden: () => void;
-  onDelete: () => void;
-}
 
 /**
  * Chrome ABOUT the objects on this canvas — what is selected. It gates on whether the
@@ -25,9 +11,14 @@ export interface CanvasSelectionToolbarProps {
  * and keeps it, the conversation shows none and would otherwise float a toolbar for
  * things the reader cannot see.
  */
-export const CanvasSelectionToolbar = memo(function CanvasSelectionToolbar({ presentMode, objectsOnScreen, selectedIds, nodes, onFocus, onDuplicate, onAlign, onFrame, onTogglePlacementLock, onToggleHidden, onDelete }: CanvasSelectionToolbarProps) {
+export function CanvasSelectionToolbar() {
   const t = useTranslations('creationCanvas');
   const { canEdit } = useCanvasSessionFacts();
+  const { nodes } = useCanvasGraph();
+  const { presentMode } = useCanvasLiveSlice();
+  const { effectiveSelectedIds: selectedIds } = useCanvasLensScope();
+  const { objectsOnScreen } = useCanvasActionGroup('view');
+  const { focusSelection: onFocus, duplicateSelection: onDuplicate, alignSelection: onAlign, frameSelection: onFrame, togglePlacementLock: onTogglePlacementLock, toggleHidden: onToggleHidden, deleteSelection: onDelete } = useCanvasActionGroup('editing');
   if (presentMode || !objectsOnScreen || selectedIds.length === 0) return null;
   return <div className={styles.selectionToolbar} aria-label={t('selectionActions')}>
           <span>{t('selectedCount', { count: selectedIds.length })}</span>
@@ -45,4 +36,4 @@ export const CanvasSelectionToolbar = memo(function CanvasSelectionToolbar({ pre
               not be adjacent to Duplicate by accident. */}
           <button className={styles.selectionDelete} onClick={onDelete} disabled={!canEdit} data-testid="canvas-selection-delete">{t('delete')}</button>
         </div>;
-});
+}

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RunSession } from '@/lib/runTarget/runTarget';
 
-vi.mock('@/lib/workforce/browserWorkforces', () => ({ launchWorkforce: vi.fn(), workforceFor: vi.fn() }));
+vi.mock('@/lib/workforce/tabWorkforces', () => ({ launchWorkforce: vi.fn(), workforceFor: vi.fn() }));
 
-import { launchWorkforce, workforceFor } from '@/lib/workforce/browserWorkforces';
+import { launchWorkforce, workforceFor } from '@/lib/workforce/tabWorkforces';
 import { publishActiveRun, withdrawActiveRun } from '@/lib/runTarget/activeRun';
 import { playSession, playWorkforce, requestPlay } from './workspacePlay';
 

@@ -7,9 +7,11 @@
     // `paths` in a child replaces the parent's wholesale and resolves from THIS file, so the package's set is restated one
     // directory deeper (`../../` reaches `packages/`, `../../../` the repo root). `scripts/check-source-package-graph.mjs` holds both in step.
     "paths": {
+      "@builderforce/code/hash": ["../../code/src/hash/fnv.ts"],
       "@builderforce/code-editor": ["../../code-editor/src/index.ts"],
       "@builderforce/code-editor/diff": ["../../code-editor/src/diff/index.ts"],
       "@builderforce/stage3d": ["../../stage3d/src/index.ts"],
+      "@builderforce/scoped-registry": ["../../scoped-registry/src/index.ts"],
       "@builderforce/design-system/tokens": ["../../design-system/src/tokens.ts"],
       "@builderforce/design-system/react": ["../../design-system/src/react/index.ts"],
       "@builderforce/stage3d/stage": ["../../stage3d/src/stage.ts"],
@@ -37,6 +39,8 @@
       "@builderforce/secret-redaction": ["../../secret-redaction/src/index.ts"],
       "@builderforce/code/parse": ["../../code/src/parse/index.ts"],
       "@builderforce/code/measure": ["../../code/src/measure/index.ts"],
+      "@builderforce/code/duplicates": ["../../code/src/duplicates/index.ts"],
+      "@builderforce/code/cache": ["../../code/src/cache/index.ts"],
       "@builderforce/agent-tools/commit-intent": ["../../agent-tools/src/knowledge/dossier/algorithms/commitIntent.ts"],
       "@builderforce/agent-tools/sampling": ["../../agent-tools/src/sampling.ts"],
       "@builderforce/code/walk": ["../../code/src/walk/index.ts"],

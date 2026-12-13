@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { conformsToJsonSchema, validateJsonSchema } from './index';
+import { conformsToJsonSchema, jsonRecord, validateJsonSchema } from './index';
+
+describe('jsonRecord', () => {
+  it('regression: returns the object itself and an empty object for null, arrays and primitives', () => {
+    const obj = { a: 1 };
+    expect(jsonRecord(obj)).toBe(obj);
+    expect(jsonRecord(null)).toEqual({});
+    expect(jsonRecord([1, 2])).toEqual({});
+    expect(jsonRecord('x')).toEqual({});
+    expect(jsonRecord(undefined)).toEqual({});
+  });
+});
 
 // The shape of these tests mirrors the real failure pattern from the
 // hired.video career_360 support ticket. If they pass we know the gateway's

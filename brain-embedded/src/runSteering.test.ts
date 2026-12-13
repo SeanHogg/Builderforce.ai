@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { drainRunSteering, hasQueuedRunSteering, queueRunSteering, steerModelContent } from './runSteering';
-import { resetRunSteering } from '@builderforce/agent-run';
+import { hasRunInterrupt, onRunInterrupt, resetRunSteering } from '@builderforce/agent-run';
 
 /** Direction for a LIVE run, by run key — an owner redirecting its sub-agent, a child
  *  reporting to its owner, the person steering a queued message in. */
@@ -28,6 +28,19 @@ describe('run steering', () => {
     expect(hasQueuedRunSteering(9)).toBe(true);
     expect(drainRunSteering(9).map((m) => m.text)).toEqual(['first report', 'second report']);
     expect(hasQueuedRunSteering(9)).toBe(false);
+  });
+
+  it('regression: hasQueuedRunSteering is a read-only peek: no listener fires, the interrupt flag and the queue are untouched', () => {
+    let fired = 0;
+    const off = onRunInterrupt(11, () => { fired += 1; });
+    queueRunSteering(11, 'stop that', { interrupt: true });
+    expect(fired).toBe(1); // the one queue-time notification
+    expect(hasQueuedRunSteering(11)).toBe(true);
+    expect(hasQueuedRunSteering(11)).toBe(true);
+    expect(fired).toBe(1); // peeking fires nothing
+    expect(hasRunInterrupt(11)).toBe(true); // a drain-and-requeue look would have cleared it
+    expect(drainRunSteering(11).map((m) => m.text)).toEqual(['stop that']);
+    off();
   });
 
   it('ignores blank direction', () => {

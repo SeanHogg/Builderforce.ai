@@ -12,9 +12,10 @@
  * sites had slipped past it. This is a ZERO baseline, not a ratchet: the last
  * site was migrated on 2026-09-06 and none may return.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const srcDir = resolve(here, '../src');
@@ -27,17 +28,8 @@ const ALLOWED = new Set(['lib/canvasTestData.ts']);
  *  native forms of both are always written `window.` here. */
 const NATIVE = /\bwindow\.(confirm|prompt|alert)\s*\(|(?<![\w.$])alert\s*\(/;
 
-function collect(dir, out = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = resolve(dir, entry.name);
-    if (entry.isDirectory()) collect(full, out);
-    else if (/\.tsx?$/.test(entry.name)) out.push(full);
-  }
-  return out;
-}
-
 const sites = [];
-for (const file of collect(srcDir)) {
+for (const file of collectSourceFiles(srcDir)) {
   const rel = relative(srcDir, file).split('\\').join('/');
   if (ALLOWED.has(rel) || /\.test\.tsx?$/.test(rel)) continue;
   readFileSync(file, 'utf8').split(/\r?\n/).forEach((line, i) => {

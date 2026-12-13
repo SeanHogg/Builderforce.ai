@@ -11,26 +11,8 @@ import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { metricFacts } from '../../infrastructure/database/schema/kernel';
 import type { MetricDef } from './metricRegistry';
-import { latestDeclaredValue } from './declaredKpi';
-import { finiteOrNull } from './declaredStageKpi';
-
-function declaredMetric(
-  key: string,
-  label: string,
-  unit: string,
-  description: string,
-  goodWhenUp: boolean,
-): MetricDef {
-  return {
-    label,
-    unit,
-    description,
-    goodWhenUp,
-    async compute(db, tenantId) {
-      return latestDeclaredValue(db, tenantId, key);
-    },
-  };
-}
+import { declaredMetric } from './declaredKpi';
+import { finiteOrNull } from '../../domain/shared/numeric';
 
 /** LTV = ARPA × gross margin ÷ monthly churn. Null when any input is missing or churn is 0. */
 export function ltvFromComponents(arpa: number | null, marginPct: number | null, churnPct: number | null): number | null {

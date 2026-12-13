@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import JsonLd from '@/components/JsonLd';
-import { pageMetadata } from '@/lib/seo';
+import { catalogPageMetadata } from '@/lib/seo';
 import { routeMarketingSchema } from '@/lib/structured-data';
 import { TUTORIAL_TOPICS, type TutorialTopicId } from '@/lib/tutorialCatalog';
 import { canvasIntentHref } from '@/lib/canvasIntent';
@@ -13,8 +13,7 @@ import { Icon } from '@/components/ui/Icon';
 type TopicCopy = { title: string; summary: string; agent: string; focus: string; outcomes: string[] };
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations('tutorials.seo');
-  return pageMetadata({ title: t('title'), description: t('description'), path: '/tutorials', ogTitle: t('ogTitle') });
+  return catalogPageMetadata('tutorials.seo', '/tutorials', { ogTitle: 'ogTitle' });
 }
 
 export default async function TutorialsPage() {

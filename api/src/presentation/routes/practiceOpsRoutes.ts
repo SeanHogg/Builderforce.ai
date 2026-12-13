@@ -153,7 +153,7 @@ import {
   ToolCallBody,
   WidgetBody,
 } from './practiceOpsRoutes.schemas';
-import { rowId, whenOrUndefined } from '../../domain/shared/coerce';
+import { positiveId, rowId, whenOrUndefined } from '../../domain/shared/coerce';
 import { requireTenantId } from '../middleware/tenantContext';
 
 export function createPracticeOpsRoutes(db: Db): Hono<HonoEnv> {
@@ -672,11 +672,8 @@ export function createPracticeOpsRoutes(db: Db): Hono<HonoEnv> {
 export function createPublicSupportRoutes(db: Db): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
 
-  const tenantParam = (raw: string): number => {
-    const id = Number(raw);
-    if (!Number.isFinite(id) || id <= 0) throw new CustomerSurfaceError('That is not a workspace id.', 400);
-    return Math.floor(id);
-  };
+  const tenantParam = (raw: string): number =>
+    positiveId(raw, () => new CustomerSurfaceError('That is not a workspace id.', 400));
 
   router.get('/:tenantId/help', async (c) =>
     Response.json({

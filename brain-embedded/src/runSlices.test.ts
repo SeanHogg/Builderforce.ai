@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { BrainTraceEvent } from './brainTriage';
 import type { BrainMessage } from './types';
 import { splitRuns } from './runSlices';
-import { computeRunProgress, isCacheAnswered } from './runProgress';
+import { computeRunProgress } from './runProgress';
+import { isCacheAnswered } from './runCallTarget';
 import { formatRunProgress } from './runProgressReport';
 
 const at = (min: number): string => new Date(Date.UTC(2026, 9, 26, 0, min)).toISOString();

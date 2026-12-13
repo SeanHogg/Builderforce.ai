@@ -132,7 +132,7 @@ export interface PlaceOptions {
     obstacles?: readonly Box[];
 }
 
-export function placeLabels(items: readonly LabelItem[], opts: PlaceOptions): Map<string, PlacedLabel> {
+export function placeTransitLabels(items: readonly LabelItem[], opts: PlaceOptions): Map<string, PlacedLabel> {
     const marks: Box[] = items.map((i) => i.mark ?? { x: i.x - i.r - 3, y: i.y - i.r - 3, w: (i.r + 3) * 2, h: (i.r + 3) * 2 });
     const grid = new LabelGrid();
     for (const box of marks) grid.add(box);

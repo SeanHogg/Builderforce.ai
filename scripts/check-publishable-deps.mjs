@@ -13,8 +13,9 @@
  *    must be a declared dependency/peer, a Node builtin, or in ALLOWED_IMPORTS —
  *    so a private package that should have been bundled cannot leak through.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { collectSourceFiles } from './lib/collectSourceFiles.mjs';
 import { undeclaredImports } from './lib/distImports.mjs';
 
 const FIELDS = ['dependencies', 'peerDependencies', 'optionalDependencies'];
@@ -24,13 +25,7 @@ const BUILT_FILE = /\.(mjs|cjs|js|d\.ts|d\.mts|d\.cts)$/;
 /** Packages a built file may import without declaring. Keep this empty unless a reason is written next to the entry. */
 const ALLOWED_IMPORTS = [];
 
-function* walk(dir) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) yield* walk(path);
-    else if (BUILT_FILE.test(entry.name)) yield path;
-  }
-}
+const walk = (dir) => collectSourceFiles(dir, { match: BUILT_FILE });
 
 const dirs = process.argv.slice(2);
 if (dirs.length === 0) {

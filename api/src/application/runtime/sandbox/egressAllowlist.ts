@@ -9,6 +9,7 @@
  * the ONE place the allowed hosts, methods and paths are declared, the one place the
  * enforcement flag is read, and the decision function + handler.
  */
+import { fnv1a32 } from '@builderforce/code/hash';
 import type { OutboundHandler } from '@cloudflare/containers';
 import type { Env } from '../../../env';
 
@@ -198,9 +199,7 @@ function loggableDomain(host: string): string {
 
 /** FNV-1a 32-bit, hex: a short stable fingerprint of the full hostname. */
 function shortHash(value: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < value.length; i++) { h ^= value.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
-  return h.toString(16).padStart(8, '0');
+  return fnv1a32(value).toString(16).padStart(8, '0');
 }
 
 export interface EgressHandlerParams extends Record<string, unknown> {

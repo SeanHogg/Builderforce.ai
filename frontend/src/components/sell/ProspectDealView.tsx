@@ -31,6 +31,7 @@ import { useTranslations } from 'next-intl';
 import {
   quoteTotals, readMapMilestones, readQuoteLines, readTrustAnswers,
 } from '@builderforce/creation-canvas-contract';
+import { currencyOf } from '@/lib/sellMotionCurrency';
 import { useMoneyFormat } from '@/lib/useMoneyFormat';
 import {
   acceptProspectQuote, declineProspectQuote, fetchProspectPacket, reportProspectEvent,
@@ -64,11 +65,6 @@ const text = (fmt: Formatter, value: unknown): string => {
   }
   if (typeof value === 'object') return '';
   return String(value).trim();
-};
-
-const currencyOf = (data: Record<string, unknown>): string => {
-  const code = String(data.currency ?? '').trim().toUpperCase();
-  return /^[A-Z]{3}$/.test(code) ? code : 'USD';
 };
 
 /** Start a dwell clock for one card and flush it once. See the module header for why the

@@ -23,20 +23,13 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 
 const GAP_REGISTER_FILE = 'GAP-REGISTER.md';
 const GAP_REGISTER = path.resolve('..', 'docs', 'roadmap', GAP_REGISTER_FILE);
 const sourceRoot = path.resolve('src');
 
-const testFiles = [];
-function walk(dir) {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) walk(full);
-    else if (entry.name.endsWith('.test.ts')) testFiles.push(full);
-  }
-}
-walk(sourceRoot);
+const testFiles = collectSourceFiles(sourceRoot, { match: /\.test\.ts$/ });
 
 /**
  * `it.fails(`, `test.fails(`, `it.fails.each(`, `describe.fails(` … anchored to the start

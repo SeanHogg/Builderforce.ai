@@ -10,7 +10,7 @@ const state = vi.hoisted(() => ({
   runs: new Map<string, { projectId: string; session: { agents: boolean } }>(),
 }));
 
-vi.mock('./browserWorkforces', () => ({
+vi.mock('./tabWorkforces', () => ({
   workforceFor: (projectId: string) => state.workforces.get(projectId),
   launchedWorkforces: () => [...state.workforces.values()],
   runDeclaresAgents: (session: { agents: boolean } | undefined) => session?.agents === true,

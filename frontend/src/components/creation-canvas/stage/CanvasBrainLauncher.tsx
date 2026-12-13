@@ -1,30 +1,14 @@
 import { memo } from 'react';
 import { useTranslations } from 'next-intl';
-import type { BrainDockPreferences, BrainDockSide } from '../brainDockPreferences';
 import styles from '../styles/brain.module.css';
 import { SurfaceLauncher } from '@seanhogg/builderforce-brain-ui';
 import { useBoardConflicts } from '@/components/canvas/useBoardConflicts';
-
-export interface CanvasBrainLauncherProps {
-  /** Nothing else is drawn over the board, Brain is closed and has no other way back. */
-  visible: boolean;
-  /**
-   * No Brain surface is drawn to show the conflicts card (the dock is shut or only inline, the canvas is
-   * presenting): the only state in which a waiting decision cannot be seen, so the launcher announces it.
-   * Where a surface IS drawn (the docked panel, a lens whose surface is the Brain) that surface's own
-   * provider is the one reader and its Chat-view toggle carries the count.
-   */
-  closedHere: boolean;
-  /** The canvas is presenting: opening the Brain leaves the presentation first. */
-  presenting?: boolean;
-  leavePresent?: () => void;
-  /** The board whose edit conflicts the launcher announces. */
-  boardId: string;
-  side: BrainDockSide;
-  thinking: boolean;
-  unreadReplies: number;
-  updateBrainDock: (patch: Partial<BrainDockPreferences>) => void;
-}
+import { useCanvasLiveSlice, useCanvasSurfaceSlice, useCanvasTurnSlice } from '../canvasBoardSlices';
+import { useCanvasComposerRuntime } from '../canvasRuntimeContext';
+import { useCanvasActionGroup } from '../canvasActionsContext';
+import { useCanvasChatPlacement } from '../canvasChatContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 
 /**
  * The way back to a closed Brain, and the only thing that says a reply arrived
@@ -36,8 +20,26 @@ export interface CanvasBrainLauncherProps {
  * want it" means "open it every thirty seconds in case". It WINS the label when
  * there is one — "Show Brain chat" beside a badge names itself twice.
  */
-export const CanvasBrainLauncher = memo(function CanvasBrainLauncher({ visible, closedHere, presenting = false, leavePresent, boardId, side, thinking, unreadReplies, updateBrainDock }: CanvasBrainLauncherProps) {
+export const CanvasBrainLauncher = memo(function CanvasBrainLauncher() {
   const t = useTranslations('creationCanvas');
+  const { sessionId: boardId } = useCanvasSessionFacts();
+  const { presentMode: presenting, setPresentMode } = useCanvasLiveSlice();
+  const { surfaceDef } = useCanvasSurfaceSlice();
+  const { thinking } = useCanvasTurnSlice();
+  const { brainDock } = useSessionDockSlice();
+  const { updateBrainDock } = useCanvasComposerRuntime();
+  const { brainPlacement, brainNode, brainUnreadReplies: unreadReplies } = useCanvasActionGroup('brain');
+  const { brainDockDrawn } = useCanvasChatPlacement();
+  const side = brainDock.side;
+  /** Nothing else is drawn over the board, Brain is closed and has no other way back. */
+  const visible = !presenting && !brainDock.open && !surfaceDef.brainIsSurface && (brainPlacement === 'docked' || !brainNode);
+  /**
+   * No Brain surface is drawn to show the conflicts card (the dock is shut or only inline, the canvas is
+   * presenting): the only state in which a waiting decision cannot be seen, so the launcher announces it.
+   * Where a surface IS drawn (the docked panel, a lens whose surface is the Brain) that surface's own
+   * provider is the one reader and its Chat-view toggle carries the count.
+   */
+  const closedHere = !brainDockDrawn && !surfaceDef.brainIsSurface;
   // The open conflicts of this board are read ONLY while the dock is shut: with it open the card in the
   // conversation is the one reader, so there is one store subscription either way.
   const { conflicts } = useBoardConflicts(boardId, closedHere);
@@ -54,7 +56,8 @@ export const CanvasBrainLauncher = memo(function CanvasBrainLauncher({ visible, 
       dataAttrs={{ 'data-testid': 'canvas-brain-launcher', 'data-side': side, 'data-state': decisions > 0 ? 'conflicts' : thinking ? 'running' : unreadReplies > 0 ? 'unread' : 'idle' }}
       // The conflicts card lives in the DOCKED conversation, so that is where this opens.
       onOpen={() => {
-        if (presenting) leavePresent?.();
+        // The canvas is presenting: opening the Brain leaves the presentation first.
+        if (presenting) setPresentMode(false);
         updateBrainDock({ open: true, ...(decisions > 0 ? { mode: 'docked' as const } : {}) });
       }}
       running={thinking}

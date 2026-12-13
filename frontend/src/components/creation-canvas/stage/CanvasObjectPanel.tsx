@@ -39,10 +39,10 @@ export interface CanvasObjectPanelProps {
 export function CanvasObjectPanel({ open, onClose, title, setSurface, children }: CanvasObjectPanelProps) {
   const [opened, setOpened] = useState(open);
   useEffect(() => { if (open) setOpened(true); }, [open]);
-  const { host, parkRef, slotRef } = useKeepAliveSlot(styles.host!);
+  const { host, parkRef, slotRef } = useKeepAliveSlot(`${shellStyles.canvasPortal} ${styles.host}`);
   const { controls, status, runControl, publish, previewToolbar, liveUrl } = useContributedSurfaceActions();
   const tabs = useObjectPanelTabs(setSurface);
-  // FULL SCREEN: the same kept-alive host moves into a viewport-filling layer — only the slot it is shown in changes, so the site never remounts.
+  // FULL SCREEN: the kept-alive host is NEVER re-parented (that would reload an <iframe>); it stays in its one parent and is only re-positioned (CSS) over the full-screen layer's slot instead of the panel's.
   const [fullscreen, setFullscreen] = useState(false);
   const exitFullscreen = useCallback(() => setFullscreen(false), []);
   const toggleFullscreen = useCallback(() => setFullscreen((current) => !current), []);

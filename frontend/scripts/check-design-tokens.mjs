@@ -42,9 +42,10 @@
  *
  * Run via `npm run check:design-tokens`; wired into `npm test`.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const srcDir = resolve(here, '../src');
@@ -66,17 +67,7 @@ const REFERENCE = /var\(\s*(--[a-zA-Z0-9_-]+)\s*(?:,([^;}\n]*))?\)/g;
 const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//g;
 const JSDOC_LINE = /^\s*(\/\/|\*)\s.*$/gm;
 
-function collect(dir, out = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name === '.next') continue;
-    const full = resolve(dir, entry.name);
-    if (entry.isDirectory()) collect(full, out);
-    else if (/\.(tsx?|css)$/.test(entry.name)) out.push(full);
-  }
-  return out;
-}
-
-const files = collect(srcDir);
+const files = collectSourceFiles(srcDir, { match: /\.(tsx?|css)$/, skipDirs: ['node_modules', '.next'] });
 const declared = new Set();
 
 for (const file of files) {

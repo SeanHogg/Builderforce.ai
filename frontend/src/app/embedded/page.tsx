@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import JsonLd from '@/components/JsonLd';
 import PageContainer from '@/components/PageContainer';
 import { EmbeddedCapabilities } from '@/components/embedded/EmbeddedCapabilities';
-import { pageMetadata } from '@/lib/seo';
+import { catalogPageMetadata } from '@/lib/seo';
 import { routeMarketingSchema } from '@/lib/structured-data';
 
 /**
@@ -20,13 +20,7 @@ import { routeMarketingSchema } from '@/lib/structured-data';
  * tree, invisible to crawlers. See `isFramedEmbed`.
  */
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations('embedded');
-  return pageMetadata({
-    title: t('title'),
-    description: t('subtitle'),
-    path: '/embedded',
-    ogTitle: t('title'),
-  });
+  return catalogPageMetadata('embedded', '/embedded', { description: 'subtitle', ogTitle: 'title' });
 }
 
 export default async function EmbeddedPage() {

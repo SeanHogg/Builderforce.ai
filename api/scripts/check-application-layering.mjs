@@ -34,9 +34,10 @@
  * Run via `npm run check:application-layering`; wired into `npm test` through
  * `scripts/checks.manifest.mjs`. `--update` rewrites the baseline.
  */
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const srcDir = resolve(here, '../src');
@@ -53,15 +54,7 @@ const UPDATE = process.argv.includes('--update');
 const PRESENTATION_IMPORT =
   /^\s*import\s+(?!type\b)[^;]*?\bfrom\s+['"](?:(?:\.\.\/)+|@\/)presentation\/|\bimport\(\s*['"](?:(?:\.\.\/)+|@\/)presentation\//m;
 
-function collect(dir, out = []) {
-  if (!existsSync(dir)) return out;
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = resolve(dir, entry.name);
-    if (entry.isDirectory()) collect(full, out);
-    else if (entry.name.endsWith('.ts')) out.push(full);
-  }
-  return out;
-}
+const collect = (dir) => collectSourceFiles(dir, { match: /\.ts$/, missingOk: true });
 
 const key = (file) => relative(srcDir, file).split('\\').join('/');
 

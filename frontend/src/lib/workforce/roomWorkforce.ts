@@ -7,7 +7,7 @@
  * ONLY workforce (or run declaring agents) is the room's: never a guess between two.
  */
 import { activeRunFor, activeRuns, type ActiveRun } from '@/lib/runTarget/activeRun';
-import { launchedWorkforces, runDeclaresAgents, workforceFor, type LaunchedWorkforce } from './browserWorkforces';
+import { launchedWorkforces, runDeclaresAgents, workforceFor, type LaunchedWorkforce } from './tabWorkforces';
 
 const only = <T>(items: readonly T[]): T | undefined => (items.length === 1 ? items[0] : undefined);
 

@@ -24,6 +24,7 @@
     "target": "es2023",
     "useDefineForClassFields": false,
     "paths": {
+      "@builderforce/code/hash": ["../packages/code/src/hash/fnv.ts"],
       "@builderforce/code-editor/diff": ["../packages/code-editor/src/diff/index.ts"],
       "@builderforce/code/chunk": ["../packages/code/src/chunk/index.ts"],
       "@builderforce/code/edit": ["../packages/code/src/edit/index.ts"],
@@ -34,6 +35,7 @@
       "@builderforce/agent-tools/node-code-index": ["../packages/agent-tools/src/node-code-index/index.ts"],
       "@builderforce/agent-tools/node-code-index/sqlite-memory": ["../packages/agent-tools/src/node-code-index/sqlite-memory.ts"],
       "@builderforce/code/parse/node": ["../packages/code/src/parse/node/index.ts"],
+      // Exact entry (the ignore policy `packages/code` imports): the subpath name is not the file name, so the `/*` form cannot serve it.
       "@builderforce/agent-tools/node-git-ignore": ["../packages/agent-tools/src/node-git-ignore.ts"],
       "@builderforce/agent-tools/knowledge": ["../packages/agent-tools/src/knowledge/index.ts"],
       "@builderforce/agent-tools/node-git-history": ["../packages/agent-tools/src/node-git-history.ts"],
@@ -71,9 +73,10 @@
       // Exact entry: `packages/code` imports its own subpaths extensionless, and NodeNext does not probe `.ts` for a path-mapped target (the `/*` form above only serves imports that already end in `.js`).
       "@builderforce/code/parse": ["../packages/code/src/parse/index.ts"],
       "@builderforce/code/measure": ["../packages/code/src/measure/index.ts"],
+      "@builderforce/code/duplicates": ["../packages/code/src/duplicates/index.ts"],
+      "@builderforce/code/cache": ["../packages/code/src/cache/index.ts"],
       // Exact entry: the glob matcher and `toPosixPath` are imported extensionless (same NodeNext rule as `symbols`).
       "@builderforce/code/walk": ["../packages/code/src/walk/index.ts"],
-      // Exact entry (the ignore policy `packages/code` imports): the subpath name is not the file name, so the `/*` form cannot serve it.
       "@builderforce/agent-run": ["../packages/agent-run/src/index.ts"],
       "@builderforce/run-delta": ["../packages/run-delta/src/index.ts"],
       "@builderforce/difficulty-router": ["../packages/difficulty-router/src/index.ts"],

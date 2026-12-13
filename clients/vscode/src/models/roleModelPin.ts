@@ -47,7 +47,7 @@ export function explicitRoleModelPin(role: string, env: NodeJS.ProcessEnv = proc
 }
 
 /**
- * The catalog model a child run should send.
+ * The catalog model a child run should send, and whether a PERSON/operator pinned it.
  *
  * A strict parent pick (the user's explicit model) is copied as-is. Otherwise the
  * editor's sub-agent stage model (`builderforce.models.subagent`, carried on the parent
@@ -55,12 +55,18 @@ export function explicitRoleModelPin(role: string, env: NodeJS.ProcessEnv = proc
  * undefined — gateway auto) — except for a role that leads with the cheaper models
  * (`verify`, `explore`, `utility`): that child is left to the gateway, which routes its
  * role cost-first, instead of checking or reading on the coder's model.
+ *
+ * `pinned`: the model is the chat's strict pick, the sub-agent setting or a role pin — not the inherited default. A reviewer
+ * Agent Flow child keeps such a pin (told, never overridden) instead of excluding it.
  */
 export function modelForChildRun(
   parent: { model?: string; modelStrict?: boolean; subagentModel?: string },
   role: string | undefined | null,
   env: NodeJS.ProcessEnv = process.env,
-): string | undefined {
-  if (parent.modelStrict) return parent.model;
-  return parent.subagentModel || roleModelPin(role, env) || (roleLeansCheap(role) ? undefined : parent.model);
+): { model: string | undefined; pinned: boolean } {
+  if (parent.modelStrict) return { model: parent.model, pinned: !!parent.model };
+  if (parent.subagentModel) return { model: parent.subagentModel, pinned: true };
+  const rolePin = roleModelPin(role, env);
+  if (rolePin) return { model: rolePin, pinned: true };
+  return { model: roleLeansCheap(role) ? undefined : parent.model, pinned: false };
 }

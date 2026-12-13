@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { MAX_WORKSTREAMS, subagentFanOutToolDef } from "./subagentFanOutTool";
-import type { ChildControls, ChildRequest } from "../child/childRunSpawner";
+import type { ChildControls, ChildRequest } from "../child/childRunContract";
 
 /**
  * Several children, side by side, in ONE working tree — started in the background, every

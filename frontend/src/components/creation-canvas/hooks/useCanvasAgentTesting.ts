@@ -5,31 +5,25 @@ import { creationObjectDefinition } from '../creationObjectRegistry';
 import { runCreationCanvasAi } from '@/lib/creationCanvasAi';
 import { scoreAgentTestResponse } from '../canvasAgentTest';
 import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasModelSlice, useCanvasNoticeWriters, useCanvasTurnSlice } from '../canvasBoardSlices';
+import { useCanvasComposerRuntime } from '../canvasRuntimeContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
-import type { useTranslations } from 'next-intl';
-import type { CanvasNotices } from '@/lib/canvasNotices';
-import type { ChatModelSelection } from '@/components/ChatInput';
 import { dropRun, routingModeForSelection } from '@seanhogg/builderforce-brain-embedded';
-import type { BrainEffort } from '@/lib/brain';
 
 /** One agent test's run key: unique per run (the nonce), so a re-run starts from an empty transcript. */
 export function agentTestRunKey(agentId: string): string {
   return `canvas-test:${agentId}:${crypto.randomUUID()}`;
 }
 
-/** The board and the session are read from context; what is carried is the turn's model, run shaping and error words. */
-export interface UseCanvasAgentTestingDeps {
-  canvasNotices: CanvasNotices;
-  describeTurnError: (error: unknown, fallbackKey: 'noticeBrainFailed' | 'noticeAgentTestFailed' | 'noticeAgentGroupFailed') => string;
-  modelSelection: ChatModelSelection;
-  /** The shared, persisted run shaping (`useBrainAccountPreferences().runShaping`). */
-  runShaping: { effort: BrainEffort; thinking: boolean };
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-}
-
-export function useCanvasAgentTesting({ canvasNotices, describeTurnError, modelSelection, runShaping, t }: UseCanvasAgentTestingDeps) {
-  const { nodes, setNodes, edges, setEdges, setNotice, placeAppendedRef } = useCanvasBoard();
+export function useCanvasAgentTesting() {
+  const { canvasNotices, t } = useCanvasI18nSlice();
+  const { describeTurnError } = useCanvasTurnSlice();
+  const { modelSelection } = useCanvasModelSlice();
+  // The shared, persisted run shaping (the composer's Effort and Thinking).
+  const { runShapingControls: { runShaping } } = useCanvasComposerRuntime();
+  const { nodes, setNodes, edges, setEdges } = useCanvasGraph();
+  const { setNotice } = useCanvasNoticeWriters();
+  const { placeAppendedRef } = useCanvasFlowRefs();
   const { persistence, canEdit } = useCanvasSessionFacts();
   const addAgentKnowledge = useCallback((agentId: string, content: string) => {
     const agent = nodes.find((node) => node.id === agentId && node.data.kind === 'agent');

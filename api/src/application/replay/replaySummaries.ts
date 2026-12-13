@@ -22,8 +22,9 @@ import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { replayRecordings, replayVisitSummaries } from '../../infrastructure/database/schema';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
-import { NotFoundError, ServiceUnavailableError } from '../../domain/shared/errors';
-import { isUuid, type ReplayScope } from '../../domain/replay/replayScope';
+import { ServiceUnavailableError } from '../../domain/shared/errors';
+import type { ReplayScope } from '../../domain/replay/replayScope';
+import { loadRecordingRow } from './findInSite';
 import { visitDigest } from '../../domain/replay/visitDigest';
 import { parseCitations, parsePatternCitations } from '../../domain/replay/summaryCitations';
 import { condenseTranscript } from '../llm/condense';
@@ -55,21 +56,6 @@ const SEGMENT_SHAPE = 'You compare several website visits from one segment and n
 
 const iso = (value: Date | string) => (value instanceof Date ? value : new Date(String(value))).toISOString();
 
-async function loadRecording(store: Db, scope: ReplayScope, recordingId: string): Promise<RecordingRow> {
-  if (!isUuid(recordingId)) throw new NotFoundError('Recording', recordingId);
-  const [row] = await store
-    .select()
-    .from(replayRecordings)
-    .where(and(
-      eq(replayRecordings.tenantId, scope.tenantId),
-      eq(replayRecordings.siteId, scope.siteId),
-      eq(replayRecordings.id, recordingId),
-    ))
-    .limit(1);
-  if (!row) throw new NotFoundError('Recording', recordingId);
-  return row;
-}
-
 function storedCitations(raw: unknown): ReplaySummaryDto['citations'] {
   if (!Array.isArray(raw)) return [];
   return raw
@@ -86,7 +72,7 @@ export async function summarizeRecording(
   opts: { regenerate?: boolean; actorId?: string | null } = {},
 ): Promise<ReplaySummaryDto> {
   const store = replayTelemetryDb(env, db);
-  const row = await loadRecording(store, scope, recordingId);
+  const row = await loadRecordingRow(store, scope, recordingId);
 
   if (!opts.regenerate) {
     const [cached] = await store

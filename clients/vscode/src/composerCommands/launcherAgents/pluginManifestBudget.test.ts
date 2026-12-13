@@ -62,6 +62,7 @@ function launch() {
     application: { applicationId: "app-1" },
     environmentPort: () => ({}),
     hostRelay: {},
+    schedule: { bind: () => () => undefined },
     shield: { report: vi.fn() },
     config: { tab: "Agents", failed: "Failed: {message}", budgetFailed: "{message}: budget not applied", noModel: "No model relay.", labels: {} },
     panels: { add: () => undefined, show: () => undefined },

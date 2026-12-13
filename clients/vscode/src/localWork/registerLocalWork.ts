@@ -7,6 +7,7 @@
 
 import * as vscode from "vscode";
 import { LOCAL_TICKET_STATUSES } from "@builderforce/local-first";
+import { removeLocalChat } from "../chat/chatRemoval";
 import { surfaceError } from "../diagnostics/errorReporter";
 import { localBrainApplication } from "../localFirst/localFirstStore";
 import { createLocalWorkRepository } from "./localWorkRepository";
@@ -26,7 +27,11 @@ const ARCHIVE = "builderforce.localWork.archive";
 const OPEN_CHAT = "builderforce.localWork.openChat";
 const REFRESH = "builderforce.localWork.refresh";
 
-export function registerLocalWork(context: vscode.ExtensionContext): void {
+/**
+ * @param chatClosed told when a local chat this module deleted is gone (the run host releases what it kept for the chat's owners:
+ *   `BrainRunHost.chatClosed`), as the Sessions tree's delete and archive tell it.
+ */
+export function registerLocalWork(context: vscode.ExtensionContext, chatClosed?: (localChatId: number) => void): void {
   const app = localBrainApplication(context);
   const repo = createLocalWorkRepository({ store: app.store, deviceId: app.deviceId });
   const provider = new LocalWorkTreeProvider(app.store, repo, () => app.durableStore.view());
@@ -78,7 +83,16 @@ export function registerLocalWork(context: vscode.ExtensionContext): void {
         const ticket = await repo.createTicket({ projectId: project.id, title, chatClientId: chatId });
         return { ticketId: ticket.id, chatId };
       } catch (error) {
-        await app.persistence.deleteChat(chat.id).catch(() => undefined);
+        // The ONE removal sequence (stop the chat's runs, then delete); the ticket's own error is the one the caller sees.
+        try {
+          await removeLocalChat("delete", chat.id, {
+            runHost: chatClosed ? { chatClosed } : undefined,
+            persistence: app.persistence,
+            notifyChatDeleted: () => undefined, // a chat no panel has shown yet
+          });
+        } catch (cleanupError) {
+          surfaceError(cleanupError, "command:localWork.createLinkedTicket.cleanup", vscode.l10n.t("Could not remove the chat made for the failed ticket: {0}", messageOf(cleanupError)));
+        }
         throw error;
       }
     }),

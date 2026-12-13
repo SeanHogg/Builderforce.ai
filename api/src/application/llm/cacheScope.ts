@@ -17,6 +17,8 @@
  * Pure: no I/O, no clock, no runtime binding.
  */
 
+import { fnv1a32 } from '@builderforce/code/hash';
+
 /** Who is asking, in whatever shape the calling door knows it. */
 export interface CachePrincipal {
   /** A person (`user`), or the `agentHost:<id>` subject the host door publishes. */
@@ -88,10 +90,5 @@ export function cacheScopeKey(scope: CacheScope): string {
  */
 export function cacheScopeDigest(scope: CacheScope): string {
   const s = cacheScopeKey(scope);
-  let h = 0x811c9dc5;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return (h >>> 0).toString(16).padStart(8, '0');
+  return fnv1a32(s).toString(16).padStart(8, '0');
 }

@@ -39,7 +39,8 @@ vi.mock("../localResearch/researchPort", () => ({ withLocalResearch: async (tool
 
 import type * as vscode from "vscode";
 import { brainToolCatalog } from "./brainToolCatalog";
-import { childControls, type ChildRunHost } from "../child/childRunSpawner";
+import { childControls } from "../child/childRunSpawner";
+import type { ChildRunHost } from "../child/childRunContract";
 import { createChildRuns } from "../child/childRuns";
 
 const OWNER = { key: 7, rootChatId: 7, name: "Ada", depth: 0 };

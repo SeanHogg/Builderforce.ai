@@ -8,22 +8,19 @@ import { ChatInput, type ChatInputProps } from '@/components/ChatInput';
 import { PreviewPickChips } from '@/components/builder/PreviewPickChip';
 import { Icon } from '@/components/ui/Icon';
 import { mergeRefs } from '@/lib/mergeRefs';
-import type { SurfaceComposerCommands } from '@/lib/brain/composerCommands/useSurfaceComposerCommands';
 import { canvasComposerIntent, type CanvasComposerClarifierOutcome } from '@/lib/canvasComposerIntents';
-import type { CanvasPromptPlacement } from '@/lib/canvasPromptPlacement';
-import { canvasSurfaceDefinition, type CanvasSurfaceId } from '@/lib/canvasSurfaces';
-import type { CreationTemplate } from '@/lib/templates/creationTemplates';
 import { REPLAY_MASK } from '@/lib/replaySensitive';
-import type { CanvasModelSubmitRef } from './hooks/useCanvasComposerCommands';
+import { useCanvasActionGroup } from './canvasActionsContext';
+import { useCanvasMenusSlice, useCanvasPromptSlice, useCanvasSelection, useCanvasSurfaceSlice, useCanvasTurnSlice, useCanvasViewSlice } from './canvasBoardSlices';
+import { useCanvasComposerRuntime, useCanvasLensScope, useCanvasSync } from './canvasRuntimeContext';
 import { CanvasActionsTrigger } from './CanvasActionsTrigger';
 import { CanvasComposerClarifier, CanvasComposerIntent, useComposerClarifier, useComposerIntent } from './CanvasComposerIntent';
 import { CanvasRunActivity } from './CanvasRunActivity';
 import { PanelDragHandle } from './PanelDragHandle';
 import { usePanelDragOffset } from './usePanelDragOffset';
 import { MAX_PROMPT_HEIGHT, MIN_PROMPT_HEIGHT, usePromptResize } from './usePromptResize';
-import type { BrainDockPreferences } from './brainDockPreferences';
 import { canvasRunKey } from './brainTurn/canvasRunKey';
-import { CanvasScopeChip, type CanvasScopeMode } from './chrome/CanvasScopeChip';
+import { CanvasScopeChip } from './chrome/CanvasScopeChip';
 import { useCanvasSessionFacts } from './chrome/canvasSessionContext';
 import { useCanvasNextSteps, useCanvasStarters } from './chrome/useCanvasComposerOffers';
 import styles from './styles/composer.module.css';
@@ -62,13 +59,16 @@ export type CanvasComposerInputProps = Omit<ChatInputProps,
   | 'contextControls' | 'starters' | 'suggestions' | 'memoryUnavailableReason' | 'account' | 'accountSettingsHref'
   | 'effortMinAnswerTokens'>;
 
+/**
+ * What the composer reads from the canvas's own contexts rather than taking as props (AE-G089): the surface on screen (its verbs and
+ * next steps come off its registry row), whether cards are editable (false narrows the offer to `ask` — a verb that writes would be a
+ * silent no), the prompt's placement and its setter, the run's start time, the board scope, the memory project, the templates, the
+ * phone actions sheet and the command surface. What stays a prop is what the chat provider decides and the composer cannot read
+ * without a cycle (`docked`, `brainDockDrawn`), the two verbs, the app-agent declaration and the `ChatInput` wiring.
+ */
 export interface CanvasComposerProps {
   /** Docked = the Brain panel's last row; otherwise it floats over the board. */
   docked: boolean;
-  /** The surface on screen: its verbs and its next steps come off its registry row. */
-  surface: CanvasSurfaceId;
-  /** False narrows the offer to `ask` — a verb that writes would be a silent no. */
-  editable: boolean;
   /** Opening the conversation on a phone means you are talking to it: arm `ask`. */
   preferAsk: boolean;
   /** Enter, or Send, while `ask` is armed. */
@@ -83,51 +83,26 @@ export interface CanvasComposerProps {
   appAgents?: { hasAppManifest: boolean; onDefine: (request: string) => void };
   /** Publishes `--composer-space` while floating. */
   hostRef?: (node: HTMLElement | null) => void;
-  /** The phone's "+" — the actions sheet that IS the command bar at that width. */
-  actions?: { open: boolean; onToggle: () => void };
-  /** Epoch ms the running turn began (the run pill's clock for a collaborator's turn). */
-  runStartedAt: number | null;
-  /** Brain IS the surface — there is nothing to dock into and no board to hand space back to. */
-  brainIsSurface: boolean;
-  promptPlacement: CanvasPromptPlacement;
-  setPromptPlacement: (placement: CanvasPromptPlacement) => void;
   /** The Brain panel is on screen, so docking needs no extra step to be visible. */
   brainDockDrawn: boolean;
-  updateBrainDock: (patch: Partial<BrainDockPreferences>) => void;
-  scope: {
-    mode: CanvasScopeMode;
-    setMode: (mode: CanvasScopeMode) => void;
-    autoLabel: string;
-    selectionCount: number;
-    frameSelected: boolean;
-  };
-  /** The Evermind project on (or behind) this board. Null ⇒ memory has nowhere to live. */
-  memoryProjectId: number | null;
-  /** The conversation's own Memory value is still being read — memory is off until it is. */
-  memoryLoading?: boolean;
-  onTwilioJourney: (selected: boolean) => void;
-  applyTemplate: (template: CreationTemplate) => void;
-  /** The Brain conversation has turns, so next-step chips are offered above an empty box. */
-  conversationStarted: boolean;
-  /** What the person sent on this board, oldest first - Up / Down in the prompt recall it (`useCanvasComposer`). */
-  historyEntries?: readonly string[];
-  /**
-   * The board's `/` commands (`useCanvasComposerCommands`). Enter and Send go through them: a typed command runs in-page and is
-   * recorded in the transcript; any other line falls through to this composer's own submit, published as `modelSubmitRef`.
-   */
-  composerCommands: { surface: SurfaceComposerCommands; modelSubmitRef: CanvasModelSubmitRef };
   input: CanvasComposerInputProps;
 }
 
-export function CanvasComposer({
-  docked, surface, editable, preferAsk, onAsk, onCaptureIdea, appAgents, hostRef, actions, runStartedAt, brainIsSurface,
-  promptPlacement, setPromptPlacement, brainDockDrawn, updateBrainDock, scope, memoryProjectId, memoryLoading = false,
-  onTwilioJourney, applyTemplate, conversationStarted, historyEntries, composerCommands, input,
-}: CanvasComposerProps) {
+export function CanvasComposer({ docked, preferAsk, onAsk, onCaptureIdea, appAgents, hostRef, brainDockDrawn, input }: CanvasComposerProps) {
   const buildDiagnostics = useCanvasDiagnosticsBuilder();
   const t = useTranslations('creationCanvas');
   const { persistence, sessionId } = useCanvasSessionFacts();
-  const surfaceDef = canvasSurfaceDefinition(surface);
+  const { surface, surfaceDef, promptPlacement, setPromptPlacement } = useCanvasSurfaceSlice();
+  const { brainIsSurface } = surfaceDef;
+  const { cardsEditable: editable } = useCanvasSync();
+  const { brainRunStartedAt: runStartedAt } = useCanvasTurnSlice();
+  const { scopeMode, setScopeMode } = useCanvasViewSlice();
+  const { scopeLabel, effectiveSelectedIds, evermindProjectId: memoryProjectId } = useCanvasLensScope();
+  const { selectedNode } = useCanvasSelection();
+  const { setTwilioPromptSelected: onTwilioJourney } = useCanvasPromptSlice();
+  const { actionsOpen, toggleActionsSheet } = useCanvasMenusSlice();
+  const { applyTemplate } = useCanvasActionGroup('intake');
+  const { updateBrainDock, memoryLoading, canvasComposer: { conversationStarted, historyEntries, composerCommands } } = useCanvasComposerRuntime();
   const signedIn = persistence === 'server';
   const { offered, active, choose } = useComposerIntent(surfaceDef.composerIntents, editable, preferAsk ? 'ask' : undefined);
   const activeDef = canvasComposerIntent(active);
@@ -229,7 +204,7 @@ export function CanvasComposer({
         <CanvasComposerIntent intents={offered} value={active} onChange={choose} />
         {clarifier && choice && <CanvasComposerClarifier clarifier={clarifier} value={choice.id} onChange={chooseClarifier} />}
         <div className={styles.composerInputRow}>
-          {actions && <CanvasActionsTrigger open={actions.open} onToggle={actions.onToggle} />}
+          <CanvasActionsTrigger open={actionsOpen} onToggle={toggleActionsSheet} />
           <ChatInput
             {...input}
             getDiagnostics={buildDiagnostics ?? input.getDiagnostics}
@@ -248,7 +223,7 @@ export function CanvasComposer({
             // the board scope — only on a surface that SHOWS the board.
             contextControls={<>
               <PreviewPickChips />
-              {surfaceDef.showsBoard && <CanvasScopeChip scopeMode={scope.mode} onScopeModeChange={scope.setMode} autoLabel={scope.autoLabel} selectionCount={scope.selectionCount} frameSelected={scope.frameSelected} />}
+              {surfaceDef.showsBoard && <CanvasScopeChip scopeMode={scopeMode} onScopeModeChange={setScopeMode} autoLabel={scopeLabel} selectionCount={effectiveSelectedIds.length} frameSelected={selectedNode?.data.kind === 'frame'} />}
             </>}
             starters={starters}
             {...(suggestions ? { suggestions } : {})}

@@ -1,31 +1,25 @@
 /** Board history — revisions, local checkpoints, restore and session export. */
-import { type Dispatch, type RefObject, type SetStateAction, useCallback } from 'react';
-import { localCheckpointSummaries, type LocalCheckpointSummary, readLocalCheckpoint, saveLocalCheckpoint } from '@/lib/creationCheckpoints';
-import { creationSessionsApi, type CreationSnapshotSummary } from '@/lib/builderforceApi';
+import { useCallback } from 'react';
+import { localCheckpointSummaries, readLocalCheckpoint, saveLocalCheckpoint } from '@/lib/creationCheckpoints';
+import { creationSessionsApi } from '@/lib/builderforceApi';
 import { faultText } from '@/lib/apiClient';
 import { flowFromSnapshotGraph } from '../canvasBoardLoad';
 import { safeDownloadName } from '../canvasArtifactExport';
 import { downloadJson } from '@/lib/download';
-import type { useTranslations } from 'next-intl';
-import type { CanvasTimelineMessage } from '../canvasBoardTypes';
-import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasRefsSlice, useCanvasViewSlice } from '../canvasBoardSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useSessionPanelsSlice, useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
 
-/** The board and the session are read from context; what varies per call is the history panel's state. */
-export interface UseCanvasHistoryDeps {
-  checkpointName: string;
-  setCheckpointName: Dispatch<SetStateAction<string>>;
-  setHistory: Dispatch<SetStateAction<CreationSnapshotSummary[]>>;
-  setHistoryOpen: Dispatch<SetStateAction<boolean>>;
-  setLocalCheckpoints: Dispatch<SetStateAction<LocalCheckpointSummary[]>>;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-  timeline: CanvasTimelineMessage[];
-  title: string;
-  viewportRef: RefObject<{ x: number; y: number; zoom: number; }>;
-}
-
-export function useCanvasHistory({ checkpointName, setCheckpointName, setHistory, setHistoryOpen, setLocalCheckpoints, t, timeline, title, viewportRef }: UseCanvasHistoryDeps) {
-  const { nodes, edges, setNodes, setEdges, setNotice, flowRef } = useCanvasBoard();
+/** Everything is read from context: the board, the session, the history panel's state and the translator. */
+export function useCanvasHistory() {
+  const { checkpointName, setCheckpointName, setHistory, setHistoryOpen, setLocalCheckpoints } = useSessionPanelsSlice();
+  const { timeline } = useSessionTimelineSlice();
+  const { title } = useCanvasViewSlice();
+  const { viewportRef } = useCanvasRefsSlice();
+  const { t } = useCanvasI18nSlice();
+  const { nodes, edges, setNodes, setEdges } = useCanvasGraph();
+  const { setNotice } = useCanvasNoticeWriters();
+  const { flowRef } = useCanvasFlowRefs();
   const { sessionId, persistence, canEdit } = useCanvasSessionFacts();
   const openHistory = useCallback(() => {
     setHistoryOpen(true);

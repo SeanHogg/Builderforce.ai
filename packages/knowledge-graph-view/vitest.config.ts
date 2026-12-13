@@ -16,7 +16,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { sourcePackageAliases } from '../../scripts/sourcePackages.mjs';
+import { peersFromHost, sourcePackageAliases } from '../../scripts/sourcePackages.mjs';
 
 // Vitest's mocker keys a mock by `url.slice(config.root.length)` behind a CASE-SENSITIVE `startsWith(config.root)`
 // (@vitest/mocker `resolveMockPath`). On Windows this config can load through a lowercase drive letter (`c:/…` — whatever
@@ -25,26 +25,9 @@ import { sourcePackageAliases } from '../../scripts/sourcePackages.mjs';
 // letter to uppercase so root and module URLs always agree, whatever case the runner was started from.
 const HERE = path.dirname(fileURLToPath(import.meta.url)).replace(/^[a-z]:/, (drive) => drive.toUpperCase());
 const FRONTEND = path.resolve(HERE, '../../frontend');
-/** Any path inside the frontend works as the importer: resolution starts from its directory. */
-const FRONTEND_IMPORTER = path.join(FRONTEND, 'package.json');
 
-const norm = (p: string): string => p.replace(/\\/g, '/').toLowerCase();
-const PEER_SOURCE_ROOTS = [HERE, path.resolve(HERE, '../stage3d'), path.resolve(HERE, '../code-editor')].map((root) => norm(root) + '/');
-const isBare = (id: string): boolean => !/^(\.|\/|\\|\0|[A-Za-z]:|virtual:|node:)/.test(id);
-
-interface ResolveContext {
-  resolve(source: string, importer?: string, options?: Record<string, unknown>): Promise<unknown>;
-}
-
-/** Exported for the `/preview` harness build (`harness/vite.config.ts`): the same one-copy-of-each-peer rule. */
-export const peersFromHost = {
-  name: 'knowledge-graph-view:peers-from-host',
-  enforce: 'pre' as const,
-  async resolveId(this: ResolveContext, source: string, importer: string | undefined, options: Record<string, unknown>) {
-    if (!importer || !isBare(source) || !PEER_SOURCE_ROOTS.some((root) => norm(importer).startsWith(root))) return null;
-    return this.resolve(source, FRONTEND_IMPORTER, { ...options, skipSelf: true });
-  },
-};
+// The one-copy-of-each-peer rule (`peersFromHost`) and the hosted-package test config live in `scripts/sourcePackages.mjs`.
+const peersFromHostPlugin = peersFromHost(path.resolve(HERE, '../..'), { name: 'knowledge-graph-view:peers-from-host' });
 
 /**
  * `import css from './x.css?raw'` for tests that read a stylesheet's text (`tokens.test.tsx`). Vitest stubs every `.css`
@@ -72,7 +55,7 @@ export default {
   root: HERE,
   // No `resolve.dedupe`: it resolves from `root`, which here has no node_modules. The peers'
   // own imports already land on the same (pnpm, realpath) copies the rule above picks.
-  plugins: [rawCss, peersFromHost],
+  plugins: [rawCss, peersFromHostPlugin],
   // The source-only packages (`@builderforce/run-delta` and its subpaths among them: the history reads the engine's
   // `HEADLINE_ORDER` at runtime) have no install anywhere, the frontend's included, so the rule above cannot find them:
   // they resolve through the registry's aliases, as every host's do. Aliases run before plugins, so a peer import is

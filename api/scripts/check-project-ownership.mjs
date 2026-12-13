@@ -20,9 +20,10 @@
  * Run via `npm run check:project-ownership`; wired into `npm test` through
  * `scripts/checks.manifest.mjs`. `--update` rewrites the baseline.
  */
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const srcDir = resolve(here, '../src');
@@ -31,15 +32,8 @@ const OWNER_FILE = 'application/project/projectOwnership.ts';
 
 const UPDATE = process.argv.includes('--update');
 
-function collect(dir, out = []) {
-  if (!existsSync(dir)) return out;
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = resolve(dir, entry.name);
-    if (entry.isDirectory()) collect(full, out);
-    else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts')) out.push(full);
-  }
-  return out;
-}
+const collect = (dir) =>
+  collectSourceFiles(dir, { match: (name) => name.endsWith('.ts') && !name.endsWith('.test.ts'), missingOk: true });
 
 const key = (file) => relative(srcDir, file).split('\\').join('/');
 

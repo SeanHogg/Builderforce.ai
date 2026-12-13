@@ -14,7 +14,7 @@ import {
 } from "@builderforce/agent-tools";
 import type { ToolDef } from "../tools/fileTools";
 import { toolMutating } from "../tools/toolMutating";
-import type { ChildControls } from "../child/childRunSpawner";
+import type { ChildControls } from "../child/childRunContract";
 
 
 /** The editor's registry, as the shared tools' `orchestrate.live` backing. */

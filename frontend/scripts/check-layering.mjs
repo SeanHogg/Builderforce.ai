@@ -60,9 +60,10 @@
  * Run via `node scripts/check-layering.mjs`; wired into `npm test` through
  * `scripts/checks.manifest.mjs`. `--update` rewrites the baseline.
  */
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const srcDir = resolve(here, '../src');
@@ -145,16 +146,6 @@ function runtimeImports(text) {
   return specifiers;
 }
 
-function collect(dir, out = []) {
-  if (!existsSync(dir)) return out;
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = resolve(dir, entry.name);
-    if (entry.isDirectory()) collect(full, out);
-    else if (/\.(ts|tsx)$/.test(entry.name)) out.push(full);
-  }
-  return out;
-}
-
 /** Repo-relative, forward-slashed, used as the baseline key. */
 function key(file) {
   return relative(srcDir, file).split('\\').join('/');
@@ -172,7 +163,7 @@ function contextOf(relPath) {
   return relPath.match(/^domains\/([^/]+)\//)?.[1] ?? null;
 }
 
-const scannedFiles = () => [...collect(domainsDir), ...collect(libDir)];
+const scannedFiles = () => [...collectSourceFiles(domainsDir, { missingOk: true }), ...collectSourceFiles(libDir, { missingOk: true })];
 
 const current = new Map();
 for (const file of scannedFiles()) {

@@ -8,6 +8,7 @@
 
 import type { KEdge, KNode } from '@seanhogg/builderforce-memory/knowledge';
 import { layoutTask, type Layout3D, type LayoutOptions } from '../scene/layout3d';
+import { runToEnd } from '../idle';
 import { cmp, finiteImportance, round } from '../order';
 import { planeKeyOf } from '../placement';
 import { NONE_PARTITION } from '../scene/planeOrder';
@@ -57,9 +58,7 @@ export function layout2dTask(rootId: string, nodes: readonly KNode[], edges: rea
 }
 
 export function layout2d(rootId: string, nodes: readonly KNode[], edges: readonly KEdge[], opts: LayoutOptions = {}): Layout2D {
-    const task = layout2dTask(rootId, nodes, edges, opts);
-    while (!task.step());
-    return task.result();
+    return runToEnd(layout2dTask(rootId, nodes, edges, opts));
 }
 
 function project(nodes: readonly KNode[], l3: Layout3D): Layout2D {

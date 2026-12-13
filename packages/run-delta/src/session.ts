@@ -8,7 +8,9 @@
 
 import type { DeltaFinding, DimensionId, Lineage, MeasuredBy, RunDelta, Severity, Verdict } from './contract.js';
 import { compareStr } from './engine/text.js';
-import { isFresh, memberPath } from './engine/findingFacts.js';
+import { duplicationCounts, type DuplicationCounts } from './engine/duplication.js';
+import { filesOf, grewOf, isFresh, sessionPath } from './engine/findingFacts.js';
+import { DUPLICATE_KIND } from './registry/analyzers.js';
 
 export const SESSION_FINDINGS_LIMIT = 50;
 
@@ -28,6 +30,8 @@ export interface SessionFinding {
     params: Record<string, string | number>;
     /** Its rule id is among the delta's blocking codes. */
     blocking: boolean;
+    /** A `changed` group that gained a member (a duplicate group that gained a copy). Absent otherwise. */
+    grew?: true;
     confidence: 'measured' | 'heuristic';
 }
 
@@ -44,6 +48,8 @@ export interface SessionDeltaReport {
     truncated: boolean;
     counts: { introduced: number; changed: number; resolved: number; persisting: number };
     analyzers: Array<{ tool: string; status: string; reason?: string }>;
+    /** The measured before/after duplicate-implementation, clone and unused-code counts (scope = the session's paths). */
+    duplication?: DuplicationCounts;
 }
 
 export interface SessionReportOptions {
@@ -53,21 +59,13 @@ export interface SessionReportOptions {
     repoRoot?: string;
     baseCommit?: string;
     limit?: number;
+    /** What a consolidation task names: a duplicate group named so is reported as a survivor even outside `paths`. */
+    named?: readonly string[];
 }
 
 const SEVERITY_RANK: Readonly<Record<Severity, number>> = { error: 0, warn: 1, info: 2 };
 /** The worst status a tool reported across the dimensions it measures wins. */
 const STATUS_RANK: Readonly<Record<string, number>> = { failed: 0, skipped: 1, pending: 2, ok: 3 };
-
-/** A caller's path as the delta names it: POSIX separators, no leading `./`. */
-const sessionPath = (path: string): string => path.replace(/\\/g, '/').replace(/^(\.\/)+/, '');
-
-function filesOf(f: DeltaFinding): string[] {
-    const paths = new Set<string>();
-    for (const e of f.evidence) paths.add(e.path);
-    for (const m of f.identity.members) paths.add(memberPath(m));
-    return [...paths].sort(compareStr);
-}
 
 /**
  * Blocking exactly as the engine derives a rule's code from findings (`blockingCodes`): a FRESH finding (`isFresh`: introduced
@@ -82,6 +80,7 @@ function toSessionFinding(f: DeltaFinding, blocking: ReadonlySet<string>): Sessi
         ruleId: f.ruleId, dimension: f.dimension, severity: f.severity, lineage: f.lineage, files: filesOf(f),
         ...(at?.line !== undefined ? { line: at.line } : {}), ...(at?.snippet !== undefined ? { snippet: at.snippet } : {}),
         params: f.params, blocking: makesRuleBlock(f, blocking), confidence: f.confidence,
+        ...(f.ruleId === DUPLICATE_KIND && grewOf(f) ? { grew: true as const } : {}),
     };
 }
 
@@ -119,5 +118,6 @@ export function sessionReport(delta: RunDelta, opts: SessionReportOptions = {}):
         ...(opts.baseCommit ? { baseCommit: opts.baseCommit } : {}), headline: delta.headline,
         blocking: blockingCodes, changedFiles, findings: fresh.slice(0, limit), truncated: fresh.length > limit, counts,
         analyzers: analyzersOf(delta),
+        duplication: duplicationCounts(delta, opts.paths, opts.named),
     };
 }

@@ -64,6 +64,16 @@ describe('buildCanvasBrainRequest conforms to the shared canvas-request invarian
     expect(canvasRequestViolations(without, shaping, auto)).toEqual([expect.stringContaining('pickFallbackModel')]);
   });
 
+  it('regression: a request hook is found by the tool\'s wire name too (the same lookup as the editor)', () => {
+    const onRequested = vi.fn();
+    const actions = [{ name: 'spawn_agent', wireName: 'builderforce__spawn_agent', description: '', parameters: {}, mutates: true, run: () => '', onRequested }];
+    const notices = {} as CanvasBrainRequestInput['state']['notices'];
+    const state = newCanvasTurnState({ prompt: 'p', notices, actions, canvasSnapshot: '' });
+    const request = buildCanvasBrainRequest(input({ state, catalog: { actions, wireToolNames: [] } }));
+    request.onToolsRequested?.([{ id: 'c1', name: 'builderforce__spawn_agent', args: { task: 't' } }]);
+    expect(onRequested).toHaveBeenCalledWith({ task: 't' }, 'c1');
+  });
+
   it('regression: windowSources, when passed, ride the request (the web chat\'s window-fit port)', () => {
     const windowSources = { cloud: () => 8_000 };
     expect(buildCanvasBrainRequest(input({ windowSources })).windowSources).toBe(windowSources);

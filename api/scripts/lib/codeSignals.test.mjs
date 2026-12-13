@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import {
-  baselineText, candidatePaths, compileSignals, countSignals, isTestFile, lowerBaselines, readSignals, signalFindings, signalsFileText,
+  baselineText, candidatePaths, compileSignals, countSignals, isSignalTestPath as isTestFile, lowerBaselines, readSignals, signalFindings, signalsFileText,
 } from './codeSignals.mjs';
 
 const signal = (over) => ({ id: 'X1', title: 't', pattern: 'foo\\(', include: ['api/src/**'], baseline: 2, target: 0, phase: '0', ...over });

@@ -1,8 +1,10 @@
 import { memo } from 'react';
 import { useTranslations } from 'next-intl';
 import { languageDisplayName } from '@seanhogg/builderforce-brain-ui';
-import type { ImportTranslationOffer, ImportTranslationStatus, useCanvasImportTranslation } from '../hooks/useCanvasImportTranslation';
-import type { CreationFlowNode } from '../CreationNode';
+import type { ImportTranslationOffer, ImportTranslationStatus } from '../hooks/useCanvasImportTranslation';
+import { useCanvasFocusSlice, useCanvasGraph, useCanvasPanelsSlice } from '../canvasBoardSlices';
+import { useCanvasRoom } from '../canvasRuntimeContext';
+import { useCanvasActionGroup } from '../canvasActionsContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import styles from '../styles/stage.module.css';
 
@@ -21,53 +23,55 @@ export const CanvasFileDropOverlay = memo(function CanvasFileDropOverlay({ activ
 });
 
 /** Notices for files arriving on the board: the drag overlay and the import-translation offer. */
-export function CanvasIntakeNotices({ dragging, importTranslation }: { dragging: boolean; importTranslation: ReturnType<typeof useCanvasImportTranslation> }) {
+export function CanvasIntakeNotices() {
+  const { fileDragging } = useCanvasActionGroup('interaction');
+  const { importTranslation } = useCanvasActionGroup('intake');
   return (
     <>
-      <CanvasFileDropOverlay active={dragging} />
+      <CanvasFileDropOverlay active={fileDragging} />
       <CanvasImportTranslateNotice offer={importTranslation.offer} status={importTranslation.status} locale={importTranslation.locale} onAccept={importTranslation.accept} onDismiss={importTranslation.dismiss} />
     </>
   );
 }
 
-export interface CanvasFrameFocusBarProps {
-  /** The section being worked on alone, or null on the whole board. */
-  frameFocus: string | null;
-  nodes: readonly CreationFlowNode[];
-  memberIdsOf: (frameId: string) => readonly string[];
-  onExit: () => void;
-}
-
 /**
- * You are inside a section, and here is the way out. A bar rather than a
+ * You are inside a section (`frameFocus`; null on the whole board), and here is the way out. A bar rather than a
  * dialog on purpose: the board is still the board, and every control that
  * worked a moment ago still works.
  */
-export const CanvasFrameFocusBar = memo(function CanvasFrameFocusBar({ frameFocus, nodes, memberIdsOf, onExit }: CanvasFrameFocusBarProps) {
+export function CanvasFrameFocusBar() {
   const t = useTranslations('creationCanvas');
+  const { frameFocus } = useCanvasFocusSlice();
+  const { nodes } = useCanvasGraph();
+  const { framedBoard } = useCanvasActionGroup('view');
+  const { exitFrame } = useCanvasActionGroup('editing');
   if (!frameFocus) return null;
   return <div className={styles.frameFocusBar} role="status" data-testid="canvas-frame-focus">
           <b>{nodes.find((node) => node.id === frameFocus)?.data.title || t('frameSection.section')}</b>
-          <span>{t('frameSection.holds', { count: memberIdsOf(frameFocus).length })}</span>
-          <button type="button" onClick={onExit}>{t('frameSection.exit')}</button>
+          <span>{t('frameSection.holds', { count: framedBoard.memberIdsOf(frameFocus).length })}</span>
+          <button type="button" onClick={exitFrame}>{t('frameSection.exit')}</button>
         </div>;
-});
+}
 
-export const CanvasLoadingSkeleton = memo(function CanvasLoadingSkeleton({ loading }: { loading: boolean }) {
+export function CanvasLoadingSkeleton() {
   const t = useTranslations('creationCanvas');
-  if (!loading) return null;
+  const { loadingSession } = useCanvasRoom();
+  if (!loadingSession) return null;
   return <div className={styles.canvasSkeleton} role="status" aria-live="polite"><span /><span /><span /><b>{t('loadingSession')}</b></div>;
-});
+}
 
 /** More than this many objects on screen is a board that is slow to work on. */
 const LARGE_SESSION_OBJECTS = 100;
 
 /** How many objects there are — chrome about the objects, so it gates on them being on screen. */
-export const CanvasLargeSessionNotice = memo(function CanvasLargeSessionNotice({ objectsOnScreen, count, onFrame }: { objectsOnScreen: boolean; count: number; onFrame: () => void }) {
+export function CanvasLargeSessionNotice() {
   const t = useTranslations('creationCanvas');
-  if (!objectsOnScreen || count <= LARGE_SESSION_OBJECTS) return null;
-  return <div className={styles.performanceNotice} role="status"><strong>{t('largeSession', { count })}</strong><span>{t('largeSessionHint')}</span><button type="button" onClick={onFrame}>{t('frame')}</button></div>;
-});
+  const { nodes } = useCanvasGraph();
+  const { openObjectPicker } = useCanvasPanelsSlice();
+  const { objectsOnScreen } = useCanvasActionGroup('view');
+  if (!objectsOnScreen || nodes.length <= LARGE_SESSION_OBJECTS) return null;
+  return <div className={styles.performanceNotice} role="status"><strong>{t('largeSession', { count: nodes.length })}</strong><span>{t('largeSessionHint')}</span><button type="button" onClick={openObjectPicker}>{t('frame')}</button></div>;
+}
 
 /**
  * "This file looks like Spanish · Translate to English" — the explicit step before an imported

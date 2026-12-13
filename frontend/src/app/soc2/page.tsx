@@ -8,17 +8,11 @@ import {
   ReferenceCard, ReferenceCta, ReferenceGrid, ReferenceHero, ReferencePage, ReferenceSection,
 } from '@/components/reference/ReferencePage';
 import { soc2Schema } from '@/lib/structured-data';
-import { pageMetadata } from '@/lib/seo';
+import { catalogPageMetadata } from '@/lib/seo';
 import { Icon } from '@/components/ui/Icon';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations('soc2.seo');
-  return pageMetadata({
-    title: t('title'),
-    description: t('description'),
-    path: '/soc2',
-    ogTitle: t('ogTitle'),
-  });
+  return catalogPageMetadata('soc2.seo', '/soc2', { ogTitle: 'ogTitle' });
 }
 
 type Criterion = { ref: string; label: string };

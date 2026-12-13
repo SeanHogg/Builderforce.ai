@@ -8,7 +8,7 @@
  * handler answers with data — a refusal is `{ ok: false, error }`, never a throw — and never returns a credential.
  */
 import type { ToolExtension } from "@builderforce/agent-run";
-import { canvasAgentToolBrief, canvasAgentToolFunctionName, canvasAgentToolUnavailable, grantedCanvasAgentTools, isCanvasAgentToolKey } from "@builderforce/creation-canvas-contract";
+import { stringList as list, canvasAgentToolBrief, canvasAgentToolFunctionName, canvasAgentToolUnavailable, grantedCanvasAgentTools, isCanvasAgentToolKey } from "@builderforce/creation-canvas-contract";
 import type { AuditTrail } from "./actions.js";
 import { clipText } from "@builderforce/spend-contract";
 import type { EventLog } from "./events.js";
@@ -62,7 +62,6 @@ export interface WorkforceTool {
 export const toolName = (key: string): string => key.replace(/\./g, "_");
 
 const str = (value: unknown): string => (typeof value === "string" ? value : "");
-const list = (value: unknown): string[] => (Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : []);
 const refuse = (error: string) => ({ ok: false, error });
 
 const EVENT_NAME = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$/;

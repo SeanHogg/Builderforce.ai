@@ -24,6 +24,7 @@
  */
 
 import { and, eq, gte } from 'drizzle-orm';
+import { fnv1a32 } from '@builderforce/code/hash';
 import type { Db } from '../../infrastructure/database/connection';
 import { creationSessionPresence, memberships, users } from '../../infrastructure/database/schema';
 import { activeSessionMemberWhere, type SessionKey } from './sessionMembers';
@@ -87,12 +88,7 @@ export function presenceFingerprint(member: PresenceMemberRow): string {
     member.role, member.displayName, member.avatarUrl, member.lastSeenRevision ?? null,
     member.viewport, member.cursor, member.selection, member.typing === true, member.followingUserId ?? null,
   ]);
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i += 1) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0).toString(36);
+  return fnv1a32(text).toString(36);
 }
 
 /** Read a caller's `known` map, bounded and string-only. Pure. */

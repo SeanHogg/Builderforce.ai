@@ -5,6 +5,7 @@
 
 import { initialRunPolicy, reviewPhaseModel, type RunPolicyState } from "@builderforce/run-policy";
 import type { ParsedToolCall } from "@builderforce/agent-loop";
+import { changedFilesOfCall, isDirectWriteTool, namedWritePathsOf } from "@builderforce/run-guards";
 import type { ReadCoverageState, RunMessage, RunPolicy, RunState } from "./contract.js";
 import { initialFinishGateState } from "./policy/finish/gates.js";
 import { initialModelRunState } from "./policy/model/index.js";
@@ -107,13 +108,14 @@ export function rememberWrite(state: RunState, call: ParsedToolCall, ok: boolean
   if (!ok) return;
   // A path the run deleted is no longer part of what it delivers.
   if (call.name === "delete_file") {
-    const gone = typeof call.args.path === "string" ? call.args.path : undefined;
-    if (gone) state.writtenPaths = state.writtenPaths.filter((p) => p !== gone);
+    const gone = namedWritePathsOf(call.args);
+    if (gone.length > 0) state.writtenPaths = state.writtenPaths.filter((p) => !gone.includes(p));
     return;
   }
   if (call.name !== "write_file" && call.name !== "edit_file") return;
-  const path = typeof call.args.path === "string" ? call.args.path : undefined;
-  if (path && !state.writtenPaths.includes(path)) state.writtenPaths = [...state.writtenPaths, path];
+  // A batched `edit_file({ edits: [...] })` names its files per entry, not at the top level.
+  const fresh = namedWritePathsOf(call.args).filter((p) => !state.writtenPaths.includes(p));
+  if (fresh.length > 0) state.writtenPaths = [...state.writtenPaths, ...fresh];
 }
 
 /** An approval id for a pause that named none, stable for the rest of the run. */
@@ -121,3 +123,21 @@ export function newApprovalId(state: RunState): string {
   return `approval-${state.askedGates.length + 1}`;
 }
 
+/**
+ * Record what a finished call changed, for the code-health gate: a write, an edit (batched `edits[]` included) and a DELETE
+ * (a consolidation that only removes copies still changed the tree), plus the files a command or delegation reported in its
+ * result's `changedFiles`. THE reading is run-guards' `changedFilesOfCall`, the one the code-change backstop takes too.
+ * `writtenPaths` keeps its own meaning (what the run still delivers); this set never forgets a path.
+ */
+export function rememberChange(state: RunState, call: ParsedToolCall, ok: boolean, data?: unknown): void {
+  rememberWrite(state, call, ok);
+  // A failed direct write changes nothing, but a failed delegation or command may already have written what it reports.
+  const added = changedFilesOfCall(call.name, call.args, data, ok ? isDirectWriteTool : () => false);
+  if (added.length === 0) return;
+  state.changedPaths = [...new Set([...(state.changedPaths ?? []), ...added])];
+}
+
+/** What the code-health gate measures: every changed path, plus the written ones (a child's absorbed writes arrive there). */
+export function codeHealthPathsOf(state: Pick<RunState, "writtenPaths" | "changedPaths">): string[] {
+  return [...new Set([...(state.changedPaths ?? []), ...(state.writtenPaths ?? [])])];
+}

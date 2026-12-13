@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties, type Dispatch, type SetStateAction } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { useTranslations } from 'next-intl';
 import { Icon } from '@/components/ui/Icon';
 import { GuestInviteLink } from '@/components/guest/GuestInviteLink';
@@ -7,8 +7,10 @@ import { creationSessionsApi, type CreationSessionDetail, type CreationSessionIn
 import { canvasWebOrigin } from '@/lib/canvasHost';
 import { copyTextToClipboard } from '@/lib/useCopyToClipboard';
 import { faultText } from '@/lib/apiClient';
-import type { SharedCanvasRoom } from '@/domains/canvas/presentation/useSharedCanvasRoom';
 import { CanvasInviteLinkPanel } from '../CanvasInviteLinkPanel';
+import { useCanvasMenusSlice, useCanvasTemplatesSlice } from '../canvasBoardSlices';
+import { useCanvasRoom } from '../canvasRuntimeContext';
+import { useCanvasActionGroup } from '../canvasActionsContext';
 import { useCanvasSessionFacts } from './canvasSessionContext';
 import styles from '../styles/chrome.module.css';
 import commandBarStyles from '../styles/commandBar.module.css';
@@ -43,32 +45,22 @@ function RoleOptions() {
   return <>{SESSION_ROLES.map((role) => <option key={role.value} value={role.value}>{t(role.label)}</option>)}</>;
 }
 
-export interface CanvasInviteSheetProps {
-  open: boolean;
-  onExport: () => void;
-  onClose: () => void;
-  /** This account-less board is being shared through a guest room right now. */
-  inRoom: boolean;
-  sharedRoom: Pick<SharedCanvasRoom, 'code' | 'full' | 'participants' | 'busy' | 'leave' | 'start'>;
-  draft: ReturnType<typeof useInviteDraft>;
-  currentUserId: string | null;
-  allMembers: CreationSessionDetail['members'];
-  setAllMembers: Dispatch<SetStateAction<CreationSessionDetail['members']>>;
-  pendingInvitations: CreationSessionInvitation[];
-  setPendingInvitations: Dispatch<SetStateAction<CreationSessionInvitation[]>>;
-}
-
 /**
  * THE INVITE SHEET — opened by the roster's own trailing chip now (`.rosterInvite`
  * in `CanvasCommandBar`), so it is built by the host and handed down as its own prop
  * rather than nested inside `handoffChrome`: the panel anchors `right:0` against
  * whichever `position:relative` box renders it, and that box has to be the one
  * sitting right under the button that opened it, not the doors-out group at the
- * OTHER end of the bar.
+ * OTHER end of the bar. It reads its own state: the room (`inRoom` — this account-less board is being shared
+ * through a guest room right now), the members and the draft.
  */
-export function CanvasInviteSheet({ open, onClose, onExport, inRoom, sharedRoom, draft, currentUserId, allMembers, setAllMembers, pendingInvitations, setPendingInvitations }: CanvasInviteSheetProps) {
+export function CanvasInviteSheet() {
   const t = useTranslations('creationCanvas');
   const { sessionId, persistence, role: sessionRole, notify, requireAccount } = useCanvasSessionFacts();
+  const { shareOpen: open, closeShareSheet: onClose } = useCanvasMenusSlice();
+  const { inviteDraft: draft } = useCanvasTemplatesSlice();
+  const { sharedRoom, inRoom, currentUserId, allMembers, setAllMembers, pendingInvitations, setPendingInvitations } = useCanvasRoom();
+  const { exportSession: onExport } = useCanvasActionGroup('files');
   if (!open) return null;
   const invite = () => { void creationSessionsApi.invite(sessionId, { email: draft.email.trim() }, draft.role).then(async (result) => { if ('acceptPath' in result) { await copyTextToClipboard(`${canvasWebOrigin()}${result.acceptPath}`); setPendingInvitations((current) => [...current.filter((item) => item.id !== result.invitationId), { id: result.invitationId, email: result.email, role: result.role as SessionRole, expiresAt: result.expiresAt, acceptedAt: null, revokedAt: null, createdAt: new Date().toISOString() }]); notify(result.emailSent ? t('invitationEmailed') : t('invitationSavedLinkCopied')); } else { const detail = await creationSessionsApi.get(sessionId); setAllMembers(detail.members); notify(result.emailSent ? t('collaboratorInvitedEmail') : t('collaboratorInvited')); } draft.setEmail(''); }).catch((error) => notify(faultText(error, t('inviteFailed')))); };
   const changeRole = (member: SessionMember, role: SessionRole) => { void creationSessionsApi.members.update(sessionId, member.userId, role).then(() => setAllMembers((current) => current.map((item) => item.userId === member.userId ? { ...item, role } : item))).catch((error) => notify(faultText(error, t('roleUpdateFailed')))); };

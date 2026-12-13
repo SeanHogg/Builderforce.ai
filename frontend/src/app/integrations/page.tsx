@@ -4,7 +4,7 @@ import JsonLd from '@/components/JsonLd';
 import {
   referenceAnchorId, ReferenceCard, ReferenceGrid, ReferenceGroup, ReferenceHero, ReferencePage, ReferenceSection,
 } from '@/components/reference/ReferencePage';
-import { pageMetadata } from '@/lib/seo';
+import { catalogPageMetadata } from '@/lib/seo';
 import { breadcrumbSchema } from '@/lib/structured-data';
 import { INTEGRATION_CAPABILITY_PROOF } from '@/lib/content/product';
 import { contentKey } from '@/lib/content/copy';
@@ -13,12 +13,7 @@ import {
 } from '@/lib/integrationCatalog';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations('integrationsIndex.seo');
-  return pageMetadata({
-    title: t('title'),
-    description: t('description'),
-    path: '/integrations',
-  });
+  return catalogPageMetadata('integrationsIndex.seo', '/integrations');
 }
 
 /**

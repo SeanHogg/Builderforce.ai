@@ -1,5 +1,6 @@
 /** Unpacking, compiling and running workflows; saving agents authored on the board. */
-import { type Dispatch, type RefObject, type SetStateAction, useCallback } from 'react';
+import { useCallback } from 'react';
+import { recordedFailure } from '@/lib/reportError';
 import { boardFlowFromDefinition, type UnpackedFlow } from '@/domains/workflow/domain/boardFlowFromDefinition';
 import { newNode } from '../canvasNodeHelpers';
 import { agentBaseModel } from '../agentStatus';
@@ -11,24 +12,25 @@ import { createCloudAgent, updateAgent } from '@/lib/api';
 import { faultText } from '@/lib/apiClient';
 import type { PsychometricProfile } from '@/lib/psychometric';
 import { coercePsychProfile } from '@builderforce/agent-tools';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import type { useTranslations } from 'next-intl';
-import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasDrawingSlice, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasSelection } from '../canvasBoardSlices';
 import { useCanvasSessionControls, useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useCanvasSync } from '../canvasRuntimeContext';
 import { applyLiveGraphToNodes, startCanvasWorkflowLivePoll } from '../liveGraphStatus';
+import type { useCanvasFlowBuild } from './useCanvasFlowBuild';
 
-/** The board and the session are read from context; what is carried is the flow build's seam. */
-export interface UseCanvasWorkflowRunDeps {
-  buildFlowFromFrame: (frameId: string) => Promise<string | null>;
-  connectionKind: 'presentation' | 'data' | 'delivery' | 'control' | 'reference' | 'membership' | 'blocks' | 'verifies';
-  errorText: (error: unknown) => string;
-  framedBoardRef: RefObject<{ memberIdsOf: (frameId: string) => string[] }>;
-  resolveWorkflowNode: (workflowId?: string) => CanvasObject | null;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-}
+const reportOutcomeFailure = recordedFailure('Recording a workflow run outcome', undefined);
 
-export function useCanvasWorkflowRun({ buildFlowFromFrame, connectionKind, errorText, framedBoardRef, resolveWorkflowNode, t }: UseCanvasWorkflowRunDeps) {
-  const { setNodes, setEdges, selectedNode, setSelectedId, setSelectedIds, setNotice } = useCanvasBoard();
+/** The board, the session and the translators are read from context; only the flow build's seam (a sibling hook's result) is carried. */
+export function useCanvasWorkflowRun({ buildFlowFromFrame, resolveWorkflowNode }: {
+  buildFlowFromFrame: ReturnType<typeof useCanvasFlowBuild>['buildFlowFromFrame'];
+  resolveWorkflowNode: ReturnType<typeof useCanvasFlowBuild>['resolveWorkflowNode'];
+}) {
+  const { framedBoardRef } = useCanvasSync();
+  const { connectionKind } = useCanvasDrawingSlice();
+  const { errorText, t } = useCanvasI18nSlice();
+  const { setNodes, setEdges } = useCanvasGraph();
+  const { selectedNode, setSelectedId, setSelectedIds } = useCanvasSelection();
+  const { setNotice } = useCanvasNoticeWriters();
   const { sessionId, persistence, requireAccount } = useCanvasSessionFacts();
   const { canRun } = useCanvasSessionControls();
   /**
@@ -202,7 +204,7 @@ export function useCanvasWorkflowRun({ buildFlowFromFrame, connectionKind, error
           return;
         }
         if (persistence === 'server') {
-          void creationSessionsApi.recordOutcome(sessionId, { correlationId, action: 'workflow.execute', phase: 'started', artifactId: targetId }).catch(() => undefined);
+          void creationSessionsApi.recordOutcome(sessionId, { correlationId, action: 'workflow.execute', phase: 'started', artifactId: targetId }).catch(reportOutcomeFailure);
         }
         setNodes((current) => current.map((node) => node.id === targetId ? { ...node, data: { ...node.data, status: 'Running', workflowRunId: run.workflowId, workflowTaskCount: run.taskCount, deliverables: withCreationDeliverable(node.data, { ...started, resourceRef: `workflow-run:${run.workflowId}`, metadata: { taskCount: run.taskCount } }) } } : node));
         setNotice(t('noticeWorkflowStarted', { count: run.taskCount }));
@@ -246,7 +248,7 @@ export function useCanvasWorkflowRun({ buildFlowFromFrame, connectionKind, error
                 durationMs: performance.now() - startedAt,
                 ...(ok ? { metricKey: 'deliverables_completed' as const, metricValue: 1, unit: 'count' as const } : {}),
                 metadata: { taskCount: run.taskCount, status },
-              }).catch(() => undefined);
+              }).catch(reportOutcomeFailure);
             }
           },
         });
@@ -256,8 +258,8 @@ export function useCanvasWorkflowRun({ buildFlowFromFrame, connectionKind, error
         setNodes((current) => current.map((node) => node.id === targetId ? { ...node, data: { ...node.data, status: 'Run failed', deliverables: withCreationDeliverable(node.data, failed) } } : node));
         setNotice(message);
         if (persistence === 'server') {
-          void creationSessionsApi.recordOutcome(sessionId, { correlationId, action: 'workflow.execute', phase: 'started', artifactId: targetId }).catch(() => undefined);
-          void creationSessionsApi.recordOutcome(sessionId, { correlationId, action: 'workflow.execute', phase: 'failed', actorType: 'system', artifactId: targetId, durationMs: performance.now() - startedAt }).catch(() => undefined);
+          void creationSessionsApi.recordOutcome(sessionId, { correlationId, action: 'workflow.execute', phase: 'started', artifactId: targetId }).catch(reportOutcomeFailure);
+          void creationSessionsApi.recordOutcome(sessionId, { correlationId, action: 'workflow.execute', phase: 'failed', actorType: 'system', artifactId: targetId, durationMs: performance.now() - startedAt }).catch(reportOutcomeFailure);
         }
       });
     })();

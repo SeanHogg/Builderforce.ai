@@ -1,20 +1,17 @@
 /** Résumé objects — tailor, detach, and manage share links. */
-import { type Dispatch, type RefObject, type SetStateAction, useCallback } from 'react';
+import { type RefObject, useCallback } from 'react';
 import type { CreationNodeData } from '../types';
 import { creationSessionsApi } from '@/lib/builderforceApi';
-import type { useTranslations } from 'next-intl';
-import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasSelection, useCanvasViewSlice } from '../canvasBoardSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
-/** The board and the session are read from context; what varies per call is the scope and the turn door. */
-export interface UseCanvasResumeSharesDeps {
-  setScopeMode: Dispatch<SetStateAction<'auto' | 'canvas' | 'selection' | 'connected' | 'frame'>>;
-  startCanvasTurnRef: RefObject<(text?: string) => void>;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-}
-
-export function useCanvasResumeShares({ setScopeMode, startCanvasTurnRef, t }: UseCanvasResumeSharesDeps) {
-  const { setNodes, setNotice, setSelectedId, setSelectedIds } = useCanvasBoard();
+/** The board, the session, the scope and the translator are read from context; only the turn door (`startCanvasTurnRef`, a sibling hook's result) is carried. */
+export function useCanvasResumeShares({ startCanvasTurnRef }: { startCanvasTurnRef: RefObject<(text?: string) => void> }) {
+  const { setScopeMode } = useCanvasViewSlice();
+  const { t } = useCanvasI18nSlice();
+  const { setNodes } = useCanvasGraph();
+  const { setNotice } = useCanvasNoticeWriters();
+  const { setSelectedId, setSelectedIds } = useCanvasSelection();
   const { persistence, sessionId } = useCanvasSessionFacts();
   const tailorResumeFromNode = useCallback((nodeId: string, request: string) => {
     setSelectedId(nodeId);

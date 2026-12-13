@@ -3,8 +3,8 @@
  * kinds that describe agents, asks, messages and the running budget; the workforce-only facts (the run starting and
  * stopping, sources, simulated actions, knowledge, a budget stop) stay `state.ts`'s own, and map to nothing.
  *
- * The hub's workforce adapter (`clients/vscode/src/agentWorld/workforceAdapter.ts`) calls this same function, so what a
- * webview folds and what the launcher's store folds can never differ.
+ * The launcher page's `agents` plugin calls this same function and the host hub relays its bodies
+ * (`clients/vscode/src/agentWorld/agentWorldSources.ts`), so what a webview folds and what the launcher's store folds can never differ.
  *
  * Pure: no DOM, no I/O.
  */

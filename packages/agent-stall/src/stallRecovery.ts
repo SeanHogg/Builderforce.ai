@@ -213,18 +213,12 @@ function whatItDid(shape: StallShape): string {
 }
 
 /** The consequence clause — what the reply above IS, given what the model did. */
-function whatYouGot(shape: StallShape): string {
-  switch (shape) {
-    case 'empty':
-      return 'there is no answer above to show you.';
-    case 'handed-off':
-      return 'the steps above are still yours to run — treat the change as UNVERIFIED.';
-    case 'asked-permission':
-      return 'the work you asked for has NOT been started — the answer above is an offer to start it.';
-    default:
-      return 'the answer above is only a description of intended actions.';
-  }
-}
+const WHAT_YOU_GOT: Partial<Record<StallShape, string>> = {
+  empty: 'there is no answer above to show you.',
+  'handed-off': 'the steps above are still yours to run — treat the change as UNVERIFIED.',
+  'asked-permission': 'the work you asked for has NOT been started — the answer above is an offer to start it.',
+};
+const whatYouGot = (shape: StallShape): string => WHAT_YOU_GOT[shape] ?? 'the answer above is only a description of intended actions.';
 
 /**
  * The run switched models because the previous one would not emit tool calls. Shown

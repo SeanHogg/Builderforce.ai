@@ -11,9 +11,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { NodeRef } from '@seanhogg/builderforce-memory/knowledge';
 import { movedMarks, movedModules, type MovedSpan } from '../../compute/compare';
-import { pathOf } from '../../graphModel';
+import { fileNameOf } from '../../graphModel';
 import type { CompareRevs } from '../../surface/compareModel';
 import type { SourceReader, SourceReaderAt, SourceText } from '../../types';
 import { markLines, type CodeMarks } from '@builderforce/code-editor/diff';
@@ -53,7 +52,6 @@ const bound = (readAt: SourceReaderAt, rev: string): SourceReader => (path, rang
 const isOld = (side: 'before' | 'after', rev: string | null): boolean => rev !== null || side === 'before';
 
 const NO_MODULES: readonly string[] = [];
-const fileName = (ref: string): string => { const p = pathOf(ref as NodeRef) ?? ref; return p.slice(p.lastIndexOf('/') + 1); };
 
 export function useCodeDiff(compare: CodeCompare | undefined, reader: SourceReader | undefined, readAt: SourceReaderAt | undefined, path: string | undefined): CodeDiff {
     const moved = compare?.moved, spans = compare?.spans ?? NO_SPANS;
@@ -90,7 +88,7 @@ export function useCodeDiff(compare: CodeCompare | undefined, reader: SourceRead
 
     // A restructure reads today's file on both sides; the lines of the definitions that leave it are its `removed` marks (the same CodeMarks every comparison draws).
     const restructure = useMemo(
-        () => (moved && text && path ? { marks: movedMarks(path, spans, text), modules: movedModules(path, spans).map(fileName) } : null),
+        () => (moved && text && path ? { marks: movedMarks(path, spans, text), modules: movedModules(path, spans).map(fileNameOf) } : null),
         [moved, text, path, spans],
     );
     if (moved) return { reader, onText, marks: restructure?.marks ?? null, unavailable: false, movedTo: restructure?.modules ?? NO_MODULES };

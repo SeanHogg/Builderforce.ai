@@ -261,7 +261,7 @@ describe('the app surface', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('regression: the panel\'s own X closes the panel that holds the surface — there is no "Back to the world" control', async () => {
+  it('regression: the panel\'s own X closes the surface; the "Back to the board/world" control was replaced by the object panel (user decision 2026-12-12)', async () => {
     const onClose = vi.fn();
     renderSurface(inPanel(onClose));
     const dialog = await screen.findByRole('dialog');
@@ -271,7 +271,7 @@ describe('the app surface', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('closes with the X under Studio too: the panel is the same whichever lens opened it', async () => {
+  it('regression: under Studio too the object panel\'s X closes the surface (replaces "Back to the board", user decision 2026-12-12)', async () => {
     const onClose = vi.fn();
     renderSurface(inPanel(onClose), 'studio');
     const dialog = await screen.findByRole('dialog');

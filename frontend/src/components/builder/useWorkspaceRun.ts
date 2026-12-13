@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
 import { createWorkspaceApplication } from './workspaceApplication';
-import { runDeclaresAgents, runStopped } from '@/lib/workforce/browserWorkforces';
+import { runDeclaresAgents, runStopped } from '@/lib/workforce/tabWorkforces';
 import type { RunSession } from '@/lib/runTarget/runTarget';
 import { usePreviewGate } from './usePreviewGate';
 import { useWorkspaceMount } from './useWorkspaceMount';
@@ -24,6 +24,7 @@ import { withPreviewProbe } from '@/lib/previewProbe/probeScript';
 import type { FileEntry } from '@/lib/types';
 import type { WorkspaceFileStore } from '@/lib/workspace/workspaceFileStore';
 import type { ProjectModality } from '@/lib/modality';
+import { previewServiceOf } from '@/lib/runTarget/previewService';
 
 /**
  * Where the preview is in its life:
@@ -72,7 +73,7 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
   const [agentsSession, setAgentsSession] = useState<RunSession | null>(null);
   const application = useMemo(() => createWorkspaceApplication(store, session => {
     const services = session?.services() ?? [];
-    const url = services.find(service => service.previewable && service.url)?.url;
+    const url = previewServiceOf(services)?.url;
     setPreviewUrl(url);
     setStep(null);
     setAgentsSession(session && runDeclaresAgents(session) && !runStopped(session) ? session : null);

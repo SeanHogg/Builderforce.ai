@@ -30,6 +30,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'src');
@@ -69,19 +70,11 @@ const ALLOWED = new Map([
 const failures = [];
 const fail = (message) => failures.push(message);
 
-/** Every .ts/.tsx under src, minus tests and node_modules. */
-function walk(dir, out = []) {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (entry.name === 'node_modules' || entry.name === '__tests__') continue;
-      walk(full, out);
-    } else if (/\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) {
-      out.push(full);
-    }
-  }
-  return out;
-}
+/** Every .ts/.tsx under src, minus tests, node_modules and __tests__. */
+const walk = (dir) => collectSourceFiles(dir, {
+  match: (name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name),
+  skipDirs: ['node_modules', '__tests__'],
+});
 
 const railSource = fs.readFileSync(REGISTRY, 'utf8');
 const publicSource = fs.readFileSync(PUBLIC_REGISTRY, 'utf8');

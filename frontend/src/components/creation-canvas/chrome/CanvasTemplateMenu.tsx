@@ -2,13 +2,13 @@ import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useBrowserOnline } from '@/hooks/useBrowserOnline';
-import { CREATION_TEMPLATES, type CreationTemplate } from '@/lib/templates/creationTemplates';
+import { CREATION_TEMPLATES } from '@/lib/templates/creationTemplates';
 import { applyTemplateEntry } from '@/lib/templates/apply';
 import { useTemplateCatalog } from '@/lib/templates/useTemplateCatalog';
 import { matchesTemplateQuery } from '@/lib/templates/contract';
-import type { CreationTemplate as ServerCreationTemplate } from '@/lib/builderforceApi';
 import type { CreationObjectKind } from '../types';
-import type { FramePreset } from '../canvasBoardTypes';
+import { useCanvasPromptSlice, useCanvasTemplatesSlice } from '../canvasBoardSlices';
+import { useCanvasActionGroup } from '../canvasActionsContext';
 import styles from '../styles/chrome.module.css';
 import commandBarStyles from '../styles/commandBar.module.css';
 
@@ -35,22 +35,13 @@ export function useCanvasTemplateBrowser(open: boolean) {
   return useMemo(() => ({ search, setSearch, kind, setKind, category, setCategory, entries }), [category, entries, kind, search]);
 }
 
-export interface CanvasTemplateMenuProps {
-  open: boolean;
-  onClose: () => void;
-  browser: ReturnType<typeof useCanvasTemplateBrowser>;
-  /** Seed the composer with a prompt entry. */
-  onPrompt: (prompt: string) => void;
-  onPack: (template: CreationTemplate) => void;
-  serverTemplates: readonly ServerCreationTemplate[];
-  onServerTemplate: (template: ServerCreationTemplate) => void;
-  framePresets: readonly FramePreset[];
-  onFramePreset: (preset: FramePreset) => void;
-}
-
-export function CanvasTemplateMenu({ open, onClose, browser, onPrompt, onPack, serverTemplates, onServerTemplate, framePresets, onFramePreset }: CanvasTemplateMenuProps) {
+export function CanvasTemplateMenu() {
   const t = useTranslations('creationCanvas');
   const router = useRouter();
+  const { templateOpen: open, setTemplateOpen, templateBrowser: browser, serverTemplates, framePresets } = useCanvasTemplatesSlice();
+  const { setPrompt: onPrompt } = useCanvasPromptSlice();
+  const { applyTemplate: onPack, applyServerTemplate: onServerTemplate, addFramePreset: onFramePreset } = useCanvasActionGroup('intake');
+  const onClose = () => setTemplateOpen(false);
   // Installing a workspace template is server work (setup and install stay online-only); prompts and packs apply from this device.
   const online = useBrowserOnline();
   if (!open) return null;

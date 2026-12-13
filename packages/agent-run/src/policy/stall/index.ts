@@ -52,6 +52,7 @@ import {
   stallRecoveryToolChoice,
   stallShape,
   stallExhaustedNotice,
+  requestContextOfAsk,
   MAX_ANNOUNCEMENT_RECOVERIES,
   MAX_MODEL_FAILOVERS,
   type StallShape,
@@ -258,6 +259,7 @@ function narrationRecover(ctx: PolicyContext, only?: "nudge"): StallDecision | u
       availableToolNames: toolNames,
       // Whether the user asked for a change decides what handing the work back means.
       requestText: ctx.task.request ?? ctx.task.prompt,
+      requestContext: requestContextOfAsk(ctx.messages, ctx.task.request ?? ctx.task.prompt),
       ...(resolvedModel ? { resolvedModel } : {}),
     },
     budget.recoveriesUsed,

@@ -13,6 +13,7 @@
 import type { createEnvAgentHost } from "@builderforce/agent-env";
 import type { TurnSize } from "@builderforce/agent-run";
 import { clipText } from "@builderforce/spend-contract";
+import type { AgentConversationPort } from "./conversation.js";
 import type { EventLog } from "./events.js";
 import type { WorkforceAgent } from "./org.js";
 import { stoppedMessage } from "./budgetMessages.js";
@@ -113,6 +114,7 @@ export function createDispatch(deps: DispatchDeps) {
       }
       const { runId } = await started;
       assignment.runId = runId;
+      deps.conversation?.record(assignment.agentId, { role: "user", content: assignment.task });
       log.emit({ type: "task.assigned", agentId: assignment.agentId, runId, task: clipText(assignment.task), by: assignment.by, ...(assignment.eventId ? { eventId: assignment.eventId } : {}) });
       const outcome = await host.settled(runId);
       // A run the ledger contained (what is settled cannot pay its next turn, or a stop came between turns) did not finish its task. A

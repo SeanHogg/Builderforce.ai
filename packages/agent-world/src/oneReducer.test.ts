@@ -13,7 +13,6 @@ const workforce = (bodies: WorkforceEventBody[]): WorkforceEvent[] => bodies.map
 /** A recorded chat run: it works, edits a file, asks to run a command, is answered, says it is done. */
 const CHAT_RUN = protocol([
   { type: "agent.joined", agentId: "chat:1", role: "chat", source: "chat" },
-  { type: "user.said", text: "fix the bug" },
   { type: "agent.status", agentId: "chat:1", state: "thinking", newRun: true },
   { type: "agent.status", agentId: "chat:1", state: "executing" },
   { type: "agent.tool", agentId: "chat:1", tool: "edit_file", phase: "end", ok: true, mutating: true, path: "src/a.ts" },
@@ -46,7 +45,7 @@ describe("one reducer for chat and workforce agents", () => {
     expect(world.asks).toEqual([]);
     expect(world.approvals).toEqual([]);
     expect(world.files).toEqual([expect.objectContaining({ agentId: "chat:1", path: "src/a.ts", range: { start: 3, end: 8 } })]);
-    expect(world.said.map((line) => [line.from, line.text])).toEqual([["user", "fix the bug"], ["chat:1", "Fixed."]]);
+    expect(world.said.map((line) => [line.from, line.text])).toEqual([["chat:1", "Fixed."]]);
     expect(world.streams).toEqual({ host: CHAT_RUN.length });
     expect(world.feed).toEqual([]);
   });

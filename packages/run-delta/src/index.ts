@@ -29,12 +29,19 @@ export { ANALYZER_RULES, ANALYZER_TOOLS, OSV_MAX_DATA_AGE_DAYS } from './registr
 export { analyzerKindTools } from './engine/analyzers.js';
 export { hasPendingAnalyzers, settlePendingAnalyzers } from './engine/settlePending.js';
 export * from './dynamic/index.js';
-export { summarizeRunDelta, type RunDeltaSummary, type RunDeltaSurface, type StoredRunDelta } from './summary.js';
+export { MAX_SUMMARY_SURVIVORS, summarizeRunDelta, type RunDeltaSummary, type RunDeltaSurface, type StoredRunDelta } from './summary.js';
 export { CLOUD_RUN_ID_PREFIX, cloudRunId } from './runIds.js';
 export { baselineStateOf, runDeltaToSarif, RUN_DELTA_TOOL } from './sarifExport.js';
 export { sessionReport, SESSION_FINDINGS_LIMIT, type SessionDeltaReport, type SessionFinding, type SessionReportOptions } from './session.js';
-export { fixTurnPrompt } from './fixPrompt.js';
+export { fixTurnPrompt, type FixTurnOptions } from './fixPrompt.js';
 export { fileFindings, staticSessionDelta } from './staticSession.js';
 export * from './codeHealthStop.js';
 export * from './grounding/answerGrounding.js';
 export * from './grounding/groundingStop.js';
+export { duplicationCounts, duplicationSummaryLine, failingSurvivors, type DuplicationCounts, type DuplicationSide, type DuplicationSurvivor } from './engine/duplication.js';
+export { consolidationIntent, type ConsolidationIntent } from './intent/consolidationIntent.js';
+export {
+    duplicatesAnalyze, DUPLICATES_VERSION, MAX_DUPLICATE_FILE_BYTES, memberIdentities, memoryFingerprintCache,
+    type DuplicatesOptions, type FingerprintCache, type SideTree,
+} from './analysis/duplicatesAnalyzer.js';
+export { duplicateScopes, isDuplicateCandidatePath, measuredDirs, namedDirs } from './analysis/duplicateScope.js';

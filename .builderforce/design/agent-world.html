@@ -1783,6 +1783,7 @@ function declutterPlates(dt) {
   const order = list.map((_, i) => i).sort((i, j) => (list[j].rank - list[i].rank) || (+list[j].plate.style.zIndex - +list[i].plate.style.zIndex));
   const placed = occupiedRects(), so = stageEl.getBoundingClientRect();
   for (const av of avatars.values()) if (av.ov && av.pinned && av.ov.style.display !== 'none') { const r = av.ov.getBoundingClientRect(); placed.push({ x0: r.left - so.left, x1: r.right - so.left, y0: r.top - so.top, y1: r.bottom - so.top }); } // an ask pinned to the edge keeps its spot
+  if (hx.bar && hx.bar.style.display !== 'none') { const r = hx.bar.getBoundingClientRect(); placed.push({ x0: r.left - so.left, x1: r.right - so.left, y0: r.top - so.top, y1: r.bottom - so.top }); } // the open action bar is chrome: plates pack around it
   worldRects = placed;
   for (const i of order) {
     const av = list[i], { pw, ph, ex, ew, eh } = sizes[i], [x0, x1] = packSpan(av.ax, pw, ew, sw, L), W = x1 - x0, tall = ph + (eh ? eh + 8 : 0);
@@ -3010,7 +3011,7 @@ function fitHandle(h, p, modes, placed) {
     const w = m === 'verb' ? h.wVerb : HSIZE[m][0], ht = m === 'verb' ? 24 : HSIZE[m][1];
     for (const up of [0, 26, 52]) {
       const y1 = p.y - h.lift - up, r = { x0: p.x - w / 2, x1: p.x + w / 2, y0: y1 - ht, y1 };
-      if (r.y0 > 4 && !placed.some((q) => rectHit(r, q))) { placed.push(r); return { m, y: y1, ht }; }
+      if (r.y0 > 4 && r.x0 > hx.left + 4 && r.x1 < hx.right - 4 && !placed.some((q) => rectHit(r, q))) { placed.push(r); return { m, y: y1, ht }; } // whole, inside the free stage
     }
   }
   return null;
@@ -3030,7 +3031,7 @@ function syncHandles(dt, now) {
   const active = designing ? (ui.piece ? 'piece' : null) : ui.pick ?? (wl && rig.r < 26 ? nearestHandle() : null); // near: the badge opens into its action bar
   const base = rig.r > 58 ? ['dot'] : ['icon', 'dot'], full = ['verb', 'icon', 'dot'];
   const asked = new Set([hx.hover, hx.over, hx.focus]); let near = rig.r < 40 ? 3 : 0; // the verb shows for what is hovered or focused, and for the three nearest once you are close
-  const kept = declutterCaptions(), show = wl && !designing, placed = show ? kept : [], box = coarse.matches ? 44 : 32, L = stageLeft();
+  const kept = declutterCaptions(), show = wl && !designing, placed = show ? kept : [], box = coarse.matches ? 44 : 32, L = stageLeft(); hx.left = L; hx.right = stageEl.clientWidth;
   if (show) hx.list.sort((a, b) => Math.hypot(a.x - rig.target.x, a.z - rig.target.z) - Math.hypot(b.x - rig.target.x, b.z - rig.target.z));
   for (const h of hx.list) {
     const on = show && h.key !== active && (cityOn || !h.key.startsWith('b:')), q = on ? project(h.pos(hv)) : null;

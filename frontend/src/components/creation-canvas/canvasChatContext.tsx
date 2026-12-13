@@ -1,10 +1,12 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { createGroupContext } from './canvasSliceContext';
 import { useCanvasComposerSeed } from '@/lib/brain/canvasComposerSeed';
 import { useCanvasHost } from './canvasHostContext';
-import { useCanvasActions } from './canvasActionsContext';
-import { useCanvasRuntime } from './canvasRuntimeContext';
-import { useCanvasBoard, useCanvasBoardState } from './canvasBoardContext';
-import { useCanvasSessionFacts, useCanvasSessionState } from './chrome/canvasSessionContext';
+import { useCanvasActionGroup } from './canvasActionsContext';
+import { useCanvasComposerRuntime, useCanvasLensScope } from './canvasRuntimeContext';
+import { useCanvasLiveSlice, useCanvasModelSlice, useCanvasNoticeWriters, useCanvasPanelsSlice, useCanvasPromptSlice, useCanvasRefsSlice, useCanvasSurfaceSlice, useCanvasTurnSlice, useCanvasViewSlice } from './canvasBoardSlices';
+import { useCanvasSessionFacts } from './chrome/canvasSessionContext';
+import { useSessionProposalsSlice } from './chrome/canvasSessionSlices';
 import { useCanvasPromptPlacement } from './chrome/useCanvasPromptPlacement';
 import { useAppAgentDeclarationHost } from './agents/useAppAgentDeclarationHost';
 import { useCanvasConversationProps } from './stage/useCanvasConversationProps';
@@ -19,18 +21,21 @@ import { CanvasComposer } from './CanvasComposer';
 function useBuildCanvasChat() {
   const { hostSurfaces } = useCanvasHost();
   const { canEdit } = useCanvasSessionFacts();
-  const { nodes, edges, selectedNode, setNotice } = useCanvasBoard();
-  const {
-    presentMode, promptPlacement, setPromptPlacement, surface, surfaceDef, modeGate, canvasComposerId, prompt, setPrompt, phoneViewport, actionsOpen, toggleActionsSheet,
-    brainRunStartedAt, brainTrace, scopeMode, setScopeMode, setTwilioPromptSelected, thinking, modelSelection, setModelSelection, canvasModelOptions, modelIdentity,
-    composerDockRef, openObjectPicker,
-  } = useCanvasBoardState();
-  const { autoApply, sessionMode } = useCanvasSessionState();
-  const {
-    lensDef, cardsEditable, updateBrainDock, scopeLabel, effectiveSelectedIds, evermindProjectId, memoryEnabled, memoryLoading, setMemoryMode, setAutoApplyMode, setSessionMode,
-    runShapingControls, failoverControl, canvasComposer, joinedCollaborator,
-  } = useCanvasRuntime();
-  const { turns, intake, brain } = useCanvasActions();
+  const { setNotice } = useCanvasNoticeWriters();
+  const { presentMode } = useCanvasLiveSlice();
+  const { promptPlacement, setPromptPlacement, surface, surfaceDef } = useCanvasSurfaceSlice();
+  const { modeGate, canvasComposerId, thinking } = useCanvasTurnSlice();
+  const { prompt, setPrompt } = useCanvasPromptSlice();
+  const { phoneViewport } = useCanvasViewSlice();
+  const { modelSelection, setModelSelection, canvasModelOptions, modelIdentity } = useCanvasModelSlice();
+  const { composerDockRef } = useCanvasRefsSlice();
+  const { openObjectPicker } = useCanvasPanelsSlice();
+  const { autoApply, sessionMode } = useSessionProposalsSlice();
+  const { lensDef } = useCanvasLensScope();
+  const { updateBrainDock, memoryEnabled, setMemoryMode, setAutoApplyMode, setSessionMode, runShapingControls, failoverControl } = useCanvasComposerRuntime();
+  const turns = useCanvasActionGroup('turns');
+  const intake = useCanvasActionGroup('intake');
+  const brain = useCanvasActionGroup('brain');
   const { brainDockDrawn, placement: effectivePromptPlacement, inBrainPanel: promptInBrainPanel, control: promptControlProps, panelMoves: promptMoves } = useCanvasPromptPlacement({
     presentMode, openBrainDock: () => updateBrainDock({ open: true }), hostOwnsSurface: !!hostSurfaces?.[surface], brainIsSurface: surfaceDef.brainIsSurface, preference: promptPlacement,
     setPreference: setPromptPlacement, brainSurfaceOpen: brain.brainSurfaceOpen, brainPlacement: brain.brainPlacement, lensPlacement: lensDef.promptPlacement, askingMode: modeGate.asking,
@@ -39,12 +44,8 @@ function useBuildCanvasChat() {
   // A reader who may not write is offered no way to declare an agent in the app.
   const agentDeclaration = useAppAgentDeclarationHost(canEdit ? intake.boardProjectId : null, setNotice);
   const composer = !presentMode && effectivePromptPlacement !== 'closed' && <CanvasComposer
-    docked={promptInBrainPanel} surface={surfaceDef.id} editable={cardsEditable} preferAsk={phoneViewport && brain.brainSurfaceOpen}
-    onAsk={() => turns.startCanvasTurn()} onCaptureIdea={intake.captureIdeaFromComposer} appAgents={agentDeclaration.appAgents} hostRef={composerDockRef} actions={{ open: actionsOpen, onToggle: toggleActionsSheet }}
-    runStartedAt={brainRunStartedAt} brainIsSurface={surfaceDef.brainIsSurface}
-    promptPlacement={promptPlacement} setPromptPlacement={setPromptPlacement} brainDockDrawn={brainDockDrawn} updateBrainDock={updateBrainDock}
-    scope={{ mode: scopeMode, setMode: setScopeMode, autoLabel: scopeLabel, selectionCount: effectiveSelectedIds.length, frameSelected: selectedNode?.data.kind === 'frame' }}
-    memoryProjectId={evermindProjectId} memoryLoading={memoryLoading} onTwilioJourney={setTwilioPromptSelected} applyTemplate={intake.applyTemplate} {...canvasComposer}
+    docked={promptInBrainPanel} preferAsk={phoneViewport && brain.brainSurfaceOpen} brainDockDrawn={brainDockDrawn}
+    onAsk={() => turns.startCanvasTurn()} onCaptureIdea={intake.captureIdeaFromComposer} appAgents={agentDeclaration.appAgents} hostRef={composerDockRef}
     input={{
       // NEVER disabled while Brain works: an empty composer offers Stop, typing queues the next turn.
       value: prompt, onChange: setPrompt, focusToken: composerSeedFocus, running: thinking, onStop: turns.stopCanvasRun, queued: turns.queuedTurns, modeGate, composerId: canvasComposerId,
@@ -55,24 +56,33 @@ function useBuildCanvasChat() {
     }}
   />;
   // ONE conversation, two placements: the chat SURFACE and the edge DOCK are spread the same memoized bundle, so they cannot drift into two chats.
-  const conversation = useCanvasConversationProps({ brain, trace: brainTrace, nodes, edges, joinedCollaborator, refusal: brain.brainRefusal });
-  return { brainDockDrawn, effectivePromptPlacement, promptInBrainPanel, promptControlProps, promptMoves, agentDeclaration, composer, conversation };
+  const conversation = useCanvasConversationProps();
+  return {
+    placement: { brainDockDrawn, effectivePromptPlacement, promptInBrainPanel, promptControlProps, promptMoves },
+    agentDeclaration: { agentDeclaration },
+    composer: { composer },
+    conversation: { conversation },
+  };
 }
 
 export type CanvasChat = ReturnType<typeof useBuildCanvasChat>;
 
-const CanvasChatContext = createContext<CanvasChat | null>(null);
+/** The chat, grouped: where the prompt sits, the agent declaration, THE composer element, and the live conversation. `composer` is a fresh element each render — it is its own group so nothing else is re-rendered by it. */
+const chat = createGroupContext<CanvasChat>()('useCanvasChat', 'CanvasChatProvider', ['placement', 'agentDeclaration', 'composer', 'conversation']);
 
 /** The raw provider, for a test that already holds the value. */
-export const CanvasChatValueProvider = CanvasChatContext.Provider;
+export const CanvasChatValueProvider = chat.Provider;
+
+/** Where the prompt sits and how its control behaves. */
+export const useCanvasChatPlacement = () => chat.useGroup('placement');
+/** The app-agent declaration beside the composer. */
+export const useCanvasChatAgentDeclaration = () => chat.useGroup('agentDeclaration');
+/** THE composer element. */
+export const useCanvasChatComposer = () => chat.useGroup('composer');
+/** The live conversation both full-size placements take. */
+export const useCanvasChatConversation = () => chat.useGroup('conversation');
 
 export function CanvasChatProvider({ children }: { children: ReactNode }) {
-  const chat = useBuildCanvasChat();
-  return <CanvasChatContext.Provider value={chat}>{children}</CanvasChatContext.Provider>;
-}
-
-export function useCanvasChat(): CanvasChat {
-  const value = useContext(CanvasChatContext);
-  if (!value) throw new Error('useCanvasChat must be read inside CanvasChatProvider');
-  return value;
+  const value = useBuildCanvasChat();
+  return <chat.Provider value={value}>{children}</chat.Provider>;
 }

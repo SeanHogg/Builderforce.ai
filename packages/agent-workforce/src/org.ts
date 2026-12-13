@@ -8,7 +8,7 @@
  * them loosely: a field of the wrong shape is skipped, never trusted. The defaults are core's: autonomy `supervised`,
  * world preview `auto`, and a source's usage kept 30 days, never commercial, never for training.
  */
-import type { ManifestAgentTrigger } from "@builderforce/creation-canvas-contract";
+import { stringList as strings, type ManifestAgentTrigger } from "@builderforce/creation-canvas-contract";
 
 export type AutonomyMode = "advisory" | "supervised" | "autonomous";
 export type WorldPreview = "auto" | "agents" | "app";
@@ -96,7 +96,6 @@ const WORLD_PREVIEWS: readonly WorldPreview[] = ["auto", "agents", "app"];
 
 const isRecord = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 const text = (value: unknown): string | undefined => (typeof value === "string" && value.trim() ? value.trim() : undefined);
-const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : []);
 const positive = (value: unknown): number | undefined => (typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined);
 const oneOf = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T => (allowed.includes(value as T) ? (value as T) : fallback);
 

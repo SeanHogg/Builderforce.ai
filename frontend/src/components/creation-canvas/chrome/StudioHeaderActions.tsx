@@ -1,47 +1,45 @@
 // No 'use client' directive: rendered only inside the `CreationCanvas` client boundary.
-import type { ReactNode } from 'react';
 import { StudioSyncIndicator } from '@/components/studio/StudioSyncStatus';
-import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
 import { BoardActionButtons } from './CanvasTopBarActions';
-import type { CanvasSessionActionHandler } from '../CanvasSessionActions';
 import { useCanvasSessionFacts } from './canvasSessionContext';
+import { useCanvasHandlers } from './useCanvasSessionActionHandlers';
+import { CanvasInviteSheet } from './CanvasInviteSheet';
 import styles from '../styles/studioHeader.module.css';
-import type { WorkspaceId } from '@/lib/workspace/workspaceId';
 import { useTerminalHotkey } from './useTerminalHotkey';
 import { CanvasRunButton } from './CanvasRunButton';
 import { CanvasSaveChip } from './CanvasSaveChip';
-import { StudioPeople, type StudioPeopleProps } from './StudioPeople';
+import { StudioPeople } from './StudioPeople';
+import { useCanvasLiveSlice, useCanvasSurfaceSlice, useCanvasViewSlice } from '../canvasBoardSlices';
+import { useCanvasHost } from '../canvasHostContext';
+import { useCanvasLensScope, useCanvasRoom } from '../canvasRuntimeContext';
+import { useCanvasActionGroup } from '../canvasActionsContext';
 
-export interface StudioHeaderActionsProps {
-  people: StudioPeopleProps;
-  surface: CanvasSurfaceId;
-  openApp: () => void;
-  /** An embedding host owns persistence, so it is offered no "saved in this browser" chip. */
-  hosted: boolean;
-  /** Ctrl+` — the session app's workspace id (null without one), and whether this stage takes keys. */
-  terminal: { appId: WorkspaceId | null; enabled: boolean };
-}
-
-/** Secondary header actions and the desktop terminal shortcut. */
-export function StudioHeaderActions({ people, surface, openApp, hosted, terminal }: StudioHeaderActionsProps) {
-  // Mounted with the header, so it is the desktop's chord and exists once.
-  useTerminalHotkey({ appId: terminal.appId, enabled: terminal.enabled && !hosted, surface, openApp });
-  return <StudioPeople {...people} />;
+/** Secondary header actions and the desktop terminal shortcut (Ctrl+` — it needs the session app's workspace id, and whether this stage takes keys). */
+export function StudioHeaderActions() {
+  const { hostSurfaces, stageActive } = useCanvasHost();
+  const { surface, barCollapsed } = useCanvasSurfaceSlice();
+  const { presentMode, followingUserId, setFollowingUserId } = useCanvasLiveSlice();
+  const { sessionApp, showApp } = useCanvasLensScope();
+  const { currentUserId } = useCanvasRoom();
+  const { rosterMembers, seatedAgents } = useCanvasActionGroup('brain');
+  // Mounted with the header, so it is the desktop's chord and exists once. An embedding host owns persistence, so it is offered no terminal chord.
+  useTerminalHotkey({ appId: sessionApp.app?.store.id ?? null, enabled: stageActive && !presentMode && !hostSurfaces, surface, openApp: showApp });
+  return <StudioPeople members={rosterMembers} followingUserId={followingUserId} currentUserId={currentUserId} setFollowingUserId={setFollowingUserId} seatedAgents={seatedAgents} collapsed={barCollapsed} />;
 }
 
 /**
  * The global header's primary actions: Share, and the way to open the board's app. It carries no
  * Play/Stop and no Publish — those belong to the object, in the object panel's own header.
  */
-export function StudioPrimaryActions({ handlers, inviteMenu, openApp }: {
-  openApp?: () => void;
-  handlers: Record<'share', CanvasSessionActionHandler>;
-  inviteMenu: ReactNode;
-}) {
+export function StudioPrimaryActions() {
+  const { surface } = useCanvasSurfaceSlice();
+  const { runnableApp } = useCanvasViewSlice();
+  const { showApp } = useCanvasLensScope();
+  const handlers = useCanvasHandlers();
   return (
     <div className={styles.shareAnchor} data-testid="canvas-roster-invite">
-      <BoardActionButtons share={handlers.share} run={openApp ? <CanvasRunButton onRun={openApp} /> : null} />
-      {inviteMenu}
+      <BoardActionButtons share={handlers.share} run={surface === 'graph' && runnableApp ? <CanvasRunButton onRun={showApp} /> : null} />
+      <CanvasInviteSheet />
     </div>
   );
 }

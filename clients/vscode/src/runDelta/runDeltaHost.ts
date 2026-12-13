@@ -38,7 +38,10 @@ import { currentCapabilityInputs } from "../tools/capabilityContext";
 import { networkDenied } from "../tools/capabilityStates";
 import { queueL3Task } from "../knowledge/l3Tasks";
 import { osvDatabaseDir } from "./analyzers/analyzerStorage";
+import { withDuplicates } from "./analyzers/duplicatesPort";
 import { analyzeRepo } from "./analyzers/repoAnalyzers";
+import { hostLog } from "../host/hostLog";
+import { messageOf } from "../shared/messageOf";
 import { placeRepo, type RepoPlacement } from "./repoPlacement";
 import { predictionShownEvent } from "./runDeltaPredictions";
 import type { PreimageReader } from "./sideTexts";
@@ -204,7 +207,7 @@ export function predictionShown(prediction: Prediction): void {
  * none in an untrusted workspace (`skipped` / `untrusted-workspace`) — queued on the background indexer's L3 gate. The
  * offline vulnerability database lives in the extension's storage and is refreshed only while the network is allowed.
  */
-export const deltaL3: L3Scheduler = {
+export const deltaToolsL3: L3Scheduler = {
   analyze: (root, prepared, signal) => {
     const dbDir = osvDatabaseDir();
     return analyzeRepo(root, prepared, {
@@ -214,6 +217,15 @@ export const deltaL3: L3Scheduler = {
     }, signal);
   },
   queue: (root, run) => queueL3Task({ root, run }),
+};
+
+/**
+ * Phase 2 of a RUN: the tools above plus the duplicates measurement beside them (`duplicatesPort.ts`). A session delta binds
+ * {@link deltaToolsL3} itself, with the same wrapper outside its own queue wait.
+ */
+export const deltaL3: L3Scheduler = {
+  analyze: withDuplicates(deltaToolsL3.analyze, (error) => hostLog(`[run delta] analyzers: ${messageOf(error)}`)),
+  queue: deltaToolsL3.queue,
 };
 
 /** The optional dynamic tier of one repository (PRD 41 C6.2/C8.4; `dynamicTierHost.ts`). */

@@ -26,15 +26,14 @@ import { CANVAS_AGENT_TEAM_TOOL } from '@builderforce/creation-canvas-contract';
 import { MANIFEST_PATH, MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
 import { applyAgentDeclaration, applyAgentTeam, listAgentTeamParts, type ApplyAgentDeclarationInput } from '@builderforce/ide-templates/kits';
 import { toolErrorMessage } from '@/lib/toolErrorMessage';
-import { AGENT_TEAM_MODEL_NOTE, manifestInvalidError } from '@/lib/canvasReplyStyleRule';
+import { AGENT_TEAM_MODEL_NOTE, LAUNCH_TEAM_NEXT, manifestInvalidError } from '@/lib/canvasReplyStyleRule';
 import { resolveCanvasBuild } from '@/lib/canvasBuildContext';
 import { createBuildFromArgs, isCreatedBuild, kitForTeam, uncommittedBuilds } from '@/lib/canvasCreateBuild';
 import type { BoundCanvasBuild, BuildWorkspaceHelpers, CanvasBuildToolsContext } from '@/lib/canvasBuildContext';
 import { canvasProvider } from '@/lib/canvasBuildFileActions';
 import { activeRunFor } from '@/lib/runTarget/activeRun';
 import { restartRunForAgents, type RunRestartOutcome } from '@/lib/runTarget/runRestarts';
-import { runDeclaresAgents } from '@/lib/workforce/browserWorkforces';
-import { LAUNCH_TEAM_NEXT } from '@/lib/workforce/workforceFlow';
+import { runDeclaresAgents } from '@/lib/workforce/tabWorkforces';
 
 const teamIds = listAgentTeamParts().map((part) => part.id);
 

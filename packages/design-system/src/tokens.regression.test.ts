@@ -74,3 +74,17 @@ describe('regression: --stage-* is defined, in both themes', () => {
     expect(globals).not.toMatch(/^\s*--bf-text:/m);
   });
 });
+
+describe('regression: the tokens.css header tells the truth about the dialect', () => {
+  it('names the guard that exists, and does not cite one that does not', () => {
+    const header = TOKENS_CSS.slice(0, TOKENS_CSS.indexOf(':root {'));
+    expect(header).toContain('src/tokens.regression.test.ts');
+    expect(header).not.toContain('legacyDialect.regression.test.ts');
+  });
+
+  it('the paired -error-text / -error-bg names the header calls canonical are the ones it defines', () => {
+    const root = ruleBody(TOKENS_CSS, ':root');
+    expect(root).toContain('--bf-error-text:');
+    expect(root).toContain('--bf-error-bg:');
+  });
+});

@@ -23,6 +23,8 @@
  * different authoring tools lands on one timeline instead of two.
  */
 
+import { finiteNumberOrNull } from '../shared/numeric';
+
 /** The four ways xAPI lets an agent be identified. Exactly one per actor. */
 export type ActorIdentifier =
   | { kind: 'mbox'; value: string }
@@ -253,9 +255,9 @@ function parseResult(input: unknown): XapiResult | null {
   const score = isRecord(input.score) ? input.score : null;
   return {
     scaled: clampNumber(score?.scaled, -1, 1),
-    raw: finiteOrNull(score?.raw),
-    min: finiteOrNull(score?.min),
-    max: finiteOrNull(score?.max),
+    raw: finiteNumberOrNull(score?.raw),
+    min: finiteNumberOrNull(score?.min),
+    max: finiteNumberOrNull(score?.max),
     success: typeof input.success === 'boolean' ? input.success : null,
     completion: typeof input.completion === 'boolean' ? input.completion : null,
     duration: typeof input.duration === 'string' ? input.duration.slice(0, 64) : null,
@@ -265,12 +267,8 @@ function parseResult(input: unknown): XapiResult | null {
 /** A `scaled` outside -1..1 is DROPPED rather than clamped: clamping 7 to 1
  *  invents a perfect score nobody achieved. */
 function clampNumber(value: unknown, min: number, max: number): number | null {
-  const n = finiteOrNull(value);
+  const n = finiteNumberOrNull(value);
   return n !== null && n >= min && n <= max ? n : null;
-}
-
-function finiteOrNull(value: unknown): number | null {
-  return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

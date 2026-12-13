@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { roleMayEdit, staffDelegation } from "./modelRoles.js";
+import { isReviewRole, roleMayEdit, staffDelegation } from "./modelRoles.js";
 
 describe("staffDelegation", () => {
   it("runs the slice as the named agent when it holds the delivery role", () => {
@@ -37,5 +37,13 @@ describe("roleMayEdit", () => {
     expect(roleMayEdit("code")).toBe(true);
     expect(roleMayEdit("utility")).toBe(true);
     for (const role of ["review", "verify", "plan", "explore", "bogus", undefined]) expect(roleMayEdit(role)).toBe(false);
+  });
+});
+
+describe("isReviewRole", () => {
+  it("regression: review and verify review another's work; no editing, planning or unknown role does", () => {
+    expect(isReviewRole("review")).toBe(true);
+    expect(isReviewRole("verify")).toBe(true);
+    for (const role of ["code", "utility", "plan", "explore", "chat", "bogus", undefined, 7]) expect(isReviewRole(role)).toBe(false);
   });
 });

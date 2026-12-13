@@ -9,7 +9,9 @@
  * - A call that FAILS is reported (`report`, which the workforce turns into a `runtime.error` event) and answered from the
  *   fallback, so a run goes on; nothing is queued or synced behind the person's back.
  */
-import type { AgentMemoryEntry, AgentMemoryFact, AgentMemoryPort } from "./knowledge.js";
+import { clipText } from "@builderforce/spend-contract";
+import type { FetchJson } from "./fetchJson.js";
+import { createHostAgentMemory, type AgentMemoryEntry, type AgentMemoryFact, type AgentMemoryPort, type KnowledgeStore } from "./knowledge.js";
 
 /** Whose memory: the workspace scope (project/application) and the manifest agent id inside it. */
 export interface AgentMemoryKey {
@@ -31,42 +33,34 @@ export function isAgentMemoryClient(value: unknown): value is AgentMemoryClient 
 }
 
 export interface AgentMemoryHttpOptions {
-  /** The platform API origin, no trailing slash (e.g. `https://api.builderforce.ai`). */
-  baseUrl: string;
-  /** The signed-in session's bearer token (read per call, so a refreshed token is used). */
-  token(): string | undefined | Promise<string | undefined>;
-  /** Tests / hosts with their own transport. Default: global `fetch`. */
-  fetch?: typeof fetch;
+  /** The host's ONE authenticated transport (shared with the workforce's checkpoints and inbox). */
+  fetchJson: FetchJson;
 }
 
+const MEMORY_PATH = "/api/workforce/memory";
+
 /**
- * The {@link AgentMemoryClient} over `/api/workforce/memory` (tenant JWT). A non-2xx answer THROWS, so the connected
- * adapter reports it and falls back to the host store. Returns `undefined` when there is no session token to speak with.
+ * The {@link AgentMemoryClient} over `/api/workforce/memory`. A non-2xx answer THROWS, so the connected adapter reports
+ * it and falls back to the host store.
  */
-export function createAgentMemoryHttpClient(options: AgentMemoryHttpOptions): AgentMemoryClient {
-  const url = (who: AgentMemoryKey, extra: Record<string, string> = {}) => {
-    const params = new URLSearchParams({ scope: who.scope, agent: who.agentId, ...extra });
-    return `${options.baseUrl.replace(/\/+$/, "")}/api/workforce/memory?${params.toString()}`;
-  };
-  async function call<T>(method: string, target: string, body?: unknown): Promise<T> {
-    const token = await options.token();
-    if (!token) throw new Error("Not signed in: the platform memory needs a session.");
-    const response = await (options.fetch ?? fetch)(target, {
+export function createAgentMemoryHttpClient({ fetchJson }: AgentMemoryHttpOptions): AgentMemoryClient {
+  const query = (who: AgentMemoryKey, extra: Record<string, string> = {}) => new URLSearchParams({ scope: who.scope, agent: who.agentId, ...extra }).toString();
+  async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const answer = await fetchJson(path, {
       method,
-      headers: { authorization: `Bearer ${token}`, ...(body !== undefined ? { "content-type": "application/json" } : {}) },
-      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      ...(body !== undefined ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}),
     });
-    if (!response.ok) throw new Error(`Agent memory ${method} failed (${response.status}).`);
-    return (await response.json()) as T;
+    if (answer.status < 200 || answer.status >= 300) throw new Error(`Agent memory ${method} failed (${answer.status}).`);
+    return answer.body as T;
   }
   return {
-    async recall(who, query, limit) {
-      const answer = await call<{ entries: AgentMemoryEntry[] }>("GET", url(who, { q: query, ...(limit !== undefined ? { limit: String(limit) } : {}) }));
+    async recall(who, text, limit) {
+      const answer = await call<{ entries: AgentMemoryEntry[] }>("GET", `${MEMORY_PATH}?${query(who, { q: text, ...(limit !== undefined ? { limit: String(limit) } : {}) })}`);
       return answer.entries;
     },
-    remember: (who, fact) => call<{ id: string }>("POST", url(who).split("?")[0]!, { scope: who.scope, agent: who.agentId, title: fact.title, body: fact.body, ...(fact.kind ? { kind: fact.kind } : {}) }),
+    remember: (who, fact) => call<{ id: string }>("POST", MEMORY_PATH, { scope: who.scope, agent: who.agentId, title: fact.title, body: fact.body, ...(fact.kind ? { kind: fact.kind } : {}) }),
     async forget(who, id) {
-      return (await call<{ deleted: boolean }>("DELETE", url(who, { id }))).deleted;
+      return (await call<{ deleted: boolean }>("DELETE", `${MEMORY_PATH}?${query(who, { id })}`)).deleted;
     },
   };
 }
@@ -86,6 +80,55 @@ export interface ConnectedAgentMemoryOptions {
   fallback: AgentMemoryPort;
   /** Told of every failed platform call (never swallowed). */
   report(error: unknown, detail: { operation: "recall" | "remember" | "forget"; agentId: string }): void;
+}
+
+export interface WorkforceMemoryOptions {
+  /** A memory port the host injected (`WorkforceDeps.memory`): used as is. */
+  injected?: AgentMemoryPort | undefined;
+  /** The signed-in host's platform client and the scope qualifying it. */
+  client?: AgentMemoryClient | undefined;
+  scope: string;
+  /** The workforce's knowledge store and each agent's declared memory namespace: the host-backed fallback. */
+  knowledge: KnowledgeStore;
+  namespaceOf(agentId: string): string | undefined;
+  /** Whether `agentId` is an agent of this workforce (a recall for any other is empty). */
+  isAgent(agentId: string): boolean;
+  /** Told of every failed platform call: the workforce turns it into a `runtime.error` event. */
+  onError(agentId: string, reason: string): void;
+}
+
+/**
+ * The workforce's memory: the injected port, else the platform's (`client`) with the host store as its fallback, else the host
+ * store alone. `rememberPrivate` mirrors an agent's private knowledge write to the platform memory (a connected workforce only).
+ */
+export function createWorkforceMemory(options: WorkforceMemoryOptions): WorkforceMemory {
+  const host = createHostAgentMemory(options.knowledge, options.namespaceOf);
+  const report = (error: unknown, detail: { operation: string; agentId: string }) =>
+    options.onError(detail.agentId, `${detail.operation}: ${error instanceof Error ? error.message : String(error)}`);
+  const connected = options.client ? createConnectedAgentMemory({ client: options.client, scope: options.scope, fallback: host, report }) : undefined;
+  const memory = options.injected ?? connected ?? host;
+  /** What an agent's own memory recalls for a task, as recall lines; a memory that cannot be read is reported and the run goes on without it. */
+  async function recallLines(agentId: string | undefined, query: string): Promise<string[]> {
+    if (!agentId || !options.isAgent(agentId)) return [];
+    try {
+      return (await memory.recall(agentId, query, 5)).map((entry) => `[memory ${entry.id}] ${entry.title} — ${clipText(entry.body, 400)}${entry.fixture ? " (fixture data)" : ""}`);
+    } catch (error) {
+      options.onError(agentId, error instanceof Error ? error.message : String(error));
+      return [];
+    }
+  }
+  const mirror = connected && !options.injected ? connected : undefined;
+  return {
+    memory,
+    recallLines,
+    ...(mirror ? { rememberPrivate: (agentId: string, fact: AgentMemoryFact) => void mirror.remember(agentId, fact).catch((error: unknown) => report(error, { operation: "remember", agentId })) } : {}),
+  };
+}
+
+export interface WorkforceMemory {
+  memory: AgentMemoryPort;
+  recallLines(agentId: string | undefined, query: string): Promise<string[]>;
+  rememberPrivate?: (agentId: string, fact: AgentMemoryFact) => void;
 }
 
 export function createConnectedAgentMemory(options: ConnectedAgentMemoryOptions): ConnectedAgentMemory {

@@ -18,7 +18,7 @@ import * as path from "node:path";
 import { noteRunStep, type RunLineage } from "@seanhogg/builderforce-brain-embedded";
 import { collectedDataText, type CoverageStep } from "./childCoverage";
 import { CACHE_DIR, ensureIgnoredCacheDir } from "../shared/ignoredCacheDir";
-import type { ChildRunHost } from "./childRunSpawner";
+import type { ChildRunHost } from "./childRunContract";
 import { messageOf } from "../shared/messageOf";
 
 /** The sub-folder of the workspace cache the data files live in. */

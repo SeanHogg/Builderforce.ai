@@ -10,7 +10,7 @@ import { buildDatabase } from '../../infrastructure/database/connection';
 import { containerMinutesGate } from '../credits/containerMinutesGate';
 import { tenantHasFeature } from '../tenant/featureEntitlements';
 import type { ScheduledSessionRunDeps, SessionRunHost } from './scheduledSessionRun';
-import { loadScheduledSessionFacts, writeScheduledRunRecord } from './sessionScheduleStore';
+import { loadScheduledSessionFacts, writeScheduleState } from './sessionScheduleStore';
 
 export function scheduledRunDeps(env: Env, host: SessionRunHost): ScheduledSessionRunDeps {
   const db = buildDatabase(env);
@@ -21,6 +21,6 @@ export function scheduledRunDeps(env: Env, host: SessionRunHost): ScheduledSessi
     isEntitled: (tenantId, userId) => tenantHasFeature(env, tenantId, userId, 'scheduledRuns'),
     checkMinutes: (tenantId) => containerMinutesGate.check(db, env, tenantId),
     host,
-    recordRun: (target, record, nextRunAt) => writeScheduledRunRecord(db, target, record, nextRunAt),
+    recordRun: (target, record, nextRunAt) => writeScheduleState(db, target, { lastRun: record, nextRunAt }),
   };
 }

@@ -4,7 +4,8 @@
  * here that memory owns (building, findings, tracing): this only SELECTS from a graph.
  */
 
-import type { Finding, KEdge, KNode, KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
+import { pathOfRef } from '@seanhogg/builderforce-memory/knowledge';
+import type { Finding, KEdge, KNode, KnowledgeGraph, NodeRef } from '@seanhogg/builderforce-memory/knowledge';
 import type { LensDef } from './lenses';
 import { devFreeze, weakMemo } from './memo';
 import { linkEdge } from './scene/incident';
@@ -98,6 +99,9 @@ export function labelFor(index: ReadonlyMap<string, KNode>, ref: string): string
 
 /** A `src:` ref's root-relative file path (a section's `#anchor` dropped); undefined for facts and entities. Memory owns the ref grammar. */
 export { pathOfRef as pathOf } from '@seanhogg/builderforce-memory/knowledge';
+
+/** A ref's file name: the last segment of its path (the ref itself when it has none). */
+export const fileNameOf = (ref: string): string => { const p = pathOfRef(ref as NodeRef) ?? ref; return p.slice(p.lastIndexOf('/') + 1); };
 
 /** Facts, claims and entities about a node (its `about` edges, both directions). */
 export function knowledgeAbout(graph: KnowledgeGraph, ref: string): { facts: KNode[]; claims: KNode[] } {

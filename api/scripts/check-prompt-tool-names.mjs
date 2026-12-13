@@ -49,6 +49,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 import { MIGRATION_TRACKS } from './lib/migrationTracks.mjs';
 
 /**
@@ -145,17 +146,10 @@ if (CATALOG.size === 0) {
   process.exit(1);
 }
 
-const files = [];
 /** Skipped wholesale: build output and vendored code are not prompts anyone authored. */
-const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', '.next', '.turbo']);
-function walk(dir) {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) { if (!SKIP_DIRS.has(entry.name)) walk(full); }
-    else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts')) files.push(full);
-  }
-}
-for (const root of TS_ROOTS) walk(root);
+const SKIP_DIRS = ['node_modules', 'dist', 'build', '.next', '.turbo'];
+const files = TS_ROOTS.flatMap((root) =>
+  collectSourceFiles(root, { match: (name) => name.endsWith('.ts') && !name.endsWith('.test.ts'), skipDirs: SKIP_DIRS }));
 
 const violations = [];
 for (const filePath of files) {

@@ -8,6 +8,11 @@
  * registry's `createData`/`MUTABLE_FIELDS`/`CONTEXT_FIELDS` rows and the empty-shell rule
  * are all derived.
  *
+ * Every field's NAME and FLAGS (`derived`, `bookkeeping`, `deadline`, computed) live in the
+ * contract (`canvasSpecVocabulary/sellMotion.ts`) and arrive through
+ * `{ ...specFlags('sellMotion', kind, name), render, label, hint }`: this file holds only what
+ * needs a browser — render style, label, hint and the `derive` closures.
+ *
  * ── WHAT THE MODEL MAY NOT WRITE, AND WHY IT MATTERS MORE HERE ───────────────────
  * Every vocabulary uses `derived` for "a mechanism writes this". In a sales vocabulary
  * that flag is load-bearing in a way it is not elsewhere, because the things a mechanism
@@ -35,14 +40,15 @@
  * no account and again in the Worker route that turns an acceptance into a checkout.
  */
 
+import { currencyOf } from './sellMotionCurrency';
 import {
   mutualPlanHealth,
   quoteTotals,
   readMapMilestones,
   readQuoteLines,
-  readSequenceEnrolments,
-  readSequenceSteps,
   readTrustAnswers,
+  specCommonFlags,
+  specFlags,
   trustPacketReadiness,
   type SellMotionObjectKind,
 } from '@builderforce/creation-canvas-contract';
@@ -71,41 +77,31 @@ export const SELL_MOTION_NAMESPACE = 'creationCanvas.sellMotion';
  * `canvas_refresh_prospect_engagement`. A model that could WRITE them could report a
  * buyer's interest that never happened, which is the single easiest way to corrupt a
  * forecast — and the forecast is the thing this whole vocabulary exists to make honest.
+ * Their flags are the contract's shared entries (`specCommonFlags`), so no kind can drift.
  */
 const ENGAGEMENT_FIELDS: readonly SpecField[] = [
   {
-    name: 'shareUrl', render: 'stat', label: 'shareUrl',
+    ...specCommonFlags('shareUrl'), render: 'stat', label: 'shareUrl',
     hint: 'The prospect-facing link, once one has been minted. Written by canvas_share_with_prospect — never typed, because a link that is not backed by a real share_links row grants nothing and fails silently in the buyer\'s browser.',
-    derived: true,
   },
   {
-    name: 'shareOpens', render: 'stat', label: 'shareOpens',
+    ...specCommonFlags('shareOpens'), render: 'stat', label: 'shareOpens',
     hint: 'How many times the prospect link was opened. Projected from the activity log; refresh it with canvas_refresh_prospect_engagement rather than guessing at it from what the card showed last.',
-    derived: true,
   },
   {
-    name: 'shareLastSeenAt', render: 'stat', label: 'shareLastSeenAt',
+    ...specCommonFlags('shareLastSeenAt'), render: 'stat', label: 'shareLastSeenAt',
     hint: 'ISO instant of the most recent prospect activity on this artifact. Empty means they have never opened it — which is a different fact from "opened it and did nothing", and the card says so.',
-    derived: true,
   },
   {
-    name: 'engagementHotspots', render: 'rows', label: 'engagementHotspots',
+    ...specCommonFlags('engagementHotspots'), render: 'rows', label: 'engagementHotspots',
     columns: ['objectLabel', 'seconds', 'views'],
     hint: 'Where the attention actually went: {objectLabel, seconds, views}, most-watched first. The half of the signal nothing else can give you — four minutes on the security card and four minutes on pricing are different conversations.',
-    derived: true,
   },
 ];
 
 /** Where the money in this vocabulary is stated. Every amount is integer CENTS on the
  *  wire and a formatted string on the card, so a total is never re-parsed out of prose. */
 const CENTS_HINT = 'An integer number of CENTS, never a formatted string — the card formats it. 129900 is $1,299.00.';
-
-/** Read the currency an object states, defaulting to the platform's. Declared once so a
- *  quote, a trial and a plan all render the same deal in the same currency. */
-const currencyOf = (data: Record<string, unknown>): string => {
-  const code = String(data.currency ?? '').trim().toUpperCase();
-  return /^[A-Z]{3}$/.test(code) ? code : 'USD';
-};
 
 export const SELL_MOTION_OBJECT_SPECS: readonly SpecObjectSpec[] = [
   // -------------------------------------------------------------------------
@@ -123,34 +119,32 @@ export const SELL_MOTION_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     actions: ['price', 'send', 'share'],
     fields: [
       {
-        name: 'presentation', render: 'stat', label: 'presentation',
+        ...specFlags('sellMotion', 'quote', 'presentation'), render: 'stat', label: 'presentation',
         hint: 'quote | proposal | orderForm. How the same priced deal is presented — a VALUE, not three kinds. An order form is a quote a buyer signs; a proposal is a quote with the narrative around it.',
-        bookkeeping: true,
       },
       {
-        name: 'buyer', render: 'stat', label: 'buyer',
+        ...specFlags('sellMotion', 'quote', 'buyer'), render: 'stat', label: 'buyer',
         hint: 'The company being quoted. One name — a quote to two entities is two quotes, because only one of them can sign it.',
       },
       {
-        name: 'buyerContact', render: 'stat', label: 'buyerContact',
+        ...specFlags('sellMotion', 'quote', 'buyerContact'), render: 'stat', label: 'buyerContact',
         hint: 'The named person who can accept, and their email. The accept link is sent to THIS person; a quote addressed to a company and nobody is one that sits unopened.',
       },
       {
-        name: 'currency', render: 'stat', label: 'currency',
+        ...specFlags('sellMotion', 'quote', 'currency'), render: 'stat', label: 'currency',
         hint: 'ISO-4217, e.g. USD or GBP. Applies to every line — a quote mixing currencies is one nobody can total.',
-        bookkeeping: true,
       },
       {
-        name: 'lines', render: 'rows', label: 'lines',
+        ...specFlags('sellMotion', 'quote', 'lines'), render: 'rows', label: 'lines',
         columns: ['description', 'plan', 'seats', 'unitPriceCents', 'discountPercent'],
         hint: `The priced deal: {description, plan, billingCycle, seats, unitPriceCents, discountPercent}. \`plan\` is 'pro'/'teams' for a subscription line and empty for services. ${CENTS_HINT} \`unitPriceCents\` is the LIST price — the discount is stated separately so the buyer can see what they were given, which is the entire persuasive content of a quote.`,
       },
       {
-        name: 'termMonths', render: 'stat', label: 'termMonths',
+        ...specFlags('sellMotion', 'quote', 'termMonths'), render: 'stat', label: 'termMonths',
         hint: 'The committed length in months, 1-120. NOT the billing period: a 24-month deal billed monthly is twenty-four payments and one billed yearly is two.',
       },
       {
-        name: 'subtotalCents', render: 'stat', label: 'subtotalCents',
+        ...specFlags('sellMotion', 'quote', 'subtotalCents'), render: 'stat', label: 'subtotalCents',
         hint: 'List price before discount, computed from the lines. Never typed.',
         derive: (data) => {
           const totals = quoteTotals(readQuoteLines(data.lines), deriveNumber(data.termMonths) ?? 12);
@@ -158,7 +152,7 @@ export const SELL_MOTION_OBJECT_SPECS: readonly SpecObjectSpec[] = [
         },
       },
       {
-        name: 'discountCents', render: 'stat', label: 'discountCents',
+        ...specFlags('sellMotion', 'quote', 'discountCents'), render: 'stat', label: 'discountCents',
         hint: 'What they are being given, computed per line and summed. The number a buyer looks for first and the number a discount policy is audited against.',
         derive: (data) => {
           const totals = quoteTotals(readQuoteLines(data.lines), deriveNumber(data.termMonths) ?? 12);
@@ -168,7 +162,7 @@ export const SELL_MOTION_OBJECT_SPECS: readonly SpecObjectSpec[] = [
         },
       },
       {
-        name: 'totalCents', render: 'stat', label: 'totalCents',
+        ...specFlags('sellMotion', 'quote', 'totalCents'), render: 'stat', label: 'totalCents',
         hint: 'What they pay per billing period, discount applied. Computed — see SpecField.derive for why an authored total that disagrees with the lines beneath it is the defect this makes impossible.',
         derive: (data) => {
           const lines = readQuoteLines(data.lines);
@@ -178,7 +172,7 @@ export const SELL_MOTION_OBJECT_SPECS: readonly SpecObjectSpec[] = [
         },
       },
       {
-        name: 'contractValueCents', render: 'stat', label: 'contractValueCents',
+        ...specFlags('sellMotion', 'quote', 'contractValueCents'), render: 'stat', label: 'contractValueCents',
         hint: 'Total across the whole term. The figure a forecast uses, because a monthly and an annual deal at the same monthly price are not the same deal.',
         derive: (data) => {
           const lines = readQuoteLines(data.lines);
@@ -188,27 +182,23 @@ export const SELL_MOTION_OBJECT_SPECS: readonly SpecObjectSpec[] = [
         },
       },
       {
-        name: 'expiresAt', render: 'stat', label: 'expiresAt',
+        ...specFlags('sellMotion', 'quote', 'expiresAt'), render: 'stat', label: 'expiresAt',
         hint: 'ISO date the offer lapses. The field that makes a discount a decision rather than a standing entitlement — and the reason "expired" is computed rather than stored.',
-        deadline: true,
       },
       {
-        name: 'quoteState', render: 'stat', label: 'quoteState',
+        ...specFlags('sellMotion', 'quote', 'quoteState'), render: 'stat', label: 'quoteState',
         hint: 'draft | sent | viewed | accepted | declined. `expired` is NEVER stored — it is derived from expiresAt, so a lapsed offer stops being acceptable the instant it lapses rather than the next time a sweep runs. Written by the send and accept flows.',
-        derived: true,
       },
       {
-        name: 'acceptedAt', render: 'stat', label: 'acceptedAt',
+        ...specFlags('sellMotion', 'quote', 'acceptedAt'), render: 'stat', label: 'acceptedAt',
         hint: 'ISO instant the buyer accepted. Written ONLY by the buyer-facing accept route — a seller asserting their own acceptance is the one thing this object exists to make impossible.',
-        derived: true,
       },
       {
-        name: 'acceptedBy', render: 'stat', label: 'acceptedBy',
+        ...specFlags('sellMotion', 'quote', 'acceptedBy'), render: 'stat', label: 'acceptedBy',
         hint: 'Who accepted, as they identified themselves on the accept page. Written by that route, never authored.',
-        derived: true,
       },
       {
-        name: 'terms', render: 'text', label: 'terms',
+        ...specFlags('sellMotion', 'quote', 'terms'), render: 'text', label: 'terms',
         hint: 'The non-price terms a buyer is agreeing to: payment days, notice, what is included. Short and specific — this is what a procurement team reads before the number.',
       },
       ...ENGAGEMENT_FIELDS,
@@ -229,47 +219,43 @@ export const SELL_MOTION_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     actions: ['log', 'summarize', 'share'],
     fields: [
       {
-        name: 'counterparty', render: 'stat', label: 'counterparty',
+        ...specFlags('sellMotion', 'call', 'counterparty'), render: 'stat', label: 'counterparty',
         hint: 'Who was on the call, on their side. Names, not "the client" — the whole value of this object is that a coach can see who says what.',
       },
       {
-        name: 'heldAt', render: 'stat', label: 'heldAt',
+        ...specFlags('sellMotion', 'call', 'heldAt'), render: 'stat', label: 'heldAt',
         hint: 'ISO instant the call happened. A past instant: this object records what DID happen, which is what separates it from salesMeeting.',
       },
       {
-        name: 'durationMinutes', render: 'stat', label: 'durationMinutes',
+        ...specFlags('sellMotion', 'call', 'durationMinutes'), render: 'stat', label: 'durationMinutes',
         hint: 'How long it ran. Read together with the talk ratio below, this is the whole diagnostic for a discovery call.',
       },
       {
-        name: 'recordingUrl', render: 'stat', label: 'recordingUrl',
+        ...specFlags('sellMotion', 'call', 'recordingUrl'), render: 'stat', label: 'recordingUrl',
         hint: 'Where the recording lives, when there is one. Written by the telephony webhook or pasted by the person who recorded it — never invented.',
-        bookkeeping: true,
       },
       {
-        name: 'transcript', render: 'text', label: 'transcript',
+        ...specFlags('sellMotion', 'call', 'transcript'), render: 'text', label: 'transcript',
         hint: 'The transcript, one "Speaker: line" per row. READ-ONLY: an LLM-authored transcript is a fabricated quotation attributed to a named human being. It arrives from the dialer\'s speech-to-text or is pasted in by a person; the summarize action READS it and never writes it.',
-        derived: true,
       },
       {
-        name: 'talkRatioPercent', render: 'meter', label: 'talkRatioPercent',
+        ...specFlags('sellMotion', 'call', 'talkRatioPercent'), render: 'meter', label: 'talkRatioPercent',
         hint: 'How much of the call WE talked, 0-100. Computed from the transcript when it carries speakers. The single most coachable number in discovery, and one no rep will ever type honestly about themselves.',
-        derived: true,
       },
       {
-        name: 'objections', render: 'list', label: 'objections',
+        ...specFlags('sellMotion', 'call', 'objections'), render: 'list', label: 'objections',
         hint: 'What they pushed back on: [{title, detail}]. Lifted from the transcript by the summarize action, or written by the person who was there. This is the field the CRO coach reads — "activity was high and every call died on price" is an answer no activity count can give.',
       },
       {
-        name: 'commitment', render: 'verdict', label: 'commitment',
+        ...specFlags('sellMotion', 'call', 'commitment'), render: 'verdict', label: 'commitment',
         hint: 'What they actually agreed to do, and by when — with the sentence that says it. A call with no commitment is a call that did not advance, and saying so plainly is more useful than a polite summary.',
       },
       {
-        name: 'nextStep', render: 'stat', label: 'nextStep',
+        ...specFlags('sellMotion', 'call', 'nextStep'), render: 'stat', label: 'nextStep',
         hint: 'The next dated action and who owns it. If this is empty after a call, the deal is drifting whatever the pipeline stage says.',
-        deadline: true,
       },
       {
-        name: 'sentiment', render: 'stat', label: 'sentiment',
+        ...specFlags('sellMotion', 'call', 'sentiment'), render: 'stat', label: 'sentiment',
         hint: 'positive | neutral | negative, with a short reason. From the transcript, not from how the call felt afterwards.',
       },
       ...ENGAGEMENT_FIELDS,
@@ -289,31 +275,27 @@ export const SELL_MOTION_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     actions: ['provision', 'invite', 'extend'],
     fields: [
       {
-        name: 'prospect', render: 'stat', label: 'prospect',
+        ...specFlags('sellMotion', 'trial', 'prospect'), render: 'stat', label: 'prospect',
         hint: 'The company trying it, and the named person who will actually log in. A trial provisioned for a company and nobody is one nothing happens in.',
       },
       {
-        name: 'sourceSessionId', render: 'stat', label: 'sourceSessionId',
+        ...specFlags('sellMotion', 'trial', 'sourceSessionId'), render: 'stat', label: 'sourceSessionId',
         hint: 'The canvas session this trial was built FROM — the board you demoed with. This is the whole point of the object: the demo artifact becomes the trial rather than the buyer starting from an empty workspace. Written by the provision action.',
-        bookkeeping: true,
       },
       {
-        name: 'workspaceId', render: 'stat', label: 'workspaceId',
+        ...specFlags('sellMotion', 'trial', 'workspaceId'), render: 'stat', label: 'workspaceId',
         hint: 'The provisioned tenant. READ-ONLY: a workspace either exists or it does not, and a card asserting one that was never created sends a buyer to a dead link.',
-        derived: true,
       },
       {
-        name: 'startsAt', render: 'stat', label: 'startsAt',
+        ...specFlags('sellMotion', 'trial', 'startsAt'), render: 'stat', label: 'startsAt',
         hint: 'ISO instant the clock starts. Provisioning time, normally — a trial that starts before anybody logs in is one the buyer loses days of.',
-        derived: true,
       },
       {
-        name: 'expiresAt', render: 'stat', label: 'expiresAt',
+        ...specFlags('sellMotion', 'trial', 'expiresAt'), render: 'stat', label: 'expiresAt',
         hint: 'ISO instant the trial ends. The field the whole object is judged against, and the one a conversion conversation is scheduled from.',
-        deadline: true,
       },
       {
-        name: 'daysRemaining', render: 'stat', label: 'daysRemaining',
+        ...specFlags('sellMotion', 'trial', 'daysRemaining'), render: 'stat', label: 'daysRemaining',
         hint: 'Days left, computed from the expiry. Negative means it has already lapsed — which the card says rather than hiding, because a lapsed trial nobody noticed is a lost deal nobody explained.',
         derive: (data) => {
           const days = deriveDaysBetween(new Date().toISOString(), data.expiresAt);
@@ -321,17 +303,16 @@ export const SELL_MOTION_OBJECT_SPECS: readonly SpecObjectSpec[] = [
         },
       },
       {
-        name: 'activationCriteria', render: 'list', label: 'activationCriteria',
+        ...specFlags('sellMotion', 'trial', 'activationCriteria'), render: 'list', label: 'activationCriteria',
         hint: 'What "they got value" means, agreed BEFORE the trial starts: [{title, detail}]. Three to five, specific and observable. Without these a trial ends in an opinion.',
       },
       {
-        name: 'activation', render: 'rows', label: 'activation',
+        ...specFlags('sellMotion', 'trial', 'activation'), render: 'rows', label: 'activation',
         columns: ['criterion', 'met', 'observedAt'],
         hint: 'Which criteria have actually been met: {criterion, met, observedAt}. READ-ONLY — written from the trial workspace\'s own usage, because a seller marking their own activation criteria met is how every trial converts on paper and none in reality.',
-        derived: true,
       },
       {
-        name: 'activationPercent', render: 'meter', label: 'activationPercent',
+        ...specFlags('sellMotion', 'trial', 'activationPercent'), render: 'meter', label: 'activationPercent',
         hint: 'Criteria met as a share of criteria agreed, 0-100. Computed.',
         derive: (data) => {
           const rows = Array.isArray(data.activation) ? data.activation : [];
@@ -341,7 +322,7 @@ export const SELL_MOTION_OBJECT_SPECS: readonly SpecObjectSpec[] = [
         },
       },
       {
-        name: 'outcome', render: 'verdict', label: 'outcome',
+        ...specFlags('sellMotion', 'trial', 'outcome'), render: 'verdict', label: 'outcome',
         hint: 'converted | lapsed | extended | cancelled, with the reason in one sentence. "Lapsed" is not "lost" — a trial nobody used and a trial that was used and rejected are different failures and must not be recorded as the same one.',
       },
       ...ENGAGEMENT_FIELDS,
@@ -362,42 +343,39 @@ export const SELL_MOTION_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     actions: ['assemble', 'answer', 'share'],
     fields: [
       {
-        name: 'buyer', render: 'stat', label: 'buyer',
+        ...specFlags('sellMotion', 'trustPacket', 'buyer'), render: 'stat', label: 'buyer',
         hint: 'Whose review this packet answers. Packets are per-buyer because questionnaires are — a generic packet is a website page, and this object exists for the bespoke half.',
       },
       {
-        name: 'frameworks', render: 'chips', label: 'frameworks',
+        ...specFlags('sellMotion', 'trustPacket', 'frameworks'), render: 'chips', label: 'frameworks',
         hint: 'What they are assessing against: SOC 2, ISO 27001, GDPR, HIPAA, DORA. Drives which evidence the assemble action pulls, so an inaccurate list produces an inaccurate packet.',
       },
       {
-        name: 'controls', render: 'rows', label: 'controls',
+        ...specFlags('sellMotion', 'trustPacket', 'controls'), render: 'rows', label: 'controls',
         columns: ['controlRef', 'objective', 'status', 'lastReviewed'],
         hint: 'The control register, as it actually stands: {controlRef, objective, status, lastReviewed}. READ-ONLY — pulled from this workspace\'s own SOC control register by the assemble action. A control asserted here that the register calls a gap is a misrepresentation in a document a buyer relies on.',
-        derived: true,
       },
       {
-        name: 'documents', render: 'list', label: 'documents',
+        ...specFlags('sellMotion', 'trustPacket', 'documents'), render: 'list', label: 'documents',
         hint: 'The paper: [{title, url}] — DPA, subprocessor list, penetration-test summary, insurance. Pulled from the legal document store by the assemble action, plus anything added by hand.',
-        bookkeeping: true,
       },
       {
-        name: 'subprocessors', render: 'rows', label: 'subprocessors',
+        ...specFlags('sellMotion', 'trustPacket', 'subprocessors'), render: 'rows', label: 'subprocessors',
         columns: ['name', 'purpose', 'region'],
         hint: 'Who else touches their data: {name, purpose, region}. The list procurement checks first, and the one that must match the published page — assemble pulls it rather than letting a packet state its own version.',
-        derived: true,
       },
       {
-        name: 'questionnaire', render: 'rows', label: 'questionnaire',
+        ...specFlags('sellMotion', 'trustPacket', 'questionnaire'), render: 'rows', label: 'questionnaire',
         columns: ['question', 'answer', 'evidence', 'state'],
         hint: 'Their spreadsheet, row by row: {question, answer, evidence, state}. `state` is unanswered | answered | notApplicable | gap. An answer with no `evidence` is an assertion — procurement teams are paid to notice, and the readiness meter counts them separately.',
       },
       {
-        name: 'readyPercent', render: 'meter', label: 'readyPercent',
+        ...specFlags('sellMotion', 'trustPacket', 'readyPercent'), render: 'meter', label: 'readyPercent',
         hint: 'Answered rows as a share of rows that need an answer, 0-100. Computed. Rows the buyer struck out as not-applicable count toward neither half, so the percentage cannot be improved by striking rows out.',
         derive: (data) => trustPacketReadiness(readTrustAnswers(data.questionnaire)).readyPercent,
       },
       {
-        name: 'openGaps', render: 'stat', label: 'openGaps',
+        ...specFlags('sellMotion', 'trustPacket', 'openGaps'), render: 'stat', label: 'openGaps',
         hint: 'Rows we answered honestly as a gap, plus answered rows carrying no evidence. Computed — the number that decides whether this packet survives a real review or merely looks complete.',
         derive: (data) => {
           const readiness = trustPacketReadiness(readTrustAnswers(data.questionnaire));
@@ -408,9 +386,8 @@ export const SELL_MOTION_OBJECT_SPECS: readonly SpecObjectSpec[] = [
         },
       },
       {
-        name: 'assembledAt', render: 'stat', label: 'assembledAt',
+        ...specFlags('sellMotion', 'trustPacket', 'assembledAt'), render: 'stat', label: 'assembledAt',
         hint: 'ISO instant the evidence was last pulled. A packet assembled two quarters ago is one whose control statuses are fiction, and the card shows the age so nobody sends it without noticing.',
-        derived: true,
       },
       ...ENGAGEMENT_FIELDS,
       SUMMARY_FIELD,
@@ -429,26 +406,25 @@ export const SELL_MOTION_OBJECT_SPECS: readonly SpecObjectSpec[] = [
     actions: ['share', 'handoff'],
     fields: [
       {
-        name: 'buyer', render: 'stat', label: 'buyer',
+        ...specFlags('sellMotion', 'mutualActionPlan', 'buyer'), render: 'stat', label: 'buyer',
         hint: 'The company on the other side of the plan.',
       },
       {
-        name: 'targetGoLiveAt', render: 'stat', label: 'targetGoLiveAt',
+        ...specFlags('sellMotion', 'mutualActionPlan', 'targetGoLiveAt'), render: 'stat', label: 'targetGoLiveAt',
         hint: 'The date both sides are working back from. A plan with no date is a wish list.',
-        deadline: true,
       },
       {
-        name: 'milestones', render: 'rows', label: 'milestones',
+        ...specFlags('sellMotion', 'mutualActionPlan', 'milestones'), render: 'rows', label: 'milestones',
         columns: ['title', 'dueAtISO', 'sellerOwner', 'buyerOwner', 'state'],
         hint: 'The plan: {title, dueAtISO, sellerOwner, buyerOwner, state}. `state` is pending | inProgress | done | blocked. `buyerOwner` is the field that makes this object different from a roadmap — a milestone we own alone is a task we assigned ourselves and called mutual. Leave it blank when nobody on their side has taken it, and the card will count it.',
       },
       {
-        name: 'completionPercent', render: 'meter', label: 'completionPercent',
+        ...specFlags('sellMotion', 'mutualActionPlan', 'completionPercent'), render: 'meter', label: 'completionPercent',
         hint: 'Milestones done as a share of milestones agreed, 0-100. Computed.',
         derive: (data) => mutualPlanHealth(readMapMilestones(data.milestones), new Date()).completionPercent,
       },
       {
-        name: 'nextDue', render: 'stat', label: 'nextDue',
+        ...specFlags('sellMotion', 'mutualActionPlan', 'nextDue'), render: 'stat', label: 'nextDue',
         hint: 'The next thing owed, whoever owes it. Computed from the milestones — the one line a weekly check-in starts from.',
         derive: (data) => {
           const health = mutualPlanHealth(readMapMilestones(data.milestones), new Date());
@@ -456,7 +432,7 @@ export const SELL_MOTION_OBJECT_SPECS: readonly SpecObjectSpec[] = [
         },
       },
       {
-        name: 'planRisk', render: 'verdict', label: 'planRisk',
+        ...specFlags('sellMotion', 'mutualActionPlan', 'planRisk'), render: 'verdict', label: 'planRisk',
         hint: 'What is actually wrong with this plan: overdue milestones, and milestones nobody on the buyer\'s side owns. Computed, and deliberately blunt — a mutual plan the buyer has not taken a single item on is not a mutual plan, and the object should say so rather than showing a healthy percentage.',
         // A `SpecVerdict`, never an arbitrary record: the node body translates a verdict
         // descriptor and would draw any other object as "[object Object]". The problems
@@ -473,9 +449,8 @@ export const SELL_MOTION_OBJECT_SPECS: readonly SpecObjectSpec[] = [
         },
       },
       {
-        name: 'handoffSessionId', render: 'stat', label: 'handoffSessionId',
+        ...specFlags('sellMotion', 'mutualActionPlan', 'handoffSessionId'), render: 'stat', label: 'handoffSessionId',
         hint: 'The session carried into the customer\'s own workspace on close. Written by the handoff action — the thing built during the sale not being stranded on the seller\'s canvas is the whole reason this field exists.',
-        derived: true,
       },
       ...ENGAGEMENT_FIELDS,
       SUMMARY_FIELD,

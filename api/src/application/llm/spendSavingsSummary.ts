@@ -12,6 +12,7 @@
  */
 
 import { and, eq, gte, inArray, sql, type SQL } from 'drizzle-orm';
+import { fnv1a32 } from '@builderforce/code/hash';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { llmUsageLog } from '../../infrastructure/database/schema';
@@ -78,13 +79,7 @@ function toSlice(r: SliceRow, book: PriceBook): UsageSlice {
 
 /** FNV-1a over the sorted id set — a stable, short cache-key component. */
 function idSetHash(ids: readonly number[]): string {
-  let h = 0x811c9dc5;
-  const text = ids.join(',');
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return (h >>> 0).toString(16);
+  return fnv1a32(ids.join(',')).toString(16);
 }
 
 const priceBookFor = (env: Env | undefined): Promise<PriceBook> => (env ? loadPriceBook(env) : Promise.resolve(EMPTY_PRICE_BOOK));

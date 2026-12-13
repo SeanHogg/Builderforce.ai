@@ -10,15 +10,29 @@ vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')
 // Rendered outside an app router there is none, exactly as `ChatInput.running.test` says.
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
+import type { CanvasPromptPlacement } from '@/lib/canvasPromptPlacement';
+import { canvasSurfaceDefinition, type CanvasSurfaceId } from '@/lib/canvasSurfaces';
 import { CanvasComposer } from './CanvasComposer';
-import { CanvasSessionProvider, type CanvasSessionFacts } from './chrome/canvasSessionContext';
+import type { CanvasSessionFacts } from './chrome/canvasSessionContext';
+import type { CanvasModelSubmitRef } from './hooks/useCanvasComposerCommands';
+import type { SurfaceComposerCommands } from '@/lib/brain/composerCommands/useSurfaceComposerCommands';
+import { CanvasTestValues } from './testing/CanvasTestValues';
 
-const session: CanvasSessionFacts = {
-  sessionId: 'composer-test', persistence: 'local', role: 'owner', canEdit: true, notify: vi.fn(),
-  requireAccount: vi.fn() as unknown as CanvasSessionFacts['requireAccount'], lens: 'canvas', boardPath: '/create/composer-test',
-};
+const session: Partial<CanvasSessionFacts> = { sessionId: 'composer-test', boardPath: '/create/composer-test', notify: vi.fn() };
 
-type Props = React.ComponentProps<typeof CanvasComposer>;
+/** What the composer reads from the canvas's contexts (AE-G089) and what a test therefore fixes through them rather than as props. */
+interface ContextFields {
+  surface: CanvasSurfaceId;
+  editable: boolean;
+  promptPlacement: CanvasPromptPlacement;
+  setPromptPlacement: (placement: CanvasPromptPlacement) => void;
+  updateBrainDock: (patch: Record<string, unknown>) => void;
+  actions: { open: boolean; onToggle: () => void };
+  composerCommands: { surface: SurfaceComposerCommands; modelSubmitRef: CanvasModelSubmitRef };
+  conversationStarted: boolean;
+}
+
+type Props = React.ComponentProps<typeof CanvasComposer> & ContextFields;
 
 /**
  * ONE COMPOSER, ONE MEANING PER SURFACE.
@@ -48,21 +62,35 @@ function renderComposer(overrides: Partial<Props> = {}) {
     preferAsk: false,
     onAsk: vi.fn(),
     onCaptureIdea: vi.fn(),
-    runStartedAt: null,
-    brainIsSurface: false,
     promptPlacement: 'float',
     setPromptPlacement: vi.fn(),
     brainDockDrawn: false,
     updateBrainDock: vi.fn(),
-    scope: { mode: 'auto', setMode: vi.fn(), autoLabel: 'Whole canvas', selectionCount: 0, frameSelected: false },
-    memoryProjectId: null,
-    onTwilioJourney: vi.fn(),
-    applyTemplate: vi.fn(),
+    actions: { open: false, onToggle: vi.fn() },
     conversationStarted: false,
     input: { value: 'Dog walking for towers', onChange: vi.fn() },
     ...overrides,
   };
-  const draw = (next: Props) => <CanvasSessionProvider value={session}><CanvasComposer {...next} /></CanvasSessionProvider>;
+  const draw = (next: Props) => {
+    // The fields the composer reads are published as the canvas publishes them: the board's state, the runtime and the intake actions.
+    const { surface: surfaceId, editable, promptPlacement, setPromptPlacement, updateBrainDock, actions, composerCommands, conversationStarted, ...own } = next;
+    return (
+      <CanvasTestValues
+        session={session}
+        boardState={{
+          surface: surfaceId, surfaceDef: canvasSurfaceDefinition(surfaceId), promptPlacement, setPromptPlacement, brainRunStartedAt: null,
+          scopeMode: 'auto', setScopeMode: vi.fn(), setTwilioPromptSelected: vi.fn(), actionsOpen: actions.open, toggleActionsSheet: actions.onToggle,
+        } as never}
+        runtime={{
+          cardsEditable: editable, evermindProjectId: null, scopeLabel: 'Whole canvas', effectiveSelectedIds: [], updateBrainDock, memoryLoading: false,
+          canvasComposer: { conversationStarted, historyEntries: undefined, composerCommands },
+        } as never}
+        actions={{ intake: { applyTemplate: vi.fn() } } as never}
+      >
+        <CanvasComposer {...own} />
+      </CanvasTestValues>
+    );
+  };
   const view = render(draw(props));
   return { ...props, rerender: (next: Partial<Props>) => view.rerender(draw({ ...props, ...next })) };
 }
@@ -70,7 +98,7 @@ function renderComposer(overrides: Partial<Props> = {}) {
 /** The box, by the name the ARMED verb gives it. */
 const field = () => screen.getByRole('textbox');
 
-describe('the one composer', () => {
+describe('the one composer, read from context (AE-G089)', () => {
   it('draws the verb only when the surface offers more than one', () => {
     const { rerender } = renderComposer();
     // Two verbs: a real choice, so a real control — and it reports itself as one, which
@@ -219,6 +247,14 @@ describe('the one composer', () => {
 
     rerender({ preferAsk: false });
     expect(screen.getByTestId('canvas-composer-intent-captureIdea')).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('regression: the composer takes the surface, editability and the actions sheet from context, so its props carry none of them', () => {
+    const onToggle = vi.fn();
+    renderComposer({ surface: 'graph', editable: false, actions: { open: true, onToggle } });
+    expect(screen.queryByTestId('canvas-composer-intent')).toBeNull();
+    fireEvent.click(screen.getByTestId('canvas-actions-trigger'));
+    expect(onToggle).toHaveBeenCalledTimes(1);
   });
 
   /**

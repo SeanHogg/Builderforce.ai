@@ -40,7 +40,10 @@ export function canvasRowMetadata(message: Pick<BrainMessage, 'metadata'> | unde
 /** This viewer's thumb per row, by the row's stable `clientMessageId`. */
 export type CanvasRowFeedback = Readonly<Record<string, 'up' | 'down'>>;
 
-export function canvasTimelineAsBrainMessages(timeline: readonly CanvasTimelineMessage[], feedback: CanvasRowFeedback = {}): BrainMessage[] {
+/** The viewer's translator over the WHOLE catalog (a dotted key, as `metadata.i18n.key` is). */
+export type CanvasRowTranslate = (key: string, params?: Record<string, string | number>) => string;
+
+export function canvasTimelineAsBrainMessages(timeline: readonly CanvasTimelineMessage[], feedback: CanvasRowFeedback = {}, translate?: CanvasRowTranslate): BrainMessage[] {
   return timeline.map((message, index) => {
     const base = { id: index + 1, seq: index + 1, createdAt: message.createdAt };
     const step = message.metadata?.step;
@@ -52,10 +55,12 @@ export function canvasTimelineAsBrainMessages(timeline: readonly CanvasTimelineM
     const command = message.metadata?.composerCommand;
     if (command) return { ...base, role: message.messageRole, content: message.body, metadata: composerCommandMetadata(command) };
     const thumb = feedback[message.clientMessageId];
+    // A row the platform worded (the cloud workforce's chat) is read in THIS viewer's language; the body is only its key.
+    const worded = message.metadata?.i18n && translate ? translate(message.metadata.i18n.key, message.metadata.i18n.params) : message.body;
     return {
       ...base,
       role: message.messageRole,
-      content: message.body,
+      content: worded,
       metadata: JSON.stringify({
         ...(message.metadata?.authoredBy ? { authoredBy: message.metadata.authoredBy } : {}),
         clientMessageId: message.clientMessageId,

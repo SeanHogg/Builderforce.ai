@@ -8,7 +8,7 @@
  * Which workforce that is — the project's, else the tab's only one — is `roomWorkforce.ts`, which the stations read too.
  */
 import { useEffect } from 'react';
-import { subscribeWorkforces } from '@/lib/workforce/browserWorkforces';
+import { subscribeWorkforces } from '@/lib/workforce/tabWorkforces';
 import { publishWorkforceRuns } from '@/lib/workforce/publishWorkforceRuns';
 import { bindRoomProject, roomWorkforceFor } from '@/lib/workforce/roomWorkforce';
 

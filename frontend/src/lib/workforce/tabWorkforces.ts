@@ -41,12 +41,12 @@ export function tabWorkforceExtension(port: WorkforceHostServices, runtime: () =
 }
 
 /** A run's workforce runtime over its services port: the Builderforce engine plus what this tab adds to the port. */
-export function createRunWorkforce(services: () => Promise<WorkforceHostServices>): RunWorkforceRuntime {
+export function createTabRunWorkforce(services: () => Promise<WorkforceHostServices>): RunWorkforceRuntime {
   return createManifestWorkforceRuntime({ services, extend: (port, runtime) => tabWorkforceExtension(port, () => runtime) });
 }
 
 const registry = createProjectWorkforces<RunSession>({
-  createRuntime: async (run) => createRunWorkforce(() => run.workforceHost!()),
+  createRuntime: async (run) => createTabRunWorkforce(() => run.workforceHost!()),
   onError: (what) => recordedFailure(what, undefined),
 });
 

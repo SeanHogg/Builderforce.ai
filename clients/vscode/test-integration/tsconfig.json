@@ -9,7 +9,10 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["node", "vscode", "mocha"]
+    "types": ["node", "vscode", "mocha"],
+    "paths": {
+      "@builderforce/code/hash": ["../../../packages/code/src/hash/fnv.ts"]
+    }
   },
   "include": ["**/*.ts"]
 }

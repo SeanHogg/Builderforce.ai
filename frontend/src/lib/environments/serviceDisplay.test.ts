@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { fixtureView, RUNNING_STATES } from '@/test/environmentFixtures';
+import { groupInOrder } from '@builderforce/run-delta/contract';
 import {
-  displayState, groupOf, groupServices, isUp, serviceActions, SERVICE_TONE, stateCounts,
+  displayState, groupOf, isUp, serviceActions, SERVICE_GROUPS, SERVICE_TONE, stateCounts,
 } from './serviceDisplay';
-
 describe('displayState', () => {
   it('reads a finished one-off task as finished, not stopped', () => {
     const view = fixtureView(RUNNING_STATES);
@@ -39,10 +39,10 @@ describe('displayState', () => {
 describe('grouping and actions', () => {
   it('groups tasks, then databases, then services, leaving out empty groups', () => {
     const view = fixtureView(RUNNING_STATES);
-    expect(groupServices(view.services).map((entry) => [entry.group, entry.services.map((s) => s.id)])).toEqual([
+    expect(groupInOrder(SERVICE_GROUPS, view.services, groupOf).map((entry) => [entry.group, entry.items.map((s) => s.id)])).toEqual([
       ['task', ['migrate']], ['database', ['db']], ['service', ['api', 'web']],
     ]);
-    expect(groupServices(view.services.filter((service) => service.id === 'web')).map((entry) => entry.group)).toEqual(['service']);
+    expect(groupInOrder(SERVICE_GROUPS, view.services.filter((service) => service.id === 'web'), groupOf).map((entry) => entry.group)).toEqual(['service']);
     expect(groupOf({ oneShot: false, type: 'database' })).toBe('database');
   });
 

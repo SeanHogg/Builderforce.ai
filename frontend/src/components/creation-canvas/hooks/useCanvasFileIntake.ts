@@ -1,5 +1,5 @@
 /** Files and host captures arriving on the board — dropped, pasted, attached or captured. */
-import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { TEAMMATE_JOIN_EVENT, type TeammatePayload } from '@/lib/team/teammate';
 import { type CanvasHostCapture, canvasSurface } from '@/lib/canvasHost';
 import type { CreationNodeData, CreationObjectKind } from '../types';
@@ -10,31 +10,28 @@ import { type AttachmentBytesStrategy, type CanvasMediaSink, type ImportedCanvas
 import { toolErrorMessage } from '@/lib/toolErrorMessage';
 import { trackActivity } from '@/lib/activity/tracker';
 import { useTranslations as useIntl } from 'next-intl';
-import type { useTranslations } from 'next-intl';
 import { mediaRefusalKey } from '@/domains/canvas/infrastructure/localFirst/blobStore';
-import type { Edge, ReactFlowInstance } from '@xyflow/react';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import type { CanvasTextTranslator } from '@/domains/canvas/domain/canvasText';
-import type { CreationFlowNode } from '../CreationNode';
-import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasPromptSlice, useCanvasSelection } from '../canvasBoardSlices';
 import { useCanvasActionHistory } from '../canvasHistoryContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useCanvasHost } from '../canvasHostContext';
 
-export interface UseCanvasFileIntakeDeps {
+/** The board, the session, the host and the translators are read from context; what is carried is the results of sibling hooks. */
+export function useCanvasFileIntake({ addAtCenter, attachmentBytesStrategy, mediaSink, openBrainDock, seatTeammate }: {
   addAtCenter: (kind: CreationObjectKind, data?: Partial<CreationNodeData>, size?: { width: number; height: number; }) => void;
   attachmentBytesStrategy: AttachmentBytesStrategy;
-  importLabel: CanvasTextTranslator;
   /** Where dropped and pasted bytes go (`boardMediaSink`): this device's blob store, never the board as a data URL. */
   mediaSink: CanvasMediaSink;
   openBrainDock: () => void;
   seatTeammate: (teammate: TeammatePayload, point?: { x: number; y: number; }) => void;
-  setPrompt: Dispatch<SetStateAction<string>>;
-  stageActive: boolean;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-}
-
-export function useCanvasFileIntake({ addAtCenter, attachmentBytesStrategy, importLabel, mediaSink, openBrainDock, seatTeammate, setPrompt, stageActive, t }: UseCanvasFileIntakeDeps) {
-  const { setNodes, setSelectedId, setSelectedIds, setNotice, flowRef, placeAppendedRef } = useCanvasBoard();
+}) {
+  const { stageActive } = useCanvasHost();
+  const { importLabel, t } = useCanvasI18nSlice();
+  const { setPrompt } = useCanvasPromptSlice();
+  const { setNodes } = useCanvasGraph();
+  const { setSelectedId, setSelectedIds } = useCanvasSelection();
+  const { setNotice } = useCanvasNoticeWriters();
+  const { flowRef, placeAppendedRef } = useCanvasFlowRefs();
   const { journalRef } = useCanvasActionHistory();
   const { sessionId, canEdit } = useCanvasSessionFacts();
   // The "Translate to <locale>" offer for each imported document (PRD 42 · E2).

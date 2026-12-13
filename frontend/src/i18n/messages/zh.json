@@ -21020,11 +21020,10 @@
   },
   "codeEditor": {
     "loading": "正在加载编辑器…",
-    "selectFile": "选择一个文件开始编辑",
-    "loadFailed": "无法加载编辑器",
-    "retry": "重试"
+    "selectFile": "选择一个文件开始编辑"
   },
   "fileChangeViewer": {
+    "loadingEditor": "正在加载编辑器…",
     "loadFailed": "加载文件失败",
     "loadingFile": "正在加载 {path}…",
     "noContent": "无内容。",
@@ -25036,6 +25035,11 @@
       "messageCount": "此对象上有 {count} 条消息",
       "insertAfter": "在“{title}”之后添加步骤",
       "openSettings": "“{title}”的设置",
+      "pendingRemoval": "{name} 想要删除此对象",
+      "pendingRemovalAccept": "接受删除",
+      "pendingRemovalKeep": "保留",
+      "pendingRemovalAcceptLabel": "接受删除“{title}”",
+      "pendingRemovalKeepLabel": "在画布上保留“{title}”",
       "deleteObject": "从画布中移除{title}",
       "deleteLocked": "{title}已锁定位置 — 解锁后才能移除",
       "websiteMarkupFrameTitle": "嵌入内容",
@@ -32702,7 +32706,25 @@
     },
     "upgradeTitle": "定时运行为付费功能",
     "upgradeBody": "在免费版中，会话只在打开时或你点击“立即运行”时运行。升级即可在云端按计划运行。",
-    "upgradeCta": "升级到 {plan}"
+    "upgradeCta": "升级到 {plan}",
+    "grantsTitle": "定时运行的授权",
+    "grantsIntro": "无人值守的运行无法等你审核智能体团队的请求。批准下列授权后，定时运行将只接受这些授权。如果应用之后请求更多授权，运行会停止并要求你重新批准。",
+    "grantsUnknown": "此会话的应用未声明任何智能体或授权，因此无需批准。定时运行不需要批准。",
+    "grantsAutonomy": "自主程度：{mode}",
+    "grantsAgent": "{id}（{role}）：{tools, plural, other {# 个工具}}",
+    "grantsExternal": "外部操作 {tool}：{effect}",
+    "grantsCeiling": "每日支出上限：{usd}",
+    "approveLabel": "批准这些授权用于定时运行",
+    "approvalNone": "尚未批准：需要授权审核的定时运行将会失败。",
+    "approvalCurrent": "已于 {when} 批准。",
+    "approvalStale": "应用现在请求的授权超出了你批准的范围。定时运行需要重新批准。",
+    "objectsTitle": "自行运行的对象",
+    "objectsNone": "没有对象设置了自己的计划。",
+    "objectsHint": "可在对象的“自行运行”中设置。它们共用此会话的同一个计划，以及相同的套餐和容器分钟数。",
+    "objectRow": "{title} · 每 {every}",
+    "grantsChanged": "自显示以来，应用的授权已发生变化。请查看更新后的列表并重新批准。",
+    "grantsUnreadable": "无法读取应用的授权，因此未批准任何内容。请确认应用有清单文件后重试。",
+    "objectNext":"{title} · 每 {every} · 下次运行 {when}"
   },
   "sessionManagement": {
     "schedule": "定时",
@@ -42753,6 +42775,8 @@
       "counts": "{introduced} 项新增 · {resolved} 项已解决",
       "blocked": "已阻止",
       "openRun": "打开 {time} 的运行变化",
+      "duplication": "重复实现 {before} → {after}（涉及范围 {scopeBefore} → {scopeAfter}）· 未使用的导出 {unusedBefore} → {unusedAfter}",
+      "duplicationNotMeasured": "重复实现：未测量",
       "surfaces": {
         "vscode": "在编辑器中",
         "cloud": "在云端",

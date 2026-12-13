@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import type { Edge } from '@xyflow/react';
 import { fetchSite, type SiteInfo, type SitePublishResult } from '@/lib/siteApi';
 import { notifySitePublished } from '@/lib/sitePublishEvents';
 import { readinessSignals } from '@/lib/canvasPhaseReadiness';
 import type { CreationFlowNode } from '../CreationNode';
-import { useRecordAppDeployments, type UseRecordAppDeploymentsDeps } from './useRecordAppDeployments';
+import { CanvasTestValues } from '../testing/CanvasTestValues';
+import { useRecordAppDeployments } from './useRecordAppDeployments';
 
 vi.mock('@/lib/siteApi', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/siteApi')>()), fetchSite: vi.fn() }));
 
@@ -15,26 +16,30 @@ vi.mock('@/lib/siteApi', async (importOriginal) => ({ ...(await importOriginal<t
  * a deployment card on the board, so the board stops saying "nothing deployed" about an
  * app that is on the web.
  */
-const t = ((key: string, values?: Record<string, unknown>) => (values ? `${key}:${JSON.stringify(values)}` : key)) as unknown as UseRecordAppDeploymentsDeps['t'];
+const t = ((key: string, values?: Record<string, unknown>) => (values ? `${key}:${JSON.stringify(values)}` : key)) as unknown as (key: string, values?: Record<string, unknown>) => string;
 const app: CreationFlowNode = { id: 'app', type: 'creation', position: { x: 100, y: 100 }, data: { kind: 'build', title: 'Yard app', ideProjectId: 7, storageProjectId: 70 } as CreationFlowNode['data'] };
 const published: SitePublishResult = { subdomain: 'yard', versionToken: 'v2', assetCount: 3, totalBytes: 900, url: 'https://yard.builderforce.app', pathUrl: 'https://builderforce.app/s/yard' };
 const site = (url: string): SiteInfo => ({ subdomain: 'yard', mode: 'static', status: 'live', versionToken: 'v1', assetCount: 3, totalBytes: 900, publishedAt: '2026-09-01T00:00:00Z', url, pathUrl: url });
 
+/** The board's state lives in the wrapper that publishes it as context, so the hook reads it the way the canvas does (AE-G089). */
 function renderBoard(initial: CreationFlowNode[], options: { editable?: boolean; edges?: Edge[] } = {}) {
   const setNotice = vi.fn();
-  const hook = renderHook(() => {
+  const latest = { nodes: initial, edges: options.edges ?? [] as Edge[] };
+  function Board({ children }: { children: ReactNode }) {
     const [nodes, setNodes] = useState(initial);
     const [edges, setEdges] = useState<Edge[]>(options.edges ?? []);
     const placeAppendedRef = useRef((_current: readonly CreationFlowNode[], additions: readonly CreationFlowNode[]) => [...additions]);
-    useRecordAppDeployments({ editable: options.editable ?? true, edges, nodes, placeAppendedRef, setEdges, setNodes, setNotice, t });
-    return { nodes, edges };
-  });
-  return { ...hook, setNotice };
+    latest.nodes = nodes;
+    latest.edges = edges;
+    return <CanvasTestValues board={{ nodes, setNodes, edges, setEdges, setNotice, placeAppendedRef } as never} boardState={{ t } as never} runtime={{ cardsEditable: options.editable ?? true }}>{children}</CanvasTestValues>;
+  }
+  const hook = renderHook(() => useRecordAppDeployments(), { wrapper: Board });
+  return { ...hook, result: { get current() { return latest; } }, setNotice };
 }
 
 const deployments = (nodes: readonly CreationFlowNode[]) => nodes.filter((node) => node.data.kind === 'deployment');
 
-describe('useRecordAppDeployments', () => {
+describe('useRecordAppDeployments, read from context (AE-G089)', () => {
   beforeEach(() => {
     vi.mocked(fetchSite).mockReset();
     vi.mocked(fetchSite).mockResolvedValue(null);
@@ -52,6 +57,16 @@ describe('useRecordAppDeployments', () => {
     expect(result.current.edges).toEqual([expect.objectContaining({ source: 'app', target: card!.id, data: { connectionKind: 'delivery' } })]);
     expect(readinessSignals(result.current.nodes).isLive).toBe(true);
     expect(setNotice).toHaveBeenCalledWith('appPublish.recorded:{"url":"https://yard.builderforce.app"}');
+  });
+
+  it('regression: useRecordAppDeployments records a deployment while reading the board, the notice writer, the translator and editability from context, with no arguments', async () => {
+    expect(useRecordAppDeployments).toHaveLength(0);
+    const { result, setNotice } = renderBoard([app]);
+    await waitFor(() => expect(fetchSite).toHaveBeenCalledWith(70));
+    act(() => notifySitePublished(70, published));
+    expect(deployments(result.current.nodes)).toHaveLength(1);
+    expect(deployments(result.current.nodes)[0]!.data).toMatchObject({ kind: 'deployment', url: 'https://yard.builderforce.app', status: 'live' });
+    expect(setNotice).toHaveBeenCalledTimes(1);
   });
 
   it('a re-publish updates the same card', async () => {

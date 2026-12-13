@@ -20,7 +20,8 @@
 
 import { drainRunSteering, isRunning, queueRunSteering, requeueRunSteering, savedChatOf, type ChatInputAttachment, type SteerTurn } from "@seanhogg/builderforce-brain-embedded";
 import { stopIntent } from "@builderforce/run-guards";
-import { directionText, type ChildRunHost } from "../child/childRunSpawner";
+import { directionText } from "../child/childRunSpawner";
+import type { ChildRunHost } from "../child/childRunContract";
 
 export interface RunSteerDeps {
   registry: Pick<ChildRunHost["registry"], "lineageOf" | "interrupt">;

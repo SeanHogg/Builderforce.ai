@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keptLines } from './lineDiff';
-import { markLines } from './codeDiff';
+import { keptLines, markLines } from './index';
 
 const text = (lines: string[], startLine = 1) => ({ startLine, lines, truncated: false });
 

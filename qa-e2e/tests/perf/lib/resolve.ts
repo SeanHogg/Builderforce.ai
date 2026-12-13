@@ -92,10 +92,15 @@ function entryOf(packageDir: string, subpath: string, name: string): string | un
 
 export type Resolver = (specifier: string, importerDir: string) => string | undefined;
 
-/** A caching resolver: the importer's own node_modules chain first, then `alsoLookIn`. */
-export function createResolver(alsoLookIn: readonly string[]): Resolver {
+/**
+ * A caching resolver: `sourceEntries` (a source-only package specifier -> the TypeScript file it is) first, then the
+ * importer's own node_modules chain, then `alsoLookIn`.
+ */
+export function createResolver(alsoLookIn: readonly string[], sourceEntries: Readonly<Record<string, string>> = {}): Resolver {
   const cache = new Map<string, string | undefined>();
   return (specifier, importerDir) => {
+    const source = sourceEntries[specifier];
+    if (source !== undefined) return existsSync(source) ? toFsUrl(realpathSync(source)) : undefined;
     const key = `${importerDir}\0${specifier}`;
     if (cache.has(key)) return cache.get(key);
     const { name, subpath } = splitSpecifier(specifier);

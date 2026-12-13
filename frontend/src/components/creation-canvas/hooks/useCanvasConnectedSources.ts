@@ -1,5 +1,5 @@
 /** Bringing connected-account content onto the board — social feeds and campaigns, Miro boards, board media. */
-import { type Dispatch, type RefObject, type SetStateAction, useCallback, useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { accountGateResult } from '../actions/accountGate';
 import { CANVAS_SOCIAL_ACCOUNT_GATE } from '@builderforce/creation-canvas-contract';
 import { describeSocialFilter, socialApi, type SocialCampaign, type SocialFeedFilter } from '@/lib/socialApi';
@@ -11,23 +11,18 @@ import { canvasMediaSource, isCanvasMediaKind } from '@/lib/canvasPublicMedia';
 import type { CreationNodeData } from '../types';
 import { newNode } from '../canvasNodeHelpers';
 import { nextCanvasObjectPosition } from '../creationCanvasLayout';
-import type { useTranslations } from 'next-intl';
-import type { CanvasProposalStage } from '@/domains/canvas/application/CanvasProposalStage';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import type { Edge } from '@xyflow/react';
-import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasSelection } from '../canvasBoardSlices';
 import { useCanvasSessionControls, useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useCanvasSync } from '../canvasRuntimeContext';
 
-/** The board and the session are read from context; what is carried is the proposal stage and the translators. */
-export interface UseCanvasConnectedSourcesDeps {
-  stage: CanvasProposalStage;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-  tMiro: ReturnType<typeof useTranslations<'creationCanvas.miro'>>;
-  tSocial: ReturnType<typeof useTranslations<'creationCanvas.social'>>;
-}
-
-export function useCanvasConnectedSources({ stage, t, tMiro, tSocial }: UseCanvasConnectedSourcesDeps) {
-  const { nodes, setNodes, setEdges, setSelectedId, setSelectedIds, setNotice, layoutViewportRef, placeAppendedRef } = useCanvasBoard();
+/** Everything is read from context: the board, the session, the translators and the proposal stage. */
+export function useCanvasConnectedSources() {
+  const { stage } = useCanvasSync();
+  const { t, tMiro, tSocial } = useCanvasI18nSlice();
+  const { nodes, setNodes, setEdges } = useCanvasGraph();
+  const { setSelectedId, setSelectedIds } = useCanvasSelection();
+  const { setNotice } = useCanvasNoticeWriters();
+  const { layoutViewportRef, placeAppendedRef } = useCanvasFlowRefs();
   const { canEdit } = useCanvasSessionFacts();
   const { connectedAccountGate } = useCanvasSessionControls();
   /**

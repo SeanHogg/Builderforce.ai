@@ -1,13 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { pageMetadata } from '@/lib/seo';
+import { catalogPageMetadata } from '@/lib/seo';
 import showcaseData from '@/data/agents/showcase.json';
 import ShowcaseGrid from './ShowcaseGrid';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations('agents.showcase');
-  return pageMetadata({ title: t('metaTitle'), description: t('metaDescription'), path: '/agents/showcase' });
+  return catalogPageMetadata('agents.showcase', '/agents/showcase', { title: 'metaTitle', description: 'metaDescription' });
 }
 
 interface Tweet {

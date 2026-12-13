@@ -1,5 +1,5 @@
 /** Building a runnable flow from a frame, and the Evermind build/template seams that start from one. */
-import { type Dispatch, type RefObject, type SetStateAction, useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { resolveCanvasFlowNode } from '../canvasFlowTarget';
 import { subflowSessionIdsOn } from '@/domains/workflow/domain/subflow';
 import { useSubflowBoards } from '@/domains/canvas/presentation/useSubflowBoards';
@@ -14,25 +14,18 @@ import { newNode } from '../canvasNodeHelpers';
 import { loadTemplateGraph } from '@/lib/evermindBuild';
 import { boardFlowFromDefinition } from '@/domains/workflow/domain/boardFlowFromDefinition';
 import type { CreationNodeData } from '../types';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import type { useTranslations } from 'next-intl';
-import type { Edge } from '@xyflow/react';
-import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasDrawingSlice, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasSelection } from '../canvasBoardSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useCanvasSync } from '../canvasRuntimeContext';
 
-/** The board and the session are read from context; what is carried is the board model's live refs and writer. */
-export interface UseCanvasFlowBuildDeps {
-  connectionKind: 'presentation' | 'data' | 'delivery' | 'control' | 'reference' | 'membership' | 'blocks' | 'verifies';
-  edgesRef: RefObject<Edge[]>;
-  errorText: (error: unknown) => string;
-  framedBoardRef: RefObject<{ memberIdsOf: (frameId: string) => string[]; }>;
-  nodesRef: RefObject<CanvasObject[]>;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-  updateNodeData: (nodeId: string, patch: Partial<CreationNodeData>) => void;
-}
-
-export function useCanvasFlowBuild({ connectionKind, edgesRef, errorText, framedBoardRef, nodesRef, t, updateNodeData }: UseCanvasFlowBuildDeps) {
-  const { nodes, setNodes, setEdges, selectedNode, setNotice } = useCanvasBoard();
+/** Everything is read from context: the board and its live refs and writer, the session, the translators. */
+export function useCanvasFlowBuild() {
+  const { edgesRef, framedBoardRef, nodesRef, updateNodeData } = useCanvasSync();
+  const { connectionKind } = useCanvasDrawingSlice();
+  const { errorText, t } = useCanvasI18nSlice();
+  const { nodes, setNodes, setEdges } = useCanvasGraph();
+  const { selectedNode } = useCanvasSelection();
+  const { setNotice } = useCanvasNoticeWriters();
   const { sessionId, persistence, requireAccount } = useCanvasSessionFacts();
   /** Resolve which workflow node an action applies to: the one named, else the
    *  selection, else the only one on the board. Shared by build and run. */

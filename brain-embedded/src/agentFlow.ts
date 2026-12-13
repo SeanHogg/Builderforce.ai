@@ -52,6 +52,16 @@ export type AgentRoleModel = ChatModelSelection | 'agent-own' | 'none';
 export interface AgentRole {
   agent: string;
   model: AgentRoleModel;
+  /** The reviewer is an independent BuilderForce CLONE of the executor (it holds the person's model pin); see {@link isCloneReviewer}. */
+  clone?: true;
+}
+
+/**
+ * Whether the plan's reviewer is the independent BuilderForce clone: the reviewer is `null` (the clone on the routed pool) or a
+ * role marked `clone` (the clone holding the person's model pin). The ONE test; never compare `reviewer === null` for this.
+ */
+export function isCloneReviewer(plan: Pick<AgentFlowPlan, 'reviewer'>): boolean {
+  return plan.reviewer === null || plan.reviewer.clone === true;
 }
 
 export interface AgentFlowPlan {
@@ -146,8 +156,23 @@ function pinnable(agents: readonly LocalAgentOption[], id: string): boolean {
 const AUTO_MODEL: ChatModelSelection = { mode: 'auto' };
 
 /**
+ * BuilderForce executes and its own clone reviews (no separate reviewer agent): the role stays `null` (the clone, on the routed pool)
+ * unless the person PINNED the reviewer's model, which must not be lost - then the clone is a role holding that pin, marked `clone: true`
+ * so it is never mistaken for a reviewer that is the executor ({@link isCloneReviewer}).
+ */
+function bfCloneReviewerRole(
+  policy: AgentFlowPolicy,
+  modelFor: (agent: string, pin: ChatModelSelection | undefined, honourPin: boolean, role: string) => AgentRoleModel,
+): AgentRole | null {
+  if (policy.mode !== 'manual' || !policy.reviewerModel) return null;
+  const model = modelFor(BUILDERFORCE_FLOW_AGENT_ID, policy.reviewerModel, true, 'reviewer');
+  return typeof model === 'object' && model.mode !== 'auto' ? { agent: BUILDERFORCE_FLOW_AGENT_ID, model, clone: true } : null;
+}
+
+/**
  * Decide who executes and who reviews, and on what model. Total: always returns an executor, never a reviewer
- * equal to it. `tier` is the viewer's account state (`viewerTier`): a pin is honoured only when that tier allows it;
+ * equal to it, except the independent BuilderForce clone ({@link isCloneReviewer}: `null`, or a `clone` role holding the person's
+ * model pin), which is a second instance, not the executor itself. `tier` is the viewer's account state (`viewerTier`): a pin is honoured only when that tier allows it;
  * `byoIds` are the models the viewer's connected accounts serve (`byoModelIds`), which a free viewer may pin.
  */
 export function planAgentFlow(
@@ -162,6 +187,8 @@ export function planAgentFlow(
   let reviewer: string | null;
   let pinnedExecutor = false;
   let pinnedReviewer = false;
+  /** Index of the "reviewer is already the executor" reason, reworded once we know the clone reviewer holds the person's model pin. */
+  let sameAsExecutor: { index: number; name: string } | undefined;
 
   if (policy.mode === 'manual') {
     if (policy.executor) {
@@ -175,7 +202,8 @@ export function planAgentFlow(
     reviewer = reviewerFor(executor, roster);
     if (policy.reviewer) {
       if (policy.reviewer === executor) {
-        reasons.push(`${nameOf(agents, policy.reviewer)} is already the executor, so ${reviewer ? nameOf(agents, reviewer) : 'an independent BuilderForce clone'} reviews instead.`);
+        const name = nameOf(agents, policy.reviewer);
+        sameAsExecutor = { index: reasons.push(`${name} is already the executor, so ${reviewer ? nameOf(agents, reviewer) : 'an independent BuilderForce clone'} reviews instead.`) - 1, name };
       } else if (!pinnable(agents, policy.reviewer)) {
         reasons.push(`${nameOf(agents, policy.reviewer)} is not ready, so ${reviewer ? nameOf(agents, reviewer) : 'an independent BuilderForce clone'} reviews instead.`);
       } else {
@@ -203,7 +231,13 @@ export function planAgentFlow(
   const executorRole: AgentRole = { agent: executor, model: modelFor(executor, policy.executorModel, policy.mode === 'manual' && (pinnedExecutor || !policy.executor), 'executor') };
   const reviewerRole: AgentRole | null = reviewer
     ? { agent: reviewer, model: modelFor(reviewer, policy.reviewerModel, policy.mode === 'manual' && (pinnedReviewer || !policy.reviewer), 'reviewer') }
-    : null;
+    : bfCloneReviewerRole(policy, modelFor);
+  // An independent clone that holds the person's pin is not an arbitrary substitute: the reason says what it stays on. Only a pinned
+  // MODEL beats the distinct-review rule; a pool pin still reviews on a different model, so it is named as a pool.
+  if (sameAsExecutor && !reviewer && reviewerRole) {
+    const pinnedModel = typeof reviewerRole.model === 'object' && reviewerRole.model.mode === 'model';
+    reasons[sameAsExecutor.index] = `${sameAsExecutor.name} is already the executor, so the independent reviewer stays pinned to ${pinnedModel ? 'the model' : 'the pool'} you chose.`;
+  }
 
   return {
     mode: policy.mode,

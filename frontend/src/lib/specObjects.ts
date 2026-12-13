@@ -41,6 +41,8 @@ import type { CanvasObjectGroup as CreationObjectGroup } from '@/domains/canvas/
 // A worded derivation's descriptor, and the ONE formatter the card and the model share.
 // Its own module — see `specVerdict.ts` for the verdict rules.
 import { specValueInEnglish } from './specVerdict';
+// The spec kinds' field names and flags the contract owns (a migrated family), and the shared fields' flags.
+import { finite, specCommonFlags, specKindMutableFields, specKindStoredDerivedFields } from '@builderforce/creation-canvas-contract';
 
 /**
  * How the node body draws one field.
@@ -165,14 +167,8 @@ export function makeSpecDeriveBoard(objects: readonly Record<string, unknown>[])
 // when its inputs are missing: a rate of 0 reads as a catastrophe and a total of 0
 // reads as "this cost nothing", and both are answers nobody computed.
 
-/** A finite number, or nothing. An empty string is NOT zero. */
-export function deriveNumber(value: unknown): number | undefined {
-  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
-  const text = String(value ?? '').trim();
-  if (!text) return undefined;
-  const parsed = Number(text.replace(/[^0-9.-]/g, ''));
-  return Number.isFinite(parsed) ? parsed : undefined;
-}
+/** A finite number, or nothing. An empty string is NOT zero. The contract's one parser (`finite`), under this module's name. */
+export const deriveNumber: (value: unknown) => number | undefined = finite;
 
 /** The object rows of a `rows` field, with the non-objects dropped. */
 export function deriveRows(value: unknown): Record<string, unknown>[] {
@@ -402,15 +398,14 @@ export interface SpecObjectSet {
  * claim in a manuscript is misconduct, not merely weak.
  */
 export const SOURCES_FIELD: SpecField = {
-  name: 'sources',
+  ...specCommonFlags('sources'),
   render: 'list',
   label: 'sources',
   hint: 'One entry per source actually consulted: {title, url}. A researched claim with no source here is not researched.',
-  bookkeeping: true,
 };
 
 export const SUMMARY_FIELD: SpecField = {
-  name: 'summary',
+  ...specCommonFlags('summary'),
   render: 'text',
   label: 'summary',
   hint: 'Two or three sentences a reader can act on. Lead with the finding, not the method.',
@@ -493,30 +488,14 @@ export function specFieldNames(): readonly string[] {
 }
 
 /**
- * Spec fields that are bookkeeping or derived rather than authored work.
+ * The AUTHORABLE fields for one spec kind, in declaration order — the contract's list, which the API's canvas tools read too.
  *
- * Folded into the registry's `NON_SUBSTANTIVE_FIELDS` so the empty-shell rule reads
- * them correctly: a `trigger` carrying only `state`, or a `submission` carrying only
- * the `integrity` ledger the canvas itself wrote, was not authored — and must still
- * count as a shell that hands the work back.
- */
-export function specBookkeepingFields(): readonly string[] {
-  return [...new Set(allSpecObjectSpecs()
-    .flatMap((spec) => spec.fields.filter((field) => field.bookkeeping || field.derived || field.derive).map((field) => field.name)))];
-}
-
-/**
- * The AUTHORABLE fields for one spec kind, in declaration order.
- *
- * `derived` fields are absent by construction. This is the single line that makes
+ * `derived`, computed and restricted fields are absent by construction. This is the single line that makes
  * "an LLM cannot write a mark" a property of the declaration rather than a rule
  * somebody has to remember in the tool handler.
  */
 export function specMutableFields(kind: string): readonly string[] {
-  const spec = specObjectSpec(kind);
-  return spec
-    ? ['content', ...spec.fields.filter((field) => !field.derived && !field.derive && !field.restricted).map((field) => field.name)]
-    : ['content'];
+  return specKindMutableFields(kind) ?? ['content'];
 }
 
 /**
@@ -528,8 +507,7 @@ export function specMutableFields(kind: string): readonly string[] {
  * excluded because it is computed at render time and never stored at all.
  */
 export function specDerivedFields(kind: string): readonly string[] {
-  const spec = specObjectSpec(kind);
-  return spec ? spec.fields.filter((field) => field.derived && !field.derive && !field.restricted).map((field) => field.name) : [];
+  return specKindStoredDerivedFields(kind);
 }
 
 /**

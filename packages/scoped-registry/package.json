@@ -1,0 +1,17 @@
+{
+  "name": "@builderforce/scoped-registry",
+  "version": "2026.12.0",
+  "private": true,
+  "type": "module",
+  "description": "One owner per key: bind a value to a key in a Map or WeakMap and get back the unbind that releases only that value's own binding, so a later owner of the same key is never evicted by an earlier owner's teardown. Dependency-free; source-only: every consumer aliases the bare specifier straight at src/index.ts.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "test": "node ../../frontend/node_modules/vitest/vitest.mjs run --passWithNoTests"
+  },
+  "devDependencies": {
+    "vitest": "^4.0.18"
+  }
+}

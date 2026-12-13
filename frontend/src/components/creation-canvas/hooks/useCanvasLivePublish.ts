@@ -1,21 +1,15 @@
 /** Publishing this board's anchor and presence into the live session around it. */
 import { useEffect } from 'react';
 import { getGuestDisplayName, guestMediaTransport } from '@/lib/guestRoomApi';
-import type { LiveSessionValue } from '@/lib/live/LiveSessionContext';
-import type { SharedCanvasRoom } from '@/domains/canvas/presentation/useSharedCanvasRoom';
-import type { useTranslations } from 'next-intl';
-import type { CreationSessionSummary } from '@/lib/builderforceApi';
+import { useCanvasI18nSlice, useCanvasLiveSlice } from '../canvasBoardSlices';
+import { useCanvasRuntimeState } from '../canvasRuntimeState';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
-export interface UseCanvasLivePublishDeps {
-  currentUserId: string | null;
-  liveSession: LiveSessionValue | null;
-  members: { userId: string; role: CreationSessionSummary['role']; displayName: string | null; avatarUrl?: string | null; lastSeenAt?: string; viewport?: Record<string, unknown>; cursor?: { x?: number; y?: number; } | null; selection?: string[]; typing?: boolean; watchState?: 'all' | 'mentions' | 'muted'; followingUserId?: string | null; }[];
-  persistence: 'local' | 'server';
-  sharedRoom: SharedCanvasRoom;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-}
-
-export function useCanvasLivePublish({ currentUserId, liveSession, members, persistence, sharedRoom, t }: UseCanvasLivePublishDeps) {
+export function useCanvasLivePublish() {
+  const { persistence } = useCanvasSessionFacts();
+  const { liveSession } = useCanvasLiveSlice();
+  const { t } = useCanvasI18nSlice();
+  const { currentUserId, members, sharedRoom } = useCanvasRuntimeState();
   /**
    * The board is the source of truth for WHO IS ON IT; the shell is the source of
    * truth for who is on the CALL. Publishing the roster upward is what lets the

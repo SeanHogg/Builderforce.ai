@@ -3,12 +3,11 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import PageContainer from '@/components/PageContainer';
 import RelatedArticles from '@/components/blog/RelatedArticles';
-import { pageMetadata } from '@/lib/seo';
+import { catalogPageMetadata } from '@/lib/seo';
 import { getSalaryDirectory } from '@/lib/salary';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations('salary');
-  return pageMetadata({ title: t('index.metaTitle'), description: t('index.metaDescription'), path: '/salary' });
+  return catalogPageMetadata('salary', '/salary', { title: 'index.metaTitle', description: 'index.metaDescription' });
 }
 
 export default async function SalaryIndexPage() {

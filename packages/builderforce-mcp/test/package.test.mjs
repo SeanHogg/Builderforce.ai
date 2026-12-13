@@ -105,7 +105,7 @@ test("regression: the MCP server lists and serves canvas tools with no canvas ta
     baseUrl: "https://api.example.test/",
     token: "bfk_test",
     sessionId: "s 1",
-    agent: { id: "content", tools: ["canvas.objects.add"] },
+    agent: { id: "content" },
     fetch: async (url, init) => {
       requests.push([url, JSON.parse(init.body), init.headers.Authorization]);
       return Response.json({ ok: true, result: { ok: true, object: { id: "o1" } }, revision: 2, written: true });
@@ -121,7 +121,7 @@ test("regression: the MCP server lists and serves canvas tools with no canvas ta
   assert.match(JSON.stringify(called.content), /"o1"/);
   assert.deepEqual(requests, [[
     "https://api.example.test/api/creation-sessions/s%201/agent-canvas-tool",
-    { tool: "canvas.objects.add", arguments: { kind: "note", title: "Hi" }, agent: { id: "content", tools: ["canvas.objects.add"] } },
+    { tool: "canvas.objects.add", arguments: { kind: "note", title: "Hi" }, agent: { id: "content" } },
     "Bearer bfk_test",
   ]]);
 });

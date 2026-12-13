@@ -22,7 +22,9 @@
 import type { RunMessage, RunState } from "../../contract.js";
 import type { FinishHook, PolicyContext } from "../hooks.js";
 import { evaluateFinishGates, matchesRequiredReviewSignoff, missingReviewVerdictMessage, type FinishGatePorts, type RequiredReviewSignoff } from "./gates.js";
+import { askCodeHealth, type CodeHealthPort, type CodeHealthStopInput } from "./codeHealth.js";
 import { applyVerifyPhase } from "../verify/runEndMemory.js";
+import { codeHealthPathsOf } from "../../runState.js";
 import { applyWorkEvidence, MAX_OPEN_WORK_HOLDS, outstandingWork, type RunWorkPort, type WorkEvidence } from "../../workPlan.js";
 
 /** Why the last finish attempt was refused, per run (the D1 cascade needs the NAMED verdict, not just the text). */
@@ -44,9 +46,14 @@ export interface FinishPorts extends FinishGatePorts {
    * passed, so it holds the `finish` tool exactly as it holds a prose answer. Absent ⇒ never held.
    */
   openWork?: (ctx: PolicyContext) => Promise<string | null>;
-  /** A bounded repair prompt for new code-health findings on either finish path. */
-  codeHealth?: (ctx: PolicyContext) => Promise<string | null>;
+  /**
+   * A bounded repair prompt for new code-health findings on either finish path. The finish policy maps the run to the stop's
+   * input (`codeHealth.ts`); a surface binds the stop itself.
+   */
+  codeHealth?: CodeHealthPort;
 }
+
+export type { CodeHealthPort, CodeHealthStopInput };
 
 export function workFinishPorts(work: RunWorkPort): Pick<FinishPorts, "workEvidence" | "settleWorkAfterRun"> {
   return work.settleAfterRun ? { settleWorkAfterRun: true } : { workEvidence: (ids) => work.evidence(ids) };
@@ -161,7 +168,7 @@ export function createFinishHook(ports: FinishPorts = {}): FinishHook {
       return block;
     },
     // A run never ends while the tickets it owns are open — on `finish` (below, after every other gate) or in prose (the kernel).
-    openWork: async (ctx) => (await openWork(ctx)) ?? ports.codeHealth?.(ctx) ?? null,
+    openWork: async (ctx) => (await openWork(ctx)) ?? (await askCodeHealth(ports.codeHealth, ctx, codeHealthPathsOf(ctx.state))),
     async gate(ctx: PolicyContext): Promise<string | null> {
       noteSignoff(ctx);
       const verdict = await evaluateFinishGates({
@@ -186,7 +193,7 @@ export function createFinishHook(ports: FinishPorts = {}): FinishHook {
       }
       // Every gate passed: the run's own open tickets still hold it, exactly as they hold a prose answer.
       const owed = await openWork(ctx);
-      const repair = owed ? null : await ports.codeHealth?.(ctx);
+      const repair = owed ? null : await askCodeHealth(ports.codeHealth, ctx, codeHealthPathsOf(ctx.state));
       lastReasons.set(ctx.state, owed ? LINKED_WORK_OPEN : repair ? "code_health" : verdict.reason);
       return owed ?? repair ?? null;
     },

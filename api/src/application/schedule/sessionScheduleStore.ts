@@ -123,7 +123,7 @@ export async function loadScheduledSessionFacts(db: Db, sessionId: string): Prom
 
 /**
  * Save the schedule. `grantApproval`: `undefined` leaves the stored approval alone, `null` revokes it, a value replaces it
- * (the caller validated and stamped it — `application/schedule/grantApprovalRequest.ts`).
+ * (the caller stamped it from the grants the server reads, never from the client's copy).
  */
 export async function saveSessionSchedule(
   db: Db,
@@ -147,16 +147,19 @@ export interface ScheduledSessionTarget {
   sessionId: string;
 }
 
-/** Mirror the alarm's next fire onto the row (display only). */
-export async function writeScheduleNextRun(db: Db, target: ScheduledSessionTarget, nextRunAt: Date | null): Promise<void> {
-  await db.update(creationSessions)
-    .set({ scheduleNextRunAt: nextRunAt })
-    .where(scopedToTenant(creationSessions, target.tenantId, eq(creationSessions.id, target.sessionId)));
+/** What the alarm mirrors onto the row: the next fire (display only) and, after a run, its record. Absent fields are left alone. */
+export interface ScheduleStatePatch {
+  nextRunAt?: Date | null;
+  lastRun?: ScheduledRunRecord;
 }
 
-export async function writeScheduledRunRecord(db: Db, target: ScheduledSessionTarget, record: ScheduledRunRecord, nextRunAt: Date | null): Promise<void> {
+/** THE write of the alarm's state onto the row — one function for "re-armed" and "a run finished". */
+export async function writeScheduleState(db: Db, target: ScheduledSessionTarget, patch: ScheduleStatePatch): Promise<void> {
   await db.update(creationSessions)
-    .set({ scheduleLastRun: record, scheduleNextRunAt: nextRunAt })
+    .set({
+      ...(patch.nextRunAt !== undefined ? { scheduleNextRunAt: patch.nextRunAt } : {}),
+      ...(patch.lastRun !== undefined ? { scheduleLastRun: patch.lastRun } : {}),
+    })
     .where(scopedToTenant(creationSessions, target.tenantId, eq(creationSessions.id, target.sessionId)));
 }
 

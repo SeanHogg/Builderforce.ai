@@ -21,7 +21,5 @@ export * from './rig/rig';
 export * from './rig/gestures';
 export * from './rig/zoomBand';
 export { aimCamera, type AimSize } from './rig/aim';
-// The tokens live in the design system; creation-canvas still reads the stage palette from here until it imports it directly.
-export { STAGE_TOKENS } from '@builderforce/design-system/tokens';
 export * from './labels/LabelLayer';
 export * from './rig/rigOfBus';

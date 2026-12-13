@@ -1,34 +1,14 @@
+import { browserSessionState } from './sessionBrowserState.mjs';
+
+export { TENANT_KEY, TENANT_TOKEN_KEY, USER_KEY, WEB_TOKEN_KEY } from './sessionBrowserState.mjs';
+
 /**
  * The browser state a scheduled run signs in with — the run-scoped session the API minted for
- * the schedule's owner (`application/schedule/scheduledRunSession.ts`). Same keys and shape as
- * the QA self-test (`api/qa-container/selfTestState.mjs`, the keys `frontend/src/lib/auth.ts`
- * reads), written for the app's OWN origin only.
+ * the schedule's owner (`application/schedule/scheduledRunSession.ts`). Built by the ONE builder the QA self-test also
+ * uses (`api/qa-container/browserSessionState.mjs`; `sessionBrowserState.mjs` is its build-time copy, `syncShared.mjs`).
  */
-export const WEB_TOKEN_KEY = 'bf_web_token';
-export const TENANT_TOKEN_KEY = 'bf_tenant_token';
-export const USER_KEY = 'bf_user';
-export const TENANT_KEY = 'bf_tenant';
-
 export function sessionStorageState(session) {
-  const { hostname, origin } = new URL(session.appBaseUrl);
-  const cookieSeconds = Number.isFinite(session.ttlSeconds) && session.ttlSeconds > 0 ? session.ttlSeconds : 60 * 20;
-  const cookie = (name, value) => ({
-    name, value, domain: hostname, path: '/',
-    expires: Math.floor(Date.now() / 1000) + cookieSeconds,
-    httpOnly: false, secure: hostname !== 'localhost', sameSite: 'Lax',
-  });
-  return {
-    cookies: [cookie(WEB_TOKEN_KEY, session.webToken), cookie(TENANT_TOKEN_KEY, session.tenantToken)],
-    origins: [{
-      origin,
-      localStorage: [
-        { name: WEB_TOKEN_KEY, value: session.webToken },
-        { name: TENANT_TOKEN_KEY, value: session.tenantToken },
-        { name: USER_KEY, value: JSON.stringify(session.user) },
-        { name: TENANT_KEY, value: JSON.stringify(session.tenant) },
-      ],
-    }],
-  };
+  return browserSessionState(session, 60 * 20);
 }
 
 /**

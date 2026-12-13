@@ -2,7 +2,7 @@
  * The Agent Flow DIRECTIVE a Work run carries: who executes and who reviews, as model-facing text. Chat mode and sub-agents get none:
  * roles are about who makes and who checks a change. Host-agnostic: the host attaches the text to whatever its run directives are.
  */
-import { BUILDERFORCE_FLOW_AGENT_ID, type AgentRole } from '../agentFlow';
+import { BUILDERFORCE_FLOW_AGENT_ID, isCloneReviewer, type AgentRole } from '../agentFlow';
 import { normalizeChatMode } from '../chatMode';
 import type { AgentFlowRun } from './flowRun';
 
@@ -13,20 +13,26 @@ export function labelOf(run: AgentFlowRun, id: string): string {
 
 /** The sentence for one role: who holds it, how the lead starts it, and (BuilderForce) on what. */
 function roleLine(run: AgentFlowRun, name: 'Executor' | 'Reviewer', spawnRole: 'code' | 'review', role: AgentRole | null): string {
-  const reviewerClone = role === null;
-  if (!reviewerClone && role.agent !== BUILDERFORCE_FLOW_AGENT_ID) {
+  const reviewerClone = name === 'Reviewer' && isCloneReviewer(run.plan);
+  if (role && !reviewerClone && role.agent !== BUILDERFORCE_FLOW_AGENT_ID) {
     return `- ${name}: ${labelOf(run, role.agent)}. Start it with spawn_agent as_agent="${role.agent}" role="${spawnRole}".`;
   }
-  const where = reviewerClone ? 'an independent BuilderForce clone on a different model' : 'BuilderForce';
+  const model = role?.model;
+  const pinned = !!model && typeof model === 'object' && model.mode === 'model' ? model.model : undefined;
+  // A clone pinned to a MODEL runs on it: that pin beats the distinct-review rule. A pool pin does not (childFlowPlan still excludes the writer's model), so it keeps the clause.
+  const clonePinned = reviewerClone && !!role && !!pinned;
+  const clonePool = reviewerClone && !!role && !clonePinned && typeof model === 'object' && model.mode !== 'auto';
+  const where = !reviewerClone
+    ? 'BuilderForce'
+    : clonePinned ? `an independent BuilderForce clone running on the model the person pinned (${pinned})`
+      : clonePool ? 'an independent BuilderForce clone on a different model, from the pool the person pinned'
+        : 'an independent BuilderForce clone on a different model';
   const how = name === 'Executor'
     ? 'You make the changes yourself (or delegate slices to clones of yourself).'
-    : `Start it with spawn_agent role="${spawnRole}" and no as_agent; it must not be the model that wrote the change.`;
-  const model = role?.model;
+    : `Start it with spawn_agent role="${spawnRole}" and no as_agent${clonePinned ? '.' : '; it must not be the model that wrote the change.'}`;
   const note = model === 'none'
     ? ' It cannot run on the BuilderForce pool: the person is signed out and chose no model on this device.'
-    : model && typeof model === 'object' && model.mode === 'model'
-      ? ` It runs on the model the person pinned (${model.model}).`
-      : '';
+    : pinned && !clonePinned ? ` It runs on the model the person pinned (${pinned}).` : '';
   return `- ${name}: ${where}. ${how}${note}`;
 }
 

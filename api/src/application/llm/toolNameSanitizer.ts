@@ -1,3 +1,4 @@
+import { fnv1a32 } from '@builderforce/code/hash';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 /**
  * Bidirectional tool-call sanitizer — the SINGLE place the gateway makes
@@ -120,12 +121,7 @@ const VALID_TOOL_CALL_ID = /^[a-zA-Z0-9_-]+$/;
  */
 export function sanitizeToolCallId(id: string): string {
   if (id.length > 0 && VALID_TOOL_CALL_ID.test(id)) return id;
-  let hash = 0x811c9dc5; // FNV-1a (32-bit) — dependency-free, stable per id.
-  for (let i = 0; i < id.length; i++) {
-    hash ^= id.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  const suffix = (hash >>> 0).toString(36);
+  const suffix = fnv1a32(id).toString(36);
   const safe = id.replace(/[^a-zA-Z0-9_-]/g, '_');
   return safe.length > 0 ? `${safe}_${suffix}` : `toolu_${suffix}`;
 }

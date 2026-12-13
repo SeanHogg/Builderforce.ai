@@ -4,14 +4,14 @@ import type { WorkspaceFileStore } from './workspaceFileStore';
 
 vi.mock('@/lib/workspaceFileEvents', () => ({ notifyWorkspaceFilesChanged: vi.fn() }));
 // The workforce itself (its relay, gates and store) is `@builderforce/agent-workforce`'s, tested there: here only what /launch asks of it.
-vi.mock('@/lib/workforce/browserWorkforces', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/workforce/browserWorkforces')>()),
+vi.mock('@/lib/workforce/tabWorkforces', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/workforce/tabWorkforces')>()),
   launchWorkforce: vi.fn(),
   stopWorkforce: vi.fn(async () => false),
   workforceFor: vi.fn(() => undefined),
 }));
 
-import { launchWorkforce, stopWorkforce, workforceFor } from '@/lib/workforce/browserWorkforces';
+import { launchWorkforce, stopWorkforce, workforceFor } from '@/lib/workforce/tabWorkforces';
 import { publishActiveRun, withdrawActiveRun } from '@/lib/runTarget/activeRun';
 import { registerRunRestart } from '@/lib/runTarget/runRestarts';
 import { webComposerCommandText, type ComposerTranslate } from '@/lib/brain/composerCommands/webComposerCommandText';

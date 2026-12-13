@@ -1,5 +1,5 @@
 /** Placing new objects on the board — at the viewport centre, from the palette, or from a composer idea. */
-import { type Dispatch, type RefObject, type SetStateAction, useCallback } from 'react';
+import { useCallback } from 'react';
 import type { CreationNodeData, CreationObjectKind } from '../types';
 import { newNode } from '../canvasNodeHelpers';
 import { trackActivity } from '@/lib/activity/tracker';
@@ -9,31 +9,25 @@ import { type PaletteChoice, parsePaletteChoice, stencilSeed, stencilSize } from
 import { isStepChoice, parseStepChoice } from '@/domains/workflow/domain/flowStepObject';
 import { nodeKindLabel } from '@/domains/workflow/domain/stepCatalog';
 import { canvasNodeDimensions } from '../creationCanvasLayout';
-import { addEdge, type Edge, type ReactFlowInstance } from '@xyflow/react';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
+import { addEdge } from '@xyflow/react';
 import { isCommandTimelineRow } from '@/lib/canvasCommandRows';
-import type { CanvasTimelineMessage } from '../canvasBoardTypes';
-import type { CreationFlowNode } from '../CreationNode';
-import type { useTranslations } from 'next-intl';
-import type { CreationObjectGroup } from '../creationObjectRegistry';
-import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasDrawingSlice, useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasPanelsSlice, useCanvasPromptSlice, useCanvasSelection } from '../canvasBoardSlices';
+import { useCanvasSync, useCanvasTourRuntime } from '../canvasRuntimeContext';
+import { useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
-/** The board and the session are read from context; what varies per call is the lens's seed, the picker and the timeline. */
-export interface UseCanvasObjectPlacementDeps {
-  cardsEditable: boolean;
-  connectionKind: 'presentation' | 'data' | 'delivery' | 'control' | 'reference' | 'membership' | 'blocks' | 'verifies';
-  localizedTourDefaults: () => Partial<CreationNodeData>;
-  openNodeInspector: (nodeId: string, focus?: 'knowledge' | 'test' | 'evaluation' | 'delivery' | null, rect?: DOMRect) => void;
-  setObjectPicker: Dispatch<SetStateAction<{ anchor: { x: number; y: number; }; group?: CreationObjectGroup; fromNodeId?: string; } | null>>;
-  setPrompt: Dispatch<SetStateAction<string>>;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-  tStep: ReturnType<typeof useTranslations<'evermindBuild'>>;
-  timeline: CanvasTimelineMessage[];
-}
-
-export function useCanvasObjectPlacement({ cardsEditable, connectionKind, localizedTourDefaults, openNodeInspector, setObjectPicker, setPrompt, t, tStep, timeline }: UseCanvasObjectPlacementDeps) {
-  const { nodes, setNodes, setEdges, setSelectedId, setSelectedIds, setNotice, flowRef, placeAppendedRef } = useCanvasBoard();
+export function useCanvasObjectPlacement() {
+  const { cardsEditable } = useCanvasSync();
+  const { localizedTourDefaults } = useCanvasTourRuntime();
+  const { connectionKind } = useCanvasDrawingSlice();
+  const { openNodeInspector, setObjectPicker } = useCanvasPanelsSlice();
+  const { setPrompt } = useCanvasPromptSlice();
+  const { t, tStep } = useCanvasI18nSlice();
+  const { timeline } = useSessionTimelineSlice();
+  const { nodes, setNodes, setEdges } = useCanvasGraph();
+  const { setSelectedId, setSelectedIds } = useCanvasSelection();
+  const { setNotice } = useCanvasNoticeWriters();
+  const { flowRef, placeAppendedRef } = useCanvasFlowRefs();
   const { sessionId, canEdit } = useCanvasSessionFacts();
   /** Place a new object at the middle of the viewport. `data` lets a caller that
    *  already HAS the object's content (an editor capture) seed it in one step

@@ -10,11 +10,11 @@
  *
  * The launch and the kickoff-after-Accept are the run's workforce runtime capability (`createWorkforceRuntime`,
  * `@seanhogg/builderforce-webcontainers/agents`: `runtime.workforce_launch { start: true }`), reached through
- * `browserWorkforces.launchWorkforce` — the one launch path; nothing here launches or kicks off a team itself.
+ * `tabWorkforces.launchWorkforce` — the one launch path; nothing here launches or kicks off a team itself.
  */
 import { activeRunFor, subscribeActiveRuns } from '@/lib/runTarget/activeRun';
 import type { RunSession } from '@/lib/runTarget/runTarget';
-import { launchWorkforce, type LaunchedWorkforce } from '@/lib/workforce/browserWorkforces';
+import { launchWorkforce, type LaunchedWorkforce } from '@/lib/workforce/tabWorkforces';
 
 /**
  * How Play went for the workforce:

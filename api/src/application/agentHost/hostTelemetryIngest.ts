@@ -16,6 +16,7 @@ import { executions, taskFileChanges, usageSnapshots } from '../../infrastructur
 import type { Db } from '../../infrastructure/database/connection';
 import { OUTCOME_ROW_TOOL } from '../runtime/cloudOutcomeRow';
 import { insertToolAudit } from '../audit/toolAuditWrite';
+import { finiteOrNull } from '../../domain/shared/numeric';
 
 /** Most events one batch may carry (mirrors the route schema). */
 export const HOST_TELEMETRY_BATCH_MAX = 200;
@@ -64,9 +65,6 @@ export interface FileChangeInput {
   change?: string | null;
   agent?: unknown;
 }
-
-const finiteOrNull = (value: NumberLike): number | null =>
-  value != null && Number.isFinite(Number(value)) ? Number(value) : null;
 
 /** Rows for the events that name a tool; an event without one is dropped. */
 export function toolAuditRows(host: HostIdentity, events: ToolAuditEventInput[]) {

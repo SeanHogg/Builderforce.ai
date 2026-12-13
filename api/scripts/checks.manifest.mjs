@@ -68,6 +68,7 @@ export default [
   // `.accept()` that pins it in memory. The rule's own test runs next to it (plain node:test).
   ['check:do-accept', 'check-do-accept.mjs'],
   ['check:do-accept-rule', 'lib/doAccept.test.mjs'],
+  ['check:strip-comments', '../../scripts/lib/stripComments.test.mjs'],
   ['check:shape-lint', 'check-shape-lint.mjs'],
   ['check:tenant-column', 'check-tenant-column.mjs'],
   ['check:polymorphic-fk', 'check-polymorphic-fk.mjs'],

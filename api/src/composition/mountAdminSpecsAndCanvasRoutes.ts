@@ -17,6 +17,7 @@ import { createCanvasInviteLinkRoutes } from '../presentation/routes/canvasInvit
 import { createCanvasWidgetHostRoutes } from '../presentation/routes/canvasWidgetHostRoutes';
 import { createSessionScheduleRoutes } from '../presentation/routes/sessionScheduleRoutes';
 import { createCreationSessionRoutes } from '../presentation/routes/creationSessionRoutes';
+import { createCreationSessionTimelineBatchRoutes } from '../presentation/routes/creationSessionTimelineBatchRoutes';
 import { createCanvasJoinRoutes } from '../presentation/routes/canvasJoinRoutes';
 import { createPublicResumeRoutes } from '../presentation/routes/publicResumeRoutes';
 import { resolvePublicResume } from '../application/creation/publicResumeProjection';
@@ -47,6 +48,8 @@ export function mountAdminSpecsAndCanvasRoutes({ app, db }: RouteMountContext): 
   app.route('/api/creation-sessions', createSessionScheduleRoutes(db));
   // The canvas agent tools on a board's persisted graph (WC-G022) — same reason: ahead of the '/:id' catch-alls.
   app.route('/api/creation-sessions', createCreationSessionAgentToolRoutes(db));
+  // The batch form of the timeline append (a workforce's chat flush) — same reason: ahead of the '/:id' catch-alls.
+  app.route('/api/creation-sessions', createCreationSessionTimelineBatchRoutes(db));
   app.route('/api/creation-sessions', createCreationSessionRoutes(db));
   // The invitee's half of a canvas invite link, INCLUDING the person who declines to
   // sign up. Unauthenticated by design and therefore never behind `authMiddleware` —

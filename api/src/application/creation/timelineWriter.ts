@@ -41,3 +41,22 @@ export async function appendTimelineMessage(db: Db, input: TimelineAppend) {
   ));
   return { message, inserted: Boolean(inserted) };
 }
+
+/** The most messages one batch appends — a chatty workforce's flush, not a transcript import. */
+export const TIMELINE_BATCH_MAX = 50;
+
+/**
+ * Append several messages in order — each through {@link appendTimelineMessage}, so each is idempotent on its
+ * `clientMessageId` and a retried batch answers the rows already there. Returns the highest timeline id written or found
+ * (what ONE room broadcast announces) and how many rows were new.
+ */
+export async function appendTimelineBatch(db: Db, inputs: readonly TimelineAppend[]): Promise<{ lastId: number; inserted: number; messages: number }> {
+  let lastId = 0;
+  let inserted = 0;
+  for (const input of inputs.slice(0, TIMELINE_BATCH_MAX)) {
+    const result = await appendTimelineMessage(db, input);
+    if (result.inserted) inserted += 1;
+    lastId = Math.max(lastId, result.message?.id ?? 0);
+  }
+  return { lastId, inserted, messages: Math.min(inputs.length, TIMELINE_BATCH_MAX) };
+}

@@ -51,7 +51,7 @@ async function realDeps(env: Env): Promise<SessionScheduleDeps> {
       const next = run.nextFireFor(facts, Date.now());
       // The mirror write is scoped to the tenant read off the row; a session that is gone or
       // no longer active has no facts, never runs, and so has nothing to mirror.
-      if (facts) await store.writeScheduleNextRun(db, { tenantId: facts.tenantId, sessionId }, next);
+      if (facts) await store.writeScheduleState(db, { tenantId: facts.tenantId, sessionId }, { nextRunAt: next });
       return next;
     },
     async fire(sessionId) {
@@ -79,13 +79,17 @@ export class SessionScheduleDO implements DurableObject {
     return this.depsPromise ??= realDeps(this.env);
   }
 
-  /** Arm for `next`, or disarm (and forget the session) when there is no next fire. */
-  private async armFor(sessionId: string, next: Date | null): Promise<void> {
+  /**
+   * Arm for `next`, or disarm (and forget the session) when there is no next fire. `dueAt` is the instant the wake runs
+   * what was due at: `next` itself for a normal arming, the FAILED instant for the floor retry (so a late retry still runs
+   * the objects that were due then, not a session-level run off the schedule).
+   */
+  private async armFor(sessionId: string, next: Date | null, dueAt: number | undefined = next?.getTime()): Promise<void> {
     if (!next) {
       await this.cursor.clear();
       return;
     }
-    await this.cursor.save({ sessionId, dueAt: next.getTime() });
+    await this.cursor.save({ sessionId, ...(dueAt !== undefined ? { dueAt } : {}) });
     await this.state.storage.setAlarm(next.getTime());
   }
 
@@ -113,8 +117,16 @@ export class SessionScheduleDO implements DurableObject {
       // good: report it and try again at the schedule's next fire (or one floor interval out
       // when even the schedule cannot be read).
       this.reportError(error, { operation: 'alarm', context: { sessionId: cursor.sessionId } });
-      const retry = new Date(deps.now() + SCHEDULE_FLOOR_MINUTES * 60_000);
-      await this.armFor(cursor.sessionId, await deps.nextRunAt(cursor.sessionId).catch(() => retry));
+      let next: Date | null;
+      try {
+        next = await deps.nextRunAt(cursor.sessionId);
+      } catch (nextError) {
+        // Even the schedule cannot be read: retry one floor interval out, for the instant that failed.
+        this.reportError(nextError, { operation: 'alarm.nextRunAt', context: { sessionId: cursor.sessionId } });
+        await this.armFor(cursor.sessionId, new Date(deps.now() + SCHEDULE_FLOOR_MINUTES * 60_000), cursor.dueAt);
+        return;
+      }
+      await this.armFor(cursor.sessionId, next);
     }
   }
 }

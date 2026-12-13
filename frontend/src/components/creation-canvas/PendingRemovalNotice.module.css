@@ -1,0 +1,19 @@
+/* An agent's removal request waiting on a person — a strip across the card, in the canvas theme's tokens. */
+.notice { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-top:1px solid var(--canvas-line); border-bottom:1px solid var(--canvas-line); background:var(--canvas-panel-muted); color:var(--canvas-ink); }
+.message { min-width:0; flex:1 1 140px; overflow-wrap:anywhere; font-size:11px; font-weight:600; }
+.actions { display:flex; flex-wrap:wrap; gap:6px; }
+.accept,
+.keep { min-height:28px; padding:4px 10px; border:1px solid var(--canvas-line); border-radius:var(--radius-md); background:var(--canvas-panel); color:var(--canvas-ink); font:inherit; font-size:11px; font-weight:600; cursor:pointer; }
+.accept { border-color:var(--canvas-accent, var(--canvas-line)); }
+.accept:hover,
+.accept:focus-visible,
+.keep:hover,
+.keep:focus-visible { background:var(--canvas-hover); }
+
+/* 360px: the message takes its own row and the two actions share the next one. */
+@media (max-width: 400px) {
+  .message { flex-basis:100%; }
+  .actions { width:100%; }
+  .accept,
+  .keep { flex:1 1 0; }
+}

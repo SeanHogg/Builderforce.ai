@@ -1,5 +1,5 @@
 /** Reviewing what a turn proposed — auto-apply, apply, reject. */
-import { type Dispatch, type RefObject, type SetStateAction, useCallback, useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import type { CreationFlowNode } from '../CreationNode';
 import { executeModelComparison } from '@/lib/modelComparison';
 import type { ProposedCanvasChange } from '@/domains/canvas/domain/canvasChange';
@@ -11,44 +11,30 @@ import { selectionWithinBoard } from '@/domains/canvas/domain/selection';
 import { leadsToRoom } from '@/lib/canvas/roomCreations';
 import { trackActivity } from '@/lib/activity/tracker';
 import { canvasSurface } from '@/lib/canvasHost';
-import type { CanvasTimelineMessage } from '../canvasBoardTypes';
-import type { useTranslations } from 'next-intl';
-import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
-import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasRefsSlice, useCanvasSelection, useCanvasSurfaceSlice, useCanvasTurnSlice } from '../canvasBoardSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
-import type { CanvasProposalStage } from '@/domains/canvas/application/CanvasProposalStage';
+import { useSessionProposalsSlice, useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
+import { useCanvasHost } from '../canvasHostContext';
+import { useCanvasComposerRuntime, useCanvasLensScope, useCanvasSync } from '../canvasRuntimeContext';
 
-/** The board and the session are read from context; what is carried is the proposal queue and the turn's start-up facts. */
-export interface UseCanvasProposalReviewDeps {
-  acceptedProposalIds: Set<string>;
-  autoApplyPending: boolean;
-  comparisonModelIds: string[];
-  describeTurnError: (error: unknown, fallbackKey: 'noticeBrainFailed' | 'noticeAgentTestFailed' | 'noticeAgentGroupFailed') => string;
-  /** A lens is creating the board's app (`useCanvasEntryApp`, pending and not failed). The
-   *  FIRST turn waits for it, so it starts on a board that has a build to write into
-   *  rather than authoring cards about the request. A failed create releases it. */
-  entryAppPending: boolean;
-  evaluateCanvas: (promptOverride?: string) => void;
-  hydratedRef: RefObject<boolean>;
-  initialFocusId: string | null | undefined;
-  initialPrompt: string | null | undefined;
-  initialPromptSubmittedRef: RefObject<boolean>;
-  modelComparisonStartedRef: RefObject<boolean>;
-  proposedChanges: ProposedCanvasChange[];
-  setAcceptedProposalIds: Dispatch<SetStateAction<Set<string>>>;
-  setAutoApplyMode: (enabled: boolean) => void;
-  setAutoApplyPending: Dispatch<SetStateAction<boolean>>;
-  setPendingBrainActions: Dispatch<SetStateAction<{ objectId: string; action: string; }[]>>;
-  setProposedChanges: Dispatch<SetStateAction<ProposedCanvasChange[]>>;
-  setSurface: (next: CanvasSurfaceId, targetId?: string | null, origin?: CanvasSurfaceId | null) => void;
-  stage: CanvasProposalStage;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-  thinking: boolean;
-  timeline: CanvasTimelineMessage[];
-}
-
-export function useCanvasProposalReview({ acceptedProposalIds, autoApplyPending, comparisonModelIds, describeTurnError, entryAppPending, evaluateCanvas, hydratedRef, initialFocusId, initialPrompt, initialPromptSubmittedRef, modelComparisonStartedRef, proposedChanges, setAcceptedProposalIds, setAutoApplyMode, setAutoApplyPending, setPendingBrainActions, setProposedChanges, setSurface, stage, t, thinking, timeline }: UseCanvasProposalReviewDeps) {
-  const { nodes, setNodes, setEdges, selectedId, setSelectedId, setSelectedIds, setNotice, flowRef, layoutViewportRef } = useCanvasBoard();
+/** The board, the session, the host and the proposal queue are read from context; only the turn starter (`evaluateCanvas`, a sibling hook's result) is carried. */
+export function useCanvasProposalReview({ evaluateCanvas }: { evaluateCanvas: (promptOverride?: string) => void }) {
+  const { initialFocusId, initialPrompt } = useCanvasHost();
+  const { stage } = useCanvasSync();
+  const { entryApp } = useCanvasLensScope();
+  // A lens is creating the board's app (pending and not failed): the FIRST turn waits for it, so it starts on a board that has a build to write into.
+  const entryAppPending = entryApp.pending;
+  const { setAutoApplyMode } = useCanvasComposerRuntime();
+  const { comparisonModelIds, setSurface } = useCanvasSurfaceSlice();
+  const { describeTurnError, thinking } = useCanvasTurnSlice();
+  const { hydratedRef, initialPromptSubmittedRef, modelComparisonStartedRef } = useCanvasRefsSlice();
+  const { timeline } = useSessionTimelineSlice();
+  const { proposedChanges, setProposedChanges, acceptedProposalIds, setAcceptedProposalIds, autoApplyPending, setAutoApplyPending, setPendingBrainActions } = useSessionProposalsSlice();
+  const { t } = useCanvasI18nSlice();
+  const { nodes, setNodes, setEdges } = useCanvasGraph();
+  const { selectedId, setSelectedId, setSelectedIds } = useCanvasSelection();
+  const { setNotice } = useCanvasNoticeWriters();
+  const { flowRef, layoutViewportRef } = useCanvasFlowRefs();
   const { sessionId, persistence } = useCanvasSessionFacts();
   useEffect(() => {
     if (!hydratedRef.current || modelComparisonStartedRef.current || comparisonModelIds.length < 2) return;

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo } from 'react';
 import { useBrainContext } from '@/lib/brain';
 import type { ProjectModality } from '@/lib/modality';
 import { previewPicksContext, usePreviewPicks } from '@/lib/workspace/previewPick';
-import { AGENT_TEAM_FLOW } from '@/lib/workforce/workforceFlow';
+import { AGENT_TEAM_FLOW } from '@/lib/canvasReplyStyleRule';
 
 /** How this workspace's Brain makes and runs an agent team (the Canvas prompt says the same, `workforceFlow`). */
 const AGENT_TEAM_RULE = `AN AGENT TEAM, AI WORKFORCE OR AGENTS FOR THIS APP: call canvas_add_agent_team. ${AGENT_TEAM_FLOW} If its run could not be restarted, use workspace_application_stop then workspace_application_start.`;

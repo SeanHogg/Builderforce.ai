@@ -7,7 +7,7 @@
  */
 import { useEffect } from 'react';
 import { bindWorkforceChat } from '@/lib/workforce/publishWorkforceRuns';
-import { manifestAgentRef, type WorkforceChatEntry } from '@/lib/workforce/workforceChatEvents';
+import { manifestAgentRef, type WorkforceChatEntry } from '@builderforce/agent-workforce';
 import type { UseCanvasBrainTurnDeps } from '../hooks/useCanvasBrainTurn';
 import { useLatestRef } from '../hooks/useLatestRef';
 

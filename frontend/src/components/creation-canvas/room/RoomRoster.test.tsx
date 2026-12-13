@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { ROOM_PALETTES, type RoomSeat } from '@builderforce/stage3d/pure';
+import { composeRoomPalette, type RoomSeat } from '@builderforce/stage3d/pure';
 import { ROOM_ROSTER_STORAGE_KEY } from './roomRosterPreferences';
 
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')).realCatalogIntlMock(
@@ -22,11 +22,17 @@ const ada: RoomSeat = {
   present: true,
 };
 
+// The roster paints only DOM chrome; the palette is a fixture, not the tokens.
+const LIGHT_PALETTE = composeRoomPalette(
+  { sky: '#000', floor: '#000', wall: '#000', table: '#000', panel: '#000', chair: '#000', card: '#000', body: '#000', self: '#000' },
+  'light',
+);
+
 function renderRoster() {
   render(
     <RoomRoster
       seats={[ada]}
-      palette={ROOM_PALETTES.light}
+      palette={LIGHT_PALETTE}
       stations={[]}
       onOpenStation={vi.fn()}
     />,

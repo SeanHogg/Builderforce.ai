@@ -9,3 +9,16 @@ export {
 export function baselineChoice(baseline: SessionDeltaOptions["baseline"] | undefined): Pick<SessionDeltaOptions, "base" | "baseline"> {
   return baseline ? { baseline } : { base: "HEAD" };
 }
+
+/** What `WorkspaceConfiguration.inspect()` reports of a setting (the scopes a person can set it in). */
+export interface InspectedSetting {
+  globalValue?: unknown;
+  workspaceValue?: unknown;
+  workspaceFolderValue?: unknown;
+}
+
+/** The person set the setting themselves, in any scope (not the extension's default): their number is then a ceiling a consolidation never raises. */
+export function isExplicitSetting(inspected: InspectedSetting | undefined): boolean {
+  return inspected !== undefined
+    && (inspected.globalValue !== undefined || inspected.workspaceValue !== undefined || inspected.workspaceFolderValue !== undefined);
+}

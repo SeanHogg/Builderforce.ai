@@ -12,12 +12,16 @@ export const str = (v: unknown): string | undefined => (typeof v === 'string' ? 
 /** The value when it is a finite number, else `undefined`. */
 export const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
 
-/** A positive integer row id from a path parameter. */
-export const rowId = (raw: string): number => {
+/** A positive integer id from a path parameter; `onBad` builds the refusal, so each
+ *  caller keeps its own error class and message. */
+export const positiveId = (raw: string, onBad: () => Error): number => {
   const id = Number(raw);
-  if (!Number.isFinite(id) || id <= 0) throw new ValidationError('That is not an id.');
+  if (!Number.isFinite(id) || id <= 0) throw onBad();
   return Math.floor(id);
 };
+
+/** A positive integer row id from a path parameter. */
+export const rowId = (raw: string): number => positiveId(raw, () => new ValidationError('That is not an id.'));
 
 const toDate = (s: string): Date => {
   const d = new Date(s);

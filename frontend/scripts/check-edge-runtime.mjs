@@ -23,25 +23,17 @@
  * Run via `npm run check:edge-runtime`; wired into `npm test` and into the frontend deploy job,
  * before `cf-build`.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 import { findEdgeRuntimeViolations, ROUTE_MODULE } from './lib/edgeRuntimeViolations.mjs';
 import { findSecretRouteViolations } from './lib/secretRouteDynamic.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const appDir = resolve(here, '../src/app');
 
-function collect(dir, out = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = resolve(dir, entry.name);
-    if (entry.isDirectory()) collect(full, out);
-    else if (ROUTE_MODULE.test(entry.name)) out.push(full);
-  }
-  return out;
-}
-
-const routeModules = collect(appDir).map((file) => ({
+const routeModules = collectSourceFiles(appDir, { match: ROUTE_MODULE }).map((file) => ({
   file: relative(appDir, file).split('\\').join('/'),
   source: readFileSync(file, 'utf8'),
 }));

@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { subscribeWorkforces, workforceFor, type LaunchedWorkforce } from '@/lib/workforce/browserWorkforces';
+import { subscribeWorkforces, workforceFor, type LaunchedWorkforce } from '@/lib/workforce/tabWorkforces';
 
 /** The workforce launched for a project in this tab — by a person or by an agent's `runtime.workforce_launch`. */
 export function useLaunchedWorkforce(projectId: string | undefined): LaunchedWorkforce | undefined {

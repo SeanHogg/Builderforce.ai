@@ -24,6 +24,7 @@ import {
 } from '../../infrastructure/database/schema';
 import { scopedToTenant } from '../../infrastructure/database/tenantScope';
 import type { ReplayScope } from '../../domain/replay/replayScope';
+import { finiteNumberOrNull } from '../../domain/shared/numeric';
 import type {
   ImpactCohorts,
   KnownCohortAggregate,
@@ -202,14 +203,13 @@ export async function readGradedProofs(db: Db, tenantId: number, projectId: numb
     .limit(5);
   return rows.map((row) => {
     const metric = row.verdictMetric && typeof row.verdictMetric === 'object' ? (row.verdictMetric as Record<string, unknown>) : {};
-    const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
     return {
       realizationId: row.id,
       title: row.title,
       verdict: row.verdict === 'met' ? 'met' : 'missed',
       metricLabel: typeof metric.metricLabel === 'string' ? metric.metricLabel : null,
-      metricValue: n(metric.metricValue),
-      target: n(metric.target),
+      metricValue: finiteNumberOrNull(metric.metricValue),
+      target: finiteNumberOrNull(metric.target),
     };
   });
 }

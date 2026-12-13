@@ -1,32 +1,29 @@
 /** Adopting the room's board, the snapshot the room speaks, and the live Evermind badges — the board's open is `useBoardOpen`. */
-import { type Dispatch, type SetStateAction, useCallback, useEffect, useMemo } from 'react';
-import { useLatestRef } from './useLatestRef';
+import { useCallback, useEffect, useInsertionEffect, useMemo } from 'react';
 import { localCreationSnapshotFrom, type LocalCreationSnapshot } from '@/domains/canvas/domain/boardSnapshot';
 import { boardSignature } from '@/domains/canvas/application/PersistCanvas';
 import { usePolledResource } from '@/hooks/usePolledResource';
 import { useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
 import { getProjectEvermindContributions, getProjectEvermindHead, type ProjectEvermindContributions, type ProjectEvermindHead } from '@/lib/projectEvermindApi';
 import { projectEvermindNodePatch } from '../canvasProjectSync';
-import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
-import type { Edge } from '@xyflow/react';
-import type { CanvasTimelineMessage } from '../canvasBoardTypes';
 import { timelineFromLocal, timelineToLocal } from '../localTimeline';
-import type { CreationNodeData } from '../types';
 import { dehydrateBoardMedia } from '@/domains/canvas/infrastructure/localFirst/boardMediaUrls';
 import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailure';
 import { writeLocalCreationSession } from '@/lib/pendingWork';
-import { useBoardOpen, type UseBoardOpenDeps } from './useBoardOpen';
+import { useCanvasGraph, useCanvasRefsSlice, useCanvasViewSlice } from '../canvasBoardSlices';
+import { useCanvasRuntimeState } from '../canvasRuntimeState';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
+import { useBoardOpen } from './useBoardOpen';
 
-export interface UseCanvasSessionDeps extends UseBoardOpenDeps {
-  edges: Edge[];
-  nodes: CanvasObject[];
-  setEvermindLiveByNodeId: Dispatch<SetStateAction<Record<string, Partial<CreationNodeData>>>>;
-  timeline: CanvasTimelineMessage[];
-  title: string;
-}
-
-export function useCanvasSession({ canEdit, commitRevision, currentGraphRef, flowRef, hydratedRef, lastSavedGraphRef, noteSaveState, onBoardLoaded, pendingViewportRef, persistence, sessionId, sessionOpenCorrelationRef, setAllMembers, setBranchParentId, setCurrentUserId, setEdges, setLoadingSession, setMembers, setNodes, setNotice, setPersistedObjectIds, setSelectedId, setSelectedIds, setSessionMode_, setSessionRole, setTimeline, setTitle, t, viewportRef, edges, nodes, timeline, title, setEvermindLiveByNodeId }: UseCanvasSessionDeps) {
-  const { boardLoaded, ensureBoardSession, refreshFromServer, serverReady } = useBoardOpen({ canEdit, commitRevision, currentGraphRef, flowRef, hydratedRef, lastSavedGraphRef, noteSaveState, onBoardLoaded, pendingViewportRef, persistence, sessionId, sessionOpenCorrelationRef, setAllMembers, setBranchParentId, setCurrentUserId, setEdges, setLoadingSession, setMembers, setNodes, setNotice, setPersistedObjectIds, setSelectedId, setSelectedIds, setSessionMode_, setSessionRole, setTimeline, setTitle, t, viewportRef });
+export function useCanvasSession() {
+  const { boardLoaded, ensureBoardSession, refreshFromServer, serverReady } = useBoardOpen();
+  const { sessionId, persistence } = useCanvasSessionFacts();
+  const { nodes, edges, setNodesOnScreen: setNodes, setEdgesOnScreen: setEdges } = useCanvasGraph();
+  const { hydratedRef, lastSavedGraphRef, viewportRef } = useCanvasRefsSlice();
+  const { title, setTitle, setEvermindLiveByNodeId } = useCanvasViewSlice();
+  const { timeline, setTimelineOnScreen: setTimeline } = useSessionTimelineSlice();
+  const { roomBoardRef } = useCanvasRuntimeState();
   const onScreen = useBoardOnScreen();
   /**
    * Adopt the room's board — a guest room's host or a peer moved something.
@@ -65,12 +62,10 @@ export function useCanvasSession({ canEdit, commitRevision, currentGraphRef, flo
     const board = dehydrateBoardMedia({ nodes, edges });
     return localCreationSnapshotFrom(null, { title, timeline: timelineToLocal(timeline), nodes: board.nodes, edges: board.edges, viewport });
   }, [edges, nodes, timeline, title, viewportRef]);
-  const currentSnapshotRef = useLatestRef(currentSnapshot);
-
-  // Both are read by the hook through a ref, so its pull effect is driven by the
+  // Both are read by the room through a ref, so its pull effect is driven by the
   // ROOM changing rather than by this component re-rendering — which would
   // re-pull the shared board on every keystroke.
-  const applyRoomSnapshotRef = useLatestRef(applyRoomSnapshot);
+  useInsertionEffect(() => { roomBoardRef.current = { adopt: applyRoomSnapshot, snapshot: currentSnapshot }; });
 
   const evermindBindingKey = useMemo(() => JSON.stringify(nodes.flatMap((node) => {
     const match = node.data.kind === 'evermind' && typeof node.data.resourceId === 'string'
@@ -107,5 +102,5 @@ export function useCanvasSession({ canEdit, commitRevision, currentGraphRef, flo
         return JSON.stringify(current) === JSON.stringify(next) ? current : next;
       });
   }, { intervalMs: 20_000, enabled: evermindLiveEnabled && onScreen, restartKey: evermindBindingKey });
-  return { applyRoomSnapshotRef, currentSnapshotRef, currentSnapshot, refreshFromServer, ensureBoardSession, serverReady, boardLoaded };
+  return { currentSnapshot, refreshFromServer, ensureBoardSession, serverReady, boardLoaded };
 }

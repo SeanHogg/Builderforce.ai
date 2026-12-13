@@ -19,25 +19,18 @@
  * pass. If any match: run Vitest on those files only, with the same heap
  * ceiling as `pnpm test`. Does not write catalogs, emit a build, or need network.
  */
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const frontendRoot = resolve(here, '..');
 const srcDir = resolve(frontendRoot, 'src');
 const vitestBin = resolve(frontendRoot, 'node_modules/vitest/vitest.mjs');
 
-function collect(dir, out = []) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name === '.next') continue;
-    const full = resolve(dir, entry.name);
-    if (entry.isDirectory()) collect(full, out);
-    else out.push(full);
-  }
-  return out;
-}
+const collect = (dir) => collectSourceFiles(dir, { match: () => true, skipDirs: ['node_modules', '.next'] });
 
 function posixRel(file) {
   return relative(frontendRoot, file).split('\\').join('/');

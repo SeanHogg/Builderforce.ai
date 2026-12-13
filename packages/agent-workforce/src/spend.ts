@@ -61,9 +61,6 @@ export interface SpendCaps {
   monthMc: number | undefined;
 }
 
-const dayOf = (at: number) => new Date(at).toISOString().slice(0, 10);
-const monthOf = (at: number) => dayOf(at).slice(0, 7);
-
 interface Bucket {
   key: string;
   spentMc: number;

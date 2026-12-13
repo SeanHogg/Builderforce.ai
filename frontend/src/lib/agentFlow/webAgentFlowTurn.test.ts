@@ -63,7 +63,8 @@ describe('webFlowTurn', () => {
   });
 
   it('regression: the owner model is the reviewer\'s to avoid, and an earlier code child\'s served models accumulate with it', async () => {
-    const turn = input();
+    // An INHERITED owner pick (not strict): a person's strict pin is never excluded (it is kept and told instead).
+    const turn = input({ ownerPick: { model: 'm/owner' } });
     const flow = await webFlowTurn(turn, ports());
     served.byKey['canvas:session-turn:child:1'] = ['m/writer'];
     await flow!.spawn.run({ task: TASK, role: 'code', label: 'parser' });

@@ -22,6 +22,8 @@ import {
   type DiagramEdge, type DiagramGraph, type DiagramShape, type DiagramVertex,
 } from './diagramGraph';
 
+import { fnv1a32Bucket } from '@builderforce/code/hash';
+
 const SHAPE_BY_TYPE: Readonly<Record<string, DiagramShape>> = {
   rectangle: 'rect', diamond: 'rhombus', ellipse: 'ellipse', image: 'rect', frame: 'rect', embeddable: 'rect',
 };
@@ -156,13 +158,8 @@ export function readExcalidraw(source: string): DiagramGraph | null {
  * diagram export to a different file every time, so it is derived from the
  * element's own id — stable across exports, still different per element.
  */
-function seedFrom(value: string): number {
-  let hash = 2166136261;
-  for (let index = 0; index < value.length; index += 1) {
-    hash ^= value.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
-  }
-  return Math.abs(hash) % 2_000_000_000;
+export function seedFrom(value: string): number {
+  return Math.abs(fnv1a32Bucket(value)) % 2_000_000_000;
 }
 
 function baseElement(id: string, extra: Record<string, unknown>): Record<string, unknown> {

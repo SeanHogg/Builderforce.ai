@@ -35,6 +35,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+// Comments are blanked (shared stripper) so a doc-comment rewrite is never reported as contract drift.
+import { stripComments } from '../../scripts/lib/stripComments.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const API_SCHEMA = resolve(here, '../src/openapi/schema.ts');
@@ -69,11 +71,6 @@ const MIRRORED = [
 /** The declared vocabulary difference, applied to both sides before comparing. */
 function normalizeVocabulary(text) {
   return text.replace(/AgentNode/g, 'AgentHost').replace(/agentNode/g, 'agentHost');
-}
-
-/** Strip comments so a doc-comment rewrite is never reported as contract drift. */
-function stripComments(source) {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 }
 
 /**

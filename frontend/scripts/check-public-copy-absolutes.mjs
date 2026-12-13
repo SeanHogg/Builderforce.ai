@@ -30,6 +30,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.resolve(HERE, '..', 'src');
@@ -71,9 +72,7 @@ function sourceFiles(target) {
   const full = path.join(SRC, 'app', target);
   if (!fs.existsSync(full)) return [];
   if (fs.statSync(full).isFile()) return [full];
-  return fs.readdirSync(full, { recursive: true })
-    .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f))
-    .map((f) => path.join(full, f));
+  return collectSourceFiles(full, { match: (name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) });
 }
 
 const en = JSON.parse(fs.readFileSync(EN, 'utf8'));

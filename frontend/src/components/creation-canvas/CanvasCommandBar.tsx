@@ -3,7 +3,7 @@
 // would only add another file to the architecture ratchet's client-component tally — the
 // same reason `CanvasSessionActions` omits it.
 import { useTranslations } from 'next-intl';
-import { CollapseBarIcon, ExpandBarIcon } from '@/components/canvas/CanvasCommands';
+import { Icon } from '@/components/ui/Icon';
 import { canvasChromeShows } from '@/lib/canvasChrome';
 import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
 import type { CanvasSessionActionId } from '@/lib/canvasSessionActions';
@@ -58,7 +58,7 @@ export function CanvasCommandBar({
           aria-label={collapsed ? t('expandBar') : t('collapseBar')}
           title={collapsed ? t('expandBar') : t('collapseBar')}
           onClick={onToggleCollapse}
-        >{collapsed ? <ExpandBarIcon /> : <CollapseBarIcon />}</button>
+        ><Icon name={collapsed ? 'expand-bar' : 'collapse-bar'} size={null} /></button>
       </>,
     },
   };

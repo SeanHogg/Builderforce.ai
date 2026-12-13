@@ -38,6 +38,22 @@ describe("agentFlowDirective", () => {
     expect(text).toContain("spawn only BuilderForce clones");
   });
 
+  it("regression: a clone reviewer holding the person's model pin is described as the clone on that model, with no contradicting 'must not be the model' rule", () => {
+    const pinned: AgentFlowPolicy = { mode: "manual", disabled: [], executor: "builderforce", reviewerModel: { mode: "model", model: "gpt-x" } };
+    const text = agentFlowDirective(createAgentFlowRun([], pinned, "paid"), "run", "work");
+    expect(text).toContain("Reviewer: an independent BuilderForce clone running on the model the person pinned (gpt-x).");
+    expect(text).not.toContain("on a different model");
+    expect(text).not.toContain("it must not be the model that wrote the change");
+    expect(text).not.toContain("Reviewer: BuilderForce.");
+  });
+
+  it("regression: a clone reviewer pinned to a POOL keeps the 'must not be the model that wrote the change' clause and names the pool", () => {
+    const pool: AgentFlowPolicy = { mode: "manual", disabled: [], executor: "builderforce", reviewerModel: { mode: "byo_pool" } };
+    const text = agentFlowDirective(createAgentFlowRun([], pool, "paid"), "run", "work");
+    expect(text).toContain("Reviewer: an independent BuilderForce clone on a different model, from the pool the person pinned.");
+    expect(text).toContain("it must not be the model that wrote the change");
+  });
+
   it("says a signed-out BuilderForce role cannot run on the pool", () => {
     const text = agentFlowDirective(createAgentFlowRun([CODEX], { mode: "manual", disabled: [], executor: "builderforce" }, "signedOut"), "run", "work");
     expect(text).toContain("cannot run on the BuilderForce pool");
@@ -175,8 +191,14 @@ describe("flowPickFields", () => {
   });
 
   it("the reviewer excludes the executor's model, including the owner's own, and is not pinned to it", () => {
-    const out = flowPickFields({ excludeModels: ["a/x"], excludeOwnerModel: true }, { model: "owner/m", modelStrict: true }, "owner/m");
+    const out = flowPickFields({ excludeModels: ["a/x"], excludeOwnerModel: true }, { model: "owner/m" }, "owner/m");
     expect(out).toEqual({ excludeModels: ["a/x", "owner/m"] });
+  });
+
+  it("regression: a model a PERSON pinned (strict or explicit pinned) is never excluded, even when the plan demands a distinct review", () => {
+    expect(flowPickFields({ excludeModels: ["a/x"], excludeOwnerModel: true }, { model: "owner/m", modelStrict: true }, "owner/m"))
+      .toEqual({ model: "owner/m", modelStrict: true, excludeModels: ["a/x"] });
+    expect(flowPickFields({ excludeOwnerModel: true }, { model: "owner/m", pinned: true }, "owner/m")).toEqual({ model: "owner/m" });
   });
 
   it("keeps the owner's pick when it is not an excluded model", () => {

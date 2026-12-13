@@ -6,6 +6,7 @@
  * The replies are COPIES of the pinned arrays: a worker reply transfers its buffers, which would detach the pinned ones.
  */
 
+import { fnv1a32 } from '@builderforce/code/hash';
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import { buildLines, type LinesModel } from '../../surface/lines';
 import { buildStations, type StationModel } from '../../surface/stations';
@@ -48,9 +49,7 @@ export function stageModelOf(store: ComputeStore, graph: GraphId, strings?: Read
 
 /** A MarkSet's generation: FNV-1a of what it was built from, never 0 (0 = no MarkSet). */
 function generationOf(text: string): number {
-    let h = 0x811c9dc5;
-    for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193); }
-    return (h >>> 0) || 1;
+    return fnv1a32(text) || 1;
 }
 
 export function buildStageModel(g: KnowledgeGraph, strings: Readonly<Record<string, string>> = {}): StageModel {

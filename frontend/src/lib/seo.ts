@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { getTranslations } from 'next-intl/server';
 import { BRAND } from './content/brand';
 
 /**
@@ -32,6 +33,28 @@ export const OG_IMAGE = {
   height: BRAND.ogImageHeight,
   alt: BRAND.name,
 } as const;
+
+/** Which keys of a catalog namespace carry a page's head copy; each defaults to the `seo` block's names. */
+export interface SeoKeys {
+  title?: string;
+  description?: string;
+  /** The key of the social headline; absent means the social title is the page title. */
+  ogTitle?: string;
+}
+
+/**
+ * A page's metadata read from its own catalog namespace (`<namespace>.<title|description|ogTitle>` unless `keys` names others)
+ * — the body every marketing page's `generateMetadata` repeats. Server only.
+ */
+export async function catalogPageMetadata(namespace: string, path: string, keys: SeoKeys = {}): Promise<Metadata> {
+  const t = await getTranslations(namespace);
+  return pageMetadata({
+    title: t(keys.title ?? 'title'),
+    description: t(keys.description ?? 'description'),
+    path,
+    ...(keys.ogTitle ? { ogTitle: t(keys.ogTitle) } : {}),
+  });
+}
 
 export function pageMetadata({ title, description, path, type = 'website', ogTitle }: PageSeo): Metadata {
   const url = `${BRAND.url}${path}`;

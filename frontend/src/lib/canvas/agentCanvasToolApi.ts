@@ -11,7 +11,7 @@ import { apiRequest } from '@/lib/apiClient';
 
 export type AgentCanvasApiOutcome =
   | { ok: true; result: unknown }
-  | { ok: false; code: CanvasAgentToolRefusalCode | 'not_found' | 'conflict' | 'unsupported'; reason: string };
+  | { ok: false; code: CanvasAgentToolRefusalCode | 'not_found' | 'conflict' | 'unsupported' | 'rejected_by_gate'; reason: string };
 
 interface AgentCanvasApiResponse {
   ok: boolean;
@@ -20,18 +20,20 @@ interface AgentCanvasApiResponse {
   reason?: string;
 }
 
-/** Run one canvas tool on board `sessionId` through the API, as `agent` with its manifest grants. */
+/**
+ * Run one canvas tool on board `sessionId` through the API, as manifest agent `agent`. Only the agent's id is sent: the API
+ * reads its grants and autonomy from the board's stored manifest, so nothing the client claims about them is trusted.
+ */
 export async function callAgentCanvasToolApi(input: {
   sessionId: string;
-  agent: { id: string; tools: readonly string[]; name?: string };
+  agent: { id: string; name?: string };
   tool: string;
   args: Record<string, unknown>;
-  grantsAccepted: boolean;
 }): Promise<AgentCanvasApiOutcome> {
   try {
     const response = await apiRequest<AgentCanvasApiResponse>(`/api/creation-sessions/${encodeURIComponent(input.sessionId)}/agent-canvas-tool`, {
       method: 'POST',
-      body: JSON.stringify({ tool: input.tool, arguments: input.args, agent: input.agent, grantsAccepted: input.grantsAccepted }),
+      body: JSON.stringify({ tool: input.tool, arguments: input.args, agent: input.agent }),
       // A board the person cannot open is the agent's answer, not a system fault to toast.
       expectedErrors: [404],
     });

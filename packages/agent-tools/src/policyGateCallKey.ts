@@ -4,6 +4,7 @@
  * one agent (`agent-run`'s governance gate) both key the calls a person has decided by it.
  */
 
+import { fnv1a32 } from "@builderforce/code/hash";
 import { stableStringify } from "./stableStringify.js";
 
 /** FNV-1a (32-bit), hex. Not cryptographic — this only needs to be stable, cheap, and
@@ -11,12 +12,7 @@ import { stableStringify } from "./stableStringify.js";
  *  A collision would merely let one distinct call reuse another's approval, which is
  *  vanishingly unlikely and bounded by the gates a single run reaches. */
 function hash32(s: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return h.toString(16).padStart(8, "0");
+  return fnv1a32(s).toString(16).padStart(8, "0");
 }
 
 /**

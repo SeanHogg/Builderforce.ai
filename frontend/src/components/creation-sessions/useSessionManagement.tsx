@@ -5,7 +5,6 @@ import { Select } from '@/components/Select';
 import { TextField, type IconName } from '@/components/ui';
 import { faultText } from '@/lib/apiClient';
 import type { Project } from '@/lib/types';
-import type { RequestedGrants } from '@builderforce/agent-workforce';
 import { FolderField } from './FolderField';
 import { SessionEditorPanel } from './SessionEditorPanel';
 import { SessionProjectField } from './SessionProjectField';
@@ -44,8 +43,6 @@ export interface SessionManagementPorts {
   onDelete: () => void | Promise<void>;
   extraActions?: SessionMenuAction[];
   localOnly?: boolean;
-  /** The grants the session's app declares, when the surface knows them (else the tab's one launched workforce is used). */
-  declaredGrants?: RequestedGrants | null;
 }
 
 type Editor = 'rename' | 'move' | 'merge' | 'project' | 'schedule' | null;
@@ -57,7 +54,7 @@ type Editor = 'rename' | 'move' | 'merge' | 'project' | 'schedule' | null;
  * PRESENTED — `SessionActionBar` renders them where the reader can see them,
  * and nothing has to re-derive the confirm copy or the folder list to do it.
  */
-export function useSessionManagement({ session, mergeCandidates = [], folders = [], projects = [], linkedProjectIds = [], onLinkProject, onUnlinkProject, onRename, onMove, onMerge, onDelete, extraActions = [], localOnly = false, declaredGrants }: SessionManagementPorts): { actions: SessionMenuAction[]; editor: ReactNode } {
+export function useSessionManagement({ session, mergeCandidates = [], folders = [], projects = [], linkedProjectIds = [], onLinkProject, onUnlinkProject, onRename, onMove, onMerge, onDelete, extraActions = [], localOnly = false }: SessionManagementPorts): { actions: SessionMenuAction[]; editor: ReactNode } {
   const t = useTranslations('sessionManagement');
   const confirm = useConfirm();
   const [editor, setEditor] = useState<Editor>(null);
@@ -146,7 +143,7 @@ export function useSessionManagement({ session, mergeCandidates = [], folders = 
         ) : editor === 'move' ? (
           <FolderField value={value} folders={folders} onChange={setValue} />
         ) : editor === 'schedule' ? (
-          <SessionScheduleSettings sessionId={session.id} declaredGrants={declaredGrants} />
+          <SessionScheduleSettings sessionId={session.id} />
         ) : editor === 'project' && onLinkProject && onUnlinkProject ? (
           <SessionProjectField linkedProjectIds={linkedProjectIds} projects={projects} onLink={onLinkProject} onUnlink={onUnlinkProject} />
         ) : (

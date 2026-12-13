@@ -272,3 +272,80 @@ export function sourcePackageRoots(repoRoot) {
     .map((relative) => path.join(repoRoot, ...relative.split('/')));
   return [...new Set(roots)];
 }
+
+/** A bare import (a package name): not relative, absolute, virtual or `node:`. */
+export const isBare = (id) => !/^(\.|\/|\\|\0|[A-Za-z]:|virtual:|node:)/.test(id);
+
+const normalizePath = (p) => p.replace(/\\/g, '/').toLowerCase();
+
+/**
+ * The npm dependencies (and peers) the source-only packages declare for themselves, minus the
+ * workspace's own `@builderforce/*` names. A source-only package installs nothing, so a host that
+ * compiles it (the frontend's tests) must resolve THESE from its own install — `troika-three-text`
+ * imported by `packages/stage3d/src` failed to load for exactly that reason. Derived from the
+ * manifests, so a package's next dependency is covered the moment it is declared.
+ *
+ * @param {string} repoRoot Absolute path to the repository root.
+ * @returns {string[]} Sorted, de-duplicated package names.
+ */
+export function sourcePackageDependencyNames(repoRoot) {
+  const names = new Set();
+  for (const root of sourcePackageRoots(repoRoot)) {
+    const manifestPath = path.join(path.dirname(root), 'package.json');
+    if (!existsSync(manifestPath)) continue;
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    for (const section of [manifest.dependencies, manifest.peerDependencies]) {
+      for (const name of Object.keys(section ?? {})) if (!name.startsWith('@builderforce/')) names.add(name);
+    }
+  }
+  return [...names].sort();
+}
+
+/**
+ * The Vite plugin that makes a source-only package's bare imports resolve from the HOST's install
+ * (`frontend/node_modules`) — one copy of each peer, exactly the copy the web host bundles. Applies to
+ * every importer inside a source-only package directory (derived from the registry, so a new package
+ * is covered at once; design-system's React tests could not resolve `react` while a hand list omitted it).
+ * NodeNext `./x.js` imports are mapped back to `./x.ts` when that file exists.
+ *
+ * @param {string} repoRoot Absolute path to the repository root.
+ * @param {{ name?: string }} [options]
+ */
+export function peersFromHost(repoRoot, { name = 'peers-from-host' } = {}) {
+  const hostImporter = path.join(repoRoot, 'frontend', 'package.json');
+  const roots = sourcePackageRoots(repoRoot).map((srcRoot) => normalizePath(path.dirname(srcRoot)) + '/');
+  return {
+    name,
+    enforce: /** @type {const} */ ('pre'),
+    /** @this {{ resolve: (source: string, importer: string, options: object) => Promise<unknown> }} */
+    async resolveId(source, importer, options) {
+      if (!importer || !roots.some((root) => normalizePath(importer).startsWith(root))) return null;
+      if (!isBare(source)) {
+        if (!source.endsWith('.js')) return null;
+        const ts = path.resolve(path.dirname(importer), source.replace(/\.js$/, '.ts'));
+        return existsSync(ts) ? ts : null;
+      }
+      return this.resolve(source, hostImporter, { ...options, skipSelf: true });
+    },
+  };
+}
+
+/**
+ * The test run of a source-only package that installs nothing and borrows the frontend's install:
+ * `dir` is the package's own directory (its config's), `test` the vitest `test` block. The root's
+ * drive letter is pinned to uppercase: vitest's mocker keys mocks behind a case-sensitive
+ * `startsWith(config.root)`, and a lowercase `c:/` cwd otherwise silently disables every relative `vi.mock`.
+ *
+ * @param {string} dir
+ * @param {Record<string, unknown>} test
+ */
+export function hostedPackageConfig(dir, test) {
+  const root = dir.replace(/^[a-z]:/, (drive) => drive.toUpperCase());
+  const repoRoot = path.resolve(root, '../..');
+  return {
+    root,
+    plugins: [peersFromHost(repoRoot)],
+    resolve: { alias: sourcePackageAliases(repoRoot, { installDir: path.resolve(repoRoot, 'frontend') }) },
+    test,
+  };
+}

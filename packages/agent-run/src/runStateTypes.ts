@@ -121,6 +121,8 @@ export interface RunState {
   memory: RunKnowledgeState;       // working memory + tool tally — reuse @builderforce/agent-tools run-knowledge.ts:96, do not redefine
   compaction: CompactionState;
   writtenPaths: string[];
+  /** Every path the run changed: written, edited, DELETED, or reported changed by a command or delegation result (`changedFiles`). Code health measures these; `writtenPaths` is what the run still delivers. */
+  changedPaths?: string[];
   askedGates: string[];
   reads: ReadCoverageState;        // the windows the model was SERVED (post-trim), plus the read-without-spawn count
   context?: ContextPack;           // the pack built once before turn 1 (§6.10); a resumed tick renders the same turn-context tail from it

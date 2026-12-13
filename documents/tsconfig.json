@@ -11,6 +11,7 @@
     "resolveJsonModule": true,
     "noEmit": true,
     "paths": {
+      "@builderforce/code/hash": ["../packages/code/src/hash/fnv.ts"],
       "@builderforce/documents": ["../packages/documents/src/index.ts"],
       "@builderforce/document-contract": ["../packages/document-contract/src/index.ts"],
       "@builderforce/document-contract/mediaTypes": ["../packages/document-contract/src/mediaTypes.ts"],

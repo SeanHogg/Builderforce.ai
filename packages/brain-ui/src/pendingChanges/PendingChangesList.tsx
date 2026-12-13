@@ -111,19 +111,14 @@ export interface PendingChangesListProps {
 }
 
 /** Status → the colour that reads correctly in both a light and a dark host. */
-function statusColor(status: PendingChangeKind): string {
-  switch (status) {
-    case 'added':
-    case 'untracked':
-      return 'var(--bf-success, #2e9e5b)';
-    case 'deleted':
-      return 'var(--bf-danger, var(--bf-danger, #d64545))';
-    case 'conflict':
-      return 'var(--bf-warning, #c98a1b)';
-    default:
-      return 'var(--bf-accent, #4a8cf7)';
-  }
-}
+const SUCCESS = 'var(--bf-success, #2e9e5b)';
+const STATUS_COLOR: Partial<Record<PendingChangeKind, string>> = {
+  added: SUCCESS,
+  untracked: SUCCESS,
+  deleted: 'var(--bf-danger, var(--bf-error, #d64545))',
+  conflict: 'var(--bf-warning, #c98a1b)',
+};
+const statusColor = (status: PendingChangeKind): string => STATUS_COLOR[status] ?? 'var(--bf-accent, #4a8cf7)';
 
 /** Split a repo-relative path into its directory and file name for two-tone display. */
 function splitPath(path: string): { dir: string; file: string } {

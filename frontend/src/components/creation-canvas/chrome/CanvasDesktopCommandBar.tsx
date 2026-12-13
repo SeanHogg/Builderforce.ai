@@ -1,14 +1,14 @@
-import type { ReactNode } from 'react';
 import { canvasChromeShows } from '@/lib/canvasChrome';
-import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
-import type { CanvasSessionActionId } from '@/lib/canvasSessionActions';
-import type { CanvasHostCapture } from '@/lib/canvasHost';
 import { CanvasCommandBar } from '../CanvasCommandBar';
-import type { CanvasSessionActionHandler } from '../CanvasSessionActions';
 import { CanvasHostActions } from '../CanvasHostActions';
 import { TwilioCanvasSetup } from '../TwilioCanvasSetup';
 import type { CreationFlowNode } from '../CreationNode';
+import { useCanvasGraph, useCanvasPromptSlice, useCanvasSelection, useCanvasSurfaceSlice } from '../canvasBoardSlices';
+import { useCanvasSync } from '../canvasRuntimeContext';
+import { useCanvasActionGroup } from '../canvasActionsContext';
 import { useCanvasSessionFacts } from './canvasSessionContext';
+import { useCanvasHandlers } from './useCanvasSessionActionHandlers';
+import { CanvasBoardMenu } from './CanvasBoardMenu';
 
 /** Some step on the board sends through Twilio, so the vendor setup prompt belongs on the bar. */
 export function boardUsesTwilio(nodes: readonly CreationFlowNode[]): boolean {
@@ -21,37 +21,29 @@ export function boardUsesTwilio(nodes: readonly CreationFlowNode[]): boolean {
   ));
 }
 
-export interface CanvasDesktopCommandBarProps {
-  surface: CanvasSurfaceId;
-  collapsed: boolean;
-  setCollapsed: (collapsed: boolean) => void;
-  handlers: Record<CanvasSessionActionId, CanvasSessionActionHandler>;
-  boardMenu: ReactNode;
-  canvasUsesTwilio: boolean;
-  selectedNode: CreationFlowNode | null;
-  /** The role or the object lock forbids a capture. */
-  captureDisabled: boolean;
-  onCapture: (capture: CanvasHostCapture) => void;
-}
-
-export function CanvasDesktopCommandBar({
-  surface, collapsed, setCollapsed, handlers, boardMenu, canvasUsesTwilio, selectedNode, captureDisabled, onCapture,
-}: CanvasDesktopCommandBarProps) {
-  const { notify } = useCanvasSessionFacts();
+export function CanvasDesktopCommandBar() {
+  const { notify, canEdit } = useCanvasSessionFacts();
+  const { nodes } = useCanvasGraph();
+  const { selectedNode } = useCanvasSelection();
+  const { surface, barCollapsed: collapsed, setBarCollapsed: setCollapsed } = useCanvasSurfaceSlice();
+  const { twilioPromptSelected } = useCanvasPromptSlice();
+  const { lockBlocked } = useCanvasSync();
+  const { addHostCapture } = useCanvasActionGroup('intake');
+  const handlers = useCanvasHandlers();
   return <CanvasCommandBar
         surface={surface}
         collapsed={collapsed}
         onToggleCollapse={() => setCollapsed(!collapsed)}
         handlers={handlers}
-        boardMenu={boardMenu}
+        boardMenu={<CanvasBoardMenu />}
         extras={canvasChromeShows('actions', collapsed) ? <>
-          <TwilioCanvasSetup active={canvasUsesTwilio} />
+          <TwilioCanvasSetup active={twilioPromptSelected || boardUsesTwilio(nodes)} />
           {/* Editor-only capture actions. Renders nothing on the web — it asks the
               host port whether an editor is present rather than being told. */}
           <CanvasHostActions
             selectedNode={selectedNode ?? null}
-            disabled={captureDisabled}
-            onCapture={onCapture}
+            disabled={!canEdit || lockBlocked}
+            onCapture={addHostCapture}
             onError={notify}
           />
         </> : undefined}

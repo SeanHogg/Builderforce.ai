@@ -57,6 +57,10 @@ interface JsonSchema {
   [key: string]:         unknown;
 }
 
+/** `value` when it is a plain JSON object (not null, not an array); otherwise an empty object. */
+export const jsonRecord = (value: unknown): Record<string, unknown> =>
+  isPlainObject(value) ? (value as Record<string, unknown>) : {};
+
 /** True when `value` satisfies `schema` (no error detail; stops at the first). */
 export function conformsToJsonSchema(value: unknown, schema: unknown): boolean {
   return validateJsonSchema(value, schema, { maxErrors: 1 }).length === 0;

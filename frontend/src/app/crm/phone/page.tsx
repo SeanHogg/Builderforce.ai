@@ -1,11 +1,9 @@
 import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
-import { pageMetadata } from '@/lib/seo';
+import { catalogPageMetadata } from '@/lib/seo';
 import PhonePageClient from './PhonePageClient';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations('phonePage');
-  return pageMetadata({ title: t('seoTitle'), description: t('seoDescription'), path: '/crm/phone' });
+  return catalogPageMetadata('phonePage', '/crm/phone', { title: 'seoTitle', description: 'seoDescription' });
 }
 
 export default function PhonePage() { return <PhonePageClient />; }

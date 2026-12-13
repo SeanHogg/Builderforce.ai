@@ -98,4 +98,4 @@ export function simulate({ path, recorded, edits, stubs, labels, notes, routeLab
 }
 
 /** The step at `at`, clamped into the walk (the strip's step is shared and may sit outside). */
-export const stepAt = (steps: readonly SimStep[], at: number): SimStep | null => steps[Math.min(Math.max(at, 0), steps.length - 1)] ?? null;
+export const simStepAt = (steps: readonly SimStep[], at: number): SimStep | null => steps[Math.min(Math.max(at, 0), steps.length - 1)] ?? null;

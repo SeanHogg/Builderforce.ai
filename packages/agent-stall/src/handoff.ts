@@ -38,6 +38,7 @@
  */
 
 import { asksForChange } from './requestIntent.js';
+import type { RequestContext } from './classifyRequest.js';
 
 /**
  * Tools that can run a command. Both spellings that exist in this codebase — the IDE
@@ -201,6 +202,8 @@ export interface HandoffContext {
   availableToolNames?: readonly string[];
   /** The user's own request for this run — NOT a nudge the loop injected. */
   requestText?: string | null;
+  /** What the turn above the request says of it (`requestContextOfAsk`): a bare "ok" after an answer is no change request. Absent ⇒ unknown. */
+  requestContext?: RequestContext;
 }
 
 /**
@@ -209,7 +212,7 @@ export interface HandoffContext {
  */
 export function delegatesExecutableWork(text: string, ctx: HandoffContext): boolean {
   if (!canExecuteCommands(ctx.availableToolNames)) return false;
-  if (!asksForChange(ctx.requestText)) return false;
+  if (!asksForChange(ctx.requestText, ctx.requestContext)) return false;
   return handsWorkToUser(text);
 }
 

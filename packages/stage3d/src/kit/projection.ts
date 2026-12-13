@@ -15,7 +15,7 @@ export interface GroundView { cx: number; cz: number; zoom: number; tilt: number
 export interface Bounds { min: readonly [number, number, number]; max: readonly [number, number, number] }
 
 /** The centre and zoom that fit `bounds` into a `width` × `height` box with {@link FIT_MARGIN}. */
-export function fitView(bounds: Bounds, width: number, height: number): { cx: number; cz: number; zoom: number } {
+export function fitGroundView(bounds: Bounds, width: number, height: number): { cx: number; cz: number; zoom: number } {
     const { min, max } = bounds;
     const w = Math.max(1, max[0] - min[0]), h = Math.max(1, max[2] - min[2]);
     const zoom = Math.max(1e-3, Math.min((width - 2 * FIT_MARGIN) / w, (height - 2 * FIT_MARGIN) / h));

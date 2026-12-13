@@ -8,6 +8,7 @@
  * model this harness does not ship, and the question measured here is the index and the
  * pipeline, not a model. The result records the embedder's name beside the numbers.
  */
+import { fnv1a32 } from '@builderforce/code/hash';
 import { createKnowledgeMemory } from '@seanhogg/builderforce-memory/knowledge-memory';
 
 const DIMENSIONS = 256;
@@ -34,20 +35,11 @@ function sentence(random) {
   return Array.from({ length: WORDS_PER_DOC }, () => word(Math.floor(random() * VOCABULARY_SIZE))).join(' ');
 }
 
-function fnv1a(text) {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i += 1) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
-  return hash;
-}
-
 function hashEmbedding(text) {
   const vector = new Float32Array(DIMENSIONS);
   for (const token of text.split(/\s+/)) {
     if (!token) continue;
-    const hash = fnv1a(token);
+    const hash = fnv1a32(token);
     vector[hash % DIMENSIONS] += (hash & 0x80000000) === 0 ? 1 : -1;
   }
   let norm = 0;

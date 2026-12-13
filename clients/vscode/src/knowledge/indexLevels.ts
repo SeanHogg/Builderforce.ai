@@ -11,6 +11,8 @@
  * event) and the paths whose facts changed (the live graph re-reads on them instead of running a watcher of its own).
  */
 
+import { bindOwned } from "@builderforce/scoped-registry";
+
 export type IndexLevel = 0 | 1 | 2 | 3;
 
 /**
@@ -160,10 +162,7 @@ const l3Requesters = new Map<string, L3Requester>();
 const l3Askers = new Map<string, number>();
 
 /** The indexer's way to be asked for L3 on its root and the sub-folder roots inside it (see {@link requestL3}). */
-export function registerL3Requester(rootId: string, requester: L3Requester): () => void {
-  l3Requesters.set(rootId, requester);
-  return () => { if (l3Requesters.get(rootId) === requester) l3Requesters.delete(rootId); };
-}
+export const registerL3Requester = (rootId: string, requester: L3Requester): (() => void) => bindOwned(l3Requesters, rootId, requester);
 
 /** The indexer that runs `rootId` (its own, or its folder's for `<folder root id>:<rel>`), and the scope inside it. */
 function l3TargetOf(rootId: string): { requester: L3Requester; scope: string } | undefined {

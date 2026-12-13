@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import type { KNode, KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import { DEFAULT_KNOWLEDGE_GRAPH_LABELS as L } from '../../../labels';
 import { codeFixture } from '../../../testing';
-import { fitView, placeLabels, drawnHalfPx, slotHalfPx } from '@builderforce/stage3d/kit';
+import { fitGroundView, placeLabels, drawnHalfPx, slotHalfPx } from '@builderforce/stage3d/kit';
 import { MIN_BRANCH_RADIUS_PX } from '../../../map/mindLayout';
 import { MarkLayer } from '../../../stage/marks/MarkLayer';
 import { sharedMarkUniforms } from '../../../stage/marks/shader';
@@ -40,7 +40,7 @@ describe('the Mind map names on a big repo', () => {
     const t = PLACEMENTS.mind(g, model, req);
     while (!t.step());
     const p: Placement = t.result();
-    const home = fitView(p.bounds, BOX.width, BOX.height).zoom;
+    const home = fitGroundView(p.bounds, BOX.width, BOX.height).zoom;
     const shownSlots = (pxPerWorld: number): Set<number> => {
         const placed = placeLabels(p.labels, p, { pxPerWorld, depth: 0 }, true);
         return new Set([...placed.sdf.map((l) => l.slot), ...placed.dom.map((c) => p.labels.find((r) => r.text === c.text)?.slot ?? -1)]);

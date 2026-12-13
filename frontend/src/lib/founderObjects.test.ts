@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { FOUNDER_OBJECT_KINDS, isFounderObjectKind, CREATION_OBJECT_KINDS } from '@builderforce/creation-canvas-contract';
+import { FOUNDER_OBJECT_KINDS, isFounderObjectKind, CREATION_OBJECT_KINDS, specKindBookkeepingFields } from '@builderforce/creation-canvas-contract';
 import {
-  FOUNDER_BOOKKEEPING_FIELDS, FOUNDER_FIELD_NAMES, FOUNDER_NAMESPACE, FOUNDER_OBJECT_SPECS,
+  FOUNDER_FIELD_NAMES, FOUNDER_NAMESPACE, FOUNDER_OBJECT_SPECS,
   capTablePercentBalance, counterpartyAccountField, founderMutableFields,
 } from './founderObjects';
 import {
@@ -19,6 +19,8 @@ import fr from '@/i18n/messages/fr.json';
 import de from '@/i18n/messages/de.json';
 
 const CATALOGS = { en, zh, es, fr, de } as const;
+/** The founder fields the contract flags bookkeeping, read from its table (the empty-shell rule's input). */
+const FOUNDER_BOOKKEEPING_FIELDS: readonly string[] = [...new Set(FOUNDER_OBJECT_KINDS.flatMap((kind) => specKindBookkeepingFields(kind)))];
 const at = (catalog: unknown, path: readonly string[]): unknown =>
   path.reduce<unknown>((node, key) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[key] : undefined), catalog);
 

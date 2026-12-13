@@ -20,7 +20,7 @@ import { listPlatformTools, runServerChatId } from "../platform/platformTools";
 import { subagentToolDef } from "../subagent/subagentTool";
 import { subagentFanOutToolDef } from "../subagent/subagentFanOutTool";
 import { subagentControlToolDefs } from "../subagent/subagentControlTools";
-import type { ChildControls } from "../child/childRunSpawner";
+import type { ChildControls } from "../child/childRunContract";
 import type { AgentFlowRun, LocalAgentOption } from "@seanhogg/builderforce-brain-embedded";
 import { withChildCommandGuard } from "../subagent/subagentCommandGuard";
 import { ticketBranchReviewToolDef } from "../tickets/ticketBranchTool";

@@ -16,7 +16,7 @@ import { LAUNCH_COMMAND_ID, findFolderManifest, type ComposerWorkspacePort, type
 import { quoteCommandArg } from "../composerCommands/launchTarget";
 import type { ComposerOutcome } from "@seanhogg/builderforce-brain-embedded/composerCommands";
 import { messageOf } from "../shared/messageOf";
-import { grantsReviewNote } from "@builderforce/agent-workforce";
+import { declaredAgentIds, grantsReviewNote } from "@builderforce/agent-workforce";
 import { ADD_AGENT_TEAM_TOOL, LAUNCH_APP_TOOL } from "./agentTeamToolNames";
 import type { ToolDef } from "./fileTools";
 import { editorWorkspacePort, pickToolFolder } from "./toolFolder";
@@ -64,9 +64,11 @@ async function declaredAgents(port: ComposerWorkspacePort, folder: WorkspaceFold
   try {
     const found = await findFolderManifest(port, folder);
     if (!found) return [];
-    const manifest = JSON.parse((await port.readText(found.file)) ?? "") as { agents?: unknown };
-    return manifest.agents && typeof manifest.agents === "object" && !Array.isArray(manifest.agents) ? Object.keys(manifest.agents) : [];
-  } catch {
+    // The ONE reading of "the manifest declares agents" (`declaredAgentIds`, agent-workforce): the web's `/launch` uses it too.
+    return declaredAgentIds(await port.readText(found.file));
+  } catch (error) {
+    // A manifest that cannot be read declares nothing here; the launch reports its own manifest problems.
+    console.warn(`workspace_launch_app: reading the manifest failed: ${messageOf(error)}`);
     return [];
   }
 }

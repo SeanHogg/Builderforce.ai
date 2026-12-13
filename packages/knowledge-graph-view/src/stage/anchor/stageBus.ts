@@ -169,17 +169,16 @@ export class StageBus {
         return this.byKey.at.get(key) ?? -1;
     }
 
-    setHover(slot: number): void {
-        if (slot === this.hover) return;
-        this.hover = slot;
-        for (const fn of this.hoverFns) fn(slot);
+    /** The one slot move: a change of the hover or the reading slot is told to that slot's listeners, an unchanged one is not. */
+    private moveSlot(key: 'hover' | 'reading', slot: number, fns: ReadonlySet<Fn<[number]>>): void {
+        if (slot === this[key]) return;
+        this[key] = slot;
+        for (const fn of fns) fn(slot);
     }
 
-    setReading(slot: number): void {
-        if (slot === this.reading) return;
-        this.reading = slot;
-        for (const fn of this.readingFns) fn(slot);
-    }
+    setHover(slot: number): void { this.moveSlot('hover', slot, this.hoverFns); }
+
+    setReading(slot: number): void { this.moveSlot('reading', slot, this.readingFns); }
 
     setFade(lit: ReadonlySet<number> | null): void {
         if (lit === this.fade) return;

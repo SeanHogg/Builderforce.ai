@@ -156,7 +156,7 @@ function leaves(obj: Record<string, unknown>, prefix = ''): Leaf[] {
  */
 function argsFor(message: string): Record<string, number> {
   const args: Record<string, number> = {};
-  for (const [, name] of message.matchAll(/\{\s*([a-zA-Z_]\w*)\s*[,}]/g)) args[name] = 2;
+  for (const [, name] of message.matchAll(/\{\s*(\w+)\s*[,}]/g)) args[name] = 2;
   return args;
 }
 

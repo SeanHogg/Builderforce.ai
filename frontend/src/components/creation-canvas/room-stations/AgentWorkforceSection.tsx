@@ -1,9 +1,9 @@
 import { useEffect, useReducer, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { subscribeWorkforces } from '@/lib/workforce/browserWorkforces';
+import { subscribeWorkforces } from '@/lib/workforce/tabWorkforces';
 import { roomLaunchRun, roomProjectOf, roomWorkforceFor } from '@/lib/workforce/roomWorkforce';
 import { subscribeActiveRuns } from '@/lib/runTarget/activeRun';
-import { playSession } from '@/lib/workspace/workspacePlay';
+import { usePlayWorkforce } from '@/components/workforce/usePlayWorkforce';
 import styles from './roomStations.module.css';
 import agentStyles from './agentStation.module.css';
 
@@ -11,7 +11,7 @@ import agentStyles from './agentStation.module.css';
  * THE WORKFORCE, FROM AN AGENT'S STATION: what a person does with the app's own agents without leaving the room —
  * launch them in the app's browser run, review and accept what they ask for (AVR-16), start the team on its objectives,
  * and answer this agent's approvals. Every action goes to the one workforce the preview's Agent World shows
- * (`browserWorkforces`, `roomWorkforce`); nothing here decides anything the workforce does not already decide.
+ * (`tabWorkforces`, `roomWorkforce`); nothing here decides anything the workforce does not already decide.
  * The copy is the Agent World's own (`agentWorld`, `agentWorkforce`), so the two surfaces say the same thing.
  */
 
@@ -45,26 +45,13 @@ export function AgentWorkforceSection({ sessionId, agentId }: { sessionId: strin
   const tWorld = useTranslations('agentWorld');
   const tLaunch = useTranslations('agentWorkforce');
   const { launched, run } = useRoomWorkforce(sessionId);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<Notice>(null);
+  const [kickoffNotice, setNotice] = useState<Notice>(null);
+  // PLAY, from the desk: the same one Play the preview's Agents view presses (the run that declares the agents is up).
+  const { play, playing: busy, problem } = usePlayWorkforce(run?.projectId);
+  const notice: Notice = problem ? { tone: 'refused', text: problem } : kickoffNotice;
 
   // A workforce that does not run this agent has nothing for its station.
   if (launched && !launched.org.agents.some((agent) => agent.id === agentId)) return null;
-
-  const launch = async () => {
-    if (!run) return;
-    setBusy(true);
-    setNotice(null);
-    try {
-      // PLAY, from the desk: the run that declares the agents is up, so it is played as it is (launched, reviewed here, kicked off once accepted).
-      const result = await playSession(run.projectId, () => undefined, { acceptHeld: true }).played;
-      if (result?.status === 'no-model' || result?.status === 'no-agents') setNotice({ tone: 'refused', text: tLaunch('noModel') });
-    } catch (error) {
-      setNotice({ tone: 'refused', text: tLaunch('failed', { message: error instanceof Error ? error.message : String(error) }) });
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const body = (() => {
     if (!launched) {
@@ -72,7 +59,7 @@ export function AgentWorkforceSection({ sessionId, agentId }: { sessionId: strin
         <>
           <p className={styles.empty}>{tLaunch('hint')}</p>
           <div className={styles.actions}>
-            <button type="button" className={styles.primary} disabled={busy} onClick={() => void launch()}>{tLaunch('launch')}</button>
+            <button type="button" className={styles.primary} disabled={busy} onClick={() => void play()}>{tLaunch('launch')}</button>
           </div>
         </>
       ) : <p className={styles.empty}>{t('workforceNoRun')}</p>;

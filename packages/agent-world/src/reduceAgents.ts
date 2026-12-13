@@ -2,13 +2,14 @@
  * The Protocol v1 fold: ONE function that applies one event body to the world, for chat agents and workforce agents
  * alike (a workforce's events arrive mapped by `mapWorkforce.ts`). `state.ts` owns the order guard (`seq` per stream)
  * and the workforce-only facts (sources, knowledge, budget stops); everything about agents, asks, said lines, files and
- * the running budget is here.
+ * the running budget is here. An agent blocked on a person raises ONE pending ask (`agent.waiting`); `answerAsk` resolves
+ * it whether the answer was an approval (`agent.approved`) or a question's answer (`agent.answered`), so a workforce's
+ * approval and a chat's tool confirmation are the same record.
  *
  * Pure: no DOM, no I/O. Returns a new state and leaves the old one as it was.
  */
 import type { ProtocolBody } from "./protocol.js";
-import { answerAsk, isAsked, raiseAsk } from "./reduceAsks.js";
-import { newAgent, tail, withAgent, WORLD_LIMITS, type WorldState } from "./worldModel.js";
+import { newAgent, tail, withAgent, WORLD_LIMITS, type WorldApproval, type WorldAsk, type WorldState } from "./worldModel.js";
 import { clipText } from "@builderforce/spend-contract";
 
 /** What an event's envelope gives the fold: where it sits in its stream, and when. */
@@ -18,6 +19,41 @@ export interface FoldStamp {
 }
 
 type Budget = Extract<ProtocolBody, { type: "budget.updated" }>;
+type Waiting = Extract<ProtocolBody, { type: "agent.waiting" }>;
+
+/** The office view's approval for an ask of kind `approval`. */
+const asApproval = (ask: WorldAsk): WorldApproval => ({ id: ask.id, agentId: ask.agentId, tool: ask.tool ?? "", summary: ask.question, ts: ask.ts });
+
+/** Replace the asks. The ONLY writer of `asks` and `approvals`, so the projection never disagrees with its source. */
+export function withAsks(state: WorldState, asks: WorldAsk[]): WorldState {
+  return { ...state, asks, approvals: asks.filter((ask) => ask.kind === "approval").map(asApproval) };
+}
+
+/** The agent is blocked on a person: record the ask and hold the agent as waiting. */
+export function raiseAsk(state: WorldState, event: Waiting, ts: number): WorldState {
+  const ask: WorldAsk = { id: event.askId, agentId: event.agentId, kind: event.kind, question: event.question, options: event.options, ...(event.tool ? { tool: event.tool } : {}), ts };
+  // An ask raised again (the modal's copy of the tool's own) updates in place: position and the first non-empty question stay.
+  const index = state.asks.findIndex((existing) => existing.id === ask.id);
+  const asks = index < 0
+    ? [...state.asks, ask]
+    : state.asks.map((existing, i) => (i === index ? { ...ask, question: existing.question || ask.question, ...(existing.tool && !ask.tool ? { tool: existing.tool } : {}) } : existing));
+  return withAgent(withAsks(state, asks), event.agentId, (agent) => ({ ...agent, state: "waiting" }));
+}
+
+/**
+ * Resolve an ask, by whatever answered it. The first answer wins: an ask already gone changes nothing (the chat and the
+ * world may both answer). The agent is released to executing when nothing else holds it.
+ */
+export function answerAsk(state: WorldState, askId: string): WorldState {
+  const resolved = state.asks.find((ask) => ask.id === askId);
+  if (!resolved) return state;
+  const next = withAsks(state, state.asks.filter((ask) => ask.id !== askId));
+  if (next.asks.some((ask) => ask.agentId === resolved.agentId)) return next;
+  return withAgent(next, resolved.agentId, (agent) => (agent.state === "waiting" ? { ...agent, state: "executing" } : agent));
+}
+
+/** Whether a person's answer is pending for the agent. */
+export const isAsked = (state: Pick<WorldState, "asks">, agentId: string): boolean => state.asks.some((ask) => ask.agentId === agentId);
 
 /** Does this update show the bucket of the cap that stopped the workforce back under its cap? (The day's header figures, or the month's.) */
 function underStoppedCap(cap: "day" | "month", event: Budget): boolean {
@@ -38,8 +74,6 @@ export function foldProtocol(state: WorldState, event: ProtocolBody, stamp: Fold
       }
       const agent = {
         ...newAgent(event.agentId, event.role, event.department),
-        lead: event.lead === true,
-        executive: event.executive === true,
         ...(event.name ? { name: event.name } : {}),
         ...(event.parentId ? { parentId: event.parentId } : {}),
         source: event.source,
@@ -68,8 +102,6 @@ export function foldProtocol(state: WorldState, event: ProtocolBody, stamp: Fold
       return withAgent(state, event.agentId, (agent) => ({ ...agent, tool: event.tool, ...(event.path ? { focus: event.path } : {}) }));
     case "agent.said":
       return withAgent({ ...state, said: tail([...state.said, { ...stamp, from: event.agentId, text: clipText(event.text) }], WORLD_LIMITS.said) }, event.agentId, (agent) => ({ ...agent, said: clipText(event.text) }));
-    case "user.said":
-      return { ...state, said: tail([...state.said, { ...stamp, from: "user", text: clipText(event.text) }], WORLD_LIMITS.said) };
     case "file.changed": {
       const change = { ...stamp, agentId: event.agentId, path: event.path, ...(event.tool ? { tool: event.tool } : {}), ...(event.change ? { change: event.change } : {}), ...(event.range ? { range: event.range } : {}) };
       return withAgent({ ...state, files: tail([...state.files, change], WORLD_LIMITS.files) }, event.agentId, (agent) => ({ ...agent, focus: event.path }));

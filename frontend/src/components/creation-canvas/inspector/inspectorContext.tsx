@@ -8,13 +8,18 @@
  * once per board state and `useInspectorBindings` binds it to the node being inspected.
  * The inspector itself then takes only `{ node }`.
  */
-import { createContext, useContext, useMemo } from 'react';
+import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { Edge } from '@xyflow/react';
 import type { BrainTraceEvent } from '@seanhogg/builderforce-brain-embedded';
 import type { CanvasResumeShare, CreationSessionDetail, CreationSessionSummary } from '@/lib/builderforceApi';
 import type { CanvasExportAction } from '@/lib/canvasExports';
 import type { BuiltinAgentSurfaceIntent } from '@/lib/team/builtinAgentSurface';
 import type { IdeProject } from '@/lib/types';
+import { useCanvasActionGroup, useCanvasSites } from '../canvasActionsContext';
+import { useCanvasBranchingSlice, useCanvasGraph, useCanvasI18nSlice, useCanvasPanelsSlice, useCanvasTurnSlice } from '../canvasBoardSlices';
+import { useCanvasRoom, useCanvasSync } from '../canvasRuntimeContext';
+import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
 import type { CanvasTimelineMessage } from '../canvasBoardTypes';
 import type { CreationFlowNode } from '../CreationNode';
 import type { CreationNodeData } from '../types';
@@ -83,7 +88,46 @@ export interface CanvasInspectorValue {
 }
 
 const CanvasInspectorContext = createContext<CanvasInspectorValue | null>(null);
+/** The raw provider, for a test that already holds the value. */
 export const CanvasInspectorProvider = CanvasInspectorContext.Provider;
+
+/**
+ * Builds the inspector's board from what the canvas already publishes — the board, the session, the runtime and the action groups
+ * (`useCanvasActionGroup`) — and provides it. It carries no state of its own: a field the groups name the same IS that group's, and
+ * the few that differ (the resume shares, the publish dispatcher, the connection and diagram wrappers) are renamed here, once.
+ */
+export function CanvasInspectorBoard({ children }: { children: ReactNode }) {
+  const { sessionId, persistence, role, canEdit } = useCanvasSessionFacts();
+  const { nodes, edges, setEdges } = useCanvasGraph();
+  const { inspectorFocus: focus } = useCanvasPanelsSlice();
+  const { brainTrace } = useCanvasTurnSlice();
+  const { creatingBuild } = useCanvasBranchingSlice();
+  const { t } = useCanvasI18nSlice();
+  const { timeline } = useSessionTimelineSlice();
+  const { members } = useCanvasRoom();
+  const { lockBlocked, updateNodeData, updateWebsiteViewport } = useCanvasSync();
+  const { publishSite } = useCanvasSites();
+  const { openBrainDock, openBuiltinAgentSurface } = useCanvasActionGroup('interaction');
+  const intake = useCanvasActionGroup('intake');
+  const publishing = useCanvasActionGroup('publishing');
+  const { startCanvasTurn } = useCanvasActionGroup('turns');
+  const { exportArtifact } = useCanvasActionGroup('files');
+  const resume = useCanvasActionGroup('resume');
+  const value = useMemo<CanvasInspectorValue>(() => ({
+    ...intake, ...publishing,
+    nodes, edges, focus, timeline, brainTrace, sessionId, persistence, role, editable: canEdit && !lockBlocked, members, creatingBuild,
+    updateNodeData, updateWebsiteViewport, publishWebsite: publishSite, openBuiltinAgent: openBuiltinAgentSurface, exportArtifact, trainEvermind: intake.openEvermindTraining,
+    removeConnection: (edgeId: string) => setEdges((current) => current.filter((edge) => edge.id !== edgeId)),
+    convertDiagram: async (nodeId: string, format: string, diagramId?: string) => {
+      const result = await intake.convertObjectToDiagram(nodeId, format, diagramId);
+      return result.ok ? t(diagramId && diagramId !== '__new__' ? 'diagramAddedStatus' : 'diagramCreatedStatus') : result.error || t('drawioAppendFailed');
+    },
+    askBrain: (request: string) => { openBrainDock(); startCanvasTurn(request); },
+    resumeTailor: resume.tailorResumeFromNode, resumeDetach: resume.detachResumeFromNode, resumeShare: resume.createResumeShare,
+    resumeSharesList: resume.listResumeShares, resumeShareRevoke: resume.revokeResumeShare,
+  }), [brainTrace, canEdit, creatingBuild, edges, exportArtifact, focus, intake, lockBlocked, members, nodes, openBrainDock, openBuiltinAgentSurface, persistence, publishSite, publishing, resume, role, sessionId, setEdges, startCanvasTurn, t, timeline, updateNodeData, updateWebsiteViewport]);
+  return <CanvasInspectorContext.Provider value={value}>{children}</CanvasInspectorContext.Provider>;
+}
 
 /**
  * The inspector's view of its board, bound to the node it is inspecting — the same

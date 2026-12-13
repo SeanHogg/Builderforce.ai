@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SyncConflict } from '@builderforce/local-first';
 import { CanvasBrainLauncher } from './CanvasBrainLauncher';
+import { CanvasTestValues } from '../testing/CanvasTestValues';
 
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')).realCatalogIntlMock(
   (await import('@/i18n/messages/en.json')).default as Record<string, unknown>,
@@ -18,7 +19,19 @@ vi.mock('@/components/canvas/useBoardConflicts', () => ({
 }));
 
 const waiting = (id: string): SyncConflict => ({ id, clientEntityId: id, entityType: 'canvas-object', reason: 'same_object_edited', createdAt: 't' } as SyncConflict);
-const base = { boardId: 'b1', side: 'right', thinking: false, unreadReplies: 0 } as const;
+/** The launcher reads all of it from context: the board 'b1', the dock on the right, no turn running, no unread replies. */
+function Launcher({ presenting, brainDockDrawn, leavePresent = vi.fn(), updateBrainDock = vi.fn() }: { presenting: boolean; brainDockDrawn: boolean; leavePresent?: () => void; updateBrainDock?: () => void }) {
+  return (
+    <CanvasTestValues
+      session={{ sessionId: 'b1' }}
+      boardState={{ presentMode: presenting, setPresentMode: leavePresent, surfaceDef: { brainIsSurface: false }, thinking: false } as never}
+      sessionState={{ brainDock: { open: brainDockDrawn, side: 'right' } } as never}
+      runtime={{ updateBrainDock } as never}
+      actions={{ brain: { brainPlacement: 'docked', brainNode: null, brainUnreadReplies: 0 } } as never}
+      chat={{ brainDockDrawn } as never}
+    ><CanvasBrainLauncher /></CanvasTestValues>
+  );
+}
 
 describe('the Brain launcher\'s decision badge', () => {
   beforeEach(() => { reads.mockClear(); open = [waiting('a')]; });
@@ -26,7 +39,7 @@ describe('the Brain launcher\'s decision badge', () => {
   it('regression: announces a waiting decision while presenting, and opening it leaves the presentation first', () => {
     const updateBrainDock = vi.fn();
     const leavePresent = vi.fn();
-    render(<CanvasBrainLauncher {...base} visible={false} closedHere presenting leavePresent={leavePresent} updateBrainDock={updateBrainDock} />);
+    render(<Launcher presenting brainDockDrawn={false} leavePresent={leavePresent} updateBrainDock={updateBrainDock} />);
     const launcher = screen.getByTestId('canvas-brain-launcher');
     expect(launcher).toHaveAttribute('data-state', 'conflicts');
     fireEvent.click(launcher);
@@ -34,8 +47,17 @@ describe('the Brain launcher\'s decision badge', () => {
     expect(updateBrainDock).toHaveBeenCalledWith({ open: true, mode: 'docked' });
   });
 
+  it('regression: the launcher is offered only while the dock is shut, read from context (AE-G089)', () => {
+    open = [];
+    const shut = render(<Launcher presenting={false} brainDockDrawn={false} />);
+    expect(shut.getByTestId('canvas-brain-launcher')).toHaveAttribute('data-state', 'idle');
+    shut.unmount();
+    const drawn = render(<Launcher presenting={false} brainDockDrawn />);
+    expect(drawn.container).toBeEmptyDOMElement();
+  });
+
   it('does not read the store where a Brain surface is drawn (that surface is the one reader)', () => {
-    const { container } = render(<CanvasBrainLauncher {...base} visible={false} closedHere={false} updateBrainDock={vi.fn()} />);
+    const { container } = render(<Launcher presenting={false} brainDockDrawn />);
     expect(container).toBeEmptyDOMElement();
     expect(reads.mock.calls.every(([, enabled]) => enabled === false)).toBe(true);
   });

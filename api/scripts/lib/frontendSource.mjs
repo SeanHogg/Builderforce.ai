@@ -21,9 +21,10 @@
  * `.mjs` with a sibling `.d.mts`, for the same reason as `tsSource.mjs`: unbuilt CI
  * scripts and vitest tests both consume it.
  */
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { basename, dirname, extname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { collectSourceFiles } from '../../../scripts/lib/collectSourceFiles.mjs';
 
 /** Repo root — `api/scripts/lib` is three levels down from it. */
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
@@ -54,21 +55,9 @@ function looksLikeMove(candidate, wanted) {
  * paths. Only ever called on the failure path, so a full walk of `frontend/src` costs
  * nothing in the passing case.
  */
-function findByBasename(dir, name, found = []) {
-  let entries;
-  try {
-    entries = readdirSync(dir, { withFileTypes: true });
-  } catch {
-    return found;
-  }
-  for (const entry of entries) {
-    if (entry.isDirectory()) {
-      if (!SKIP.has(entry.name)) findByBasename(resolve(dir, entry.name), name, found);
-    } else if (looksLikeMove(entry.name, name)) {
-      found.push(relative(repoRoot, resolve(dir, entry.name)).split('\\').join('/'));
-    }
-  }
-  return found;
+function findByBasename(dir, name) {
+  return collectSourceFiles(dir, { match: (candidate) => looksLikeMove(candidate, name), skipDirs: SKIP, missingOk: true })
+    .map((file) => relative(repoRoot, file).split('\\').join('/'));
 }
 
 /** Absolute path of a repo-relative frontend source file. */

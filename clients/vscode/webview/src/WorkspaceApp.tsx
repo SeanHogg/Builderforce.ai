@@ -44,7 +44,7 @@ import { ProjectPageScreen } from './screens/ProjectPageScreen';
 import { EvermindScreen } from './screens/EvermindScreen';
 import { VoiceMarketplaceScreen } from './screens/VoiceMarketplaceScreen';
 import { SkillsScreen } from './skills/SkillsScreen';
-import { VisualizationPanel } from './visualization/VisualizationPanel';
+import { VisualizationColumn } from './visualization/VisualizationPanel';
 import { usePendingDiff } from './visualization/usePendingDiff';
 import { applyLiveOverlay } from '@builderforce/knowledge-browser';
 import { useKnowledgeGraphLabels } from '@/lib/knowledge/labels';
@@ -270,7 +270,7 @@ function VisualizationBody({ init, diff, canvas }: { init: InitData; diff: strin
   const labels = useKnowledgeGraphLabels();
   return (
     // No `chatId`: the visualization frame names no chat, so every run drives the swap.
-    <VisualizationPanel
+    <VisualizationColumn
       labels={init.labels}
       diffText={diff}
       knowledgeRequests={knowledge.focusRequests}
@@ -300,6 +300,6 @@ function VisualizationBody({ init, diff, canvas }: { init: InitData; diff: strin
       )}
     >
       {canvas}
-    </VisualizationPanel>
+    </VisualizationColumn>
   );
 }

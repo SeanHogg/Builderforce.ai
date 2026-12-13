@@ -3,19 +3,16 @@ import { useCallback, useMemo } from 'react';
 import { type MaterializeResult, plotDataset as plotDatasetUseCase, profileDataset as profileDatasetUseCase, visualizeDataset as visualizeDatasetUseCase } from '@/domains/canvas/application/MaterializeDataset';
 import type { CreationObjectKind } from '../types';
 import { newNode } from '../canvasNodeHelpers';
-import type { CanvasTextTranslator } from '@/domains/canvas/domain/canvasText';
-import type { Formatter } from '@/i18n/format';
-import { useCanvasBoard } from '../canvasBoardContext';
+import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasPanelsSlice, useCanvasSelection } from '../canvasBoardSlices';
 
-/** The board is read from context; what varies per call is the copy and where the inspector opens. */
-export interface UseCanvasDatasetViewsDeps {
-  canvasText: CanvasTextTranslator;
-  fmt: Formatter;
-  openNodeInspector: (nodeId: string, focus?: 'knowledge' | 'test' | 'evaluation' | 'delivery' | null, rect?: DOMRect) => void;
-}
-
-export function useCanvasDatasetViews({ canvasText, fmt, openNodeInspector }: UseCanvasDatasetViewsDeps) {
-  const { nodes, selectedNode, setNodes, setEdges, setNotice, setSelectedId, placeAppendedRef } = useCanvasBoard();
+/** Everything is read from context (the board, the copy, the inspector door). */
+export function useCanvasDatasetViews() {
+  const { canvasText, fmt } = useCanvasI18nSlice();
+  const { openNodeInspector } = useCanvasPanelsSlice();
+  const { nodes, setNodes, setEdges } = useCanvasGraph();
+  const { selectedNode, setSelectedId } = useCanvasSelection();
+  const { setNotice } = useCanvasNoticeWriters();
+  const { placeAppendedRef } = useCanvasFlowRefs();
   /**
    * Apply what a materialisation use case decided.
    *

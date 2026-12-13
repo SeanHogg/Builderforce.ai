@@ -1,4 +1,5 @@
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { useMemo } from 'react';
+import { createOptionalContext } from './canvasSliceContext';
 import type { CanvasObject, CanvasObjectData, CreationObjectKind } from '@/domains/canvas/domain/canvasObject';
 import type { RoomOccupant } from '@builderforce/stage3d/pure';
 import type { CardActBoardBinding } from './cardActRunner';
@@ -100,13 +101,5 @@ export function useCanvasBoardBridgeFor(input: CanvasBoardBridgeInput): CanvasBo
   }), [act.setNotice, agentNodes, appManifest, edits, objects, persistence, sessionId, title, viewer]);
 }
 
-const CanvasBoardBridgeContext = createContext<CanvasBoardBridge | null>(null);
-
-export function CanvasBoardBridgeProvider({ value, children }: { value: CanvasBoardBridge; children: ReactNode }) {
-  return <CanvasBoardBridgeContext.Provider value={value}>{children}</CanvasBoardBridgeContext.Provider>;
-}
-
-/** The board, or null outside one (a preview, an embed, a test) — a consumer renders nothing then. */
-export function useCanvasBoardBridge(): CanvasBoardBridge | null {
-  return useContext(CanvasBoardBridgeContext);
-}
+/** The board's provider, and its read: null outside one (a preview, an embed, a test) — a consumer renders nothing then. */
+export const [CanvasBoardBridgeProvider, useCanvasBoardBridge] = createOptionalContext<CanvasBoardBridge>();

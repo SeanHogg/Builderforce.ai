@@ -61,12 +61,12 @@ describe("foldProtocol: agents", () => {
 });
 
 describe("foldProtocol: said lines, files, messages, budget", () => {
-  it("keeps what an agent and the person said, clipped, newest last and bounded", () => {
-    let world = fold(initialWorld(), joined("a"), { type: "agent.said", agentId: "a", text: "x".repeat(400) }, { type: "user.said", text: "ok" });
-    expect(world.said.map((line) => line.from)).toEqual(["a", "user"]);
+  it("keeps what agents said, clipped, newest last and bounded", () => {
+    let world = fold(initialWorld(), joined("a"), joined("b"), { type: "agent.said", agentId: "a", text: "x".repeat(400) }, { type: "agent.said", agentId: "b", text: "ok" });
+    expect(world.said.map((line) => line.from)).toEqual(["a", "b"]);
     expect(world.said[0]!.text).toHaveLength(280);
     expect(agentOf(world, "a").said).toHaveLength(280);
-    for (let i = 0; i < WORLD_LIMITS.said + 5; i += 1) world = foldProtocol(world, { type: "user.said", text: `m${i}` }, { seq: 10 + i, ts: 2000 + i });
+    for (let i = 0; i < WORLD_LIMITS.said + 5; i += 1) world = foldProtocol(world, { type: "agent.said", agentId: "b", text: `m${i}` }, { seq: 10 + i, ts: 2000 + i });
     expect(world.said).toHaveLength(WORLD_LIMITS.said);
     expect(world.said.at(-1)!.text).toBe(`m${WORLD_LIMITS.said + 4}`);
   });

@@ -183,7 +183,7 @@ export function createVsCodeRunHost(ctx: vscode.ExtensionContext, hooks: VsCodeR
     // The workspace's committed `.builderforce/` rules + hooks — the same assembly the
     // native participant uses.
     directives: (scope, chatMode) => directivesWithAgentFlow(ctx, editorRunDirectives(ctx.workspaceState, workspaceRoot(), scope), scope, chatMode),
-    codeHealthStop: (root, runId) => codeHealthStopFor(root, runId, editorSessionDelta(secrets)),
+    codeHealth: (root, runId) => codeHealthStopFor(root, runId, editorSessionDelta(secrets)),
     groundingStop: (root) => groundingStopFor(root),
     labels: {
       blockedByPolicy: (reason: string) => vscode.l10n.t("Blocked by a governance gate: {0}", reason),

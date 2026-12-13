@@ -4,25 +4,22 @@ import type { CanvasExportAction } from '@/lib/canvasExports';
 import { useLatestRef } from './useLatestRef';
 import { clearRunError, startsRun, useChatTurns } from '@seanhogg/builderforce-brain-embedded';
 import { canvasRunKey } from '../brainTurn/canvasRunKey';
-import { useCanvasBoard, useCanvasBoardState } from '../canvasBoardContext';
+import { useCanvasI18nSlice, useCanvasNoticeWriters, useCanvasPromptSlice, useCanvasTurnSlice } from '../canvasBoardSlices';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
-import type { CreationTimelineMessage } from '@/lib/builderforceApi';
-import type { AssessmentGate } from '@/lib/academic/assessment';
+import { useCanvasLensScope, useCanvasSync } from '../canvasRuntimeContext';
 
-/** The session, the pill, the prompt, the run and the translator are READ from their providers; these are the turn's own. */
-export interface UseCanvasTurnQueueDeps {
-  appendTimeline: (role: 'user' | 'assistant' | 'system', body: string, metadata?: CreationTimelineMessage['metadata'], clientMessageId?: string) => string;
-  assistantGate: AssessmentGate;
+/** The session, the pill, the prompt, the run, the scope and the translator are READ from their providers; only the two actions this turn door sits in front of are carried (they are built by sibling action hooks, not published). */
+export function useCanvasTurnQueue({ evaluateCanvas, exportArtifact }: {
   evaluateCanvas: (promptOverride?: string) => void;
   exportArtifact: (nodeId: string, action: CanvasExportAction) => Promise<string>;
-  resolvedScopeMode: 'canvas' | 'selection' | 'connected' | 'frame';
-  scopedNodeIds: Set<string>;
-}
-
-export function useCanvasTurnQueue({ appendTimeline, assistantGate, evaluateCanvas, exportArtifact, resolvedScopeMode, scopedNodeIds }: UseCanvasTurnQueueDeps) {
-  const { setNotice } = useCanvasBoard();
+}) {
+  const { appendTimeline, assistantGate } = useCanvasSync();
+  const { resolvedScopeMode, scopedNodeIds } = useCanvasLensScope();
+  const { setNotice } = useCanvasNoticeWriters();
   const { sessionId } = useCanvasSessionFacts();
-  const { canvasRun, prompt, setPrompt, setActiveAgentIds, t } = useCanvasBoardState();
+  const { canvasRun, setActiveAgentIds } = useCanvasTurnSlice();
+  const { prompt, setPrompt } = useCanvasPromptSlice();
+  const { t } = useCanvasI18nSlice();
   /**
    * Export from a card, at the identity React Flow needs.
    *

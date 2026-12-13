@@ -1,15 +1,9 @@
-import { memo } from 'react';
 import { useTranslations } from 'next-intl';
-import { presentationStepAt, type PresentationStep } from '@/lib/canvasPresentation';
+import { presentationStepAt } from '@/lib/canvasPresentation';
+import { useCanvasLiveSlice } from '../canvasBoardSlices';
+import { useCanvasActionGroup } from '../canvasActionsContext';
+import { useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
 import styles from '../styles/stage.module.css';
-
-export interface CanvasPresentBarProps {
-  presentMode: boolean;
-  steps: readonly PresentationStep[];
-  step: number;
-  onMove: (delta: number) => void;
-  setPresentMode: (value: boolean) => void;
-}
 
 /**
  * THE PRESENTATION CONTROL — the only chrome present mode ADDS rather than hides.
@@ -18,8 +12,11 @@ export interface CanvasPresentBarProps {
  * The presenter's camera is the transport (see `goToPresentationStep`), so
  * every follower moves with these buttons for free.
  */
-export const CanvasPresentBar = memo(function CanvasPresentBar({ presentMode, steps, step, onMove, setPresentMode }: CanvasPresentBarProps) {
+export function CanvasPresentBar() {
   const t = useTranslations('creationCanvas');
+  const { presentMode, setPresentMode } = useCanvasLiveSlice();
+  const { presentationSteps: steps, movePresentation: onMove } = useCanvasActionGroup('editing');
+  const { presentStep: step } = useSessionTimelineSlice();
   if (!presentMode || steps.length === 0) return null;
   return <div className={styles.presentBar} aria-label={t('presentSequence')}>
           <button
@@ -42,4 +39,4 @@ export const CanvasPresentBar = memo(function CanvasPresentBar({ presentMode, st
           ><span aria-hidden>›</span></button>
           <button type="button" className={styles.presentExit} onClick={() => setPresentMode(false)}>{t('exitPresentation')}</button>
         </div>;
-});
+}

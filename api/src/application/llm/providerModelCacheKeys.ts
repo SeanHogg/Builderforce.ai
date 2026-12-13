@@ -10,7 +10,7 @@
  */
 
 import type { Env } from '../../env';
-import { invalidateCached } from '../../infrastructure/cache/readThroughCache';
+import { invalidateCachedAll } from '../../infrastructure/cache/readThroughCache';
 
 /** Every provider's selected models for one tenant — read on each credential resolve. */
 export const providerModelSelectionCacheKey = (tenantId: number): string =>
@@ -26,8 +26,5 @@ export const providerAccountModelsCacheKey = (tenantId: number, provider: string
  * selection away in the database — both cached views must follow.
  */
 export async function invalidateProviderModelCaches(env: Env, tenantId: number, provider: string): Promise<void> {
-  await Promise.all([
-    invalidateCached(env, providerModelSelectionCacheKey(tenantId)),
-    invalidateCached(env, providerAccountModelsCacheKey(tenantId, provider)),
-  ]);
+  await invalidateCachedAll(env, [providerModelSelectionCacheKey(tenantId), providerAccountModelsCacheKey(tenantId, provider)]);
 }

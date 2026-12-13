@@ -22,7 +22,7 @@ describe('CanvasTopBarActions', () => {
     expect(world.share).toHaveBeenCalledTimes(1);
   });
 
-  it('regression: the global header has no Publish and no Stop/Restart — those are the object panel\'s', () => {
+  it('regression: the global header no longer offers Publish or Stop/Restart (moved to the object panel, user decision 2026-12-12)', () => {
     render(<CanvasTopBarActions />);
     expect(screen.queryByRole('button', { name: /publish/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /stop|restart/i })).toBeNull();

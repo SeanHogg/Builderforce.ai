@@ -1,6 +1,7 @@
 /* The object panel: a site (website, app, game…) opened over the still-visible world. Theme tokens only;
    the palette comes from `.canvasPortal` (CreationCanvas.module.css), because the panel is portaled to <body>. */
-.park { display:none; }
+/* The ONE parent of the kept-alive host: it takes no box, and the host (position:fixed) is never moved out of it. */
+.park { display:contents; }
 .body { display:flex; flex-direction:column; height:100%; min-height:0; min-width:0; background:var(--canvas-board-background); color:var(--canvas-ink); }
 .slot { flex:1; min-height:0; min-width:0; display:flex; flex-direction:column; }
 .host { flex:1; min-height:0; min-width:0; display:flex; flex-direction:column; }
@@ -28,7 +29,7 @@
 .status { min-width:0; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 @media (max-width:480px) { .status { display:none; } }
 
-/* Full screen: the object fills the viewport under a slim bar; the kept-alive host is moved in, never remounted. */
+/* Full screen: the object fills the viewport under a slim bar; the kept-alive host is positioned over its slot, never re-parented or remounted. */
 .fullscreen { position:fixed; inset:0; z-index:1400; display:flex; flex-direction:column; background:var(--canvas-board-background); color:var(--canvas-ink); }
 .fullscreenBar { flex:none; display:flex; align-items:center; gap:10px; min-width:0; padding:6px 12px; border-bottom:1px solid var(--canvas-line); background:var(--canvas-panel); }
 .fullscreenTitle { flex:none; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:650 12px var(--font-sans); }

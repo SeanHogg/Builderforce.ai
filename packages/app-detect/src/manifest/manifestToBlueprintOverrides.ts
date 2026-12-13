@@ -9,7 +9,7 @@
  * runtime reads those from the manifest itself. Pure.
  */
 
-import type { AppBlueprint, AppDatabase, AppService, AppServiceReadiness, AppVar } from '@builderforce/creation-canvas-contract';
+import { stringList as strings, type AppBlueprint, type AppDatabase, AppService, AppServiceReadiness, AppVar } from '@builderforce/creation-canvas-contract';
 import { detectionNote, type DetectionNote } from '../notes';
 import { INSTALL_SUFFIX, MANIFEST_RESERVED_IDS } from './emitManifest';
 import type { ManifestInput, ManifestReadinessInput, ManifestServiceInput } from './manifestShape';
@@ -28,8 +28,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 const nonEmpty = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
-
-const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
 
 function commandLine(service: ManifestServiceInput): string {
   const args = strings(service.args);

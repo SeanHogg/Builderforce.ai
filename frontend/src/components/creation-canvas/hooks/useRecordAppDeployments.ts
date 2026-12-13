@@ -12,10 +12,10 @@
  * Either way the card is the one `isLiveDeployment` reads, so Run's ✓, Measure's
  * readiness, the Operate surface and the room's ops station all see the app as live.
  */
-import { type Dispatch, type RefObject, type SetStateAction, useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useEffectEvent } from '@/hooks/useEffectEvent';
-import type { Edge } from '@xyflow/react';
-import type { useTranslations } from 'next-intl';
+import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasNoticeWriters } from '../canvasBoardSlices';
+import { useCanvasSync } from '../canvasRuntimeContext';
 import { fetchSite } from '@/lib/siteApi';
 import { subscribeSitePublished } from '@/lib/sitePublishEvents';
 import { appDeploymentChange, appDeploymentNode, type PublishedAppSite } from '@/lib/canvas/appDeployment';
@@ -24,19 +24,13 @@ import { reportBackgroundFailure } from '@/lib/reportError';
 import { newNode } from '../canvasNodeHelpers';
 import type { CreationFlowNode } from '../CreationNode';
 
-export interface UseRecordAppDeploymentsDeps {
-  /** Off for a viewer who cannot edit — they read the board, they do not write it. */
-  editable: boolean;
-  edges: Edge[];
-  nodes: CreationFlowNode[];
-  placeAppendedRef: RefObject<(current: readonly CreationFlowNode[], additions: readonly CreationFlowNode[]) => CreationFlowNode[]>;
-  setEdges: Dispatch<SetStateAction<Edge[]>>;
-  setNodes: Dispatch<SetStateAction<CreationFlowNode[]>>;
-  setNotice: (text: string) => void;
-  t: ReturnType<typeof useTranslations<'creationCanvas'>>;
-}
-
-export function useRecordAppDeployments({ editable, edges, nodes, placeAppendedRef, setEdges, setNodes, setNotice, t }: UseRecordAppDeploymentsDeps): void {
+/** Everything is read from context: the board, the notice writer, the translator and whether this viewer may write the cards. */
+export function useRecordAppDeployments(): void {
+  const { nodes, setNodes, edges, setEdges } = useCanvasGraph();
+  const { placeAppendedRef } = useCanvasFlowRefs();
+  const { setNotice } = useCanvasNoticeWriters();
+  const { t } = useCanvasI18nSlice();
+  const { cardsEditable: editable } = useCanvasSync();
   const apps = useMemo(() => sessionApps(nodes), [nodes]);
 
   const record = useEffectEvent((app: SessionApp, site: PublishedAppSite, announce: boolean) => {

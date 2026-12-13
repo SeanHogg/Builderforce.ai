@@ -1,22 +1,9 @@
-import type { Dispatch, SetStateAction } from 'react';
 import { useTranslations } from 'next-intl';
 import { useFormat } from '@/i18n/useFormat';
-import type { CreationSnapshotSummary } from '@/lib/builderforceApi';
-import type { LocalCheckpointSummary } from '@/lib/creationCheckpoints';
+import { useCanvasActionGroup } from '../canvasActionsContext';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useSessionPanelsSlice } from '../chrome/canvasSessionSlices';
 import styles from '../styles/stage.module.css';
-
-export interface CanvasHistoryPanelProps {
-  open: boolean;
-  setOpen: Dispatch<SetStateAction<boolean>>;
-  history: readonly CreationSnapshotSummary[];
-  localCheckpoints: readonly LocalCheckpointSummary[];
-  checkpointName: string;
-  setCheckpointName: Dispatch<SetStateAction<string>>;
-  createCheckpoint: () => void;
-  restoreRevision: (revision: number) => void;
-  restoreLocalCheckpoint: (checkpointId: string) => void;
-}
 
 /**
  * ONE history panel over TWO stores. A saved board restores a server revision;
@@ -24,10 +11,12 @@ export interface CanvasHistoryPanelProps {
  * The verbs, the layout and the empty state are shared — only the row source
  * and the identifier differ, which is exactly as much as genuinely differs.
  */
-export function CanvasHistoryPanel({ open, setOpen, history, localCheckpoints, checkpointName, setCheckpointName, createCheckpoint, restoreRevision, restoreLocalCheckpoint }: CanvasHistoryPanelProps) {
+export function CanvasHistoryPanel() {
   const t = useTranslations('creationCanvas');
   const fmt = useFormat();
   const { persistence, canEdit } = useCanvasSessionFacts();
+  const { historyOpen: open, setHistoryOpen: setOpen, history, localCheckpoints, checkpointName, setCheckpointName } = useSessionPanelsSlice();
+  const { createCheckpoint, restoreRevision, restoreLocalCheckpoint } = useCanvasActionGroup('files');
   if (!open) return null;
   return <aside className={styles.historyPanel}>
           <header>
