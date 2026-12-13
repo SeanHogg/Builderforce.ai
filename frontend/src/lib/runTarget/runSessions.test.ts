@@ -19,7 +19,7 @@ describe('browser session', () => {
   it('states the runtime lifecycle in the surface’s four states', () => {
     expect(toRunService(snapshot({ state: 'preparing' })).state).toBe('starting');
     expect(toRunService(snapshot({ state: 'ready', port: 5173, url: 'https://p/x' }))).toEqual({
-      id: 'web', label: 'web', state: 'live', previewable: true, url: 'https://p/x',
+      id: 'web', label: 'web', role: 'frontend', state: 'live', previewable: true, url: 'https://p/x',
     });
     expect(toRunService(snapshot({ state: 'stopping' })).state).toBe('stopped');
     expect(toRunService(snapshot({
@@ -46,7 +46,7 @@ describe('browser session', () => {
     } as unknown as ApplicationRuntime;
     const { session } = browserRunSession(app, undefined, new Set(['web']));
     expect(session.services()[0]).toMatchObject({ id: 'web', previewable: true, url: 'https://preview/web' });
-    expect(session.services()[1]).toEqual({ id: 'private', label: 'private', state: 'live', previewable: false });
+    expect(session.services()[1]).toEqual({ id: 'private', label: 'private', role: 'frontend', state: 'live', previewable: false });
     expect(session.url('private')).toBeUndefined();
     expect(session.url('web')).toBe('https://preview/web');
   });
