@@ -98,6 +98,15 @@ describe("createLocalAgentRuns", () => {
     expect(control.append).toHaveBeenCalledWith({ id: 5, role: "assistant", content: "Hello" });
   });
 
+  it("asks once for a missing child report on the same session", async () => {
+    const { runs, turns, pool } = setup();
+    pool.runTurn.mockResolvedValueOnce({ sessionId: "empty", stopReason: "end_turn" });
+    const lineage = { rootChatId: 3, ownerKey: 3, ownerName: "Lead", handle: "a1", label: "review", agent: { ref: "acp:kimi", name: "Kimi" }, depth: 1 };
+    await runs.start({ ...START, chatId: -2, child: { lineage } });
+    expect(pool.runTurn).toHaveBeenCalledTimes(2);
+    expect(turns[0]).toMatchObject({ sessionId: "empty", prompt: [{ type: "text", text: expect.stringContaining("Write your report NOW") }] });
+  });
+
   it("continues the chat's stored session for that agent", async () => {
     const { runs, sessions, turns } = setup();
     sessions.get.mockReturnValue("old-1");
@@ -148,9 +157,10 @@ describe("createLocalAgentRuns", () => {
     const lineage = { rootChatId: 3, ownerKey: 3, ownerName: "Lead", handle: "codex-1", label: "review", agent: { ref: "acp:codex", name: "Codex" }, depth: 1 };
     const asKind = (kind: string) => ({ ...request, toolCall: { ...request.toolCall, kind } }) as RequestPermissionRequest;
     const answers: unknown[] = [];
-    const { runs, control } = setup({}, async (input) => {
+    const { runs, control } = setup({}, async (input, write) => {
       answers.push(await input.permissions?.(asKind("edit"), "s"));
       answers.push(await input.permissions?.(asKind("read"), "s"));
+      write(text("Review complete."));
     });
     await runs.start({ ...START, chatId: -2_000_000_000, autoApprove: true, child: { lineage, readOnly: true } });
     expect(control.confirm).not.toHaveBeenCalled();

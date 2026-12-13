@@ -30,6 +30,7 @@ export interface SubagentDiagnosticsInput {
   ticket?: string;
   /** Still running at capture. */
   running: boolean;
+  stopped?: boolean;
   /** Its own run's trace. */
   events: BrainTraceEvent[];
   /** What it is doing right now, when running. */
@@ -60,6 +61,9 @@ const excerpt = (v: unknown): string => {
  */
 function stateOf(c: SubagentDiagnosticsInput): string {
   if (c.running) return 'running';
+  if (c.stopped) return 'stopped';
+  const settlement = [...c.events].reverse().find(e => e.category === 'message' && e.label === 'run.child_settled')?.result;
+  if (settlement === 'failed' || settlement === 'stopped' || settlement === 'done') return settlement;
   if (c.error) return 'failed';
   const last = c.lastMessage?.trim() ?? '';
   if (!last) return 'ended without a report';

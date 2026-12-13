@@ -32,7 +32,8 @@ describe("createChildRunHost — a child on a local agent", () => {
     const { childHost, start } = host(startLocalAgent);
     await childHost.startChild(42, LINEAGE, OWNER, REQ);
     expect(start).not.toHaveBeenCalled();
-    expect(startLocalAgent).toHaveBeenCalledWith(expect.objectContaining({ chatId: 42, localAgent: "codex", autoApprove: true, projectId: 3 }));
+    expect(startLocalAgent).toHaveBeenCalledWith(expect.objectContaining({ chatId: 42, localAgent: "codex", autoApprove: true, projectId: 3,
+      userTurn: expect.stringContaining("You are a sub-agent spawned by Ada") }));
   });
 
   it("marks a slice whose role does not change files read-only, and leaves a code slice editable", async () => {

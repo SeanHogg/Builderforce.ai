@@ -22,7 +22,7 @@ export const MODEL_ROLE_DESCRIPTIONS: Readonly<Record<ModelRole, string>> = {
   plan: "Deciding — choosing an approach, breaking work down, sequencing it. Produces a decision, not code.",
   code: "Writing or editing code or files. Only when the child must CHANGE something; reading and reporting is never code.",
   review: "Judging — auditing, comparing, aligning or reconciling one thing against another (tickets vs roadmap, a diff vs its spec, a plan vs the code) and saying what is wrong or missing.",
-  verify: "Mechanical checks — building, compiling, running tests and reading their output.",
+  verify: "Mechanical checks — building, compiling, running tests and reading their output. Use verify when passing checks complete the task without edits. Delegate a repair separately if a check fails.",
   explore: "Locating and summarising — finding where something lives, bulk-reading pages or files and reporting what is there, without judging it.",
   chat: "A conversational answer with no task-shaped work behind it.",
   utility: "Small, mechanical, low-stakes work — formatting, extraction, a lookup.",

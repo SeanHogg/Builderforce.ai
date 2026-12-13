@@ -10,6 +10,7 @@ import type { EngineRunRelay } from "../brain/brainRunHostContract";
 import type { WebviewRunStart } from "../brain/brainRunHostProtocol";
 import { hostLog } from "../host/hostLog";
 import { messageOf } from "../shared/messageOf";
+import { REPORT_NOW_STEER } from "../child/childDoneEvidence";
 import { createRunUpdateMapper, promptBlocksFor } from "./acpRunMapping";
 import { localAgentFailureMessage } from "./localAgentFailure";
 import type { LocalAgentSessions } from "./localAgentSessions";
@@ -157,16 +158,21 @@ export function createLocalAgentRuns(ports: LocalAgentRunPorts): LocalAgentRuns 
     let sessionId: string | undefined;
     let failure: string | undefined;
     try {
-      const result = await ports.pool.runTurn(
-        agentId,
-        cwd,
-        { prompt: promptBlocksFor(run.userTurn, run.turnContext, (n) => hostLog(`[local agent] ${n} picture(s) in chat ${chatId} were not sent to ${agentId}: not an inline image`)), sessionId: ports.sessions.get(chatId, agentId), signal: control.signal, permissions },
-        (update) => {
-          ports.onUpdate?.(chatId, agentId, update);
-          mapper.write(update);
-        },
-      );
+      const prompt = promptBlocksFor(run.userTurn, run.turnContext, (n) => hostLog(`[local agent] ${n} picture(s) in chat ${chatId} were not sent to ${agentId}: not an inline image`));
+      const write = (update: SessionUpdate): void => {
+        ports.onUpdate?.(chatId, agentId, update);
+        mapper.write(update);
+      };
+      const input = { prompt, sessionId: ports.sessions.get(chatId, agentId), signal: control.signal, permissions };
+      const result = await ports.pool.runTurn(agentId, cwd, input, write);
       sessionId = result.sessionId;
+      if (run.child && sessionId && result.stopReason === "end_turn" && !control.signal.aborted && !mapper.reply().trim()) {
+        // Recover the report in the existing session without replaying the assigned work.
+        const report = await ports.pool.runTurn(agentId, cwd, {
+          ...input, sessionId, prompt: [{ type: "text", text: REPORT_NOW_STEER }],
+        }, write);
+        sessionId = report.sessionId;
+      }
     } catch (error) {
       if (!control.signal.aborted) {
         hostLog(`[local agent] ${agentId} turn failed for chat ${chatId}: ${messageOf(error)}`);

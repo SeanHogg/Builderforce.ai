@@ -192,7 +192,7 @@ export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
           parentRunId: String(owner.key), entryPoint: "vscode", depth: lineage.depth,
           owner: owner.name, task: childHandoffBrief(req, owner.key), role: req.role,
           ...(req.ticket ? { workItemIds: [req.ticket] } : {}),
-          persona: req.persona, basePrompt: base,
+          persona: req.persona, basePrompt: onLocalAgent ? undefined : base,
         }, {
           openRun: async (child) => {
             if (req.runtime && deps.startLocalAgent) {
@@ -201,7 +201,10 @@ export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
                 localAgent: req.runtime.agentId,
                 systemPrompt: child.systemPrompt,
                 evermind: false,
-                userTurn: child.prompt,
+                // ACP takes prompt blocks, so carry the child's standing instructions in its turn.
+                userTurn: [child.systemPrompt, child.prompt,
+                  "If a workspace read stays blocked after a retry, report what you verified and name the unread files.",
+                ].join("\n\n"),
                 projectId: parent.projectId ?? null,
                 chatMode: "work",
                 autoApprove: deps.autoApproveOf(owner.rootChatId),

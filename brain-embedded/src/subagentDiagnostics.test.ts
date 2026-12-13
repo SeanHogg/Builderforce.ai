@@ -23,6 +23,17 @@ const qa: SubagentDiagnosticsInput = {
 };
 
 describe('formatSubagentDiagnostics', () => {
+  it('shows an interrupted reply as partial even when it contains text', () => {
+    const lines = formatSubagentDiagnostics([{ ...qa, stopped: true }], 0).join('\n');
+    expect(lines).toContain('State: stopped');
+    expect(lines).toContain('Last message:');
+  });
+
+  it('uses the settlement seen by the owner when a child returned text but failed its assignment', () => {
+    const events = [ev({ category: 'message', label: 'run.child_settled', result: 'failed' })];
+    expect(formatSubagentDiagnostics([{ ...qa, events }], 0).join('\n')).toContain('State: failed');
+  });
+
   it('adds nothing for a chat that spawned no sub-agents', () => {
     expect(formatSubagentDiagnostics([], 0)).toEqual([]);
   });

@@ -119,6 +119,7 @@ export function childControls(host: ChildRunHost, owner: ChildOwner): ChildContr
       report = fallbackReport(lineage, req, stopped, error);
     }
     const undelivered = host.registry.settle(key, report);
+    noteRunStep(key, { label: "run.child_settled", result: report.state });
     ledger.settled(key, report, undelivered ? "inbox" : "wait");
     host.changed(owner.rootChatId);
     if (!undelivered) return;

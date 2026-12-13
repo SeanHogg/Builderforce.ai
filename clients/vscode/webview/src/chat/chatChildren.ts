@@ -7,7 +7,7 @@
  */
 
 import { useMemo, useSyncExternalStore } from 'react';
-import { getRunSnapshot, getRunTrace, isModelReply, type ChatInputAttachment, type DirectedRecipient, type SteerTurn, type SubagentDiagnosticsInput } from '@seanhogg/builderforce-brain-embedded';
+import { getRunSnapshot, getRunTrace, isModelReply, isStoppedTurn, type ChatInputAttachment, type DirectedRecipient, type SteerTurn, type SubagentDiagnosticsInput } from '@seanhogg/builderforce-brain-embedded';
 import type { ChatSubagentVM } from '@seanhogg/builderforce-brain-ui';
 import type { ChildView } from '../../../src/child/childRuns';
 import { post } from '../bridge/vscodeBridge';
@@ -94,7 +94,8 @@ export function subagentDiagnosticsOf(chatId: number | null): SubagentDiagnostic
   const live = new Set((byChat.get(chatId) ?? []).map((c) => c.key));
   return [...(everByChat.get(chatId)?.values() ?? [])].map((c) => {
     const snap = getRunSnapshot(c.key);
-    const last = [...snap.appended].reverse().find(isModelReply)?.content ?? snap.streamingText;
+    const reply = [...snap.appended].reverse().find(isModelReply);
+    const last = reply?.content ?? snap.streamingText;
     return {
       handle: c.handle,
       name: c.name,
@@ -105,6 +106,7 @@ export function subagentDiagnosticsOf(chatId: number | null): SubagentDiagnostic
       running: live.has(c.key),
       events: getRunTrace(c.key),
       activity: snap.activity,
+      stopped: reply ? isStoppedTurn(reply) : false,
       ...(snap.error ? { error: snap.error } : {}),
       ...(last ? { lastMessage: last } : {}),
     };
