@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -6,7 +6,7 @@ import { configureHostEmbedder, defaultEmbedderLink } from "@builderforce/agent-
 import type { FileModelStore } from "@builderforce/agent-tools/node-bfi-host";
 import { formatLocalModelRef, localCatalogModel } from "@seanhogg/builderforce-local-inference";
 import { EMBEDDER_CHAIN } from "@seanhogg/builderforce-memory/knowledge";
-import { installOnPremEmbedder, onPremEmbedder, type OnPremEmbedderDeps } from "./onPremEmbedder.js";
+import { BFI_EMBEDDER_MODULE, installOnPremEmbedder, onPremEmbedder, type OnPremEmbedderDeps } from "./onPremEmbedder.js";
 
 const link = EMBEDDER_CHAIN[0]!;
 const dirs: string[] = [];
@@ -129,5 +129,19 @@ describe("on-prem embedder: the declared chain on the agent-runtime surface", ()
     await h.runIdle();
     expect(await onPremEmbedder()).toBeUndefined();
     expect(h.report.mock.calls.some((c) => String((c[0] as Error).message).includes("Cannot find package"))).toBe(true);
+  });
+});
+
+describe("regression: the Bfi embedder specifier", () => {
+  it("regression: the Bfi embedder specifier names a real export of brain-embedded (tsc no longer checks it)", () => {
+    const scope = BFI_EMBEDDER_MODULE.split("/");
+    const packageName = scope.slice(0, 2).join("/");
+    const subpath = `./${scope.slice(2).join("/")}`;
+    const manifest = JSON.parse(readFileSync(new URL("../../../../../brain-embedded/package.json", import.meta.url), "utf8")) as {
+      name: string;
+      exports: Record<string, unknown>;
+    };
+    expect(manifest.name).toBe(packageName);
+    expect(Object.keys(manifest.exports)).toContain(subpath);
   });
 });

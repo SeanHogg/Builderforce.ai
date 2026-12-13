@@ -18,6 +18,7 @@ import { runNetworkDenialScenario, NetworkDenialViolation, type OfflineWorkIdent
 import { startFakeSyncServer } from '../../../packages/local-first/src/acceptance/fakeSyncServer.js';
 import type { ChatTicketLinkValue } from '../../../packages/local-first/src/records.js';
 import { startVsixOfflineGateway } from './offlineGateway.js';
+import { generatePerfTree } from '../src/diagnostics/perfWorkspaceTree.js';
 
 const exec = promisify(execFile);
 const EXTENSION_ID = 'builderforce.builderforce-ai';
@@ -119,7 +120,38 @@ async function windowsCliScript(executable: string): Promise<string> {
   throw new Error('could not locate the CLI script inside the VS Code archive');
 }
 
-async function runPackaged(vscodeExecutablePath: string, extensionTestsPath: string, vsix: string, offline: boolean, inject: boolean): Promise<void> {
+/** The workspace of the performance gate: the 2026-12-13 crash workspace in miniature (~40k dependency files, ~2k sources, no git). */
+const PERF_WORKSPACE = { sourceFiles: 2_000, depFilesPerFolder: 3_600, git: false } as const;
+
+/**
+ * The measured performance gate (`perfBaseline.scenario.ts`): generates the large non-git workspace, opens it in a VS Code that has
+ * the extension (the dev build, or the installed VSIX), and runs the scenario inside its host. A run over budget rejects with the
+ * table of measured vs budget, which fails the release job before the VSIX is published. `launchArgs` are the caller's flags
+ * (profile dirs, `--disable-gpu`, ...); the workspace folder is prepended.
+ */
+async function runPerfScenario(opts: {
+  vscodeExecutablePath: string;
+  extensionDevelopmentPath: string;
+  extensionTestsPath: string;
+  launchArgs: string[];
+}): Promise<void> {
+  const workspace = await fs.mkdtemp(path.join(tmpdir(), 'bf-perf-workspace-'));
+  try {
+    const tree = await generatePerfTree(workspace, PERF_WORKSPACE);
+    console.log(`perf workspace: ${tree.totalFiles} files (${tree.sources.length} sources, the rest dependency folders) at ${workspace}`);
+    await runTests({
+      vscodeExecutablePath: opts.vscodeExecutablePath,
+      extensionDevelopmentPath: opts.extensionDevelopmentPath,
+      extensionTestsPath: opts.extensionTestsPath,
+      launchArgs: [workspace, ...opts.launchArgs],
+      extensionTestsEnv: { BF_PERF_SCENARIO: '1', BF_PERF_BASELINE: path.resolve(__dirname, '../perf-baseline.json') },
+    });
+  } finally {
+    await fs.rm(workspace, { force: true, recursive: true, maxRetries: 6 });
+  }
+}
+
+async function runPackaged(vscodeExecutablePath: string, extensionTestsPath: string, vsix: string, offline: boolean, inject: boolean, perfOnly: boolean): Promise<void> {
   if (offline) await assertIsolatedNetwork();
   const profile = await fs.mkdtemp(path.join(tmpdir(), 'bf-vsix-integration-'));
   const development = path.join(profile, 'driver');
@@ -174,6 +206,15 @@ async function runPackaged(vscodeExecutablePath: string, extensionTestsPath: str
       }
       await runTests({ vscodeExecutablePath, extensionDevelopmentPath: development, extensionTestsPath, launchArgs, extensionTestsEnv });
     };
+    // The performance gate runs against the INSTALLED VSIX, after the composer verification (or alone with `--perf-only`).
+    const perf = (): Promise<void> => runPerfScenario({
+      vscodeExecutablePath, extensionDevelopmentPath: development, extensionTestsPath,
+      launchArgs: [...args, '--password-store=basic', '--disable-gpu', '--disable-workspace-trust'],
+    });
+    if (perfOnly && !offline) {
+      await perf();
+      return;
+    }
     if (!offline) {
       await launch();
       await fs.mkdir(path.join(userData, 'User'), { recursive: true });
@@ -185,6 +226,7 @@ async function runPackaged(vscodeExecutablePath: string, extensionTestsPath: str
       await launch('composer');
       const result = JSON.parse(await fs.readFile(phaseOutput, 'utf8')) as { verified?: boolean; error?: string };
       if (!result.verified) throw new Error(result.error ?? 'Packaged composer verification did not finish');
+      await perf();
       return;
     }
     const fake = await startFakeSyncServer([80, 443]);
@@ -276,7 +318,12 @@ async function main(): Promise<void> {
   }
   const vsix = option('--vsix');
   if (vsix) {
-    await runPackaged(vscodeExecutablePath, extensionTestsPath, vsix, process.argv.includes('--offline'), process.argv.includes('--inject'));
+    await runPackaged(vscodeExecutablePath, extensionTestsPath, vsix, process.argv.includes('--offline'), process.argv.includes('--inject'), process.argv.includes('--perf-only'));
+    return;
+  }
+  if (process.argv.includes('--perf-only')) {
+    // `pnpm test:perf`: the same scenario against the dev build, with no other suite.
+    await runPerfScenario({ vscodeExecutablePath, extensionDevelopmentPath, extensionTestsPath, launchArgs: ['--disable-extensions', '--disable-gpu', '--disable-workspace-trust'] });
     return;
   }
   await runTests({

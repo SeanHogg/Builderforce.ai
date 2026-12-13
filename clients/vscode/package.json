@@ -1642,6 +1642,7 @@
     "publish:openvsx": "ovsx publish",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:perf": "node esbuild.mjs && node esbuild.mjs --integration && node out-integration/runTests.cjs --perf-only",
     "test:integration": "node esbuild.mjs && node esbuild.mjs --integration && node out-integration/runTests.cjs",
     "harness": "node esbuild.mjs --harness && node out/harness.cjs",
     "probe": "node esbuild.mjs --harness && node out/harness.cjs probe"

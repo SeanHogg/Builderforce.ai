@@ -218,7 +218,7 @@ export function reviewRoot(
   const ports = reviewPortsFor({ secrets, open, recorder, log, ...(opts.history === false ? { history: false } : {}) });
   // Every plan walk of this root passes the heap gate and the interrupted-walk sentinel (`planGuard.ts`).
   const guarded = <T>(op: string, automatic: boolean, walk: () => Promise<T>): Promise<T> => guardedPlan({
-    sentinel: planSentinelOf(root.folderPath), admit: assertHostMemoryResampled, log: (message) => log("plan guard", message),
+    key: root.folderPath, sentinel: planSentinelOf(root.folderPath), admit: assertHostMemoryResampled, log: (message) => log("plan guard", message),
   }, op, automatic, walk);
   return {
     open,

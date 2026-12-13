@@ -556,6 +556,11 @@ jobs:
           key: vscode-test-${{ runner.os }}-${{ steps.vscode-test-week.outputs.week }}
           restore-keys: vscode-test-${{ runner.os }}-
 
+      # `runTests.cjs --vsix` also runs the PERFORMANCE BASELINE gate against the installed VSIX
+      # (test-integration/perfBaseline.scenario.ts, budgets in clients/vscode/perf-baseline.json): a generated ~40k-file
+      # non-git workspace, heap and event-loop stalls measured in the extension host. Over budget, it throws with the
+      # measured-vs-budget table and this job fails before the VSIX is published. The deterministic layer
+      # (`*.perfBudget.test.ts`) runs in the extension `test` matrix job above (`npm run test`), never in the pre-push hook.
       - name: Verify the extension activates in a real VS Code
         working-directory: clients/vscode
         run: |

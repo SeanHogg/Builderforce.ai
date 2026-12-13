@@ -1,0 +1,140 @@
+/**
+ * The measured performance gate, run INSIDE the extension host of a real VS Code that opened a large NON-git workspace
+ * (`runTests.ts` generates it: ~40k files across `node_modules` and other ecosystems' dependency folders, ~2k sources).
+ *
+ * The gate exists because the 2026-12-13 incidents shipped with no test measuring heap or stalls: a knowledge plan walked ~64,300
+ * files of such a workspace (8.4 s, ~1.9 GB host heap, VS Code crashed with 0xE0000008 three times), the tokenizer and lexical index
+ * stalled the host while typing, a 157 MB journal made commits take seconds.
+ *
+ * It measures in-process (the suite IS the host): the event loop through `monitorEventLoopDelay` (the same seam as
+ * `run/stallMonitor.ts`, `reviewHostLag.startHostLag`) and `process.memoryUsage().heapUsed` every 250 ms, drives the real commands the
+ * extension registers, idles 30 s, then judges every number against `perf-baseline.json` (the path arrives in `BF_PERF_BASELINE`).
+ * The table of measured vs budget is ALWAYS printed; a failing run throws with it, so the release job fails before the VSIX is published.
+ */
+
+import { strict as assert } from 'node:assert';
+import { readFileSync } from 'node:fs';
+import * as vscode from 'vscode';
+import { startHostLag } from '../src/knowledge/review/reviewHostLag';
+import { idleGrowthBytes, startHeapPeakSampler } from '../src/diagnostics/heapPeakSampler';
+import { failedBudgets, formatBudgetTable, judgeBudgets, parsePerfBaseline, type BudgetName } from '../src/diagnostics/perfBaseline';
+
+const EXTENSION_ID = 'builderforce.builderforce-ai';
+const RUN_COMPOSER_COMMAND = 'builderforce.workspace.runComposerCommand';
+const HEAP_SAMPLE_MS = 250;
+const TYPED_MESSAGES = 200;
+const TYPING_GAP_MS = 5;
+const IDLE_MS = 30_000;
+/** One scenario command may take this long before it is reported as not finished (the run goes on; the heap and loop numbers still count). */
+const STEP_TIMEOUT_MS = 90_000;
+const MB = 1048576;
+
+interface StepResult { name: string; ok: boolean; ms: number; error?: string }
+
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function withTimeout<T>(work: Thenable<T>, ms: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      Promise.resolve(work),
+      new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(`${label} did not finish within ${ms} ms`)), ms); }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/** Runs one scenario step; a failure is RECORDED with its message (printed in the report), never swallowed. */
+async function step(results: StepResult[], name: string, work: () => Thenable<unknown>): Promise<boolean> {
+  const started = Date.now();
+  try {
+    await withTimeout(work(), STEP_TIMEOUT_MS, name);
+    results.push({ name, ok: true, ms: Date.now() - started });
+    return true;
+  } catch (error) {
+    results.push({ name, ok: false, ms: Date.now() - started, error: error instanceof Error ? error.message : String(error) });
+    return false;
+  }
+}
+
+export async function runPerfScenario(): Promise<void> {
+  const baselinePath = process.env.BF_PERF_BASELINE;
+  assert.ok(baselinePath, 'BF_PERF_BASELINE (the path of perf-baseline.json) was not passed by the launcher');
+  const baseline = parsePerfBaseline(readFileSync(baselinePath, 'utf8'));
+  const folder = vscode.workspace.workspaceFolders?.[0];
+  assert.ok(folder, 'the perf scenario needs the generated workspace to be open');
+  const extension = vscode.extensions.getExtension(EXTENSION_ID);
+  assert.ok(extension, `extension ${EXTENSION_ID} is not installed in this host`);
+
+  const lag = startHostLag();
+  const heap = startHeapPeakSampler(HEAP_SAMPLE_MS);
+  const steps: StepResult[] = [];
+  const idleSamples: number[] = [];
+  let activationMs = 0;
+  const wasActive = extension.isActive;
+  try {
+    // 1. Activation.
+    const activationStarted = Date.now();
+    await extension.activate();
+    activationMs = Date.now() - activationStarted;
+    assert.equal(extension.isActive, true, 'activate() resolved but the extension is not active');
+
+    // 2. The knowledge plan and scan, through the commands the extension registers (the indexer also plans in the background at startup).
+    const triggers = [
+      await step(steps, 'builderforce.rescanCodebase', () => vscode.commands.executeCommand('builderforce.rescanCodebase')),
+      await step(steps, `${RUN_COMPOSER_COMMAND} /scan`, () => vscode.commands.executeCommand(RUN_COMPOSER_COMMAND, '/scan')),
+      await step(steps, 'builderforce.openKnowledgeGraph', () => vscode.commands.executeCommand('builderforce.openKnowledgeGraph')),
+    ];
+    heap.sample();
+
+    // 3. The chat view.
+    await step(steps, 'builderforce.openBrain', () => vscode.commands.executeCommand('builderforce.openBrain'));
+
+    // 4. Typing. No test hook feeds the webview composer, so the host side of a keystroke is exercised: the composer line goes
+    //    through the real command host, a few ms apart like typing, and is not a command (`handled: false`).
+    await step(steps, `${TYPED_MESSAGES} composer input lines`, async () => {
+      for (let i = 0; i < TYPED_MESSAGES; i++) {
+        await vscode.commands.executeCommand(RUN_COMPOSER_COMMAND, `typing sample ${i}`);
+        await sleep(TYPING_GAP_MS);
+      }
+    });
+    heap.sample();
+
+    // 5. Idle: the background work the steps started settles, and whatever still grows is a leak.
+    const idleEnds = Date.now() + IDLE_MS;
+    while (Date.now() < idleEnds) {
+      await sleep(HEAP_SAMPLE_MS);
+      idleSamples.push(heap.sample());
+    }
+
+    // A run in which nothing triggered the plan measured nothing: that is a failure, not a pass.
+    assert.ok(triggers.some(Boolean), `no knowledge trigger command succeeded, so the plan was never exercised:\n${report(steps)}`);
+  } catch (error) {
+    // The budget check below may throw too; the scenario's own failure must still reach the log.
+    console.error('perf scenario aborted before its measurements finished:', error);
+    throw error;
+  } finally {
+    heap.stop();
+    const read = lag.read();
+    lag.stop();
+    const measured: Partial<Record<BudgetName, number>> = {
+      hostHeapPeakMB: heap.peakBytes() / MB,
+      hostHeapIdleGrowthMB: idleGrowthBytes(idleSamples) / MB,
+      eventLoopP99Ms: read?.p99Ms ?? Number.NaN,
+      eventLoopMaxStallMs: read?.maxMs ?? Number.NaN,
+      activationMs,
+    };
+    const rows = judgeBudgets(baseline, measured);
+    const table = formatBudgetTable(rows);
+    console.log(`\nPERF BASELINE (workspace ${folder.uri.fsPath}${wasActive ? '; the extension was already active, so activationMs is the activate() call alone' : ''})\n${table}\n${report(steps)}\n`);
+    const failed = failedBudgets(rows);
+    if (failed.length > 0) {
+      throw new Error(`performance baseline exceeded:\n${table}\n${failed.map((row) => `- ${row.name}: ${baseline.budgets[row.name].why}`).join('\n')}`);
+    }
+  }
+}
+
+function report(steps: readonly StepResult[]): string {
+  return steps.map((s) => `  step ${s.ok ? 'ok  ' : 'FAIL'} ${s.name} (${s.ms} ms)${s.error ? `: ${s.error}` : ''}`).join('\n');
+}

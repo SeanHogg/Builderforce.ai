@@ -21,6 +21,17 @@ export interface HeapPeakSampler {
   stop(): void;
 }
 
+const smallest = (values: readonly number[]): number => values.reduce((least, value) => Math.min(least, value), Number.POSITIVE_INFINITY);
+
+/**
+ * Heap growth over an idle settle, robust against uncollected garbage: the lowest reading of the last `window` samples minus the
+ * lowest of the first `window` (a run shorter than two windows compares its last reading with its first).
+ */
+export function idleGrowthBytes(samples: readonly number[], window = 20): number {
+  if (samples.length < 2 * window) return Math.max(0, (samples.at(-1) ?? 0) - (samples[0] ?? 0));
+  return Math.max(0, smallest(samples.slice(-window)) - smallest(samples.slice(0, window)));
+}
+
 export function startHeapPeakSampler(intervalMs: number, deps: HeapPeakSamplerDeps = {}): HeapPeakSampler {
   const read = deps.read ?? ((): number => process.memoryUsage().heapUsed);
   const setTimer = deps.setTimer ?? ((tick: () => void, ms: number): unknown => setInterval(tick, ms));

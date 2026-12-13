@@ -25,6 +25,8 @@ export class PlanInterrupted extends Error {
 
 export interface PlanGuardDeps {
   sentinel: PlanSentinelStore;
+  /** What a plan is single-flight over: the root (its folder path). Absent ⇒ one shared slot. */
+  key?: string;
   /** Throws when the host has no heap for `op` (`assertHostMemoryResampled`). */
   admit: (op: string) => Promise<void>;
   log: (message: string) => void;
@@ -37,8 +39,27 @@ const processAlive = (pid: number): boolean => {
   try { process.kill(pid, 0); return true; } catch { return false; }
 };
 
-/** Runs `walk` for `op` behind the admission and the sentinel; `automatic` plans are skipped once after an interrupted one. */
-export async function guardedPlan<T>(deps: PlanGuardDeps, op: string, automatic: boolean, walk: () => Promise<T>): Promise<T> {
+/** The plan walking now, per root key: a second call JOINS it (one walk, one heap), it never queues another. */
+const inFlight = new Map<string, Promise<unknown>>();
+
+/**
+ * Runs `walk` for `op` behind the admission and the sentinel; `automatic` plans are skipped once after an interrupted one.
+ * Single-flight per `deps.key` (a root) in this process: while a plan of that key is walking, every further call returns the SAME
+ * promise (the same result, or the same rejection), so two concurrent plans never double the heap. The entry is cleared when the
+ * plan settles, however it settles.
+ */
+export function guardedPlan<T>(deps: PlanGuardDeps, op: string, automatic: boolean, walk: () => Promise<T>): Promise<T> {
+  const key = deps.key ?? "";
+  const running = inFlight.get(key);
+  if (running) return running as Promise<T>;
+  const run: Promise<T> = runGuardedPlan(deps, op, automatic, walk).finally(() => {
+    if (inFlight.get(key) === run) inFlight.delete(key);
+  });
+  inFlight.set(key, run);
+  return run;
+}
+
+async function runGuardedPlan<T>(deps: PlanGuardDeps, op: string, automatic: boolean, walk: () => Promise<T>): Promise<T> {
   const { sentinel, log } = deps;
   const pid = deps.pid ?? process.pid;
   const alive = deps.isAlive ?? processAlive;

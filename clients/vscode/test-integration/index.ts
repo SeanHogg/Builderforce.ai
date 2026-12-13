@@ -35,6 +35,11 @@ export async function run(): Promise<void> {
     const location = relative(packagedRoot, extension.extensionPath);
     assert.ok(location && !location.startsWith('..') && !isAbsolute(location), 'extension was loaded outside the installed VSIX directory');
   }
+  // The measured performance gate: runs against the generated large workspace the launcher opened (`runTests.ts`).
+  if (process.env.BF_PERF_SCENARIO) {
+    await require('./perfBaseline.scenario').runPerfScenario();
+    return;
+  }
   if (process.env.BF_VSIX_OFFLINE_PHASE === 'composer') {
     await require('./packagedComposer').verifyPackagedComposer();
     await writeFile(process.env.BF_VSIX_OFFLINE_RESULT!, JSON.stringify({ verified: true }));

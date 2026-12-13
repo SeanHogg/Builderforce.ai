@@ -79,7 +79,47 @@ describe("regression: the in-flight sentinel stops a crashed walk from being wal
     await expect(guardedPlan(depsOf({ sentinel: memorySentinel("4242:1:x"), pid: 7, isAlive: () => true }), "index.reconcile", true, walk)).resolves.toBe("walked");
   });
 
-  it("a mark written by this very process (a concurrent plan) is not an interruption either", async () => {
+  it("regression: two concurrent plans of one root run ONE walk and both callers get its result; a plan after it walks again", async () => {
+    let release!: (value: string) => void;
+    const walk = vi.fn(() => new Promise<string>((resolve) => { release = resolve; }));
+    const deps = depsOf({ sentinel: memorySentinel(), key: "root-a" });
+    const first = guardedPlan(deps, "review.plan", false, walk);
+    const second = guardedPlan(deps, "background.plan", true, walk);
+    expect(second).toBe(first);
+    await vi.waitFor(() => expect(walk).toHaveBeenCalled());
+    release("walked once");
+    await expect(Promise.all([first, second])).resolves.toEqual(["walked once", "walked once"]);
+    expect(walk).toHaveBeenCalledTimes(1);
+    const later = vi.fn(async () => "again");
+    await expect(guardedPlan(deps, "review.plan", false, later)).resolves.toBe("again");
+    expect(later).toHaveBeenCalledTimes(1);
+  });
+
+  it("regression: a failing walk rejects EVERY joined caller and clears the slot, so the next plan walks", async () => {
+    let fail!: (error: Error) => void;
+    const walk = vi.fn(() => new Promise<string>((_, reject) => { fail = reject; }));
+    const deps = depsOf({ sentinel: memorySentinel(), key: "root-b" });
+    const first = guardedPlan(deps, "review.plan", false, walk);
+    const second = guardedPlan(deps, "review.plan", false, walk);
+    await vi.waitFor(() => expect(walk).toHaveBeenCalled());
+    fail(new Error("walk failed"));
+    await expect(first).rejects.toThrow("walk failed");
+    await expect(second).rejects.toThrow("walk failed");
+    expect(walk).toHaveBeenCalledTimes(1);
+    await expect(guardedPlan(deps, "review.plan", false, async () => "ok")).resolves.toBe("ok");
+  });
+
+  it("regression: plans of DIFFERENT roots do not join each other", async () => {
+    const walkA = vi.fn(async () => "a");
+    const walkB = vi.fn(async () => "b");
+    const results = await Promise.all([
+      guardedPlan(depsOf({ sentinel: memorySentinel(), key: "root-c" }), "review.plan", false, walkA),
+      guardedPlan(depsOf({ sentinel: memorySentinel(), key: "root-d" }), "review.plan", false, walkB),
+    ]);
+    expect(results).toEqual(["a", "b"]);
+  });
+
+  it("a mark written by this very process is not an interruption either", async () => {
     const walk = vi.fn(async () => "walked");
     await expect(guardedPlan(depsOf({ sentinel: memorySentinel("7:1:review.plan"), pid: 7, isAlive: () => false }), "index.reconcile", true, walk)).resolves.toBe("walked");
   });
