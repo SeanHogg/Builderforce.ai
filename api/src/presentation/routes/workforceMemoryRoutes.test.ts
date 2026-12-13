@@ -4,6 +4,7 @@ vi.mock('../middleware/authMiddleware', () => ({
   authMiddleware: async (c: { set: (k: string, v: unknown) => void }, next: () => Promise<void>) => {
     c.set('tenantId', 7);
     c.set('userId', 'u-1');
+    c.set('role', 'viewer');
     await next();
   },
 }));
@@ -14,7 +15,7 @@ import { createWorkforceMemoryRoutes } from './workforceMemoryRoutes';
 
 const port = { recall: vi.fn(), list: vi.fn(), remember: vi.fn(), forget: vi.fn() };
 const memoryFor = vi.fn(() => port);
-const canUseScope = vi.fn(async (_env: unknown, tenantId: number, userId: string, scope: string) => tenantId === 7 && userId === 'u-1' && scope === 'p1');
+const canUseScope = vi.fn(async (_env: unknown, caller: { tenantId: number; userId: string; role: string }, scope: string, _intent: string) => caller.tenantId === 7 && caller.userId === 'u-1' && scope === 'p1');
 const app = new Hono().route('/', createWorkforceMemoryRoutes(memoryFor as never, canUseScope as never) as never);
 app.onError(errorHandler as never);
 const call = (path: string, init: RequestInit = {}) => app.request(path, init, {} as never);
@@ -63,6 +64,16 @@ describe('/api/workforce/memory', () => {
     expect((await call('/', json({ scope: 'p2', agent: 'writer', title: 'T', body: 'b' }))).status).toBe(403);
     expect((await call('/?scope=p2&agent=writer&id=T', { method: 'DELETE' })).status).toBe(403);
     expect(memoryFor).not.toHaveBeenCalled();
+  });
+
+  it('regression: reads ask for the read intent, remember and forget for the write intent, with the caller\'s tenant role', async () => {
+    await call('/?scope=p1&agent=writer&q=tone');
+    await call('/', json({ scope: 'p1', agent: 'writer', title: 'T', body: 'b' }));
+    await call('/?scope=p1&agent=writer&id=T', { method: 'DELETE' });
+    expect(canUseScope.mock.calls.map((args) => args[3])).toEqual(expect.arrayContaining(['read', 'write']));
+    const intents = canUseScope.mock.calls.slice(-3).map((args) => args[3]);
+    expect(intents).toEqual(['read', 'write', 'write']);
+    expect(canUseScope.mock.calls.at(-1)![1]).toEqual({ tenantId: 7, userId: 'u-1', role: 'viewer' });
   });
 
   it('reports a failing port as an error, not an empty answer', async () => {

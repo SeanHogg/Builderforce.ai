@@ -5,7 +5,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ModelTransport } from "@builderforce/agent-run";
 import type { EnvironmentToolPort } from "@builderforce/agent-env";
-import { createAgentMemoryHttpClient, createConnectedAgentMemory, isAgentMemoryClient, type AgentMemoryClient } from "./connectedMemory.js";
+import { createAgentMemoryHttpClient, createConnectedAgentMemory, createWorkforceMemory, isAgentMemoryClient, type AgentMemoryClient } from "./connectedMemory.js";
 import { createHostAgentMemory, createKnowledgeStore } from "./knowledge.js";
 import { readWorkforce, type WorkforceManifest } from "./org.js";
 import { createWorkforce } from "./workforce.js";
@@ -98,6 +98,38 @@ describe("host relay wiring", () => {
 const MANIFEST: WorkforceManifest = { name: "Blog", agents: { writer: { role: "writer", tools: [], memory: "writer-notes" } }, capabilities: { workforce: { autonomy: "supervised" } } };
 const model: ModelTransport = { complete: async () => ({ content: "done" }) } as unknown as ModelTransport;
 const environment = (() => ({})) as unknown as () => EnvironmentToolPort;
+
+describe("createWorkforceMemory", () => {
+  const wire = (over: { client?: AgentMemoryClient; injected?: ReturnType<typeof createHostAgentMemory> } = {}) => {
+    const knowledge = createKnowledgeStore();
+    const onError = vi.fn();
+    return { onError, knowledge, ...createWorkforceMemory({ ...over, scope: "p1", knowledge, namespaceOf: () => "notes", isAgent: (id) => id === "writer", onError }) };
+  };
+
+  it("regression: recall lines come from the platform memory, only for the workforce's own agents", async () => {
+    const platform = client({ recall: vi.fn(async () => [{ id: "k1", title: "Tone", body: "warm" }]) });
+    const { recallLines } = wire({ client: platform });
+    expect(await recallLines("writer", "tone")).toEqual(["[memory k1] Tone — warm"]);
+    expect(await recallLines("stranger", "tone")).toEqual([]);
+    expect(await recallLines(undefined, "tone")).toEqual([]);
+  });
+
+  it("regression: a memory that cannot be read is reported and the run goes on without it", async () => {
+    const { recallLines, onError } = wire({ injected: { recall: async () => { throw new Error("boom"); }, remember: async () => ({ id: "x" }) } });
+    expect(await recallLines("writer", "q")).toEqual([]);
+    expect(onError).toHaveBeenCalledWith("writer", "boom");
+  });
+
+  it("mirrors a private write to the platform only when connected and not injected, and reports a failure", async () => {
+    const platform = client({ remember: vi.fn(async () => { throw new Error("401"); }) });
+    const connected = wire({ client: platform });
+    connected.rememberPrivate!("writer", { title: "T", body: "b" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(connected.onError).toHaveBeenCalledWith("writer", "remember: 401");
+    expect(wire({}).rememberPrivate).toBeUndefined();
+    expect(wire({ client: platform, injected: { recall: async () => [], remember: async () => ({ id: "x" }) } }).rememberPrivate).toBeUndefined();
+  });
+});
 
 describe("createWorkforce memory", () => {
   const build = (deps: Partial<Parameters<typeof createWorkforce>[0]>) =>

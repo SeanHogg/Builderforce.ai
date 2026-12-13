@@ -1,3 +1,41 @@
+## ✅ RESOLVED 2026-12-13: WebContainers code gaps WC-G019–WC-G024 (cloud agents, grant pre-approval, per-agent memory, canvas tools headless, per-object schedules, resource usage and transcripts)
+
+This was coded under the code-all-then-review strategy, so no suite was compiled or run in this pass. Opus reviewed it eight times, and every finding went back to Sonnet until the last review was clean. Accepted residuals, documented in the code: a prune racing a fresh re-approval drops that approval (fail-safe: the card waits for re-approval), and savers carried after a failed write live only for that request. It ships on WebContainers 2026.11.68 and 2026.11.69, and every Builderforce pin and lockfile is now at 2026.11.69. WebContainers is about 93% complete; what remains is SEC-03 deployed evidence and runtime breadth.
+
+- **WC-G019, cloud agents:**
+  - The session container boots the pinned `bfwc-launch` runtime itself and runs the manifest's workforce through the `agents` plugin (`api/session-container/plugin/agentsPlugin.mjs`), on the same `@builderforce/agent-workforce` engine every browser host uses.
+  - `pinCheck.mjs` holds the plugin bundle and the container to one runtime version.
+  - Chat posts batch and bisect on a 400 response. The run report is shared (`workforceRunReport`, `foldDueWork`).
+- **WC-G020, grant pre-approval:**
+  - The owner approves the declared grant set when saving the schedule.
+  - The server stamps it from its own manifest read and compares fingerprints, answering 409 `grants_changed` when they differ.
+  - An unattended run accepts exactly the approved set (`reviewUnattended`). A manifest that now asks for more is declined as "needs re-approval", never a hang.
+  - An approval stamped by anyone other than the current owner is ignored.
+- **WC-G021, per-agent memory:**
+  - The workforce `memory` namespace is backed by `agent_memory`, scoped to the platform project and never the per-run application id. It goes through `/api/workforce/memory` and the launcher's platform relay (`PLATFORM_RELAY_ROUTES`), and offline hosts keep the host store.
+  - Reads need any session role. Writes and deletes need session `runner`, or tenant `developer` for project scopes.
+- **WC-G022, canvas tools in headless runs:**
+  - One route serves them: `POST /api/workforce/canvas-tool`, with the board in the body and the agent required.
+  - One shared client (`createCanvasToolHttpClient`) and a `relayCanvasPort` serve the container and the browser fallback.
+  - The container pins every canvas call to its own run's board. The VS Code host relays only `/api/workforce/memory` (`06377204e`).
+  - The old `/api/creation-sessions/:id/agent-canvas-tool` stays for one release as an alias to the same handler, for installed VSIX builds.
+  - The unused `canvasMcpCatalog` copy was deleted: builderforce-mcp 0.2.0. The platform `/mcp` serves the canvas tools as built-ins.
+- **WC-G023, per-object schedules:**
+  - A card's own `data.schedule` folds into the session alarm (`SessionScheduleDO`).
+  - Only a saver with at least a runner role who is entitled can arm or claim ownership. The ownership claim is a compare-and-set.
+  - Object schedules run only once the owner approves them in the schedule settings. The approval fingerprint covers the cadence and what the card runs (agent, title, description, brief), and a stale list answers 409 `objects_changed`. A board save never approves. Approvals for deleted cards are pruned.
+  - The settings show why a card is not running: `plan`, `no_owner`, `owner`, `pending_approval` or `not_armed`.
+  - A lapsed plan backs off to 24h and keeps the last real run.
+  - Migration 1411 adds `schedule_approved_objects`, expand-only.
+  - Boards that had scheduled cards before this change stay inert until the owner saves the schedule settings once.
+- **WC-G024, resource usage and transcripts (WebContainers 2026.11.67–68):**
+  - `process.resourceUsage`, `cpuUsage` and `memoryUsage` are measured, and per-service `resources` appear in diagnostics.
+  - `capabilities.state.transcripts: "durable"` persists workforce transcripts in their own store.
+- **WC-G022 spec vocabulary:** `CANVAS_FIELD_VOCABULARY` covers all 13 spec families, bookkeeping is decided per kind, and the `MIGRATED_SPEC_FAMILIES` fallback is deleted.
+- **Retired:** the old browser and VS Code adapters, the two older agent views, and agents that worked only while the tab was open.
+- **Duplicates:** all ten synced-entity importers enter through `defineSyncImporter`; the canvas board-children share `createBoardChildImporter` and `syncedImportShared.ts`; project and ticket share `keyedRowWrites.ts`. Measured (`check-duplicate-implementations.mjs --base 0f4685ba2`): 565 → 507 groups, touched files 64 → 4, clones, unused exports and unused files 0 → 0. The 4 groups left (`scenarioModelling`/`peopleInsight`, `challengeStore`/`realizationStore`, the VS Code `*Labels`, `relativeTime` in knowledge-graph-view) are other sessions' files; this scope's count is 0.
+- **Product update:** release note migration 1412 and the post `/blog/your-board-works-while-you-sleep` in five locales.
+
 ## ✅ RESOLVED 2026-12-13: Agent World P0–P1, the shared editor and design system, the Canvas split back to baseline, and the duplicate sweep (AE-G083, AE-G084, AE-G085, AE-G086, AE-G089)
 
 No suite has been compiled or run yet: all of this was coded under the code-all-then-review strategy. Opus reviewed the whole diff once (0 blockers, 3 majors, 8 minors), and every finding went back to Sonnet and was fixed. The source-package graph guard passes (69 packages, 145 edges, 47 tsconfigs).

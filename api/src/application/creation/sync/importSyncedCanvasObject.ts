@@ -19,26 +19,12 @@
  */
 
 import { isCreationObjectKind } from '@builderforce/creation-canvas-contract';
-import type { Db, Tx } from '../../../infrastructure/database/connection';
-import {
-  appliedExisting,
-  appliedNew,
-  conflict,
-  mutateGate,
-  preludeRejection,
-  rejected,
-  sameCanonical,
-  type BoundedImportOutcome,
-} from '../../sync/importers';
-import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext, SyncStoreSet } from '../../sync/syncPorts';
-import { applyBoardEdit } from '../boardEditWriter';
+import { conflict, rejected } from '../../sync/importers';
 import { MAX_CREATION_OBJECTS, objectDeleteStatements, objectUpsertStatement, type GraphObjectInput } from '../creationGraphWriter';
 import { validateResourceAccess } from '../resourceAccess';
-import { resolveBoardForSync } from './canvasSyncAccess';
 import { boardOfObject, countBoardObjects, objectsOnBoard } from './canvasGraphReads';
-import { canvasWriteFailure, editOutcome } from './canvasSyncOutcome';
-import type { CanvasSyncPorts } from './canvasSyncPorts';
-import { canvasRowId, optionalText, payloadRecord, readBoardId, type Parsed } from './canvasSyncPayload';
+import { optionalText, payloadRecord, readBoardId, type Parsed } from './canvasSyncPayload';
+import { createBoardChildImporter } from './boardChildImporter';
 
 const SOURCE = 'importSyncedCanvasObject.ts';
 const INVALID = 'canvas_object_invalid';
@@ -94,139 +80,34 @@ function canonical({ boardId, object }: ObjectFields) {
   };
 }
 
-async function writeObject(
-  event: SyncEventInput,
-  ctx: SyncImportContext,
-  tx: Tx,
-  mapping: SyncEntityMappingRow | null,
-  ports: CanvasSyncPorts,
-  fields: ObjectFields,
-  operation: 'createObject' | 'updateObject',
-): Promise<BoundedImportOutcome> {
-  const db = tx as unknown as Db;
-  const { userId } = ctx.auth;
-  const board = await resolveBoardForSync(tx, ctx, fields.boardId, { minimum: 'editor' });
-  if (board.kind === 'outcome') return board.outcome;
-  const { session } = board.access;
-  const denied = await validateResourceAccess(db, [fields.object], session.tenantId, session.segmentId, userId);
-  if (denied) return rejected('canvas_resource_denied');
-  const exists = (await objectsOnBoard(db, session.id, [fields.object.id])).has(fields.object.id);
-  if (mapping && !exists) return conflict(mapping, 'canvas_object_deleted_remotely');
-  if (!exists && await countBoardObjects(db, session.id) >= MAX_CREATION_OBJECTS) return rejected('canvas_object_limit');
-  const stored = canonical(fields);
-  try {
-    const result = await applyBoardEdit(tx, {
-      sessionId: session.id,
-      tenantId: session.tenantId,
-      authorUserId: userId,
-      eventType: mapping ? 'object.updated' : 'object.created',
-      eventObjectId: fields.object.id,
-      eventPayload: { objectId: fields.object.id },
-      idempotencyKey: `sync:${event.eventId}`,
-      content: (editDb) => [objectUpsertStatement(editDb, session.id, fields.object, userId)],
-      // The conflict update is scoped to this board: no row back means the id is another board's object.
-      refuse: ([upserted]) => (Array.isArray(upserted) && upserted.length > 0 ? null : INVALID),
-    });
-    if (result.status === 'applied') ctx.afterCommit(ports.scheduleSnapshot(session.tenantId, session.id));
-    return editOutcome(result, { serverId: fields.object.id, destinationKey: ctx.destinationKey, stored, mapping });
-  } catch (error) {
-    return canvasWriteFailure(error, SOURCE, operation);
-  }
-}
-
-async function createObject(
-  event: SyncEventInput,
-  ctx: SyncImportContext,
-  tx: Tx,
-  mapping: SyncEntityMappingRow | null,
-  ports: CanvasSyncPorts,
-): Promise<BoundedImportOutcome> {
-  const id = canvasRowId(event.clientEntityId);
-  if (!id) return rejected(INVALID);
-  const parsed = readObject(event.payload, id);
-  if (!parsed.ok) return rejected(parsed.detail);
-  const stored = canonical(parsed.value);
-  if (mapping) {
-    if (mapping.destinationKey !== ctx.destinationKey) return rejected('destination_mismatch');
-    if (sameCanonical(mapping, stored)) return appliedExisting(mapping, stored);
-    return conflict(mapping, 'entity_already_imported');
-  }
-  return writeObject(event, ctx, tx, null, ports, parsed.value, 'createObject');
-}
-
-async function updateObject(
-  event: SyncEventInput,
-  ctx: SyncImportContext,
-  tx: Tx,
-  mapping: SyncEntityMappingRow | null,
-  ports: CanvasSyncPorts,
-): Promise<BoundedImportOutcome> {
-  const gate = mutateGate(event, ctx, mapping);
-  if (gate) return gate;
-  const current = mapping as SyncEntityMappingRow;
-  const id = canvasRowId(current.serverId);
-  if (!id) return rejected('server_id_invalid');
-  const parsed = readObject(event.payload, id);
-  if (!parsed.ok) return rejected(parsed.detail);
-  if (sameCanonical(current, canonical(parsed.value))) return appliedExisting(current, canonical(parsed.value));
-  return writeObject(event, ctx, tx, current, ports, parsed.value, 'updateObject');
-}
-
-async function deleteObject(
-  event: SyncEventInput,
-  ctx: SyncImportContext,
-  tx: Tx,
-  mapping: SyncEntityMappingRow | null,
-  ports: CanvasSyncPorts,
-): Promise<BoundedImportOutcome> {
-  const tombstone = null;
-  const gate = mutateGate(event, ctx, mapping, tombstone);
-  if (gate) return gate;
-  const current = mapping as SyncEntityMappingRow;
-  const id = canvasRowId(current.serverId);
-  if (!id) return rejected('server_id_invalid');
-  const db = tx as unknown as Db;
-  const raw = payloadRecord(event.payload);
-  const named = raw ? readBoardId(raw, INVALID) : null;
-  // A tombstone may carry no payload: the board is then wherever the object still is.
-  const boardId = named?.ok ? named.value : await boardOfObject(db, ctx.auth.tenantId, id);
-  const gone = appliedNew(current.serverId, current.serverVersion + 1, ctx.destinationKey, tombstone);
-  if (!boardId) return gone;
-  const board = await resolveBoardForSync(tx, ctx, boardId, { minimum: 'editor', allowDeleted: true });
-  if (board.kind === 'outcome') return board.outcome;
-  const { session } = board.access;
-  if (session.status === 'deleted') return gone;
-  try {
-    const result = await applyBoardEdit(tx, {
-      sessionId: session.id,
-      tenantId: session.tenantId,
-      authorUserId: ctx.auth.userId,
-      eventType: 'object.deleted',
-      eventPayload: { objectId: id },
-      idempotencyKey: `sync:${event.eventId}`,
-      content: (editDb, now) => objectDeleteStatements(editDb, session.tenantId, session.id, id, now),
-    });
-    if (result.status === 'applied') ctx.afterCommit(ports.scheduleSnapshot(session.tenantId, session.id));
-    return editOutcome(result, { serverId: id, destinationKey: ctx.destinationKey, stored: tombstone, mapping: current });
-  } catch (error) {
-    return canvasWriteFailure(error, SOURCE, 'deleteObject');
-  }
-}
-
 /** Apply one already-validated object mutation inside the push's unit of work. */
-export async function importSyncedCanvasObject(
-  event: SyncEventInput,
-  ctx: SyncImportContext,
-  stores: SyncStoreSet,
-  tx: Tx,
-  ports: CanvasSyncPorts,
-): Promise<BoundedImportOutcome> {
-  if (event.entityType !== 'canvas-object') return rejected('entity_type_rejected');
-  const prelude = preludeRejection(event, ctx);
-  if (prelude) return prelude;
-  const mapping = await stores.findMapping(ctx.auth.tenantId, event.entityType, event.clientEntityId);
-  if (event.operation === 'delete') return deleteObject(event, ctx, tx, mapping, ports);
-  if (event.operation === 'update') return updateObject(event, ctx, tx, mapping, ports);
-  if (event.operation === 'create' || event.operation === 'import') return createObject(event, ctx, tx, mapping, ports);
-  return rejected('operation_unsupported');
-}
+export const importSyncedCanvasObject = createBoardChildImporter<ObjectFields>({
+  entityType: 'canvas-object',
+  source: SOURCE,
+  invalidCode: INVALID,
+  operations: { create: 'createObject', update: 'updateObject', remove: 'deleteObject' },
+  parse: readObject,
+  canonical,
+  rowId: ({ object }) => object.id,
+  async read(db, { session, userId, mapping }, { object }) {
+    const denied = await validateResourceAccess(db, [object], session.tenantId, session.segmentId, userId);
+    if (denied) return rejected('canvas_resource_denied');
+    const exists = (await objectsOnBoard(db, session.id, [object.id])).has(object.id);
+    if (mapping && !exists) return conflict(mapping, 'canvas_object_deleted_remotely');
+    if (!exists && await countBoardObjects(db, session.id) >= MAX_CREATION_OBJECTS) return rejected('canvas_object_limit');
+    return null;
+  },
+  upsert: {
+    createdEvent: 'object.created',
+    updatedEvent: 'object.updated',
+    eventPayload: ({ object }) => ({ objectId: object.id }),
+    eventObjectId: ({ object }) => object.id,
+    statements: (db, { session, userId }, { object }) => [objectUpsertStatement(db, session.id, object, userId)],
+  },
+  remove: {
+    boardOf: boardOfObject,
+    eventType: 'object.deleted',
+    eventPayload: (id) => ({ objectId: id }),
+    content: (editDb, session, id, now) => objectDeleteStatements(editDb, session.tenantId, session.id, id, now),
+  },
+});

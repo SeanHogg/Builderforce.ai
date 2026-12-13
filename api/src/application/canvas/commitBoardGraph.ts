@@ -3,7 +3,7 @@
  *
  * `creationGraphStatements` builds the seven ordered statements; this runs them as ONE batch and then does what every
  * board write owes afterwards that is not part of the board's own rows: an object's own "run on its own" schedule folds
- * into the session's one alarm (`armAfterBoardSave`). Every writer — the in-product graph save, the command batch, the
+ * into the session's one alarm (`armObjectSchedulesFor`, which also decides WHO may arm it). Every writer — the in-product graph save, the command batch, the
  * server-side rewrite (`rewriteBoardGraph`: agent tools, ceremony minutes) and the public `/api/v1/boards` API — goes
  * through here, so a post-commit hook is added ONCE and no writer can forget it. A unit test fails if a second
  * `db.batch(creationGraphStatements` appears anywhere else.
@@ -16,7 +16,7 @@ import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { creationSessionObjects } from '../../infrastructure/database/schema';
 import { creationGraphStatements, type CreationGraphWrite } from '../creation/creationGraphWriter';
-import { armAfterBoardSave } from '../schedule/armObjectSchedules';
+import { armObjectSchedulesFor } from '../schedule/armObjectSchedules';
 
 export interface CommitBoardGraphOptions {
   /** The board's objects as they were before this write, when the caller already holds them; otherwise they are read here. */
@@ -37,5 +37,11 @@ export async function commitBoardGraph(db: Db, env: Env, write: CreationGraphWri
   const statements = creationGraphStatements(db, write);
   if (options.extraStatements) statements.push(...options.extraStatements);
   await db.batch(statements as unknown as Parameters<typeof db.batch>[0]);
-  await armAfterBoardSave(env, write.sessionId, before, write.objects.map((object) => ({ id: object.id, content: object.content })));
+  await armObjectSchedulesFor(db, env, {
+    sessionId: write.sessionId,
+    tenantId: write.tenantId,
+    saverUserId: write.authorUserId ?? null,
+    before,
+    after: write.objects.map((object) => ({ id: object.id, content: object.content })),
+  });
 }

@@ -15,5 +15,6 @@ export interface CanvasSyncPorts {
   /** May the caller's workspace save one more board — the same answer `POST /claim` gets. */
   sessionQuota(db: Db, tenantId: number, userId: string): Promise<CreationSessionQuota>;
   /** The deferred, once-per-chunk snapshot write for a board an edit just moved. */
-  scheduleSnapshot(tenantId: number, sessionId: string): BoardSnapshotEffect;
+  /** `saverUserId` is the person whose edit this is — object-schedule arming is judged against them. */
+  scheduleSnapshot(tenantId: number, sessionId: string, saverUserId?: string): BoardSnapshotEffect;
 }

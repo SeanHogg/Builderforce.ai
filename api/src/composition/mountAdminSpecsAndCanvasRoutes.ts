@@ -12,7 +12,7 @@ import { createPrdRoutes } from '../presentation/routes/prdRoutes';
 import { createWorkflowRoutes } from '../presentation/routes/workflowRoutes';
 import { createWorkflowDefinitionRoutes } from '../presentation/routes/workflowDefinitionRoutes';
 import { createCreationSessionFolderRoutes } from '../presentation/routes/creationSessionFolderRoutes';
-import { createCreationSessionAgentToolRoutes } from '../presentation/routes/creationSessionAgentToolRoutes';
+import { createLegacyCanvasToolRoutes } from '../presentation/routes/workforceCanvasToolRoutes';
 import { createCanvasInviteLinkRoutes } from '../presentation/routes/canvasInviteLinkRoutes';
 import { createCanvasWidgetHostRoutes } from '../presentation/routes/canvasWidgetHostRoutes';
 import { createSessionScheduleRoutes } from '../presentation/routes/sessionScheduleRoutes';
@@ -46,8 +46,8 @@ export function mountAdminSpecsAndCanvasRoutes({ app, db }: RouteMountContext): 
   app.route('/api/creation-sessions', createCanvasWidgetHostRoutes(db));
   // A session's schedule (paid, runs in the cloud) — same reason: ahead of the '/:id' catch-alls.
   app.route('/api/creation-sessions', createSessionScheduleRoutes(db));
-  // The canvas agent tools on a board's persisted graph (WC-G022) — same reason: ahead of the '/:id' catch-alls.
-  app.route('/api/creation-sessions', createCreationSessionAgentToolRoutes(db));
+  // COMPAT ALIAS of `/api/workforce/canvas-tool` for installed clients (removed once they have moved) — ahead of the '/:id' catch-alls.
+  app.route('/api/creation-sessions', createLegacyCanvasToolRoutes(db));
   // The batch form of the timeline append (a workforce's chat flush) — same reason: ahead of the '/:id' catch-alls.
   app.route('/api/creation-sessions', createCreationSessionTimelineBatchRoutes(db));
   app.route('/api/creation-sessions', createCreationSessionRoutes(db));

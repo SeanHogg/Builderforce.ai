@@ -13,7 +13,7 @@
  */
 import { browserCapabilityRegistry, createWorkforceCapability, createWorkforceRuntime, loadCapabilities, workforceHostServices } from '@seanhogg/builderforce-webcontainers/agents';
 import { declaresAgents, foldDueWork, manifestAgentRef, reviewUnattended, runDueAgents, workforceChatEntry, workforceGrantsEntry, workforceRunReport } from '@builderforce/agent-workforce';
-import { browserWorkforceEngine, relayAgentMemory, relayFetchSource } from '@builderforce/agent-workforce/browser';
+import { browserWorkforceEngine, relayAgentMemory, relayCanvasPort, relayFetchSource } from '@builderforce/agent-workforce/browser';
 import { withRunScope } from '../runReport.mjs';
 
 const RESULT_GLOBAL = '__BF_SCHEDULED_RUN__';
@@ -72,6 +72,8 @@ export async function activate(context) {
       memory: relayAgentMemory(context.hostRelay),
       // The run's PLATFORM project (the schedule's), never the container's per-run application id.
       ...(context.config?.projectId !== undefined ? { memoryScope: String(context.config.projectId) } : {}),
+      // The run's BOARD (the session): granted `canvas.*` tools reach its persisted graph through the same relay (WC-G022).
+      canvas: relayCanvasPort(context.hostRelay, context.config?.boardSessionId),
       report: (kind, subject, text) => context.report({ kind, subject, text }),
     }),
   });

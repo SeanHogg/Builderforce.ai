@@ -19,6 +19,9 @@ export { bindManifestFollower, bindWorkforceSchedule, createManifestWorkforceRun
 export { createProjectWorkforces, workforceRunStopped, type LaunchedWorkforce, type ProjectWorkforces, type ProjectWorkforcesDeps, type WorkforceLaunch, type WorkforceRun } from "./projectWorkforces.js";
 import { createWorkforce, type Workforce, type WorkforceSnapshot, type WorkforceStore } from "./workforce.js";
 import type { WorkforceCanvasPort } from "./tools.js";
+import { decideCanvasAgentToolCall } from "@builderforce/creation-canvas-contract";
+import { createCanvasToolHttpClient, grantedCanvasToolSchemas } from "./canvasToolHttp.js";
+export { createCanvasToolHttpClient, type CanvasToolHttpClient, type CanvasToolOutcome } from "./canvasToolHttp.js";
 import { createAgentMemoryHttpClient, isAgentMemoryClient, type AgentMemoryClient } from "./connectedMemory.js";
 import type { FetchJson } from "./fetchJson.js";
 export { createAgentMemoryHttpClient, type AgentMemoryHttpOptions } from "./connectedMemory.js";
@@ -62,6 +65,27 @@ export function relayFetchJson(relay: unknown): FetchJson | undefined {
 export function relayAgentMemory(relay: unknown): AgentMemoryClient | undefined {
   const fetchJson = relayFetchJson(relay);
   return fetchJson ? createAgentMemoryHttpClient({ fetchJson }) : undefined;
+}
+
+/**
+ * The canvas port a HEADLESS host gives the workforce (a cloud session container): each granted `canvas.*` call goes to the
+ * board `sessionId` through the relay's platform call ({@link createCanvasToolHttpClient}), and the API applies it to the
+ * board's persisted graph under the agent's stored grants. None without a relay platform call or a board to name — the
+ * tools then answer `unavailable`, as before.
+ */
+export function relayCanvasPort(relay: unknown, sessionId: string | null | undefined): WorkforceCanvasPort | undefined {
+  const fetchJson = relayFetchJson(relay);
+  if (!fetchJson || !sessionId) return undefined;
+  const client = createCanvasToolHttpClient({ fetchJson });
+  return {
+    schemas: grantedCanvasToolSchemas,
+    async call(agent, name, args) {
+      // The grants are the API's to judge (stored manifest); this only maps the model's function name back to the catalog key.
+      const decision = decideCanvasAgentToolCall(agent, name, true);
+      if (!decision.allowed) return { ok: false, code: decision.code, reason: decision.reason };
+      return client.call({ sessionId, agent: { id: agent.id }, tool: decision.tool.key, args });
+    },
+  };
 }
 
 /** Why a signed-in host's agents keep their memory in the host store: the app is not linked to a platform project. */

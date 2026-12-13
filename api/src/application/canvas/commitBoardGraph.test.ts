@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 
-const armSessionSchedule = vi.hoisted(() => vi.fn(async () => ({ armed: true, nextRunAt: null })));
-vi.mock('../schedule/armSessionSchedule', () => ({ armSessionSchedule }));
+const armObjectSchedulesFor = vi.hoisted(() => vi.fn(async () => undefined));
+vi.mock('../schedule/armObjectSchedules', () => ({ armObjectSchedulesFor }));
 vi.mock('../observability/caughtErrorReporter', () => ({ reportCaughtError: vi.fn() }));
 vi.mock('../creation/creationGraphWriter', () => ({ creationGraphStatements: () => ['graph'] }));
 
@@ -35,26 +35,25 @@ describe('the one board-graph commit executor', () => {
     idempotencyKey: null, viewport: null, snapshotOnConflictDoNothing: true,
   });
 
-  it('commits the batch with its extra statements, then arms when an object schedule appeared', async () => {
+  it('commits the batch with its extra statements, then hands the saver and the before/after objects to the arming policy', async () => {
     const { commitBoardGraph } = await import('./commitBoardGraph');
-    armSessionSchedule.mockClear();
+    armObjectSchedulesFor.mockClear();
     const batch = vi.fn(async () => undefined);
-    await commitBoardGraph(
-      { batch } as unknown as Db, {} as Env,
-      write([{ id: 'o1', content: { schedule: { enabled: true, everyMinutes: 15 } } }]) as never,
-      { before: [{ id: 'o1', content: {} }], extraStatements: ['presence'] },
-    );
+    const db = { batch } as unknown as Db;
+    const content = { schedule: { enabled: true, everyMinutes: 15 } };
+    await commitBoardGraph(db, {} as Env, write([{ id: 'o1', content }]) as never, { before: [{ id: 'o1', content: {} }], extraStatements: ['presence'] });
     expect(batch).toHaveBeenCalledWith(['graph', 'presence']);
-    expect(armSessionSchedule).toHaveBeenCalledWith({}, 's1');
+    expect(armObjectSchedulesFor).toHaveBeenCalledWith(db, {}, { sessionId: 's1', tenantId: 1, saverUserId: 'u1', before: [{ id: 'o1', content: {} }], after: [{ id: 'o1', content }] });
   });
 
-  it('does not arm when no schedule changed, and does not arm when the batch loses the revision race', async () => {
+  it('regression: a write with no person behind it reaches the policy with a null saver, and a lost revision race never arms', async () => {
     const { commitBoardGraph } = await import('./commitBoardGraph');
-    armSessionSchedule.mockClear();
-    await commitBoardGraph({ batch: vi.fn(async () => undefined) } as unknown as Db, {} as Env, write([{ id: 'o1', content: { title: 'x' } }]) as never, { before: [{ id: 'o1', content: { title: 'y' } }] });
-    expect(armSessionSchedule).not.toHaveBeenCalled();
+    armObjectSchedulesFor.mockClear();
+    await commitBoardGraph({ batch: vi.fn(async () => undefined) } as unknown as Db, {} as Env, { ...write([]), authorUserId: null } as never, { before: [] });
+    expect(armObjectSchedulesFor).toHaveBeenCalledWith(expect.anything(), {}, expect.objectContaining({ saverUserId: null }));
+    armObjectSchedulesFor.mockClear();
     const lost = vi.fn(async () => { throw new Error('conflict'); });
-    await expect(commitBoardGraph({ batch: lost } as unknown as Db, {} as Env, write([{ id: 'o1', content: { schedule: { enabled: true, everyMinutes: 15 } } }]) as never, { before: [] })).rejects.toThrow('conflict');
-    expect(armSessionSchedule).not.toHaveBeenCalled();
+    await expect(commitBoardGraph({ batch: lost } as unknown as Db, {} as Env, write([]) as never, { before: [] })).rejects.toThrow('conflict');
+    expect(armObjectSchedulesFor).not.toHaveBeenCalled();
   });
 });

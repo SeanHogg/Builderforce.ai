@@ -96,11 +96,14 @@ export interface ScheduledSessionRunDeps {
   checkMinutes(tenantId: number): Promise<PlanLimitRefusalInput | null>;
   host: SessionRunHost;
   /** Persist the run record and the next fire time (null = disarmed), on the session's tenant. */
-  recordRun(target: { tenantId: number; sessionId: string }, record: ScheduledRunRecord, nextRunAt: Date | null): Promise<void>;
+  recordRun(target: { tenantId: number; sessionId: string }, record: ScheduledRunRecord, nextRunAt: Date | null, options?: { keepLastRun?: boolean }): Promise<void>;
 }
 
 /** A scheduled run may hold its container this long at most. */
 export const SCHEDULED_RUN_MAX_MS = 15 * 60_000;
+
+/** How long the alarm waits before looking again after the plan refused a run while object schedules remain. */
+export const PLAN_REFUSED_BACKOFF_MS = 24 * 60 * 60_000;
 
 export interface ScheduledFireResult {
   /** When the alarm should fire next; null = disarm. */
@@ -134,16 +137,24 @@ export async function runScheduledSession(deps: ScheduledSessionRunDeps, session
   const base = { runId: deps.newRunId(), startedAt: new Date(startedMs).toISOString() };
   // The next fire is read from the clock at the END of the run, so a long run never arms an
   // alarm in the past (which would fire again at once).
-  const finish = async (record: Omit<ScheduledRunRecord, 'runId' | 'startedAt' | 'finishedAt'>, rearm: boolean): Promise<ScheduledFireResult> => {
+  const finish = async (
+    record: Omit<ScheduledRunRecord, 'runId' | 'startedAt' | 'finishedAt'>,
+    rearm: boolean | { afterMs: number },
+  ): Promise<ScheduledFireResult> => {
     const finishedMs = deps.now();
-    const next = rearm ? nextFireFor(facts, finishedMs) : null;
+    const next = typeof rearm === 'object' ? new Date(finishedMs + rearm.afterMs) : rearm ? nextFireFor(facts, finishedMs) : null;
     const full: ScheduledRunRecord = { ...base, ...record, finishedAt: new Date(finishedMs).toISOString() };
-    await deps.recordRun({ tenantId: facts.tenantId, sessionId }, full, next);
+    const target = { tenantId: facts.tenantId, sessionId };
+    if (typeof rearm === 'object') await deps.recordRun(target, full, next, { keepLastRun: true });
+    else await deps.recordRun(target, full, next);
     return { nextRunAt: next, record: full };
   };
 
   if (!facts.ownerUserId || !(await deps.isEntitled(facts.tenantId, facts.ownerUserId))) {
-    return finish({ status: 'refused', reason: 'plan_required', httpStatus: 402 }, false);
+    // Refused. With object schedules left the alarm is not disarmed (a card that shows a schedule would otherwise never run
+    // again, even after the plan is restored) but it backs off to a day, and the refusal does not overwrite the last REAL run
+    // (it is returned to the alarm to report). Restoring the plan re-arms through the normal schedule save.
+    return finish({ status: 'refused', reason: 'plan_required', httpStatus: 402 }, (facts.objectSchedules?.length ?? 0) > 0 ? { afterMs: PLAN_REFUSED_BACKOFF_MS } : false);
   }
   const refusal = await deps.checkMinutes(facts.tenantId);
   if (refusal) {

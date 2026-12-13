@@ -89,7 +89,7 @@ export function pageWorkforceCall(page) {
 }
 
 /** The agents plugin's config: autostart, plus the wake's scope when it carries one (each key only when present). */
-export function pluginConfig({ approvedGrants, dueObjectIds, sessionDue, dueAgents, unsupportedObjects, projectId, runId }) {
+export function pluginConfig({ approvedGrants, dueObjectIds, sessionDue, dueAgents, unsupportedObjects, projectId, runId, sessionId }) {
   const objectsOnly = sessionDue === false;
   return {
     // Names this run's grant-review chat entries (one review per run is said once).
@@ -102,6 +102,8 @@ export function pluginConfig({ approvedGrants, dueObjectIds, sessionDue, dueAgen
     ...(Array.isArray(dueAgents) && dueAgents.length > 0 ? { dueAgents } : {}),
     ...(Array.isArray(unsupportedObjects) && unsupportedObjects.length > 0 ? { unsupportedObjects } : {}),
     ...(projectId !== undefined ? { projectId } : {}),
+    // The board the agents' granted `canvas.*` tools run on (WC-G022): the plugin's canvas port names it on every call.
+    ...(sessionId ? { boardSessionId: sessionId } : {}),
   };
 }
 
@@ -121,10 +123,10 @@ export async function runWorkforceSession(body, channel, deps = defaultDeps) {
       projectDir: path.join(dir, 'project'),
       tls: { storeDir: path.join(dir, 'ca') },
       forwardAi: gatewayForwardAi({ apiBaseUrl, tenantToken: body.session.tenantToken }),
-      platformFetch: gatewayPlatformFetch({ apiBaseUrl, tenantToken: body.session.tenantToken, readJsonResponse: await deps.readJsonResponse() }),
+      platformFetch: gatewayPlatformFetch({ apiBaseUrl, tenantToken: body.session.tenantToken, readJsonResponse: await deps.readJsonResponse(), boardSessionId: sessionId }),
       // The owner's pre-approved grant set (WC-G020) and the due objects (WC-G023) reach the plugin as config: grants and
       // object ids are data, never a credential, so they may sit in the page (the tenant token never does).
-      plugins: [{ id: PLUGIN_ID, module, config: pluginConfig({ approvedGrants, dueObjectIds, sessionDue, dueAgents, unsupportedObjects, projectId, runId: body.runId }) }],
+      plugins: [{ id: PLUGIN_ID, module, config: pluginConfig({ approvedGrants, dueObjectIds, sessionDue, dueAgents, unsupportedObjects, projectId, runId: body.runId, sessionId }) }],
       // A page's error report or an unanswered request: the message only (never a token — the relay's errors carry a status).
       onError: (error) => deps.log(`[session-runner] launcher: ${String(error instanceof Error ? error.message : error).slice(0, 300)}`),
     });

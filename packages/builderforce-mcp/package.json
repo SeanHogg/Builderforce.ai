@@ -1,6 +1,6 @@
 {
   "name": "@seanhogg/builderforce-mcp",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "type": "module",
   "description": "Builderforce MCP contracts, tool policy, SDK transports, and platform relay",
   "license": "MIT",
@@ -16,8 +16,7 @@
     "./server": "./src/server.ts",
     "./client": "./src/client.ts",
     "./config": "./src/config.ts",
-    "./stdio": "./src/stdio.ts",
-    "./canvas": "./src/canvas.ts"
+    "./stdio": "./src/stdio.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
@@ -50,8 +49,7 @@
       "./server": { "types": "./dist/types/builderforce-mcp/src/server.d.ts", "import": "./dist/server.js" },
       "./client": { "types": "./dist/types/builderforce-mcp/src/client.d.ts", "import": "./dist/client.js" },
       "./config": { "types": "./dist/types/builderforce-mcp/src/config.d.ts", "import": "./dist/config.js" },
-      "./stdio": { "types": "./dist/types/builderforce-mcp/src/stdio.d.ts", "import": "./dist/stdio.js" },
-      "./canvas": { "types": "./dist/types/builderforce-mcp/src/canvas.d.ts", "import": "./dist/canvas.js" }
+      "./stdio": { "types": "./dist/types/builderforce-mcp/src/stdio.d.ts", "import": "./dist/stdio.js" }
     }
   }
 }

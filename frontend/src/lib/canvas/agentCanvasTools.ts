@@ -16,8 +16,8 @@ import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
 import { z } from 'zod';
 import type { BrainAction } from '@seanhogg/builderforce-brain-embedded';
 import type { ToolSchema } from '@builderforce/agent-tools';
+import { grantedCanvasToolSchemas } from '@builderforce/agent-workforce';
 import {
-  CANVAS_BOARD_TOOL_SCHEMAS,
   CANVAS_OBJECT_AUTHOR_FIELD,
   canvasAgentToolBrief,
   canvasAgentToolFunctionName,
@@ -194,7 +194,7 @@ export function workforceCanvasPort(grantsAccepted: () => boolean, boardSessionI
       if (canvas) return agentCanvasToolDefinitions(agent, canvas.actions());
       // No canvas open at the run's start: advertise the grants with the contract's argument schemas, so the model can call
       // them (through the API) or be answered with why it cannot run.
-      return grantedCanvasAgentTools(agent.tools).map((tool) => ({ type: 'function' as const, function: { name: canvasAgentToolFunctionName(tool.key), description: tool.description, parameters: (CANVAS_BOARD_TOOL_SCHEMAS[tool.key] ?? { type: 'object', properties: {} }) as ToolSchema['function']['parameters'] } }));
+      return grantedCanvasToolSchemas(agent) as ToolSchema[];
     },
     async call(agent: { id: string; tools: readonly string[] }, name: string, args: Record<string, unknown>): Promise<AgentCanvasToolOutcome> {
       const canvas = connected;
@@ -202,12 +202,8 @@ export function workforceCanvasPort(grantsAccepted: () => boolean, boardSessionI
       if (!canvas && sessionId) {
         const decision = decideCanvasAgentToolCall(agent, name, grantsAccepted());
         if (!decision.allowed) return { ok: false, code: decision.code, reason: decision.reason };
-        const outcome = await callAgentCanvasToolApi({ sessionId, agent: { id: agent.id }, tool: decision.tool.key, args });
-        if (outcome.ok) return outcome;
-        // The workforce port speaks the in-tab refusal vocabulary: the API's extra codes read as `unavailable`, reason intact.
-        const code: CanvasAgentToolRefusalCode = outcome.code === 'rejected_by_gate' ? 'invalid_arguments'
-          : outcome.code === 'not_found' || outcome.code === 'conflict' || outcome.code === 'unsupported' ? 'unavailable' : outcome.code;
-        return { ok: false, code, reason: outcome.reason };
+        // The shared client already speaks the in-tab refusal vocabulary (the API's extra codes read as `unavailable`, reason intact).
+        return callAgentCanvasToolApi({ sessionId, agent: { id: agent.id }, tool: decision.tool.key, args });
       }
       return executeAgentCanvasTool(agent, name, args, { grantsAccepted: grantsAccepted(), host: canvas?.host ?? null, ...(canvas ? { actions: canvas.actions() } : {}) });
     },

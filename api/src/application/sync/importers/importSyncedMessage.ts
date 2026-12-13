@@ -39,11 +39,11 @@ import {
   mappedChat,
   mutateGate,
   pending,
-  preludeRejection,
   rejected,
   sameCanonical,
   type BoundedImportOutcome,
 } from './index';
+import { defineSyncImporter } from './defineSyncImporter';
 import { mappedServerKey } from '../syncIds';
 
 const ROLES = new Set(['user', 'assistant', 'system', 'tool']);
@@ -267,18 +267,8 @@ async function ownChat(tx: Tx, ctx: SyncImportContext, chatId: number): Promise<
 
 /** Apply one already-validated message mutation through the unit-of-work `tx`; a run
  *  step goes through the step store instead (`brain_chat_steps`, operational). */
-export async function importSyncedMessage(
-  event: SyncEventInput,
-  ctx: SyncImportContext,
-  stores: SyncStoreSet,
-  tx: Tx,
-  steps: SyncStepStore,
-): Promise<BoundedImportOutcome> {
-  if (event.entityType !== 'message') return rejected('entity_type_rejected');
-  const prelude = preludeRejection(event, ctx);
-  if (prelude) return prelude;
-  const mapping = await stores.findMapping(ctx.auth.tenantId, event.entityType, event.clientEntityId);
-  if (event.operation === 'update' || event.operation === 'delete') return mutateMessage(event, ctx, stores, tx, mapping, steps);
-  if (event.operation === 'create' || event.operation === 'import') return createMessage(event, ctx, stores, tx, mapping, steps);
-  return rejected('operation_unsupported');
-}
+export const importSyncedMessage = defineSyncImporter<[SyncStepStore]>('message', {
+  create: ({ event, ctx, stores, tx }, mapping, steps) => createMessage(event, ctx, stores, tx, mapping, steps),
+  update: ({ event, ctx, stores, tx }, mapping, steps) => mutateMessage(event, ctx, stores, tx, mapping, steps),
+  remove: ({ event, ctx, stores, tx }, mapping, steps) => mutateMessage(event, ctx, stores, tx, mapping, steps),
+});

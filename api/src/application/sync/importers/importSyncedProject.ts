@@ -9,22 +9,21 @@
  */
 
 import { and, eq } from 'drizzle-orm';
-import { reportCaughtError } from '../../observability/caughtErrorReporter';
 import type { Tx } from '../../../infrastructure/database/connection';
 import { projects } from '../../../infrastructure/database/schema';
-import { isUniqueViolation } from '../../../infrastructure/database/uniqueViolation';
-import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext, SyncStoreSet } from '../syncPorts';
+import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext } from '../syncPorts';
 import {
   appliedExisting,
   appliedNew,
   conflict,
   insertedId,
   mutateGate,
-  preludeRejection,
   rejected,
   sameCanonical,
   type BoundedImportOutcome,
 } from './index';
+import { defineSyncImporter } from './defineSyncImporter';
+import { archiveMappedRow, keyedWriteFailure, type ArchiveRow, type KeyedWriteFailure } from './keyedRowWrites';
 import { mappedServerKey } from '../syncIds';
 
 const PROJECT_STATUSES = ['active', 'completed', 'archived', 'on_hold'] as const;
@@ -76,11 +75,11 @@ function canonical(payload: ProjectPayload, status: ProjectStatus): { name: stri
     : { name: payload.name, status };
 }
 
-async function writeFailure(error: unknown, operation: string): Promise<BoundedImportOutcome> {
-  if (isUniqueViolation(error)) return rejected('project_key_conflict');
-  reportCaughtError(error, { source: 'application/sync/importers/importSyncedProject.ts', operation });
-  return rejected('project_write_failed');
-}
+const FAILURE: KeyedWriteFailure = {
+  source: 'application/sync/importers/importSyncedProject.ts',
+  conflictCode: 'project_key_conflict',
+  failedCode: 'project_write_failed',
+};
 
 async function createProject(
   event: SyncEventInput,
@@ -112,7 +111,7 @@ async function createProject(
     const appliedPayload = { name: payload.name, key, status: payload.status ?? 'active' };
     return appliedNew(String(id), 1, ctx.destinationKey, appliedPayload);
   } catch (error) {
-    return writeFailure(error, 'createProject');
+    return keyedWriteFailure(error, FAILURE, 'createProject');
   }
 }
 
@@ -143,50 +142,25 @@ async function updateProject(
     if (insertedId(rows) === null) return rejected('project_not_found');
     return appliedNew(current.serverId, current.serverVersion + 1, ctx.destinationKey, stored);
   } catch (error) {
-    return writeFailure(error, 'updateProject');
+    return keyedWriteFailure(error, FAILURE, 'updateProject');
   }
 }
 
-async function deleteProject(
-  event: SyncEventInput,
-  ctx: SyncImportContext,
-  tx: Tx,
-  mapping: SyncEntityMappingRow | null,
-): Promise<BoundedImportOutcome> {
-  const tombstone = { status: 'archived' as const };
-  const gate = mutateGate(event, ctx, mapping, tombstone);
-  if (gate) return gate;
-  const current = mapping as SyncEntityMappingRow;
-  const id = mappedServerKey(current);
-  if (id === null) return rejected('server_id_invalid');
-  try {
-    const rows = await tx.transaction((savepoint) => savepoint.update(projects).set({
-      status: 'archived',
-      updatedAt: ctx.now,
-    }).where(and(eq(projects.id, id), eq(projects.tenantId, ctx.auth.tenantId))).returning({ id: projects.id }));
-    if (insertedId(rows) === null) return rejected('project_not_found');
-    return appliedNew(current.serverId, current.serverVersion + 1, ctx.destinationKey, tombstone);
-  } catch (error) {
-    return writeFailure(error, 'deleteProject');
-  }
-}
+const ARCHIVE: ArchiveRow = {
+  table: projects,
+  set: { status: 'archived' },
+  tombstone: { status: 'archived' },
+  failure: FAILURE,
+  operation: 'deleteProject',
+  notFoundCode: 'project_not_found',
+};
 
 /**
  * Apply one already-validated project mutation. Returns applied, conflict, or
  * rejected plus the mapping fields the route persists. Does not write sync tables.
  */
-export async function importSyncedProject(
-  event: SyncEventInput,
-  ctx: SyncImportContext,
-  stores: SyncStoreSet,
-  tx: Tx,
-): Promise<BoundedImportOutcome> {
-  if (event.entityType !== 'project') return rejected('entity_type_rejected');
-  const prelude = preludeRejection(event, ctx);
-  if (prelude) return prelude;
-  const mapping = await stores.findMapping(ctx.auth.tenantId, event.entityType, event.clientEntityId);
-  if (event.operation === 'delete') return deleteProject(event, ctx, tx, mapping);
-  if (event.operation === 'update') return updateProject(event, ctx, tx, mapping);
-  if (event.operation === 'create' || event.operation === 'import') return createProject(event, ctx, tx, mapping);
-  return rejected('operation_unsupported');
-}
+export const importSyncedProject = defineSyncImporter('project', {
+  create: ({ event, ctx, tx }, mapping) => createProject(event, ctx, tx, mapping),
+  update: ({ event, ctx, tx }, mapping) => updateProject(event, ctx, tx, mapping),
+  remove: ({ event, ctx, tx }, mapping) => archiveMappedRow(tx, event, ctx, mapping, ARCHIVE),
+});

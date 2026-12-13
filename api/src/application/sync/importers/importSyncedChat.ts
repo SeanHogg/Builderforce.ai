@@ -29,18 +29,18 @@ import { BRAIN_ORIGIN } from '../../brain/chatAccess';
 import { normalizeChatMode, NEW_CHAT_MODE } from '../../brain/chatMode';
 import { normalizeChatTitle } from '../../brain/chatTitle';
 import { normalizeCapability, normalizeOriginalRequest } from '../../brain/brainChatShapes';
-import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext, SyncStoreSet } from '../syncPorts';
+import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext } from '../syncPorts';
 import {
   appliedExisting,
   appliedNew,
   conflict,
   insertedId,
   mutateGate,
-  preludeRejection,
   rejected,
   sameCanonical,
   type BoundedImportOutcome,
 } from './index';
+import { defineSyncImporter } from './defineSyncImporter';
 import { mappedServerKey } from '../syncIds';
 
 /** The fields of the client's chat the server keeps. */
@@ -201,18 +201,8 @@ async function deleteChat(
 }
 
 /** Apply one already-validated chat mutation through the unit-of-work `tx`. */
-export async function importSyncedChat(
-  event: SyncEventInput,
-  ctx: SyncImportContext,
-  stores: SyncStoreSet,
-  tx: Tx,
-): Promise<BoundedImportOutcome> {
-  if (event.entityType !== 'chat') return rejected('entity_type_rejected');
-  const prelude = preludeRejection(event, ctx);
-  if (prelude) return prelude;
-  const mapping = await stores.findMapping(ctx.auth.tenantId, event.entityType, event.clientEntityId);
-  if (event.operation === 'delete') return deleteChat(event, ctx, tx, mapping);
-  if (event.operation === 'update') return updateChat(event, ctx, tx, mapping);
-  if (event.operation === 'create' || event.operation === 'import') return createChat(event, ctx, tx, mapping);
-  return rejected('operation_unsupported');
-}
+export const importSyncedChat = defineSyncImporter('chat', {
+  create: ({ event, ctx, tx }, mapping) => createChat(event, ctx, tx, mapping),
+  update: ({ event, ctx, tx }, mapping) => updateChat(event, ctx, tx, mapping),
+  remove: ({ event, ctx, tx }, mapping) => deleteChat(event, ctx, tx, mapping),
+});

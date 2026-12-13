@@ -13293,6 +13293,10 @@
       "tags": "Étiquettes"
     },
     "posts": {
+      "your-board-works-while-you-sleep": {
+        "title": "Votre tableau travaille pendant que vous dormez : des agents planifiés, dans le cloud",
+        "description": "Jusqu'ici, les agents d'un tableau ne travaillaient que tant que quelqu'un l'avait ouvert. Fixez une cadence dans les paramètres de Planification du tableau et Builderforce le réveille dans le cloud et exécute ses agents, sans navigateur ni ordinateur ouvert. Vous approuvez ce qu'ils peuvent faire, et ils reprennent là où la dernière exécution s'est arrêtée."
+      },
       "agents-that-review-each-other": {
         "title": "Des agents qui se relisent : celui qui construit n'est pas celui qui relit",
         "description": "Dans l'extension VS Code, un onglet Agents réunit votre mode, votre coordinateur et les agents installés sur votre machine. Le flux automatique choisit un constructeur et un relecteur différent, et un changement qu'un agent pousse est relu avant la clôture de sa tâche."
@@ -32721,6 +32725,25 @@
     "objectsTitle": "Objets qui s’exécutent seuls",
     "objectsNone": "Aucun objet n’a son propre planning.",
     "objectsHint": "Définissez-le depuis « Exécuter seul » d’un objet. Ils partagent l’unique planning de cette session, ainsi que le même forfait et les mêmes minutes de conteneur.",
+    "objectsChanged": "Les objets qui s’exécutent seuls ont changé depuis leur affichage. Vérifiez la liste mise à jour ci-dessous, puis enregistrez à nouveau pour l’approuver.",
+    "objectPending": "· en attente de votre approbation",
+    "objectsInert": {
+      "plan": "Ces plannings sont enregistrés mais ne s’exécutent pas : votre forfait n’inclut pas les exécutions planifiées.",
+      "owner": "Ces plannings sont enregistrés mais ne s’exécutent pas : un autre membre est propriétaire du planning de cette session. Enregistrez le planning ici pour le reprendre et les démarrer.",
+      "no_owner": "Ces plannings sont enregistrés mais ne s’exécutent pas encore : personne n’a défini le planning de cette session. Enregistrez-le ici pour les démarrer.",
+      "not_armed": "Ces plannings sont approuvés, mais l’alarme du planning n’est pas armée : ils ne s’exécutent donc pas. Enregistrez le planning ici pour l’armer.",
+      "pending_approval": "Certains de ces plannings attendent votre approbation et ne s’exécutent pas. Enregistrez le planning ici pour approuver tout ce qui est listé ci-dessus et les démarrer."
+    },
+    "autonomy": {
+      "advisory": "consultative",
+      "supervised": "supervisée",
+      "autonomous": "autonome"
+    },
+    "effect": {
+      "blocked": "bloquée",
+      "approval": "nécessite une approbation",
+      "allowed": "autorisée"
+    },
     "objectRow": "{title} · toutes les {every}",
     "grantsChanged": "Les autorisations de l’application ont changé depuis leur affichage. Vérifiez la liste mise à jour et approuvez à nouveau.",
     "grantsUnreadable": "Les autorisations de l’application n’ont pas pu être lues, donc rien n’a été approuvé. Vérifiez que l’application a un manifeste et réessayez.",

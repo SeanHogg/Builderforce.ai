@@ -130,6 +130,7 @@ export function integrationCopy(t: CopyReader, slug: string): IntegrationCopy {
  */
 export const RELATED_ARTICLES: Record<string, string[]> = {
   'creation-canvas': [
+    'your-board-works-while-you-sleep',
     'see-what-your-agents-changed-on-the-canvas',
     'the-canvas-knows-where-you-are',
     'make-video-scenes-and-movies-on-the-canvas',

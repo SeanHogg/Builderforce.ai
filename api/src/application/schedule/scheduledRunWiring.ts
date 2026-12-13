@@ -21,6 +21,7 @@ export function scheduledRunDeps(env: Env, host: SessionRunHost): ScheduledSessi
     isEntitled: (tenantId, userId) => tenantHasFeature(env, tenantId, userId, 'scheduledRuns'),
     checkMinutes: (tenantId) => containerMinutesGate.check(db, env, tenantId),
     host,
-    recordRun: (target, record, nextRunAt) => writeScheduleState(db, target, { lastRun: record, nextRunAt }),
+    // A refusal that backs the alarm off (keepLastRun) leaves the last real run on the row.
+    recordRun: (target, record, nextRunAt, options) => writeScheduleState(db, target, { ...(options?.keepLastRun ? {} : { lastRun: record }), nextRunAt }),
   };
 }

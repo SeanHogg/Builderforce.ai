@@ -9,14 +9,37 @@
 /** The gateway's OpenAI-compatible completions route, under the API origin. */
 export const CHAT_COMPLETIONS_PATH = '/llm/v1/chat/completions';
 
+const CANVAS_TOOL_PATH = '/api/workforce/canvas-tool';
+
+/**
+ * The board pin (WC-G022): a launcher page may only run canvas tools on THIS run's own board. The page is untrusted code
+ * holding a relay, and the session is the schedule owner's, so a canvas-tool request naming any other board of the tenant
+ * is refused host-side, before the API is called. Returns the refusal reason, or null when the request is not a canvas-tool
+ * call or names the run's board. A run with no board (`boardSessionId` absent) admits no canvas-tool call.
+ */
+export function canvasToolPinProblem(request, boardSessionId) {
+  const [path] = String(request?.path ?? '').split('?');
+  if (path !== CANVAS_TOOL_PATH) return null;
+  let named;
+  try {
+    named = JSON.parse(request.body ?? '').sessionId;
+  } catch {
+    return 'The canvas tool request is not valid JSON.';
+  }
+  if (!boardSessionId || named !== boardSessionId) return "A canvas tool may only run on this run's own board.";
+  return null;
+}
+
 /**
  * The container's platform call for the workforce's agent memory (`createLocalLauncher({ platformFetch })`, WC-G021): the
  * page asks, THIS calls the API with the run-scoped tenant session (the launcher only relays allowlisted workforce paths).
  * The token is never in the page nor in an error message.
  */
-export function gatewayPlatformFetch({ apiBaseUrl, tenantToken, readJsonResponse, fetchImpl = fetch }) {
+export function gatewayPlatformFetch({ apiBaseUrl, tenantToken, readJsonResponse, boardSessionId, fetchImpl = fetch }) {
   const base = apiBaseUrl.replace(/\/$/, '');
   return async function platformFetch(request, signal) {
+    const problem = canvasToolPinProblem(request, boardSessionId);
+    if (problem) throw new Error(problem);
     const response = await fetchImpl(`${base}${request.path}`, {
       method: request.method ?? 'GET',
       headers: { Authorization: `Bearer ${tenantToken}`, ...(request.body !== undefined ? { 'Content-Type': 'application/json' } : {}) },

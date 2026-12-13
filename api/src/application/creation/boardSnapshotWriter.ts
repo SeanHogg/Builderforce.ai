@@ -82,6 +82,12 @@ export async function writeBoardSnapshot(db: Db, tenantId: number, sessionId: st
   return objects;
 }
 
+/**
+ * The people whose synced edits produced a snapshot — the identities object-schedule arming is judged against. `userId` is the
+ * first edit's author; `alsoUserIds` are the authors of the edits coalesced into the same snapshot.
+ */
+export interface BoardSaver { tenantId: number; userId: string; alsoUserIds?: readonly string[] }
+
 /** The deferred snapshot write an importer hands to `ctx.afterCommit`. */
 export type BoardSnapshotEffect = () => Promise<void>;
 
@@ -100,16 +106,30 @@ export function boardSnapshotScheduler(
    * (`importSyncedCanvasObject` and the other importers) passes through. The sync stores use it to arm the session
    * alarm when an object carries its own schedule (WC-G023). It must not throw.
    */
-  afterWrite?: (sessionId: string, objects: GraphObjectInput[]) => Promise<void>,
-): (tenantId: number, sessionId: string) => BoardSnapshotEffect {
-  const inFlight = new Set<string>();
-  return (tenantId, sessionId) => async () => {
+  afterWrite?: (sessionId: string, objects: GraphObjectInput[], saver?: BoardSaver) => Promise<void>,
+): (tenantId: number, sessionId: string, saverUserId?: string) => BoardSnapshotEffect {
+  // Board → every person whose edit joined the snapshot in flight: a coalesced edit is not lost, so its author counts too.
+  const inFlight = new Map<string, Set<string>>();
+  // Board → savers that joined after the in-flight write took its snapshot of them; the next write arms them.
+  // Carried savers live only for this request's scheduler, so a failed last write in a push is re-armed by the next edit.
+  const carried = new Map<string, Set<string>>();
+  return (tenantId, sessionId, saverUserId) => async () => {
     const key = `${tenantId}:${sessionId}`;
-    if (inFlight.has(key)) return;
-    inFlight.add(key);
+    const joined = inFlight.get(key);
+    if (joined) {
+      if (saverUserId) joined.add(saverUserId);
+      return;
+    }
+    // Savers that joined while the previous write's `afterWrite` ran were never arming candidates: they seed this write.
+    const savers = new Set<string>([...(carried.get(key) ?? []), ...(saverUserId ? [saverUserId] : [])]);
+    carried.delete(key);
+    inFlight.set(key, savers);
+    let handed = new Set<string>();
     try {
       const objects = await writeBoardSnapshot(db, tenantId, sessionId);
-      await afterWrite?.(sessionId, objects);
+      handed = new Set(savers);
+      const [first, ...rest] = [...handed];
+      await afterWrite?.(sessionId, objects, first ? { tenantId, userId: first, alsoUserIds: rest } : undefined);
     } catch (error) {
       reportCaughtError(error, {
         source: 'application/creation/boardSnapshotWriter.ts',
@@ -118,6 +138,8 @@ export function boardSnapshotScheduler(
       });
     } finally {
       inFlight.delete(key);
+      const late = [...savers].filter((id) => !handed.has(id));
+      if (late.length > 0) carried.set(key, new Set(late));
     }
   };
 }

@@ -18,16 +18,15 @@ import type { Tx } from '../../../infrastructure/database/connection';
 import {
   appliedExisting,
   appliedNew,
-  conflict,
-  mutateGate,
-  preludeRejection,
   rejected,
   sameCanonical,
   type BoundedImportOutcome,
 } from '../../sync/importers';
-import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext, SyncStoreSet } from '../../sync/syncPorts';
+import { defineSyncImporter } from '../../sync/importers/defineSyncImporter';
+import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext } from '../../sync/syncPorts';
 import { resolveBoardForSync } from './canvasSyncAccess';
 import { boundedText, canvasRowId, payloadRecord, readBoardId, type Parsed } from './canvasSyncPayload';
+import { gateMutation, replayExistingCreate } from './syncedImportShared';
 
 const INVALID = 'canvas_media_invalid';
 /** The largest single file the product accepts (a video); the upload endpoint's own limit is the tighter one. */
@@ -95,11 +94,8 @@ async function createMedia(
   if (!id) return rejected(INVALID);
   const parsed = readManifest(event.payload);
   if (!parsed.ok) return rejected(parsed.detail);
-  if (mapping) {
-    if (mapping.destinationKey !== ctx.destinationKey) return rejected('destination_mismatch');
-    if (sameCanonical(mapping, parsed.value)) return appliedExisting(mapping, parsed.value);
-    return conflict(mapping, 'entity_already_imported');
-  }
+  const replay = replayExistingCreate(ctx, mapping, parsed.value);
+  if (replay) return replay;
   const board = await resolveBoardForSync(tx, ctx, parsed.value.boardId, { minimum: 'editor' });
   if (board.kind === 'outcome') return board.outcome;
   return appliedNew(id, 1, ctx.destinationKey, parsed.value);
@@ -111,9 +107,9 @@ async function updateMedia(
   tx: Tx,
   mapping: SyncEntityMappingRow | null,
 ): Promise<BoundedImportOutcome> {
-  const gate = mutateGate(event, ctx, mapping);
-  if (gate) return gate;
-  const current = mapping as SyncEntityMappingRow;
+  const target = gateMutation(event, ctx, mapping);
+  if (target.kind === 'outcome') return target.outcome;
+  const { current } = target;
   const parsed = readManifest(event.payload);
   if (!parsed.ok) return rejected(parsed.detail);
   const board = await resolveBoardForSync(tx, ctx, parsed.value.boardId, { minimum: 'editor' });
@@ -129,9 +125,9 @@ async function deleteMedia(
   mapping: SyncEntityMappingRow | null,
 ): Promise<BoundedImportOutcome> {
   const tombstone = null;
-  const gate = mutateGate(event, ctx, mapping, tombstone);
-  if (gate) return gate;
-  const current = mapping as SyncEntityMappingRow;
+  const target = gateMutation(event, ctx, mapping, tombstone);
+  if (target.kind === 'outcome') return target.outcome;
+  const { current } = target;
   const raw = payloadRecord(event.payload);
   const named = raw ? readBoardId(raw, INVALID) : null;
   if (!named?.ok) return rejected(INVALID);
@@ -141,18 +137,8 @@ async function deleteMedia(
 }
 
 /** Accept one already-validated media manifest mutation inside the push's unit of work. */
-export async function importSyncedCanvasMedia(
-  event: SyncEventInput,
-  ctx: SyncImportContext,
-  stores: SyncStoreSet,
-  tx: Tx,
-): Promise<BoundedImportOutcome> {
-  if (event.entityType !== 'canvas-media') return rejected('entity_type_rejected');
-  const prelude = preludeRejection(event, ctx);
-  if (prelude) return prelude;
-  const mapping = await stores.findMapping(ctx.auth.tenantId, event.entityType, event.clientEntityId);
-  if (event.operation === 'delete') return deleteMedia(event, ctx, tx, mapping);
-  if (event.operation === 'update') return updateMedia(event, ctx, tx, mapping);
-  if (event.operation === 'create' || event.operation === 'import') return createMedia(event, ctx, tx, mapping);
-  return rejected('operation_unsupported');
-}
+export const importSyncedCanvasMedia = defineSyncImporter('canvas-media', {
+  create: ({ event, ctx, tx }, mapping) => createMedia(event, ctx, tx, mapping),
+  update: ({ event, ctx, tx }, mapping) => updateMedia(event, ctx, tx, mapping),
+  remove: ({ event, ctx, tx }, mapping) => deleteMedia(event, ctx, tx, mapping),
+});

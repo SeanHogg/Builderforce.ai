@@ -21,7 +21,19 @@ export interface ObjectSchedule {
   /** The card's title, for the settings list. */
   title: string;
   schedule: SessionSchedule;
+  /**
+   * A stable reading of the card fields that decide WHAT a wake runs (agent-workforce `dueObjects.ts`): the agent reference
+   * and name, the title, and the brief. The owner's approval is taken of cadence AND this, so a rewrite of the card
+   * (a different agent, a new instruction) is not covered by an approval given for the old one.
+   */
+  runKey?: string;
 }
+
+const trimmed = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value.trim() : null);
+
+/** The fields `resolveDueObjects` / `dueRequestOf` read off a card to pick the agent and its request. */
+export const runKeyOf = (card: Record<string, unknown>): string =>
+  JSON.stringify([card.agentRef, card.agentName, card.title, card.description, card.brief].map(trimmed));
 
 /** The enabled schedule on one object's `content`, or null (absent, off, or unreadable). */
 export function readObjectSchedule(objectId: string, content: unknown, timezone: string): ObjectSchedule | null {
@@ -32,7 +44,7 @@ export function readObjectSchedule(objectId: string, content: unknown, timezone:
   const schedule = readSessionSchedule({ ...raw, cron: undefined, timezone });
   if (!schedule?.enabled) return null;
   const title = typeof card.title === 'string' && card.title.trim() ? card.title.trim().slice(0, 80) : objectId;
-  return { objectId, title, schedule };
+  return { objectId, title, schedule, runKey: runKeyOf(card) };
 }
 
 /** A board object as the schedule readers see it: `content` is optional, exactly as on `GraphObjectInput`. */

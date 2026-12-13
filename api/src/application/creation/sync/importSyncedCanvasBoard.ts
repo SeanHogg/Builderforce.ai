@@ -27,21 +27,19 @@ import { creationSessionQuotaError } from '../../../domain/tenant/creationSessio
 import {
   appliedExisting,
   appliedNew,
-  conflict,
-  mutateGate,
-  preludeRejection,
   rejected,
   sameCanonical,
   type BoundedImportOutcome,
 } from '../../sync/importers';
-import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext, SyncStoreSet } from '../../sync/syncPorts';
-import { applyBoardEdit } from '../boardEditWriter';
+import { defineSyncImporter } from '../../sync/importers/defineSyncImporter';
+import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext } from '../../sync/syncPorts';
 import { newCreationSessionStatements } from '../creationGraphWriter';
 import { grantReadFor, resolveSessionAccess } from '../sessionAccess';
 import { resolveBoardForSync } from './canvasSyncAccess';
-import { canvasWriteFailure, editOutcome } from './canvasSyncOutcome';
+import { canvasWriteFailure } from './canvasSyncOutcome';
 import type { CanvasSyncPorts } from './canvasSyncPorts';
 import { boundedText, canvasRowId, payloadRecord, type Parsed } from './canvasSyncPayload';
+import { commitBoardEntityEdit, gateMappedRow, replayExistingCreate } from './syncedImportShared';
 
 const SOURCE = 'importSyncedCanvasBoard.ts';
 
@@ -90,11 +88,8 @@ async function createBoard(
   if (!parsed.ok) return rejected(parsed.detail);
   const fields = parsed.value;
   const stored = canonical(fields);
-  if (mapping) {
-    if (mapping.destinationKey !== ctx.destinationKey) return rejected('destination_mismatch');
-    if (sameCanonical(mapping, stored)) return appliedExisting(mapping, stored);
-    return conflict(mapping, 'entity_already_imported');
-  }
+  const replay = replayExistingCreate(ctx, mapping, stored);
+  if (replay) return replay;
   const db = tx as unknown as Db;
   const { tenantId, userId, segmentId } = ctx.auth;
   const adopted = await adoptOwnBoard(db, ctx, id);
@@ -147,32 +142,30 @@ async function updateBoard(
   tx: Tx,
   mapping: SyncEntityMappingRow | null,
 ): Promise<BoundedImportOutcome> {
-  const gate = mutateGate(event, ctx, mapping);
-  if (gate) return gate;
-  const current = mapping as SyncEntityMappingRow;
-  const id = canvasRowId(current.serverId);
-  if (!id) return rejected('server_id_invalid');
+  const target = gateMappedRow(event, ctx, mapping);
+  if (target.kind === 'outcome') return target.outcome;
+  const { current, id } = target;
   const parsed = readBoard(event.payload);
   if (!parsed.ok) return rejected(parsed.detail);
   const stored = canonical(parsed.value);
   if (sameCanonical(current, stored)) return appliedExisting(current, stored);
   const board = await resolveBoardForSync(tx, ctx, id, { minimum: 'editor' });
   if (board.kind === 'outcome') return board.outcome;
-  try {
-    const result = await applyBoardEdit(tx, {
-      sessionId: id,
-      tenantId: board.access.session.tenantId,
-      authorUserId: ctx.auth.userId,
+  return commitBoardEntityEdit(
+    tx,
+    ctx,
+    event,
+    { id, tenantId: board.access.session.tenantId },
+    {
       eventType: 'session.updated',
       eventPayload: { fields: ['title', 'mode'] },
-      idempotencyKey: `sync:${event.eventId}`,
       sessionSet: { title: parsed.value.title, mode: parsed.value.mode },
       content: () => [],
-    });
-    return editOutcome(result, { serverId: id, destinationKey: ctx.destinationKey, stored, mapping: current });
-  } catch (error) {
-    return canvasWriteFailure(error, SOURCE, 'updateBoard');
-  }
+    },
+    { serverId: id, stored, mapping: current },
+    { source: SOURCE, operation: 'updateBoard' },
+    null,
+  );
 }
 
 async function deleteBoard(
@@ -182,46 +175,33 @@ async function deleteBoard(
   mapping: SyncEntityMappingRow | null,
 ): Promise<BoundedImportOutcome> {
   const tombstone = { status: 'deleted' as const };
-  const gate = mutateGate(event, ctx, mapping, tombstone);
-  if (gate) return gate;
-  const current = mapping as SyncEntityMappingRow;
-  const id = canvasRowId(current.serverId);
-  if (!id) return rejected('server_id_invalid');
+  const target = gateMappedRow(event, ctx, mapping, tombstone);
+  if (target.kind === 'outcome') return target.outcome;
+  const { current, id } = target;
   const board = await resolveBoardForSync(tx, ctx, id, { minimum: 'owner', allowDeleted: true });
   if (board.kind === 'outcome') return board.outcome;
   if (board.access.session.status === 'deleted') return appliedNew(current.serverId, current.serverVersion + 1, ctx.destinationKey, tombstone);
   const now = ctx.now;
-  try {
-    const result = await applyBoardEdit(tx, {
-      sessionId: id,
-      tenantId: board.access.session.tenantId,
-      authorUserId: ctx.auth.userId,
+  return commitBoardEntityEdit(
+    tx,
+    ctx,
+    event,
+    { id, tenantId: board.access.session.tenantId },
+    {
       eventType: 'session.deleted',
       eventPayload: { retention: true },
-      idempotencyKey: `sync:${event.eventId}`,
       sessionSet: { status: 'deleted', archivedAt: now },
       content: () => [],
-    });
-    return editOutcome(result, { serverId: id, destinationKey: ctx.destinationKey, stored: tombstone, mapping: current });
-  } catch (error) {
-    return canvasWriteFailure(error, SOURCE, 'deleteBoard');
-  }
+    },
+    { serverId: id, stored: tombstone, mapping: current },
+    { source: SOURCE, operation: 'deleteBoard' },
+    null,
+  );
 }
 
 /** Apply one already-validated board mutation inside the push's unit of work. */
-export async function importSyncedCanvasBoard(
-  event: SyncEventInput,
-  ctx: SyncImportContext,
-  stores: SyncStoreSet,
-  tx: Tx,
-  ports: CanvasSyncPorts,
-): Promise<BoundedImportOutcome> {
-  if (event.entityType !== 'canvas-board') return rejected('entity_type_rejected');
-  const prelude = preludeRejection(event, ctx);
-  if (prelude) return prelude;
-  const mapping = await stores.findMapping(ctx.auth.tenantId, event.entityType, event.clientEntityId);
-  if (event.operation === 'delete') return deleteBoard(event, ctx, tx, mapping);
-  if (event.operation === 'update') return updateBoard(event, ctx, tx, mapping);
-  if (event.operation === 'create' || event.operation === 'import') return createBoard(event, ctx, tx, mapping, ports);
-  return rejected('operation_unsupported');
-}
+export const importSyncedCanvasBoard = defineSyncImporter<[CanvasSyncPorts]>('canvas-board', {
+  create: ({ event, ctx, tx }, mapping, ports) => createBoard(event, ctx, tx, mapping, ports),
+  update: ({ event, ctx, tx }, mapping) => updateBoard(event, ctx, tx, mapping),
+  remove: ({ event, ctx, tx }, mapping) => deleteBoard(event, ctx, tx, mapping),
+});

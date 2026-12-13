@@ -15,7 +15,8 @@
  * action it runs, whether it writes, and what it is for.
  *
  * Consumers: the canvas host's bridge (`frontend/src/lib/canvas/agentCanvasTools.ts`), the
- * MCP catalog (`@seanhogg/builderforce-mcp/canvas`), and starter kits that pre-grant
+ * platform MCP server's `canvas.*` built-in tools (`api/src/application/llm/builtin/canvasBoardTools.ts`), the workforce's
+ * HTTP canvas client (`@builderforce/agent-workforce`, `POST /api/workforce/canvas-tool`), and starter kits that pre-grant
  * canvas tools (`ide-templates` growth workforce).
  */
 import type { CREATION_CANVAS_TOOLS } from './canvasTools';

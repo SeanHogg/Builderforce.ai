@@ -40,11 +40,11 @@ import {
   mappedChat,
   mutateGate,
   pending,
-  preludeRejection,
   rejected,
   sameCanonical,
   type BoundedImportOutcome,
 } from './index';
+import { defineSyncImporter } from './defineSyncImporter';
 import { mappedServerKey } from '../syncIds';
 
 interface LinkPayload {
@@ -306,18 +306,8 @@ async function updateLink(
 }
 
 /** Apply one already-validated link mutation through the unit-of-work `tx`. */
-export async function importSyncedChatTicketLink(
-  event: SyncEventInput,
-  ctx: SyncImportContext,
-  stores: SyncStoreSet,
-  tx: Tx,
-): Promise<BoundedImportOutcome> {
-  if (event.entityType !== 'chat-ticket-link') return rejected('entity_type_rejected');
-  const prelude = preludeRejection(event, ctx);
-  if (prelude) return prelude;
-  const mapping = await stores.findMapping(ctx.auth.tenantId, event.entityType, event.clientEntityId);
-  if (event.operation === 'delete') return removeLink(event, ctx, stores, tx, mapping);
-  if (event.operation === 'update') return updateLink(event, ctx, stores, tx, mapping);
-  if (event.operation === 'create' || event.operation === 'import') return createLink(event, ctx, stores, tx, mapping);
-  return rejected('operation_unsupported');
-}
+export const importSyncedChatTicketLink = defineSyncImporter('chat-ticket-link', {
+  create: ({ event, ctx, stores, tx }, mapping) => createLink(event, ctx, stores, tx, mapping),
+  update: ({ event, ctx, stores, tx }, mapping) => updateLink(event, ctx, stores, tx, mapping),
+  remove: ({ event, ctx, stores, tx }, mapping) => removeLink(event, ctx, stores, tx, mapping),
+});

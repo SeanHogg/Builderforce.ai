@@ -79,7 +79,7 @@ describe('declaredGrants on the schedule view', () => {
   });
   it('PUT returns the declared grants alongside the saved schedule', async () => {
     declaredGrantsOf.mockResolvedValue(declared);
-    const { status, body } = await send('PUT', { schedule, grantApproval: { grants, fingerprint: declared.fingerprint } });
+    const { status, body } = await send('PUT', { schedule, grantApproval: { fingerprint: declared.fingerprint } });
     expect(status).toBe(200);
     expect(body.declaredGrants.fingerprint).toBe(declared.fingerprint);
   });
@@ -88,7 +88,7 @@ describe('declaredGrants on the schedule view', () => {
 describe('PUT /:id/schedule when the manifest changed under the owner', () => {
   it('regression: approving a set that is no longer the declared one is refused with 409 grants_changed, nothing written', async () => {
     declaredGrantsOf.mockResolvedValue({ grants: wider, fingerprint: grantFingerprint(wider as never) });
-    const { status, body } = await send('PUT', { schedule, grantApproval: { grants, fingerprint: declared.fingerprint } });
+    const { status, body } = await send('PUT', { schedule, grantApproval: { fingerprint: declared.fingerprint } });
     expect(status).toBe(409);
     expect(body.code).toBe('grants_changed');
     expect(body.declaredGrants.fingerprint).toBe(grantFingerprint(wider as never));

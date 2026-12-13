@@ -15,22 +15,20 @@
 
 import type { Db, Tx } from '../../../infrastructure/database/connection';
 import {
-  appliedExisting,
   appliedNew,
   clampedClientTime,
-  conflict,
-  preludeRejection,
   rejected,
-  sameCanonical,
   type BoundedImportOutcome,
 } from '../../sync/importers';
-import type { SyncEventInput, SyncImportContext, SyncStoreSet } from '../../sync/syncPorts';
+import { defineSyncImporter } from '../../sync/importers/defineSyncImporter';
+import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext } from '../../sync/syncPorts';
 import { sanitizeTimelineMetadata, timelineRole } from '../timelineMetadata';
 import { appendTimelineMessage } from '../timelineWriter';
 import { resolveBoardForSync } from './canvasSyncAccess';
 import { displayNameOf } from './canvasGraphReads';
 import { canvasWriteFailure } from './canvasSyncOutcome';
 import { boundedText, payloadRecord, readBoardId, type Parsed } from './canvasSyncPayload';
+import { replayExistingCreate } from './syncedImportShared';
 
 const SOURCE = 'importSyncedCanvasTimeline.ts';
 const INVALID = 'canvas_timeline_invalid';
@@ -74,19 +72,15 @@ function canonical(fields: TimelineFields) {
 async function createMessage(
   event: SyncEventInput,
   ctx: SyncImportContext,
-  stores: SyncStoreSet,
   tx: Tx,
+  mapping: SyncEntityMappingRow | null,
 ): Promise<BoundedImportOutcome> {
   const parsed = readMessage(event.payload);
   if (!parsed.ok) return rejected(parsed.detail);
   const fields = parsed.value;
   const stored = canonical(fields);
-  const mapping = await stores.findMapping(ctx.auth.tenantId, event.entityType, event.clientEntityId);
-  if (mapping) {
-    if (mapping.destinationKey !== ctx.destinationKey) return rejected('destination_mismatch');
-    if (sameCanonical(mapping, stored)) return appliedExisting(mapping, stored);
-    return conflict(mapping, 'entity_already_imported');
-  }
+  const replay = replayExistingCreate(ctx, mapping, stored);
+  if (replay) return replay;
   const board = await resolveBoardForSync(tx, ctx, fields.boardId, { minimum: 'editor' });
   if (board.kind === 'outcome') return board.outcome;
   const { session } = board.access;
@@ -110,17 +104,11 @@ async function createMessage(
   }
 }
 
+const immutable = async (): Promise<BoundedImportOutcome> => rejected('canvas_timeline_immutable');
+
 /** Apply one already-validated transcript message inside the push's unit of work. */
-export async function importSyncedCanvasTimeline(
-  event: SyncEventInput,
-  ctx: SyncImportContext,
-  stores: SyncStoreSet,
-  tx: Tx,
-): Promise<BoundedImportOutcome> {
-  if (event.entityType !== 'canvas-timeline') return rejected('entity_type_rejected');
-  const prelude = preludeRejection(event, ctx);
-  if (prelude) return prelude;
-  if (event.operation === 'update' || event.operation === 'delete') return rejected('canvas_timeline_immutable');
-  if (event.operation === 'create' || event.operation === 'import') return createMessage(event, ctx, stores, tx);
-  return rejected('operation_unsupported');
-}
+export const importSyncedCanvasTimeline = defineSyncImporter('canvas-timeline', {
+  create: ({ event, ctx, tx }, mapping) => createMessage(event, ctx, tx, mapping),
+  update: immutable,
+  remove: immutable,
+});

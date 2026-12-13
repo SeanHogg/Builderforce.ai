@@ -13293,6 +13293,10 @@
       "tags": "Etiquetas"
     },
     "posts": {
+      "your-board-works-while-you-sleep": {
+        "title": "Tu tablero trabaja mientras duermes: agentes que se ejecutan con programación, en la nube",
+        "description": "Hasta ahora los agentes de un tablero solo trabajaban mientras alguien lo tenía abierto. Fija una cadencia en los ajustes de Programación del tablero y Builderforce lo despierta en la nube y ejecuta sus agentes, sin navegador ni portátil abiertos. Tú apruebas lo que pueden hacer, y retoman donde terminó la última ejecución."
+      },
       "agents-that-review-each-other": {
         "title": "Agentes que se revisan entre sí: quien construye no es quien revisa",
         "description": "En la extensión de VS Code, una pestaña Agentes reúne tu modo, tu coordinador y los agentes instalados en tu máquina. El flujo automático elige un constructor y un revisor distinto, y un cambio que un agente sube se revisa antes de cerrar su tarea."
@@ -32721,6 +32725,25 @@
     "objectsTitle": "Objetos que se ejecutan por su cuenta",
     "objectsNone": "Ningún objeto tiene su propia programación.",
     "objectsHint": "Configúralo desde «Ejecutar por su cuenta» de un objeto. Comparten la única programación de esta sesión y el mismo plan y minutos de contenedor.",
+    "objectsChanged": "Los objetos que se ejecutan por su cuenta han cambiado desde que se mostraron. Revisa la lista actualizada de abajo y guarda de nuevo para aprobarla.",
+    "objectPending": "· esperando tu aprobación",
+    "objectsInert": {
+      "plan": "Estas programaciones están guardadas pero no se ejecutan: tu plan no incluye ejecuciones programadas.",
+      "owner": "Estas programaciones están guardadas pero no se ejecutan: otro miembro es el propietario de la programación de esta sesión. Guarda la programación aquí para asumirla e iniciarlas.",
+      "no_owner": "Estas programaciones están guardadas pero aún no se ejecutan: nadie ha definido la programación de esta sesión. Guárdala aquí para iniciarlas.",
+      "not_armed": "Estas programaciones están aprobadas, pero la alarma de la programación no está activada, así que no se ejecutan. Guarda la programación aquí para activarla.",
+      "pending_approval": "Algunas de estas programaciones esperan tu aprobación y no se ejecutan. Guarda la programación aquí para aprobar todo lo que aparece arriba e iniciarlas."
+    },
+    "autonomy": {
+      "advisory": "consultiva",
+      "supervised": "supervisada",
+      "autonomous": "autónoma"
+    },
+    "effect": {
+      "blocked": "bloqueada",
+      "approval": "requiere aprobación",
+      "allowed": "permitida"
+    },
     "objectRow": "{title} · cada {every}",
     "grantsChanged": "Los permisos de la aplicación cambiaron desde que se mostraron. Revisa la lista actualizada y aprueba de nuevo.",
     "grantsUnreadable": "No se pudieron leer los permisos de la aplicación, así que no se aprobó nada. Comprueba que la aplicación tenga un manifiesto e inténtalo de nuevo.",

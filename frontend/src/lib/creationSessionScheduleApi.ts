@@ -27,11 +27,15 @@ export interface CreationSessionScheduleView {
   /** What the session's app declares NOW (read by the API from its manifest), with the fingerprint the approval is taken of. Null: no agents declared, or unreadable. */
   declaredGrants: { grants: RequestedGrants; fingerprint: string } | null;
   /** Objects that run on their own (WC-G023), folded into this session's one alarm. */
-  objectSchedules: Array<{ objectId: string; title: string; schedule: CreationSessionSchedule; nextRunAt: string | null }>;
+  objectSchedules: Array<{ objectId: string; title: string; schedule: CreationSessionSchedule; nextRunAt: string | null; /** The owner approved this card, as it is now, to run as them. */ approved?: boolean }>;
+  /** A stamp of the listed object schedules; the owner's save sends it back so only what was shown is approved (409 `objects_changed` otherwise). */
+  objectsFingerprint?: string;
+  /** Why stored object schedules are not running (no alarm armed for them): the plan, another member owning the schedule, or no owner yet. Null: they run, or there are none. */
+  objectSchedulesInert?: 'plan' | 'owner' | 'no_owner' | 'pending_approval' | 'not_armed' | null;
 }
 
-/** What the owner approves: the grant set the settings showed, with the fingerprint taken of it (`grantFingerprint`). `null` revokes; omitted keeps. */
-export type GrantApprovalSubmission = { grants: RequestedGrants; fingerprint: string } | null;
+/** What the owner approves: the fingerprint of the grant set the settings showed (the server stores its own copy of that set). `null` revokes; omitted keeps. */
+export type GrantApprovalSubmission = { fingerprint: string } | null;
 
 /** The runtime scheduler's last fire per trigger (ms since the epoch), as the cloud schedule host keeps them. */
 export type ScheduleCursorMap = Record<string, number>;
@@ -40,9 +44,14 @@ const schedulePath = (id: string) => `/api/creation-sessions/${encodeURIComponen
 
 export const creationSessionScheduleApi = {
   get: (id: string): Promise<CreationSessionScheduleView> => apiRequest(schedulePath(id)),
-  set: (id: string, schedule: CreationSessionSchedule, grantApproval?: GrantApprovalSubmission): Promise<CreationSessionScheduleView> =>
-    // 409 (`grants_changed` / `grants_unknown`) is an expected answer: the settings words it in the person's language.
-    apiRequest(schedulePath(id), { method: 'PUT', body: JSON.stringify({ schedule, ...(grantApproval !== undefined ? { grantApproval } : {}) }), expectedErrors: [409] }),
+  /** `objectsFingerprint`: the stamp of the object schedules the settings listed — sending it approves exactly those. */
+  set: (id: string, schedule: CreationSessionSchedule, grantApproval?: GrantApprovalSubmission, objectsFingerprint?: string): Promise<CreationSessionScheduleView> =>
+    // 409 (`grants_changed` / `grants_unknown` / `objects_changed`) is an expected answer: the settings words it in the person's language.
+    apiRequest(schedulePath(id), {
+      method: 'PUT',
+      body: JSON.stringify({ schedule, ...(grantApproval !== undefined ? { grantApproval } : {}), ...(objectsFingerprint ? { objectsFingerprint } : {}) }),
+      expectedErrors: [409],
+    }),
   /** The scheduler cursors kept on the session (`lib/runTarget/cloudScheduleHost.ts` loads them before `runDue()`). */
   cursors: async (id: string): Promise<ScheduleCursorMap> =>
     (await apiRequest<{ cursors: ScheduleCursorMap }>(`${schedulePath(id)}/cursors`)).cursors,

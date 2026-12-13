@@ -18,7 +18,9 @@
  *
  * The view also carries `declaredGrants` (what the session's app declares NOW, read from its manifest through the one
  * manifest port, with its fingerprint) and the stored `grantApproval`. A PUT that approves grants must carry the
- * fingerprint of the set currently declared, else 409 `grants_changed` (WC-G020).
+ * fingerprint of the set currently declared, else 409 `grants_changed` (WC-G020). The same shape holds for object schedules: the
+ * view carries `objectsFingerprint` and each card's `approved` flag, and a PUT that sends the fingerprint approves exactly the
+ * listed cards, else 409 `objects_changed`.
  */
 import { Hono, type Context } from 'hono';
 import { isLocalId } from '@builderforce/local-first';
@@ -33,15 +35,16 @@ import { SCHEDULE_INTERVALS, scheduleProblem, type SessionSchedule } from '../..
 import { approveGrants } from '@builderforce/agent-workforce/grant-approval';
 import { declaredGrantsOf } from '../../application/schedule/declaredGrants';
 import {
-  loadObjectSchedules, objectScheduleZone, readGrantApproval, readScheduleCursors, saveScheduleCursors, saveSessionSchedule, sessionScheduleView,
+  loadObjectSchedules, objectScheduleZone, objectSchedulesInertReason, readGrantApproval, readScheduleCursors, saveScheduleCursors, saveSessionSchedule, sessionScheduleView,
   SCHEDULE_CURSOR_KEY_MAX, SCHEDULE_CURSORS_MAX,
 } from '../../application/schedule/sessionScheduleStore';
 import { armSessionSchedule } from '../../application/schedule/armSessionSchedule';
+import { approveAllObjects, objectsFingerprint } from '../../application/schedule/approvedObjectSchedules';
 
 const HH_MM = z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/);
 
-/** What the owner approves for unattended runs: the grant set the UI showed, and its fingerprint (null revokes; absent keeps). */
-const GrantApprovalBody = z.object({ grants: z.record(z.string(), z.unknown()), fingerprint: z.string().min(1).max(64) });
+/** What the owner approves for unattended runs: the fingerprint of the grant set the UI showed (null revokes; absent keeps). The grants themselves come from the server. */
+const GrantApprovalBody = z.object({ fingerprint: z.string().min(1).max(64) });
 
 const ScheduleBody = z.object({
   schedule: z.object({
@@ -54,6 +57,8 @@ const ScheduleBody = z.object({
     timezone: z.string().min(1).max(64),
   }),
   grantApproval: GrantApprovalBody.nullable().optional(),
+  /** The `objectsFingerprint` of the object schedules the settings listed: sending it is the owner approving exactly those (absent keeps the stored approvals). */
+  objectsFingerprint: z.string().min(1).max(64).optional(),
 });
 
 const CursorsBody = z.object({
@@ -84,13 +89,18 @@ export function createSessionScheduleRoutes(db: Db): Hono<HonoEnv> {
     if (!session) return c.json({ error: 'Session not found' }, 404);
     const entitled = await tenantHasFeature(c.env as Env, session.tenantId, c.get('userId') as string, 'scheduledRuns');
     const objects = await loadObjectSchedules(db, session.id, objectScheduleZone(sessionScheduleView(session).schedule));
-    return c.json({ ...sessionScheduleView(session, objects), entitled, declaredGrants: await declaredFor(c, session) });
+    return c.json({
+      ...sessionScheduleView(session, objects),
+      entitled,
+      declaredGrants: await declaredFor(c, session),
+      objectSchedulesInert: objectSchedulesInertReason(session, objects, entitled, c.get('userId') as string),
+    });
   });
 
   router.put('/:id/schedule', async (c) => {
     const session = await sessionFor(c, 'runner');
     if (!session) return c.json({ error: 'Session not found or you cannot schedule it' }, 404);
-    const { schedule, grantApproval } = await parseBody(c, ScheduleBody);
+    const { schedule, grantApproval, objectsFingerprint: shownObjects } = await parseBody(c, ScheduleBody);
     const next = schedule as SessionSchedule;
     if (next.enabled) {
       const gate = await requireFeature(c, 'scheduledRuns');
@@ -117,20 +127,34 @@ export function createSessionScheduleRoutes(db: Db): Hono<HonoEnv> {
       // Another member now owns the schedule: the previous owner's approval does not carry over to them.
       approval = null;
     }
-    await saveSessionSchedule(db, { tenantId: session.tenantId, sessionId: session.id, schedule: next, setBy: userId, grantApproval: approval });
-    const armed = await armSessionSchedule(c.env as Env, session.id);
+    // Saving the schedule with the fingerprint of the list the owner was shown is their say-so over exactly those object
+    // schedules (cadence and what the card runs). A list that changed since — a card added or rewritten after the settings
+    // opened — is refused with nothing written, so a card is never approved in passing. No fingerprint: approvals are kept as stored.
     const objects = await loadObjectSchedules(db, session.id, objectScheduleZone(next));
+    if (shownObjects !== undefined && shownObjects !== objectsFingerprint(objects)) {
+      return c.json({ error: 'The object schedules changed since they were shown', code: 'objects_changed' }, 409);
+    }
+    // Another member taking the schedule over does not inherit the previous owner's object approvals either.
+    const tookOver = !!session.scheduleSetBy && session.scheduleSetBy !== userId;
+    const approvedObjects = shownObjects !== undefined ? approveAllObjects(objects) : tookOver ? {} : undefined;
+    await saveSessionSchedule(db, { tenantId: session.tenantId, sessionId: session.id, schedule: next, setBy: userId, grantApproval: approval, approvedObjects });
+    const armed = await armSessionSchedule(c.env as Env, session.id);
+    const scheduleNextRunAt = armed.nextRunAt ? new Date(armed.nextRunAt) : null;
+    // An enabled schedule passed the gate above; a disabled one may be saved on any plan.
+    const entitled = next.enabled || await tenantHasFeature(c.env as Env, session.tenantId, userId, 'scheduledRuns');
     return c.json({
       ...sessionScheduleView({
         schedule: next,
-        scheduleNextRunAt: armed.nextRunAt ? new Date(armed.nextRunAt) : null,
+        scheduleNextRunAt,
         scheduleLastRun: session.scheduleLastRun,
         scheduleGrantApproval: approval === undefined ? session.scheduleGrantApproval : approval,
+        scheduleApprovedObjects: approvedObjects ?? session.scheduleApprovedObjects,
       }, objects),
-      // An enabled schedule passed the gate above; a disabled one may be saved on any plan.
-      entitled: next.enabled || await tenantHasFeature(c.env as Env, session.tenantId, userId, 'scheduledRuns'),
+      entitled,
       armed: armed.armed,
       declaredGrants: declared,
+      // The saver is now the schedule's owner, so an unarmed object schedule here is the plan's doing, never the owner's.
+      objectSchedulesInert: objectSchedulesInertReason({ scheduleNextRunAt, scheduleSetBy: userId, scheduleApprovedObjects: approvedObjects ?? session.scheduleApprovedObjects }, objects, entitled, userId),
     });
   });
 

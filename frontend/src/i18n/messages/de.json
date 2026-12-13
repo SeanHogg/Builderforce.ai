@@ -13293,6 +13293,10 @@
       "tags": "Schlagwörter"
     },
     "posts": {
+      "your-board-works-while-you-sleep": {
+        "title": "Ihr Board arbeitet, während Sie schlafen – Agents nach Zeitplan, in der Cloud",
+        "description": "Bisher arbeiteten die Agents eines Boards nur, solange jemand es geöffnet hatte. Legen Sie in den Zeitplan-Einstellungen einen Rhythmus fest, und Builderforce weckt das Board in der Cloud und lässt seine Agents laufen – ohne offenen Browser oder Laptop. Sie geben frei, was sie tun dürfen, und sie machen dort weiter, wo der letzte Lauf endete."
+      },
       "agents-that-review-each-other": {
         "title": "Agenten, die sich gegenseitig prüfen: Wer baut, prüft nicht",
         "description": "In der VS-Code-Erweiterung bündelt ein Agenten-Tab Ihren Modus, Ihren Koordinator und die auf Ihrem Rechner installierten Agenten. Der Auto-Ablauf wählt einen Entwickler und einen anderen Prüfer, und eine Änderung, die ein Agent pusht, wird geprüft, bevor seine Aufgabe geschlossen wird."
@@ -32721,6 +32725,25 @@
     "objectsTitle": "Objekte, die von selbst laufen",
     "objectsNone": "Kein Objekt hat einen eigenen Zeitplan.",
     "objectsHint": "Stelle es unter „Von selbst ausführen“ eines Objekts ein. Sie teilen sich den einen Zeitplan dieser Sitzung sowie denselben Tarif und dieselben Container-Minuten.",
+    "objectsChanged": "Die Objekte, die von selbst laufen, haben sich seit der Anzeige geändert. Prüfe die aktualisierte Liste unten und speichere erneut, um sie freizugeben.",
+    "objectPending": "· wartet auf deine Freigabe",
+    "objectsInert": {
+      "plan": "Diese Zeitpläne sind gespeichert, laufen aber nicht: Dein Tarif enthält keine geplanten Ausführungen.",
+      "owner": "Diese Zeitpläne sind gespeichert, laufen aber nicht: Ein anderes Mitglied besitzt den Zeitplan dieser Sitzung. Speichere den Zeitplan hier, um ihn zu übernehmen und sie zu starten.",
+      "no_owner": "Diese Zeitpläne sind gespeichert, laufen aber noch nicht: Niemand hat den Zeitplan dieser Sitzung festgelegt. Speichere ihn hier, um sie zu starten.",
+      "not_armed": "Diese Zeitpläne sind freigegeben, aber der Alarm des Zeitplans ist nicht aktiv, daher laufen sie nicht. Speichere den Zeitplan hier, um ihn zu aktivieren.",
+      "pending_approval": "Einige dieser Zeitpläne warten auf deine Freigabe und laufen nicht. Speichere den Zeitplan hier, um alles oben Aufgeführte freizugeben und zu starten."
+    },
+    "autonomy": {
+      "advisory": "beratend",
+      "supervised": "beaufsichtigt",
+      "autonomous": "autonom"
+    },
+    "effect": {
+      "blocked": "blockiert",
+      "approval": "erfordert Freigabe",
+      "allowed": "erlaubt"
+    },
     "objectRow": "{title} · alle {every}",
     "grantsChanged": "Die Berechtigungen der App haben sich geändert, seit sie angezeigt wurden. Prüfe die aktualisierte Liste und genehmige erneut.",
     "grantsUnreadable": "Die Berechtigungen der App konnten nicht gelesen werden, daher wurde nichts genehmigt. Prüfe, ob die App ein Manifest hat, und versuche es erneut.",

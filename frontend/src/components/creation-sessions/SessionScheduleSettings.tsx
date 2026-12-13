@@ -103,11 +103,12 @@ export function SessionScheduleSettings({ sessionId }: { sessionId: string }) {
     // An approval that already IS the declared set is kept as stored (undefined), so a save never re-stamps who approved it and when.
     const storedIsDeclared = !!view?.grantApproval && view.grantApproval.fingerprint === view.declaredGrants?.fingerprint;
     const submission = wantsApproval && view?.declaredGrants
-      ? (storedIsDeclared ? undefined : { grants: view.declaredGrants.grants, fingerprint: view.declaredGrants.fingerprint })
+      ? (storedIsDeclared ? undefined : { fingerprint: view.declaredGrants.fingerprint })
       // Unticking revokes only when the declared grants are known: with them unknown the checkbox is not shown, so keep what is stored.
       : view?.declaredGrants && !wantsApproval && view.grantApproval ? null : undefined;
     try {
-      const next = await creationSessionScheduleApi.set(sessionId, body, submission);
+      // Saving carries the stamp of the object schedules listed below: the owner approves exactly those, never a card added since.
+      const next = await creationSessionScheduleApi.set(sessionId, body, submission, view?.objectsFingerprint);
       setApprove(null);
       setView(next);
       setDraft(draftFrom(next));
@@ -115,11 +116,20 @@ export function SessionScheduleSettings({ sessionId }: { sessionId: string }) {
     } catch (reason) {
       // The server's 409 codes are worded here, in the person's language — never the server's English.
       const code = reason instanceof ApiRequestError ? reason.code : undefined;
-      setError(code === 'grants_changed' ? t('grantsChanged') : code === 'grants_unknown' ? t('grantsUnreadable') : faultText(reason, t('saveFailed')));
-      // A stale fingerprint (the manifest changed since this was shown): re-read so the owner reviews the new set.
-      creationSessionScheduleApi.get(sessionId)
-        .then((next) => { setView(next); setApprove(null); })
-        .catch((again) => setError(faultText(again, t('loadFailed'))));
+      setError(
+        code === 'grants_changed' ? t('grantsChanged')
+          : code === 'grants_unknown' ? t('grantsUnreadable')
+            : code === 'objects_changed' ? t('objectsChanged')
+              : faultText(reason, t('saveFailed')),
+      );
+      // A stale fingerprint (the manifest, or the listed object schedules, changed since this was shown) re-reads the view so the
+      // owner reviews the new list; the draft and the other inputs stay. A changed grant set also clears the grant tick.
+      // Any other failure keeps the tick and the real error: a network blip must not silently drop the approval.
+      if (code === 'grants_changed' || code === 'objects_changed') {
+        creationSessionScheduleApi.get(sessionId)
+          .then((next) => { setView(next); if (code === 'grants_changed') setApprove(null); })
+          .catch((again) => setError(faultText(again, t('loadFailed'))));
+      }
     } finally {
       setBusy(false);
     }
@@ -174,9 +184,9 @@ export function SessionScheduleSettings({ sessionId }: { sessionId: string }) {
         {declared ? (
           <>
             <ul className={`${styles.description} ${styles.scheduleList}`}>
-              <li>{t('grantsAutonomy', { mode: declared.autonomy })}</li>
+              <li>{t('grantsAutonomy', { mode: t(`autonomy.${declared.autonomy}`) })}</li>
               {declared.agents.map((agent) => <li key={agent.id}>{t('grantsAgent', { id: agent.id, role: agent.role, tools: agent.tools.length })}</li>)}
-              {declared.externalActions.map((action) => <li key={action.tool}>{t('grantsExternal', { tool: action.tool, effect: action.effect })}</li>)}
+              {declared.externalActions.map((action) => <li key={action.tool}>{t('grantsExternal', { tool: action.tool, effect: t(`effect.${action.effect}`) })}</li>)}
               {declared.ceiling.usdPerDay !== undefined && <li>{t('grantsCeiling', { usd: declared.ceiling.usdPerDay })}</li>}
             </ul>
             <label className={styles.description}>
@@ -207,10 +217,12 @@ export function SessionScheduleSettings({ sessionId }: { sessionId: string }) {
                 {entry.nextRunAt
                   ? t('objectNext', { title: entry.title, every: t('everyMinutes', { minutes: entry.schedule.everyMinutes }), when: format.dateTime(new Date(entry.nextRunAt), { dateStyle: 'medium', timeStyle: 'short' }) })
                   : t('objectRow', { title: entry.title, every: t('everyMinutes', { minutes: entry.schedule.everyMinutes }) })}
+                {entry.approved === false && <strong>{' '}{t('objectPending')}</strong>}
               </li>
             ))}
           </ul>
         ) : <p className={styles.description}>{t('objectsNone')}</p>}
+        {view?.objectSchedulesInert && <p className={styles.description} role="status">{t(`objectsInert.${view.objectSchedulesInert}`)}</p>}
         <p className={styles.description}>{t('objectsHint')}</p>
       </section>
 

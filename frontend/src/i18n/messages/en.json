@@ -13264,6 +13264,10 @@
       "tags": "Tags"
     },
     "posts": {
+      "your-board-works-while-you-sleep": {
+        "title": "Your board works while you sleep — agents that run on a schedule, in the cloud",
+        "description": "Until now a board's agents only worked while someone had it open. Set a cadence in the board's Schedule settings and Builderforce wakes the board in the cloud and runs its agents, with no browser or laptop open. You approve what they may do, and they pick up where the last run stopped."
+      },
       "agents-that-review-each-other": {
         "title": "Agents that review each other: the builder is not the reviewer",
         "description": "In the VS Code extension, one Agents tab puts your mode, your coordinator and the agents installed on your machine in one place. Auto Flow picks a builder and a different reviewer, and a change an agent pushes is reviewed before its task is closed."
@@ -31979,6 +31983,25 @@
     "objectsTitle": "Objects that run on their own",
     "objectsNone": "No object has its own schedule.",
     "objectsHint": "Set one from an object's “Run on its own”. They share this session's single schedule and the same plan and container minutes.",
+    "objectsChanged": "The objects that run on their own changed since this was shown. Review the updated list below, then save again to approve it.",
+    "objectPending": "· waiting for your approval",
+    "objectsInert": {
+      "plan": "These schedules are saved but are not running: your plan does not include scheduled runs.",
+      "owner": "These schedules are saved but are not running: another member owns this session's schedule. Save the schedule here to take it over and start them.",
+      "no_owner": "These schedules are saved but are not running yet: nobody has set this session's schedule. Save it here to start them.",
+      "not_armed": "These schedules are approved but the schedule's alarm is not armed, so they are not running. Save the schedule here to arm it.",
+      "pending_approval": "Some of these schedules are waiting for your approval and are not running. Save the schedule here to approve everything listed above and start them."
+    },
+    "autonomy": {
+      "advisory": "advisory",
+      "supervised": "supervised",
+      "autonomous": "autonomous"
+    },
+    "effect": {
+      "blocked": "blocked",
+      "approval": "needs approval",
+      "allowed": "allowed"
+    },
     "objectRow": "{title} · every {every}",
     "grantsChanged": "The app's grants changed since they were shown. Review the updated list and approve again.",
     "grantsUnreadable": "The app's grants could not be read, so nothing was approved. Check that the app has a manifest and try again.",

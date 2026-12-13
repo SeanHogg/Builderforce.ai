@@ -2,6 +2,7 @@ export * from "./org.js";
 export * from "./events.js";
 export * from "./knowledge.js";
 export * from "./connectedMemory.js";
+export * from "./canvasToolHttp.js";
 export type { FetchJson } from "./fetchJson.js";
 export { readJsonResponse } from "./fetchJson.js";
 export * from "./runReport.js";

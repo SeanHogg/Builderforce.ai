@@ -22,4 +22,12 @@ describe('creationSessionScheduleApi.set', () => {
     expect(bodies[0]).not.toHaveProperty('grantApproval');
     expect(bodies[1]).toHaveProperty('grantApproval', null);
   });
+
+  it('regression: the object-schedule fingerprint travels with the save only when the settings have one', async () => {
+    await creationSessionScheduleApi.set('s1', schedule, undefined, 'abc123');
+    await creationSessionScheduleApi.set('s1', schedule);
+    const bodies = apiRequest.mock.calls.map((call) => JSON.parse((call[1] as { body: string }).body) as Record<string, unknown>);
+    expect(bodies[0]).toHaveProperty('objectsFingerprint', 'abc123');
+    expect(bodies[1]).not.toHaveProperty('objectsFingerprint');
+  });
 });

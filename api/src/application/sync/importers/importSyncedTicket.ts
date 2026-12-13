@@ -21,7 +21,6 @@ import { reportCaughtError } from '../../observability/caughtErrorReporter';
 import type { Tx } from '../../../infrastructure/database/connection';
 import { chatTicketLinks, tasks } from '../../../infrastructure/database/schema';
 import { scopedToTenant } from '../../../infrastructure/database/tenantScope';
-import { isUniqueViolation } from '../../../infrastructure/database/uniqueViolation';
 import type { SyncEntityMappingRow, SyncEventInput, SyncImportContext, SyncStoreSet } from '../syncPorts';
 import {
   appliedExisting,
@@ -31,11 +30,12 @@ import {
   mappedChat,
   mutateGate,
   pending,
-  preludeRejection,
   rejected,
   sameCanonical,
   type BoundedImportOutcome,
 } from './index';
+import { defineSyncImporter } from './defineSyncImporter';
+import { archiveMappedRow, keyedWriteFailure, type ArchiveRow, type KeyedWriteFailure } from './keyedRowWrites';
 import { mappedServerKey } from '../syncIds';
 
 const PRIORITIES = ['low', 'medium', 'high', 'urgent'] as const;
@@ -143,11 +143,11 @@ function canonical(
   };
 }
 
-async function writeFailure(error: unknown, operation: string): Promise<BoundedImportOutcome> {
-  if (isUniqueViolation(error)) return rejected('ticket_key_conflict');
-  reportCaughtError(error, { source: 'application/sync/importers/importSyncedTicket.ts', operation });
-  return rejected('ticket_write_failed');
-}
+const FAILURE: KeyedWriteFailure = {
+  source: 'application/sync/importers/importSyncedTicket.ts',
+  conflictCode: 'ticket_key_conflict',
+  failedCode: 'ticket_write_failed',
+};
 
 /**
  * A reference that resolved to nothing: a client UUID whose entity has not mapped yet is HELD
@@ -336,7 +336,7 @@ async function createTicket(
     ].filter(Boolean).join(',');
     return detail ? { ...applied, detail } : applied;
   } catch (error) {
-    return writeFailure(error, 'createTicket');
+    return keyedWriteFailure(error, FAILURE, 'createTicket');
   }
 }
 
@@ -418,33 +418,18 @@ async function updateTicket(
     const applied = appliedNew(current.serverId, current.serverVersion + 1, ctx.destinationKey, stored);
     return refs.assigneeDropped ? { ...applied, detail: 'ticket_assignee_dropped' } : applied;
   } catch (error) {
-    return writeFailure(error, 'updateTicket');
+    return keyedWriteFailure(error, FAILURE, 'updateTicket');
   }
 }
 
-async function deleteTicket(
-  event: SyncEventInput,
-  ctx: SyncImportContext,
-  tx: Tx,
-  mapping: SyncEntityMappingRow | null,
-): Promise<BoundedImportOutcome> {
-  const tombstone = { archived: true };
-  const gate = mutateGate(event, ctx, mapping, tombstone);
-  if (gate) return gate;
-  const current = mapping as SyncEntityMappingRow;
-  const id = mappedServerKey(current);
-  if (id === null) return rejected('server_id_invalid');
-  try {
-    const rows = await tx.transaction((savepoint) => savepoint.update(tasks).set({
-      archived: true,
-      updatedAt: ctx.now,
-    }).where(and(eq(tasks.id, id), eq(tasks.tenantId, ctx.auth.tenantId))).returning({ id: tasks.id }));
-    if (insertedId(rows) === null) return rejected('ticket_not_found');
-    return appliedNew(current.serverId, current.serverVersion + 1, ctx.destinationKey, tombstone);
-  } catch (error) {
-    return writeFailure(error, 'deleteTicket');
-  }
-}
+const ARCHIVE: ArchiveRow = {
+  table: tasks,
+  set: { archived: true },
+  tombstone: { archived: true },
+  failure: FAILURE,
+  operation: 'deleteTicket',
+  notFoundCode: 'ticket_not_found',
+};
 
 /**
  * Apply one already-validated ticket mutation through the unit-of-work `tx`.
@@ -452,18 +437,8 @@ async function deleteTicket(
  * device's (`task` | `epic` | `gap`, default `task`), and no agent column is set.
  * A ticket that names its chat (`chatClientId`) is linked to it as 'created'.
  */
-export async function importSyncedTicket(
-  event: SyncEventInput,
-  ctx: SyncImportContext,
-  stores: SyncStoreSet,
-  tx: Tx,
-): Promise<BoundedImportOutcome> {
-  if (event.entityType !== 'ticket') return rejected('entity_type_rejected');
-  const prelude = preludeRejection(event, ctx);
-  if (prelude) return prelude;
-  const mapping = await stores.findMapping(ctx.auth.tenantId, event.entityType, event.clientEntityId);
-  if (event.operation === 'delete') return deleteTicket(event, ctx, tx, mapping);
-  if (event.operation === 'update') return updateTicket(event, ctx, tx, mapping);
-  if (event.operation === 'create' || event.operation === 'import') return createTicket(event, ctx, stores, tx, mapping);
-  return rejected('operation_unsupported');
-}
+export const importSyncedTicket = defineSyncImporter('ticket', {
+  create: ({ event, ctx, stores, tx }, mapping) => createTicket(event, ctx, stores, tx, mapping),
+  update: ({ event, ctx, tx }, mapping) => updateTicket(event, ctx, tx, mapping),
+  remove: ({ event, ctx, tx }, mapping) => archiveMappedRow(tx, event, ctx, mapping, ARCHIVE),
+});

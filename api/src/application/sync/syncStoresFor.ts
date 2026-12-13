@@ -64,7 +64,9 @@ export function syncStoresFor(db: Db, env: Env): SyncStores {
   const canvas: CanvasSyncPorts = {
     sessionQuota: (handle, tenantId, userId) => creationSessionQuota(handle, env, { tenantId, userId }),
     // A synced object that carries its own schedule arms the session alarm (WC-G023): the snapshot is the sync path's one post-commit point.
-    scheduleSnapshot: boardSnapshotScheduler(db, (sessionId, objects) => armAfterSyncedSnapshot(env, sessionId, objects, () => previousBoardObjects(db, sessionId))),
+    scheduleSnapshot: boardSnapshotScheduler(db, (sessionId, objects, saver) => armAfterSyncedSnapshot(db, env, {
+      sessionId, tenantId: saver?.tenantId ?? 0, saverUserId: saver?.userId ?? null, coalescedSaverIds: saver?.alsoUserIds, objects, previous: () => previousBoardObjects(db, sessionId),
+    })),
   };
   return {
     ...createSyncRepository(
