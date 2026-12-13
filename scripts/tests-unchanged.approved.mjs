@@ -100,10 +100,18 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'packages/agent-run/test/steering/steering.test.ts',
-    blob: '8267bc48268c0712c6a056d3b72793f332438c06',
-    changed: "drainRunSteering(7) expects [{ text: \"write the update now\", attachments: undefined }] where the Brain test expected [\"write the update now\"].",
-    reason: "The steer row carries attachments in the one home, so the shape extended.",
+    blob: '161c4cad2d718e6d6dbc0ff45a42574386ac6443',
+    changed: "drainRunSteering(7) expects [{ text: \"write the update now\", attachments: undefined }] where the Brain test expected [\"write the update now\"]. Re-approved 2026-12-13: the import now reads `queueSteerMessage as queueRunSteering` (agent-run's export was renamed off brain-embedded's same-named wrapper, duplicate group 27); every case and assertion is unchanged.",
+    reason: "The steer row carries attachments in the one home, so the shape extended; the 2026-12-13 edit is an import alias only.",
     approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'clients/vscode/src/brain/brainRunHost.stopHooks.test.ts',
+    blob: '9dc4266d1c89750b49b0688158f07a1731e30127',
+    changed: 'Code health is no longer a stop hook, so the three code-health cases here (workspace then health; workspace nudge wins; sub-agent gets no code-health hook) are removed, and the grounding case now expects ["workspace", "grounding"].',
+    reason: 'Intended change (25be6498a): code health became the request\'s own finish-policy port. The three removed cases live on as regression tests in brainRunHost.codeHealth.test.ts (onStop carries only the workspace hooks; workspace nudge fires first; a sub-agent gets no code-health port).',
+    approvedBy: APPROVED_BY,
+    cases: 3,
   },
   {
     file: 'packages/agent-run/test/guards/loopGuards.test.ts',
