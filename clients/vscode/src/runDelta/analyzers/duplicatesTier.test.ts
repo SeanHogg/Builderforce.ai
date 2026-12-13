@@ -85,7 +85,7 @@ describe("duplicatesResults", () => {
   it("measures both sides over the changed file's package: a surviving copy is a finding after, none before", async () => {
     const { ctx } = contextOf({ "pkg/package.json": "{}", "pkg/src/a.ts": SLUGIFY, "pkg/src/b.ts": SLUGIFY });
     const before = vi.fn(async (side: "before" | "after", rel: string) => (side === "before" && rel === "pkg/src/b.ts" ? undefined : ({ "pkg/package.json": "{}", "pkg/src/a.ts": SLUGIFY, "pkg/src/b.ts": SLUGIFY } as Record<string, string>)[rel]));
-    (ctx as { textOf: typeof before }).textOf = before;
+    ctx.textOf = before;
     const { before: b, after: a } = await duplicatesResults(ctx, ["pkg/src/b.ts"], new AbortController().signal);
     expect(b.status).toBe("ok");
     expect(b.findings).toEqual([]);

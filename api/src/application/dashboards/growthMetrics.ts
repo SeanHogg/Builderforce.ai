@@ -11,7 +11,7 @@ import { and, desc, eq, inArray } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import { metricFacts } from '../../infrastructure/database/schema/kernel';
 import type { MetricDef } from './metricRegistry';
-import { declaredMetric } from './declaredKpi';
+import { declaredMetric, latestDeclaredValue } from './declaredKpi';
 import { finiteOrNull } from '../../domain/shared/numeric';
 
 /** LTV = ARPA × gross margin ÷ monthly churn. Null when any input is missing or churn is 0. */

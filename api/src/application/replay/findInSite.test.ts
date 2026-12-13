@@ -16,7 +16,7 @@ const table = { id: { name: 'id' }, siteId: { name: 'site_id' } } as unknown as 
 
 const dbReturning = (rows: unknown[]) => {
   const limit = vi.fn().mockResolvedValue(rows);
-  const where = vi.fn(() => ({ limit }));
+  const where = vi.fn((_predicate: unknown) => ({ limit }));
   const from = vi.fn(() => ({ where }));
   return { db: { select: () => ({ from }) } as never, where };
 };
@@ -48,8 +48,8 @@ describe('findInSite', () => {
       const { db, where } = dbReturning([{ id: ID }]);
       await loadRecordingRow(db, scope, ID);
       const tenantEqIndex = vi.mocked(eq).mock.calls.findIndex(([column]) => column === replayRecordings.tenantId);
-      const tenantEq = vi.mocked(eq).mock.results[tenantEqIndex]!.value;
       expect(tenantEqIndex).toBeGreaterThanOrEqual(0);
+      const tenantEq = vi.mocked(eq).mock.results[tenantEqIndex]!.value;
       expect(and).toHaveBeenCalledTimes(1);
       expect(vi.mocked(and).mock.calls[0]).toContain(tenantEq);
       expect(vi.mocked(where).mock.calls[0]![0]).toBe(vi.mocked(and).mock.results[0]!.value);

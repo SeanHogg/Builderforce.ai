@@ -35,7 +35,10 @@ export function readObjectSchedule(objectId: string, content: unknown, timezone:
   return { objectId, title, schedule };
 }
 
-export function objectSchedulesOf(rows: readonly { id: string; content: unknown }[], timezone: string): ObjectSchedule[] {
+/** A board object as the schedule readers see it: `content` is optional, exactly as on `GraphObjectInput`. */
+export type ScheduledObject = { id: string; content?: unknown };
+
+export function objectSchedulesOf(rows: readonly ScheduledObject[], timezone: string): ObjectSchedule[] {
   const found: ObjectSchedule[] = [];
   for (const row of rows) {
     const read = readObjectSchedule(row.id, row.content, timezone);
@@ -46,14 +49,14 @@ export function objectSchedulesOf(rows: readonly { id: string; content: unknown 
 }
 
 /** A stable reading of which objects run on their own and how — to tell whether a board save changed it. */
-export const objectScheduleSignature = (rows: readonly { id: string; content: unknown }[]): string =>
+export const objectScheduleSignature = (rows: readonly ScheduledObject[]): string =>
   JSON.stringify(objectSchedulesOf(rows, 'UTC').map((entry) => [entry.objectId, entry.schedule]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
 
 /**
  * Whether a board save changed the objects' own schedules AND leaves one enabled — the case that must (re)arm the session's
  * alarm. A schedule switched OFF needs no call: the alarm's next wake finds nothing due and disarms itself.
  */
-export function objectSchedulesNeedArming(before: readonly { id: string; content: unknown }[], after: readonly { id: string; content: unknown }[]): boolean {
+export function objectSchedulesNeedArming(before: readonly ScheduledObject[], after: readonly ScheduledObject[]): boolean {
   return objectSchedulesOf(after, 'UTC').length > 0 && objectScheduleSignature(before) !== objectScheduleSignature(after);
 }
 

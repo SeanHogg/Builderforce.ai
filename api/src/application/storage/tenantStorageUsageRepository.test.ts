@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { invalidate } = vi.hoisted(() => ({ invalidate: vi.fn(async () => undefined) }));
+const { invalidate } = vi.hoisted(() => ({ invalidate: vi.fn(async (_env: unknown, _key: string) => undefined) }));
 vi.mock('../../infrastructure/cache/readThroughCache', () => ({
   // No KV in a unit test: the loader runs every time, which is the behaviour under test here.
   getOrSetCached: async (_env: unknown, _key: string, loader: () => Promise<unknown>) => loader(),

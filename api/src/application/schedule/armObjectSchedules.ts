@@ -7,9 +7,7 @@
 import type { Env } from '../../env';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { armSessionSchedule } from './armSessionSchedule';
-import { objectSchedulesNeedArming, objectSchedulesOf } from './objectSchedules';
-
-interface BoardObject { id: string; content: unknown }
+import { objectSchedulesNeedArming, objectSchedulesOf, type ScheduledObject as BoardObject } from './objectSchedules';
 
 /**
  * The sync path's arming, after a chunk's snapshot: `previous` (a read of the board's earlier snapshot) is only needed when the
