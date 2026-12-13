@@ -128,6 +128,7 @@ suite('webview ↔ host bridge', () => {
   test('the webview bundle the shell loads is present in the extension', () => {
     const ext = vscode.extensions.getExtension(EXTENSION_ID);
     assert.ok(ext);
+    // The webview bundle is gitignored build output — run `npm run compile` (or `build:webview`) before `test:integration`.
     for (const file of ['index.js', 'index.css']) {
       const p = path.join(ext.extensionPath, 'media', 'webview', file);
       assert.ok(fs.existsSync(p), `media/webview/${file} is missing — the panel would render blank`);

@@ -109,6 +109,13 @@ function lazyEmbedder(
   };
 }
 
+/**
+ * The Bfi embedder entry, loaded at run time only. Its types are not needed — the `importBfi` contract above is the
+ * seam — so the specifier is a value: tsc never resolves it, and agent-runtime type-checks without brain-embedded's
+ * built dist (which is build output, not tracked). `onPremEmbedder.test.ts` pins it to a real export of that package.
+ */
+export const BFI_EMBEDDER_MODULE = "@seanhogg/builderforce-brain-embedded/bfi";
+
 let installedModelFile: string | undefined;
 
 /** Configures the host embedder for this process. Idempotent per call: the last one wins. */
@@ -119,7 +126,7 @@ export function installOnPremEmbedder(deps: OnPremEmbedderDeps = {}): void {
   const modelDir = deps.modelDir ?? defaultModelDir();
   const baseStore = deps.store ?? createFileModelStore(modelDir);
   const store = deps.modelFile ? withModelFileOverride(baseStore, deps.modelFile) : baseStore;
-  const importBfi = deps.importBfi ?? (() => import("@seanhogg/builderforce-brain-embedded/bfi") as never);
+  const importBfi = deps.importBfi ?? (() => import(BFI_EMBEDDER_MODULE) as ReturnType<NonNullable<OnPremEmbedderDeps["importBfi"]>>);
 
   let native: NativeBfi | null | undefined;
   const nativeModule = (): NativeBfi | null => {
