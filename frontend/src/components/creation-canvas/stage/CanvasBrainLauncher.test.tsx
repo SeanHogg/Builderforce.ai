@@ -7,7 +7,8 @@ import { CanvasTestValues } from '../testing/CanvasTestValues';
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')).realCatalogIntlMock(
   (await import('@/i18n/messages/en.json')).default as Record<string, unknown>,
 ));
-vi.mock('@seanhogg/builderforce-brain-ui', () => ({
+vi.mock('@seanhogg/builderforce-brain-ui', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@seanhogg/builderforce-brain-ui')>()),
   SurfaceLauncher: ({ label, onOpen, dataAttrs }: { label: string; onOpen: () => void; dataAttrs?: Record<string, string> }) => (
     <button type="button" aria-label={label} onClick={onOpen} {...dataAttrs}>{label}</button>
   ),

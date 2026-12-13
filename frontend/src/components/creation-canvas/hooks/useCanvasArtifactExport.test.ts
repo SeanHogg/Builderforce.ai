@@ -73,8 +73,7 @@ function harness(
       boardState: { t },
       board: { nodes: nodes as never, edges: [], setNodes: setNodes as never, setNotice },
       session: { persistence: overrides.persistence ?? 'server', sessionId: sessionId as string },
-      children,
-    }),
+    }, children),
   });
   return { ...hook, setNotice, setNodes };
 }

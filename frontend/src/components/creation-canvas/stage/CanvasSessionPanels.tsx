@@ -19,8 +19,9 @@ export function CanvasConversationPanel() {
   const fmt = useFormat();
   const { conversationOpen: open, setConversationOpen: setOpen } = useSessionPanelsSlice();
   const { timeline } = useSessionTimelineSlice();
+  const { buildDiagnostics } = useCanvasActionGroup('diagnostics');
   if (!open) return null;
-  return <aside className={styles.historyPanel} aria-label={t('sessionConversation')}><header><div><strong>{t('sessionConversation')}</strong><small>{t('sessionConversationHint')}</small></div><button onClick={() => setOpen(false)} aria-label={t('closeConversation')}>×</button></header><div>{timeline.length ? timeline.map((message) => <article key={message.clientMessageId} style={MESSAGE_STYLE}><strong style={AUTHOR_STYLE}>{message.metadata?.authoredBy?.name || (message.messageRole === 'assistant' ? 'Brain' : message.messageRole)}</strong><p style={BODY_STYLE}>{message.body}</p><small>{fmt.dateTime(message.createdAt)}</small></article>) : <p>{t('brainEmpty')}</p>}</div></aside>;
+  return <aside className={styles.historyPanel} aria-label={t('sessionConversation')}><header><div><strong>{t('sessionConversation')}</strong><small>{t('sessionConversationHint')}</small></div><span className={styles.panelHeaderActions}><CopyButton compact label={t('copyDiagnostics')} ariaLabel={t('copyChatDiagnostics')} getText={buildDiagnostics} /><button onClick={() => setOpen(false)} aria-label={t('closeConversation')}>×</button></span></header><div>{timeline.length ? timeline.map((message) => <article key={message.clientMessageId} style={MESSAGE_STYLE}><strong style={AUTHOR_STYLE}>{message.metadata?.authoredBy?.name || (message.messageRole === 'assistant' ? 'Brain' : message.messageRole)}</strong><p style={BODY_STYLE}>{message.body}</p><small>{fmt.dateTime(message.createdAt)}</small></article>) : <p>{t('brainEmpty')}</p>}</div></aside>;
 }
 
 /** The session's own state in one card — what a support thread asks for first. */

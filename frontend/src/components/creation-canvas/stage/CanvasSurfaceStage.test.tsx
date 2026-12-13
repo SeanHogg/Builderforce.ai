@@ -53,6 +53,7 @@ function renderStage(surface: string, options: { editable?: boolean; node?: type
   render(
     <CanvasTestValues
       boardState={{ surface, exitSurface, setSurface: noop, setPromptPlacement: noop, surfaceDef: { brainIsSurface: false }, setShareOpen, setPrompt: noop, tSocial: (key: string) => key } as never}
+      host={{ hostSurfaces: undefined }}
       sessionState={{ setDockPanel: noop }}
       runtime={{ surfaceNode: node, cardsEditable: options.editable ?? true, updateNodeData, evermindProjectId: null } as never}
       actions={{

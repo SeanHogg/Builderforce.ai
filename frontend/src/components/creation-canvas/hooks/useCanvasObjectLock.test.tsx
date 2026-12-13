@@ -11,9 +11,9 @@ const { lock, recorded, recordedFailure } = vi.hoisted(() => {
   };
 });
 vi.mock('@/lib/reportError', () => ({ recordedFailure }));
-vi.mock('@/lib/builderforceApi', () => ({ creationSessionsApi: { lock } }));
+vi.mock('@/lib/builderforceApi', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/builderforceApi')>()), creationSessionsApi: { lock } }));
 // The poll is the acquire/renew path; this file is about the RELEASE on unmount.
-vi.mock('@/hooks/usePolledResource', () => ({ usePolledResource: vi.fn() }));
+vi.mock('@/hooks/usePolledResource', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/hooks/usePolledResource')>()), usePolledResource: vi.fn() }));
 
 import { CanvasTestValues } from '../testing/CanvasTestValues';
 import { useCanvasObjectLock } from './useCanvasObjectLock';

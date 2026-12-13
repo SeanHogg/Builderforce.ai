@@ -8,8 +8,8 @@ const mocks = vi.hoisted(() => ({ runCanvasGroupTurn: vi.fn() }));
 vi.mock('../brainTurn/runCanvasGroupTurn', () => ({ runCanvasGroupTurn: mocks.runCanvasGroupTurn }));
 vi.mock('@/lib/activity/tracker', () => ({ trackActivity: vi.fn() }));
 vi.mock('@/lib/canvasHost', () => ({ canvasSurface: () => 'web' }));
-vi.mock('@/lib/builderforceApi', () => ({ creationSessionsApi: { recordOutcome: vi.fn() } }));
-vi.mock('@/lib/auth', () => ({ getStoredTenantToken: () => 'token' }));
+vi.mock('@/lib/builderforceApi', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/builderforceApi')>()), creationSessionsApi: { recordOutcome: vi.fn() } }));
+vi.mock('@/lib/auth', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/auth')>()), getStoredTenantToken: () => 'token' }));
 
 import { useCanvasBrainTurn } from './useCanvasBrainTurn';
 import { canvasRunKey } from '../brainTurn/canvasRunKey';
@@ -44,8 +44,7 @@ function deps(runtimeOverrides: Record<string, unknown> = {}) {
     sessionState: {
       sessionMode: 'work', setAcceptedProposalIds: vi.fn(), setAutoApplyPending: vi.fn(), setProposedChanges: vi.fn(), timeline: [],
     } as never,
-    children,
-  });
+  }, children);
   return { deps: { canvasActions: [] }, wrapper, record, setNotice: board.setNotice, appendTimeline: appendTimeline as ReturnType<typeof vi.fn> };
 }
 
