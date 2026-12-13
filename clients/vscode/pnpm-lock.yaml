@@ -175,6 +175,9 @@ importers:
       ovsx:
         specifier: ^1.5.0
         version: 1.5.0(@types/node@20.19.43)
+      oxc-parser:
+        specifier: 0.161.0
+        version: 0.161.0
       postcss:
         specifier: ^8.5.32
         version: 8.5.32

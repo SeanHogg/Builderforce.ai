@@ -3,6 +3,7 @@
  * prompt and the code health stop, over in-memory trees. New tests only; nothing here changes an older test.
  */
 
+import { parseSync as parse } from 'oxc-parser';
 import { describe, expect, it } from 'vitest';
 import type { DeltaFinding, DeltaPorts, RunDelta } from '../contract.js';
 import { computeRunDelta } from '../engine/computeRunDelta.js';
