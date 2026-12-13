@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import {
   meetingsApi, calendarApi,
   type MeetingDetail, type CalendarEventItem,
-} from '@/lib/builderforceApi';
+} from '@/lib/meetingsApi';
 import { CalendarConnectionsCard } from './CalendarConnectionsCard';
 import { ScheduleMeetingPanel } from './ScheduleMeetingPanel';
 import { MeetingRoom } from './MeetingRoom';

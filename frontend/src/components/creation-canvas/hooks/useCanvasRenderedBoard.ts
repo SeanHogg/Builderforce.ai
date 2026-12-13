@@ -15,7 +15,7 @@ import { roomCreationsOf } from '../roomCreationsOf';
 import type { RoomCreation } from '@/lib/canvas/roomCreations';
 import type { Canvas3DMove } from '@/components/canvas/Canvas3DView';
 import { useCanvas3DControls } from '@/components/canvas/canvas3dControls';
-import { canvasMinimapColor as minimapColor } from '../stage/CanvasBoardFlow';
+import { canvasMinimapColor as minimapColor } from '../canvasMinimapColor';
 import { useCanvasSync } from '../canvasRuntimeContext';
 
 export function useCanvasRenderedBoard() {

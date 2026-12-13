@@ -132,7 +132,7 @@ export function SitePublishPanel({ projectId, projectName, onBuild }: SitePublis
             spellCheck={false}
             style={{
               flex: 1, minWidth: 0, padding: '8px 10px', borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--bf-border)', background: 'var(--bf-field)',
+              border: '1px solid var(--bf-border)', background: 'var(--surface-interactive)',
               color: 'var(--text-primary)', fontSize: 14, fontFamily: 'var(--font-mono, monospace)',
             }}
           />
@@ -146,7 +146,7 @@ export function SitePublishPanel({ projectId, projectName, onBuild }: SitePublis
         disabled={busy || !loaded || staticDecline !== null}
         style={{
           padding: '10px 14px', borderRadius: 'var(--radius-md)', border: 'none', cursor: busy ? 'wait' : 'pointer',
-          background: busy ? 'var(--bf-surface-2)' : 'var(--coral-bright)',
+          background: busy ? 'var(--surface-interactive)' : 'var(--coral-bright)',
           color: 'var(--text-on-accent)', fontWeight: 600, fontSize: 14,
         }}
       >

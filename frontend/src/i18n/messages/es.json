@@ -13294,12 +13294,12 @@
     },
     "posts": {
       "agents-that-review-each-other": {
-        "title": "Agentes que se revisan entre sí: quien construye nunca es quien revisa",
-        "description": "En la extensión de VS Code, una pestaña Agentes reúne tu modo, tu coordinador y todos los agentes instalados en tu máquina. El flujo automático elige un constructor y un revisor distinto, y un cambio que un agente sube se revisa antes de cerrar su tarea."
+        "title": "Agentes que se revisan entre sí: quien construye no es quien revisa",
+        "description": "En la extensión de VS Code, una pestaña Agentes reúne tu modo, tu coordinador y los agentes instalados en tu máquina. El flujo automático elige un constructor y un revisor distinto, y un cambio que un agente sube se revisa antes de cerrar su tarea."
       },
       "see-what-your-agents-changed-on-the-canvas": {
         "title": "Vea qué han cambiado sus agentes, en la imagen de su código y desde cualquier navegador",
-        "description": "El visualizador de código muestra ahora lo que escriben sus agentes según llega. Abra la superficie de Conocimiento del lienzo y una hoja de Cambios lista cada archivo tocado, qué ticket y qué agente lo escribió, y el diff al expandirlo. Sin copia local, sin editor, sin git."
+        "description": "El visualizador de código muestra ahora lo que escriben sus agentes según llega. Abra la superficie de Conocimiento del lienzo y una hoja de Cambios lista los archivos tocados, qué ticket y qué agente lo escribió, y el diff al expandirlo. Sin copia local, sin editor, sin git."
       },
       "the-canvas-is-the-agent-world": {
         "title": "El Canvas es el Mundo de agentes: lo que funciona hoy y hacia dónde vamos",

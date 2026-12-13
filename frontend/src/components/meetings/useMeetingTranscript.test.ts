@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MeetingTranscript, MeetingTranscriptSegment } from '@/lib/builderforceApi';
+import type { MeetingTranscript, MeetingTranscriptSegment } from '@/lib/meetingsApi';
 import { mergeTranscriptTail, transcriptCursor } from './useMeetingTranscript';
 
 const line = (id: string, atMs: number): MeetingTranscriptSegment => ({

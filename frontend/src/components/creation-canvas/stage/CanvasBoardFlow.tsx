@@ -2,7 +2,7 @@ import { memo, useCallback } from 'react';
 import { Background, BackgroundVariant, MarkerType, ReactFlow, type DefaultEdgeOptions, type Edge, type FitViewOptions, type Node, type ReactFlowInstance } from '@xyflow/react';
 import { CANVAS_FIT_MIN_ZOOM, CanvasCommands } from '@/components/canvas/CanvasCommands';
 import type { CreationFlowNode } from '../CreationNode';
-import type { CreationObjectKind } from '../types';
+import { canvasMinimapColor } from '../canvasMinimapColor';
 import { RemoteCursors } from '../RemoteCursors';
 import { useCanvasDrawingSlice, useCanvasFlowRefs, useCanvasGraph, useCanvasRefsSlice, useCanvasSurfaceSlice, useCanvasViewSlice } from '../canvasBoardSlices';
 import { useCanvasPresenceGroup } from '../canvasRuntimeContext';
@@ -17,17 +17,6 @@ const FIT_VIEW_OPTIONS: FitViewOptions<CreationFlowNode> = { padding: 0.12, minZ
 const DEFAULT_EDGE_OPTIONS: DefaultEdgeOptions = { type: 'smoothstep', markerEnd: { type: MarkerType.ArrowClosed }, style: { stroke: 'var(--canvas-edge)', strokeWidth: 1.5 } };
 const PRO_OPTIONS = { hideAttribution: true };
 const DELETE_KEYS = ['Backspace', 'Delete'];
-
-// The board's own identity hues, declared beside the rest of its palette in
-// CreationCanvas.module.css — see PRD 21 §2.6 rule 9. Four pitch kinds share
-// one hue because they are four faces of one object.
-const MINIMAP_COLORS: Partial<Record<CreationObjectKind, string>> = { workflow: 'var(--canvas-obj-workflow)', website: 'var(--canvas-obj-website)', dashboard: 'var(--canvas-obj-dashboard)', agent: 'var(--canvas-obj-agent)', staff: 'var(--canvas-obj-staff)', evaluation: 'var(--canvas-obj-evaluation)', evermind: 'var(--canvas-obj-evermind)', projectComparison: 'var(--canvas-obj-comparison)', pitch: 'var(--canvas-obj-pitch)', pitchScorecard: 'var(--canvas-obj-pitch)', pitchQa: 'var(--canvas-obj-pitch)', pitchApplication: 'var(--canvas-obj-pitch)' };
-
-/** A card's colour on the mini map. Pure, so it is a module function rather than a
- *  callback the host has to keep stable. */
-export function canvasMinimapColor(node: CreationFlowNode): string {
-  return MINIMAP_COLORS[node.data.kind] ?? 'var(--canvas-obj-unknown)';
-}
 
 /**
  * The board itself — React Flow, its dots, everyone's pointer and the mini map.

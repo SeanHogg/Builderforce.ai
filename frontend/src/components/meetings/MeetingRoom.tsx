@@ -2,7 +2,7 @@ import { Icon } from '@/components/ui/Icon';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/AuthContext';
-import { meetingsApi, type MeetingDetail } from '@/lib/builderforceApi';
+import { meetingsApi, type MeetingDetail } from '@/lib/meetingsApi';
 import { useLiveSession } from '@/lib/live/LiveSessionContext';
 import { useSpeechCaptions, isSpeechCaptionsSupported } from '@/lib/useSpeechCaptions';
 import { VideoGrid, type AgentTile } from '@/components/video/VideoGrid';

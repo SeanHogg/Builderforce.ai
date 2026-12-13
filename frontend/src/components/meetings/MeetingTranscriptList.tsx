@@ -1,6 +1,6 @@
 import { useTranslations } from 'next-intl';
 import { DocumentMarkdown } from '@/components/DocumentMarkdown';
-import type { MeetingTranscriptSegment } from '@/lib/builderforceApi';
+import type { MeetingTranscriptSegment } from '@/lib/meetingsApi';
 
 /**
  * Shared renderer for a meeting's minutes + transcript — used both in the live room

@@ -45,8 +45,8 @@
    with the app's light/dark choice — the leak the frame exists to stop. */
 .deviceFrameWrap { position:relative; flex:1; min-width:0; min-height:110px; overflow:hidden; border:1px solid var(--canvas-widget-border); border-radius:var(--radius-md); background:var(--canvas-widget-surface); }
 .node_evaluation { width:650px; }.node_agent { width:285px; }.node_staff { width:245px; }.node_chat { width:290px; height:auto; min-height:180px; border-color:var(--bf-border); background:var(--bf-surface); }
-.node_chat .nodeHeader { border-color:var(--bf-border); background:color-mix(in srgb,var(--bf-accent-soft) 50%,var(--bf-surface)); }
-.node_chat .nodeIcon { color:var(--bf-accent); background:var(--bf-accent-soft); }
+.node_chat .nodeHeader { border-color:var(--bf-border); background:color-mix(in srgb,var(--accent-subtle) 50%,var(--bf-surface)); }
+.node_chat .nodeIcon { color:var(--bf-accent); background:var(--accent-subtle); }
 /* The anchor owns its own scrolling:the exchange scrolls to the newest turn while
    the activity bar and the "Open Brain chat" button stay pinned in view. Letting the
    node body scroll instead pushed the button off the card the moment a reply landed. */
@@ -76,7 +76,7 @@
 /* The Object's own disc is the mark's background — a second filled circle inside it
    reads as two rings rather than one Brain. */
 .brainMarker { position:relative; display:grid; flex:1; place-items:center; padding:0; border:0; border-radius:50%; background:transparent; color:var(--bf-accent); cursor:pointer; }
-.brainMarker:hover,.brainMarker:focus-visible { outline:none; background:var(--bf-accent-soft); }
+.brainMarker:hover,.brainMarker:focus-visible { outline:none; background:var(--accent-subtle); }
 .brainMarker:focus-visible { box-shadow:0 0 0 2px var(--bf-accent); }
 /* The working signal lives in `BrainMark`, which every Brain surface shares. */
 .node_diagnostics { width:720px; min-height:260px; }

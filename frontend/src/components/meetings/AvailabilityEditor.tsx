@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useTranslations, useLocale } from 'next-intl';
 import { Select } from '@/components/Select';
 import { SlideOutPanel } from '@/components/SlideOutPanel';
-import { meetingsApi, type AvailabilityProfile, type AvailabilityWindow } from '@/lib/builderforceApi';
+import { meetingsApi, type AvailabilityProfile, type AvailabilityWindow } from '@/lib/meetingsApi';
 import { useErrorMessage } from '@/i18n/useErrorMessage';
 function browserTz(): string {
   try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; }

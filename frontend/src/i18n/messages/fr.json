@@ -13294,12 +13294,12 @@
     },
     "posts": {
       "agents-that-review-each-other": {
-        "title": "Des agents qui se relisent : celui qui construit n'est jamais celui qui relit",
-        "description": "Dans l'extension VS Code, un onglet Agents réunit votre mode, votre coordinateur et tous les agents installés sur votre machine. Le flux automatique choisit un constructeur et un relecteur différent, et un changement qu'un agent pousse est relu avant la clôture de sa tâche."
+        "title": "Des agents qui se relisent : celui qui construit n'est pas celui qui relit",
+        "description": "Dans l'extension VS Code, un onglet Agents réunit votre mode, votre coordinateur et les agents installés sur votre machine. Le flux automatique choisit un constructeur et un relecteur différent, et un changement qu'un agent pousse est relu avant la clôture de sa tâche."
       },
       "see-what-your-agents-changed-on-the-canvas": {
         "title": "Voyez ce que vos agents ont modifié, dans l'image de votre code et depuis n'importe quel navigateur",
-        "description": "Le visualiseur de code montre désormais ce que vos agents écrivent au moment où cela arrive. Ouvrez la surface Connaissance du canevas et une feuille Modifications liste chaque fichier touché, quel ticket et quel agent l'ont écrit, et le diff quand vous le dépliez. Sans copie locale, sans éditeur, sans git."
+        "description": "Le visualiseur de code montre désormais ce que vos agents écrivent au moment où cela arrive. Ouvrez la surface Connaissance du canevas et une feuille Modifications liste les fichiers touchés, quel ticket et quel agent l'ont écrit, et le diff quand vous le dépliez. Sans copie locale, sans éditeur, sans git."
       },
       "the-canvas-is-the-agent-world": {
         "title": "Le Canvas est le Monde des agents : ce qui fonctionne aujourd’hui, et où nous allons",

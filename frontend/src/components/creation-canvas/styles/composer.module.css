@@ -75,7 +75,7 @@
   display:inline-flex; align-self:flex-start; align-items:center; gap:2px;
   margin-bottom:6px; padding:2px;
   border:1px solid var(--bf-border); border-radius:var(--radius-full);
-  background:color-mix(in srgb,var(--bf-accent-soft) 50%,var(--bf-surface));
+  background:color-mix(in srgb,var(--accent-subtle) 50%,var(--bf-surface));
 }
 .composerIntentSegment {
   display:inline-flex; align-items:center; gap:6px;

@@ -13294,12 +13294,12 @@
     },
     "posts": {
       "agents-that-review-each-other": {
-        "title": "Agenten, die sich gegenseitig prüfen: Wer baut, prüft nie",
-        "description": "In der VS-Code-Erweiterung bündelt ein Agenten-Tab Ihren Modus, Ihren Koordinator und jeden auf Ihrem Rechner installierten Agenten. Der Auto-Ablauf wählt einen Entwickler und einen anderen Prüfer, und eine Änderung, die ein Agent pusht, wird geprüft, bevor seine Aufgabe geschlossen wird."
+        "title": "Agenten, die sich gegenseitig prüfen: Wer baut, prüft nicht",
+        "description": "In der VS-Code-Erweiterung bündelt ein Agenten-Tab Ihren Modus, Ihren Koordinator und die auf Ihrem Rechner installierten Agenten. Der Auto-Ablauf wählt einen Entwickler und einen anderen Prüfer, und eine Änderung, die ein Agent pusht, wird geprüft, bevor seine Aufgabe geschlossen wird."
       },
       "see-what-your-agents-changed-on-the-canvas": {
         "title": "Sehen, was Ihre Agenten geändert haben – im Bild Ihrer Codebasis, aus jedem Browser",
-        "description": "Der Code-Visualizer zeigt jetzt, was Ihre Agenten schreiben, sobald es landet. Öffnen Sie die Wissens-Ansicht der Leinwand, und ein Änderungen-Blatt listet jede berührte Datei, welches Ticket und welcher Agent sie geschrieben hat, und beim Aufklappen den Diff. Kein lokaler Checkout, kein Editor, kein Git."
+        "description": "Der Code-Visualizer zeigt jetzt, was Ihre Agenten schreiben, sobald es landet. Öffnen Sie die Wissens-Ansicht der Leinwand, und ein Änderungen-Blatt listet die berührten Dateien, welches Ticket und welcher Agent sie geschrieben hat, und beim Aufklappen den Diff. Kein lokaler Checkout, kein Editor, kein Git."
       },
       "the-canvas-is-the-agent-world": {
         "title": "Das Canvas ist die Agentenwelt: was heute läuft und wohin es geht",

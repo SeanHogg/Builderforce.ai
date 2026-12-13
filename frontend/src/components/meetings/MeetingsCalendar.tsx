@@ -4,7 +4,7 @@ import type { CalendarEvent } from '@builderforce/creation-canvas-contract';
 import {
   meetingsApi, calendarApi,
   type MeetingDetail, type CalendarEventItem, type AvailabilityProfile,
-} from '@/lib/builderforceApi';
+} from '@/lib/meetingsApi';
 import { Calendar } from '@/components/calendar/Calendar';
 import { ScheduleMeetingPanel } from './ScheduleMeetingPanel';
 import { AvailabilityEditor } from './AvailabilityEditor';

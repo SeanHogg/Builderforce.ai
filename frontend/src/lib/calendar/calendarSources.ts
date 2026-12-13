@@ -9,7 +9,8 @@ import {
   type UndatedEntry,
 } from '@builderforce/creation-canvas-contract';
 import { stripReplayMomentTrailer } from '@builderforce/interaction-contract';
-import { calendarApi, meetingsApi, pmoApi, tasksApi } from '@/lib/builderforceApi';
+import { pmoApi, tasksApi } from '@/lib/builderforceApi';
+import { calendarApi, meetingsApi } from '@/lib/meetingsApi';
 import { releasesApi } from '@/lib/releasesApi';
 import { getOrSetClientCached, invalidateClientCache } from '@/infrastructure/http/readThrough';
 

@@ -1,7 +1,7 @@
 import { Icon } from '@/components/ui/Icon';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { calendarApi, type CalendarConnectionInfo } from '@/lib/builderforceApi';
+import { calendarApi, type CalendarConnectionInfo } from '@/lib/meetingsApi';
 
 const PROVIDER_LABEL: Record<string, string> = {
   google: 'Google Calendar',

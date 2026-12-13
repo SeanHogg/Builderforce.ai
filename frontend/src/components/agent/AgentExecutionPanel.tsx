@@ -35,6 +35,7 @@ import { EvermindRunChip } from './EvermindRunChip';
 import { useExecutionStream, type ExecutionFileChange } from './useExecutionStream';
 import { parseResult, filesFromResult } from './executionResultFiles';
 import { useExecutionTrace } from './useExecutionTrace';
+import { sumLlmTurns } from './sumLlmTurns';
 import { execCloudAgentRef, executionAgentName, type ExecutionAgentLabels } from './executionAgent';
 import { agentMessageText, isGenuineToolCall, runDispatchType, runProvenance } from './executionTraceEvents';
 import { ObservabilityContent } from '../ObservabilityContent';
@@ -193,15 +194,7 @@ export function AgentExecutionPanel({ task, agentHosts, onTaskChanged }: { task:
   // The run's own spend (B2): the same ledger the ticket chip sums, filtered to
   // this execution_id — so a single run finally has a dollar figure of its own.
   const runCost = trace?.trace.cost ?? null;
-  const llmTurnTotals = useMemo(() => llmTurns.reduce(
-    (acc, turn) => ({
-      promptTokens: acc.promptTokens + turn.promptTokens,
-      completionTokens: acc.completionTokens + turn.completionTokens,
-      totalTokens: acc.totalTokens + turn.totalTokens,
-      durationMs: acc.durationMs + turn.durationMs,
-    }),
-    { promptTokens: 0, completionTokens: 0, totalTokens: 0, durationMs: 0 },
-  ), [llmTurns]);
+  const llmTurnTotals = useMemo(() => sumLlmTurns(llmTurns), [llmTurns]);
   const errorMessage = (selected as { errorMessage?: string } | null)?.errorMessage;
   const prUrl = (selected as { githubPrUrl?: string } | null)?.githubPrUrl ?? task.githubPrUrl;
 

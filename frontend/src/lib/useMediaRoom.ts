@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getStoredTenantToken } from './auth';
 import { apiSocketUrl } from './apiSocket';
 import { createReconnector, openSocket, type Reconnector } from './polling/reconnectPolicy';
-import { meetingsApi } from './builderforceApi';
+import { meetingsApi } from './meetingsApi';
 import { acquireUserMedia, stopStream } from './mediaCapture';
 import type { PeerNegotiation } from './peerNegotiation';
 import { useErrorMessage } from '@/i18n/useErrorMessage';

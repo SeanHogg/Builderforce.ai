@@ -332,14 +332,14 @@
 }
 
 .secretValue {
-  font-family: var(--bf-font-mono);
+  font-family: var(--font-mono);
   font-size: var(--font-size-small);
   color: var(--text-primary);
   overflow-wrap: anywhere;
 }
 
 .mono {
-  font-family: var(--bf-font-mono);
+  font-family: var(--font-mono);
   font-size: var(--font-size-small);
   color: var(--text-secondary);
   overflow-wrap: anywhere;

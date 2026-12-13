@@ -9,7 +9,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePolledResource } from '@/hooks/usePolledResource';
-import { meetingsApi, type MeetingTranscript, type MeetingTranscriptSegment } from '@/lib/builderforceApi';
+import { meetingsApi, type MeetingTranscript, type MeetingTranscriptSegment } from '@/lib/meetingsApi';
 
 const LIVE_POLL_MS = 5_000;
 

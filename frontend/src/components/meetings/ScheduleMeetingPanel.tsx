@@ -4,7 +4,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { Select } from '@/components/Select';
 import { SlideOutPanel } from '@/components/SlideOutPanel';
 import { listWorkforceDirectory, listTeams, type WorkforceOption, type TeamSummary } from '@/lib/teams';
-import { meetingsApi, type MeetingDetail, type MeetingKind, type TimeSlot } from '@/lib/builderforceApi';
+import { meetingsApi, type MeetingDetail, type MeetingKind, type TimeSlot } from '@/lib/meetingsApi';
 import { useErrorMessage } from '@/i18n/useErrorMessage';
 const KINDS: MeetingKind[] = ['standup', 'planning', 'retrospective', 'adhoc', 'direct', 'interview', 'review'];
 /** Kinds the backend backs with a team chat by default (mirrors TEAM_CEREMONY_KINDS

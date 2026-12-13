@@ -1,12 +1,12 @@
 ---
-title: Agents that review each other: the builder is never the reviewer
+title: Agents that review each other: the builder is not the reviewer
 date: 2026-12-12
-description: In the VS Code extension, one Agents tab puts your mode, your coordinator and every agent installed on your machine in one place. Auto Flow picks a builder and a different reviewer, and a change an agent pushes is reviewed before its task is closed.
+description: In the VS Code extension, one Agents tab puts your mode, your coordinator and the agents installed on your machine in one place. Auto Flow picks a builder and a different reviewer, and a change an agent pushes is reviewed before its task is closed.
 tags: [vscode, agents, code-review, multi-agent, product]
 author: Sean Hogg
 ---
 
-# Agents that review each other: the builder is never the reviewer
+# Agents that review each other: the builder is not the reviewer
 
 You ask an agent to make a change. It writes the code, says the change looks good, and closes the task. Who checked?
 

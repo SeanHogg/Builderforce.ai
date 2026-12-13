@@ -18,11 +18,11 @@
 .collaborators button[data-typing="true"] { border:2px solid var(--canvas-accent); box-shadow:0 0 0 3px color-mix(in srgb,var(--canvas-accent) 20%,transparent); animation:collaboratorTyping 1.4s ease-in-out infinite; }
 .brainAnchorBody { display:grid; grid-template-rows:minmax(0,1fr) auto auto; gap:8px; flex:1; min-height:0; }
 .brainAnchorExchange { display:grid; align-content:start; gap:6px; min-height:0; overflow:auto; overscroll-behavior:contain; }
-.brainAnchorExchange > span { display:grid; gap:2px; padding:7px 8px; border:1px solid var(--bf-border); border-radius:var(--radius-md); background:color-mix(in srgb,color-mix(in srgb,var(--bf-accent-soft) 50%,var(--bf-surface)) 55%,var(--canvas-panel)); }
+.brainAnchorExchange > span { display:grid; gap:2px; padding:7px 8px; border:1px solid var(--bf-border); border-radius:var(--radius-md); background:color-mix(in srgb,color-mix(in srgb,var(--accent-subtle) 50%,var(--bf-surface)) 55%,var(--canvas-panel)); }
 .brainAnchorExchange small { color:var(--bf-accent); font-size:8px; font-weight:750; letter-spacing:.07em; text-transform:uppercase; }
 .brainAnchorExchange p { margin:0; color:var(--canvas-ink); font-size:10px; line-height:1.45; overflow-wrap:anywhere; }
 /* The surface's own controls sit on the Object's header line, not in a second bar. */
-.brainObjectChatBar { display:flex; flex:none; justify-content:flex-end; padding:5px 7px; border-bottom:1px solid var(--bf-border); background:color-mix(in srgb,var(--bf-accent-soft) 50%,var(--bf-surface)); }
+.brainObjectChatBar { display:flex; flex:none; justify-content:flex-end; padding:5px 7px; border-bottom:1px solid var(--bf-border); background:color-mix(in srgb,var(--accent-subtle) 50%,var(--bf-surface)); }
 .agentThinking { display:grid; grid-template-columns:auto minmax(0,1fr); gap:2px 7px; margin-top:9px; padding:8px; border:1px solid color-mix(in srgb,var(--canvas-accent) 30%,var(--canvas-line)); border-radius:var(--radius-md); background:color-mix(in srgb,var(--canvas-accent) 8%,var(--canvas-panel)); }
 .agentThinking i { grid-row:1/3; align-self:center; color:var(--canvas-accent); font-size:14px; font-style:normal; animation:brainSpark 1.1s ease-in-out infinite; }.agentThinking b { color:var(--canvas-ink); font-size:9px; }.agentThinking span { color:var(--canvas-muted); font-size:7px; }
 @media (prefers-reduced-motion:reduce) { .agentThinking i { animation:none; } }
@@ -35,7 +35,7 @@
 .brainDetails > section { display:grid; gap:7px; }
 .brainSectionHeading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .brainSectionHeading h3 { margin:0; color:var(--canvas-ink); font-size:10px; text-transform:uppercase; letter-spacing:.06em; }
-.brainSectionHeading span { min-width:20px; padding:2px 7px; border-radius:var(--radius-full); background:var(--bf-accent-soft); color:var(--canvas-ink-soft); font:700 10px var(--font-sans); text-align:center; }
+.brainSectionHeading span { min-width:20px; padding:2px 7px; border-radius:var(--radius-full); background:var(--accent-subtle); color:var(--canvas-ink-soft); font:700 10px var(--font-sans); text-align:center; }
 .brainInspectorTimeline { height:310px; min-height:0; overflow:hidden; --bf-surface:var(--canvas-panel); --bf-text:var(--canvas-ink); --bf-text-muted:var(--canvas-muted); --bf-border:var(--canvas-line); --bf-accent:var(--canvas-accent); }
 .brainInspectorTimeline:global(.bf-tl-scroll) { overscroll-behavior:contain; padding:8px 2px; scrollbar-gutter:stable; }
 .brainCanonicalAssociations { min-width:0; overflow:hidden; padding-top:4px; border-top:1px solid var(--canvas-line); }.brainCanonicalAssociations > :global(div) { margin:0!important; }
@@ -44,7 +44,7 @@
    pinned to #fbfdff put near-white --canvas-ink text on a near-white background in
    dark mode, and the 8px secondary line missed contrast in light. Sizes are up a
    step for the same reason — this list is read, not decorative. */
-.brainAssociationList { display:grid; gap:6px; }.brainAssociationList > div { display:flex; align-items:center; gap:8px; padding:8px; border:1px solid var(--bf-border); border-radius:var(--radius-md); background:color-mix(in srgb,var(--bf-accent-soft) 50%,var(--bf-surface)); color:var(--canvas-ink); }.brainAssociationList > div > span { display:grid; place-items:center; width:25px; height:25px; flex:none; border-radius:var(--radius-sm); background:var(--bf-accent-soft); color:var(--bf-accent); }.brainAssociationList p { display:grid; gap:2px; margin:0; min-width:0; }.brainAssociationList b { overflow:hidden; color:var(--canvas-ink); font-size:12px; text-overflow:ellipsis; white-space:nowrap; }.brainAssociationList small { overflow:hidden; color:var(--canvas-ink-soft); font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
+.brainAssociationList { display:grid; gap:6px; }.brainAssociationList > div { display:flex; align-items:center; gap:8px; padding:8px; border:1px solid var(--bf-border); border-radius:var(--radius-md); background:color-mix(in srgb,var(--accent-subtle) 50%,var(--bf-surface)); color:var(--canvas-ink); }.brainAssociationList > div > span { display:grid; place-items:center; width:25px; height:25px; flex:none; border-radius:var(--radius-sm); background:var(--accent-subtle); color:var(--bf-accent); }.brainAssociationList p { display:grid; gap:2px; margin:0; min-width:0; }.brainAssociationList b { overflow:hidden; color:var(--canvas-ink); font-size:12px; text-overflow:ellipsis; white-space:nowrap; }.brainAssociationList small { overflow:hidden; color:var(--canvas-ink-soft); font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
 .brainEmpty { margin:0; padding:9px; border:1px dashed var(--bf-border); border-radius:var(--radius-md); color:var(--canvas-ink-soft); font-size:11px; line-height:1.45; }
 
 /* The conversation AS the canvas — the zero-object surface.
@@ -126,7 +126,7 @@
 /* The shared <SurfaceHeader> reads the canvas's --bf-* Brain palette by inheritance (see the
    palette at the top of this file); only its plate is the Brain header tint. Two classes so
    it wins over `.bf-shead` whatever order the two stylesheets load in. */
-.brainSurface .brainDockHeader { background:color-mix(in srgb,var(--bf-accent-soft) 50%,var(--bf-surface)); }
+.brainSurface .brainDockHeader { background:color-mix(in srgb,var(--accent-subtle) 50%,var(--bf-surface)); }
 /* <AiSurface> on the canvas — the ONE body of the dock, the Chat lens and the inline Brain
    Object (`BrainSurface`). It fills whatever its host leaves: flex-basis 0, so a host with
    no definite height still hands it the rest of the column. The presence strip draws its
@@ -165,11 +165,11 @@
    in the shared `LiveActivity` row — this is the shape, not a second copy of the narration. */
 .brainDockLauncher[data-state='running'] { border-color:var(--bf-accent); animation:brainLauncherWorking 1.8s ease-in-out infinite; }
 @keyframes brainLauncherWorking {
-  0%,100% { box-shadow:0 10px 28px var(--canvas-shadow),0 0 0 0 var(--bf-accent-soft); }
-  50% { box-shadow:0 10px 28px var(--canvas-shadow),0 0 0 5px var(--bf-accent-soft); }
+  0%,100% { box-shadow:0 10px 28px var(--canvas-shadow),0 0 0 0 var(--accent-subtle); }
+  50% { box-shadow:0 10px 28px var(--canvas-shadow),0 0 0 5px var(--accent-subtle); }
 }
 @media (prefers-reduced-motion:reduce) {
-  .brainDockLauncher[data-state='running'] { animation:none; box-shadow:0 10px 28px var(--canvas-shadow),0 0 0 3px var(--bf-accent-soft); }
+  .brainDockLauncher[data-state='running'] { animation:none; box-shadow:0 10px 28px var(--canvas-shadow),0 0 0 3px var(--accent-subtle); }
 }
 
 /* The shared in-flight row (`LiveActivity`, brain-ui) placed off the transcript: the pill
@@ -178,7 +178,7 @@
    one shared reading every Brain host renders. */
 .runActivity { box-sizing:border-box; min-width:0; max-width:100%; margin:0; padding:0; list-style:none; }
 .runActivity > li { padding:0; gap:8px; }
-.runActivity[data-variant='inline'] { padding:6px 8px; border:1px solid var(--bf-border); border-radius:var(--radius-md); background:color-mix(in srgb,var(--bf-accent-soft) 40%,var(--canvas-panel)); }
+.runActivity[data-variant='inline'] { padding:6px 8px; border:1px solid var(--bf-border); border-radius:var(--radius-md); background:color-mix(in srgb,var(--accent-subtle) 40%,var(--canvas-panel)); }
 .runActivity[data-variant='composer'] { width:max-content; padding:6px 12px; border:1px solid color-mix(in srgb,var(--bf-accent) 62%,var(--bf-border)); border-radius:var(--radius-full); background:color-mix(in srgb,var(--bf-accent) 16%,var(--bf-surface)); box-shadow:0 8px 24px var(--canvas-shadow); }
 @keyframes brainSpark { 0%,100% { opacity:.45; transform:rotate(0deg) scale(.9); } 50% { opacity:1; transform:rotate(90deg) scale(1.1); } }
 @keyframes collaboratorTyping { 0%,100% { opacity:.55; } 50% { opacity:1; } }

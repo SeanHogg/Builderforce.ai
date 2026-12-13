@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { meetingsApi, type MeetingTranscript } from '@/lib/builderforceApi';
+import { meetingsApi, type MeetingTranscript } from '@/lib/meetingsApi';
 import { MeetingTranscriptList } from './MeetingTranscriptList';
 
 /**
