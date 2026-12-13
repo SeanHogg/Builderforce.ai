@@ -25,10 +25,12 @@ import { createEventLog, type WorkforceEvent, type WorkforceEventScope } from ".
 import { BUILTIN_CONNECTORS, createSourceRegistry, type ConnectorContext, type SourceConnector, type SourceItem } from "./intel.js";
 import { createWorkforceMemory, type AgentMemoryClient } from "./connectedMemory.js";
 import { createKnowledgeStore, type AgentMemoryPort, type KnowledgeRecord } from "./knowledge.js";
-import { subscribersOf, type WorkforceAgent, type WorkforceOrg } from "./org.js";
+import { type WorkforceAgent, type WorkforceOrg } from "./org.js";
 import { organisationBrief } from "./persona.js";
 import { MC_PER_USD, type PriceLookup } from "./pricing.js";
 import { createLedgerPersistence } from "./persistence.js";
+import { createEventBus } from "./eventBus.js";
+import type { PlatformInbox } from "./platformInbox.js";
 import { createSpend, type SpendLedger } from "./spend.js";
 import { workforceExtension, type WorkforceCanvasPort } from "./tools.js";
 import { runBudget } from "./agentBrief.js";
@@ -61,6 +63,8 @@ export interface WorkforceSnapshot {
 export interface WorkforceStore {
   load(): Promise<WorkforceSnapshot | undefined> | WorkforceSnapshot | undefined;
   save(snapshot: WorkforceSnapshot): Promise<void> | void;
+  /** A shared store (the platform's): take it over for this start, after `load`; THROWS when another start got there first. Absent: nothing to claim. */
+  claim?(snapshot: WorkforceSnapshot): Promise<void>;
 }
 
 export interface WorkforceDeps {
@@ -97,12 +101,14 @@ export interface WorkforceDeps {
   canvas?: WorkforceCanvasPort;
   /** Durable agent conversations (`state.transcripts`): each turn is recorded, and a restored conversation precedes an agent's first run. */
   conversation?: AgentConversationPort;
+  /** The platform inbox (AE-G093): the owning host reads what other hosts posted and delivers it to its agents (`crossHostBus.ts`). */
+  inbox?: PlatformInbox;
 }
 
 export { MC_PER_USD };
 
-/** How long `stop()` waits for cancelled runs to settle before its final save. */
-const STOP_IDLE_MS = 5_000;
+const STOP_IDLE_MS = 5_000; // how long `stop()` waits for cancelled runs to settle before its final save
+const PUBLISHED_KEPT = 5_000; // how many publish/remote keys a checkpoint keeps
 const DEFAULT_LIMITS: Required<WorkforceLimits> = { concurrentRuns: 2, assignments: 60, eventDepth: 4, approvalTimeoutMs: 30 * 60_000 };
 
 export function createWorkforce(deps: WorkforceDeps) {
@@ -278,24 +284,9 @@ export function createWorkforce(deps: WorkforceDeps) {
     });
   }
 
-  // Assignment and dispatch live in `dispatch.ts`.
-  const { assign } = dispatch;
-
-  function publishFrom(from: string, event: string, summary: string, payload: unknown, fromRunId?: string): { ok: true; eventId: string; woke: string[] } | { ok: false; error: string } {
-    const parent = fromRunId ? assignments.find((entry) => entry.runId === fromRunId) : undefined;
-    const depth = (parent?.depth ?? 0) + 1;
-    if (depth > limits.eventDepth) return { ok: false, error: `This chain of events is ${limits.eventDepth} deep already; report instead of publishing.` };
-    // Idempotent on content: the same agent telling the same thing again (a retried call, a recovered run) wakes no one twice.
-    const key = canonicalJson({ from, event, summary });
-    if (published.has(key)) return { ok: true, eventId: `dup:${event}`, woke: [] };
-    published.add(key);
-    const eventId = nextId("event");
-    const woke = subscribersOf(org, event).filter((agent) => agent.id !== from).map((agent) => agent.id);
-    log.emit({ type: "message.sent", from, to: woke, event, eventId, summary: clipText(summary) });
-    const refs = (payload as { refs?: string[] } | undefined)?.refs ?? [];
-    for (const agentId of woke) assign(agentId, `${event}: ${summary}${refs.length > 0 ? `\nReferences: ${refs.join(", ")}` : ""}`, from, { eventId, depth });
-    return { ok: true, eventId, woke };
-  }
+  const { assign } = dispatch; // assignment and dispatch live in `dispatch.ts`
+  // The event bus (`eventBus.ts`): who an event wakes, and (with a platform inbox) what other hosts posted.
+  const { publishFrom, pull, startPolling, stopPolling } = createEventBus({ org, eventDepth: limits.eventDepth, log, assignments, published, nextId, assign, inbox: deps.inbox, active: () => !dispatch.isStopped() });
 
   // ── State ──────────────────────────────────────────────────────────────────────
   function snapshot(): WorkforceSnapshot {
@@ -308,12 +299,14 @@ export function createWorkforce(deps: WorkforceDeps) {
       audit: audit.snapshot(),
       ledger: spend.ledger(),
       assignments: assignments.map((assignment) => ({ ...assignment })),
-      published: [...published],
+      // Bounded (insertion order: the newest keys stay), since the cross-host relay/remote marks add one per event.
+      published: [...published].slice(-PUBLISHED_KEPT),
     };
   }
 
   async function checkpoint(): Promise<void> {
     // A stopped workforce has written its last state: it neither saves nor says it did.
+    if (!persistence.closed()) void pull();
     if (!deps.store || persistence.closed()) return;
     knowledge.purgeExpired();
     sources.purgeExpired();
@@ -355,12 +348,14 @@ export function createWorkforce(deps: WorkforceDeps) {
     async start(): Promise<void> {
       await prepareDeclarations();
       const saved = await deps.store?.load();
+      if (saved) await deps.store?.claim?.(saved); // last starter wins: take the checkpoint BEFORE restoring or reading anything (a refused claim rejects the start)
       if (!saved) {
         log.emit({ type: "workforce.started", name: org.name, autonomy: org.autonomy, agents: org.agents.map((agent) => agent.id) });
         for (const agent of org.agents) log.emit({ type: "agent.provisioned", agentId: agent.id, role: agent.role, ...(agent.department ? { department: agent.department } : {}), reason: "manifest" });
-        return;
-      }
-      recover(saved);
+        await deps.store?.claim?.(snapshot());
+      } else recover(saved);
+      await pull(); // what other hosts posted while this one was away, then every POLL_MS
+      startPolling();
     },
     assign,
     /** Hand the executive (else the first agent) the organisation's objectives as its opening task. */
@@ -398,6 +393,7 @@ export function createWorkforce(deps: WorkforceDeps) {
     async stop(reason = "stopped"): Promise<void> {
       if (dispatch.isStopped()) return;
       dispatch.markStopped();
+      stopPolling();
       for (const pending of [...approvals.values()]) {
         log.emit({ type: "approval.resolved", approvalId: pending.id, approved: false, by: "stopped" });
         pending.settle({ kind: "answered", answer: "", approved: false, refusal: "stopped" });

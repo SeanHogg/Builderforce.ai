@@ -9,7 +9,7 @@
  */
 import type { ToolExtension } from "@builderforce/agent-run";
 import { CANVAS_BOARD_TOOL_SCHEMAS, canvasAgentToolFunctionName, grantedCanvasAgentTools, type CanvasAgentToolRefusalCode } from "@builderforce/creation-canvas-contract";
-import type { FetchJson } from "./fetchJson.js";
+import { callPlatform, PlatformCallError, type FetchJson } from "./fetchJson.js";
 
 export const CANVAS_TOOL_PATH = "/api/workforce/canvas-tool";
 
@@ -59,20 +59,17 @@ export function createCanvasToolHttpClient({ fetchJson }: CanvasToolHttpOptions)
   return {
     async call(input) {
       try {
-        const answer = await fetchJson(CANVAS_TOOL_PATH, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ sessionId: input.sessionId, tool: input.tool, arguments: input.args, agent: input.agent }),
-        });
-        const body = answer.body as { ok?: unknown; result?: unknown; code?: unknown; reason?: unknown; error?: unknown } | null;
-        if (answer.status < 200 || answer.status >= 300) {
-          const why = typeof body?.error === "string" ? body.error : `status ${answer.status}`;
-          return unavailable(`The canvas API refused the call (${why}). Nothing changed.`);
-        }
+        const body = await callPlatform<{ ok?: unknown; result?: unknown; code?: unknown; reason?: unknown; error?: unknown } | null>(
+          fetchJson, "The canvas API call", "POST", CANVAS_TOOL_PATH, { sessionId: input.sessionId, tool: input.tool, arguments: input.args, agent: input.agent },
+        );
         if (!body || typeof body !== "object") return unavailable("The canvas API answered without a result. Nothing changed.");
         if (body.ok === true) return { ok: true, result: body.result };
         return { ok: false, code: refusalCode(body.code), reason: typeof body.reason === "string" ? body.reason : "The canvas call was refused." };
       } catch (error) {
+        if (error instanceof PlatformCallError) {
+          const why = typeof (error.body as { error?: unknown } | null)?.error === "string" ? (error.body as { error: string }).error : `status ${error.status}`;
+          return unavailable(`The canvas API refused the call (${why}). Nothing changed.`);
+        }
         // Reported to the agent (its model tells the person); the transport has already reported the failure to its own surface.
         return unavailable(`The canvas API could not be reached (${error instanceof Error ? error.message : String(error)}). Nothing changed.`);
       }

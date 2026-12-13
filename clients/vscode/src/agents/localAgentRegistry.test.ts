@@ -1,3 +1,5 @@
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const configListeners = vi.hoisted(() => [] as Array<(e: { affectsConfiguration: (s: string) => boolean }) => void>);
@@ -55,9 +57,17 @@ describe("LocalAgentRegistry", () => {
     const r = registry(["/bin/builderforce", "/bin/claude", "/bin/npx", "/bin/kimi"]);
     const list = await r.list();
     expect(list.map((o) => [o.id, o.available])).toEqual([
-      ["builderforce", true], ["claude-code", true], ["codex", false], ["kimi", true], ["gemini", false],
+      ["builderforce", true], ["claude-code", true], ["codex", false], ["kimi", true], ["grok", false], ["gemini", false],
     ]);
     expect(list.find((o) => o.id === "codex")?.detail).toBe('"codex" was not found on PATH');
+  });
+
+  it("discovers Grok in its standard install directory and prefers the PATH launcher", async () => {
+    const binary = join(homedir(), ".grok/bin", process.platform === "win32" ? "grok.EXE" : "grok");
+    const installed = registry([binary], [], process.platform);
+    expect((await installed.resolve("grok"))?.spawn).toEqual({ file: binary, args: ["agent", "stdio"] });
+    expect((await registry(["/bin/grok", binary]).resolve("grok"))?.spawn.file).toBe("/bin/grok");
+    expect(await registry([binary], [{ id: "grok", command: "custom-grok" }], process.platform).resolve("grok")).toBeUndefined();
   });
 
   it("says which command is missing when the CLI is there but its launcher is not", async () => {

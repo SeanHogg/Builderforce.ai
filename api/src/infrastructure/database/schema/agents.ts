@@ -3327,7 +3327,10 @@ export const workforceCheckpoints = pgTable('workforce_checkpoints', {
   snapshotVersion:   integer('snapshot_version').notNull(),
   snapshot:          jsonb('snapshot').$type<Record<string, unknown>>().notNull(),
   policyFingerprint: varchar('policy_fingerprint', { length: 128 }).notNull().default(''),
+  /** The CLAIM token of the start that holds the checkpoint (`<stable host id>/<per-start id>`): last starter wins. */
   ownerHost:         varchar('owner_host', { length: 128 }).notNull(),
+  /** The nonce of the last successful save (1413): how a host recognises its own save whose answer was lost. */
+  lastSaveId:        varchar('last_save_id', { length: 64 }).notNull().default(''),
   savedAt:           timestamp('saved_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.applicationId, t.environment] }),

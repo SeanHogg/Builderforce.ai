@@ -37,7 +37,7 @@ export function CanvasTestProviders({ sessionId = 'test-session', persistence = 
   boardState?: Record<string, unknown>;
   sessionState?: Record<string, unknown>;
   runtime?: Record<string, unknown>;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   let tree = children;
   if (runtime) tree = <CanvasRuntimeValueProvider value={groupFlat(RUNTIME_GROUPS, runtime) as unknown as CanvasRuntime}>{tree}</CanvasRuntimeValueProvider>;

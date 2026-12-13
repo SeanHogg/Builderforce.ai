@@ -17,13 +17,18 @@ export { createManifestFollower, type ManifestFollower } from "./manifestFollowe
 // The ONE host assembly and launch registry (Agent World convergence D5): web tab and VS Code launcher both build on them.
 export { bindManifestFollower, bindWorkforceSchedule, createManifestWorkforceRuntime, type AgentScheduleBinder, type BrowserWorkforceRuntime, type ManifestWorkforceOptions } from "./manifestWorkforce.js";
 export { createProjectWorkforces, workforceRunStopped, type LaunchedWorkforce, type ProjectWorkforces, type ProjectWorkforcesDeps, type WorkforceLaunch, type WorkforceRun } from "./projectWorkforces.js";
-import { createWorkforce, type Workforce, type WorkforceSnapshot, type WorkforceStore } from "./workforce.js";
+import { createWorkforce, type Workforce } from "./workforce.js";
 import type { WorkforceCanvasPort } from "./tools.js";
 import { decideCanvasAgentToolCall } from "@builderforce/creation-canvas-contract";
 import { createCanvasToolHttpClient, grantedCanvasToolSchemas } from "./canvasToolHttp.js";
 export { createCanvasToolHttpClient, type CanvasToolHttpClient, type CanvasToolOutcome } from "./canvasToolHttp.js";
 import { createAgentMemoryHttpClient, isAgentMemoryClient, type AgentMemoryClient } from "./connectedMemory.js";
 import type { FetchJson } from "./fetchJson.js";
+import { createPlatformWorkforceState } from "./platformWorkforceState.js";
+import { stableHostId } from "./hostIdentity.js";
+import { randomId } from "./randomId.js";
+import { checkpointKey, checkpointStore } from "./indexedDbCheckpoint.js";
+export { checkpointKey, checkpointStore } from "./indexedDbCheckpoint.js";
 export { createAgentMemoryHttpClient, type AgentMemoryHttpOptions } from "./connectedMemory.js";
 import { createGrantGate, GRANTS_DECLINED_MESSAGE, GRANTS_FAILED_MESSAGE, GRANTS_PENDING_MESSAGE, requestedGrants, type GrantGate } from "./grants.js";
 import { workforceStatus } from "./status.js";
@@ -111,56 +116,6 @@ export function relayCompletion(relay: AiForwarder, ai: AiResourceRef): (body: R
   };
 }
 
-const DB_NAME = "builderforce-workforce";
-const STORE = "checkpoints";
-
-/** The record's key: what identifies a workforce across launches of the same project. */
-export const checkpointKey = (application: string, environment: string): string => `${application}\u0000${environment}`;
-
-function request<T>(req: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error ?? new Error("IndexedDB request failed."));
-  });
-}
-
-function open(factory: IDBFactory): Promise<IDBDatabase> {
-  const req = factory.open(DB_NAME, 1);
-  req.onupgradeneeded = () => {
-    if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE);
-  };
-  return request(req);
-}
-
-/**
- * The checkpoint store the state policy asks for (`checkpoints: durable`), or none: IndexedDB on the page's own origin,
- * one record per `key`. A store that cannot open (private browsing, a quota refusal) degrades to no checkpoint, never to
- * a failed launch; `onError` hears why.
- */
-export function checkpointStore(options: { durable: boolean; key: string; factory?: IDBFactory | undefined; onError?(message: string): void }): WorkforceStore | undefined {
-  const factory = options.factory ?? (typeof indexedDB === "undefined" ? undefined : indexedDB);
-  if (!options.durable || !factory) return undefined;
-  let db: Promise<IDBDatabase | undefined> | undefined;
-  const database = () =>
-    (db ??= open(factory).catch((error: unknown) => {
-      options.onError?.(error instanceof Error ? error.message : String(error));
-      return undefined;
-    }));
-  return {
-    async load() {
-      const handle = await database();
-      if (!handle) return undefined;
-      const saved = await request(handle.transaction(STORE, "readonly").objectStore(STORE).get(options.key)).catch(() => undefined);
-      return saved && typeof saved === "object" && (saved as WorkforceSnapshot).version === 1 ? (saved as WorkforceSnapshot) : undefined;
-    },
-    async save(snapshot) {
-      const handle = await database();
-      if (!handle) return;
-      await request(handle.transaction(STORE, "readwrite").objectStore(STORE).put(snapshot, options.key)).catch((error: unknown) => options.onError?.(error instanceof Error ? error.message : String(error)));
-    },
-  };
-}
-
 /** What a browser host hands {@link startBrowserWorkforce}: the launched application's own ports, nothing more. */
 export interface BrowserWorkforceHost {
   manifest: WorkforceManifest & { resources?: Record<string, unknown> };
@@ -200,6 +155,13 @@ export interface BrowserWorkforceHost {
   memory?: AgentMemoryClient | undefined;
   /** The PLATFORM project/session id the platform memory is qualified by. Without it there is no platform memory (reported; the host store serves). */
   memoryScope?: string | undefined;
+  /** The signed-in host's platform call (default: the relay's `platformFetch`). With a durable state policy it holds the checkpoint and agent inbox on the platform (AE-G093). */
+  platformFetch?: FetchJson | undefined;
+  /**
+   * This device's or install's STABLE id: the owner identity on the platform's checkpoint and inbox (AE-G093), the same across launches.
+   * Absent: one is generated and kept in localStorage (`stableHostId`), and only without any storage is it per-session.
+   */
+  hostId?: string | undefined;
   /** Durable transcripts (`state.transcripts`): the runtime's port each conversation turn is appended to. Absent: conversations stay in memory. */
   transcripts?: TranscriptSink | undefined;
   /** The saved turns per agent the runtime read back at launch; each agent's first run starts after its restored conversation. */
@@ -216,12 +178,6 @@ export type BrowserWorkforceStart =
   | { ok: true; org: WorkforceOrg; workforce: Workforce; /** Present when `awaitGrantAcceptance` was asked for. */ grants?: GrantGate }
   /** `no-agents`: the manifest declares none. `no-model`: it has agents but no `ai` resource, or the host no relay. */
   | { ok: false; code: "no-agents" | "no-model"; org?: WorkforceOrg };
-
-/** One id per start of the host glue: what tells this launch's events from an earlier launch's. */
-function newSessionId(): string {
-  const random = globalThis.crypto?.randomUUID;
-  return typeof random === "function" ? random.call(globalThis.crypto) : `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-}
 
 /** An agent's brief from the project, when it names one; unreadable is absent, never a failed launch. */
 function briefOf(host: BrowserWorkforceHost, agent: WorkforceAgent): string | undefined {
@@ -244,6 +200,20 @@ export async function startBrowserWorkforce(host: BrowserWorkforceHost, testing:
   if (!ai || !host.relay) return { ok: false, code: "no-model", org };
 
   if (host.memory && !host.memoryScope) host.report("diagnostics", "agents", PLATFORM_MEMORY_UNSCOPED);
+  const sessionId = host.sessionId ?? randomId("s");
+  const reportDiagnostic = (message: string) => host.report("diagnostics", "agents", message);
+  // A signed-in host (one with a platform call) whose state policy keeps checkpoints holds them, and the agent inbox, on the platform
+  // (AE-G093), so another host can resume the workforce; otherwise the page's own IndexedDB, unchanged. The LAST host to start owns the
+  // workforce (it runs the agents and reads the inbox); an earlier owner learns it lost, stops, and becomes the workforce's event producer
+  // (`platformWorkforceState.ts`). The device's STABLE id (`hostId`, else one kept in localStorage) names the host; each start adds a claim token.
+  const platformFetch = host.durable ? (host.platformFetch ?? relayFetchJson(host.relay)) : undefined;
+  let started: Workforce | undefined;
+  const platform = platformFetch && createPlatformWorkforceState({
+    fetchJson: platformFetch, applicationId: host.applicationId, environment: host.environment,
+    originHost: host.hostId ?? stableHostId({ sessionFallback: `${host.applicationId}:${sessionId}`, onError: reportDiagnostic }),
+    report: host.report,
+    stop: (reason) => void started?.stop(reason).catch((error: unknown) => host.report("error", "agents", error instanceof Error ? error.message : String(error))),
+  });
   const conversation = createAgentConversation(host.transcripts, host.restoredTranscripts);
   const workforce = createWorkforce({
     org,
@@ -258,19 +228,17 @@ export async function startBrowserWorkforce(host: BrowserWorkforceHost, testing:
     // A signed-in host's agent memory (`agent_memory`, scope `agent`), qualified by the platform project/session; offline, or with no
     // such scope (an unlinked project): the host store — and the person hears why, never a silent downgrade.
     ...(host.memory && host.memoryScope ? { memoryClient: host.memory, memoryScope: host.memoryScope } : {}),
-    store: checkpointStore({
-      durable: host.durable,
-      key: checkpointKey(org.name, host.environment),
-      factory: host.indexedDB,
-      onError: (message) => host.report("diagnostics", "agents", message),
-    }),
+    store: platform?.store ?? checkpointStore({ durable: host.durable, key: checkpointKey(org.name, host.environment), factory: host.indexedDB, onError: reportDiagnostic }),
+    ...(platform ? { inbox: platform.inbox } : {}),
     correlation: { environmentId: host.environment, runtimeId: host.applicationId },
     // One id per workforce (stable across launches of the project, so a recovered checkpoint is its own), on every event.
     workforceId: `${host.applicationId}/${host.environment}/${org.name}`,
-    sessionId: host.sessionId ?? newSessionId(),
+    sessionId,
     ...(host.fetchSource ? { connectorContext: { fetch: host.fetchSource } } : {}),
     ...(testing.persistDebounceMs !== undefined ? { persistDebounceMs: testing.persistDebounceMs } : {}),
   });
+  started = workforce;
+  platform?.attach(workforce);
   workforce.events.subscribe((event) => {
     if (event.type === "run.event" && event.kind === "policy.blocked") host.blocked?.({ agentId: event.agentId, ...(event.tool ? { tool: event.tool } : {}), ...(event.gateId ? { gateId: event.gateId } : {}) });
     if (event.type === "run.settled" && event.outcome === "failed") host.report("error", `agent:${event.agentId}`, event.error ?? "failed");
@@ -279,7 +247,13 @@ export async function startBrowserWorkforce(host: BrowserWorkforceHost, testing:
   });
   if (!host.awaitGrantAcceptance) {
     // A checkpoint puts its history back before anyone draws the world from it.
-    await workforce.start();
+    try {
+      await workforce.start();
+    } catch (error) {
+      // A platform checkpoint that could not be read refuses the start: nothing runs, and nothing is saved over a checkpoint nobody saw.
+      host.report("error", "agents", error instanceof Error ? error.message : String(error));
+      throw error;
+    }
     return { ok: true, org, workforce };
   }
   return { ok: true, org, ...gatedByGrants(host, org, workforce) };
@@ -287,10 +261,14 @@ export async function startBrowserWorkforce(host: BrowserWorkforceHost, testing:
 
 /**
  * What the webcontainers workforce runtime (`createWorkforceRuntime`, `@seanhogg/builderforce-webcontainers/agents`) hands
- * its engine: its `WorkforceHostServices` port, structurally — the {@link BrowserWorkforceHost} with `fetchSource` untyped
- * (the runtime does not know this package's {@link SourceFetch}). A host may add this package's own extras (`canvas`, …).
+ * its engine: its `WorkforceHostServices` port, structurally — the {@link BrowserWorkforceHost} with `fetchSource`, `memory`
+ * and `canvas` untyped (the runtime does not know this package's {@link SourceFetch} or ports): the engine narrows each.
  */
-export type BrowserWorkforceServices = Omit<BrowserWorkforceHost, "fetchSource" | "memory"> & { fetchSource?: unknown; memory?: unknown };
+export type BrowserWorkforceServices = Omit<BrowserWorkforceHost, "fetchSource" | "memory" | "canvas"> & { fetchSource?: unknown; memory?: unknown; canvas?: unknown };
+
+/** Whether a host's untyped `canvas` service is a {@link WorkforceCanvasPort} (the runtime's port types it `unknown`). */
+const isCanvasPort = (value: unknown): value is WorkforceCanvasPort =>
+  !!value && typeof (value as Partial<WorkforceCanvasPort>).schemas === "function" && typeof (value as Partial<WorkforceCanvasPort>).call === "function";
 
 /**
  * One started workforce as the runtime holds it (its `WorkforceSession`): the runtime drives `assign`/`kickoff`/`status`/
@@ -316,9 +294,10 @@ export type BrowserWorkforceEngineStart = { ok: true; session: BrowserWorkforceS
  * Nothing runs until the runtime assigns work or kicks it off.
  */
 export async function browserWorkforceEngine(services: BrowserWorkforceServices): Promise<BrowserWorkforceEngineStart> {
-  const { fetchSource, memory, ...host } = services;
+  const { fetchSource, memory, canvas, ...host } = services;
   const started = await startBrowserWorkforce({
     ...host,
+    ...(isCanvasPort(canvas) ? { canvas } : {}),
     ...(typeof fetchSource === "function" ? { fetchSource: fetchSource as SourceFetch } : {}),
     ...(isAgentMemoryClient(memory) ? { memory } : {}),
   });

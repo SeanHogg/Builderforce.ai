@@ -6404,7 +6404,7 @@ var SUCCESS = "var(--bf-success, #2e9e5b)";
 var STATUS_COLOR = {
   added: SUCCESS,
   untracked: SUCCESS,
-  deleted: "var(--bf-danger, var(--bf-error, #d64545))",
+  deleted: "var(--bf-danger, #d64545)",
   conflict: "var(--bf-warning, #c98a1b)"
 };
 var statusColor = (status) => STATUS_COLOR[status] ?? "var(--bf-accent, #4a8cf7)";

@@ -5,7 +5,7 @@
  * scheduler's agent fires to the runtime. A host supplies only its services port (page, model relay, storage) and what it
  * adds to it; the lifecycle (launch, kickoff after the grants, stop, the `runtime.workforce_*` tools) is the runtime's.
  */
-import { createWorkforceRuntime, type WorkforceEngine, type WorkforceHostServices, type WorkforceRuntime } from "@seanhogg/builderforce-webcontainers/agents";
+import { createWorkforceRuntime, type WorkforceHostServices, type WorkforceRuntime } from "@seanhogg/builderforce-webcontainers/agents";
 import { browserWorkforceEngine, type BrowserWorkforceServices, type BrowserWorkforceSession } from "./browser.js";
 import { createManifestFollower, type ManifestFollower } from "./manifestFollower.js";
 
@@ -22,17 +22,10 @@ export interface ManifestWorkforceOptions {
   extend?(port: WorkforceHostServices, runtime: BrowserWorkforceRuntime): Partial<BrowserWorkforceServices>;
 }
 
-/**
- * The Builderforce engine as the runtime's `WorkforceEngine`. The runtime's port types the engine-owned members (`canvas`, `memory`,
- * `fetchSource`) as `unknown` — it does not know their shapes — while the engine reads `canvas` as a {@link BrowserWorkforceServices}
- * `WorkforceCanvasPort`: the host that supplies it (`extend`) is the one that built it to that shape, so the port is handed over as is.
- */
-const builderforceEngine: WorkforceEngine<BrowserWorkforceSession> = (services) => browserWorkforceEngine(services as BrowserWorkforceServices);
-
-/** The ONE way a host builds its manifest workforce runtime: the Builderforce engine over the host's services. */
+/** The ONE way a host builds its manifest workforce runtime: the Builderforce engine over the host's services (the engine narrows the untyped `canvas`, `memory` and `fetchSource` itself). */
 export function createManifestWorkforceRuntime(options: ManifestWorkforceOptions): BrowserWorkforceRuntime {
   const runtime: BrowserWorkforceRuntime = createWorkforceRuntime({
-    engine: builderforceEngine,
+    engine: browserWorkforceEngine,
     services: async () => {
       const port = await options.services();
       if (!options.extend) return port;

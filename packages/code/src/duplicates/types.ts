@@ -7,7 +7,11 @@
  * The detector revision: bump it whenever normalization, shingling or grouping changes what a fingerprint holds or a group
  * means. Hosts derive their fingerprint cache key from it, so a bump invalidates every cached fingerprint.
  */
-export const DETECTOR_VERSION = 4;
+// v5: label references and typed second declarators are classified correctly (no false exact duplicates); cached fingerprints keyed on this.
+// v6: `as const` / `o.var` / `let:` no longer open a declaration list, and a label definition is literal in any position (no false exacts).
+// v7: member / property / shorthand / enum names, `case` constants, JSX tag + attribute names are literal, and `<T, const U>` no longer opens a declaration list (no false exacts).
+// v8: `{` is a block only after a closed set of tokens (else an object), class-body members are placeholders, JSX tags are a stack, generator `*` only after `{ , ; }` (no false exacts).
+export const DETECTOR_VERSION = 8;
 
 /** Units with fewer normalized tokens are ignored (and never stored in a fingerprint). */
 export const MIN_UNIT_TOKENS = 50;

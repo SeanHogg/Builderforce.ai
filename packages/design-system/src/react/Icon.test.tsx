@@ -34,11 +34,11 @@ describe('<Icon>', () => {
   });
 
   it('passes svg props through, so a caller can size and style it', () => {
-    const { container } = render(<Icon name="check" size="100%" data-testid="i" style={{ flex: 'none' }} />);
+    const { container } = render(<Icon name="check" size="100%" data-testid="i" style={{ flexShrink: 0 }} />);
     const svg = container.querySelector('svg')!;
     expect(svg.getAttribute('width')).toBe('100%');
     expect(svg.getAttribute('data-testid')).toBe('i');
-    expect(svg.style.flex).toBe('none');
+    expect(svg.style.flexShrink).toBe('0');
   });
 });
 

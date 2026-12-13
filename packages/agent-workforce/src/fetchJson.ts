@@ -5,6 +5,24 @@
  */
 export type FetchJson = (path: string, init?: RequestInit) => Promise<{ status: number; body: unknown }>;
 
+/** A platform call that answered outside 2xx: the status and the parsed body ride along so a caller can read the refusal. */
+export class PlatformCallError extends Error {
+  constructor(message: string, readonly status: number, readonly body: unknown) {
+    super(message);
+    this.name = "PlatformCallError";
+  }
+}
+
+/**
+ * The ONE platform call of the workforce's clients (agent memory, checkpoint, inbox, canvas tool): `body` (when given) goes
+ * as JSON, a 2xx answer's body is returned, anything else THROWS a {@link PlatformCallError} (`<label> failed (<status>).`).
+ */
+export async function callPlatform<T = unknown>(fetchJson: FetchJson, label: string, method: string, path: string, body?: unknown): Promise<T> {
+  const answer = await fetchJson(path, { method, ...(body !== undefined ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}) });
+  if (answer.status < 200 || answer.status >= 300) throw new PlatformCallError(`${label} failed (${answer.status}).`, answer.status, answer.body);
+  return answer.body as T;
+}
+
 /**
  * The ONE reading of a platform answer as {@link FetchJson}'s `{ status, body }`: an empty body is `null`, anything else
  * must be JSON — a body that is not JSON THROWS with the status and why (never a bare `SyntaxError`), since an answer a

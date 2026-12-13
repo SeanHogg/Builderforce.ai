@@ -210,6 +210,18 @@ describe("the owner's finish hold always has an exit", () => {
 });
 
 describe("wait_agents returns when its children finish, not at the timeout", () => {
+  it("delivers the runtime failure to the waiting owner even with a partial reply", async () => {
+    const { host } = fakeHost();
+    vi.spyOn(host, "startChild").mockRejectedValue(new Error("Codex rejected the configured model"));
+    host.resumeChild = vi.fn();
+    const controls = childControls(host, OWNER);
+    controls.spawn({ label: "review", task: VERIFY_BRIEF, role: "review" });
+    await expect(controls.wait([], 5000)).resolves.toMatchObject({
+      reports: [{ state: "failed", output: expect.stringContaining("Codex rejected the configured model") }],
+    });
+    expect(host.resumeChild).not.toHaveBeenCalled();
+  });
+
   it("resolves the moment the awaited child settles, with no timer advanced", async () => {
     vi.useFakeTimers();
     const { host } = fakeHost();

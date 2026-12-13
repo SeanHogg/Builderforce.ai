@@ -54,6 +54,9 @@ import { createWebSearchRoutes } from '../presentation/routes/webSearchRoutes';
 import { createTeamMemoryRoutes } from '../presentation/routes/teamMemoryRoutes';
 import { createWorkforceMemoryRoutes } from '../presentation/routes/workforceMemoryRoutes';
 import { createWorkforceCanvasToolRoutes } from '../presentation/routes/workforceCanvasToolRoutes';
+import { createWorkforceCrossHostRoutes } from '../presentation/routes/workforceCrossHostRoutes';
+import { createCrossHostState } from '../application/workforce/crossHostState';
+import { workforceCrossHostRepository } from '../infrastructure/repositories/WorkforceCrossHostRepository';
 import { workforceAgentMemory } from '../application/memory/workforceAgentMemory';
 import { workforceScopeAccess } from '../application/memory/workforceScopeAccess';
 import { createPersonScoreRoutes } from '../presentation/routes/personScoreRoutes';
@@ -95,6 +98,7 @@ export function mountIntegrationsAndTelemetryRoutes(
   app.route('/api/insights',          createLensSnapshotRoutes(db));     // annual-calendar lens snapshots
   app.route('/api/insights',          createEmpFeatureRoutes(db));       // cross-team benchmark, delay taxonomy, export
   app.route('/api/workforce/memory',  createWorkforceMemoryRoutes((requestEnv, tenantId) => workforceAgentMemory(requestEnv, db, tenantId), workforceScopeAccess(db))); // WC-G021 manifest agents' own memory
+  app.route('/api/workforce',         createWorkforceCrossHostRoutes(() => createCrossHostState(workforceCrossHostRepository(db)))); // AE-G093 cross-host checkpoint + agent inbox (before the plan routes)
   app.route('/api/workforce/canvas-tool', createWorkforceCanvasToolRoutes(db)); // WC-G022 canvas agent tools on a board's persisted graph (headless/cloud runs)
   app.route('/api/workforce',         createWorkforcePlanRoutes(db));    // blended human+agent workforce planning
   app.route('/api/finops',            createEmpFinopsRoutes(db));        // R&D derived-vs-reported reconciliation

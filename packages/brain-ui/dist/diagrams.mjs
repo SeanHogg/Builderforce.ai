@@ -270,6 +270,11 @@ function Chart3DBlock({ code, labels, loadThree: loadThree2 = loadThree }) {
   const theme = useHostTheme();
   const hostRef = useRef(null);
   const [view, setView] = useState3({ kind: "loading" });
+  const [viewFor, setViewFor] = useState3(parsed);
+  if (viewFor !== parsed) {
+    setViewFor(parsed);
+    setView({ kind: "loading" });
+  }
   useEffect2(() => {
     if (!parsed.ok) return;
     const host = hostRef.current;
@@ -281,7 +286,6 @@ function Chart3DBlock({ code, labels, loadThree: loadThree2 = loadThree }) {
     let cancelled = false;
     let cleanup = () => {
     };
-    setView({ kind: "loading" });
     (async () => {
       let created;
       let createdScene;
@@ -413,7 +417,7 @@ function niceTicks(min, max, count = 5) {
   const rough = span / Math.max(1, count);
   const mag = 10 ** Math.floor(Math.log10(rough));
   const norm = rough / mag;
-  const step = (norm >= 5 ? 10 : norm >= 2 ? 5 : norm >= 1 ? 2 : 1) * mag;
+  const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10) * mag;
   const first = Math.ceil(min / step) * step;
   const ticks = [];
   for (let v = first; v <= max + step * 1e-9; v += step) ticks.push(Number(v.toPrecision(12)));

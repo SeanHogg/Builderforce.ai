@@ -61,9 +61,7 @@ export interface MaskedSource {
 const IDENT_START = /[A-Za-z_]/;
 const IDENT_PART = /[A-Za-z0-9_]/;
 /** Keywords after which a `/` starts a regex literal. */
-const REGEX_AFTER_WORD: ReadonlySet<string> = new Set([
-    'return', 'typeof', 'case', 'delete', 'void', 'throw', 'in', 'of', 'instanceof', 'new', 'else', 'do', 'yield', 'await',
-]);
+const REGEX_AFTER_WORD: ReadonlySet<string> = EXPRESSION_OR_OPERATOR_KEYWORDS;
 
 /** The longest {@link REGEX_AFTER_WORD} entry: a longer word before a `/` is never one of them. */
 const MAX_REGEX_WORD = 10;

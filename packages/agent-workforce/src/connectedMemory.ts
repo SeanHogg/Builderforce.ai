@@ -10,7 +10,7 @@
  *   fallback, so a run goes on; nothing is queued or synced behind the person's back.
  */
 import { clipText } from "@builderforce/spend-contract";
-import type { FetchJson } from "./fetchJson.js";
+import { callPlatform, type FetchJson } from "./fetchJson.js";
 import { createHostAgentMemory, type AgentMemoryEntry, type AgentMemoryFact, type AgentMemoryPort, type KnowledgeStore } from "./knowledge.js";
 
 /** Whose memory: the workspace scope (project/application) and the manifest agent id inside it. */
@@ -45,14 +45,7 @@ const MEMORY_PATH = "/api/workforce/memory";
  */
 export function createAgentMemoryHttpClient({ fetchJson }: AgentMemoryHttpOptions): AgentMemoryClient {
   const query = (who: AgentMemoryKey, extra: Record<string, string> = {}) => new URLSearchParams({ scope: who.scope, agent: who.agentId, ...extra }).toString();
-  async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const answer = await fetchJson(path, {
-      method,
-      ...(body !== undefined ? { headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}),
-    });
-    if (answer.status < 200 || answer.status >= 300) throw new Error(`Agent memory ${method} failed (${answer.status}).`);
-    return answer.body as T;
-  }
+  const call = <T>(method: string, path: string, body?: unknown): Promise<T> => callPlatform<T>(fetchJson, `Agent memory ${method}`, method, path, body);
   return {
     async recall(who, text, limit) {
       const answer = await call<{ entries: AgentMemoryEntry[] }>("GET", `${MEMORY_PATH}?${query(who, { q: text, ...(limit !== undefined ? { limit: String(limit) } : {}) })}`);

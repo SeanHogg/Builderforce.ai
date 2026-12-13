@@ -66,9 +66,9 @@ describe("createRunUpdateMapper", () => {
     expect(effects.trace).not.toHaveBeenCalled();
     m.write({ sessionUpdate: "tool_call_update", toolCallId: "t1", status: "completed", rawOutput: "ok" });
     expect(effects.trace).toHaveBeenCalledTimes(1);
-    expect(effects.trace.mock.calls[0]?.[0]).toMatchObject({ category: "tool", label: "Edit a.ts", args: { path: "a.ts" }, result: "ok", durationMs: 50 });
+    expect(effects.trace.mock.calls[0]?.[0]).toMatchObject({ category: "tool", label: "edit_file", args: { path: "a.ts" }, result: "ok", durationMs: 50 });
     expect(effects.trace.mock.calls[0]?.[0].isError).toBeUndefined();
-    expect(effects.toolFinished).toHaveBeenCalledWith({ name: "Edit a.ts", label: "Edit a.ts", mutating: true, ok: true });
+    expect(effects.toolFinished).toHaveBeenCalledWith({ name: "Edit a.ts", label: "Edit a.ts", mutating: true, ok: true, path: "a.ts" });
   });
 
   it("marks a failed tool call as an error and takes a later title from the update", () => {
