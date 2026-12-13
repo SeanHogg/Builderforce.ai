@@ -113,5 +113,5 @@ fun mergeMessages(held: List<BrainMessage>, fresh: List<BrainMessage>): List<Bra
   return byId.values.sortedWith(compareBy(nullsLast()) { it.seq }).takeLast(MAX_HELD_MESSAGES)
 }
 
-private const val POLL_OVERLAP = 5
+private const val POLL_OVERLAP = 6
 private const val MAX_HELD_MESSAGES = 500
