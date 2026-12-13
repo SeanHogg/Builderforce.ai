@@ -87,18 +87,11 @@ export interface WorkforceDeps {
   allowedModels?(agent: WorkforceAgent): readonly string[] | undefined;
   /** Tests: how long a charge waits before it is saved (milliseconds; default 500), so they need not wait out the real window. */
   persistDebounceMs?: number;
-  /**
-   * Each agent's own memory (recalled into its runs). A host connected to builderforce.ai passes the platform's
-   * agent-scoped memory; default: the workforce's knowledge store, in the agent's `memory` namespace.
-   */
+  /** Each agent's own memory, injected whole; default: `memoryClient`'s platform memory, else the knowledge store in the agent's `memory` namespace. */
   memory?: AgentMemoryPort;
-  /**
-   * The signed-in host's client to the platform's agent-scoped memory (`agent_memory`, scope `agent`): when given (and `memory`
-   * is not), each agent's memory is the platform's, qualified by `memoryScope`, with the host store as the fallback for a call
-   * that fails (reported as a `runtime.error`). Absent: the host store alone (offline).
-   */
+  /** The signed-in host's platform memory (`agent_memory`, scope `agent`), qualified by `memoryScope`; a failed call is a `runtime.error` and the host store answers. Absent: the host store alone. */
   memoryClient?: AgentMemoryClient;
-  /** What qualifies an agent's platform memory (the project/application): two apps' `writer` agents must not share it. Default: the workforce id, else the organisation's name. */
+  /** What qualifies an agent's platform memory (the platform project/session). Default: the workforce id, else the organisation's name. */
   memoryScope?: string;
   /** The canvas board agents' granted `canvas.*` tools run on (Agent World phase E); absent, they refuse as `unavailable`. */
   canvas?: WorkforceCanvasPort;
@@ -122,12 +115,9 @@ export function createWorkforce(deps: WorkforceDeps) {
   const sources = createSourceRegistry({ sources: org.sources, connectors: [...BUILTIN_CONNECTORS, ...(deps.connectors ?? [])], context: deps.connectorContext, now });
   const audit = createAuditTrail({ now });
   const agents = new Map(org.agents.map((agent) => [agent.id, agent]));
-  const { memory, rememberPrivate } = createWorkforceMemory({
-    injected: deps.memory,
-    client: deps.memoryClient,
-    scope: deps.memoryScope ?? deps.workforceId ?? org.name,
-    knowledge,
-    namespaceOf: (agentId) => agents.get(agentId)?.memory,
+  const { memory, recallLines, rememberPrivate } = createWorkforceMemory({
+    injected: deps.memory, client: deps.memoryClient, scope: deps.memoryScope ?? deps.workforceId ?? org.name, knowledge,
+    namespaceOf: (agentId) => agents.get(agentId)?.memory, isAgent: (agentId) => agents.has(agentId),
     onError: (agentId, reason) => log.emit({ type: "runtime.error", where: "memory", agentId, reason: clipText(reason) }),
   });
   const assignments: Assignment[] = [];
@@ -232,7 +222,7 @@ export function createWorkforce(deps: WorkforceDeps) {
         facts: org.objectives.map((objective) => ({ key: `objective:${objective.id}`, content: objective.description })),
         recall: [
           ...knowledge.search({ text: task.prompt, limit: 5 }).map((record) => `[${record.id}] ${record.kind}: ${record.title} — ${clipText(record.body, 400)}${record.fixture ? " (fixture data)" : ""}`),
-          ...(await ownMemory(task.agentName, task.prompt)),
+          ...(await recallLines(task.agentName, task.prompt)),
         ],
       }),
     },
@@ -244,18 +234,6 @@ export function createWorkforce(deps: WorkforceDeps) {
     },
     extensions: (declaration, runId) => workforceExtension({ agent: agents.get(declaration.id)!, runId }, { log, knowledge, sources, audit, publish: (from, event, summary, payload, fromRunId) => publishFrom(from.id, event, summary, payload, fromRunId), ...(deps.canvas ? { canvas: deps.canvas } : {}), ...(rememberPrivate ? { rememberPrivate } : {}) }),
   });
-
-  /** What an agent's own memory recalls for a task, as recall lines; a memory that cannot be read is reported and the run goes on without it. */
-  async function ownMemory(agentId: string | undefined, query: string): Promise<string[]> {
-    if (!agentId || !agents.has(agentId)) return [];
-    try {
-      const entries = await memory.recall(agentId, query, 5);
-      return entries.map((entry) => `[memory ${entry.id}] ${entry.title} — ${clipText(entry.body, 400)}${entry.fixture ? " (fixture data)" : ""}`);
-    } catch (error) {
-      log.emit({ type: "runtime.error", where: "memory", agentId, reason: clipText(error instanceof Error ? error.message : String(error)) });
-      return [];
-    }
-  }
 
   /**
    * Each declaration's brief: the instructions file (front matter = personality), read once, at start. The host lowers it with
