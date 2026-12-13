@@ -115,7 +115,7 @@ const SUCCESS = 'var(--bf-success, #2e9e5b)';
 const STATUS_COLOR: Partial<Record<PendingChangeKind, string>> = {
   added: SUCCESS,
   untracked: SUCCESS,
-  deleted: 'var(--bf-danger, var(--bf-error, #d64545))',
+  deleted: 'var(--bf-danger, #d64545)',
   conflict: 'var(--bf-warning, #c98a1b)',
 };
 const statusColor = (status: PendingChangeKind): string => STATUS_COLOR[status] ?? 'var(--bf-accent, #4a8cf7)';
