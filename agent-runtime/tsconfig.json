@@ -78,6 +78,7 @@
       // Exact entry: the glob matcher and `toPosixPath` are imported extensionless (same NodeNext rule as `symbols`).
       "@builderforce/code/walk": ["../packages/code/src/walk/index.ts"],
       "@builderforce/agent-run": ["../packages/agent-run/src/index.ts"],
+      "@builderforce/creation-canvas-contract": ["../packages/creation-canvas-contract/src/index.ts"],
       "@builderforce/run-delta": ["../packages/run-delta/src/index.ts"],
       "@builderforce/difficulty-router": ["../packages/difficulty-router/src/index.ts"],
       "@builderforce/agent-loop": ["../packages/agent-loop/src/index.ts"],
