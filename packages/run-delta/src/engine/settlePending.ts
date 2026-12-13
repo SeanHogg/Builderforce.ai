@@ -14,6 +14,7 @@
 
 import type { AnalyzerRule, RunDelta } from '../contract.js';
 import { digestOf } from './digest.js';
+import { normalizeRunDelta } from './normalizeRunDelta.js';
 import { sortedUnique } from './text.js';
 
 const PENDING = 'analyzer-pending:';
