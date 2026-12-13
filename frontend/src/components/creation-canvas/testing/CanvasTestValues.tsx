@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import type { CanvasBoardValue } from '../canvasBoardContext';
 import { CanvasBoardValueProvider } from '../canvasBoardSlices';
 import { CanvasHistoryValueProvider, type CanvasHistoryValue } from '../canvasHistoryContext';
@@ -52,10 +52,11 @@ export function CanvasTestValues({ board, boardState, session, sessionState, con
     ...board,
   };
   const boardValue = { ...groupFlat(BOARD_GROUPS, boardFlat), ...(boardState ? groupFlat(BOARD_STATE_GROUPS, boardState) : {}) } as unknown as CanvasBoardValue;
-  const sessionValue: CanvasSessionFacts = {
+  // Memoised on the caller's `session`, like the real host: a plain Provider re-renders EVERY reader whenever its value's identity changes.
+  const sessionValue = useMemo<CanvasSessionFacts>(() => ({
     sessionId: 'test-session', persistence: 'local', role: 'owner', canEdit: true, notify: noop, requireAccount: noop as never,
     lens: 'canvas', boardPath: '/create/test-session', ...session,
-  };
+  }), [session]);
   const controlsValue = {
     setRole: noop, canRun: true, accountGate: null, setAccountGate: noop, connectedAccountGate: () => true, openAccountGate: noop,
     hasAccount: false, claimingDraft: false, setClaimingDraft: noop, ...controls,
