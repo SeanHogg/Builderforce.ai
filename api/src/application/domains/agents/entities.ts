@@ -37,6 +37,9 @@ import {
   tenantSkills,
   workflowActions,
   previewSessions,
+  workforceCheckpoints,
+  workforceInbox,
+  workforceInboxCursors,
 } from '../../../infrastructure/database/schema/agents';
 import {
   webSearchDocuments,
@@ -124,4 +127,11 @@ export const AGENTS_ENTITIES = defineDomainEntities('agents', [
    *  a merge into main nobody granted, or a pin moved to a commit nobody saw. */
   entity(mergeGrants, { readOnly: true }),
   entity(mergeGrantPullRequests, { readOnly: true }),
+  /** Cross-host workforce state (migration 1410, AE-G093): the latest checkpoint per (tenant, application,
+   *  environment), the append-only agent inbox and each agent's consume cursor. Read-only: `generation` is an
+   *  optimistic-lock token and `seq` a monotonic cursor, so a generic write would forge a one-owner handoff or
+   *  replay/skip messages. The workforce store owns every write. */
+  entity(workforceCheckpoints, { readOnly: true, order: 'saved_at' }),
+  entity(workforceInbox, { readOnly: true }),
+  entity(workforceInboxCursors, { readOnly: true }),
 ]);

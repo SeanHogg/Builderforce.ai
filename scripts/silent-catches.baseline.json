@@ -7,14 +7,14 @@
     "durable-object-direct-report": 0
   },
   "frontend/src": {
-    "empty-catch": 165,
+    "empty-catch": 163,
     "empty-promise-catch": 70,
-    "literal-promise-catch": 257,
+    "literal-promise-catch": 231,
     "console-only": 16,
     "durable-object-direct-report": 0
   },
   "agent-runtime/src": {
-    "empty-catch": 413,
+    "empty-catch": 409,
     "empty-promise-catch": 99,
     "literal-promise-catch": 217,
     "console-only": 44,
