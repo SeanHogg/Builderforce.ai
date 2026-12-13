@@ -25,10 +25,15 @@ clients/vscode/media/webview/
 api/out/
 api/dist/
 packages/local-inference/dist/
-# sdk/dist and studio/dist are committed (like brain-embedded/
-# builderforce-embedded) so the CF Pages frozen install can resolve the linked
-# `@seanhogg/builderforce-sdk` + `@seanhogg/builderforce-studio` packages — their
-# `link:` targets have no build step in CI. Rebuild via `npm run build` in each.
+# Linked packages' dist/ is build output, never committed. CI rebuilds it (.github/actions/prepare-brain,
+# scripts/ensure-linked-builds.mjs — which treats any unstamped dist as stale — or the linked package's own
+# `prepare` on a fresh install via scripts/ensure-linked-deps.mjs). Locally, `node scripts/ensure-linked-builds.mjs`
+# in the consumer rebuilds whatever is missing or stale.
+brain-embedded/dist/
+packages/brain-ui/dist/
+studio/dist/
+sdk/dist/
+builderforce-embedded/dist/
 # Source-only packages ship src/ (exports → ./src/*.ts) and never emit there. A .js
 # beside its .ts shadows it (vite/vitest/esbuild resolve .js first) — see rule 8 of
 # scripts/check-source-package-graph.mjs, which also checks the disk.
