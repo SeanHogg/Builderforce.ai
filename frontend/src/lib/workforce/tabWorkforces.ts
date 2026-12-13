@@ -17,6 +17,7 @@ import {
   type LaunchedWorkforce as SharedLaunchedWorkforce,
   type WorkforceLaunch as SharedWorkforceLaunch,
 } from '@builderforce/agent-workforce/browser';
+import { signedInWorkforceFetch } from './platformMemory';
 import { recordedFailure } from '@/lib/reportError';
 import type { RunSession, RunWorkforceRuntime, WorkforceHostServices } from '@/lib/runTarget/runTarget';
 import { workforceCanvasPort } from '@/lib/canvas/agentCanvasTools';
@@ -32,6 +33,7 @@ export type WorkforceLaunch = SharedWorkforceLaunch<RunSession>;
  */
 export function tabWorkforceExtension(port: WorkforceHostServices, runtime: () => BrowserWorkforceRuntime | undefined): Partial<BrowserWorkforceServices> {
   return {
+    platformFetch: signedInWorkforceFetch(),
     canvas: workforceCanvasPort(() => {
       const grants = runtime()?.current()?.grants;
       return !grants || grants.active();

@@ -22,9 +22,15 @@ export const platformFetchJson: FetchJson = async (path, init = {}) => {
   return readJsonResponse(res);
 };
 
+/** Authenticated workforce transport, available only on a signed-in page. */
+export function signedInWorkforceFetch(fetchJson = platformFetchJson): FetchJson | undefined {
+  return getStoredTenantToken() ? fetchJson : undefined;
+}
+
 /** The platform memory client for a signed-in page; `undefined` when signed out. */
 export function platformAgentMemory(fetchJson: FetchJson = platformFetchJson): AgentMemoryClient | undefined {
-  return getStoredTenantToken() ? createAgentMemoryHttpClient({ fetchJson }) : undefined;
+  const transport = signedInWorkforceFetch(fetchJson);
+  return transport && createAgentMemoryHttpClient({ fetchJson: transport });
 }
 
 /**
