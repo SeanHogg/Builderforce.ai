@@ -24,10 +24,11 @@ import { requireSessionRole } from '../creation/sessionAccess';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { tenantHasFeature } from '../tenant/featureEntitlements';
 import { armSessionSchedule } from './armSessionSchedule';
-import { objectSchedulesNeedArming, objectSchedulesOf } from './objectSchedules';
+import { objectSchedulesNeedArming, objectSchedulesOf, type ScheduledObject } from './objectSchedules';
 import { claimScheduleOwner, readScheduleOwner } from './sessionScheduleStore';
 
-interface BoardObject { id: string; content: unknown }
+/** A board object as the arming policy sees it: `content` is optional, exactly as on `GraphObjectInput`. */
+type BoardObject = ScheduledObject;
 
 export interface ObjectArmInput {
   sessionId: string;

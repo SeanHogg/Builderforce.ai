@@ -47,7 +47,7 @@ describe('replayExistingCreate', () => {
 });
 
 describe('gateMutation / gateMappedRow', () => {
-  const upd = event({ entityType: 'canvas-edge', operation: 'update', baseVersion: 2 });
+  const upd = event({ entityType: 'canvas-edge', operation: 'update', payload: {}, baseVersion: 2 });
   it('refuses an unmapped entity', () => {
     expect(gateMutation(upd, ctx(), null)).toEqual({ kind: 'outcome', outcome: { status: 'rejected', detail: 'entity_not_imported' } });
   });
@@ -64,7 +64,7 @@ describe('gateMutation / gateMappedRow', () => {
 
 describe('commitBoardEntityEdit', () => {
   const run = (schedule: CanvasSyncPorts | null) => commitBoardEntityEdit(
-    dbOf(), ctx(), event({ entityType: 'canvas-edge', operation: 'create' }), { id: BOARD, tenantId: 7 },
+    dbOf(), ctx(), event({ entityType: 'canvas-edge', operation: 'create', payload: {} }), { id: BOARD, tenantId: 7 },
     { eventType: 'x.created', eventPayload: {}, content: () => [] },
     { serverId: ROW, stored: { a: 1 }, mapping: null }, { source: 's.ts', operation: 'op' }, schedule,
   );
@@ -72,7 +72,7 @@ describe('commitBoardEntityEdit', () => {
   it('fills in author, board and idempotency key, and schedules the snapshot for the saver', async () => {
     const c = ctx();
     const out = await commitBoardEntityEdit(
-      dbOf(), c, event({ entityType: 'canvas-edge', operation: 'create' }), { id: BOARD, tenantId: 7 },
+      dbOf(), c, event({ entityType: 'canvas-edge', operation: 'create', payload: {} }), { id: BOARD, tenantId: 7 },
       { eventType: 'x.created', eventPayload: {}, content: () => [] },
       { serverId: ROW, stored: { a: 1 }, mapping: null }, { source: 's.ts', operation: 'op' }, ports,
     );

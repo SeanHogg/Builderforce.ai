@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hashSyncPayload } from '../../../domain/sync/syncProtocol';
 import { ctx, dbOf, event, mapping, stores } from '../../sync/importers/__fixtures__/importerHarness';
+import type { BoundedImportOutcome } from '../../sync/importers';
 import { createBoardChildImporter, type BoardChildSpec } from './boardChildImporter';
 import type { CanvasSyncPorts } from './canvasSyncPorts';
 
@@ -20,7 +21,7 @@ const ports: CanvasSyncPorts = {
   sessionQuota: async () => ({ used: 0, limit: -1, allowed: true, currentPlan: 'free' as never }),
   scheduleSnapshot: (...args) => { scheduled(...args); return async () => undefined; },
 };
-const read = vi.fn(async () => null);
+const read = vi.fn(async (): Promise<BoundedImportOutcome | null> => null);
 const statements = vi.fn(() => ['upsert']);
 const boardOf = vi.fn(async () => BOARD);
 
@@ -53,7 +54,8 @@ const spec: BoardChildSpec<Fields> = {
 };
 const importFake = createBoardChildImporter(spec);
 const payload = (label = 'a') => ({ boardId: BOARD, label });
-const op = (operation: 'create' | 'update' | 'delete', body: unknown = payload()) =>
+// A delete defaults to a payload-less tombstone (an explicit `undefined` takes the default, so it must be the default).
+const op = (operation: 'create' | 'update' | 'delete', body: unknown = operation === 'delete' ? undefined : payload()) =>
   event({ entityType: 'canvas-edge', operation, payload: body, baseVersion: operation === 'create' ? undefined : 2 });
 const run = (e: ReturnType<typeof event>, found: ReturnType<typeof mapping> | null = null, p: CanvasSyncPorts = ports) =>
   importFake(e, ctx(), stores(found), dbOf(), p);

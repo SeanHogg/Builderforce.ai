@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeDb } from '../../../test/fakeDb';
 import type { Db } from '../../infrastructure/database/connection';
+import type { BoardSaver } from './boardSnapshotWriter';
+import type { GraphObjectInput } from './creationGraphWriter';
 
 // Mocked across module boundaries (what `armAfterSyncedSnapshot` calls), so the REAL arming path runs under the scheduler.
 const armSessionSchedule = vi.hoisted(() => vi.fn());
@@ -24,7 +26,7 @@ const { armAfterSyncedSnapshot } = await import('../schedule/armObjectSchedules'
 const SESSION = '22222222-2222-4222-8222-222222222222';
 const board = [{ revision: 6, viewport: { x: 0, y: 0, zoom: 1 } }];
 const row = (content: unknown) => ({ id: 'o1', kind: 'note', resourceType: null, resourceId: null, resourceRevision: null, canvasData: {}, content });
-const afterWrite = (db: ReturnType<typeof fakeDb>) => (sessionId: string, objects: Array<{ id: string; content: unknown }>, saver?: { tenantId: number; userId: string }) =>
+const afterWrite = (db: ReturnType<typeof fakeDb>) => (sessionId: string, objects: GraphObjectInput[], saver?: BoardSaver) =>
   armAfterSyncedSnapshot(db as unknown as Db, {} as never, { sessionId, tenantId: saver?.tenantId ?? 7, saverUserId: saver?.userId ?? null, objects, previous: async () => [] });
 
 beforeEach(() => {

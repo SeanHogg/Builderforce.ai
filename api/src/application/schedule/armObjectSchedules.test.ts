@@ -26,7 +26,8 @@ const off = { id: 'o1', content: { title: 'x' } };
 const db = {} as Db;
 const env = {} as Env;
 const target = { tenantId: 7, sessionId: 's1' };
-const save = (saverUserId: string | null, before = [off], after = [on], coalescedSaverIds?: string[]) =>
+type BoardObjects = Array<{ id: string; content?: unknown }>;
+const save = (saverUserId: string | null, before: BoardObjects = [off], after: BoardObjects = [on], coalescedSaverIds?: string[]) =>
   armObjectSchedulesFor(db, env, { sessionId: 's1', tenantId: 7, saverUserId, coalescedSaverIds, before, after });
 
 beforeEach(() => {

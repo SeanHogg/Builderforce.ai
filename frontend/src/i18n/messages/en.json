@@ -13274,7 +13274,7 @@
       },
       "see-what-your-agents-changed-on-the-canvas": {
         "title": "See what your agents changed — in the picture of your codebase, from any browser",
-        "description": "The code visualizer now shows what your agents are writing as it lands. Open the Knowledge surface on the canvas and a Changes sheet lists the files an agent touched, which ticket and agent wrote it, and the diff when you expand it. No local checkout, no editor, no git."
+        "description": "The code visualizer now shows what your agents are writing as it lands. Open the Knowledge surface on the canvas and a Changes sheet lists every file an agent touched, which ticket and agent wrote it, and the diff when you expand it. No local checkout, no editor, no git."
       },
       "the-canvas-is-the-agent-world": {
         "title": "The Canvas is the Agent World: what runs today, and where we're going",

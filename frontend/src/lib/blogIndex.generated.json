@@ -1,9 +1,23 @@
 [
   {
+    "slug": "your-board-works-while-you-sleep",
+    "title": "Your board works while you sleep — agents that run on a schedule, in the cloud",
+    "date": "2026-12-13",
+    "description": "Until now a board's agents only worked while someone had it open. Set a cadence in the board's Schedule settings and Builderforce wakes the board in the cloud and runs its agents, with no browser or laptop open. You approve what they may do, and they pick up where the last run stopped.",
+    "tags": [
+      "creation-canvas",
+      "agents",
+      "scheduling",
+      "automation",
+      "product"
+    ],
+    "author": "Sean Hogg"
+  },
+  {
     "slug": "agents-that-review-each-other",
-    "title": "Agents that review each other: the builder is never the reviewer",
+    "title": "Agents that review each other: the builder is not the reviewer",
     "date": "2026-12-12",
-    "description": "In the VS Code extension, one Agents tab puts your mode, your coordinator and every agent installed on your machine in one place. Auto Flow picks a builder and a different reviewer, and a change an agent pushes is reviewed before its task is closed.",
+    "description": "In the VS Code extension, one Agents tab puts your mode, your coordinator and the agents installed on your machine in one place. Auto Flow picks a builder and a different reviewer, and a change an agent pushes is reviewed before its task is closed.",
     "tags": [
       "vscode",
       "agents",
