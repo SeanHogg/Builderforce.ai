@@ -659,6 +659,12 @@ export const APPROVED_THIS_PUSH = [
     reason: 'Workforce budget overrun fix (2026-12-09, Opus-reviewed rounds 5-8): max_tokens is sent only when the model policy names one, and the per-turn hold is sized by the one reply-size rule shared with workforce admission, so the old assertions pinned the superseded behaviour.',
     approvedBy: APPROVED_BY,
   },
+  {
+    file: 'packages/design-system/src/react/Icon.test.tsx',
+    changed: "'passes svg props through' passes `style={{ flexShrink: 0 }}` and asserts `svg.style.flexShrink` is '0' instead of `flex: 'none'` / `svg.style.flex` 'none'.",
+    reason: "The shorthand `flex: none` is serialised as `0 0 auto` by the frontend's jsdom (CSS-equivalent); a longhand keeps the same pass-through intent without depending on the DOM implementation's serialisation.",
+    approvedBy: APPROVED_BY,
+  },
 ];
 
 export const APPROVED = [...APPROVED_PERMANENT, ...APPROVED_THIS_PUSH];
