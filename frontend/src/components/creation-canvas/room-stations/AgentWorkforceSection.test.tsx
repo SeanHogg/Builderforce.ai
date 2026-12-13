@@ -99,6 +99,15 @@ describe('the workforce at an agent\'s station', () => {
     expect(screen.getByText('The team lead has the objectives: the team is starting.')).toBeInTheDocument();
   });
 
+  it('regression: a person publishes a subscribed event from the station', () => {
+    const publish = vi.fn(() => ({ ok: true }));
+    room.launched = { org: { agents: [{ id: 'research', triggers: [{ event: 'draft.ready' }] }] }, workforce: { ...workforce(), publish } };
+    render(<AgentWorkforceSection sessionId="room" agentId="research" />);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), { target: { value: 'Draft reviewed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Publish draft.ready' }));
+    expect(publish).toHaveBeenCalledWith('draft.ready', 'Draft reviewed');
+  });
+
   it('shows nothing for an agent the launched workforce does not run', () => {
     room.launched = { org: { agents: [{ id: 'sales' }] }, workforce: workforce() };
     const { container } = render(<AgentWorkforceSection sessionId="room" agentId="research" />);

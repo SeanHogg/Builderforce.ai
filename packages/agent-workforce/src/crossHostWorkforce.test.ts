@@ -62,7 +62,7 @@ describe("createWorkforce with an inbox", () => {
     await first.idle();
     await first.checkpoint();
     await first.stop();
-    expect(saved?.published).toContain("remote:d-8");
+    expect(saved?.published).toContain(JSON.stringify(["editor", "d-8"]));
     // The cursor advance was lost with the old host: the inbox hands the same message again.
     const again = fakeInbox([[batchOf(message(8))]], vi.fn);
     const second = build(again, { store });
@@ -169,7 +169,8 @@ describe("startBrowserWorkforce platform state", () => {
 
   it("regression: the relay's platformFetch is the same condition agent memory uses", async () => {
     const platformFetch = vi.fn(async () => ({ status: 404, body: null }));
-    const started = await startBrowserWorkforce(hostOf({ relay: { ...forwarder, platformFetch } })).catch(() => undefined);
+    const relay = { ...forwarder, platformFetch };
+    const started = await startBrowserWorkforce(hostOf({ relay })).catch(() => undefined);
     expect(platformFetch).toHaveBeenCalledWith(expect.objectContaining({ path: expect.stringContaining("/api/workforce/checkpoint") }));
     if (started?.ok) await started.workforce.stop();
   });

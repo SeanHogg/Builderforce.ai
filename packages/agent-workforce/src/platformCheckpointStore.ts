@@ -57,9 +57,19 @@ export function platformCheckpointStore(options: PlatformCheckpointStoreOptions)
   let generation: number | null = null;
   let owned = true;
 
+  // A transport failure can follow a committed PUT. Replay its exact body once so a conflict identifies that write.
+  const saveTransport: FetchJson = async (path, init) => {
+    try {
+      return await options.fetchJson(path, init);
+    } catch (error) {
+      options.onError(`Retrying the checkpoint after losing its response: ${error instanceof Error ? error.message : String(error)}`);
+      return options.fetchJson(path, init);
+    }
+  };
+
   async function put(snapshot: WorkforceSnapshot, expected: number | null, saveId: string): Promise<Attempt> {
     try {
-      const answer = await callPlatform<{ generation?: unknown } | null>(options.fetchJson, "Saving the platform checkpoint", "PUT", path, {
+      const answer = await callPlatform<{ generation?: unknown } | null>(saveTransport, "Saving the platform checkpoint", "PUT", path, {
         expectedGeneration: expected, snapshotVersion: snapshot.version, snapshot, ownerHost: options.ownerHost, saveId,
       });
       if (typeof answer?.generation !== "number") throw new Error("The platform checkpoint save answered without a generation.");

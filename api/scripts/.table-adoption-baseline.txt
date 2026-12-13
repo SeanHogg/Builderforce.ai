@@ -30,7 +30,6 @@ course_checkouts
 course_lessons
 course_modules
 creator_youtube_ingests
-custom_kpis
 dashboard_layouts
 email_campaigns
 employer_branding_pages

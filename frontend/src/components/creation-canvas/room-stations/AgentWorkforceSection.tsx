@@ -41,6 +41,8 @@ function useRoomWorkforce(sessionId: string) {
 type Notice = { tone: 'done' | 'refused'; text: string } | null;
 
 export function AgentWorkforceSection({ sessionId, agentId }: { sessionId: string; agentId: string }) {
+  const label = useTranslations();
+  const [summary, setSummary] = useState('');
   const t = useTranslations('roomAgents');
   const tWorld = useTranslations('agentWorld');
   const tLaunch = useTranslations('agentWorkforce');
@@ -95,6 +97,9 @@ export function AgentWorkforceSection({ sessionId, agentId }: { sessionId: strin
     if (decision === 'failed') return <p className={styles.empty} role="alert">{tWorld('grants.failed')}</p>;
     if (gate && !gate.active()) return <p className={styles.empty}>{t('workforceStarting')}</p>;
 
+    const agent = launched.org.agents.find((entry) => entry.id === agentId);
+    const events = [...new Set(agent?.triggers?.flatMap((trigger) =>
+      'event' in trigger && !('service' in trigger) ? [trigger.event] : []) ?? [])];
     const approvals = launched.workforce.approvals().filter((pending) => pending.agentId === agentId);
     const kickoff = () => {
       const result = launched.workforce.kickoff();
@@ -105,6 +110,19 @@ export function AgentWorkforceSection({ sessionId, agentId }: { sessionId: strin
         <div className={styles.actions}>
           <button type="button" className={styles.secondary} onClick={kickoff}>{tWorld('start')}</button>
         </div>
+        {events.length > 0 && (
+          <fieldset>
+            <legend>{label('quality.detail.events')}</legend>
+            <label>{label('admin.broadcasts.messageLabel')}<input value={summary} onChange={(e) => setSummary(e.target.value)} /></label>
+            {events.map((event) => (
+              <button key={event} type="button" disabled={!summary.trim()} onClick={() => {
+                const result = launched.workforce.publish(event, summary.trim());
+                if (result.ok) { setSummary(''); setNotice(null); }
+                else setNotice({ tone: 'refused', text: t('workforceRefused') });
+              }}>{label('form.publish')} {event}</button>
+            ))}
+          </fieldset>
+        )}
         <h3 className={agentStyles.heading}>{tWorld('approvalsHeading')}</h3>
         {approvals.length ? (
           <ul className={styles.rows} data-testid="agent-station-approvals">

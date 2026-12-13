@@ -7,12 +7,9 @@
  *
  * `cases` on an entry is the number of cases the file may LOSE against its original (an approved drop); omitted means none.
  */
-
 /** The commit before the program's first (WS1). Originals of brought-along tests are read from here. */
 export const PROGRAM_BASE = '468d080d2~1';
-
 export const APPROVED_BY = 'planning model';
-
 /**
  * Approvals that OUTLIVE the ship gate: each is bound to `blob`, the git blob hash of the file's content as it was approved. The guard
  * fails when the file's current blob differs, so the next editor must re-approve (a new blob, a new reason) instead of riding an old
@@ -177,7 +174,6 @@ export const APPROVED_PERMANENT = [
     approvedBy: APPROVED_BY,
   },
 ];
-
 /**
  * Approvals that matter only while a push's range still spans the change they cover. They carry no `blob`. EMPTY: the PRD 35 ship-gate
  * approvals were removed once the push that shipped them (b62218a90) was green. Add an entry here only for a change inside the push that
@@ -189,6 +185,10 @@ export const APPROVED_PERMANENT = [
 const TICKET_LISTING_RECONCILED = new Set(['ship-gate', 'child-report-ship-gate', 'hand-off-execution']);
 
 export const APPROVED_THIS_PUSH = [
+  { file: 'packages/agent-workforce/src/platformWorkforceState.test.ts', changed: 'Exercise GET separately from PUT and assert recipient-scoped receipts.', reason: 'Distinct subscribers must each consume and checkpoint the same message.', approvedBy: APPROVED_BY },
+  { file: 'packages/agent-workforce/src/crossHostWorkforce.test.ts', changed: 'Use a typed relay fixture and expect the recipient-scoped checkpoint receipt.', reason: 'A restart must recognise delivery to the specific agent.', approvedBy: APPROVED_BY },
+  { file: 'api/src/infrastructure/repositories/WorkforceCrossHostRepository.pglite.test.ts', changed: 'Use the Node URL type and assert that inactive cursors retain unread rows.', reason: 'Retention must respect the minimum cursor regardless of age.', approvedBy: APPROVED_BY },
+  { file: 'frontend/src/components/creation-canvas/room-stations/AgentWorkforceSection.test.tsx', changed: 'Add coverage of station event publication.', reason: 'Exercise the production caller for cross-host inbox events.', approvedBy: APPROVED_BY },
   {
     file: 'packages/agent-tools/src/worktree-path.test.ts',
     changed: 'Allow 30 seconds per fixture that starts real Git and Bash subprocesses.',

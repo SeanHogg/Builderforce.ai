@@ -10,7 +10,7 @@
  * platform refuses everyone else's read (409), which the platform module turns into a stop. So `pull` runs only while the
  * workforce is `active`. The owner never posts its own events: nothing it reads is its own.
  *
- * Idempotent on deliveryId through the checkpointed ledger (`published`): `remote:<id>` marks what this workforce delivered, so
+ * The checkpoint records each (agentId, deliveryId) receipt and recognises legacy workforce-wide `remote:<id>` receipts, so
  * a restart (or a new owner restoring the checkpoint) that reads an old message again replays nothing. Dependency-injected
  * (an inbox, a `deliver`, a `report`) so it runs against a fake fetch; it never throws.
  */
@@ -37,7 +37,7 @@ export interface CrossHostBusDeps {
   deliver(agentId: string, delivery: RemoteDelivery): { ok: boolean };
   /** Told of every failed platform call (the workforce turns it into a `runtime.error`). */
   report(error: unknown, operation: "read" | "advance"): void;
-  /** The checkpointed ledger of what was delivered (`remote:<deliveryId>`). */
+  /** Checkpointed receipts of delivered messages. */
   ledger: { has(key: string): boolean; add(key: string): unknown };
   /** False once the workforce stopped (or lost ownership): nothing is pulled. */
   active(): boolean;
@@ -69,8 +69,9 @@ export function createCrossHostBus(deps: CrossHostBusDeps): CrossHostBus {
     for (const message of batch.messages) {
       const subscribed = subscribersOf(deps.org, message.event).some((agent) => agent.id === agentId);
       const depth = depthOf(message);
+      const receipt = JSON.stringify([agentId, message.deliveryId]);
       // Not for this agent, back to its own publisher, already delivered, or a chain too deep: consumed without waking anyone.
-      if (subscribed && !deps.ledger.has(`remote:${message.deliveryId}`) && message.fromAgent !== agentId && depth <= deps.eventDepth) {
+      if (subscribed && !deps.ledger.has(receipt) && !deps.ledger.has(`remote:${message.deliveryId}`) && message.fromAgent !== agentId && depth <= deps.eventDepth) {
         const refs = (message.payload as { refs?: unknown } | null)?.refs;
         const references = Array.isArray(refs) && refs.length > 0 ? `\nReferences: ${refs.join(", ")}` : "";
         const delivered = deps.deliver(agentId, { from: message.fromAgent, event: message.event, summary: message.summary, task: `${message.event}: ${message.summary}${references}`, depth, deliveryId: message.deliveryId });
@@ -78,7 +79,7 @@ export function createCrossHostBus(deps: CrossHostBusDeps): CrossHostBus {
           refused = true;
           break;
         }
-        deps.ledger.add(`remote:${message.deliveryId}`);
+        deps.ledger.add(receipt);
       }
       handled = message.seq;
     }

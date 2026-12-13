@@ -1,7 +1,10 @@
+## Resolved 2026-12-13: AE-G093 cross-host workforce checkpoints and inbox
+
+Durable hosts claim a generation before recovery. The agent station publishes manifest events, and a displaced host forwards them to the owner. Per-agent receipts and cursors preserve delivery across handoffs. PGlite regressions cover ownership, the compare-and-swap and seven-day retention.
+
 ## ✅ RESOLVED 2026-12-13: `@seanhogg/builderforce-mcp` publishes from CI again (REL-G021)
 
 Release run 49110813421's package step passed its tests, then `npm publish` failed with `E403 … OIDC permission denied`. The package's npm trusted publisher (SeanHogg/Builderforce.ai, `release.yml`) allowed only staged publishes. The operator allowed "npm publish" on npmjs.com, and `registry.npmjs.org/@seanhogg/builderforce-mcp/0.2.0` now returns 200.
-
 ## ✅ RESOLVED 2026-12-13: WebContainers code gaps WC-G019–WC-G024 (cloud agents, grant pre-approval, per-agent memory, canvas tools headless, per-object schedules, resource usage and transcripts)
 
 This was coded under the code-all-then-review strategy, so no suite was compiled or run in this pass. Opus reviewed it eight times, and every finding went back to Sonnet until the last review was clean. Accepted residuals, documented in the code: a prune racing a fresh re-approval drops that approval (fail-safe: the card waits for re-approval), and savers carried after a failed write live only for that request. It ships on WebContainers 2026.11.68 and 2026.11.69, and every Builderforce pin and lockfile is now at 2026.11.69. WebContainers is about 93% complete; what remains is SEC-03 deployed evidence and runtime breadth.
@@ -39,7 +42,6 @@ This was coded under the code-all-then-review strategy, so no suite was compiled
 - **Retired:** the old browser and VS Code adapters, the two older agent views, and agents that worked only while the tab was open.
 - **Duplicates:** all ten synced-entity importers enter through `defineSyncImporter`; the canvas board-children share `createBoardChildImporter` and `syncedImportShared.ts`; project and ticket share `keyedRowWrites.ts`. Measured (`check-duplicate-implementations.mjs --base 0f4685ba2`): 565 → 507 groups, touched files 64 → 4, clones, unused exports and unused files 0 → 0. The 4 groups left (`scenarioModelling`/`peopleInsight`, `challengeStore`/`realizationStore`, the VS Code `*Labels`, `relativeTime` in knowledge-graph-view) are other sessions' files; this scope's count is 0.
 - **Product update:** release note migration 1412 and the post `/blog/your-board-works-while-you-sleep` in five locales.
-
 ## ✅ RESOLVED 2026-12-13: Agent World P0–P1, the shared editor and design system, the Canvas split back to baseline, and the duplicate sweep (AE-G083, AE-G084, AE-G085, AE-G086, AE-G089)
 
 No suite has been compiled or run yet: all of this was coded under the code-all-then-review strategy. Opus reviewed the whole diff once (0 blockers, 3 majors, 8 minors), and every finding went back to Sonnet and was fixed. The source-package graph guard passes (69 packages, 145 edges, 47 tsconfigs).
@@ -63,7 +65,6 @@ No suite has been compiled or run yet: all of this was coded under the code-all-
   - The 3D move nets −177: stage3d +2,900, knowledge-graph-view −3,077.
   - The remaining growth is new capability: the Agent World hub and sources (+740), the design system (+712), and the object panel.
   - The measured scope also includes other sessions' edits under `frontend/src/lib`.
-
 ## ✅ RESOLVED 2026-12-13: Agents tab and Auto Flow, written once for VS Code and the web (VSIX 2026.11.263, AE-G091)
 
 Reviewed by Opus over five rounds and Sonnet over two. Targeted suites pass: agent-run 1016, agent-loop 321, agent-stall 208, brain-embedded 1163 (agent flow, run, runStore and parity), and the extension's child, subagent, brain and chat tests. The three parity snapshots `fold-summary-fails`, `stop-during-fold` and `fold-in-tool-loop` were regenerated with the user's approval, because a bare continuation such as "Carry on." now anchors to the last real ask.
@@ -74,7 +75,6 @@ Reviewed by Opus over five rounds and Sonnet over two. Targeted suites pass: age
 - **Lifetimes.** Per-owner flow state survives wake turns and is released when the owner is idle with nothing unreported, when its chat is deleted, archived or disposed, or when the host is disposed. Stop cancels workforce hand-offs.
 - **Request reading.** `agent-stall/requestContext.ts` is the one rule: a bare "ok" or "yes" continues a request only after the assistant offered work. A bare "Fix" after a turn that finished is a new request. The progress panel, change budget, outcome grade, ship gate and stall recovery all use it.
 - **Also:** the Agents tab with paid, free and signed-out account states, diagrams and charts in replies, Up/Down prompt history, `hasQueuedSteering` as a read-only peek, and a release note plus a blog post in five languages.
-
 ## ✅ RESOLVED 2026-12-12: full-stack previews no longer show "refused to connect" (HOST-G049)
 
 Reviewed by Opus over two rounds. Webcontainers CI (typecheck, test, .NET and Rust fixtures) is green on 15e8b77; released as `@seanhogg/builderforce-webcontainers` 2026.11.67.

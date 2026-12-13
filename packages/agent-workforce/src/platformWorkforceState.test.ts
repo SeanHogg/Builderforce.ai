@@ -74,6 +74,24 @@ describe("platformCheckpointStore", () => {
     expect(onLost).not.toHaveBeenCalled();
   });
 
+  it("regression: a dropped PUT response is replayed with the same save id before adopting the committed generation", async () => {
+    const bodies: Array<{ expectedGeneration: number | null; saveId: string }> = [];
+    const fetchJson: FetchJson = async (_path, init) => {
+      const body = JSON.parse(String(init?.body));
+      bodies.push(body);
+      if (bodies.length === 1) throw new Error("connection closed after commit");
+      if (bodies.length === 2) return { status: 409, body: { generation: 1, lastSaveId: bodies[0]!.saveId } };
+      return { status: 200, body: { generation: 2 } };
+    };
+    const onError = vi.fn();
+    const store = platformCheckpointStore(storeOptions(fetchJson, { onError }));
+    await store.save(snapshot(1));
+    expect(onError).toHaveBeenCalledWith(expect.stringContaining("connection closed"));
+    expect(bodies[1]).toEqual(bodies[0]);
+    expect(bodies[2]!.expectedGeneration).toBe(1);
+    expect(store.owned()).toBe(true);
+  });
+
   it("regression: a 409 with another save's nonce is NOT adopted even when it names this device's host id one generation ahead", async () => {
     const net = conflicting(() => ({ generation: 5, ownerHost: "host-a/c2", lastSaveId: "the-other-tab" }));
     const onLost = vi.fn();
@@ -186,7 +204,7 @@ describe("createCrossHostBus", () => {
     expect(inbox.read).toHaveBeenCalledWith(["editor"], 100);
     expect(delivered.map(([agentId, d]) => [agentId, d.task, d.depth])).toEqual([["editor", "draft.ready: draft 4", 1], ["editor", "draft.ready: draft 5\nReferences: hn:1", 2]]);
     expect(inbox.advance).toHaveBeenCalledWith("editor", 5);
-    expect([...ledger]).toEqual(["remote:d-4", "remote:d-5"]);
+    expect([...ledger]).toEqual([JSON.stringify(["editor", "d-4"]), JSON.stringify(["editor", "d-5"])]);
   });
 
   it("regression: ONE read answers every listener, not one read per agent", async () => {
@@ -195,6 +213,15 @@ describe("createCrossHostBus", () => {
     await bus(inbox, { manifest }).instance.pull();
     expect(inbox.read).toHaveBeenCalledTimes(1);
     expect(inbox.read).toHaveBeenCalledWith(["editor", "qa"], 100);
+  });
+
+  it("regression: each subscribed agent receives the same remote message once across repeated pages", async () => {
+    const manifest = { ...MANIFEST, agents: { ...MANIFEST.agents, qa: { role: "qa", triggers: [{ event: "draft.ready" }] } } } as typeof MANIFEST;
+    const pages = ["editor", "qa"].map((id) => batch(id, [message(1)]));
+    const { instance, delivered } = bus(fakeInbox([pages, pages], vi.fn), { manifest });
+    await instance.pull();
+    await instance.pull();
+    expect(delivered.map(([id]) => id)).toEqual(["editor", "qa"]);
   });
 
   it("regression: an agent no message woke still advances to what its page scanned, so retention can run on a single host", async () => {
@@ -239,7 +266,7 @@ describe("createCrossHostBus", () => {
     expect(delivered.map(([, d]) => d.deliveryId)).toEqual(["d-1", "d-2"]);
     expect(inbox.advance).toHaveBeenCalledTimes(1);
     expect(inbox.advance).toHaveBeenCalledWith("editor", 1);
-    expect(ledger.has("remote:d-2")).toBe(false);
+    expect(ledger.has(JSON.stringify(["editor", "d-2"]))).toBe(false);
   });
 
   it("regression: a refusal of the first message advances nothing", async () => {

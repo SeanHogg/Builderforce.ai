@@ -82,9 +82,7 @@ export function PwaUpdateBanner() {
     // it the same way we handle a failed initial register() — a missed update
     // check is non-fatal; the next tick retries.
     const checkForUpdate = () => {
-      registration?.update().catch((err) => {
-        console.warn('[SW] Update check failed (will retry):', err);
-      });
+      registration?.update().catch(reportUpdateCheckFailure);
     };
     const onVisible = () => { if (document.visibilityState === 'visible') checkForUpdate(); };
 

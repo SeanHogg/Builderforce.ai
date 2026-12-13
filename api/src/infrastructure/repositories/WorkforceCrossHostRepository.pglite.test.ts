@@ -3,6 +3,7 @@
  * clamped monotonic cursor, the ownership test INSIDE the read and the advance, tenant scoping, the commit-lag guard,
  * `scannedThrough` and retention are all statements, so they are proven as statements. The schema is migrations 1410 + 1413.
  */
+import { URL } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { drizzle } from 'drizzle-orm/pglite';
@@ -161,13 +162,13 @@ describe('WorkforceCrossHostRepository retention', () => {
     expect(await remaining()).toEqual([3]);
   });
 
-  it('regression: a cursor untouched for over the window no longer holds pruning back', async () => {
+  it('regression: a cursor untouched for over the window still protects unread messages', async () => {
     await seed(3);
     await age(2, '8 days');
     await repo.advanceCursor(A, 'gone', 0, OWN);
     await pg.exec(`UPDATE workforce_inbox_cursors SET updated_at = now() - interval '9 days' WHERE agent_id = 'gone'`);
     await repo.advanceCursor(A, 'editor', 2, OWN);
-    expect(await remaining()).toEqual([3]);
+    expect(await remaining()).toEqual([1, 2, 3]);
   });
 
   it('regression: a row inside the retention window is kept however consumed it is', async () => {

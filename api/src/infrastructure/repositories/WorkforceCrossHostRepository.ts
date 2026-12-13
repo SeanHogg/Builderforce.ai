@@ -23,9 +23,6 @@ import { workforceCheckpoints, workforceInbox } from '../database/schema/agents'
 export const INBOX_COMMIT_LAG = '3 seconds';
 /** Consumed inbox rows are kept this long before the cursor advance prunes them. */
 export const INBOX_RETENTION = '7 days';
-/** A cursor not touched for this long no longer holds pruning back (its agent is gone). */
-export const CURSOR_STALE_AFTER = '7 days';
-
 const checkpointScope = (key: WorkforceKey) => and(
   eq(workforceCheckpoints.tenantId, key.tenantId),
   eq(workforceCheckpoints.applicationId, key.applicationId),
@@ -100,7 +97,7 @@ function batchesOf(rows: ListRow[], agentIds: string[], limit: number): InboxBat
  * Move one agent's cursor and prune, in ONE statement, ONLY while `ownerHost` owns the checkpoint (else no row: `null`). The
  * cursor is `GREATEST(existing, LEAST(seq, newest message))`: it never moves back and never runs past the log (a cursor ahead
  * of every future seq would swallow new posts). Rows are pruned when they are older than the retention window AND at or below
- * the lowest cursor of every other agent still alive (touched within {@link CURSOR_STALE_AFTER}) and the moved one; an agent
+ * the lowest cursor across every recorded agent, including the moved one; an agent
  * with no cursor yet holds nothing back, so a message it never read is dropped after the window. A refused advance prunes
  * nothing (the `EXISTS (SELECT 1 FROM moved)` guard: `LEAST` ignores NULLs).
  */
@@ -123,7 +120,7 @@ function advanceCursorSql(key: WorkforceKey, agentId: string, seq: number, owner
           (SELECT seq FROM moved),
           COALESCE((SELECT min(seq) FROM workforce_inbox_cursors
                     WHERE tenant_id = ${key.tenantId}::integer AND application_id = ${key.applicationId} AND environment = ${key.environment}
-                      AND agent_id <> ${agentId} AND updated_at > now() - interval '${sql.raw(CURSOR_STALE_AFTER)}'), (SELECT seq FROM moved)))
+                      AND agent_id <> ${agentId}), (SELECT seq FROM moved)))
     )
     SELECT seq FROM moved`;
 }

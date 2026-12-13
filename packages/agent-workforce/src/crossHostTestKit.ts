@@ -36,7 +36,7 @@ export const batch = (agentId: string, messages: InboxMessage[], over: Partial<I
   ({ agentId, messages, scannedThrough: messages.length ? messages[messages.length - 1]!.seq : null, full: false, ...over });
 
 /** The slice of a vitest mock the fakes need (so this module imports no test runner). */
-export type Spy<F extends (...args: never[]) => unknown> = F & { mockRejectedValue(error: unknown): unknown };
+export type Spy<F extends (...args: never[]) => unknown> = F & { mock: { calls: readonly unknown[] }; mockRejectedValue(error: unknown): unknown };
 
 /** An inbox whose reads answer the given pages in order (an empty page per agent afterwards). `fn` is the test's `vi.fn`. */
 export function fakeInbox(pages: InboxBatch[][], fn: <F extends (...args: never[]) => unknown>(impl: F) => Spy<F>) {
