@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DATA_SCIENCE_SPEC_FLAGS } from './dataScience';
+import { DATA_SCIENCE_SPEC_FLAGS } from './dataScience.js';
 
 describe('data-science spec flags', () => {
   it('regression: a training run\'s recorded evidence is derived, while its dataset binding stays authored', () => {

@@ -3,9 +3,9 @@
  * means and how it renders. The bookkeeping names the empty-shell rule excludes (`FOUNDER_BOOKKEEPING_FIELDS`) are the fields flagged
  * `bookkeeping` below: they are read from this table, never listed a second time.
  */
-import type { FounderObjectKind } from '../objectKinds';
-import { COMMON_SPEC_FIELDS as COMMON } from './common';
-import { SPEC_FLAGS as F, type SpecKindFlags } from './types';
+import type { FounderObjectKind } from '../objectKinds.js';
+import { COMMON_SPEC_FIELDS as COMMON } from './common.js';
+import { SPEC_FLAGS as F, type SpecKindFlags } from './types.js';
 
 export const FOUNDER_SPEC_FLAGS: Readonly<Record<FounderObjectKind, SpecKindFlags>> = {
   company: {

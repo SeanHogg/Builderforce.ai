@@ -10,8 +10,8 @@
  * Also here: the theater room generator (`buildTheaterRoomDesign`) behind `canvas_create_room`, moved from the frontend
  * so the server can serve that tool.
  */
-import { canvasGameToolRedirect, canvasImageToolRedirect, canvasScreenshotToolRedirect, looksLikeWebPageUrl } from './canvasTools';
-import type { CreationObjectKind } from './objectKinds';
+import { canvasGameToolRedirect, canvasImageToolRedirect, canvasScreenshotToolRedirect, looksLikeWebPageUrl } from './canvasTools.js';
+import type { CreationObjectKind } from './objectKinds.js';
 import {
   CANVAS_ROOM_DESIGN_SCHEMA_VERSION,
   MAX_FLOOR,
@@ -25,8 +25,8 @@ import {
   roomDesignSummary,
   type CanvasRoomDesign,
   type RoomFurniture,
-} from './roomDesign';
-import { authoredWebsiteProblem } from './website';
+} from './roomDesign.js';
+import { authoredWebsiteProblem } from './website.js';
 
 // ── Rooms ─────────────────────────────────────────────────────────────────────────────────────
 

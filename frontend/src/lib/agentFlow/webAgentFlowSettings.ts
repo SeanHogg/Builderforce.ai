@@ -4,6 +4,7 @@
  * parser, so a bad stored value reads as the default (Auto Flow) and is reported, never trusted.
  */
 import { DEFAULT_AGENT_FLOW, normalizeAgentFlow, type AgentFlowPolicy, type FlowSettingsPort } from '@seanhogg/builderforce-brain-embedded';
+import { readLocal, writeLocal } from '@/lib/storage';
 import { recordedFailure } from '@/lib/reportError';
 
 export const WEB_AGENT_FLOW_KEY = 'builderforce.agentFlow';
@@ -11,18 +12,9 @@ export const WEB_AGENT_FLOW_KEY = 'builderforce.agentFlow';
 const listeners = new Set<() => void>();
 let cache: { raw: string | null; policy: AgentFlowPolicy } = { raw: null, policy: DEFAULT_AGENT_FLOW };
 
-function rawStored(): string | null {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage.getItem(WEB_AGENT_FLOW_KEY);
-  } catch (error) {
-    recordedFailure('Reading the Agent Flow setting', undefined)(error);
-    return null;
-  }
-}
-
 /** The policy in force: the stored value, tolerantly parsed; Auto Flow when none was saved. The same object is returned until the value changes. */
 export function readWebAgentFlow(): AgentFlowPolicy {
-  const raw = rawStored();
+  const raw = readLocal(WEB_AGENT_FLOW_KEY);
   if (raw === cache.raw) return cache.policy;
   let parsed: unknown = undefined;
   if (raw !== null) {
@@ -39,11 +31,8 @@ export function readWebAgentFlow(): AgentFlowPolicy {
 /** Save `policy` (normalized first). Every watcher is told, in this tab and (through `storage`) in others. */
 export function writeWebAgentFlow(policy: unknown): AgentFlowPolicy {
   const normalized = normalizeAgentFlow(policy);
-  try {
-    localStorage.setItem(WEB_AGENT_FLOW_KEY, JSON.stringify(normalized));
-  } catch (error) {
-    recordedFailure('Saving the Agent Flow setting', undefined)(error);
-  }
+  // The door never throws: a refused write (quota, private mode, no store) is reported here, not swallowed.
+  if (!writeLocal(WEB_AGENT_FLOW_KEY, JSON.stringify(normalized))) recordedFailure('Saving the Agent Flow setting', undefined)(new Error('the browser refused the Agent Flow write'));
   listeners.forEach((listener) => listener());
   return normalized;
 }

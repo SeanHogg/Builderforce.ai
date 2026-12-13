@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CANVAS_AGENT_TOOLS } from './agentCanvasTools';
-import { applyCanvasBoardTool, canvasBoardAuthoredFields, canvasPendingRemoval, CANVAS_BOARD_TOOL_SCHEMAS, CANVAS_PENDING_REMOVAL_FIELD, type CanvasBoardGraph } from './canvasBoardTools';
+import { CANVAS_AGENT_TOOLS } from './agentCanvasTools.js';
+import { applyCanvasBoardTool, canvasBoardAuthoredFields, canvasPendingRemoval, CANVAS_BOARD_TOOL_SCHEMAS, CANVAS_PENDING_REMOVAL_FIELD, type CanvasBoardGraph } from './canvasBoardTools.js';
 
 const author = { ref: 'manifest:content', name: 'content' };
 const empty: CanvasBoardGraph = { objects: [], connections: [] };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { OPERATIONS_SPEC_FLAGS } from './operations';
+import { OPERATIONS_SPEC_FLAGS } from './operations.js';
 
 describe('operations spec flags', () => {
   it('regression: a visit\'s check-in and check-out are mechanism-written and the on-site minutes are computed', () => {

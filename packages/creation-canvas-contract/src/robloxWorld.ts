@@ -34,7 +34,7 @@ import {
   type CanvasWorldProp,
   type CanvasWorldPropKind,
   type CanvasWorldScene,
-} from './world';
+} from './world.js';
 
 /**
  * Studs to world units.

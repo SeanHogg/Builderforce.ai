@@ -36,7 +36,7 @@
  * and the server can count a conflict with the same call the card does.
  */
 
-import { dateValue, deadlineDetailOf, deadlineValueOf, isVirtualDeadlineField, resolveDeadlineField } from './triggers';
+import { dateValue, deadlineDetailOf, deadlineValueOf, isVirtualDeadlineField, resolveDeadlineField } from './triggers.js';
 
 // ---------------------------------------------------------------------------
 // The event

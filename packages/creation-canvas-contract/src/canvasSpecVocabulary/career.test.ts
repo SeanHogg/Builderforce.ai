@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CAREER_OBJECT_KINDS } from '../career';
-import { CAREER_SPEC_FLAGS } from './career';
+import { CAREER_OBJECT_KINDS } from '../career.js';
+import { CAREER_SPEC_FLAGS } from './career.js';
 
 describe('CAREER_SPEC_FLAGS', () => {
   it('declares a table for every career kind', () => {

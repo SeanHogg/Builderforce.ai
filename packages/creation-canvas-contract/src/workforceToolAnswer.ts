@@ -1,4 +1,4 @@
-import { WORKFORCE_NO_MODEL, WORKFORCE_NOT_DECLARED, WORKFORCE_NOT_LAUNCHED } from './runtimeTools';
+import { WORKFORCE_NO_MODEL, WORKFORCE_NOT_DECLARED, WORKFORCE_NOT_LAUNCHED } from './runtimeTools.js';
 
 /**
  * The ONE mapping of the runtime's workforce answer (`createWorkforceRuntime().call`, a `WorkforceToolResult`) onto the

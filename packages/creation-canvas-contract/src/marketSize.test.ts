@@ -4,7 +4,7 @@ import {
   computeMarketSize,
   marketSizeVerdicts,
   summarizeMarketSize,
-} from './marketSize';
+} from './marketSize.js';
 
 describe('marketSize derive', () => {
   // Hand arithmetic: ARPA $1,000/yr. Potential 100,000 → TAM $100M. Serviceable 20,000 → SAM $20M.

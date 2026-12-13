@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { STARTUP_SECTORS } from './startupListing';
-import { DASHBOARD_VERTICALS, isDashboardVertical, verticalForSector } from './verticals';
+import { STARTUP_SECTORS } from './startupListing.js';
+import { DASHBOARD_VERTICALS, isDashboardVertical, verticalForSector } from './verticals.js';
 
 describe('dashboard verticals', () => {
   it('every vertical is a sector, and there are exactly ten', () => {

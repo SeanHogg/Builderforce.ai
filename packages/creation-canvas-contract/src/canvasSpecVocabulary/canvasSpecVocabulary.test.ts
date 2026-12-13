@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { CANVAS_FIELD_VOCABULARY } from '../canvasObjectFieldVocabulary';
-import { applyCanvasBoardTool } from '../canvasBoardTools';
-import { CREATION_OBJECT_KINDS } from '../objectKinds';
+import { CANVAS_FIELD_VOCABULARY } from '../canvasObjectFieldVocabulary.js';
+import { applyCanvasBoardTool } from '../canvasBoardTools.js';
+import { CREATION_OBJECT_KINDS } from '../objectKinds.js';
 import {
   SPEC_FAMILY_TABLES, specCommonFlags, specFlags, specKindAuthoredFields, specKindBookkeepingFields, specKindFlags, specKindMutableFields,
   specKindStoredDerivedFields,
-} from './index';
+} from './index.js';
 
 describe('specFlags', () => {
   it('returns a field\'s name and only the flags it carries', () => {

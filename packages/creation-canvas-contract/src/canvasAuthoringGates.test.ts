@@ -6,7 +6,7 @@ import {
   emptyShellProblem,
   isAuthored,
   TITLE_IS_CONTENT_KINDS,
-} from './canvasAuthoringGates';
+} from './canvasAuthoringGates.js';
 
 describe('emptyShellProblem', () => {
   it('refuses a title-only artifact, accepts one with content, exempts legitimately empty kinds', () => {

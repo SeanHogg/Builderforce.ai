@@ -1,6 +1,6 @@
 /** The model vocabulary's fields and flags — see `frontend/src/lib/modelObjects.ts` for what each means and how it renders. */
-import { COMMON_SPEC_FIELDS as COMMON } from './common';
-import { SPEC_FLAGS as F, type SpecKindFlags } from './types';
+import { COMMON_SPEC_FIELDS as COMMON } from './common.js';
+import { SPEC_FLAGS as F, type SpecKindFlags } from './types.js';
 
 /** Computed at render time from the rate card and the volume by a frontend `derive` closure; never stored, never authorable. */
 

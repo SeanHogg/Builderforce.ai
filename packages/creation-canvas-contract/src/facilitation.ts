@@ -30,7 +30,7 @@
  * so the server can call it over rows and the browser over a projection.
  */
 
-import type { FormStatus } from './people';
+import type { FormStatus } from './people.js';
 
 /**
  * The instruments. Closed deliberately, and each one is a counting rule:

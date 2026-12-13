@@ -19,7 +19,7 @@
  * HTTP canvas client (`@builderforce/agent-workforce`, `POST /api/workforce/canvas-tool`), and starter kits that pre-grant
  * canvas tools (`ide-templates` growth workforce).
  */
-import type { CREATION_CANVAS_TOOLS } from './canvasTools';
+import type { CREATION_CANVAS_TOOLS } from './canvasTools.js';
 
 /** Prefix of every canvas tool key. */
 export const CANVAS_AGENT_TOOL_PREFIX = 'canvas.';

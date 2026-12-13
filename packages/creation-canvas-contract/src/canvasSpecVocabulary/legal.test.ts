@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LEGAL_SPEC_FLAGS } from './legal';
+import { LEGAL_SPEC_FLAGS } from './legal.js';
 
 describe('legal spec flags', () => {
   it('regression: every legalDocument field except the authored summary is bookkeeping', () => {

@@ -14,12 +14,12 @@
  * named as dropped) and gets the real empty-shell check; any other kind stores the bounded plain-JSON fields it was given.
  * `canvas.room.create` uses the shared theater generator.
  */
-import { CANVAS_OBJECT_AUTHOR_FIELD, canvasAgentToolOf } from './agentCanvasTools';
-import { buildTheaterRoomDesign, canvasAddKindProblem, canvasTitleTwin, canvasUpdateKindProblem, emptyShellProblem, theaterRoomSummary } from './canvasAuthoringGates';
-import { sanitizeCanvasObjectFields } from './canvasObjectFields';
-import { CANVAS_FIELD_VOCABULARY, type CanvasFieldVocabulary } from './canvasObjectFieldVocabulary';
-import { CREATION_CONNECTION_KINDS, CREATION_OBJECT_KINDS, isCreationConnectionKind, isCreationObjectKind, type CreationObjectKind } from './objectKinds';
-import { ROOM_LAYOUT_CUSTOM } from './roomDesign';
+import { CANVAS_OBJECT_AUTHOR_FIELD, canvasAgentToolOf } from './agentCanvasTools.js';
+import { buildTheaterRoomDesign, canvasAddKindProblem, canvasTitleTwin, canvasUpdateKindProblem, emptyShellProblem, theaterRoomSummary } from './canvasAuthoringGates.js';
+import { sanitizeCanvasObjectFields } from './canvasObjectFields.js';
+import { CANVAS_FIELD_VOCABULARY, type CanvasFieldVocabulary } from './canvasObjectFieldVocabulary.js';
+import { CREATION_CONNECTION_KINDS, CREATION_OBJECT_KINDS, isCreationConnectionKind, isCreationObjectKind, type CreationObjectKind } from './objectKinds.js';
+import { ROOM_LAYOUT_CUSTOM } from './roomDesign.js';
 
 /** A stored board object, in the writer's row shape. */
 export interface CanvasBoardObject {

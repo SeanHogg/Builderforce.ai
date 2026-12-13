@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AGENT_CRON_DEFAULT_TIMEZONE, toAgentDeclaration, type AgentDraft } from './agentDeclarationDraft';
+import { AGENT_CRON_DEFAULT_TIMEZONE, toAgentDeclaration, type AgentDraft } from './agentDeclarationDraft.js';
 
 const draft = (patch: Partial<AgentDraft> = {}): AgentDraft => ({
   id: 'triage',

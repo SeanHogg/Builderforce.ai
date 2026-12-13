@@ -27,8 +27,8 @@ import type {
   CanvasResumeEducation,
   CanvasResumeSkill,
   CanvasResumeWork,
-} from './resume';
-import { RESUME_BULLET_GLYPH, matchDateRange, parseResume, type ParsedResume, type ResumeSectionKind } from './resumeModel';
+} from './resume.js';
+import { RESUME_BULLET_GLYPH, matchDateRange, parseResume, type ParsedResume, type ResumeSectionKind } from './resumeModel.js';
 
 /** The one bullet set, owned by `resumeModel` — see {@link RESUME_BULLET_GLYPH}. */
 const BULLET_GLYPH = RESUME_BULLET_GLYPH;

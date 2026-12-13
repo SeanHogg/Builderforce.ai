@@ -6,24 +6,24 @@
  * fields, its bookkeeping and its empty-shell check cannot differ between the browser and the server. Bookkeeping is a property
  * of the KIND's own field row, never a board-wide name list: a name that is bookkeeping on one kind stays authored on another.
  */
-import { COMMON_SPEC_FIELDS, type CommonSpecFieldName } from './common';
-import { ACADEMIC_SPEC_FLAGS } from './academic';
-import { CAREER_SPEC_FLAGS } from './career';
-import { DATA_ARCHITECTURE_SPEC_FLAGS } from './dataArchitecture';
-import { DATA_SCIENCE_SPEC_FLAGS } from './dataScience';
-import { FOUNDER_SPEC_FLAGS } from './founder';
-import { HIRING_SPEC_FLAGS } from './hiring';
-import { LEGAL_SPEC_FLAGS } from './legal';
-import { MARKETING_SPEC_FLAGS } from './marketing';
-import { MODEL_SPEC_FLAGS } from './model';
-import { OPERATIONS_SPEC_FLAGS } from './operations';
-import { PEOPLE_SPEC_FLAGS } from './people';
-import { SELL_MOTION_SPEC_FLAGS } from './sellMotion';
-import { SHARED_SPEC_FLAGS } from './shared';
-import type { SpecFieldIdentity, SpecFlagSet, SpecKindFlags } from './types';
+import { COMMON_SPEC_FIELDS, type CommonSpecFieldName } from './common.js';
+import { ACADEMIC_SPEC_FLAGS } from './academic.js';
+import { CAREER_SPEC_FLAGS } from './career.js';
+import { DATA_ARCHITECTURE_SPEC_FLAGS } from './dataArchitecture.js';
+import { DATA_SCIENCE_SPEC_FLAGS } from './dataScience.js';
+import { FOUNDER_SPEC_FLAGS } from './founder.js';
+import { HIRING_SPEC_FLAGS } from './hiring.js';
+import { LEGAL_SPEC_FLAGS } from './legal.js';
+import { MARKETING_SPEC_FLAGS } from './marketing.js';
+import { MODEL_SPEC_FLAGS } from './model.js';
+import { OPERATIONS_SPEC_FLAGS } from './operations.js';
+import { PEOPLE_SPEC_FLAGS } from './people.js';
+import { SELL_MOTION_SPEC_FLAGS } from './sellMotion.js';
+import { SHARED_SPEC_FLAGS } from './shared.js';
+import type { SpecFieldIdentity, SpecFlagSet, SpecKindFlags } from './types.js';
 
-export * from './types';
-export * from './common';
+export * from './types.js';
+export * from './common.js';
 
 /**
  * Each family's table, keyed by the id the frontend registers its spec set under (`registerSpecObjectSet({ id })`), plus the

@@ -102,6 +102,7 @@
       "react": ["../node_modules/@types/react/index.d.ts"],
       "three": ["../node_modules/@types/three/index.d.ts"],
       "@react-three/fiber": ["../../../frontend/node_modules/@react-three/fiber/dist/react-three-fiber.cjs.d.ts"],
+      "@react-three/drei": ["../../../frontend/node_modules/@react-three/drei"],
       "react/*": ["../node_modules/@types/react/*"],
       "@builderforce/diagnostics-report": ["../../../packages/diagnostics-report/src/index.ts"],
       "@builderforce/secret-redaction": ["../../../packages/secret-redaction/src/index.ts"],

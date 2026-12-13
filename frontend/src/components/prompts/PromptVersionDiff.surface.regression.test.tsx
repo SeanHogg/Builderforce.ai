@@ -9,7 +9,9 @@ vi.mock('@builderforce/code-editor', () => ({
 vi.mock('@/components/SlideOutPanel', () => ({ SlideOutPanel: ({ open, children }: { open: boolean; children: React.ReactNode }) => (open ? <div>{children}</div> : null) }));
 vi.mock('@/components/Select', () => ({ Select: (props: React.SelectHTMLAttributes<HTMLSelectElement>) => <select {...props} /> }));
 vi.mock('@/i18n/useFormat', () => ({ useFormat: () => ({ date: (d: string) => d }) }));
-vi.mock('@/i18n/useErrorMessage', () => ({ useErrorMessage: () => (e: Error) => e.message }));
+// The real hook is a stable `useCallback`: a fresh function per render would re-run the component's fetch effect on every render.
+const errorMessage = vi.hoisted(() => (e: Error) => e.message);
+vi.mock('@/i18n/useErrorMessage', () => ({ useErrorMessage: () => errorMessage }));
 vi.mock('@/lib/builderforceApi', () => ({
   promptLibraryApi: {
     get: () => Promise.resolve({ versions: [

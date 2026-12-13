@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { COMMON_SPEC_FIELDS } from './common';
-import { MODEL_SPEC_FLAGS } from './model';
+import { COMMON_SPEC_FIELDS } from './common.js';
+import { MODEL_SPEC_FLAGS } from './model.js';
 
 describe('MODEL_SPEC_FLAGS', () => {
   it('regression: every number computed from the rate card is computed, never authorable', () => {

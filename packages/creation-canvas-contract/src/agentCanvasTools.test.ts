@@ -8,8 +8,8 @@ import {
   canvasAgentToolOf,
   decideCanvasAgentToolCall,
   grantedCanvasAgentTools,
-} from './agentCanvasTools';
-import { CREATION_CANVAS_TOOLS } from './canvasTools';
+} from './agentCanvasTools.js';
+import { CREATION_CANVAS_TOOLS } from './canvasTools.js';
 
 /** Core `TOOL_KEY_PATTERN` (builderforce-webcontainers `capabilities/agents.ts`): a manifest tool key. */
 const TOOL_KEY_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$/;

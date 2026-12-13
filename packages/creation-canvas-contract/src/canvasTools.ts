@@ -860,4 +860,4 @@ export const CANVAS_IMAGE_ACCOUNT_GATE = `${CANVAS_IMAGE_TOOL} needs a free Buil
  * The canvas tools a manifest agent may be GRANTED — a named subset of the actions above,
  * keyed like every manifest tool (`canvas.objects.add`). See `agentCanvasTools.ts`.
  */
-export * from './agentCanvasTools';
+export * from './agentCanvasTools.js';

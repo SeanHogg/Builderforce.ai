@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FOUNDER_OBJECT_KINDS } from '../objectKinds';
-import { FOUNDER_SPEC_FLAGS } from './founder';
+import { FOUNDER_OBJECT_KINDS } from '../objectKinds.js';
+import { FOUNDER_SPEC_FLAGS } from './founder.js';
 
 const flagsOf = (kind: keyof typeof FOUNDER_SPEC_FLAGS, name: string) => FOUNDER_SPEC_FLAGS[kind][name];
 const namesWhere = (keep: (flags: { readonly bookkeeping?: true }) => boolean) =>

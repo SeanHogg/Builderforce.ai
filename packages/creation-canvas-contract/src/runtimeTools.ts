@@ -9,8 +9,8 @@
  * never by the tool name. A server-side caller that reaches a browser-only run gets
  * {@link BROWSER_RUN_NOT_ATTACHED} — a clear answer, never a hang.
  */
-import { CANVAS_VIEWPORTS } from './viewport';
-import { AGENT_TEAM_TOOL_BY_SURFACE } from './agentTeamTool';
+import { CANVAS_VIEWPORTS } from './viewport.js';
+import { AGENT_TEAM_TOOL_BY_SURFACE } from './agentTeamTool.js';
 
 export const RUNTIME_TOOL_IDS = [
   'runtime.preview_status',

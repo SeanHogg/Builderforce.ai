@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ACADEMIC_OBJECT_KINDS } from '../academic';
-import { ACADEMIC_SPEC_FLAGS } from './academic';
-import { COMMON_SPEC_FIELDS } from './common';
+import { ACADEMIC_OBJECT_KINDS } from '../academic.js';
+import { ACADEMIC_SPEC_FLAGS } from './academic.js';
+import { COMMON_SPEC_FIELDS } from './common.js';
 
 describe('ACADEMIC_SPEC_FLAGS', () => {
   it('regression: declares a table for every academic kind', () => {

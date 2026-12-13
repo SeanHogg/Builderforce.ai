@@ -1,7 +1,7 @@
 /** The legal vocabulary's fields and flags — see `frontend/src/lib/legalObjects.ts` for what each means and how it renders. */
-import type { LegalObjectKind } from '../objectKinds';
-import { COMMON_SPEC_FIELDS as COMMON } from './common';
-import { SPEC_FLAGS as F, type SpecKindFlags } from './types';
+import type { LegalObjectKind } from '../objectKinds.js';
+import { COMMON_SPEC_FIELDS as COMMON } from './common.js';
+import { SPEC_FLAGS as F, type SpecKindFlags } from './types.js';
 
 export const LEGAL_SPEC_FLAGS: Readonly<Record<LegalObjectKind, SpecKindFlags>> = {
   // Every field describes a real uploaded file and the real events that happened to it, so all of it is bookkeeping.

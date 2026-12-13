@@ -31,8 +31,8 @@
  * to prevent for the timeline; this reuses it rather than repeating the argument.
  */
 
-import type { CanvasVideoSource, CanvasVideoTimeline } from './video';
-import { canvasVideoSourcesFrom, emptyCanvasVideoTimeline } from './video';
+import type { CanvasVideoSource, CanvasVideoTimeline } from './video.js';
+import { canvasVideoSourcesFrom, emptyCanvasVideoTimeline } from './video.js';
 
 export const CANVAS_SCENE_SPEC_VERSION = 1;
 

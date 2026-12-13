@@ -3,7 +3,7 @@ import {
   CANVAS_ACTION_OUTCOMES,
   canvasActionOutcomes,
   canvasOutcomeReachable,
-} from './canvasActionOutcomes';
+} from './canvasActionOutcomes.js';
 
 describe('canvasActionOutcomes', () => {
   it('maps the cheap idea path onto the proof lifecycle', () => {

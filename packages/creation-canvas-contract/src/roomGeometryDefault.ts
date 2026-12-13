@@ -1,4 +1,4 @@
-import { defaultCanvasRoomDesign, roomDesignGeometry, type RoomGeometry } from './roomDesign';
+import { defaultCanvasRoomDesign, roomDesignGeometry, type RoomGeometry } from './roomDesign.js';
 
 const geometry = roomDesignGeometry(defaultCanvasRoomDesign());
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MARKETING_SPEC_FLAGS } from './marketing';
+import { MARKETING_SPEC_FLAGS } from './marketing.js';
 
 describe('marketing spec flags', () => {
   it('regression: the audience counts are written by the refresh and sendableCount is computed', () => {

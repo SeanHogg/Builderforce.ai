@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calendarEventDays, calendarEventEnd, calendarEventStart, type CalendarEvent } from './calendar';
+import { calendarEventDays, calendarEventEnd, calendarEventStart, type CalendarEvent } from './calendar.js';
 
 const event = (fields: Partial<CalendarEvent>): CalendarEvent => ({ id: 'e', subject: 'Event', startISO: '2026-12-01', ...fields });
 const localMidnight = (year: number, monthIndex: number, day: number) => new Date(year, monthIndex, day).getTime();

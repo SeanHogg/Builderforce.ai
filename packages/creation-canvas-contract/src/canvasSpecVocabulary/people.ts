@@ -1,7 +1,7 @@
 /** The people-operations vocabulary's fields and flags — see `frontend/src/lib/peopleObjects.ts` for what each means and how it renders. */
-import type { PeopleObjectKind } from '../people';
-import { COMMON_SPEC_FIELDS as COMMON } from './common';
-import { SPEC_FLAGS as F, type SpecKindFlags } from './types';
+import type { PeopleObjectKind } from '../people.js';
+import { COMMON_SPEC_FIELDS as COMMON } from './common.js';
+import { SPEC_FLAGS as F, type SpecKindFlags } from './types.js';
 
 export const PEOPLE_SPEC_FLAGS: Readonly<Record<PeopleObjectKind, SpecKindFlags>> = {
   employee: {

@@ -1034,10 +1034,13 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     const { container } = render(<CreationCanvas sessionId="compact-composer-test" persistence="local" />);
 
     // Model choice lives in the shared `/` control, which also states the armed
-    // mode and the model in use. The trigger names all three, so the assertion
-    // spans them rather than assuming they stay adjacent — the mode segment was
-    // added between them when work/chat mode shipped.
-    const options = screen.getByRole('button', { name: /^Options ·.*Model in use/ });
+    // mode and the model in use. This board is an ANONYMOUS one (persistence="local"):
+    // signed out there is no Builderforce pool, so an unpinned "Auto" is not the
+    // product's name and the trigger says NOTHING about a model (PromptOptionsMenu's
+    // signed-out rule) rather than naming one it does not run.
+    const options = screen.getByRole('button', { name: /^Options/ });
+    // regression: a signed-out Auto trigger never claims "Model in use".
+    expect(options.getAttribute('aria-label')).not.toMatch(/Model in use/);
     expect(options).toHaveTextContent('/');
     // Memory is INSIDE that menu, not a button of its own: this row had grown to
     // eight unlabelled circles, and memory was one of the two settings that

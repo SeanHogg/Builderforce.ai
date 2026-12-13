@@ -13,7 +13,7 @@ import {
   isConfidentialityLevel,
   type CanvasBoundary,
   type ConfidentialityLevel,
-} from './people';
+} from './people.js';
 
 /** Marker on the opening system message. Brain chats have no confidentiality column. */
 export const ADVISORY_THREAD_MARKER = 'advisory-thread';

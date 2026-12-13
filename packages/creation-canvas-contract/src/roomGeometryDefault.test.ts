@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { STANDUP_ROOM, defaultCanvasRoomDesign, roomDesignGeometry } from './roomDesign';
-import { DEFAULT_ROOM_GEOMETRY } from './roomGeometryDefault';
+import { STANDUP_ROOM, defaultCanvasRoomDesign, roomDesignGeometry } from './roomDesign.js';
+import { DEFAULT_ROOM_GEOMETRY } from './roomGeometryDefault.js';
 
 describe('DEFAULT_ROOM_GEOMETRY', () => {
   it('regression: is the standup room, derived from the default design and not restated', () => {

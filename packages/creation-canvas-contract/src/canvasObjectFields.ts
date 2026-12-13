@@ -8,7 +8,7 @@
  * (`canvasObjectFieldVocabulary.ts`, the one owner of the hand-authored kinds' fields); the API's canvas tools call it with
  * the SAME lists.
  */
-import type { CreationObjectKind } from './objectKinds';
+import type { CreationObjectKind } from './objectKinds.js';
 
 /**
  * Array length a model-facing patch may carry, unless a field below raises it. A field whose own validator admits more lists

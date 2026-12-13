@@ -30,7 +30,7 @@ function delta(runId: string, score: number, headline: RunDelta["headline"] = "s
     dimensions: [{
       id: "security", verdict: headline, reasons: [], metrics: [], measuredBy: [],
       findings: [
-        { lineage: "introduced" }, { lineage: "resolved" }, { lineage: "persisting" },
+        { lineage: "introduced", evidence: [], identity: { members: [] } }, { lineage: "resolved", evidence: [], identity: { members: [] } }, { lineage: "persisting", evidence: [], identity: { members: [] } },
       ],
     }],
   } as unknown as RunDelta;

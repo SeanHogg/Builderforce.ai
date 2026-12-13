@@ -30,7 +30,7 @@ import {
   CANVAS_VIEWPORT_WIDTHS,
   canvasViewport,
   type CanvasViewport,
-} from './viewport';
+} from './viewport.js';
 
 /** The declared section vocabulary. A section kind is a VALUE, never a new shape. */
 export const WEBSITE_SECTION_KINDS = ['hero', 'features', 'content', 'stats', 'testimonial', 'cta'] as const;

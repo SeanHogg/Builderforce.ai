@@ -1,4 +1,4 @@
-import type { CreationObjectKind } from './objectKinds';
+import type { CreationObjectKind } from './objectKinds.js';
 
 /**
  * WHO PRODUCES AN OUTPUT. A format with no producer is a promise, not a capability.

@@ -14,7 +14,7 @@ import {
   monthKey,
   projectCashflow,
   startupProfilePath,
-} from './startupListing';
+} from './startupListing.js';
 
 describe('computeRunway', () => {
   it('is cash over NET burn', () => {

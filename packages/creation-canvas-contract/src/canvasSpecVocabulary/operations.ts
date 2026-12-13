@@ -1,7 +1,7 @@
 /** The operations vocabulary's fields and flags — see `frontend/src/lib/operationsObjects.ts` for what each means and how it renders. */
-import type { OperationsObjectKind } from '../operations';
-import { COMMON_SPEC_FIELDS as COMMON } from './common';
-import { SPEC_FLAGS as F, type SpecKindFlags } from './types';
+import type { OperationsObjectKind } from '../operations.js';
+import { COMMON_SPEC_FIELDS as COMMON } from './common.js';
+import { SPEC_FLAGS as F, type SpecKindFlags } from './types.js';
 
 export const OPERATIONS_SPEC_FLAGS: Readonly<Record<OperationsObjectKind, SpecKindFlags>> = {
   serviceAsset: {

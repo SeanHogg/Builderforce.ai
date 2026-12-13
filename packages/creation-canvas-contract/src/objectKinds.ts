@@ -16,13 +16,13 @@
  * live in `creativeCapabilities.ts`.
  */
 
-import { PEOPLE_OBJECT_KINDS } from './people';
-import { ACADEMIC_OBJECT_KINDS } from './academic';
-import { DATA_SCIENCE_OBJECT_KINDS } from './dataScience';
-import { OPERATIONS_OBJECT_KINDS } from './operations';
-import { SELL_MOTION_OBJECT_KINDS } from './sellMotion';
-import { CAREER_OBJECT_KINDS } from './career';
-import { MARKETING_OBJECT_KINDS } from './marketing';
+import { PEOPLE_OBJECT_KINDS } from './people.js';
+import { ACADEMIC_OBJECT_KINDS } from './academic.js';
+import { DATA_SCIENCE_OBJECT_KINDS } from './dataScience.js';
+import { OPERATIONS_OBJECT_KINDS } from './operations.js';
+import { SELL_MOTION_OBJECT_KINDS } from './sellMotion.js';
+import { CAREER_OBJECT_KINDS } from './career.js';
+import { MARKETING_OBJECT_KINDS } from './marketing.js';
 
 /**
  * The FOUNDER objects — the half of "idea to real" that is not a made artifact.

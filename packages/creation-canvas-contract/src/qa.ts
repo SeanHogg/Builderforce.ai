@@ -1,5 +1,5 @@
 import { fnv1a32 } from '@builderforce/code/hash';
-import { slugify } from './slug';
+import { slugify } from './slug.js';
 /**
  * The QA vocabulary — ONE grammar for a test step, a finding and a generated spec,
  * shared by the Creation Canvas (browser), the Agentic QA services (API) and the

@@ -10,17 +10,17 @@
  * The `satisfies` at the bottom is the exhaustiveness check: a kind added to the contract that is in neither this table nor a
  * spec-driven family fails to compile here rather than rendering as an empty card.
  */
-import type { CreationObjectKind, FounderObjectKind, HiringObjectKind, LegalObjectKind, SharedObjectKind } from './objectKinds';
-import type { AcademicObjectKind } from './academic';
-import type { CareerObjectKind } from './career';
-import type { DataScienceObjectKind } from './dataScience';
-import type { MarketingObjectKind } from './marketing';
-import type { OperationsObjectKind } from './operations';
-import type { PeopleObjectKind } from './people';
-import type { SellMotionObjectKind } from './sellMotion';
-import { BRAND_BINDING_FIELD, isBrandBoundKind } from './marketing';
-import { CREATION_OBJECT_KINDS } from './objectKinds';
-import { specKindContentFields, specKindMutableFields } from './canvasSpecVocabulary/index';
+import type { CreationObjectKind, FounderObjectKind, HiringObjectKind, LegalObjectKind, SharedObjectKind } from './objectKinds.js';
+import type { AcademicObjectKind } from './academic.js';
+import type { CareerObjectKind } from './career.js';
+import type { DataScienceObjectKind } from './dataScience.js';
+import type { MarketingObjectKind } from './marketing.js';
+import type { OperationsObjectKind } from './operations.js';
+import type { PeopleObjectKind } from './people.js';
+import type { SellMotionObjectKind } from './sellMotion.js';
+import { BRAND_BINDING_FIELD, isBrandBoundKind } from './marketing.js';
+import { CREATION_OBJECT_KINDS } from './objectKinds.js';
+import { specKindContentFields, specKindMutableFields } from './canvasSpecVocabulary/index.js';
 
 /** A kind's accepted authoring fields (`mutable`) and the subset that carries the actual work (`content`, for the empty-shell check). */
 export interface CanvasKindFieldVocabulary {

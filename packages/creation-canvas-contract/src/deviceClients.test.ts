@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEVICE_CLIENTS, deviceClientName, isDeviceClient } from './deviceClients';
+import { DEVICE_CLIENTS, deviceClientName, isDeviceClient } from './deviceClients.js';
 
 describe('device clients', () => {
   it('names each known app, and falls back to VS Code for an unknown or missing client', () => {

@@ -35,7 +35,7 @@ import {
   CANVAS_VIDEO_TIMELINE_VERSION,
   type CanvasVideoSource,
   type CanvasVideoTimeline,
-} from './video';
+} from './video.js';
 
 export const CANVAS_TALKTRACK_VERSION = 1;
 

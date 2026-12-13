@@ -16,7 +16,7 @@
  * `canvasKind` / `deliveryAction` are the canvas seam; `outcomeAction` is the
  * ledger action a successful publish writes (`DELIVERY_ACTIONS`).
  */
-import type { WebsitePage, WebsiteTheme } from './website';
+import type { WebsitePage, WebsiteTheme } from './website.js';
 
 export const REALIZATION_DELIVERY_KEYS = [
   'demo-video',

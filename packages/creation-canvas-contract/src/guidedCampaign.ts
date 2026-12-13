@@ -27,7 +27,7 @@ import {
   sendReadiness,
   type BrandBinding,
   type SendReadiness,
-} from './marketing';
+} from './marketing.js';
 
 export const GUIDED_CAMPAIGN_STAGES = [
   'intake',

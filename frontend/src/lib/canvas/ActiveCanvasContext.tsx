@@ -3,7 +3,7 @@ import { rendersAppShell } from '@/lib/shellRouting';
 import type { AssessmentMode } from '@/lib/academic/assessment';
 import type { CanvasLens } from '@/lib/canvasLens';
 import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
-import { publishActiveBoardSessionId } from './activeBoardSessionId';
+import { recordedFailure } from '@/lib/reportError';
 import { boardKey,boardsToRelease, type RetainedBoard } from './boardRetention';
 
 /**
@@ -107,8 +107,11 @@ export function ActiveCanvasProvider({
   const [active, setActive] = useState<ActiveCanvas | null>(null);
   const activeSessionId = active?.sessionId ?? null;
   // Readable outside React: the browser workforce's canvas port names the open board (`activeBoardSessionId`).
+  // Loaded on demand: the tiny holder is read only by a workforce tool, so the root layout's static closure never carries it.
   useEffect(() => {
-    publishActiveBoardSessionId(activeSessionId);
+    void import('./activeBoardSessionId')
+      .then((holder) => holder.publishActiveBoardSessionId(activeSessionId))
+      .catch(recordedFailure('Publishing the open board for the workforce canvas port', undefined));
   }, [activeSessionId]);
   const [opened, setOpened] = useState<ActiveCanvas[]>([]);
   const [projectIdsBySession, setProjectIdsBySession] = useState<Record<string, number[]>>({});

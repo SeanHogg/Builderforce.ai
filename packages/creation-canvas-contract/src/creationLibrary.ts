@@ -25,7 +25,7 @@
  * this contract.
  */
 
-import { formatResourceRef } from './resourceRef';
+import { formatResourceRef } from './resourceRef.js';
 
 /**
  * What KIND of thing an entry is — the library's one facet.

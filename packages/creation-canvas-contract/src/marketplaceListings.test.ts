@@ -11,7 +11,7 @@ import {
   resolveDelivery,
   resolveListingHarness,
   sessionListingKinds,
-} from './marketplaceListings';
+} from './marketplaceListings.js';
 
 describe('the capability listing kind (PRD 33 S6)', () => {
   it('is registered with the entitlement delivery and the instrument harness', () => {

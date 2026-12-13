@@ -2,7 +2,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { readWebAgentFlow, watchWebAgentFlow, writeWebAgentFlow, WEB_AGENT_FLOW_KEY } from './webAgentFlowSettings';
 
-vi.mock('@/lib/reportError', () => ({ recordedFailure: () => () => undefined }));
+const reported = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/reportError', () => ({ recordedFailure: () => reported }));
 
 describe('web Agent Flow settings', () => {
   beforeEach(() => localStorage.clear());
@@ -24,5 +25,20 @@ describe('web Agent Flow settings', () => {
   it('regression: a corrupt stored value reads as the default instead of throwing', () => {
     localStorage.setItem(WEB_AGENT_FLOW_KEY, '{nope');
     expect(readWebAgentFlow()).toMatchObject({ mode: 'auto' });
+  });
+
+  it('regression: a refused write (storage door returns false) is reported and watchers are still told', () => {
+    reported.mockClear();
+    const seen = vi.fn();
+    const w = watchWebAgentFlow(seen);
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
+    try {
+      writeWebAgentFlow({ mode: 'manual', disabled: [], executor: 'dev' });
+    } finally {
+      setItem.mockRestore();
+    }
+    expect(reported).toHaveBeenCalledTimes(1);
+    expect(seen).toHaveBeenCalled();
+    w.dispose();
   });
 });

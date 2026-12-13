@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canvasSceneEngine, canvasSceneMovie, canvasSceneShotsToRender, canvasSceneSpecFrom, emptyCanvasSceneSpec } from './scene';
+import { canvasSceneEngine, canvasSceneMovie, canvasSceneShotsToRender, canvasSceneSpecFrom, emptyCanvasSceneSpec } from './scene.js';
 
 const clip = (id: string, durationSeconds: number) => ({
   id, kind: 'video' as const, captureKind: 'ai' as const, url: `https://a/${id}.mp4`, fileName: `${id}.mp4`, mimeType: 'video/mp4', durationSeconds, storageKey: `7/u/${id}.mp4`,

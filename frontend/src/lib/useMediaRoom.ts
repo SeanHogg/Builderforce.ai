@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getStoredTenantToken } from './auth';
 import { apiSocketUrl } from './apiSocket';
 import { createReconnector, openSocket, type Reconnector } from './polling/reconnectPolicy';
-import { meetingsApi } from './meetingsApi';
 import { acquireUserMedia, stopStream } from './mediaCapture';
 import type { PeerNegotiation } from './peerNegotiation';
 import { useErrorMessage } from '@/i18n/useErrorMessage';
@@ -99,7 +98,8 @@ const meetingsTransport: MediaRoomTransport = {
   getToken: getStoredTenantToken,
   signalingUrl: (roomKey, token) =>
     apiSocketUrl(`/api/meetings/rooms/${encodeURIComponent(roomKey)}/ws`, { token }),
-  ice: (mode, roomKey) => meetingsApi.ice(mode, roomKey),
+  // On demand: the meetings client is not part of the root layout's static closure (check:root-closure).
+  ice: async (mode, roomKey) => (await import('./meetingsApi')).meetingsApi.ice(mode, roomKey),
 };
 
 /**

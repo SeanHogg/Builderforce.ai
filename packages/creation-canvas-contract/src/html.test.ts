@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { escapeXml } from './html';
+import { escapeXml } from './html.js';
 
 describe('escapeXml', () => {
   it('escapes the five metacharacters, with the XML spelling of the apostrophe', () => {

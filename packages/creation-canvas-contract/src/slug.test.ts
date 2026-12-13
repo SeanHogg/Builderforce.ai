@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { slugify } from './slug';
+import { slugify } from './slug.js';
 
 describe('slugify as the former per-package copies used it', () => {
   it('regression: maxLength 40 matches the freelancer alias / git branch rule', () => {

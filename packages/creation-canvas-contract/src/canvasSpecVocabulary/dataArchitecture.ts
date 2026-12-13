@@ -3,7 +3,7 @@
  * Brain only reads): `ddl` and `mermaid` are renderings of `dataModel` and `issues` is the validator's verdict on it.
  * See `frontend/src/lib/dataArchitectureObjects.ts` for the labels, icons, seeds and actions.
  */
-import { SPEC_FLAGS as F, type SpecKindFlags } from './types';
+import { SPEC_FLAGS as F, type SpecKindFlags } from './types.js';
 
 export type DataArchitectureSpecKind = 'datasource' | 'erd' | 'dataContract' | 'dataQuality' | 'metric' | 'lineage';
 

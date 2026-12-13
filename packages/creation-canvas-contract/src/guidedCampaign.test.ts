@@ -7,7 +7,7 @@
  * opens/clicks or workspace rollup as campaign ROI.
  */
 import { describe, expect, it } from 'vitest';
-import type { BrandBinding } from './marketing';
+import type { BrandBinding } from './marketing.js';
 import {
   campaignRoi,
   copyPassesBrand,
@@ -15,7 +15,7 @@ import {
   isCampaignListIntent,
   isCampaignRunIntent,
   journeyChecklist,
-} from './guidedCampaign';
+} from './guidedCampaign.js';
 
 const brand: BrandBinding = {
   name: 'Acme',

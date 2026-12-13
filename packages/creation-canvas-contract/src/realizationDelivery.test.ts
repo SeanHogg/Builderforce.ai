@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { authoredWebsiteProblem } from './website';
+import { authoredWebsiteProblem } from './website.js';
 import {
   REALIZATION_CANVAS_DELIVERY,
   REALIZATION_DELIVERY_KEYS,
   realizationCanvasDelivery,
   realizationWebsiteFromPlan,
-} from './realizationDelivery';
+} from './realizationDelivery.js';
 
 describe('REALIZATION_CANVAS_DELIVERY', () => {
   it('covers exactly the eight marketed proof forms', () => {

@@ -12,9 +12,9 @@
  * differs (whether there is a door back to the app, and what to call it).
  */
 
-import { WEBSITE_CONTENT_FRAME_SANDBOX, activeWebsitePage, isMarkupSectionBody } from './website';
-import { escapeHtml } from './html';
-import type { WebsitePage, WebsiteSection, WebsiteTheme } from './website';
+import { WEBSITE_CONTENT_FRAME_SANDBOX, activeWebsitePage, isMarkupSectionBody } from './website.js';
+import { escapeHtml } from './html.js';
+import type { WebsitePage, WebsiteSection, WebsiteTheme } from './website.js';
 
 export interface WebsitePalette { bg: string; fg: string; muted: string; accent: string; onAccent: string; line: string; panel: string }
 type Palette = WebsitePalette;

@@ -2,7 +2,7 @@
  * Fields several spec kinds share (the frontend spreads one constant of each into many kinds): their flags are declared once here,
  * and every kind table that lists one refers to this entry, so a shared field cannot be bookkeeping in one kind and authored in another.
  */
-import { SPEC_FLAGS, type SpecFlagSet } from './types';
+import { SPEC_FLAGS, type SpecFlagSet } from './types.js';
 
 export const COMMON_SPEC_FIELDS = {
   /** Cited evidence: a claim about the world needs a source. */

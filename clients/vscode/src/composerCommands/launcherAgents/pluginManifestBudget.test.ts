@@ -24,7 +24,7 @@ vi.mock("@builderforce/agent-workforce/browser", async (importActual) => {
   const fakeEngine = async () => {
     await fake.gate;
     if (fake.startError) throw fake.startError;
-    const workforce = { events: {}, scope: "s", setBudget: fake.setBudget, stop: fake.stop, assignments: () => [], resolveApproval: vi.fn(), assign: vi.fn(), kickoff: vi.fn() };
+    const workforce = { events: { subscribe: () => () => undefined }, scope: "s", setBudget: fake.setBudget, stop: fake.stop, assignments: () => [], resolveApproval: vi.fn(), assign: vi.fn(), kickoff: vi.fn() };
     return {
       ok: true,
       session: {

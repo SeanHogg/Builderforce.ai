@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SELL_MOTION_OBJECT_KINDS } from '../sellMotion';
-import { SELL_MOTION_SPEC_FLAGS } from './sellMotion';
+import { SELL_MOTION_OBJECT_KINDS } from '../sellMotion.js';
+import { SELL_MOTION_SPEC_FLAGS } from './sellMotion.js';
 
 describe('SELL_MOTION_SPEC_FLAGS', () => {
   it('declares a table for every sell-motion kind', () => {

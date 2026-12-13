@@ -18,7 +18,7 @@
  * dashboard installer and the marketplace card all agree without a `switch`.
  */
 
-import { STARTUP_SECTORS, type StartupSector } from './startupListing';
+import { STARTUP_SECTORS, type StartupSector } from './startupListing.js';
 
 export const DASHBOARD_VERTICALS = [
   'ai_ml', 'saas', 'fintech', 'healthtech', 'medtech', 'biotech', 'climate_energy',

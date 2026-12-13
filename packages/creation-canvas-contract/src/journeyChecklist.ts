@@ -41,7 +41,7 @@ import {
   isAffirmativeConsent,
   resolveBrandBinding,
   type BrandBoardObject,
-} from './marketing';
+} from './marketing.js';
 
 // ---------------------------------------------------------------------------
 // The item vocabulary

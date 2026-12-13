@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SHARED_SPEC_FLAGS } from './shared';
+import { SHARED_SPEC_FLAGS } from './shared.js';
 
 describe('shared spec flags', () => {
   it('regression: the sequence cursor is derived, its counters are computed, its state is bookkeeping', () => {
