@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { selectedMediaPath } from './useMediaRoom';
+import { describe, expect, it, vi } from 'vitest';
+import { meetingsTransport, selectedMediaPath } from './useMediaRoom';
+
+const meetingsIce = vi.hoisted(() => vi.fn());
+vi.mock('./meetingsApi', () => ({ meetingsApi: { ice: meetingsIce } }));
 
 function stats(rows: Array<Record<string, unknown>>): RTCStatsReport {
   const map = new Map(rows.map((row) => [String(row.id), row]));
@@ -23,5 +26,18 @@ describe('selectedMediaPath', () => {
       { id: 'local', candidateType: 'relay' }, { id: 'remote', candidateType: 'srflx' },
     ]), 'peer-2');
     expect(result?.relayed).toBe(true);
+  });
+});
+
+describe('meetingsTransport.ice', () => {
+  it('regression: ice still resolves through the lazily imported meetingsApi', async () => {
+    meetingsIce.mockResolvedValueOnce({ iceServers: [{ urls: 'turn:x' }] });
+    await expect(meetingsTransport.ice('relay-fallback', 'room-1')).resolves.toEqual({ iceServers: [{ urls: 'turn:x' }] });
+    expect(meetingsIce).toHaveBeenCalledWith('relay-fallback', 'room-1');
+  });
+
+  it('regression: a meetingsApi rejection propagates to the caller', async () => {
+    meetingsIce.mockRejectedValueOnce(new Error('ice down'));
+    await expect(meetingsTransport.ice('direct-only', 'room-2')).rejects.toThrow('ice down');
   });
 });

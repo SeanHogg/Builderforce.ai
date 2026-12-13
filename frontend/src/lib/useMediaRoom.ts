@@ -94,7 +94,8 @@ export interface MediaRoomTransport {
 }
 
 /** The tenant meetings relay — what Standup, Planning and ad-hoc calls use. */
-const meetingsTransport: MediaRoomTransport = {
+// The default transport; exported for tests.
+export const meetingsTransport: MediaRoomTransport = {
   getToken: getStoredTenantToken,
   signalingUrl: (roomKey, token) =>
     apiSocketUrl(`/api/meetings/rooms/${encodeURIComponent(roomKey)}/ws`, { token }),

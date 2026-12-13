@@ -41,4 +41,15 @@ describe('web Agent Flow settings', () => {
     expect(seen).toHaveBeenCalled();
     w.dispose();
   });
+
+  it('regression: a read the browser refuses is reported and still reads as the default', async () => {
+    reported.mockClear();
+    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('SecurityError'); });
+    try {
+      expect(readWebAgentFlow()).toMatchObject({ mode: 'auto' });
+      await vi.waitFor(() => expect(reported).toHaveBeenCalledTimes(1));
+    } finally {
+      getItem.mockRestore();
+    }
+  });
 });

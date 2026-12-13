@@ -18,7 +18,8 @@ type StoreKind = 'localStorage' | 'sessionStorage';
 function webStore(kind: StoreKind): Storage | null {
   try {
     return typeof window === 'undefined' ? null : window[kind];
-  } catch {
+  } catch (error) {
+    reportStorageFailure(`${kind}:store`, `Opening ${kind}`, error);
     return null;
   }
 }
@@ -28,9 +29,33 @@ function readFrom(kind: StoreKind, key: string): string | null {
   if (!store) return null;
   try {
     return store.getItem(key);
-  } catch {
+  } catch (error) {
+    reportStorageFailure(`${kind}:${key}`, `Reading ${kind} key "${key}"`, error);
     return null;
   }
+}
+
+const reportedStorageFailures = new Set<string>();
+let reportingStorageFailure = false;
+
+/**
+ * A storage failure is still `null`/`false` to the caller, but it is reported ONCE per `id`. The report itself reads storage
+ * (the visitor id), so the id is recorded BEFORE the lazy import starts and reads made while a report is in flight never report.
+ * Loaded on demand: reportError reaches this module through visitor (no import cycle).
+ */
+function reportStorageFailure(id: string, what: string, error: unknown): void {
+  if (reportingStorageFailure || reportedStorageFailures.has(id)) return;
+  reportedStorageFailures.add(id);
+  void import('./reportError')
+    .then(({ recordedFailure }) => {
+      reportingStorageFailure = true;
+      try {
+        recordedFailure(what, undefined)(error);
+      } finally {
+        reportingStorageFailure = false;
+      }
+    })
+    .catch((loadError) => console.error('Reporting a storage failure failed', loadError, error));
 }
 
 function writeTo(kind: StoreKind, key: string, value: string): boolean {
