@@ -399,7 +399,7 @@
     "inferenceModeSpecificHint": "始终运行你选择的模型——云端模型、你关联的账户或某个本地模型",
     "inferenceModeRecommended": "推荐",
     "inferenceModeAskTitle": "BuilderForce 应如何运行模型？",
-    "inferenceModeAskBody": "你可以随时在 / 菜单的“代理”中更改此设置。",
+    "inferenceModeAskBody": "你可以随时在 / 菜单的“代理”中选择模型来更改此设置。",
     "agentsTab": "代理",
     "agentsFlow": "流程",
     "agentsSwitchAria": "代理如何协作",
@@ -415,8 +415,7 @@
     "agentsRolesManual": "角色",
     "agentsExecutes": "执行",
     "agentsReviews": "审查",
-    "agentsReviewClone": "BuilderForce 独立审查",
-    "agentsRolesChatNote": "聊天只负责回答，因此无人执行或审查。在此选择已安装的代理会把聊天交给该代理。",
+    "agentsReviewClone": "BuilderForce 独立审查",    "agentsRolesChatNote": "聊天只负责回答，因此无人执行或审查。在此选择已安装的代理会把聊天交给该代理。",
     "agentsOwnSubscription": "其自有订阅",
     "agentsNoModel": "无模型",
     "agentsExecutesChanges": "执行更改",
@@ -2185,6 +2184,7 @@
     "diagramDragToRotate": "拖动以旋转",
     "diagramNoWebgl": "此处无法使用 3D 视图，已改为以表格显示数据。",
     "diagramRenderFailed": "无法绘制此区块",
+    "diagramInvalid": "无效的图表",
     "skipToContent": "跳转到主要内容",
     "signIn": "登录",
     "getStarted": "立即开始 →",
@@ -13278,6 +13278,10 @@
       "tags": "标签"
     },
     "posts": {
+      "agents-that-review-each-other": {
+        "title": "互相评审的智能体：构建者绝不是评审者",
+        "description": "在 VS Code 扩展里，一个“智能体”标签页把你的模式、协调者和你机器上已安装的所有智能体集中在一处。自动流程会选一个构建者和一个不同的评审者，智能体推送的改动会在其任务关闭之前被评审。"
+      },
       "see-what-your-agents-changed-on-the-canvas": {
         "title": "看看你的智能体改了什么——在代码库的图里，用任何浏览器",
         "description": "代码可视化现在会在智能体写入的同时显示变化。打开画布上的知识界面，“变更”面板会列出智能体动过的每个文件、由哪个工单和智能体写入，展开即可看到差异。无需本地检出、无需编辑器、无需 git。"
@@ -14234,7 +14238,7 @@
         "engineCrashed": "设备上的模型已崩溃。请重新发送以重启它。",
         "engineDetached": "设备上的模型在完成前停止了。请重新发送以重试。",
         "modelKeepsCrashing": "此模型在本设备上反复崩溃。请将其移除，或换用其他模型。",
-        "platformRefusedMode": "“仅本地”会让此次运行留在本设备上，因此无法连接 BuilderForce。请在 / 菜单的“模型”中切换到混合模式以允许连接。",
+        "platformRefusedMode": "“仅本地”会让此次运行留在本设备上，因此无法连接 BuilderForce。请在 / 菜单的“代理”中选择一个模型以允许连接。",
         "platformRefusedSync": "账户同步已关闭，因此无法保存到你的账户。请在平台设置中开启同步，或继续在本地工作。",
         "platformRefusedSetting": "你的某项平台设置关闭了此次运行所需的功能。请在平台设置中更改，或在 / 菜单中选择其他模型。"
       }
@@ -14586,7 +14590,7 @@
     "ratingSaveFailed": "无法保存您的评分：{reason}",
     "providerSignIn": "{label} 需要你重新登录。请在 设置 ▸ 模型提供商 中重新连接。",
     "manageLocalModels": "管理设备上的模型",
-    "platformRefusedMode": "“仅本地”会让此次运行留在本设备上，因此无法连接 BuilderForce。请在 / 菜单的“模型”中切换到混合模式以允许连接。",
+    "platformRefusedMode": "“仅本地”会让此次运行留在本设备上，因此无法连接 BuilderForce。请在 / 菜单的“代理”中选择一个模型以允许连接。",
     "platformRefusedSync": "账户同步已关闭，因此无法保存到你的账户。请在平台设置中开启同步，或继续在本地工作。",
     "platformRefusedSetting": "你的某项平台设置关闭了此次运行所需的功能。请在平台设置中更改，或在 / 菜单中选择其他模型。",
     "prefetch": {
@@ -26354,6 +26358,7 @@
     "noticeAgentTestStatusError": "错误 · {reason}",
     "noticeAgentGroupTurnFailed": "智能体小组未能完成本回合：{reason}",
     "noticeSpecialistTurnFailed": "{name}未能完成本回合：{reason}",
+    "noticeReviewSameModel": "审查使用的模型与做出更改的模型相同（{model}），因此这不是第二意见。",
     "workforceChat": {
       "assigned": "已接手：{task}",
       "approval": "请求你批准使用 {tool}：{summary}",
@@ -40655,10 +40660,6 @@
 
       "typeInterfaceMeaning": "一种契约：其他代码实现的接口、类型别名或 trait。",
       "typeSystemMeaning": "聚合：整个系统或包。",
-      "linesTitle": "线条",
-      "lineFlow": "路线：贯穿代码的一条流程，使用其自己的颜色。",
-      "lineUntested": "警示色长虚线：没有测试覆盖的一跳。",
-      "lineCycle": "短虚线：处于依赖循环中的一跳。",
       "linksTitle": "连线",
       "linkCalls": "调用",
       "linkComposes": "由…组成",
@@ -40667,9 +40668,6 @@
       "linkImplements": "实现",
       "typeField": "字段",
       "typeFieldMeaning": "类所包含的字段或属性。",
-      "colourTitle": "颜色",
-      "colourNote": "填充颜色跟随当前叠加层（{preset}）；可在叠加层菜单中更改。",
-      "fadedNote": "变淡的标记不属于当前问题的答案。",
       "colourBy": "着色依据",
       "showingChanges": "正在显示变更",
       "shapesShow": "显示形状",
@@ -40696,6 +40694,11 @@
     "panelResolve": "待修复队列",
     "panelSimulate": "模拟",
     "panelAgentRuns": "智能体运行",
+    "panelChanges": "变更",
+    "viewSpecStationsFailed": "无法为此文件夹构建地图，因此无法显示该视图。",
+    "viewSpecRootUnknown": "此视图所涉及的文件夹不是此编辑器可以显示的文件夹。",
+    "viewSpecRootChanged": "在显示此视图之前，已打开了另一个文件夹。",
+    "viewSpecNotRun": "尚未读取此文件夹的任何内容。请先点击运行，然后再次请求该视图。",
     "panelDomains": "领域",
     "domainsTitle": "按领域整理",
     "domainsFolder": "文件夹",
@@ -40939,6 +40942,36 @@
       "done": "完成"
     },
     "surface": {
+      "changes": {
+        "chipTitle": "变更：智能体已写入但尚未提交的内容",
+        "writing": "智能体正在写入",
+        "finished": "运行已结束",
+        "fileOne": "1 个文件",
+        "fileMany": "{count} 个文件",
+        "chipWriting": "智能体正在写入 · {files}",
+        "statusAdded": "新增",
+        "statusModified": "已修改",
+        "statusDeleted": "已删除",
+        "statusRenamed": "已重命名",
+        "sourceWorkingTree": "来自此文件夹的工作树，尚未提交。",
+        "sourceCloud": "来自此项目工单的云端运行。",
+        "lightsEdits": "已编辑的形状会在图中亮起。",
+        "lightsClosed": "关闭对比后，已编辑的形状才会在图中亮起。",
+        "lightsNeedStage": "打开 3D 或地图视图，即可看到图中亮起的已编辑形状。",
+        "lightsStageFailed": "此处无法绘制图像，因此已编辑的形状不会亮起。",
+        "empty": "尚未写入任何内容。智能体编辑文件后，会显示在这里和图中。",
+        "ticket": "工单 #{id}",
+        "showInPicture": "在图中显示",
+        "openDiff": "打开差异",
+        "openBranch": "在分支上打开",
+        "newFile": "新文件：下次评审后出现在图中",
+        "loadingDiff": "正在加载差异…",
+        "noDiff": "此文件没有可显示的差异。",
+        "diffFailed": "无法读取差异。",
+        "keepTitle": "保持评审为最新",
+        "keepBody": "这些答案是在这些编辑之前读取的。",
+        "keepAction": "更新评审 · {files}"
+      },
       "agentRuns": {
         "loading": "正在读取已记录的智能体运行…",
         "failed": "无法读取智能体运行。",

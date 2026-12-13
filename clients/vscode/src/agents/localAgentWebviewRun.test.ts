@@ -114,6 +114,14 @@ describe("createLocalAgentRuns", () => {
     expect(broadcast).toHaveBeenCalledWith({ type: "run.tool", chatId: 3, name: "Edit a.ts", mutating: true, remote: false, ok: true, label: "Edit a.ts" });
   });
 
+  it("regression: an edit's first location rides on run.tool as path, so Written by is not empty", async () => {
+    const { runs, broadcast } = setup({}, async (_i, write) => {
+      write({ sessionUpdate: "tool_call", toolCallId: "t2", title: "Edit b.ts", kind: "edit", status: "completed", locations: [{ path: "src/b.ts" }] });
+    });
+    await runs.start(START);
+    expect(broadcast).toHaveBeenCalledWith({ type: "run.tool", chatId: 3, name: "Edit b.ts", mutating: true, remote: false, ok: true, label: "Edit b.ts", path: "src/b.ts" });
+  });
+
   it("asks the chat's approval card without Auto: ok selects allow_once, a decline reject_once", async () => {
     const answers: unknown[] = [];
     const { runs, control } = setup({}, async (input) => {

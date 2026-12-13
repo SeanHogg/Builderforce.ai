@@ -29,7 +29,8 @@ export function createHostRunTool(input: {
     // so the per-turn ledger and this run's note + code map are ONE record.
     const info: ToolRunInfo = { chatId, name, args: record, mutating: def.mutating, remote: !!def.remote, ok };
     ports.onToolRun?.(info);
-    broadcast({ type: "run.tool", chatId, name, mutating: def.mutating, remote: !!def.remote, ok, label: toolLabel(defs as ToolDef[], name, record) });
+    const path = def.mutating && typeof record.path === "string" && record.path ? record.path : undefined;
+    broadcast({ type: "run.tool", chatId, name, mutating: def.mutating, remote: !!def.remote, ok, label: toolLabel(defs as ToolDef[], name, record), ...(path ? { path } : {}) });
   };
   // `signal` is the call's Stop (the run's, or the step's when a steer may interrupt it).
   return async (name: string, args: unknown, signal?: AbortSignal): Promise<unknown> => {

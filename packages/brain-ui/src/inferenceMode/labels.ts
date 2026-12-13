@@ -33,7 +33,7 @@ export const DEFAULT_INFERENCE_MODE_LABELS: InferenceModeLabels = {
   inferenceModeSpecificHint: 'The model you pick always runs — cloud, your connected accounts or one local model',
   inferenceModeRecommended: 'Recommended',
   inferenceModeAskTitle: 'How should BuilderForce run models?',
-  inferenceModeAskBody: 'You can change this any time in the / menu, under Agents.',
+  inferenceModeAskBody: 'You can change this any time by choosing a model in the / menu, under Agents.',
 };
 
 /** The canonical key fields, for a host's catalog-coverage test. */

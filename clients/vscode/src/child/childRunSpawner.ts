@@ -20,6 +20,7 @@ import {
   isModelReply,
   noteRunStep,
   queueRunSteering,
+  type ChildFlowModel,
   type RunLineage,
 } from "@seanhogg/builderforce-brain-embedded";
 import { parseSubagentReport } from "@builderforce/agent-loop";
@@ -41,7 +42,6 @@ import { coverageChars, coverageOf } from "./childCoverage";
 import { noteChildFailure, saveCollectedData } from "./childDataFile";
 import type { ChildReport, ChildRuns } from "./childRuns";
 import { messageOf } from "../shared/messageOf";
-import type { ChildFlowModel } from "../agents/agentFlowRun";
 import { createChildLedger, type ChildLedger } from "./childLedger";
 import { createLiveChildrenHold, hungChildrenNote, type HeldChild } from "./liveChildrenFinish";
 
@@ -57,7 +57,7 @@ export interface ChildRequest {
   context?: string;
   /** Set when the child runs ON an installed local ACP agent (Codex, Gemini CLI, ...) instead of as a BuilderForce clone run. */
   runtime?: ChildRuntime;
-  /** The model the Agent Flow plan gives the role this child fills (`agents/agentFlowRun.ts`); absent ⇒ the owner's pick. */
+  /** The model the Agent Flow plan gives the role this child fills (`agentFlowRuntime/`, brain-embedded); absent ⇒ the owner's pick. */
   flowModel?: ChildFlowModel;
 }
 

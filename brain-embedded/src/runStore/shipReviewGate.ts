@@ -50,29 +50,28 @@ function nextRoundOf(run: BrainRunContext, repo: string): number {
 
 /** The cap's check list: the deduped UNION of ALL the repo's earlier rounds' blocking findings. */
 function priorBlockingOf(repoRounds: readonly ReviewRound[]): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const r of repoRounds) {
-    for (const f of r.verdict.findings) {
-      const key = f.toLowerCase().replace(/\s+/g, ' ').trim();
-      if (key && !seen.has(key)) {
-        seen.add(key);
-        out.push(f);
-      }
-    }
-  }
-  return out;
+  return dedupeAcrossRounds(repoRounds, (r) => r.verdict.findings, (f) => f.toLowerCase().replace(/\s+/g, ' ').trim());
 }
 
 /** The advisories deduped across ALL of the repo's recorded rounds (oldest first). */
 function advisoriesFor(repoRounds: readonly ReviewRound[]): string[] {
+  return dedupeAcrossRounds(repoRounds, (r) => r.verdict.advisories ?? [], (a) => a);
+}
+
+/** The ONE dedupe loop: every round's items, oldest first, first spelling kept, an empty key dropped. */
+export function dedupeAcrossRounds(
+  rounds: readonly ReviewRound[],
+  itemsOf: (round: ReviewRound) => readonly string[],
+  keyOf: (item: string) => string,
+): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
-  for (const r of repoRounds) {
-    for (const a of r.verdict.advisories ?? []) {
-      if (!seen.has(a)) {
-        seen.add(a);
-        out.push(a);
+  for (const round of rounds) {
+    for (const item of itemsOf(round)) {
+      const key = keyOf(item);
+      if (key && !seen.has(key)) {
+        seen.add(key);
+        out.push(item);
       }
     }
   }

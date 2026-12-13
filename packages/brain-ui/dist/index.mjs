@@ -1,3 +1,14 @@
+import {
+  answerTextOf,
+  brainMessageAnchorId,
+  chatProgressIsStale,
+  displayChatProgressPct,
+  looksLikeRunNarration,
+  rollupChatTicketHealth,
+  splitReasoningSegments,
+  thoughtTextOf
+} from "./chunk-C63KFIHV.mjs";
+
 // src/BrainTimeline.tsx
 import React4, { useCallback as useCallback4, useMemo as useMemo7 } from "react";
 import {
@@ -11,349 +22,6 @@ import {
 import React, { useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-
-// ../agent-loop/src/runNarration.ts
-var NARRATION_MIN_CHARS = 40;
-var NARRATION_OPENER = new RegExp(
-  "^(?:(?:now|next|first|then|so|okay|ok|alright|actually|great|good|perfect|but|and|also|finally)[,!.]?\\s+)*(?:let me|let's|i(?:'ll| will| need to| should| want to| am going to|'m going to| think| see| can see| notice| ran)\\b|looking (?:at|back|for)\\b|checking\\b|now the\\b|that was expected\\b)",
-  "i"
-);
-var NARRATION_ANYWHERE = [
-  /\btool calls?\b/i,
-  /\brun_command\b/i,
-  /\bgit_status\b/i,
-  /\bmy (?:previous|last) turn\b/i,
-  /\brather than (?:just )?assum/i
-];
-var FENCE = /```[\s\S]*?(?:```|$)/g;
-function isNarrationSentence(sentence, leadsIntoCode) {
-  const s = sentence.trim();
-  if (!s) return false;
-  if (NARRATION_OPENER.test(s)) return true;
-  if (NARRATION_ANYWHERE.some((re) => re.test(s))) return true;
-  return s.endsWith(":") && !leadsIntoCode;
-}
-function piecesOf(prose) {
-  return prose.split(/((?<=[.!?:])[ \t]+|\s*\n\s*)/);
-}
-function stripRunNarration(text) {
-  let out = "";
-  let dropped = 0;
-  const keepProse = (prose, leadsIntoCode) => {
-    const pieces = piecesOf(prose);
-    let lastIdx = pieces.length - 1;
-    while (lastIdx > 0 && !pieces[lastIdx].trim()) lastIdx -= 2;
-    for (let i = 0; i < pieces.length; i += 2) {
-      const piece = pieces[i];
-      const sep = pieces[i + 1] ?? "";
-      if (isNarrationSentence(piece, leadsIntoCode && i === lastIdx)) {
-        dropped += 1;
-        continue;
-      }
-      out += piece + sep;
-    }
-  };
-  let last = 0;
-  for (const m of text.matchAll(FENCE)) {
-    keepProse(text.slice(last, m.index), true);
-    out += m[0];
-    last = m.index + m[0].length;
-  }
-  keepProse(text.slice(last), false);
-  return { text: out.replace(/\n{3,}/g, "\n\n").trim(), dropped };
-}
-function looksLikeRunNarration(text) {
-  const t = text.trim();
-  if (t.length < NARRATION_MIN_CHARS) return false;
-  const { text: kept, dropped } = stripRunNarration(t);
-  return dropped > 0 && kept.length * 2 <= t.length;
-}
-
-// ../agent-loop/src/taskClosedState.ts
-var ARCHIVED_TASK_STATUS = "archived";
-var TASK_CLOSED_STATUSES = ["done", "cancelled", "canceled", "completed", ARCHIVED_TASK_STATUS];
-var CLOSED = new Set(TASK_CLOSED_STATUSES);
-function isClosedTaskStatus(status) {
-  return status != null && CLOSED.has(status.trim().toLowerCase());
-}
-var TASK_CANCELLED_STATUSES = ["cancelled", "canceled"];
-var CANCELLED = new Set(TASK_CANCELLED_STATUSES);
-function isCancelledTaskStatus(status) {
-  return CANCELLED.has((status ?? "").trim().toLowerCase());
-}
-
-// ../agent-loop/src/ticketClosedStates.ts
-var TASK_TABLE = { closed: TASK_CLOSED_STATUSES, cancelled: TASK_CANCELLED_STATUSES };
-var CEREMONY_SESSION_CLOSED_STATUSES = ["completed", "cancelled", "closed", "archived"];
-var CEREMONY_SESSION = { closed: CEREMONY_SESSION_CLOSED_STATUSES, cancelled: [] };
-var PORTFOLIO_STATUSES = ["active", "archived", "cancelled"];
-var INITIATIVE_STATUSES = ["proposed", "active", "completed", "archived", "cancelled"];
-var OBJECTIVE_STATUSES = ["active", "achieved", "missed", "archived", "cancelled"];
-var ROADMAP_STATUSES = ["planned", "in_progress", "shipped", "cancelled"];
-var ROADMAP_LEGACY_DELIVERED_STATUSES = ["done", "complete", "completed", "released"];
-function pick(_vocabulary, ...words) {
-  return words;
-}
-var TICKET_STATUS_ALIASES = {
-  roadmap: Object.fromEntries(ROADMAP_LEGACY_DELIVERED_STATUSES.map((word) => [word, "shipped"]))
-};
-var TICKET_CLOSED_STATES = {
-  // agent-loop `taskClosedState.ts` TASK_CLOSED_STATUSES / TASK_CANCELLED_STATUSES.
-  task: TASK_TABLE,
-  gap: TASK_TABLE,
-  epic: TASK_TABLE,
-  portfolio: { closed: pick(PORTFOLIO_STATUSES, "archived"), cancelled: [] },
-  initiative: { closed: pick(INITIATIVE_STATUSES, "completed", "archived"), cancelled: [] },
-  // A MISSED objective is over without delivering, so it is skipped like a cancelled lane
-  // rather than counted done (its own ring still reads 100: it is closed).
-  objective: { closed: pick(OBJECTIVE_STATUSES, "achieved", "missed", "archived"), cancelled: pick(OBJECTIVE_STATUSES, "missed") },
-  // Legacy delivered spellings are still read as closed: older rows carry them.
-  roadmap: { closed: [...pick(ROADMAP_STATUSES, "shipped"), ...ROADMAP_LEGACY_DELIVERED_STATUSES], cancelled: [] },
-  // api schema/kernel.ts `specStatusEnum`: draft | ready | in_progress | complete (a pg
-  // enum, so the api test asserts this word is one of its values).
-  spec: { closed: ["complete"], cancelled: [] },
-  retro: CEREMONY_SESSION,
-  poker: CEREMONY_SESSION
-};
-var CLOSED_BY_KIND = new Map(
-  Object.entries(TICKET_CLOSED_STATES).map(([kind, v]) => [kind, { closed: new Set(v.closed), cancelled: new Set(v.cancelled) }])
-);
-function norm(value) {
-  return (value ?? "").trim().toLowerCase();
-}
-function hasTicketStatusVocabulary(kind) {
-  return CLOSED_BY_KIND.has(norm(kind));
-}
-function isClosedTicketStatus(kind, status) {
-  const vocab = CLOSED_BY_KIND.get(norm(kind));
-  if (!vocab) return isClosedTaskStatus(status);
-  return vocab.closed.has(norm(status)) || isCancelledTaskStatus(status);
-}
-function isCancelledTicketStatus(kind, status) {
-  if (isCancelledTaskStatus(status)) return true;
-  return CLOSED_BY_KIND.get(norm(kind))?.cancelled.has(norm(status)) ?? false;
-}
-
-// ../agent-loop/src/chatTicketHealth.ts
-var CLAIMED_COMPLETE_PROGRESS_CAP = 75;
-function isExcludedFromChatHealth(status, kind) {
-  return isCancelledTicketStatus(kind, status);
-}
-function effectiveTicketProgress(status, progressPct, kind) {
-  const raw = typeof progressPct === "number" && Number.isFinite(progressPct) ? progressPct : 0;
-  if (isClosedTicketStatus(kind, status)) return Math.max(raw, 100);
-  if (raw >= 100 && hasTicketStatusVocabulary(kind)) return CLAIMED_COMPLETE_PROGRESS_CAP;
-  return raw;
-}
-function effectiveProgressPct(t) {
-  return effectiveTicketProgress(t.status, t.progressPct, t.kind ?? null);
-}
-function rollupChatTicketHealth(tickets) {
-  let done = 0;
-  let total = 0;
-  let weightedPct = 0;
-  let counted = 0;
-  let completedTickets = 0;
-  for (const tk of tickets) {
-    if (tk.exists === false) continue;
-    if (isExcludedFromChatHealth(tk.status, tk.kind)) continue;
-    const pct = effectiveProgressPct(tk);
-    const weight = Number.isFinite(tk.total) && tk.total > 0 ? tk.total : 1;
-    done += Number.isFinite(tk.done) ? tk.done : 0;
-    total += weight;
-    weightedPct += pct * weight;
-    counted++;
-    if (pct >= 100) completedTickets++;
-  }
-  if (counted === 0) {
-    return { pct: tickets.length ? 100 : 0, done: 0, total: 0, openTickets: 0, completedTickets: 0 };
-  }
-  return {
-    pct: Math.round(weightedPct / total),
-    done,
-    total,
-    openTickets: counted - completedTickets,
-    completedTickets
-  };
-}
-function displayChatProgressPct(pct) {
-  if (typeof pct !== "number" || !Number.isFinite(pct)) return null;
-  return Math.min(100, Math.max(0, Math.round(pct)));
-}
-function chatProgressIsStale(row, tickets) {
-  if (!row || row.ticketCount == null) return false;
-  if (row.ticketCount !== tickets.length) return true;
-  if (tickets.length === 0) return false;
-  return displayChatProgressPct(row.ticketProgressPct) !== rollupChatTicketHealth(tickets).pct;
-}
-
-// ../agent-loop/src/reasoning.ts
-var REASONING_TAG = "think(?:ing)?|thought|antthinking|scratchpad|reasoning";
-var QUICK_TAG_RE = new RegExp(`<\\s*/?\\s*(?:${REASONING_TAG}|final)\\b`, "i");
-var FINAL_TAG_RE = /<\s*\/?\s*final\b[^<>]*>/gi;
-var REASONING_TAG_RE = new RegExp(`<\\s*(/?)\\s*(?:${REASONING_TAG})\\b[^<>]*>`, "gi");
-function findCodeRegions(text) {
-  const regions = [];
-  const fencedRe = /(^|\n)(```|~~~)[^\n]*\n[\s\S]*?(?:(\n\2(?:\n|$))|$)/g;
-  for (const match of text.matchAll(fencedRe)) {
-    const lead = match[1] ?? "";
-    const start = (match.index ?? 0) + lead.length;
-    regions.push({ start, end: start + match[0].length - lead.length, unterminated: match[3] === void 0 });
-  }
-  const inlineRe = /`+(?:[^`\n]|\n(?![ \t]*\n))+`+/g;
-  for (const match of text.matchAll(inlineRe)) {
-    const start = match.index ?? 0;
-    const end = start + match[0].length;
-    const insideFenced = regions.some((r) => start >= r.start && end <= r.end);
-    if (!insideFenced) regions.push({ start, end });
-  }
-  regions.sort((a, b) => a.start - b.start);
-  return regions;
-}
-function isInsideCode(pos, regions) {
-  return regions.some((r) => pos >= r.start && pos < r.end);
-}
-function codeRegionAt(pos, regions) {
-  return regions.find((r) => pos >= r.start && pos < r.end);
-}
-function scanReasoning(text) {
-  const regions = findCodeRegions(text);
-  const spans = [];
-  let kind = "answer";
-  let start = 0;
-  let contentStart = 0;
-  REASONING_TAG_RE.lastIndex = 0;
-  for (const match of text.matchAll(REASONING_TAG_RE)) {
-    const idx = match.index ?? 0;
-    const isClose = match[1] === "/";
-    const region = codeRegionAt(idx, regions);
-    if (region) {
-      const releases = region.unterminated === true && kind === "thought" && isClose && region.start >= contentStart;
-      if (!releases) continue;
-      region.end = idx;
-    }
-    if (kind === "thought" && !isClose) continue;
-    const after = idx + match[0].length;
-    spans.push({ kind, start, contentStart, contentEnd: idx, end: isClose ? after : idx, unterminated: false });
-    kind = isClose ? "answer" : "thought";
-    start = isClose ? after : idx;
-    contentStart = after;
-  }
-  spans.push({
-    kind,
-    start,
-    contentStart,
-    contentEnd: text.length,
-    end: text.length,
-    unterminated: kind === "thought"
-  });
-  return spans;
-}
-function splitReasoningSegments(text) {
-  if (!text) return [];
-  if (!QUICK_TAG_RE.test(text)) return [{ kind: "answer", content: text }];
-  const cleaned = unwrapFinalTags(text);
-  const segments = segmentsOf(cleaned, scanReasoning(cleaned));
-  if (segments.length === 0) return [{ kind: "answer", content: text }];
-  return stitchSplitSentence(promoteSwallowedAnswer(segments));
-}
-var EMPTY_TOOL_CALL_WRAPPER = /<([a-z][\w-]*:tool_call)\b[^<>]*>\s*<\/\1>/gi;
-function segmentsOf(text, spans) {
-  const out = [];
-  for (const span of spans) {
-    const raw = text.slice(span.contentStart, span.contentEnd);
-    const content = (span.kind === "thought" ? raw.replace(EMPTY_TOOL_CALL_WRAPPER, "") : raw).trim();
-    if (content) out.push({ kind: span.kind, content });
-  }
-  return out;
-}
-function unwrapFinalTags(text) {
-  FINAL_TAG_RE.lastIndex = 0;
-  if (!FINAL_TAG_RE.test(text)) {
-    FINAL_TAG_RE.lastIndex = 0;
-    return text;
-  }
-  FINAL_TAG_RE.lastIndex = 0;
-  const regions = findCodeRegions(text);
-  const cuts = [];
-  for (const match of text.matchAll(FINAL_TAG_RE)) {
-    const start = match.index ?? 0;
-    if (!isInsideCode(start, regions)) cuts.push({ start, length: match[0].length });
-  }
-  let out = text;
-  for (let i = cuts.length - 1; i >= 0; i--) {
-    const cut = cuts[i];
-    out = out.slice(0, cut.start) + out.slice(cut.start + cut.length);
-  }
-  return out;
-}
-var MAX_FRAGMENT_CHARS = 40;
-var REPLY_OPENER = /^[A-Z0-9#*\-_>`[|("']/;
-function isFragment(text) {
-  return text.length > 0 && text.length <= MAX_FRAGMENT_CHARS && !REPLY_OPENER.test(text);
-}
-function promoteSwallowedAnswer(segments) {
-  const answers = segments.filter((s) => s.kind === "answer");
-  if (answers.length === 0) return segments;
-  const answerText = answers.map((s) => s.content).join(" ").trim();
-  if (!isFragment(answerText)) return segments;
-  const thoughts = segments.filter((s) => s.kind === "thought");
-  const richest = thoughts.reduce(
-    (best, s) => !best || s.content.length > best.content.length ? s : best,
-    null
-  );
-  if (!richest || richest.content.length <= answerText.length) return segments;
-  const promoted = [{ kind: "answer", content: `${richest.content} ${answerText}`.trim() }];
-  for (const s of thoughts) if (s !== richest) promoted.unshift(s);
-  return promoted;
-}
-var UNFINISHED_TAIL = /[\p{L}\p{N},]$/u;
-var LOWERCASE_OPENER = /^\p{Ll}/u;
-function lastSentenceStart(text) {
-  let cut = text.lastIndexOf("\n") + 1;
-  for (const match of text.matchAll(/[.!?](?=\s)/g)) {
-    const after = (match.index ?? 0) + 1;
-    if (after > cut) cut = after;
-  }
-  return cut;
-}
-function stitchSplitSentence(segments) {
-  const out = [...segments];
-  for (let i = 1; i < out.length; i++) {
-    const prev = out[i - 1];
-    const cur = out[i];
-    if (prev.kind !== "thought" || cur.kind !== "answer") continue;
-    if (cur.content.length <= MAX_FRAGMENT_CHARS) continue;
-    if (!LOWERCASE_OPENER.test(cur.content) || !UNFINISHED_TAIL.test(prev.content)) continue;
-    const cut = lastSentenceStart(prev.content);
-    const head = prev.content.slice(0, cut).trim();
-    out[i] = { kind: "answer", content: `${prev.content.slice(cut).trim()} ${cur.content}` };
-    if (head) {
-      out[i - 1] = { kind: "thought", content: head };
-    } else {
-      out.splice(i - 1, 1);
-      i -= 1;
-    }
-  }
-  return out;
-}
-function answerTextOf(content) {
-  return splitReasoningSegments(content).filter((s) => s.kind === "answer").map((s) => s.content).join("\n\n").trim();
-}
-function thoughtTextOf(content) {
-  return splitReasoningSegments(content).filter((s) => s.kind === "thought").map((s) => s.content).join("\n\n").trim();
-}
-
-// ../agent-loop/src/chartSpec.ts
-var FENCE2 = "```";
-var CHART_FENCE_GUIDE = `Rich answers: besides prose, a reply may carry a fenced block that the chat draws inline. ${FENCE2}mermaid holds Mermaid source (flowchart, sequence, ER, gantt, ...). ${FENCE2}chart holds JSON for a 2D chart: {"type":"bar|line|area|pie|scatter","title":"Sales","x":"Quarter","y":"USD","categories":["Q1","Q2"],"series":[{"name":"2026","data":[3,5]}]}; line, area and scatter data may also be [x,y] pairs. ${FENCE2}chart3d holds JSON for a 3D chart the reader can drag to rotate: {"type":"bar3d|scatter3d|surface","title":"Load","x":"Hour","y":"Day","z":"Requests","data":[[1,2],[3,4]]}; bar3d and surface take a grid of rows, scatter3d takes [[x,y,z],...] points. Rules: strict JSON only (no comments, no trailing commas), finite numbers, at most 5000 numbers, one block per idea, and one sentence saying what it shows. Chart only data you actually have; never invent figures.`;
-
-// ../agent-loop/src/index.ts
-function brainMessageAnchorId(messageId) {
-  return `bf-msg-${messageId}`;
-}
-
-// src/Markdown.tsx
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 var DEFAULT_LABELS = { copy: "Copy", copied: "Copied", apply: "Apply", createFile: "Create file", thought: "Thought" };
 function detectPath(code) {
@@ -390,7 +58,7 @@ function CodeBlock({
     /* @__PURE__ */ jsx("pre", { children: /* @__PURE__ */ jsx("code", { children: code }) })
   ] });
 }
-function MarkdownInner({ content, onInternalLink, onApplyCode, onCreateFile, labels }) {
+function MarkdownInner({ content, onInternalLink, onApplyCode, onCreateFile, labels, fences }) {
   const lab = useMemo(() => ({ ...DEFAULT_LABELS, ...labels }), [labels]);
   const segments = useMemo(() => splitReasoningSegments(content), [content]);
   const components = {
@@ -418,6 +86,9 @@ function MarkdownInner({ content, onInternalLink, onApplyCode, onCreateFile, lab
       const text = raw.replace(/\n$/, "");
       const isBlock = className != null || raw.endsWith("\n");
       if (!isBlock) return /* @__PURE__ */ jsx("code", { className: "bf-md__inline", children });
+      const language = /language-([\w-]+)/.exec(className ?? "")?.[1]?.toLowerCase();
+      const Fence = language && fences && Object.prototype.hasOwnProperty.call(fences, language) ? fences[language] : void 0;
+      if (Fence) return /* @__PURE__ */ jsx(Fence, { code: text });
       return /* @__PURE__ */ jsx(CodeBlock, { code: text, onApplyCode, onCreateFile, labels: lab });
     },
     pre({ children }) {
@@ -2545,7 +2216,7 @@ var DEFAULT_CHAT_ERROR_LABELS = {
   providerSignIn: "{label} needs you to sign in again.",
   signInToProvider: "Sign in to {label}",
   manageLocalModels: "Manage on-device models",
-  platformRefusedMode: "Local only keeps this run on this device, so it could not reach BuilderForce. Switch to Hybrid in the / menu under Model to let it.",
+  platformRefusedMode: "Local only keeps this run on this device, so it could not reach BuilderForce. Pick a model in the / menu under Agents to let it.",
   platformRefusedSync: "Account sync is off, so this could not be saved to your account. Turn on sync in your platform settings, or keep working locally.",
   platformRefusedSetting: "One of your platform settings turned off what this run needed. Change it in your platform settings, or pick another model in the / menu.",
   dismiss: "Dismiss"
@@ -2904,13 +2575,14 @@ function StreamingRow({
   labels,
   assistant,
   renderStreaming,
-  onInternalLink
+  onInternalLink,
+  fences
 }) {
   return /* @__PURE__ */ jsxs16("li", { className: "bf-tl__item bf-tl__item--assistant bf-tl__item--streaming", children: [
     /* @__PURE__ */ jsx18("span", { className: "bf-tl__gutter", children: /* @__PURE__ */ jsx18("span", { className: "bf-tl__dot bf-tl__dot--pulse", children: dotIcon("assistant") }) }),
     /* @__PURE__ */ jsxs16("div", { className: "bf-tl__body", children: [
       /* @__PURE__ */ jsx18("div", { className: "bf-tl__role", children: assistant }),
-      /* @__PURE__ */ jsx18("div", { className: "bf-tl__bubble", children: renderStreaming ? renderStreaming(node.text) : /* @__PURE__ */ jsx18(Markdown, { content: node.text, onInternalLink, labels }) })
+      /* @__PURE__ */ jsx18("div", { className: "bf-tl__bubble", children: renderStreaming ? renderStreaming(node.text) : /* @__PURE__ */ jsx18(Markdown, { content: node.text, onInternalLink, labels, fences }) })
     ] })
   ] });
 }
@@ -3047,6 +2719,7 @@ function BrainTimelineInner({
   onRateMessage,
   ratings,
   onInternalLink,
+  fences,
   onApplyCode,
   onCreateFile,
   onAnswerQuestion,
@@ -3083,12 +2756,13 @@ function BrainTimelineInner({
             onInternalLink,
             onApplyCode: role === "assistant" ? onApplyCode : void 0,
             onCreateFile: role === "assistant" ? onCreateFile : void 0,
-            labels
+            labels,
+            fences
           }
         )
       }
     );
-  }, [renderMessage, isOwnMessage, onInternalLink, onApplyCode, onCreateFile, labels]);
+  }, [renderMessage, isOwnMessage, onInternalLink, onApplyCode, onCreateFile, labels, fences]);
   const revealIndex = useMemo7(
     () => revealMessage ? nodes.findIndex((n2) => (n2.kind === "user" || n2.kind === "assistant") && n2.message.id === revealMessage.id) : -1,
     [nodes, revealMessage]
@@ -3176,7 +2850,8 @@ function BrainTimelineInner({
                 labels,
                 assistant,
                 renderStreaming,
-                onInternalLink
+                onInternalLink,
+                fences
               },
               node.key
             );
@@ -4590,9 +4265,8 @@ function useVoiceDictation(getValue, onChange) {
 }
 
 // src/promptOptions/PromptOptionsMenu.tsx
-import { useEffect as useEffect13, useMemo as useMemo10, useRef as useRef18, useState as useState20 } from "react";
+import { useCallback as useCallback11, useEffect as useEffect14, useMemo as useMemo12, useRef as useRef18, useState as useState20 } from "react";
 import {
-  buildModelItems as buildModelItems2,
   DEFAULT_MODEL_IDENTITY as DEFAULT_MODEL_IDENTITY2,
   modelInUse
 } from "@seanhogg/builderforce-brain-embedded";
@@ -4665,7 +4339,7 @@ var DEFAULT_INFERENCE_MODE_LABELS = {
   inferenceModeSpecificHint: "The model you pick always runs \u2014 cloud, your connected accounts or one local model",
   inferenceModeRecommended: "Recommended",
   inferenceModeAskTitle: "How should BuilderForce run models?",
-  inferenceModeAskBody: "You can change this any time in the / menu, under Model."
+  inferenceModeAskBody: "You can change this any time by choosing a model in the / menu, under Agents."
 };
 var INFERENCE_MODE_LABEL_FIELDS = Object.keys(DEFAULT_INFERENCE_MODE_LABELS);
 var NAME = {
@@ -4685,28 +4359,48 @@ function inferenceModeCopy(mode, labels) {
 // src/promptOptions/agentsLabels.ts
 var DEFAULT_AGENTS_LABELS = {
   agentsTab: "Agents",
+  agentsFlow: "Flow",
   agentsSwitchAria: "How agents work together",
   agentsAutoFlow: "Auto Flow",
   agentsManual: "Manual",
-  agentsAutoHint: "BuilderForce coordinates, picks who makes the changes and who reviews them from the agents ready on this machine.",
-  agentsActingAsHint: "Auto Flow applies only to the Default Brain. This chat is acting as a local agent.",
+  agentsAutoHint: "BuilderForce coordinates and picks who makes the changes and who reviews them.",
+  agentsManualHint: "You pick who makes the changes and who reviews them.",
   agentsCoordinator: "Coordinator",
-  agentsCoordinatorName: "BuilderForce (Default Brain)",
+  agentsOrAgent: "Or an installed agent coordinates",
+  agentsBuilderForce: "BuilderForce",
+  agentsUsesOwnModel: "Uses {name}'s own model",
+  agentsRolesAuto: "Roles \xB7 picked by the coordinator",
+  agentsRolesManual: "Roles",
   agentsExecutes: "Executes",
   agentsReviews: "Reviews",
   agentsReviewClone: "Independent BuilderForce review",
-  agentsBuilderForce: "BuilderForce",
-  agentsListHeading: "Local agents",
-  agentsMayTakePart: "{name} may take part",
-  agentsReady: "Ready",
-  agentsUnavailable: "Not available",
-  agentsNoAgents: "No local agents found",
+  agentsRolesChatNote: "Chat answers only, so nobody executes or reviews. Picking an installed agent here sends the chat to that agent.",
+  agentsOwnSubscription: "its own subscription",
+  agentsNoModel: "no model",
   agentsExecutesChanges: "Executes changes",
   agentsReviewsChanges: "Reviews changes",
-  agentsNotAvailable: "Not available",
-  agentsManage: "Manage",
-  agentsChipAuto: "Auto Flow \xB7 {count} agents",
-  agentsChipAutoOne: "Auto Flow \xB7 1 agent",
+  agentsRoleModel: "Model for {role}",
+  agentsPoolDefault: "Routed pool",
+  agentsInstalled: "Installed agents \xB7 may take part",
+  agentsMayTakePart: "{name} may take part",
+  agentsReady: "Ready",
+  agentsUnavailable: "Not installed",
+  agentsNoAgents: "No installed agents found",
+  agentsManage: "Manage local agents\u2026",
+  agentsRefresh: "Re-detect agents",
+  agentsNotSignedIn: "Not signed in. Builderforce Free and PRO need an account.",
+  agentsSignIn: "Sign in",
+  agentsNeedsAccount: "Needs an account",
+  agentsGroupBuilderforce: "Builderforce",
+  agentsGroupDevice: "This device",
+  agentsGroupLogins: "Your own logins",
+  agentsGroupAccounts: "Connected accounts",
+  agentsGroupWorkspace: "Workspace models",
+  agentsPinPool: "Pin a pool model",
+  agentsProBadge: "PRO",
+  agentsFreeHint: "Builderforce Free picks a pool model each turn and fails over inside the pool. You cannot pin a pool model. Connecting a provider account lets you pin its models.",
+  agentsSignedOutHint: "Signed out, BuilderForce runs on your own logins and models on this device.",
+  agentsChipAuto: "Auto Flow \xB7 {model}",
   agentsChipAutoNone: "Auto Flow",
   agentsChipManual: "Manual \xB7 {executor} \u2192 {reviewer}",
   agentsChipManualSolo: "Manual \xB7 {executor}"
@@ -4790,136 +4484,215 @@ function usePopover() {
   return { open, toggle, close, show, rootRef };
 }
 
-// src/promptOptions/ModePane.tsx
-import { Fragment as Fragment12, jsx as jsx40, jsxs as jsxs35 } from "react/jsx-runtime";
-var IconConsolidate = () => /* @__PURE__ */ jsx40("svg", { width: "13", height: "13", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ jsx40("path", { d: "M2 5.5 4.5 8 2 10.5M14 5.5 11.5 8 14 10.5M6.5 3v10M9.5 3v10", stroke: "currentColor", strokeWidth: "1.3", strokeLinecap: "round", strokeLinejoin: "round" }) });
-var IconFork = () => /* @__PURE__ */ jsxs35("svg", { width: "13", height: "13", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", children: [
-  /* @__PURE__ */ jsx40("circle", { cx: "4", cy: "3.5", r: "1.5", fill: "currentColor" }),
-  /* @__PURE__ */ jsx40("circle", { cx: "4", cy: "12.5", r: "1.5", fill: "currentColor" }),
-  /* @__PURE__ */ jsx40("circle", { cx: "12", cy: "3.5", r: "1.5", fill: "currentColor" }),
-  /* @__PURE__ */ jsx40("path", { d: "M4 5v6M4 8h4.5A3.5 3.5 0 0 0 12 4.5V5", stroke: "currentColor", strokeWidth: "1.3", strokeLinecap: "round", strokeLinejoin: "round" })
-] });
-function ModePane({ labels, mode, memory, autoMode, session, close }) {
-  return /* @__PURE__ */ jsxs35(Fragment12, { children: [
-    mode && /* @__PURE__ */ jsx40(Fragment12, { children: mode.choices.map((choice) => /* @__PURE__ */ jsxs35(
+// src/promptOptions/ActionsPane.tsx
+import { Fragment as Fragment12 } from "react";
+
+// src/promptOptions/CommandChoices.tsx
+import { jsx as jsx40, jsxs as jsxs35 } from "react/jsx-runtime";
+function openNoteOf(openHint, labels) {
+  const hints = { commandOpenPath: labels.commandOpenPath };
+  return (openHint !== void 0 ? hints[openHint] : void 0) ?? labels.commandOpenValue;
+}
+function groupsOf(entry, labels) {
+  const groups = [];
+  for (const arg of entry.args) {
+    if (arg.choices?.length) {
+      groups.push({
+        key: `arg:${arg.name}`,
+        heading: labels.commandValues.replace("{name}", arg.name),
+        choices: arg.choices,
+        ...arg.open === true ? { openNote: openNoteOf(arg.openHint, labels) } : {}
+      });
+    }
+  }
+  for (const flag of entry.flags) {
+    if (flag.choices?.length) {
+      groups.push({ key: `flag:${flag.name}`, heading: labels.commandValues.replace("{name}", `--${flag.name}`), choices: flag.choices });
+    }
+  }
+  return groups;
+}
+function CommandChoices({ entry, labels }) {
+  const groups = groupsOf(entry, labels);
+  if (groups.length === 0) return null;
+  return /* @__PURE__ */ jsx40("div", { className: "bf-pmenu__choices", children: groups.map((group) => /* @__PURE__ */ jsxs35("div", { className: "bf-pmenu__choice-group", children: [
+    /* @__PURE__ */ jsx40("span", { className: "bf-pmenu__choice-head", children: group.heading }),
+    /* @__PURE__ */ jsx40("ul", { className: "bf-pmenu__choice-list", children: group.choices.map((choice) => /* @__PURE__ */ jsxs35("li", { className: "bf-pmenu__choice", children: [
+      /* @__PURE__ */ jsx40("code", { children: choice.value }),
+      choice.label !== void 0 && choice.label !== choice.value && /* @__PURE__ */ jsx40("span", { className: "bf-pmenu__desc", children: choice.label })
+    ] }, choice.value)) }),
+    group.openNote !== void 0 && /* @__PURE__ */ jsx40("span", { className: "bf-pmenu__desc", children: group.openNote })
+  ] }, group.key)) });
+}
+
+// src/promptOptions/ActionsPane.tsx
+import { Fragment as Fragment13, jsx as jsx41, jsxs as jsxs36 } from "react/jsx-runtime";
+function ActionsPane({ commands, labels, close }) {
+  const { entries, unknown } = commands.help;
+  const focused = entries.length === 1 && unknown === void 0;
+  return /* @__PURE__ */ jsxs36(Fragment13, { children: [
+    unknown !== void 0 && /* @__PURE__ */ jsx41("div", { className: "bf-pmenu__info", role: "status", children: labels.noSuchCommand.replace("{name}", unknown) }),
+    entries.length === 0 && /* @__PURE__ */ jsx41("div", { className: "bf-pmenu__empty", children: labels.actionsEmpty }),
+    entries.map((entry) => {
+      const unavailable = entry.availability.ok ? void 0 : entry.availability.reason;
+      return /* @__PURE__ */ jsxs36(Fragment12, { children: [
+        /* @__PURE__ */ jsxs36(
+          "button",
+          {
+            type: "button",
+            className: "bf-pmenu__item",
+            disabled: unavailable !== void 0,
+            "aria-disabled": unavailable !== void 0,
+            title: unavailable ?? entry.example,
+            onClick: () => {
+              if (unavailable !== void 0) return;
+              commands.onChoose(entry.id);
+              close?.();
+            },
+            children: [
+              /* @__PURE__ */ jsx41("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: "/" }),
+              /* @__PURE__ */ jsxs36("span", { className: "bf-pmenu__lbl", children: [
+                /* @__PURE__ */ jsx41("code", { children: entry.syntax }),
+                /* @__PURE__ */ jsx41("span", { className: "bf-pmenu__desc", children: entry.description }),
+                /* @__PURE__ */ jsx41("span", { className: "bf-pmenu__desc", children: unavailable ?? /* @__PURE__ */ jsx41("code", { children: entry.example }) })
+              ] }),
+              unavailable !== void 0 && /* @__PURE__ */ jsx41("span", { className: "bf-pmenu__hint", children: labels.commandUnavailable })
+            ]
+          }
+        ),
+        focused && /* @__PURE__ */ jsx41(CommandChoices, { entry, labels })
+      ] }, entry.id);
+    })
+  ] });
+}
+
+// src/promptOptions/AgentsPane.tsx
+import {
+  normalizeAgentFlow
+} from "@seanhogg/builderforce-brain-embedded";
+
+// src/promptOptions/CoordinatorSection.tsx
+import { useEffect as useEffect13, useRef as useRef17 } from "react";
+import {
+  DEFAULT_PERSONA,
+  localAgentIdOf as localAgentIdOf2
+} from "@seanhogg/builderforce-brain-embedded";
+
+// src/persona/LocalAgentGroup.tsx
+import {
+  localAgentIdOf,
+  localAgentPersonaChoice
+} from "@seanhogg/builderforce-brain-embedded";
+
+// src/picker/PickerShell.tsx
+import { jsx as jsx42, jsxs as jsxs37 } from "react/jsx-runtime";
+function PickerShell({
+  eyebrow,
+  leading,
+  name,
+  title,
+  active = false,
+  disabled = false,
+  children
+}) {
+  const { open, toggle, close, rootRef } = usePopover();
+  return /* @__PURE__ */ jsxs37("div", { ref: rootRef, className: `bf-picker${active ? " is-active" : ""}${open ? " is-open" : ""}`, children: [
+    /* @__PURE__ */ jsx42("span", { className: "bf-picker__eyebrow", "aria-hidden": "true", children: eyebrow }),
+    leading != null && /* @__PURE__ */ jsx42("span", { className: "bf-picker__lead", children: leading }),
+    /* @__PURE__ */ jsxs37(
       "button",
       {
         type: "button",
-        role: "radio",
-        "aria-checked": choice.value === mode.value,
-        className: `bf-pmenu__item${choice.value === mode.value ? " is-active" : ""}`,
-        onClick: () => {
-          mode.onChange(choice.value);
-          close();
-        },
+        className: "bf-picker__btn",
+        disabled,
+        title,
+        "aria-label": `${title}: ${name}`,
+        "aria-haspopup": "menu",
+        "aria-expanded": open,
+        onClick: toggle,
         children: [
-          /* @__PURE__ */ jsx40("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: choice.icon ?? "" }),
-          /* @__PURE__ */ jsxs35("span", { className: "bf-pmenu__lbl", children: [
-            choice.label,
-            choice.hint && /* @__PURE__ */ jsx40("span", { className: "bf-pmenu__desc", children: choice.hint })
-          ] }),
-          /* @__PURE__ */ jsx40("span", { className: "bf-pmenu__check", "aria-hidden": "true", children: choice.value === mode.value ? "\u2713" : "" })
+          /* @__PURE__ */ jsx42("span", { className: "bf-picker__name", children: name }),
+          /* @__PURE__ */ jsx42("span", { className: "bf-picker__caret", "aria-hidden": "true", children: "\u25BE" })
         ]
-      },
-      choice.value
-    )) }),
-    memory && /* @__PURE__ */ jsxs35(Fragment12, { children: [
-      mode && /* @__PURE__ */ jsx40("div", { className: "bf-pmenu__sep" }),
-      /* @__PURE__ */ jsxs35(
-        "button",
-        {
-          type: "button",
-          role: "checkbox",
-          "aria-checked": memory.enabled,
-          disabled: !!memory.unavailableReason,
-          className: `bf-pmenu__item${memory.enabled && !memory.unavailableReason ? " is-active" : ""}`,
-          title: memory.unavailableReason,
-          onClick: () => {
-            if (!memory.unavailableReason) memory.onChange(!memory.enabled);
-          },
-          children: [
-            /* @__PURE__ */ jsx40("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: "\u{1F9E0}" }),
-            /* @__PURE__ */ jsxs35("span", { className: "bf-pmenu__lbl", children: [
-              labels.memory,
-              (memory.unavailableReason ?? memory.describe?.(memory.enabled)) && /* @__PURE__ */ jsx40("span", { className: "bf-pmenu__desc", children: memory.unavailableReason ?? memory.describe?.(memory.enabled) })
-            ] }),
-            !memory.unavailableReason && /* @__PURE__ */ jsx40("span", { className: "bf-pmenu__hint", children: memory.enabled ? labels.on : labels.off }),
-            /* @__PURE__ */ jsx40("span", { className: "bf-pmenu__check", "aria-hidden": "true", children: memory.enabled && !memory.unavailableReason ? "\u2713" : "" })
-          ]
-        }
-      )
-    ] }),
-    autoMode && /* @__PURE__ */ jsxs35(Fragment12, { children: [
-      (mode || memory) && /* @__PURE__ */ jsx40("div", { className: "bf-pmenu__sep" }),
-      /* @__PURE__ */ jsxs35(
-        "button",
-        {
-          type: "button",
-          role: "checkbox",
-          "aria-checked": autoMode.enabled,
-          className: `bf-pmenu__item${autoMode.enabled ? " is-active" : ""}`,
-          onClick: () => autoMode.onChange(!autoMode.enabled),
-          children: [
-            /* @__PURE__ */ jsx40("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: "\u26A1" }),
-            /* @__PURE__ */ jsxs35("span", { className: "bf-pmenu__lbl", children: [
-              labels.autoMode,
-              /* @__PURE__ */ jsx40("span", { className: "bf-pmenu__desc", children: autoMode.description ?? labels.autoModeHint })
-            ] }),
-            /* @__PURE__ */ jsx40("span", { className: "bf-pmenu__hint", children: autoMode.enabled ? labels.on : labels.off }),
-            /* @__PURE__ */ jsx40("span", { className: "bf-pmenu__check", "aria-hidden": "true", children: autoMode.enabled ? "\u2713" : "" })
-          ]
-        }
-      )
-    ] }),
-    session && /* @__PURE__ */ jsxs35(Fragment12, { children: [
-      (mode || memory || autoMode) && /* @__PURE__ */ jsx40("div", { className: "bf-pmenu__sep" }),
-      /* @__PURE__ */ jsx40("div", { className: "bf-pmenu__group", children: labels.conversation }),
-      /* @__PURE__ */ jsxs35(
-        "button",
-        {
-          type: "button",
-          disabled: !session.canConsolidate || session.consolidating,
-          className: "bf-pmenu__item",
-          title: !session.canConsolidate ? labels.sessionUnavailable : void 0,
-          onClick: () => {
-            if (session.canConsolidate && !session.consolidating) {
-              session.onConsolidate();
-              close();
-            }
-          },
-          children: [
-            /* @__PURE__ */ jsx40("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: /* @__PURE__ */ jsx40(IconConsolidate, {}) }),
-            /* @__PURE__ */ jsxs35("span", { className: "bf-pmenu__lbl", children: [
-              session.consolidating ? labels.consolidating : labels.consolidate,
-              /* @__PURE__ */ jsx40("span", { className: "bf-pmenu__desc", children: labels.consolidateHint })
-            ] })
-          ]
-        }
-      ),
-      /* @__PURE__ */ jsxs35(
-        "button",
-        {
-          type: "button",
-          disabled: !session.canConsolidate || session.forking,
-          className: "bf-pmenu__item",
-          title: !session.canConsolidate ? labels.sessionUnavailable : void 0,
-          onClick: () => {
-            if (session.canConsolidate && !session.forking) {
-              session.onFork();
-              close();
-            }
-          },
-          children: [
-            /* @__PURE__ */ jsx40("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: /* @__PURE__ */ jsx40(IconFork, {}) }),
-            /* @__PURE__ */ jsxs35("span", { className: "bf-pmenu__lbl", children: [
-              session.forking ? labels.forking : labels.fork,
-              /* @__PURE__ */ jsx40("span", { className: "bf-pmenu__desc", children: labels.forkHint })
-            ] })
-          ]
-        }
-      )
-    ] })
+      }
+    ),
+    open && /* @__PURE__ */ jsx42("div", { className: "bf-pmenu__pop", role: "menu", "aria-label": title, children: children(close) })
   ] });
+}
+function PickerItem({ icon, label, hint, active = false, disabled = false, onClick }) {
+  return /* @__PURE__ */ jsxs37(
+    "button",
+    {
+      type: "button",
+      role: "menuitemradio",
+      "aria-checked": active,
+      disabled,
+      className: `bf-pmenu__item${active ? " is-active" : ""}`,
+      onClick,
+      children: [
+        /* @__PURE__ */ jsx42("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: icon }),
+        /* @__PURE__ */ jsx42("span", { className: "bf-pmenu__lbl", children: label }),
+        hint != null && /* @__PURE__ */ jsx42("span", { className: "bf-pmenu__hint", children: hint }),
+        /* @__PURE__ */ jsx42("span", { className: "bf-pmenu__check", "aria-hidden": "true", children: active ? "\u2713" : "" })
+      ]
+    }
+  );
+}
+var IconBolt = () => /* @__PURE__ */ jsx42("svg", { width: "13", height: "13", viewBox: "0 0 16 16", fill: "currentColor", "aria-hidden": "true", children: /* @__PURE__ */ jsx42("path", { d: "M9.2 1 3.4 8.6h3.4L6 15l6.2-8.1H8.6L9.2 1z" }) });
+
+// src/persona/LocalAgentGroup.tsx
+import { Fragment as Fragment14, jsx as jsx43, jsxs as jsxs38 } from "react/jsx-runtime";
+function LocalAgentGroup({ agents, value, labels, onPick, onManage, onRefresh }) {
+  const selected = localAgentIdOf(value);
+  return /* @__PURE__ */ jsxs38(Fragment14, { children: [
+    /* @__PURE__ */ jsx43("div", { className: "bf-pmenu__sep" }),
+    /* @__PURE__ */ jsx43("div", { className: "bf-pmenu__group", children: labels.localAgents }),
+    agents.map((a) => /* @__PURE__ */ jsx43(
+      PickerItem,
+      {
+        icon: /* @__PURE__ */ jsx43(Avatar, { name: a.label, kind: "agent", size: 16 }),
+        label: a.label,
+        hint: a.available ? void 0 : a.detail ?? labels.localAgentUnavailable,
+        active: selected === a.id,
+        disabled: !a.available,
+        onClick: () => onPick(localAgentPersonaChoice(a.id))
+      },
+      a.id
+    )),
+    onRefresh && /* @__PURE__ */ jsx43(PickerItem, { icon: "", label: labels.localAgentsRefresh, onClick: onRefresh }),
+    onManage && /* @__PURE__ */ jsx43(PickerItem, { icon: "", label: labels.localAgentsManage, onClick: onManage })
+  ] });
+}
+
+// src/promptOptions/agentFlowView.ts
+import {
+  BUILDERFORCE_FLOW_AGENT_ID,
+  productModelName
+} from "@seanhogg/builderforce-brain-embedded";
+function flowAgentName(id, agents, labels) {
+  if (id === BUILDERFORCE_FLOW_AGENT_ID) return labels.agentsBuilderForce;
+  return agents.find((agent) => agent.id === id)?.label ?? id;
+}
+function flowRoleModelText(role, items, identity, labels) {
+  const model = role.model;
+  if (model === "agent-own") return labels.agentsOwnSubscription;
+  if (model === "none") return labels.agentsNoModel;
+  if (model.mode === "auto") return productModelName(identity);
+  if (model.mode === "byo_pool") return labels.poolLabel;
+  return items.find((item) => item.key === `model:${model.model}`)?.label ?? model.model;
+}
+function fillTokens(template, values) {
+  return template.replace(/\{(\w+)\}/g, (match, key) => values[key] ?? match);
+}
+function flowChipLabel(input) {
+  const { plan, policy, agents, labels, modelName } = input;
+  if (policy.mode !== "manual") {
+    return modelName ? fillTokens(labels.agentsChipAuto, { model: modelName }) : labels.agentsChipAutoNone;
+  }
+  const executor = flowAgentName(plan.executor.agent, agents, labels);
+  if (!plan.reviewer) return fillTokens(labels.agentsChipManualSolo, { executor });
+  const reviewer = flowAgentName(plan.reviewer.agent, agents, labels);
+  return fillTokens(labels.agentsChipManual, { executor, reviewer });
 }
 
 // src/promptOptions/ModelPane.tsx
@@ -4928,11 +4701,57 @@ import {
   activeModelKey,
   buildModelItems,
   filterModelItems,
+  groupModelItems,
   inferenceModeForModelPick,
   MODEL_CATEGORIES,
-  modelCategoryLabel,
+  modelCategoryLabel as modelCategoryLabel2,
   withReadyPageModels
 } from "@seanhogg/builderforce-brain-embedded";
+
+// src/promptOptions/ModelGroupList.tsx
+import {
+  modelCategoryLabel
+} from "@seanhogg/builderforce-brain-embedded";
+import { jsx as jsx44, jsxs as jsxs39 } from "react/jsx-runtime";
+var GROUP_LABEL = {
+  builderforce: "agentsGroupBuilderforce",
+  device: "agentsGroupDevice",
+  logins: "agentsGroupLogins",
+  accounts: "agentsGroupAccounts",
+  workspace: "agentsGroupWorkspace"
+};
+function modelGroupLabel(group, labels) {
+  return labels[GROUP_LABEL[group]];
+}
+function ModelOption({ item, active, labels, onPick }) {
+  return /* @__PURE__ */ jsxs39(
+    "button",
+    {
+      type: "button",
+      role: "option",
+      "aria-selected": active,
+      className: `bf-pmenu__option${active ? " is-active" : ""}`,
+      title: item.title,
+      onClick: () => onPick(item),
+      children: [
+        /* @__PURE__ */ jsx44("span", { className: "bf-pmenu__optName", children: item.label }),
+        /* @__PURE__ */ jsx44("span", { className: "bf-pmenu__optTag", children: modelCategoryLabel(item.category, labels) }),
+        item.detail ? /* @__PURE__ */ jsx44("span", { className: "bf-pmenu__optDetail", children: item.detail }) : null
+      ]
+    }
+  );
+}
+function ModelGroupList({ sections, activeKey, labels, onPick }) {
+  return /* @__PURE__ */ jsx44("div", { className: "bf-pmenu__list", role: "listbox", "aria-label": labels.chooseModel, children: sections.map((section) => /* @__PURE__ */ jsxs39("div", { role: "group", "aria-label": modelGroupLabel(section.group, labels), children: [
+    /* @__PURE__ */ jsx44("div", { className: "bf-pmenu__group", "aria-hidden": "true", children: modelGroupLabel(section.group, labels) }),
+    section.items.map((item) => /* @__PURE__ */ jsx44(ModelOption, { item, active: item.key === activeKey, labels, onPick }, item.key)),
+    section.poolPinsLocked && /* @__PURE__ */ jsxs39("div", { className: "bf-pmenu__option is-locked", role: "option", "aria-selected": "false", "aria-disabled": "true", children: [
+      /* @__PURE__ */ jsx44("span", { className: "bf-pmenu__optName", children: labels.agentsPinPool }),
+      /* @__PURE__ */ jsx44("span", { className: "bf-pmenu__optTag", children: labels.agentsProBadge }),
+      /* @__PURE__ */ jsx44("span", { className: "bf-pmenu__optDetail", children: labels.agentsFreeHint })
+    ] })
+  ] }, section.group)) });
+}
 
 // src/localModels/LocalModelList.tsx
 import { useMemo as useMemo8, useState as useState17 } from "react";
@@ -4977,7 +4796,7 @@ function backendBadge(row, labels) {
 
 // src/localModels/LocalModelRow.tsx
 import { useState as useState16 } from "react";
-import { jsx as jsx41, jsxs as jsxs36 } from "react/jsx-runtime";
+import { jsx as jsx45, jsxs as jsxs40 } from "react/jsx-runtime";
 function LocalModelRow({ row, labels, active, failed, locale, onSelect, onDownload, onCancel, onRemove }) {
   const [menuOpen, setMenuOpen] = useState16(false);
   const ready = row.state === "ready";
@@ -4988,8 +4807,8 @@ function LocalModelRow({ row, labels, active, failed, locale, onSelect, onDownlo
   const progressText = indeterminate ? labels.localDownloadingUnknown : fill(labels.localDownloading, { percent });
   const meta = localModelMeta(row, labels, locale);
   const backend = backendBadge(row, labels);
-  return /* @__PURE__ */ jsxs36("li", { className: `bf-lmodel${active ? " is-active" : ""}${row.state === "unsupported" ? " is-unsupported" : ""}`, "data-state": row.state, children: [
-    /* @__PURE__ */ jsxs36(
+  return /* @__PURE__ */ jsxs40("li", { className: `bf-lmodel${active ? " is-active" : ""}${row.state === "unsupported" ? " is-unsupported" : ""}`, "data-state": row.state, children: [
+    /* @__PURE__ */ jsxs40(
       "button",
       {
         type: "button",
@@ -4998,20 +4817,20 @@ function LocalModelRow({ row, labels, active, failed, locale, onSelect, onDownlo
         "aria-pressed": ready ? active : void 0,
         onClick: () => onSelect(row.ref),
         children: [
-          /* @__PURE__ */ jsxs36("span", { className: "bf-lmodel__name", children: [
+          /* @__PURE__ */ jsxs40("span", { className: "bf-lmodel__name", children: [
             row.label,
-            row.tools && /* @__PURE__ */ jsx41("span", { className: "bf-lmodel__badge", children: labels.localTools }),
-            backend && /* @__PURE__ */ jsx41("span", { className: "bf-lmodel__badge", "data-backend": row.backend, children: backend })
+            row.tools && /* @__PURE__ */ jsx45("span", { className: "bf-lmodel__badge", children: labels.localTools }),
+            backend && /* @__PURE__ */ jsx45("span", { className: "bf-lmodel__badge", "data-backend": row.backend, children: backend })
           ] }),
-          /* @__PURE__ */ jsx41("span", { className: "bf-lmodel__meta", children: meta }),
-          row.state === "unsupported" && /* @__PURE__ */ jsx41("span", { className: "bf-lmodel__reason", children: unsupportedReason(row, labels) }),
-          failed && row.state === "absent" && /* @__PURE__ */ jsx41("span", { className: "bf-lmodel__reason", role: "alert", children: labels.localDownloadFailed })
+          /* @__PURE__ */ jsx45("span", { className: "bf-lmodel__meta", children: meta }),
+          row.state === "unsupported" && /* @__PURE__ */ jsx45("span", { className: "bf-lmodel__reason", children: unsupportedReason(row, labels) }),
+          failed && row.state === "absent" && /* @__PURE__ */ jsx45("span", { className: "bf-lmodel__reason", role: "alert", children: labels.localDownloadFailed })
         ]
       }
     ),
-    row.state === "absent" && /* @__PURE__ */ jsx41("button", { type: "button", className: "bf-lmodel__action", onClick: () => onDownload(row.ref), children: downloadActionLabel(row, labels, locale) }),
-    row.state === "downloading" && /* @__PURE__ */ jsxs36("div", { className: "bf-lmodel__progress", children: [
-      /* @__PURE__ */ jsx41(
+    row.state === "absent" && /* @__PURE__ */ jsx45("button", { type: "button", className: "bf-lmodel__action", onClick: () => onDownload(row.ref), children: downloadActionLabel(row, labels, locale) }),
+    row.state === "downloading" && /* @__PURE__ */ jsxs40("div", { className: "bf-lmodel__progress", children: [
+      /* @__PURE__ */ jsx45(
         "div",
         {
           className: `bf-lmodel__bar${indeterminate ? " is-indeterminate" : ""}`,
@@ -5020,14 +4839,14 @@ function LocalModelRow({ row, labels, active, failed, locale, onSelect, onDownlo
           "aria-valuemax": 100,
           ...indeterminate ? {} : { "aria-valuenow": percent },
           "aria-label": progressText,
-          children: /* @__PURE__ */ jsx41("span", { className: "bf-lmodel__fill", style: indeterminate ? void 0 : { width: `${percent}%` } })
+          children: /* @__PURE__ */ jsx45("span", { className: "bf-lmodel__fill", style: indeterminate ? void 0 : { width: `${percent}%` } })
         }
       ),
-      /* @__PURE__ */ jsx41("span", { className: "bf-lmodel__pct", children: progressText }),
-      !(indeterminate && builtIn) && /* @__PURE__ */ jsx41("button", { type: "button", className: "bf-lmodel__action", onClick: () => onCancel(row.ref), children: labels.localCancel })
+      /* @__PURE__ */ jsx45("span", { className: "bf-lmodel__pct", children: progressText }),
+      !(indeterminate && builtIn) && /* @__PURE__ */ jsx45("button", { type: "button", className: "bf-lmodel__action", onClick: () => onCancel(row.ref), children: labels.localCancel })
     ] }),
-    removable && /* @__PURE__ */ jsxs36("div", { className: "bf-lmodel__more", children: [
-      /* @__PURE__ */ jsx41(
+    removable && /* @__PURE__ */ jsxs40("div", { className: "bf-lmodel__more", children: [
+      /* @__PURE__ */ jsx45(
         "button",
         {
           type: "button",
@@ -5038,7 +4857,7 @@ function LocalModelRow({ row, labels, active, failed, locale, onSelect, onDownlo
           children: "\u22EF"
         }
       ),
-      menuOpen && /* @__PURE__ */ jsx41(
+      menuOpen && /* @__PURE__ */ jsx45(
         "button",
         {
           type: "button",
@@ -5055,7 +4874,7 @@ function LocalModelRow({ row, labels, active, failed, locale, onSelect, onDownlo
 }
 
 // src/localModels/LocalModelList.tsx
-import { Fragment as Fragment13, jsx as jsx42, jsxs as jsxs37 } from "react/jsx-runtime";
+import { Fragment as Fragment15, jsx as jsx46, jsxs as jsxs41 } from "react/jsx-runtime";
 var isHeld = (row, activeRef) => row.state === "ready" || row.state === "downloading" || row.downloaded === true || row.ref === activeRef;
 function LocalModelList({ state, labels, activeRef, locale, hideHeading, onSelect }) {
   const { rows } = state;
@@ -5068,7 +4887,7 @@ function LocalModelList({ state, labels, activeRef, locale, hideHeading, onSelec
     [rows, activeRef]
   );
   if (!rows || rows.length === 0) return null;
-  const renderRows = (list) => /* @__PURE__ */ jsx42("ul", { className: "bf-lmodels__list", children: list.map((row) => /* @__PURE__ */ jsx42(
+  const renderRows = (list) => /* @__PURE__ */ jsx46("ul", { className: "bf-lmodels__list", children: list.map((row) => /* @__PURE__ */ jsx46(
     LocalModelRow,
     {
       row,
@@ -5085,16 +4904,16 @@ function LocalModelList({ state, labels, activeRef, locale, hideHeading, onSelec
   )) });
   const nothingRuns = view.groups.length === 0 && view.more.length === 0;
   const firstHidden = view.hidden[0];
-  return /* @__PURE__ */ jsxs37("div", { className: "bf-lmodels", children: [
-    !hideHeading && /* @__PURE__ */ jsx42("div", { className: "bf-pmenu__group", children: labels.localCatalogHeading }),
-    nothingRuns && firstHidden && /* @__PURE__ */ jsx42("p", { className: "bf-lmodels__notice", children: unsupportedReason(firstHidden, labels) }),
-    /* @__PURE__ */ jsxs37("div", { className: "bf-lmodels__scroll", children: [
-      view.groups.map(({ group, rows: listed }) => /* @__PURE__ */ jsxs37("section", { className: "bf-lmodels__group", "aria-label": labels[LOCAL_PICKER_GROUP_LABEL[group]], children: [
-        /* @__PURE__ */ jsx42("div", { className: "bf-lmodels__heading", children: labels[LOCAL_PICKER_GROUP_LABEL[group]] }),
+  return /* @__PURE__ */ jsxs41("div", { className: "bf-lmodels", children: [
+    !hideHeading && /* @__PURE__ */ jsx46("div", { className: "bf-pmenu__group", children: labels.localCatalogHeading }),
+    nothingRuns && firstHidden && /* @__PURE__ */ jsx46("p", { className: "bf-lmodels__notice", children: unsupportedReason(firstHidden, labels) }),
+    /* @__PURE__ */ jsxs41("div", { className: "bf-lmodels__scroll", children: [
+      view.groups.map(({ group, rows: listed }) => /* @__PURE__ */ jsxs41("section", { className: "bf-lmodels__group", "aria-label": labels[LOCAL_PICKER_GROUP_LABEL[group]], children: [
+        /* @__PURE__ */ jsx46("div", { className: "bf-lmodels__heading", children: labels[LOCAL_PICKER_GROUP_LABEL[group]] }),
         renderRows(listed)
       ] }, group)),
-      view.more.length + view.hidden.length > 0 && /* @__PURE__ */ jsxs37(Fragment13, { children: [
-        /* @__PURE__ */ jsx42(
+      view.more.length + view.hidden.length > 0 && /* @__PURE__ */ jsxs41(Fragment15, { children: [
+        /* @__PURE__ */ jsx46(
           "button",
           {
             type: "button",
@@ -5204,7 +5023,7 @@ function useLocalModels(store) {
 // src/promptOptions/FailoverControl.tsx
 import { useEffect as useEffect12, useRef as useRef16 } from "react";
 import { MAX_FAILOVER_MODELS } from "@seanhogg/builderforce-brain-embedded";
-import { jsx as jsx43, jsxs as jsxs38 } from "react/jsx-runtime";
+import { jsx as jsx47, jsxs as jsxs42 } from "react/jsx-runtime";
 var DEFAULT_FAILOVER_LABELS = {
   autoSelect: "Auto-select another model on failover",
   autoSelectHint: "If the model you picked fails, try another one of yours instead of stopping.",
@@ -5239,9 +5058,9 @@ function FailoverControl({ failover, pickedModel, candidates, focus, onFocused }
   const labelOf = (id) => candidates.find((c) => c.id === id)?.label ?? id;
   const addable = candidates.filter((c) => c.id !== pickedModel && !list.includes(c.id));
   const full = list.length >= MAX_FAILOVER_MODELS;
-  return /* @__PURE__ */ jsxs38("div", { className: "bf-pmenu__failover", children: [
-    /* @__PURE__ */ jsxs38("label", { className: "bf-pmenu__failoverSwitch", children: [
-      /* @__PURE__ */ jsx43(
+  return /* @__PURE__ */ jsxs42("div", { className: "bf-pmenu__failover", children: [
+    /* @__PURE__ */ jsxs42("label", { className: "bf-pmenu__failoverSwitch", children: [
+      /* @__PURE__ */ jsx47(
         "input",
         {
           ref: switchRef,
@@ -5251,20 +5070,20 @@ function FailoverControl({ failover, pickedModel, candidates, focus, onFocused }
           onChange: (e) => set({ autoSelectOnFailover: e.target.checked })
         }
       ),
-      /* @__PURE__ */ jsxs38("span", { className: "bf-pmenu__lbl", children: [
+      /* @__PURE__ */ jsxs42("span", { className: "bf-pmenu__lbl", children: [
         labels.autoSelect,
-        /* @__PURE__ */ jsx43("span", { className: "bf-pmenu__desc", children: labels.autoSelectHint })
+        /* @__PURE__ */ jsx47("span", { className: "bf-pmenu__desc", children: labels.autoSelectHint })
       ] })
     ] }),
-    pickedModel && /* @__PURE__ */ jsxs38("div", { className: "bf-pmenu__failoverList", children: [
-      /* @__PURE__ */ jsx43("span", { className: "bf-pmenu__desc", children: labels.listHeading }),
-      list.length === 0 ? /* @__PURE__ */ jsx43("span", { className: "bf-pmenu__desc", children: labels.listEmpty }) : /* @__PURE__ */ jsx43("ol", { className: "bf-pmenu__failoverItems", children: list.map((id, index) => /* @__PURE__ */ jsxs38("li", { className: "bf-pmenu__failoverItem", children: [
-        /* @__PURE__ */ jsx43("span", { className: "bf-pmenu__optName", children: labelOf(id) }),
-        /* @__PURE__ */ jsx43("button", { type: "button", className: "bf-pmenu__filter", disabled: index === 0, "aria-label": labels.moveUp, title: labels.moveUp, onClick: () => move(index, -1), children: "\u2191" }),
-        /* @__PURE__ */ jsx43("button", { type: "button", className: "bf-pmenu__filter", disabled: index === list.length - 1, "aria-label": labels.moveDown, title: labels.moveDown, onClick: () => move(index, 1), children: "\u2193" }),
-        /* @__PURE__ */ jsx43("button", { type: "button", className: "bf-pmenu__filter", "aria-label": labels.remove, title: labels.remove, onClick: () => set({ failoverModels: list.filter((m) => m !== id) }), children: "\xD7" })
+    pickedModel && /* @__PURE__ */ jsxs42("div", { className: "bf-pmenu__failoverList", children: [
+      /* @__PURE__ */ jsx47("span", { className: "bf-pmenu__desc", children: labels.listHeading }),
+      list.length === 0 ? /* @__PURE__ */ jsx47("span", { className: "bf-pmenu__desc", children: labels.listEmpty }) : /* @__PURE__ */ jsx47("ol", { className: "bf-pmenu__failoverItems", children: list.map((id, index) => /* @__PURE__ */ jsxs42("li", { className: "bf-pmenu__failoverItem", children: [
+        /* @__PURE__ */ jsx47("span", { className: "bf-pmenu__optName", children: labelOf(id) }),
+        /* @__PURE__ */ jsx47("button", { type: "button", className: "bf-pmenu__filter", disabled: index === 0, "aria-label": labels.moveUp, title: labels.moveUp, onClick: () => move(index, -1), children: "\u2191" }),
+        /* @__PURE__ */ jsx47("button", { type: "button", className: "bf-pmenu__filter", disabled: index === list.length - 1, "aria-label": labels.moveDown, title: labels.moveDown, onClick: () => move(index, 1), children: "\u2193" }),
+        /* @__PURE__ */ jsx47("button", { type: "button", className: "bf-pmenu__filter", "aria-label": labels.remove, title: labels.remove, onClick: () => set({ failoverModels: list.filter((m) => m !== id) }), children: "\xD7" })
       ] }, id)) }),
-      addable.length > 0 && /* @__PURE__ */ jsxs38(
+      addable.length > 0 && /* @__PURE__ */ jsxs42(
         "select",
         {
           className: "bf-pmenu__search",
@@ -5275,20 +5094,20 @@ function FailoverControl({ failover, pickedModel, candidates, focus, onFocused }
             if (e.target.value && list.length < MAX_FAILOVER_MODELS) set({ failoverModels: [...list, e.target.value] });
           },
           children: [
-            /* @__PURE__ */ jsx43("option", { value: "", style: nativeOptionStyle, children: labels.addModel }),
-            addable.map((c) => /* @__PURE__ */ jsx43("option", { value: c.id, style: nativeOptionStyle, children: c.label }, c.id))
+            /* @__PURE__ */ jsx47("option", { value: "", style: nativeOptionStyle, children: labels.addModel }),
+            addable.map((c) => /* @__PURE__ */ jsx47("option", { value: c.id, style: nativeOptionStyle, children: c.label }, c.id))
           ]
         }
       ),
-      full && /* @__PURE__ */ jsx43("span", { className: "bf-pmenu__desc", role: "status", children: labels.listFull })
+      full && /* @__PURE__ */ jsx47("span", { className: "bf-pmenu__desc", role: "status", children: labels.listFull })
     ] }),
-    failover.error && /* @__PURE__ */ jsx43("span", { className: "bf-pmenu__desc", role: "alert", children: failover.error })
+    failover.error && /* @__PURE__ */ jsx47("span", { className: "bf-pmenu__desc", role: "alert", children: failover.error })
   ] });
 }
 
 // src/promptOptions/ModelPane.tsx
-import { Fragment as Fragment14, jsx as jsx44, jsxs as jsxs39 } from "react/jsx-runtime";
-function ModelPane({ model, labels, identity, inUse, inferenceMode, onPicked, focusFailover, onFailoverFocused }) {
+import { Fragment as Fragment16, jsx as jsx48, jsxs as jsxs43 } from "react/jsx-runtime";
+function ModelPane({ model, labels, identity, inUse, inferenceMode, tier, onPicked, focusFailover, onFailoverFocused }) {
   const [query, setQuery] = useState19("");
   const [filter, setFilter] = useState19("all");
   const local = useLocalModels(model.localStore);
@@ -5304,7 +5123,7 @@ function ModelPane({ model, labels, identity, inUse, inferenceMode, onPicked, fo
   );
   const activeKey = activeModelKey(model.selection);
   const activeRef = model.selection.mode === "model" ? model.selection.model : void 0;
-  const pick2 = (selection) => {
+  const pick = (selection) => {
     if (inferenceMode) {
       const mode = inferenceModeForModelPick(inferenceMode.value, selection, { undecided: !!inferenceMode.needsChoice });
       if (mode) void Promise.resolve(inferenceMode.onChange(mode)).catch(() => void 0);
@@ -5313,25 +5132,9 @@ function ModelPane({ model, labels, identity, inUse, inferenceMode, onPicked, fo
     setQuery("");
     onPicked();
   };
-  const pickLocal = (ref) => pick2({ mode: "model", model: ref });
-  const renderItems = (rows) => rows.map((item) => /* @__PURE__ */ jsxs39(
-    "button",
-    {
-      type: "button",
-      role: "option",
-      "aria-selected": item.key === activeKey,
-      className: `bf-pmenu__option${item.key === activeKey ? " is-active" : ""}`,
-      title: item.title,
-      onClick: () => pick2(item.selection),
-      children: [
-        /* @__PURE__ */ jsx44("span", { className: "bf-pmenu__optName", children: item.label }),
-        /* @__PURE__ */ jsx44("span", { className: "bf-pmenu__optTag", children: modelCategoryLabel(item.category, labels) }),
-        item.detail ? /* @__PURE__ */ jsx44("span", { className: "bf-pmenu__optDetail", children: item.detail }) : null
-      ]
-    },
-    item.key
-  ));
-  const localSection = /* @__PURE__ */ jsx44(LocalModelList, { state: local, labels, ...activeRef ? { activeRef } : {}, onSelect: pickLocal });
+  const pickLocal = (ref) => pick({ mode: "model", model: ref });
+  const renderItems = (rows) => rows.map((item) => /* @__PURE__ */ jsx48(ModelOption, { item, active: item.key === activeKey, labels, onPick: (picked) => pick(picked.selection) }, item.key));
+  const localSection = /* @__PURE__ */ jsx48(LocalModelList, { state: local, labels, ...activeRef ? { activeRef } : {}, onSelect: pickLocal });
   const visible = filterModelItems(items, labels, query, filter);
   const listed = filter === "local" ? visible.filter((item) => !storeKeys.has(item.key)) : visible;
   const lockedLocal = items.filter((item) => item.category === "auto" ? model.selection.mode !== "auto" : item.category === "local" && !storeKeys.has(item.key));
@@ -5339,13 +5142,57 @@ function ModelPane({ model, labels, identity, inUse, inferenceMode, onPicked, fo
     () => items.flatMap((item) => item.selection.mode === "model" && item.category !== "local" ? [{ id: item.selection.model, label: item.label }] : []),
     [items]
   );
-  return /* @__PURE__ */ jsxs39(Fragment14, { children: [
-    inUse && /* @__PURE__ */ jsx44("div", { className: "bf-pmenu__info", children: /* @__PURE__ */ jsxs39("span", { className: "bf-pmenu__lbl", children: [
+  const searchable = identity.canChoose && tier !== "signedOut";
+  const groupedList = (rows) => {
+    const shown = new Set(rows.map((item) => item.key));
+    const sections = groupModelItems(items, tier).map((section) => ({ ...section, items: section.items.filter((item) => shown.has(item.key)), poolPinsLocked: section.poolPinsLocked && !model.identityPending })).filter((section) => section.items.length > 0 || section.poolPinsLocked);
+    return /* @__PURE__ */ jsx48(ModelGroupList, { sections, activeKey, labels, onPick: (picked) => pick(picked.selection) });
+  };
+  if (tier) {
+    return /* @__PURE__ */ jsxs43(Fragment16, { children: [
+      inUse && /* @__PURE__ */ jsx48("div", { className: "bf-pmenu__info", children: /* @__PURE__ */ jsxs43("span", { className: "bf-pmenu__lbl", children: [
+        labels.modelInUse,
+        /* @__PURE__ */ jsx48("span", { className: "bf-pmenu__desc", children: inUse.name })
+      ] }) }),
+      tier === "signedOut" && /* @__PURE__ */ jsx48("div", { className: "bf-pmenu__info", children: /* @__PURE__ */ jsx48("span", { className: "bf-pmenu__desc", children: labels.agentsSignedOutHint }) }),
+      searchable ? /* @__PURE__ */ jsxs43(Fragment16, { children: [
+        /* @__PURE__ */ jsx48(
+          "input",
+          {
+            className: "bf-pmenu__search",
+            value: query,
+            onChange: (e) => setQuery(e.target.value),
+            placeholder: labels.searchModels,
+            "aria-label": labels.searchModels
+          }
+        ),
+        /* @__PURE__ */ jsx48("div", { className: "bf-pmenu__filters", "aria-label": labels.filterModels, children: ["all", ...categories].map((category) => /* @__PURE__ */ jsx48(
+          "button",
+          {
+            type: "button",
+            className: `bf-pmenu__filter${filter === category ? " is-active" : ""}`,
+            "aria-pressed": filter === category,
+            onClick: () => setFilter(category),
+            children: category === "all" ? labels.all : modelCategoryLabel2(category, labels)
+          },
+          category
+        )) }),
+        groupedList(listed),
+        filter === "local" && localSection,
+        tier === "paid" && model.failover && /* @__PURE__ */ jsx48(FailoverControl, { failover: model.failover, ...activeRef ? { pickedModel: activeRef } : {}, candidates: failoverCandidates, ...focusFailover ? { focus: true } : {}, ...onFailoverFocused ? { onFocused: onFailoverFocused } : {} })
+      ] }) : /* @__PURE__ */ jsxs43(Fragment16, { children: [
+        groupedList(items.filter((item) => !storeKeys.has(item.key))),
+        localSection
+      ] })
+    ] });
+  }
+  return /* @__PURE__ */ jsxs43(Fragment16, { children: [
+    inUse && /* @__PURE__ */ jsx48("div", { className: "bf-pmenu__info", children: /* @__PURE__ */ jsxs43("span", { className: "bf-pmenu__lbl", children: [
       labels.modelInUse,
-      /* @__PURE__ */ jsx44("span", { className: "bf-pmenu__desc", children: inUse.name })
+      /* @__PURE__ */ jsx48("span", { className: "bf-pmenu__desc", children: inUse.name })
     ] }) }),
-    identity.canChoose ? /* @__PURE__ */ jsxs39(Fragment14, { children: [
-      /* @__PURE__ */ jsx44(
+    identity.canChoose ? /* @__PURE__ */ jsxs43(Fragment16, { children: [
+      /* @__PURE__ */ jsx48(
         "input",
         {
           className: "bf-pmenu__search",
@@ -5355,192 +5202,509 @@ function ModelPane({ model, labels, identity, inUse, inferenceMode, onPicked, fo
           "aria-label": labels.searchModels
         }
       ),
-      /* @__PURE__ */ jsx44("div", { className: "bf-pmenu__filters", "aria-label": labels.filterModels, children: ["all", ...categories].map((category) => /* @__PURE__ */ jsx44(
+      /* @__PURE__ */ jsx48("div", { className: "bf-pmenu__filters", "aria-label": labels.filterModels, children: ["all", ...categories].map((category) => /* @__PURE__ */ jsx48(
         "button",
         {
           type: "button",
           className: `bf-pmenu__filter${filter === category ? " is-active" : ""}`,
           "aria-pressed": filter === category,
           onClick: () => setFilter(category),
-          children: category === "all" ? labels.all : modelCategoryLabel(category, labels)
+          children: category === "all" ? labels.all : modelCategoryLabel2(category, labels)
         },
         category
       )) }),
-      /* @__PURE__ */ jsxs39("div", { className: "bf-pmenu__list", role: "listbox", "aria-label": labels.chooseModel, children: [
+      /* @__PURE__ */ jsxs43("div", { className: "bf-pmenu__list", role: "listbox", "aria-label": labels.chooseModel, children: [
         renderItems(listed),
-        !listed.length && filter !== "local" && /* @__PURE__ */ jsx44("div", { className: "bf-pmenu__empty", children: labels.noModels })
+        !listed.length && filter !== "local" && /* @__PURE__ */ jsx48("div", { className: "bf-pmenu__empty", children: labels.noModels })
       ] }),
       filter === "local" && localSection,
-      model.failover && /* @__PURE__ */ jsx44(FailoverControl, { failover: model.failover, ...activeRef ? { pickedModel: activeRef } : {}, candidates: failoverCandidates, ...focusFailover ? { focus: true } : {}, ...onFailoverFocused ? { onFocused: onFailoverFocused } : {} })
-    ] }) : /* @__PURE__ */ jsxs39(Fragment14, { children: [
-      !model.identityPending && /* @__PURE__ */ jsx44("div", { className: "bf-pmenu__info", children: /* @__PURE__ */ jsx44("span", { className: "bf-pmenu__desc", children: labels.modelLocked }) }),
-      lockedLocal.length > 0 && /* @__PURE__ */ jsx44("div", { className: "bf-pmenu__list", role: "listbox", "aria-label": labels.chooseModel, children: renderItems(lockedLocal) }),
+      model.failover && /* @__PURE__ */ jsx48(FailoverControl, { failover: model.failover, ...activeRef ? { pickedModel: activeRef } : {}, candidates: failoverCandidates, ...focusFailover ? { focus: true } : {}, ...onFailoverFocused ? { onFocused: onFailoverFocused } : {} })
+    ] }) : /* @__PURE__ */ jsxs43(Fragment16, { children: [
+      !model.identityPending && /* @__PURE__ */ jsx48("div", { className: "bf-pmenu__info", children: /* @__PURE__ */ jsx48("span", { className: "bf-pmenu__desc", children: labels.modelLocked }) }),
+      lockedLocal.length > 0 && /* @__PURE__ */ jsx48("div", { className: "bf-pmenu__list", role: "listbox", "aria-label": labels.chooseModel, children: renderItems(lockedLocal) }),
       localSection
     ] })
   ] });
 }
 
-// src/inferenceMode/InferenceModeControl.tsx
-import { INFERENCE_MODES } from "@seanhogg/builderforce-brain-embedded";
-
-// src/useRovingRadioGroup.ts
-import { useCallback as useCallback11, useRef as useRef17 } from "react";
-function rovingRadioNextIndex(key, index, count2) {
-  if (count2 <= 0) return null;
-  switch (key) {
-    case "ArrowDown":
-    case "ArrowRight":
-      return (index + 1) % count2;
-    case "ArrowUp":
-    case "ArrowLeft":
-      return (index - 1 + count2) % count2;
-    case "Home":
-      return 0;
-    case "End":
-      return count2 - 1;
-    default:
-      return null;
-  }
+// src/promptOptions/CoordinatorSection.tsx
+import { Fragment as Fragment17, jsx as jsx49, jsxs as jsxs44 } from "react/jsx-runtime";
+function withRemembered(installed, pickedId) {
+  if (pickedId === void 0 || installed.some((agent) => agent.id === pickedId)) return [...installed];
+  return [...installed, { id: pickedId, label: pickedId, available: false }];
 }
-function useRovingRadioGroup(count2, checkedIndex) {
-  const items = useRef17([]);
-  const stop = checkedIndex >= 0 && checkedIndex < count2 ? checkedIndex : 0;
-  const itemProps = useCallback11((index) => ({
-    ref: (el) => {
-      items.current[index] = el;
-    },
-    tabIndex: index === stop ? 0 : -1,
-    onKeyDown: (event) => {
-      const to = rovingRadioNextIndex(event.key, index, count2);
-      if (to === null) return;
-      event.preventDefault();
-      items.current[to]?.focus();
-    }
-  }), [count2, stop]);
-  return { itemProps };
-}
-
-// src/inferenceMode/InferenceModeControl.tsx
-import { jsx as jsx45, jsxs as jsxs40 } from "react/jsx-runtime";
-function InferenceModeControl({ inferenceMode, labels, onPicked }) {
-  const { itemProps } = useRovingRadioGroup(INFERENCE_MODES.length, inferenceMode ? INFERENCE_MODES.indexOf(inferenceMode.value) : -1);
-  if (!inferenceMode) return null;
-  return /* @__PURE__ */ jsxs40("div", { className: "bf-imode", role: "radiogroup", "aria-label": labels.inferenceMode, children: [
-    /* @__PURE__ */ jsx45("div", { className: "bf-pmenu__group", "aria-hidden": "true", children: labels.inferenceMode }),
-    INFERENCE_MODES.map((mode, index) => {
-      const { name, hint } = inferenceModeCopy(mode, labels);
-      const active = mode === inferenceMode.value;
-      return /* @__PURE__ */ jsxs40(
-        "button",
+function CoordinatorSection({
+  labels,
+  agents,
+  tier,
+  model,
+  identity,
+  inUse,
+  inferenceMode,
+  focusSection,
+  focusFailover,
+  onFocused,
+  onPicked
+}) {
+  const ref = useRef17(null);
+  useEffect13(() => {
+    if (!focusSection) return;
+    ref.current?.scrollIntoView?.({ block: "nearest" });
+    ref.current?.focus();
+    onFocused();
+  }, [focusSection, onFocused]);
+  const coordinator = agents?.coordinator;
+  const pickedId = localAgentIdOf2(coordinator?.value);
+  const listed = withRemembered(agents?.installed ?? [], pickedId);
+  const picked = pickedId !== void 0 ? listed.find((agent) => agent.id === pickedId) : void 0;
+  return /* @__PURE__ */ jsxs44("div", { ref, tabIndex: -1, className: "bf-agents__section", "data-section": "coordinator", "aria-label": labels.agentsCoordinator, children: [
+    /* @__PURE__ */ jsx49("div", { className: "bf-pmenu__group", children: labels.agentsCoordinator }),
+    coordinator && listed.length > 0 && /* @__PURE__ */ jsxs44(Fragment17, { children: [
+      /* @__PURE__ */ jsx49(
+        PickerItem,
         {
-          ...itemProps(index),
-          type: "button",
-          role: "radio",
-          "aria-checked": active,
-          className: `bf-pmenu__item${active ? " is-active" : ""}`,
+          icon: /* @__PURE__ */ jsx49(IconBolt, {}),
+          label: labels.agentsBuilderForce,
+          active: pickedId === void 0,
           onClick: () => {
-            void inferenceMode.onChange(mode);
-            onPicked?.();
+            if (pickedId !== void 0) coordinator.onChange(DEFAULT_PERSONA);
+          }
+        }
+      ),
+      /* @__PURE__ */ jsx49(
+        LocalAgentGroup,
+        {
+          agents: listed,
+          value: coordinator.value,
+          labels: {
+            localAgents: labels.agentsOrAgent,
+            localAgentsManage: labels.agentsManage,
+            localAgentsRefresh: labels.agentsRefresh,
+            localAgentUnavailable: labels.agentsUnavailable
           },
-          children: [
-            /* @__PURE__ */ jsxs40("span", { className: "bf-pmenu__lbl", children: [
-              name,
-              mode === "hybrid" && /* @__PURE__ */ jsx45("span", { className: "bf-imode__tag", children: labels.inferenceModeRecommended }),
-              /* @__PURE__ */ jsx45("span", { className: "bf-pmenu__desc", children: hint })
-            ] }),
-            /* @__PURE__ */ jsx45("span", { className: "bf-pmenu__check", "aria-hidden": "true", children: active ? "\u2713" : "" })
-          ]
-        },
-        mode
-      );
-    })
+          onPick: coordinator.onChange,
+          onManage: agents?.onManage,
+          onRefresh: agents?.onRefresh
+        }
+      ),
+      /* @__PURE__ */ jsx49("div", { className: "bf-pmenu__sep" })
+    ] }),
+    picked ? /* @__PURE__ */ jsx49("div", { className: "bf-pmenu__info", children: /* @__PURE__ */ jsx49("span", { className: "bf-pmenu__desc", children: fillTokens(labels.agentsUsesOwnModel, { name: picked.label }) }) }) : model && /* @__PURE__ */ jsx49(
+      ModelPane,
+      {
+        model,
+        labels,
+        identity,
+        inUse,
+        tier,
+        ...inferenceMode ? { inferenceMode } : {},
+        focusFailover,
+        onFailoverFocused: onFocused,
+        onPicked
+      }
+    )
   ] });
 }
 
-// src/promptOptions/ActionsPane.tsx
-import { Fragment as Fragment15 } from "react";
-
-// src/promptOptions/CommandChoices.tsx
-import { jsx as jsx46, jsxs as jsxs41 } from "react/jsx-runtime";
-function openNoteOf(openHint, labels) {
-  const hints = { commandOpenPath: labels.commandOpenPath };
-  return (openHint !== void 0 ? hints[openHint] : void 0) ?? labels.commandOpenValue;
-}
-function groupsOf(entry, labels) {
-  const groups = [];
-  for (const arg of entry.args) {
-    if (arg.choices?.length) {
-      groups.push({
-        key: `arg:${arg.name}`,
-        heading: labels.commandValues.replace("{name}", arg.name),
-        choices: arg.choices,
-        ...arg.open === true ? { openNote: openNoteOf(arg.openHint, labels) } : {}
-      });
-    }
-  }
-  for (const flag of entry.flags) {
-    if (flag.choices?.length) {
-      groups.push({ key: `flag:${flag.name}`, heading: labels.commandValues.replace("{name}", `--${flag.name}`), choices: flag.choices });
-    }
-  }
-  return groups;
-}
-function CommandChoices({ entry, labels }) {
-  const groups = groupsOf(entry, labels);
-  if (groups.length === 0) return null;
-  return /* @__PURE__ */ jsx46("div", { className: "bf-pmenu__choices", children: groups.map((group) => /* @__PURE__ */ jsxs41("div", { className: "bf-pmenu__choice-group", children: [
-    /* @__PURE__ */ jsx46("span", { className: "bf-pmenu__choice-head", children: group.heading }),
-    /* @__PURE__ */ jsx46("ul", { className: "bf-pmenu__choice-list", children: group.choices.map((choice) => /* @__PURE__ */ jsxs41("li", { className: "bf-pmenu__choice", children: [
-      /* @__PURE__ */ jsx46("code", { children: choice.value }),
-      choice.label !== void 0 && choice.label !== choice.value && /* @__PURE__ */ jsx46("span", { className: "bf-pmenu__desc", children: choice.label })
-    ] }, choice.value)) }),
-    group.openNote !== void 0 && /* @__PURE__ */ jsx46("span", { className: "bf-pmenu__desc", children: group.openNote })
-  ] }, group.key)) });
+// src/promptOptions/FlowSwitch.tsx
+import { jsx as jsx50, jsxs as jsxs45 } from "react/jsx-runtime";
+function FlowSwitch({ mode, labels, onChange }) {
+  const choices = [
+    { id: "auto", name: labels.agentsAutoFlow, hint: labels.agentsAutoHint },
+    { id: "manual", name: labels.agentsManual, hint: labels.agentsManualHint }
+  ];
+  return /* @__PURE__ */ jsxs45("div", { role: "radiogroup", "aria-label": labels.agentsSwitchAria, children: [
+    /* @__PURE__ */ jsx50("div", { className: "bf-pmenu__group", "aria-hidden": "true", children: labels.agentsFlow }),
+    /* @__PURE__ */ jsx50("div", { className: "bf-agents__seg", children: choices.map((choice) => /* @__PURE__ */ jsx50(
+      "button",
+      {
+        type: "button",
+        role: "radio",
+        "aria-checked": choice.id === mode,
+        className: `bf-agents__segBtn${choice.id === mode ? " is-active" : ""}`,
+        onClick: () => {
+          if (choice.id !== mode) onChange(choice.id);
+        },
+        children: choice.name
+      },
+      choice.id
+    )) }),
+    /* @__PURE__ */ jsx50("div", { className: "bf-pmenu__info", children: /* @__PURE__ */ jsx50("span", { className: "bf-pmenu__desc", children: choices.find((choice) => choice.id === mode).hint }) })
+  ] });
 }
 
-// src/promptOptions/ActionsPane.tsx
-import { Fragment as Fragment16, jsx as jsx47, jsxs as jsxs42 } from "react/jsx-runtime";
-function ActionsPane({ commands, labels, close }) {
-  const { entries, unknown } = commands.help;
-  const focused = entries.length === 1 && unknown === void 0;
-  return /* @__PURE__ */ jsxs42(Fragment16, { children: [
-    unknown !== void 0 && /* @__PURE__ */ jsx47("div", { className: "bf-pmenu__info", role: "status", children: labels.noSuchCommand.replace("{name}", unknown) }),
-    entries.length === 0 && /* @__PURE__ */ jsx47("div", { className: "bf-pmenu__empty", children: labels.actionsEmpty }),
-    entries.map((entry) => {
-      const unavailable = entry.availability.ok ? void 0 : entry.availability.reason;
-      return /* @__PURE__ */ jsxs42(Fragment15, { children: [
-        /* @__PURE__ */ jsxs42(
+// src/promptOptions/InstalledAgentsSection.tsx
+import { setAgentAllowed } from "@seanhogg/builderforce-brain-embedded";
+import { Fragment as Fragment18, jsx as jsx51, jsxs as jsxs46 } from "react/jsx-runtime";
+function InstalledAgentsSection({ labels, installed, policy, commit }) {
+  return /* @__PURE__ */ jsxs46(Fragment18, { children: [
+    /* @__PURE__ */ jsx51("div", { className: "bf-pmenu__group", children: labels.agentsInstalled }),
+    installed.length === 0 && /* @__PURE__ */ jsx51("div", { className: "bf-pmenu__info", children: /* @__PURE__ */ jsx51("span", { className: "bf-pmenu__desc", children: labels.agentsNoAgents }) }),
+    installed.map((agent) => {
+      const allowed = !policy.disabled.includes(agent.id);
+      return /* @__PURE__ */ jsxs46("div", { className: `bf-agents__agent${agent.available ? "" : " is-off"}`, children: [
+        /* @__PURE__ */ jsx51("span", { className: "bf-agents__dot", "aria-hidden": "true" }),
+        /* @__PURE__ */ jsxs46("span", { className: "bf-pmenu__lbl", children: [
+          agent.label,
+          /* @__PURE__ */ jsx51("span", { className: "bf-pmenu__desc", children: agent.available ? labels.agentsReady : agent.detail ?? labels.agentsUnavailable })
+        ] }),
+        /* @__PURE__ */ jsx51(
           "button",
           {
             type: "button",
-            className: "bf-pmenu__item",
-            disabled: unavailable !== void 0,
-            "aria-disabled": unavailable !== void 0,
-            title: unavailable ?? entry.example,
-            onClick: () => {
-              if (unavailable !== void 0) return;
-              commands.onChoose(entry.id);
-              close?.();
-            },
-            children: [
-              /* @__PURE__ */ jsx47("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: "/" }),
-              /* @__PURE__ */ jsxs42("span", { className: "bf-pmenu__lbl", children: [
-                /* @__PURE__ */ jsx47("code", { children: entry.syntax }),
-                /* @__PURE__ */ jsx47("span", { className: "bf-pmenu__desc", children: entry.description }),
-                /* @__PURE__ */ jsx47("span", { className: "bf-pmenu__desc", children: unavailable ?? /* @__PURE__ */ jsx47("code", { children: entry.example }) })
-              ] }),
-              unavailable !== void 0 && /* @__PURE__ */ jsx47("span", { className: "bf-pmenu__hint", children: labels.commandUnavailable })
-            ]
+            role: "checkbox",
+            "aria-checked": agent.available && allowed,
+            "aria-label": fillTokens(labels.agentsMayTakePart, { name: agent.label }),
+            disabled: !agent.available,
+            className: `bf-agents__toggle${agent.available && allowed ? " is-on" : ""}`,
+            onClick: () => commit(setAgentAllowed(policy, agent.id, !allowed))
           }
-        ),
-        focused && /* @__PURE__ */ jsx47(CommandChoices, { entry, labels })
-      ] }, entry.id);
+        )
+      ] }, agent.id);
     })
   ] });
 }
 
+// src/promptOptions/ModePane.tsx
+import { Fragment as Fragment19, jsx as jsx52, jsxs as jsxs47 } from "react/jsx-runtime";
+var IconConsolidate = () => /* @__PURE__ */ jsx52("svg", { width: "13", height: "13", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ jsx52("path", { d: "M2 5.5 4.5 8 2 10.5M14 5.5 11.5 8 14 10.5M6.5 3v10M9.5 3v10", stroke: "currentColor", strokeWidth: "1.3", strokeLinecap: "round", strokeLinejoin: "round" }) });
+var IconFork = () => /* @__PURE__ */ jsxs47("svg", { width: "13", height: "13", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", children: [
+  /* @__PURE__ */ jsx52("circle", { cx: "4", cy: "3.5", r: "1.5", fill: "currentColor" }),
+  /* @__PURE__ */ jsx52("circle", { cx: "4", cy: "12.5", r: "1.5", fill: "currentColor" }),
+  /* @__PURE__ */ jsx52("circle", { cx: "12", cy: "3.5", r: "1.5", fill: "currentColor" }),
+  /* @__PURE__ */ jsx52("path", { d: "M4 5v6M4 8h4.5A3.5 3.5 0 0 0 12 4.5V5", stroke: "currentColor", strokeWidth: "1.3", strokeLinecap: "round", strokeLinejoin: "round" })
+] });
+function ModePane({ labels, mode, memory, autoMode, session, close, closeOnModePick = true }) {
+  return /* @__PURE__ */ jsxs47(Fragment19, { children: [
+    mode && /* @__PURE__ */ jsx52(Fragment19, { children: mode.choices.map((choice) => /* @__PURE__ */ jsxs47(
+      "button",
+      {
+        type: "button",
+        role: "radio",
+        "aria-checked": choice.value === mode.value,
+        className: `bf-pmenu__item${choice.value === mode.value ? " is-active" : ""}`,
+        onClick: () => {
+          mode.onChange(choice.value);
+          if (closeOnModePick) close();
+        },
+        children: [
+          /* @__PURE__ */ jsx52("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: choice.icon ?? "" }),
+          /* @__PURE__ */ jsxs47("span", { className: "bf-pmenu__lbl", children: [
+            choice.label,
+            choice.hint && /* @__PURE__ */ jsx52("span", { className: "bf-pmenu__desc", children: choice.hint })
+          ] }),
+          /* @__PURE__ */ jsx52("span", { className: "bf-pmenu__check", "aria-hidden": "true", children: choice.value === mode.value ? "\u2713" : "" })
+        ]
+      },
+      choice.value
+    )) }),
+    memory && /* @__PURE__ */ jsxs47(Fragment19, { children: [
+      mode && /* @__PURE__ */ jsx52("div", { className: "bf-pmenu__sep" }),
+      /* @__PURE__ */ jsxs47(
+        "button",
+        {
+          type: "button",
+          role: "checkbox",
+          "aria-checked": memory.enabled,
+          disabled: !!memory.unavailableReason,
+          className: `bf-pmenu__item${memory.enabled && !memory.unavailableReason ? " is-active" : ""}`,
+          title: memory.unavailableReason,
+          onClick: () => {
+            if (!memory.unavailableReason) memory.onChange(!memory.enabled);
+          },
+          children: [
+            /* @__PURE__ */ jsx52("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: "\u{1F9E0}" }),
+            /* @__PURE__ */ jsxs47("span", { className: "bf-pmenu__lbl", children: [
+              labels.memory,
+              (memory.unavailableReason ?? memory.describe?.(memory.enabled)) && /* @__PURE__ */ jsx52("span", { className: "bf-pmenu__desc", children: memory.unavailableReason ?? memory.describe?.(memory.enabled) })
+            ] }),
+            !memory.unavailableReason && /* @__PURE__ */ jsx52("span", { className: "bf-pmenu__hint", children: memory.enabled ? labels.on : labels.off }),
+            /* @__PURE__ */ jsx52("span", { className: "bf-pmenu__check", "aria-hidden": "true", children: memory.enabled && !memory.unavailableReason ? "\u2713" : "" })
+          ]
+        }
+      )
+    ] }),
+    autoMode && /* @__PURE__ */ jsxs47(Fragment19, { children: [
+      (mode || memory) && /* @__PURE__ */ jsx52("div", { className: "bf-pmenu__sep" }),
+      /* @__PURE__ */ jsxs47(
+        "button",
+        {
+          type: "button",
+          role: "checkbox",
+          "aria-checked": autoMode.enabled,
+          className: `bf-pmenu__item${autoMode.enabled ? " is-active" : ""}`,
+          onClick: () => autoMode.onChange(!autoMode.enabled),
+          children: [
+            /* @__PURE__ */ jsx52("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: "\u26A1" }),
+            /* @__PURE__ */ jsxs47("span", { className: "bf-pmenu__lbl", children: [
+              labels.autoMode,
+              /* @__PURE__ */ jsx52("span", { className: "bf-pmenu__desc", children: autoMode.description ?? labels.autoModeHint })
+            ] }),
+            /* @__PURE__ */ jsx52("span", { className: "bf-pmenu__hint", children: autoMode.enabled ? labels.on : labels.off }),
+            /* @__PURE__ */ jsx52("span", { className: "bf-pmenu__check", "aria-hidden": "true", children: autoMode.enabled ? "\u2713" : "" })
+          ]
+        }
+      )
+    ] }),
+    session && /* @__PURE__ */ jsxs47(Fragment19, { children: [
+      (mode || memory || autoMode) && /* @__PURE__ */ jsx52("div", { className: "bf-pmenu__sep" }),
+      /* @__PURE__ */ jsx52("div", { className: "bf-pmenu__group", children: labels.conversation }),
+      /* @__PURE__ */ jsxs47(
+        "button",
+        {
+          type: "button",
+          disabled: !session.canConsolidate || session.consolidating,
+          className: "bf-pmenu__item",
+          title: !session.canConsolidate ? labels.sessionUnavailable : void 0,
+          onClick: () => {
+            if (session.canConsolidate && !session.consolidating) {
+              session.onConsolidate();
+              close();
+            }
+          },
+          children: [
+            /* @__PURE__ */ jsx52("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: /* @__PURE__ */ jsx52(IconConsolidate, {}) }),
+            /* @__PURE__ */ jsxs47("span", { className: "bf-pmenu__lbl", children: [
+              session.consolidating ? labels.consolidating : labels.consolidate,
+              /* @__PURE__ */ jsx52("span", { className: "bf-pmenu__desc", children: labels.consolidateHint })
+            ] })
+          ]
+        }
+      ),
+      /* @__PURE__ */ jsxs47(
+        "button",
+        {
+          type: "button",
+          disabled: !session.canConsolidate || session.forking,
+          className: "bf-pmenu__item",
+          title: !session.canConsolidate ? labels.sessionUnavailable : void 0,
+          onClick: () => {
+            if (session.canConsolidate && !session.forking) {
+              session.onFork();
+              close();
+            }
+          },
+          children: [
+            /* @__PURE__ */ jsx52("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: /* @__PURE__ */ jsx52(IconFork, {}) }),
+            /* @__PURE__ */ jsxs47("span", { className: "bf-pmenu__lbl", children: [
+              session.forking ? labels.forking : labels.fork,
+              /* @__PURE__ */ jsx52("span", { className: "bf-pmenu__desc", children: labels.forkHint })
+            ] })
+          ]
+        }
+      )
+    ] })
+  ] });
+}
+
+// src/promptOptions/RolesSection.tsx
+import {
+  BUILDERFORCE_FLOW_AGENT_ID as BUILDERFORCE_FLOW_AGENT_ID2,
+  activeModelKey as activeModelKey2,
+  groupModelItems as groupModelItems2,
+  pinAgentRole,
+  pinRoleModel
+} from "@seanhogg/builderforce-brain-embedded";
+import { Fragment as Fragment20, jsx as jsx53, jsxs as jsxs48 } from "react/jsx-runtime";
+function AutoRoles({ labels, plan, installed, items, identity }) {
+  const row = (title, role) => /* @__PURE__ */ jsxs48("div", { className: "bf-agents__roleRow", children: [
+    /* @__PURE__ */ jsx53("dt", { children: title }),
+    /* @__PURE__ */ jsxs48("dd", { children: [
+      role ? flowAgentName(role.agent, installed, labels) : labels.agentsReviewClone,
+      role && /* @__PURE__ */ jsxs48("small", { children: [
+        " \xB7 ",
+        flowRoleModelText(role, items, identity, labels)
+      ] })
+    ] })
+  ] }, title);
+  return /* @__PURE__ */ jsxs48(Fragment20, { children: [
+    /* @__PURE__ */ jsx53("div", { className: "bf-pmenu__group", children: labels.agentsRolesAuto }),
+    /* @__PURE__ */ jsxs48("dl", { className: "bf-agents__roles", children: [
+      row(labels.agentsExecutes, plan.executor),
+      row(labels.agentsReviews, plan.reviewer)
+    ] })
+  ] });
+}
+function RoleModelSelect({ labels, role, plan, items, tier, onPick }) {
+  const current = plan[role]?.model;
+  const value = current && typeof current === "object" ? activeModelKey2(current) : "";
+  const sections = groupModelItems2(items, tier);
+  const roleName = role === "executor" ? labels.agentsExecutes : labels.agentsReviews;
+  return /* @__PURE__ */ jsxs48(
+    "select",
+    {
+      className: "bf-agents__select",
+      value,
+      "aria-label": fillTokens(labels.agentsRoleModel, { role: roleName }),
+      onChange: (e) => {
+        const picked = items.find((item) => item.key === e.target.value);
+        if (picked) onPick(picked);
+      },
+      children: [
+        value === "" && /* @__PURE__ */ jsx53("option", { value: "", disabled: true, children: labels.agentsNoModel }),
+        sections.map((section) => /* @__PURE__ */ jsxs48("optgroup", { label: modelGroupLabel(section.group, labels), children: [
+          section.items.map((item) => /* @__PURE__ */ jsx53("option", { value: item.key, children: item.label }, item.key)),
+          section.poolPinsLocked && /* @__PURE__ */ jsxs48("option", { disabled: true, value: "", children: [
+            labels.agentsPinPool,
+            " \xB7 ",
+            labels.agentsProBadge
+          ] })
+        ] }, section.group))
+      ]
+    }
+  );
+}
+function ManualRole({ labels, role, title, props }) {
+  const { policy, plan, installed, items, tier, commit } = props;
+  const holder = plan[role];
+  const choices = [{ id: BUILDERFORCE_FLOW_AGENT_ID2, label: labels.agentsBuilderForce }, ...installed.filter((agent) => agent.available).map((agent) => ({ id: agent.id, label: agent.label }))];
+  return /* @__PURE__ */ jsxs48("div", { className: "bf-agents__roleBlock", children: [
+    /* @__PURE__ */ jsxs48("label", { className: "bf-agents__label", children: [
+      title,
+      /* @__PURE__ */ jsx53(
+        "select",
+        {
+          className: "bf-agents__select",
+          value: holder?.agent ?? BUILDERFORCE_FLOW_AGENT_ID2,
+          onChange: (e) => commit(pinAgentRole(policy, plan, role, e.target.value)),
+          children: choices.map((choice) => /* @__PURE__ */ jsx53("option", { value: choice.id, children: choice.label }, choice.id))
+        }
+      )
+    ] }),
+    holder && holder.agent === BUILDERFORCE_FLOW_AGENT_ID2 ? /* @__PURE__ */ jsx53(
+      RoleModelSelect,
+      {
+        labels,
+        role,
+        plan,
+        items,
+        tier,
+        onPick: (item) => commit(pinRoleModel(policy, role, item.selection))
+      }
+    ) : holder ? /* @__PURE__ */ jsx53("span", { className: "bf-agents__own", children: fillTokens(labels.agentsUsesOwnModel, { name: flowAgentName(holder.agent, installed, labels) }) }) : null
+  ] });
+}
+function RolesSection(props) {
+  const { labels, policy } = props;
+  if (policy.mode !== "manual") return /* @__PURE__ */ jsx53(AutoRoles, { ...props });
+  return /* @__PURE__ */ jsxs48(Fragment20, { children: [
+    /* @__PURE__ */ jsx53("div", { className: "bf-pmenu__group", children: labels.agentsRolesManual }),
+    /* @__PURE__ */ jsxs48("div", { className: "bf-agents__pick", children: [
+      /* @__PURE__ */ jsx53(ManualRole, { labels, role: "executor", title: labels.agentsExecutesChanges, props }),
+      /* @__PURE__ */ jsx53(ManualRole, { labels, role: "reviewer", title: labels.agentsReviewsChanges, props })
+    ] })
+  ] });
+}
+
+// src/promptOptions/AgentsPane.tsx
+import { Fragment as Fragment21, jsx as jsx54, jsxs as jsxs49 } from "react/jsx-runtime";
+function AgentsPane({
+  labels,
+  agents,
+  agentsModel,
+  mode,
+  memory,
+  autoMode,
+  session,
+  model,
+  identity,
+  inUse,
+  inferenceMode,
+  focusSection,
+  onSectionFocused,
+  close
+}) {
+  const { tier, installed, items, plan } = agentsModel;
+  const policy = agents?.flow;
+  const onFlowChange = agents?.onFlowChange;
+  const flowWired = !!policy && !!onFlowChange;
+  const commit = (next) => onFlowChange?.(normalizeAgentFlow(next));
+  const chat = mode?.value === "chat";
+  const signedOutMemory = memory && tier === "signedOut" ? { ...memory, unavailableReason: labels.agentsNeedsAccount } : memory;
+  const hasMode = !!(mode || memory || autoMode || session);
+  return /* @__PURE__ */ jsxs49(Fragment21, { children: [
+    tier === "signedOut" && /* @__PURE__ */ jsxs49("div", { className: "bf-agents__banner", role: "note", children: [
+      /* @__PURE__ */ jsx54("span", { children: labels.agentsNotSignedIn }),
+      agents?.onSignIn && /* @__PURE__ */ jsx54("button", { type: "button", className: "bf-agents__action", onClick: () => {
+        close();
+        agents?.onSignIn?.();
+      }, children: labels.agentsSignIn })
+    ] }),
+    flowWired && /* @__PURE__ */ jsx54(FlowSwitch, { mode: policy.mode, labels, onChange: (next) => commit({ ...policy, mode: next }) }),
+    hasMode && /* @__PURE__ */ jsxs49(Fragment21, { children: [
+      flowWired && /* @__PURE__ */ jsx54("div", { className: "bf-pmenu__sep" }),
+      /* @__PURE__ */ jsx54("div", { className: "bf-pmenu__group", children: labels.mode }),
+      /* @__PURE__ */ jsx54(
+        ModePane,
+        {
+          labels,
+          mode,
+          memory: signedOutMemory,
+          autoMode,
+          session: mode && !chat ? void 0 : session,
+          close,
+          closeOnModePick: false
+        }
+      )
+    ] }),
+    (model || agents?.coordinator) && /* @__PURE__ */ jsxs49(Fragment21, { children: [
+      /* @__PURE__ */ jsx54("div", { className: "bf-pmenu__sep" }),
+      /* @__PURE__ */ jsx54(
+        CoordinatorSection,
+        {
+          labels,
+          agents,
+          tier,
+          model,
+          identity,
+          inUse,
+          inferenceMode,
+          focusSection: focusSection === "coordinator",
+          focusFailover: focusSection === "failover",
+          onFocused: onSectionFocused,
+          onPicked: close
+        }
+      )
+    ] }),
+    flowWired && plan && /* @__PURE__ */ jsxs49(Fragment21, { children: [
+      /* @__PURE__ */ jsx54("div", { className: "bf-pmenu__sep" }),
+      chat ? /* @__PURE__ */ jsx54("div", { className: "bf-pmenu__info", children: /* @__PURE__ */ jsx54("span", { className: "bf-pmenu__desc", children: labels.agentsRolesChatNote }) }) : /* @__PURE__ */ jsx54(RolesSection, { labels, policy, plan, installed, items, identity, tier, commit }),
+      /* @__PURE__ */ jsx54("div", { className: "bf-pmenu__sep" }),
+      /* @__PURE__ */ jsx54(InstalledAgentsSection, { labels, installed, policy, commit })
+    ] })
+  ] });
+}
+
+// src/promptOptions/useAgentsModel.ts
+import { useMemo as useMemo11 } from "react";
+import {
+  buildModelItems as buildModelItems2,
+  byoModelIds,
+  planAgentFlow
+} from "@seanhogg/builderforce-brain-embedded";
+
+// src/promptOptions/useViewerTier.ts
+import { useMemo as useMemo10 } from "react";
+import { viewerTierFromIdentity } from "@seanhogg/builderforce-brain-embedded";
+function useViewerTier(signedIn, identity) {
+  const product = identity?.product;
+  return useMemo10(() => viewerTierFromIdentity(signedIn, product ? { product, canChoose: false } : void 0), [signedIn, product]);
+}
+
+// src/promptOptions/useAgentsModel.ts
+var NO_AGENTS = [];
+function useAgentsModel(agents, model, labels, identity) {
+  const tier = useViewerTier(agents?.signedIn ?? true, identity);
+  const installed = agents?.installed ?? NO_AGENTS;
+  const items = useMemo11(() => model ? buildModelItems2(model.options, labels, identity) : [], [model, labels, identity]);
+  const byoIds = useMemo11(() => byoModelIds(items), [items]);
+  const policy = agents?.flow;
+  const plan = useMemo11(() => policy ? planAgentFlow(installed, policy, tier, byoIds) : null, [policy, installed, tier, byoIds]);
+  return useMemo11(() => ({ tier, installed, items, byoIds, plan }), [tier, installed, items, byoIds, plan]);
+}
+
 // src/promptOptions/PromptOptionsMenu.tsx
-import { Fragment as Fragment17, jsx as jsx48, jsxs as jsxs43 } from "react/jsx-runtime";
+import { Fragment as Fragment22, jsx as jsx55, jsxs as jsxs50 } from "react/jsx-runtime";
 var EFFORT_LEVELS = ["quick", "balanced", "thorough"];
 var EFFORT_ICON = { quick: "\u{1F3C3}", balanced: "\u2696\uFE0F", thorough: "\u{1F3AF}" };
 var EFFORT_LABEL = {
@@ -5565,6 +5729,7 @@ function PromptOptionsMenu({
   onExecutionStepsChange,
   model,
   inferenceMode,
+  agents,
   openOn,
   status,
   spend,
@@ -5573,53 +5738,60 @@ function PromptOptionsMenu({
   onAccountSettings,
   className
 }) {
-  const labels = useMemo10(() => promptOptionsLabels(labelOverrides), [labelOverrides]);
+  const labels = useMemo12(() => promptOptionsLabels(labelOverrides), [labelOverrides]);
   const { open, toggle, close, show, rootRef } = usePopover();
-  const [tab, setTab] = useState20("mode");
+  const [tab, setTab] = useState20("agents");
   const openTab = openOn?.tab;
   const openToken = openOn?.token;
   const handledToken = useRef18(openToken);
   const openSection = openOn?.section;
-  const [focusFailover, setFocusFailover] = useState20(false);
-  useEffect13(() => {
+  const [focusSection, setFocusSection] = useState20(void 0);
+  useEffect14(() => {
     if (openToken === void 0 || !openTab || openToken === handledToken.current) return;
     handledToken.current = openToken;
     setTab(openTab);
-    setFocusFailover(openSection === "failover");
+    setFocusSection(openSection);
     show();
   }, [openToken, openTab, openSection, show]);
-  useEffect13(() => {
-    if (!open && focusFailover) setFocusFailover(false);
-  }, [open, focusFailover]);
+  useEffect14(() => {
+    if (!open && focusSection) setFocusSection(void 0);
+  }, [open, focusSection]);
+  const sectionFocused = useCallback11(() => setFocusSection(void 0), []);
   const identity = model?.identity ?? DEFAULT_MODEL_IDENTITY2;
-  const items = useMemo10(() => model ? buildModelItems2(model.options, labels, identity) : [], [model, labels, identity]);
-  const inUse = useMemo10(
+  const agentsModel = useAgentsModel(agents, model, labels, identity);
+  const { tier, items, plan } = agentsModel;
+  const modelInUseNow = useMemo12(
     () => model ? modelInUse(model.selection, items, labels, model.effective, identity) : null,
     [model, items, labels, identity]
   );
-  const hasModeTab = !!(mode || memory || autoMode || session);
+  const inUse = agents && tier === "signedOut" && model?.selection.mode === "auto" ? null : modelInUseNow;
+  const flowChip = useMemo12(() => {
+    if (!agents?.flow || !agents.onFlowChange || !plan || mode?.value === "chat") return null;
+    return flowChipLabel({ plan, policy: agents.flow, agents: agentsModel.installed, labels, ...inUse ? { modelName: inUse.name } : {} });
+  }, [agents, plan, agentsModel.installed, mode?.value, labels, inUse]);
+  const hasAgentsTab = !!(mode || memory || autoMode || session || model || agents);
   const hasEffortTab = !!(onEffortChange || onThinkingChange || onExecutionStepsChange);
-  const hasModelTab = !!(model || inferenceMode);
-  const hasStatusTab = !!(status || onAccountSettings);
-  const hasSpendTab = !!spend;
+  const accountless = !!agents && tier === "signedOut";
+  const hasStatusTab = !accountless && !!(status || onAccountSettings);
+  const hasSpendTab = !accountless && !!spend;
   const hasActionsTab = !!commands || !!menuActions?.length;
-  if (!hasModeTab && !hasEffortTab && !hasModelTab && !hasActionsTab && !hasStatusTab && !hasSpendTab) return null;
+  if (!hasAgentsTab && !hasEffortTab && !hasActionsTab && !hasStatusTab && !hasSpendTab) return null;
   const activeMode = mode?.choices.find((choice) => choice.value === mode.value);
   const title = [
     labels.options,
     activeMode && `${labels.mode}: ${activeMode.label}`,
+    flowChip,
     inUse && `${labels.modelInUse}: ${inUse.name}`
   ].filter(Boolean).join(" \xB7 ");
   const tabs = [];
-  if (hasModeTab) tabs.push({ id: "mode", label: labels.mode });
+  if (hasAgentsTab) tabs.push({ id: "agents", label: labels.agentsTab });
   if (hasEffortTab) tabs.push({ id: "effort", label: labels.effort });
-  if (hasModelTab) tabs.push({ id: "model", label: labels.model });
   if (hasActionsTab) tabs.push({ id: "actions", label: labels.actionsTab });
   if (hasStatusTab) tabs.push({ id: "status", label: labels.status ?? "Status" });
-  if (spend) tabs.push({ id: "spend", label: spend.label });
+  if (hasSpendTab && spend) tabs.push({ id: "spend", label: spend.label });
   const activeTab = tabs.some((entry) => entry.id === tab) ? tab : tabs[0].id;
-  return /* @__PURE__ */ jsxs43("div", { ref: rootRef, className: ["bf-pmenu", className].filter(Boolean).join(" "), children: [
-    /* @__PURE__ */ jsxs43(
+  return /* @__PURE__ */ jsxs50("div", { ref: rootRef, className: ["bf-pmenu", className].filter(Boolean).join(" "), children: [
+    /* @__PURE__ */ jsxs50(
       "button",
       {
         type: "button",
@@ -5631,17 +5803,18 @@ function PromptOptionsMenu({
         "aria-expanded": open,
         onClick: toggle,
         children: [
-          /* @__PURE__ */ jsx48("span", { className: "bf-pmenu__slash", "aria-hidden": "true", children: "/" }),
-          activeMode && /* @__PURE__ */ jsxs43("span", { className: "bf-pmenu__mode", children: [
-            activeMode.icon && /* @__PURE__ */ jsx48("span", { "aria-hidden": "true", children: activeMode.icon }),
+          /* @__PURE__ */ jsx55("span", { className: "bf-pmenu__slash", "aria-hidden": "true", children: "/" }),
+          activeMode && /* @__PURE__ */ jsxs50("span", { className: "bf-pmenu__mode", children: [
+            activeMode.icon && /* @__PURE__ */ jsx55("span", { "aria-hidden": "true", children: activeMode.icon }),
             activeMode.label
           ] }),
-          inUse && /* @__PURE__ */ jsx48("span", { className: "bf-pmenu__model", children: inUse.name })
+          flowChip && /* @__PURE__ */ jsx55("span", { className: "bf-pmenu__flow", children: flowChip }),
+          inUse && /* @__PURE__ */ jsx55("span", { className: "bf-pmenu__model", children: inUse.name })
         ]
       }
     ),
-    open && /* @__PURE__ */ jsxs43("div", { className: "bf-pmenu__pop bf-pmenu__pop--tabs", role: "dialog", "aria-label": labels.options, children: [
-      /* @__PURE__ */ jsx48("div", { className: "bf-pmenu__tabs", role: "tablist", "aria-label": labels.options, children: tabs.map((entry) => /* @__PURE__ */ jsx48(
+    open && /* @__PURE__ */ jsxs50("div", { className: "bf-pmenu__pop bf-pmenu__pop--tabs", role: "dialog", "aria-label": labels.options, children: [
+      /* @__PURE__ */ jsx55("div", { className: "bf-pmenu__tabs", role: "tablist", "aria-label": labels.options, children: tabs.map((entry) => /* @__PURE__ */ jsx55(
         "button",
         {
           type: "button",
@@ -5655,7 +5828,7 @@ function PromptOptionsMenu({
         },
         entry.id
       )) }),
-      /* @__PURE__ */ jsxs43(
+      /* @__PURE__ */ jsxs50(
         "div",
         {
           className: "bf-pmenu__pane",
@@ -5663,9 +5836,27 @@ function PromptOptionsMenu({
           id: `bf-pmenu-pane-${activeTab}`,
           "aria-labelledby": `bf-pmenu-tab-${activeTab}`,
           children: [
-            activeTab === "mode" && /* @__PURE__ */ jsx48(ModePane, { labels, mode, memory, autoMode, session, close }),
-            activeTab === "effort" && /* @__PURE__ */ jsxs43(Fragment17, { children: [
-              onEffortChange && EFFORT_LEVELS.map((level) => /* @__PURE__ */ jsxs43(
+            activeTab === "agents" && /* @__PURE__ */ jsx55(
+              AgentsPane,
+              {
+                labels,
+                agents,
+                agentsModel,
+                mode,
+                memory,
+                autoMode,
+                session,
+                model,
+                identity,
+                inUse,
+                inferenceMode,
+                focusSection,
+                onSectionFocused: sectionFocused,
+                close
+              }
+            ),
+            activeTab === "effort" && /* @__PURE__ */ jsxs50(Fragment22, { children: [
+              onEffortChange && EFFORT_LEVELS.map((level) => /* @__PURE__ */ jsxs50(
                 "button",
                 {
                   type: "button",
@@ -5674,19 +5865,19 @@ function PromptOptionsMenu({
                   className: `bf-pmenu__item${effort === level ? " is-active" : ""}`,
                   onClick: () => onEffortChange(level),
                   children: [
-                    /* @__PURE__ */ jsx48("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: EFFORT_ICON[level] }),
-                    /* @__PURE__ */ jsxs43("span", { className: "bf-pmenu__lbl", children: [
+                    /* @__PURE__ */ jsx55("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: EFFORT_ICON[level] }),
+                    /* @__PURE__ */ jsxs50("span", { className: "bf-pmenu__lbl", children: [
                       labels[EFFORT_LABEL[level]],
-                      describeEffort && /* @__PURE__ */ jsx48("span", { className: "bf-pmenu__desc", children: describeEffort(level) })
+                      describeEffort && /* @__PURE__ */ jsx55("span", { className: "bf-pmenu__desc", children: describeEffort(level) })
                     ] }),
-                    /* @__PURE__ */ jsx48("span", { className: "bf-pmenu__check", "aria-hidden": "true", children: effort === level ? "\u2713" : "" })
+                    /* @__PURE__ */ jsx55("span", { className: "bf-pmenu__check", "aria-hidden": "true", children: effort === level ? "\u2713" : "" })
                   ]
                 },
                 level
               )),
-              onThinkingChange && /* @__PURE__ */ jsxs43(Fragment17, { children: [
-                onEffortChange && /* @__PURE__ */ jsx48("div", { className: "bf-pmenu__sep" }),
-                /* @__PURE__ */ jsxs43(
+              onThinkingChange && /* @__PURE__ */ jsxs50(Fragment22, { children: [
+                onEffortChange && /* @__PURE__ */ jsx55("div", { className: "bf-pmenu__sep" }),
+                /* @__PURE__ */ jsxs50(
                   "button",
                   {
                     type: "button",
@@ -5695,20 +5886,20 @@ function PromptOptionsMenu({
                     className: `bf-pmenu__item${thinking ? " is-active" : ""}`,
                     onClick: () => onThinkingChange(!thinking),
                     children: [
-                      /* @__PURE__ */ jsx48("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: "\u{1F4AD}" }),
-                      /* @__PURE__ */ jsxs43("span", { className: "bf-pmenu__lbl", children: [
+                      /* @__PURE__ */ jsx55("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: "\u{1F4AD}" }),
+                      /* @__PURE__ */ jsxs50("span", { className: "bf-pmenu__lbl", children: [
                         labels.thinking,
-                        describeThinking && /* @__PURE__ */ jsx48("span", { className: "bf-pmenu__desc", children: describeThinking(!!thinking) })
+                        describeThinking && /* @__PURE__ */ jsx55("span", { className: "bf-pmenu__desc", children: describeThinking(!!thinking) })
                       ] }),
-                      /* @__PURE__ */ jsx48("span", { className: "bf-pmenu__hint", children: thinking ? labels.on : labels.off }),
-                      /* @__PURE__ */ jsx48("span", { className: "bf-pmenu__check", "aria-hidden": "true", children: thinking ? "\u2713" : "" })
+                      /* @__PURE__ */ jsx55("span", { className: "bf-pmenu__hint", children: thinking ? labels.on : labels.off }),
+                      /* @__PURE__ */ jsx55("span", { className: "bf-pmenu__check", "aria-hidden": "true", children: thinking ? "\u2713" : "" })
                     ]
                   }
                 )
               ] }),
-              onExecutionStepsChange && /* @__PURE__ */ jsxs43(Fragment17, { children: [
-                (onEffortChange || onThinkingChange) && /* @__PURE__ */ jsx48("div", { className: "bf-pmenu__sep" }),
-                /* @__PURE__ */ jsxs43(
+              onExecutionStepsChange && /* @__PURE__ */ jsxs50(Fragment22, { children: [
+                (onEffortChange || onThinkingChange) && /* @__PURE__ */ jsx55("div", { className: "bf-pmenu__sep" }),
+                /* @__PURE__ */ jsxs50(
                   "button",
                   {
                     type: "button",
@@ -5717,21 +5908,16 @@ function PromptOptionsMenu({
                     className: `bf-pmenu__item${executionSteps ? " is-active" : ""}`,
                     onClick: () => onExecutionStepsChange(!executionSteps),
                     children: [
-                      /* @__PURE__ */ jsx48("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: "\u{1FA9C}" }),
-                      /* @__PURE__ */ jsx48("span", { className: "bf-pmenu__lbl", children: labels.executionSteps }),
-                      /* @__PURE__ */ jsx48("span", { className: "bf-pmenu__hint", children: executionSteps ? labels.on : labels.off }),
-                      /* @__PURE__ */ jsx48("span", { className: "bf-pmenu__check", "aria-hidden": "true", children: executionSteps ? "\u2713" : "" })
+                      /* @__PURE__ */ jsx55("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: "\u{1FA9C}" }),
+                      /* @__PURE__ */ jsx55("span", { className: "bf-pmenu__lbl", children: labels.executionSteps }),
+                      /* @__PURE__ */ jsx55("span", { className: "bf-pmenu__hint", children: executionSteps ? labels.on : labels.off }),
+                      /* @__PURE__ */ jsx55("span", { className: "bf-pmenu__check", "aria-hidden": "true", children: executionSteps ? "\u2713" : "" })
                     ]
                   }
                 )
               ] })
             ] }),
-            activeTab === "model" && /* @__PURE__ */ jsxs43(Fragment17, { children: [
-              /* @__PURE__ */ jsx48(InferenceModeControl, { inferenceMode, labels, onPicked: close }),
-              inferenceMode && model && /* @__PURE__ */ jsx48("div", { className: "bf-pmenu__sep" }),
-              model && /* @__PURE__ */ jsx48(ModelPane, { model, labels, identity, inUse, ...inferenceMode ? { inferenceMode } : {}, focusFailover, onFailoverFocused: () => setFocusFailover(false), onPicked: close })
-            ] }),
-            activeTab === "actions" && menuActions?.map((action) => /* @__PURE__ */ jsx48(
+            activeTab === "actions" && menuActions?.map((action) => /* @__PURE__ */ jsx55(
               "button",
               {
                 type: "button",
@@ -5741,14 +5927,14 @@ function PromptOptionsMenu({
                   action.onChoose();
                   close();
                 },
-                children: /* @__PURE__ */ jsx48("span", { className: "bf-pmenu__lbl", children: action.label })
+                children: /* @__PURE__ */ jsx55("span", { className: "bf-pmenu__lbl", children: action.label })
               },
               action.id
             )),
-            activeTab === "actions" && commands && /* @__PURE__ */ jsx48(ActionsPane, { commands, labels, close }),
-            activeTab === "status" && /* @__PURE__ */ jsxs43("div", { className: "bf-pmenu__status", children: [
+            activeTab === "actions" && commands && /* @__PURE__ */ jsx55(ActionsPane, { commands, labels, close }),
+            activeTab === "status" && /* @__PURE__ */ jsxs50("div", { className: "bf-pmenu__status", children: [
               status,
-              onAccountSettings && /* @__PURE__ */ jsxs43(
+              onAccountSettings && /* @__PURE__ */ jsxs50(
                 "button",
                 {
                   type: "button",
@@ -5758,13 +5944,13 @@ function PromptOptionsMenu({
                     onAccountSettings();
                   },
                   children: [
-                    /* @__PURE__ */ jsx48("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: "\u2699\uFE0F" }),
-                    /* @__PURE__ */ jsx48("span", { className: "bf-pmenu__lbl", children: labels.accountSettings })
+                    /* @__PURE__ */ jsx55("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: "\u2699\uFE0F" }),
+                    /* @__PURE__ */ jsx55("span", { className: "bf-pmenu__lbl", children: labels.accountSettings })
                   ]
                 }
               )
             ] }),
-            activeTab === "spend" && spend && /* @__PURE__ */ jsx48("div", { className: "bf-pmenu__status", children: spend.content })
+            activeTab === "spend" && spend && /* @__PURE__ */ jsx55("div", { className: "bf-pmenu__status", children: spend.content })
           ]
         }
       )
@@ -5777,7 +5963,7 @@ import { useCallback as useCallback12, useSyncExternalStore as useSyncExternalSt
 var requests = /* @__PURE__ */ new Map();
 var listeners = /* @__PURE__ */ new Set();
 var lastToken = 0;
-function requestComposerMenu(composerId, tab = "model", section) {
+function requestComposerMenu(composerId, tab = "agents", section) {
   lastToken += 1;
   requests.set(composerId, { tab, token: lastToken, ...section ? { section } : {} });
   for (const listener of [...listeners]) listener();
@@ -5794,24 +5980,24 @@ function useComposerMenuRequest(composerId) {
 }
 
 // src/inferenceMode/InferenceModeFirstRun.tsx
-import { useEffect as useEffect14, useId, useRef as useRef19 } from "react";
-import { jsx as jsx49, jsxs as jsxs44 } from "react/jsx-runtime";
+import { useEffect as useEffect15, useId, useRef as useRef19 } from "react";
+import { jsx as jsx56, jsxs as jsxs51 } from "react/jsx-runtime";
 var ASKED = ["hybrid", "local-only"];
 function InferenceModeFirstRun({ labels, onChoose }) {
   const titleId = useId();
   const first = useRef19(null);
   const region = useRef19(null);
   const announcement = `${labels.inferenceModeAskTitle} ${labels.inferenceModeAskBody}`;
-  useEffect14(() => {
+  useEffect15(() => {
     first.current?.focus();
     if (region.current) region.current.textContent = announcement;
   }, [announcement]);
-  return /* @__PURE__ */ jsxs44("div", { className: "bf-imode-ask", role: "group", "aria-labelledby": titleId, children: [
-    /* @__PURE__ */ jsx49("div", { ref: region, className: "bf-imode-ask__announce", role: "status", "aria-live": "polite" }),
-    /* @__PURE__ */ jsx49("div", { className: "bf-imode-ask__title", id: titleId, children: labels.inferenceModeAskTitle }),
-    /* @__PURE__ */ jsx49("div", { className: "bf-imode-ask__choices", children: ASKED.map((mode, index) => {
+  return /* @__PURE__ */ jsxs51("div", { className: "bf-imode-ask", role: "group", "aria-labelledby": titleId, children: [
+    /* @__PURE__ */ jsx56("div", { ref: region, className: "bf-imode-ask__announce", role: "status", "aria-live": "polite" }),
+    /* @__PURE__ */ jsx56("div", { className: "bf-imode-ask__title", id: titleId, children: labels.inferenceModeAskTitle }),
+    /* @__PURE__ */ jsx56("div", { className: "bf-imode-ask__choices", children: ASKED.map((mode, index) => {
       const { name, hint } = inferenceModeCopy(mode, labels);
-      return /* @__PURE__ */ jsxs44(
+      return /* @__PURE__ */ jsxs51(
         "button",
         {
           ref: index === 0 ? first : void 0,
@@ -5819,22 +6005,22 @@ function InferenceModeFirstRun({ labels, onChoose }) {
           className: `bf-imode-ask__choice${mode === "hybrid" ? " is-recommended" : ""}`,
           onClick: () => onChoose(mode),
           children: [
-            /* @__PURE__ */ jsxs44("span", { className: "bf-imode-ask__name", children: [
+            /* @__PURE__ */ jsxs51("span", { className: "bf-imode-ask__name", children: [
               name,
-              mode === "hybrid" && /* @__PURE__ */ jsx49("span", { className: "bf-imode__tag", children: labels.inferenceModeRecommended })
+              mode === "hybrid" && /* @__PURE__ */ jsx56("span", { className: "bf-imode__tag", children: labels.inferenceModeRecommended })
             ] }),
-            /* @__PURE__ */ jsx49("span", { className: "bf-imode-ask__hint", children: hint })
+            /* @__PURE__ */ jsx56("span", { className: "bf-imode-ask__hint", children: hint })
           ]
         },
         mode
       );
     }) }),
-    /* @__PURE__ */ jsx49("div", { className: "bf-imode-ask__body", children: labels.inferenceModeAskBody })
+    /* @__PURE__ */ jsx56("div", { className: "bf-imode-ask__body", children: labels.inferenceModeAskBody })
   ] });
 }
 
 // src/inferenceMode/useInferenceModeGate.ts
-import { useCallback as useCallback13, useEffect as useEffect15, useRef as useRef20, useState as useState21 } from "react";
+import { useCallback as useCallback13, useEffect as useEffect16, useRef as useRef20, useState as useState21 } from "react";
 function useInferenceModeGate(inferenceMode) {
   const needsChoice = !!inferenceMode?.needsChoice;
   const held = useRef20([]);
@@ -5869,7 +6055,7 @@ function useInferenceModeGate(inferenceMode) {
     };
     void Promise.resolve(onChangeRef.current?.(mode)).then(run, run);
   }, [release]);
-  useEffect15(() => {
+  useEffect16(() => {
     if (needsChoice || held.current.length === 0) return;
     for (const send of release()) send();
   }, [needsChoice, release]);
@@ -5878,7 +6064,7 @@ function useInferenceModeGate(inferenceMode) {
 
 // src/inferenceMode/modelRemedies.ts
 function modelRemedies({ mode, setMode, composerId, onDismiss, downloadLocalModel, retry }) {
-  const openModelTab = () => requestComposerMenu(composerId, "model");
+  const openModelTab = () => requestComposerMenu(composerId, "agents", "coordinator");
   return {
     ...mode === "local-only" ? {
       onSwitchToHybrid: () => {
@@ -5891,9 +6077,9 @@ function modelRemedies({ mode, setMode, composerId, onDismiss, downloadLocalMode
       (downloadLocalModel ?? openModelTab)();
       onDismiss();
     },
-    // `failover` opens the Model tab focused on the failover control (the `failover_off` remedy).
+    // `failover` opens the Agents tab focused on the failover control (the `failover_off` remedy); otherwise on the coordinator.
     onPickModel: (section) => {
-      requestComposerMenu(composerId, "model", section);
+      requestComposerMenu(composerId, "agents", section ?? "coordinator");
       onDismiss();
     }
   };
@@ -5902,12 +6088,49 @@ function inferenceModeOption(state) {
   return { value: state.value, onChange: state.onChange, needsChoice: !state.chosen };
 }
 
+// src/useRovingRadioGroup.ts
+import { useCallback as useCallback14, useRef as useRef21 } from "react";
+function rovingRadioNextIndex(key, index, count2) {
+  if (count2 <= 0) return null;
+  switch (key) {
+    case "ArrowDown":
+    case "ArrowRight":
+      return (index + 1) % count2;
+    case "ArrowUp":
+    case "ArrowLeft":
+      return (index - 1 + count2) % count2;
+    case "Home":
+      return 0;
+    case "End":
+      return count2 - 1;
+    default:
+      return null;
+  }
+}
+function useRovingRadioGroup(count2, checkedIndex) {
+  const items = useRef21([]);
+  const stop = checkedIndex >= 0 && checkedIndex < count2 ? checkedIndex : 0;
+  const itemProps = useCallback14((index) => ({
+    ref: (el) => {
+      items.current[index] = el;
+    },
+    tabIndex: index === stop ? 0 : -1,
+    onKeyDown: (event) => {
+      const to = rovingRadioNextIndex(event.key, index, count2);
+      if (to === null) return;
+      event.preventDefault();
+      items.current[to]?.focus();
+    }
+  }), [count2, stop]);
+  return { itemProps };
+}
+
 // src/index.ts
 import {
   buildModelItems as buildModelItems3,
   filterModelItems as filterModelItems2,
-  activeModelKey as activeModelKey2,
-  modelCategoryLabel as modelCategoryLabel2,
+  activeModelKey as activeModelKey3,
+  modelCategoryLabel as modelCategoryLabel3,
   modelInUse as modelInUse2,
   premiumCostLabel,
   perMillionUsd,
@@ -5918,68 +6141,12 @@ import {
   DEFAULT_MODEL_IDENTITY as DEFAULT_MODEL_IDENTITY3,
   displayModelName as displayModelName3,
   productForPlan,
-  productModelName,
+  productModelName as productModelName2,
   revealsModelId
 } from "@seanhogg/builderforce-brain-embedded";
 
-// src/picker/PickerShell.tsx
-import { jsx as jsx50, jsxs as jsxs45 } from "react/jsx-runtime";
-function PickerShell({
-  eyebrow,
-  leading,
-  name,
-  title,
-  active = false,
-  disabled = false,
-  children
-}) {
-  const { open, toggle, close, rootRef } = usePopover();
-  return /* @__PURE__ */ jsxs45("div", { ref: rootRef, className: `bf-picker${active ? " is-active" : ""}${open ? " is-open" : ""}`, children: [
-    /* @__PURE__ */ jsx50("span", { className: "bf-picker__eyebrow", "aria-hidden": "true", children: eyebrow }),
-    leading != null && /* @__PURE__ */ jsx50("span", { className: "bf-picker__lead", children: leading }),
-    /* @__PURE__ */ jsxs45(
-      "button",
-      {
-        type: "button",
-        className: "bf-picker__btn",
-        disabled,
-        title,
-        "aria-label": `${title}: ${name}`,
-        "aria-haspopup": "menu",
-        "aria-expanded": open,
-        onClick: toggle,
-        children: [
-          /* @__PURE__ */ jsx50("span", { className: "bf-picker__name", children: name }),
-          /* @__PURE__ */ jsx50("span", { className: "bf-picker__caret", "aria-hidden": "true", children: "\u25BE" })
-        ]
-      }
-    ),
-    open && /* @__PURE__ */ jsx50("div", { className: "bf-pmenu__pop", role: "menu", "aria-label": title, children: children(close) })
-  ] });
-}
-function PickerItem({ icon, label, hint, active = false, disabled = false, onClick }) {
-  return /* @__PURE__ */ jsxs45(
-    "button",
-    {
-      type: "button",
-      role: "menuitemradio",
-      "aria-checked": active,
-      disabled,
-      className: `bf-pmenu__item${active ? " is-active" : ""}`,
-      onClick,
-      children: [
-        /* @__PURE__ */ jsx50("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: icon }),
-        /* @__PURE__ */ jsx50("span", { className: "bf-pmenu__lbl", children: label }),
-        hint != null && /* @__PURE__ */ jsx50("span", { className: "bf-pmenu__hint", children: hint }),
-        /* @__PURE__ */ jsx50("span", { className: "bf-pmenu__check", "aria-hidden": "true", children: active ? "\u2713" : "" })
-      ]
-    }
-  );
-}
-var IconBolt = () => /* @__PURE__ */ jsx50("svg", { width: "13", height: "13", viewBox: "0 0 16 16", fill: "currentColor", "aria-hidden": "true", children: /* @__PURE__ */ jsx50("path", { d: "M9.2 1 3.4 8.6h3.4L6 15l6.2-8.1H8.6L9.2 1z" }) });
-
 // src/recipient/RecipientPicker.tsx
-import { Fragment as Fragment18, jsx as jsx51, jsxs as jsxs46 } from "react/jsx-runtime";
+import { Fragment as Fragment23, jsx as jsx57, jsxs as jsxs52 } from "react/jsx-runtime";
 var DEFAULT_RECIPIENT_PICKER_LABELS = {
   to: "To",
   title: "Send to",
@@ -5991,8 +6158,8 @@ var DEFAULT_RECIPIENT_PICKER_LABELS = {
 function RecipientPicker({ participants, recipient, onChoose, labels, disabled, renderAvatar }) {
   if (participants.length === 0) return null;
   const l = { ...DEFAULT_RECIPIENT_PICKER_LABELS, ...labels };
-  const avatar = recipient ? /* @__PURE__ */ jsx51(Avatar, { name: recipient.name, kind: recipient.kind, size: 16 }) : /* @__PURE__ */ jsx51(IconBolt, {});
-  return /* @__PURE__ */ jsx51(
+  const avatar = recipient ? /* @__PURE__ */ jsx57(Avatar, { name: recipient.name, kind: recipient.kind, size: 16 }) : /* @__PURE__ */ jsx57(IconBolt, {});
+  return /* @__PURE__ */ jsx57(
     PickerShell,
     {
       eyebrow: l.to,
@@ -6001,12 +6168,12 @@ function RecipientPicker({ participants, recipient, onChoose, labels, disabled, 
       title: l.title,
       active: recipient != null,
       disabled,
-      children: (close) => /* @__PURE__ */ jsxs46(Fragment18, { children: [
-        /* @__PURE__ */ jsx51("div", { className: "bf-pmenu__group", children: l.title }),
-        /* @__PURE__ */ jsx51(
+      children: (close) => /* @__PURE__ */ jsxs52(Fragment23, { children: [
+        /* @__PURE__ */ jsx57("div", { className: "bf-pmenu__group", children: l.title }),
+        /* @__PURE__ */ jsx57(
           PickerItem,
           {
-            icon: /* @__PURE__ */ jsx51(IconBolt, {}),
+            icon: /* @__PURE__ */ jsx57(IconBolt, {}),
             label: l.brain,
             hint: l.brainHint,
             active: recipient == null,
@@ -6016,10 +6183,10 @@ function RecipientPicker({ participants, recipient, onChoose, labels, disabled, 
             }
           }
         ),
-        participants.map((p) => /* @__PURE__ */ jsx51(
+        participants.map((p) => /* @__PURE__ */ jsx57(
           PickerItem,
           {
-            icon: /* @__PURE__ */ jsx51(Avatar, { name: p.name, kind: p.kind, size: 16 }),
+            icon: /* @__PURE__ */ jsx57(Avatar, { name: p.name, kind: p.kind, size: 16 }),
             label: p.name,
             hint: p.kind === "agent" ? l.agentHint : l.humanHint,
             active: recipient?.kind === p.kind && recipient.ref === p.ref,
@@ -6036,7 +6203,7 @@ function RecipientPicker({ participants, recipient, onChoose, labels, disabled, 
 }
 
 // src/recipient/useRecipientChoice.ts
-import { useEffect as useEffect16, useMemo as useMemo11, useState as useState22 } from "react";
+import { useEffect as useEffect17, useMemo as useMemo13, useState as useState22 } from "react";
 import {
   mentionRecipient,
   resolveRecipient,
@@ -6050,13 +6217,13 @@ var UNUSED_STORE = createComposerDraftStore();
 // src/recipient/useRecipientChoice.ts
 function useRecipientChoice({ participants, input, draftStore, resetKey }) {
   const [choice, setChoice] = useState22(null);
-  useEffect16(() => {
+  useEffect17(() => {
     setChoice(null);
   }, [resetKey]);
-  useEffect16(() => {
+  useEffect17(() => {
     setChoice((c) => c && c !== "brain" && !participants.some((p) => p.kind === c.kind && p.ref === c.ref) ? null : c);
   }, [participants]);
-  const fromInput = useMemo11(() => mentionRecipient(input ?? "", participants), [input, participants]);
+  const fromInput = useMemo13(() => mentionRecipient(input ?? "", participants), [input, participants]);
   const mentionedKey = useDraftSelector(
     draftStore ?? UNUSED_STORE,
     (text) => {
@@ -6070,110 +6237,74 @@ function useRecipientChoice({ participants, input, draftStore, resetKey }) {
 
 // src/persona/PersonaPicker.tsx
 import {
-  DEFAULT_PERSONA,
+  DEFAULT_PERSONA as DEFAULT_PERSONA2,
   agentPersonaChoice,
   modalityPersonaChoice,
   personaAgentOf,
-  localAgentIdOf as localAgentIdOf2
+  localAgentIdOf as localAgentIdOf3
 } from "@seanhogg/builderforce-brain-embedded";
-
-// src/persona/LocalAgentGroup.tsx
-import {
-  localAgentIdOf,
-  localAgentPersonaChoice
-} from "@seanhogg/builderforce-brain-embedded";
-import { Fragment as Fragment19, jsx as jsx52, jsxs as jsxs47 } from "react/jsx-runtime";
-function LocalAgentGroup({ agents, value, labels, onPick, onManage, onRefresh }) {
-  const selected = localAgentIdOf(value);
-  return /* @__PURE__ */ jsxs47(Fragment19, { children: [
-    /* @__PURE__ */ jsx52("div", { className: "bf-pmenu__sep" }),
-    /* @__PURE__ */ jsx52("div", { className: "bf-pmenu__group", children: labels.localAgents }),
-    agents.map((a) => /* @__PURE__ */ jsx52(
-      PickerItem,
-      {
-        icon: /* @__PURE__ */ jsx52(Avatar, { name: a.label, kind: "agent", size: 16 }),
-        label: a.label,
-        hint: a.available ? void 0 : a.detail ?? labels.localAgentUnavailable,
-        active: selected === a.id,
-        disabled: !a.available,
-        onClick: () => onPick(localAgentPersonaChoice(a.id))
-      },
-      a.id
-    )),
-    onRefresh && /* @__PURE__ */ jsx52(PickerItem, { icon: "", label: labels.localAgentsRefresh, onClick: onRefresh }),
-    onManage && /* @__PURE__ */ jsx52(PickerItem, { icon: "", label: labels.localAgentsManage, onClick: onManage })
-  ] });
-}
-
-// src/persona/PersonaPicker.tsx
-import { Fragment as Fragment20, jsx as jsx53, jsxs as jsxs48 } from "react/jsx-runtime";
+import { Fragment as Fragment24, jsx as jsx58, jsxs as jsxs53 } from "react/jsx-runtime";
 var DEFAULT_PERSONA_PICKER_LABELS = {
   actingAs: "Acting as",
   title: "Brain agent or persona",
   defaultBrain: "Default Brain",
   personas: "Personas",
-  assignedAgents: "Assigned agents",
-  localAgents: "Local agents",
-  localAgentsManage: "Manage local agents\u2026",
-  localAgentsRefresh: "Re-detect agents",
-  localAgentUnavailable: "Not installed"
+  assignedAgents: "Assigned agents"
 };
-function PersonaPicker({ value, onChange, modalities, agents, labels, disabled, quietAt, localAgents: offeredAgents = [], onManageLocalAgents, onRefreshLocalAgents }) {
-  const localId = localAgentIdOf2(value);
+function PersonaPicker({ value, onChange, modalities, agents, labels, disabled, quietAt, localAgents: offeredAgents = [] }) {
+  const localId = localAgentIdOf3(value);
   const stale = localId !== void 0 && !offeredAgents.some((a) => a.id === localId) ? { id: localId, label: localId, available: false } : void 0;
   const localAgents = stale ? [...offeredAgents, stale] : offeredAgents;
-  const hasLocal = localAgents.length > 0;
-  if (quietAt !== void 0 && agents.length === 0 && !hasLocal && value === quietAt) return null;
+  if (quietAt !== void 0 && agents.length === 0 && value === quietAt) return null;
   const l = { ...DEFAULT_PERSONA_PICKER_LABELS, ...labels };
   const modality = modalities.find((m) => modalityPersonaChoice(m.id) === value);
   const agent = personaAgentOf(value, agents);
   const local = localId !== void 0 ? localAgents.find((a) => a.id === localId) : void 0;
-  const leading = agent ? /* @__PURE__ */ jsx53(Avatar, { name: agent.name, kind: "agent", size: 16 }) : local ? /* @__PURE__ */ jsx53(Avatar, { name: local.label, kind: "agent", size: 16 }) : modality?.icon ? /* @__PURE__ */ jsx53("span", { "aria-hidden": "true", children: modality.icon }) : /* @__PURE__ */ jsx53(IconBolt, {});
-  return /* @__PURE__ */ jsx53(
+  const leading = agent ? /* @__PURE__ */ jsx58(Avatar, { name: agent.name, kind: "agent", size: 16 }) : local ? /* @__PURE__ */ jsx58(Avatar, { name: local.label, kind: "agent", size: 16 }) : modality?.icon ? /* @__PURE__ */ jsx58("span", { "aria-hidden": "true", children: modality.icon }) : /* @__PURE__ */ jsx58(IconBolt, {});
+  return /* @__PURE__ */ jsx58(
     PickerShell,
     {
       eyebrow: l.actingAs,
       leading,
       name: modality?.label ?? agent?.name ?? local?.label ?? l.defaultBrain,
       title: l.title,
-      active: value !== DEFAULT_PERSONA && (modality != null || agent != null || local != null),
+      active: value !== DEFAULT_PERSONA2 && (modality != null || agent != null || local != null),
       disabled,
       children: (close) => {
-        const pick2 = (next) => {
+        const pick = (next) => {
           onChange(next);
           close();
         };
-        return /* @__PURE__ */ jsxs48(Fragment20, { children: [
-          /* @__PURE__ */ jsx53(PickerItem, { icon: /* @__PURE__ */ jsx53(IconBolt, {}), label: l.defaultBrain, active: !modality && !agent && !local, onClick: () => pick2(DEFAULT_PERSONA) }),
-          modalities.length > 0 && /* @__PURE__ */ jsxs48(Fragment20, { children: [
-            /* @__PURE__ */ jsx53("div", { className: "bf-pmenu__sep" }),
-            /* @__PURE__ */ jsx53("div", { className: "bf-pmenu__group", children: l.personas }),
-            modalities.map((m) => /* @__PURE__ */ jsx53(
+        return /* @__PURE__ */ jsxs53(Fragment24, { children: [
+          /* @__PURE__ */ jsx58(PickerItem, { icon: /* @__PURE__ */ jsx58(IconBolt, {}), label: l.defaultBrain, active: !modality && !agent && !local, onClick: () => pick(DEFAULT_PERSONA2) }),
+          modalities.length > 0 && /* @__PURE__ */ jsxs53(Fragment24, { children: [
+            /* @__PURE__ */ jsx58("div", { className: "bf-pmenu__sep" }),
+            /* @__PURE__ */ jsx58("div", { className: "bf-pmenu__group", children: l.personas }),
+            modalities.map((m) => /* @__PURE__ */ jsx58(
               PickerItem,
               {
                 icon: m.icon ?? "",
                 label: m.label,
                 active: modality?.id === m.id,
-                onClick: () => pick2(modalityPersonaChoice(m.id))
+                onClick: () => pick(modalityPersonaChoice(m.id))
               },
               m.id
             ))
           ] }),
-          agents.length > 0 && /* @__PURE__ */ jsxs48(Fragment20, { children: [
-            /* @__PURE__ */ jsx53("div", { className: "bf-pmenu__sep" }),
-            /* @__PURE__ */ jsx53("div", { className: "bf-pmenu__group", children: l.assignedAgents }),
-            agents.map((a) => /* @__PURE__ */ jsx53(
+          agents.length > 0 && /* @__PURE__ */ jsxs53(Fragment24, { children: [
+            /* @__PURE__ */ jsx58("div", { className: "bf-pmenu__sep" }),
+            /* @__PURE__ */ jsx58("div", { className: "bf-pmenu__group", children: l.assignedAgents }),
+            agents.map((a) => /* @__PURE__ */ jsx58(
               PickerItem,
               {
-                icon: /* @__PURE__ */ jsx53(Avatar, { name: a.name, kind: "agent", size: 16 }),
+                icon: /* @__PURE__ */ jsx58(Avatar, { name: a.name, kind: "agent", size: 16 }),
                 label: a.name,
                 active: agent != null && agentPersonaChoice(agent) === agentPersonaChoice(a),
-                onClick: () => pick2(agentPersonaChoice(a))
+                onClick: () => pick(agentPersonaChoice(a))
               },
               agentPersonaChoice(a)
             ))
-          ] }),
-          hasLocal && /* @__PURE__ */ jsx53(LocalAgentGroup, { agents: localAgents, value, labels: l, onPick: pick2, onManage: onManageLocalAgents, onRefresh: onRefreshLocalAgents })
+          ] })
         ] });
       }
     }
@@ -6181,7 +6312,7 @@ function PersonaPicker({ value, onChange, modalities, agents, labels, disabled, 
 }
 
 // src/HealthRing.tsx
-import { jsx as jsx54, jsxs as jsxs49 } from "react/jsx-runtime";
+import { jsx as jsx59, jsxs as jsxs54 } from "react/jsx-runtime";
 function healthRingColor(percent, muted = false) {
   if (muted) return "var(--bf-health-muted, #9ca3af)";
   if (percent >= 100) return "var(--bf-health-done, #16a34a)";
@@ -6197,9 +6328,9 @@ function HealthRing({ percent, size = 40, stroke = 4, caption, muted = false, ar
   const dash = pct / 100 * c;
   const color = healthRingColor(pct, muted);
   const label = ariaLabel ?? `${pct}% complete`;
-  return /* @__PURE__ */ jsxs49("span", { className: "bf-health-ring", style: { display: "inline-flex", flexDirection: "column", alignItems: "center", gap: 2 }, children: [
-    /* @__PURE__ */ jsxs49("svg", { width: size, height: size, viewBox: `0 0 ${size} ${size}`, role: "img", "aria-label": label, children: [
-      /* @__PURE__ */ jsx54(
+  return /* @__PURE__ */ jsxs54("span", { className: "bf-health-ring", style: { display: "inline-flex", flexDirection: "column", alignItems: "center", gap: 2 }, children: [
+    /* @__PURE__ */ jsxs54("svg", { width: size, height: size, viewBox: `0 0 ${size} ${size}`, role: "img", "aria-label": label, children: [
+      /* @__PURE__ */ jsx59(
         "circle",
         {
           cx: size / 2,
@@ -6210,7 +6341,7 @@ function HealthRing({ percent, size = 40, stroke = 4, caption, muted = false, ar
           strokeWidth: stroke
         }
       ),
-      /* @__PURE__ */ jsx54(
+      /* @__PURE__ */ jsx59(
         "circle",
         {
           cx: size / 2,
@@ -6224,7 +6355,7 @@ function HealthRing({ percent, size = 40, stroke = 4, caption, muted = false, ar
           transform: `rotate(-90 ${size / 2} ${size / 2})`
         }
       ),
-      /* @__PURE__ */ jsx54(
+      /* @__PURE__ */ jsx59(
         "text",
         {
           x: "50%",
@@ -6237,12 +6368,12 @@ function HealthRing({ percent, size = 40, stroke = 4, caption, muted = false, ar
         }
       )
     ] }),
-    caption ? /* @__PURE__ */ jsx54("span", { style: { fontSize: 10, color: "var(--bf-health-caption, var(--bf-text-muted, #6b7280))", lineHeight: 1 }, children: caption }) : null
+    caption ? /* @__PURE__ */ jsx59("span", { style: { fontSize: 10, color: "var(--bf-health-caption, var(--bf-text-muted, #6b7280))", lineHeight: 1 }, children: caption }) : null
   ] });
 }
 
 // src/pendingChanges/PendingChangesList.tsx
-import { jsx as jsx55, jsxs as jsxs50 } from "react/jsx-runtime";
+import { jsx as jsx60, jsxs as jsxs55 } from "react/jsx-runtime";
 var DEFAULT_PENDING_CHANGES_LABELS = {
   pill: "Changes",
   summary: "{count} uncommitted changes",
@@ -6298,16 +6429,16 @@ function PendingChangesList({
   const labels = resolvePendingChangesLabels(labelOverrides);
   if (!changes.length) return null;
   const showRepo = new Set(changes.map((c) => c.repo ?? "")).size > 1;
-  return /* @__PURE__ */ jsxs50(
+  return /* @__PURE__ */ jsxs55(
     "section",
     {
       className,
       "aria-label": pendingChangesSummary(changes.length, labels),
       style: { fontSize: 12, color: "var(--bf-text, inherit)", ...style },
       children: [
-        /* @__PURE__ */ jsxs50("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "2px 0 6px" }, children: [
-          /* @__PURE__ */ jsx55("span", { style: { flex: "1 1 auto", minWidth: 0, color: "var(--bf-text-muted, #8a8a8a)" }, children: labels.hint }),
-          onReview && /* @__PURE__ */ jsx55(
+        /* @__PURE__ */ jsxs55("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", padding: "2px 0 6px" }, children: [
+          /* @__PURE__ */ jsx60("span", { style: { flex: "1 1 auto", minWidth: 0, color: "var(--bf-text-muted, #8a8a8a)" }, children: labels.hint }),
+          onReview && /* @__PURE__ */ jsx60(
             "button",
             {
               type: "button",
@@ -6327,10 +6458,10 @@ function PendingChangesList({
             }
           )
         ] }),
-        /* @__PURE__ */ jsx55("ul", { style: { listStyle: "none", margin: 0, padding: 0, maxHeight: "min(40vh, 280px)", overflowY: "auto" }, children: changes.map((change) => {
+        /* @__PURE__ */ jsx60("ul", { style: { listStyle: "none", margin: 0, padding: 0, maxHeight: "min(40vh, 280px)", overflowY: "auto" }, children: changes.map((change) => {
           const { dir, file } = splitPath(change.path);
           const state = change.staged ? `${labels.status[change.status]} \xB7 ${labels.staged}` : labels.status[change.status];
-          return /* @__PURE__ */ jsx55("li", { children: /* @__PURE__ */ jsxs50(
+          return /* @__PURE__ */ jsx60("li", { children: /* @__PURE__ */ jsxs55(
             "button",
             {
               type: "button",
@@ -6351,20 +6482,20 @@ function PendingChangesList({
                 cursor: "pointer"
               },
               children: [
-                /* @__PURE__ */ jsx55(
+                /* @__PURE__ */ jsx60(
                   "span",
                   {
                     "aria-hidden": true,
                     style: { flex: "0 0 auto", width: 6, height: 6, borderRadius: "50%", background: statusColor(change.status) }
                   }
                 ),
-                /* @__PURE__ */ jsxs50("span", { style: { minWidth: 0, overflowWrap: "anywhere", fontFamily: "var(--bf-font-mono, monospace)" }, children: [
-                  dir && /* @__PURE__ */ jsx55("span", { style: { opacity: 0.6 }, children: dir }),
-                  /* @__PURE__ */ jsx55("span", { children: file })
+                /* @__PURE__ */ jsxs55("span", { style: { minWidth: 0, overflowWrap: "anywhere", fontFamily: "var(--bf-font-mono, monospace)" }, children: [
+                  dir && /* @__PURE__ */ jsx60("span", { style: { opacity: 0.6 }, children: dir }),
+                  /* @__PURE__ */ jsx60("span", { children: file })
                 ] }),
-                /* @__PURE__ */ jsx55("span", { style: { flex: "1 1 auto" } }),
-                showRepo && change.repo && /* @__PURE__ */ jsx55("span", { style: { flex: "0 0 auto", color: "var(--bf-text-muted, #8a8a8a)" }, children: change.repo }),
-                /* @__PURE__ */ jsx55("span", { style: { flex: "0 0 auto", color: "var(--bf-text-muted, #8a8a8a)" }, children: state })
+                /* @__PURE__ */ jsx60("span", { style: { flex: "1 1 auto" } }),
+                showRepo && change.repo && /* @__PURE__ */ jsx60("span", { style: { flex: "0 0 auto", color: "var(--bf-text-muted, #8a8a8a)" }, children: change.repo }),
+                /* @__PURE__ */ jsx60("span", { style: { flex: "0 0 auto", color: "var(--bf-text-muted, #8a8a8a)" }, children: state })
               ]
             }
           ) }, change.id ?? `${change.repo ?? ""}:${change.path}`);
@@ -6375,7 +6506,7 @@ function PendingChangesList({
 }
 
 // src/chatTickets/ChatTicketsPanel.tsx
-import { memo as memo14, useCallback as useCallback17, useEffect as useEffect19, useMemo as useMemo13, useRef as useRef22, useState as useState29 } from "react";
+import { memo as memo14, useCallback as useCallback18, useEffect as useEffect20, useMemo as useMemo15, useRef as useRef23, useState as useState29 } from "react";
 
 // src/chatTickets/tokens.ts
 var V = {
@@ -6470,13 +6601,13 @@ var S = {
 };
 
 // src/chatTickets/TicketParentLine.tsx
-import { jsx as jsx56, jsxs as jsxs51 } from "react/jsx-runtime";
+import { jsx as jsx61, jsxs as jsxs56 } from "react/jsx-runtime";
 function TicketParentLine({ parent, inParent, onOpen, openTitle }) {
   if (!parent) return null;
   const text = inParent(parent.label);
-  return /* @__PURE__ */ jsxs51("span", { style: S2.row, title: text, children: [
-    /* @__PURE__ */ jsx56("span", { "aria-hidden": true, style: S2.arrow, children: "\u21B3" }),
-    onOpen ? /* @__PURE__ */ jsx56("button", { type: "button", onClick: onOpen, title: openTitle ? `${openTitle} \xB7 ${parent.label}` : text, style: S2.link, children: text }) : /* @__PURE__ */ jsx56("span", { style: S2.text, children: text })
+  return /* @__PURE__ */ jsxs56("span", { style: S2.row, title: text, children: [
+    /* @__PURE__ */ jsx61("span", { "aria-hidden": true, style: S2.arrow, children: "\u21B3" }),
+    onOpen ? /* @__PURE__ */ jsx61("button", { type: "button", onClick: onOpen, title: openTitle ? `${openTitle} \xB7 ${parent.label}` : text, style: S2.link, children: text }) : /* @__PURE__ */ jsx61("span", { style: S2.text, children: text })
   ] });
 }
 var S2 = {
@@ -6503,14 +6634,14 @@ var S2 = {
 };
 
 // src/chatTickets/TicketChip.tsx
-import { jsx as jsx57, jsxs as jsxs52 } from "react/jsx-runtime";
+import { jsx as jsx62, jsxs as jsxs57 } from "react/jsx-runtime";
 function TicketChip(props) {
   const { tk, labels, parentTk, onOpenTicket, badge: badge2, runnable, runGate, lineage, runOpen, busy, agents, pool, poolName } = props;
-  return /* @__PURE__ */ jsxs52("div", { style: S.chip, children: [
-    /* @__PURE__ */ jsx57(HealthRing, { percent: tk.progressPct, size: 36, caption: tk.total > 0 ? `${tk.done}/${tk.total}` : void 0, muted: !tk.exists, ariaLabel: labels.ringAria(tk.label, tk.progressPct) }),
-    /* @__PURE__ */ jsxs52("div", { style: { display: "flex", flexDirection: "column", minWidth: 0, maxWidth: 160 }, children: [
-      onOpenTicket && tk.exists ? /* @__PURE__ */ jsx57("button", { type: "button", title: `${labels.open} \xB7 ${tk.label}`, onClick: () => onOpenTicket(tk), style: S.ticketLink, children: tk.label }) : /* @__PURE__ */ jsx57("span", { style: S.ticketLabel, title: tk.label, children: tk.label }),
-      /* @__PURE__ */ jsxs52("span", { style: S.ticketMeta, children: [
+  return /* @__PURE__ */ jsxs57("div", { style: S.chip, children: [
+    /* @__PURE__ */ jsx62(HealthRing, { percent: tk.progressPct, size: 36, caption: tk.total > 0 ? `${tk.done}/${tk.total}` : void 0, muted: !tk.exists, ariaLabel: labels.ringAria(tk.label, tk.progressPct) }),
+    /* @__PURE__ */ jsxs57("div", { style: { display: "flex", flexDirection: "column", minWidth: 0, maxWidth: 160 }, children: [
+      onOpenTicket && tk.exists ? /* @__PURE__ */ jsx62("button", { type: "button", title: `${labels.open} \xB7 ${tk.label}`, onClick: () => onOpenTicket(tk), style: S.ticketLink, children: tk.label }) : /* @__PURE__ */ jsx62("span", { style: S.ticketLabel, title: tk.label, children: tk.label }),
+      /* @__PURE__ */ jsxs57("span", { style: S.ticketMeta, children: [
         "#",
         tk.ref,
         " \xB7 ",
@@ -6519,7 +6650,7 @@ function TicketChip(props) {
         tk.status,
         tk.linkType === "created" ? ` \xB7 ${labels.spawned}` : ""
       ] }),
-      /* @__PURE__ */ jsx57(
+      /* @__PURE__ */ jsx62(
         TicketParentLine,
         {
           parent: tk.parent,
@@ -6530,9 +6661,9 @@ function TicketChip(props) {
       ),
       badge2
     ] }),
-    /* @__PURE__ */ jsxs52("div", { style: { display: "flex", gap: 2 }, children: [
-      onOpenTicket && tk.exists && /* @__PURE__ */ jsx57("button", { type: "button", title: `${labels.open} \xB7 ${tk.label}`, onClick: () => onOpenTicket(tk), style: S.icon, children: "\u2197" }),
-      runnable && tk.exists && /* @__PURE__ */ jsx57(
+    /* @__PURE__ */ jsxs57("div", { style: { display: "flex", gap: 2 }, children: [
+      onOpenTicket && tk.exists && /* @__PURE__ */ jsx62("button", { type: "button", title: `${labels.open} \xB7 ${tk.label}`, onClick: () => onOpenTicket(tk), style: S.icon, children: "\u2197" }),
+      runnable && tk.exists && /* @__PURE__ */ jsx62(
         "button",
         {
           type: "button",
@@ -6544,31 +6675,31 @@ function TicketChip(props) {
           children: "\u25B6"
         }
       ),
-      lineage && /* @__PURE__ */ jsx57("button", { type: "button", title: labels.lineage, onClick: props.onLineage, style: S.icon, children: "\u2443" }),
-      /* @__PURE__ */ jsx57("button", { type: "button", title: labels.unlink, disabled: busy, onClick: props.onUnlink, style: S.icon, children: "\u2715" })
+      lineage && /* @__PURE__ */ jsx62("button", { type: "button", title: labels.lineage, onClick: props.onLineage, style: S.icon, children: "\u2443" }),
+      /* @__PURE__ */ jsx62("button", { type: "button", title: labels.unlink, disabled: busy, onClick: props.onUnlink, style: S.icon, children: "\u2715" })
     ] }),
-    runOpen && /* @__PURE__ */ jsxs52("select", { "aria-label": labels.pickAgent, value: "", onChange: (e) => {
+    runOpen && /* @__PURE__ */ jsxs57("select", { "aria-label": labels.pickAgent, value: "", onChange: (e) => {
       if (e.target.value) props.onRun(e.target.value);
     }, style: S.select, children: [
-      /* @__PURE__ */ jsx57("option", { style: S.option, value: "", children: labels.pickAgent }),
-      agents.map((a) => /* @__PURE__ */ jsxs52("option", { style: S.option, value: a.agentRef, children: [
+      /* @__PURE__ */ jsx62("option", { style: S.option, value: "", children: labels.pickAgent }),
+      agents.map((a) => /* @__PURE__ */ jsxs57("option", { style: S.option, value: a.agentRef, children: [
         "\u2605 ",
         poolName(a.agentRef)
       ] }, a.id)),
-      pool.filter((p) => !agents.some((a) => a.agentRef === p.ref)).map((p) => /* @__PURE__ */ jsx57("option", { style: S.option, value: p.ref, children: p.name }, p.ref))
+      pool.filter((p) => !agents.some((a) => a.agentRef === p.ref)).map((p) => /* @__PURE__ */ jsx62("option", { style: S.option, value: p.ref, children: p.name }, p.ref))
     ] })
   ] });
 }
 
 // src/chatTickets/LineageDrawer.tsx
-import { jsx as jsx58, jsxs as jsxs53 } from "react/jsx-runtime";
+import { jsx as jsx63, jsxs as jsxs58 } from "react/jsx-runtime";
 function LineageDrawer({ lineage, chatId, labels }) {
-  return /* @__PURE__ */ jsxs53("div", { style: S.drawer, children: [
-    /* @__PURE__ */ jsx58("strong", { style: { color: V.text }, children: labels.lineageTitle }),
-    lineage.length === 0 ? /* @__PURE__ */ jsx58("span", { style: { marginLeft: 8, ...S.muted }, children: labels.lineageEmpty }) : /* @__PURE__ */ jsx58("ul", { style: { margin: "4px 0 0", paddingLeft: 18 }, children: lineage.map((c) => /* @__PURE__ */ jsxs53("li", { style: { marginBottom: 2 }, children: [
-      /* @__PURE__ */ jsx58("span", { style: { fontWeight: c.chatId === chatId ? 700 : 400 }, children: c.title }),
-      c.linkType === "created" ? /* @__PURE__ */ jsx58("em", { style: { color: V.accent, marginLeft: 6 }, children: labels.spawned }) : null,
-      c.isArchived ? /* @__PURE__ */ jsxs53("span", { style: { marginLeft: 6, ...S.muted }, children: [
+  return /* @__PURE__ */ jsxs58("div", { style: S.drawer, children: [
+    /* @__PURE__ */ jsx63("strong", { style: { color: V.text }, children: labels.lineageTitle }),
+    lineage.length === 0 ? /* @__PURE__ */ jsx63("span", { style: { marginLeft: 8, ...S.muted }, children: labels.lineageEmpty }) : /* @__PURE__ */ jsx63("ul", { style: { margin: "4px 0 0", paddingLeft: 18 }, children: lineage.map((c) => /* @__PURE__ */ jsxs58("li", { style: { marginBottom: 2 }, children: [
+      /* @__PURE__ */ jsx63("span", { style: { fontWeight: c.chatId === chatId ? 700 : 400 }, children: c.title }),
+      c.linkType === "created" ? /* @__PURE__ */ jsx63("em", { style: { color: V.accent, marginLeft: 6 }, children: labels.spawned }) : null,
+      c.isArchived ? /* @__PURE__ */ jsxs58("span", { style: { marginLeft: 6, ...S.muted }, children: [
         "(",
         labels.merged,
         ")"
@@ -6585,21 +6716,21 @@ function resolveRunGate(adapter) {
 }
 
 // src/chatTickets/useChatProgressSync.ts
-import { useCallback as useCallback14, useEffect as useEffect17, useRef as useRef21 } from "react";
+import { useCallback as useCallback15, useEffect as useEffect18, useRef as useRef22 } from "react";
 function ticketCountsAreStale(row, tickets) {
   if (!row || row.ticketCount == null || row.ticketOpenCount == null || row.ticketDoneCount == null) return false;
   const health = rollupChatTicketHealth(tickets);
   return row.ticketOpenCount !== health.openTickets || row.ticketDoneCount !== health.completedTickets;
 }
 function useChatProgressSync(chatId, chatList, onStale) {
-  const rowRef = useRef21(void 0);
-  const onStaleRef = useRef21(onStale);
-  const reported = useRef21(null);
-  useEffect17(() => {
+  const rowRef = useRef22(void 0);
+  const onStaleRef = useRef22(onStale);
+  const reported = useRef22(null);
+  useEffect18(() => {
     rowRef.current = chatList.find((c) => c.id === chatId);
     onStaleRef.current = onStale;
   }, [chatList, chatId, onStale]);
-  return useCallback14((tickets) => {
+  return useCallback15((tickets) => {
     const row = rowRef.current;
     if (!onStaleRef.current || !(chatProgressIsStale(row, tickets) || ticketCountsAreStale(row, tickets))) return;
     const signature = `${chatId}:${tickets.length}:${tickets.map((t) => `${t.progressPct}/${t.status ?? ""}`).join(",")}`;
@@ -6611,7 +6742,7 @@ function useChatProgressSync(chatId, chatList, onStale) {
 
 // src/chatTickets/AgentsSection.tsx
 import { useState as useState23 } from "react";
-import { jsx as jsx59, jsxs as jsxs54 } from "react/jsx-runtime";
+import { jsx as jsx64, jsxs as jsxs59 } from "react/jsx-runtime";
 function AgentsSection({ agents, subagents, pool, members, labels, visibility, onSetVisibility, onInviteAgent, onRemoveAgent, onInviteMember, onRemoveMember, busy }) {
   const [email, setEmail] = useState23("");
   const submit = async () => {
@@ -6623,47 +6754,47 @@ function AgentsSection({ agents, subagents, pool, members, labels, visibility, o
   const locked = visibility === "locked";
   const poolName = (ref) => pool.find((p) => p.ref === ref)?.name ?? ref;
   const uninvited = pool.filter((p) => !agents.some((a) => a.agentRef === p.ref));
-  return /* @__PURE__ */ jsxs54("div", { style: { ...S.section, flexDirection: "column", alignItems: "stretch" }, children: [
-    /* @__PURE__ */ jsxs54("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" }, children: [
-      agents.length + subagents.length === 0 ? /* @__PURE__ */ jsx59("span", { style: S.muted, children: labels.noAgents }) : agents.map((a) => /* @__PURE__ */ jsxs54("span", { style: S.agentChip, children: [
-        /* @__PURE__ */ jsx59("span", { "aria-hidden": true, children: "\u{1F916}" }),
+  return /* @__PURE__ */ jsxs59("div", { style: { ...S.section, flexDirection: "column", alignItems: "stretch" }, children: [
+    /* @__PURE__ */ jsxs59("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" }, children: [
+      agents.length + subagents.length === 0 ? /* @__PURE__ */ jsx64("span", { style: S.muted, children: labels.noAgents }) : agents.map((a) => /* @__PURE__ */ jsxs59("span", { style: S.agentChip, children: [
+        /* @__PURE__ */ jsx64("span", { "aria-hidden": true, children: "\u{1F916}" }),
         poolName(a.agentRef),
-        /* @__PURE__ */ jsx59("button", { type: "button", title: labels.removeAgent, disabled: busy, onClick: () => void onRemoveAgent(a.id), style: { ...S.icon, fontSize: 11 }, children: "\u2715" })
+        /* @__PURE__ */ jsx64("button", { type: "button", title: labels.removeAgent, disabled: busy, onClick: () => void onRemoveAgent(a.id), style: { ...S.icon, fontSize: 11 }, children: "\u2715" })
       ] }, a.id)),
-      subagents.map((c) => /* @__PURE__ */ jsxs54("span", { style: S.agentChip, title: c.label, children: [
-        /* @__PURE__ */ jsx59("span", { "aria-hidden": true, children: "\u{1F916}" }),
+      subagents.map((c) => /* @__PURE__ */ jsxs59("span", { style: S.agentChip, title: c.label, children: [
+        /* @__PURE__ */ jsx64("span", { "aria-hidden": true, children: "\u{1F916}" }),
         c.name,
-        /* @__PURE__ */ jsxs54("span", { style: { fontSize: 11, color: V.muted }, children: [
+        /* @__PURE__ */ jsxs59("span", { style: { fontSize: 11, color: V.muted }, children: [
           c.handle,
           " \xB7 ",
           labels.subagentOf.replace("{owner}", c.owner)
         ] })
       ] }, c.key))
     ] }),
-    /* @__PURE__ */ jsxs54("select", { "aria-label": labels.inviteAgent, value: "", onChange: (e) => {
+    /* @__PURE__ */ jsxs59("select", { "aria-label": labels.inviteAgent, value: "", onChange: (e) => {
       const p = pool.find((x) => x.ref === e.target.value);
       if (p) void onInviteAgent(p.ref, p.kind);
     }, style: { ...S.select, maxWidth: 260 }, children: [
-      /* @__PURE__ */ jsx59("option", { style: S.option, value: "", children: labels.inviteAgent }),
-      uninvited.map((p) => /* @__PURE__ */ jsxs54("option", { style: S.option, value: p.ref, children: [
+      /* @__PURE__ */ jsx64("option", { style: S.option, value: "", children: labels.inviteAgent }),
+      uninvited.map((p) => /* @__PURE__ */ jsxs59("option", { style: S.option, value: p.ref, children: [
         p.name,
         " \u2014 ",
         p.meta
       ] }, p.ref))
     ] }),
-    /* @__PURE__ */ jsx59("span", { style: { fontSize: 11, ...S.muted }, children: labels.agentsHint }),
-    /* @__PURE__ */ jsxs54("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", borderTop: `1px dashed ${V.border}`, paddingTop: 8, marginTop: 2 }, children: [
-      /* @__PURE__ */ jsx59("span", { style: { fontSize: 10, color: V.muted, textTransform: "uppercase", letterSpacing: 0.4 }, children: labels.people }),
-      visibility && onSetVisibility && /* @__PURE__ */ jsx59("button", { type: "button", disabled: busy, onClick: () => void onSetVisibility(locked ? "shared" : "locked"), style: S.pill(locked), children: locked ? `\u{1F512} ${labels.visibilityLocked}` : `\u{1F513} ${labels.visibilityShared}` }),
-      /* @__PURE__ */ jsx59("span", { style: { fontSize: 11, ...S.muted }, children: labels.lockHint })
+    /* @__PURE__ */ jsx64("span", { style: { fontSize: 11, ...S.muted }, children: labels.agentsHint }),
+    /* @__PURE__ */ jsxs59("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", borderTop: `1px dashed ${V.border}`, paddingTop: 8, marginTop: 2 }, children: [
+      /* @__PURE__ */ jsx64("span", { style: { fontSize: 10, color: V.muted, textTransform: "uppercase", letterSpacing: 0.4 }, children: labels.people }),
+      visibility && onSetVisibility && /* @__PURE__ */ jsx64("button", { type: "button", disabled: busy, onClick: () => void onSetVisibility(locked ? "shared" : "locked"), style: S.pill(locked), children: locked ? `\u{1F512} ${labels.visibilityLocked}` : `\u{1F513} ${labels.visibilityShared}` }),
+      /* @__PURE__ */ jsx64("span", { style: { fontSize: 11, ...S.muted }, children: labels.lockHint })
     ] }),
-    /* @__PURE__ */ jsx59("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" }, children: members.length === 0 ? /* @__PURE__ */ jsx59("span", { style: S.muted, children: labels.noPeople }) : members.map((m) => /* @__PURE__ */ jsxs54("span", { style: S.agentChip, children: [
-      /* @__PURE__ */ jsx59("span", { "aria-hidden": true, children: m.status === "pending" ? "\u2709\uFE0F" : "\u{1F464}" }),
+    /* @__PURE__ */ jsx64("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" }, children: members.length === 0 ? /* @__PURE__ */ jsx64("span", { style: S.muted, children: labels.noPeople }) : members.map((m) => /* @__PURE__ */ jsxs59("span", { style: S.agentChip, children: [
+      /* @__PURE__ */ jsx64("span", { "aria-hidden": true, children: m.status === "pending" ? "\u2709\uFE0F" : "\u{1F464}" }),
       m.name,
-      /* @__PURE__ */ jsx59("button", { type: "button", title: labels.removePerson, disabled: busy, onClick: () => void onRemoveMember(m.id), style: { ...S.icon, fontSize: 11 }, children: "\u2715" })
+      /* @__PURE__ */ jsx64("button", { type: "button", title: labels.removePerson, disabled: busy, onClick: () => void onRemoveMember(m.id), style: { ...S.icon, fontSize: 11 }, children: "\u2715" })
     ] }, m.id)) }),
-    /* @__PURE__ */ jsxs54("div", { style: { display: "flex", gap: 6 }, children: [
-      /* @__PURE__ */ jsx59(
+    /* @__PURE__ */ jsxs59("div", { style: { display: "flex", gap: 6 }, children: [
+      /* @__PURE__ */ jsx64(
         "input",
         {
           type: "email",
@@ -6678,48 +6809,48 @@ function AgentsSection({ agents, subagents, pool, members, labels, visibility, o
           style: { ...S.select, flex: 1, maxWidth: 260 }
         }
       ),
-      /* @__PURE__ */ jsx59("button", { type: "button", disabled: busy || !email.trim(), onClick: () => void submit(), style: S.pill(false), children: "\uFF0B" })
+      /* @__PURE__ */ jsx64("button", { type: "button", disabled: busy || !email.trim(), onClick: () => void submit(), style: S.pill(false), children: "\uFF0B" })
     ] }),
-    /* @__PURE__ */ jsx59("span", { style: { fontSize: 11, ...S.muted }, children: labels.invitePersonHint })
+    /* @__PURE__ */ jsx64("span", { style: { fontSize: 11, ...S.muted }, children: labels.invitePersonHint })
   ] });
 }
 
 // src/spend/SpendBreakdown.tsx
-import { jsx as jsx60, jsxs as jsxs55 } from "react/jsx-runtime";
+import { jsx as jsx65, jsxs as jsxs60 } from "react/jsx-runtime";
 function SpendBreakdown({ summary, labels, locale }) {
   const { spend, saved, savedPct } = summary;
   const usd = (n2) => formatUsd(n2, locale);
   const spent = (n2) => `${spend.estimated ? "\u2248" : ""}${usd(n2)}`;
-  return /* @__PURE__ */ jsxs55("div", { className: "bf-spend", children: [
-    /* @__PURE__ */ jsx60("div", { className: "bf-spend__group", children: labels.spendHeading }),
-    /* @__PURE__ */ jsxs55("div", { className: "bf-spend__row", children: [
-      /* @__PURE__ */ jsx60("span", { className: "bf-spend__k", children: labels.platform }),
-      /* @__PURE__ */ jsx60("span", { className: "bf-spend__v", children: spent(spend.platformUsd) })
+  return /* @__PURE__ */ jsxs60("div", { className: "bf-spend", children: [
+    /* @__PURE__ */ jsx65("div", { className: "bf-spend__group", children: labels.spendHeading }),
+    /* @__PURE__ */ jsxs60("div", { className: "bf-spend__row", children: [
+      /* @__PURE__ */ jsx65("span", { className: "bf-spend__k", children: labels.platform }),
+      /* @__PURE__ */ jsx65("span", { className: "bf-spend__v", children: spent(spend.platformUsd) })
     ] }),
-    spend.yourKeyUsd > 0 && /* @__PURE__ */ jsxs55("div", { className: "bf-spend__row", title: labels.yourKeyHint, children: [
-      /* @__PURE__ */ jsx60("span", { className: "bf-spend__k", children: labels.yourKey }),
-      /* @__PURE__ */ jsx60("span", { className: "bf-spend__v", children: spent(spend.yourKeyUsd) })
+    spend.yourKeyUsd > 0 && /* @__PURE__ */ jsxs60("div", { className: "bf-spend__row", title: labels.yourKeyHint, children: [
+      /* @__PURE__ */ jsx65("span", { className: "bf-spend__k", children: labels.yourKey }),
+      /* @__PURE__ */ jsx65("span", { className: "bf-spend__v", children: spent(spend.yourKeyUsd) })
     ] }),
-    /* @__PURE__ */ jsxs55("div", { className: "bf-spend__meta", children: [
+    /* @__PURE__ */ jsxs60("div", { className: "bf-spend__meta", children: [
       fill(labels.tokens, { tokens: formatTokens(spend.totalTokens, locale) }),
       spend.unpricedTokens > 0 && ` \xB7 ${fill(labels.unpriced, { tokens: formatTokens(spend.unpricedTokens, locale) })}`
     ] }),
-    /* @__PURE__ */ jsxs55("div", { className: "bf-spend__group", children: [
+    /* @__PURE__ */ jsxs60("div", { className: "bf-spend__group", children: [
       labels.savedHeading,
-      savedPct != null && savedPct > 0 && /* @__PURE__ */ jsx60("span", { className: "bf-spend__share", children: fill(labels.savedShare, { pct: formatPct(savedPct) }) })
+      savedPct != null && savedPct > 0 && /* @__PURE__ */ jsx65("span", { className: "bf-spend__share", children: fill(labels.savedShare, { pct: formatPct(savedPct) }) })
     ] }),
-    saved.bySource.length === 0 && /* @__PURE__ */ jsx60("div", { className: "bf-spend__meta", children: labels.nothingSaved }),
-    saved.bySource.map((row) => /* @__PURE__ */ jsxs55("div", { className: "bf-spend__row", title: labels.sourceHints[row.source], children: [
-      /* @__PURE__ */ jsxs55("span", { className: "bf-spend__k", children: [
+    saved.bySource.length === 0 && /* @__PURE__ */ jsx65("div", { className: "bf-spend__meta", children: labels.nothingSaved }),
+    saved.bySource.map((row) => /* @__PURE__ */ jsxs60("div", { className: "bf-spend__row", title: labels.sourceHints[row.source], children: [
+      /* @__PURE__ */ jsxs60("span", { className: "bf-spend__k", children: [
         labels.sources[row.source],
-        row.events > 0 && /* @__PURE__ */ jsx60("span", { className: "bf-spend__count", children: fill(labels.events, { count: String(row.events) }) })
+        row.events > 0 && /* @__PURE__ */ jsx65("span", { className: "bf-spend__count", children: fill(labels.events, { count: String(row.events) }) })
       ] }),
-      /* @__PURE__ */ jsxs55("span", { className: `bf-spend__v${row.usd < 0 ? " bf-spend__v--cost" : " bf-spend__v--saved"}`, children: [
+      /* @__PURE__ */ jsxs60("span", { className: `bf-spend__v${row.usd < 0 ? " bf-spend__v--cost" : " bf-spend__v--saved"}`, children: [
         row.estimated ? "\u2248" : "",
         usd(row.usd)
       ] })
     ] }, `${row.source}:${row.estimated ? "e" : "m"}`)),
-    saved.bySource.length > 0 && /* @__PURE__ */ jsxs55("div", { className: "bf-spend__meta", children: [
+    saved.bySource.length > 0 && /* @__PURE__ */ jsxs60("div", { className: "bf-spend__meta", children: [
       saved.measuredUsd !== 0 && `${labels.measured} ${usd(saved.measuredUsd)}`,
       saved.measuredUsd !== 0 && saved.estimatedUsd !== 0 && " \xB7 ",
       saved.estimatedUsd !== 0 && `${labels.estimated} \u2248${usd(saved.estimatedUsd)}`
@@ -6786,7 +6917,7 @@ function spendLabelsFrom(lookup) {
 }
 
 // src/spend/SpendPill.tsx
-import { Fragment as Fragment21, jsx as jsx61, jsxs as jsxs56 } from "react/jsx-runtime";
+import { Fragment as Fragment25, jsx as jsx66, jsxs as jsxs61 } from "react/jsx-runtime";
 function hasSpendToShow(summary) {
   if (!summary) return false;
   const { spend, saved } = summary;
@@ -6799,8 +6930,8 @@ function SpendPill({ summary, labels: overrides, locale }) {
   const { spend, saved } = summary;
   const anyEstimate = saved.bySource.some((s) => s.estimated);
   const savedText = saved.netUsd > 0 ? fill(anyEstimate ? labels.savedApprox : labels.saved, { amount: formatUsd(saved.netUsd, locale) }) : null;
-  return /* @__PURE__ */ jsxs56("span", { ref: rootRef, className: "bf-spend-pill-wrap", children: [
-    /* @__PURE__ */ jsxs56(
+  return /* @__PURE__ */ jsxs61("span", { ref: rootRef, className: "bf-spend-pill-wrap", children: [
+    /* @__PURE__ */ jsxs61(
       "button",
       {
         type: "button",
@@ -6810,25 +6941,25 @@ function SpendPill({ summary, labels: overrides, locale }) {
         "aria-expanded": open,
         onClick: toggle,
         children: [
-          /* @__PURE__ */ jsxs56("span", { className: "bf-spend-pill__spent", children: [
+          /* @__PURE__ */ jsxs61("span", { className: "bf-spend-pill__spent", children: [
             spend.estimated ? "\u2248" : "",
             formatUsd(spend.totalUsd, locale)
           ] }),
-          /* @__PURE__ */ jsx61("span", { className: "bf-spend-pill__sep", "aria-hidden": true, children: "\xB7" }),
-          /* @__PURE__ */ jsx61("span", { className: "bf-spend-pill__tok", children: fill(labels.tokens, { tokens: formatTokens(spend.totalTokens, locale) }) }),
-          savedText && /* @__PURE__ */ jsxs56(Fragment21, { children: [
-            /* @__PURE__ */ jsx61("span", { className: "bf-spend-pill__sep", "aria-hidden": true, children: "\xB7" }),
-            /* @__PURE__ */ jsx61("span", { className: "bf-spend-pill__saved", children: savedText })
+          /* @__PURE__ */ jsx66("span", { className: "bf-spend-pill__sep", "aria-hidden": true, children: "\xB7" }),
+          /* @__PURE__ */ jsx66("span", { className: "bf-spend-pill__tok", children: fill(labels.tokens, { tokens: formatTokens(spend.totalTokens, locale) }) }),
+          savedText && /* @__PURE__ */ jsxs61(Fragment25, { children: [
+            /* @__PURE__ */ jsx66("span", { className: "bf-spend-pill__sep", "aria-hidden": true, children: "\xB7" }),
+            /* @__PURE__ */ jsx66("span", { className: "bf-spend-pill__saved", children: savedText })
           ] })
         ]
       }
     ),
-    open && /* @__PURE__ */ jsx61("div", { className: "bf-spend-pill__pop", role: "dialog", "aria-label": labels.pillTitle, children: /* @__PURE__ */ jsx61(SpendBreakdown, { summary, labels, locale }) })
+    open && /* @__PURE__ */ jsx66("div", { className: "bf-spend-pill__pop", role: "dialog", "aria-label": labels.pillTitle, children: /* @__PURE__ */ jsx66(SpendBreakdown, { summary, labels, locale }) })
   ] });
 }
 
 // src/chatTickets/LinkForm.tsx
-import { useEffect as useEffect18, useMemo as useMemo12, useState as useState24 } from "react";
+import { useEffect as useEffect19, useMemo as useMemo14, useState as useState24 } from "react";
 
 // src/chatTickets/types.ts
 var TICKET_KINDS = ["task", "epic", "gap", "objective", "initiative", "portfolio", "roadmap", "spec", "retro", "poker"];
@@ -6906,7 +7037,7 @@ var DEFAULT_CHAT_TICKETS_LABELS = {
 };
 
 // src/chatTickets/LinkForm.tsx
-import { jsx as jsx62, jsxs as jsxs57 } from "react/jsx-runtime";
+import { jsx as jsx67, jsxs as jsxs62 } from "react/jsx-runtime";
 var SEARCH_LIMIT = 40;
 function LinkForm({ search, projectId, existing, labels, onLink }) {
   const [kind, setKind] = useState24("task");
@@ -6916,7 +7047,7 @@ function LinkForm({ search, projectId, existing, labels, onLink }) {
   const [busy, setBusy] = useState24(false);
   const [results, setResults] = useState24([]);
   const [loading, setLoading] = useState24(false);
-  useEffect18(() => {
+  useEffect19(() => {
     let live = true;
     setLoading(true);
     const h = setTimeout(() => {
@@ -6933,12 +7064,12 @@ function LinkForm({ search, projectId, existing, labels, onLink }) {
       clearTimeout(h);
     };
   }, [search, kind, query, projectId]);
-  const shown = useMemo12(
+  const shown = useMemo14(
     () => results.filter((o) => !existing.some((e) => e.kind === kind && e.ref === o.ref)),
     [results, existing, kind]
   );
   const atCap = results.length >= SEARCH_LIMIT;
-  useEffect18(() => {
+  useEffect19(() => {
     if (ref && !shown.some((o) => o.ref === ref)) setRef("");
   }, [shown, ref]);
   const submit = async () => {
@@ -6952,13 +7083,13 @@ function LinkForm({ search, projectId, existing, labels, onLink }) {
       setBusy(false);
     }
   };
-  return /* @__PURE__ */ jsxs57("div", { style: S.section, children: [
-    /* @__PURE__ */ jsx62("select", { "aria-label": labels.kindLabel, value: kind, onChange: (e) => {
+  return /* @__PURE__ */ jsxs62("div", { style: S.section, children: [
+    /* @__PURE__ */ jsx67("select", { "aria-label": labels.kindLabel, value: kind, onChange: (e) => {
       setKind(e.target.value);
       setRef("");
       setQuery("");
-    }, style: S.select, children: TICKET_KINDS.map((k) => /* @__PURE__ */ jsx62("option", { style: S.option, value: k, children: labels.kind[k] }, k)) }),
-    /* @__PURE__ */ jsx62(
+    }, style: S.select, children: TICKET_KINDS.map((k) => /* @__PURE__ */ jsx67("option", { style: S.option, value: k, children: labels.kind[k] }, k)) }),
+    /* @__PURE__ */ jsx67(
       "input",
       {
         type: "search",
@@ -6969,16 +7100,16 @@ function LinkForm({ search, projectId, existing, labels, onLink }) {
         style: { ...S.select, minWidth: 150 }
       }
     ),
-    /* @__PURE__ */ jsxs57("select", { "aria-label": labels.pickTicket, value: ref, onChange: (e) => setRef(e.target.value), style: { ...S.select, minWidth: 200 }, children: [
-      /* @__PURE__ */ jsx62("option", { style: S.option, value: "", children: labels.pickTicket }),
-      shown.map((o) => /* @__PURE__ */ jsx62("option", { style: S.option, value: o.ref, children: o.label }, o.ref))
+    /* @__PURE__ */ jsxs62("select", { "aria-label": labels.pickTicket, value: ref, onChange: (e) => setRef(e.target.value), style: { ...S.select, minWidth: 200 }, children: [
+      /* @__PURE__ */ jsx67("option", { style: S.option, value: "", children: labels.pickTicket }),
+      shown.map((o) => /* @__PURE__ */ jsx67("option", { style: S.option, value: o.ref, children: o.label }, o.ref))
     ] }),
-    loading ? /* @__PURE__ */ jsx62("span", { style: S.muted, children: labels.searching }) : shown.length === 0 ? /* @__PURE__ */ jsx62("span", { style: S.muted, children: labels.noMatches }) : atCap ? /* @__PURE__ */ jsx62("span", { style: S.muted, children: labels.refine }) : null,
-    /* @__PURE__ */ jsxs57("select", { "aria-label": labels.linkTypeLabel, value: linkType, onChange: (e) => setLinkType(e.target.value), style: S.select, children: [
-      /* @__PURE__ */ jsx62("option", { style: S.option, value: "linked", children: labels.linkTypeLinked }),
-      /* @__PURE__ */ jsx62("option", { style: S.option, value: "created", children: labels.linkTypeCreated })
+    loading ? /* @__PURE__ */ jsx67("span", { style: S.muted, children: labels.searching }) : shown.length === 0 ? /* @__PURE__ */ jsx67("span", { style: S.muted, children: labels.noMatches }) : atCap ? /* @__PURE__ */ jsx67("span", { style: S.muted, children: labels.refine }) : null,
+    /* @__PURE__ */ jsxs62("select", { "aria-label": labels.linkTypeLabel, value: linkType, onChange: (e) => setLinkType(e.target.value), style: S.select, children: [
+      /* @__PURE__ */ jsx67("option", { style: S.option, value: "linked", children: labels.linkTypeLinked }),
+      /* @__PURE__ */ jsx67("option", { style: S.option, value: "created", children: labels.linkTypeCreated })
     ] }),
-    /* @__PURE__ */ jsx62("button", { type: "button", onClick: () => void submit(), disabled: busy || !ref, style: S.pill(true), children: busy ? "\u2026" : labels.linkAction })
+    /* @__PURE__ */ jsx67("button", { type: "button", onClick: () => void submit(), disabled: busy || !ref, style: S.pill(true), children: busy ? "\u2026" : labels.linkAction })
   ] });
 }
 
@@ -6996,45 +7127,45 @@ function chatSwitcherLabel(input) {
 }
 
 // src/chatTickets/MergeSection.tsx
-import { jsx as jsx63, jsxs as jsxs58 } from "react/jsx-runtime";
+import { jsx as jsx68, jsxs as jsxs63 } from "react/jsx-runtime";
 function MergeSection({ chatId, chatList, labels, onMerge, busy }) {
   const [selected, setSelected] = useState25([]);
   const candidates = chatList.filter((c) => c.id !== chatId);
   const toggle = (id) => setSelected((s) => s.includes(id) ? s.filter((x) => x !== id) : [...s, id]);
-  return /* @__PURE__ */ jsxs58("div", { style: { ...S.section, flexDirection: "column", alignItems: "stretch" }, children: [
-    /* @__PURE__ */ jsx63("span", { style: { fontSize: 12, color: V.text2 }, children: labels.mergeHint }),
-    /* @__PURE__ */ jsx63("div", { style: { maxHeight: 160, overflowY: "auto", display: "flex", flexDirection: "column", gap: 2 }, children: candidates.length === 0 ? /* @__PURE__ */ jsx63("span", { style: S.muted, children: labels.mergeNoOthers }) : candidates.map((c) => /* @__PURE__ */ jsxs58("label", { style: { display: "flex", alignItems: "center", gap: 8, fontSize: 12, padding: "3px 4px", cursor: "pointer" }, children: [
-      /* @__PURE__ */ jsx63("input", { type: "checkbox", checked: selected.includes(c.id), onChange: () => toggle(c.id) }),
-      /* @__PURE__ */ jsx63("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: chatSwitcherLabel({ title: c.title, id: c.id, ticketCount: c.ticketCount, ticketProgressPct: c.ticketProgressPct }) })
+  return /* @__PURE__ */ jsxs63("div", { style: { ...S.section, flexDirection: "column", alignItems: "stretch" }, children: [
+    /* @__PURE__ */ jsx68("span", { style: { fontSize: 12, color: V.text2 }, children: labels.mergeHint }),
+    /* @__PURE__ */ jsx68("div", { style: { maxHeight: 160, overflowY: "auto", display: "flex", flexDirection: "column", gap: 2 }, children: candidates.length === 0 ? /* @__PURE__ */ jsx68("span", { style: S.muted, children: labels.mergeNoOthers }) : candidates.map((c) => /* @__PURE__ */ jsxs63("label", { style: { display: "flex", alignItems: "center", gap: 8, fontSize: 12, padding: "3px 4px", cursor: "pointer" }, children: [
+      /* @__PURE__ */ jsx68("input", { type: "checkbox", checked: selected.includes(c.id), onChange: () => toggle(c.id) }),
+      /* @__PURE__ */ jsx68("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: chatSwitcherLabel({ title: c.title, id: c.id, ticketCount: c.ticketCount, ticketProgressPct: c.ticketProgressPct }) })
     ] }, c.id)) }),
-    /* @__PURE__ */ jsx63("button", { type: "button", onClick: () => {
+    /* @__PURE__ */ jsx68("button", { type: "button", onClick: () => {
       if (selected.length) void onMerge(selected).then(() => setSelected([]));
     }, disabled: busy || selected.length === 0, style: S.pill(true), children: busy ? "\u2026" : labels.mergeAction(selected.length) })
   ] });
 }
 
 // src/chatTickets/OriginalRequest.tsx
-import { jsx as jsx64, jsxs as jsxs59 } from "react/jsx-runtime";
+import { jsx as jsx69, jsxs as jsxs64 } from "react/jsx-runtime";
 function OriginalRequest({ text, labels }) {
   if (!text?.trim()) return null;
-  return /* @__PURE__ */ jsxs59("div", { style: S.originalRequest, children: [
-    /* @__PURE__ */ jsx64("span", { style: S.originalRequestLabel, children: labels.originalRequest }),
-    /* @__PURE__ */ jsx64("span", { style: S.originalRequestText, title: labels.originalRequestText(text), children: text })
+  return /* @__PURE__ */ jsxs64("div", { style: S.originalRequest, children: [
+    /* @__PURE__ */ jsx69("span", { style: S.originalRequestLabel, children: labels.originalRequest }),
+    /* @__PURE__ */ jsx69("span", { style: S.originalRequestText, title: labels.originalRequestText(text), children: text })
   ] });
 }
 
 // src/chatTickets/QuestionsSection.tsx
 import { useState as useState26 } from "react";
-import { jsx as jsx65, jsxs as jsxs60 } from "react/jsx-runtime";
+import { jsx as jsx70, jsxs as jsxs65 } from "react/jsx-runtime";
 function QuestionsSection({ questions, labels, onAnswer }) {
   const [answers, setAnswers] = useState26({});
   const [sending, setSending] = useState26(null);
-  return /* @__PURE__ */ jsx65("div", { style: S.drawer, children: questions.length === 0 ? /* @__PURE__ */ jsx65("span", { style: S.muted, children: labels.noQuestions }) : questions.map((q, index) => {
+  return /* @__PURE__ */ jsx70("div", { style: S.drawer, children: questions.length === 0 ? /* @__PURE__ */ jsx70("span", { style: S.muted, children: labels.noQuestions }) : questions.map((q, index) => {
     const value = answers[q.id] ?? "";
-    return /* @__PURE__ */ jsxs60("div", { style: { padding: "10px 0", borderBottom: index < questions.length - 1 ? `1px solid ${V.border}` : void 0 }, children: [
-      /* @__PURE__ */ jsx65("div", { style: { color: V.text, fontSize: 13, lineHeight: 1.45, whiteSpace: "pre-wrap", marginBottom: 8 }, children: q.description }),
-      /* @__PURE__ */ jsxs60("div", { style: { display: "flex", gap: 8, alignItems: "flex-start" }, children: [
-        /* @__PURE__ */ jsx65(
+    return /* @__PURE__ */ jsxs65("div", { style: { padding: "10px 0", borderBottom: index < questions.length - 1 ? `1px solid ${V.border}` : void 0 }, children: [
+      /* @__PURE__ */ jsx70("div", { style: { color: V.text, fontSize: 13, lineHeight: 1.45, whiteSpace: "pre-wrap", marginBottom: 8 }, children: q.description }),
+      /* @__PURE__ */ jsxs65("div", { style: { display: "flex", gap: 8, alignItems: "flex-start" }, children: [
+        /* @__PURE__ */ jsx70(
           "textarea",
           {
             value,
@@ -7045,7 +7176,7 @@ function QuestionsSection({ questions, labels, onAnswer }) {
             style: { ...S.select, flex: 1, resize: "vertical", minHeight: 54, fontFamily: "inherit" }
           }
         ),
-        /* @__PURE__ */ jsx65("button", { type: "button", disabled: !value.trim() || sending === q.id, style: S.pill(true), onClick: () => {
+        /* @__PURE__ */ jsx70("button", { type: "button", disabled: !value.trim() || sending === q.id, style: S.pill(true), onClick: () => {
           setSending(q.id);
           void onAnswer(q.id, value.trim()).finally(() => setSending(null));
         }, children: sending === q.id ? labels.answering : labels.submitAnswer })
@@ -7082,7 +7213,7 @@ function sortChatTickets(tickets, sort) {
 }
 
 // src/chatTickets/useChatTicketSort.ts
-import { useCallback as useCallback15, useState as useState27 } from "react";
+import { useCallback as useCallback16, useState as useState27 } from "react";
 var SORT_KEY = "bf.chatTickets.sort";
 function readSort() {
   try {
@@ -7100,7 +7231,7 @@ function writeSort(sort) {
 }
 function useChatTicketSort() {
   const [sort, setSort] = useState27(readSort);
-  const choose = useCallback15((next) => {
+  const choose = useCallback16((next) => {
     setSort(next);
     writeSort(next);
   }, []);
@@ -7108,7 +7239,7 @@ function useChatTicketSort() {
 }
 
 // src/chatTickets/useHideDoneTickets.ts
-import { useCallback as useCallback16, useState as useState28 } from "react";
+import { useCallback as useCallback17, useState as useState28 } from "react";
 var HIDE_DONE_KEY = "bf.chatTickets.hideDone";
 function readHideDone() {
   try {
@@ -7126,7 +7257,7 @@ function writeHideDone(hide) {
 }
 function useHideDoneTickets() {
   const [hideDone, setHideDone] = useState28(readHideDone);
-  const choose = useCallback16((next) => {
+  const choose = useCallback17((next) => {
     setHideDone(next);
     writeHideDone(next);
   }, []);
@@ -7134,7 +7265,7 @@ function useHideDoneTickets() {
 }
 
 // src/chatTickets/ChatTicketsPanel.tsx
-import { Fragment as Fragment22, jsx as jsx66, jsxs as jsxs61 } from "react/jsx-runtime";
+import { Fragment as Fragment26, jsx as jsx71, jsxs as jsxs66 } from "react/jsx-runtime";
 var RUNNABLE = new Set(RUNNABLE_KINDS);
 var COLLAPSE_THRESHOLD = 8;
 var NO_SUBAGENTS = [];
@@ -7147,7 +7278,7 @@ function ChatTicketsPanelInner({ chatId, projectId, chatList, adapter, labels, o
   const [panel, setPanel] = useState29(null);
   const togglePanel = (key) => setPanel((open) => open === key ? null : key);
   const openExtension = extensions?.find((ext) => ext.key === panel) ?? null;
-  useEffect19(() => {
+  useEffect20(() => {
     if (panel && !isBuiltinPanel(panel) && !extensions?.some((ext) => ext.key === panel)) setPanel(null);
   }, [panel, extensions]);
   const [lineageKey, setLineageKey] = useState29(null);
@@ -7156,16 +7287,16 @@ function ChatTicketsPanelInner({ chatId, projectId, chatList, adapter, labels, o
   const [msg, setMsg] = useState29(null);
   const [busy, setBusy] = useState29(false);
   const [collapsed, setCollapsed] = useState29(null);
-  const userCollapsed = useRef22(false);
+  const userCollapsed = useRef23(false);
   const [sort, setSort] = useChatTicketSort();
   const [hideDone, setHideDone] = useHideDoneTickets();
   const syncChatProgress = useChatProgressSync(chatId, chatList, onChanged);
-  const showTickets = useCallback17((tk) => {
+  const showTickets = useCallback18((tk) => {
     setTickets(tk);
     syncChatProgress(tk);
     if (!userCollapsed.current) setCollapsed(tk.length > COLLAPSE_THRESHOLD);
   }, [syncChatProgress]);
-  const load = useCallback17(async () => {
+  const load = useCallback18(async () => {
     const none = () => Promise.resolve([]);
     const [tk, ag, mem, qs] = await Promise.all([
       adapter.listTickets(chatId).catch(() => []),
@@ -7178,21 +7309,21 @@ function ChatTicketsPanelInner({ chatId, projectId, chatList, adapter, labels, o
     setMembers(mem);
     setQuestions(qs);
   }, [adapter, chatId, platformSections, showTickets]);
-  useEffect19(() => {
+  useEffect20(() => {
     void load();
   }, [load, refreshSignal]);
-  useEffect19(() => {
+  useEffect20(() => {
     if (liveTickets) showTickets([...liveTickets]);
   }, [liveTickets, showTickets]);
-  useEffect19(() => {
+  useEffect20(() => {
     if (platformSections) adapter.loadAgentPool().then(setPool).catch(() => setPool([]));
   }, [adapter, platformSections]);
   const flash = (m) => {
     setMsg(m);
     if (typeof window !== "undefined") window.setTimeout(() => setMsg(null), 3500);
   };
-  const poolName = useCallback17((ref) => pool.find((p) => p.ref === ref)?.name ?? ref, [pool]);
-  const parentLink = useCallback17((tk) => tk.parent ? tickets.find((t) => t.kind === tk.parent.kind && t.ref === tk.parent.ref) : void 0, [tickets]);
+  const poolName = useCallback18((ref) => pool.find((p) => p.ref === ref)?.name ?? ref, [pool]);
+  const parentLink = useCallback18((tk) => tk.parent ? tickets.find((t) => t.kind === tk.parent.kind && t.ref === tk.parent.ref) : void 0, [tickets]);
   const unlink = async (tk) => {
     setBusy(true);
     try {
@@ -7225,8 +7356,8 @@ function ChatTicketsPanelInner({ chatId, projectId, chatList, adapter, labels, o
       setBusy(false);
     }
   };
-  const agg = useMemo13(() => rollupChatTicketHealth(tickets), [tickets]);
-  const displayedTickets = useMemo13(
+  const agg = useMemo15(() => rollupChatTicketHealth(tickets), [tickets]);
+  const displayedTickets = useMemo15(
     () => sortChatTickets(tickets, sort).filter((t) => !hideDone || !isChatTicketComplete(t.progressPct)),
     [tickets, sort, hideDone]
   );
@@ -7235,10 +7366,10 @@ function ChatTicketsPanelInner({ chatId, projectId, chatList, adapter, labels, o
     userCollapsed.current = true;
     setCollapsed(!isCollapsed);
   };
-  return /* @__PURE__ */ jsxs61("div", { style: S.root, children: [
-    /* @__PURE__ */ jsx66(OriginalRequest, { text: originalRequest, labels }),
-    tickets.length > 0 && /* @__PURE__ */ jsxs61("div", { style: S.headerRow, children: [
-      /* @__PURE__ */ jsxs61(
+  return /* @__PURE__ */ jsxs66("div", { style: S.root, children: [
+    /* @__PURE__ */ jsx71(OriginalRequest, { text: originalRequest, labels }),
+    tickets.length > 0 && /* @__PURE__ */ jsxs66("div", { style: S.headerRow, children: [
+      /* @__PURE__ */ jsxs66(
         "button",
         {
           type: "button",
@@ -7247,10 +7378,10 @@ function ChatTicketsPanelInner({ chatId, projectId, chatList, adapter, labels, o
           title: isCollapsed ? labels.showTickets : labels.hideTickets,
           style: S.ticketsHeader,
           children: [
-            /* @__PURE__ */ jsx66("span", { "aria-hidden": true, style: { ...S.caret, transform: isCollapsed ? "rotate(0deg)" : "rotate(90deg)" }, children: "\u25B8" }),
-            /* @__PURE__ */ jsx66(HealthRing, { percent: agg.pct, size: 22, muted: false, ariaLabel: labels.overallAria(agg.pct) }),
-            /* @__PURE__ */ jsx66("span", { style: S.ticketsCount, children: labels.ticketCount(tickets.length) }),
-            /* @__PURE__ */ jsxs61("span", { style: S.ticketsAgg, children: [
+            /* @__PURE__ */ jsx71("span", { "aria-hidden": true, style: { ...S.caret, transform: isCollapsed ? "rotate(0deg)" : "rotate(90deg)" }, children: "\u25B8" }),
+            /* @__PURE__ */ jsx71(HealthRing, { percent: agg.pct, size: 22, muted: false, ariaLabel: labels.overallAria(agg.pct) }),
+            /* @__PURE__ */ jsx71("span", { style: S.ticketsCount, children: labels.ticketCount(tickets.length) }),
+            /* @__PURE__ */ jsxs66("span", { style: S.ticketsAgg, children: [
               agg.pct,
               "%",
               agg.total > 0 ? ` \xB7 ${agg.done}/${agg.total}` : ""
@@ -7258,7 +7389,7 @@ function ChatTicketsPanelInner({ chatId, projectId, chatList, adapter, labels, o
           ]
         }
       ),
-      tickets.length > 1 && /* @__PURE__ */ jsxs61(
+      tickets.length > 1 && /* @__PURE__ */ jsxs66(
         "select",
         {
           "aria-label": labels.sortLabel,
@@ -7266,15 +7397,15 @@ function ChatTicketsPanelInner({ chatId, projectId, chatList, adapter, labels, o
           onChange: (e) => setSort(parseChatTicketSort(e.target.value)),
           style: S.sortSelect,
           children: [
-            /* @__PURE__ */ jsx66("option", { value: "open", style: S.option, children: labels.sortOpen }),
-            /* @__PURE__ */ jsx66("option", { value: "done", style: S.option, children: labels.sortDone }),
-            /* @__PURE__ */ jsx66("option", { value: "title", style: S.option, children: labels.sortTitle }),
-            /* @__PURE__ */ jsx66("option", { value: "linked", style: S.option, children: labels.sortLinked })
+            /* @__PURE__ */ jsx71("option", { value: "open", style: S.option, children: labels.sortOpen }),
+            /* @__PURE__ */ jsx71("option", { value: "done", style: S.option, children: labels.sortDone }),
+            /* @__PURE__ */ jsx71("option", { value: "title", style: S.option, children: labels.sortTitle }),
+            /* @__PURE__ */ jsx71("option", { value: "linked", style: S.option, children: labels.sortLinked })
           ]
         }
       ),
-      /* @__PURE__ */ jsxs61("label", { style: S.hideDoneLabel, title: labels.hideDone, children: [
-        /* @__PURE__ */ jsx66(
+      /* @__PURE__ */ jsxs66("label", { style: S.hideDoneLabel, title: labels.hideDone, children: [
+        /* @__PURE__ */ jsx71(
           "input",
           {
             type: "checkbox",
@@ -7282,12 +7413,12 @@ function ChatTicketsPanelInner({ chatId, projectId, chatList, adapter, labels, o
             onChange: (e) => setHideDone(e.target.checked)
           }
         ),
-        /* @__PURE__ */ jsx66("span", { children: labels.hideDone })
+        /* @__PURE__ */ jsx71("span", { children: labels.hideDone })
       ] })
     ] }),
-    !isCollapsed && /* @__PURE__ */ jsx66("div", { style: S.ticketGrid, children: tickets.length === 0 ? /* @__PURE__ */ jsx66("span", { style: S.muted, children: labels.none }) : displayedTickets.length === 0 ? /* @__PURE__ */ jsx66("span", { style: S.muted, children: labels.allDone }) : displayedTickets.map((tk) => {
+    !isCollapsed && /* @__PURE__ */ jsx71("div", { style: S.ticketGrid, children: tickets.length === 0 ? /* @__PURE__ */ jsx71("span", { style: S.muted, children: labels.none }) : displayedTickets.length === 0 ? /* @__PURE__ */ jsx71("span", { style: S.muted, children: labels.allDone }) : displayedTickets.map((tk) => {
       const key = `${tk.kind}:${tk.ref}`;
-      return /* @__PURE__ */ jsx66(
+      return /* @__PURE__ */ jsx71(
         TicketChip,
         {
           tk,
@@ -7311,35 +7442,35 @@ function ChatTicketsPanelInner({ chatId, projectId, chatList, adapter, labels, o
         tk.linkId
       );
     }) }),
-    lineageKey && /* @__PURE__ */ jsx66(LineageDrawer, { lineage, chatId, labels }),
-    /* @__PURE__ */ jsxs61("div", { style: S.actionRow, children: [
-      /* @__PURE__ */ jsxs61("button", { type: "button", onClick: () => togglePanel("link"), style: S.pill(panel === "link"), children: [
+    lineageKey && /* @__PURE__ */ jsx71(LineageDrawer, { lineage, chatId, labels }),
+    /* @__PURE__ */ jsxs66("div", { style: S.actionRow, children: [
+      /* @__PURE__ */ jsxs66("button", { type: "button", onClick: () => togglePanel("link"), style: S.pill(panel === "link"), children: [
         "\uFF0B ",
         labels.link
       ] }),
-      platformSections && /* @__PURE__ */ jsxs61(Fragment22, { children: [
-        /* @__PURE__ */ jsxs61("button", { type: "button", onClick: () => togglePanel("agents"), style: S.pill(panel === "agents"), children: [
+      platformSections && /* @__PURE__ */ jsxs66(Fragment26, { children: [
+        /* @__PURE__ */ jsxs66("button", { type: "button", onClick: () => togglePanel("agents"), style: S.pill(panel === "agents"), children: [
           "\u{1F465} ",
           labels.agents,
           agents.length + subagents.length + members.length ? ` (${agents.length + subagents.length + members.length})` : ""
         ] }),
-        railHeader && /* @__PURE__ */ jsxs61("button", { type: "button", onClick: () => togglePanel("info"), style: S.pill(panel === "info"), children: [
+        railHeader && /* @__PURE__ */ jsxs66("button", { type: "button", onClick: () => togglePanel("info"), style: S.pill(panel === "info"), children: [
           "\u2139 ",
           labels.info
         ] }),
-        /* @__PURE__ */ jsxs61("button", { type: "button", onClick: () => togglePanel("merge"), style: S.pill(panel === "merge"), children: [
+        /* @__PURE__ */ jsxs66("button", { type: "button", onClick: () => togglePanel("merge"), style: S.pill(panel === "merge"), children: [
           "\u29C9 ",
           labels.merge
         ] })
       ] }),
-      questions.length > 0 && /* @__PURE__ */ jsxs61("button", { type: "button", onClick: () => togglePanel("questions"), style: S.pill(panel === "questions"), children: [
+      questions.length > 0 && /* @__PURE__ */ jsxs66("button", { type: "button", onClick: () => togglePanel("questions"), style: S.pill(panel === "questions"), children: [
         "\u2753 ",
         labels.questions,
         " (",
         questions.length,
         ")"
       ] }),
-      extensions?.map((ext) => /* @__PURE__ */ jsxs61(
+      extensions?.map((ext) => /* @__PURE__ */ jsxs66(
         "button",
         {
           type: "button",
@@ -7349,18 +7480,18 @@ function ChatTicketsPanelInner({ chatId, projectId, chatList, adapter, labels, o
           onClick: () => togglePanel(ext.key),
           style: S.pill(panel === ext.key),
           children: [
-            ext.icon ? /* @__PURE__ */ jsx66("span", { "aria-hidden": true, style: { display: "inline-flex", verticalAlign: "-2px", marginRight: 4 }, children: ext.icon }) : null,
+            ext.icon ? /* @__PURE__ */ jsx71("span", { "aria-hidden": true, style: { display: "inline-flex", verticalAlign: "-2px", marginRight: 4 }, children: ext.icon }) : null,
             ext.label,
             ext.count ? ` (${ext.count})` : ""
           ]
         },
         ext.key
       )),
-      msg && /* @__PURE__ */ jsx66("span", { style: { fontSize: 12, color: V.accent, alignSelf: "center" }, children: msg }),
-      /* @__PURE__ */ jsx66(SpendPill, { summary: spend, labels: spendLabels2, locale })
+      msg && /* @__PURE__ */ jsx71("span", { style: { fontSize: 12, color: V.accent, alignSelf: "center" }, children: msg }),
+      /* @__PURE__ */ jsx71(SpendPill, { summary: spend, labels: spendLabels2, locale })
     ] }),
-    openExtension && /* @__PURE__ */ jsx66("div", { style: S.drawer, children: openExtension.render() }),
-    panel === "link" && /* @__PURE__ */ jsx66(LinkForm, { search: adapter.searchTickets, projectId, existing: tickets, labels, onLink: async (kind, ref, linkType) => {
+    openExtension && /* @__PURE__ */ jsx71("div", { style: S.drawer, children: openExtension.render() }),
+    panel === "link" && /* @__PURE__ */ jsx71(LinkForm, { search: adapter.searchTickets, projectId, existing: tickets, labels, onLink: async (kind, ref, linkType) => {
       try {
         await adapter.linkTicket(chatId, { kind, ref, linkType });
         await load();
@@ -7368,7 +7499,7 @@ function ChatTicketsPanelInner({ chatId, projectId, chatList, adapter, labels, o
         flash(e instanceof Error ? e.message : labels.linkFailed);
       }
     } }),
-    panel === "agents" && /* @__PURE__ */ jsx66(
+    panel === "agents" && /* @__PURE__ */ jsx71(
       AgentsSection,
       {
         agents,
@@ -7424,8 +7555,8 @@ function ChatTicketsPanelInner({ chatId, projectId, chatList, adapter, labels, o
         busy
       }
     ),
-    panel === "info" && railHeader && /* @__PURE__ */ jsx66("div", { style: { ...S.drawer, color: V.danger }, children: railHeader }),
-    panel === "merge" && /* @__PURE__ */ jsx66(
+    panel === "info" && railHeader && /* @__PURE__ */ jsx71("div", { style: { ...S.drawer, color: V.danger }, children: railHeader }),
+    panel === "merge" && /* @__PURE__ */ jsx71(
       MergeSection,
       {
         chatId,
@@ -7445,7 +7576,7 @@ function ChatTicketsPanelInner({ chatId, projectId, chatList, adapter, labels, o
         busy
       }
     ),
-    panel === "questions" && /* @__PURE__ */ jsx66(
+    panel === "questions" && /* @__PURE__ */ jsx71(
       QuestionsSection,
       {
         questions,
@@ -7466,7 +7597,7 @@ function isBuiltinPanel(key) {
 var ChatTicketsPanel = memo14(ChatTicketsPanelInner);
 
 // src/chatTickets/localRail/components.tsx
-import { jsx as jsx67, jsxs as jsxs62 } from "react/jsx-runtime";
+import { jsx as jsx72, jsxs as jsxs67 } from "react/jsx-runtime";
 var STATUS_COLOR = {
   pending: V.muted,
   syncing: V.accent,
@@ -7515,9 +7646,9 @@ function statusWord(status, labels) {
 }
 function SyncStatusBadge({ status, labels }) {
   const word = statusWord(status, labels);
-  return /* @__PURE__ */ jsxs62("span", { style: badge, role: "status", "aria-label": fill(labels.syncStatusAria, { status: word }), title: word, children: [
-    /* @__PURE__ */ jsx67("span", { "aria-hidden": true, style: { width: 6, height: 6, borderRadius: "50%", background: STATUS_COLOR[status], flex: "0 0 auto" } }),
-    /* @__PURE__ */ jsx67("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: word })
+  return /* @__PURE__ */ jsxs67("span", { style: badge, role: "status", "aria-label": fill(labels.syncStatusAria, { status: word }), title: word, children: [
+    /* @__PURE__ */ jsx72("span", { "aria-hidden": true, style: { width: 6, height: 6, borderRadius: "50%", background: STATUS_COLOR[status], flex: "0 0 auto" } }),
+    /* @__PURE__ */ jsx72("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: word })
   ] });
 }
 function timeText(iso, locale) {
@@ -7526,7 +7657,7 @@ function timeText(iso, locale) {
 }
 function RailFreshnessLine({ freshness, labels, locale }) {
   const text = freshness.lastIngestedAt ? fill(labels.freshnessUpdated, { time: timeText(freshness.lastIngestedAt, locale) }) : freshness.source === "device" ? labels.freshnessDeviceOnly : labels.freshnessNever;
-  return /* @__PURE__ */ jsx67("span", { style: line, children: text });
+  return /* @__PURE__ */ jsx72("span", { style: line, children: text });
 }
 function railTicketLabel(label, kindName, ref, labels) {
   return label || fill(labels.untitledTicket, { kind: kindName, ref });
@@ -7544,14 +7675,14 @@ function modeWord(mode, labels) {
 }
 function RailSyncSummary({ summary, labels, locale }) {
   const when = (iso) => iso ? timeText(iso, locale) : labels.summaryNever;
-  return /* @__PURE__ */ jsxs62("div", { style: summaryRow, role: "group", "aria-label": labels.summaryAria, children: [
-    /* @__PURE__ */ jsx67("span", { children: fill(labels.summaryMode, { mode: modeWord(summary.mode, labels) }) }),
-    /* @__PURE__ */ jsx67("span", { children: summary.destination.kind === "bound" ? fill(labels.summaryDestination, { destination: summary.destination.label }) : labels.summaryNoAccount }),
-    /* @__PURE__ */ jsx67("span", { children: fill(labels.summaryQueued, { n: summary.queued.items, size: sizeText(summary.queued.bytes, labels, locale) }) }),
-    /* @__PURE__ */ jsx67("span", { style: summary.conflicts > 0 ? { color: STATUS_COLOR.conflict } : void 0, children: fill(labels.summaryConflicts, { n: summary.conflicts }) }),
-    /* @__PURE__ */ jsx67("span", { style: summary.deadLetters > 0 ? { color: STATUS_COLOR["dead-letter"] } : void 0, children: fill(labels.summaryDeadLetters, { n: summary.deadLetters }) }),
-    /* @__PURE__ */ jsx67("span", { children: fill(labels.summaryLastPush, { time: when(summary.lastPushAt) }) }),
-    /* @__PURE__ */ jsx67("span", { children: fill(labels.summaryLastPull, { time: when(summary.lastPullAt) }) })
+  return /* @__PURE__ */ jsxs67("div", { style: summaryRow, role: "group", "aria-label": labels.summaryAria, children: [
+    /* @__PURE__ */ jsx72("span", { children: fill(labels.summaryMode, { mode: modeWord(summary.mode, labels) }) }),
+    /* @__PURE__ */ jsx72("span", { children: summary.destination.kind === "bound" ? fill(labels.summaryDestination, { destination: summary.destination.label }) : labels.summaryNoAccount }),
+    /* @__PURE__ */ jsx72("span", { children: fill(labels.summaryQueued, { n: summary.queued.items, size: sizeText(summary.queued.bytes, labels, locale) }) }),
+    /* @__PURE__ */ jsx72("span", { style: summary.conflicts > 0 ? { color: STATUS_COLOR.conflict } : void 0, children: fill(labels.summaryConflicts, { n: summary.conflicts }) }),
+    /* @__PURE__ */ jsx72("span", { style: summary.deadLetters > 0 ? { color: STATUS_COLOR["dead-letter"] } : void 0, children: fill(labels.summaryDeadLetters, { n: summary.deadLetters }) }),
+    /* @__PURE__ */ jsx72("span", { children: fill(labels.summaryLastPush, { time: when(summary.lastPushAt) }) }),
+    /* @__PURE__ */ jsx72("span", { children: fill(labels.summaryLastPull, { time: when(summary.lastPullAt) }) })
   ] });
 }
 
@@ -7709,12 +7840,12 @@ function createChatTicketsRestAdapter(opts) {
 }
 
 // src/chatTickets/useChatParticipants.ts
-import { useEffect as useEffect20, useMemo as useMemo14, useState as useState30 } from "react";
+import { useEffect as useEffect21, useMemo as useMemo16, useState as useState30 } from "react";
 function useChatParticipants(adapter, chatId, refreshSignal = 0) {
   const [pool, setPool] = useState30([]);
   const [invited, setInvited] = useState30([]);
   const [members, setMembers] = useState30([]);
-  useEffect20(() => {
+  useEffect21(() => {
     if (chatId == null) {
       setInvited([]);
       setMembers([]);
@@ -7736,7 +7867,7 @@ function useChatParticipants(adapter, chatId, refreshSignal = 0) {
     };
   }, [adapter, chatId, refreshSignal]);
   const needsPool = invited.some((a) => !a.name);
-  useEffect20(() => {
+  useEffect21(() => {
     if (!needsPool) return;
     let ok = true;
     adapter.loadAgentPool().then((p) => {
@@ -7748,7 +7879,7 @@ function useChatParticipants(adapter, chatId, refreshSignal = 0) {
       ok = false;
     };
   }, [adapter, needsPool]);
-  return useMemo14(
+  return useMemo16(
     () => [
       // The NAME comes off the invited row, which the server resolves in one batched
       // query. The pool lookup behind it is the legacy path, kept only for a client
@@ -7769,40 +7900,40 @@ function useChatParticipants(adapter, chatId, refreshSignal = 0) {
 }
 
 // src/chatTickets/useChatActivitySignal.ts
-import { useMemo as useMemo15 } from "react";
+import { useMemo as useMemo17 } from "react";
 import { activityMessageCount } from "@seanhogg/builderforce-brain-embedded";
 function useChatActivitySignal(messages) {
-  return useMemo15(() => activityMessageCount(messages), [messages]);
+  return useMemo17(() => activityMessageCount(messages), [messages]);
 }
 
 // src/mention/MentionAutocomplete.tsx
-import { useCallback as useCallback19 } from "react";
+import { useCallback as useCallback20 } from "react";
 import {
   activeMentionToken,
   filterMentionCandidates
 } from "@seanhogg/builderforce-brain-embedded";
 
 // src/mention/useTriggerAutocomplete.tsx
-import { useCallback as useCallback18, useEffect as useEffect22, useId as useId2, useMemo as useMemo16, useRef as useRef23, useState as useState31 } from "react";
+import { useCallback as useCallback19, useEffect as useEffect23, useId as useId2, useMemo as useMemo18, useRef as useRef24, useState as useState31 } from "react";
 
 // src/mention/TriggerPopup.tsx
-import { useEffect as useEffect21 } from "react";
-import { jsx as jsx68, jsxs as jsxs63 } from "react/jsx-runtime";
+import { useEffect as useEffect22 } from "react";
+import { jsx as jsx73, jsxs as jsxs68 } from "react/jsx-runtime";
 function TriggerPopup(props) {
   const { listId, optionId, items, active, itemKey, renderItem, isDisabled, onHover, onPick, listLabel, heading, emptyLabel } = props;
   const activeId = items.length ? optionId(active) : null;
-  useEffect21(() => {
+  useEffect22(() => {
     if (!activeId) return;
     document.getElementById(activeId)?.scrollIntoView?.({ block: "nearest" });
   }, [activeId]);
   if (items.length === 0) {
-    return /* @__PURE__ */ jsx68("div", { className: "bf-cmp-typeahead", children: /* @__PURE__ */ jsx68("div", { className: "bf-cmp-typeahead__empty", role: "status", "aria-live": "polite", children: emptyLabel }) });
+    return /* @__PURE__ */ jsx73("div", { className: "bf-cmp-typeahead", children: /* @__PURE__ */ jsx73("div", { className: "bf-cmp-typeahead__empty", role: "status", "aria-live": "polite", children: emptyLabel }) });
   }
-  return /* @__PURE__ */ jsx68("div", { className: "bf-cmp-typeahead", children: /* @__PURE__ */ jsxs63("div", { className: "bf-cmp-typeahead__panel", children: [
-    heading && /* @__PURE__ */ jsx68("div", { className: "bf-cmp-typeahead__heading", "aria-hidden": "true", children: heading }),
-    /* @__PURE__ */ jsx68("ul", { id: listId, role: "listbox", "aria-label": listLabel, className: "bf-cmp-typeahead__list", children: items.map((item, i) => {
+  return /* @__PURE__ */ jsx73("div", { className: "bf-cmp-typeahead", children: /* @__PURE__ */ jsxs68("div", { className: "bf-cmp-typeahead__panel", children: [
+    heading && /* @__PURE__ */ jsx73("div", { className: "bf-cmp-typeahead__heading", "aria-hidden": "true", children: heading }),
+    /* @__PURE__ */ jsx73("ul", { id: listId, role: "listbox", "aria-label": listLabel, className: "bf-cmp-typeahead__list", children: items.map((item, i) => {
       const disabled = isDisabled?.(item) ?? false;
-      return /* @__PURE__ */ jsx68(
+      return /* @__PURE__ */ jsx73(
         "li",
         {
           id: optionId(i),
@@ -7824,7 +7955,7 @@ function TriggerPopup(props) {
 }
 
 // src/mention/useTriggerAutocomplete.tsx
-import { jsx as jsx69 } from "react/jsx-runtime";
+import { jsx as jsx74 } from "react/jsx-runtime";
 var sameToken = (a, b) => a === b || !!a && !!b && a.query === b.query && a.start === b.start && a.end === b.end;
 function useTriggerAutocomplete(opts) {
   const {
@@ -7850,23 +7981,23 @@ function useTriggerAutocomplete(opts) {
   const [index, setIndex] = useState31(0);
   const baseId = useId2();
   const listId = `${baseId}-list`;
-  const optionId = useCallback18((i) => `${baseId}-opt-${i}`, [baseId]);
-  const lastPick = useRef23(null);
-  const matches = useMemo16(
+  const optionId = useCallback19((i) => `${baseId}-opt-${i}`, [baseId]);
+  const lastPick = useRef24(null);
+  const matches = useMemo18(
     () => token && enabled ? filter(candidates, token.query) : [],
     [token, enabled, filter, candidates]
   );
   const open = enabled && token != null && (candidates.length > 0 || openWithoutCandidates);
   const active = matches.length ? Math.min(index, matches.length - 1) : 0;
-  const recompute = useCallback18(() => {
+  const recompute = useCallback19(() => {
     const el = textareaRef.current;
     if (!el || !enabled) {
       setToken(null);
       return;
     }
     const caret = el.selectionStart ?? el.value.length;
-    const pick2 = lastPick.current;
-    if (pick2 && el.value === pick2.text && (pick2.settling || caret === pick2.caret)) {
+    const pick = lastPick.current;
+    if (pick && el.value === pick.text && (pick.settling || caret === pick.caret)) {
       setToken(null);
       return;
     }
@@ -7875,12 +8006,12 @@ function useTriggerAutocomplete(opts) {
     setToken((prev) => sameToken(prev, next) ? prev : next);
     setIndex(0);
   }, [textareaRef, enabled, detect]);
-  useEffect22(() => {
+  useEffect23(() => {
     recompute();
   }, [value, recompute]);
-  const apply = useCallback18((next) => {
-    const pick2 = { ...next, settling: true };
-    lastPick.current = pick2;
+  const apply = useCallback19((next) => {
+    const pick = { ...next, settling: true };
+    lastPick.current = pick;
     setValue(next.text);
     requestAnimationFrame(() => {
       const node = textareaRef.current;
@@ -7891,21 +8022,21 @@ function useTriggerAutocomplete(opts) {
         } catch {
         }
       }
-      pick2.settling = false;
+      pick.settling = false;
     });
   }, [setValue, textareaRef]);
-  const tokenNow = useCallback18(() => {
+  const tokenNow = useCallback19(() => {
     const el = textareaRef.current;
     return token ?? (el ? detect(el.value, el.selectionStart ?? 0) : null);
   }, [token, detect, textareaRef]);
-  const choose = useCallback18((item) => {
+  const choose = useCallback19((item) => {
     const tk = tokenNow();
     const next = tk ? edit(item, tk, value) : null;
     if (next) apply(next);
     setToken(null);
     onPick(item);
   }, [tokenNow, edit, value, apply, onPick]);
-  const onKeyDown = useCallback18((e) => {
+  const onKeyDown = useCallback19((e) => {
     if (e.nativeEvent.isComposing || e.keyCode === 229) return false;
     if (!open) return false;
     if (e.key === "Escape") {
@@ -7947,7 +8078,7 @@ function useTriggerAutocomplete(opts) {
         return false;
     }
   }, [open, matches, active, isDisabled, disabledEnterEdit, tokenNow, value, setValue, choose]);
-  const popup = open ? /* @__PURE__ */ jsx69(
+  const popup = open ? /* @__PURE__ */ jsx74(
     TriggerPopup,
     {
       listId,
@@ -7969,7 +8100,7 @@ function useTriggerAutocomplete(opts) {
 }
 
 // src/mention/MentionAutocomplete.tsx
-import { Fragment as Fragment23, jsx as jsx70, jsxs as jsxs64 } from "react/jsx-runtime";
+import { Fragment as Fragment27, jsx as jsx75, jsxs as jsxs69 } from "react/jsx-runtime";
 var DEFAULT_MENTION_LABELS = {
   title: "Direct to",
   agent: "Agent",
@@ -7985,15 +8116,15 @@ function mentionPickEdit(_r, token, text) {
 }
 function useMentionAutocomplete(opts) {
   const { textareaRef, value, setValue, participants, onPick, labels, disabled, detail } = opts;
-  const renderItem = useCallback19((m) => {
+  const renderItem = useCallback20((m) => {
     const sub = detail?.(m);
-    return /* @__PURE__ */ jsxs64(Fragment23, { children: [
-      /* @__PURE__ */ jsx70(Avatar, { name: m.name, kind: m.kind, size: 20 }),
-      /* @__PURE__ */ jsxs64("span", { className: "bf-cmp-typeahead__col", children: [
-        /* @__PURE__ */ jsx70("span", { className: "bf-cmp-typeahead__name", children: m.name }),
-        sub && /* @__PURE__ */ jsx70("span", { className: "bf-cmp-typeahead__detail", children: sub })
+    return /* @__PURE__ */ jsxs69(Fragment27, { children: [
+      /* @__PURE__ */ jsx75(Avatar, { name: m.name, kind: m.kind, size: 20 }),
+      /* @__PURE__ */ jsxs69("span", { className: "bf-cmp-typeahead__col", children: [
+        /* @__PURE__ */ jsx75("span", { className: "bf-cmp-typeahead__name", children: m.name }),
+        sub && /* @__PURE__ */ jsx75("span", { className: "bf-cmp-typeahead__detail", children: sub })
       ] }),
-      /* @__PURE__ */ jsx70("span", { className: "bf-cmp-typeahead__tag", children: m.kind === "agent" ? labels?.agent ?? DEFAULT_MENTION_LABELS.agent : labels?.human ?? DEFAULT_MENTION_LABELS.human })
+      /* @__PURE__ */ jsx75("span", { className: "bf-cmp-typeahead__tag", children: m.kind === "agent" ? labels?.agent ?? DEFAULT_MENTION_LABELS.agent : labels?.human ?? DEFAULT_MENTION_LABELS.human })
     ] });
   }, [detail, labels?.agent, labels?.human]);
   return useTriggerAutocomplete({
@@ -8015,12 +8146,12 @@ function useMentionAutocomplete(opts) {
 }
 
 // src/mention/TicketAutocomplete.tsx
-import { useCallback as useCallback20 } from "react";
+import { useCallback as useCallback21 } from "react";
 import {
   activeTicketToken,
   filterTicketCandidates
 } from "@seanhogg/builderforce-brain-embedded";
-import { Fragment as Fragment24, jsx as jsx71, jsxs as jsxs65 } from "react/jsx-runtime";
+import { Fragment as Fragment28, jsx as jsx76, jsxs as jsxs70 } from "react/jsx-runtime";
 var DEFAULT_TICKET_TAG_LABELS = { title: "Tag ticket", status: "Status", noMatches: "No tickets found" };
 var ticketRef = (t) => t.key ?? String(t.id);
 var ticketFilter = (all, query) => filterTicketCandidates(all, query);
@@ -8032,13 +8163,13 @@ function ticketPickEdit(t, token, text) {
 function useTicketAutocomplete(opts) {
   const { textareaRef, value, setValue, tickets, onPick, labels, disabled } = opts;
   const statusLabel = labels?.status ?? DEFAULT_TICKET_TAG_LABELS.status;
-  const renderItem = useCallback20((t) => /* @__PURE__ */ jsxs65(Fragment24, { children: [
-    /* @__PURE__ */ jsxs65("span", { className: "bf-cmp-typeahead__code", children: [
+  const renderItem = useCallback21((t) => /* @__PURE__ */ jsxs70(Fragment28, { children: [
+    /* @__PURE__ */ jsxs70("span", { className: "bf-cmp-typeahead__code", children: [
       "#",
       ticketRef(t)
     ] }),
-    /* @__PURE__ */ jsx71("span", { className: "bf-cmp-typeahead__title", children: t.title }),
-    t.status && /* @__PURE__ */ jsx71("span", { className: "bf-cmp-typeahead__tag", title: `${statusLabel}: ${t.status}`, children: t.status })
+    /* @__PURE__ */ jsx76("span", { className: "bf-cmp-typeahead__title", children: t.title }),
+    t.status && /* @__PURE__ */ jsx76("span", { className: "bf-cmp-typeahead__tag", title: `${statusLabel}: ${t.status}`, children: t.status })
   ] }), [statusLabel]);
   return useTriggerAutocomplete({
     textareaRef,
@@ -8096,7 +8227,7 @@ function chatDiagnosticsReads(adapter, chatId) {
 }
 
 // src/evermind/EvermindConsole.tsx
-import { useCallback as useCallback25, useEffect as useEffect25, useId as useId3, useMemo as useMemo18, useRef as useRef25, useState as useState36 } from "react";
+import { useCallback as useCallback26, useEffect as useEffect26, useId as useId3, useMemo as useMemo20, useRef as useRef26, useState as useState36 } from "react";
 
 // src/evermind/types.ts
 function defaultFormatWhen(atMs) {
@@ -8321,13 +8452,13 @@ function evermindNextAction(input) {
 }
 
 // src/evermind/EvermindTestBench.tsx
-import { useCallback as useCallback21, useState as useState32 } from "react";
-import { jsx as jsx72, jsxs as jsxs66 } from "react/jsx-runtime";
+import { useCallback as useCallback22, useState as useState32 } from "react";
+import { jsx as jsx77, jsxs as jsxs71 } from "react/jsx-runtime";
 function EvermindTestBench({ t, disabled, onProbe, result, onResult }) {
   const [prompt, setPrompt] = useState32("");
   const [running, setRunning] = useState32(false);
   const [error, setError] = useState32(null);
-  const run = useCallback21(async (withPrompt) => {
+  const run = useCallback22(async (withPrompt) => {
     setRunning(true);
     setError(null);
     try {
@@ -8342,10 +8473,10 @@ function EvermindTestBench({ t, disabled, onProbe, result, onResult }) {
   const busy = disabled || running;
   const canRunPrompt = prompt.trim().length >= 3;
   const passed = result?.samples.filter((s) => s.coherent).length ?? 0;
-  return /* @__PURE__ */ jsxs66("div", { style: sectionBlock, children: [
-    /* @__PURE__ */ jsx72("div", { style: fieldTitle, children: t.testTitle }),
-    /* @__PURE__ */ jsx72("div", { style: fieldHint, children: t.testHint }),
-    /* @__PURE__ */ jsx72(
+  return /* @__PURE__ */ jsxs71("div", { style: sectionBlock, children: [
+    /* @__PURE__ */ jsx77("div", { style: fieldTitle, children: t.testTitle }),
+    /* @__PURE__ */ jsx77("div", { style: fieldHint, children: t.testHint }),
+    /* @__PURE__ */ jsx77(
       "textarea",
       {
         value: prompt,
@@ -8356,32 +8487,32 @@ function EvermindTestBench({ t, disabled, onProbe, result, onResult }) {
         style: { ...select, width: "100%", resize: "vertical", fontFamily: "inherit" }
       }
     ),
-    /* @__PURE__ */ jsxs66("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
-      /* @__PURE__ */ jsx72("button", { type: "button", onClick: () => void run(true), disabled: busy || !canRunPrompt, style: primaryBtn(busy || !canRunPrompt), children: running ? t.testRunning : t.testRunCta }),
-      /* @__PURE__ */ jsx72("button", { type: "button", onClick: () => void run(false), disabled: busy, style: secondaryBtn(busy), children: t.testReadinessCta })
+    /* @__PURE__ */ jsxs71("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
+      /* @__PURE__ */ jsx77("button", { type: "button", onClick: () => void run(true), disabled: busy || !canRunPrompt, style: primaryBtn(busy || !canRunPrompt), children: running ? t.testRunning : t.testRunCta }),
+      /* @__PURE__ */ jsx77("button", { type: "button", onClick: () => void run(false), disabled: busy, style: secondaryBtn(busy), children: t.testReadinessCta })
     ] }),
-    error && /* @__PURE__ */ jsx72("p", { style: { margin: 0, fontSize: "0.76rem", color: C.danger }, role: "alert", children: error }),
-    result && /* @__PURE__ */ jsxs66("div", { style: { display: "flex", flexDirection: "column", gap: 8, marginTop: 2 }, children: [
-      /* @__PURE__ */ jsxs66("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
-        /* @__PURE__ */ jsx72("span", { style: { ...fieldTitle, flex: "1 1 auto", minWidth: 0 }, children: result.mode === "readiness" ? t.testResultReadiness(passed, result.samples.length) : t.testResultPrompt }),
-        /* @__PURE__ */ jsx72("span", { style: verdictTag(result.ready ? "ok" : "bad"), children: result.ready ? t.testServable : t.testRefused })
+    error && /* @__PURE__ */ jsx77("p", { style: { margin: 0, fontSize: "0.76rem", color: C.danger }, role: "alert", children: error }),
+    result && /* @__PURE__ */ jsxs71("div", { style: { display: "flex", flexDirection: "column", gap: 8, marginTop: 2 }, children: [
+      /* @__PURE__ */ jsxs71("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
+        /* @__PURE__ */ jsx77("span", { style: { ...fieldTitle, flex: "1 1 auto", minWidth: 0 }, children: result.mode === "readiness" ? t.testResultReadiness(passed, result.samples.length) : t.testResultPrompt }),
+        /* @__PURE__ */ jsx77("span", { style: verdictTag(result.ready ? "ok" : "bad"), children: result.ready ? t.testServable : t.testRefused })
       ] }),
-      /* @__PURE__ */ jsx72("p", { style: { margin: 0, fontSize: "0.74rem", lineHeight: 1.5, color: result.ready ? C.text2 : C.danger }, children: result.ready ? t.testVerdictReady : t.testVerdictNotReady }),
-      result.samples.map((s, i) => /* @__PURE__ */ jsxs66("div", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
-        result.samples.length > 1 && /* @__PURE__ */ jsxs66("div", { style: { display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }, children: [
-          /* @__PURE__ */ jsx72("span", { style: verdictTag(s.coherent ? "ok" : "bad"), children: s.coherent ? t.testServable : t.testRefused }),
-          /* @__PURE__ */ jsx72("span", { style: { fontSize: "0.72rem", fontWeight: 600, color: C.text, wordBreak: "break-word", minWidth: 0 }, children: s.prompt })
+      /* @__PURE__ */ jsx77("p", { style: { margin: 0, fontSize: "0.74rem", lineHeight: 1.5, color: result.ready ? C.text2 : C.danger }, children: result.ready ? t.testVerdictReady : t.testVerdictNotReady }),
+      result.samples.map((s, i) => /* @__PURE__ */ jsxs71("div", { style: { display: "flex", flexDirection: "column", gap: 4 }, children: [
+        result.samples.length > 1 && /* @__PURE__ */ jsxs71("div", { style: { display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }, children: [
+          /* @__PURE__ */ jsx77("span", { style: verdictTag(s.coherent ? "ok" : "bad"), children: s.coherent ? t.testServable : t.testRefused }),
+          /* @__PURE__ */ jsx77("span", { style: { fontSize: "0.72rem", fontWeight: 600, color: C.text, wordBreak: "break-word", minWidth: 0 }, children: s.prompt })
         ] }),
-        /* @__PURE__ */ jsx72("div", { style: outputBox, children: s.text.trim() || t.testEmptyOutput }),
-        !s.coherent && s.detail && /* @__PURE__ */ jsx72("p", { style: { ...italic, color: C.danger, fontStyle: "normal", fontSize: "0.72rem" }, children: t.testRefusedBecause(s.detail) })
+        /* @__PURE__ */ jsx77("div", { style: outputBox, children: s.text.trim() || t.testEmptyOutput }),
+        !s.coherent && s.detail && /* @__PURE__ */ jsx77("p", { style: { ...italic, color: C.danger, fontStyle: "normal", fontSize: "0.72rem" }, children: t.testRefusedBecause(s.detail) })
       ] }, `${s.prompt}-${i}`))
     ] })
   ] });
 }
 
 // src/evermind/EvermindMaintenance.tsx
-import { useCallback as useCallback22, useState as useState33 } from "react";
-import { jsx as jsx73, jsxs as jsxs67 } from "react/jsx-runtime";
+import { useCallback as useCallback23, useState as useState33 } from "react";
+import { jsx as jsx78, jsxs as jsxs72 } from "react/jsx-runtime";
 function EvermindMaintenance({
   t,
   disabled,
@@ -8392,33 +8523,33 @@ function EvermindMaintenance({
 }) {
   const [slug, setSlug] = useState33("");
   const [pending, setPending] = useState33(null);
-  const doReseed = useCallback22(async () => {
+  const doReseed = useCallback23(async () => {
     setPending(null);
     await onReseed?.(slug || void 0);
   }, [onReseed, slug]);
-  const doCleanup = useCallback22(async () => {
+  const doCleanup = useCallback23(async () => {
     setPending(null);
     await onCleanup?.();
   }, [onCleanup]);
   if (!onReseed && !onReindex && !onCleanup) return null;
-  return /* @__PURE__ */ jsxs67("div", { style: sectionBlock, children: [
-    /* @__PURE__ */ jsx73("div", { style: fieldTitle, children: t.maintenanceTitle }),
-    /* @__PURE__ */ jsx73("div", { style: fieldHint, children: t.maintenanceHint }),
-    onReindex && /* @__PURE__ */ jsx73(
+  return /* @__PURE__ */ jsxs72("div", { style: sectionBlock, children: [
+    /* @__PURE__ */ jsx78("div", { style: fieldTitle, children: t.maintenanceTitle }),
+    /* @__PURE__ */ jsx78("div", { style: fieldHint, children: t.maintenanceHint }),
+    onReindex && /* @__PURE__ */ jsx78(
       Row,
       {
         title: t.reindexLabel,
         hint: t.reindexHint,
-        action: /* @__PURE__ */ jsx73("button", { type: "button", onClick: () => void onReindex(), disabled, style: secondaryBtn(disabled), children: t.reindexCta })
+        action: /* @__PURE__ */ jsx78("button", { type: "button", onClick: () => void onReindex(), disabled, style: secondaryBtn(disabled), children: t.reindexCta })
       }
     ),
-    onCleanup && /* @__PURE__ */ jsx73(
+    onCleanup && /* @__PURE__ */ jsx78(
       Row,
       {
         title: t.cleanupLabel,
         hint: t.cleanupHint,
-        action: /* @__PURE__ */ jsx73("button", { type: "button", onClick: () => setPending("cleanup"), disabled: disabled || pending === "cleanup", style: secondaryBtn(disabled || pending === "cleanup"), children: t.cleanupCta }),
-        confirm: pending === "cleanup" ? /* @__PURE__ */ jsx73(
+        action: /* @__PURE__ */ jsx78("button", { type: "button", onClick: () => setPending("cleanup"), disabled: disabled || pending === "cleanup", style: secondaryBtn(disabled || pending === "cleanup"), children: t.cleanupCta }),
+        confirm: pending === "cleanup" ? /* @__PURE__ */ jsx78(
           Confirm,
           {
             message: t.cleanupConfirm,
@@ -8431,13 +8562,13 @@ function EvermindMaintenance({
         ) : null
       }
     ),
-    onReseed && /* @__PURE__ */ jsx73(
+    onReseed && /* @__PURE__ */ jsx78(
       Row,
       {
         title: t.reseedLabel,
         hint: t.reseedHint,
-        action: /* @__PURE__ */ jsxs67("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end" }, children: [
-          /* @__PURE__ */ jsxs67(
+        action: /* @__PURE__ */ jsxs72("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end" }, children: [
+          /* @__PURE__ */ jsxs72(
             "select",
             {
               value: slug,
@@ -8446,14 +8577,14 @@ function EvermindMaintenance({
               "aria-label": t.reseedLabel,
               style: { ...select, maxWidth: 200 },
               children: [
-                /* @__PURE__ */ jsx73("option", { value: "", style: optionStyle, children: t.reseedStarterOption }),
-                seedModels.map((m) => /* @__PURE__ */ jsx73("option", { value: m.slug, style: optionStyle, children: m.name }, m.slug))
+                /* @__PURE__ */ jsx78("option", { value: "", style: optionStyle, children: t.reseedStarterOption }),
+                seedModels.map((m) => /* @__PURE__ */ jsx78("option", { value: m.slug, style: optionStyle, children: m.name }, m.slug))
               ]
             }
           ),
-          /* @__PURE__ */ jsx73("button", { type: "button", onClick: () => setPending("reseed"), disabled: disabled || pending === "reseed", style: dangerBtn(disabled || pending === "reseed"), children: t.reseedCta })
+          /* @__PURE__ */ jsx78("button", { type: "button", onClick: () => setPending("reseed"), disabled: disabled || pending === "reseed", style: dangerBtn(disabled || pending === "reseed"), children: t.reseedCta })
         ] }),
-        confirm: pending === "reseed" ? /* @__PURE__ */ jsx73(
+        confirm: pending === "reseed" ? /* @__PURE__ */ jsx78(
           Confirm,
           {
             message: t.reseedConfirm,
@@ -8470,13 +8601,13 @@ function EvermindMaintenance({
   ] });
 }
 function Row({ title, hint, action, confirm }) {
-  return /* @__PURE__ */ jsxs67("div", { style: { display: "flex", flexDirection: "column", gap: 6 }, children: [
-    /* @__PURE__ */ jsxs67("div", { style: { display: "flex", gap: 10, alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap" }, children: [
-      /* @__PURE__ */ jsxs67("div", { style: { flex: "1 1 200px", minWidth: 0 }, children: [
-        /* @__PURE__ */ jsx73("div", { style: { fontSize: "0.8rem", fontWeight: 600, color: C.text }, children: title }),
-        /* @__PURE__ */ jsx73("div", { style: fieldHint, children: hint })
+  return /* @__PURE__ */ jsxs72("div", { style: { display: "flex", flexDirection: "column", gap: 6 }, children: [
+    /* @__PURE__ */ jsxs72("div", { style: { display: "flex", gap: 10, alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap" }, children: [
+      /* @__PURE__ */ jsxs72("div", { style: { flex: "1 1 200px", minWidth: 0 }, children: [
+        /* @__PURE__ */ jsx78("div", { style: { fontSize: "0.8rem", fontWeight: 600, color: C.text }, children: title }),
+        /* @__PURE__ */ jsx78("div", { style: fieldHint, children: hint })
       ] }),
-      /* @__PURE__ */ jsx73("div", { style: { flex: "0 1 auto" }, children: action })
+      /* @__PURE__ */ jsx78("div", { style: { flex: "0 1 auto" }, children: action })
     ] }),
     confirm
   ] });
@@ -8490,18 +8621,18 @@ function Confirm({
   onConfirm,
   onCancel
 }) {
-  return /* @__PURE__ */ jsxs67("div", { style: { ...warnBox, display: "flex", flexDirection: "column", gap: 8 }, role: "alertdialog", "aria-label": message, children: [
-    /* @__PURE__ */ jsx73("span", { children: message }),
-    /* @__PURE__ */ jsxs67("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" }, children: [
-      /* @__PURE__ */ jsx73("button", { type: "button", onClick: onConfirm, disabled, style: danger ? dangerBtn(disabled) : secondaryBtn(disabled), children: confirmLabel }),
-      /* @__PURE__ */ jsx73("button", { type: "button", onClick: onCancel, disabled, style: secondaryBtn(disabled), children: cancelLabel })
+  return /* @__PURE__ */ jsxs72("div", { style: { ...warnBox, display: "flex", flexDirection: "column", gap: 8 }, role: "alertdialog", "aria-label": message, children: [
+    /* @__PURE__ */ jsx78("span", { children: message }),
+    /* @__PURE__ */ jsxs72("div", { style: { display: "flex", gap: 8, flexWrap: "wrap" }, children: [
+      /* @__PURE__ */ jsx78("button", { type: "button", onClick: onConfirm, disabled, style: danger ? dangerBtn(disabled) : secondaryBtn(disabled), children: confirmLabel }),
+      /* @__PURE__ */ jsx78("button", { type: "button", onClick: onCancel, disabled, style: secondaryBtn(disabled), children: cancelLabel })
     ] })
   ] });
 }
 
 // src/evermind/EvermindAnalyzer.tsx
-import { useCallback as useCallback23, useEffect as useEffect23, useMemo as useMemo17, useState as useState34 } from "react";
-import { Fragment as Fragment25, jsx as jsx74, jsxs as jsxs68 } from "react/jsx-runtime";
+import { useCallback as useCallback24, useEffect as useEffect24, useMemo as useMemo19, useState as useState34 } from "react";
+import { Fragment as Fragment29, jsx as jsx79, jsxs as jsxs73 } from "react/jsx-runtime";
 var TONE = {
   ok: "ok",
   incoherent: "bad",
@@ -8516,10 +8647,10 @@ function EvermindAnalyzer({ t, disabled, onAnalyze, onApply, onRepaired, analysi
   const [applying, setApplying] = useState34(false);
   const [repair, setRepair] = useState34(null);
   const [error, setError] = useState34(null);
-  useEffect23(() => {
+  useEffect24(() => {
     setSelected(new Set(analysis?.findings.map((f) => f.id) ?? []));
   }, [analysis]);
-  const run = useCallback23(async () => {
+  const run = useCallback24(async () => {
     setRunning(true);
     setError(null);
     setRepair(null);
@@ -8532,7 +8663,7 @@ function EvermindAnalyzer({ t, disabled, onAnalyze, onApply, onRepaired, analysi
       setRunning(false);
     }
   }, [onAnalyze, onAnalysis, t.errorGeneric]);
-  const apply = useCallback23(async () => {
+  const apply = useCallback24(async () => {
     if (!onApply || !analysis) return;
     const picked = analysis.findings.filter((f) => selected.has(f.id));
     if (picked.length === 0) return;
@@ -8551,7 +8682,7 @@ function EvermindAnalyzer({ t, disabled, onAnalyze, onApply, onRepaired, analysi
       setApplying(false);
     }
   }, [analysis, onAnalysis, onApply, onRepaired, selected, t.errorGeneric]);
-  const toggle = useCallback23((id) => {
+  const toggle = useCallback24((id) => {
     setSelected((cur) => {
       const next = new Set(cur);
       if (next.has(id)) next.delete(id);
@@ -8560,16 +8691,16 @@ function EvermindAnalyzer({ t, disabled, onAnalyze, onApply, onRepaired, analysi
     });
   }, []);
   const findings = analysis?.findings ?? [];
-  const allSelected = useMemo17(() => findings.length > 0 && findings.every((f) => selected.has(f.id)), [findings, selected]);
+  const allSelected = useMemo19(() => findings.length > 0 && findings.every((f) => selected.has(f.id)), [findings, selected]);
   const busy = disabled || running || applying;
-  return /* @__PURE__ */ jsxs68("div", { style: sectionBlock, children: [
-    /* @__PURE__ */ jsx74("div", { style: fieldTitle, children: t.analyzeTitle }),
-    /* @__PURE__ */ jsx74("div", { style: fieldHint, children: t.analyzeHint }),
-    /* @__PURE__ */ jsxs68("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
-      /* @__PURE__ */ jsx74("button", { type: "button", onClick: () => void run(), disabled: busy, style: secondaryBtn(busy), children: running ? t.analyzing : t.analyzeCta }),
-      findings.length > 0 && onApply && /* @__PURE__ */ jsxs68(Fragment25, { children: [
-        /* @__PURE__ */ jsx74("button", { type: "button", onClick: () => void apply(), disabled: busy || selected.size === 0, style: primaryBtn(busy || selected.size === 0), children: applying ? t.analyzeApplying : t.analyzeApplyCta(selected.size) }),
-        /* @__PURE__ */ jsx74(
+  return /* @__PURE__ */ jsxs73("div", { style: sectionBlock, children: [
+    /* @__PURE__ */ jsx79("div", { style: fieldTitle, children: t.analyzeTitle }),
+    /* @__PURE__ */ jsx79("div", { style: fieldHint, children: t.analyzeHint }),
+    /* @__PURE__ */ jsxs73("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
+      /* @__PURE__ */ jsx79("button", { type: "button", onClick: () => void run(), disabled: busy, style: secondaryBtn(busy), children: running ? t.analyzing : t.analyzeCta }),
+      findings.length > 0 && onApply && /* @__PURE__ */ jsxs73(Fragment29, { children: [
+        /* @__PURE__ */ jsx79("button", { type: "button", onClick: () => void apply(), disabled: busy || selected.size === 0, style: primaryBtn(busy || selected.size === 0), children: applying ? t.analyzeApplying : t.analyzeApplyCta(selected.size) }),
+        /* @__PURE__ */ jsx79(
           "button",
           {
             type: "button",
@@ -8581,14 +8712,14 @@ function EvermindAnalyzer({ t, disabled, onAnalyze, onApply, onRepaired, analysi
         )
       ] })
     ] }),
-    error && /* @__PURE__ */ jsx74("p", { style: { margin: 0, fontSize: "0.76rem", color: C.danger }, role: "alert", children: error }),
-    repair && /* @__PURE__ */ jsx74(RepairOutcome, { t, repair }),
-    analysis?.warning && /* @__PURE__ */ jsx74("p", { style: warnBox, role: "note", children: analysis.warning }),
-    analysis && findings.length === 0 && /* @__PURE__ */ jsx74("p", { style: italic, children: t.analyzeClean(analysis.analyzed) }),
-    analysis?.truncated && typeof analysis.total === "number" && /* @__PURE__ */ jsx74("p", { style: italic, children: t.analyzeCoverage(analysis.analyzed, analysis.total) }),
-    analysis && findings.length > 0 && /* @__PURE__ */ jsxs68(Fragment25, { children: [
-      /* @__PURE__ */ jsx74("p", { style: { margin: 0, fontSize: "0.74rem", color: C.text2 }, children: analysis.model ? t.analyzeSummary(findings.length, analysis.analyzed, analysis.model) : t.analyzeSummaryLocal(findings.length, analysis.analyzed) }),
-      /* @__PURE__ */ jsx74("ul", { style: { listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 6 }, children: findings.map((f) => /* @__PURE__ */ jsx74(
+    error && /* @__PURE__ */ jsx79("p", { style: { margin: 0, fontSize: "0.76rem", color: C.danger }, role: "alert", children: error }),
+    repair && /* @__PURE__ */ jsx79(RepairOutcome, { t, repair }),
+    analysis?.warning && /* @__PURE__ */ jsx79("p", { style: warnBox, role: "note", children: analysis.warning }),
+    analysis && findings.length === 0 && /* @__PURE__ */ jsx79("p", { style: italic, children: t.analyzeClean(analysis.analyzed) }),
+    analysis?.truncated && typeof analysis.total === "number" && /* @__PURE__ */ jsx79("p", { style: italic, children: t.analyzeCoverage(analysis.analyzed, analysis.total) }),
+    analysis && findings.length > 0 && /* @__PURE__ */ jsxs73(Fragment29, { children: [
+      /* @__PURE__ */ jsx79("p", { style: { margin: 0, fontSize: "0.74rem", color: C.text2 }, children: analysis.model ? t.analyzeSummary(findings.length, analysis.analyzed, analysis.model) : t.analyzeSummaryLocal(findings.length, analysis.analyzed) }),
+      /* @__PURE__ */ jsx79("ul", { style: { listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 6 }, children: findings.map((f) => /* @__PURE__ */ jsx79(
         FindingRow,
         {
           t,
@@ -8607,7 +8738,7 @@ function RepairOutcome({ t, repair }) {
   const applied = repair.corrected + repair.forgotten > 0;
   const reasons = [...new Set(repair.skipped.map((s) => s.reason))].join("; ");
   if (!applied && !reasons) return null;
-  return /* @__PURE__ */ jsxs68(
+  return /* @__PURE__ */ jsxs73(
     "p",
     {
       style: applied ? { margin: 0, fontSize: "0.76rem", color: C.accent } : warnBox,
@@ -8629,7 +8760,7 @@ function FindingRow({
   onToggle
 }) {
   const tone = TONE[finding.verdict] ?? "warn";
-  return /* @__PURE__ */ jsxs68("li", { style: {
+  return /* @__PURE__ */ jsxs73("li", { style: {
     background: C.surface2,
     border: `1px solid ${selected ? C.accent : C.border}`,
     borderRadius: 8,
@@ -8638,8 +8769,8 @@ function FindingRow({
     flexDirection: "column",
     gap: 5
   }, children: [
-    /* @__PURE__ */ jsxs68("div", { style: { display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }, children: [
-      selectable && /* @__PURE__ */ jsx74(
+    /* @__PURE__ */ jsxs73("div", { style: { display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }, children: [
+      selectable && /* @__PURE__ */ jsx79(
         "input",
         {
           type: "checkbox",
@@ -8650,26 +8781,26 @@ function FindingRow({
           style: { margin: 0, cursor: disabled ? "not-allowed" : "pointer" }
         }
       ),
-      /* @__PURE__ */ jsx74("span", { style: verdictTag(tone), children: t.analyzeVerdict(finding.verdict) }),
-      finding.prompt && /* @__PURE__ */ jsx74("span", { style: { fontSize: "0.74rem", fontWeight: 600, color: C.text, wordBreak: "break-word", minWidth: 0 }, children: finding.prompt })
+      /* @__PURE__ */ jsx79("span", { style: verdictTag(tone), children: t.analyzeVerdict(finding.verdict) }),
+      finding.prompt && /* @__PURE__ */ jsx79("span", { style: { fontSize: "0.74rem", fontWeight: 600, color: C.text, wordBreak: "break-word", minWidth: 0 }, children: finding.prompt })
     ] }),
-    /* @__PURE__ */ jsx74("div", { style: { fontSize: "0.74rem", lineHeight: 1.45, color: C.text }, children: finding.issue }),
-    /* @__PURE__ */ jsx74("div", { style: { ...outputBox, maxHeight: 96, fontSize: "0.7rem", color: C.text2 }, children: finding.excerpt }),
-    finding.correction && /* @__PURE__ */ jsxs68("div", { style: { display: "flex", flexDirection: "column", gap: 3 }, children: [
-      /* @__PURE__ */ jsx74("div", { style: { fontSize: "0.62rem", textTransform: "uppercase", letterSpacing: "0.04em", color: C.text2 }, children: t.analyzeCorrectionLabel }),
-      /* @__PURE__ */ jsx74("div", { style: { ...outputBox, maxHeight: 140, fontSize: "0.7rem" }, children: finding.correction })
+    /* @__PURE__ */ jsx79("div", { style: { fontSize: "0.74rem", lineHeight: 1.45, color: C.text }, children: finding.issue }),
+    /* @__PURE__ */ jsx79("div", { style: { ...outputBox, maxHeight: 96, fontSize: "0.7rem", color: C.text2 }, children: finding.excerpt }),
+    finding.correction && /* @__PURE__ */ jsxs73("div", { style: { display: "flex", flexDirection: "column", gap: 3 }, children: [
+      /* @__PURE__ */ jsx79("div", { style: { fontSize: "0.62rem", textTransform: "uppercase", letterSpacing: "0.04em", color: C.text2 }, children: t.analyzeCorrectionLabel }),
+      /* @__PURE__ */ jsx79("div", { style: { ...outputBox, maxHeight: 140, fontSize: "0.7rem" }, children: finding.correction })
     ] })
   ] });
 }
 
 // src/evermind/EvermindDiagnostics.tsx
-import { useCallback as useCallback24, useEffect as useEffect24, useRef as useRef24, useState as useState35 } from "react";
-import { Fragment as Fragment26, jsx as jsx75, jsxs as jsxs69 } from "react/jsx-runtime";
+import { useCallback as useCallback25, useEffect as useEffect25, useRef as useRef25, useState as useState35 } from "react";
+import { Fragment as Fragment30, jsx as jsx80, jsxs as jsxs74 } from "react/jsx-runtime";
 function useDiagnosticsCopy({ buildReport, onCopy, onManualFallback }) {
   const [report, setReport] = useState35(null);
   const [copied, setCopied] = useState35(false);
   const [revealed, setRevealed] = useState35(false);
-  const copy = useCallback24(async () => {
+  const copy = useCallback25(async () => {
     const text = buildReport();
     setReport(text);
     try {
@@ -8684,27 +8815,27 @@ function useDiagnosticsCopy({ buildReport, onCopy, onManualFallback }) {
       onManualFallback?.();
     }
   }, [buildReport, onCopy, onManualFallback]);
-  const toggleReveal = useCallback24(() => setRevealed((v) => !v), []);
+  const toggleReveal = useCallback25(() => setRevealed((v) => !v), []);
   return { report, copied, revealed, copy, toggleReveal };
 }
 function EvermindDiagnostics({ t, disabled, copy }) {
   const { report, copied, revealed } = copy;
-  const areaRef = useRef24(null);
-  useEffect24(() => {
+  const areaRef = useRef25(null);
+  useEffect25(() => {
     if (!revealed) return;
     areaRef.current?.focus();
     areaRef.current?.select();
   }, [revealed]);
-  return /* @__PURE__ */ jsxs69("div", { style: sectionBlock, children: [
-    /* @__PURE__ */ jsx75("div", { style: fieldTitle, children: t.diagnosticsTitle }),
-    /* @__PURE__ */ jsx75("div", { style: fieldHint, children: t.diagnosticsHint }),
-    /* @__PURE__ */ jsxs69("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
-      /* @__PURE__ */ jsx75("button", { type: "button", onClick: () => void copy.copy(), disabled, style: secondaryBtn(disabled), children: t.diagnosticsCta }),
-      report !== null && /* @__PURE__ */ jsx75("button", { type: "button", onClick: copy.toggleReveal, style: linkBtn, children: revealed ? t.diagnosticsHide : t.diagnosticsShow })
+  return /* @__PURE__ */ jsxs74("div", { style: sectionBlock, children: [
+    /* @__PURE__ */ jsx80("div", { style: fieldTitle, children: t.diagnosticsTitle }),
+    /* @__PURE__ */ jsx80("div", { style: fieldHint, children: t.diagnosticsHint }),
+    /* @__PURE__ */ jsxs74("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
+      /* @__PURE__ */ jsx80("button", { type: "button", onClick: () => void copy.copy(), disabled, style: secondaryBtn(disabled), children: t.diagnosticsCta }),
+      report !== null && /* @__PURE__ */ jsx80("button", { type: "button", onClick: copy.toggleReveal, style: linkBtn, children: revealed ? t.diagnosticsHide : t.diagnosticsShow })
     ] }),
-    revealed && report !== null && /* @__PURE__ */ jsxs69(Fragment26, { children: [
-      !copied && /* @__PURE__ */ jsx75("p", { style: { margin: 0, fontSize: "0.72rem", color: C.text2, lineHeight: 1.4 }, children: t.diagnosticsManualHint }),
-      /* @__PURE__ */ jsx75(
+    revealed && report !== null && /* @__PURE__ */ jsxs74(Fragment30, { children: [
+      !copied && /* @__PURE__ */ jsx80("p", { style: { margin: 0, fontSize: "0.72rem", color: C.text2, lineHeight: 1.4 }, children: t.diagnosticsManualHint }),
+      /* @__PURE__ */ jsx80(
         "textarea",
         {
           ref: areaRef,
@@ -8721,7 +8852,7 @@ function EvermindDiagnostics({ t, disabled, copy }) {
 }
 
 // src/evermind/CodingGateNote.tsx
-import { jsx as jsx76 } from "react/jsx-runtime";
+import { jsx as jsx81 } from "react/jsx-runtime";
 function wholePct(fraction) {
   return Math.floor(fraction * 100 + 1e-6);
 }
@@ -8744,7 +8875,7 @@ function codingGateMessage(gate, t) {
 function CodingGateNote({ gate, t }) {
   const message = codingGateMessage(gate, t);
   if (!message) return null;
-  return /* @__PURE__ */ jsx76("p", { style: { margin: 0, fontSize: "0.72rem", lineHeight: 1.5 }, role: "note", "data-testid": "evermind-coding-gate", children: /* @__PURE__ */ jsx76("span", { style: verdictTag(message.tone), children: message.text }) });
+  return /* @__PURE__ */ jsx81("p", { style: { margin: 0, fontSize: "0.72rem", lineHeight: 1.5 }, role: "note", "data-testid": "evermind-coding-gate", children: /* @__PURE__ */ jsx81("span", { style: verdictTag(message.tone), children: message.text }) });
 }
 
 // ../diagnostics-report/src/primitives.ts
@@ -9056,11 +9187,11 @@ function evermindDiagnosticsSections(input) {
 }
 
 // src/evermind/EvermindConsole.tsx
-import { Fragment as Fragment27, jsx as jsx77, jsxs as jsxs70 } from "react/jsx-runtime";
+import { Fragment as Fragment31, jsx as jsx82, jsxs as jsxs75 } from "react/jsx-runtime";
 var TEACH_POLL_INTERVAL_MS = 3e3;
 var TEACH_POLL_TIMEOUT_MS = 12e4;
 function EvermindConsole({ adapter, canManage, labels, refreshMs = 2e4, projectName, showRecent = true, showHeaderRefresh = true, refreshSignal, onValidate, host = "web" }) {
-  const t = useMemo18(() => ({ ...DEFAULT_EVERMIND_LABELS, ...labels ?? {} }), [labels]);
+  const t = useMemo20(() => ({ ...DEFAULT_EVERMIND_LABELS, ...labels ?? {} }), [labels]);
   const [data, setData] = useState36(null);
   const [targets, setTargets] = useState36(null);
   const [seedModels, setSeedModels] = useState36([]);
@@ -9079,7 +9210,7 @@ function EvermindConsole({ adapter, canManage, labels, refreshMs = 2e4, projectN
   const [probeResult, setProbeResult] = useState36(null);
   const [analysis, setAnalysis] = useState36(null);
   const [loadFailed, setLoadFailed] = useState36(false);
-  const reload = useCallback25(async () => {
+  const reload = useCallback26(async () => {
     const targetsP = adapter.loadTargets?.().catch(() => null);
     try {
       const d = await adapter.loadData();
@@ -9096,11 +9227,11 @@ function EvermindConsole({ adapter, canManage, labels, refreshMs = 2e4, projectN
       if (tg) setTargets(tg);
     }
   }, [adapter]);
-  useEffect25(() => {
+  useEffect26(() => {
     setLoaded(false);
     void reload();
   }, [reload]);
-  useEffect25(() => {
+  useEffect26(() => {
     if (!canManage) return;
     let cancelled = false;
     void adapter.loadSeedModels().then((m) => {
@@ -9118,7 +9249,7 @@ function EvermindConsole({ adapter, canManage, labels, refreshMs = 2e4, projectN
       cancelled = true;
     };
   }, [adapter, canManage]);
-  useEffect25(() => {
+  useEffect26(() => {
     if (!refreshMs) return;
     const hidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
     const id = setInterval(() => {
@@ -9133,13 +9264,13 @@ function EvermindConsole({ adapter, canManage, labels, refreshMs = 2e4, projectN
       if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [refreshMs, busy, reload]);
-  const lastRefreshSignal = useRef25(refreshSignal);
-  useEffect25(() => {
+  const lastRefreshSignal = useRef26(refreshSignal);
+  useEffect26(() => {
     if (refreshSignal == null || refreshSignal === lastRefreshSignal.current) return;
     lastRefreshSignal.current = refreshSignal;
     void reload();
   }, [refreshSignal, reload]);
-  const runValidate = useCallback25(async (prompt) => {
+  const runValidate = useCallback26(async (prompt) => {
     const task = prompt.trim();
     if (task.length < 3) return;
     setValidating(true);
@@ -9155,20 +9286,20 @@ function EvermindConsole({ adapter, canManage, labels, refreshMs = 2e4, projectN
       setValidating(false);
     }
   }, [adapter, onValidate, t.errorGeneric]);
-  const clearValidate = useCallback25(() => {
+  const clearValidate = useCallback26(() => {
     setValidateResult(null);
     onValidate?.(null);
   }, [onValidate]);
-  const pollTimer = useRef25(null);
-  const mounted = useRef25(true);
-  useEffect25(() => {
+  const pollTimer = useRef26(null);
+  const mounted = useRef26(true);
+  useEffect26(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
       if (pollTimer.current) clearTimeout(pollTimer.current);
     };
   }, []);
-  const describeTeachOutcome = useCallback25((status) => {
+  const describeTeachOutcome = useCallback26((status) => {
     if (status.state === "dropped") return { text: t.taughtDropped, tone: "warn" };
     if (status.state !== "merged") return { text: t.taughtStillPending, tone: "warn" };
     const verdict = evermindLearnedStatus({
@@ -9184,7 +9315,7 @@ function EvermindConsole({ adapter, canManage, labels, refreshMs = 2e4, projectN
     if (verdict.state === "fault") return { text: t.taughtTeacherFault(verdict.teacherModel ?? "", verdict.reason), tone: "warn" };
     return { text: t.taughtSelf(version), tone: "good" };
   }, [t]);
-  const trackTeach = useCallback25((contributionId) => {
+  const trackTeach = useCallback26((contributionId) => {
     const readStatus = adapter.teachStatus;
     if (!readStatus || !Number.isInteger(contributionId) || contributionId <= 0) return;
     if (pollTimer.current) clearTimeout(pollTimer.current);
@@ -9218,7 +9349,7 @@ function EvermindConsole({ adapter, canManage, labels, refreshMs = 2e4, projectN
       void tick();
     }, TEACH_POLL_INTERVAL_MS);
   }, [adapter, describeTeachOutcome, reload, t.taughtStillPending]);
-  const run = useCallback25(async (op, successNotice) => {
+  const run = useCallback26(async (op, successNotice) => {
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -9234,7 +9365,7 @@ function EvermindConsole({ adapter, canManage, labels, refreshMs = 2e4, projectN
     }
   }, [reload, t.errorGeneric]);
   const panelId = useId3();
-  const buildReport = useCallback25(() => buildEvermindDiagnostics({
+  const buildReport = useCallback26(() => buildEvermindDiagnostics({
     data,
     projectName,
     host,
@@ -9249,7 +9380,7 @@ function EvermindConsole({ adapter, canManage, labels, refreshMs = 2e4, projectN
     onCopy: adapter.copyText,
     onManualFallback: () => setTab("maintain")
   });
-  if (!loaded) return /* @__PURE__ */ jsx77(Section, { "aria-busy": true, children: /* @__PURE__ */ jsx77("p", { style: { margin: 0, color: C.text2, fontSize: "0.82rem" }, children: t.loading }) });
+  if (!loaded) return /* @__PURE__ */ jsx82(Section, { "aria-busy": true, children: /* @__PURE__ */ jsx82("p", { style: { margin: 0, color: C.text2, fontSize: "0.82rem" }, children: t.loading }) });
   const seeded = !!data?.seeded;
   const frozen = data?.mode === "offline-frozen";
   const inherited = !!data?.inherited;
@@ -9267,22 +9398,22 @@ function EvermindConsole({ adapter, canManage, labels, refreshMs = 2e4, projectN
     probe: probeResult
   }) : null;
   const scopeName = projectName?.trim();
-  const Header = /* @__PURE__ */ jsxs70("header", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
-    /* @__PURE__ */ jsx77("span", { "aria-hidden": true, style: { fontSize: "1.05rem" }, children: "\u{1F9E0}" }),
-    /* @__PURE__ */ jsx77("h3", { style: { margin: 0, fontSize: "0.95rem", fontWeight: 700, color: C.text }, children: t.title }),
-    scopeName && /* @__PURE__ */ jsxs70("span", { style: { fontSize: "0.8rem", color: C.text2 }, title: scopeName, children: [
+  const Header = /* @__PURE__ */ jsxs75("header", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
+    /* @__PURE__ */ jsx82("span", { "aria-hidden": true, style: { fontSize: "1.05rem" }, children: "\u{1F9E0}" }),
+    /* @__PURE__ */ jsx82("h3", { style: { margin: 0, fontSize: "0.95rem", fontWeight: 700, color: C.text }, children: t.title }),
+    scopeName && /* @__PURE__ */ jsxs75("span", { style: { fontSize: "0.8rem", color: C.text2 }, title: scopeName, children: [
       "\xB7 ",
       scopeName
     ] }),
-    !loadFailed && /* @__PURE__ */ jsx77("span", { style: pill(seeded), children: seeded ? t.statusSeeded(data?.version ?? 0) : t.statusUnseeded }),
-    !loadFailed && seeded && /* @__PURE__ */ jsx77(RegressionChip, { t, evalPoint: data?.eval ?? null }),
-    !loadFailed && quarantined && /* @__PURE__ */ jsxs70("span", { style: quarantinePill, title: t.quarantinedHint(quarantineReason), children: [
+    !loadFailed && /* @__PURE__ */ jsx82("span", { style: pill(seeded), children: seeded ? t.statusSeeded(data?.version ?? 0) : t.statusUnseeded }),
+    !loadFailed && seeded && /* @__PURE__ */ jsx82(RegressionChip, { t, evalPoint: data?.eval ?? null }),
+    !loadFailed && quarantined && /* @__PURE__ */ jsxs75("span", { style: quarantinePill, title: t.quarantinedHint(quarantineReason), children: [
       "\u26A0 ",
       t.quarantinedBadge
     ] }),
-    diagnostics.copied && /* @__PURE__ */ jsx77("span", { role: "status", style: { fontSize: "0.72rem", color: C.accent }, children: t.diagnosticsCopied }),
-    /* @__PURE__ */ jsxs70("span", { style: { marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 6 }, children: [
-      /* @__PURE__ */ jsxs70(
+    diagnostics.copied && /* @__PURE__ */ jsx82("span", { role: "status", style: { fontSize: "0.72rem", color: C.accent }, children: t.diagnosticsCopied }),
+    /* @__PURE__ */ jsxs75("span", { style: { marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 6 }, children: [
+      /* @__PURE__ */ jsxs75(
         "button",
         {
           type: "button",
@@ -9291,19 +9422,19 @@ function EvermindConsole({ adapter, canManage, labels, refreshMs = 2e4, projectN
           title: t.diagnosticsCta,
           "aria-label": t.diagnosticsCta,
           children: [
-            /* @__PURE__ */ jsx77("span", { "aria-hidden": true, children: diagnostics.copied ? "\u2713" : "\u29C9" }),
+            /* @__PURE__ */ jsx82("span", { "aria-hidden": true, children: diagnostics.copied ? "\u2713" : "\u29C9" }),
             t.diagnosticsTitle
           ]
         }
       ),
-      showHeaderRefresh && /* @__PURE__ */ jsx77("button", { type: "button", onClick: () => void reload(), disabled: busy, style: { ...ghostBtn, marginLeft: 0 }, title: t.refresh, "aria-label": t.refresh, children: "\u21BB" })
+      showHeaderRefresh && /* @__PURE__ */ jsx82("button", { type: "button", onClick: () => void reload(), disabled: busy, style: { ...ghostBtn, marginLeft: 0 }, title: t.refresh, "aria-label": t.refresh, children: "\u21BB" })
     ] })
   ] });
   if (loadFailed) {
-    return /* @__PURE__ */ jsxs70(Section, { "aria-label": t.title, children: [
+    return /* @__PURE__ */ jsxs75(Section, { "aria-label": t.title, children: [
       Header,
-      /* @__PURE__ */ jsx77("p", { style: { margin: 0, fontSize: "0.8rem", lineHeight: 1.5, color: C.danger }, role: "alert", children: t.errorGeneric }),
-      /* @__PURE__ */ jsx77("button", { type: "button", onClick: () => void reload(), disabled: busy, style: primaryBtn(busy), children: t.refresh })
+      /* @__PURE__ */ jsx82("p", { style: { margin: 0, fontSize: "0.8rem", lineHeight: 1.5, color: C.danger }, role: "alert", children: t.errorGeneric }),
+      /* @__PURE__ */ jsx82("button", { type: "button", onClick: () => void reload(), disabled: busy, style: primaryBtn(busy), children: t.refresh })
     ] });
   }
   const tabs = [];
@@ -9315,8 +9446,8 @@ function EvermindConsole({ adapter, canManage, labels, refreshMs = 2e4, projectN
       // The queue depth belongs here: "3 waiting" is a prompt to press Learn now, and
       // it is the one number that changes while you are on another tab.
       ...head.pending > 0 ? { badge: String(head.pending), badgeTone: "info" } : {},
-      content: /* @__PURE__ */ jsxs70(Fragment27, { children: [
-        /* @__PURE__ */ jsx77(
+      content: /* @__PURE__ */ jsxs75(Fragment31, { children: [
+        /* @__PURE__ */ jsx82(
           TeacherPicker,
           {
             t,
@@ -9327,7 +9458,7 @@ function EvermindConsole({ adapter, canManage, labels, refreshMs = 2e4, projectN
             onChange: (m) => run(() => adapter.setTeacher(m || null))
           }
         ),
-        /* @__PURE__ */ jsx77(
+        /* @__PURE__ */ jsx82(
           TeachBox,
           {
             t,
@@ -9352,9 +9483,9 @@ function EvermindConsole({ adapter, canManage, labels, refreshMs = 2e4, projectN
             onValidate: () => runValidate(head.teacherModel ? teachPrompt : teachPrompt.trim() || teachText)
           }
         ),
-        validateResult && /* @__PURE__ */ jsx77(ValidateResults, { t, result: validateResult, onClear: clearValidate }),
-        canManage && /* @__PURE__ */ jsxs70("div", { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }, children: [
-          /* @__PURE__ */ jsx77(
+        validateResult && /* @__PURE__ */ jsx82(ValidateResults, { t, result: validateResult, onClear: clearValidate }),
+        canManage && /* @__PURE__ */ jsxs75("div", { style: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }, children: [
+          /* @__PURE__ */ jsx82(
             "button",
             {
               type: "button",
@@ -9367,13 +9498,13 @@ function EvermindConsole({ adapter, canManage, labels, refreshMs = 2e4, projectN
               children: busy ? t.flushing : t.flushCta
             }
           ),
-          head.pending > 0 && /* @__PURE__ */ jsxs70("span", { style: { fontSize: "0.74rem", color: C.text2 }, children: [
+          head.pending > 0 && /* @__PURE__ */ jsxs75("span", { style: { fontSize: "0.74rem", color: C.text2 }, children: [
             t.pendingLabel,
             ": ",
             head.pending
           ] })
         ] }),
-        canManage && adapter.importMemory && /* @__PURE__ */ jsx77(
+        canManage && adapter.importMemory && /* @__PURE__ */ jsx82(
           ImportBox,
           {
             t,
@@ -9398,7 +9529,7 @@ function EvermindConsole({ adapter, canManage, labels, refreshMs = 2e4, projectN
         // A failed readiness check follows you to the other tabs. A refusal you can only
         // see while standing on the tab that found it is a refusal you forget.
         ...refused ? { badge: "!", badgeTone: "bad" } : {},
-        content: /* @__PURE__ */ jsx77(
+        content: /* @__PURE__ */ jsx82(
           EvermindTestBench,
           {
             t,
@@ -9416,7 +9547,7 @@ function EvermindConsole({ adapter, canManage, labels, refreshMs = 2e4, projectN
         id: "check",
         label: t.tabCheck,
         ...issues > 0 ? { badge: String(issues), badgeTone: "bad" } : {},
-        content: /* @__PURE__ */ jsx77(
+        content: /* @__PURE__ */ jsx82(
           EvermindAnalyzer,
           {
             t,
@@ -9433,8 +9564,8 @@ function EvermindConsole({ adapter, canManage, labels, refreshMs = 2e4, projectN
     tabs.push({
       id: "maintain",
       label: t.tabMaintain,
-      content: /* @__PURE__ */ jsxs70(Fragment27, { children: [
-        canManage && /* @__PURE__ */ jsx77(
+      content: /* @__PURE__ */ jsxs75(Fragment31, { children: [
+        canManage && /* @__PURE__ */ jsx82(
           EvermindMaintenance,
           {
             t,
@@ -9460,15 +9591,15 @@ function EvermindConsole({ adapter, canManage, labels, refreshMs = 2e4, projectN
             } : {}
           }
         ),
-        /* @__PURE__ */ jsx77(EvermindDiagnostics, { t, disabled: busy, copy: diagnostics })
+        /* @__PURE__ */ jsx82(EvermindDiagnostics, { t, disabled: busy, copy: diagnostics })
       ] })
     });
   }
-  return /* @__PURE__ */ jsxs70(Section, { "aria-label": t.title, children: [
+  return /* @__PURE__ */ jsxs75(Section, { "aria-label": t.title, children: [
     Header,
-    /* @__PURE__ */ jsx77("p", { style: { margin: 0, fontSize: "0.8rem", lineHeight: 1.5, color: C.text2 }, children: t.description }),
-    !canManage && /* @__PURE__ */ jsx77("p", { style: { margin: 0, fontSize: "0.72rem", color: C.text2, fontStyle: "italic" }, children: t.managerOnlyHint }),
-    inherited && /* @__PURE__ */ jsx77(
+    /* @__PURE__ */ jsx82("p", { style: { margin: 0, fontSize: "0.8rem", lineHeight: 1.5, color: C.text2 }, children: t.description }),
+    !canManage && /* @__PURE__ */ jsx82("p", { style: { margin: 0, fontSize: "0.72rem", color: C.text2, fontStyle: "italic" }, children: t.managerOnlyHint }),
+    inherited && /* @__PURE__ */ jsx82(
       "p",
       {
         style: { margin: 0, fontSize: "0.72rem", lineHeight: 1.5, color: C.text2, fontStyle: "italic" },
@@ -9476,15 +9607,15 @@ function EvermindConsole({ adapter, canManage, labels, refreshMs = 2e4, projectN
         children: t.inheritedHint
       }
     ),
-    quarantined && /* @__PURE__ */ jsx77("p", { style: warnBox, role: "alert", children: t.quarantinedHint(quarantineReason) }),
-    !loadFailed && /* @__PURE__ */ jsx77(CodingGateNote, { gate: data?.codingGate, t }),
-    nextAction && /* @__PURE__ */ jsx77(NextActionCard, { action: nextAction, canAct: canManage && !busy && !inherited, onAction: () => {
+    quarantined && /* @__PURE__ */ jsx82("p", { style: warnBox, role: "alert", children: t.quarantinedHint(quarantineReason) }),
+    !loadFailed && /* @__PURE__ */ jsx82(CodingGateNote, { gate: data?.codingGate, t }),
+    nextAction && /* @__PURE__ */ jsx82(NextActionCard, { action: nextAction, canAct: canManage && !busy && !inherited, onAction: () => {
       if (nextAction.id === "test") setTab("test");
       else if (nextAction.id === "teacher" || nextAction.id === "merge" || nextAction.id === "learn") setTab("teach");
       else if (nextAction.id === "check") setTab("check");
       else if (nextAction.id === "enable") void run(() => adapter.setInference(true));
     } }),
-    targets && /* @__PURE__ */ jsx77(TargetsList, { t, targets }),
+    targets && /* @__PURE__ */ jsx82(TargetsList, { t, targets }),
     inherited ? (
       // INHERITED — read-only. This build has no `project_evermind` row of its own;
       // it is displaying its container project's. Every write endpoint keeps exact-id
@@ -9493,8 +9624,8 @@ function EvermindConsole({ adapter, canManage, labels, refreshMs = 2e4, projectN
       // rendering the container's unchanged stats. Rendering the stats WITHOUT the
       // controls is the honest surface — the model is genuinely shared and genuinely
       // shown; it is just not managed from here.
-      /* @__PURE__ */ jsx77(StatRow, { t, data })
-    ) : !seeded ? /* @__PURE__ */ jsx77(
+      /* @__PURE__ */ jsx82(StatRow, { t, data })
+    ) : !seeded ? /* @__PURE__ */ jsx82(
       SeedControls,
       {
         t,
@@ -9505,9 +9636,9 @@ function EvermindConsole({ adapter, canManage, labels, refreshMs = 2e4, projectN
         onSelect: setSelectedSlug,
         onSeed: () => selectedSlug && run(() => adapter.seedFromModel(selectedSlug))
       }
-    ) : /* @__PURE__ */ jsxs70(Fragment27, { children: [
-      /* @__PURE__ */ jsx77(StatRow, { t, data }),
-      /* @__PURE__ */ jsx77(
+    ) : /* @__PURE__ */ jsxs75(Fragment31, { children: [
+      /* @__PURE__ */ jsx82(StatRow, { t, data }),
+      /* @__PURE__ */ jsx82(
         ToggleRow,
         {
           label: t.inferenceLabel,
@@ -9519,7 +9650,7 @@ function EvermindConsole({ adapter, canManage, labels, refreshMs = 2e4, projectN
           onToggle: () => run(() => adapter.setInference(!data?.inferenceEnabled))
         }
       ),
-      /* @__PURE__ */ jsx77(
+      /* @__PURE__ */ jsx82(
         ToggleRow,
         {
           label: t.learningLabel,
@@ -9531,7 +9662,7 @@ function EvermindConsole({ adapter, canManage, labels, refreshMs = 2e4, projectN
           onToggle: () => run(() => adapter.setMode(frozen ? "connected" : "offline-frozen"))
         }
       ),
-      /* @__PURE__ */ jsx77(
+      /* @__PURE__ */ jsx82(
         SurfaceTabs,
         {
           tabs,
@@ -9541,26 +9672,26 @@ function EvermindConsole({ adapter, canManage, labels, refreshMs = 2e4, projectN
           idPrefix: `ev${panelId}`
         }
       ),
-      showRecent && /* @__PURE__ */ jsx77(RecentList, { t, entries: data?.recent ?? [] })
+      showRecent && /* @__PURE__ */ jsx82(RecentList, { t, entries: data?.recent ?? [] })
     ] }),
-    notice && /* @__PURE__ */ jsx77("p", { style: { margin: 0, fontSize: "0.74rem", lineHeight: 1.5, color: noticeTone === "warn" ? C.warnText : C.accent }, role: "status", children: notice }),
-    error && /* @__PURE__ */ jsx77("p", { style: { margin: 0, fontSize: "0.76rem", color: C.danger }, role: "alert", children: error })
+    notice && /* @__PURE__ */ jsx82("p", { style: { margin: 0, fontSize: "0.74rem", lineHeight: 1.5, color: noticeTone === "warn" ? C.warnText : C.accent }, role: "status", children: notice }),
+    error && /* @__PURE__ */ jsx82("p", { style: { margin: 0, fontSize: "0.76rem", color: C.danger }, role: "alert", children: error })
   ] });
 }
 function NextActionCard({ action, canAct, onAction }) {
   const color = action.tone === "danger" ? C.danger : action.tone === "attention" ? C.warnText : action.tone === "good" ? C.accent : C.text2;
   const actionable = !["seed", "none"].includes(action.id);
-  return /* @__PURE__ */ jsxs70("section", { "aria-label": "Recommended next action", style: { display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: "6px 12px", alignItems: "center", padding: "11px 12px", border: `1px solid ${color}`, borderRadius: 10, background: C.surface2 }, children: [
-    /* @__PURE__ */ jsx77("span", { style: { gridColumn: "1 / -1", color, fontSize: "0.62rem", fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase" }, children: "Recommended next action" }),
-    /* @__PURE__ */ jsxs70("div", { style: { minWidth: 0 }, children: [
-      /* @__PURE__ */ jsx77("strong", { style: { display: "block", color: C.text, fontSize: "0.82rem" }, children: action.title }),
-      /* @__PURE__ */ jsx77("p", { style: { margin: "3px 0 0", color: C.text2, fontSize: "0.72rem", lineHeight: 1.45 }, children: action.detail }),
-      /* @__PURE__ */ jsxs70("small", { style: { display: "block", marginTop: 5, color, fontSize: "0.66rem", fontWeight: 700 }, children: [
+  return /* @__PURE__ */ jsxs75("section", { "aria-label": "Recommended next action", style: { display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", gap: "6px 12px", alignItems: "center", padding: "11px 12px", border: `1px solid ${color}`, borderRadius: 10, background: C.surface2 }, children: [
+    /* @__PURE__ */ jsx82("span", { style: { gridColumn: "1 / -1", color, fontSize: "0.62rem", fontWeight: 800, letterSpacing: "0.06em", textTransform: "uppercase" }, children: "Recommended next action" }),
+    /* @__PURE__ */ jsxs75("div", { style: { minWidth: 0 }, children: [
+      /* @__PURE__ */ jsx82("strong", { style: { display: "block", color: C.text, fontSize: "0.82rem" }, children: action.title }),
+      /* @__PURE__ */ jsx82("p", { style: { margin: "3px 0 0", color: C.text2, fontSize: "0.72rem", lineHeight: 1.45 }, children: action.detail }),
+      /* @__PURE__ */ jsxs75("small", { style: { display: "block", marginTop: 5, color, fontSize: "0.66rem", fontWeight: 700 }, children: [
         "Go to: ",
         action.destination
       ] })
     ] }),
-    actionable && /* @__PURE__ */ jsx77("button", { type: "button", disabled: !canAct, onClick: onAction, style: { border: `1px solid ${color}`, borderRadius: 8, padding: "7px 10px", background: "transparent", color, fontSize: "0.7rem", fontWeight: 800, cursor: canAct ? "pointer" : "not-allowed", opacity: canAct ? 1 : 0.55 }, children: action.cta })
+    actionable && /* @__PURE__ */ jsx82("button", { type: "button", disabled: !canAct, onClick: onAction, style: { border: `1px solid ${color}`, borderRadius: 8, padding: "7px 10px", background: "transparent", color, fontSize: "0.7rem", fontWeight: 800, cursor: canAct ? "pointer" : "not-allowed", opacity: canAct ? 1 : 0.55 }, children: action.cta })
   ] });
 }
 function RegressionChip({ t, evalPoint }) {
@@ -9572,7 +9703,7 @@ function RegressionChip({ t, evalPoint }) {
   const color = tone === "up" ? "#22c55e" : tone === "down" ? "#f87171" : C.text2;
   const label = tone === "flat" ? t.evalFlat : t.evalDelta(pct.toFixed(1));
   const title = t.evalTooltip(evalPoint.version, evalPoint.baseLoss.toFixed(3), evalPoint.newLoss.toFixed(3), evalPoint.evalSize);
-  return /* @__PURE__ */ jsxs70(
+  return /* @__PURE__ */ jsxs75(
     "span",
     {
       title,
@@ -9589,14 +9720,14 @@ function RegressionChip({ t, evalPoint }) {
         padding: "2px 8px"
       },
       children: [
-        /* @__PURE__ */ jsx77("span", { "aria-hidden": true, children: arrow }),
+        /* @__PURE__ */ jsx82("span", { "aria-hidden": true, children: arrow }),
         label
       ]
     }
   );
 }
 function Section({ children, ...rest }) {
-  return /* @__PURE__ */ jsx77(
+  return /* @__PURE__ */ jsx82(
     "section",
     {
       ...rest,
@@ -9622,13 +9753,13 @@ function SeedControls({
   onSelect,
   onSeed
 }) {
-  if (!canManage) return /* @__PURE__ */ jsx77("p", { style: italic, children: t.notSetUp });
-  if (models.length === 0) return /* @__PURE__ */ jsx77("p", { style: italic, children: t.noModels });
-  return /* @__PURE__ */ jsxs70("div", { style: { display: "flex", flexDirection: "column", gap: 8 }, children: [
-    /* @__PURE__ */ jsx77("label", { style: fieldLabel, children: t.pickModelLabel }),
-    /* @__PURE__ */ jsxs70("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }, children: [
-      /* @__PURE__ */ jsx77("select", { value: selectedSlug, onChange: (e) => onSelect(e.target.value), disabled: busy, style: { ...select, flex: "1 1 200px" }, children: models.map((m) => /* @__PURE__ */ jsx77("option", { value: m.slug, style: optionStyle, children: m.name }, m.slug)) }),
-      /* @__PURE__ */ jsx77("button", { type: "button", onClick: onSeed, disabled: busy || !selectedSlug, style: primaryBtn(busy || !selectedSlug), children: busy ? t.working : t.enableCta })
+  if (!canManage) return /* @__PURE__ */ jsx82("p", { style: italic, children: t.notSetUp });
+  if (models.length === 0) return /* @__PURE__ */ jsx82("p", { style: italic, children: t.noModels });
+  return /* @__PURE__ */ jsxs75("div", { style: { display: "flex", flexDirection: "column", gap: 8 }, children: [
+    /* @__PURE__ */ jsx82("label", { style: fieldLabel, children: t.pickModelLabel }),
+    /* @__PURE__ */ jsxs75("div", { style: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }, children: [
+      /* @__PURE__ */ jsx82("select", { value: selectedSlug, onChange: (e) => onSelect(e.target.value), disabled: busy, style: { ...select, flex: "1 1 200px" }, children: models.map((m) => /* @__PURE__ */ jsx82("option", { value: m.slug, style: optionStyle, children: m.name }, m.slug)) }),
+      /* @__PURE__ */ jsx82("button", { type: "button", onClick: onSeed, disabled: busy || !selectedSlug, style: primaryBtn(busy || !selectedSlug), children: busy ? t.working : t.enableCta })
     ] })
   ] });
 }
@@ -9640,9 +9771,9 @@ function StatRow({ t, data }) {
     { label: t.pendingLabel, value: String(data.pending) },
     { label: t.lastLearnedLabel, value: last }
   ];
-  return /* @__PURE__ */ jsx77("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(88px, 1fr))", gap: 8 }, children: stats.map((s) => /* @__PURE__ */ jsxs70("div", { style: { background: C.surface2, border: `1px solid ${C.border}`, borderRadius: 8, padding: "8px 10px" }, children: [
-    /* @__PURE__ */ jsx77("div", { style: { fontSize: "0.66rem", textTransform: "uppercase", letterSpacing: "0.04em", color: C.text2 }, children: s.label }),
-    /* @__PURE__ */ jsx77("div", { style: { fontSize: "0.9rem", fontWeight: 700, color: C.text, marginTop: 2, wordBreak: "break-word" }, children: s.value })
+  return /* @__PURE__ */ jsx82("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(88px, 1fr))", gap: 8 }, children: stats.map((s) => /* @__PURE__ */ jsxs75("div", { style: { background: C.surface2, border: `1px solid ${C.border}`, borderRadius: 8, padding: "8px 10px" }, children: [
+    /* @__PURE__ */ jsx82("div", { style: { fontSize: "0.66rem", textTransform: "uppercase", letterSpacing: "0.04em", color: C.text2 }, children: s.label }),
+    /* @__PURE__ */ jsx82("div", { style: { fontSize: "0.9rem", fontWeight: 700, color: C.text, marginTop: 2, wordBreak: "break-word" }, children: s.value })
   ] }, s.label)) });
 }
 function ToggleRow({
@@ -9654,12 +9785,12 @@ function ToggleRow({
   onText,
   offText
 }) {
-  return /* @__PURE__ */ jsxs70("div", { style: { display: "flex", gap: 10, alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap" }, children: [
-    /* @__PURE__ */ jsxs70("div", { style: { flex: "1 1 200px", minWidth: 0 }, children: [
-      /* @__PURE__ */ jsx77("div", { style: fieldTitle, children: label }),
-      /* @__PURE__ */ jsx77("div", { style: fieldHint, children: hint })
+  return /* @__PURE__ */ jsxs75("div", { style: { display: "flex", gap: 10, alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap" }, children: [
+    /* @__PURE__ */ jsxs75("div", { style: { flex: "1 1 200px", minWidth: 0 }, children: [
+      /* @__PURE__ */ jsx82("div", { style: fieldTitle, children: label }),
+      /* @__PURE__ */ jsx82("div", { style: fieldHint, children: hint })
     ] }),
-    /* @__PURE__ */ jsx77(
+    /* @__PURE__ */ jsx82(
       "button",
       {
         type: "button",
@@ -9693,16 +9824,16 @@ function TeacherPicker({
 }) {
   const models = opts?.models ?? [];
   const options = value && !models.includes(value) ? [value, ...models] : models;
-  return /* @__PURE__ */ jsxs70("div", { style: { display: "flex", flexDirection: "column", gap: 6 }, children: [
-    /* @__PURE__ */ jsxs70("div", { children: [
-      /* @__PURE__ */ jsx77("div", { style: fieldTitle, children: t.teacherLabel }),
-      /* @__PURE__ */ jsx77("div", { style: fieldHint, children: t.teacherHint })
+  return /* @__PURE__ */ jsxs75("div", { style: { display: "flex", flexDirection: "column", gap: 6 }, children: [
+    /* @__PURE__ */ jsxs75("div", { children: [
+      /* @__PURE__ */ jsx82("div", { style: fieldTitle, children: t.teacherLabel }),
+      /* @__PURE__ */ jsx82("div", { style: fieldHint, children: t.teacherHint })
     ] }),
-    !canManage ? /* @__PURE__ */ jsx77("div", { style: { ...select, color: C.text2 }, children: value || t.teacherNone }) : opts && !opts.isPaid ? /* @__PURE__ */ jsx77("p", { style: italic, children: t.teacherPaidOnly }) : /* @__PURE__ */ jsxs70("select", { value, onChange: (e) => onChange(e.target.value), disabled: busy, "aria-label": t.teacherLabel, style: { ...select, maxWidth: 340 }, children: [
-      /* @__PURE__ */ jsx77("option", { value: "", style: optionStyle, children: t.teacherNone }),
-      options.map((m) => /* @__PURE__ */ jsx77("option", { value: m, style: optionStyle, children: m }, m))
+    !canManage ? /* @__PURE__ */ jsx82("div", { style: { ...select, color: C.text2 }, children: value || t.teacherNone }) : opts && !opts.isPaid ? /* @__PURE__ */ jsx82("p", { style: italic, children: t.teacherPaidOnly }) : /* @__PURE__ */ jsxs75("select", { value, onChange: (e) => onChange(e.target.value), disabled: busy, "aria-label": t.teacherLabel, style: { ...select, maxWidth: 340 }, children: [
+      /* @__PURE__ */ jsx82("option", { value: "", style: optionStyle, children: t.teacherNone }),
+      options.map((m) => /* @__PURE__ */ jsx82("option", { value: m, style: optionStyle, children: m }, m))
     ] }),
-    value && /* @__PURE__ */ jsx77("div", { style: { fontSize: "0.72rem", lineHeight: 1.4, color: C.accent, background: C.surface2, border: `1px solid ${C.border}`, borderRadius: 6, padding: "6px 8px" }, children: t.teacherActiveHint(value) })
+    value && /* @__PURE__ */ jsx82("div", { style: { fontSize: "0.72rem", lineHeight: 1.4, color: C.accent, background: C.surface2, border: `1px solid ${C.border}`, borderRadius: 6, padding: "6px 8px" }, children: t.teacherActiveHint(value) })
   ] });
 }
 function TeachBox({
@@ -9720,66 +9851,66 @@ function TeachBox({
   const teaching = !!teacherModel;
   const canTeach = teaching ? prompt.trim().length >= 20 : text.trim().length >= 20;
   const canValidate = (teaching ? prompt : prompt.trim() || text).trim().length >= 3;
-  return /* @__PURE__ */ jsxs70("div", { style: sectionBlock, children: [
-    /* @__PURE__ */ jsx77("div", { style: fieldTitle, children: teaching ? t.teachTeacherTitle : t.teachTitle }),
-    /* @__PURE__ */ jsx77("div", { style: fieldHint, children: teaching ? t.teachTeacherHint(teacherModel) : t.teachHint }),
-    teaching ? /* @__PURE__ */ jsx77("textarea", { value: prompt, onChange: (e) => onPrompt(e.target.value), disabled: busy, placeholder: t.teachTaskPlaceholder, rows: 3, style: { ...select, width: "100%", resize: "vertical", fontFamily: "inherit" } }) : /* @__PURE__ */ jsxs70(Fragment27, { children: [
-      /* @__PURE__ */ jsx77("input", { value: prompt, onChange: (e) => onPrompt(e.target.value), disabled: busy, placeholder: t.teachPromptPlaceholder, style: { ...select, width: "100%" } }),
-      /* @__PURE__ */ jsx77("textarea", { value: text, onChange: (e) => onText(e.target.value), disabled: busy, placeholder: t.teachTextPlaceholder, rows: 3, style: { ...select, width: "100%", resize: "vertical", fontFamily: "inherit" } })
+  return /* @__PURE__ */ jsxs75("div", { style: sectionBlock, children: [
+    /* @__PURE__ */ jsx82("div", { style: fieldTitle, children: teaching ? t.teachTeacherTitle : t.teachTitle }),
+    /* @__PURE__ */ jsx82("div", { style: fieldHint, children: teaching ? t.teachTeacherHint(teacherModel) : t.teachHint }),
+    teaching ? /* @__PURE__ */ jsx82("textarea", { value: prompt, onChange: (e) => onPrompt(e.target.value), disabled: busy, placeholder: t.teachTaskPlaceholder, rows: 3, style: { ...select, width: "100%", resize: "vertical", fontFamily: "inherit" } }) : /* @__PURE__ */ jsxs75(Fragment31, { children: [
+      /* @__PURE__ */ jsx82("input", { value: prompt, onChange: (e) => onPrompt(e.target.value), disabled: busy, placeholder: t.teachPromptPlaceholder, style: { ...select, width: "100%" } }),
+      /* @__PURE__ */ jsx82("textarea", { value: text, onChange: (e) => onText(e.target.value), disabled: busy, placeholder: t.teachTextPlaceholder, rows: 3, style: { ...select, width: "100%", resize: "vertical", fontFamily: "inherit" } })
     ] }),
-    /* @__PURE__ */ jsxs70("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
-      /* @__PURE__ */ jsx77("button", { type: "button", onClick: onTeach, disabled: busy || !canTeach, style: primaryBtn(busy || !canTeach), children: busy ? t.teaching : teaching ? t.teachTeacherCta : t.teachCta }),
-      /* @__PURE__ */ jsx77("button", { type: "button", onClick: onValidate, disabled: busy || validating || !canValidate, style: secondaryBtn(busy || validating || !canValidate), title: t.validateHint, children: validating ? t.validating : t.validateCta })
+    /* @__PURE__ */ jsxs75("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }, children: [
+      /* @__PURE__ */ jsx82("button", { type: "button", onClick: onTeach, disabled: busy || !canTeach, style: primaryBtn(busy || !canTeach), children: busy ? t.teaching : teaching ? t.teachTeacherCta : t.teachCta }),
+      /* @__PURE__ */ jsx82("button", { type: "button", onClick: onValidate, disabled: busy || validating || !canValidate, style: secondaryBtn(busy || validating || !canValidate), title: t.validateHint, children: validating ? t.validating : t.validateCta })
     ] })
   ] });
 }
 function ImportBox({ t, busy, frozen, onImport }) {
   const disabled = busy || frozen;
-  return /* @__PURE__ */ jsxs70("div", { style: sectionBlock, children: [
-    /* @__PURE__ */ jsx77("div", { style: fieldTitle, children: t.importTitle }),
-    /* @__PURE__ */ jsx77("div", { style: fieldHint, children: t.importHint }),
-    /* @__PURE__ */ jsx77("button", { type: "button", onClick: onImport, disabled, style: { ...secondaryBtn(disabled), alignSelf: "flex-start" }, children: busy ? t.importing : t.importCta })
+  return /* @__PURE__ */ jsxs75("div", { style: sectionBlock, children: [
+    /* @__PURE__ */ jsx82("div", { style: fieldTitle, children: t.importTitle }),
+    /* @__PURE__ */ jsx82("div", { style: fieldHint, children: t.importHint }),
+    /* @__PURE__ */ jsx82("button", { type: "button", onClick: onImport, disabled, style: { ...secondaryBtn(disabled), alignSelf: "flex-start" }, children: busy ? t.importing : t.importCta })
   ] });
 }
 function ValidateResults({ t, result, onClear }) {
-  return /* @__PURE__ */ jsxs70("div", { style: { display: "flex", flexDirection: "column", gap: 6, background: C.surface2, border: `1px solid ${C.border}`, borderRadius: 8, padding: "10px 12px" }, children: [
-    /* @__PURE__ */ jsxs70("div", { style: { display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }, children: [
-      /* @__PURE__ */ jsx77("span", { style: { ...fieldTitle, flex: 1, minWidth: 0 }, children: t.validateResultTitle(result.prompt) }),
-      /* @__PURE__ */ jsx77("span", { style: { fontSize: "0.64rem", fontWeight: 600, color: C.text2, border: `1px solid ${C.border}`, borderRadius: 999, padding: "1px 8px" }, children: t.validateMethod(result.method) }),
-      /* @__PURE__ */ jsx77("button", { type: "button", onClick: onClear, style: { ...ghostBtn, marginLeft: 0 }, children: t.validateClear })
+  return /* @__PURE__ */ jsxs75("div", { style: { display: "flex", flexDirection: "column", gap: 6, background: C.surface2, border: `1px solid ${C.border}`, borderRadius: 8, padding: "10px 12px" }, children: [
+    /* @__PURE__ */ jsxs75("div", { style: { display: "flex", alignItems: "baseline", gap: 8, flexWrap: "wrap" }, children: [
+      /* @__PURE__ */ jsx82("span", { style: { ...fieldTitle, flex: 1, minWidth: 0 }, children: t.validateResultTitle(result.prompt) }),
+      /* @__PURE__ */ jsx82("span", { style: { fontSize: "0.64rem", fontWeight: 600, color: C.text2, border: `1px solid ${C.border}`, borderRadius: 999, padding: "1px 8px" }, children: t.validateMethod(result.method) }),
+      /* @__PURE__ */ jsx82("button", { type: "button", onClick: onClear, style: { ...ghostBtn, marginLeft: 0 }, children: t.validateClear })
     ] }),
-    result.matches.length === 0 ? /* @__PURE__ */ jsx77("p", { style: italic, children: t.validateEmpty }) : /* @__PURE__ */ jsx77("ul", { style: { listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 6 }, children: result.matches.map((m) => {
+    result.matches.length === 0 ? /* @__PURE__ */ jsx82("p", { style: italic, children: t.validateEmpty }) : /* @__PURE__ */ jsx82("ul", { style: { listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 6 }, children: result.matches.map((m) => {
       const primary = m.id === result.primaryId;
       const pct = Math.round(m.score * 100);
-      return /* @__PURE__ */ jsxs70("li", { style: { display: "flex", flexDirection: "column", gap: 4, border: `1px solid ${primary ? C.accent : C.border}`, borderRadius: 6, padding: "6px 8px", background: C.surface }, children: [
-        /* @__PURE__ */ jsxs70("div", { style: { display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }, children: [
-          primary && /* @__PURE__ */ jsx77("span", { style: tag(false), children: t.validatePrimaryBadge }),
-          /* @__PURE__ */ jsx77("span", { style: { fontSize: "0.68rem", color: C.text2 }, children: t.versionTag(m.version) }),
-          /* @__PURE__ */ jsx77("span", { style: { marginLeft: "auto", fontSize: "0.68rem", fontWeight: 700, color: C.accent }, children: t.validateScore(pct) })
+      return /* @__PURE__ */ jsxs75("li", { style: { display: "flex", flexDirection: "column", gap: 4, border: `1px solid ${primary ? C.accent : C.border}`, borderRadius: 6, padding: "6px 8px", background: C.surface }, children: [
+        /* @__PURE__ */ jsxs75("div", { style: { display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }, children: [
+          primary && /* @__PURE__ */ jsx82("span", { style: tag(false), children: t.validatePrimaryBadge }),
+          /* @__PURE__ */ jsx82("span", { style: { fontSize: "0.68rem", color: C.text2 }, children: t.versionTag(m.version) }),
+          /* @__PURE__ */ jsx82("span", { style: { marginLeft: "auto", fontSize: "0.68rem", fontWeight: 700, color: C.accent }, children: t.validateScore(pct) })
         ] }),
-        /* @__PURE__ */ jsx77("div", { style: { height: 4, borderRadius: 999, background: C.border, overflow: "hidden" }, children: /* @__PURE__ */ jsx77("div", { style: { width: `${pct}%`, height: "100%", background: C.accent } }) }),
-        m.prompt && /* @__PURE__ */ jsx77("div", { style: { fontSize: "0.74rem", fontWeight: 600, color: C.text, wordBreak: "break-word" }, children: m.prompt }),
-        m.text && /* @__PURE__ */ jsx77("div", { style: { fontSize: "0.72rem", color: C.text2, lineHeight: 1.4, wordBreak: "break-word", whiteSpace: "pre-wrap", maxHeight: 54, overflow: "hidden" }, children: m.text })
+        /* @__PURE__ */ jsx82("div", { style: { height: 4, borderRadius: 999, background: C.border, overflow: "hidden" }, children: /* @__PURE__ */ jsx82("div", { style: { width: `${pct}%`, height: "100%", background: C.accent } }) }),
+        m.prompt && /* @__PURE__ */ jsx82("div", { style: { fontSize: "0.74rem", fontWeight: 600, color: C.text, wordBreak: "break-word" }, children: m.prompt }),
+        m.text && /* @__PURE__ */ jsx82("div", { style: { fontSize: "0.72rem", color: C.text2, lineHeight: 1.4, wordBreak: "break-word", whiteSpace: "pre-wrap", maxHeight: 54, overflow: "hidden" }, children: m.text })
       ] }, m.id);
     }) })
   ] });
 }
 function TargetsList({ t, targets }) {
-  return /* @__PURE__ */ jsxs70("div", { style: sectionBlock, children: [
-    /* @__PURE__ */ jsx77("div", { style: fieldTitle, children: t.targetsTitle }),
-    /* @__PURE__ */ jsx77("div", { style: fieldHint, children: t.targetsHint }),
-    targets.length === 0 ? /* @__PURE__ */ jsx77("p", { style: italic, children: t.targetsEmpty }) : /* @__PURE__ */ jsx77("ul", { style: { listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 6 }, children: targets.map((tg, i) => /* @__PURE__ */ jsxs70(
+  return /* @__PURE__ */ jsxs75("div", { style: sectionBlock, children: [
+    /* @__PURE__ */ jsx82("div", { style: fieldTitle, children: t.targetsTitle }),
+    /* @__PURE__ */ jsx82("div", { style: fieldHint, children: t.targetsHint }),
+    targets.length === 0 ? /* @__PURE__ */ jsx82("p", { style: italic, children: t.targetsEmpty }) : /* @__PURE__ */ jsx82("ul", { style: { listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 6 }, children: targets.map((tg, i) => /* @__PURE__ */ jsxs75(
       "li",
       {
         style: { background: C.surface2, border: `1px solid ${C.border}`, borderRadius: 8, padding: "8px 10px", display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" },
         children: [
-          /* @__PURE__ */ jsx77("span", { style: tag(false), children: i === 0 ? t.targetSelfBadge : t.targetBuildBadge }),
-          /* @__PURE__ */ jsx77("span", { style: { fontSize: "0.78rem", fontWeight: 600, color: C.text, wordBreak: "break-word", minWidth: 0 }, children: tg.name }),
-          /* @__PURE__ */ jsx77("span", { style: { fontSize: "0.68rem", color: C.text2 }, children: t.targetProjectId(tg.projectId) }),
-          /* @__PURE__ */ jsxs70("span", { style: { marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }, children: [
-            /* @__PURE__ */ jsx77("span", { style: targetChip, children: tg.seeded ? t.targetSeeded(tg.version) : t.targetUnseeded }),
-            /* @__PURE__ */ jsx77("span", { style: targetChip, children: tg.mode === "connected" ? t.targetConnected : t.targetFrozen }),
-            tg.inferenceEnabled && /* @__PURE__ */ jsx77("span", { style: { ...targetChip, color: C.accent, borderColor: C.accent }, children: t.targetInferenceOn })
+          /* @__PURE__ */ jsx82("span", { style: tag(false), children: i === 0 ? t.targetSelfBadge : t.targetBuildBadge }),
+          /* @__PURE__ */ jsx82("span", { style: { fontSize: "0.78rem", fontWeight: 600, color: C.text, wordBreak: "break-word", minWidth: 0 }, children: tg.name }),
+          /* @__PURE__ */ jsx82("span", { style: { fontSize: "0.68rem", color: C.text2 }, children: t.targetProjectId(tg.projectId) }),
+          /* @__PURE__ */ jsxs75("span", { style: { marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 6, flexWrap: "wrap" }, children: [
+            /* @__PURE__ */ jsx82("span", { style: targetChip, children: tg.seeded ? t.targetSeeded(tg.version) : t.targetUnseeded }),
+            /* @__PURE__ */ jsx82("span", { style: targetChip, children: tg.mode === "connected" ? t.targetConnected : t.targetFrozen }),
+            tg.inferenceEnabled && /* @__PURE__ */ jsx82("span", { style: { ...targetChip, color: C.accent, borderColor: C.accent }, children: t.targetInferenceOn })
           ] })
         ]
       },
@@ -9788,9 +9919,9 @@ function TargetsList({ t, targets }) {
   ] });
 }
 function RecentList({ t, entries }) {
-  return /* @__PURE__ */ jsxs70("div", { style: sectionBlock, children: [
-    /* @__PURE__ */ jsx77("div", { style: fieldTitle, children: t.inspectTitle }),
-    entries.length === 0 ? /* @__PURE__ */ jsx77("p", { style: italic, children: t.inspectEmpty }) : /* @__PURE__ */ jsx77("ul", { style: { listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 6 }, children: entries.map((e) => /* @__PURE__ */ jsx77(RecentRow, { t, entry: e }, e.id)) })
+  return /* @__PURE__ */ jsxs75("div", { style: sectionBlock, children: [
+    /* @__PURE__ */ jsx82("div", { style: fieldTitle, children: t.inspectTitle }),
+    entries.length === 0 ? /* @__PURE__ */ jsx82("p", { style: italic, children: t.inspectEmpty }) : /* @__PURE__ */ jsx82("ul", { style: { listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 6 }, children: entries.map((e) => /* @__PURE__ */ jsx82(RecentRow, { t, entry: e }, e.id)) })
   ] });
 }
 function RecentRow({ t, entry }) {
@@ -9799,21 +9930,21 @@ function RecentRow({ t, entry }) {
   const faulted = status.state === "fault";
   const body = entry.kind === "delta" ? t.deltaEntry : faulted ? "" : entry.text ?? "";
   const hasDetail = entry.kind !== "delta" && (!!entry.prompt || !!entry.text || faulted);
-  return /* @__PURE__ */ jsxs70("li", { style: { background: C.surface2, border: `1px solid ${C.border}`, borderRadius: 8, padding: "8px 10px", display: "flex", flexDirection: "column", gap: 3 }, children: [
-    /* @__PURE__ */ jsxs70("div", { style: { display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }, children: [
-      /* @__PURE__ */ jsx77("span", { style: tag(entry.kind === "delta"), children: entry.kind === "delta" ? t.kindDelta : t.kindText }),
-      /* @__PURE__ */ jsx77("span", { style: { fontSize: "0.68rem", color: C.text2 }, children: t.versionTag(entry.version) }),
-      /* @__PURE__ */ jsx77("span", { style: { fontSize: "0.68rem", color: C.text2 }, children: t.weightTag(entry.weight) }),
-      faulted && /* @__PURE__ */ jsx77("span", { style: faultTag, children: t.notDistilled }),
-      status.state === "distilled" && status.teacherModel && /* @__PURE__ */ jsx77("span", { style: { fontSize: "0.68rem", color: C.text2 }, children: t.distilledBy(status.teacherModel) }),
-      /* @__PURE__ */ jsx77("span", { style: { marginLeft: "auto", fontSize: "0.68rem", color: C.text2 }, children: t.formatWhen(entry.at) })
+  return /* @__PURE__ */ jsxs75("li", { style: { background: C.surface2, border: `1px solid ${C.border}`, borderRadius: 8, padding: "8px 10px", display: "flex", flexDirection: "column", gap: 3 }, children: [
+    /* @__PURE__ */ jsxs75("div", { style: { display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }, children: [
+      /* @__PURE__ */ jsx82("span", { style: tag(entry.kind === "delta"), children: entry.kind === "delta" ? t.kindDelta : t.kindText }),
+      /* @__PURE__ */ jsx82("span", { style: { fontSize: "0.68rem", color: C.text2 }, children: t.versionTag(entry.version) }),
+      /* @__PURE__ */ jsx82("span", { style: { fontSize: "0.68rem", color: C.text2 }, children: t.weightTag(entry.weight) }),
+      faulted && /* @__PURE__ */ jsx82("span", { style: faultTag, children: t.notDistilled }),
+      status.state === "distilled" && status.teacherModel && /* @__PURE__ */ jsx82("span", { style: { fontSize: "0.68rem", color: C.text2 }, children: t.distilledBy(status.teacherModel) }),
+      /* @__PURE__ */ jsx82("span", { style: { marginLeft: "auto", fontSize: "0.68rem", color: C.text2 }, children: t.formatWhen(entry.at) })
     ] }),
-    entry.prompt && /* @__PURE__ */ jsx77("div", { style: { fontSize: "0.76rem", fontWeight: 600, color: C.text, wordBreak: "break-word" }, children: entry.prompt }),
-    open ? /* @__PURE__ */ jsx77("div", { style: { display: "flex", flexDirection: "column", gap: 6, marginTop: 2 }, children: faulted ? /* @__PURE__ */ jsx77("div", { style: { fontSize: "0.74rem", color: C.text2, lineHeight: 1.5 }, children: t.teacherFault(status.teacherModel ?? "", status.reason) }) : entry.text && /* @__PURE__ */ jsxs70("div", { children: [
-      /* @__PURE__ */ jsx77("div", { style: { fontSize: "0.62rem", textTransform: "uppercase", letterSpacing: "0.04em", color: C.text2 }, children: t.detailTextLabel }),
-      /* @__PURE__ */ jsx77("div", { style: { fontSize: "0.74rem", color: C.text, lineHeight: 1.5, wordBreak: "break-word", whiteSpace: "pre-wrap" }, children: entry.text })
-    ] }) }) : body && /* @__PURE__ */ jsx77("div", { style: { fontSize: "0.74rem", color: C.text2, lineHeight: 1.45, wordBreak: "break-word", whiteSpace: "pre-wrap", maxHeight: 72, overflow: "hidden" }, children: body }),
-    hasDetail && /* @__PURE__ */ jsx77("button", { type: "button", onClick: () => setOpen((v) => !v), style: { ...linkBtn, alignSelf: "flex-start" }, children: open ? t.hideDetail : t.viewDetail })
+    entry.prompt && /* @__PURE__ */ jsx82("div", { style: { fontSize: "0.76rem", fontWeight: 600, color: C.text, wordBreak: "break-word" }, children: entry.prompt }),
+    open ? /* @__PURE__ */ jsx82("div", { style: { display: "flex", flexDirection: "column", gap: 6, marginTop: 2 }, children: faulted ? /* @__PURE__ */ jsx82("div", { style: { fontSize: "0.74rem", color: C.text2, lineHeight: 1.5 }, children: t.teacherFault(status.teacherModel ?? "", status.reason) }) : entry.text && /* @__PURE__ */ jsxs75("div", { children: [
+      /* @__PURE__ */ jsx82("div", { style: { fontSize: "0.62rem", textTransform: "uppercase", letterSpacing: "0.04em", color: C.text2 }, children: t.detailTextLabel }),
+      /* @__PURE__ */ jsx82("div", { style: { fontSize: "0.74rem", color: C.text, lineHeight: 1.5, wordBreak: "break-word", whiteSpace: "pre-wrap" }, children: entry.text })
+    ] }) }) : body && /* @__PURE__ */ jsx82("div", { style: { fontSize: "0.74rem", color: C.text2, lineHeight: 1.45, wordBreak: "break-word", whiteSpace: "pre-wrap", maxHeight: 72, overflow: "hidden" }, children: body }),
+    hasDetail && /* @__PURE__ */ jsx82("button", { type: "button", onClick: () => setOpen((v) => !v), style: { ...linkBtn, alignSelf: "flex-start" }, children: open ? t.hideDetail : t.viewDetail })
   ] });
 }
 var faultTag = {
@@ -9946,8 +10077,8 @@ async function loadEvermindBuilds(request2) {
   const rows = await request2("/api/ide-projects");
   return (rows ?? []).filter((r) => r.modality === "evermind" || r.modality === "llm");
 }
-function preferredEvermindBuild(builds, pick2 = {}) {
-  const { current, resolvedProjectId, activeProjectId } = pick2;
+function preferredEvermindBuild(builds, pick = {}) {
+  const { current, resolvedProjectId, activeProjectId } = pick;
   if (current != null && builds.some((b) => b.storageProjectId === current)) return current;
   const resolved = resolvedProjectId ?? activeProjectId;
   const preferred = builds.find((b) => b.storageProjectId === resolved) ?? builds.find((b) => activeProjectId != null && b.containerProjectId === activeProjectId) ?? builds[0];
@@ -10096,7 +10227,7 @@ function evermindLabelsFromBundle(bundle, prefix = "ev.") {
 }
 
 // src/project360/Project360View.tsx
-import { useMemo as useMemo19, useState as useState37 } from "react";
+import { useMemo as useMemo21, useState as useState37 } from "react";
 
 // src/project360/sunburstGeometry.ts
 var VIEWBOX = 320;
@@ -10150,12 +10281,12 @@ function padSlice(startDeg, endDeg, padDeg) {
 var ARC_PAD_DEG = 0.6;
 
 // src/project360/Sunburst.tsx
-import { jsx as jsx78, jsxs as jsxs71 } from "react/jsx-runtime";
+import { jsx as jsx83, jsxs as jsxs76 } from "react/jsx-runtime";
 function Sunburst({ pillars, dimensions, overall, selected, onSelect, ariaLabel }) {
   const nPillars = pillars.length || 1;
   const pillarSpan = 360 / nPillars;
   const dimsByPillar = pillars.map((p) => dimensions.filter((d) => d.pillar === p.key));
-  return /* @__PURE__ */ jsxs71(
+  return /* @__PURE__ */ jsxs76(
     "svg",
     {
       className: "bf-360-wheel",
@@ -10168,8 +10299,8 @@ function Sunburst({ pillars, dimensions, overall, selected, onSelect, ariaLabel 
           const pMid = (pStart + pEnd) / 2;
           const dims = dimsByPillar[pi];
           const pLabel = labelAt((R_INNER_0 + R_INNER_1) / 2, pMid);
-          return /* @__PURE__ */ jsxs71("g", { children: [
-            /* @__PURE__ */ jsx78(
+          return /* @__PURE__ */ jsxs76("g", { children: [
+            /* @__PURE__ */ jsx83(
               "path",
               {
                 d: sector(R_INNER_0, R_INNER_1, ...padSlice(pStart, pEnd, ARC_PAD_DEG)),
@@ -10178,7 +10309,7 @@ function Sunburst({ pillars, dimensions, overall, selected, onSelect, ariaLabel 
                 className: "bf-360-arc bf-360-arc--pillar"
               }
             ),
-            /* @__PURE__ */ jsx78(
+            /* @__PURE__ */ jsx83(
               "text",
               {
                 x: pLabel.x,
@@ -10195,7 +10326,7 @@ function Sunburst({ pillars, dimensions, overall, selected, onSelect, ariaLabel 
               const isSel = selected === dim.key;
               const lab = labelAt((R_OUTER_0 + R_OUTER_1) / 2, dMid);
               const lines = twoLines(dim.label);
-              return /* @__PURE__ */ jsxs71(
+              return /* @__PURE__ */ jsxs76(
                 "g",
                 {
                   className: "bf-360-arc-group",
@@ -10204,7 +10335,7 @@ function Sunburst({ pillars, dimensions, overall, selected, onSelect, ariaLabel 
                   "aria-pressed": isSel,
                   "aria-label": `${dim.label}: ${dim.score} of 100`,
                   children: [
-                    /* @__PURE__ */ jsx78(
+                    /* @__PURE__ */ jsx83(
                       "path",
                       {
                         d: sector(R_OUTER_0, R_OUTER_1, ...padSlice(dStart, dEnd, ARC_PAD_DEG)),
@@ -10213,7 +10344,7 @@ function Sunburst({ pillars, dimensions, overall, selected, onSelect, ariaLabel 
                         className: `bf-360-arc bf-360-arc--dim${isSel ? " is-selected" : ""}`
                       }
                     ),
-                    /* @__PURE__ */ jsx78(
+                    /* @__PURE__ */ jsx83(
                       "text",
                       {
                         x: lab.x,
@@ -10221,7 +10352,7 @@ function Sunburst({ pillars, dimensions, overall, selected, onSelect, ariaLabel 
                         className: "bf-360-arc-label",
                         textAnchor: "middle",
                         dominantBaseline: "central",
-                        children: lines.map((ln, li) => /* @__PURE__ */ jsx78("tspan", { x: lab.x, dy: li === 0 ? lines.length > 1 ? "-0.5em" : "0" : "1em", children: ln }, li))
+                        children: lines.map((ln, li) => /* @__PURE__ */ jsx83("tspan", { x: lab.x, dy: li === 0 ? lines.length > 1 ? "-0.5em" : "0" : "1em", children: ln }, li))
                       }
                     )
                   ]
@@ -10231,10 +10362,10 @@ function Sunburst({ pillars, dimensions, overall, selected, onSelect, ariaLabel 
             })
           ] }, pillar.key);
         }),
-        /* @__PURE__ */ jsx78("circle", { cx: CX, cy: CY, r: R_CENTER, className: "bf-360-center", onClick: () => onSelect?.(null), role: "button", "aria-label": "Clear selection" }),
-        /* @__PURE__ */ jsx78("circle", { cx: CX, cy: CY, r: R_CENTER, fill: "none", stroke: overall.color, strokeWidth: 3, className: "bf-360-center-ring" }),
-        /* @__PURE__ */ jsx78("text", { x: CX, y: CY - 8, className: "bf-360-center-score", textAnchor: "middle", dominantBaseline: "central", fill: overall.color, children: overall.score }),
-        /* @__PURE__ */ jsx78("text", { x: CX, y: CY + 14, className: "bf-360-center-label", textAnchor: "middle", dominantBaseline: "central", children: "HEALTH" })
+        /* @__PURE__ */ jsx83("circle", { cx: CX, cy: CY, r: R_CENTER, className: "bf-360-center", onClick: () => onSelect?.(null), role: "button", "aria-label": "Clear selection" }),
+        /* @__PURE__ */ jsx83("circle", { cx: CX, cy: CY, r: R_CENTER, fill: "none", stroke: overall.color, strokeWidth: 3, className: "bf-360-center-ring" }),
+        /* @__PURE__ */ jsx83("text", { x: CX, y: CY - 8, className: "bf-360-center-score", textAnchor: "middle", dominantBaseline: "central", fill: overall.color, children: overall.score }),
+        /* @__PURE__ */ jsx83("text", { x: CX, y: CY + 14, className: "bf-360-center-label", textAnchor: "middle", dominantBaseline: "central", children: "HEALTH" })
       ]
     }
   );
@@ -10273,25 +10404,25 @@ var DEFAULT_PROJECT360_LABELS = {
 };
 
 // src/project360/Project360View.tsx
-import { Fragment as Fragment28, jsx as jsx79, jsxs as jsxs72 } from "react/jsx-runtime";
+import { Fragment as Fragment32, jsx as jsx84, jsxs as jsxs77 } from "react/jsx-runtime";
 var STATUS_ORDER = ["working", "awaiting", "blocked", "idle", "available"];
 function Project360View({ data, loading, error, labels, onAction, onRefresh }) {
-  const L = useMemo19(() => ({ ...DEFAULT_PROJECT360_LABELS, ...labels ?? {} }), [labels]);
+  const L = useMemo21(() => ({ ...DEFAULT_PROJECT360_LABELS, ...labels ?? {} }), [labels]);
   const [selected, setSelected] = useState37(null);
-  const sortedWorkforce = useMemo19(
+  const sortedWorkforce = useMemo21(
     () => [...data?.workforce ?? []].sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status)),
     [data?.workforce]
   );
   if (error) {
-    return /* @__PURE__ */ jsxs72("div", { className: "bf-360-state", children: [
-      /* @__PURE__ */ jsx79("div", { className: "bf-360-state__title", children: L.loadError }),
-      /* @__PURE__ */ jsx79("div", { className: "bf-360-state__hint", children: error }),
-      onRefresh && /* @__PURE__ */ jsx79("button", { className: "bf-btn", onClick: onRefresh, children: L.refresh })
+    return /* @__PURE__ */ jsxs77("div", { className: "bf-360-state", children: [
+      /* @__PURE__ */ jsx84("div", { className: "bf-360-state__title", children: L.loadError }),
+      /* @__PURE__ */ jsx84("div", { className: "bf-360-state__hint", children: error }),
+      onRefresh && /* @__PURE__ */ jsx84("button", { className: "bf-btn", onClick: onRefresh, children: L.refresh })
     ] });
   }
   if (!data || loading) {
-    return /* @__PURE__ */ jsxs72("div", { className: "bf-360-state", children: [
-      /* @__PURE__ */ jsx79("div", { className: "bf-360-spinner" }),
+    return /* @__PURE__ */ jsxs77("div", { className: "bf-360-state", children: [
+      /* @__PURE__ */ jsx84("div", { className: "bf-360-spinner" }),
       L.connecting
     ] });
   }
@@ -10311,24 +10442,24 @@ Gaps:
 ${lines}`
     });
   };
-  return /* @__PURE__ */ jsxs72("div", { className: "bf-360", children: [
-    /* @__PURE__ */ jsxs72("header", { className: "bf-360-head", children: [
-      /* @__PURE__ */ jsxs72("div", { className: "bf-360-head__id", children: [
-        /* @__PURE__ */ jsx79("span", { className: "bf-360-head__title", children: project.name }),
-        project.key && /* @__PURE__ */ jsx79("span", { className: "bf-360-head__key", children: project.key })
+  return /* @__PURE__ */ jsxs77("div", { className: "bf-360", children: [
+    /* @__PURE__ */ jsxs77("header", { className: "bf-360-head", children: [
+      /* @__PURE__ */ jsxs77("div", { className: "bf-360-head__id", children: [
+        /* @__PURE__ */ jsx84("span", { className: "bf-360-head__title", children: project.name }),
+        project.key && /* @__PURE__ */ jsx84("span", { className: "bf-360-head__key", children: project.key })
       ] }),
-      /* @__PURE__ */ jsx79("div", { className: "bf-360-head__spacer" }),
-      /* @__PURE__ */ jsx79("button", { className: "bf-btn", onClick: () => onAction?.({ kind: "board", label: L.openBoard }), children: L.openBoard }),
-      gaps.length > 0 && /* @__PURE__ */ jsx79("button", { className: "bf-btn bf-btn--primary", onClick: improveAll, children: L.improveAll }),
-      onRefresh && /* @__PURE__ */ jsx79("button", { className: "bf-btn bf-btn--icon", title: L.refresh, "aria-label": L.refresh, onClick: onRefresh, children: "\u27F3" })
+      /* @__PURE__ */ jsx84("div", { className: "bf-360-head__spacer" }),
+      /* @__PURE__ */ jsx84("button", { className: "bf-btn", onClick: () => onAction?.({ kind: "board", label: L.openBoard }), children: L.openBoard }),
+      gaps.length > 0 && /* @__PURE__ */ jsx84("button", { className: "bf-btn bf-btn--primary", onClick: improveAll, children: L.improveAll }),
+      onRefresh && /* @__PURE__ */ jsx84("button", { className: "bf-btn bf-btn--icon", title: L.refresh, "aria-label": L.refresh, onClick: onRefresh, children: "\u27F3" })
     ] }),
-    !hasData ? /* @__PURE__ */ jsxs72("div", { className: "bf-360-state", children: [
-      /* @__PURE__ */ jsx79("div", { className: "bf-360-state__title", children: L.noData }),
-      /* @__PURE__ */ jsx79("div", { className: "bf-360-state__hint", children: L.noDataHint }),
-      /* @__PURE__ */ jsx79("button", { className: "bf-btn", onClick: () => onAction?.({ kind: "board", label: L.openBoard }), children: L.openBoard })
-    ] }) : /* @__PURE__ */ jsxs72("div", { className: "bf-360-grid", children: [
-      /* @__PURE__ */ jsxs72("section", { className: "bf-360-col bf-360-col--wheel", children: [
-        /* @__PURE__ */ jsx79(
+    !hasData ? /* @__PURE__ */ jsxs77("div", { className: "bf-360-state", children: [
+      /* @__PURE__ */ jsx84("div", { className: "bf-360-state__title", children: L.noData }),
+      /* @__PURE__ */ jsx84("div", { className: "bf-360-state__hint", children: L.noDataHint }),
+      /* @__PURE__ */ jsx84("button", { className: "bf-btn", onClick: () => onAction?.({ kind: "board", label: L.openBoard }), children: L.openBoard })
+    ] }) : /* @__PURE__ */ jsxs77("div", { className: "bf-360-grid", children: [
+      /* @__PURE__ */ jsxs77("section", { className: "bf-360-col bf-360-col--wheel", children: [
+        /* @__PURE__ */ jsx84(
           Sunburst,
           {
             pillars,
@@ -10339,83 +10470,83 @@ ${lines}`
             ariaLabel: `${project.name} health wheel`
           }
         ),
-        /* @__PURE__ */ jsxs72("div", { className: "bf-360-overall", children: [
-          /* @__PURE__ */ jsx79("div", { className: "bf-360-progress", "aria-label": `${L.progress} ${overall.progressPct}%`, children: /* @__PURE__ */ jsx79("div", { className: "bf-360-progress__fill", style: { width: `${overall.progressPct}%`, background: overall.color } }) }),
-          /* @__PURE__ */ jsxs72("div", { className: "bf-360-progress__label", children: [
+        /* @__PURE__ */ jsxs77("div", { className: "bf-360-overall", children: [
+          /* @__PURE__ */ jsx84("div", { className: "bf-360-progress", "aria-label": `${L.progress} ${overall.progressPct}%`, children: /* @__PURE__ */ jsx84("div", { className: "bf-360-progress__fill", style: { width: `${overall.progressPct}%`, background: overall.color } }) }),
+          /* @__PURE__ */ jsxs77("div", { className: "bf-360-progress__label", children: [
             L.progress,
             ": ",
             overall.progressPct,
             "%"
           ] }),
-          /* @__PURE__ */ jsxs72("div", { className: "bf-360-counts", children: [
-            /* @__PURE__ */ jsx79(Count, { n: counts.open, label: L.counts_open }),
-            /* @__PURE__ */ jsx79(Count, { n: counts.blocked, label: L.counts_blocked, tone: counts.blocked ? "warn" : void 0 }),
-            /* @__PURE__ */ jsx79(Count, { n: counts.overdue, label: L.counts_overdue, tone: counts.overdue ? "bad" : void 0 }),
-            /* @__PURE__ */ jsx79(Count, { n: counts.activeRuns, label: L.counts_running, tone: counts.activeRuns ? "good" : void 0 })
+          /* @__PURE__ */ jsxs77("div", { className: "bf-360-counts", children: [
+            /* @__PURE__ */ jsx84(Count, { n: counts.open, label: L.counts_open }),
+            /* @__PURE__ */ jsx84(Count, { n: counts.blocked, label: L.counts_blocked, tone: counts.blocked ? "warn" : void 0 }),
+            /* @__PURE__ */ jsx84(Count, { n: counts.overdue, label: L.counts_overdue, tone: counts.overdue ? "bad" : void 0 }),
+            /* @__PURE__ */ jsx84(Count, { n: counts.activeRuns, label: L.counts_running, tone: counts.activeRuns ? "good" : void 0 })
           ] })
         ] })
       ] }),
-      /* @__PURE__ */ jsxs72("section", { className: "bf-360-col bf-360-col--detail", children: [
-        /* @__PURE__ */ jsxs72("div", { className: "bf-360-legend-head", children: [
-          /* @__PURE__ */ jsx79("span", { children: selectedDim ? selectedDim.label : L.allDimensions }),
-          selectedDim && /* @__PURE__ */ jsxs72("button", { className: "bf-360-clear", onClick: () => setSelected(null), children: [
+      /* @__PURE__ */ jsxs77("section", { className: "bf-360-col bf-360-col--detail", children: [
+        /* @__PURE__ */ jsxs77("div", { className: "bf-360-legend-head", children: [
+          /* @__PURE__ */ jsx84("span", { children: selectedDim ? selectedDim.label : L.allDimensions }),
+          selectedDim && /* @__PURE__ */ jsxs77("button", { className: "bf-360-clear", onClick: () => setSelected(null), children: [
             L.allDimensions,
             " \u2715"
           ] })
         ] }),
-        selectedDim ? /* @__PURE__ */ jsxs72("div", { className: "bf-360-dim-detail", children: [
-          /* @__PURE__ */ jsx79(ScoreDot, { score: selectedDim.score, color: selectedDim.color }),
-          /* @__PURE__ */ jsx79("div", { className: "bf-360-dim-detail__summary", children: selectedDim.summary })
-        ] }) : /* @__PURE__ */ jsx79("ul", { className: "bf-360-dim-list", children: dimensions.map((d) => /* @__PURE__ */ jsx79("li", { children: /* @__PURE__ */ jsxs72(
+        selectedDim ? /* @__PURE__ */ jsxs77("div", { className: "bf-360-dim-detail", children: [
+          /* @__PURE__ */ jsx84(ScoreDot, { score: selectedDim.score, color: selectedDim.color }),
+          /* @__PURE__ */ jsx84("div", { className: "bf-360-dim-detail__summary", children: selectedDim.summary })
+        ] }) : /* @__PURE__ */ jsx84("ul", { className: "bf-360-dim-list", children: dimensions.map((d) => /* @__PURE__ */ jsx84("li", { children: /* @__PURE__ */ jsxs77(
           "button",
           {
             className: "bf-360-dim-row",
             onClick: () => setSelected(d.key),
             children: [
-              /* @__PURE__ */ jsx79(ScoreDot, { score: d.score, color: d.color }),
-              /* @__PURE__ */ jsx79("span", { className: "bf-360-dim-row__label", children: d.label }),
-              /* @__PURE__ */ jsx79("span", { className: "bf-360-dim-row__summary", children: d.summary })
+              /* @__PURE__ */ jsx84(ScoreDot, { score: d.score, color: d.color }),
+              /* @__PURE__ */ jsx84("span", { className: "bf-360-dim-row__label", children: d.label }),
+              /* @__PURE__ */ jsx84("span", { className: "bf-360-dim-row__summary", children: d.summary })
             ]
           }
         ) }, d.key)) })
       ] })
     ] }),
-    hasData && /* @__PURE__ */ jsxs72(Fragment28, { children: [
-      /* @__PURE__ */ jsxs72("section", { className: "bf-360-section", children: [
-        /* @__PURE__ */ jsxs72("h3", { className: "bf-360-section__title", children: [
+    hasData && /* @__PURE__ */ jsxs77(Fragment32, { children: [
+      /* @__PURE__ */ jsxs77("section", { className: "bf-360-section", children: [
+        /* @__PURE__ */ jsxs77("h3", { className: "bf-360-section__title", children: [
           L.missingItems,
-          shownGaps.length > 0 && /* @__PURE__ */ jsx79("span", { className: "bf-360-section__count", children: shownGaps.length })
+          shownGaps.length > 0 && /* @__PURE__ */ jsx84("span", { className: "bf-360-section__count", children: shownGaps.length })
         ] }),
-        shownGaps.length === 0 ? /* @__PURE__ */ jsx79("p", { className: "bf-360-empty", children: L.noGaps }) : /* @__PURE__ */ jsx79("ul", { className: "bf-360-gaps", children: shownGaps.map((g) => /* @__PURE__ */ jsx79(GapRow, { gap: g, onAction }, g.id)) })
+        shownGaps.length === 0 ? /* @__PURE__ */ jsx84("p", { className: "bf-360-empty", children: L.noGaps }) : /* @__PURE__ */ jsx84("ul", { className: "bf-360-gaps", children: shownGaps.map((g) => /* @__PURE__ */ jsx84(GapRow, { gap: g, onAction }, g.id)) })
       ] }),
-      /* @__PURE__ */ jsxs72("section", { className: "bf-360-section", children: [
-        /* @__PURE__ */ jsxs72("h3", { className: "bf-360-section__title", children: [
+      /* @__PURE__ */ jsxs77("section", { className: "bf-360-section", children: [
+        /* @__PURE__ */ jsxs77("h3", { className: "bf-360-section__title", children: [
           L.workforce,
-          workforce.length > 0 && /* @__PURE__ */ jsx79("span", { className: "bf-360-section__count", children: workforce.length })
+          workforce.length > 0 && /* @__PURE__ */ jsx84("span", { className: "bf-360-section__count", children: workforce.length })
         ] }),
-        workforce.length === 0 ? /* @__PURE__ */ jsx79("p", { className: "bf-360-empty", children: L.noWorkforce }) : /* @__PURE__ */ jsx79("ul", { className: "bf-360-people", children: sortedWorkforce.map((m) => /* @__PURE__ */ jsx79(MemberRow, { member: m, labels: L, onAction }, m.ref)) })
+        workforce.length === 0 ? /* @__PURE__ */ jsx84("p", { className: "bf-360-empty", children: L.noWorkforce }) : /* @__PURE__ */ jsx84("ul", { className: "bf-360-people", children: sortedWorkforce.map((m) => /* @__PURE__ */ jsx84(MemberRow, { member: m, labels: L, onAction }, m.ref)) })
       ] })
     ] })
   ] });
 }
 function Count({ n: n2, label, tone }) {
-  return /* @__PURE__ */ jsxs72("span", { className: `bf-360-count${tone ? ` bf-360-count--${tone}` : ""}`, children: [
-    /* @__PURE__ */ jsx79("b", { children: n2 }),
+  return /* @__PURE__ */ jsxs77("span", { className: `bf-360-count${tone ? ` bf-360-count--${tone}` : ""}`, children: [
+    /* @__PURE__ */ jsx84("b", { children: n2 }),
     " ",
     label
   ] });
 }
 function ScoreDot({ score, color }) {
-  return /* @__PURE__ */ jsx79("span", { className: "bf-360-scoredot", style: { borderColor: color, color }, children: score });
+  return /* @__PURE__ */ jsx84("span", { className: "bf-360-scoredot", style: { borderColor: color, color }, children: score });
 }
 function GapRow({ gap, onAction }) {
-  return /* @__PURE__ */ jsxs72("li", { className: `bf-360-gap bf-360-gap--${gap.severity}`, children: [
-    /* @__PURE__ */ jsx79("span", { className: `bf-360-sev bf-360-sev--${gap.severity}`, "aria-hidden": true }),
-    /* @__PURE__ */ jsxs72("div", { className: "bf-360-gap__body", children: [
-      /* @__PURE__ */ jsx79("div", { className: "bf-360-gap__title", children: gap.title }),
-      gap.detail && /* @__PURE__ */ jsx79("div", { className: "bf-360-gap__detail", children: gap.detail })
+  return /* @__PURE__ */ jsxs77("li", { className: `bf-360-gap bf-360-gap--${gap.severity}`, children: [
+    /* @__PURE__ */ jsx84("span", { className: `bf-360-sev bf-360-sev--${gap.severity}`, "aria-hidden": true }),
+    /* @__PURE__ */ jsxs77("div", { className: "bf-360-gap__body", children: [
+      /* @__PURE__ */ jsx84("div", { className: "bf-360-gap__title", children: gap.title }),
+      gap.detail && /* @__PURE__ */ jsx84("div", { className: "bf-360-gap__detail", children: gap.detail })
     ] }),
-    gap.action && /* @__PURE__ */ jsx79("button", { className: "bf-btn bf-360-gap__cta", onClick: () => onAction?.(gap.action), children: gap.action.label })
+    gap.action && /* @__PURE__ */ jsx84("button", { className: "bf-btn bf-360-gap__cta", onClick: () => onAction?.(gap.action), children: gap.action.label })
   ] });
 }
 function MemberRow({ member, labels, onAction }) {
@@ -10427,25 +10558,25 @@ function MemberRow({ member, labels, onAction }) {
     available: labels.status_available
   }[member.status];
   const task = member.taskId != null ? { id: member.taskId, key: member.taskKey, title: member.taskTitle ?? "", taskType: member.taskType } : void 0;
-  return /* @__PURE__ */ jsxs72("li", { className: "bf-360-person", children: [
-    /* @__PURE__ */ jsx79("span", { className: `bf-360-dot bf-360-dot--${member.status}`, title: statusLabel, "aria-label": statusLabel }),
-    /* @__PURE__ */ jsxs72("div", { className: "bf-360-person__body", children: [
-      /* @__PURE__ */ jsxs72("div", { className: "bf-360-person__top", children: [
-        /* @__PURE__ */ jsx79("span", { className: "bf-360-person__name", children: member.name }),
-        /* @__PURE__ */ jsx79("span", { className: `bf-360-kind bf-360-kind--${member.kind}`, children: member.kind }),
-        /* @__PURE__ */ jsx79("span", { className: "bf-360-person__status", children: statusLabel })
+  return /* @__PURE__ */ jsxs77("li", { className: "bf-360-person", children: [
+    /* @__PURE__ */ jsx84("span", { className: `bf-360-dot bf-360-dot--${member.status}`, title: statusLabel, "aria-label": statusLabel }),
+    /* @__PURE__ */ jsxs77("div", { className: "bf-360-person__body", children: [
+      /* @__PURE__ */ jsxs77("div", { className: "bf-360-person__top", children: [
+        /* @__PURE__ */ jsx84("span", { className: "bf-360-person__name", children: member.name }),
+        /* @__PURE__ */ jsx84("span", { className: `bf-360-kind bf-360-kind--${member.kind}`, children: member.kind }),
+        /* @__PURE__ */ jsx84("span", { className: "bf-360-person__status", children: statusLabel })
       ] }),
-      /* @__PURE__ */ jsx79("div", { className: "bf-360-person__reason", children: member.reason })
+      /* @__PURE__ */ jsx84("div", { className: "bf-360-person__reason", children: member.reason })
     ] }),
-    task && /* @__PURE__ */ jsxs72("div", { className: "bf-360-person__actions", children: [
-      (member.status === "idle" || member.status === "available") && member.kind !== "human" && /* @__PURE__ */ jsx79("button", { className: "bf-btn bf-360-person__btn", onClick: () => onAction?.({ kind: "run-task", label: labels.member_run, task }), children: labels.member_run }),
-      /* @__PURE__ */ jsx79("button", { className: "bf-btn bf-360-person__btn", onClick: () => onAction?.({ kind: "open-task", label: labels.member_open, task }), children: labels.member_open })
+    task && /* @__PURE__ */ jsxs77("div", { className: "bf-360-person__actions", children: [
+      (member.status === "idle" || member.status === "available") && member.kind !== "human" && /* @__PURE__ */ jsx84("button", { className: "bf-btn bf-360-person__btn", onClick: () => onAction?.({ kind: "run-task", label: labels.member_run, task }), children: labels.member_run }),
+      /* @__PURE__ */ jsx84("button", { className: "bf-btn bf-360-person__btn", onClick: () => onAction?.({ kind: "open-task", label: labels.member_open, task }), children: labels.member_open })
     ] })
   ] });
 }
 
 // src/projectList/ProjectListView.tsx
-import { useMemo as useMemo20 } from "react";
+import { useMemo as useMemo22 } from "react";
 
 // src/projectList/types.ts
 var DEFAULT_PROJECT_LIST_LABELS = {
@@ -10458,66 +10589,66 @@ var DEFAULT_PROJECT_LIST_LABELS = {
 };
 
 // src/projectList/ProjectListView.tsx
-import { jsx as jsx80, jsxs as jsxs73 } from "react/jsx-runtime";
+import { jsx as jsx85, jsxs as jsxs78 } from "react/jsx-runtime";
 function ProjectListView({ title, subtitle, data, loading, error, labels, onAction, onRefresh }) {
-  const L = useMemo20(() => ({ ...DEFAULT_PROJECT_LIST_LABELS, ...labels ?? {} }), [labels]);
-  const header = /* @__PURE__ */ jsxs73("header", { className: "bf-list-head", children: [
-    /* @__PURE__ */ jsxs73("div", { className: "bf-list-head__id", children: [
-      /* @__PURE__ */ jsx80("span", { className: "bf-list-head__title", children: title }),
-      data && /* @__PURE__ */ jsxs73("span", { className: "bf-list-head__count", children: [
+  const L = useMemo22(() => ({ ...DEFAULT_PROJECT_LIST_LABELS, ...labels ?? {} }), [labels]);
+  const header = /* @__PURE__ */ jsxs78("header", { className: "bf-list-head", children: [
+    /* @__PURE__ */ jsxs78("div", { className: "bf-list-head__id", children: [
+      /* @__PURE__ */ jsx85("span", { className: "bf-list-head__title", children: title }),
+      data && /* @__PURE__ */ jsxs78("span", { className: "bf-list-head__count", children: [
         data.total,
         " ",
         L.items
       ] })
     ] }),
-    subtitle && /* @__PURE__ */ jsx80("div", { className: "bf-list-head__sub", children: subtitle }),
-    /* @__PURE__ */ jsx80("div", { className: "bf-list-head__spacer" }),
-    onRefresh && /* @__PURE__ */ jsx80("button", { className: "bf-btn bf-btn--icon", title: L.refresh, "aria-label": L.refresh, onClick: onRefresh, children: "\u27F3" })
+    subtitle && /* @__PURE__ */ jsx85("div", { className: "bf-list-head__sub", children: subtitle }),
+    /* @__PURE__ */ jsx85("div", { className: "bf-list-head__spacer" }),
+    onRefresh && /* @__PURE__ */ jsx85("button", { className: "bf-btn bf-btn--icon", title: L.refresh, "aria-label": L.refresh, onClick: onRefresh, children: "\u27F3" })
   ] });
   if (error) {
-    return /* @__PURE__ */ jsxs73("div", { className: "bf-list", children: [
+    return /* @__PURE__ */ jsxs78("div", { className: "bf-list", children: [
       header,
-      /* @__PURE__ */ jsxs73("div", { className: "bf-360-state", children: [
-        /* @__PURE__ */ jsx80("div", { className: "bf-360-state__title", children: L.loadError }),
-        /* @__PURE__ */ jsx80("div", { className: "bf-360-state__hint", children: error }),
-        onRefresh && /* @__PURE__ */ jsx80("button", { className: "bf-btn", onClick: onRefresh, children: L.refresh })
+      /* @__PURE__ */ jsxs78("div", { className: "bf-360-state", children: [
+        /* @__PURE__ */ jsx85("div", { className: "bf-360-state__title", children: L.loadError }),
+        /* @__PURE__ */ jsx85("div", { className: "bf-360-state__hint", children: error }),
+        onRefresh && /* @__PURE__ */ jsx85("button", { className: "bf-btn", onClick: onRefresh, children: L.refresh })
       ] })
     ] });
   }
   if (!data || loading) {
-    return /* @__PURE__ */ jsxs73("div", { className: "bf-list", children: [
+    return /* @__PURE__ */ jsxs78("div", { className: "bf-list", children: [
       header,
-      /* @__PURE__ */ jsxs73("div", { className: "bf-360-state", children: [
-        /* @__PURE__ */ jsx80("div", { className: "bf-360-spinner" }),
+      /* @__PURE__ */ jsxs78("div", { className: "bf-360-state", children: [
+        /* @__PURE__ */ jsx85("div", { className: "bf-360-spinner" }),
         L.connecting
       ] })
     ] });
   }
   if (data.total === 0) {
-    return /* @__PURE__ */ jsxs73("div", { className: "bf-list", children: [
+    return /* @__PURE__ */ jsxs78("div", { className: "bf-list", children: [
       header,
-      /* @__PURE__ */ jsxs73("div", { className: "bf-360-state", children: [
-        /* @__PURE__ */ jsx80("div", { className: "bf-360-state__title", children: L.empty }),
-        L.emptyHint && /* @__PURE__ */ jsx80("div", { className: "bf-360-state__hint", children: L.emptyHint })
+      /* @__PURE__ */ jsxs78("div", { className: "bf-360-state", children: [
+        /* @__PURE__ */ jsx85("div", { className: "bf-360-state__title", children: L.empty }),
+        L.emptyHint && /* @__PURE__ */ jsx85("div", { className: "bf-360-state__hint", children: L.emptyHint })
       ] })
     ] });
   }
-  return /* @__PURE__ */ jsxs73("div", { className: "bf-list", children: [
+  return /* @__PURE__ */ jsxs78("div", { className: "bf-list", children: [
     header,
-    data.groups.filter((g) => g.items.length > 0).map((g) => /* @__PURE__ */ jsxs73("section", { className: "bf-list-group", children: [
-      /* @__PURE__ */ jsxs73("h3", { className: "bf-list-group__title", children: [
-        /* @__PURE__ */ jsx80("span", { className: `bf-list-group__dot bf-list-tone--${g.tone ?? "default"}`, "aria-hidden": true }),
+    data.groups.filter((g) => g.items.length > 0).map((g) => /* @__PURE__ */ jsxs78("section", { className: "bf-list-group", children: [
+      /* @__PURE__ */ jsxs78("h3", { className: "bf-list-group__title", children: [
+        /* @__PURE__ */ jsx85("span", { className: `bf-list-group__dot bf-list-tone--${g.tone ?? "default"}`, "aria-hidden": true }),
         g.label,
-        /* @__PURE__ */ jsx80("span", { className: "bf-360-section__count", children: g.items.length })
+        /* @__PURE__ */ jsx85("span", { className: "bf-360-section__count", children: g.items.length })
       ] }),
-      /* @__PURE__ */ jsx80("ul", { className: "bf-list-rows", children: g.items.map((it) => /* @__PURE__ */ jsx80(Row2, { item: it, onAction }, it.id)) })
+      /* @__PURE__ */ jsx85("ul", { className: "bf-list-rows", children: g.items.map((it) => /* @__PURE__ */ jsx85(Row2, { item: it, onAction }, it.id)) })
     ] }, g.key))
   ] });
 }
 function Row2({ item, onAction }) {
   const act = item.action;
   const clickable = !!act && !!onAction;
-  return /* @__PURE__ */ jsx80("li", { className: "bf-list-row", children: /* @__PURE__ */ jsxs73(
+  return /* @__PURE__ */ jsx85("li", { className: "bf-list-row", children: /* @__PURE__ */ jsxs78(
     "button",
     {
       className: "bf-list-row__main",
@@ -10525,19 +10656,19 @@ function Row2({ item, onAction }) {
       onClick: clickable ? () => onAction(act) : void 0,
       title: clickable ? act.label : void 0,
       children: [
-        item.key && /* @__PURE__ */ jsx80("span", { className: "bf-list-row__key", children: item.key }),
-        /* @__PURE__ */ jsxs73("span", { className: "bf-list-row__body", children: [
-          /* @__PURE__ */ jsx80("span", { className: "bf-list-row__title", children: item.title }),
-          item.subtitle && /* @__PURE__ */ jsx80("span", { className: "bf-list-row__sub", children: item.subtitle })
+        item.key && /* @__PURE__ */ jsx85("span", { className: "bf-list-row__key", children: item.key }),
+        /* @__PURE__ */ jsxs78("span", { className: "bf-list-row__body", children: [
+          /* @__PURE__ */ jsx85("span", { className: "bf-list-row__title", children: item.title }),
+          item.subtitle && /* @__PURE__ */ jsx85("span", { className: "bf-list-row__sub", children: item.subtitle })
         ] }),
-        item.badges && item.badges.length > 0 && /* @__PURE__ */ jsx80("span", { className: "bf-list-row__badges", children: item.badges.map((b, i) => /* @__PURE__ */ jsx80("span", { className: `bf-list-badge bf-list-tone--${b.tone ?? "default"}`, children: b.label }, i)) })
+        item.badges && item.badges.length > 0 && /* @__PURE__ */ jsx85("span", { className: "bf-list-row__badges", children: item.badges.map((b, i) => /* @__PURE__ */ jsx85("span", { className: `bf-list-badge bf-list-tone--${b.tone ?? "default"}`, children: b.label }, i)) })
       ]
     }
   ) });
 }
 
 // src/composer/BrainComposer.tsx
-import { memo as memo17, useCallback as useCallback30, useEffect as useEffect32, useMemo as useMemo22, useRef as useRef29, useState as useState43 } from "react";
+import { memo as memo17, useCallback as useCallback32, useEffect as useEffect33, useMemo as useMemo25, useRef as useRef31, useState as useState43 } from "react";
 
 // src/workStatus/consumptionSnapshot.ts
 var TTL_MS = 6e4;
@@ -10570,10 +10701,10 @@ function subscribeConsumptionSnapshot(listener) {
 }
 
 // src/workStatus/useConsumptionSnapshot.ts
-import { useEffect as useEffect26, useState as useState38 } from "react";
+import { useEffect as useEffect27, useState as useState38 } from "react";
 function useConsumptionSnapshot(request2) {
   const [snapshot, setSnapshot] = useState38(cachedConsumptionSnapshot());
-  useEffect26(() => {
+  useEffect27(() => {
     if (!request2) return void 0;
     let alive = true;
     const off = subscribeConsumptionSnapshot((s) => {
@@ -10665,54 +10796,54 @@ function relativeFuture(iso, locale, now = Date.now()) {
 }
 
 // src/workStatus/AccountStatus.tsx
-import { Fragment as Fragment29, jsx as jsx81, jsxs as jsxs74 } from "react/jsx-runtime";
+import { Fragment as Fragment33, jsx as jsx86, jsxs as jsxs79 } from "react/jsx-runtime";
 function AccountStatus({ snapshot, labels, locale, onUpgrade }) {
   const free = !planIsPaid(snapshot);
   const billing = snapshot.plan.billingStatus;
   const reset = relativeFuture(snapshot.period?.resetsAt, locale);
   const num2 = (n2) => n2.toLocaleString(locale);
-  return /* @__PURE__ */ jsxs74("div", { className: "bf-acct", children: [
-    /* @__PURE__ */ jsx81("div", { className: "bf-pmenu__group", children: labels.account }),
-    /* @__PURE__ */ jsxs74("div", { className: "bf-acct__row", children: [
-      /* @__PURE__ */ jsx81("span", { className: "bf-acct__k", children: labels.plan }),
-      /* @__PURE__ */ jsxs74("span", { className: "bf-acct__v", children: [
+  return /* @__PURE__ */ jsxs79("div", { className: "bf-acct", children: [
+    /* @__PURE__ */ jsx86("div", { className: "bf-pmenu__group", children: labels.account }),
+    /* @__PURE__ */ jsxs79("div", { className: "bf-acct__row", children: [
+      /* @__PURE__ */ jsx86("span", { className: "bf-acct__k", children: labels.plan }),
+      /* @__PURE__ */ jsxs79("span", { className: "bf-acct__v", children: [
         labelForKey(labels.plans, snapshot.plan.effective),
         billing && billing !== "active" && billing !== "none" ? ` \xB7 ${labelForKey(labels.billing, billing)}` : "",
-        snapshot.limitsLiftedBySuperadmin && /* @__PURE__ */ jsxs74("span", { className: "bf-acct__note", title: labels.limitsLiftedHint, children: [
+        snapshot.limitsLiftedBySuperadmin && /* @__PURE__ */ jsxs79("span", { className: "bf-acct__note", title: labels.limitsLiftedHint, children: [
           " \xB7 ",
           labels.limitsLifted
         ] })
       ] })
     ] }),
-    reset && /* @__PURE__ */ jsxs74("div", { className: "bf-acct__row", children: [
-      /* @__PURE__ */ jsx81("span", { className: "bf-acct__k", children: labels.resets }),
-      /* @__PURE__ */ jsx81("span", { className: "bf-acct__v", children: reset })
+    reset && /* @__PURE__ */ jsxs79("div", { className: "bf-acct__row", children: [
+      /* @__PURE__ */ jsx86("span", { className: "bf-acct__k", children: labels.resets }),
+      /* @__PURE__ */ jsx86("span", { className: "bf-acct__v", children: reset })
     ] }),
-    /* @__PURE__ */ jsx81("div", { className: "bf-pmenu__group", children: labels.usage }),
-    snapshot.meters.length === 0 && /* @__PURE__ */ jsx81("div", { className: "bf-pmenu__desc", children: labels.usageEmpty }),
+    /* @__PURE__ */ jsx86("div", { className: "bf-pmenu__group", children: labels.usage }),
+    snapshot.meters.length === 0 && /* @__PURE__ */ jsx86("div", { className: "bf-pmenu__desc", children: labels.usageEmpty }),
     snapshot.meters.map((m) => {
       const pct = m.unlimited ? null : Math.max(0, Math.min(100, Math.round(m.percentUsed)));
-      return /* @__PURE__ */ jsxs74("div", { className: "bf-acct__meter", children: [
-        /* @__PURE__ */ jsxs74("div", { className: "bf-acct__row bf-acct__row--flush", children: [
-          /* @__PURE__ */ jsx81("span", { className: "bf-acct__k", children: labelForKey(labels.meters, m.key) }),
-          /* @__PURE__ */ jsx81("span", { className: "bf-acct__v", children: pct == null ? labels.unlimited : `${pct}%` })
+      return /* @__PURE__ */ jsxs79("div", { className: "bf-acct__meter", children: [
+        /* @__PURE__ */ jsxs79("div", { className: "bf-acct__row bf-acct__row--flush", children: [
+          /* @__PURE__ */ jsx86("span", { className: "bf-acct__k", children: labelForKey(labels.meters, m.key) }),
+          /* @__PURE__ */ jsx86("span", { className: "bf-acct__v", children: pct == null ? labels.unlimited : `${pct}%` })
         ] }),
-        pct != null && /* @__PURE__ */ jsxs74(Fragment29, { children: [
-          /* @__PURE__ */ jsx81("div", { className: "bf-acct__bar", "aria-hidden": "true", children: /* @__PURE__ */ jsx81("div", { className: "bf-acct__bar-fill", style: { width: `${pct}%` } }) }),
-          /* @__PURE__ */ jsx81("div", { className: "bf-acct__meta", children: fill(labels.meterOf, { used: num2(m.used), limit: num2(m.limit), unit: labelForKey(labels.units, m.unit) }) })
+        pct != null && /* @__PURE__ */ jsxs79(Fragment33, { children: [
+          /* @__PURE__ */ jsx86("div", { className: "bf-acct__bar", "aria-hidden": "true", children: /* @__PURE__ */ jsx86("div", { className: "bf-acct__bar-fill", style: { width: `${pct}%` } }) }),
+          /* @__PURE__ */ jsx86("div", { className: "bf-acct__meta", children: fill(labels.meterOf, { used: num2(m.used), limit: num2(m.limit), unit: labelForKey(labels.units, m.unit) }) })
         ] })
       ] }, m.key);
     }),
-    onUpgrade && /* @__PURE__ */ jsx81("button", { type: "button", className: "bf-pmenu__item", onClick: () => onUpgrade(free ? "pricing" : "billing"), children: /* @__PURE__ */ jsx81("span", { className: "bf-pmenu__lbl", children: free ? labels.upgrade : labels.managePlan }) })
+    onUpgrade && /* @__PURE__ */ jsx86("button", { type: "button", className: "bf-pmenu__item", onClick: () => onUpgrade(free ? "pricing" : "billing"), children: /* @__PURE__ */ jsx86("span", { className: "bf-pmenu__lbl", children: free ? labels.upgrade : labels.managePlan }) })
   ] });
 }
 
 // src/workStatus/EvermindStatus.tsx
-import { useEffect as useEffect27, useState as useState39 } from "react";
-import { jsx as jsx82, jsxs as jsxs75 } from "react/jsx-runtime";
+import { useEffect as useEffect28, useState as useState39 } from "react";
+import { jsx as jsx87, jsxs as jsxs80 } from "react/jsx-runtime";
 function EvermindStatus({ request: request2, projectId, labels }) {
   const [head, setHead] = useState39(null);
-  useEffect27(() => {
+  useEffect28(() => {
     if (projectId == null) {
       setHead(null);
       return void 0;
@@ -10729,15 +10860,15 @@ function EvermindStatus({ request: request2, projectId, labels }) {
   }, [request2, projectId]);
   if (!head || head.version < 1) return null;
   const learning = head.mode === "connected";
-  return /* @__PURE__ */ jsxs75("div", { className: "bf-acct__row bf-evstatus", title: labels.evermindHint, children: [
-    /* @__PURE__ */ jsxs75("span", { className: "bf-acct__k", children: [
-      /* @__PURE__ */ jsx82("span", { "aria-hidden": true, children: "\u{1F9E0} " }),
+  return /* @__PURE__ */ jsxs80("div", { className: "bf-acct__row bf-evstatus", title: labels.evermindHint, children: [
+    /* @__PURE__ */ jsxs80("span", { className: "bf-acct__k", children: [
+      /* @__PURE__ */ jsx87("span", { "aria-hidden": true, children: "\u{1F9E0} " }),
       labels.evermind,
       " ",
       fill(labels.evermindVersion, { version: String(head.version) })
     ] }),
-    /* @__PURE__ */ jsxs75("span", { className: "bf-acct__v", children: [
-      /* @__PURE__ */ jsx82("span", { className: `bf-evstatus__dot${learning ? " is-on" : ""}`, "aria-hidden": true }),
+    /* @__PURE__ */ jsxs80("span", { className: "bf-acct__v", children: [
+      /* @__PURE__ */ jsx87("span", { className: `bf-evstatus__dot${learning ? " is-on" : ""}`, "aria-hidden": true }),
       learning ? labels.evermindLearning : labels.evermindFrozen,
       " \xB7 ",
       head.inferenceEnabled ? labels.evermindAnswersOn : labels.evermindAnswersOff
@@ -10746,31 +10877,31 @@ function EvermindStatus({ request: request2, projectId, labels }) {
 }
 
 // src/workStatus/WorkStatusPanel.tsx
-import { Fragment as Fragment30, jsx as jsx83, jsxs as jsxs76 } from "react/jsx-runtime";
+import { Fragment as Fragment34, jsx as jsx88, jsxs as jsxs81 } from "react/jsx-runtime";
 function WorkStatusPanel({ request: request2, projectId, labels: overrides, locale, onUpgrade }) {
   const labels = workStatusLabels(overrides);
   const snapshot = useConsumptionSnapshot(request2);
-  if (!snapshot) return /* @__PURE__ */ jsx83("div", { className: "bf-pmenu__desc", children: labels.loading });
+  if (!snapshot) return /* @__PURE__ */ jsx88("div", { className: "bf-pmenu__desc", children: labels.loading });
   const upgrade = onUpgrade ? (target) => {
     invalidateConsumptionSnapshot();
     onUpgrade(target);
   } : void 0;
-  return /* @__PURE__ */ jsxs76(Fragment30, { children: [
-    /* @__PURE__ */ jsx83(AccountStatus, { snapshot, labels, locale, onUpgrade: upgrade }),
-    /* @__PURE__ */ jsx83(EvermindStatus, { request: request2, projectId, labels })
+  return /* @__PURE__ */ jsxs81(Fragment34, { children: [
+    /* @__PURE__ */ jsx88(AccountStatus, { snapshot, labels, locale, onUpgrade: upgrade }),
+    /* @__PURE__ */ jsx88(EvermindStatus, { request: request2, projectId, labels })
   ] });
 }
 
 // src/workStatus/WorkSpendPanel.tsx
-import { Fragment as Fragment31, jsx as jsx84, jsxs as jsxs77 } from "react/jsx-runtime";
+import { Fragment as Fragment35, jsx as jsx89, jsxs as jsxs82 } from "react/jsx-runtime";
 var SPEND_PERIOD_DAYS = 30;
 function WorkSpendPanel({ request: request2, labels: overrides, loadingLabel, locale }) {
   const labels = spendLabels(overrides);
   const snapshot = useConsumptionSnapshot(request2);
-  if (!snapshot) return /* @__PURE__ */ jsx84("div", { className: "bf-pmenu__desc", children: loadingLabel });
-  return /* @__PURE__ */ jsxs77(Fragment31, { children: [
-    /* @__PURE__ */ jsx84("div", { className: "bf-pmenu__group", children: fill(labels.periodHeading, { days: String(SPEND_PERIOD_DAYS) }) }),
-    snapshot.spendSavings ? /* @__PURE__ */ jsx84(SpendBreakdown, { summary: snapshot.spendSavings, labels, locale }) : /* @__PURE__ */ jsx84("div", { className: "bf-pmenu__desc", children: fill(labels.spent, { amount: formatUsd(0, locale) }) })
+  if (!snapshot) return /* @__PURE__ */ jsx89("div", { className: "bf-pmenu__desc", children: loadingLabel });
+  return /* @__PURE__ */ jsxs82(Fragment35, { children: [
+    /* @__PURE__ */ jsx89("div", { className: "bf-pmenu__group", children: fill(labels.periodHeading, { days: String(SPEND_PERIOD_DAYS) }) }),
+    snapshot.spendSavings ? /* @__PURE__ */ jsx89(SpendBreakdown, { summary: snapshot.spendSavings, labels, locale }) : /* @__PURE__ */ jsx89("div", { className: "bf-pmenu__desc", children: fill(labels.spent, { amount: formatUsd(0, locale) }) })
   ] });
 }
 
@@ -10824,7 +10955,7 @@ function healthLabel(health, labels) {
 }
 
 // src/connections/useProviderReconnect.ts
-import { useCallback as useCallback26, useEffect as useEffect28, useMemo as useMemo21, useRef as useRef26, useSyncExternalStore as useSyncExternalStore4 } from "react";
+import { useCallback as useCallback27, useEffect as useEffect29, useMemo as useMemo23, useRef as useRef27, useSyncExternalStore as useSyncExternalStore4 } from "react";
 
 // src/connections/reconnectFlow.ts
 var REASONS = ["unavailable", "denied", "expired", "failed"];
@@ -10960,19 +11091,19 @@ function reconnectFlow(client, provider) {
 
 // src/connections/useProviderReconnect.ts
 function useProviderReconnect(client, provider, { openUrl, onConnected }) {
-  const flow = useMemo21(() => reconnectFlow(client, provider), [client, provider]);
+  const flow = useMemo23(() => reconnectFlow(client, provider), [client, provider]);
   const state = useSyncExternalStore4(flow.subscribe, flow.snapshot, flow.snapshot);
-  const seen = useRef26(state.connected);
-  const onConnectedRef = useRef26(onConnected);
+  const seen = useRef27(state.connected);
+  const onConnectedRef = useRef27(onConnected);
   onConnectedRef.current = onConnected;
-  useEffect28(() => {
+  useEffect29(() => {
     if (state.connected === seen.current) return;
     seen.current = state.connected;
     onConnectedRef.current?.();
   }, [state.connected]);
-  const openUrlRef = useRef26(openUrl);
+  const openUrlRef = useRef27(openUrl);
   openUrlRef.current = openUrl;
-  const start = useCallback26(() => flow.start((url) => openUrlRef.current(url)), [flow]);
+  const start = useCallback27(() => flow.start((url) => openUrlRef.current(url)), [flow]);
   return {
     phase: state.phase,
     userCode: state.userCode,
@@ -10986,7 +11117,7 @@ function useProviderReconnect(client, provider, { openUrl, onConnected }) {
 }
 
 // src/connections/ConnectionRow.tsx
-import { jsx as jsx85, jsxs as jsxs78 } from "react/jsx-runtime";
+import { jsx as jsx90, jsxs as jsxs83 } from "react/jsx-runtime";
 function failureText(failure, labels) {
   switch (failure.reason) {
     case "denied":
@@ -11024,17 +11155,17 @@ function ConnectionRow({ row, connections, labels, onChanged, onReconnected }) {
   };
   const busy = testing || reconnect.phase === "starting" || reconnect.phase === "finishing";
   const healthy = row.health === "ok";
-  return /* @__PURE__ */ jsxs78("div", { className: "bf-conn__row", children: [
-    /* @__PURE__ */ jsxs78("div", { className: "bf-conn__head", children: [
-      /* @__PURE__ */ jsx85("span", { className: `bf-conn__dot${healthy ? " is-ok" : row.health === "capacity" ? " is-warn" : " is-bad"}`, "aria-hidden": "true" }),
-      /* @__PURE__ */ jsx85("span", { className: "bf-conn__name", children: row.label }),
-      /* @__PURE__ */ jsx85("span", { className: "bf-conn__kind", children: row.authType === "oauth" ? labels.authOauth : labels.authApiKey })
+  return /* @__PURE__ */ jsxs83("div", { className: "bf-conn__row", children: [
+    /* @__PURE__ */ jsxs83("div", { className: "bf-conn__head", children: [
+      /* @__PURE__ */ jsx90("span", { className: `bf-conn__dot${healthy ? " is-ok" : row.health === "capacity" ? " is-warn" : " is-bad"}`, "aria-hidden": "true" }),
+      /* @__PURE__ */ jsx90("span", { className: "bf-conn__name", children: row.label }),
+      /* @__PURE__ */ jsx90("span", { className: "bf-conn__kind", children: row.authType === "oauth" ? labels.authOauth : labels.authApiKey })
     ] }),
-    /* @__PURE__ */ jsx85("div", { className: `bf-conn__health${healthy ? "" : " is-alert"}`, role: "status", children: healthLabel(row.health, labels) }),
-    reconnect.phase === "paste" || reconnect.phase === "finishing" ? /* @__PURE__ */ jsxs78("div", { className: "bf-conn__flow", children: [
-      /* @__PURE__ */ jsx85("span", { className: "bf-pmenu__desc", children: labels.pasteHint }),
-      /* @__PURE__ */ jsxs78("div", { className: "bf-conn__actions", children: [
-        /* @__PURE__ */ jsx85(
+    /* @__PURE__ */ jsx90("div", { className: `bf-conn__health${healthy ? "" : " is-alert"}`, role: "status", children: healthLabel(row.health, labels) }),
+    reconnect.phase === "paste" || reconnect.phase === "finishing" ? /* @__PURE__ */ jsxs83("div", { className: "bf-conn__flow", children: [
+      /* @__PURE__ */ jsx90("span", { className: "bf-pmenu__desc", children: labels.pasteHint }),
+      /* @__PURE__ */ jsxs83("div", { className: "bf-conn__actions", children: [
+        /* @__PURE__ */ jsx90(
           "input",
           {
             className: "bf-pmenu__search bf-conn__input",
@@ -11052,15 +11183,15 @@ function ConnectionRow({ row, connections, labels, onChanged, onReconnected }) {
             autoFocus: true
           }
         ),
-        /* @__PURE__ */ jsx85("button", { type: "button", className: "bf-conn__btn is-primary", disabled: busy || !reconnect.code.trim(), onClick: () => void reconnect.finish(), children: reconnect.phase === "finishing" ? labels.finishing : labels.finish }),
-        /* @__PURE__ */ jsx85("button", { type: "button", className: "bf-conn__btn", disabled: reconnect.phase === "finishing", onClick: reconnect.cancel, children: labels.cancel })
+        /* @__PURE__ */ jsx90("button", { type: "button", className: "bf-conn__btn is-primary", disabled: busy || !reconnect.code.trim(), onClick: () => void reconnect.finish(), children: reconnect.phase === "finishing" ? labels.finishing : labels.finish }),
+        /* @__PURE__ */ jsx90("button", { type: "button", className: "bf-conn__btn", disabled: reconnect.phase === "finishing", onClick: reconnect.cancel, children: labels.cancel })
       ] })
-    ] }) : reconnect.phase === "device" ? /* @__PURE__ */ jsxs78("div", { className: "bf-conn__flow", children: [
-      /* @__PURE__ */ jsx85("span", { className: "bf-pmenu__desc", children: fill(labels.deviceHint, { code: reconnect.userCode ?? "\u2026" }) }),
-      /* @__PURE__ */ jsx85("div", { className: "bf-conn__actions", children: /* @__PURE__ */ jsx85("button", { type: "button", className: "bf-conn__btn", onClick: reconnect.cancel, children: labels.cancel }) })
-    ] }) : /* @__PURE__ */ jsxs78("div", { className: "bf-conn__actions", children: [
-      /* @__PURE__ */ jsx85("button", { type: "button", className: "bf-conn__btn", disabled: busy, onClick: () => void test(), children: testing ? labels.testing : labels.test }),
-      row.reconnectable && /* @__PURE__ */ jsx85(
+    ] }) : reconnect.phase === "device" ? /* @__PURE__ */ jsxs83("div", { className: "bf-conn__flow", children: [
+      /* @__PURE__ */ jsx90("span", { className: "bf-pmenu__desc", children: fill(labels.deviceHint, { code: reconnect.userCode ?? "\u2026" }) }),
+      /* @__PURE__ */ jsx90("div", { className: "bf-conn__actions", children: /* @__PURE__ */ jsx90("button", { type: "button", className: "bf-conn__btn", onClick: reconnect.cancel, children: labels.cancel }) })
+    ] }) : /* @__PURE__ */ jsxs83("div", { className: "bf-conn__actions", children: [
+      /* @__PURE__ */ jsx90("button", { type: "button", className: "bf-conn__btn", disabled: busy, onClick: () => void test(), children: testing ? labels.testing : labels.test }),
+      row.reconnectable && /* @__PURE__ */ jsx90(
         "button",
         {
           type: "button",
@@ -11074,16 +11205,16 @@ function ConnectionRow({ row, connections, labels, onChanged, onReconnected }) {
         }
       )
     ] }),
-    reconnect.failure && /* @__PURE__ */ jsx85("div", { className: "bf-conn__note is-bad", role: "alert", children: failureText(reconnect.failure, labels) }),
-    !reconnect.failure && note && /* @__PURE__ */ jsx85("div", { className: `bf-conn__note${note.ok ? " is-ok" : " is-bad"}`, role: "status", children: note.text })
+    reconnect.failure && /* @__PURE__ */ jsx90("div", { className: "bf-conn__note is-bad", role: "alert", children: failureText(reconnect.failure, labels) }),
+    !reconnect.failure && note && /* @__PURE__ */ jsx90("div", { className: `bf-conn__note${note.ok ? " is-ok" : " is-bad"}`, role: "status", children: note.text })
   ] });
 }
 
 // src/connections/useProviderConnections.ts
-import { useCallback as useCallback27, useEffect as useEffect29, useState as useState41 } from "react";
+import { useCallback as useCallback28, useEffect as useEffect30, useState as useState41 } from "react";
 function useProviderConnections(client) {
   const [state, setState] = useState41({ kind: "loading" });
-  const reload = useCallback27(async () => {
+  const reload = useCallback28(async () => {
     try {
       const rows = await client.list();
       setState(rows === null ? { kind: "unavailable" } : { kind: "ready", rows });
@@ -11091,27 +11222,27 @@ function useProviderConnections(client) {
       setState({ kind: "failed" });
     }
   }, [client]);
-  useEffect29(() => {
+  useEffect30(() => {
     void reload();
   }, [reload]);
-  const patch = useCallback27((provider, change) => {
+  const patch = useCallback28((provider, change) => {
     setState((prev) => prev.kind === "ready" ? { kind: "ready", rows: prev.rows.map((row) => row.provider === provider ? { ...row, ...change } : row) } : prev);
   }, []);
   return { state, reload, patch };
 }
 
 // src/connections/ConnectionsPanel.tsx
-import { jsx as jsx86, jsxs as jsxs79 } from "react/jsx-runtime";
+import { jsx as jsx91, jsxs as jsxs84 } from "react/jsx-runtime";
 function ConnectionsPanel({ connections, labels: overrides }) {
   const labels = connectionsLabels(overrides);
   const { state, reload, patch } = useProviderConnections(connections.client);
-  return /* @__PURE__ */ jsxs79("section", { className: "bf-conn", "aria-label": labels.heading, children: [
-    /* @__PURE__ */ jsx86("div", { className: "bf-pmenu__group", children: labels.heading }),
-    state.kind === "loading" && /* @__PURE__ */ jsx86("div", { className: "bf-pmenu__desc bf-conn__pad", children: "\u2026" }),
-    state.kind === "failed" && /* @__PURE__ */ jsx86("div", { className: "bf-pmenu__desc bf-conn__pad", children: labels.loadFailed }),
-    state.kind === "unavailable" && /* @__PURE__ */ jsx86("div", { className: "bf-pmenu__desc bf-conn__pad", children: labels.unavailable }),
-    state.kind === "ready" && state.rows.length === 0 && /* @__PURE__ */ jsx86("div", { className: "bf-pmenu__desc bf-conn__pad", children: labels.empty }),
-    state.kind === "ready" && state.rows.map((row) => /* @__PURE__ */ jsx86(
+  return /* @__PURE__ */ jsxs84("section", { className: "bf-conn", "aria-label": labels.heading, children: [
+    /* @__PURE__ */ jsx91("div", { className: "bf-pmenu__group", children: labels.heading }),
+    state.kind === "loading" && /* @__PURE__ */ jsx91("div", { className: "bf-pmenu__desc bf-conn__pad", children: "\u2026" }),
+    state.kind === "failed" && /* @__PURE__ */ jsx91("div", { className: "bf-pmenu__desc bf-conn__pad", children: labels.loadFailed }),
+    state.kind === "unavailable" && /* @__PURE__ */ jsx91("div", { className: "bf-pmenu__desc bf-conn__pad", children: labels.unavailable }),
+    state.kind === "ready" && state.rows.length === 0 && /* @__PURE__ */ jsx91("div", { className: "bf-pmenu__desc bf-conn__pad", children: labels.empty }),
+    state.kind === "ready" && state.rows.map((row) => /* @__PURE__ */ jsx91(
       ConnectionRow,
       {
         row,
@@ -11126,41 +11257,41 @@ function ConnectionsPanel({ connections, labels: overrides }) {
 }
 
 // src/composer/ComposerAddMenu.tsx
-import { useRef as useRef27 } from "react";
+import { useRef as useRef28 } from "react";
 
 // src/composer/ComposerIcons.tsx
-import { jsx as jsx87, jsxs as jsxs80 } from "react/jsx-runtime";
-var IconPlus = () => /* @__PURE__ */ jsx87("svg", { width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ jsx87("path", { d: "M8 3.25v9.5M3.25 8h9.5", stroke: "currentColor", strokeWidth: "1.5", strokeLinecap: "round" }) });
-var IconMic = () => /* @__PURE__ */ jsxs80("svg", { width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", children: [
-  /* @__PURE__ */ jsx87("rect", { x: "6", y: "2", width: "4", height: "7.5", rx: "2", fill: "currentColor" }),
-  /* @__PURE__ */ jsx87("path", { d: "M3.75 8a4.25 4.25 0 0 0 8.5 0M8 12.25V14", stroke: "currentColor", strokeWidth: "1.3", strokeLinecap: "round" })
+import { jsx as jsx92, jsxs as jsxs85 } from "react/jsx-runtime";
+var IconPlus = () => /* @__PURE__ */ jsx92("svg", { width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ jsx92("path", { d: "M8 3.25v9.5M3.25 8h9.5", stroke: "currentColor", strokeWidth: "1.5", strokeLinecap: "round" }) });
+var IconMic = () => /* @__PURE__ */ jsxs85("svg", { width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", children: [
+  /* @__PURE__ */ jsx92("rect", { x: "6", y: "2", width: "4", height: "7.5", rx: "2", fill: "currentColor" }),
+  /* @__PURE__ */ jsx92("path", { d: "M3.75 8a4.25 4.25 0 0 0 8.5 0M8 12.25V14", stroke: "currentColor", strokeWidth: "1.3", strokeLinecap: "round" })
 ] });
-var IconSend = () => /* @__PURE__ */ jsx87("svg", { width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ jsx87("path", { d: "M8 13V3.75M4.25 7.5 8 3.75l3.75 3.75", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", strokeLinejoin: "round" }) });
-var IconQueue = () => /* @__PURE__ */ jsxs80("svg", { width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", children: [
-  /* @__PURE__ */ jsx87("path", { d: "M3 4.5h10M3 8h10M3 11.5h5.5", stroke: "currentColor", strokeWidth: "1.5", strokeLinecap: "round" }),
-  /* @__PURE__ */ jsx87("path", { d: "M11 10.25v2.5l1.75 1", stroke: "currentColor", strokeWidth: "1.3", strokeLinecap: "round", strokeLinejoin: "round" })
+var IconSend = () => /* @__PURE__ */ jsx92("svg", { width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", children: /* @__PURE__ */ jsx92("path", { d: "M8 13V3.75M4.25 7.5 8 3.75l3.75 3.75", stroke: "currentColor", strokeWidth: "1.8", strokeLinecap: "round", strokeLinejoin: "round" }) });
+var IconQueue = () => /* @__PURE__ */ jsxs85("svg", { width: "16", height: "16", viewBox: "0 0 16 16", fill: "none", "aria-hidden": "true", children: [
+  /* @__PURE__ */ jsx92("path", { d: "M3 4.5h10M3 8h10M3 11.5h5.5", stroke: "currentColor", strokeWidth: "1.5", strokeLinecap: "round" }),
+  /* @__PURE__ */ jsx92("path", { d: "M11 10.25v2.5l1.75 1", stroke: "currentColor", strokeWidth: "1.3", strokeLinecap: "round", strokeLinejoin: "round" })
 ] });
-var IconStop = () => /* @__PURE__ */ jsx87("svg", { width: "12", height: "12", viewBox: "0 0 16 16", fill: "currentColor", "aria-hidden": "true", children: /* @__PURE__ */ jsx87("rect", { x: "3.5", y: "3.5", width: "9", height: "9", rx: "1.5" }) });
+var IconStop = () => /* @__PURE__ */ jsx92("svg", { width: "12", height: "12", viewBox: "0 0 16 16", fill: "currentColor", "aria-hidden": "true", children: /* @__PURE__ */ jsx92("rect", { x: "3.5", y: "3.5", width: "9", height: "9", rx: "1.5" }) });
 
 // src/composer/ComposerAddMenu.tsx
-import { jsx as jsx88, jsxs as jsxs81 } from "react/jsx-runtime";
+import { jsx as jsx93, jsxs as jsxs86 } from "react/jsx-runtime";
 function ComposerAddMenu({ labels, disabled = false, onAttachFiles, uploading = false, accept, onAddContext, webBrowsing, items }) {
   const { open, toggle, close, rootRef } = usePopover();
-  const fileRef = useRef27(null);
+  const fileRef = useRef28(null);
   if (!onAttachFiles && !onAddContext && !webBrowsing && !items?.length) return null;
   const onFiles = (e) => {
     const files = Array.from(e.target.files ?? []);
     if (files.length && onAttachFiles) onAttachFiles(files);
     e.target.value = "";
   };
-  const row = (key, icon, label, onClick, hint, active) => /* @__PURE__ */ jsxs81("button", { type: "button", role: "menuitem", className: `bf-pmenu__item${active ? " is-active" : ""}`, onClick, children: [
-    /* @__PURE__ */ jsx88("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: icon }),
-    /* @__PURE__ */ jsx88("span", { className: "bf-pmenu__lbl", children: label }),
-    hint != null && /* @__PURE__ */ jsx88("span", { className: "bf-pmenu__hint", children: hint })
+  const row = (key, icon, label, onClick, hint, active) => /* @__PURE__ */ jsxs86("button", { type: "button", role: "menuitem", className: `bf-pmenu__item${active ? " is-active" : ""}`, onClick, children: [
+    /* @__PURE__ */ jsx93("span", { className: "bf-pmenu__ico", "aria-hidden": "true", children: icon }),
+    /* @__PURE__ */ jsx93("span", { className: "bf-pmenu__lbl", children: label }),
+    hint != null && /* @__PURE__ */ jsx93("span", { className: "bf-pmenu__hint", children: hint })
   ] }, key);
-  return /* @__PURE__ */ jsxs81("div", { className: "bf-pmenu", ref: rootRef, children: [
-    onAttachFiles && /* @__PURE__ */ jsx88("input", { ref: fileRef, type: "file", multiple: true, hidden: true, accept, onChange: onFiles }),
-    /* @__PURE__ */ jsx88(
+  return /* @__PURE__ */ jsxs86("div", { className: "bf-pmenu", ref: rootRef, children: [
+    onAttachFiles && /* @__PURE__ */ jsx93("input", { ref: fileRef, type: "file", multiple: true, hidden: true, accept, onChange: onFiles }),
+    /* @__PURE__ */ jsx93(
       "button",
       {
         type: "button",
@@ -11171,10 +11302,10 @@ function ComposerAddMenu({ labels, disabled = false, onAttachFiles, uploading = 
         "aria-label": labels.add,
         disabled,
         onClick: toggle,
-        children: /* @__PURE__ */ jsx88(IconPlus, {})
+        children: /* @__PURE__ */ jsx93(IconPlus, {})
       }
     ),
-    open && /* @__PURE__ */ jsxs81("div", { className: "bf-pmenu__pop", role: "menu", children: [
+    open && /* @__PURE__ */ jsxs86("div", { className: "bf-pmenu__pop", role: "menu", children: [
       onAttachFiles && row("upload", "\u{1F4BB}", uploading ? labels.uploading : labels.upload, () => {
         close();
         fileRef.current?.click();
@@ -11193,7 +11324,7 @@ function ComposerAddMenu({ labels, disabled = false, onAttachFiles, uploading = 
 }
 
 // src/composer/ComposerTrailingButton.tsx
-import { Fragment as Fragment32, jsx as jsx89, jsxs as jsxs82 } from "react/jsx-runtime";
+import { Fragment as Fragment36, jsx as jsx94, jsxs as jsxs87 } from "react/jsx-runtime";
 function queueShortcutKeys(nav = typeof navigator === "undefined" ? void 0 : navigator) {
   const platform = nav?.userAgentData?.platform || nav?.platform || "";
   return /mac|iphone|ipad/i.test(platform) ? "\u2325+Enter" : "Alt+Enter";
@@ -11211,7 +11342,7 @@ function ComposerTrailingButton({ labels, canSubmit, running, disabled = false, 
   });
   if (action === "voice") {
     const label2 = dictation.recording ? labels.stopDictation : labels.dictate;
-    return /* @__PURE__ */ jsx89(
+    return /* @__PURE__ */ jsx94(
       "button",
       {
         type: "button",
@@ -11221,32 +11352,32 @@ function ComposerTrailingButton({ labels, canSubmit, running, disabled = false, 
         "aria-pressed": dictation.recording,
         disabled,
         onClick: dictation.recording ? dictation.stopVoice : dictation.startVoice,
-        children: /* @__PURE__ */ jsx89(IconMic, {})
+        children: /* @__PURE__ */ jsx94(IconMic, {})
       }
     );
   }
   if (action === "stop") {
-    return /* @__PURE__ */ jsx89("button", { type: "button", className: "bf-cmp-iconbtn bf-cmp-iconbtn--stop", onClick: () => onStop?.(), title: labels.stop, "aria-label": labels.stop, children: /* @__PURE__ */ jsx89(IconStop, {}) });
+    return /* @__PURE__ */ jsx94("button", { type: "button", className: "bf-cmp-iconbtn bf-cmp-iconbtn--stop", onClick: () => onStop?.(), title: labels.stop, "aria-label": labels.stop, children: /* @__PURE__ */ jsx94(IconStop, {}) });
   }
   const label = running ? sendSteers === false ? labels.queueHold : labels.queueSend : labels.send;
-  const send = /* @__PURE__ */ jsx89("button", { type: "submit", className: "bf-cmp-iconbtn bf-cmp-iconbtn--send", onClick: (e) => {
+  const send = /* @__PURE__ */ jsx94("button", { type: "submit", className: "bf-cmp-iconbtn bf-cmp-iconbtn--send", onClick: (e) => {
     e.preventDefault();
     onSend();
-  }, disabled: !canSubmit || disabled, title: label, "aria-label": label, children: /* @__PURE__ */ jsx89(IconSend, {}) });
+  }, disabled: !canSubmit || disabled, title: label, "aria-label": label, children: /* @__PURE__ */ jsx94(IconSend, {}) });
   if (!(running && onQueue && canSubmit)) return send;
   const queueLabel = labels.queueAfter(queueShortcutKeys());
-  return /* @__PURE__ */ jsxs82(Fragment32, { children: [
-    /* @__PURE__ */ jsxs82("button", { type: "button", className: "bf-cmp-queuebtn", onClick: onQueue, disabled, title: queueLabel, "aria-label": queueLabel, children: [
-      /* @__PURE__ */ jsx89(IconQueue, {}),
-      /* @__PURE__ */ jsx89("span", { className: "bf-cmp-queuebtn__text", children: labels.queueAfterShort })
+  return /* @__PURE__ */ jsxs87(Fragment36, { children: [
+    /* @__PURE__ */ jsxs87("button", { type: "button", className: "bf-cmp-queuebtn", onClick: onQueue, disabled, title: queueLabel, "aria-label": queueLabel, children: [
+      /* @__PURE__ */ jsx94(IconQueue, {}),
+      /* @__PURE__ */ jsx94("span", { className: "bf-cmp-queuebtn__text", children: labels.queueAfterShort })
     ] }),
     send
   ] });
 }
 
 // src/composer/AttachmentChips.tsx
-import { memo as memo15, useEffect as useEffect30 } from "react";
-import { jsx as jsx90, jsxs as jsxs83 } from "react/jsx-runtime";
+import { memo as memo15, useEffect as useEffect31 } from "react";
+import { jsx as jsx95, jsxs as jsxs88 } from "react/jsx-runtime";
 function chipPreviewItem(a) {
   const image = !!a.imageUrl || !!a.type?.startsWith("image/");
   const local = safeAttachmentUrl(a.localUrl);
@@ -11267,7 +11398,7 @@ function AttachmentChipsInner({ items, onRemove, labels, previewLabels, download
   const openKey = preview.item?.key;
   const openLocal = preview.item?.downloadUrl;
   const { close, replace } = preview;
-  useEffect30(() => {
+  useEffect31(() => {
     if (openKey == null) return;
     if (items.some((a) => a.key === openKey)) return;
     const swapped = openLocal ? items.find((a) => a.localUrl && a.localUrl === openLocal) : void 0;
@@ -11275,18 +11406,18 @@ function AttachmentChipsInner({ items, onRemove, labels, previewLabels, download
     else close();
   }, [items, openKey, openLocal, close, replace]);
   if (items.length === 0) return null;
-  return /* @__PURE__ */ jsxs83("div", { className: "bf-cmp-attachments", children: [
+  return /* @__PURE__ */ jsxs88("div", { className: "bf-cmp-attachments", children: [
     items.map((a) => {
       const thumb = safeAttachmentUrl(a.imageUrl ?? (a.type?.startsWith("image/") ? a.localUrl : void 0));
       const failed = a.status === "error";
-      return /* @__PURE__ */ jsxs83(
+      return /* @__PURE__ */ jsxs88(
         "span",
         {
           className: `bf-cmp-chip${a.status ? ` bf-cmp-chip--${a.status}` : ""}`,
           "aria-busy": a.status === "uploading" || void 0,
           children: [
-            /* @__PURE__ */ jsxs83("span", { className: "bf-cmp-chip__row", children: [
-              /* @__PURE__ */ jsxs83(
+            /* @__PURE__ */ jsxs88("span", { className: "bf-cmp-chip__row", children: [
+              /* @__PURE__ */ jsxs88(
                 "button",
                 {
                   type: "button",
@@ -11296,21 +11427,21 @@ function AttachmentChipsInner({ items, onRemove, labels, previewLabels, download
                   title: a.name,
                   onClick: (e) => preview.open(chipPreviewItem(a), e.currentTarget),
                   children: [
-                    thumb && /* @__PURE__ */ jsx90("img", { src: thumb, alt: "", className: "bf-cmp-chip__thumb" }),
-                    /* @__PURE__ */ jsx90("span", { className: "bf-cmp-chip__name", children: a.name })
+                    thumb && /* @__PURE__ */ jsx95("img", { src: thumb, alt: "", className: "bf-cmp-chip__thumb" }),
+                    /* @__PURE__ */ jsx95("span", { className: "bf-cmp-chip__name", children: a.name })
                   ]
                 }
               ),
-              a.status === "uploading" && /* @__PURE__ */ jsx90("span", { className: "bf-cmp-chip__spinner", role: "status", "aria-label": labels.attachmentUploading, title: labels.attachmentUploading }),
-              /* @__PURE__ */ jsx90("button", { type: "button", className: "bf-cmp-chip__x", onClick: () => onRemove(a.key), "aria-label": `${labels.remove} ${a.name}`, children: "\xD7" })
+              a.status === "uploading" && /* @__PURE__ */ jsx95("span", { className: "bf-cmp-chip__spinner", role: "status", "aria-label": labels.attachmentUploading, title: labels.attachmentUploading }),
+              /* @__PURE__ */ jsx95("button", { type: "button", className: "bf-cmp-chip__x", onClick: () => onRemove(a.key), "aria-label": `${labels.remove} ${a.name}`, children: "\xD7" })
             ] }),
-            failed && /* @__PURE__ */ jsx90("span", { className: "bf-cmp-chip__error", role: "alert", children: a.error || labels.attachmentFailed })
+            failed && /* @__PURE__ */ jsx95("span", { className: "bf-cmp-chip__error", role: "alert", children: a.error || labels.attachmentFailed })
           ]
         },
         a.key
       );
     }),
-    /* @__PURE__ */ jsx90(AttachmentPreview, { item: preview.item, onClose: preview.close, labels: previewLabels, download, locale })
+    /* @__PURE__ */ jsx95(AttachmentPreview, { item: preview.item, onClose: preview.close, labels: previewLabels, download, locale })
   ] });
 }
 var AttachmentChips = memo15(AttachmentChipsInner);
@@ -11318,7 +11449,7 @@ var AttachmentChips = memo15(AttachmentChipsInner);
 // src/composer/composerOptions.ts
 import { CHAT_MODES, CHAT_MODE_ICON, effortProfile } from "@seanhogg/builderforce-brain-embedded";
 function composerOptionGroups(options, labels) {
-  const { mode, memory, effort, thinking, executionSteps, model, inferenceMode, openMenu, autoMode, session, commands, menuActions } = options;
+  const { mode, memory, effort, thinking, executionSteps, model, inferenceMode, agents, openMenu, autoMode, session, commands, menuActions } = options;
   const thinkingOn = thinking?.value ?? false;
   const modeGroup = mode ? {
     value: mode.value,
@@ -11356,6 +11487,7 @@ function composerOptionGroups(options, labels) {
     ...executionSteps ? { executionSteps: executionSteps.value, onExecutionStepsChange: executionSteps.onChange } : {},
     model,
     inferenceMode,
+    ...agents ? { agents } : {},
     openOn: openMenu,
     ...menuActions ? { menuActions } : {},
     ...commands ? { commands } : {}
@@ -11363,7 +11495,7 @@ function composerOptionGroups(options, labels) {
 }
 
 // src/composer/ContextMeter.tsx
-import { jsx as jsx91, jsxs as jsxs84 } from "react/jsx-runtime";
+import { jsx as jsx96, jsxs as jsxs89 } from "react/jsx-runtime";
 var R = 7;
 var C2 = 2 * Math.PI * R;
 function ContextMeter({ usage, labels, locale }) {
@@ -11372,13 +11504,13 @@ function ContextMeter({ usage, labels, locale }) {
   const window2 = usage.contextWindow;
   if (!window2) {
     const hint2 = fill(labels.contextMeterHintTokens, { used });
-    return /* @__PURE__ */ jsx91("span", { className: "bf-ctx-meter", title: hint2, "aria-label": hint2, role: "note", children: /* @__PURE__ */ jsx91("span", { className: "bf-ctx-meter__text", children: used }) });
+    return /* @__PURE__ */ jsx96("span", { className: "bf-ctx-meter", title: hint2, "aria-label": hint2, role: "note", children: /* @__PURE__ */ jsx96("span", { className: "bf-ctx-meter__text", children: used }) });
   }
   const percent = Math.min(100, Math.round(usage.promptTokens / window2 * 100));
   const shown = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 0 }).format(percent / 100);
   const hint = fill(labels.contextMeterHint, { used, limit: formatTokens(window2, locale), percent: shown });
   const tone = percent >= 90 ? " bf-ctx-meter--full" : percent >= 70 ? " bf-ctx-meter--high" : "";
-  return /* @__PURE__ */ jsxs84(
+  return /* @__PURE__ */ jsxs89(
     "span",
     {
       className: `bf-ctx-meter${tone}`,
@@ -11389,9 +11521,9 @@ function ContextMeter({ usage, labels, locale }) {
       "aria-valuemax": 100,
       "aria-valuenow": percent,
       children: [
-        /* @__PURE__ */ jsxs84("svg", { className: "bf-ctx-meter__ring", width: "16", height: "16", viewBox: "0 0 18 18", "aria-hidden": "true", children: [
-          /* @__PURE__ */ jsx91("circle", { className: "bf-ctx-meter__track", cx: "9", cy: "9", r: R, fill: "none", strokeWidth: "2.5" }),
-          /* @__PURE__ */ jsx91(
+        /* @__PURE__ */ jsxs89("svg", { className: "bf-ctx-meter__ring", width: "16", height: "16", viewBox: "0 0 18 18", "aria-hidden": "true", children: [
+          /* @__PURE__ */ jsx96("circle", { className: "bf-ctx-meter__track", cx: "9", cy: "9", r: R, fill: "none", strokeWidth: "2.5" }),
+          /* @__PURE__ */ jsx96(
             "circle",
             {
               className: "bf-ctx-meter__fill",
@@ -11406,7 +11538,7 @@ function ContextMeter({ usage, labels, locale }) {
             }
           )
         ] }),
-        /* @__PURE__ */ jsx91("span", { className: "bf-ctx-meter__text", children: shown })
+        /* @__PURE__ */ jsx96("span", { className: "bf-ctx-meter__text", children: shown })
       ]
     }
   );
@@ -11420,8 +11552,8 @@ import { memo as memo16 } from "react";
 import { useDraftText } from "@seanhogg/builderforce-brain-embedded";
 
 // src/mention/CommandAutocomplete.tsx
-import { useCallback as useCallback28 } from "react";
-import { Fragment as Fragment33, jsx as jsx92, jsxs as jsxs85 } from "react/jsx-runtime";
+import { useCallback as useCallback29 } from "react";
+import { Fragment as Fragment37, jsx as jsx97, jsxs as jsxs90 } from "react/jsx-runtime";
 var DEFAULT_COMMAND_LABELS = {
   noMatches: "No matching commands"
 };
@@ -11474,17 +11606,17 @@ function useCommandAutocomplete(opts) {
   const candidates = commands?.help.entries ?? NO_ENTRIES;
   const emptyLabel = candidates.length === 0 ? labels?.actionsEmpty ?? DEFAULT_PROMPT_OPTIONS_LABELS.actionsEmpty : labels?.noMatches ?? DEFAULT_COMMAND_LABELS.noMatches;
   const onChoose = commands?.onChoose;
-  const onPick = useCallback28((entry) => {
+  const onPick = useCallback29((entry) => {
     if (entry.runnable) onChoose?.(entry.id);
   }, [onChoose]);
-  const renderItem = useCallback28((entry) => {
+  const renderItem = useCallback29((entry) => {
     const reason = entry.availability.ok ? void 0 : entry.availability.reason;
-    return /* @__PURE__ */ jsxs85(Fragment33, { children: [
-      /* @__PURE__ */ jsxs85("span", { className: "bf-cmp-typeahead__col", children: [
-        /* @__PURE__ */ jsx92("span", { className: "bf-cmp-typeahead__code", children: entry.syntax }),
-        /* @__PURE__ */ jsx92("span", { className: "bf-cmp-typeahead__detail", title: reason ?? entry.description, children: reason ?? entry.description })
+    return /* @__PURE__ */ jsxs90(Fragment37, { children: [
+      /* @__PURE__ */ jsxs90("span", { className: "bf-cmp-typeahead__col", children: [
+        /* @__PURE__ */ jsx97("span", { className: "bf-cmp-typeahead__code", children: entry.syntax }),
+        /* @__PURE__ */ jsx97("span", { className: "bf-cmp-typeahead__detail", title: reason ?? entry.description, children: reason ?? entry.description })
       ] }),
-      reason !== void 0 && /* @__PURE__ */ jsx92("span", { className: "bf-cmp-typeahead__tag", children: unavailable })
+      reason !== void 0 && /* @__PURE__ */ jsx97("span", { className: "bf-cmp-typeahead__tag", children: unavailable })
     ] });
   }, [unavailable]);
   return useTriggerAutocomplete({
@@ -11509,9 +11641,133 @@ function useCommandAutocomplete(opts) {
   });
 }
 
+// src/composer/usePromptHistory.ts
+import { useCallback as useCallback30, useLayoutEffect as useLayoutEffect3, useMemo as useMemo24, useRef as useRef29 } from "react";
+
+// src/composer/promptHistory.ts
+import { isInjectedTurnMetadata } from "@seanhogg/builderforce-brain-embedded";
+var PROMPT_HISTORY_CAP = 100;
+var IDLE_CURSOR = { index: null, draft: "" };
+function userPromptHistory(messages) {
+  const texts = [];
+  for (const m of messages) {
+    if (m.role !== "user" || typeof m.content !== "string") continue;
+    if (isInjectedTurnMetadata(m.metadata)) continue;
+    texts.push(m.content);
+  }
+  return normalizeHistory(texts);
+}
+function normalizeHistory(entries) {
+  const out = [];
+  for (const entry of entries) {
+    if (!entry.trim()) continue;
+    if (out.length > 0 && out[out.length - 1] === entry) continue;
+    out.push(entry);
+  }
+  return out.length > PROMPT_HISTORY_CAP ? out.slice(out.length - PROMPT_HISTORY_CAP) : out;
+}
+function sameEntries(a, b) {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) return false;
+  return true;
+}
+function stepHistory(entries, cursor, direction, currentValue) {
+  if (direction === "up") {
+    if (entries.length === 0) return null;
+    if (cursor.index === null) {
+      const index3 = entries.length - 1;
+      return { cursor: { index: index3, draft: currentValue }, value: entries[index3] };
+    }
+    const index2 = Math.max(0, Math.min(cursor.index, entries.length - 1) - 1);
+    return { cursor: { index: index2, draft: cursor.draft }, value: entries[index2] };
+  }
+  if (cursor.index === null) return null;
+  if (cursor.index >= entries.length - 1) return { cursor: IDLE_CURSOR, value: cursor.draft };
+  const index = cursor.index + 1;
+  return { cursor: { index, draft: cursor.draft }, value: entries[index] };
+}
+function historyOwnsArrow(direction, value, selectionStart, selectionEnd, browsing) {
+  if (selectionStart !== selectionEnd) return false;
+  if (browsing) return true;
+  if (direction === "up") return value === "" || selectionStart === 0;
+  return selectionEnd === value.length;
+}
+
+// src/composer/usePromptHistory.ts
+function usePromptHistory({ entries, value, setValue, textareaRef, blocked }) {
+  const list = useStableEntries(entries);
+  const cursor = useRef29(IDLE_CURSOR);
+  const recalled = useRef29(null);
+  const caretAtEnd = useRef29(false);
+  const live = useRef29({ list, value, setValue, blocked });
+  live.current = { list, value, setValue, blocked };
+  const reset = useCallback30(() => {
+    cursor.current = IDLE_CURSOR;
+    recalled.current = null;
+    caretAtEnd.current = false;
+  }, []);
+  const previous = useRef29(list);
+  useLayoutEffect3(() => {
+    if (previous.current !== list) {
+      previous.current = list;
+      reset();
+    }
+  }, [list, reset]);
+  useLayoutEffect3(() => {
+    if (cursor.current.index !== null && value !== recalled.current) reset();
+  }, [value, reset]);
+  useLayoutEffect3(() => {
+    if (!caretAtEnd.current) return;
+    caretAtEnd.current = false;
+    const el = textareaRef.current;
+    if (el) el.setSelectionRange(el.value.length, el.value.length);
+  }, [value, textareaRef]);
+  const onKeyDown = useCallback30((e) => {
+    const state = live.current;
+    if (state.blocked) return false;
+    if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return false;
+    if (e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return false;
+    if (e.nativeEvent?.isComposing || e.keyCode === 229) return false;
+    const el = textareaRef.current ?? e.currentTarget;
+    const text = state.value;
+    const start = el?.selectionStart ?? text.length;
+    const end = el?.selectionEnd ?? text.length;
+    const direction = e.key === "ArrowUp" ? "up" : "down";
+    if (cursor.current.index !== null && text !== recalled.current) reset();
+    if (!historyOwnsArrow(direction, text, start, end, cursor.current.index !== null)) return false;
+    const step = stepHistory(state.list, cursor.current, direction, text);
+    if (!step) return false;
+    e.preventDefault();
+    cursor.current = step.cursor;
+    recalled.current = step.cursor.index === null ? null : step.value;
+    if (step.value !== text) {
+      caretAtEnd.current = true;
+      state.setValue(step.value);
+    } else if (el) {
+      el.setSelectionRange(el.value.length, el.value.length);
+    }
+    return true;
+  }, [textareaRef, reset]);
+  return useMemo24(() => ({ onKeyDown, reset }), [onKeyDown, reset]);
+}
+function useStableEntries(entries) {
+  const kept = useRef29([]);
+  const next = normalizeHistory(entries);
+  if (!sameEntries(kept.current, next)) kept.current = next;
+  return kept.current;
+}
+function useUserPromptHistory(messages) {
+  const kept = useRef29([]);
+  const next = useMemo24(() => userPromptHistory(messages), [messages]);
+  if (!sameEntries(kept.current, next)) kept.current = next;
+  return kept.current;
+}
+
 // src/composer/ComposerTextBox.tsx
-import { Fragment as Fragment34, jsx as jsx93, jsxs as jsxs86 } from "react/jsx-runtime";
+import { Fragment as Fragment38, jsx as jsx98, jsxs as jsxs91 } from "react/jsx-runtime";
 var noop = () => void 0;
+var NO_HISTORY = [];
 var NO_PARTICIPANTS = [];
 var NO_TICKETS = [];
 function ComposerTextBoxInner(props) {
@@ -11537,7 +11793,8 @@ function ComposerTextBoxInner(props) {
     ticketLabels,
     commandLabels,
     draftStore,
-    onChange
+    onChange,
+    historyEntries
   } = props;
   const storeText = useDraftText(draftStore ?? UNUSED_STORE);
   const value = draftStore ? storeText : props.value ?? "";
@@ -11564,17 +11821,20 @@ function ComposerTextBoxInner(props) {
   });
   const active = command.open ? command : ticket.open ? ticket : mention.open ? mention : null;
   const anyTrigger = !!commands || !!mentions || !!tickets;
+  const history = usePromptHistory({ entries: historyEntries ?? NO_HISTORY, value, setValue, textareaRef, blocked: active !== null });
   const onKeyDown = (e) => {
     if (active?.onKeyDown(e)) return;
+    if (history.onKeyDown(e)) return;
     if (submitOnEnter && e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
       e.preventDefault();
+      history.reset();
       if (e.altKey && running && canQueue) onQueue();
       else onSubmit();
     }
   };
-  return /* @__PURE__ */ jsxs86(Fragment34, { children: [
+  return /* @__PURE__ */ jsxs91(Fragment38, { children: [
     active?.popup,
-    /* @__PURE__ */ jsx93(
+    /* @__PURE__ */ jsx98(
       "textarea",
       {
         ref: textareaRef,
@@ -11661,15 +11921,15 @@ function composerLabelsFrom(lookup, overrides) {
 }
 
 // src/composer/useUploadGate.ts
-import { useCallback as useCallback29, useEffect as useEffect31, useRef as useRef28, useState as useState42 } from "react";
+import { useCallback as useCallback31, useEffect as useEffect32, useRef as useRef30, useState as useState42 } from "react";
 function useUploadGate(items) {
   const uploading = !!items?.some((a) => a.status === "uploading");
   const failed = !!items?.some((a) => a.status === "error");
   const [held, setHeld] = useState42(null);
   const [refused, setRefused] = useState42(false);
-  const live = useRef28({ uploading, failed });
+  const live = useRef30({ uploading, failed });
   live.current = { uploading, failed };
-  const intercept = useCallback29((resend) => {
+  const intercept = useCallback31((resend) => {
     const { uploading: busy, failed: broken } = live.current;
     if (broken) {
       setHeld(null);
@@ -11682,13 +11942,13 @@ function useUploadGate(items) {
     }
     return false;
   }, []);
-  useEffect31(() => {
+  useEffect32(() => {
     if (!held || uploading) return;
     setHeld(null);
     if (failed) setRefused(true);
     else held();
   }, [held, uploading, failed]);
-  useEffect31(() => {
+  useEffect32(() => {
     if (refused && !failed) setRefused(false);
   }, [refused, failed]);
   const notice = held ? "waiting" : refused && failed ? "failed" : null;
@@ -11696,7 +11956,7 @@ function useUploadGate(items) {
 }
 
 // src/composer/BrainComposer.tsx
-import { Fragment as Fragment35, jsx as jsx94, jsxs as jsxs87 } from "react/jsx-runtime";
+import { Fragment as Fragment39, jsx as jsx99, jsxs as jsxs92 } from "react/jsx-runtime";
 function BrainComposerInner(props) {
   const {
     draftStore,
@@ -11727,6 +11987,7 @@ function BrainComposerInner(props) {
     voice = false,
     context,
     contextUsage,
+    historyEntries,
     above,
     suggestions,
     below,
@@ -11735,24 +11996,24 @@ function BrainComposerInner(props) {
     className
   } = props;
   const labels = composerLabels(labelBundle?.composer);
-  const textareaRef = useRef29(null);
+  const textareaRef = useRef31(null);
   const [focused, setFocused] = useState43(false);
   const [dragging, setDragging] = useState43(false);
   const storeEmpty = useDraftIsEmpty(draftStore ?? UNUSED_STORE);
   const empty = draftStore ? storeEmpty : !(value ?? "").trim();
-  const valueRef = useRef29(value ?? "");
+  const valueRef = useRef31(value ?? "");
   valueRef.current = value ?? "";
-  const getValue = useCallback30(() => draftStore ? draftStore.get() : valueRef.current, [draftStore]);
-  const onChangeRef = useRef29(onChange);
+  const getValue = useCallback32(() => draftStore ? draftStore.get() : valueRef.current, [draftStore]);
+  const onChangeRef = useRef31(onChange);
   onChangeRef.current = onChange;
-  const setValue = useCallback30((next) => {
+  const setValue = useCallback32((next) => {
     if (draftStore) draftStore.set(next);
     else {
       valueRef.current = next;
       onChangeRef.current?.(next);
     }
   }, [draftStore]);
-  useEffect32(() => {
+  useEffect33(() => {
     if (focusToken == null) return;
     const el = textareaRef.current;
     if (!el) return;
@@ -11763,23 +12024,23 @@ function BrainComposerInner(props) {
   const ownGate = useInferenceModeGate(options.inferenceMode);
   const gate = modeGate ?? ownGate;
   const uploadGate = useUploadGate(attachments?.items);
-  const live = useRef29({ onSubmit, onQueue, gate, disabled, getValue, uploadGate });
+  const live = useRef31({ onSubmit, onQueue, gate, disabled, getValue, uploadGate });
   live.current = { onSubmit, onQueue, gate, disabled, getValue, uploadGate };
-  const submit = useCallback30(function submitNow() {
+  const submit = useCallback32(function submitNow() {
     const { onSubmit: send, gate: g, disabled: closed, getValue: read, uploadGate: uploads } = live.current;
     if (closed || !read().trim()) return;
     if (uploads.intercept(submitNow)) return;
     g.request(() => send());
   }, []);
-  const queue = useCallback30(function queueNow() {
+  const queue = useCallback32(function queueNow() {
     const { onQueue: hold, gate: g, disabled: closed, getValue: read, uploadGate: uploads } = live.current;
     if (closed || !hold || !read().trim()) return;
     if (uploads.intercept(queueNow)) return;
     g.request(() => hold());
   }, []);
-  const attachmentsRef = useRef29(attachments);
+  const attachmentsRef = useRef31(attachments);
   attachmentsRef.current = attachments;
-  const onPaste = useCallback30((e) => {
+  const onPaste = useCallback32((e) => {
     const target = attachmentsRef.current;
     if (!target) return;
     const files = Array.from(e.clipboardData?.items ?? []).filter((i) => i.kind === "file" && i.type.startsWith("image/")).map((i) => i.getAsFile()).filter((f) => !!f);
@@ -11788,8 +12049,8 @@ function BrainComposerInner(props) {
       target.onAdd(files);
     }
   }, []);
-  const onFocus = useCallback30(() => setFocused(true), []);
-  const onBlur = useCallback30(() => setFocused(false), []);
+  const onFocus = useCallback32(() => setFocused(true), []);
+  const onBlur = useCallback32(() => setFocused(false), []);
   const onDrop = (e) => {
     setDragging(false);
     if (!attachments) return;
@@ -11801,7 +12062,7 @@ function BrainComposerInner(props) {
   };
   const groups = composerOptionGroups(options, labels);
   const showOnlyMenuActions = disabled && !!groups.menuActions?.length;
-  const statusNode = account ? /* @__PURE__ */ jsx94(
+  const statusNode = account ? /* @__PURE__ */ jsx99(
     WorkStatusPanel,
     {
       request: account.request,
@@ -11811,10 +12072,10 @@ function BrainComposerInner(props) {
       onUpgrade: account.onUpgrade
     }
   ) : void 0;
-  const connectionsNode = account?.connections ? /* @__PURE__ */ jsx94(ConnectionsPanel, { connections: account.connections, labels: labelBundle?.connections }) : null;
+  const connectionsNode = account?.connections ? /* @__PURE__ */ jsx99(ConnectionsPanel, { connections: account.connections, labels: labelBundle?.connections }) : null;
   const spendTab = account ? {
     label: spendLabels(labelBundle?.spend).spendHeading,
-    content: /* @__PURE__ */ jsx94(
+    content: /* @__PURE__ */ jsx99(
       WorkSpendPanel,
       {
         request: account.request,
@@ -11824,8 +12085,8 @@ function BrainComposerInner(props) {
       }
     )
   } : void 0;
-  const previewLabels = useMemo22(() => attachmentPreviewLabels(labelBundle?.attachmentPreview), [labelBundle?.attachmentPreview]);
-  const chips = attachments ? /* @__PURE__ */ jsx94(
+  const previewLabels = useMemo25(() => attachmentPreviewLabels(labelBundle?.attachmentPreview), [labelBundle?.attachmentPreview]);
+  const chips = attachments ? /* @__PURE__ */ jsx99(
     AttachmentChips,
     {
       items: attachments.items,
@@ -11836,19 +12097,19 @@ function BrainComposerInner(props) {
       locale: account?.locale
     }
   ) : null;
-  const uploadNote = uploadGate.notice ? /* @__PURE__ */ jsx94("div", { className: `bf-cmp-upload-note${uploadGate.notice === "failed" ? " bf-cmp-upload-note--error" : ""}`, role: "status", "aria-live": "polite", children: uploadGate.notice === "failed" ? labels.sendBlockedByFailedUpload : labels.sendWaitsForUploads }) : null;
+  const uploadNote = uploadGate.notice ? /* @__PURE__ */ jsx99("div", { className: `bf-cmp-upload-note${uploadGate.notice === "failed" ? " bf-cmp-upload-note--error" : ""}`, role: "status", "aria-live": "polite", children: uploadGate.notice === "failed" ? labels.sendBlockedByFailedUpload : labels.sendWaitsForUploads }) : null;
   const showSuggestions = !!suggestions?.items.length && empty && !running;
-  const modeQuestion = gate.asking ? /* @__PURE__ */ jsx94(InferenceModeFirstRun, { labels: promptOptionsLabels(labelBundle?.options), onChoose: gate.choose }) : null;
-  const aboveBox = modeQuestion || above || showSuggestions || uploadNote || attachments && attachments.items.length > 0 ? /* @__PURE__ */ jsxs87(Fragment35, { children: [
+  const modeQuestion = gate.asking ? /* @__PURE__ */ jsx99(InferenceModeFirstRun, { labels: promptOptionsLabels(labelBundle?.options), onChoose: gate.choose }) : null;
+  const aboveBox = modeQuestion || above || showSuggestions || uploadNote || attachments && attachments.items.length > 0 ? /* @__PURE__ */ jsxs92(Fragment39, { children: [
     modeQuestion,
     above,
-    showSuggestions && /* @__PURE__ */ jsx94(SuggestionRow, { items: suggestions.items, ariaLabel: suggestions.label }),
+    showSuggestions && /* @__PURE__ */ jsx99(SuggestionRow, { items: suggestions.items, ariaLabel: suggestions.label }),
     chips,
     uploadNote
   ] }) : void 0;
   const optionCopy = labelBundle?.options;
   const commandCopy = labelBundle?.command;
-  const commandLabels = useMemo22(() => ({
+  const commandLabels = useMemo25(() => ({
     actionsTab: optionCopy?.actionsTab,
     actionsEmpty: optionCopy?.actionsEmpty,
     commandUnavailable: optionCopy?.commandUnavailable,
@@ -11856,9 +12117,9 @@ function BrainComposerInner(props) {
   }), [optionCopy, commandCopy]);
   const source = draftStore ? { draftStore } : { value: value ?? "", onChange: setValue };
   const resolvedPlaceholder = placeholder ?? labels.placeholder;
-  return /* @__PURE__ */ jsxs87("div", { className: ["bf-cmp", className].filter(Boolean).join(" "), children: [
+  return /* @__PURE__ */ jsxs92("div", { className: ["bf-cmp", className].filter(Boolean).join(" "), children: [
     blockedNotice,
-    /* @__PURE__ */ jsx94(
+    /* @__PURE__ */ jsx99(
       PromptPanel,
       {
         active: focused || !empty,
@@ -11870,7 +12131,7 @@ function BrainComposerInner(props) {
         onDragLeave: attachments ? () => setDragging(false) : void 0,
         onDrop: attachments ? onDrop : void 0,
         status: aboveBox,
-        input: /* @__PURE__ */ jsx94(
+        input: /* @__PURE__ */ jsx99(
           ComposerTextBox,
           {
             ...source,
@@ -11893,11 +12154,12 @@ function BrainComposerInner(props) {
             pickersDisabled,
             mentionLabels: labelBundle?.mention,
             ticketLabels: labelBundle?.ticket,
-            commandLabels
+            commandLabels,
+            historyEntries
           }
         ),
-        actions: /* @__PURE__ */ jsxs87(Fragment35, { children: [
-          /* @__PURE__ */ jsx94(
+        actions: /* @__PURE__ */ jsxs92(Fragment39, { children: [
+          /* @__PURE__ */ jsx99(
             ComposerAddMenu,
             {
               labels,
@@ -11910,13 +12172,13 @@ function BrainComposerInner(props) {
               items: addMenuItems
             }
           ),
-          /* @__PURE__ */ jsx94(
+          /* @__PURE__ */ jsx99(
             PromptOptionsMenu,
             {
               labels: labelBundle?.options,
               disabled: disabled && !showOnlyMenuActions,
               ...showOnlyMenuActions ? { menuActions: groups.menuActions } : groups,
-              status: !showOnlyMenuActions && statusNode && /* @__PURE__ */ jsxs87(Fragment35, { children: [
+              status: !showOnlyMenuActions && statusNode && /* @__PURE__ */ jsxs92(Fragment39, { children: [
                 statusNode,
                 connectionsNode
               ] }),
@@ -11925,11 +12187,11 @@ function BrainComposerInner(props) {
             }
           )
         ] }),
-        context: context || contextUsage ? /* @__PURE__ */ jsxs87(Fragment35, { children: [
+        context: context || contextUsage ? /* @__PURE__ */ jsxs92(Fragment39, { children: [
           context,
-          /* @__PURE__ */ jsx94(ContextMeter, { usage: contextUsage, labels, locale: account?.locale })
+          /* @__PURE__ */ jsx99(ContextMeter, { usage: contextUsage, labels, locale: account?.locale })
         ] }) : void 0,
-        primaryAction: /* @__PURE__ */ jsx94(
+        primaryAction: /* @__PURE__ */ jsx99(
           ComposerTrailingButton,
           {
             labels,
@@ -11951,14 +12213,14 @@ function BrainComposerInner(props) {
 var BrainComposer = memo17(BrainComposerInner);
 
 // src/composer/useChatMemorySwitch.ts
-import { useCallback as useCallback31, useEffect as useEffect33, useState as useState44 } from "react";
+import { useCallback as useCallback33, useEffect as useEffect34, useState as useState44 } from "react";
 function useChatMemorySwitch(opts) {
   const { chatId, serverValue, persist } = opts;
   const [enabled, setLocal] = useState44(serverValue ?? true);
-  useEffect33(() => {
+  useEffect34(() => {
     setLocal(serverValue ?? true);
   }, [chatId, serverValue]);
-  const setEnabled = useCallback31((on) => {
+  const setEnabled = useCallback33((on) => {
     setLocal(on);
     if (chatId == null) return;
     persist(chatId, on).catch(() => setLocal(!on));
@@ -12015,7 +12277,7 @@ function composerModel(input) {
 }
 
 // src/composerCommands/useComposerCommands.ts
-import { useCallback as useCallback33, useEffect as useEffect34, useMemo as useMemo23, useRef as useRef31, useState as useState45 } from "react";
+import { useCallback as useCallback35, useEffect as useEffect35, useMemo as useMemo26, useRef as useRef33, useState as useState45 } from "react";
 import {
   CommandRuns,
   composerCommandActions,
@@ -12023,7 +12285,7 @@ import {
 } from "@seanhogg/builderforce-brain-embedded";
 
 // src/composerCommands/ComposerCommandRows.tsx
-import { useCallback as useCallback32, useRef as useRef30, useSyncExternalStore as useSyncExternalStore5 } from "react";
+import { useCallback as useCallback34, useRef as useRef32, useSyncExternalStore as useSyncExternalStore5 } from "react";
 import {
   commandRunStatus,
   parseComposerCommandRow as parseComposerCommandRow2,
@@ -12046,15 +12308,15 @@ function composerCommandRowLabels(overrides) {
 }
 
 // src/composerCommands/ComposerCommandReply.tsx
-import { jsx as jsx95, jsxs as jsxs88 } from "react/jsx-runtime";
+import { jsx as jsx100, jsxs as jsxs93 } from "react/jsx-runtime";
 function ComposerCommandReply({ reply: given, labels, menuLabels, commands, onRun, onDismiss }) {
   const text = composerCommandRowLabels(labels);
   const reply = isComposerReply(given) ? given : { kind: "text", tone: "info", lines: [] };
   const tone = reply.kind === "text" ? reply.tone : "info";
-  return /* @__PURE__ */ jsxs88("div", { className: `bf-command-reply bf-command-reply--${tone}`, role: tone === "error" ? "alert" : "status", children: [
-    /* @__PURE__ */ jsxs88("div", { className: "bf-command-reply__body", children: [
-      (reply.lines ?? []).map((line3, index) => /* @__PURE__ */ jsx95("p", { className: "bf-command-reply__line", children: line3 }, index)),
-      reply.kind === "help" && /* @__PURE__ */ jsx95("div", { className: "bf-command-reply__list", children: /* @__PURE__ */ jsx95(
+  return /* @__PURE__ */ jsxs93("div", { className: `bf-command-reply bf-command-reply--${tone}`, role: tone === "error" ? "alert" : "status", children: [
+    /* @__PURE__ */ jsxs93("div", { className: "bf-command-reply__body", children: [
+      (reply.lines ?? []).map((line3, index) => /* @__PURE__ */ jsx100("p", { className: "bf-command-reply__line", children: line3 }, index)),
+      reply.kind === "help" && /* @__PURE__ */ jsx100("div", { className: "bf-command-reply__list", children: /* @__PURE__ */ jsx100(
         ActionsPane,
         {
           commands: { help: reply.help, onChoose: (id) => {
@@ -12064,21 +12326,21 @@ function ComposerCommandReply({ reply: given, labels, menuLabels, commands, onRu
           labels: promptOptionsLabels(menuLabels)
         }
       ) }),
-      reply.kind === "text" && reply.link && /* @__PURE__ */ jsx95("code", { className: "bf-command-reply__link", children: reply.link }),
-      reply.kind === "text" && reply.actions && reply.actions.length > 0 && /* @__PURE__ */ jsx95("div", { className: "bf-command-reply__actions", children: reply.actions.map((action) => (
+      reply.kind === "text" && reply.link && /* @__PURE__ */ jsx100("code", { className: "bf-command-reply__link", children: reply.link }),
+      reply.kind === "text" && reply.actions && reply.actions.length > 0 && /* @__PURE__ */ jsx100("div", { className: "bf-command-reply__actions", children: reply.actions.map((action) => (
         // A label is free text from the transcript: the exact command the button runs is always shown beside it.
-        /* @__PURE__ */ jsxs88("button", { type: "button", className: "bf-btn bf-command-reply__action", title: action.command, onClick: () => onRun(action.command), children: [
-          /* @__PURE__ */ jsx95("span", { className: "bf-command-reply__action-label", children: action.label }),
-          /* @__PURE__ */ jsx95("code", { className: "bf-command-reply__action-command", children: action.command })
+        /* @__PURE__ */ jsxs93("button", { type: "button", className: "bf-btn bf-command-reply__action", title: action.command, onClick: () => onRun(action.command), children: [
+          /* @__PURE__ */ jsx100("span", { className: "bf-command-reply__action-label", children: action.label }),
+          /* @__PURE__ */ jsx100("code", { className: "bf-command-reply__action-command", children: action.command })
         ] }, action.command)
       )) })
     ] }),
-    onDismiss && /* @__PURE__ */ jsx95("button", { type: "button", className: "bf-btn bf-command-reply__dismiss", "aria-label": text.dismiss, title: text.dismiss, onClick: onDismiss, children: "\xD7" })
+    onDismiss && /* @__PURE__ */ jsx100("button", { type: "button", className: "bf-btn bf-command-reply__dismiss", "aria-label": text.dismiss, title: text.dismiss, onClick: onDismiss, children: "\xD7" })
   ] });
 }
 
 // src/composerCommands/ComposerCommandRows.tsx
-import { Fragment as Fragment36, jsx as jsx96, jsxs as jsxs89 } from "react/jsx-runtime";
+import { Fragment as Fragment40, jsx as jsx101, jsxs as jsxs94 } from "react/jsx-runtime";
 function answeredJobIds(messages) {
   const ids = /* @__PURE__ */ new Set();
   for (const message of messages) {
@@ -12090,30 +12352,30 @@ function answeredJobIds(messages) {
 function CommandInput({ text, runId, ctx }) {
   const state = useSyncExternalStore5(ctx.runs.subscribe, ctx.runs.snapshot);
   const status = runId === void 0 ? "done" : commandRunStatus(runId, state, ctx.persistedAnswered);
-  return /* @__PURE__ */ jsxs89(Fragment36, { children: [
-    /* @__PURE__ */ jsx96("span", { className: "bf-command-input", children: text }),
-    status === "running" && /* @__PURE__ */ jsx96("span", { className: "bf-command-running", role: "status", children: ctx.labels.running }),
-    status === "interrupted" && /* @__PURE__ */ jsx96("span", { className: "bf-command-running", role: "status", children: ctx.labels.interrupted })
+  return /* @__PURE__ */ jsxs94(Fragment40, { children: [
+    /* @__PURE__ */ jsx101("span", { className: "bf-command-input", children: text }),
+    status === "running" && /* @__PURE__ */ jsx101("span", { className: "bf-command-running", role: "status", children: ctx.labels.running }),
+    status === "interrupted" && /* @__PURE__ */ jsx101("span", { className: "bf-command-running", role: "status", children: ctx.labels.interrupted })
   ] });
 }
 function CommandReply({ stored, content, runId, ctx, commands, onRun }) {
   const state = useSyncExternalStore5(ctx.runs.subscribe, ctx.runs.snapshot);
   const live = runId === void 0 ? void 0 : state.live.get(runId);
   const reply = live ?? storedComposerReply(stored, commands?.help) ?? replyFromContent(content);
-  return /* @__PURE__ */ jsx96(ComposerCommandReply, { reply, labels: ctx.labels, menuLabels: ctx.menuLabels, commands, onRun });
+  return /* @__PURE__ */ jsx101(ComposerCommandReply, { reply, labels: ctx.labels, menuLabels: ctx.menuLabels, commands, onRun });
 }
 function useCommandRowRenderer(live) {
-  const latest = useRef30(live);
+  const latest = useRef32(live);
   latest.current = live;
-  const answered = useRef30({ from: [], ids: /* @__PURE__ */ new Set() });
+  const answered = useRef32({ from: [], ids: /* @__PURE__ */ new Set() });
   if (answered.current.from !== live.messages) answered.current = { from: live.messages, ids: answeredJobIds(live.messages) };
-  return useCallback32((msg) => {
+  return useCallback34((msg) => {
     const row = parseComposerCommandRow2(msg);
     if (!row) return void 0;
     const { runs, commands, onRun, labels, menuLabels } = latest.current;
     const ctx = { runs, persistedAnswered: answered.current.ids, labels: composerCommandRowLabels(labels), menuLabels };
-    if (row.kind === "input") return /* @__PURE__ */ jsx96(CommandInput, { text: msg.content, runId: row.jobId, ctx });
-    return /* @__PURE__ */ jsx96(CommandReply, { stored: row.reply, content: msg.content, runId: row.jobId, ctx, commands, onRun });
+    if (row.kind === "input") return /* @__PURE__ */ jsx101(CommandInput, { text: msg.content, runId: row.jobId, ctx });
+    return /* @__PURE__ */ jsx101(CommandReply, { stored: row.reply, content: msg.content, runId: row.jobId, ctx, commands, onRun });
   }, []);
 }
 
@@ -12132,27 +12394,27 @@ function useComposerCommands({
   labels,
   menuLabels
 }) {
-  const runs = useMemo23(() => new CommandRuns(), []);
-  const refused = useMemo23(() => /* @__PURE__ */ new Map(), []);
+  const runs = useMemo26(() => new CommandRuns(), []);
+  const refused = useMemo26(() => /* @__PURE__ */ new Map(), []);
   const [failure, setFailure] = useState45(null);
-  const live = useRef31({ persistence, ensureChatId, reloadMessages });
+  const live = useRef33({ persistence, ensureChatId, reloadMessages });
   live.current = { persistence, ensureChatId, reloadMessages };
   const noChat = composerCommandRowLabels(labels).noChat;
-  const noChatRef = useRef31(noChat);
+  const noChatRef = useRef33(noChat);
   noChatRef.current = noChat;
-  const awaitingChat = useRef31(null);
-  useEffect34(() => {
+  const awaitingChat = useRef33(null);
+  useEffect35(() => {
     if (awaitingChat.current === null || activeChatId !== awaitingChat.current) return;
     awaitingChat.current = null;
     live.current.reloadMessages();
   }, [activeChatId]);
-  useEffect34(() => host.onReply((frame) => {
+  useEffect35(() => host.onReply((frame) => {
     runs.settle(frame.jobId, frame.reply);
     live.current.reloadMessages();
     if (!frame.recorded) setFailure(frame.reply);
   }), [host, runs]);
-  const ask = useCallback33((body) => host.input(body), [host]);
-  const runCommand = useCallback33((line3) => {
+  const ask = useCallback35((body) => host.input(body), [host]);
+  const runCommand = useCallback35((line3) => {
     const record = async (rows) => {
       const id = await live.current.ensureChatId();
       if (id == null) throw new Error(noChatRef.current);
@@ -12171,12 +12433,12 @@ function useComposerCommands({
     ask: (line3) => ask({ text: line3 }),
     showFailure: setFailure
   });
-  const latest = useRef31(actions);
+  const latest = useRef33(actions);
   latest.current = actions;
-  const submitLine = useCallback33(() => latest.current.submitLine(), []);
-  const run = useCallback33((line3) => latest.current.run(line3), []);
-  const queueOr = useCallback33((queueAfter) => latest.current.queueOr(queueAfter), []);
-  const commands = useMemo23(() => help ? {
+  const submitLine = useCallback35(() => latest.current.submitLine(), []);
+  const run = useCallback35((line3) => latest.current.run(line3), []);
+  const queueOr = useCallback35((queueAfter) => latest.current.queueOr(queueAfter), []);
+  const commands = useMemo26(() => help ? {
     help,
     onChoose: (id) => latest.current.choose(help, id)
   } : void 0, [help]);
@@ -12188,7 +12450,7 @@ function useComposerCommands({
     ...labels ? { labels } : {},
     ...menuLabels ? { menuLabels } : {}
   });
-  const dismissFailure = useCallback33(() => setFailure(null), []);
+  const dismissFailure = useCallback35(() => setFailure(null), []);
   return { submit: submitLine, queueOr, run, commands, renderMessage, failure, dismissFailure };
 }
 export {
@@ -12210,6 +12472,7 @@ export {
   ConnectionsPanel,
   ContextChip,
   CopyButton,
+  DEFAULT_AGENTS_LABELS,
   DEFAULT_ASK_USER_LABELS,
   DEFAULT_ATTACHMENT_PREVIEW_LABELS,
   DEFAULT_CHAT_ERROR_LABELS,
@@ -12250,7 +12513,6 @@ export {
   HeaderIcon,
   HealthRing,
   INFERENCE_MODE_LABEL_FIELDS,
-  InferenceModeControl,
   InferenceModeFirstRun,
   InlineChatTitle,
   InterruptedRunRow,
@@ -12266,6 +12528,7 @@ export {
   ModelFallbackNotice,
   OriginalRequest,
   PROJECT_EVERMIND_MODEL_PREFIX,
+  PROMPT_HISTORY_CAP,
   PendingChangesList,
   PendingQuestionBanner,
   PersonaPicker,
@@ -12305,7 +12568,7 @@ export {
   TranslationProvider,
   WorkSpendPanel,
   WorkStatusPanel,
-  activeModelKey2 as activeModelKey,
+  activeModelKey3 as activeModelKey,
   answeredJobIds,
   askUserAnchorId,
   attachmentPreviewLabels,
@@ -12350,6 +12613,9 @@ export {
   evermindNextAction,
   fetchConsumptionSnapshot,
   filterModelItems2 as filterModelItems,
+  flowAgentName,
+  flowChipLabel,
+  flowRoleModelText,
   formatContextTokens,
   formatDownloadSize,
   formatDuration,
@@ -12373,7 +12639,7 @@ export {
   localRailLabelsFrom,
   localRailLabelsFromBundle,
   memoryTranslationCache,
-  modelCategoryLabel2 as modelCategoryLabel,
+  modelCategoryLabel3 as modelCategoryLabel,
   modelInUse2 as modelInUse,
   modelMoveLine,
   modelMoveOf,
@@ -12389,7 +12655,7 @@ export {
   prefetchLabelText,
   premiumCostLabel,
   productForPlan,
-  productModelName,
+  productModelName2 as productModelName,
   promptOptionsLabels,
   promptOptionsLabelsFrom,
   promptTrailingAction,
@@ -12407,6 +12673,7 @@ export {
   shellOutcomeOf,
   spendLabels,
   spendLabelsFrom,
+  stepHistory,
   strandedReplyKey,
   streamingNode,
   stringsFrom,
@@ -12438,6 +12705,7 @@ export {
   useModelFallback,
   usePickerOpener,
   usePopover,
+  usePromptHistory,
   useProviderReconnect,
   useRecipientChoice,
   useRovingRadioGroup,
@@ -12445,7 +12713,10 @@ export {
   useTranslatedText,
   useTranslationContext,
   useUploadGate,
+  useUserPromptHistory,
+  useViewerTier,
   useVoiceDictation,
+  userPromptHistory,
   withLocalModels,
   workStatusLabels,
   workStatusLabelsFrom

@@ -1,5 +1,19 @@
 [
   {
+    "slug": "agents-that-review-each-other",
+    "title": "Agents that review each other: the builder is never the reviewer",
+    "date": "2026-12-12",
+    "description": "In the VS Code extension, one Agents tab puts your mode, your coordinator and every agent installed on your machine in one place. Auto Flow picks a builder and a different reviewer, and a change an agent pushes is reviewed before its task is closed.",
+    "tags": [
+      "vscode",
+      "agents",
+      "code-review",
+      "multi-agent",
+      "product"
+    ],
+    "author": "Sean Hogg"
+  },
+  {
     "slug": "see-what-your-agents-changed-on-the-canvas",
     "title": "See what your agents changed — in the picture of your codebase, from any browser",
     "date": "2026-12-12",

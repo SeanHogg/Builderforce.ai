@@ -316,6 +316,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     ...(ports.runSettings ? { subagentModel: async () => (await ports.runSettings!()).subagentModel } : {}),
     start: ports.startThrough ?? start,
     ...(ports.startLocalAgent ? { startLocalAgent: ports.startLocalAgent } : {}),
+    ...(ports.sameModelReview ? { sameModelReview: ports.sameModelReview } : {}),
     wakeFailed: (chatId, error) => {
       broadcast({ type: "run.failed", chatId, error: messageOf(error) });
     },

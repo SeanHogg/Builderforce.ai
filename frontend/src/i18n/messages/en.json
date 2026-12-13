@@ -399,7 +399,7 @@
     "inferenceModeSpecificHint": "The model you pick always runs — cloud, your connected accounts or one local model",
     "inferenceModeRecommended": "Recommended",
     "inferenceModeAskTitle": "How should BuilderForce run models?",
-    "inferenceModeAskBody": "You can change this any time in the / menu, under Agents.",
+    "inferenceModeAskBody": "You can change this any time by choosing a model in the / menu, under Agents.",
     "agentsTab": "Agents",
     "agentsFlow": "Flow",
     "agentsSwitchAria": "How agents work together",
@@ -415,8 +415,7 @@
     "agentsRolesManual": "Roles",
     "agentsExecutes": "Executes",
     "agentsReviews": "Reviews",
-    "agentsReviewClone": "Independent BuilderForce review",
-    "agentsRolesChatNote": "Chat answers only, so nobody executes or reviews. Picking an installed agent here sends the chat to that agent.",
+    "agentsReviewClone": "Independent BuilderForce review",    "agentsRolesChatNote": "Chat answers only, so nobody executes or reviews. Picking an installed agent here sends the chat to that agent.",
     "agentsOwnSubscription": "its own subscription",
     "agentsNoModel": "no model",
     "agentsExecutesChanges": "Executes changes",
@@ -2185,6 +2184,7 @@
     "diagramDragToRotate": "Drag to rotate",
     "diagramNoWebgl": "3D view is unavailable here — showing the data as a table.",
     "diagramRenderFailed": "Could not draw this block",
+    "diagramInvalid": "Invalid diagram",
     "skipToContent": "Skip to main content",
     "signIn": "Sign In",
     "getStarted": "Get Started →",
@@ -13263,6 +13263,10 @@
       "tags": "Tags"
     },
     "posts": {
+      "agents-that-review-each-other": {
+        "title": "Agents that review each other: the builder is never the reviewer",
+        "description": "In the VS Code extension, one Agents tab puts your mode, your coordinator and every agent installed on your machine in one place. Auto Flow picks a builder and a different reviewer, and a change an agent pushes is reviewed before its task is closed."
+      },
       "see-what-your-agents-changed-on-the-canvas": {
         "title": "See what your agents changed — in the picture of your codebase, from any browser",
         "description": "The code visualizer now shows what your agents are writing as it lands. Open the Knowledge surface on the canvas and a Changes sheet lists every file an agent touched, which ticket and agent wrote it, and the diff when you expand it. No local checkout, no editor, no git."
@@ -14219,7 +14223,7 @@
         "engineCrashed": "The on-device model crashed. Send again to restart it.",
         "engineDetached": "The on-device model stopped before it finished. Send again to retry.",
         "modelKeepsCrashing": "This model keeps crashing on this device. Remove it, or try another model.",
-        "platformRefusedMode": "Local only keeps this run on this device, so it could not reach BuilderForce. Switch to Hybrid in the / menu under Model to let it.",
+        "platformRefusedMode": "Local only keeps this run on this device, so it could not reach BuilderForce. Pick a model in the / menu under Agents to let it.",
         "platformRefusedSync": "Account sync is off, so this could not be saved to your account. Turn on sync in your platform settings, or keep working locally.",
         "platformRefusedSetting": "One of your platform settings turned off what this run needed. Change it in your platform settings, or pick another model in the / menu."
       }
@@ -14571,7 +14575,7 @@
     "ratingSaveFailed": "Could not save your rating: {reason}",
     "providerSignIn": "{label} needs you to sign in again. Reconnect it in Settings ▸ Model providers.",
     "manageLocalModels": "Manage on-device models",
-    "platformRefusedMode": "Local only keeps this run on this device, so it could not reach BuilderForce. Switch to Hybrid in the / menu under Model to let it.",
+    "platformRefusedMode": "Local only keeps this run on this device, so it could not reach BuilderForce. Pick a model in the / menu under Agents to let it.",
     "platformRefusedSync": "Account sync is off, so this could not be saved to your account. Turn on sync in your platform settings, or keep working locally.",
     "platformRefusedSetting": "One of your platform settings turned off what this run needed. Change it in your platform settings, or pick another model in the / menu.",
     "prefetch": {
@@ -26329,6 +26333,7 @@
     "noticeAgentTestStatusError": "Error · {reason}",
     "noticeAgentGroupTurnFailed": "The agent group could not complete its turn: {reason}",
     "noticeSpecialistTurnFailed": "{name} could not complete its turn: {reason}",
+    "noticeReviewSameModel": "The reviewer runs on the same model that made the change ({model}), so this review is not a second opinion.",
     "workforceChat": {
       "assigned": "Took on: {task}",
       "approval": "Asks for your approval to use {tool}: {summary}",
@@ -39913,10 +39918,6 @@
 
       "typeInterfaceMeaning": "A contract: an interface, type alias or trait other code implements.",
       "typeSystemMeaning": "An aggregate: a whole system or package.",
-      "linesTitle": "Lines",
-      "lineFlow": "A route: one flow through the code, in its own colour.",
-      "lineUntested": "Long dashes in the warning colour: a hop no test covers.",
-      "lineCycle": "Short dashes: a hop inside a dependency cycle.",
       "linksTitle": "Links",
       "linkCalls": "calls",
       "linkComposes": "composes",
@@ -39925,9 +39926,6 @@
       "linkImplements": "implements",
       "typeField": "Field",
       "typeFieldMeaning": "A field or property a class holds.",
-      "colourTitle": "Colour",
-      "colourNote": "Fill colour follows the active overlay ({preset}); change it under the overlay menu.",
-      "fadedNote": "Faded marks are outside the answer to the current question.",
       "colourBy": "Colour by",
       "showingChanges": "Showing changes",
       "shapesShow": "Show the shapes",
@@ -39954,6 +39952,11 @@
     "panelResolve": "Fix queue",
     "panelSimulate": "Simulate",
     "panelAgentRuns": "Agent runs",
+    "panelChanges": "Changes",
+    "viewSpecStationsFailed": "The map could not be built for this folder, so the view cannot be shown.",
+    "viewSpecRootUnknown": "The folder this view is about is not one this editor can show.",
+    "viewSpecRootChanged": "Another folder was opened before this view could be shown.",
+    "viewSpecNotRun": "Nothing has been read for this folder yet. Press Run, then ask for the view again.",
     "panelDomains": "Domains",
     "domainsTitle": "Organize by domain",
     "domainsFolder": "Folder",
@@ -40197,6 +40200,36 @@
       "done": "Done"
     },
     "surface": {
+      "changes": {
+        "chipTitle": "Changes: what the agent has written and not yet committed",
+        "writing": "Agent writing",
+        "finished": "Run finished",
+        "fileOne": "1 file",
+        "fileMany": "{count} files",
+        "chipWriting": "Agent writing · {files}",
+        "statusAdded": "added",
+        "statusModified": "changed",
+        "statusDeleted": "deleted",
+        "statusRenamed": "renamed",
+        "sourceWorkingTree": "From this folder’s working tree, not yet committed.",
+        "sourceCloud": "From the cloud runs on this project’s tickets.",
+        "lightsEdits": "Edited shapes are lit in the picture.",
+        "lightsClosed": "Close the comparison to light the edited shapes in the picture.",
+        "lightsNeedStage": "Open a 3D or map view to see the edited shapes lit in the picture.",
+        "lightsStageFailed": "The picture can’t be drawn here, so edited shapes aren’t lit.",
+        "empty": "Nothing written yet. When an agent edits a file it shows here, and in the picture.",
+        "ticket": "Ticket #{id}",
+        "showInPicture": "Show in the picture",
+        "openDiff": "Open the diff",
+        "openBranch": "Open on the branch",
+        "newFile": "New file: in the picture after the next review",
+        "loadingDiff": "Loading the diff…",
+        "noDiff": "No diff to show for this file.",
+        "diffFailed": "The diff could not be read.",
+        "keepTitle": "Keep the review current",
+        "keepBody": "The answers were read before these edits.",
+        "keepAction": "Update review · {files}"
+      },
       "agentRuns": {
         "loading": "Reading the recorded agent runs…",
         "failed": "The agent runs could not be read.",

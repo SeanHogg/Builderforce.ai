@@ -32,6 +32,10 @@ export interface KnowledgeViewAppliedFrame {
   title: string;
   drawn: number;
   missing: string[];
+  /** Refs accepted on a truncated graph that the view could not confirm are lit (not counted in `drawn`). Absent when none. */
+  pending?: string[];
+  /** The view could not apply the spec (its graph is empty, failed or not reviewed here, or applying threw): the ask is rejected with this, never left to time out. */
+  error?: string;
 }
 
 /** The `dossier` op's answer. */

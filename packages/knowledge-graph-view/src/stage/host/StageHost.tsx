@@ -99,7 +99,12 @@ export interface StageFlatProps {
     flat?: boolean | undefined;
 }
 
-export interface StageHostProps extends SceneProps, StageCodeProps, StageCompareProps, StageFlatProps {
+/** Told whether the stage fell back to the List (no WebGL, a lost context, a render or compute failure): nothing is painted then, so what reads paint must know. */
+export interface StageFallenProps {
+    onStageFallen?: ((fallen: boolean) => void) | undefined;
+}
+
+export interface StageHostProps extends SceneProps, StageCodeProps, StageCompareProps, StageFlatProps, StageFallenProps {
     /** The placement the active camera row names. */
     camera: PlacementCamera;
     /** The scale sentence (`ScaleLine`), drawn under the Colour-by legend at the bottom-left; the view's chrome hands it in. */
@@ -142,7 +147,7 @@ function StageFallback({ fallback: Fallback, ...p }: StageHostProps) {
     </div>;
 }
 
-export default function StageHost({ fallback: Fallback, ...p }: StageHostProps) {
+export default function StageHost({ fallback: Fallback, onStageFallen, ...p }: StageHostProps) {
     const factory = useContext(StageFactoryContext);
     const renderer = useStageRenderer(factory);
     const trace = useRenderTrace();
@@ -159,13 +164,18 @@ export default function StageHost({ fallback: Fallback, ...p }: StageHostProps) 
         else if (renderer) trace('renderer', `${location} renderer=${renderer.kind}`);
     }, [trace, renderer, location]);
     const fallback = <StageFallback key={p.graph.scope.rootId} {...p} fallback={Fallback} />;
-    if (renderer === false || failedAt === location) return fallback;
+    const fallen = renderer === false || failedAt === location;
+    useEffect(() => {
+        onStageFallen?.(fallen);
+        return () => onStageFallen?.(false);
+    }, [onStageFallen, fallen]);
+    if (fallen) return fallback;
     if (!renderer) return <div style={{ ...BOX, display: 'flex', flexDirection: 'column' }} data-stage-host>
         {p.tools}<div style={{ flex: 1, minHeight: 0, position: 'relative' }}><LayingOut labels={p.labels} />{p.notice}</div>{p.journey}
     </div>;
     return (
         <SurfaceErrorBoundary labels={p.labels} resetKey={location} fallback={fallback}
-            onError={(error, info) => trace('stage failed', `${location}${info.componentStack ?? ''}`, error)}>
+            onError={(error, info) => { trace('stage failed', `${location}${info.componentStack ?? ''}`, error); setFailedAt(location); }}>
             <StageBody {...p} renderer={renderer} onLost={onLost} onRenderError={onRenderError} onComputeError={() => setFailedAt(location)} />
         </SurfaceErrorBoundary>
     );

@@ -21,7 +21,7 @@ import { subagentToolDef } from "../subagent/subagentTool";
 import { subagentFanOutToolDef } from "../subagent/subagentFanOutTool";
 import { subagentControlToolDefs } from "../subagent/subagentControlTools";
 import type { ChildControls } from "../child/childRunSpawner";
-import type { LocalAgentOption } from "@seanhogg/builderforce-brain-embedded";
+import type { AgentFlowRun, LocalAgentOption } from "@seanhogg/builderforce-brain-embedded";
 import { withChildCommandGuard } from "../subagent/subagentCommandGuard";
 import { ticketBranchReviewToolDef } from "../tickets/ticketBranchTool";
 import { addAgentTeamToolDef } from "../tools/addAgentTeamTool";
@@ -29,7 +29,6 @@ import { launchAppToolDef } from "../tools/launchAppTool";
 import { desktopBackedTools } from "../context/desktopContext";
 import { withLocalResearch } from "../localResearch/researchPort";
 import { readOrDegrade, START_READ_BUDGET_MS } from "../shared/degradedRead";
-import type { AgentFlowRun } from "../agents/agentFlowRun";
 
 export async function brainToolCatalog(
   secrets: vscode.SecretStorage,
@@ -50,7 +49,7 @@ export async function brainToolCatalog(
     ownerModel?: string;
     /** The installed local ACP agents (Codex, Gemini CLI, ...) a child may run ON. Omitted ⇒ delegation names workspace agents only. */
     localAgents?: () => Promise<readonly LocalAgentOption[]>;
-    /** The person's Agent Flow for this run (`agents/agentFlowRun.ts`): the roster delegation enforces and the model each role runs on. Omitted ⇒ every ready agent may be named. */
+    /** The person's Agent Flow for this run (`agentFlowRuntime/`, brain-embedded): the roster delegation enforces and the model each role runs on. Omitted ⇒ every ready agent may be named. */
     agentFlow?: () => Promise<AgentFlowRun | undefined>;
   } = {},
 ): Promise<ToolDef[]> {

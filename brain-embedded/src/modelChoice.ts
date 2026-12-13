@@ -309,7 +309,7 @@ export function filterModelItems(
  */
 export function modelInUse(
   selection: ChatModelSelection,
-  items: ModelItem[],
+  items: readonly ModelItem[],
   labels: ModelChoiceLabels,
   effective?: string,
   identity: ModelIdentityContext = DEFAULT_MODEL_IDENTITY,

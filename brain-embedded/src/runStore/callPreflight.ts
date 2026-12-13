@@ -29,6 +29,7 @@ import { createLinkedToChat, isTicketRecordingTool, stampRunChat } from '../chat
 import { attachDeltaToRunTicket } from './runBackstops';
 import { publishAllowed } from '@builderforce/run-guards';
 import { shipGatePreflight } from './shipGates';
+import { noteGatedPublish } from './shipReviews';
 import { isDedupableRead, reportToPolicy, type BrainRunContext } from './brainRunContext';
 
 /**
@@ -230,6 +231,8 @@ export function callPreflight(run: BrainRunContext): NonNullable<LoopHooks<ChatC
       // The prompt belongs to THIS run's cell — a sub-agent asks on its own, named.
       const ok = await requestRunConfirm(runKey, { name: call.name, args, ...(ship.evidence ? { evidence: ship.evidence } : {}) }, { step: iter });
       if (!ok) {
+        // A declined push never ran: drop the hash the gate remembered for it.
+        if (call.name === 'git_push') noteGatedPublish(run, null);
         const declined = { cancelled: true, reason: 'User declined this action.' };
         pushTrace(c, { ts: nowIso(), category: 'tool', label: call.name, args, result: declined });
         return { result: { data: declined } };

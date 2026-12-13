@@ -139,7 +139,7 @@ export function createLocalAgentRuns(ports: LocalAgentRunPorts): LocalAgentRuns 
     const mapper = createRunUpdateMapper({
       text: control.text,
       trace: control.trace,
-      toolFinished: (tool) => relay.broadcast({ type: "run.tool", chatId, name: tool.name, mutating: tool.mutating, remote: false, ok: tool.ok, label: tool.label }),
+      toolFinished: (tool) => relay.broadcast({ type: "run.tool", chatId, name: tool.name, mutating: tool.mutating, remote: false, ok: tool.ok, label: tool.label, ...(tool.path ? { path: tool.path } : {}) }),
     });
     // Auto answers with no card; otherwise the chat's own approval card asks, and Stop (which declines it) cancels the request.
     const permissions: AcpPermissionHandler = async (request) => {

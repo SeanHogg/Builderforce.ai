@@ -6,58 +6,18 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
-import { LENSES, lensApplies, lensFindings, lensesFor, type LensDef } from './lenses';
+import { LENSES, lensApplies, lensFindings, lensesFor } from './lenses';
 import { localSearch } from './graphModel';
-import { useReviewRun, type ReviewRun } from './useReviewRun';
+import { useReviewRun } from './useReviewRun';
 import { useLiveGraph } from './useLiveGraph';
 import { clearChanged } from './surface/useChangedSinceReview';
 import { useGrowthReread } from './useGrowthReread';
 import { chooseRoot, errorText, LAST_SEEN_MISS, LAST_SEEN_WAIT_MS } from './firstLoadGate';
 import { isNotReviewedHere, type KnowledgeBaseline, type KnowledgeGraphSource, type KnowledgeScopeSummary, type KnowledgeSearchHit, type LensId, type NotReviewedHere } from './types';
+import type { KnowledgeGraphState } from './graphState';
+import { useGraphStatus } from './useGraphStatus';
 
-/**
- * `not-here`: the host holds no review of the root on THIS machine (PRD 41 A7) — Review, or the server's copy.
- * `idle`: a run-gated host (`source.runGated`) has a reviewed root but nothing drawn, and builds nothing until Run.
- */
-export type GraphStatus = 'loading' | 'empty' | 'load-failed' | 'ready' | 'error' | 'not-here' | 'idle';
-
-export interface KnowledgeGraphState {
-    status: GraphStatus;
-    /** Set while `status` is `not-here`: whether the host can also seed from the server's copy. */
-    notHere: NotReviewedHere['notReviewedHere'] | null;
-    scopes: KnowledgeScopeSummary[];
-    rootId: string | null;
-    graph: KnowledgeGraph | null;
-    /** The root's stored "before" (Compare), from the host; null when it keeps none. */
-    baseline: KnowledgeBaseline | null;
-    lens: LensDef;
-    /** The lens the person asked for (or the host opened on); differs from `lens` when it does not apply. */
-    requested: LensDef;
-    lenses: LensDef[];
-    selected: string | null;
-    focus: string[];
-    query: string;
-    hits: KnowledgeSearchHit[] | null;
-    review: ReviewRun;
-    /** The graph on screen is the last one seen (or a reload is in flight): a fresh read has not landed yet. */
-    stale: boolean;
-    /** The fresh read failed while a graph was drawn; that graph stays and the view offers Retry. */
-    refreshFailed: boolean;
-    /** The open root is loaded and tracked live. Always true on a host that is not run-gated. */
-    running: boolean;
-    /** Run: load the open root once and track its changes from then on (a run-gated host builds nothing before it). */
-    run(): void;
-    selectRoot(rootId: string): void;
-    setLens(id: LensId): void;
-    select(ref: string | null): void;
-    setFocus(refs: string[]): void;
-    /** Focus the refs and, when some are not in the loaded graph, load around them (search and Show both use this). */
-    focusRefs(refs: string[]): void;
-    search(q: string): Promise<void>;
-    reload(): void;
-    /** Moves when the host reports a data source of the open root changed (a trace was written): readers of the Sync status re-read. */
-    sourcesTick: number;
-}
+export type { GraphStatus, KnowledgeGraphState, ScopesState } from './graphState';
 
 const newestFirst = (a: KnowledgeScopeSummary, b: KnowledgeScopeSummary): number =>
     (b.lastReviewedAt ?? '').localeCompare(a.lastReviewedAt ?? '') || a.title.localeCompare(b.title);
@@ -75,7 +35,8 @@ export interface KnowledgeGraphOptions {
 }
 
 export function useKnowledgeGraph(source: KnowledgeGraphSource, opts: KnowledgeGraphOptions = {}): KnowledgeGraphState {
-    const [status, setStatus] = useState<GraphStatus>('loading');
+    // The status, the root it belongs to and where the scopes came from: a reader that waits on ONE root must not take another root's status for its own.
+    const { status, statusRootId, scopesState, setStatusFor, setScopesState } = useGraphStatus();
     const [notHere, setNotHere] = useState<NotReviewedHere['notReviewedHere'] | null>(null);
     const [scopes, setScopes] = useState<KnowledgeScopeSummary[]>([]);
     const [rootId, setRootId] = useState<string | null>(null);
@@ -134,7 +95,7 @@ export function useKnowledgeGraph(source: KnowledgeGraphSource, opts: KnowledgeG
     if (prevSource.current !== source) {
         prevSource.current = source;
         graphRef.current = null; rootIdRef.current = null; runRootRef.current = null; loadedKey.current = null; baselineMemo.current = null; growSeq.current += 1;
-        setGraph(null); setRootId(null); setRunRoot(null); setBaseline(null); setScopes([]); setStale(false); setRefreshFailed(false); setStatus('loading');
+        setGraph(null); setRootId(null); setRunRoot(null); setBaseline(null); setScopes([]); setScopesState('seen'); setStale(false); setRefreshFailed(false); setStatusFor('loading', null);
         setSelected(null); setHits(null); setLoadFocus(initialLoadFocus.current);
     }
 
@@ -159,7 +120,7 @@ export function useKnowledgeGraph(source: KnowledgeGraphSource, opts: KnowledgeG
         const keep = graphRef.current?.scope.rootId === root;
         setRefreshFailed(false);
         if (keep) setStale(true);
-        else { paint(null); setBaseline(null); setStale(false); setStatus('loading'); }
+        else { paint(null); setBaseline(null); setStale(false); setStatusFor('loading', root); }
         const before = refocus
             ? Promise.resolve(memo.value)
             : (source.baseline
@@ -174,7 +135,7 @@ export function useKnowledgeGraph(source: KnowledgeGraphSource, opts: KnowledgeG
                 // No review of this root on this machine: said plainly, never drawn from anything else.
                 if (isNotReviewedHere(g)) {
                     paint(null); setBaseline(null); setStale(false); setRefreshFailed(false);
-                    setNotHere(g.notReviewedHere); setStatus('not-here');
+                    setNotHere(g.notReviewedHere); setStatusFor('not-here', root);
                     return;
                 }
                 setNotHere(null);
@@ -184,18 +145,18 @@ export function useKnowledgeGraph(source: KnowledgeGraphSource, opts: KnowledgeG
                 setStale(false);
                 // A scope EXISTS (rootId was picked) but its graph is gone or unreadable: this is
                 // NOT "never reviewed" — say the load failed so the view can offer Retry.
-                setStatus(g ? 'ready' : storedRead ? 'idle' : 'load-failed');
+                setStatusFor(g ? 'ready' : storedRead ? 'idle' : 'load-failed', root);
             })
             .catch((error: unknown) => {
                 if (loadedKey.current !== entry) return;
                 source.decision?.({ kind: 'error', reason: `load failed: ${errorText(error)}`, rootId: root });
                 loadedKey.current = null; // a Retry (same key) is not deduped away
                 // A drawn graph is never replaced by the failure screen: it stays, flagged.
-                if (graphRef.current) setRefreshFailed(true); else setStatus('load-failed');
+                if (graphRef.current) setRefreshFailed(true); else setStatusFor('load-failed', root);
             })
             .finally(() => { if (pendingLoad.current === entry) pendingLoad.current = null; });
         pendingLoad.current = entry;
-    }, [source, paint]);
+    }, [source, paint, setStatusFor]);
 
     // Scopes AND the newest root's graph load IN PARALLEL — the reading is not serial (§4.6).
     // The graph starts loading off the SAME scopes read, not in a later state-driven pass.
@@ -204,7 +165,7 @@ export function useKnowledgeGraph(source: KnowledgeGraphSource, opts: KnowledgeG
         let live = true;
         let freshScopes = false;
         let scopesFailed = false;
-        if (graphRef.current) { setStale(true); setRefreshFailed(false); } else setStatus('loading');
+        if (graphRef.current) { setStale(true); setRefreshFailed(false); } else setStatusFor('loading', rootIdRef.current);
         // What this host showed last time paints on the first frame; any fresh answer wins over it.
         // `seenSettled`: the lastSeen read is over (answered, missed or failed). A gated host waits on it before choosing a root, so a
         // lastSeen for another root than the newest scope is never raced out by the scopes answer.
@@ -226,7 +187,7 @@ export function useKnowledgeGraph(source: KnowledgeGraphSource, opts: KnowledgeG
                 paint(seen.graph);
                 setStale(!idle);
                 setRefreshFailed(scopesFailed);
-                setStatus('ready');
+                setStatusFor('ready', seen.rootId);
             }).catch((error: unknown) => {
                 if (live) source.decision?.({ kind: 'lastSeen', reason: `error (degrades to no last graph): ${errorText(error)}` });
             });
@@ -245,7 +206,8 @@ export function useKnowledgeGraph(source: KnowledgeGraphSource, opts: KnowledgeG
                 freshScopes = true;
                 const sorted = [...found].sort(newestFirst);
                 setScopes(sorted);
-                if (sorted.length === 0) { source.decision?.({ kind: 'gate', reason: 'no scopes: nothing reviewed (empty)' }); paint(null); setStale(false); setStatus('empty'); setRootId(null); return; }
+                setScopesState('fresh');
+                if (sorted.length === 0) { source.decision?.({ kind: 'gate', reason: 'no scopes: nothing reviewed (empty)' }); paint(null); setStale(false); setStatusFor('empty', null); setRootId(null); return; }
                 const choice = chooseRoot(sorted, { painted: graphRef.current?.scope.rootId ?? null, current: rootIdRef.current });
                 const root = choice.root;
                 source.decision?.({ kind: 'root', reason: choice.reason, rootId: root });
@@ -265,10 +227,11 @@ export function useKnowledgeGraph(source: KnowledgeGraphSource, opts: KnowledgeG
                 if (!live) return;
                 source.decision?.({ kind: 'error', reason: `scopes failed: ${errorText(error)}` });
                 scopesFailed = true;
-                if (graphRef.current) { setStale(true); setRefreshFailed(true); } else setStatus('error');
+                setScopesState('failed');
+                if (graphRef.current) { setStale(true); setRefreshFailed(true); } else setStatusFor('error', null);
             });
         return () => { live = false; clearTimeout(seenTimer); };
-    }, [source, held, gated, generation, loadGraphForRoot, paint]);
+    }, [source, held, gated, generation, loadGraphForRoot, paint, setStatusFor, setScopesState]);
 
     // A root picked in the picker, opened by a finished review, or refocused by a search
     // loads in its own pass; the dedupe key keeps this from re-reading what the scopes pass
@@ -311,7 +274,7 @@ export function useKnowledgeGraph(source: KnowledgeGraphSource, opts: KnowledgeG
     }, []);
     const review = useReviewRun(source, onReviewDone);
 
-    useGrowthReread({ held, source, review, paint, growing, growSeq, pendingLoad, rootIdRef, loadFocusRef, setStale, setRefreshFailed, setReady: () => setStatus('ready') });
+    useGrowthReread({ held, source, review, paint, growing, growSeq, pendingLoad, rootIdRef, loadFocusRef, setStale, setRefreshFailed, setReady: () => setStatusFor('ready', rootIdRef.current) });
 
     const shown = held ? held.graph : graph;
     const allowed = opts.lenses;
@@ -398,11 +361,11 @@ export function useKnowledgeGraph(source: KnowledgeGraphSource, opts: KnowledgeG
             rootId: heldRoot, graph: held.graph, baseline: held.baseline ?? null, lens, requested: LENSES[lensId], lenses, selected, focus, query, hits, review,
             stale: false, refreshFailed: false, running: true, run: () => undefined,
             selectRoot: () => undefined, setLens: setLensId, select: setSelected, setFocus, focusRefs, search,
-            reload, sourcesTick,
+            reload, sourcesTick, statusRootId: heldRoot, scopesState: 'fresh',
         };
     }
     return {
-        status, notHere, scopes, rootId, graph, baseline, lens, requested: LENSES[lensId], lenses, selected, focus, query, hits, review,
+        status, statusRootId, scopesState, notHere, scopes, rootId, graph, baseline, lens, requested: LENSES[lensId], lenses, selected, focus, query, hits, review,
         stale, refreshFailed, running, run,
         selectRoot, setLens: setLensId, select: setSelected, setFocus, focusRefs, search,
         reload, sourcesTick,

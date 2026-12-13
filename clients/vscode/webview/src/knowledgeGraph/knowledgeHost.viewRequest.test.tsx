@@ -54,9 +54,10 @@ describe('appliedFrame', () => {
     expect(frame).toEqual({ requestId: 'view-1', title: 'T', drawn: 2, missing: ['select:src:ws::gone.ts', 'pieces (not shown)'] });
   });
 
-  it('carries an apply error in `missing`, so the ask is answered', () => {
+  it('carries an apply error in `error` only (not repeated in `missing`), so the ask is answered', () => {
     const frame = appliedFrame('view-2', 'T', { applied: [], notFound: [], unsupported: [], drawn: 0, error: 'boom' });
-    expect(frame.missing).toEqual(['error: boom']);
+    expect(frame.error).toBe('boom');
+    expect(frame.missing).toEqual([]);
   });
 });
 

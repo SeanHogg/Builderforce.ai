@@ -22,6 +22,8 @@ export interface DiagramLabels {
   noWebgl: string;
   /** Prefix of the one-line reason a block could not be drawn: `${renderFailed}: ${reason}`. */
   renderFailed: string;
+  /** The reason shown when Mermaid rejects a diagram without saying why. */
+  invalidDiagram: string;
 }
 
 export const DEFAULT_DIAGRAM_LABELS: DiagramLabels = {
@@ -37,6 +39,7 @@ export const DEFAULT_DIAGRAM_LABELS: DiagramLabels = {
   dragToRotate: 'Drag to rotate',
   noWebgl: '3D view is unavailable here — showing the data as a table.',
   renderFailed: 'Could not draw this block',
+  invalidDiagram: 'Invalid diagram',
 };
 
 /** Fill every label from `lookup(field)`, falling back to the English default. */

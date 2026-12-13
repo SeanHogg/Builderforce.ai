@@ -5,10 +5,10 @@ import { resolveContinuation } from '@builderforce/agent-stall';
 import { markPersonTurn } from './chatAsks';
 import { readRequest } from './requestReading';
 
-const pushed: Array<{ label: string; args?: unknown }> = [];
+const pushed: Array<{ label: string; args?: unknown; result?: unknown }> = [];
 vi.mock('./runCells', () => ({
   nowIso: () => '2026-01-01T00:00:00.000Z',
-  pushTrace: (_c: unknown, ev: { label: string; args?: unknown }) => {
+  pushTrace: (_c: unknown, ev: { label: string; args?: unknown; result?: unknown }) => {
     pushed.push(ev);
   },
 }));
@@ -74,5 +74,22 @@ describe('readRequest', () => {
     const r = readRequest(cell, [bot(PLAN), person('go')], 'agent');
     expect(r.directives.some((d) => d.startsWith('THE REQUEST THIS CONTINUES'))).toBe(false);
     expect(r.directives.length).toBe(1);
+  });
+});
+
+describe('readRequest — the continuation trace says what happened', () => {
+  it('regression: a go-ahead after a reply that promised nothing does not claim an unfinished proposal', () => {
+    pushed.length = 0;
+    readRequest(cell, [person(FEATURE_ASK), bot(PLAN), person('implement')], 'agent');
+    const text = String(pushed.find((e) => e.label === 'turn.continuation_resolved' && 'result' in e)?.result);
+    expect(text).toContain('promised no unfinished work');
+    expect(text).not.toContain("unfinished proposal");
+  });
+
+  it('regression: an affirmation after a reply that promised work names the unfinished proposal', () => {
+    pushed.length = 0;
+    readRequest(cell, [person(FEATURE_ASK), bot('I will apply it next turn.'), person('yes')], 'agent');
+    const text = String(pushed.find((e) => e.label === 'turn.continuation_resolved' && 'result' in e)?.result);
+    expect(text).toContain('unfinished proposal');
   });
 });

@@ -7,14 +7,14 @@
  * leaves the device. A pick left under either read as "picked Kimi, got MiniMax" while the
  * mode control still showed the old mode. So a pick moves the mode with it:
  *
- *   - a model or "your connected accounts" ⇒ Specific (hard-pinned, no fallback);
- *   - Auto while on Specific ⇒ Hybrid (Specific with nothing picked is `no_specific_model`);
- *   - an ON-DEVICE pick under Local only keeps Local only — it already runs as picked.
+ *   - a model ON THIS DEVICE ⇒ Local only (it runs here, and nothing may leave the device).
  *     On-device is the registry's `onDevice` (`runsOnDevice`), the same rule the stream
  *     applies, so a Kimi Code pick (local grammar, hosted) is NOT on-device;
+ *   - the Builderforce pool (Auto) ⇒ Hybrid (Specific with nothing picked is `no_specific_model`);
+ *   - any other pinned model, or "your connected accounts" ⇒ Specific (hard-pinned, no fallback);
  *   - UNDECIDED Local only (the person never chose; for an anonymous web visitor that
- *     question is the Hybrid opt-in) is never lifted by a pick: the first-run question
- *     still holds the next turn and asks.
+ *     question is the Hybrid opt-in) is never lifted by a pick off the device: the first-run
+ *     question still holds the next turn and asks.
  *
  * Returns the mode to switch to, or null when the mode in force already honours the pick.
  * Pure — the host applies it through its own mode setter.
@@ -28,10 +28,8 @@ export function inferenceModeForModelPick(
   selection: ChatModelSelection,
   options: { undecided?: boolean } = {},
 ): InferenceMode | null {
-  if (selection.mode === 'auto') return current === 'specific' ? 'hybrid' : null;
-  if (current === 'local-only') {
-    if (selection.mode === 'model' && runsOnDevice(selection.model)) return null;
-    if (options.undecided) return null;
-  }
+  if (selection.mode === 'model' && runsOnDevice(selection.model)) return current === 'local-only' ? null : 'local-only';
+  if (current === 'local-only' && options.undecided) return null;
+  if (selection.mode === 'auto') return current === 'hybrid' ? null : 'hybrid';
   return current === 'specific' ? null : 'specific';
 }

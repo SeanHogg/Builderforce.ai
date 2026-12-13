@@ -709,6 +709,8 @@ export {
   type AgentFlowPlan,
   type AgentFlowPolicy,
 } from './agentFlow';
+// Agent Flow AT RUN TIME, host-agnostic: the run, directive, per-child model plan, host ports and the shared spawn_agent.
+export * from './agentFlowRuntime';
 
 // The editor run's opening prompt: the IDE persona's text and the ONE assembly that
 // builds it from data (`runStore/openingSections.ts`, called by `prepareBrainRun`).

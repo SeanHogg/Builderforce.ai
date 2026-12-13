@@ -6,6 +6,7 @@
  * A terminal graph state (empty, failed, not reviewed here) is reported at once with that state's own title, so the host's ask is answered rather than timing out.
  */
 
+import { useEffect, useRef } from 'react';
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import { pathOf } from '../graphModel';
 import type { KnowledgeGraphLabels } from '../labels';
@@ -42,16 +43,48 @@ function terminalMessage(status: KnowledgeGraphState['status'], labels: Knowledg
         case 'load-failed': return labels.loadFailedTitle;
         case 'error': return labels.errorTitle;
         case 'not-here': return labels.notHereTitle;
+        case 'idle': return labels.viewSpecNotRun;
         default: return undefined;
     }
 }
 
 export function useViewSpecWiring(a: ViewSpecWiringArgs): void {
-    const { kg, graph, index, surface, real } = a;
-    const rootMatches = !a.specRootId || graph.scope.rootId === a.specRootId;
-    const ready = kg.status === 'ready' && !!real && !kg.stale && rootMatches && (surface.stations.stations.length > 0 || graph.nodes.length === 0);
+    const { kg, graph, index, surface, real, spec, specRootId } = a;
+    // A spec that names another root opens that root first (once per spec: afterwards the person may pick a root freely).
+    const selectedFor = useRef<ViewSpec | undefined>(undefined);
+    const known = !!specRootId && kg.scopes.some((s) => s.rootId === specRootId);
+    const { selectRoot } = kg;
+    useEffect(() => {
+        if (!spec || !specRootId || !known || selectedFor.current === spec) return;
+        selectedFor.current = spec;
+        if (kg.rootId !== specRootId) selectRoot(specRootId);
+    }, [spec, specRootId, known, kg.rootId, selectRoot]);
+    const rootMatches = !specRootId || graph.scope.rootId === specRootId;
+    // A failed refresh leaves the last graph on screen (stale + refreshFailed): that graph is what there is to apply the spec to.
+    const current = !kg.stale || kg.refreshFailed;
+    // The stations are folded (zero of them is a fold that found none: the spec then draws what it can from the nodes); a fold still running waits, a failed one is blocked below.
+    const ready = kg.status === 'ready' && !!real && current && rootMatches && surface.stationsStatus === 'ready';
+    // What answers the ask when the graph will never be ready. A state that belongs to a root (`statusRootId`) blocks the spec only when it is the spec's root:
+    // the previous root's `not-here`, failure or station fold says nothing about the root asked for, even in the render after `selectRoot`. A state about no
+    // root (the scopes failed, none are listed) blocks any spec.
+    const forSpecRoot = !specRootId || kg.statusRootId === specRootId;
+    const rootless = kg.status === 'error' || kg.status === 'empty';
+    // The spec's root was reached and the person then opened another before the spec applied: answered now, not left to the host's timeout.
+    const reached = useRef<ViewSpec | undefined>(undefined);
+    useEffect(() => { if (spec && specRootId && kg.rootId === specRootId) reached.current = spec; }, [spec, specRootId, kg.rootId]);
+    const switchedAway = !!spec && !!specRootId && reached.current === spec && kg.rootId !== specRootId;
+    // Only the host's fresh scopes can say a root is not listed (the last-seen list a first paint borrows may lack it); a scopes read that FAILED can say nothing
+    // about it, so the ask is answered with the failure. Checked before `switchedAway`: a root the fresh scopes drop is unknown, not "changed".
+    const unknownRoot = !!specRootId && !known && (kg.scopesState === 'fresh' || kg.scopesState === 'failed');
+    const stationsFailed = kg.status === 'ready' && surface.stationsStatus === 'failed' && real?.scope.rootId === (specRootId ?? real?.scope.rootId);
+    const blocked = ready ? undefined
+        : unknownRoot ? (kg.scopesState === 'failed' ? a.labels.errorTitle : a.labels.viewSpecRootUnknown)
+        : switchedAway ? a.labels.viewSpecRootChanged
+        : rootless ? terminalMessage(kg.status, a.labels)
+        : forSpecRoot ? terminalMessage(kg.status, a.labels) ?? (stationsFailed ? a.labels.viewSpecStationsFailed : undefined)
+        : undefined;
     useViewSpec({
-        spec: a.spec, ready, onViewApplied: a.onViewApplied, blocked: ready ? undefined : terminalMessage(kg.status, a.labels),
+        spec: a.spec, ready, onViewApplied: a.onViewApplied, blocked,
         context: {
             cameras: a.cameras, lenses: kg.lenses.map((l) => l.id), hasRef: (ref) => index.has(ref) || !!graph.stats.truncated, isLoaded: (ref) => index.has(ref),
             stationOf: (ref) => stationOfRef(surface.stations, ref), pathOf: (ref) => pathOf(ref), canOpenSource: !!a.onOpenSource,

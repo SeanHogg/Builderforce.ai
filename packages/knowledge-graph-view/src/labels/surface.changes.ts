@@ -5,7 +5,7 @@ export interface ChangesLabels {
     changes: Record<
         'chipTitle' | 'writing' | 'finished' | 'fileOne' | 'fileMany' | 'chipWriting' | 'statusAdded' | 'statusModified' | 'statusDeleted' | 'statusRenamed'
         | 'sourceWorkingTree' | 'sourceCloud' | 'empty' | 'ticket' | 'showInPicture' | 'openDiff' | 'openBranch' | 'newFile' | 'loadingDiff' | 'noDiff' | 'diffFailed'
-        | 'keepTitle' | 'keepBody' | 'keepAction' | 'lightsEdits' | 'lightsClosed' | 'lightsNeedStage',
+        | 'keepTitle' | 'keepBody' | 'keepAction' | 'lightsEdits' | 'lightsClosed' | 'lightsNeedStage' | 'lightsStageFailed',
         string
     >;
 }
@@ -27,6 +27,7 @@ export const CHANGES_DEFAULTS: ChangesLabels = {
         lightsEdits: 'Edited shapes are lit in the picture.',
         lightsClosed: 'Close the comparison to light the edited shapes in the picture.',
         lightsNeedStage: 'Open a 3D or map view to see the edited shapes lit in the picture.',
+        lightsStageFailed: 'The picture can’t be drawn here, so edited shapes aren’t lit.',
         empty: 'Nothing written yet. When an agent edits a file it shows here, and in the picture.',
         ticket: 'Ticket #{id}',
         showInPicture: 'Show in the picture',

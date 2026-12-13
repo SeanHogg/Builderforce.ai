@@ -112,3 +112,23 @@ describe('noteGatedPublish / noteChangeShipped', () => {
     expect(run.c.shippedDiffHashes).toEqual([]);
   });
 });
+
+describe('regression: a pending gated hash counts as reviewed', () => {
+  const both = { git: {}, reviewer: {} };
+  it('regression: a push that went around the tool (shell push after the gate) closes out on the approved review of the gated hash', () => {
+    const run = runWith({ shipReviews: [approved('d1')], gatedPublishDiffHash: 'd1' }, both);
+    expect(shippedReviewRequired(run)).toBe(true);
+    expect(shippedChangeReviewed(run, { outgoingDiffHash: null }).reviewed).toBe(true);
+    expect(shippedReviewHeld(run, { outgoingDiffHash: null })).toBe(false);
+  });
+
+  it('regression: a declined push (hash cleared) with an approved review of the outgoing diff closes out', () => {
+    const run = runWith({ shipReviews: [approved('d1')], gatedPublishDiffHash: 'd1' }, both);
+    noteGatedPublish(run, null);
+    expect(shippedReviewHeld(run, { outgoingDiffHash: 'd1' })).toBe(false);
+  });
+
+  it('a pending gated hash with NO approved review stays held', () => {
+    expect(shippedReviewHeld(runWith({ gatedPublishDiffHash: 'd1' }, both), { outgoingDiffHash: null })).toBe(true);
+  });
+});

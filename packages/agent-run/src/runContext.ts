@@ -92,6 +92,8 @@ export function applyCompaction(state: RunState, view: TurnView, result: { messa
 export interface TurnFacts extends RetryFacts {
   model?: string;
   interruption?: TurnInterruption;
+  /** Set when a cut-off FINAL report is being continued: the next turn is final too, by the same source (`kernelNoTools.ts`). */
+  finalContinue?: "guards" | "forced" | "surface";
   /** A call with unusable arguments was declined this round. */
   refused: boolean;
 }

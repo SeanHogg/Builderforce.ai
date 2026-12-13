@@ -6,8 +6,12 @@
 import { describe, expect, it } from "vitest";
 import type { Capability } from "@builderforce/agent-tools";
 import {
+  continuesTruncated,
+  MAX_FINAL_CONTINUATIONS,
   MAX_INTERRUPTED_RETRIES,
+  nextRetry,
   runAgent,
+  type RetryFacts,
   TRUNCATED_CONTINUE_DIRECTIVE,
   TRUNCATED_FINAL_CONTINUE_DIRECTIVE,
   type ModelCompletion,
@@ -24,7 +28,12 @@ const cut = (content: string): ModelCompletion => ({ content, model: "m1", inter
 const done = (content: string): ModelCompletion => ({ content, model: "m1", finishReason: "stop" });
 
 /** A run that resumes with A3's finish already due: its very next turn is the final report. */
-async function runFinalTurn(script: ModelCompletion[], policy: RunPolicy = { ...TEST_POLICY, levers: ["a3_progress_detector"] }) {
+async function runFinalTurn(
+  script: ModelCompletion[],
+  policy: RunPolicy = { ...TEST_POLICY, levers: ["a3_progress_detector"] },
+  /** A SURFACE-final first turn (`TurnMenu.final`) instead of A3's finish: only the first step's menu is final. */
+  surfaceFinalFirstStep = false,
+) {
   const requests: ModelRequest[] = [];
   const events: RunEvent[] = [];
   const accepted: Array<{ step: number; content: string }> = [];
@@ -35,9 +44,10 @@ async function runFinalTurn(script: ModelCompletion[], policy: RunPolicy = { ...
     schemas: () => schemas(["edit_file", "git_status"]),
     selection: { query: "", limit: 50, required: new Set<string>() },
     execute: async () => ({ data: { ok: true } }),
+    ...(surfaceFinalFirstStep ? { turn: (env: { step: number }) => (env.step === 0 ? { final: true as const } : undefined) } : {}),
   };
   const state = freshState(policy);
-  state.guards = { finishDue: true };
+  if (!surfaceFinalFirstStep) state.guards = { finishDue: true };
   const ports: RunPorts = {
     model: {
       complete: async (request) => {
@@ -74,7 +84,7 @@ describe("a final turn cut off by the output limit", () => {
     const rows = requests[1]!.messages;
     expect(rows.at(-2)).toMatchObject({ role: "assistant", content: "The plan assigns execution and independent review to the best" });
     expect(rows.at(-1)).toMatchObject({ role: "user", content: TRUNCATED_FINAL_CONTINUE_DIRECTIVE });
-    expect(outcome).toMatchObject({ kind: "finished", output: " model available." });
+    expect(outcome).toMatchObject({ kind: "finished", output: "model available." });
     expect(retries(events)).toEqual([
       { kind: "run.retry", step: 0, reason: "truncated", attempt: 1, max: MAX_INTERRUPTED_RETRIES, finishReason: "length", model: "m1" },
     ]);
@@ -91,18 +101,32 @@ describe("a final turn cut off by the output limit", () => {
     expect(TRUNCATED_CONTINUE_DIRECTIVE).toMatch(/^Your last reply was cut off by the output limit\./);
   });
 
-  it("regression: a truncated final turn past the retry budget settles as before", async () => {
+  it("regression: a truncated final turn gets exactly ONE continuation (its own budget); a second cut-off settles on what was written", async () => {
     const script = [cut("a"), cut("b"), cut("c")];
-    expect(script).toHaveLength(MAX_INTERRUPTED_RETRIES + 1);
 
     const { outcome, requests, accepted } = await runFinalTurn(script);
 
-    expect(requests).toHaveLength(MAX_INTERRUPTED_RETRIES + 1);
+    expect(requests).toHaveLength(MAX_FINAL_CONTINUATIONS + 1);
     expect(requests.every((request) => (request.tools ?? []).length === 0)).toBe(true);
     const directives = (requests.at(-1)?.messages ?? []).filter((m) => m.content === TRUNCATED_FINAL_CONTINUE_DIRECTIVE);
-    expect(directives).toHaveLength(MAX_INTERRUPTED_RETRIES);
-    expect(outcome).toMatchObject({ kind: "finished", output: "c" });
-    expect(accepted).toEqual([{ step: expect.any(Number), content: "c" }]);
+    expect(directives).toHaveLength(MAX_FINAL_CONTINUATIONS);
+    expect(outcome).toMatchObject({ kind: "finished", output: "b" });
+    expect(accepted).toEqual([{ step: expect.any(Number), content: "b" }]);
+  });
+
+  it("regression: the continuation of a SURFACE-final turn stays tool-less though the surface's next menu is not final", async () => {
+    const { outcome, requests } = await runFinalTurn([cut("partial"), done(" rest")], { ...TEST_POLICY }, true);
+    expect(requests).toHaveLength(2);
+    expect(requests[1]!.tools ?? []).toEqual([]);
+    expect(outcome).toMatchObject({ kind: "finished", output: "rest" });
+  });
+
+  it("regression: the final-turn budget does not borrow from retries an earlier interrupted turn already spent", () => {
+    const facts: RetryFacts = { retries: MAX_INTERRUPTED_RETRIES };
+    nextRetry(facts, "truncated", true);
+    expect(continuesTruncated(facts, "truncated", true)).toBe(true);
+    nextRetry(facts, "truncated", true);
+    expect(continuesTruncated(facts, "truncated", true)).toBe(false);
   });
 
   it("regression: a truncated final turn with no step left settles as before", async () => {

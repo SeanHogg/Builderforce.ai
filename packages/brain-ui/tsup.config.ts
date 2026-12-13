@@ -23,6 +23,9 @@ export default defineConfig(libraryConfig({
     'three',
     '@seanhogg/builderforce-brain-embedded',
   ],
+  // The `diagrams` entry re-exports the chart-spec parsers from the source-only `@builderforce/agent-loop`:
+  // inline them into the declarations so the published surface is self-contained.
+  dts: { resolve: [/^@builderforce\//] },
   extra: {
     esbuildOptions(options: { alias?: Record<string, string> }) {
       options.alias = { ...(options.alias ?? {}), ...sourceAliases };

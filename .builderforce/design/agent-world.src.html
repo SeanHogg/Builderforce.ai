@@ -24,32 +24,42 @@ html, body { height: 100%; }
 body {
   margin: 0; overflow: hidden; background: var(--bf-bg); color: var(--bf-text);
   font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
-  --rail-w: 296px; --insp-w: 410px; --insp-h: 42vh; --rail-inner: 296px; --insp-inner: 410px;
-  display: grid; grid-template-rows: 48px minmax(0,1fr) 64px; grid-template-columns: var(--rail-w) minmax(0,1fr) var(--insp-w);
-  grid-template-areas: "top top top" "rail stage insp" "time time time";
-  transition: grid-template-columns .2s ease, grid-template-rows .2s ease;
+  /* the first column is the collapsed panel's strip; the world starts right of it and NEVER moves */
+  display: grid; grid-template-rows: 48px minmax(0,1fr) 64px; grid-template-columns: 28px minmax(0,1fr);
+  grid-template-areas: "top top" "strip stage" "time time";
 }
-body.insp-collapsed { --insp-w: 28px; }
-/* collapsible side panels: chevron on the inner edge, contents hidden (not destroyed) while collapsed */
 [hidden] { display: none !important; }
 body.no-anim, body.no-anim * { transition: none !important; }
-aside.rail, aside.insp { position: relative; min-width: 0; overflow: hidden; }
-/* the contents keep a fixed inner width so text does not re-wrap while the grid animates; they hide only after it ends */
-aside.rail > :not(.pcollapse) { width: calc(var(--rail-inner) - 1px); transition: visibility 0s linear 0s; }
-aside.insp > :not(.pcollapse) { width: calc(var(--insp-inner) - 1px); transition: visibility 0s linear 0s; }
-.pcollapse { position: absolute; top: 9px; z-index: 2; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--bf-muted); cursor: pointer; --r0: 0deg; }
-.pcollapse:hover { color: var(--bf-text); background: color-mix(in srgb, var(--bf-text) 8%, var(--bf-surface)); }
-.pcollapse:focus-visible { outline: 2px solid var(--bf-accent); outline-offset: -2px; }
-.pcollapse svg { transform: rotate(var(--r0)); transition: transform .2s ease; }
-.pcollapse[aria-expanded="false"] svg { transform: rotate(calc(var(--r0) + 180deg)); }
-.pcollapse.rail-btn { right: 0; }
-.pcollapse.insp-btn { left: 0; --r0: 180deg; }
-aside.insp .tabs { padding-left: 36px; }
-body.insp-collapsed aside.insp > :not(.pcollapse) { visibility: hidden; transition-delay: .2s; }
-@media (min-width: 1221px) {
-  body.rail-collapsed { --rail-w: 28px; }
-  body.rail-collapsed aside.rail > :not(.pcollapse) { visibility: hidden; transition-delay: .2s; }
-}
+/* ONE side panel on the left. Collapsed it is a 28px strip with its chevron (in its own grid column, so it
+   covers nothing). Extended it slides OVER the world, which does not move or resize. Its tabs are Needs you,
+   Chats, Agents, Selected, Reviews, Changes and Places, plus the tabs of the place you are at (Room design,
+   Tests, Patterns, API, Domains, Fix, Simulate, the App tabs). The full views (board, connect, what's where,
+   design doc) open in the same panel. One at a time. There is no right-hand inspector. */
+aside.side { --side-open: min(var(--side-w, 400px), 100vw); position: fixed; top: 48px; bottom: 64px; left: 0; z-index: 20; width: 28px; overflow: hidden; display: flex; flex-direction: column; background: var(--bf-surface); border-right: 1px solid var(--bf-border); transition: width .22s ease, box-shadow .22s ease; }
+aside.side.open { width: var(--side-open); box-shadow: 12px 0 40px rgba(0,0,0,.25); }
+aside.side.wide { --side-w: 1000px; }
+/* the contents keep the open width so text does not re-wrap while the panel slides; hidden only once collapsed */
+aside.side > :not(.sideclose) { width: var(--side-open); flex: none; transition: visibility 0s linear 0s; }
+aside.side:not(.open) > :not(.sideclose) { visibility: hidden; transition-delay: .22s; }
+.sidehead { display: flex; align-items: center; gap: 8px; padding: 6px 40px 6px 8px; border-bottom: 1px solid var(--bf-border); }
+/* ONE tab bar (the seven tabs), then the bar of the place you are at */
+.sidehead .actbar { flex: 1; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.sidehead .actbar .ib { flex: 1; justify-content: center; min-width: 36px; height: 34px; position: relative; }
+.ib .cnt { position: absolute; top: 2px; right: 2px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: var(--bf-error); color: #fff; font: 700 9.5px/14px system-ui, sans-serif; text-align: center; }
+.placebar { display: flex; align-items: center; gap: 4px; padding: 5px 8px; border-bottom: 1px solid var(--bf-border); overflow-x: auto; scrollbar-width: none; white-space: nowrap; font-size: 12px; }
+.placebar .at { color: var(--bf-muted); flex: none; margin-right: 2px; }
+.placebar .pill { flex: none; }
+.pbody > .ppane { display: none; flex: 1; min-height: 0; overflow: auto; flex-direction: column; }
+.pbody > .ppane.on { display: flex; }
+.subseg { margin: 8px 12px 4px; align-self: flex-start; flex: none; }
+.subseg .ib { height: 26px; } .subseg .ib .lbl { display: inline; }
+.sideclose { position: absolute; top: 9px; right: 0; z-index: 2; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--bf-muted); cursor: pointer; }
+.sideclose:hover { color: var(--bf-text); background: color-mix(in srgb, var(--bf-text) 8%, var(--bf-surface)); }
+.sideclose:focus-visible { outline: 2px solid var(--bf-accent); outline-offset: -2px; }
+.sideclose svg { transition: transform .2s ease; }
+.sideclose[aria-expanded="false"] svg { transform: rotate(180deg); }
+aside.side > .sview { display: none; flex: 1; min-height: 0; flex-direction: column; }
+aside.side > .sview.on { display: flex; }
 button, input, select { font: inherit; color: inherit; }
 code, pre, .mono { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
 .muted { color: var(--bf-muted); }
@@ -80,11 +90,10 @@ header.top { grid-area: top; display: flex; align-items: center; gap: 8px; paddi
 .bar i { display: block; height: 100%; background: var(--bf-ok); }
 
 /* left rail */
-aside.rail { grid-area: rail; border-right: 1px solid var(--bf-border); background: var(--bf-surface); display: flex; flex-direction: column; min-height: 0; }
+aside.rail { min-height: 0; }
 .rtabs { display: flex; gap: 8px; padding: 8px 38px 8px 10px; min-height: 49px; border-bottom: 1px solid var(--bf-border); align-items: center; } /* right padding keeps everything clear of the 28px chevron */
-.rtabs .seg, .tabs .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .rtitle { font-weight: 650; }
-.needslist { flex: none; max-height: 45%; overflow: auto; border-bottom: 1px solid var(--bf-border); padding: 8px 0 4px; }
+.needslist { padding: 8px 0 4px; }
 .needslist h4 { padding: 0 12px; }
 .nrow { border-top: 1px solid var(--bf-border); }
 .nrow .ask-panel { margin: 0 12px 10px; }
@@ -259,8 +268,7 @@ body[data-view="list"] #zoomrail, body[data-view="list"] #modehint { display: no
 .nogl { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; color: var(--bf-muted); }
 
 /* inspector */
-aside.insp { grid-area: insp; border-left: 1px solid var(--bf-border); background: var(--bf-surface); display: flex; flex-direction: column; min-height: 0; }
-.tabs { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--bf-border); }
+aside.insp { min-height: 0; }
 .pane { display: none; overflow: auto; flex: 1; min-height: 0; }
 .pane.on { display: flex; flex-direction: column; }
 .empty { padding: 28px 18px; color: var(--bf-muted); text-align: center; }
@@ -347,12 +355,9 @@ footer.time { grid-area: time; position: relative; display: grid; grid-template-
 .opt .who i { width: 8px; height: 8px; border-radius: 2px; background: var(--c); }
 
 /* slide-out panels (never modals) */
-.slide { position: fixed; top: 48px; right: 0; bottom: 0; width: min(560px, 100vw); background: var(--bf-surface); border-left: 1px solid var(--bf-border); box-shadow: -12px 0 40px rgba(0,0,0,.25); transform: translateX(105%); transition: transform .28s ease; z-index: 20; display: flex; flex-direction: column; }
-.slide.wide { width: min(1000px, 100vw); }
-.slide.open { transform: none; }
 .slide > .sh { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--bf-border); }
 .slide > .sh h2 { margin: 0; font-size: 15px; flex: 1; }
-.slide > .sb { overflow: auto; padding: 16px 18px 40px; }
+.slide > .sb { overflow: auto; flex: 1; min-height: 0; padding: 16px 18px 40px; }
 .doc h3 { font-size: 15px; margin: 26px 0 8px; }
 .doc h3:first-child { margin-top: 0; }
 .doc p, .doc li { max-width: 84ch; }
@@ -384,6 +389,12 @@ footer.time { grid-area: time; position: relative; display: grid; grid-template-
 .popmenu { position: fixed; z-index: 30; min-width: 210px; max-width: calc(100vw - 16px); max-height: 70vh; overflow: auto; background: var(--bf-surface); border: 1px solid var(--bf-border); border-radius: 10px; box-shadow: var(--w-shadow); padding: 4px; }
 .popmenu h6 { margin: 6px 8px 2px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--bf-muted); font-weight: 600; }
 .popmenu button { display: flex; width: 100%; align-items: center; gap: 8px; padding: 6px 10px; border: 0; border-radius: 6px; background: transparent; cursor: pointer; text-align: left; }
+.popmenu button svg { flex: none; color: var(--bf-muted); }
+.popmenu button:hover svg, .popmenu button.on svg { color: currentColor; }
+/* Play/Stop: one button for the website or workflow that is open */
+.runico { display: inline-flex; }
+#runBtn.live { color: var(--bf-accent); border-color: color-mix(in srgb, var(--bf-accent) 55%, var(--bf-border)); }
+#runBtn:disabled { opacity: .55; cursor: default; }
 .popmenu button:hover { background: color-mix(in srgb, var(--bf-text) 7%, transparent); }
 .popmenu button.on { color: var(--bf-accent); font-weight: 600; }
 #qhud { display: flex; align-items: center; gap: 6px; padding: 4px; flex-wrap: wrap; max-width: 100%; }
@@ -408,26 +419,68 @@ footer.time { grid-area: time; position: relative; display: grid; grid-template-
 .arch text { fill: currentColor; font: 12px system-ui, sans-serif; }
 .arch .arrow { stroke: var(--bf-muted); fill: none; stroke-width: 1.5; }
 
+/* scanning is construction: the site sign at the city gate, the plan card, the welcome card, site notes */
+.sitesign { position: absolute; transform: translate(-50%, -100%); pointer-events: auto; z-index: 1500; width: min(292px, calc(100vw - 24px)); padding: 8px 10px; background: var(--w-glass); border: 1px solid var(--bf-border); border-top: 3px solid var(--bf-warn); border-radius: 8px; box-shadow: var(--w-shadow); font-size: 12px; white-space: normal; }
+.sitesign.s-bad { border-top-color: var(--bf-error); } .sitesign.s-ok { border-top-color: var(--bf-ok); } .sitesign.s-info { border-top-color: var(--bf-accent); }
+.sitesign::after { content: ""; position: absolute; left: 50%; top: 100%; width: 2px; height: 14px; background: var(--bf-border); }
+.sshd { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; }
+.sshd b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sshd .tagk { font: 600 10px/1 system-ui, sans-serif; text-transform: uppercase; letter-spacing: .06em; color: var(--bf-muted); }
+.lod { display: inline-flex; gap: 2px; flex: none; }
+.lod i { width: 18px; height: 14px; border-radius: 3px; border: 1px solid var(--bf-border); font: 600 9px/12px ui-monospace, Consolas, monospace; text-align: center; font-style: normal; color: var(--bf-muted); }
+.lod i.on { background: color-mix(in srgb, var(--bf-ok) 25%, transparent); color: var(--bf-text); border-color: var(--bf-ok); }
+.ssline { color: var(--bf-muted); } .ssline b { color: var(--bf-text); }
+.sitesign .bar, .sect .bar.wide { width: 100%; margin: 5px 0; } .sitesign .bar i { background: var(--bf-warn); }
+.sitesign .ab, .welcome .ab { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.sitesign .ask { margin-top: 8px; }
+.steps { display: grid; gap: 2px; margin: 6px 0; font-size: 12px; }
+.steps div { display: grid; grid-template-columns: 16px minmax(0,1fr) auto; gap: 6px; align-items: baseline; color: var(--bf-muted); }
+.steps div.done, .steps div.now { color: var(--bf-text); } .steps div.now { font-weight: 600; }
+.steps div.done span:first-child { color: var(--bf-ok); } .steps div.now span:first-child { color: var(--bf-warn); }
+.steps .muted { font-weight: 400; font-size: 11.5px; }
+.plan .kv { margin-bottom: 8px; } .plan .tiles { grid-template-columns: 1fr 1fr; margin-bottom: 8px; } .plan .tile { text-align: left; } .plan .tile small { display: block; color: var(--bf-muted); }
+.welcome { position: absolute; transform: translate(-50%, -100%); pointer-events: auto; z-index: 1400; width: min(280px, calc(100vw - 24px)); padding: 10px 12px; background: var(--bf-surface); border: 1px solid var(--bf-accent); border-radius: 10px; box-shadow: var(--w-shadow); font-size: 12px; white-space: normal; }
+.welcome h5 { margin: 0 0 4px; font-size: 13px; }
+.dlabel.flag { color: var(--bf-text); border: 1px solid var(--bf-warn); }
+.dlabel.outl { border: 1px dashed var(--bf-border); pointer-events: auto; display: flex; gap: 6px; align-items: center; }
+.dlabel.outl button { height: 20px; padding: 0 7px; border-radius: 5px; border: 1px solid var(--bf-border); background: var(--bf-surface-2); cursor: pointer; font: 11px system-ui, sans-serif; }
+#siteNote { border-color: color-mix(in srgb, var(--bf-error) 55%, var(--bf-border)); }
+#webPrompt { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 3; display: flex; gap: 6px; align-items: center; width: min(560px, calc(100% - 24px)); padding: 6px; }
+#webPrompt input { flex: 1; min-width: 0; height: 30px; border: 1px solid var(--bf-border); border-radius: 8px; background: var(--bf-surface-2); padding: 0 10px; }
+#webPrompt .who { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--bf-muted); white-space: nowrap; padding-left: 4px; }
+#webPrompt .who i { width: 8px; height: 8px; border-radius: 2px; background: var(--bf-accent); }
+body[data-host="web"] #modehint { display: none; }
+.hsearch { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 3px 0 8px; border: 1px solid var(--bf-border); border-radius: 8px; background: var(--bf-surface-2); flex: 0 1 200px; min-width: 110px; color: var(--bf-muted); }
+.hsearch:focus-within { border-color: var(--bf-accent); }
+.hsearch input { flex: 1; min-width: 0; border: 0; background: transparent; outline: none; height: 26px; color: var(--bf-text); }
+.hsearch button { border: 0; background: transparent; color: inherit; cursor: pointer; display: inline-flex; padding: 4px; border-radius: 5px; }
+.hsearch button:hover { color: var(--bf-text); background: color-mix(in srgb, var(--bf-text) 8%, transparent); }
+.popmenu .fam { padding: 5px 10px 1px; font-size: 11.5px; color: var(--bf-muted); }
+.popmenu .chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 8px 4px; }
+.popmenu .chips button { width: auto; padding: 2px 8px; border: 1px solid var(--bf-border); border-radius: 999px; font-size: 11.5px; }
+.popmenu button .n { margin-left: auto; color: var(--bf-muted); font-size: 11.5px; }
+#viewsMenu { width: min(380px, calc(100vw - 16px)); }
+.doc tr[data-goto] { cursor: pointer; } .doc tr[data-goto]:hover td { background: color-mix(in srgb, var(--bf-accent) 9%, transparent); }
+.doc tr[data-goto]:focus-visible { outline: 2px solid var(--bf-accent); outline-offset: -2px; }
+.cov { display: grid; grid-template-columns: minmax(0,1fr) 90px 44px; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px dashed var(--bf-border); font-size: 12px; }
+.cov .bar { width: 100%; } .cov .bar i.low { background: var(--bf-error); }
+.ep { display: grid; grid-template-columns: 46px minmax(0,1fr) auto; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--bf-border); font-size: 12px; }
+.ep .vb { font: 700 10.5px ui-monospace, Consolas, monospace; color: var(--bf-ok); } .ep .vb.post { color: var(--bf-warn); } .ep.miss { opacity: .7; }
+.flowsteps { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.flowsteps span { padding: 2px 8px; border-radius: 999px; border: 1px solid var(--bf-border); font-size: 11.5px; }
+.flowsteps span.on { border-color: var(--bf-accent); background: color-mix(in srgb, var(--bf-accent) 16%, transparent); }
+.flowsteps span.done { color: var(--bf-ok); border-color: color-mix(in srgb, var(--bf-ok) 50%, var(--bf-border)); }
+
 /* responsive */
-.onlynarrow { display: none; }
 @media (max-width: 1700px) { .budget, .hx-1700, .brand span { display: none !important; } .moreb { display: inline-flex; } }
-@media (max-width: 1500px) { .hx-1500 { display: none !important; } .pill:not(.on) { display: none; } #viewSeg .ib.on .lbl { display: none; } }
-@media (max-width: 1220px) {
-  body { --insp-w: 370px; --insp-inner: 370px; grid-template-columns: minmax(0,1fr) var(--insp-w); grid-template-areas: "top top" "stage insp" "time time"; }
-  body.insp-collapsed { --insp-w: 28px; }
-  /* a closed slide-over is not focusable: visibility flips only after the slide ends */
-  aside.rail { position: fixed; top: 48px; bottom: 64px; left: 0; width: 296px; z-index: 15; transform: translateX(-102%); visibility: hidden; transition: transform .25s, visibility 0s .25s; box-shadow: 12px 0 30px rgba(0,0,0,.25); }
-  aside.rail.open { transform: none; visibility: visible; transition-delay: 0s; }
-  .onlynarrow { display: inline-flex; }
-}
+@media (max-width: 1500px) { .hx-1500 { display: none !important; } .pill:not(.on) { display: none; } .placebar .pill:not(.on) { display: inline-block; } }
+@media (max-width: 1220px) { #reviewChip { max-width: 190px; overflow: hidden; text-overflow: ellipsis; display: inline-block; line-height: 24px; } }
+
 @media (max-width: 760px) {
-  body { grid-template-columns: minmax(0,1fr); grid-template-rows: 48px minmax(0,1fr) minmax(0,var(--insp-h)) 64px; grid-template-areas: "top" "stage" "insp" "time"; }
-  body.insp-collapsed { --insp-h: 36px; }
-  aside.insp { border-left: 0; border-top: 1px solid var(--bf-border); }
-  aside.insp > :not(.pcollapse) { width: auto; }
-  .pcollapse.insp-btn { top: 4px; --r0: 270deg; }
+  aside.side { box-shadow: none; }
   #zoomrail, #elevator, #modehint, .budget, #speedBtn, [data-view="fit"], #connectBtn, .hx-760, #meth { display: none !important; }
   #topbar { right: 12px; }
+  .sitesign { width: min(250px, calc(100vw - 24px)); }
   .btn .lbl, .ib.on .lbl, .brand span { display: none; }
   header.top { gap: 5px; padding: 0 6px; }
   .stats { grid-template-columns: repeat(2, 1fr); }
@@ -444,7 +497,6 @@ footer.time { grid-area: time; position: relative; display: grid; grid-template-
   <div class="brand"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg><span>Agent World</span></div>
   <button class="btn proj" id="projBtn" data-pop="proj" aria-haspopup="menu" title="Project menu: builderforce-shop · main"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6h7l2 2h9v11H3z"/></svg><span class="lbl">builderforce-shop ▾</span></button>
   <nav class="meth" id="meth" aria-label="Methodology"></nav>
-  <button class="btn onlynarrow" id="railToggle" title="Chats and workforce" aria-controls="rail" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
   <button class="needs" id="needs"></button>
   <span class="spacer"></span>
   <span class="budget" title="Workforce budget"><span class="lbl2">Workforce</span><span class="bar"><i id="budgetBar" style="width:0%"></i></span><span id="budgetTxt" class="mono">$0.00 / $5.00 today</span></span>
@@ -453,48 +505,34 @@ footer.time { grid-area: time; position: relative; display: grid; grid-template-
     <button class="ib" data-mode="walk" title="Walk: WASD or arrows, drag to turn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="13" cy="4" r="2"/><path d="M9 20l3-7 3 3v4M8 11l4-3 3 2 3 1"/></svg><span class="lbl">Walk</span></button>
     <button class="ib" data-mode="design" title="Design: furnish the world"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h16M6 16V9h12v7M9 9V6h6v3"/></svg><span class="lbl">Design</span></button>
   </div>
-  <div class="seg hx-760" id="viewSeg" role="group" aria-label="Views"></div>
+  <button class="btn hx-760" id="viewBtn" type="button" data-pop="views" aria-haspopup="menu" title="Views and Diagrams: every view is a placement of the same marks"></button>
   <div class="seg hx-1700" role="group" aria-label="Zoom">
     <button class="ib" data-view="flat" title="Zoom out to the flat map"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg><span class="lbl">Flat</span></button>
     <button class="ib on" data-view="3d" title="Zoom in to 3D"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg><span class="lbl">3D</span></button>
     <button class="ib" data-view="fit" title="See the whole world"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="lbl">Fit</span></button>
   </div>
-  <button class="btn sm hx-1500 hx-760" id="reviewChip" type="button" data-review title="Review: spawns reviewer agents that walk the buildings">Review: Not reviewed</button>
-  <button class="btn ico hx-1500 hx-760" id="whatsBtn" data-goto="panel:whats" title="What's where: every Visualizer, Canvas and Studio feature and where it lives now"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg><span class="lbl">What's where</span></button>
+  <button class="btn sm hx-760" id="reviewChip" type="button" data-review title="The site sign, compact: the review's step and progress. Click for the plan, or the Reviews tab while it runs">Review</button>
+  <label class="hsearch hx-1500 hx-760" title="Search files and places. Hits light their rooms."><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg><input id="searchQ" type="search" placeholder="Search" aria-label="Search files and places" autocomplete="off"><button type="button" id="pinpointBtn" data-goto="toast:Pinpoint: drop a screenshot and the rooms that draw it light up." title="Pinpoint: a screenshot finds its code" aria-label="Pinpoint: a screenshot finds its code"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button></label>
+  <button class="btn ico hx-1500 hx-760" id="whatsBtn" data-goto="panel:whats" title="What's where: every old view and surface, and its one place now"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3v18M12 5h7l2 2.5-2 2.5h-7M12 12H5l-2 2.5L5 17h7"/></svg><span class="lbl">What's where</span></button>
   <button class="btn ico hx-1700" id="themeBtn" title="Light or dark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
-  <button class="btn hx-760" id="runBtn" type="button" data-runtime="restart" title="Run or restart the app"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg><span class="lbl" id="runLbl">Running · Restart</span></button>
-  <button class="btn primary hx-760" id="publishBtn" type="button" data-goto="panel:publish" title="Publish to preview or production"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M5 12l7-7 7 7"/></svg><span class="lbl">Publish</span></button>
+  <button class="btn hx-760" id="runBtn" type="button" data-runtime="toggle" disabled><span class="runico" id="runIco"></span><span class="lbl" id="runLbl">Run</span></button>
+  <button class="btn primary hx-760" id="publishBtn" type="button" data-goto="place:LAUNCH" title="Publish: the one Publish flow, at the Launch pad"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M5 12l7-7 7 7"/></svg><span class="lbl">Publish</span></button>
   <button class="btn ico hx-1700" id="connectBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4"/></svg><span class="lbl">Connect</span></button>
   <button class="btn ico hx-1700" id="designBtn" title="Design doc"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span class="lbl">Design doc</span></button>
-  <button class="btn ico moreb" id="moreBtn" type="button" data-pop="more" aria-haspopup="menu" title="More: views, stages, review, Connect, Design doc"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+  <button class="btn ico moreb" id="moreBtn" type="button" data-pop="more" aria-haspopup="menu" title="More: views, stages, review, site states, host, Connect, Design doc"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
 </header>
-
-<aside class="rail" id="rail">
-  <button class="pcollapse rail-btn" id="railCollapse" type="button" aria-controls="rail" aria-expanded="true" aria-label="Collapse chats panel" title="Collapse chats panel ( [ )"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-  <div class="rtabs" id="railTabs">
-    <span class="rtitle" id="railTitle" hidden>Room designer</span>
-    <div class="seg" role="tablist" id="railSeg">
-      <button class="ib on" data-rail="chats"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H8l-4 4z"/></svg><span class="lbl">Chats</span></button>
-      <button class="ib" data-rail="workforce"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 15c3 0 5 2 5 4"/></svg><span class="lbl">Workforce</span></button>
-      <button class="ib" data-rail="places" title="Places: every destination in the world"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span class="lbl">Places</span></button>
-    </div>
-  </div>
-  <div class="sect needslist" id="needsList" hidden></div>
-  <div class="rpane on" id="rail-chats"></div>
-  <div class="rpane" id="rail-workforce"></div>
-  <div class="rpane" id="rail-places"></div>
-  <div class="rpane" id="rail-design"></div>
-</aside>
 
 <main class="stage" id="stage">
   <div id="labels"></div>
   <div class="tip" id="tip"></div>
   <div id="topbar">
     <div class="hud" id="crumbs"></div>
-    <div class="hud" id="qhud"><div class="seg" id="qSeg" role="group" aria-label="Questions"></div><button class="btn sm" id="colourBtn" type="button" data-pop="colour" aria-haspopup="menu" title="Colour the buildings, rooms and marks by"></button></div>
+    <div class="hud" id="qhud"><div class="seg" id="qSeg" role="group" aria-label="Questions"></div><button class="btn sm" id="qMoreBtn" type="button" data-pop="q" aria-haspopup="menu" title="All questions. The answer is paint on the buildings; the count shows here"></button><button class="btn sm" id="colourBtn" type="button" data-pop="colour" aria-haspopup="menu" title="Colour the buildings, rooms and marks by"></button><button class="btn sm" id="heightBtn" type="button" data-pop="height" aria-haspopup="menu" title="What a building's height means"></button></div>
     <button class="hud" id="hiddenChip" type="button" data-pview="list" title="Open the List view to see every file" hidden></button>
     <div id="stageNotes">
       <div class="hud" id="replayBar" role="status" hidden><span class="rtxt"></span><button class="btn sm" type="button" data-replay-live>Back to live</button><button class="btn sm" type="button" data-replay-open>Open on GitHub</button></div>
+      <div class="hud" id="siteNote" role="status" hidden><span class="rtxt"></span><button class="btn sm" type="button" data-site-act="back">Back to the world</button></div>
+      <div class="hud" id="diagramChip" hidden><span>Blueprint on the ground of <b id="diagramWhere"></b>: <b id="diagramName"></b></span><button class="btn sm" type="button" data-goto="toast:Copied as Mermaid.">Copy as Mermaid</button><button class="btn sm" type="button" data-diagram="">Close</button></div>
       <div class="hud" id="focusChip" hidden><span>Focused on <b id="focusName"></b></span><button type="button" id="focusClear" aria-label="Clear focus" title="Clear focus (Esc)">×</button></div>
     </div>
   </div>
@@ -502,25 +540,10 @@ footer.time { grid-area: time; position: relative; display: grid; grid-template-
   <div class="hud" id="zoomrail" title="Zoom: flat map at the top, 3D at the bottom"><span>Flat</span><div class="track" id="zoomTrack"><div class="knob" id="zoomKnob"></div></div><span>3D</span></div>
   <div class="hud" id="elevator"></div>
   <div class="hud" id="modehint"></div>
+  <form class="hud" id="webPrompt" hidden><span class="who"><i></i>Brain</span><input id="webPromptQ" placeholder="Ask the Brain to build, fix or explain" aria-label="Canvas prompt: message the Brain" autocomplete="off"><button class="btn primary sm">Send</button></form>
   <div class="toast" id="toast" role="status"></div>
   <div class="nogl" id="nogl">This view needs WebGL.</div>
 </main>
-
-<aside class="insp" id="insp">
-  <button class="pcollapse insp-btn" id="inspCollapse" type="button" aria-controls="insp" aria-expanded="true" aria-label="Collapse details panel" title="Collapse details panel ( ] )"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
-  <div class="tabs">
-    <div class="seg" role="tablist">
-      <button class="ib on" data-tab="agent" title="Agent"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="3" width="10" height="9" rx="1"/><path d="M5 21v-5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v5"/></svg><span class="lbl">Agent</span></button>
-      <button class="ib" data-tab="code" title="Code"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg><span class="lbl">Code</span></button>
-      <button class="ib" data-tab="object" title="Canvas object"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="12" rx="2"/><path d="M8 20h8"/></svg><span class="lbl">Object</span></button>
-      <button class="ib" data-tab="events" title="Events the hub received"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h10M4 18h13"/></svg><span class="lbl">Events</span></button>
-    </div>
-  </div>
-  <div class="pane on" id="pane-agent"></div>
-  <div class="pane" id="pane-code"></div>
-  <div class="pane" id="pane-object"></div>
-  <div class="pane" id="pane-events"><div class="lognote">What the hub received, in order. One JSON object per line. Agents send paths and ranges, never file contents.</div><div class="log" id="log"></div></div>
-</aside>
 
 <footer class="time">
   <button class="btn" id="playBtn" title="Play or pause"></button>
@@ -535,16 +558,44 @@ footer.time { grid-area: time; position: relative; display: grid; grid-template-
   </div>
 </footer>
 
+<!-- ONE side panel, on the left, sliding OVER the world. Tabs: Needs you, Chats, Agents, Selected, Reviews, Changes, Places, then the tabs of the place you are at. The full views (board, connect, what's where, design doc) open in it too. -->
+<aside class="side" id="side" aria-label="Side panel">
+  <button class="sideclose" id="sideClose" type="button" aria-controls="side" aria-expanded="false" aria-label="Expand the panel" title="Expand the panel ( [ )"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
+  <div class="sidehead"><div class="seg actbar" id="ptabs" role="tablist" aria-label="Panel tabs"></div></div>
+  <div class="placebar" id="placeBar" role="tablist" aria-label="Tabs of this place"></div>
+  <div class="sview pbody" id="pbody">
+    <div class="ppane" id="p-needs" role="tabpanel"><div class="sect needslist" id="needsList"></div></div>
+    <div class="ppane" id="p-chats" role="tabpanel"></div>
+    <div class="ppane" id="p-agents" role="tabpanel"></div>
+    <div class="ppane" id="p-selected" role="tabpanel">
+      <div class="seg subseg" role="tablist" aria-label="What you clicked">
+        <button type="button" role="tab" class="ib on" data-tab="agent" title="The agent you clicked">Agent</button>
+        <button type="button" role="tab" class="ib" data-tab="code" title="The room's code wall">Code</button>
+        <button type="button" role="tab" class="ib" data-tab="object" title="The object or place you clicked">Object</button>
+        <button type="button" role="tab" class="ib" data-tab="events" title="Events the hub received">Events</button>
+      </div>
+      <div class="pane on" id="pane-agent"></div>
+      <div class="pane" id="pane-code"></div>
+      <div class="pane" id="pane-object"></div>
+      <div class="pane" id="pane-events"><div class="lognote">What the hub received, in order. One JSON object per line. Agents send paths and ranges, never file contents.</div><div class="log" id="log"></div></div>
+    </div>
+    <div class="ppane" id="p-reviews" role="tabpanel"></div>
+    <div class="ppane" id="p-changes" role="tabpanel"></div>
+    <div class="ppane" id="p-places" role="tabpanel"></div>
+    <div class="ppane" id="p-room" role="tabpanel"></div>
+    <div class="ppane" id="p-place" role="tabpanel"></div>
+  </div>
+
 <input type="file" id="roomFile" accept=".json,application/json" hidden>
 <input type="file" id="modelFile" accept=".stl,.obj,.gltf,.glb,.step,.stp" hidden>
 
 <!-- the session's board, opened from its diorama in HQ -->
-<section class="slide wide" id="boardPanel" aria-label="Board">
+<section class="slide sview wide" id="boardPanel" aria-label="Board">
   <div class="sh"><h2>Order discounts: board</h2><button class="btn" data-close>Back to the world</button></div>
   <div class="sb"><p class="muted" style="margin-top:0">The same board objects the world lays flat by HQ. Editing one here or there is one edit.</p><div class="boardgrid" id="boardGrid"></div></div>
 </section>
 
-<section class="slide" id="connectPanel" aria-label="Connect an agent">
+<section class="slide sview" id="connectPanel" aria-label="Connect an agent">
   <div class="sh"><h2>Connect an agent</h2><button class="btn" data-close>Close</button></div>
   <div class="sb doc">
     <p class="lead">Everything ships inside the BuilderForce VSIX. Connecting a tool installs its adapter from the VSIX. Nothing is published to a public marketplace or to npm.</p>
@@ -561,22 +612,21 @@ footer.time { grid-area: time; position: relative; display: grid; grid-template-
 <div class="popmenu" id="projMenu" role="menu" hidden></div>
 <div class="popmenu" id="moreMenu" role="menu" hidden></div>
 <div class="popmenu" id="colourMenu" role="menu" hidden></div>
+<div class="popmenu" id="viewsMenu" role="menu" hidden></div>
+<div class="popmenu" id="heightMenu" role="menu" hidden></div>
+<div class="popmenu" id="qMenu" role="menu" hidden></div>
+<div class="popmenu" id="searchMenu" role="listbox" aria-label="Search results" hidden></div>
 
-<section class="slide wide" id="whatsPanel" aria-label="What's where">
+<section class="slide sview wide" id="whatsPanel" aria-label="What's where">
   <div class="sh"><h2>What's where</h2><button class="btn" data-close>Close</button></div>
   <div class="sb doc">
-    <p class="lead">The Visualizer, the Canvas and the Studio are not separate screens any more. Each feature is a camera, a layer, a place or a panel of this one world. Search a feature, then press Go.</p>
-    <input class="srch" id="whatsQ" type="search" placeholder="Search features, places, views" aria-label="Search features">
+    <p class="lead">Every view and modality has exactly one place. This is the whole map: each old Visualizer camera, drawer, VS Code surface and web Canvas or Studio surface, and the one view, panel tab or place it is now. Click a row to go there.</p>
+    <input class="srch" id="whatsQ" type="search" placeholder="Search an old view or surface, or a place" aria-label="Search the map">
     <div id="whatsBody" style="overflow-x:auto"></div>
   </div>
 </section>
 
-<section class="slide" id="publishPanel" aria-label="Publish">
-  <div class="sh"><h2>Publish</h2><button class="btn" data-close>Close</button></div>
-  <div class="sb doc" id="publishBody"></div>
-</section>
-
-<section class="slide wide" id="designPanel" aria-label="Design document">
+<section class="slide sview wide" id="designPanel" aria-label="Design document">
   <div class="sh"><h2>Agent World v2: design</h2><button class="btn" data-close>Close</button></div>
   <div class="sb doc">
     <h3>0. One 3D system</h3>
@@ -607,7 +657,7 @@ footer.time { grid-area: time; position: relative; display: grid; grid-template-
 
     <h3>2. One surface, zoom from flat to 3D</h3>
     <p>The default canvas is this 3D world. Zoom is the only control you need: far out, the camera looks straight down and heights collapse, so the world reads as a flat map. Zooming in tilts the camera and buildings rise. There is no separate 2D view. Things that are 3D (agents, buildings, furniture, 3D creations) stand up. Things that are flat (board cards, docs, flows, ideas) lie flat on the ground, like paper on a table, and read the same at every zoom. The Flat and 3D buttons are shortcuts to the two ends of the zoom, and the rail on the right shows where you are.</p>
-    <p>Both side panels collapse to a slim strip with the chevron on their inner edge (keys <code>[</code> for the chats panel, <code>]</code> for the details panel). The state is remembered, and a panel opens itself when something needs it: picking an agent or file opens the details panel, entering Design mode opens the chats panel. On narrow screens the chats panel is a slide-over and the details panel a bottom sheet.</p>
+    <p><b>One side panel, on the left</b> (decision, 12 Dec 2026). Collapsed, it is a slim strip with a chevron. Extended, it slides <b>over</b> the world: the world never moves or resizes. The chevron opens and closes it; there is no separate menu button. One view shows at a time, picked from <b>one action bar</b> at its top: Chats, Workforce and Places, then Agent, Code, Object and Events (the room designer replaces Chats in Design mode). The full views open in the same panel and widen it: the board, Connect, What's where, Publish and this design doc. Back returns to the view you were on. Keys: <code>[</code> for Chats, <code>]</code> for Details, Esc inside the panel closes it. Whether it is open, and on which view, is remembered. It opens itself when something needs it: picking an agent, file or object opens Details, and entering Design mode opens Chats. On a phone it covers the world, and picking something in it closes it again.</p>
 
     <h3>3. Levels: the skyscraper</h3>
     <table>
@@ -708,48 +758,47 @@ footer.time { grid-area: time; position: relative; display: grid; grid-template-
     </ol>
   </div>
 </section>
+</aside>
 
 <script type="text/plain" id="three-core">/*__THREE_CORE__*/</script>
 <script type="text/plain" id="three-module">/*__THREE_MODULE__*/</script>
 <script type="module">
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-// side panels: ONE collapse path for both chevrons, the [ ] keys, and auto-expand (setTab is the inspector funnel, setMode('design') the rail's).
+// ONE side panel on the left that slides OVER the world. One view at a time: 'rail' (chats, workforce,
+// places, room designer), 'insp' (details) or a full view (a .slide: board, connect, what's where,
+// publish, design doc). ONE open/close path for the header button, the panel tabs, the [ ] keys, Esc and
+// auto-open (setTab opens Details, setMode('design') opens Chats, openSlide opens a full view).
 // Defined first so the saved state is restored before the first paint, without animation (body.no-anim comes off two frames later).
-const PANEL_KEY = 'aw.panels';
-const PANELS = { rail: { cls: 'rail-collapsed', btn: '#railCollapse', name: 'chats' }, insp: { cls: 'insp-collapsed', btn: '#inspCollapse', name: 'details' } };
-const savedPanels = { rail: false, insp: false }; // what is persisted; auto-expand never writes here
-const narrowRail = () => matchMedia('(max-width: 1220px)').matches;
-function panelCollapsed(which) { return which === 'rail' && narrowRail() ? !$('#rail').classList.contains('open') : document.body.classList.contains(PANELS[which].cls); }
-function syncPanelBtn(which) {
-  const c = panelCollapsed(which), b = $(PANELS[which].btn), t = (c ? 'Expand ' : 'Collapse ') + PANELS[which].name + ' panel';
-  b.setAttribute('aria-expanded', String(!c)); b.setAttribute('aria-label', t); b.title = t + (which === 'rail' ? ' ( [ )' : ' ( ] )');
-  if (which === 'rail') $('#railToggle').setAttribute('aria-expanded', String(!c));
+const SIDE_KEY = 'aw.side';
+const side = { open: false, view: 'rail', slide: null, back: null }; // back = the view a full view returns to
+const narrowRail = () => matchMedia('(max-width: 760px)').matches; // on a phone the panel covers the world: picking closes it
+function panelCollapsed(which) { return !(side.open && !side.slide && side.view === which); }
+function syncSide() {
+  const el = $('#side'), sl = side.slide ? $(side.slide) : null;
+  if (!side.open && el.contains(document.activeElement)) $('#sideClose').focus(); // never leave focus in a collapsed panel
+  el.classList.toggle('open', side.open);
+  el.classList.toggle('wide', !!sl?.classList.contains('wide'));
+  $('#rail').classList.toggle('on', !sl && side.view === 'rail');
+  $('#insp').classList.toggle('on', !sl && side.view === 'insp');
+  $$('.slide').forEach((s) => s.classList.toggle('on', s === sl));
+  el.classList.toggle('v-rail', !sl && side.view === 'rail'); el.classList.toggle('v-insp', !sl && side.view === 'insp'); // which half of the action bar is live
+  const t = $('#sideClose'), lbl = side.open ? 'Collapse the panel' : 'Expand the panel'; t.setAttribute('aria-expanded', String(side.open)); t.setAttribute('aria-label', lbl); t.title = lbl + (side.open ? ' (Esc)' : ' ( [ )');
 }
-function savePanels(which) {
-  savedPanels[which] = document.body.classList.contains(PANELS[which].cls);
-  try { localStorage.setItem(PANEL_KEY, JSON.stringify(savedPanels)); } catch (err) { console.warn('aw: could not save panel state', err); }
-}
+function saveSide() { try { localStorage.setItem(SIDE_KEY, JSON.stringify({ open: side.open, view: side.view })); } catch (err) { console.warn('aw: could not save the panel state', err); } }
 function setPanelCollapsed(which, collapsed, persist = true) {
-  const aside = $(which === 'rail' ? '#rail' : '#insp');
-  if (collapsed && aside.contains(document.activeElement)) ($(which === 'rail' && narrowRail() ? '#railToggle' : PANELS[which].btn)).focus(); // never leave focus in a hidden panel
-  if (which === 'rail' && narrowRail()) aside.classList.toggle('open', !collapsed);
-  else if (document.body.classList.contains(PANELS[which].cls) !== collapsed) { document.body.classList.toggle(PANELS[which].cls, collapsed); if (persist) savePanels(which); }
-  syncPanelBtn(which);
+  if (collapsed) { if (panelCollapsed(which)) return; side.open = false; }
+  else { side.open = true; side.view = which; side.slide = null; }
+  syncSide(); if (persist) saveSide();
 }
 function togglePanel(which) { setPanelCollapsed(which, !panelCollapsed(which)); }
-// Where the inspector stacks under the world (<= 1220px) it starts folded while nothing is selected, and opens when something is. Never saved.
-let inspAuto = false;
-function syncInspAuto(nothingSelected) {
-  if (narrowRail()) {
-    if (nothingSelected && !inspAuto && !document.body.classList.contains(PANELS.insp.cls)) { inspAuto = true; setPanelCollapsed('insp', true, false); }
-    else if (!nothingSelected && inspAuto) { inspAuto = false; setPanelCollapsed('insp', false, false); }
-  } else if (inspAuto) { inspAuto = false; setPanelCollapsed('insp', savedPanels.insp, false); }
-}
+function toggleSide() { if (side.open) { side.open = false; side.slide = null; syncSide(); saveSide(); } else setPanelCollapsed(side.view, false); }
+function showSlide(sel) { if (!side.slide) side.back = side.open ? side.view : null; side.slide = sel; side.open = true; syncSide(); }
+function closeSlide() { side.slide = null; if (side.back) side.view = side.back; else side.open = false; side.back = null; syncSide(); }
 function restorePanels() {
-  try { const s = JSON.parse(localStorage.getItem(PANEL_KEY) || '{}'); for (const w of Object.keys(PANELS)) { savedPanels[w] = !!s[w]; document.body.classList.toggle(PANELS[w].cls, !!s[w]); } }
-  catch (err) { console.warn('aw: could not restore panel state', err); }
-  for (const w of Object.keys(PANELS)) syncPanelBtn(w);
+  try { const s = JSON.parse(localStorage.getItem(SIDE_KEY) || '{}'); side.open = !!s.open; if (s.view === 'rail' || s.view === 'insp') side.view = s.view; }
+  catch (err) { console.warn('aw: could not restore the panel state', err); }
+  syncSide();
 }
 restorePanels();
 requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('no-anim')));
@@ -1095,7 +1144,7 @@ function loadHidden() {
   catch (err) { console.warn('aw: could not restore hidden chats', err); return new Set(); }
 }
 const ui = { t: 0, playing: true, speed: 1, live: true, sel: null, file: null, object: null, tab: 'agent', rail: 'chats', askOpen: new Set(), askCursor: null, mode: 'look', chat: 'c1', inside: null, floor: null, piece: null, hover: null, hiddenChats: loadHidden(), focusChat: null,
-  view: 'world', question: 'look', colourBy: 'none', stage: 'make', hl: new Set(), device: 'desktop', runtime: 'running', dismissed: new Set() };
+  view: 'world', question: 'look', colourBy: 'none', stage: 'make', hl: new Set(), device: 'desktop', runtime: 'running', flowRun: 'stopped', dismissed: new Set() };
 // ONE answer to "how is this chat drawn": hidden (the eye), dim (another chat is focused) or full. Persons are never asked.
 // A commit replay shows exactly its authors, so hiding and focus apply to the live session only.
 const VIS_FACTOR = { hidden: 0, dim: 0.18, full: 1 };
@@ -1684,6 +1733,25 @@ const QUESTIONS = [
   { id: 'missing', label: 'What am I missing?', icon: '<circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><path d="M12 8v8M8 12h8"/>' },
 ];
 const COLOURS = [{ id: 'none', label: 'None' }, { id: 'changes', label: 'Changes' }, { id: 'tests', label: 'Tests' }, { id: 'risk', label: 'Risk' }, { id: 'agent', label: 'Agent' }];
+const STAGE_ICONS = {
+  idea: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/>',
+  make: '<path d="M14 6l4 4M4 20l9-9M13 5l6 6-2 2-6-6z"/>',
+  run: '<path d="M7 4l13 8-13 8z"/>',
+  measure: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  reach: '<path d="M3 11v2a1 1 0 0 0 1 1h3l5 4V6L7 10H4a1 1 0 0 0-1 1z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>',
+};
+// the More menu: label, goTo target, icon
+const MORE_ITEMS = [
+  ["What's where", 'panel:whats', '<circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/>'],
+  ['Publish', 'panel:publish', '<path d="M12 19V5M5 12l7-7 7 7"/>'],
+  ['Review', 'review:start', '<path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/>'],
+  ['Connect an agent', 'panel:connect', '<path d="M9 7V3M15 7V3M6 7h12v4a6 6 0 0 1-12 0zM12 17v4"/>'],
+  ['Design doc', 'panel:design', '<path d="M4 4h16v16H4z"/><path d="M8 8h8M8 12h8M8 16h5"/>'],
+  ['Light / dark', 'theme:toggle', '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'],
+  ['Flat map', 'zoom:flat', '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>'],
+  ['3D', 'zoom:3d', '<path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/>'],
+  ['Fit', 'zoom:fit', '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'],
+];
 const STAGES = [
   { id: 'idea', label: 'Idea', desc: 'Idea: the board cards and the Knowledge place', hl: ['card:prd', 'card:flow', 'card:idea', 'card:launch', 'card:brief', 'KNOWLEDGE'], cam: [-8, 4, 64], rail: 'chats' },
   { id: 'make', label: 'Make', desc: 'Make: the code city, the api and frontend districts', hl: ['b:orders', 'b:server', 'b:auth', 'b:components', 'b:app', 'b:data'], cam: [0, -8, 60] },
@@ -1765,7 +1833,7 @@ const FEATURES = [
   ['Studio', 'Methodology strip: Idea, Make, Run, Measure, Reach', 'Header strip; each stage flies to its places', 'stage:make'],
   ['Studio', 'Persistence indicator', 'Saved line in the project menu', 'pop:proj'],
   ['Studio', 'Share', 'Project menu, Share', 'pop:proj'],
-  ['Studio', 'Run / Restart', 'Runtime button in the header', 'runtime:restart'],
+  ['Studio', 'Run / Stop', 'Play/Stop in the header: runs or stops the website or workflow that is open', 'runtime:APP'],
   ['Studio', 'Publish', 'Publish panel with checks', 'panel:publish'],
   ['Studio', 'Destination: Board', 'Places, Board', 'place:card:prd'],
   ['Studio', 'Destination: Preview', 'Places, Preview (Live app kiosk)', 'place:APP'],
@@ -2126,12 +2194,11 @@ function goPlace(key) {
 const SLIDES = { whats: '#whatsPanel', publish: '#publishPanel', connect: '#connectPanel', design: '#designPanel', board: '#boardPanel' };
 function openSlide(name) {
   const el = $(SLIDES[name]); if (!el) return;
-  const was = el.classList.contains('open'); $$('.slide').forEach((s) => s.classList.remove('open'));
-  if (was) return;
+  if (side.open && side.slide === SLIDES[name]) return closeSlide(); // the same button again closes it
   if (name === 'board') return void document.querySelector('[data-open-board]')?.click();
   if (name === 'whats') renderWhats($('#whatsQ').value);
   if (name === 'publish') renderPublish();
-  el.classList.add('open');
+  showSlide(SLIDES[name]);
 }
 const POPS = { proj: ['#projMenu', '#projBtn'], more: ['#moreMenu', '#moreBtn'], colour: ['#colourMenu', '#colourBtn'] };
 function closePops() { for (const [m] of Object.values(POPS)) $(m).hidden = true; }
@@ -2149,12 +2216,40 @@ const GO = {
 function goTo(t) {
   if (typeof t === 'string') { const i = t.indexOf(':'); t = { [t.slice(0, i)]: t.slice(i + 1) }; }
   const [k, v] = Object.entries(t)[0] ?? []; if (GO[k]) GO[k](v);
-  if (k !== 'panel' && k !== 'pop') $$('.slide.open').forEach((s) => { if (s.id === 'whatsPanel') s.classList.remove('open'); }); // leaving the index to look at the thing
+  if (k !== 'panel' && k !== 'pop') if (side.slide === '#whatsPanel') closeSlide(); // leaving the index to look at the thing
 }
 // ---- runtime, review, findings, project asks: all inject events through ONE path --------------------------
-let runTimer = 0;
-function syncRuntime() { $('#runLbl').textContent = ui.runtime === 'running' ? 'Running · Restart' : 'Starting…'; }
-function setRuntime() { if (ui.runtime === 'starting') return; ui.runtime = 'starting'; syncRuntime(); clearTimeout(runTimer); runTimer = setTimeout(() => { ui.runtime = 'running'; syncRuntime(); toast('Running at localhost:3000'); }, 1600); }
+// Run is ONE Play/Stop button for the runnable object that is OPEN on the canvas: the website (the Live app)
+// or a workflow (the Checkout flow card). A new runnable kind is one row here. Nothing runnable open: the
+// button stays on the last one you ran; never run: it is disabled and says what to open.
+const RUNNABLES = {
+  APP: { name: 'website', key: 'runtime', where: 'at localhost:3000', ready: 'Website running at localhost:3000', stopped: 'Website stopped' },
+  'card:flow': { name: 'workflow', key: 'flowRun', where: 'Cart → Discount → Pay', ready: 'Checkout workflow running: Cart → Discount → Pay', stopped: 'Checkout workflow stopped' },
+};
+const runTimers = {};
+let lastRun = 'APP'; // the website is already running when the world opens
+const runTarget = () => (RUNNABLES[ui.object] ? ui.object : lastRun);
+const runState = (o) => ui[RUNNABLES[o].key];
+function syncRuntime() {
+  const o = runTarget(), r = o && RUNNABLES[o], st = r ? runState(o) : null, b = $('#runBtn');
+  b.disabled = !r || st === 'starting';
+  $('#runIco').innerHTML = svgi(st === 'running' ? '<rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/>' : '<path d="M7 4l13 8-13 8z" fill="currentColor"/>');
+  $('#runLbl').textContent = !r ? 'Run' : st === 'starting' ? 'Starting…' : (st === 'running' ? 'Stop ' : 'Run ') + r.name;
+  b.title = !r ? 'Open the website or a workflow to run it' : st === 'running' ? `Stop the ${r.name}` : `Run the ${r.name}`;
+  b.classList.toggle('live', st === 'running');
+}
+function setRuntime(o = runTarget()) {
+  const r = RUNNABLES[o]; if (!r || runState(o) === 'starting') return;
+  lastRun = o; clearTimeout(runTimers[o]);
+  if (runState(o) === 'running') { ui[r.key] = 'stopped'; syncRuntime(); objKey = ''; return toast(r.stopped); }
+  ui[r.key] = 'starting'; syncRuntime(); objKey = '';
+  runTimers[o] = setTimeout(() => { ui[r.key] = 'running'; syncRuntime(); objKey = ''; toast(r.ready); }, 1600);
+}
+// the run lines in an object's details: the same state and the same button as the header
+function runStatusHtml(o) {
+  const r = RUNNABLES[o], st = runState(o);
+  return `<p class="status" style="margin-top:8px">${esc(r.name[0].toUpperCase() + r.name.slice(1))}: <b>${st === 'running' ? 'Running ' + esc(r.where) : st === 'starting' ? 'Starting…' : 'Stopped'}</b> <button class="btn sm" data-runtime="${esc(o)}" style="margin-left:6px" ${st === 'starting' ? 'disabled' : ''}>${st === 'running' ? 'Stop' : 'Run'}</button></p>`;
+}
 // one agent run: joins under the Lead, reads or edits its steps, may land findings, leaves. Returns how long it takes (s).
 function injectRun(r) {
   ensureLive();
@@ -2195,7 +2290,7 @@ function answerProject(id, option) {
   injectDone(); toast(`Run started: ${g.label}.`);
 }
 const findingCard = (f) => `<div class="task fnd"><b>${f.id}. ${esc(f.text)}</b><div class="muted mono" style="font-size:11.5px">${esc(f.file)}</div><div class="ab"><button class="btn sm primary" type="button" data-fix="${f.id}">Fix with an agent</button><button class="btn sm" type="button" data-preview="1">Preview after</button><button class="btn sm" type="button" data-file="${esc(f.file)}">Open file</button></div></div>`;
-const objStateKey = (o) => o + '|' + (o?.startsWith('card:') ? S.cards.get(o.slice(5)).lines.length + String(S.cards.get(o.slice(5)).published) : '') + '|' + appKey + ui.device + ui.runtime + S.findings.size + S.review + [...ui.dismissed].join() + (o === 'KNOWLEDGE' ? Math.floor(S.applied / 4) : '');
+const objStateKey = (o) => o + '|' + (o?.startsWith('card:') ? S.cards.get(o.slice(5)).lines.length + String(S.cards.get(o.slice(5)).published) : '') + '|' + appKey + ui.device + ui.runtime + ui.flowRun + S.findings.size + S.review + [...ui.dismissed].join() + (o === 'KNOWLEDGE' ? Math.floor(S.applied / 4) : '');
 // ---- panels and chrome built from the tables above ---------------------------------------------------------
 function renderWhats(q = '') {
   const s = q.trim().toLowerCase(), rows = FEATURES.filter((f) => !s || (f.was + ' ' + f.name + ' ' + f.now + ' ' + f.note).toLowerCase().includes(s));
@@ -2239,8 +2334,11 @@ function initChrome() {
   $('#colourMenu').innerHTML = '<h6>Colour by</h6>' + COLOURS.map((c) => `<button type="button" role="menuitemradio" data-colour="${c.id}">${esc(c.label)}${c.id === 'agent' ? ' <span class="muted">(who is working on it)</span>' : ''}</button>`).join('');
   $('#projMenu').innerHTML = '<h6>Project</h6>' + PROJECTS.map((p, i) => `<button type="button" class="${i ? '' : 'on'}" data-goto="toast:${esc('Switched to ' + p)}">${esc(p)}</button>`).join('')
     + '<h6>Library</h6><button type="button" data-goto="toast:Library: every project you own, with its Studio state.">Open the library…</button><button type="button" data-goto="toast:New project: starts from an idea card.">New project…</button><button type="button" data-goto="toast:Link copied. Guests join this same world.">Share…</button><span class="muted" style="display:block;padding:6px 10px;font-size:11.5px">Saved · changes are kept in the repo</span>';
-  $('#moreMenu').innerHTML = [['What\'s where', 'panel:whats'], ['Publish', 'panel:publish'], ['Review', 'review:start'], ['Run · Restart', 'runtime:restart'], ['Connect an agent', 'panel:connect'], ['Design doc', 'panel:design'], ['Light / dark', 'theme:toggle'], ['Flat map', 'zoom:flat'], ['3D', 'zoom:3d'], ['Fit', 'zoom:fit']].map(([l, g]) => `<button type="button" data-goto="${g}">${esc(l)}</button>`).join('')
-    + '<h6>Views</h6>' + VIEWS.map((v) => `<button type="button" data-pview="${v.id}">${esc(v.label)}</button>`).join('') + '<h6>Stages</h6>' + STAGES.map((s) => `<button type="button" data-stage="${s.id}">${esc(s.label)}</button>`).join('');
+  // every More item is an icon with its text; Run is not here (the header's Play/Stop runs what is open)
+  const mi = (icon, label, attr) => `<button type="button" role="menuitem" ${attr}>${svgi(icon)}<span>${esc(label)}</span></button>`;
+  $('#moreMenu').innerHTML = MORE_ITEMS.map(([l, g, icon]) => mi(icon, l, `data-goto="${g}"`)).join('')
+    + '<h6>Views</h6>' + VIEWS.map((v) => mi(v.icon, v.label, `data-pview="${v.id}"`)).join('')
+    + '<h6>Stages</h6>' + STAGES.map((s) => mi(STAGE_ICONS[s.id], s.label, `data-stage="${s.id}"`)).join('');
   syncChrome(); syncRuntime();
 }
 
@@ -2555,7 +2653,7 @@ function overviewHtml() {
   return `<div class="sect"><h4>Project overview</h4>${overviewNeeds()}</div>
     <div class="sect"><h4>Chats</h4>${overviewChats()}</div>
     <div class="sect"><h4>Last changes</h4>${overviewChanges()}</div>
-    <div class="sect"><h4>Status</h4><div class="ovrow"><b>${esc(reviewLabel())}</b></div><div class="ovrow"><b>${ui.runtime === 'running' ? 'Running at localhost:3000' : 'Starting…'}</b></div><p class="hint">Select an agent in the world or in the rail for its details.</p></div>`;
+    <div class="sect"><h4>Status</h4><div class="ovrow"><b>${esc(reviewLabel())}</b></div><div class="ovrow"><b>${ui.runtime === 'running' ? 'Website running at localhost:3000' : ui.runtime === 'starting' ? 'Website starting…' : 'Website stopped'}</b></div><p class="hint">Select an agent in the world or in the rail for its details.</p></div>`;
 }
 function renderAgent() {
   const el = $('#pane-agent'), a = ui.sel && S.agents.get(ui.sel);
@@ -2599,11 +2697,11 @@ function renderObject() {
   const key = objStateKey(o);
   if (key === objKey) return; objKey = key;
   if (!o) { el.innerHTML = '<div class="empty">Pick a board card, the live app, Insights, Sources or a 3D creation in the world.</div>'; return; }
-  if (o.startsWith('card:')) { const c = CARDS.find((x) => x.id === o.slice(5)), st = S.cards.get(c.id); el.innerHTML = `<div class="objcard"><div class="h" style="background:${c.color}">${esc(c.kind)}${st.published ? ' · published' : ''}</div><div class="b"><b>${esc(c.title)}</b>\n\n${esc(st.lines.join('\n')) || '<span style="color:#8b95a3">Empty</span>'}</div></div><p class="hint" style="padding:0 12px">A board object lying flat in the world. It is the same object as on the board.</p>`; return; }
+  if (o.startsWith('card:')) { const c = CARDS.find((x) => x.id === o.slice(5)), st = S.cards.get(c.id); el.innerHTML = `<div class="objcard"><div class="h" style="background:${c.color}">${esc(c.kind)}${st.published ? ' · published' : ''}</div><div class="b"><b>${esc(c.title)}</b>\n\n${esc(st.lines.join('\n')) || '<span style="color:#8b95a3">Empty</span>'}</div></div><p class="hint" style="padding:0 12px">A board object lying flat in the world. It is the same object as on the board.</p>${RUNNABLES[o] ? '<div class="sect">' + runStatusHtml(o) + '</div>' : ''}`; return; }
   if (o === 'APP') {
     const d = appDisc, w = { desktop: 'auto', tablet: '78%', phone: '44%' }[ui.device];
     el.innerHTML = `<div class="sect"><h4>Device</h4><div class="tiles">${['desktop', 'tablet', 'phone'].map((x) => `<button class="tile" data-device="${x}" aria-pressed="${ui.device === x}">${x[0].toUpperCase() + x.slice(1)}</button>`).join('')}</div>
-      <p class="status" style="margin-top:8px">Runtime: <b>${ui.runtime === 'running' ? 'Running at localhost:3000' : 'Starting…'}</b> <button class="btn sm" data-runtime="restart" style="margin-left:6px">Restart</button></p></div>
+      ${runStatusHtml('APP')}</div>
       <div class="appmock" style="width:${w};margin:12px auto"><div class="bar2">localhost:3000/orders · ${ui.device}</div><div class="pg"><b style="font-size:16px">Your orders</b><p>Desk lamp · $18.00<br>Notebook x3 · $12.00<br>Mug · $20.00</p><p><b>Total ${d ? '<span style="color:#1a7f37">$45.00</span> <s style="color:#8b95a3">$50.00</s>' : '$50.00'}</b></p></div></div><p class="hint" style="padding:0 12px">${d ? 'Updated when Copilot changed OrderList.tsx.' : 'Waits for the UI change.'} The kiosk screen in the world takes the same shape.</p>`; return;
   }
   if (o === 'INSIGHTS') { el.innerHTML = '<div class="sect"><h4>Insights · last 7 days</h4><div class="stats"><div class="stat"><div class="v">426</div><div class="k">visitors</div></div><div class="stat"><div class="v">3.1%</div><div class="k">conversion</div></div><div class="stat"><div class="v">+18%</div><div class="k">/pricing</div></div><div class="stat"><div class="v">31</div><div class="k">repeat</div></div></div></div>'; return; }
@@ -2769,7 +2867,7 @@ function openFile(path) {
   const at = FILE_AT.get(path); if (at && ui.view === 'world') enterBuilding(at.comp, at.floor);
   renderCrumbs();
 }
-function openObject(key) { ui.object = key; resetKeys(); setTab('object'); }
+function openObject(key) { ui.object = key; resetKeys(); setTab('object'); syncRuntime(); } // the Run button follows the open object
 // ONE way to answer any ask (approval, grant or question), from the world. res: { denied } or { answer }.
 function resolveAsk(id, res, via) {
   const a = S.agents.get(id); if (!a?.waiting || a.state !== 'waiting') return; // already answered somewhere: the first answer counted
@@ -2792,11 +2890,11 @@ function assignTask(id, text) {
 function setMode(m) {
   if (m === 'walk' && ui.view !== 'world') setView('world'); // walking is a World-camera thing
   ui.mode = m; $$('[data-mode]').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
-  $('#railSeg').hidden = m === 'design'; $('#railTitle').hidden = m !== 'design'; setRail(ui.rail);
+  $('#railTabs').hidden = m !== 'design'; setRail(ui.rail);
   $('#modehint').textContent = HINTS[m];
   if (m === 'walk') { exitBuilding(); you.pos.set(0, 0, 5.5); you.yaw = 0; }
   if (m !== 'walk' && rig.goalR < 12 && !ui.inside) zoomTo(40);
-  if (m === 'design' && !narrowRail()) setPanelCollapsed('rail', false, false); // desktop only, and never saved
+  if (m === 'design') setPanelCollapsed('rail', false, false); // never saved
   ui.piece = null; railKey = '';
 }
 
@@ -2816,7 +2914,7 @@ document.addEventListener('click', (e) => {
   if (d.fix) return fixFinding(+d.fix);
   if (d.preview != null) return previewAfter();
   if (d.device) return setDevice(d.device);
-  if (d.runtime) return setRuntime();
+  if (d.runtime) return setRuntime(d.runtime === 'toggle' ? undefined : d.runtime);
   if (d.review != null) return reviewAction();
   if (d.eye) return toggleChat(d.eye);
   if (d.replayLive != null) return setReplaySource({ kind: 'live' });
@@ -2828,9 +2926,9 @@ document.addEventListener('click', (e) => {
   if (d.need) { const open = d.need !== needOpenId; ui.needOpen = open ? d.need : ''; needsKey = ''; if (open) expandAsk(d.need); else collapseAsk(); return; }
   if (d.askFocus) return focusAsk(d.askFocus);
   if (d.focusChat) return setFocus(d.focusChat);
-  if (d.close != null) return t.closest('.slide').classList.remove('open');
+  if (d.close != null) return closeSlide();
   if (d.tab) return setTab(d.tab);
-  if (d.rail) return setRail(d.rail);
+  if (d.rail) { setPanelCollapsed('rail', false); return setRail(d.rail); }
   if (d.mode) return setMode(d.mode);
   if (d.view) { if (d.view === 'fit') return fit(); exitBuilding(); return zoomTo(d.view === 'flat' ? R_FAR : 36); }
   if (d.chat) return switchChat(d.chat);
@@ -2845,7 +2943,7 @@ document.addEventListener('click', (e) => {
   if (d.download != null) { const blob = new Blob([JSON.stringify(design, null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'hq.room.json'; a.click(); return toast('Downloaded hq.room.json'); }
   if (d.uploadRoom != null) return $('#roomFile').click();
   if (d.sell != null) return toast('Lists this room on the Marketplace, as the Room does today.');
-  if (d.openBoard != null) { $('#boardGrid').innerHTML = CARDS.map((c) => { const st = S.cards.get(c.id); return `<div class="objcard" style="margin:0"><div class="h" style="background:${c.color}">${esc(c.kind)}${st.published ? ' · published' : ''}</div><div class="b"><b>${esc(c.title)}</b>\n\n${esc(st.lines.join('\n'))}</div></div>`; }).join(''); return $('#boardPanel').classList.add('open'); }
+  if (d.openBoard != null) { $('#boardGrid').innerHTML = CARDS.map((c) => { const st = S.cards.get(c.id); return `<div class="objcard" style="margin:0"><div class="h" style="background:${c.color}">${esc(c.kind)}${st.published ? ' · published' : ''}</div><div class="b"><b>${esc(c.title)}</b>\n\n${esc(st.lines.join('\n'))}</div></div>`; }).join(''); return showSlide('#boardPanel'); }
   if (d.play != null) return toast('Play opens Checkout Run inside the world. Its players see each other, not the room.');
   if (d.connect) return toast(`${d.connect}: the adapter that ships in the VSIX is installed.`);
   if (d.file) return openFile(d.file);
@@ -2881,9 +2979,7 @@ $('#whatsQ').addEventListener('input', (e) => renderWhats(e.target.value));
 $('#listView').addEventListener('keydown', (e) => { const r = e.target.closest('tr[data-file]'); if (r && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openFile(r.dataset.file); } });
 document.addEventListener('click', (e) => { if (!e.target.closest('.popmenu, [data-pop]')) closePops(); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape') closePops(); });
-$('#railToggle').addEventListener('click', () => togglePanel('rail'));
-$('#railCollapse').addEventListener('click', () => togglePanel('rail'));
-$('#inspCollapse').addEventListener('click', () => togglePanel('insp'));
+$('#sideClose').addEventListener('click', toggleSide);
 matchMedia('(max-width: 1220px)').addEventListener('change', () => syncPanelBtn('rail'));
 function toggleTheme() { const r = document.documentElement; r.dataset.theme = r.dataset.theme === 'dark' ? 'light' : 'dark'; rebuildRoom(); applyTheme(); rebuildDecor(); vw.dirty = true; if (interior) { const id = interior.b.comp.id, fl = ui.floor; exitBuilding(true); enterBuilding(id, fl); } resetKeys(); }
 $('#themeBtn').addEventListener('click', toggleTheme);
@@ -2922,6 +3018,7 @@ addEventListener('keydown', (e) => {
   if (e.target.closest?.('input,textarea,select,[contenteditable=""],[contenteditable="true"]')) { if (e.key === 'Escape' && e.target.closest('.askov')) collapseAsk(); return; } // Esc in the in-world answer box folds the card
   const k = e.key.toLowerCase(), map = { arrowup: 'w', arrowdown: 's', arrowleft: 'a', arrowright: 'd' };
   if ((k === '[' || k === ']') && !e.ctrlKey && !e.metaKey && !e.altKey) { if (e.repeat || e.isComposing) return; togglePanel(k === '[' ? 'rail' : 'insp'); return; }
+  if (k === 'escape' && side.open && $('#side').contains(document.activeElement)) { if (side.slide) closeSlide(); else toggleSide(); return; } // Esc inside the panel closes it (a full view goes back first)
   if (ui.mode === 'walk' && ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { you.keys.add(map[k] ?? k); e.preventDefault(); return; }
   if (ui.mode === 'design' && ui.piece && k === 'r') { const p = design.furniture.find((x) => x.id === ui.piece); p.yaw += Math.PI / 12; changeDesign({ ...design }); }
   if (ui.mode === 'design' && ui.piece && (k === 'delete' || k === 'backspace')) { changeDesign({ ...design, furniture: design.furniture.filter((x) => x.id !== ui.piece) }); ui.piece = null; }
@@ -3017,7 +3114,7 @@ function frame(now) {
     else { setTime(Math.min(nt, end), false); if (nt >= end) { ui.playing = false; syncPlay(); } } // a commit replay stops at its end
   }
   if (glOk) { applyRig(dt); syncWorld(dt, now / 1000); syncViews(dt, now / 1000); syncExtras(dt, now / 1000); renderer.render(scene, camera); }
-  syncInspAuto(!ui.sel); renderRail(); renderNeeds(); renderStatus(); renderList();
+  renderRail(); renderNeeds(); renderStatus(); renderList();
   if (ui.tab === 'agent') renderAgent(); else if (ui.tab === 'code') renderCode(); else if (ui.tab === 'object') renderObject(); else renderLog();
   if (interior && Math.floor(now / 500) !== frame.e) { frame.e = Math.floor(now / 500); renderElevator(); }
   syncSource(); drawLanes();

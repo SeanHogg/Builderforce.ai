@@ -2,6 +2,17 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.263] — Agents tab, Auto Flow, and diagrams in chat
+
+- **One Agents tab.** Mode, model and your installed agents are now one tab. With **Auto Flow** on, the coordinator decides which of your active agents builds and which one reviews, and a reviewer never checks its own work. Switch to **Manual** to choose them yourself.
+- **The same Auto Flow on the web.** The canvas and Studio use the same Agents tab and the same coordinator, handing work to your app's workforce agents, with a reviewer on a different model.
+- **Shaped by your account.** Paid accounts can pin Builderforce models. Free accounts run on the Builderforce Free pool. Signed out, you can still work with your own provider login, a model on this device, or an agent you've installed.
+- **Diagrams and charts in replies.** Answers can now include Mermaid diagrams and 2D or 3D charts, drawn right in the chat. Each has a Copy button.
+- **Prompt history.** In an empty prompt box, press Up and Down to bring back messages you sent earlier.
+- **Requests are read the way you meant them.** "Implement it" now continues the plan you were just discussing, a question gets an answer rather than a code change, and a bare "yes" no longer redirects the run.
+- **Nothing ships unreviewed.** A change this run pushed must be reviewed before its task closes. Files that were already changed before the run started are labelled that way, so the agent doesn't commit them as its own.
+- **Long answers finish.** When the final answer is cut off, the run continues it instead of stopping halfway.
+
 ## [2026.11.262] — Read-only sub-agents on local agents
 
 - **Review, plan and explore sub-agents can't edit files.** When a sub-task on Codex or Gemini CLI has a role that doesn't change files, its requests to edit, delete or move files are refused, even with Auto on. Reads and commands still run, so a verify slice can build and test. Only `code` and `utility` slices can edit. An agent that writes files without asking permission (its own sandbox or YOLO mode) can't be stopped this way.

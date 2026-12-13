@@ -257,6 +257,7 @@ export function CanvasComposer({
             // A board that lives only on this device has no workspace behind it, so it gets
             // neither the Status tab nor the settings link.
             account={signedIn ? { projectId: memoryProjectId } : null}
+            agentSessionId={sessionId}
             {...(signedIn ? { accountSettingsHref: '/settings' } : {})}
           />
         </div>

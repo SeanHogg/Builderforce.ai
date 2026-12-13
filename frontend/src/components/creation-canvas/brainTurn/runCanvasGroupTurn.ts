@@ -4,7 +4,9 @@
  * WHO speaks next and what each is asked, and the shared run does the rest.
  */
 import type { BrainRunSettled, RunWindowSources } from '@seanhogg/builderforce-brain-embedded';
-import { routingModeForSelection, watchRunStop } from '@seanhogg/builderforce-brain-embedded';
+import { routingModeForSelection, stopRun, watchRunStop } from '@seanhogg/builderforce-brain-embedded';
+import { webFlowTurn } from '@/lib/agentFlow/webAgentFlowTurn';
+import { childModelFields, childRunKey, childServedModels, type ChildPick } from './childTurnFields';
 import type { BrainEffort } from '@/lib/brain';
 import { CanvasRunAbortedError, isCanvasRunAborted } from '@/lib/canvasAiErrors';
 import { canvasTranscriptForModel } from '@/lib/canvasTranscript';
@@ -90,19 +92,22 @@ async function sequenceGroupTurn(ctx: CanvasGroupTurnContext, stopSignal: AbortS
   const ensureNotStopped = (): void => { if (stopSignal.aborted) throw new CanvasRunAbortedError(); };
 
   /** One shared turn on the session's key. The model choice is passed exactly as the web chat passes it; a hand-off never re-pins it. */
-  const turn = (part: string, prompt: string, extra: { participant?: { ref: string; name: string; instructions?: string }; author: { kind: 'agent' | 'brain'; ref: string; name: string }; actions: typeof canvasActions; afterSettle?: (settled: BrainRunSettled, state: CanvasTurnState) => void }): Promise<string> => {
+  const turn = (part: string, prompt: string, extra: { participant?: { ref: string; name: string; instructions?: string }; author: { kind: 'agent' | 'brain'; ref: string; name: string }; actions: typeof canvasActions; afterSettle?: (settled: BrainRunSettled, state: CanvasTurnState) => void; /** An Agent Flow child: its own run cell and the model fields its role's plan gives it. */ child?: { runKey: string; pick: ChildPick }; agentFlow?: string }): Promise<string> => {
     // No turn starts after a Stop, whichever boundary it landed on.
     ensureNotStopped();
     return runCreationCanvasAi({
     prompt,
-    runKey,
+    runKey: extra.child?.runKey ?? runKey,
     runId: `canvas:${requestMessageId}:${part}`,
     canvasSnapshot: turnSnapshot(stage.nodes()),
     persistence,
     canvasActions: extra.actions,
     notices: canvasNotices,
-    ...(modelSelection.mode === 'model' ? { model: modelSelection.model, modelStrict: true } : {}),
-    routingMode: routingModeForSelection(modelSelection),
+    ...(extra.child ? childModelFields(extra.child.pick) : {
+      ...(modelSelection.mode === 'model' ? { model: modelSelection.model, modelStrict: true } : {}),
+      routingMode: routingModeForSelection(modelSelection),
+    }),
+    ...(extra.agentFlow ? { agentFlow: extra.agentFlow } : {}),
     ...(arcStage ? { arcStage } : {}),
     effort: runShaping.effort,
     thinking: runShaping.thinking,
@@ -195,9 +200,33 @@ async function sequenceGroupTurn(ctx: CanvasGroupTurnContext, stopSignal: AbortS
   // A synthesis only when there is something to synthesize; otherwise the Brain answers the request itself - told,
   // when it named workforce agents, that they already have it.
   const brainRequest = directed.length > 0 ? directedPrompt(request, directed) : request;
+  // Auto Flow: a Work turn names who executes and who reviews, and may spawn them (the shared spawn_agent, bound to this tab). Absent ⇒ the Brain alone.
+  let children = 0;
+  const flow = await webFlowTurn({
+    sessionId, sessionMode, runKey,
+    ownerPick: modelSelection.mode === 'model' ? { model: modelSelection.model, modelStrict: true } : { ...(routingModeForSelection(modelSelection) ? { routingMode: routingModeForSelection(modelSelection) } : {}) },
+    signal: stopSignal,
+    onSameModelReview: (model) => appendTimeline('system', t('noticeReviewSameModel', { model }), { ...scope }, `${requestMessageId}:review-same-model:${model}`),
+    runClone: async (child) => {
+      const key = childRunKey(runKey, ++children);
+      const onStop = () => stopRun(key);
+      stopSignal.addEventListener('abort', onStop);
+      try {
+        const report = await turn(`child:${children}`, child.context ? `${child.context}\n\n${child.task}` : child.task, {
+          author: { kind: 'agent', ref: `child-${children}`, name: child.label },
+          actions: canvasActions,
+          child: { runKey: key, pick: child.pick },
+        });
+        return { report, models: childServedModels(key) };
+      } finally {
+        stopSignal.removeEventListener('abort', onStop);
+      }
+    },
+  });
   return turn('brain', replies.length > 0 ? synthesisPrompt(brainRequest, replies) : brainRequest, {
     author: { kind: 'brain', ref: 'brain', name: 'Brain' },
-    actions: canvasActions,
+    actions: flow ? [...canvasActions, flow.spawn] : canvasActions,
+    ...(flow ? { agentFlow: flow.directive } : {}),
     afterSettle: settleBrainRun,
   });
 }

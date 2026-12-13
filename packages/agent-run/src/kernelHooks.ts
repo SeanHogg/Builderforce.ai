@@ -134,7 +134,9 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
       // The SURFACE may mark its own menu final (`TurnMenu.final`: a finishing run's last, empty menu): it is judged as A3's final turn
       // is: it advertises no tools (the turn is judged against that empty menu) and takes no tool choice. It spends nothing of the
       // guards' pending finish.
-      const finalBy = finalSource(menu, () => hooks.guards.finalTurn?.(policyContext(input, state, base, ctx.step, ctx.stepInCall)) === true, forced?.menu);
+      const carriedFinal = run.facts.finalContinue;
+      run.facts.finalContinue = undefined;
+      const finalBy = finalSource(menu, () => hooks.guards.finalTurn?.(policyContext(input, state, base, ctx.step, ctx.stepInCall)) === true, forced?.menu) ?? carriedFinal;
       const finalTurn = finalBy !== undefined;
       const advertised = finalTurn ? [] : (menu?.tools ?? forced?.selected ?? (await selectNow()))
         ?.filter((schema) => !blocksChildSpawn(input.task.dispatch, schema.function.name));
@@ -173,7 +175,7 @@ export function kernelHooks(run: KernelRun): LoopHooks<RunMessage> {
       run.facts.interruption = meta?.interrupted;
       // The ONE `run.retry` step (PRD 51): a cut-off or unparseable turn is recovered here and on the ladder for EVERY surface, so it is named
       // once, here, never per surface (`runRetry.ts`).
-      const retry = nextRetry(run.facts, meta?.interrupted);
+      const retry = nextRetry(run.facts, meta?.interrupted, run.selection?.final === true);
       if (retry) await emit(ports.events, { kind: "run.retry", step: ctx.step, ...retry, finishReason: meta?.finishReason ?? null, model: model ?? null });
       // A3's final turn was answered: the finish it owed is spent (see `beforeTurn`). A surface-final turn owes the guards nothing.
       // A final turn the output limit cut short is continued (`kernelNoTools.ts`): its finish stays due, so the continuation is final too

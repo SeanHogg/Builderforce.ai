@@ -21,6 +21,8 @@ export interface ViewShowDeps {
 export interface ViewShown {
   drawn: number;
   missing: string[];
+  /** Refs the view accepted but could not confirm are lit (a truncated graph); absent when none. */
+  pending?: string[];
 }
 
 /** Shows `spec` (on `rootId`'s graph when named) and answers what the view drew. */
@@ -34,7 +36,7 @@ export async function showView(deps: ViewShowDeps, spec: ViewSpec, rootId?: stri
     deps.broker.cancel(frame.requestId, error instanceof Error ? error : new Error(String(error)));
   }
   const reply = await applied;
-  return { drawn: reply.drawn, missing: reply.missing };
+  return { drawn: reply.drawn, missing: reply.missing, ...(reply.pending?.length ? { pending: reply.pending } : {}) };
 }
 
 /** The capability the agent's `visualizer_show` tool runs on, bound to the root the run works in. */

@@ -625,6 +625,14 @@ Last measured 2026-07-26: 6 of 767 tickets fully autonomous; 69% of 6,195 runs f
   - `panels.ts` registers no Changes sheet, so the web's `cloudChangesPort.ts` and the new `changes` prop reach nothing.
   - Fix: register the Changes sheet, mount the chip in the toolbar when a `changes` port is given, and route the prop to it.
   - Fixing this unblocks working changes and uncommitted edits shown on the picture (the "What changed" lens), which Agent World's live file activity builds on.
+- `AE-G085` **The VSIX Visualizer's Changes view always says "no recorded tool call"** (inventory, 2026-12-12).
+  - `clients/vscode/webview/src/visualization/VisualizationPanel.tsx` calls `buildChangeGraph(scoped, diffs, [])` with an empty tool-call list, so every file's "Written by" is empty even though `run.tool` frames reach the panel.
+  - Fix: collect the run's mutating tool calls from the frames the panel already receives and pass them in. Regression test.
+  - Fixing this unblocks attribution of edits to agents, which Agent World's `file.changed` needs.
+- `AE-G086` **Dead Visualizer renderers are still in the package** (inventory, 2026-12-12; PRD 43 B8).
+  - No production code imports `graph2d/Graph2D.tsx`, `graph2d/NodeCanvas.tsx`, `map/MindMap.tsx`, `map/MindBranches.tsx`, `surface/transit/StationMark.tsx`, `surface/transit/TowerMark.tsx` or `surface/LegendButton.tsx`; only their own tests and the perf harness do. Their helpers (`layout2d`, `edgePaths`, `captionPlacement`, `mindMapModel`, `mindLayout`, `folderTree`, `labelBudget`, `towerHeight`) are live and stay.
+  - Fix: verify zero production references, delete the components and their component tests, and move any perf step that reads them (`perf/viewSteps.ts` `byDepth`/`towerBox`) onto the live helpers.
+  - Fixing this unblocks P3/P8 of `AE-G082` and shrinks the package.
 - `AE-G073` **The knowledge view's perf baseline gate still fails with 12 regressions** (2026-11-29).
   - Fixed: all 8 `view:*:main.reads.settle` (0→7186). `StageCard` rebuilt `nodeIndex` and the findings map that `useStageWiring` already builds, so it now takes both as props. Regression test: `StageCard.reads.test.tsx`.
   - Deliberate, and the baseline needs re-approving: `worker:insights:*` (generator yields, folded-finding weighting), `wire:*:placement`/`markPaint` (level descriptor, height, hidden stations), and `worker:stage:*` (Map/3D level scene).

@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  buildModelItems,
-  byoModelIds,
   DEFAULT_MODEL_IDENTITY,
   modelInUse,
-  planAgentFlow,
   type Effort,
 } from '@seanhogg/builderforce-brain-embedded';
 import { promptOptionsLabels, type PromptOptionsLabels } from './types';
@@ -21,7 +18,7 @@ import { ActionsPane, type PromptOptionsCommands } from './ActionsPane';
 import { AgentsPane } from './AgentsPane';
 import type { PromptOptionsAgents } from './agentsTypes';
 import { flowChipLabel } from './agentFlowView';
-import { useViewerTier } from './useViewerTier';
+import { useAgentsModel } from './useAgentsModel';
 
 export type {
   PromptOptionsAutoMode,
@@ -168,8 +165,9 @@ export function PromptOptionsMenu({
   const sectionFocused = useCallback(() => setFocusSection(undefined), []);
 
   const identity = model?.identity ?? DEFAULT_MODEL_IDENTITY;
-  const tier = useViewerTier(agents?.signedIn ?? true, identity);
-  const items = useMemo(() => (model ? buildModelItems(model.options, labels, identity) : []), [model, labels, identity]);
+  // The account state, model list, BYO ids and flow plan: computed ONCE here for the chip, then handed to the Agents tab.
+  const agentsModel = useAgentsModel(agents, model, labels, identity);
+  const { tier, items, plan } = agentsModel;
   const modelInUseNow = useMemo(
     () => (model ? modelInUse(model.selection, items, labels, model.effective, identity) : null),
     [model, items, labels, identity],
@@ -178,11 +176,9 @@ export function PromptOptionsMenu({
   const inUse = agents && tier === 'signedOut' && model?.selection.mode === 'auto' ? null : modelInUseNow;
   // The Flow chip: what the plan will do, named on the trigger beside the mode (Work mode only - Chat has no roles).
   const flowChip = useMemo(() => {
-    if (!agents?.flow || !agents.onFlowChange || mode?.value === 'chat') return null;
-    const installed = agents.installed ?? [];
-    const plan = planAgentFlow(installed, agents.flow, tier, byoModelIds(items));
-    return flowChipLabel({ plan, policy: agents.flow, agents: installed, labels, ...(inUse ? { modelName: inUse.name } : {}) });
-  }, [agents, mode?.value, tier, items, labels, inUse]);
+    if (!agents?.flow || !agents.onFlowChange || !plan || mode?.value === 'chat') return null;
+    return flowChipLabel({ plan, policy: agents.flow, agents: agentsModel.installed, labels, ...(inUse ? { modelName: inUse.name } : {}) });
+  }, [agents, plan, agentsModel.installed, mode?.value, labels, inUse]);
 
   const hasAgentsTab = !!(mode || memory || autoMode || session || model || agents);
   const hasEffortTab = !!(onEffortChange || onThinkingChange || onExecutionStepsChange);
@@ -263,6 +259,7 @@ export function PromptOptionsMenu({
               <AgentsPane
                 labels={labels}
                 agents={agents}
+                agentsModel={agentsModel}
                 mode={mode}
                 memory={memory}
                 autoMode={autoMode}

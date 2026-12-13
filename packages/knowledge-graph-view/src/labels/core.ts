@@ -60,8 +60,14 @@ export interface CoreLabels extends LoadLabels, ReviewRunLabels {
     panelSimulate: string;
     /** The Agent runs drawer (PRD 46). */
     panelAgentRuns: string;
-    /** The Changes sheet: what the agent has written and not yet committed. */
-    panelChanges: string;
+    /** The answer to a requested view when the map's stations could not be built. */
+    viewSpecStationsFailed: string;
+    /** The answer to a requested view that names a folder this host does not list. */
+    viewSpecRootUnknown: string;
+    /** The answer to a requested view when another folder was opened before it could be shown. */
+    viewSpecRootChanged: string;
+    /** The answer to a requested view over a folder nothing has been read for yet (a host that builds only on Run). */
+    viewSpecNotRun: string;
     /** The Domains drawer: propose and apply a domain/usage folder layout. */
     panelDomains: string;
     domainsTitle: string;
@@ -297,15 +303,8 @@ legend: {
     typeUnitMeaning: 'What ships: a container, a worker or a deployed function.',
     typeInterfaceMeaning: 'A contract: an interface, type alias or trait other code implements.',
     typeSystemMeaning: 'An aggregate: a whole system or package.',
-    linesTitle: 'Lines',
-    lineFlow: 'A route: one flow through the code, in its own colour.',
-    lineUntested: 'Long dashes in the warning colour: a hop no test covers.',
-    lineCycle: 'Short dashes: a hop inside a dependency cycle.',
     linksTitle: 'Links', linkCalls: 'calls', linkComposes: 'composes', linkReads: 'uses / reads', linkExtends: 'extends', linkImplements: 'implements',
     typeField: 'Field', typeFieldMeaning: 'A field or property a class holds.',
-    colourTitle: 'Colour',
-    colourNote: 'Fill colour follows the active overlay ({preset}); change it under the overlay menu.',
-    fadedNote: 'Faded marks are outside the answer to the current question.',
     colourBy: 'Colour by', showingChanges: 'Showing changes', shapesShow: 'Show the shapes', shapesHide: 'Hide the shapes',
     swatchFine: 'Fine', swatchLook: 'Needs a look', swatchQuiet: 'Quiet → busy', diffNew: 'New', diffGone: 'Goes away',
 },
@@ -326,7 +325,10 @@ panelApi: 'API',
 panelResolve: 'Fix queue',
 panelSimulate: 'Simulate',
 panelAgentRuns: 'Agent runs',
-panelChanges: 'Changes',
+viewSpecStationsFailed: 'The map could not be built for this folder, so the view cannot be shown.',
+viewSpecRootUnknown: 'The folder this view is about is not one this editor can show.',
+viewSpecRootChanged: 'Another folder was opened before this view could be shown.',
+viewSpecNotRun: 'Nothing has been read for this folder yet. Press Run, then ask for the view again.',
 panelDomains: 'Domains',
 domainsTitle: 'Organize by domain',
 domainsFolder: 'Folder',

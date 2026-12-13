@@ -13,8 +13,7 @@
  * `canvas.room.create` needs the room-design generator and stays an open-canvas tool: it answers `unsupported`.
  */
 import { CANVAS_OBJECT_AUTHOR_FIELD, canvasAgentToolOf } from './agentCanvasTools';
-import { buildTheaterRoomDesign, canvasAddKindProblem, canvasTitleTwin, canvasUpdateKindProblem, emptyShellProblem, theaterRoomSummary } from './canvasAuthoringGates';
-import { ROOM_LAYOUT_CUSTOM } from './roomDesign';
+import { canvasAddKindProblem, canvasTitleTwin, emptyShellProblem } from './canvasAuthoringGates';
 import { CREATION_CONNECTION_KINDS, CREATION_OBJECT_KINDS, isCreationConnectionKind, isCreationObjectKind } from './objectKinds';
 
 /** A stored board object, in the writer's row shape. */

@@ -5,7 +5,7 @@
  */
 
 import { useContext, useMemo, useState } from 'react';
-import { fillTemplate } from '../../labels';
+import { fillTemplate, type KnowledgeGraphLabels } from '../../labels';
 import { cssVar } from '../../scene/themeColors';
 import { button, muted } from '../../styles';
 import type { PanelProps } from '../registry';
@@ -13,7 +13,11 @@ import { TYPE } from '../ui/type';
 import { changeRef, groupByFolder } from './changeModel';
 import { filesText } from './changeText';
 import { ChangeRow } from './ChangeRow';
-import { ChangesPanelContext } from './changesContext';
+import { ChangesPanelContext, type ChangesPanelData } from './changesContext';
+
+const LIGHTS_TEXT: Record<ChangesPanelData['lights'], (t: KnowledgeGraphLabels['surface']['changes']) => string> = {
+    lit: (t) => t.lightsEdits, comparing: (t) => t.lightsClosed, needStage: (t) => t.lightsNeedStage, stageFailed: (t) => t.lightsStageFailed,
+};
 
 export function ChangesPanel({ graph, labels, onShow }: PanelProps) {
     const data = useContext(ChangesPanelContext);
@@ -33,7 +37,7 @@ export function ChangesPanel({ graph, labels, onShow }: PanelProps) {
             {count === 0 ? <p data-testid="kg-changes-empty" style={{ ...muted, margin: 0 }}>{t.empty}</p> : (
                 <>
                     <p data-testid="kg-changes-lights" data-lights={data.lights} style={{ ...muted, margin: 0 }}>
-                        {data.lights === 'lit' ? t.lightsEdits : data.lights === 'comparing' ? t.lightsClosed : t.lightsNeedStage}
+                        {LIGHTS_TEXT[data.lights](t)}
                     </p>
                     <div style={{ ...TYPE.meta, display: 'flex', gap: 6 }}>
                         <span data-testid="kg-changes-state">{set?.running ? t.writing : t.finished}</span>

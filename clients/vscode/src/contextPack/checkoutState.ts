@@ -13,6 +13,7 @@ import { getGitApi } from "../git/gitApi";
 import { collectRepoChanges, contains, repoName } from "../git/gitChangeModel";
 import { detectPendingChanges } from "../git/gitChanges";
 import { partitionDirty } from "./partitionDirty";
+import { runChangeSetRepoKey } from "../run/changeSetRecords";
 import type { ContextPackRepo } from "./renderContextPack";
 
 function workspaceFolders(): string[] {
@@ -35,7 +36,7 @@ export async function readCheckoutState(chatTouched?: readonly string[]): Promis
           ...(head?.name ? { branch: head.name } : {}),
           ...(head?.ahead ? { ahead: head.ahead } : {}),
           ...(head?.behind ? { behind: head.behind } : {}),
-          ...dirtyFields(changes.map((c) => c.relativePath), chatTouched),
+          ...dirtyFields(changes.map((c) => c.relativePath), chatTouched, repo.rootUri.fsPath),
         };
       });
   }
@@ -43,13 +44,14 @@ export async function readCheckoutState(chatTouched?: readonly string[]): Promis
   return set.repos.map((r) => ({
     repo: r.name,
     ...(r.branch ? { branch: r.branch } : {}),
-    ...dirtyFields(r.changes.map((c) => c.relativePath), chatTouched),
+    ...dirtyFields(r.changes.map((c) => c.relativePath), chatTouched, r.root),
   }));
 }
 
 /** The pack's dirty fields: pre-existing files apart from the ones this chat's earlier runs changed. */
-function dirtyFields(paths: readonly string[], chatTouched: readonly string[] | undefined): Pick<ContextPackRepo, "dirty" | "dirtyTotal" | "chatDirty" | "chatDirtyTotal"> {
-  const p = partitionDirty(paths, chatTouched);
+function dirtyFields(paths: readonly string[], chatTouched: readonly string[] | undefined, repoRoot: string): Pick<ContextPackRepo, "dirty" | "dirtyTotal" | "chatDirty" | "chatDirtyTotal"> {
+  // The touched set is repo-qualified (`runChatTouchedPaths.ts`): a same-named file in another checkout is not this chat's.
+  const p = partitionDirty(paths, chatTouched, runChangeSetRepoKey(repoRoot));
   return {
     dirty: p.dirty,
     dirtyTotal: p.dirtyTotal,

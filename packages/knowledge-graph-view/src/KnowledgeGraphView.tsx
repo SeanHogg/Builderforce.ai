@@ -45,7 +45,6 @@ import { useReviewsPanel } from './surface/run/useReviewsPanel';
 import { ChangesChip } from './surface/changes/ChangesChip';
 import { ChangesPanelContext } from './surface/changes/changesContext';
 import { useChanges } from './surface/changes/useChanges';
-import { isReviewActive } from './useReviewRun';
 import { RetryUploadContext } from './surface/run/useRetryUpload';
 import { useZoomHost, ZoomProvider } from './surface/zoom';
 import { LinesPanel } from './surface/LinesPanel';
@@ -159,7 +158,7 @@ function KnowledgeGraphSurface({
     const [chosen, setMode] = useState<ViewMode | null>(null);
     const [hierarchy, setHierarchy] = useState<HierarchyView>('architecture');
     const [codeLocation, setCodeLocation] = useState<{ root: string; ref: string } | null>(null);
-    const [showAll, setShowAll] = useState(false), [tracing, setTracing] = useState(false);
+    const [showAll, setShowAll] = useState(false), [tracing, setTracing] = useState(false), [stageFallen, setStageFallen] = useState(false);
     const targets = useReviewTargets(source); // read ONCE: the empty state's launcher uses it
     const sync = useSyncStatus(source, kg.rootId, kg.graph, kg.sourcesTick); // read ONCE: the pill, the banner and the Sync drawer share it
     const lastAcceptance = useRef('');
@@ -259,10 +258,7 @@ function KnowledgeGraphSurface({
     const { retryUpload, runRead, setPanel, openReviews } = reviewsPanel;
     const lastReviewedAt = kg.scopes.find((x) => x.rootId === kg.rootId)?.lastReviewedAt;
     // The working-changes port (AE-G084): the header chip, the Changes sheet's context and the first-write auto-open; all null without a port.
-    const changesWiring = useChanges(changes, {
-        rootId: kg.rootId, panel, setPanel, reviewActive: isReviewActive(kg.review.state.status), comparing: !!compare.view,
-        reviewed: !!lastReviewedAt, review: kg.review, targets, stageCamera,
-    });
+    const changesWiring = useChanges(changes, { kg, panel, setPanel, comparing: !!compare.view, targets, stageCamera, stageFallen });
     const chrome = useSurfaceChrome({
         kg, surface, graph, labels, layout, index, titleOf, select, cameras, mode, setMode, zoom: zoom.api, pickQuestion, pickLens, lens,
         visibleNodes: visible.nodes.length, showAll, setShowAll, hierarchy: stageCamera ? hierarchy : undefined, codeFiles, codeRef, selectCode,
@@ -364,7 +360,7 @@ function KnowledgeGraphSurface({
                                             mode={mode} graph={graph} drawn={drawn} lens={lens} labels={labels} rootTitle={titleOf(graph.scope.rootId)} agentRuns={source.agentRuns}
                                             selected={selected} focus={kg.focus} reducedMotion={env.reducedMotion} surface={surface} onSelect={select} onShow={show} onCamera={setMode} cameras={cameras.map((c) => c.id)}
                                             onCompose={onCompose} evidence={evidenceOf} onOpenSource={onOpenSource}
-                                            codeShown={codeShown} onToggleCode={toggleCode} onSimulate={actions.onSimulate} onRestructure={actions.onRestructure} restructureLoading={actions.restructureStatus === 'loading'} compare={compare.view} changesPaint={changesWiring.surface?.paint} flat={flatView.flat}
+                                            codeShown={codeShown} onToggleCode={toggleCode} onSimulate={actions.onSimulate} onRestructure={actions.onRestructure} restructureLoading={actions.restructureStatus === 'loading'} compare={compare.view} changesPaint={changesWiring.surface?.paint} onStageFallen={setStageFallen} flat={flatView.flat}
                                             lines={stageCamera && hasLines ? linesPanel(false) : undefined} hierarchy={hierarchy} onHierarchy={setHierarchy}
                                             codeFiles={codeFiles} codeRef={codeRef} onCodeRef={selectCode}
                                             tools={stageCamera ? overlay : undefined} journey={stageCamera ? journey : undefined} notice={stageCamera ? notice : undefined}

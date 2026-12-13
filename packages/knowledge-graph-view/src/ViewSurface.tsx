@@ -11,14 +11,14 @@ import { LayingOut } from './surface/LayingOut';
 import type { CameraDef, SceneProps } from './surface/registry';
 import { ScaleFoot } from './surface/ScaleFoot';
 import { SurfaceErrorBoundary } from './surface/SurfaceErrorBoundary';
-import type { StageCodeProps, StageCompareProps, StageFlatProps } from './stage/host/StageHost';
+import type { StageCodeProps, StageCompareProps, StageFallenProps, StageFlatProps } from './stage/host/StageHost';
 import { useRenderTrace, type RenderTrace } from './renderTrace';
 
 /**
  * The scene's props, plus what the stage host threads to its code pane (visibility, Simulate, Restructure), the open comparison, the 3D / Flat switch and
  * the scale sentence (`scale`, drawn by the stage under its Colour-by legend; a DOM camera draws none).
  */
-export type ViewSurfaceProps = SceneProps & StageCodeProps & StageCompareProps & StageFlatProps & { scale?: ReactNode; tools?: ReactNode; journey?: ReactNode; notice?: ReactNode };
+export type ViewSurfaceProps = SceneProps & StageCodeProps & StageCompareProps & StageFlatProps & StageFallenProps & { scale?: ReactNode; tools?: ReactNode; journey?: ReactNode; notice?: ReactNode };
 
 const loadStage = () => import('./stage/host/StageHost');
 const StageHost = lazy(loadStage);

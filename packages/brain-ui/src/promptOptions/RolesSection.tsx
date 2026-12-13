@@ -131,8 +131,7 @@ export function RolesSection(props: RolesSectionProps) {
       <div className="bf-pmenu__group">{labels.agentsRolesManual}</div>
       <div className="bf-agents__pick">
         <ManualRole labels={labels} role="executor" title={labels.agentsExecutesChanges} props={props} />
-        <ManualRole labels={labels} role="reviewer" title={labels.agentsReviewsChanges} props={props} />
-      </div>
+        <ManualRole labels={labels} role="reviewer" title={labels.agentsReviewsChanges} props={props} />      </div>
     </>
   );
 }

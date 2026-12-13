@@ -1020,7 +1020,7 @@
     "description": "First-run question before the first turn"
   },
   "optInferenceModeAskBody": {
-    "message": "You can change this any time in the / menu, under Model.",
+    "message": "You can change this any time by choosing a model in the / menu, under Agents.",
     "description": "First-run question: it can be changed later"
   },
   "noLocalModel": {
@@ -1084,7 +1084,7 @@
     "description": "Button: open Settings, where on-device models are managed and removed"
   },
   "platformRefusedMode": {
-    "message": "Local only keeps this run on this device, so it could not reach BuilderForce. Switch to Hybrid in the / menu under Model to let it.",
+    "message": "Local only keeps this run on this device, so it could not reach BuilderForce. Pick a model in the / menu under Agents to let it.",
     "description": "Chat error: Local only refused a call this run needed to reach the platform"
   },
   "platformRefusedSync": {

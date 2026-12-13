@@ -122,6 +122,7 @@ __export(src_exports, {
   MESSAGE_PARTITION: () => MESSAGE_PARTITION,
   MODALITY_PERSONAS: () => MODALITY_PERSONAS,
   MODEL_CATEGORIES: () => MODEL_CATEGORIES,
+  MODEL_GROUPS: () => MODEL_GROUPS,
   NEW_CHAT_MODE: () => NEW_CHAT_MODE,
   NOT_SIGNED_IN: () => NOT_SIGNED_IN,
   NOT_STARTED_TASK_STATUSES: () => NOT_STARTED_TASK_STATUSES,
@@ -214,6 +215,7 @@ __export(src_exports, {
   buildComposerDirectives: () => buildComposerDirectives,
   buildModelItems: () => buildModelItems,
   builtInModelIdentity: () => builtInModelIdentity,
+  byoModelIds: () => byoModelIds,
   byoReasonHint: () => byoReasonHint,
   byoUnresolvedInTrace: () => byoUnresolvedInTrace,
   byoUnresolvedSummary: () => byoUnresolvedSummary,
@@ -361,6 +363,7 @@ __export(src_exports, {
   getRunDriver: () => getRunDriver,
   getRunSnapshot: () => getRunSnapshot,
   getRunTrace: () => getRunTrace,
+  groupModelItems: () => groupModelItems,
   handleComposerInput: () => handleComposerInput,
   handleRouterCall: () => handleRouterCall,
   hasEditIntent: () => hasEditIntent,
@@ -449,6 +452,7 @@ __export(src_exports, {
   modelFailoverStep: () => modelFailoverStep,
   modelFailoversInTrace: () => modelFailoversInTrace,
   modelFallbackText: () => modelFallbackText,
+  modelGroupOf: () => modelGroupOf,
   modelInUse: () => modelInUse,
   modelScorecard: () => modelScorecard,
   modelToolNames: () => modelToolNames,
@@ -501,6 +505,7 @@ __export(src_exports, {
   personaSystemPrompt: () => personaSystemPrompt,
   personalitySetpoints: () => personalitySetpoints,
   pinAgentRole: () => pinAgentRole,
+  pinRoleModel: () => pinRoleModel,
   placeholderAdvisory: () => placeholderAdvisory,
   placeholdersWritten: () => placeholdersWritten,
   planAgentFlow: () => planAgentFlow,
@@ -577,6 +582,7 @@ __export(src_exports, {
   servePageEngines: () => servePageEngines,
   servedByRef: () => servedByRef,
   servedModelLabel: () => servedModelLabel,
+  servedModelsOf: () => servedModelsOf,
   serverChatIdOf: () => serverChatIdOf,
   setAgentAllowed: () => setAgentAllowed,
   setLastResolvedModel: () => setLastResolvedModel,
@@ -622,6 +628,8 @@ __export(src_exports, {
   textClientResult: () => textClientResult,
   ticketToolVocabulary: () => ticketToolVocabulary,
   ticketsReviewedInPreview: () => ticketsReviewedInPreview,
+  tierAllowsSelection: () => tierAllowsSelection,
+  tierModelItems: () => tierModelItems,
   toPromptApiTurn: () => toPromptApiTurn,
   toolActivity: () => toolActivity,
   toolCallArgBytes: () => toolCallArgBytes,
@@ -667,6 +675,8 @@ __export(src_exports, {
   utf8ByteLength: () => utf8ByteLength2,
   utilityUsageObserver: () => utilityUsageObserver,
   variance: () => variance,
+  viewerTier: () => viewerTier,
+  viewerTierFromIdentity: () => viewerTierFromIdentity,
   watchRunStop: () => watchRunStop,
   webStorageLocalSuccessStore: () => webStorageLocalSuccessStore,
   withAdvisory: () => withAdvisory,
@@ -4296,6 +4306,14 @@ function runBudgetUsedShare(caps, usage) {
 }
 function runBudgetWarnDue(caps, usage) {
   return runBudgetUsedShare(caps, usage) >= RUN_BUDGET_WARN_AT;
+}
+
+// ../packages/spend-contract/src/unknownTurn.ts
+var UNKNOWN_PRICE_USD_PER_MTOK = 75;
+var UNKNOWN_TURN_TOKENS = 2e3;
+function unknownTurnEstimateMc(tokens) {
+  const reported = typeof tokens === "number" && Number.isFinite(tokens) && tokens > 0 ? tokens : UNKNOWN_TURN_TOKENS;
+  return Math.max(1, Math.ceil(reported / 1e6 * UNKNOWN_PRICE_USD_PER_MTOK * MILLICENTS_PER_USD));
 }
 
 // ../packages/spend-contract/src/planLimitRefusal.ts
@@ -8584,6 +8602,90 @@ function summarizeGateRuns(rows, accepted = /* @__PURE__ */ new Map()) {
   return report4;
 }
 
+// ../packages/agent-stall/src/stallDetectors.ts
+var ANNOUNCE_SUBJECT = "\\b(?:i(?: will|'ll| am going to|'m going to| am about to| plan to|'d need to| would need to| will need to| need to)|let(?:'?s| me| us)|going to|about to|next,? i'?l?l?|now)";
+var ANNOUNCE_FILLER = "(?:\\s+(?:now|then|first|next|quickly|briefly|just|also|actually|go ahead and|try to|attempt to))*";
+var ANNOUNCE_VERB = "(?:call|use|invoke|run|execute|trigger|query|fetch|retrieve|request|look|search|scan|find|locate|examine|inspect|review|read|list|check|verify|confirm|get|grab|pull|load|open|gather|dig|explore|investigate|analy[sz]e|start|begin|take|do|act|see|walk|trace|map)";
+var ANNOUNCE_GERUND = "(?:searching|fetching|retrieving|querying|loading|checking|looking|scanning|reading|listing|gathering|pulling|examining|inspecting|reviewing|analy[sz]ing)";
+var TOOL_IDENT = [
+  "builtin_[a-z0-9]+(?:_[a-z0-9]+)+",
+  // The creation canvas's board tools (PRD 51): its system prompt names them, so the shared selector pins them like any named catalog tool.
+  "canvas_[a-z0-9]+(?:_[a-z0-9]+)+",
+  "mcp__[a-z0-9_]+",
+  "mcp_[a-f0-9]{8}_[a-z0-9_]+",
+  "(?:platform|workspace|memory|catalog|(?:ext|connector)-[a-z0-9-]+)__[a-z0-9]+(?:[_-][a-z0-9]+)*"
+].join("|");
+var TOOL_REFERENCE = `(?<![A-Za-z0-9_-])(?:${TOOL_IDENT})(?![A-Za-z0-9_-])`;
+function toolNamesMentionedIn(text2) {
+  return [...new Set(text2.match(new RegExp(TOOL_REFERENCE, "gi")) ?? [])];
+}
+var PSEUDO_CALL = [
+  // "call platform__tasks_get", "invoke the function mcp__srv__x"
+  `(?:call|run|invoke|execute)\\s+(?:the\\s+)?(?:tool\\s+|function\\s+)?${TOOL_REFERENCE}`,
+  // "builtin_x({…})" / "builtin_x(" — the call written as code
+  `${TOOL_REFERENCE}\\s*[({]`,
+  // "builtin_x with chatId is 85" — the call written as an argument clause
+  `${TOOL_REFERENCE}\\s+(?:with|args|arguments)\\b`
+];
+var ANNOUNCED_ACTION = new RegExp(
+  [
+    "calling (the|this|that|a|it|them|these) [\\w\\s-]*?(tool|function|api|now)",
+    `${ANNOUNCE_SUBJECT}${ANNOUNCE_FILLER}\\s+${ANNOUNCE_VERB}\\b`,
+    "(one|just a) (moment|second|sec)\\b",
+    `${ANNOUNCE_GERUND} (it|that|this|these|those|the [\\w-]+|now|for)\\b`,
+    // A sentence that OPENS on a gerund and signs off with "now": "Pulling linked tickets
+    // and the roster code now." The object-led form above wants the/this/now straight
+    // after the verb, so a bare noun phrase slipped through. Measured on VS Code chat #105
+    // (`xai-oauth/grok-4.6`): turns 1-2 were caught and re-prompted, turn 3 said exactly
+    // this, scored as a complete answer, and the run ended with a recovery still unspent.
+    `(?:^|[.!?\\n]\\s*)${ANNOUNCE_GERUND}\\b[^.!?\\n]{0,80}\\bnow\\b`,
+    "stand ?by\\b",
+    ...PSEUDO_CALL
+  ].join("|"),
+  "i"
+);
+var TAIL_CHARS = 240;
+function announcesUntakenAction(text2) {
+  const t = text2.trim();
+  if (!t) return false;
+  return ANNOUNCED_ACTION.test(t.slice(-TAIL_CHARS));
+}
+var FILE_EXTENSION = "(?:ts|tsx|js|jsx|mjs|cjs|json|md|ya?ml|sql|toml|lock|txt|env|html|css|py|go|rs|sh|png|svg|csv|xml)\\b";
+var DOTTED_TOOL_IDENT = `\\b[a-z][a-z0-9_]{2,}\\.(?!${FILE_EXTENSION})[a-z][a-z0-9_]{2,}\\b`;
+function catalogToolNamesMentionedIn(text2) {
+  return [...new Set(text2.match(new RegExp(DOTTED_TOOL_IDENT, "gi")) ?? [])];
+}
+var UNCALLED_TOOL_CLAIM = new RegExp(
+  [
+    // "The tools required are X, Y and Z." / "The required tools are …"
+    "\\b(?:required tools?\\b|tools? required\\b|tools? (?:i |we )?(?:need|require)\\b)",
+    // "…tools have not returned results" / "…the tool has not returned anything yet"
+    "\\btools?\\b[^.!?]{0,80}?\\b(?:have|has|had|were|was)(?:n'?t| not)\\s+(?:yet\\s+)?(?:return|returned|provided|available|run|called)",
+    // "no tool results", "no results from the tools", "no tool outputs for project 11"
+    "\\bno\\s+(?:new\\s+)?tools?\\s+(?:results?|outputs?|data|returns?)\\b",
+    // "No other tools provide the needed data." — the same claim aimed at the CATALOG
+    // rather than at the results: an inventory of what it would need, from a turn that
+    // called none of it. Observed as the closing sentence of the measured replies.
+    "\\bno\\s+other\\s+tools?\\b[^.!?]{0,40}?\\b(?:provide|provides|give|gives|return|returns|have|has|offer|offers)\\b",
+    "\\bno\\s+results?\\s+(?:from|for)\\s+(?:the\\s+)?tools?\\b",
+    // "tool outputs never provided" / "the tool results were never returned"
+    "\\btools?\\s+(?:results?|outputs?)\\b[^.!?]{0,40}?\\b(?:never|not)\\s+(?:been\\s+)?(?:provided|returned|available)",
+    // "requires the tool outputs" / "awaiting the tool results"
+    "\\b(?:requires?|awaiting|waiting on|pending)\\s+(?:those\\s+|the\\s+)?tools?\\s+(?:results?|outputs?)",
+    // The same claim with the TOOL NAMED instead of the word "tool" — "no results from
+    // manager.digest", "missing builtin_manager_policy results". The name IS the
+    // discriminator here: prose does not carry tool identifiers by accident.
+    `\\bno\\s+(?:new\\s+)?(?:results?|data|outputs?|returns?)\\s+(?:from|for|on)\\s+(?:the\\s+)?(?:${TOOL_REFERENCE}|${DOTTED_TOOL_IDENT})`,
+    `\\b(?:missing|awaiting|pending|without)\\s+(?:the\\s+|those\\s+)?(?:results?\\s+(?:from|of|for)\\s+)?(?:${TOOL_REFERENCE}|${DOTTED_TOOL_IDENT})`
+  ].join("|"),
+  "i"
+);
+function claimsMissingToolData(text2) {
+  const t = text2.trim();
+  if (!t) return false;
+  return UNCALLED_TOOL_CLAIM.test(t);
+}
+
 // ../packages/agent-stall/src/classifyRequest.ts
 function hasExplicitQuestionIntent({ intent, signals }) {
   return intent === "question" && (signals.questionLead || signals.questionMark || signals.researchLead);
@@ -8623,6 +8725,13 @@ var DESIRED_CHANGE = [
   new RegExp(`\\blet'?s\\s+${DESIRED_VERB}`, "i"),
   new RegExp(`\\bplease\\s+${DESIRED_VERB}`, "i")
 ];
+var INTERROGATIVE_CLAUSE = /^\s*(?:(?:so|and|but|ok(?:ay)?)[,\s]+)?(?:what|why|how|where|when|which|who|is|are|was|were|does|do|did|should|would|will|can|could|may|might|shall|have|has)\b/i;
+function isInterrogativeClause(clause) {
+  return /\?\s*$/.test(clause) || INTERROGATIVE_CLAUSE.test(clause);
+}
+function statesDesiredChange(head) {
+  return head.split(/(?<=[.!?;\n])\s+/).some((clause) => !isInterrogativeClause(clause) && DESIRED_CHANGE.some((re) => re.test(clause)));
+}
 var POINTS_BELOW = /\b(below|the following|as follows)\b|\bthis\b/i;
 var ASK_HEAD_CHARS = 600;
 var CONTINUATION = /^\s*(?:ok(?:ay)?[,\s]*)?(?:please\s+)?(?:now\s+)?(?:just\s+)?(?:go\s+ahead|carry\s+on|keep\s+going|make\s+it\s+so|do\s+it|do\s+that|do\s+so|fix\s+it|fix\s+that|apply\s+it|apply\s+that|apply|fix|go|proceed|continue|yes|yep|yeah|y|sure|confirm(?:ed)?|approved?|ship\s+it|send\s+it|run\s+it|do\s+the\s+fix|make\s+the\s+change|implement(?:\s+(?:it|that|this|them|the\s+plan|the\s+fix|the\s+changes))?|build(?:\s+(?:it|that|this))?|start|begin|execute|do\s+the\s+work|go\s+for\s+it|let'?s\s+do\s+it|let'?s\s+go|make\s+it\s+happen)\s*[.!]*\s*$/i;
@@ -8630,6 +8739,11 @@ var MAX_CONTINUATION_CHARS = 40;
 function isContinuationText(text2) {
   const t = text2.trim();
   return !!t && t.length <= MAX_CONTINUATION_CHARS && CONTINUATION.test(t);
+}
+var AFFIRMATION = /^\s*(?:ok(?:ay)?[,\s]*)?(?:please\s+)?(?:yes|yep|yeah|y|sure|confirm(?:ed)?|approved?)\s*[.!]*\s*$/i;
+function isAffirmationText(text2) {
+  const t = text2.trim();
+  return !!t && t.length <= MAX_CONTINUATION_CHARS && AFFIRMATION.test(t);
 }
 function splitAskAndContext(text2) {
   const t = text2.trim();
@@ -8654,7 +8768,7 @@ function classifyRequest(text2) {
   const finishOrder = FINISH_ORDER.test(head);
   const resumesWork = RESUMES_WORK.test(head);
   const changeVerb = CHANGE_VERB.test(head);
-  const desiredChange = DESIRED_CHANGE.some((re) => re.test(head));
+  const desiredChange = statesDesiredChange(head);
   const aimedAtUs = CHANGE_VERB_AIMED.test(head) || chainedChange || finishOrder;
   const continuation = isContinuationText(ask3);
   const signals = {
@@ -8737,7 +8851,7 @@ var SCRIPT_NOUN = "(?:build|tests?|test suite|type-?check(?:ing)?|typecheck|lint
 var CMD_MARK = "\u2983cmd\u2984";
 var ID_MARK = "\u2983id\u2984";
 var OUT_OF_REACH = /\b(credential|password|api ?key|secret|auth token|\.env\b|environment variable|2fa|mfa|sign ?in|log ?in|browser|incognito|restart vs ?code|reload the window|reinstall the extension|github ui|web ui|dashboard|billing|payment|admin console|approve|permission|by hand|manually)\b/i;
-var TAIL_CHARS = 900;
+var TAIL_CHARS2 = 900;
 var WINDOW_BEFORE = 80;
 var WINDOW_AFTER = 220;
 function normalise(text2) {
@@ -8771,7 +8885,7 @@ var COMMAND_NEARBY = new RegExp(`${CMD_MARK}|${RUNNER}|\\b${SCRIPT_NOUN}`, "i");
 function handsWorkToUser(text2) {
   const t = (text2 ?? "").trim();
   if (!t) return false;
-  const scanned = normalise(t.slice(-TAIL_CHARS));
+  const scanned = normalise(t.slice(-TAIL_CHARS2));
   HANDS_OFF.lastIndex = 0;
   for (let m = HANDS_OFF.exec(scanned); m; m = HANDS_OFF.exec(scanned)) {
     const window2 = scanned.slice(
@@ -8795,7 +8909,7 @@ function handoffRecoveryNudge(lastChance) {
 }
 
 // ../packages/agent-stall/src/permissionMenu.ts
-var TAIL_CHARS2 = 900;
+var TAIL_CHARS3 = 900;
 var ACTION_VERB = "(?:run|execute|apply|implement|install|rebuild|build|compile|commit|push|merge|rebase|deploy|publish|release|ship|open|create|file|draft|write|add|update|patch|edit|change|modify|fix|resolve|refactor|rename|move|delete|remove|drop|close|cancel|archive|assign|dispatch|schedule|start|kick off|trigger|link|list|enumerate|show|generate|produce|proceed|continue|go ahead|do (?:it|that|this|them|so|first|next|now|any|all)|handle|take care of|work through|go through|tackle|clean up|tidy|sort out|migrate|convert|split|extract|bump|revert|restore|retry|re-?try|re-?run|verify|test|check|review|investigate|dig into|look into)";
 var OFFER = new RegExp(
   [
@@ -8836,7 +8950,7 @@ var USERS_OWN_CHOICE = /\b(?:did you mean|do you mean|what did you (?:mean|inten
 function offersMenuInsteadOfActing(text2) {
   const t = (text2 ?? "").trim();
   if (!t) return false;
-  const scanned = t.slice(-TAIL_CHARS2);
+  const scanned = t.slice(-TAIL_CHARS3);
   OFFER.lastIndex = 0;
   for (let m = OFFER.exec(scanned); m; m = OFFER.exec(scanned)) {
     const window2 = scanned.slice(
@@ -8850,7 +8964,7 @@ function offersMenuInsteadOfActing(text2) {
   return false;
 }
 function pausesOnUsersOwnChoice(text2) {
-  return USERS_OWN_CHOICE.test((text2 ?? "").slice(-TAIL_CHARS2));
+  return USERS_OWN_CHOICE.test((text2 ?? "").slice(-TAIL_CHARS3));
 }
 var ASK_USER_TOOL_NAME = "ask_user";
 function askUserAdvertised(toolNames) {
@@ -8867,89 +8981,7 @@ function permissionRecoveryNudge(lastChance, askUserAvailable = false) {
   return "Your last turn ended by asking the user whether to do work they had ALREADY asked for. You hold the tools to do it, so the answer is yes and it is yours to carry out: pick the sensible default for anything you offered as an option, and DO IT NOW in this turn. Report what you did afterwards \u2014 do not re-state the offer." + askBranch + (lastChance ? " This is your last chance to act: your answer after this turn is shown to the user as-is, so either start the work now or state plainly, at the top of your reply, exactly what you did NOT do and the one decision you are blocked on." : "");
 }
 
-// ../packages/agent-stall/src/index.ts
-var ANNOUNCE_SUBJECT = "\\b(?:i(?: will|'ll| am going to|'m going to| am about to| plan to|'d need to| would need to| will need to| need to)|let(?:'?s| me| us)|going to|about to|next,? i'?l?l?|now)";
-var ANNOUNCE_FILLER = "(?:\\s+(?:now|then|first|next|quickly|briefly|just|also|actually|go ahead and|try to|attempt to))*";
-var ANNOUNCE_VERB = "(?:call|use|invoke|run|execute|trigger|query|fetch|retrieve|request|look|search|scan|find|locate|examine|inspect|review|read|list|check|verify|confirm|get|grab|pull|load|open|gather|dig|explore|investigate|analy[sz]e|start|begin|take|do|act|see|walk|trace|map)";
-var ANNOUNCE_GERUND = "(?:searching|fetching|retrieving|querying|loading|checking|looking|scanning|reading|listing|gathering|pulling|examining|inspecting|reviewing|analy[sz]ing)";
-var TOOL_IDENT = [
-  "builtin_[a-z0-9]+(?:_[a-z0-9]+)+",
-  // The creation canvas's board tools (PRD 51): its system prompt names them, so the shared selector pins them like any named catalog tool.
-  "canvas_[a-z0-9]+(?:_[a-z0-9]+)+",
-  "mcp__[a-z0-9_]+",
-  "mcp_[a-f0-9]{8}_[a-z0-9_]+",
-  "(?:platform|workspace|memory|catalog|(?:ext|connector)-[a-z0-9-]+)__[a-z0-9]+(?:[_-][a-z0-9]+)*"
-].join("|");
-var TOOL_REFERENCE = `(?<![A-Za-z0-9_-])(?:${TOOL_IDENT})(?![A-Za-z0-9_-])`;
-function toolNamesMentionedIn(text2) {
-  return [...new Set(text2.match(new RegExp(TOOL_REFERENCE, "gi")) ?? [])];
-}
-var PSEUDO_CALL = [
-  // "call platform__tasks_get", "invoke the function mcp__srv__x"
-  `(?:call|run|invoke|execute)\\s+(?:the\\s+)?(?:tool\\s+|function\\s+)?${TOOL_REFERENCE}`,
-  // "builtin_x({…})" / "builtin_x(" — the call written as code
-  `${TOOL_REFERENCE}\\s*[({]`,
-  // "builtin_x with chatId is 85" — the call written as an argument clause
-  `${TOOL_REFERENCE}\\s+(?:with|args|arguments)\\b`
-];
-var ANNOUNCED_ACTION = new RegExp(
-  [
-    "calling (the|this|that|a|it|them|these) [\\w\\s-]*?(tool|function|api|now)",
-    `${ANNOUNCE_SUBJECT}${ANNOUNCE_FILLER}\\s+${ANNOUNCE_VERB}\\b`,
-    "(one|just a) (moment|second|sec)\\b",
-    `${ANNOUNCE_GERUND} (it|that|this|these|those|the [\\w-]+|now|for)\\b`,
-    // A sentence that OPENS on a gerund and signs off with "now": "Pulling linked tickets
-    // and the roster code now." The object-led form above wants the/this/now straight
-    // after the verb, so a bare noun phrase slipped through. Measured on VS Code chat #105
-    // (`xai-oauth/grok-4.6`): turns 1-2 were caught and re-prompted, turn 3 said exactly
-    // this, scored as a complete answer, and the run ended with a recovery still unspent.
-    `(?:^|[.!?\\n]\\s*)${ANNOUNCE_GERUND}\\b[^.!?\\n]{0,80}\\bnow\\b`,
-    "stand ?by\\b",
-    ...PSEUDO_CALL
-  ].join("|"),
-  "i"
-);
-var TAIL_CHARS3 = 240;
-function announcesUntakenAction(text2) {
-  const t = text2.trim();
-  if (!t) return false;
-  return ANNOUNCED_ACTION.test(t.slice(-TAIL_CHARS3));
-}
-var FILE_EXTENSION = "(?:ts|tsx|js|jsx|mjs|cjs|json|md|ya?ml|sql|toml|lock|txt|env|html|css|py|go|rs|sh|png|svg|csv|xml)\\b";
-var DOTTED_TOOL_IDENT = `\\b[a-z][a-z0-9_]{2,}\\.(?!${FILE_EXTENSION})[a-z][a-z0-9_]{2,}\\b`;
-function catalogToolNamesMentionedIn(text2) {
-  return [...new Set(text2.match(new RegExp(DOTTED_TOOL_IDENT, "gi")) ?? [])];
-}
-var UNCALLED_TOOL_CLAIM = new RegExp(
-  [
-    // "The tools required are X, Y and Z." / "The required tools are …"
-    "\\b(?:required tools?\\b|tools? required\\b|tools? (?:i |we )?(?:need|require)\\b)",
-    // "…tools have not returned results" / "…the tool has not returned anything yet"
-    "\\btools?\\b[^.!?]{0,80}?\\b(?:have|has|had|were|was)(?:n'?t| not)\\s+(?:yet\\s+)?(?:return|returned|provided|available|run|called)",
-    // "no tool results", "no results from the tools", "no tool outputs for project 11"
-    "\\bno\\s+(?:new\\s+)?tools?\\s+(?:results?|outputs?|data|returns?)\\b",
-    // "No other tools provide the needed data." — the same claim aimed at the CATALOG
-    // rather than at the results: an inventory of what it would need, from a turn that
-    // called none of it. Observed as the closing sentence of the measured replies.
-    "\\bno\\s+other\\s+tools?\\b[^.!?]{0,40}?\\b(?:provide|provides|give|gives|return|returns|have|has|offer|offers)\\b",
-    "\\bno\\s+results?\\s+(?:from|for)\\s+(?:the\\s+)?tools?\\b",
-    // "tool outputs never provided" / "the tool results were never returned"
-    "\\btools?\\s+(?:results?|outputs?)\\b[^.!?]{0,40}?\\b(?:never|not)\\s+(?:been\\s+)?(?:provided|returned|available)",
-    // "requires the tool outputs" / "awaiting the tool results"
-    "\\b(?:requires?|awaiting|waiting on|pending)\\s+(?:those\\s+|the\\s+)?tools?\\s+(?:results?|outputs?)",
-    // The same claim with the TOOL NAMED instead of the word "tool" — "no results from
-    // manager.digest", "missing builtin_manager_policy results". The name IS the
-    // discriminator here: prose does not carry tool identifiers by accident.
-    `\\bno\\s+(?:new\\s+)?(?:results?|data|outputs?|returns?)\\s+(?:from|for|on)\\s+(?:the\\s+)?(?:${TOOL_REFERENCE}|${DOTTED_TOOL_IDENT})`,
-    `\\b(?:missing|awaiting|pending|without)\\s+(?:the\\s+|those\\s+)?(?:results?\\s+(?:from|of|for)\\s+)?(?:${TOOL_REFERENCE}|${DOTTED_TOOL_IDENT})`
-  ].join("|"),
-  "i"
-);
-function claimsMissingToolData(text2) {
-  const t = text2.trim();
-  if (!t) return false;
-  return UNCALLED_TOOL_CLAIM.test(t);
-}
+// ../packages/agent-stall/src/stallRecovery.ts
 var MAX_ANNOUNCEMENT_RECOVERIES = 3;
 function stallRecoveryNudge(lastChance, shape2, ctx) {
   if (shape2 === "handed-off") return handoffRecoveryNudge(lastChance);
@@ -9030,6 +9062,8 @@ function stallExhaustedNotice(model, tried, shape2 = false) {
 function stallRecoveryToolChoice(input) {
   return input.availableToolCount > 0 ? "required" : void 0;
 }
+
+// ../packages/agent-stall/src/modelFailover.ts
 function ids(list2) {
   return (list2 ?? []).map((m) => m.id).filter((id) => !!id);
 }
@@ -9060,6 +9094,37 @@ function chooseStallFailover(input) {
   if (input.failoversUsed >= (input.maxFailovers ?? MAX_MODEL_FAILOVERS)) return void 0;
   const next = input.pick ? input.pick(input.tried) : nextFallbackModel(input.surface, input.tried);
   return next && !input.tried.includes(next) ? next : void 0;
+}
+
+// ../packages/agent-stall/src/continuationAnchor.ts
+var MAX_PRIOR_CHARS = 2e3;
+function anchorContinuation(latest, priorPersonAsks) {
+  if (!isContinuationText(latest)) return { anchored: false, request: latest };
+  for (let i = priorPersonAsks.length - 1; i >= 0; i--) {
+    const ask3 = (priorPersonAsks[i] ?? "").trim();
+    if (!ask3 || isContinuationText(ask3)) continue;
+    const prior = ask3.length > MAX_PRIOR_CHARS ? `${ask3.slice(0, MAX_PRIOR_CHARS)}\u2026` : ask3;
+    return {
+      anchored: true,
+      prior,
+      request: `${prior}
+
+(The person then said: "${latest.trim()}" \u2014 carry the request above out.)`
+    };
+  }
+  return { anchored: false, request: latest };
+}
+function resolveContinuation(input) {
+  const { latest, priorAsks, previousAssistantText } = input;
+  const none = { kind: "none", anchored: false, request: latest };
+  if (!isContinuationText(latest)) return none;
+  const affirmation = isAffirmationText(latest);
+  if (affirmation && !promisesUnfinishedWork(previousAssistantText)) return none;
+  const kind = affirmation ? "affirmation" : "imperative";
+  const found = anchorContinuation(latest, priorAsks);
+  if (!found.anchored || !found.prior) return { ...none, kind };
+  if (affirmation && classifyRequest(found.prior).intent !== "change") return { ...none, kind };
+  return { ...found, kind, anchor: found.prior };
 }
 
 // ../packages/pipeline-route/src/score.ts
@@ -14875,8 +14940,8 @@ var visualizerShowTool = defineTool({
     const spec2 = parseViewSpec(args);
     if (!spec2) return failed(`Invalid view: give a title, a view (one of ${VIEW_IDS.join(", ")}) and well-formed optional fields.`);
     try {
-      const { drawn, missing } = await visualizer.show(spec2);
-      return { data: { ok: true, drawn, missing } };
+      const { drawn, missing, pending } = await visualizer.show(spec2);
+      return { data: { ok: true, drawn, missing, ...pending?.length ? { pending } : {} } };
     } catch (error) {
       return failed(error instanceof Error ? error.message : String(error));
     }
@@ -20102,11 +20167,9 @@ function onDeviceOnly(opts) {
 
 // src/inferenceModeForModelPick.ts
 function inferenceModeForModelPick(current, selection, options = {}) {
-  if (selection.mode === "auto") return current === "specific" ? "hybrid" : null;
-  if (current === "local-only") {
-    if (selection.mode === "model" && runsOnDevice(selection.model)) return null;
-    if (options.undecided) return null;
-  }
+  if (selection.mode === "model" && runsOnDevice(selection.model)) return current === "local-only" ? null : "local-only";
+  if (current === "local-only" && options.undecided) return null;
+  if (selection.mode === "auto") return current === "hybrid" ? null : "hybrid";
   return current === "specific" ? null : "specific";
 }
 
@@ -20160,15 +20223,19 @@ function isTransportFailure(err) {
 var MAX_INTERRUPTED_RETRIES = 2;
 var TRUNCATED_CONTINUE_DIRECTIVE = "Your last reply was cut off by the output limit. Continue exactly where it stopped, without repeating what you already wrote. If it is long, finish the part you were on and keep the rest short.";
 var TRUNCATED_FINAL_CONTINUE_DIRECTIVE = "Your final report was cut off by the output limit. Continue the report exactly where it stopped, without repeating what you already wrote and without reasoning at length. Finish it concisely. Do not call tools.";
-function continuesTruncated(facts, interruption) {
-  return interruption === "truncated" && (facts.retries ?? 0) <= MAX_INTERRUPTED_RETRIES;
+var MAX_FINAL_CONTINUATIONS = 1;
+function continuesTruncated(facts, interruption, final = false) {
+  if (interruption !== "truncated") return false;
+  return final ? (facts.finalTruncations ?? 0) <= MAX_FINAL_CONTINUATIONS : (facts.retries ?? 0) <= MAX_INTERRUPTED_RETRIES;
 }
-function nextRetry(facts, interruption) {
+function nextRetry(facts, interruption, final = false) {
   if (!interruption) {
     facts.retries = 0;
+    facts.finalTruncations = 0;
     return void 0;
   }
   facts.retries = (facts.retries ?? 0) + 1;
+  facts.finalTruncations = final && interruption === "truncated" ? (facts.finalTruncations ?? 0) + 1 : 0;
   return {
     reason: interruption === "truncated" ? "truncated" : "malformed",
     attempt: facts.retries,
@@ -33386,7 +33453,9 @@ async function completeTurn(input, state, hooks, ctx, offered, transcript, pack,
     ...withoutToolChoiceIf(tools.length === 0, askFields(ask3)),
     ...tools.length > 0 && made?.toolChoice && !ask3?.toolChoice ? { toolChoice: made.toolChoice } : {},
     ...reasoning ? { reasoning } : {},
-    ...progressNote ? { progress: progressNote } : {}
+    ...progressNote ? { progress: progressNote } : {},
+    // A deliberate final turn offers no tools ON PURPOSE: the transport records it so diagnostics do not read the empty menu as a fault.
+    ...made?.finalBy ? { final: true } : {}
   });
   let asked = model;
   let completion;
@@ -33905,7 +33974,7 @@ function steeringTakers(run, contextAt) {
 
 // ../packages/agent-run/src/kernelNoTools.ts
 function truncatedReplyContinues(run, at2) {
-  return !run.watch.hasInterrupt?.() && run.hasStepAfter(at2) && continuesTruncated(run.facts, run.facts.interruption);
+  return !run.watch.hasInterrupt?.() && run.hasStepAfter(at2) && continuesTruncated(run.facts, run.facts.interruption, run.selection?.final === true);
 }
 function noToolCallsHook(run, deps) {
   const { input, hooks } = run;
@@ -33980,6 +34049,7 @@ ${notice}` : notice };
       return { action: "continue" };
     }
     if (truncatedReplyContinues(run, ctx)) {
+      if (finalTurn) run.facts.finalContinue = run.selection?.finalBy;
       await requeue2(pctx, ctx.step, turn.content, finalTurn ? TRUNCATED_FINAL_CONTINUE_DIRECTIVE : TRUNCATED_CONTINUE_DIRECTIVE);
       return { action: "continue" };
     }
@@ -34065,7 +34135,9 @@ function kernelHooks(run) {
         ...forced?.menu ? { forced: forced.menu } : {}
       });
       const menu = surfaceMenu ?? forced?.menu;
-      const finalBy = finalSource(menu, () => hooks.guards.finalTurn?.(policyContext(input, state, base, ctx.step, ctx.stepInCall)) === true, forced?.menu);
+      const carriedFinal = run.facts.finalContinue;
+      run.facts.finalContinue = void 0;
+      const finalBy = finalSource(menu, () => hooks.guards.finalTurn?.(policyContext(input, state, base, ctx.step, ctx.stepInCall)) === true, forced?.menu) ?? carriedFinal;
       const finalTurn = finalBy !== void 0;
       const advertised = finalTurn ? [] : (menu?.tools ?? forced?.selected ?? await selectNow())?.filter((schema) => !blocksChildSpawn(input.task.dispatch, schema.function.name));
       const selection = {
@@ -34094,7 +34166,7 @@ function kernelHooks(run) {
       const usage = meta?.usage;
       run.facts.model = meta?.model;
       run.facts.interruption = meta?.interrupted;
-      const retry = nextRetry(run.facts, meta?.interrupted);
+      const retry = nextRetry(run.facts, meta?.interrupted, run.selection?.final === true);
       if (retry) await emit(ports.events, { kind: "run.retry", step: ctx.step, ...retry, finishReason: meta?.finishReason ?? null, model: model ?? null });
       if (run.selection?.finalBy === "guards" && !truncatedReplyContinues(run, ctx)) hooks.guards.finalTurnDone?.(contextAt(ctx.step, ctx.stepInCall));
       tallyTurn(tally, model, usage);
@@ -34296,7 +34368,7 @@ function runBudgetCapMillicents(maxRunBudgetUsd) {
   return typeof maxRunBudgetUsd === "number" && Number.isFinite(maxRunBudgetUsd) && maxRunBudgetUsd > 0 ? usdToMillicents(maxRunBudgetUsd) : null;
 }
 function noPriceNote(unpricedCalls) {
-  return unpricedCalls > 0 ? `${unpricedCalls} ${unpricedCalls === 1 ? "call" : "calls"} had no known price` : null;
+  return unpricedCalls > 0 ? `${unpricedCalls} ${unpricedCalls === 1 ? "call" : "calls"} had no known price and ${unpricedCalls === 1 ? "was" : "were"} charged at an estimate` : null;
 }
 function budgetWarning(spentMc, capMc, unpricedCalls = 0) {
   const note = noPriceNote(unpricedCalls);
@@ -34314,9 +34386,13 @@ function localSpendMeter() {
   return {
     spentMc: () => spent,
     unpricedCalls: () => unpriced,
-    add: (pricedMc) => {
-      if (pricedMc === void 0) unpriced += 1;
-      else spent += pricedMc;
+    add: (pricedMc, usage) => {
+      if (pricedMc !== void 0) {
+        spent += pricedMc;
+        return;
+      }
+      unpriced += 1;
+      spent += unknownTurnEstimateMc((usage?.inputTokens ?? 0) + (usage?.outputTokens ?? 0));
     }
   };
 }
@@ -34808,6 +34884,10 @@ function toolExposureInTrace(events) {
     }
     if (ev.category !== "llm") continue;
     const a = ev.args;
+    if (a?.final === true) {
+      if (typeof a.catalogTools === "number") catalog = a.catalogTools;
+      continue;
+    }
     const finalReport = finishTurnsLeft > 0 && a?.advertisedTools === 0;
     if (typeof a?.advertisedTools === "number") finishTurnsLeft = finalReport ? 0 : Math.max(0, finishTurnsLeft - 1);
     if (!finalReport && typeof a?.advertisedTools === "number") {
@@ -34856,6 +34936,20 @@ function displayModelName(model, identity, opts) {
   if (!id) return productModelName(identity);
   if (isUserConfiguredModelRef(id)) return id;
   return revealsModelId(identity, opts?.account) ? id : productModelName(identity);
+}
+function viewerTier(signedIn, isPaid) {
+  if (!signedIn) return "signedOut";
+  return isPaid ? "paid" : "free";
+}
+function viewerTierFromIdentity(signedIn, identity) {
+  return viewerTier(signedIn, (identity ?? DEFAULT_MODEL_IDENTITY).product === "pro");
+}
+function tierAllowsSelection(tier2, selection, byoIds) {
+  if (tier2 === "paid") return true;
+  if (selection.mode === "auto") return tier2 === "free";
+  if (selection.mode === "byo_pool") return tier2 === "free";
+  if (selection.model.startsWith("local/")) return true;
+  return tier2 === "free" && !!byoIds?.has(selection.model);
 }
 
 // src/modelChoice.ts
@@ -46412,6 +46506,23 @@ function personMarkedRunTurns(req) {
     ...turn ? { turn: injectedAt(req.userTurnMessageId) ? turn : markPersonTurn(turn) } : {}
   };
 }
+function personAsksOf(convo) {
+  let latest = -1;
+  for (let i = convo.length - 1; i >= 0; i--) {
+    if (convo[i]?.role === "user") {
+      latest = i;
+      break;
+    }
+  }
+  const asks = [];
+  for (let i = 0; i < latest; i++) {
+    const m = convo[i];
+    if (m?.role !== "user" || !personTurns.has(m)) continue;
+    const text2 = userTextOf(m);
+    if (text2) asks.push(text2);
+  }
+  return asks;
+}
 var MAX_ASKS = 4;
 var MAX_ASK_CHARS = 300;
 function chatAsks(convo) {
@@ -46750,19 +46861,30 @@ function progressed(run) {
 function readRequest(c, convo, mode) {
   const userRequest = latestUserText(convo);
   const directives = [];
-  if (isContinuationDirective(userRequest) && promisesUnfinishedWork(lastAssistantText(convo))) {
+  const previousAssistantText = lastAssistantText(convo);
+  const anchored = resolveContinuation({ latest: userRequest, priorAsks: personAsksOf(convo), previousAssistantText });
+  if (anchored.kind !== "none" && previousAssistantText) {
     directives.push(continuationDirective());
+    if (anchored.anchored && anchored.prior) {
+      directives.push(
+        `THE REQUEST THIS CONTINUES (the person's own words, earlier in this chat): ${anchored.prior}. Carry it out now \u2014 it, not any uncommitted file in the working tree, is the task.`
+      );
+    }
     pushTrace(c, {
       ts: nowIso(),
       category: "message",
       label: "turn.continuation_resolved",
-      result: "The user's bare directive was resolved against the previous turn's unfinished proposal, so the run carries that proposal out instead of asking what to fix."
+      // Say what actually happened: an affirmation only resolves against a reply that promised work; an
+      // imperative go-ahead resolves against an earlier ask even when the previous reply promised nothing.
+      result: promisesUnfinishedWork(previousAssistantText) ? "The user's bare directive was resolved against the previous turn's unfinished proposal, so the run carries that proposal out instead of asking what to fix." : "The user's bare go-ahead was resolved against their earlier request (the previous reply promised no unfinished work), so the run carries that request out instead of asking what to do.",
+      ...anchored.anchored && anchored.prior ? { args: { anchoredTo: anchored.prior.slice(0, 200) } } : {}
     });
   }
   const changeRequest = isChangeRequest(mode, userRequest);
   const asks = changeRequest ? chatAsksDirective(convo) : null;
   if (asks) directives.push(asks);
-  return { userRequest, directives, goal: changeRequest ? chatGoalText(convo) : userRequest };
+  const goal = anchored.anchored ? anchored.request : changeRequest ? chatGoalText(convo) : userRequest;
+  return { userRequest, directives, goal };
 }
 
 // src/placeholderGuard.ts
@@ -47741,7 +47863,7 @@ function ideSystemPromptBase(hasWorkspace) {
   const base = hasWorkspace ? "You are BuilderForce, an AI coding agent embedded in VS Code, working in the user's open workspace folder. Use the file tools (read_file, list_files, write_file, edit_file, delete_file) to inspect and change the project, and search_code to find the right code before editing it. Read a file before editing it; use edit_file for precise changes to existing files and write_file for new ones. After making changes, VERIFY them (run the project's tests, build, lint, or typecheck) and fix anything that fails before reporting done. Shipping a change (commit, push, pull request) is governed by the SHIP POLICY contract that follows; this prompt does not restate it. If the open folder contains several checkouts rather than being one repo, pass `repo` to name the one you are working in. Make minimal, correct changes and briefly explain what you did. Be efficient with tool calls. When a Project map is provided below, use it to locate files and directories directly instead of calling list_files for structure it already shows \u2014 only read files when you need their actual contents. You also have the BuilderForce platform tools (tasks, projects, OKRs, executions, \u2026) to manage and monitor work, not just edit files." : "You are BuilderForce, an AI assistant embedded in VS Code. No workspace folder is open, so the file tools are unavailable \u2014 answer conversationally and use markdown when helpful. You still have the BuilderForce platform tools (tasks, projects, OKRs, \u2026) to manage work.";
   const parts = [base, AUTONOMY_DIRECTIVE, FOLLOW_THROUGH_DIRECTIVE];
   if (hasWorkspace) parts.push(DISCOVERY_DIRECTIVE, CODE_NAVIGATION_DIRECTIVE, SHELL_USE_DIRECTIVE, NO_HANDOFF_DIRECTIVE, SHIP_CLEANUP_DIRECTIVE, AGENT_TEAM_DIRECTIVE);
-  parts.push(DISPATCH_STRATEGY_DIRECTIVE);
+  parts.push(CHART_FENCE_GUIDE, DISPATCH_STRATEGY_DIRECTIVE);
   return parts.join("\n\n");
 }
 var WORKSPACE_MAP_END = "(End of workspace map.)";
@@ -47830,6 +47952,7 @@ function assembleOpening(hostPrompt, opening) {
     idePersonaSection(opening),
     opening.persona ? personaOverlay(opening.persona.choice, opening.persona.agents) ?? "" : "",
     activeProjectDirective(opening.project) ?? "",
+    opening.agentFlow ?? "",
     editorContextDirective(opening.editorContext) ?? "",
     buildComposerDirectives({ effort: opening.composer?.effort, web: opening.composer?.web }),
     opening.limbic ?? ""
@@ -48847,18 +48970,88 @@ async function retitleShippedDeltaTicket(c, req) {
   });
 }
 
-// src/runStore/shippedReview.ts
-function shippedReviewRequired(run) {
-  return !!run.req.git;
+// src/runStore/shipEvidence.ts
+function policyOf(run) {
+  return run.req.evidencePolicy ?? DEFAULT_EVIDENCE_POLICY;
 }
-function shippedChangeReviewed(run, opts = {}) {
-  const hashes = [...run.c.shippedDiffHashes ?? [], opts.outgoingDiffHash];
-  for (const hash of hashes) {
-    if (!hash) continue;
-    const review = approvedReviewFor(run, hash);
-    if (review) return { reviewed: true, review, reviewerModel: review.reviewerModel };
+function extensionOf4(path) {
+  const name = path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1);
+  const dot = name.lastIndexOf(".");
+  return dot > 0 ? name.slice(dot).toLowerCase() : "";
+}
+function lacksEvidence(file, ledger, policy) {
+  if (file.deleted) return false;
+  const required = policy.required[extensionOf4(file.absPath)] ?? [];
+  const checks = ledger.for(file.absPath, file.hash);
+  return required.some((kind) => {
+    const records = checks.filter((r) => r.kind === kind);
+    if (records.length === 0) return true;
+    return records.reduce((a, b) => b.at >= a.at ? b : a).outcome === "fail";
+  });
+}
+async function verifyPaths(run, files2, opts) {
+  const verifier = run.req.verifier;
+  if (!verifier) return;
+  const policy = policyOf(run);
+  const pending = files2.filter((f) => !f.unavailable && lacksEvidence(f, run.evidence, policy));
+  if (!pending.length) return;
+  const byPath = new Map(pending.map((f) => [f.absPath, f.hash]));
+  const records = await verifier.full(pending.map((f) => f.absPath), opts);
+  const now2 = Date.now();
+  for (const [absPath, hash] of byPath) {
+    for (const check2 of records.get(absPath) ?? []) {
+      run.evidence.record(absPath, hash, { ...check2, at: check2.at || now2 });
+    }
   }
-  return { reviewed: false };
+}
+function outgoingUpToDate(out, ref2 = "HEAD") {
+  return out.upToDate?.head && out.upToDate.ref === ref2 ? out.upToDate : null;
+}
+function wroteThisRun(absPath, touched) {
+  const norm2 = (p) => stripLeadingDotSlash(toPosixPath(p)).toLowerCase();
+  const target2 = norm2(absPath);
+  return touched.some((t) => {
+    const p = norm2(t);
+    return !!p && (target2 === p || target2.endsWith(`/${p}`));
+  });
+}
+function repoArgOf(args) {
+  const r = args?.repo;
+  return typeof r === "string" ? r : "";
+}
+function evidenceSummary(run) {
+  const lines = [];
+  for (const ev of run.evidence.snapshot()) {
+    for (const check2 of ev.checks) {
+      lines.push(`${ev.path} ${check2.kind} "${check2.name}": ${check2.outcome}`);
+    }
+  }
+  return lines.join("\n") || "(no evidence recorded yet)";
+}
+
+// src/runStore/shipReviews.ts
+function noteAuthorModel(run, model) {
+  if (model) run.c.authorModels.add(model);
+}
+function authorModelsOf(run) {
+  return [...run.c.authorModels];
+}
+function approvedReviewFor(run, currentDiffHash) {
+  for (const review of run.c.shipReviews) {
+    if (!review.capped && reviewGate(review, authorModelsOf(run), currentDiffHash).ok) return review;
+  }
+  return null;
+}
+function reviewPassedFor(run, currentDiffHash) {
+  const genuine = approvedReviewFor(run, currentDiffHash);
+  if (genuine) return genuine;
+  for (const review of run.c.shipReviews) {
+    if (review.capped && reviewGate(review, authorModelsOf(run), currentDiffHash).ok) return review;
+  }
+  return null;
+}
+function recordPassedReview(run, review, capped2) {
+  run.c.shipReviews.push(capped2 ? { ...review, capped: true } : review);
 }
 function noteGatedPublish(run, diffHash) {
   run.c.gatedPublishDiffHash = diffHash;
@@ -48869,6 +49062,86 @@ function noteChangeShipped(run, succeeded10) {
   if (!succeeded10 || !hash) return;
   const shipped = run.c.shippedDiffHashes ?? (run.c.shippedDiffHashes = []);
   if (!shipped.includes(hash)) shipped.push(hash);
+}
+
+// src/runStore/shipReviewGate.ts
+function roundsFor(run, repo) {
+  return run.c.shipReviewRounds.filter((r) => r.repo === repo);
+}
+function nextRoundOf(run, repo) {
+  return roundsFor(run, repo).length + 1;
+}
+function priorBlockingOf(repoRounds) {
+  return dedupeAcrossRounds(repoRounds, (r) => r.verdict.findings, (f) => f.toLowerCase().replace(/\s+/g, " ").trim());
+}
+function advisoriesFor(repoRounds) {
+  return dedupeAcrossRounds(repoRounds, (r) => r.verdict.advisories ?? [], (a) => a);
+}
+function dedupeAcrossRounds(rounds, itemsOf, keyOf3) {
+  const seen = /* @__PURE__ */ new Set();
+  const out = [];
+  for (const round3 of rounds) {
+    for (const item2 of itemsOf(round3)) {
+      const key = keyOf3(item2);
+      if (key && !seen.has(key)) {
+        seen.add(key);
+        out.push(item2);
+      }
+    }
+  }
+  return out;
+}
+async function runReviewGate(run, currentDiffHash, change = { repo: "", diff: "", tool: "git_push" }) {
+  const none = (verdict2) => ({ verdict: verdict2, reviewed: false, review: null, advisories: [] });
+  const reviewer = run.req.reviewer;
+  if (!reviewer) return none({ ok: true, unavailable: [] });
+  if (reviewPassedFor(run, currentDiffHash)) return none({ ok: true, unavailable: [] });
+  const authors = authorModelsOf(run);
+  const evidence = evidenceSummary(run);
+  const repoRounds = roundsFor(run, change.repo);
+  const round3 = nextRoundOf(run, change.repo);
+  const priorBlocking = priorBlockingOf(repoRounds);
+  const res = await reviewer.review({ repo: change.repo, diff: change.diff, evidence, authorModels: authors, priorBlocking, round: round3 });
+  if ("refused" in res) {
+    return none({ ok: false, reason: `${change.tool} refused: ${res.refused}` });
+  }
+  const capped2 = applyReviewRoundCap(res, priorBlocking, round3);
+  const verdict = reviewGate(capped2, authors, currentDiffHash);
+  const capApproved = capped2.verdict === "approved" && res.verdict !== "approved";
+  run.c.shipReviewRounds.push({ repo: change.repo, round: round3, verdict: capped2 });
+  if (verdict.ok) recordPassedReview(run, capped2, capApproved);
+  pushTrace(run.c, {
+    ts: nowIso(),
+    category: "message",
+    label: "ship.review_round",
+    args: {
+      repo: change.repo,
+      round: round3,
+      reviewer: capped2.reviewerModel,
+      blocking: capped2.findings.length,
+      advisory: (capped2.advisories ?? []).length,
+      capped: round3 >= MAX_BLOCKING_REVIEW_ROUNDS && capped2.verdict !== res.verdict
+    }
+  });
+  return { verdict, reviewed: true, review: capped2, advisories: advisoriesFor(roundsFor(run, change.repo)) };
+}
+
+// src/runStore/shippedReview.ts
+function shippedReviewRequired(run) {
+  if (!run.req.git || !run.req.reviewer) return false;
+  return (run.c.shippedDiffHashes?.length ?? 0) > 0 || !!run.c.gatedPublishDiffHash;
+}
+function shippedChangeReviewed(run, opts = {}) {
+  const hashes = [...run.c.shippedDiffHashes ?? [], run.c.gatedPublishDiffHash, opts.outgoingDiffHash];
+  for (const hash of hashes) {
+    if (!hash) continue;
+    const review = reviewPassedFor(run, hash);
+    if (review) return { reviewed: true, review, reviewerModel: review.reviewerModel, ...review.capped ? { capped: true } : {} };
+  }
+  return { reviewed: false };
+}
+function shippedReviewHeld(run, opts = {}) {
+  return shippedReviewRequired(run) && !shippedChangeReviewed(run, opts).reviewed;
 }
 
 // src/runStore/deterministicFinish.ts
@@ -48882,7 +49155,7 @@ async function deterministicFinish(input, run) {
   if (req.projectId == null || !req.runTool) return result;
   const { view, needsTicket, shipped, reviewedInPreview } = input;
   const fullReq = req;
-  const reviewHeld = finishing && shipped && shippedReviewRequired(run) && !shippedChangeReviewed(run, { outgoingDiffHash: input.reviewedDiffHash }).reviewed;
+  const reviewHeld = finishing && shipped && shippedReviewHeld(run, { outgoingDiffHash: input.reviewedDiffHash });
   const mayClose = finishing && !reviewHeld;
   if (needsTicket && (!view.ticketRecorded || view.deltaTicketId != null)) {
     await recordCodeChangeTicket(input.serverChatId, view, fullReq, "settle");
@@ -48919,6 +49192,14 @@ async function deterministicFinish(input, run) {
           label: "run.close_out_held",
           args: { reason: "unreviewed" },
           result: "The change shipped and its checks passed, but no independent review approved it: its ticket stays in review."
+        });
+      } else if (finishing && shippedChangeReviewed(run, { outgoingDiffHash: input.reviewedDiffHash }).capped) {
+        view.note?.({
+          ts: nowIso(),
+          category: "message",
+          label: "run.close_out_capped",
+          args: { reason: "review-round-cap" },
+          result: "The change shipped after the review-round cap: the reviewer still raised findings that no round resolved, so its ticket was closed without a recorded approval."
         });
       } else if (finishing && view.deltaTicketId != null) {
         const approved = input.reviewedDiffHash ? approvedReviewFor(run, input.reviewedDiffHash) : null;
@@ -49034,46 +49315,85 @@ function closeOutPort(run) {
   return (_ctx, mode) => finishCloseOut(run, mode);
 }
 
-// src/runStore/shipGates.ts
-function authorModelsOf(run) {
-  return [...run.c.authorModels];
+// src/runStore/shipDeltaCompletion.ts
+var COMPLETION_GATE_BUDGET_MS = 2e4;
+async function completionGateRefusal(run) {
+  const git = run.req.git;
+  if (!git || !run.c.codeChanged || !run.c.touchedFiles?.length) return null;
+  const policy = policyOf(run);
+  if (run.c.touchedFiles.every((f) => fileIsUnchecked({ absPath: f, isNew: false }, policy))) return null;
+  let timer;
+  const budget2 = new Promise((resolve2) => {
+    timer = setTimeout(() => resolve2({ kind: "timeout" }), COMPLETION_GATE_BUDGET_MS);
+  });
+  const check2 = async () => {
+    try {
+      const out = await git.outgoing("");
+      const landed = outgoingUpToDate(out);
+      if (landed && out.baseBranch) return { kind: "clear", why: `HEAD ${landed.head.slice(0, 7)} is already on ${landed.upstream}` };
+      if (out.unavailable) {
+        return out.baseBranch ? { kind: "clear", why: out.unavailable } : { kind: "unavailable", why: out.unavailable };
+      }
+      const mine = out.files.filter((f) => wroteThisRun(f.absPath, run.c.touchedFiles));
+      if (!mine.length) return { kind: "clear", why: "none of the outgoing files were written by this run" };
+      await verifyPaths(run, mine, { budgetMs: COMPLETION_GATE_BUDGET_MS - 2e3 });
+      return { kind: "verdict", verdict: outgoingGate(mine, run.evidence, policyOf(run)) };
+    } catch (e) {
+      return { kind: "error", why: e instanceof Error ? e.message : String(e) };
+    }
+  };
+  let outcome;
+  try {
+    outcome = await Promise.race([check2(), budget2]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+  if (outcome.kind === "verdict" && outcome.verdict.ok) return null;
+  const refusal2 = outcome.kind === "verdict" ? { ok: false, error: completionBlockedAdvisory(outcome.verdict) } : outcome.kind === "clear" ? null : { ok: false, error: completionBlockedAdvisory({ ok: false, reason: completionUncheckedReason(outcome) }) };
+  pushTrace(run.c, {
+    ts: nowIso(),
+    category: "message",
+    label: "tools.completion_gate",
+    args: { outcome: outcome.kind, ..."why" in outcome ? { why: outcome.why } : {} },
+    result: refusal2 ? refusal2.error : "allowed"
+  });
+  return refusal2;
 }
-function policyOf(run) {
-  return run.req.evidencePolicy ?? DEFAULT_EVIDENCE_POLICY;
+function completionUncheckedReason(outcome) {
+  if (outcome.kind === "timeout") return `the check did not finish within ${COMPLETION_GATE_BUDGET_MS / 1e3}s, so the change is not verified.`;
+  if (outcome.kind === "unavailable") return `the outgoing change could not be computed (${outcome.why}), so it is not verified.`;
+  return `the ship gate could not read or verify the outgoing change (${outcome.why}). Fix the repository state and retry.`;
 }
-function extensionOf4(path) {
-  const name = path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1);
-  const dot = name.lastIndexOf(".");
-  return dot > 0 ? name.slice(dot).toLowerCase() : "";
-}
-function lacksEvidence(file, ledger, policy) {
-  if (file.deleted) return false;
-  const required = policy.required[extensionOf4(file.absPath)] ?? [];
-  const checks = ledger.for(file.absPath, file.hash);
-  return required.some((kind) => {
-    const records = checks.filter((r) => r.kind === kind);
-    if (records.length === 0) return true;
-    return records.reduce((a, b) => b.at >= a.at ? b : a).outcome === "fail";
+function anyFailingEvidence(run) {
+  const failing = new Set(run.evidence.snapshot().flatMap((e) => e.checks.some((c) => c.outcome === "fail") ? [e.path] : []));
+  if (!failing.size) return false;
+  return (run.c.touchedFiles ?? []).some((f) => {
+    const rel2 = stripLeadingDotSlash(toPosixPath(f)).toLowerCase();
+    for (const p of failing) if (p === rel2 || p.endsWith(`/${rel2}`)) return true;
+    return false;
   });
 }
-async function verifyPaths(run, files2, opts) {
-  const verifier = run.req.verifier;
-  if (!verifier) return;
+async function deltaTicketCompletionRefusal(run, args) {
+  const id = parseSyncId(args?.id);
+  const deltaId = run.c.deltaTicketId;
+  if (id == null || deltaId == null || id !== deltaId) return null;
+  const touched = run.c.touchedFiles ?? [];
   const policy = policyOf(run);
-  const pending = files2.filter((f) => !f.unavailable && lacksEvidence(f, run.evidence, policy));
-  if (!pending.length) return;
-  const byPath = new Map(pending.map((f) => [f.absPath, f.hash]));
-  const records = await verifier.full(pending.map((f) => f.absPath), opts);
-  const now2 = Date.now();
-  for (const [absPath, hash] of byPath) {
-    for (const check2 of records.get(absPath) ?? []) {
-      run.evidence.record(absPath, hash, { ...check2, at: check2.at || now2 });
-    }
+  if (touched.length && touched.every((f) => fileIsUnchecked({ absPath: f, isNew: false }, policy))) {
+    if (run.placeholderLedger.outstanding().length === 0 && !anyFailingEvidence(run)) return null;
   }
+  const view = settleView(run.c, run.c.runId);
+  const verification = verificationOf(run.evidence, view.touchedFiles);
+  const open2 = run.placeholderLedger.outstanding().length;
+  const outgoing = await run.req.git?.outgoing(repoArgOf(args));
+  const diffHash = outgoing && !("unavailable" in outgoing && outgoing.unavailable) ? outgoing.diffHash : null;
+  const reviewHeld = shippedReviewHeld(run, { outgoingDiffHash: diffHash });
+  if (finishConditionMet({ shipped: true, verified: verification.verified && !reviewHeld, openPlaceholders: open2, hasTicket: true })) return null;
+  const reason = !verification.verified ? `the run holds no passing verification for its change (${verification.reason})` : reviewHeld ? "no reviewGate-approved review of the current diff or of the change that shipped" : open2 > 0 ? `${open2} placeholder(s) are still outstanding` : "the run is not verified to have shipped";
+  return { ok: false, error: `CANNOT MARK DONE \u2014 this is the run's own delta ticket (#${deltaId}): ${reason}. Finish the work and let the host close it out, or leave it in review.` };
 }
-function outgoingUpToDate(out, ref2 = "HEAD") {
-  return out.upToDate?.head && out.upToDate.ref === ref2 ? out.upToDate : null;
-}
+
+// src/runStore/shipGates.ts
 function upToDateOutcome(run, tool, landed) {
   const sha = landed.head.slice(0, 7);
   const on = landed.upstream || "the upstream";
@@ -49134,88 +49454,6 @@ async function runOutgoingGate(run, repo, tool = "git_push", args) {
   if (!reviewed.verdict.ok) return { verdict: reviewed.verdict, diffHash, gated: true };
   return { verdict, diffHash, gated: true, advisories: reviewed.advisories };
 }
-function approvedReviewFor(run, currentDiffHash) {
-  for (const review of run.c.shipReviews) {
-    if (reviewGate(review, authorModelsOf(run), currentDiffHash).ok) return review;
-  }
-  return null;
-}
-function roundsFor(run, repo) {
-  return run.c.shipReviewRounds.filter((r) => r.repo === repo);
-}
-function nextRoundOf(run, repo) {
-  return roundsFor(run, repo).length + 1;
-}
-function priorBlockingOf(repoRounds) {
-  const seen = /* @__PURE__ */ new Set();
-  const out = [];
-  for (const r of repoRounds) {
-    for (const f of r.verdict.findings) {
-      const key = f.toLowerCase().replace(/\s+/g, " ").trim();
-      if (key && !seen.has(key)) {
-        seen.add(key);
-        out.push(f);
-      }
-    }
-  }
-  return out;
-}
-function advisoriesFor(repoRounds) {
-  const seen = /* @__PURE__ */ new Set();
-  const out = [];
-  for (const r of repoRounds) {
-    for (const a of r.verdict.advisories ?? []) {
-      if (!seen.has(a)) {
-        seen.add(a);
-        out.push(a);
-      }
-    }
-  }
-  return out;
-}
-async function runReviewGate(run, currentDiffHash, change = { repo: "", diff: "", tool: "git_push" }) {
-  const none = (verdict2) => ({ verdict: verdict2, reviewed: false, review: null, advisories: [] });
-  const reviewer = run.req.reviewer;
-  if (!reviewer) return none({ ok: true, unavailable: [] });
-  if (approvedReviewFor(run, currentDiffHash)) return none({ ok: true, unavailable: [] });
-  const authors = authorModelsOf(run);
-  const evidence = evidenceSummary(run);
-  const repoRounds = roundsFor(run, change.repo);
-  const round3 = nextRoundOf(run, change.repo);
-  const priorBlocking = priorBlockingOf(repoRounds);
-  const res = await reviewer.review({ repo: change.repo, diff: change.diff, evidence, authorModels: authors, priorBlocking, round: round3 });
-  if ("refused" in res) {
-    return none({ ok: false, reason: `${change.tool} refused: ${res.refused}` });
-  }
-  const capped2 = applyReviewRoundCap(res, priorBlocking, round3);
-  const verdict = reviewGate(capped2, authors, currentDiffHash);
-  const capApproved = capped2.verdict === "approved" && res.verdict !== "approved";
-  run.c.shipReviewRounds.push({ repo: change.repo, round: round3, verdict: capped2 });
-  if (verdict.ok && !capApproved) run.c.shipReviews.push(capped2);
-  pushTrace(run.c, {
-    ts: nowIso(),
-    category: "message",
-    label: "ship.review_round",
-    args: {
-      repo: change.repo,
-      round: round3,
-      reviewer: capped2.reviewerModel,
-      blocking: capped2.findings.length,
-      advisory: (capped2.advisories ?? []).length,
-      capped: round3 >= MAX_BLOCKING_REVIEW_ROUNDS && capped2.verdict !== res.verdict
-    }
-  });
-  return { verdict, reviewed: true, review: capped2, advisories: advisoriesFor(roundsFor(run, change.repo)) };
-}
-function evidenceSummary(run) {
-  const lines = [];
-  for (const ev of run.evidence.snapshot()) {
-    for (const check2 of ev.checks) {
-      lines.push(`${ev.path} ${check2.kind} "${check2.name}": ${check2.outcome}`);
-    }
-  }
-  return lines.join("\n") || "(no evidence recorded yet)";
-}
 var isBaseBranchPush = (name, args) => name === "git_push" && args?.allowBaseBranch === true;
 function isCompleteReviewRecord(name, args) {
   if (name !== "builtin_reviews_record") return false;
@@ -49229,6 +49467,7 @@ async function shipGatePreflight(run, name, args) {
     const refusal2 = await completionGateRefusal(run);
     return refusal2 ? { refusal: refusal2 } : {};
   }
+  if (name === "git_push") noteGatedPublish(run, null);
   const publish = isBaseBranchPush(name, args) || name === "open_pull_request";
   if (!publish && !isCompleteReviewRecord(name, args)) return {};
   try {
@@ -49258,100 +49497,12 @@ async function shipGatePreflight(run, name, args) {
     return { refusal: { ok: false, error: `${name} refused: the ship gate could not read the outgoing change (${why}). Fix the repository state and retry.` } };
   }
 }
-var COMPLETION_GATE_BUDGET_MS = 2e4;
-function wroteThisRun(absPath, touched) {
-  const norm2 = (p) => stripLeadingDotSlash(toPosixPath(p)).toLowerCase();
-  const target2 = norm2(absPath);
-  return touched.some((t) => {
-    const p = norm2(t);
-    return !!p && (target2 === p || target2.endsWith(`/${p}`));
-  });
-}
-async function completionGateRefusal(run) {
-  const git = run.req.git;
-  if (!git || !run.c.codeChanged || !run.c.touchedFiles?.length) return null;
-  const policy = policyOf(run);
-  if (run.c.touchedFiles.every((f) => fileIsUnchecked({ absPath: f, isNew: false }, policy))) return null;
-  let timer;
-  const budget2 = new Promise((resolve2) => {
-    timer = setTimeout(() => resolve2({ kind: "timeout" }), COMPLETION_GATE_BUDGET_MS);
-  });
-  const check2 = async () => {
-    try {
-      const out = await git.outgoing("");
-      const landed = outgoingUpToDate(out);
-      if (landed && out.baseBranch) return { kind: "clear", why: `HEAD ${landed.head.slice(0, 7)} is already on ${landed.upstream}` };
-      if (out.unavailable) {
-        return out.baseBranch ? { kind: "clear", why: out.unavailable } : { kind: "unavailable", why: out.unavailable };
-      }
-      const mine = out.files.filter((f) => wroteThisRun(f.absPath, run.c.touchedFiles));
-      if (!mine.length) return { kind: "clear", why: "none of the outgoing files were written by this run" };
-      await verifyPaths(run, mine, { budgetMs: COMPLETION_GATE_BUDGET_MS - 2e3 });
-      return { kind: "verdict", verdict: outgoingGate(mine, run.evidence, policyOf(run)) };
-    } catch (e) {
-      return { kind: "error", why: e instanceof Error ? e.message : String(e) };
-    }
-  };
-  let outcome;
-  try {
-    outcome = await Promise.race([check2(), budget2]);
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
-  if (outcome.kind === "verdict" && outcome.verdict.ok) return null;
-  const refusal2 = outcome.kind === "verdict" ? { ok: false, error: completionBlockedAdvisory(outcome.verdict) } : outcome.kind === "clear" ? null : { ok: false, error: completionBlockedAdvisory({ ok: false, reason: completionUncheckedReason(outcome) }) };
-  pushTrace(run.c, {
-    ts: nowIso(),
-    category: "message",
-    label: "tools.completion_gate",
-    args: { outcome: outcome.kind, ..."why" in outcome ? { why: outcome.why } : {} },
-    result: refusal2 ? refusal2.error : "allowed"
-  });
-  return refusal2;
-}
-function completionUncheckedReason(outcome) {
-  if (outcome.kind === "timeout") return `the check did not finish within ${COMPLETION_GATE_BUDGET_MS / 1e3}s, so the change is not verified.`;
-  if (outcome.kind === "unavailable") return `the outgoing change could not be computed (${outcome.why}), so it is not verified.`;
-  return `the ship gate could not read or verify the outgoing change (${outcome.why}). Fix the repository state and retry.`;
-}
-function anyFailingEvidence(run) {
-  const failing = new Set(run.evidence.snapshot().flatMap((e) => e.checks.some((c) => c.outcome === "fail") ? [e.path] : []));
-  if (!failing.size) return false;
-  return (run.c.touchedFiles ?? []).some((f) => {
-    const rel2 = stripLeadingDotSlash(toPosixPath(f)).toLowerCase();
-    for (const p of failing) if (p === rel2 || p.endsWith(`/${rel2}`)) return true;
-    return false;
-  });
-}
 function approvalEvidence(run, unavailable2, diffHash, advisories) {
   const checks = unavailable2.length ? `checks passed \xB7 ${unavailable2.length} check${unavailable2.length === 1 ? "" : "s"} could not run here (not verified)` : "checks passed";
   const reviewer = diffHash ? approvedReviewFor(run, diffHash)?.reviewerModel : void 0;
   const head = reviewer ? `${checks} \xB7 reviewed by ${reviewer}` : checks;
   if (!advisories?.length) return head;
   return `${head} \xB7 ${advisories.length} advisory note${advisories.length === 1 ? "" : "s"} (never blocking): ${advisories.join("; ")}`;
-}
-function repoArgOf(args) {
-  const r = args?.repo;
-  return typeof r === "string" ? r : "";
-}
-async function deltaTicketCompletionRefusal(run, args) {
-  const id = parseSyncId(args?.id);
-  const deltaId = run.c.deltaTicketId;
-  if (id == null || deltaId == null || id !== deltaId) return null;
-  const touched = run.c.touchedFiles ?? [];
-  const policy = policyOf(run);
-  if (touched.length && touched.every((f) => fileIsUnchecked({ absPath: f, isNew: false }, policy))) {
-    if (run.placeholderLedger.outstanding().length === 0 && !anyFailingEvidence(run)) return null;
-  }
-  const view = settleView(run.c, run.c.runId);
-  const verification = verificationOf(run.evidence, view.touchedFiles);
-  const open2 = run.placeholderLedger.outstanding().length;
-  const outgoing = await run.req.git?.outgoing(repoArgOf(args));
-  const diffHash = outgoing && !("unavailable" in outgoing && outgoing.unavailable) ? outgoing.diffHash : null;
-  const reviewed = shippedChangeReviewed(run, { outgoingDiffHash: diffHash }).reviewed;
-  if (finishConditionMet({ shipped: true, verified: verification.verified && reviewed, openPlaceholders: open2, hasTicket: true })) return null;
-  const reason = !verification.verified ? `the run holds no passing verification for its change (${verification.reason})` : !reviewed ? "no reviewGate-approved review of the current diff or of the change that shipped" : open2 > 0 ? `${open2} placeholder(s) are still outstanding` : "the run is not verified to have shipped";
-  return { ok: false, error: `CANNOT MARK DONE \u2014 this is the run's own delta ticket (#${deltaId}): ${reason}. Finish the work and let the host close it out, or leave it in review.` };
 }
 async function shipGateAdvisory(run, name, args, out) {
   if (!run.req.git) return null;
@@ -49528,6 +49679,7 @@ function callPreflight(run) {
     if (confirm) {
       const ok = await requestRunConfirm(runKey, { name: call2.name, args, ...ship.evidence ? { evidence: ship.evidence } : {} }, { step: iter });
       if (!ok) {
+        if (call2.name === "git_push") noteGatedPublish(run, null);
         const declined = { cancelled: true, reason: "User declined this action." };
         pushTrace(c, { ts: nowIso(), category: "tool", label: call2.name, args, result: declined });
         return { result: { data: declined } };
@@ -51085,7 +51237,10 @@ async function recordTurn(run, t) {
   const { result, iter, llmStart, role, resolved, requested, advertised } = t;
   const advertisedNames = t.advertisedNames;
   const firstTokenAt = t.live.firstTokenAt();
-  if (result.resolvedModel && result.toolCalls.some((tc) => isCodeChangeTool(tc.name))) c.codeModel = result.resolvedModel;
+  if (result.resolvedModel && result.toolCalls.some((tc) => isCodeChangeTool(tc.name))) {
+    c.codeModel = result.resolvedModel;
+    noteAuthorModel(run, result.resolvedModel);
+  }
   accrueByoUnresolved(c, result.byoUnresolved);
   accrueProviderCap(c, result.providerCap);
   c.runUsage.promptTokens += result.usage?.prompt ?? 0;
@@ -51152,6 +51307,7 @@ async function recordTurn(run, t) {
       // only ever carried the registry-wide total.
       advertisedTools: advertised.length,
       ...t.forcedFinish ? { forcedFinish: true } : {},
+      ...t.final ? { final: true } : {},
       catalogTools: allTools?.length ?? 0,
       ...narratedUnadvertised.length ? { narratedUnadvertised } : {},
       // A turn that WAS handed tools but answered IN PROSE with zero structured calls:
@@ -51329,7 +51485,7 @@ function brainTurnObserver(run, savedTokens = () => 0) {
         completed(result) {
           last.error = void 0;
           last.abandonedFailure = void 0;
-          last.pending = { result, step: t.step, llmStart: t.llmStart, live: t.live, role: t.role, tools, ...request.forcedFinish ? { forcedFinish: true } : {} };
+          last.pending = { result, step: t.step, llmStart: t.llmStart, live: t.live, role: t.role, tools, ...request.forcedFinish ? { forcedFinish: true } : {}, ...request.final ? { final: true } : {} };
         },
         failed(error) {
           if (!c.abort?.signal.aborted) {
@@ -51375,7 +51531,8 @@ async function keep(run, last, a) {
     requested,
     advertised: a.tools,
     advertisedNames: new Set(a.tools.map((t) => t.function.name)),
-    ...a.forcedFinish ? { forcedFinish: true } : {}
+    ...a.forcedFinish ? { forcedFinish: true } : {},
+    ...a.final ? { final: true } : {}
   });
   last.result = result;
   last.requested = requested;
@@ -51477,6 +51634,9 @@ function brainRunPolicy(b) {
     // picked it); the start phase, the host's stage models and a routed QUICK run's model (over a soft one) are folded in by `openRun`'s
     // `routedPolicy` from the route input, the ONE path they take.
     modelStart: { plain: true, ...req.model ? { model: req.model } : {}, strict: !!req.modelStrict },
+    // The run-level exclusion (a reviewer avoids the executor's models) rides the model policy's own list, so the policy MERGES it with the
+    // models it finds broken: a per-request `excludeModels` on the wire replaces whatever the call carried, so the call is not its seam.
+    ...req.excludeModels?.length ? { modelOptions: { excludeModels: [...req.excludeModels] } } : {},
     inference: "hybrid",
     verify: "none",
     // Share the host's gate snapshot. A native host with alias and workspace resolution owns authorization after rewriting.
@@ -53406,6 +53566,14 @@ function servedModelLabel(model) {
   return { name: catalogued ?? lastSegment2, onDevice: onDevice2, hostedFromHere: !onDevice2 };
 }
 
+// src/runStore/servedModels.ts
+function servedModelsOf(key) {
+  const c = cells.get(key);
+  if (!c) return [];
+  const models = [...c.authorModels, c.codeModel, c.runUsage.model, c.lastServedModel];
+  return [...new Set(models.filter((model) => typeof model === "string" && model.length > 0))];
+}
+
 // src/chatStateReads.ts
 async function readChatTicketLinks(get, chatId) {
   const r = await get(`/api/brain/chats/${chatId}/tickets`);
@@ -53769,6 +53937,16 @@ var AUTO_FLOW_PREFERENCE = ["claude-code", "codex", "kimi", "gemini"];
 function cleanId(value) {
   return typeof value === "string" && value.trim() ? value.trim() : void 0;
 }
+function cleanSelection(value) {
+  if (!value || typeof value !== "object") return void 0;
+  const entry = value;
+  if (entry.mode === "byo_pool") return { mode: "byo_pool" };
+  if (entry.mode === "model") {
+    const model = cleanId(entry.model);
+    return model ? { mode: "model", model } : void 0;
+  }
+  return void 0;
+}
 function normalizeAgentFlow(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ...DEFAULT_AGENT_FLOW, disabled: [] };
   const value = raw;
@@ -53780,12 +53958,16 @@ function normalizeAgentFlow(raw) {
     }
   }
   const executor = cleanId(value.executor);
-  const reviewer = cleanId(value.reviewer);
+  const reviewer = cleanId(value.reviewer) !== executor ? cleanId(value.reviewer) : void 0;
+  const executorModel = !executor || executor === BUILDERFORCE_FLOW_AGENT_ID ? cleanSelection(value.executorModel) : void 0;
+  const reviewerModel = !reviewer || reviewer === BUILDERFORCE_FLOW_AGENT_ID ? cleanSelection(value.reviewerModel) : void 0;
   return {
     mode: value.mode === "manual" ? "manual" : "auto",
     disabled,
     ...executor ? { executor } : {},
-    ...reviewer && reviewer !== executor ? { reviewer } : {}
+    ...reviewer ? { reviewer } : {},
+    ...executorModel ? { executorModel } : {},
+    ...reviewerModel ? { reviewerModel } : {}
   };
 }
 function rank(id) {
@@ -53806,15 +53988,22 @@ function nameOf(agents, id) {
 function pinnable(agents, id) {
   return id === BUILDERFORCE_FLOW_AGENT_ID || agents.some((agent) => agent.id === id && agent.available);
 }
-function planAgentFlow(agents, policy) {
+var AUTO_MODEL = { mode: "auto" };
+function planAgentFlow(agents, policy, tier2 = "free", byoIds) {
   const roster = autoRoster(agents, policy.disabled);
   const reasons = [];
   let executor = roster[0]?.id ?? BUILDERFORCE_FLOW_AGENT_ID;
   let reviewer;
+  let pinnedExecutor = false;
+  let pinnedReviewer = false;
   if (policy.mode === "manual") {
     if (policy.executor) {
-      if (pinnable(agents, policy.executor)) executor = policy.executor;
-      else reasons.push(`${nameOf(agents, policy.executor)} is not ready, so ${nameOf(agents, executor)} executes instead.`);
+      if (pinnable(agents, policy.executor)) {
+        executor = policy.executor;
+        pinnedExecutor = true;
+      } else {
+        reasons.push(`${nameOf(agents, policy.executor)} is not ready, so ${nameOf(agents, executor)} executes instead.`);
+      }
     }
     reviewer = reviewerFor(executor, roster);
     if (policy.reviewer) {
@@ -53824,29 +54013,111 @@ function planAgentFlow(agents, policy) {
         reasons.push(`${nameOf(agents, policy.reviewer)} is not ready, so ${reviewer ? nameOf(agents, reviewer) : "an independent BuilderForce clone"} reviews instead.`);
       } else {
         reviewer = policy.reviewer;
+        pinnedReviewer = true;
       }
     }
   } else {
     reviewer = reviewerFor(executor, roster);
   }
-  return { mode: policy.mode, coordinator: "builderforce", executor, reviewer, roster, reasons };
+  const modelFor = (agent, pin, honourPin, role) => {
+    if (agent !== BUILDERFORCE_FLOW_AGENT_ID) return "agent-own";
+    if (pin && honourPin) {
+      if (tierAllowsSelection(tier2, pin, byoIds)) return pin;
+      reasons.push(`This account cannot use the model chosen for the ${role}, so it uses the default.`);
+    }
+    if (tier2 === "signedOut") {
+      reasons.push(`Sign in to let BuilderForce act as the ${role}; signed out only local models and installed agents are available.`);
+      return "none";
+    }
+    return AUTO_MODEL;
+  };
+  const executorRole = { agent: executor, model: modelFor(executor, policy.executorModel, policy.mode === "manual" && (pinnedExecutor || !policy.executor), "executor") };
+  const reviewerRole = reviewer ? { agent: reviewer, model: modelFor(reviewer, policy.reviewerModel, policy.mode === "manual" && (pinnedReviewer || !policy.reviewer), "reviewer") } : null;
+  return {
+    mode: policy.mode,
+    coordinator: "builderforce",
+    executor: executorRole,
+    reviewer: reviewerRole,
+    roster,
+    reviewDistinctModel: tier2 !== "signedOut" && executor === BUILDERFORCE_FLOW_AGENT_ID && (reviewerRole === null || reviewerRole.agent === BUILDERFORCE_FLOW_AGENT_ID),
+    reasons
+  };
 }
 function setAgentAllowed(policy, id, allowed) {
   const rest = policy.disabled.filter((entry) => entry !== id);
   return { ...policy, disabled: allowed ? rest : [...rest, id] };
 }
+var MODEL_KEY = { executor: "executorModel", reviewer: "reviewerModel" };
 function pinAgentRole(policy, plan, role, id) {
   const other = role === "executor" ? "reviewer" : "executor";
   const mine = plan[role];
   const theirs = plan[other];
   const next = { ...policy, mode: "manual", [role]: id };
-  if (theirs === id) {
-    if (mine) next[other] = mine;
-    else delete next[other];
+  delete next[MODEL_KEY[role]];
+  if (theirs?.agent === id) {
+    if (mine) {
+      next[other] = mine.agent;
+      if (mine.agent === BUILDERFORCE_FLOW_AGENT_ID && typeof mine.model === "object" && mine.model.mode !== "auto") next[MODEL_KEY[other]] = mine.model;
+      else delete next[MODEL_KEY[other]];
+    } else {
+      delete next[other];
+      delete next[MODEL_KEY[other]];
+    }
+    if (id === BUILDERFORCE_FLOW_AGENT_ID && typeof theirs.model === "object" && theirs.model.mode !== "auto") next[MODEL_KEY[role]] = theirs.model;
   } else if (next[other] === id) {
     delete next[other];
+    delete next[MODEL_KEY[other]];
   }
   return next;
+}
+function pinRoleModel(policy, role, model) {
+  const next = { ...policy, mode: "manual" };
+  if (model.mode === "auto") delete next[MODEL_KEY[role]];
+  else next[MODEL_KEY[role]] = model;
+  return next;
+}
+
+// src/modelGroups.ts
+var MODEL_GROUPS = ["builderforce", "device", "logins", "accounts", "workspace"];
+var isLocalRef = (item2) => item2.selection.mode === "model" && item2.selection.model.startsWith("local/");
+function modelGroupOf(item2) {
+  switch (item2.category) {
+    case "auto":
+    case "free":
+    case "plan":
+    case "paid":
+      return "builderforce";
+    case "local":
+      return "device";
+    case "byo":
+      return isLocalRef(item2) ? "logins" : "accounts";
+    case "configured":
+      return "workspace";
+  }
+}
+var isPoolModel = (item2) => item2.category === "free" || item2.category === "plan" || item2.category === "paid";
+function byoModelIds(items) {
+  const ids2 = /* @__PURE__ */ new Set();
+  for (const item2 of items) {
+    if (item2.category === "byo" && item2.selection.mode === "model" && !isLocalRef(item2)) ids2.add(item2.selection.model);
+  }
+  return ids2;
+}
+function tierModelItems(items, tier2) {
+  if (tier2 === "paid") return [...items];
+  if (tier2 === "free") return items.filter((item2) => !isPoolModel(item2));
+  return items.filter((item2) => modelGroupOf(item2) === "device" || modelGroupOf(item2) === "logins");
+}
+function groupModelItems(items, tier2) {
+  const offered = tierModelItems(items, tier2);
+  const locked = tier2 === "free" && items.some(isPoolModel);
+  const sections = [];
+  for (const group2 of MODEL_GROUPS) {
+    const rows = offered.filter((item2) => modelGroupOf(item2) === group2);
+    const poolPinsLocked = group2 === "builderforce" && locked;
+    if (rows.length > 0 || poolPinsLocked) sections.push({ group: group2, items: rows, poolPinsLocked });
+  }
+  return sections;
 }
 
 // src/subagentDiagnostics.ts
@@ -55107,6 +55378,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   MESSAGE_PARTITION,
   MODALITY_PERSONAS,
   MODEL_CATEGORIES,
+  MODEL_GROUPS,
   NEW_CHAT_MODE,
   NOT_SIGNED_IN,
   NOT_STARTED_TASK_STATUSES,
@@ -55199,6 +55471,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   buildComposerDirectives,
   buildModelItems,
   builtInModelIdentity,
+  byoModelIds,
   byoReasonHint,
   byoUnresolvedInTrace,
   byoUnresolvedSummary,
@@ -55346,6 +55619,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   getRunDriver,
   getRunSnapshot,
   getRunTrace,
+  groupModelItems,
   handleComposerInput,
   handleRouterCall,
   hasEditIntent,
@@ -55434,6 +55708,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   modelFailoverStep,
   modelFailoversInTrace,
   modelFallbackText,
+  modelGroupOf,
   modelInUse,
   modelScorecard,
   modelToolNames,
@@ -55486,6 +55761,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   personaSystemPrompt,
   personalitySetpoints,
   pinAgentRole,
+  pinRoleModel,
   placeholderAdvisory,
   placeholdersWritten,
   planAgentFlow,
@@ -55562,6 +55838,7 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   servePageEngines,
   servedByRef,
   servedModelLabel,
+  servedModelsOf,
   serverChatIdOf,
   setAgentAllowed,
   setLastResolvedModel,
@@ -55607,6 +55884,8 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   textClientResult,
   ticketToolVocabulary,
   ticketsReviewedInPreview,
+  tierAllowsSelection,
+  tierModelItems,
   toPromptApiTurn,
   toolActivity,
   toolCallArgBytes,
@@ -55652,6 +55931,8 @@ function useChatCreation({ chatId, create, autoTitle, onCaptureOriginalRequest }
   utf8ByteLength,
   utilityUsageObserver,
   variance,
+  viewerTier,
+  viewerTierFromIdentity,
   watchRunStop,
   webStorageLocalSuccessStore,
   withAdvisory,

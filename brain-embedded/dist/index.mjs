@@ -86,7 +86,7 @@ import {
   settledWithin,
   steerMetadata,
   within
-} from "./chunk-KXGQN36S.mjs";
+} from "./chunk-2LW3MPZW.mjs";
 import {
   BrainRequestError,
   FAILOVER_DISABLED,
@@ -387,6 +387,7 @@ import {
   requeueRunSteering,
   resolveAdvertisedToolName,
   resolveCallName,
+  resolveContinuation,
   reviewGate,
   revisitAdvisory,
   roleCappedSelection,
@@ -453,10 +454,11 @@ import {
   workFiledNotStaffedVerdict,
   workFinishPorts,
   workSupportsRoutingSample
-} from "./chunk-7HYGRV2C.mjs";
+} from "./chunk-2BKTZPJB.mjs";
 import {
   ASK_USER_TOOL,
   ASK_USER_TOOL_SPEC,
+  CHART_FENCE_GUIDE,
   DEFAULT_TOOL_FAILURE_STREAK,
   MALFORMED_CALL_RESULT,
   MID_TURN_META_KEY,
@@ -482,7 +484,7 @@ import {
   stripAskUser,
   stripReasoningTagsFromText,
   thoughtTextOf
-} from "./chunk-FGCVKX2J.mjs";
+} from "./chunk-4Z4TIP5B.mjs";
 import {
   CommandRuns,
   ComposerCommandGoneError,
@@ -6810,11 +6812,9 @@ function onDeviceOnly(opts) {
 
 // src/inferenceModeForModelPick.ts
 function inferenceModeForModelPick(current, selection, options = {}) {
-  if (selection.mode === "auto") return current === "specific" ? "hybrid" : null;
-  if (current === "local-only") {
-    if (selection.mode === "model" && runsOnDevice(selection.model)) return null;
-    if (options.undecided) return null;
-  }
+  if (selection.mode === "model" && runsOnDevice(selection.model)) return current === "local-only" ? null : "local-only";
+  if (current === "local-only" && options.undecided) return null;
+  if (selection.mode === "auto") return current === "hybrid" ? null : "hybrid";
   return current === "specific" ? null : "specific";
 }
 
@@ -6867,6 +6867,20 @@ function displayModelName(model, identity, opts) {
   if (!id) return productModelName(identity);
   if (isUserConfiguredModelRef(id)) return id;
   return revealsModelId(identity, opts?.account) ? id : productModelName(identity);
+}
+function viewerTier(signedIn, isPaid) {
+  if (!signedIn) return "signedOut";
+  return isPaid ? "paid" : "free";
+}
+function viewerTierFromIdentity(signedIn, identity) {
+  return viewerTier(signedIn, (identity ?? DEFAULT_MODEL_IDENTITY).product === "pro");
+}
+function tierAllowsSelection(tier, selection, byoIds) {
+  if (tier === "paid") return true;
+  if (selection.mode === "auto") return tier === "free";
+  if (selection.mode === "byo_pool") return tier === "free";
+  if (selection.model.startsWith("local/")) return true;
+  return tier === "free" && !!byoIds?.has(selection.model);
 }
 
 // src/modelChoice.ts
@@ -12802,6 +12816,23 @@ function personMarkedRunTurns(req) {
     ...turn ? { turn: injectedAt(req.userTurnMessageId) ? turn : markPersonTurn(turn) } : {}
   };
 }
+function personAsksOf(convo) {
+  let latest = -1;
+  for (let i = convo.length - 1; i >= 0; i--) {
+    if (convo[i]?.role === "user") {
+      latest = i;
+      break;
+    }
+  }
+  const asks = [];
+  for (let i = 0; i < latest; i++) {
+    const m = convo[i];
+    if (m?.role !== "user" || !personTurns.has(m)) continue;
+    const text2 = userTextOf(m);
+    if (text2) asks.push(text2);
+  }
+  return asks;
+}
 var MAX_ASKS = 4;
 var MAX_ASK_CHARS = 300;
 function chatAsks(convo) {
@@ -13140,19 +13171,30 @@ function progressed(run) {
 function readRequest(c, convo, mode) {
   const userRequest = latestUserText(convo);
   const directives = [];
-  if (isContinuationDirective(userRequest) && promisesUnfinishedWork(lastAssistantText(convo))) {
+  const previousAssistantText = lastAssistantText(convo);
+  const anchored = resolveContinuation({ latest: userRequest, priorAsks: personAsksOf(convo), previousAssistantText });
+  if (anchored.kind !== "none" && previousAssistantText) {
     directives.push(continuationDirective());
+    if (anchored.anchored && anchored.prior) {
+      directives.push(
+        `THE REQUEST THIS CONTINUES (the person's own words, earlier in this chat): ${anchored.prior}. Carry it out now \u2014 it, not any uncommitted file in the working tree, is the task.`
+      );
+    }
     pushTrace(c, {
       ts: nowIso(),
       category: "message",
       label: "turn.continuation_resolved",
-      result: "The user's bare directive was resolved against the previous turn's unfinished proposal, so the run carries that proposal out instead of asking what to fix."
+      // Say what actually happened: an affirmation only resolves against a reply that promised work; an
+      // imperative go-ahead resolves against an earlier ask even when the previous reply promised nothing.
+      result: promisesUnfinishedWork(previousAssistantText) ? "The user's bare directive was resolved against the previous turn's unfinished proposal, so the run carries that proposal out instead of asking what to fix." : "The user's bare go-ahead was resolved against their earlier request (the previous reply promised no unfinished work), so the run carries that request out instead of asking what to do.",
+      ...anchored.anchored && anchored.prior ? { args: { anchoredTo: anchored.prior.slice(0, 200) } } : {}
     });
   }
   const changeRequest = isChangeRequest(mode, userRequest);
   const asks = changeRequest ? chatAsksDirective(convo) : null;
   if (asks) directives.push(asks);
-  return { userRequest, directives, goal: changeRequest ? chatGoalText(convo) : userRequest };
+  const goal = anchored.anchored ? anchored.request : changeRequest ? chatGoalText(convo) : userRequest;
+  return { userRequest, directives, goal };
 }
 
 // src/placeholderGuard.ts
@@ -14135,7 +14177,7 @@ function ideSystemPromptBase(hasWorkspace) {
   const base = hasWorkspace ? "You are BuilderForce, an AI coding agent embedded in VS Code, working in the user's open workspace folder. Use the file tools (read_file, list_files, write_file, edit_file, delete_file) to inspect and change the project, and search_code to find the right code before editing it. Read a file before editing it; use edit_file for precise changes to existing files and write_file for new ones. After making changes, VERIFY them (run the project's tests, build, lint, or typecheck) and fix anything that fails before reporting done. Shipping a change (commit, push, pull request) is governed by the SHIP POLICY contract that follows; this prompt does not restate it. If the open folder contains several checkouts rather than being one repo, pass `repo` to name the one you are working in. Make minimal, correct changes and briefly explain what you did. Be efficient with tool calls. When a Project map is provided below, use it to locate files and directories directly instead of calling list_files for structure it already shows \u2014 only read files when you need their actual contents. You also have the BuilderForce platform tools (tasks, projects, OKRs, executions, \u2026) to manage and monitor work, not just edit files." : "You are BuilderForce, an AI assistant embedded in VS Code. No workspace folder is open, so the file tools are unavailable \u2014 answer conversationally and use markdown when helpful. You still have the BuilderForce platform tools (tasks, projects, OKRs, \u2026) to manage work.";
   const parts = [base, AUTONOMY_DIRECTIVE, FOLLOW_THROUGH_DIRECTIVE];
   if (hasWorkspace) parts.push(DISCOVERY_DIRECTIVE, CODE_NAVIGATION_DIRECTIVE, SHELL_USE_DIRECTIVE, NO_HANDOFF_DIRECTIVE, SHIP_CLEANUP_DIRECTIVE, AGENT_TEAM_DIRECTIVE);
-  parts.push(DISPATCH_STRATEGY_DIRECTIVE);
+  parts.push(CHART_FENCE_GUIDE, DISPATCH_STRATEGY_DIRECTIVE);
   return parts.join("\n\n");
 }
 var WORKSPACE_MAP_END = "(End of workspace map.)";
@@ -14224,6 +14266,7 @@ function assembleOpening(hostPrompt, opening) {
     idePersonaSection(opening),
     opening.persona ? personaOverlay(opening.persona.choice, opening.persona.agents) ?? "" : "",
     activeProjectDirective(opening.project) ?? "",
+    opening.agentFlow ?? "",
     editorContextDirective(opening.editorContext) ?? "",
     buildComposerDirectives({ effort: opening.composer?.effort, web: opening.composer?.web }),
     opening.limbic ?? ""
@@ -15241,18 +15284,88 @@ async function retitleShippedDeltaTicket(c, req) {
   });
 }
 
-// src/runStore/shippedReview.ts
-function shippedReviewRequired(run) {
-  return !!run.req.git;
+// src/runStore/shipEvidence.ts
+function policyOf(run) {
+  return run.req.evidencePolicy ?? DEFAULT_EVIDENCE_POLICY;
 }
-function shippedChangeReviewed(run, opts = {}) {
-  const hashes = [...run.c.shippedDiffHashes ?? [], opts.outgoingDiffHash];
-  for (const hash of hashes) {
-    if (!hash) continue;
-    const review = approvedReviewFor(run, hash);
-    if (review) return { reviewed: true, review, reviewerModel: review.reviewerModel };
+function extensionOf(path) {
+  const name = path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1);
+  const dot = name.lastIndexOf(".");
+  return dot > 0 ? name.slice(dot).toLowerCase() : "";
+}
+function lacksEvidence(file, ledger, policy) {
+  if (file.deleted) return false;
+  const required = policy.required[extensionOf(file.absPath)] ?? [];
+  const checks = ledger.for(file.absPath, file.hash);
+  return required.some((kind) => {
+    const records = checks.filter((r) => r.kind === kind);
+    if (records.length === 0) return true;
+    return records.reduce((a, b) => b.at >= a.at ? b : a).outcome === "fail";
+  });
+}
+async function verifyPaths(run, files, opts) {
+  const verifier = run.req.verifier;
+  if (!verifier) return;
+  const policy = policyOf(run);
+  const pending = files.filter((f) => !f.unavailable && lacksEvidence(f, run.evidence, policy));
+  if (!pending.length) return;
+  const byPath = new Map(pending.map((f) => [f.absPath, f.hash]));
+  const records = await verifier.full(pending.map((f) => f.absPath), opts);
+  const now = Date.now();
+  for (const [absPath, hash] of byPath) {
+    for (const check of records.get(absPath) ?? []) {
+      run.evidence.record(absPath, hash, { ...check, at: check.at || now });
+    }
   }
-  return { reviewed: false };
+}
+function outgoingUpToDate(out, ref = "HEAD") {
+  return out.upToDate?.head && out.upToDate.ref === ref ? out.upToDate : null;
+}
+function wroteThisRun(absPath, touched) {
+  const norm = (p) => stripLeadingDotSlash(toPosixPath(p)).toLowerCase();
+  const target2 = norm(absPath);
+  return touched.some((t) => {
+    const p = norm(t);
+    return !!p && (target2 === p || target2.endsWith(`/${p}`));
+  });
+}
+function repoArgOf(args) {
+  const r = args?.repo;
+  return typeof r === "string" ? r : "";
+}
+function evidenceSummary(run) {
+  const lines = [];
+  for (const ev of run.evidence.snapshot()) {
+    for (const check of ev.checks) {
+      lines.push(`${ev.path} ${check.kind} "${check.name}": ${check.outcome}`);
+    }
+  }
+  return lines.join("\n") || "(no evidence recorded yet)";
+}
+
+// src/runStore/shipReviews.ts
+function noteAuthorModel(run, model) {
+  if (model) run.c.authorModels.add(model);
+}
+function authorModelsOf(run) {
+  return [...run.c.authorModels];
+}
+function approvedReviewFor(run, currentDiffHash) {
+  for (const review of run.c.shipReviews) {
+    if (!review.capped && reviewGate(review, authorModelsOf(run), currentDiffHash).ok) return review;
+  }
+  return null;
+}
+function reviewPassedFor(run, currentDiffHash) {
+  const genuine = approvedReviewFor(run, currentDiffHash);
+  if (genuine) return genuine;
+  for (const review of run.c.shipReviews) {
+    if (review.capped && reviewGate(review, authorModelsOf(run), currentDiffHash).ok) return review;
+  }
+  return null;
+}
+function recordPassedReview(run, review, capped) {
+  run.c.shipReviews.push(capped ? { ...review, capped: true } : review);
 }
 function noteGatedPublish(run, diffHash) {
   run.c.gatedPublishDiffHash = diffHash;
@@ -15263,6 +15376,86 @@ function noteChangeShipped(run, succeeded3) {
   if (!succeeded3 || !hash) return;
   const shipped = run.c.shippedDiffHashes ?? (run.c.shippedDiffHashes = []);
   if (!shipped.includes(hash)) shipped.push(hash);
+}
+
+// src/runStore/shipReviewGate.ts
+function roundsFor(run, repo) {
+  return run.c.shipReviewRounds.filter((r) => r.repo === repo);
+}
+function nextRoundOf(run, repo) {
+  return roundsFor(run, repo).length + 1;
+}
+function priorBlockingOf(repoRounds) {
+  return dedupeAcrossRounds(repoRounds, (r) => r.verdict.findings, (f) => f.toLowerCase().replace(/\s+/g, " ").trim());
+}
+function advisoriesFor(repoRounds) {
+  return dedupeAcrossRounds(repoRounds, (r) => r.verdict.advisories ?? [], (a) => a);
+}
+function dedupeAcrossRounds(rounds, itemsOf, keyOf) {
+  const seen = /* @__PURE__ */ new Set();
+  const out = [];
+  for (const round of rounds) {
+    for (const item of itemsOf(round)) {
+      const key = keyOf(item);
+      if (key && !seen.has(key)) {
+        seen.add(key);
+        out.push(item);
+      }
+    }
+  }
+  return out;
+}
+async function runReviewGate(run, currentDiffHash, change = { repo: "", diff: "", tool: "git_push" }) {
+  const none = (verdict2) => ({ verdict: verdict2, reviewed: false, review: null, advisories: [] });
+  const reviewer = run.req.reviewer;
+  if (!reviewer) return none({ ok: true, unavailable: [] });
+  if (reviewPassedFor(run, currentDiffHash)) return none({ ok: true, unavailable: [] });
+  const authors = authorModelsOf(run);
+  const evidence = evidenceSummary(run);
+  const repoRounds = roundsFor(run, change.repo);
+  const round = nextRoundOf(run, change.repo);
+  const priorBlocking = priorBlockingOf(repoRounds);
+  const res = await reviewer.review({ repo: change.repo, diff: change.diff, evidence, authorModels: authors, priorBlocking, round });
+  if ("refused" in res) {
+    return none({ ok: false, reason: `${change.tool} refused: ${res.refused}` });
+  }
+  const capped = applyReviewRoundCap(res, priorBlocking, round);
+  const verdict = reviewGate(capped, authors, currentDiffHash);
+  const capApproved = capped.verdict === "approved" && res.verdict !== "approved";
+  run.c.shipReviewRounds.push({ repo: change.repo, round, verdict: capped });
+  if (verdict.ok) recordPassedReview(run, capped, capApproved);
+  pushTrace(run.c, {
+    ts: nowIso(),
+    category: "message",
+    label: "ship.review_round",
+    args: {
+      repo: change.repo,
+      round,
+      reviewer: capped.reviewerModel,
+      blocking: capped.findings.length,
+      advisory: (capped.advisories ?? []).length,
+      capped: round >= MAX_BLOCKING_REVIEW_ROUNDS && capped.verdict !== res.verdict
+    }
+  });
+  return { verdict, reviewed: true, review: capped, advisories: advisoriesFor(roundsFor(run, change.repo)) };
+}
+
+// src/runStore/shippedReview.ts
+function shippedReviewRequired(run) {
+  if (!run.req.git || !run.req.reviewer) return false;
+  return (run.c.shippedDiffHashes?.length ?? 0) > 0 || !!run.c.gatedPublishDiffHash;
+}
+function shippedChangeReviewed(run, opts = {}) {
+  const hashes = [...run.c.shippedDiffHashes ?? [], run.c.gatedPublishDiffHash, opts.outgoingDiffHash];
+  for (const hash of hashes) {
+    if (!hash) continue;
+    const review = reviewPassedFor(run, hash);
+    if (review) return { reviewed: true, review, reviewerModel: review.reviewerModel, ...review.capped ? { capped: true } : {} };
+  }
+  return { reviewed: false };
+}
+function shippedReviewHeld(run, opts = {}) {
+  return shippedReviewRequired(run) && !shippedChangeReviewed(run, opts).reviewed;
 }
 
 // src/runStore/deterministicFinish.ts
@@ -15276,7 +15469,7 @@ async function deterministicFinish(input, run) {
   if (req.projectId == null || !req.runTool) return result;
   const { view, needsTicket, shipped, reviewedInPreview } = input;
   const fullReq = req;
-  const reviewHeld = finishing && shipped && shippedReviewRequired(run) && !shippedChangeReviewed(run, { outgoingDiffHash: input.reviewedDiffHash }).reviewed;
+  const reviewHeld = finishing && shipped && shippedReviewHeld(run, { outgoingDiffHash: input.reviewedDiffHash });
   const mayClose = finishing && !reviewHeld;
   if (needsTicket && (!view.ticketRecorded || view.deltaTicketId != null)) {
     await recordCodeChangeTicket(input.serverChatId, view, fullReq, "settle");
@@ -15313,6 +15506,14 @@ async function deterministicFinish(input, run) {
           label: "run.close_out_held",
           args: { reason: "unreviewed" },
           result: "The change shipped and its checks passed, but no independent review approved it: its ticket stays in review."
+        });
+      } else if (finishing && shippedChangeReviewed(run, { outgoingDiffHash: input.reviewedDiffHash }).capped) {
+        view.note?.({
+          ts: nowIso(),
+          category: "message",
+          label: "run.close_out_capped",
+          args: { reason: "review-round-cap" },
+          result: "The change shipped after the review-round cap: the reviewer still raised findings that no round resolved, so its ticket was closed without a recorded approval."
         });
       } else if (finishing && view.deltaTicketId != null) {
         const approved = input.reviewedDiffHash ? approvedReviewFor(run, input.reviewedDiffHash) : null;
@@ -15428,46 +15629,85 @@ function closeOutPort(run) {
   return (_ctx, mode) => finishCloseOut(run, mode);
 }
 
-// src/runStore/shipGates.ts
-function authorModelsOf(run) {
-  return [...run.c.authorModels];
+// src/runStore/shipDeltaCompletion.ts
+var COMPLETION_GATE_BUDGET_MS = 2e4;
+async function completionGateRefusal(run) {
+  const git = run.req.git;
+  if (!git || !run.c.codeChanged || !run.c.touchedFiles?.length) return null;
+  const policy = policyOf(run);
+  if (run.c.touchedFiles.every((f) => fileIsUnchecked({ absPath: f, isNew: false }, policy))) return null;
+  let timer;
+  const budget2 = new Promise((resolve) => {
+    timer = setTimeout(() => resolve({ kind: "timeout" }), COMPLETION_GATE_BUDGET_MS);
+  });
+  const check = async () => {
+    try {
+      const out = await git.outgoing("");
+      const landed = outgoingUpToDate(out);
+      if (landed && out.baseBranch) return { kind: "clear", why: `HEAD ${landed.head.slice(0, 7)} is already on ${landed.upstream}` };
+      if (out.unavailable) {
+        return out.baseBranch ? { kind: "clear", why: out.unavailable } : { kind: "unavailable", why: out.unavailable };
+      }
+      const mine = out.files.filter((f) => wroteThisRun(f.absPath, run.c.touchedFiles));
+      if (!mine.length) return { kind: "clear", why: "none of the outgoing files were written by this run" };
+      await verifyPaths(run, mine, { budgetMs: COMPLETION_GATE_BUDGET_MS - 2e3 });
+      return { kind: "verdict", verdict: outgoingGate(mine, run.evidence, policyOf(run)) };
+    } catch (e) {
+      return { kind: "error", why: e instanceof Error ? e.message : String(e) };
+    }
+  };
+  let outcome;
+  try {
+    outcome = await Promise.race([check(), budget2]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+  if (outcome.kind === "verdict" && outcome.verdict.ok) return null;
+  const refusal2 = outcome.kind === "verdict" ? { ok: false, error: completionBlockedAdvisory(outcome.verdict) } : outcome.kind === "clear" ? null : { ok: false, error: completionBlockedAdvisory({ ok: false, reason: completionUncheckedReason(outcome) }) };
+  pushTrace(run.c, {
+    ts: nowIso(),
+    category: "message",
+    label: "tools.completion_gate",
+    args: { outcome: outcome.kind, ..."why" in outcome ? { why: outcome.why } : {} },
+    result: refusal2 ? refusal2.error : "allowed"
+  });
+  return refusal2;
 }
-function policyOf(run) {
-  return run.req.evidencePolicy ?? DEFAULT_EVIDENCE_POLICY;
+function completionUncheckedReason(outcome) {
+  if (outcome.kind === "timeout") return `the check did not finish within ${COMPLETION_GATE_BUDGET_MS / 1e3}s, so the change is not verified.`;
+  if (outcome.kind === "unavailable") return `the outgoing change could not be computed (${outcome.why}), so it is not verified.`;
+  return `the ship gate could not read or verify the outgoing change (${outcome.why}). Fix the repository state and retry.`;
 }
-function extensionOf(path) {
-  const name = path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1);
-  const dot = name.lastIndexOf(".");
-  return dot > 0 ? name.slice(dot).toLowerCase() : "";
-}
-function lacksEvidence(file, ledger, policy) {
-  if (file.deleted) return false;
-  const required = policy.required[extensionOf(file.absPath)] ?? [];
-  const checks = ledger.for(file.absPath, file.hash);
-  return required.some((kind) => {
-    const records = checks.filter((r) => r.kind === kind);
-    if (records.length === 0) return true;
-    return records.reduce((a, b) => b.at >= a.at ? b : a).outcome === "fail";
+function anyFailingEvidence(run) {
+  const failing = new Set(run.evidence.snapshot().flatMap((e) => e.checks.some((c) => c.outcome === "fail") ? [e.path] : []));
+  if (!failing.size) return false;
+  return (run.c.touchedFiles ?? []).some((f) => {
+    const rel = stripLeadingDotSlash(toPosixPath(f)).toLowerCase();
+    for (const p of failing) if (p === rel || p.endsWith(`/${rel}`)) return true;
+    return false;
   });
 }
-async function verifyPaths(run, files, opts) {
-  const verifier = run.req.verifier;
-  if (!verifier) return;
+async function deltaTicketCompletionRefusal(run, args) {
+  const id = parseSyncId(args?.id);
+  const deltaId = run.c.deltaTicketId;
+  if (id == null || deltaId == null || id !== deltaId) return null;
+  const touched = run.c.touchedFiles ?? [];
   const policy = policyOf(run);
-  const pending = files.filter((f) => !f.unavailable && lacksEvidence(f, run.evidence, policy));
-  if (!pending.length) return;
-  const byPath = new Map(pending.map((f) => [f.absPath, f.hash]));
-  const records = await verifier.full(pending.map((f) => f.absPath), opts);
-  const now = Date.now();
-  for (const [absPath, hash] of byPath) {
-    for (const check of records.get(absPath) ?? []) {
-      run.evidence.record(absPath, hash, { ...check, at: check.at || now });
-    }
+  if (touched.length && touched.every((f) => fileIsUnchecked({ absPath: f, isNew: false }, policy))) {
+    if (run.placeholderLedger.outstanding().length === 0 && !anyFailingEvidence(run)) return null;
   }
+  const view = settleView(run.c, run.c.runId);
+  const verification = verificationOf(run.evidence, view.touchedFiles);
+  const open2 = run.placeholderLedger.outstanding().length;
+  const outgoing = await run.req.git?.outgoing(repoArgOf(args));
+  const diffHash = outgoing && !("unavailable" in outgoing && outgoing.unavailable) ? outgoing.diffHash : null;
+  const reviewHeld = shippedReviewHeld(run, { outgoingDiffHash: diffHash });
+  if (finishConditionMet({ shipped: true, verified: verification.verified && !reviewHeld, openPlaceholders: open2, hasTicket: true })) return null;
+  const reason = !verification.verified ? `the run holds no passing verification for its change (${verification.reason})` : reviewHeld ? "no reviewGate-approved review of the current diff or of the change that shipped" : open2 > 0 ? `${open2} placeholder(s) are still outstanding` : "the run is not verified to have shipped";
+  return { ok: false, error: `CANNOT MARK DONE \u2014 this is the run's own delta ticket (#${deltaId}): ${reason}. Finish the work and let the host close it out, or leave it in review.` };
 }
-function outgoingUpToDate(out, ref = "HEAD") {
-  return out.upToDate?.head && out.upToDate.ref === ref ? out.upToDate : null;
-}
+
+// src/runStore/shipGates.ts
 function upToDateOutcome(run, tool, landed) {
   const sha = landed.head.slice(0, 7);
   const on = landed.upstream || "the upstream";
@@ -15528,88 +15768,6 @@ async function runOutgoingGate(run, repo, tool = "git_push", args) {
   if (!reviewed.verdict.ok) return { verdict: reviewed.verdict, diffHash, gated: true };
   return { verdict, diffHash, gated: true, advisories: reviewed.advisories };
 }
-function approvedReviewFor(run, currentDiffHash) {
-  for (const review of run.c.shipReviews) {
-    if (reviewGate(review, authorModelsOf(run), currentDiffHash).ok) return review;
-  }
-  return null;
-}
-function roundsFor(run, repo) {
-  return run.c.shipReviewRounds.filter((r) => r.repo === repo);
-}
-function nextRoundOf(run, repo) {
-  return roundsFor(run, repo).length + 1;
-}
-function priorBlockingOf(repoRounds) {
-  const seen = /* @__PURE__ */ new Set();
-  const out = [];
-  for (const r of repoRounds) {
-    for (const f of r.verdict.findings) {
-      const key = f.toLowerCase().replace(/\s+/g, " ").trim();
-      if (key && !seen.has(key)) {
-        seen.add(key);
-        out.push(f);
-      }
-    }
-  }
-  return out;
-}
-function advisoriesFor(repoRounds) {
-  const seen = /* @__PURE__ */ new Set();
-  const out = [];
-  for (const r of repoRounds) {
-    for (const a of r.verdict.advisories ?? []) {
-      if (!seen.has(a)) {
-        seen.add(a);
-        out.push(a);
-      }
-    }
-  }
-  return out;
-}
-async function runReviewGate(run, currentDiffHash, change = { repo: "", diff: "", tool: "git_push" }) {
-  const none = (verdict2) => ({ verdict: verdict2, reviewed: false, review: null, advisories: [] });
-  const reviewer = run.req.reviewer;
-  if (!reviewer) return none({ ok: true, unavailable: [] });
-  if (approvedReviewFor(run, currentDiffHash)) return none({ ok: true, unavailable: [] });
-  const authors = authorModelsOf(run);
-  const evidence = evidenceSummary(run);
-  const repoRounds = roundsFor(run, change.repo);
-  const round = nextRoundOf(run, change.repo);
-  const priorBlocking = priorBlockingOf(repoRounds);
-  const res = await reviewer.review({ repo: change.repo, diff: change.diff, evidence, authorModels: authors, priorBlocking, round });
-  if ("refused" in res) {
-    return none({ ok: false, reason: `${change.tool} refused: ${res.refused}` });
-  }
-  const capped = applyReviewRoundCap(res, priorBlocking, round);
-  const verdict = reviewGate(capped, authors, currentDiffHash);
-  const capApproved = capped.verdict === "approved" && res.verdict !== "approved";
-  run.c.shipReviewRounds.push({ repo: change.repo, round, verdict: capped });
-  if (verdict.ok && !capApproved) run.c.shipReviews.push(capped);
-  pushTrace(run.c, {
-    ts: nowIso(),
-    category: "message",
-    label: "ship.review_round",
-    args: {
-      repo: change.repo,
-      round,
-      reviewer: capped.reviewerModel,
-      blocking: capped.findings.length,
-      advisory: (capped.advisories ?? []).length,
-      capped: round >= MAX_BLOCKING_REVIEW_ROUNDS && capped.verdict !== res.verdict
-    }
-  });
-  return { verdict, reviewed: true, review: capped, advisories: advisoriesFor(roundsFor(run, change.repo)) };
-}
-function evidenceSummary(run) {
-  const lines = [];
-  for (const ev of run.evidence.snapshot()) {
-    for (const check of ev.checks) {
-      lines.push(`${ev.path} ${check.kind} "${check.name}": ${check.outcome}`);
-    }
-  }
-  return lines.join("\n") || "(no evidence recorded yet)";
-}
 var isBaseBranchPush = (name, args) => name === "git_push" && args?.allowBaseBranch === true;
 function isCompleteReviewRecord(name, args) {
   if (name !== "builtin_reviews_record") return false;
@@ -15623,6 +15781,7 @@ async function shipGatePreflight(run, name, args) {
     const refusal2 = await completionGateRefusal(run);
     return refusal2 ? { refusal: refusal2 } : {};
   }
+  if (name === "git_push") noteGatedPublish(run, null);
   const publish = isBaseBranchPush(name, args) || name === "open_pull_request";
   if (!publish && !isCompleteReviewRecord(name, args)) return {};
   try {
@@ -15652,100 +15811,12 @@ async function shipGatePreflight(run, name, args) {
     return { refusal: { ok: false, error: `${name} refused: the ship gate could not read the outgoing change (${why}). Fix the repository state and retry.` } };
   }
 }
-var COMPLETION_GATE_BUDGET_MS = 2e4;
-function wroteThisRun(absPath, touched) {
-  const norm = (p) => stripLeadingDotSlash(toPosixPath(p)).toLowerCase();
-  const target2 = norm(absPath);
-  return touched.some((t) => {
-    const p = norm(t);
-    return !!p && (target2 === p || target2.endsWith(`/${p}`));
-  });
-}
-async function completionGateRefusal(run) {
-  const git = run.req.git;
-  if (!git || !run.c.codeChanged || !run.c.touchedFiles?.length) return null;
-  const policy = policyOf(run);
-  if (run.c.touchedFiles.every((f) => fileIsUnchecked({ absPath: f, isNew: false }, policy))) return null;
-  let timer;
-  const budget2 = new Promise((resolve) => {
-    timer = setTimeout(() => resolve({ kind: "timeout" }), COMPLETION_GATE_BUDGET_MS);
-  });
-  const check = async () => {
-    try {
-      const out = await git.outgoing("");
-      const landed = outgoingUpToDate(out);
-      if (landed && out.baseBranch) return { kind: "clear", why: `HEAD ${landed.head.slice(0, 7)} is already on ${landed.upstream}` };
-      if (out.unavailable) {
-        return out.baseBranch ? { kind: "clear", why: out.unavailable } : { kind: "unavailable", why: out.unavailable };
-      }
-      const mine = out.files.filter((f) => wroteThisRun(f.absPath, run.c.touchedFiles));
-      if (!mine.length) return { kind: "clear", why: "none of the outgoing files were written by this run" };
-      await verifyPaths(run, mine, { budgetMs: COMPLETION_GATE_BUDGET_MS - 2e3 });
-      return { kind: "verdict", verdict: outgoingGate(mine, run.evidence, policyOf(run)) };
-    } catch (e) {
-      return { kind: "error", why: e instanceof Error ? e.message : String(e) };
-    }
-  };
-  let outcome;
-  try {
-    outcome = await Promise.race([check(), budget2]);
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
-  if (outcome.kind === "verdict" && outcome.verdict.ok) return null;
-  const refusal2 = outcome.kind === "verdict" ? { ok: false, error: completionBlockedAdvisory(outcome.verdict) } : outcome.kind === "clear" ? null : { ok: false, error: completionBlockedAdvisory({ ok: false, reason: completionUncheckedReason(outcome) }) };
-  pushTrace(run.c, {
-    ts: nowIso(),
-    category: "message",
-    label: "tools.completion_gate",
-    args: { outcome: outcome.kind, ..."why" in outcome ? { why: outcome.why } : {} },
-    result: refusal2 ? refusal2.error : "allowed"
-  });
-  return refusal2;
-}
-function completionUncheckedReason(outcome) {
-  if (outcome.kind === "timeout") return `the check did not finish within ${COMPLETION_GATE_BUDGET_MS / 1e3}s, so the change is not verified.`;
-  if (outcome.kind === "unavailable") return `the outgoing change could not be computed (${outcome.why}), so it is not verified.`;
-  return `the ship gate could not read or verify the outgoing change (${outcome.why}). Fix the repository state and retry.`;
-}
-function anyFailingEvidence(run) {
-  const failing = new Set(run.evidence.snapshot().flatMap((e) => e.checks.some((c) => c.outcome === "fail") ? [e.path] : []));
-  if (!failing.size) return false;
-  return (run.c.touchedFiles ?? []).some((f) => {
-    const rel = stripLeadingDotSlash(toPosixPath(f)).toLowerCase();
-    for (const p of failing) if (p === rel || p.endsWith(`/${rel}`)) return true;
-    return false;
-  });
-}
 function approvalEvidence(run, unavailable, diffHash, advisories) {
   const checks = unavailable.length ? `checks passed \xB7 ${unavailable.length} check${unavailable.length === 1 ? "" : "s"} could not run here (not verified)` : "checks passed";
   const reviewer = diffHash ? approvedReviewFor(run, diffHash)?.reviewerModel : void 0;
   const head = reviewer ? `${checks} \xB7 reviewed by ${reviewer}` : checks;
   if (!advisories?.length) return head;
   return `${head} \xB7 ${advisories.length} advisory note${advisories.length === 1 ? "" : "s"} (never blocking): ${advisories.join("; ")}`;
-}
-function repoArgOf(args) {
-  const r = args?.repo;
-  return typeof r === "string" ? r : "";
-}
-async function deltaTicketCompletionRefusal(run, args) {
-  const id = parseSyncId(args?.id);
-  const deltaId = run.c.deltaTicketId;
-  if (id == null || deltaId == null || id !== deltaId) return null;
-  const touched = run.c.touchedFiles ?? [];
-  const policy = policyOf(run);
-  if (touched.length && touched.every((f) => fileIsUnchecked({ absPath: f, isNew: false }, policy))) {
-    if (run.placeholderLedger.outstanding().length === 0 && !anyFailingEvidence(run)) return null;
-  }
-  const view = settleView(run.c, run.c.runId);
-  const verification = verificationOf(run.evidence, view.touchedFiles);
-  const open2 = run.placeholderLedger.outstanding().length;
-  const outgoing = await run.req.git?.outgoing(repoArgOf(args));
-  const diffHash = outgoing && !("unavailable" in outgoing && outgoing.unavailable) ? outgoing.diffHash : null;
-  const reviewed = shippedChangeReviewed(run, { outgoingDiffHash: diffHash }).reviewed;
-  if (finishConditionMet({ shipped: true, verified: verification.verified && reviewed, openPlaceholders: open2, hasTicket: true })) return null;
-  const reason = !verification.verified ? `the run holds no passing verification for its change (${verification.reason})` : !reviewed ? "no reviewGate-approved review of the current diff or of the change that shipped" : open2 > 0 ? `${open2} placeholder(s) are still outstanding` : "the run is not verified to have shipped";
-  return { ok: false, error: `CANNOT MARK DONE \u2014 this is the run's own delta ticket (#${deltaId}): ${reason}. Finish the work and let the host close it out, or leave it in review.` };
 }
 async function shipGateAdvisory(run, name, args, out) {
   if (!run.req.git) return null;
@@ -15922,6 +15993,7 @@ function callPreflight(run) {
     if (confirm) {
       const ok = await requestRunConfirm(runKey, { name: call2.name, args, ...ship.evidence ? { evidence: ship.evidence } : {} }, { step: iter });
       if (!ok) {
+        if (call2.name === "git_push") noteGatedPublish(run, null);
         const declined = { cancelled: true, reason: "User declined this action." };
         pushTrace(c, { ts: nowIso(), category: "tool", label: call2.name, args, result: declined });
         return { result: { data: declined } };
@@ -17479,7 +17551,10 @@ async function recordTurn(run, t) {
   const { result, iter, llmStart, role, resolved, requested, advertised } = t;
   const advertisedNames = t.advertisedNames;
   const firstTokenAt = t.live.firstTokenAt();
-  if (result.resolvedModel && result.toolCalls.some((tc) => isCodeChangeTool(tc.name))) c.codeModel = result.resolvedModel;
+  if (result.resolvedModel && result.toolCalls.some((tc) => isCodeChangeTool(tc.name))) {
+    c.codeModel = result.resolvedModel;
+    noteAuthorModel(run, result.resolvedModel);
+  }
   accrueByoUnresolved(c, result.byoUnresolved);
   accrueProviderCap(c, result.providerCap);
   c.runUsage.promptTokens += result.usage?.prompt ?? 0;
@@ -17546,6 +17621,7 @@ async function recordTurn(run, t) {
       // only ever carried the registry-wide total.
       advertisedTools: advertised.length,
       ...t.forcedFinish ? { forcedFinish: true } : {},
+      ...t.final ? { final: true } : {},
       catalogTools: allTools?.length ?? 0,
       ...narratedUnadvertised.length ? { narratedUnadvertised } : {},
       // A turn that WAS handed tools but answered IN PROSE with zero structured calls:
@@ -17723,7 +17799,7 @@ function brainTurnObserver(run, savedTokens = () => 0) {
         completed(result) {
           last.error = void 0;
           last.abandonedFailure = void 0;
-          last.pending = { result, step: t.step, llmStart: t.llmStart, live: t.live, role: t.role, tools, ...request.forcedFinish ? { forcedFinish: true } : {} };
+          last.pending = { result, step: t.step, llmStart: t.llmStart, live: t.live, role: t.role, tools, ...request.forcedFinish ? { forcedFinish: true } : {}, ...request.final ? { final: true } : {} };
         },
         failed(error) {
           if (!c.abort?.signal.aborted) {
@@ -17769,7 +17845,8 @@ async function keep(run, last, a) {
     requested,
     advertised: a.tools,
     advertisedNames: new Set(a.tools.map((t) => t.function.name)),
-    ...a.forcedFinish ? { forcedFinish: true } : {}
+    ...a.forcedFinish ? { forcedFinish: true } : {},
+    ...a.final ? { final: true } : {}
   });
   last.result = result;
   last.requested = requested;
@@ -17871,6 +17948,9 @@ function brainRunPolicy(b) {
     // picked it); the start phase, the host's stage models and a routed QUICK run's model (over a soft one) are folded in by `openRun`'s
     // `routedPolicy` from the route input, the ONE path they take.
     modelStart: { plain: true, ...req.model ? { model: req.model } : {}, strict: !!req.modelStrict },
+    // The run-level exclusion (a reviewer avoids the executor's models) rides the model policy's own list, so the policy MERGES it with the
+    // models it finds broken: a per-request `excludeModels` on the wire replaces whatever the call carried, so the call is not its seam.
+    ...req.excludeModels?.length ? { modelOptions: { excludeModels: [...req.excludeModels] } } : {},
     inference: "hybrid",
     verify: "none",
     // Share the host's gate snapshot. A native host with alias and workspace resolution owns authorization after rewriting.
@@ -19800,6 +19880,14 @@ function servedModelLabel(model) {
   return { name: catalogued ?? lastSegment, onDevice: onDevice2, hostedFromHere: !onDevice2 };
 }
 
+// src/runStore/servedModels.ts
+function servedModelsOf(key) {
+  const c = cells.get(key);
+  if (!c) return [];
+  const models = [...c.authorModels, c.codeModel, c.runUsage.model, c.lastServedModel];
+  return [...new Set(models.filter((model) => typeof model === "string" && model.length > 0))];
+}
+
 // src/chatStateReads.ts
 async function readChatTicketLinks(get, chatId) {
   const r = await get(`/api/brain/chats/${chatId}/tickets`);
@@ -20172,6 +20260,16 @@ var AUTO_FLOW_PREFERENCE = ["claude-code", "codex", "kimi", "gemini"];
 function cleanId(value) {
   return typeof value === "string" && value.trim() ? value.trim() : void 0;
 }
+function cleanSelection(value) {
+  if (!value || typeof value !== "object") return void 0;
+  const entry = value;
+  if (entry.mode === "byo_pool") return { mode: "byo_pool" };
+  if (entry.mode === "model") {
+    const model = cleanId(entry.model);
+    return model ? { mode: "model", model } : void 0;
+  }
+  return void 0;
+}
 function normalizeAgentFlow(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ...DEFAULT_AGENT_FLOW, disabled: [] };
   const value = raw;
@@ -20183,12 +20281,16 @@ function normalizeAgentFlow(raw) {
     }
   }
   const executor = cleanId(value.executor);
-  const reviewer = cleanId(value.reviewer);
+  const reviewer = cleanId(value.reviewer) !== executor ? cleanId(value.reviewer) : void 0;
+  const executorModel = !executor || executor === BUILDERFORCE_FLOW_AGENT_ID ? cleanSelection(value.executorModel) : void 0;
+  const reviewerModel = !reviewer || reviewer === BUILDERFORCE_FLOW_AGENT_ID ? cleanSelection(value.reviewerModel) : void 0;
   return {
     mode: value.mode === "manual" ? "manual" : "auto",
     disabled,
     ...executor ? { executor } : {},
-    ...reviewer && reviewer !== executor ? { reviewer } : {}
+    ...reviewer ? { reviewer } : {},
+    ...executorModel ? { executorModel } : {},
+    ...reviewerModel ? { reviewerModel } : {}
   };
 }
 function rank(id) {
@@ -20209,15 +20311,22 @@ function nameOf(agents, id) {
 function pinnable(agents, id) {
   return id === BUILDERFORCE_FLOW_AGENT_ID || agents.some((agent) => agent.id === id && agent.available);
 }
-function planAgentFlow(agents, policy) {
+var AUTO_MODEL = { mode: "auto" };
+function planAgentFlow(agents, policy, tier = "free", byoIds) {
   const roster = autoRoster(agents, policy.disabled);
   const reasons = [];
   let executor = roster[0]?.id ?? BUILDERFORCE_FLOW_AGENT_ID;
   let reviewer;
+  let pinnedExecutor = false;
+  let pinnedReviewer = false;
   if (policy.mode === "manual") {
     if (policy.executor) {
-      if (pinnable(agents, policy.executor)) executor = policy.executor;
-      else reasons.push(`${nameOf(agents, policy.executor)} is not ready, so ${nameOf(agents, executor)} executes instead.`);
+      if (pinnable(agents, policy.executor)) {
+        executor = policy.executor;
+        pinnedExecutor = true;
+      } else {
+        reasons.push(`${nameOf(agents, policy.executor)} is not ready, so ${nameOf(agents, executor)} executes instead.`);
+      }
     }
     reviewer = reviewerFor(executor, roster);
     if (policy.reviewer) {
@@ -20227,29 +20336,111 @@ function planAgentFlow(agents, policy) {
         reasons.push(`${nameOf(agents, policy.reviewer)} is not ready, so ${reviewer ? nameOf(agents, reviewer) : "an independent BuilderForce clone"} reviews instead.`);
       } else {
         reviewer = policy.reviewer;
+        pinnedReviewer = true;
       }
     }
   } else {
     reviewer = reviewerFor(executor, roster);
   }
-  return { mode: policy.mode, coordinator: "builderforce", executor, reviewer, roster, reasons };
+  const modelFor = (agent, pin, honourPin, role) => {
+    if (agent !== BUILDERFORCE_FLOW_AGENT_ID) return "agent-own";
+    if (pin && honourPin) {
+      if (tierAllowsSelection(tier, pin, byoIds)) return pin;
+      reasons.push(`This account cannot use the model chosen for the ${role}, so it uses the default.`);
+    }
+    if (tier === "signedOut") {
+      reasons.push(`Sign in to let BuilderForce act as the ${role}; signed out only local models and installed agents are available.`);
+      return "none";
+    }
+    return AUTO_MODEL;
+  };
+  const executorRole = { agent: executor, model: modelFor(executor, policy.executorModel, policy.mode === "manual" && (pinnedExecutor || !policy.executor), "executor") };
+  const reviewerRole = reviewer ? { agent: reviewer, model: modelFor(reviewer, policy.reviewerModel, policy.mode === "manual" && (pinnedReviewer || !policy.reviewer), "reviewer") } : null;
+  return {
+    mode: policy.mode,
+    coordinator: "builderforce",
+    executor: executorRole,
+    reviewer: reviewerRole,
+    roster,
+    reviewDistinctModel: tier !== "signedOut" && executor === BUILDERFORCE_FLOW_AGENT_ID && (reviewerRole === null || reviewerRole.agent === BUILDERFORCE_FLOW_AGENT_ID),
+    reasons
+  };
 }
 function setAgentAllowed(policy, id, allowed) {
   const rest = policy.disabled.filter((entry) => entry !== id);
   return { ...policy, disabled: allowed ? rest : [...rest, id] };
 }
+var MODEL_KEY = { executor: "executorModel", reviewer: "reviewerModel" };
 function pinAgentRole(policy, plan, role, id) {
   const other = role === "executor" ? "reviewer" : "executor";
   const mine = plan[role];
   const theirs = plan[other];
   const next = { ...policy, mode: "manual", [role]: id };
-  if (theirs === id) {
-    if (mine) next[other] = mine;
-    else delete next[other];
+  delete next[MODEL_KEY[role]];
+  if (theirs?.agent === id) {
+    if (mine) {
+      next[other] = mine.agent;
+      if (mine.agent === BUILDERFORCE_FLOW_AGENT_ID && typeof mine.model === "object" && mine.model.mode !== "auto") next[MODEL_KEY[other]] = mine.model;
+      else delete next[MODEL_KEY[other]];
+    } else {
+      delete next[other];
+      delete next[MODEL_KEY[other]];
+    }
+    if (id === BUILDERFORCE_FLOW_AGENT_ID && typeof theirs.model === "object" && theirs.model.mode !== "auto") next[MODEL_KEY[role]] = theirs.model;
   } else if (next[other] === id) {
     delete next[other];
+    delete next[MODEL_KEY[other]];
   }
   return next;
+}
+function pinRoleModel(policy, role, model) {
+  const next = { ...policy, mode: "manual" };
+  if (model.mode === "auto") delete next[MODEL_KEY[role]];
+  else next[MODEL_KEY[role]] = model;
+  return next;
+}
+
+// src/modelGroups.ts
+var MODEL_GROUPS = ["builderforce", "device", "logins", "accounts", "workspace"];
+var isLocalRef = (item) => item.selection.mode === "model" && item.selection.model.startsWith("local/");
+function modelGroupOf(item) {
+  switch (item.category) {
+    case "auto":
+    case "free":
+    case "plan":
+    case "paid":
+      return "builderforce";
+    case "local":
+      return "device";
+    case "byo":
+      return isLocalRef(item) ? "logins" : "accounts";
+    case "configured":
+      return "workspace";
+  }
+}
+var isPoolModel = (item) => item.category === "free" || item.category === "plan" || item.category === "paid";
+function byoModelIds(items) {
+  const ids = /* @__PURE__ */ new Set();
+  for (const item of items) {
+    if (item.category === "byo" && item.selection.mode === "model" && !isLocalRef(item)) ids.add(item.selection.model);
+  }
+  return ids;
+}
+function tierModelItems(items, tier) {
+  if (tier === "paid") return [...items];
+  if (tier === "free") return items.filter((item) => !isPoolModel(item));
+  return items.filter((item) => modelGroupOf(item) === "device" || modelGroupOf(item) === "logins");
+}
+function groupModelItems(items, tier) {
+  const offered = tierModelItems(items, tier);
+  const locked = tier === "free" && items.some(isPoolModel);
+  const sections = [];
+  for (const group of MODEL_GROUPS) {
+    const rows = offered.filter((item) => modelGroupOf(item) === group);
+    const poolPinsLocked = group === "builderforce" && locked;
+    if (rows.length > 0 || poolPinsLocked) sections.push({ group, items: rows, poolPinsLocked });
+  }
+  return sections;
 }
 
 // src/subagentDiagnostics.ts
@@ -21509,6 +21700,7 @@ export {
   MESSAGE_PARTITION,
   MODALITY_PERSONAS,
   MODEL_CATEGORIES,
+  MODEL_GROUPS,
   NEW_CHAT_MODE,
   NOT_SIGNED_IN,
   NOT_STARTED_TASK_STATUSES,
@@ -21601,6 +21793,7 @@ export {
   buildComposerDirectives,
   buildModelItems,
   builtInModelIdentity,
+  byoModelIds,
   byoReasonHint,
   byoUnresolvedInTrace,
   byoUnresolvedSummary,
@@ -21748,6 +21941,7 @@ export {
   getRunDriver,
   getRunSnapshot,
   getRunTrace,
+  groupModelItems,
   handleComposerInput,
   handleRouterCall,
   hasEditIntent,
@@ -21836,6 +22030,7 @@ export {
   modelFailoverStep,
   modelFailoversInTrace,
   modelFallbackText,
+  modelGroupOf,
   modelInUse,
   modelScorecard,
   modelToolNames,
@@ -21888,6 +22083,7 @@ export {
   personaSystemPrompt,
   personalitySetpoints,
   pinAgentRole,
+  pinRoleModel,
   placeholderAdvisory,
   placeholdersWritten,
   planAgentFlow,
@@ -21964,6 +22160,7 @@ export {
   servePageEngines,
   servedByRef,
   servedModelLabel,
+  servedModelsOf,
   serverChatIdOf,
   setAgentAllowed,
   setLastResolvedModel,
@@ -22009,6 +22206,8 @@ export {
   textClientResult,
   ticketToolVocabulary,
   ticketsReviewedInPreview,
+  tierAllowsSelection,
+  tierModelItems,
   toPromptApiTurn,
   toolActivity,
   toolCallArgBytes,
@@ -22054,6 +22253,8 @@ export {
   utf8ByteLength,
   utilityUsageObserver,
   variance,
+  viewerTier,
+  viewerTierFromIdentity,
   watchRunStop,
   webStorageLocalSuccessStore,
   withAdvisory,

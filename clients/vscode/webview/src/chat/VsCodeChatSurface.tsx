@@ -35,7 +35,8 @@
  * footer), each slot a shared part bound here. This file is the container: the state
  * and its wiring live in sibling hooks (`useChatOpening`, `useChatMemory`,
  * `useTicketRail`, `useChatAudience`, `useChatSend`, `useCopyDiagnostics`,
- * `useSessionActions`, `useHostIntents`) and the presentational pieces beside them.
+ * `useSessionActions`, `useHostRunBinding`, `useComposerActions`, `useComposerControls`)
+ * and the presentational pieces beside them.
  *
  * ── WHAT RE-RENDERS WHEN ─────────────────────────────────────────────────────────
  * The composer's text lives in an external draft store (`useComposerDraftStore`), not in this
@@ -45,19 +46,15 @@
  * transcript's live row moves.
  */
 
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useId, useMemo, useState } from 'react';
 import {
   useBrainConversation,
   useBrainConfig,
   useComposerDraftStore,
   effortProfile,
-  useToolConfirmationGate,
   reasoningForRun,
   lastServedModel,
   serverChatIdOf,
-  parseComposerCommandRow,
-  localAgentIdOf,
-  type BrainMessage,
   type ChatRosterAgent,
 } from '@seanhogg/builderforce-brain-embedded';
 import { AiSurface, ComposerCommandReply, PendingQuestionBanner, SurfaceFooter, ToolConfirmBar, useUserPromptHistory } from '@seanhogg/builderforce-brain-ui';
@@ -65,9 +62,7 @@ import { usePendingQuestion } from './usePendingQuestion';
 import { usePrefetchChips } from './usePrefetchChips';
 import { authedFetch } from '../bridge/authedFetch';
 import { getToken, post, refreshToken, type InitData } from '../bridge/vscodeBridge';
-import { setHostRunContext } from '../run/hostRunDriver';
-import { autoApprovePersistence } from '../run/autoApprove';
-import { makeT, promptMenuLabels, ratingFailureLabelOf, timelineLabels, toolConfirmLabels } from './chatLabels';
+import { makeT, ratingFailureLabelOf, timelineLabels, toolConfirmLabels } from './chatLabels';
 import { EditorEmptyState } from './editorStarters';
 import { SubagentStrip } from './SubagentStrip';
 import { useChatAudience } from './useChatAudience';
@@ -76,9 +71,10 @@ import { useChatSend } from './useChatSend';
 import { useChatInterruptedResume } from './useChatInterruptedResume';
 import { useAssociatedProject } from './useAssociatedProject';
 import { useChatOpening } from './useChatOpening';
-import { useComposerModels } from './useComposerModels';
+import { useComposerActions } from './useComposerActions';
+import { useComposerControls } from './useComposerControls';
 import { useCopyDiagnostics } from './useCopyDiagnostics';
-import { useHostIntents } from './useHostIntents';
+import { useHostRunBinding } from './useHostRunBinding';
 import { useRunShaping } from './useRunShaping';
 import { useChatVisibility, useSessionActions } from './useSessionActions';
 import { useTicketRail } from './useTicketRail';
@@ -90,7 +86,6 @@ import { VsCodeChatNotices } from './VsCodeChatNotices';
 import { railHasContent, VsCodeChatRail } from './VsCodeChatRail';
 import { VsCodeChatThread } from './VsCodeChatThread';
 import { VsCodeComposer } from './VsCodeComposer';
-import { useComposerCommands } from './useComposerCommands';
 
 const HISTORY_ID = 'bf-chat-history';
 
@@ -108,18 +103,6 @@ export function VsCodeChatSurface({ init }: { init: InitData }) {
   // The header's History lever swaps the body to the chat list; opening a chat closes it.
   const { historyOpen, toggleHistory, openChat, rows, query, setQuery, showArchived, toggleArchived, filteredChats, total } = useChatHistoryView(vsChats);
 
-  // Auto-approve skips the per-action confirm prompt. The gate is the SHARED hook (the
-  // flag is read through a REF, because a run's tool loop captures `needsConfirm` at run
-  // START). Persisted per surface policy: off by default in the editor, where a mutating
-  // tool touches the real working tree; `defaultOn` carries the SETTING so a change
-  // reaches an open panel. The predicate itself is evaluated by the host
-  // (`nativeNeedsConfirm`); this panel owns the switch and tells the host when it moves.
-  const autoApproveSetting = init.autoApproveDefault ?? false;
-  const { autoApprove, setAutoApprove: setAutoApproveMode, answerQuestion: autoAnswerQuestion } = useToolConfirmationGate({
-    isMutating: () => true,
-    persistence: useMemo(() => autoApprovePersistence(autoApproveSetting), [autoApproveSetting]),
-    defaultOn: autoApproveSetting,
-  });
   // The composer's text: an external store, so a keystroke re-renders the textarea and not this surface.
   const draftStore = useComposerDraftStore();
   const [focusToken, setFocusToken] = useState(0);
@@ -147,28 +130,9 @@ export function VsCodeChatSurface({ init }: { init: InitData }) {
   const effortMaxTokens = effortProfile(effort).maxTokens;
   const reasoning = useMemo(() => reasoningForRun({ effort, thinking }), [effort, thinking]);
 
-  // Which models this tenant may run, which one is in force and who pays for it. Keyed on
-  // the host's bundle, not on `t` (rebuilt every render), so the catalogue fetch re-runs
-  // on a new init frame rather than on every keystroke.
-  const paidCostDetail = useMemo(
-    () => promptMenuLabels(makeT(init.labels), init.modelLabels).paidCostDetail,
-    [init.labels, init.modelLabels],
-  );
-  const models = useComposerModels(init, apiReq, paidCostDetail);
+  // The auto-approve gate, the models this tenant may run, and the run context the host reads (`useHostRunBinding`).
+  const { autoApprove, setAutoApproveMode, autoAnswerQuestion, models } = useHostRunBinding({ init, apiReq, chatId, persona, personaModelId });
   const { modelSurface, composerModels } = models;
-  // The host runs the loop, so it needs what only this panel knows: WHICH chat it shows,
-  // the Auto-mode switch, the picker's surface (the host's stall failover ordering) and the
-  // persona's model (the host decides whether it applies).
-  useEffect(() => {
-    // Only an agent the host lists AND found installed runs locally; a stale pick falls through to the Brain.
-    const picked = localAgentIdOf(persona);
-    const localAgent = picked && init.localAgents?.some((a) => a.id === picked && a.available) ? picked : undefined;
-    setHostRunContext({
-      chatId, autoApprove, modelSurface,
-      ...(personaModelId ? { personaModel: personaModelId } : {}),
-      ...(localAgent ? { localAgent } : {}),
-    });
-  }, [chatId, autoApprove, modelSurface, personaModelId, persona, init.localAgents]);
 
   const { memoryEnabled, setMemoryEnabled, evermind } = useChatMemory({
     init, chatId, activeChat, projectId: associatedProjectId, persistence, reloadChats, persistMemory, armMemory,
@@ -217,12 +181,6 @@ export function VsCodeChatSurface({ init }: { init: InitData }) {
   const serverChatId = serverChatIdOf(activeChat);
   const rail = useTicketRail({ init, apiReq, serverChatId, chatClientId: activeChat?.clientId ?? null, chats, persistence, reloadChats, reloadMessages: conv.reloadMessages });
   const { ticketAdapter, ticketRefresh, linkTicket } = rail;
-  // A host intent switches chat the way a row does: History closes onto it.
-  // A seed with `send` bumps this; the effect below submits once the seeded chat + draft have rendered.
-  const [seedSendToken, setSeedSendToken] = useState(0);
-  const requestSeedSend = useCallback(() => setSeedSendToken((n) => n + 1), []);
-  useHostIntents({ persistence, projectId: init.project?.id ?? null, setChatId: openChat, setInput: draftStore.set, reloadChats, linkTicket, requestSend: requestSeedSend, t });
-
   // Multi-party chat: who a message goes to (the BRAIN executes; an invited agent/human is
   // talked to), and the live sub-agents a message can steer.
   const audience = useChatAudience({ ticketAdapter, chatId, serverChatId, messages: conv.messages, ticketRefresh, draftStore, personaAgents, onRoster: setChatRoster });
@@ -258,38 +216,16 @@ export function VsCodeChatSurface({ init }: { init: InitData }) {
 
   // A starter seeds the box (the person edits and sends it) and hands it focus.
   const pickStarter = useCallback((prompt: string) => { draftStore.set(prompt); setFocusToken((n) => n + 1); }, [draftStore]);
-  // `/` commands are answered by the HOST before the turn door (never a model turn); the `/` menu's Actions tab.
-  const composerCommands = useComposerCommands({
-    init, draftStore, submit, seed: pickStarter, persistence, ensureChatId, reloadMessages: conv.reloadMessages, messages: conv.messages,
+  // `/` commands, "Send again", host seeds and the queue door - all through the composer's one submit.
+  const { commands: composerCommands, replayAny, queueOrCommand } = useComposerActions({
+    init, draftStore, persistence, t, openChat, reloadChats, linkTicket, submit, queueAfter, replayMessage, seed: pickStarter,
+    ensureChatId, reloadMessages: conv.reloadMessages, messages: conv.messages,
   });
-  const { queueOr } = composerCommands;
-  // "Send again" on a command's row runs the command again (its reply row has nothing to send); never a model turn.
-  const runCommandAgain = composerCommands.run;
-  const replayAny = useCallback((message: BrainMessage) => {
-    const row = parseComposerCommandRow(message);
-    if (!row) replayMessage(message);
-    else if (row.kind === 'input') runCommandAgain(message.content);
-  }, [replayMessage, runCommandAgain]);
-  // The seed's auto-send goes through the composer's one submit (the `/` command check + the turn door), never a second path.
-  const submitSeed = composerCommands.submit;
-  useEffect(() => {
-    if (seedSendToken > 0) submitSeed();
-    // Fires on a new token only: `submitSeed` changes identity every render.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seedSendToken]);
-  const queueOrCommand = useMemo(() => queueOr(queueAfter), [queueOr, queueAfter]);
 
-  // The groups the memoized composer and rail are handed: one identity until what is in them moves, so a streamed token
-  // (which re-renders this component) leaves them alone.
-  const modeControl = useMemo(() => ({ value: chatMode, onChange: selectMode }), [chatMode, selectMode]);
-  const memoryControl = useMemo(() => ({ enabled: memoryEnabled, onChange: setMemoryEnabled }), [memoryEnabled, setMemoryEnabled]);
-  const autoModeControl = useMemo(() => ({ enabled: autoApprove, onChange: setAutoApproveMode }), [autoApprove, setAutoApproveMode]);
-  const onNewChat = useCallback(() => openChat(null), [openChat]);
-  const menuActions = useMemo(() => [
-    { id: 'copy-chat-diagnostics', label: t('app.copyChat', 'Copy chat diagnostics (plan + usage + identity + Evermind state + transcript)'), disabled: !canCopy, onChoose: copyTranscript },
-    { id: 'connection-diagnostics', label: t('app.diagnostics', 'Run connection diagnostics'), onChoose: () => post('diagnose') },
-  ], [t, canCopy, copyTranscript]);
-  const historyControl = useMemo(() => ({ open: historyOpen, onToggle: toggleHistory, controls: HISTORY_ID }), [historyOpen, toggleHistory]);
+  const { modeControl, memoryControl, autoModeControl, onNewChat, menuActions, historyControl } = useComposerControls({
+    chatMode, selectMode, memoryEnabled, setMemoryEnabled, autoApprove, setAutoApproveMode,
+    historyOpen, toggleHistory, historyId: HISTORY_ID, openChat, canCopy, copyTranscript, t,
+  });
 
   return (
     <AiSurface

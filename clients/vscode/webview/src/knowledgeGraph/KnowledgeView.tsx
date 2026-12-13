@@ -32,11 +32,13 @@ export interface KnowledgeViewProps {
   headerTools?: ReactNode;
   /** What the host asked the view to show (`visualizer_show`): the view applies it once its graph is ready. */
   viewSpec?: ViewSpec | undefined;
-  /** Told what the spec did; the host's ask is confirmed from it (`useViewRequest`). */
-  onViewApplied?: ((report: ViewSpecReport) => void) | undefined;
+  /** The root the ask named: the spec is applied only to that root's graph (never the previous root's). */
+  viewSpecRootId?: string | undefined;
+  /** Told what the spec did, and which spec; the host's ask is confirmed from it (`useViewRequest`). */
+  onViewApplied?: ((report: ViewSpecReport, spec: ViewSpec) => void) | undefined;
 }
 
-export function KnowledgeView({ source, labels, focus, focusKey = 0, onCompose, onOpenSource, editorView, headerTools, viewSpec, onViewApplied }: KnowledgeViewProps) {
+export function KnowledgeView({ source, labels, focus, focusKey = 0, onCompose, onOpenSource, editorView, headerTools, viewSpec, viewSpecRootId, onViewApplied }: KnowledgeViewProps) {
   return (
     <div className="bf-viz__knowledge" data-testid="viz-knowledge">
       <KnowledgeGraphView
@@ -49,6 +51,7 @@ export function KnowledgeView({ source, labels, focus, focusKey = 0, onCompose, 
         {...(editorView !== undefined ? { editorView } : {})}
         {...(headerTools ? { headerTools } : {})}
         {...(viewSpec ? { viewSpec } : {})}
+        {...(viewSpecRootId ? { viewSpecRootId } : {})}
         {...(onViewApplied ? { onViewApplied } : {})}
       />
     </div>

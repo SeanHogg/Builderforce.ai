@@ -49,14 +49,18 @@ export function useEditorView(): EditorView | null {
 export interface ViewRequest {
   /** The spec the host asked the view to show; undefined until one is asked for. */
   spec: ViewSpec | undefined;
-  /** The view applied the spec: confirms the ask that sent it, with what was drawn and what the spec named that is not on the map. */
-  onApplied(report: ViewSpecReport): void;
+  /** The root the ask is about, when it named one: the view applies the spec only to that root's graph. */
+  rootId: string | undefined;
+  /** The view applied `spec`: confirms the ask that sent THAT spec (not merely the latest ask), with what was drawn and what the spec named that is not on the map. */
+  onApplied(report: ViewSpecReport, spec?: ViewSpec): void;
 }
 
 /** The `knowledge.viewApplied` frame for a report: `missing` carries both what the graph lacks and the fields the view cannot show. */
 export function appliedFrame(requestId: string, title: string, report: ViewSpecReport): KnowledgeViewAppliedFrame {
-  const problems = report.error ? [`error: ${report.error}`] : [];
-  return { requestId, title, drawn: report.drawn, missing: [...report.notFound, ...report.unsupported.map((field) => `${field} (not shown)`), ...problems] };
+  return {
+    requestId, title, drawn: report.drawn, missing: [...report.notFound, ...report.unsupported.map((field) => `${field} (not shown)`)],
+    ...(report.pending?.length ? { pending: report.pending } : {}), ...(report.error ? { error: report.error } : {}),
+  };
 }
 
 /**
@@ -67,20 +71,25 @@ export function appliedFrame(requestId: string, title: string, report: ViewSpecR
 export function useViewRequest(): ViewRequest {
   const [frame, setFrame] = useState<KnowledgeViewFrame | null>(null);
   const current = useRef<KnowledgeViewFrame | null>(null);
+  // Each spec object maps to the frame that carried it, so a report answers the ask whose spec it applied even after a newer one arrived.
+  const frames = useRef(new WeakMap<ViewSpec, KnowledgeViewFrame>());
   useEffect(() => {
     const take = (next: KnowledgeViewFrame | null): void => {
       if (!next || !next.spec || !next.requestId) return;
+      // takeView and the live post can both deliver one ask: the second is the same ask, not a new one.
+      if (current.current?.requestId === next.requestId) return;
       current.current = next;
+      frames.current.set(next.spec, next);
       setFrame(next);
     };
     void bridgeKnowledgeTransport.call<KnowledgeViewFrame | null>({ op: 'takeView' }).then(take, (error: unknown) => console.error('[builderforce] takeView failed', error));
     return onHostMessage<KnowledgeViewFrame>(KNOWLEDGE_VIEW, take);
   }, []);
-  const onApplied = useCallback((report: ViewSpecReport) => {
-    const asked = current.current;
+  const onApplied = useCallback((report: ViewSpecReport, spec?: ViewSpec) => {
+    const asked = (spec && frames.current.get(spec)) ?? current.current;
     if (asked) post(KNOWLEDGE_VIEW_APPLIED, { ...appliedFrame(asked.requestId, asked.spec.title, report) });
   }, []);
-  return { spec: frame?.spec, onApplied };
+  return { spec: frame?.spec, rootId: frame?.rootId, onApplied };
 }
 
 export function useKnowledgeHost(overlay: (graph: KnowledgeGraph, changed: readonly string[]) => KnowledgeGraph): KnowledgeHost {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { partitionDirty } from "./partitionDirty";
+import { partitionDirty, qualifyDirtyPath } from "./partitionDirty";
 import { CHAT_OWN_DIRTY_NOTE, PREEXISTING_DIRTY_NOTE, renderContextPack, type ContextPackRepo } from "./renderContextPack";
 
 const render = (repo: ContextPackRepo): string => renderContextPack({ focus: [], facts: [], repos: [repo] }).block;
@@ -30,5 +30,13 @@ describe("git state notes", () => {
     expect(block).toContain("1 uncommitted: other.ts; 1 changed by this chat's earlier runs: src/a.ts");
     expect(block).toContain(PREEXISTING_DIRTY_NOTE);
     expect(block).toContain(CHAT_OWN_DIRTY_NOTE);
+  });
+});
+
+describe("partitionDirty - repo-qualified", () => {
+  it("regression: a same-named file in ANOTHER checkout is not called this chat's own", () => {
+    const touched = [qualifyDirtyPath("repoA", "src/a.ts")];
+    expect(partitionDirty(["src/a.ts"], touched, "repoA")).toMatchObject({ chatDirty: ["src/a.ts"], dirtyTotal: 0 });
+    expect(partitionDirty(["src/a.ts"], touched, "repoB")).toMatchObject({ chatDirty: [], dirty: ["src/a.ts"] });
   });
 });

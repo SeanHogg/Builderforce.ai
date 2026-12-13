@@ -413,7 +413,7 @@
     "inferenceModeSpecificHint": "Siempre se ejecuta el modelo que elijas: en la nube, de tus cuentas conectadas o un modelo local",
     "inferenceModeRecommended": "Recomendado",
     "inferenceModeAskTitle": "¿Cómo debe ejecutar BuilderForce los modelos?",
-    "inferenceModeAskBody": "Puedes cambiarlo cuando quieras en el menú /, en Agentes.",
+    "inferenceModeAskBody": "Puedes cambiarlo cuando quieras eligiendo un modelo en el menú /, en Agentes.",
     "agentsTab": "Agentes",
     "agentsFlow": "Flujo",
     "agentsSwitchAria": "Cómo trabajan juntos los agentes",
@@ -429,8 +429,7 @@
     "agentsRolesManual": "Roles",
     "agentsExecutes": "Ejecuta",
     "agentsReviews": "Revisa",
-    "agentsReviewClone": "Revisión independiente de BuilderForce",
-    "agentsRolesChatNote": "El chat solo responde, así que nadie ejecuta ni revisa. Si eliges aquí un agente instalado, el chat se envía a ese agente.",
+    "agentsReviewClone": "Revisión independiente de BuilderForce",    "agentsRolesChatNote": "El chat solo responde, así que nadie ejecuta ni revisa. Si eliges aquí un agente instalado, el chat se envía a ese agente.",
     "agentsOwnSubscription": "su propia suscripción",
     "agentsNoModel": "sin modelo",
     "agentsExecutesChanges": "Ejecuta los cambios",
@@ -2199,6 +2198,7 @@
     "diagramDragToRotate": "Arrastra para girar",
     "diagramNoWebgl": "La vista 3D no está disponible aquí: se muestran los datos como tabla.",
     "diagramRenderFailed": "No se pudo dibujar este bloque",
+    "diagramInvalid": "Diagrama no válido",
     "skipToContent": "Saltar al contenido principal",
     "signIn": "Iniciar sesión",
     "getStarted": "Empezar →",
@@ -13292,6 +13292,10 @@
       "tags": "Etiquetas"
     },
     "posts": {
+      "agents-that-review-each-other": {
+        "title": "Agentes que se revisan entre sí: quien construye nunca es quien revisa",
+        "description": "En la extensión de VS Code, una pestaña Agentes reúne tu modo, tu coordinador y todos los agentes instalados en tu máquina. El flujo automático elige un constructor y un revisor distinto, y un cambio que un agente sube se revisa antes de cerrar su tarea."
+      },
       "see-what-your-agents-changed-on-the-canvas": {
         "title": "Vea qué han cambiado sus agentes, en la imagen de su código y desde cualquier navegador",
         "description": "El visualizador de código muestra ahora lo que escriben sus agentes según llega. Abra la superficie de Conocimiento del lienzo y una hoja de Cambios lista cada archivo tocado, qué ticket y qué agente lo escribió, y el diff al expandirlo. Sin copia local, sin editor, sin git."
@@ -14248,7 +14252,7 @@
         "engineCrashed": "El modelo de este dispositivo se ha bloqueado. Vuelve a enviar para reiniciarlo.",
         "engineDetached": "El modelo de este dispositivo se detuvo antes de terminar. Vuelve a enviar para reintentarlo.",
         "modelKeepsCrashing": "Este modelo se bloquea una y otra vez en este dispositivo. Quítalo o prueba otro modelo.",
-        "platformRefusedMode": "Solo local mantiene esta ejecución en este dispositivo, así que no pudo llegar a BuilderForce. Cambia a Híbrido en el menú /, en Modelo, para permitirlo.",
+        "platformRefusedMode": "Solo local mantiene esta ejecución en este dispositivo, así que no pudo llegar a BuilderForce. Elige un modelo en el menú /, en Agentes, para permitirlo.",
         "platformRefusedSync": "La sincronización de la cuenta está desactivada, así que esto no se pudo guardar en tu cuenta. Activa la sincronización en la configuración de la plataforma o sigue trabajando en local.",
         "platformRefusedSetting": "Uno de tus ajustes de la plataforma desactivó lo que esta ejecución necesitaba. Cámbialo en la configuración de la plataforma o elige otro modelo en el menú /."
       }
@@ -14600,7 +14604,7 @@
     "ratingSaveFailed": "No se pudo guardar tu valoración: {reason}",
     "providerSignIn": "{label} necesita que vuelvas a iniciar sesión. Vuelve a conectarlo en Ajustes ▸ Proveedores de modelos.",
     "manageLocalModels": "Gestionar modelos del dispositivo",
-    "platformRefusedMode": "Solo local mantiene esta ejecución en este dispositivo, así que no pudo llegar a BuilderForce. Cambia a Híbrido en el menú /, en Modelo, para permitirlo.",
+    "platformRefusedMode": "Solo local mantiene esta ejecución en este dispositivo, así que no pudo llegar a BuilderForce. Elige un modelo en el menú /, en Agentes, para permitirlo.",
     "platformRefusedSync": "La sincronización de la cuenta está desactivada, así que esto no se pudo guardar en tu cuenta. Activa la sincronización en la configuración de la plataforma o sigue trabajando en local.",
     "platformRefusedSetting": "Uno de tus ajustes de la plataforma desactivó lo que esta ejecución necesitaba. Cámbialo en la configuración de la plataforma o elige otro modelo en el menú /.",
     "prefetch": {
@@ -26354,6 +26358,7 @@
     "noticeAgentTestStatusError": "Error · {reason}",
     "noticeAgentGroupTurnFailed": "El grupo de agentes no pudo completar su turno: {reason}",
     "noticeSpecialistTurnFailed": "{name} no pudo completar su turno: {reason}",
+    "noticeReviewSameModel": "La revisión se ejecuta en el mismo modelo que hizo el cambio ({model}), así que no es una segunda opinión.",
     "workforceChat": {
       "assigned": "Asumido: {task}",
       "approval": "Pide tu aprobación para usar {tool}: {summary}",
@@ -40655,10 +40660,6 @@
 
       "typeInterfaceMeaning": "Un contrato: una interfaz, un alias de tipo o un trait que implementa otro código.",
       "typeSystemMeaning": "Un agregado: un sistema o paquete completo.",
-      "linesTitle": "Líneas",
-      "lineFlow": "Una ruta: un flujo a través del código, con su propio color.",
-      "lineUntested": "Guiones largos en el color de aviso: un salto que ninguna prueba cubre.",
-      "lineCycle": "Guiones cortos: un salto dentro de un ciclo de dependencias.",
       "linksTitle": "Enlaces",
       "linkCalls": "llama",
       "linkComposes": "se compone de",
@@ -40667,9 +40668,6 @@
       "linkImplements": "implementa",
       "typeField": "Campo",
       "typeFieldMeaning": "Un campo o propiedad que contiene una clase.",
-      "colourTitle": "Color",
-      "colourNote": "El color de relleno sigue la superposición activa ({preset}); cámbialo en el menú de superposiciones.",
-      "fadedNote": "Las marcas atenuadas quedan fuera de la respuesta a la pregunta actual.",
       "colourBy": "Colorear por",
       "showingChanges": "Mostrando cambios",
       "shapesShow": "Mostrar las formas",
@@ -40696,6 +40694,11 @@
     "panelResolve": "Cola de correcciones",
     "panelSimulate": "Simular",
     "panelAgentRuns": "Ejecuciones de agentes",
+    "panelChanges": "Cambios",
+    "viewSpecStationsFailed": "No se pudo construir el mapa de esta carpeta, así que no se puede mostrar la vista.",
+    "viewSpecRootUnknown": "La carpeta a la que se refiere esta vista no es una que este editor pueda mostrar.",
+    "viewSpecRootChanged": "Se abrió otra carpeta antes de que se pudiera mostrar esta vista.",
+    "viewSpecNotRun": "Todavía no se ha leído nada de esta carpeta. Pulsa Ejecutar y vuelve a pedir la vista.",
     "panelDomains": "Dominios",
     "domainsTitle": "Organizar por dominio",
     "domainsFolder": "Carpeta",
@@ -40939,6 +40942,36 @@
       "done": "Listo"
     },
     "surface": {
+      "changes": {
+        "chipTitle": "Cambios: lo que el agente ha escrito y aún no se ha confirmado",
+        "writing": "El agente está escribiendo",
+        "finished": "Ejecución terminada",
+        "fileOne": "1 archivo",
+        "fileMany": "{count} archivos",
+        "chipWriting": "El agente está escribiendo · {files}",
+        "statusAdded": "añadido",
+        "statusModified": "modificado",
+        "statusDeleted": "eliminado",
+        "statusRenamed": "renombrado",
+        "sourceWorkingTree": "Del árbol de trabajo de esta carpeta, aún sin confirmar.",
+        "sourceCloud": "De las ejecuciones en la nube de los tickets de este proyecto.",
+        "lightsEdits": "Las formas editadas se iluminan en la imagen.",
+        "lightsClosed": "Cierra la comparación para iluminar las formas editadas en la imagen.",
+        "lightsNeedStage": "Abre una vista 3D o de mapa para ver iluminadas las formas editadas en la imagen.",
+        "lightsStageFailed": "La imagen no se puede dibujar aquí, así que las formas editadas no se iluminan.",
+        "empty": "Aún no se ha escrito nada. Cuando un agente edite un archivo aparecerá aquí y en la imagen.",
+        "ticket": "Ticket #{id}",
+        "showInPicture": "Mostrar en la imagen",
+        "openDiff": "Abrir el diff",
+        "openBranch": "Abrir en la rama",
+        "newFile": "Archivo nuevo: en la imagen tras la próxima revisión",
+        "loadingDiff": "Cargando el diff…",
+        "noDiff": "No hay diff que mostrar para este archivo.",
+        "diffFailed": "No se pudo leer el diff.",
+        "keepTitle": "Mantén la revisión al día",
+        "keepBody": "Las respuestas se leyeron antes de estas ediciones.",
+        "keepAction": "Actualizar revisión · {files}"
+      },
       "agentRuns": {
         "loading": "Leyendo las ejecuciones de agentes registradas…",
         "failed": "No se pudieron leer las ejecuciones de agentes.",

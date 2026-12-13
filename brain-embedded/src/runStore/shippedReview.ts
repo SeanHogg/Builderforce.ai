@@ -42,7 +42,9 @@ export function shippedChangeReviewed(
   run: BrainRunContext,
   opts: { outgoingDiffHash?: string | null } = {},
 ): { reviewed: boolean; review?: ReviewVerdict; reviewerModel?: string; capped?: boolean } {
-  const hashes = [...(run.c.shippedDiffHashes ?? []), opts.outgoingDiffHash];
+  // The PENDING gated hash counts too: the gate passed on it, so a push that went around the tool's own
+  // success path (a shell push after the gate, a declined card) must not hold the close-out forever.
+  const hashes = [...(run.c.shippedDiffHashes ?? []), run.c.gatedPublishDiffHash, opts.outgoingDiffHash];
   for (const hash of hashes) {
     if (!hash) continue;
     const review = reviewPassedFor(run, hash);

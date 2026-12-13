@@ -8,7 +8,9 @@
  */
 
 import type { EntityScope, LocalFirstStore } from "@builderforce/local-first";
-import { readLocalChatChangedFiles } from "../chat/chatChangedFiles";
+import { withinMsOrThrow } from "@builderforce/prefetch";
+import { readLocalChatChangedEntries } from "../chat/chatChangedFiles";
+import { qualifyDirtyPath } from "../contextPack/partitionDirty";
 import { messageOf } from "../shared/messageOf";
 
 export interface ChatTouchedPathsDeps {
@@ -27,11 +29,30 @@ export function chatTouchedPathsReader(deps: ChatTouchedPathsDeps): ChatTouchedP
     try {
       const ref = await deps.clientIdFor(chatId);
       if (!ref) return undefined;
-      const result = await readLocalChatChangedFiles(deps.store, ref, deps.scope());
-      return result.found ? result.files : undefined;
+      const result = await readLocalChatChangedEntries(deps.store, ref, deps.scope());
+      // Repo-qualified (`qualifyDirtyPath`): the pack compares them per checkout.
+      return result.found ? result.entries.map((entry) => qualifyDirtyPath(entry.repoKey, entry.path)) : undefined;
     } catch (error) {
       deps.log(`[context pack] the chat's own changed files could not be read; every dirty file is called pre-existing: ${messageOf(error)}`);
       return undefined;
     }
   };
+}
+
+/**
+ * The chat's own changed files, bounded by the context pack's deadline like every other pre-turn part: a store that never
+ * answers costs the pack its own-vs-pre-existing split (an empty set), never the run its start. The late read is REPORTED.
+ */
+export async function boundedTouchedPaths(
+  read: ChatTouchedPathsReader,
+  chatId: number | undefined,
+  deadlineMs: number,
+  log: (line: string) => void,
+): Promise<readonly string[] | undefined> {
+  try {
+    return await withinMsOrThrow(read(chatId), deadlineMs, () => new Error(`no answer within ${deadlineMs} ms`));
+  } catch (error) {
+    log(`[context pack] the chat's own changed files were not read in time; every dirty file is called pre-existing: ${messageOf(error)}`);
+    return [];
+  }
 }

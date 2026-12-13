@@ -46,7 +46,12 @@ export function Chart3DBlock({ code, labels, loadThree = defaultLoadThree }: { c
     if (!webglAvailable()) { setView({ kind: 'nowebgl' }); return; }
     let cancelled = false;
     let cleanup = () => {};
+    // A new (fixed) spec starts over: a previous failure must not stick to it.
+    setView({ kind: 'loading' });
     (async () => {
+      // Held outside the try so a throw AFTER the renderer exists still releases its GPU context.
+      let created: { dispose(): void; forceContextLoss?(): void; domElement: HTMLCanvasElement } | undefined;
+      let createdScene: Parameters<typeof disposeGroup>[0] | undefined;
       try {
         const THREE = await loadThree();
         if (cancelled) return;
@@ -55,8 +60,10 @@ export function Chart3DBlock({ code, labels, loadThree = defaultLoadThree }: { c
           axis: resolveCssColor(host, 'var(--bf-text-muted, #8a8a8a)', '#8a8a8a'),
         };
         const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        created = renderer;
         renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
         const scene = new THREE.Scene();
+        createdScene = scene;
         scene.add(new THREE.AmbientLight(0xffffff, 1.2));
         const light = new THREE.DirectionalLight(0xffffff, 2);
         light.position.set(2, 4, 3);
@@ -125,6 +132,16 @@ export function Chart3DBlock({ code, labels, loadThree = defaultLoadThree }: { c
         };
         setView({ kind: 'ready' });
       } catch (e) {
+        // Whatever was built before the throw is released here (the effect's cleanup was never assigned): scene, renderer, context, canvas.
+        console.error('[chart3d] the scene could not be drawn:', e);
+        try {
+          if (createdScene) disposeGroup(createdScene);
+          created?.dispose();
+          created?.forceContextLoss?.();
+          created?.domElement.remove();
+        } catch (releaseError) {
+          console.error('[chart3d] releasing the renderer after a failed draw also failed:', releaseError);
+        }
         if (!cancelled) setView({ kind: 'failed', error: e instanceof Error ? e.message.split('\n')[0]! : String(e) });
       }
     })();

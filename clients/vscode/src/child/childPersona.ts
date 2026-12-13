@@ -9,9 +9,8 @@
  */
 
 import { DELEGATION_DELIVERY_ROLES, staffDelegation, type ModelRole } from "@builderforce/agent-tools";
-import type { LocalAgentOption } from "@seanhogg/builderforce-brain-embedded";
+import { childFlowPlan, refuseAsAgent, type AgentFlowRun, type ChildFlowModel, type LocalAgentOption } from "@seanhogg/builderforce-brain-embedded";
 import { BUILDERFORCE_AGENT_ID } from "../agents/localAgentTypes";
-import { childFlowPlan, refuseAsAgent, type AgentFlowRun, type ChildFlowModel } from "../agents/agentFlowRun";
 import type { ChildControls, ChildRequest, ChildRuntime } from "./childRunSpawner";
 
 /** One workspace agent as a child runs AS it. */

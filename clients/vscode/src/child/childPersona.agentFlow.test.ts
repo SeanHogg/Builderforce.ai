@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { LocalAgentOption } from "@seanhogg/builderforce-brain-embedded";
-import { createAgentFlowRun } from "../agents/agentFlowRun";
+import { createAgentFlowRun, type LocalAgentOption } from "@seanhogg/builderforce-brain-embedded";
 import { childRequestOf, resolveChildPersona, type SubagentToolDeps } from "./childPersona";
 
 const AGENTS: LocalAgentOption[] = [

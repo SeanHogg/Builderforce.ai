@@ -6,6 +6,7 @@ import { signInHref } from '@/lib/auth';
 import { browserLocalModelStore } from '@/lib/brain/localModelStore';
 import { useWebInferenceMode } from '@/lib/localFirst/useWebInferenceMode';
 import type { ChatInputProps } from './types';
+import { useWebAgentsTab } from './useWebAgentsTab';
 
 export type ComposerOptionProps = Pick<ChatInputProps,
   | 'effort' | 'onEffortChange' | 'effortMinAnswerTokens' | 'thinking' | 'onThinkingChange'
@@ -13,7 +14,7 @@ export type ComposerOptionProps = Pick<ChatInputProps,
   | 'modelSelection' | 'modelOptions' | 'onModelSelectionChange' | 'effectiveModel' | 'modelIdentity' | 'composerId' | 'failover'
   | 'chatMode' | 'onChatModeChange' | 'memoryEnabled' | 'onMemoryChange' | 'memoryUnavailableReason'
   | 'canConsolidate' | 'consolidating' | 'forking' | 'onConsolidate' | 'onFork'
-  | 'autoMode' | 'onAutoModeChange' | 'commands' | 'signedIn'
+  | 'autoMode' | 'onAutoModeChange' | 'commands' | 'signedIn' | 'agentSessionId'
 >;
 
 /** Takes a signed-out visitor to sign-in (the Agents tab's banner). */
@@ -40,6 +41,8 @@ export function useComposerOptions(p: ComposerOptionProps): ComposerOptions {
   // asks this menu — and only this one — to open on its Model tab.
   const openMenu = useComposerMenuRequest(composerId);
   const offersModel = !!(onModelSelectionChange && modelOptions && modelSelection);
+  // The Agents tab's roster, Agent Flow policy and tier: the web's bindings of the shared Agent Flow ports.
+  const webAgents = useWebAgentsTab({ signedIn, modelOptions, modelIdentity, agentSessionId: p.agentSessionId });
   return useMemo<ComposerOptions>(() => ({
     ...(chatMode && onChatModeChange ? { mode: { value: chatMode, onChange: onChatModeChange } } : {}),
     // A reason given ⇒ no project memory stands behind the chat: the row shows, inert,
@@ -70,7 +73,7 @@ export function useComposerOptions(p: ComposerOptionProps): ComposerOptions {
       ? {
           inferenceMode: { value: inference.value, onChange: inference.onChange, needsChoice: inference.needsChoice },
           // The Agents tab: who is signed in decides what the coordinator can run on. The web has no installed agents.
-          agents: { signedIn, ...(signedIn ? {} : { onSignIn: goToSignIn }) },
+          agents: { signedIn, ...(signedIn ? { ...webAgents } : { onSignIn: goToSignIn }) },
           ...(openMenu ? { openMenu } : {}),
         }
       : {}),
@@ -82,6 +85,6 @@ export function useComposerOptions(p: ComposerOptionProps): ComposerOptions {
     modelSelection, modelOptions, onModelSelectionChange, effectiveModel, modelIdentity, failover,
     chatMode, onChatModeChange, memoryEnabled, onMemoryChange, memoryUnavailableReason,
     canConsolidate, consolidating, forking, onConsolidate, onFork, autoMode, onAutoModeChange,
-    offersModel, inference, openMenu, commands, signedIn,
+    offersModel, inference, openMenu, commands, signedIn, webAgents,
   ]);
 }

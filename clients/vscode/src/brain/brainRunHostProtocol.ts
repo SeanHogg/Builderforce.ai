@@ -91,6 +91,8 @@ export interface RunToolMessage {
   ok: boolean;
   /** The call in words ("edit src/app.ts") for a surface that renders a line per tool (the native chat). */
   label?: string;
+  /** The file a MUTATING call wrote (its `path` argument) — the Visualization's "Written by". Absent for calls with no file path. */
+  path?: string;
 }
 
 export type RunHostMessage =

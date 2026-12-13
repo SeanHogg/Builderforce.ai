@@ -11,13 +11,8 @@
  * execution. Nothing here decides what it may do.
  */
 
-import {
-  MISSING_ROLE_ERROR,
-  requiredDelegationRole,
-  schemaForCapabilities,
-  spawnAgentTool,
-  trivialDelegationRefusal,
-} from "@builderforce/agent-tools";
+import { schemaForCapabilities, spawnAgentTool } from "@builderforce/agent-tools";
+import { runSpawnAgent } from "@seanhogg/builderforce-brain-embedded";
 import type { ToolDef } from "../tools/fileTools";
 import { toolMutating } from "../tools/toolMutating";
 import { EDITOR_DELEGATION_CAPS } from "../tools/localCapabilities";
@@ -31,35 +26,19 @@ export function subagentToolDef(deps: SubagentToolDeps & Required<Pick<SubagentT
     parameters: schema.parameters as Record<string, unknown>,
     // A child spawn is classified by the shared catalog (mutate): it asks like any other mutation.
     mutating: toolMutating(schema.name),
-    execute: async (args) => {
-      const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
-      const task = str(args.task);
-      const label = str(args.label) || task.slice(0, 60);
-      if (!task) {
-        return JSON.stringify({ ok: false, error: "task is required — the child sees none of your conversation" });
-      }
-      // A brief that is only a few shell commands is not a delegation: the owner runs them.
-      const trivial = trivialDelegationRefusal(task);
-      if (trivial) return JSON.stringify({ ok: false, label, error: trivial });
-      // No silent `code` default: the role routes the child's model (chat #273).
-      const role = requiredDelegationRole(args.role);
-      if (!role) return JSON.stringify({ ok: false, label, error: MISSING_ROLE_ERROR });
-      // WHO does this slice. An unresolvable name is REFUSED rather than run anonymously.
-      const who = await resolveChildPersona(deps, str(args.as_agent), role);
-      if (!who.ok) return JSON.stringify({ ok: false, label, error: who.error });
-      const context = str(args.context);
-      const started = deps.children.spawn({
-        label,
-        task,
-        role,
-        ...(context ? { context } : {}),
-        ...childRequestOf(who),
-      });
-      return JSON.stringify({
-        ...started,
-        ...(started.ok ? { running: true } : {}),
-        ...(who.note ? { staffing: who.note } : {}),
-      });
-    },
+    // The checks, refusals and result shape are the shared `runSpawnAgent` (the web runs the same); this binds who a child runs as and how it starts.
+    execute: (args) => runSpawnAgent(args, {
+      resolve: async (asAgent, role) => {
+        const who = await resolveChildPersona(deps, asAgent, role);
+        return who.ok ? { ok: true, as: childRequestOf(who), ...(who.note ? { note: who.note } : {}) } : who;
+      },
+      handOff: {
+        // The child runs on beside this run: the call answers with its handle at once.
+        spawn: (request) => {
+          const started = deps.children.spawn({ label: request.label, task: request.task, role: request.role, ...(request.context ? { context: request.context } : {}), ...(request.as as ReturnType<typeof childRequestOf>) });
+          return started.ok ? { ...started, running: true } : started;
+        },
+      },
+    }),
   };
 }

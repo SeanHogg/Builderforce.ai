@@ -1,6 +1,6 @@
 {
   "name": "@seanhogg/builderforce-brain-embedded",
-  "version": "2026.10.99",
+  "version": "2026.10.100",
   "description": "The Brain's headless core — conversation and run hooks, the action registry, persistence ports, model routing and the / composer-command pipeline. Mounted by every BuilderForce surface (the web Brain panel, Canvas, Studio, the VS Code extension and Rovr); @seanhogg/builderforce-brain-ui is its presentation layer. Auth, persistence and system prompts are injected by the surface that mounts it.",
   "license": "MIT",
   "author": "Sean Hogg",

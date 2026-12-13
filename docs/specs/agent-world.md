@@ -26,6 +26,10 @@ Gaps: `AE-G082` (this program) and `AE-G083` (broken ViewSpec seams). Supersedes
    - A reviewer on a different model reviews Make before it is called done. Publish stays a human action.
    - The current stage and its readiness are in the Brain's brief. The Brain asks to move on with a question ask, so the strip stays a sign, not a gate.
 
+10. **Every view and modality has exactly one place (user, 12 Dec 2026).** All Visualizer views, VSIX surfaces and web Canvas/Studio surfaces fold into this one surface; nothing survives as a second surface for the same job. The full map is §4.5.
+11. **Scanning is visible (user, 12 Dec 2026).** How the codebase becomes the world (scan, review, index, live updates, every load state) is shown in the world as surveying and construction (§4.6), not hidden in a drawer or a toast.
+12. **One side panel, on the left, overlaying the world (user, 12 Dec 2026).** The rail, the inspector and every Visualizer drawer become tabs of ONE slide-out panel on the left that overlays the stage. Everything else is drawn in the world (§4.7).
+
 ## 2. What the Visualizer is today (inventory, 2026-12-12)
 
 `packages/knowledge-graph-view` (kgv) has about 1,000 files, about 84k lines and 313 test files. It is source-only, and three, r3f, drei, troika and `@seanhogg/builderforce-memory` come in as peers.
@@ -154,6 +158,128 @@ ViewSpec (visualizer_show) ─────────────────�
 | `code_dossier` (Who/What/Where/When/Why/How) | The Object/Code inspector of a room, with "When" linked to the replay commits |
 | Doors, hallways, mazes (non-technical walk) | Walk mode: entry point is the door, the handler is the hallway, and the call tree is the maze of rooms |
 
+### 4.5 Every view has one place (full inventory, 2026-12-12)
+
+Sources: read-only inventories of `packages/knowledge-graph-view`, `clients/vscode` (src + webview) and `frontend/src` + mounted packages. "Panel" means a tab of the one left panel (§4.7). "Place" means a location in the world you fly to. A row's old component is deleted when its place ships (moved code keeps its tests).
+
+**A. Visualizer cameras and navigation (kgv)**
+
+| Today | One place in Agent World |
+|---|---|
+| Map (`transit`) and 3D cameras (`placeLevel`), Tower/CodeCity | The one world (no "World" label or view switch; there is only one): districts → skyscrapers → floors → rooms. Flat ↔ 3D is the zoom, not two cameras |
+| System, Graph, Mind map, Heat, Style, Features, Flow, Sequence cameras | **Views** in the header; each is a placement of the same marks, agents keep anchors |
+| List camera (`ListFallback`, the no-WebGL fallback) | **List** view; also the automatic fallback |
+| Diagram picker (60+ UML/C4/BPMN/ERD/DFD/… diagrams, agent-run diagrams, import) | **Diagrams** in the Views menu: drawn as a flat blueprint on the ground of the selected district; `codeCity`/`sequence` route to their views |
+| Level rail (System/Component/Class/Method/Line), semantic drill | **Elevator** (floors) + **breadcrumb** (World › District › Building › Floor › Room › code) |
+| Code hierarchy pane (architecture / filesystem / picture), `PathStrip` journey | **Places** panel tree (architecture or folders) + the journey drawn as a route on the ground |
+| Search, Pinpoint (screenshot → code) | Header **search**; Pinpoint is its camera button. Hits light their rooms |
+
+**B. Questions, lenses, paint**
+
+| Today | One place |
+|---|---|
+| 11 questions (where, wrong, untested, patterns, changed, callers, copied, unused, claims, layers, knowledge) | **Question chip** in the world HUD (primary + More). The answer is paint on buildings/rooms; the count shows on the chip |
+| 10 lenses, 9 overlay metrics, presets (risk, quality, activity, ownership), building height (lines/parts/changes) | **Colour by** chip + **Height** chip. Same MarkPaint patch |
+| Compare (baseline, snapshot, restructure, commit), TimeSlider | The **timeline**: Live, a commit, a range, or "compare to"; the after side of a restructure is a proposed commit (scaffolding) |
+| Findings pins, tower highlight | Pins on rooms; a hotspot is a lit storey |
+
+**C. Visualizer drawers and sheets → left-panel tabs, each with a place**
+
+| Drawer / sheet | Panel tab | Place in the world |
+|---|---|---|
+| Reviews (Review/Runs/Server/Diagnostics, schedule, past reviews) | **Reviews** | The **site office** at the edge of the city (construction, §4.6) |
+| Coverage | Tests | **Test lab**: untested rooms show bare walls |
+| Patterns / anti-patterns | Patterns | Painted storeys; "See it restructured" = scaffolding |
+| API (endpoints, try it, OpenAPI) | API | **Gateway** on the city edge: one gate per endpoint |
+| Domains (organize folders) | Domains | Re-zoning the districts (drag a building to a district) |
+| Fix queue (fix flow, checks, before/after) | Fix | **Workshop** crew at the building; before/after on the timeline |
+| Simulate (step a path) | Simulate | A walker steps the route room by room |
+| Agent runs (history, findings) | Agents › History | Replay of that run on the timeline |
+| Changes (uncommitted files, hunks) | Changes | Construction tape on changed rooms; diff on the room's code wall |
+| Node sheet, Trace, Insights panel, answer-as-of | **Selected** tab (what you clicked) | The object stays lit; Copy as Mermaid in its menu |
+
+**D. VS Code extension surfaces**
+
+| Today | One place |
+|---|---|
+| `builderforce.visualization` panel: Knowledge / Canvas / Changes switch | **The Agent World panel** itself; Knowledge = the world, Canvas = its places, Changes = Changes tab + tape |
+| `builderforce.auditResults` (`CodeAuditVisualizer`, also titled "Visualization") | The same panel opened with a ViewSpec (security/duplication question, compare); panel deleted |
+| `/launch` launcher page's Agent World (DOM office, approve/assign/kickoff) | Opens the panel (or lazy-loads the same chunk); DOM office deleted |
+| Project 360 panel (health wheel, gaps, who is working) | **Insights kiosk** › Health; "who is working" = the agents in the world |
+| Board panel, Project page (backlog, PRDs, roadmap, retros, poker) | **Board** place: cards lie on the ground; documents are flat objects |
+| Chat `SubagentStrip`, run-delta cards, interrupted runs | Stay in the chat (decision 3); the same runs are agents in the world and replays on the timeline |
+| Approvals: `confirmToolCall` / ACP `modalPermissions` modals, run confirm card, Inbox "Needs you" tree, phone approvals | **AskCard** over the agent + **Needs you** tab, one approval record; the modal remains only when no world is open |
+| Native trees (Work sessions/tasks, Changes, Local work) | Remain VS Code chrome as entry points; each opens/focuses the world on the same record (no second view of the data) |
+| Scan, review, index, schedule, packs, traces | **Construction** (§4.6); the site sign is the one status (there is no status bar item today) |
+
+**E. Web Canvas and Studio**
+
+| Today | One place |
+|---|---|
+| `chat` surface, composer | The **prompt** at the bottom centre (decision 9); its Lead is the Brain in the world |
+| `graph` (React Flow board), `ideas` | **Board** place: cards and ideas lie on the ground in Flat; the board is the flat view of that place |
+| `knowledge` (`CanvasKnowledgeSurface`) | The world itself (merged) |
+| `room` (look / walk / design, designer rail, stations, roster, media, diorama) | **HQ** interior: Look / Walk / Design modes; designer in the left panel (Room tab) with Sell, Download/Upload `.room.json`; stations become the kiosks below |
+| `app` (preview/code/data, devices, right tabs voice/files/media/versions/agent/train/publish/state, terminal/output/problems/console, runtime) | **App kiosk** (Make): preview with device switch; Code opens the room's code wall (one `CodeSurface`); Data = the **Data tank**; Terminal kiosk; right tabs become left-panel tabs while the kiosk is open |
+| `operate` (deployments, releases, people reached) | **Operations yard** (Run) |
+| `insights`, `sessions` (visitors/replays), room MetricsBoard/WidgetStand | **Insights kiosk** (Measure) with a Visitors screen |
+| `launch` (prove, publish, sell, tell), Publish/Releases/Game/Talktrack panels, `SellInMarketplace` | **Launch pad** (Reach): one Publish flow |
+| Object surfaces page, site, form, calendar, facilitate (flat) | Flat objects on the ground; entering one opens its editor in place |
+| Object surfaces play, world, scene3d, model3d (3D) | 3D creations standing on plinths; entering one opens it on the same stage (`world3d`/`model3d` move onto stage3d) |
+| Phases Idea/Make/Run/Measure/Reach, view bar (board/preview/code/data/runs/insights) | **Stage strip** in the header; each stage flies to its place (Board, App, Operations, Insights, Launch pad) |
+| Dock panels (files, outline, environments, miro, social, ads), history, present mode | Left-panel tabs; history = the timeline; present = a camera tour |
+| `/studio` home, Studio lens, legacy `StudioProject` IDE | Studio home = the project picker that opens a world; Studio lens = open at the App kiosk; legacy IDE deleted |
+| Preview "Agents" toggle (`AgentsView`/`AgentWorldView`), room `agentStation`, `AgentWorkforceSection`, roster chips | **AgentLayer** + Agents tab (one drawing of agents, not five) |
+| `ProjectRunDeltas` / `RunDeltaSlideOut`, `/projects/[id]/360` | Replay on the timeline; Insights kiosk › Health |
+
+**F. Duplicates removed by this map**
+
+- One Visualizer shell instead of five hosts' chrome (web canvas, web code audit, VSIX, Chrome side panel keep only their **source ports**).
+- One diff (`code-editor`) instead of four (kgv `codeDiff`, VSIX `diffModel`/`changeGraph`, web `changeHunks`, `FileChangeViewer`).
+- One drawing of agents instead of five; one Publish flow instead of six; one builder workspace chrome instead of two; one 3D stage instead of three.
+
+**Out of this surface (org level, not project level):** `/insights` lenses, `/workforce` tabs, `/dashboard`. They stay pages, but their widgets appear in the Insights kiosk, and their 2D/3D renderers (`Canvas3DView`, `DependencyGraph`, `ManagerCanvas`, `WorkflowDagView`, `ValueStreamGraph` 3D) move onto stage3d in P8.
+
+### 4.6 Scanning is construction
+
+How a repository becomes the world, at every level the code has today:
+
+| What runs today | Where (VSIX / web) | In the world |
+|---|---|---|
+| **Choosing a root** (`scopes`, `selectRoot`, newest/painted/selected) | both | Each reviewed folder is a **site**; the project menu lists sites; a container folder is several islands |
+| **Workspace scan** (`codebaseScan` → `.builderforce/context.yaml`, `project-map.md`, grounding) | VSIX | **Survey**: district plots are pegged out on flat ground with their names before any building exists |
+| **Review run** steps: Count → Start the workers → Read and save → Map the code → Judge → Update the map and upload | both (web: browser worker; cloud repo map for a linked GitHub repo) | **Construction**. Count = surveyor flags with file counts per plot; workers = a reviewer crew walks in; Read and save = buildings rise storey by storey with scaffolding and a crane on the one being read; Map the code = roads draw between buildings; Judge = inspectors paint findings; Upload = a courier to the Server depot. The **site sign** at the city gate shows step, files done / total, rate, ETA and Stop |
+| Confirm step (Files / Unchanged / Left out, What changed vs Everything again, time estimate) | both | A **plan card** on the site sign (an ask of kind question): Start / Change |
+| First review welcome card (history, keep current) | both | An **empty lot** with the welcome card standing on it |
+| Keep current (after commit / nightly / ask), unattended runs | VSIX | A small **maintenance crew** visits out-of-date buildings; a marker on the timeline |
+| Background indexer L0–L3, live patches, growth re-read | VSIX | **Street level of detail**: L0 outlines, L1 rooms, L2 roads, L3 analysis; a patched room flickers and rebuilds |
+| Changed since review | both | Buildings with **dashed outlines**; ask "Update review · N files" |
+| Server sync, upload queue, not stored | both | The **Server depot**: queued couriers, a retry ask on failure |
+| Truncated graph (`outline`/`cut`) | both | Far districts as outlines with "+N not loaded"; Show all |
+| Data sources (traces, coverage, OpenAPI, CODEOWNERS) and web directory sources (VFS, upload, Cloud Drive, linked repo) | both | **Sources kiosk** at the site office |
+
+Load and error states are states of the site, each with one action:
+
+| Status | The site shows | Action |
+|---|---|---|
+| loading (with "Now: {phase}", slow after 10 s) | Fog lifting as plots draw in; phase on the site sign | Copy diagnostics after 10 s |
+| idle (run-gated host) | A **barrier gate** across the city entrance | Run |
+| empty | An empty lot with the welcome card | Review a folder |
+| not-here | A **ghost blueprint** of the server's copy | Use the server's copy / Review here |
+| error, load-failed | A closed road sign | Retry |
+| stale (last seen, updating) | The world in blueprint tint; "Updating…" on the sign | none |
+| refreshFailed | Blueprint tint stays; "Couldn't update" | Retry |
+| layout pending, view crashed | Cranes swinging / a cordoned-off view | Back to the world |
+
+### 4.7 The shell: one left panel over the world
+
+- **Header:** project/site menu, stage strip, Views, Review chip (the site sign's compact state), search, Running/Restart, Publish, More.
+- **World HUD:** breadcrumb, question chip, Colour by, Height, "+N not in this view".
+- **One left slide-out panel overlaying the stage** (chevron, `[` to toggle, remembers its tab): Needs you, Chats (eye, focus), Agents, Selected, Reviews, Changes, Places, and per-place tabs (Room design, Tests, Patterns, API, Domains, Fix, Simulate, App tabs). Opening a place or clicking an object switches the tab. There is no right-hand inspector.
+- **Opening an object never replaces the world (user, 12 Dec 2026).** Clicking a website, app, game, document or other creation opens it in the same left panel in a wide, resizable **object mode** over the still-visible 3D world (its kiosk or plinth stays lit behind it). The object's controls live in that panel's own header and nowhere else: the ONE Play/Stop for that runnable object, Publish, the address bar, device switch, Select to edit, and Problems / Terminal at its foot. The global header carries no Stop or Publish; closing the panel returns to the world with the object still running if it was.
+- **Bottom:** the timeline (Live / commit / range / compare), and on the web the prompt at the bottom centre.
+- **Over agents:** ask cards; compact pills outside the World view.
+
 ## 5. Plan (order matters; each phase leaves everything working)
 
 | Phase | Scope | Deletes | Gate |
@@ -163,7 +289,7 @@ ViewSpec (visualizer_show) ─────────────────�
 | **P2** One stage (`AE-G059`) | Move the kgv rig, labels, picking and tokens into stage3d. Walk becomes a rig mode. `world3d`, `Scene3D` and `Model3dViewport` move onto `StageViewport`. | the per-surface `<Canvas>` roots, drei OrbitControls | kgv's 313 tests run **unchanged**; the canvas room still walks |
 | **P3** World placement | Add the layer level to semantic zoom. The `world` placement: districts, skyscrapers with storeys, rooms, exploded interior, elevator. The Map camera becomes the World. | `StationMark`, `TowerMark`, `PathStrip` | Mockup geometry matches in headless screenshots at 1600, 1220, 760 and 360 px, dark and light |
 | **P4** Agents and asks | `AgentLayer` (instanced crowd, plates with declutter, tethers), `AskCard` (overlay, panel, agent), `AskPort` on the approval inbox, chat visibility (eye) and focus dimming | `agent-world` `view.ts`, `geometry.ts`, `labels.ts`, `styles.ts` | An approval answered in the world releases the run; answered in the chat, the world updates |
-| **P5** Shell and hosts | `AgentWorldSurface`: rail, inspector, timeline with Live/commit/range replay. The VSIX panel and the web `CanvasWorldSurface` use it. The launcher plugin opens it. ViewSpec gains `chat`, `agents` and `replay`. | `AgentWorldView.tsx`, `CanvasKnowledgeSurface` (merged), the launcher DOM mount | One component and one experience on both hosts |
+| **P5** Shell and hosts | `AgentWorldSurface` (§4.7): the ONE left slide-out panel (Needs you, Chats, Agents, Selected, Reviews, Changes, Places and per-place tabs; no right inspector), timeline with Live/commit/range replay, the construction site sign and site states (§4.6) driven by the existing review/load state machines. Every row of §4.5 D–E gets its place; `auditResults`, Project 360, the board panel and the Visualizer's Knowledge/Canvas/Changes switch are deleted. The VSIX panel and the web `CanvasWorldSurface` use it. The launcher plugin opens it. ViewSpec gains `chat`, `agents` and `replay`. | `AgentWorldView.tsx`, `CanvasKnowledgeSurface` (merged), the launcher DOM mount | One component and one experience on both hosts |
 | **P6** The Canvas folds in | Room designer, board cards on the ground, kiosks (App, Insights, Terminal), sources, creations, the game portal | the remaining `world3d` scene code | Canvas tabs reach the same objects; `.room.json` round-trips unchanged |
 | **P7** Questions in the world | Review as a reviewer workforce, findings as paint, clean-ups as scaffolding plus a proposed-commit replay, fundamentals as asks | the separate review drawer flow | The three questions answered without leaving the world |
 | **P8** Retire and measure | `Graph2D`, `MindMap` and the other B8 deletions, one `CodeSurface` (`AE-G060`), the three diff copies merged into one, chunk splits for `AE-G061` | the legacy renderers | Bundle budget, 60 fps with 50 agents and 5k marks, no heap regression (`AE-G077`) |

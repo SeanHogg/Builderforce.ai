@@ -37,7 +37,7 @@ export interface NoToolCallsDeps {
  * so a truncated A3 final turn keeps the guards' finish due and its continuation is a final (tool-less) turn as well.
  */
 export function truncatedReplyContinues(run: KernelRun, at: StepAt): boolean {
-  return !run.watch.hasInterrupt?.() && run.hasStepAfter(at) && continuesTruncated(run.facts, run.facts.interruption);
+  return !run.watch.hasInterrupt?.() && run.hasStepAfter(at) && continuesTruncated(run.facts, run.facts.interruption, run.selection?.final === true);
 }
 
 export function noToolCallsHook(run: KernelRun, deps: NoToolCallsDeps): NonNullable<LoopHooks<RunMessage>["onNoToolCalls"]> {
@@ -149,6 +149,9 @@ export function noToolCallsHook(run: KernelRun, deps: NoToolCallsDeps): NonNulla
     // with another final turn: `truncatedReplyContinues` is also what keeps the guards' one-shot finish due in `afterTurn`, so the
     // continuation turn offers no tools either. It comes before the final turn's acceptance: a cut-off report is never accepted.
     if (truncatedReplyContinues(run, ctx)) {
+      // The continuation of a final report is a final turn too, whoever made the first one final (guards, the surface, the forced ladder):
+      // the next step carries that source, so a surface that does not mark its next menu final never hands the tools back.
+      if (finalTurn) run.facts.finalContinue = run.selection?.finalBy;
       await requeue(pctx, ctx.step, turn.content, finalTurn ? TRUNCATED_FINAL_CONTINUE_DIRECTIVE : TRUNCATED_CONTINUE_DIRECTIVE);
       return { action: "continue" };
     }

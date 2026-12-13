@@ -1032,8 +1032,8 @@
   "How should BuilderForce run models?": "BuilderForce 应如何运行模型？",
   "Run models": "运行模型",
   "Recommended": "推荐",
-  "You can change this any time in the / menu, under Agents.": "你可以随时在 / 菜单的“代理”下更改此设置。",
-  "Local only keeps this run on this device, so it could not reach BuilderForce. Switch to Hybrid in the / menu under Model to let it.": "“仅本地”会让此次运行留在本设备上，因此无法连接 BuilderForce。请在 / 菜单的“模型”下切换到“混合”以允许连接。",
+  "You can change this any time by choosing a model in the / menu, under Agents.": "你可以随时在 / 菜单的“代理”下选择模型来更改此设置。",
+  "Local only keeps this run on this device, so it could not reach BuilderForce. Pick a model in the / menu under Agents to let it.": "“仅本地”会让此次运行留在本设备上，因此无法连接 BuilderForce。请在 / 菜单的“代理”下选择一个模型以允许连接。",
   "Account sync is off, so this could not be saved to your account. Turn on builderforce.platform.synchronize in Settings, or keep working locally.": "账户同步已关闭，因此无法保存到你的账户。请在设置中开启 builderforce.platform.synchronize，或继续在本地工作。",
   "One of your builderforce.platform.* settings turned off what this run needed. Change it in Settings, or pick another model in the / menu.": "你的某个 builderforce.platform.* 设置关闭了此次运行所需的功能。请在设置中更改，或在 / 菜单中选择其他模型。",
   "Setting up {0} to run turns on this machine…": "正在设置 {0}，以便在本机上运行对话轮次…",
@@ -1743,7 +1743,6 @@
   "Local agents are not ready yet.": "本地智能体尚未就绪。",
   "Open a folder to run {0}.": "打开一个文件夹以运行 {0}。",
   "BuilderForce runtime": "BuilderForce 运行时",
-  "Local agents": "本地智能体",
   "Manage local agents…": "管理本地智能体…",
   "Re-detect agents": "重新检测智能体",
   "Not installed": "未安装",
@@ -2022,8 +2021,7 @@
   "Roles": "角色",
   "Executes": "执行",
   "Reviews": "审查",
-  "Independent BuilderForce review": "BuilderForce 独立审查",
-  "Chat answers only, so nobody executes or reviews. Picking an installed agent here sends the chat to that agent.": "聊天只负责回答，因此无人执行或审查。在此选择已安装的代理会把聊天交给该代理。",
+  "Independent BuilderForce review": "BuilderForce 独立审查",  "Chat answers only, so nobody executes or reviews. Picking an installed agent here sends the chat to that agent.": "聊天只负责回答，因此无人执行或审查。在此选择已安装的代理会把聊天交给该代理。",
   "its own subscription": "其自有订阅",
   "no model": "无模型",
   "Executes changes": "执行更改",
@@ -2045,5 +2043,7 @@
   "Signed out, BuilderForce runs on your own logins and models on this device.": "未登录时，BuilderForce 使用你自己的登录和此设备上的模型运行。",
   "Auto Flow · {model}": "自动流程 · {model}",
   "Manual · {executor} → {reviewer}": "手动 · {executor} → {reviewer}",
-  "Manual · {executor}": "手动 · {executor}"
+  "Manual · {executor}": "手动 · {executor}",
+  "Invalid diagram": "无效的图表",
+  "The reviewer runs on the same model that made the change ({0}), so this review is not a second opinion.": "审查者使用与完成此更改相同的模型（{0}），因此此审查不是独立的第二意见。"
 }

@@ -7,6 +7,10 @@ export interface LocalAgentOption {
   available: boolean;
   /** Why it cannot run, e.g. "not installed" (host-translated). */
   detail?: string;
+  /** What kind of agent it is, when the host has more than one source: an installed ACP agent, or an agent of the app's workforce. Absent ⇒ installed. */
+  kind?: 'installed' | 'workforce';
+  /** The roles it holds (a workforce agent's role); absent ⇒ none declared. */
+  roles?: readonly string[];
 }
 
 /** The persona choices that name a local agent start with this prefix. */

@@ -35,7 +35,7 @@ export function MermaidBlock({ code, labels, loadMermaid = defaultLoadMermaid }:
       } catch (e) {
         // Mermaid leaves its error graphic in <body> under `d<id>` when a render throws.
         if (typeof document !== 'undefined') document.getElementById(`d${id}`)?.remove();
-        if (!cancelled) setError((e instanceof Error ? e.message : String(e)).split('\n')[0] || 'Invalid diagram');
+        if (!cancelled) setError((e instanceof Error ? e.message : String(e)).split('\n')[0] || lab.invalidDiagram);
       }
     })();
     return () => {

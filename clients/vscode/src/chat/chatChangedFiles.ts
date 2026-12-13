@@ -26,6 +26,7 @@ import { isIntegerIdText, type EntityScope, type LocalFirstStore, type LocalFirs
 import type { ChatRef } from "../chatRail/railProtocol";
 import { resolveChat } from "../chatRail/resolveChat";
 import type { LocalChangeSetValue } from "../run/runChangeSets";
+import { changeSetRepoKey } from "../run/changeSetRecords";
 
 export type ChatChangedFilesResult =
   | { found: true; files: string[] }
@@ -67,6 +68,26 @@ export async function readLocalChatChangedFiles(
   /** The active account: a server chat id names that tenant's chat only. */
   scope?: EntityScope,
 ): Promise<ChatChangedFilesResult> {
+  const read = await readLocalChatChangedEntries(store, ref, scope);
+  if (!read.found) return read;
+  return { found: true, files: [...new Set(read.entries.map((entry) => entry.path))] };
+}
+
+/** One changed file with the repository (the record's `repoKey`) it was changed in. */
+export interface ChatChangedEntry {
+  repoKey: string;
+  path: string;
+}
+
+/**
+ * The same read, repo-qualified: the SAME relative path in two checkouts is two files, and the context pack's
+ * own-vs-pre-existing split must not call one by the other's name.
+ */
+export async function readLocalChatChangedEntries(
+  store: LocalFirstStore,
+  ref: ChatRef,
+  scope?: EntityScope,
+): Promise<{ found: true; entries: ChatChangedEntry[] } | { found: false }> {
   let rootChatId: number | undefined;
   await store.read(async (tx) => {
     rootChatId = await resolveLocalChatNumber(tx, ref, scope);
@@ -74,18 +95,19 @@ export async function readLocalChatChangedFiles(
   if (rootChatId === undefined) return { found: false };
 
   const prefix = `host-run:${rootChatId}:`;
-  const files = new Set<string>();
+  const entries = new Map<string, ChatChangedEntry>();
   await store.read(async (tx) => {
     await tx.scan<LocalChangeSetValue>("change-set", (row) => {
       if (row.deletedAt) return;
       // Only the attributed per-repo diffs carry files; the `changeset-lifecycle:*`
       // rows stay empty by construction (see changeSetLifecycle.ts).
       if (typeof row.payload?.runId !== "string" || !row.payload.runId.startsWith(prefix)) return;
+      const repoKey = changeSetRepoKey({ id: row.id, repoKey: row.payload.repoKey });
       for (const file of row.payload.files ?? []) {
-        if (file && typeof file.path === "string" && file.path) files.add(file.path);
+        if (file && typeof file.path === "string" && file.path) entries.set(`${repoKey}\n${file.path}`, { repoKey, path: file.path });
       }
     });
   });
 
-  return { found: true, files: [...files] };
+  return { found: true, entries: [...entries.values()] };
 }

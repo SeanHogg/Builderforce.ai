@@ -2,16 +2,23 @@ import { describe, expect, it } from 'vitest';
 import { inferenceModeForModelPick } from './inferenceModeForModelPick';
 
 describe('inferenceModeForModelPick', () => {
-  it('a model or the connected-accounts pool under Hybrid selects Specific', () => {
+  // Changed deliberately: the on-device row (`local/ollama/qwen`) used to select Specific; an on-device pick now sets Local only.
+  it('a hosted model or the connected-accounts pool under Hybrid selects Specific', () => {
     expect(inferenceModeForModelPick('hybrid', { mode: 'model', model: 'direct/kimi-code/k3' })).toBe('specific');
-    expect(inferenceModeForModelPick('hybrid', { mode: 'model', model: 'local/ollama/qwen' })).toBe('specific');
     expect(inferenceModeForModelPick('hybrid', { mode: 'byo_pool' })).toBe('specific');
   });
 
-  it('Auto returns Specific to Hybrid and leaves every other mode alone', () => {
+  it('regression: picking a model on this device sets Local only', () => {
+    expect(inferenceModeForModelPick('hybrid', { mode: 'model', model: 'local/ollama/qwen' })).toBe('local-only');
+    expect(inferenceModeForModelPick('specific', { mode: 'model', model: 'local/ollama/qwen' })).toBe('local-only');
+    expect(inferenceModeForModelPick('local-only', { mode: 'model', model: 'local/ollama/qwen' })).toBeNull();
+  });
+
+  // Changed deliberately: Auto from Local only used to change nothing; the Builderforce pool now sets Hybrid.
+  it('Auto (the Builderforce pool) sets Hybrid from Specific or Local only, and leaves Hybrid alone', () => {
     expect(inferenceModeForModelPick('specific', { mode: 'auto' })).toBe('hybrid');
+    expect(inferenceModeForModelPick('local-only', { mode: 'auto' })).toBe('hybrid');
     expect(inferenceModeForModelPick('hybrid', { mode: 'auto' })).toBeNull();
-    expect(inferenceModeForModelPick('local-only', { mode: 'auto' })).toBeNull();
   });
 
   it('a pick already on Specific changes nothing', () => {
@@ -32,5 +39,7 @@ describe('inferenceModeForModelPick', () => {
     expect(inferenceModeForModelPick('local-only', { mode: 'byo_pool' }, { undecided: true })).toBeNull();
     // Undecided Hybrid is not a privacy promise: the pick still runs as picked.
     expect(inferenceModeForModelPick('hybrid', { mode: 'model', model: 'meta/llama' }, { undecided: true })).toBe('specific');
+    // Nor does Auto lift an undecided Local only to Hybrid.
+    expect(inferenceModeForModelPick('local-only', { mode: 'auto' }, { undecided: true })).toBeNull();
   });
 });

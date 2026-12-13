@@ -40,11 +40,11 @@ describe('viewSpec over a graph that is not ready', () => {
         expect((onViewApplied.mock.calls[0]![0] as ViewSpecReport).error).toBe(L.loadFailedTitle);
     });
 
-    it('regression: a spec asked of another root is not applied to the root that is loaded', async () => {
+    it('regression: a spec asked of a root the host does not list is not applied to the root that is loaded, and is answered as unknown', async () => {
         const onViewApplied = vi.fn();
         mount(fixtureSource([codeFixture('fixture-root')]), onViewApplied, 'some-other-root');
-        await waitFor(() => expect(document.querySelector('[data-stage-host]') ?? document.querySelector('[data-testid="kg-list"]')).toBeTruthy());
-        expect(onViewApplied).not.toHaveBeenCalled();
+        await waitFor(() => expect(onViewApplied).toHaveBeenCalledTimes(1));
+        expect((onViewApplied.mock.calls[0]![0] as ViewSpecReport)).toMatchObject({ drawn: 0, error: L.viewSpecRootUnknown });
     });
 
     it('applies once the loaded graph is the root the spec named', async () => {

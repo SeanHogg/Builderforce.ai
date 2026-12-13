@@ -894,7 +894,7 @@
     "description": "First-run question before the first turn"
   },
   "optInferenceModeAskBody": {
-    "message": "你可以随时在 / 菜单的“模型”中更改此设置。",
+    "message": "你可以随时在 / 菜单的“代理”中选择模型来更改此设置。",
     "description": "First-run question: it can be changed later"
   },
   "noLocalModel": {
@@ -958,7 +958,7 @@
     "description": "Button: open Settings, where on-device models are managed and removed"
   },
   "platformRefusedMode": {
-    "message": "“仅本地”会让此次运行留在本设备上，因此无法连接 BuilderForce。请在 / 菜单的“模型”中切换到混合模式以允许连接。",
+    "message": "“仅本地”会让此次运行留在本设备上，因此无法连接 BuilderForce。请在 / 菜单的“代理”中选择一个模型以允许连接。",
     "description": "Chat error: Local only refused a call this run needed to reach the platform"
   },
   "platformRefusedSync": {

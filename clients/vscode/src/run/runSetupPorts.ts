@@ -31,7 +31,7 @@ import { byoPreflight } from "../contextPack/byoPreflight";
 import { killRunJobs } from "../tools/localShellJobs";
 import { logLine } from "../diagnostics/errorReporter";
 import { messageOf } from "../shared/messageOf";
-import type { ChatTouchedPathsReader } from "./runChatTouchedPaths";
+import { boundedTouchedPaths, type ChatTouchedPathsReader } from "./runChatTouchedPaths";
 
 export function editorRunSetupPorts(
   secrets: vscode.SecretStorage,
@@ -58,7 +58,7 @@ export function editorRunSetupPorts(
       const symbols = root ? requestSymbolLookup(workspaceSymbolIndex(root)) : undefined;
       const { chatId, ...packInput } = input;
       const pack = (async () => {
-        const touched = chatTouchedPaths ? await chatTouchedPaths(chatId) : undefined;
+        const touched = chatTouchedPaths ? await boundedTouchedPaths(chatTouchedPaths, chatId, CONTEXT_PACK_DEADLINE_MS, logLine) : undefined;
         return buildContextPack(secrets, { root, ...packInput, ...(symbols ? { symbols } : {}), ...(touched ? { chatTouchedPaths: touched } : {}) });
       })();
       return withPreSearch(

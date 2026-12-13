@@ -15,7 +15,7 @@
  * The caller places the directives (per-turn block or system prompt); this decides them.
  */
 
-import { continuationDirective, resolveContinuation } from '@builderforce/agent-stall';
+import { continuationDirective, promisesUnfinishedWork, resolveContinuation } from '@builderforce/agent-stall';
 import type { ChatCompletionMessage } from '../streamChatCompletion';
 import type { RunCell } from './runCell';
 import { nowIso, pushTrace } from './runCells';
@@ -57,7 +57,11 @@ export function readRequest(c: RunCell, convo: ChatCompletionMessage[], mode: st
       ts: nowIso(),
       category: 'message',
       label: 'turn.continuation_resolved',
-      result: "The user's bare directive was resolved against the previous turn's unfinished proposal, so the run carries that proposal out instead of asking what to fix.",
+      // Say what actually happened: an affirmation only resolves against a reply that promised work; an
+      // imperative go-ahead resolves against an earlier ask even when the previous reply promised nothing.
+      result: promisesUnfinishedWork(previousAssistantText)
+        ? "The user's bare directive was resolved against the previous turn's unfinished proposal, so the run carries that proposal out instead of asking what to fix."
+        : "The user's bare go-ahead was resolved against their earlier request (the previous reply promised no unfinished work), so the run carries that request out instead of asking what to do.",
       ...(anchored.anchored && anchored.prior ? { args: { anchoredTo: anchored.prior.slice(0, 200) } } : {}),
     });
   }

@@ -1032,8 +1032,8 @@
   "How should BuilderForce run models?": "Comment BuilderForce doit-il exécuter les modèles ?",
   "Run models": "Exécuter les modèles",
   "Recommended": "Recommandé",
-  "You can change this any time in the / menu, under Agents.": "Vous pouvez le modifier à tout moment dans le menu /, sous Agents.",
-  "Local only keeps this run on this device, so it could not reach BuilderForce. Switch to Hybrid in the / menu under Model to let it.": "« Local uniquement » garde cette exécution sur cet appareil, elle n’a donc pas pu joindre BuilderForce. Passez à « Hybride » dans le menu /, sous Modèle, pour l’autoriser.",
+  "You can change this any time by choosing a model in the / menu, under Agents.": "Vous pouvez le modifier à tout moment en choisissant un modèle dans le menu /, sous Agents.",
+  "Local only keeps this run on this device, so it could not reach BuilderForce. Pick a model in the / menu under Agents to let it.": "« Local uniquement » garde cette exécution sur cet appareil, elle n’a donc pas pu joindre BuilderForce. Choisissez un modèle dans le menu /, sous Agents, pour l’autoriser.",
   "Account sync is off, so this could not be saved to your account. Turn on builderforce.platform.synchronize in Settings, or keep working locally.": "La synchronisation du compte est désactivée : ceci n’a pas pu être enregistré dans votre compte. Activez builderforce.platform.synchronize dans les paramètres, ou continuez en local.",
   "One of your builderforce.platform.* settings turned off what this run needed. Change it in Settings, or pick another model in the / menu.": "L’un de vos paramètres builderforce.platform.* a désactivé ce dont cette exécution avait besoin. Modifiez-le dans les paramètres, ou choisissez un autre modèle dans le menu /.",
   "Setting up {0} to run turns on this machine…": "Configuration de {0} pour exécuter les tours sur cette machine…",
@@ -1743,7 +1743,6 @@
   "Local agents are not ready yet.": "Les agents locaux ne sont pas encore prêts.",
   "Open a folder to run {0}.": "Ouvrez un dossier pour exécuter {0}.",
   "BuilderForce runtime": "Runtime BuilderForce",
-  "Local agents": "Agents locaux",
   "Manage local agents…": "Gérer les agents locaux…",
   "Re-detect agents": "Détecter à nouveau les agents",
   "Not installed": "Non installé",
@@ -2022,8 +2021,7 @@
   "Roles": "Rôles",
   "Executes": "Exécute",
   "Reviews": "Relit",
-  "Independent BuilderForce review": "Relecture indépendante de BuilderForce",
-  "Chat answers only, so nobody executes or reviews. Picking an installed agent here sends the chat to that agent.": "Le chat ne fait que répondre : personne n'exécute ni ne relit. Choisir ici un agent installé envoie le chat à cet agent.",
+  "Independent BuilderForce review": "Relecture indépendante de BuilderForce",  "Chat answers only, so nobody executes or reviews. Picking an installed agent here sends the chat to that agent.": "Le chat ne fait que répondre : personne n'exécute ni ne relit. Choisir ici un agent installé envoie le chat à cet agent.",
   "its own subscription": "son propre abonnement",
   "no model": "aucun modèle",
   "Executes changes": "Exécute les modifications",
@@ -2045,5 +2043,7 @@
   "Signed out, BuilderForce runs on your own logins and models on this device.": "Hors connexion, BuilderForce fonctionne avec vos propres connexions et les modèles de cet appareil.",
   "Auto Flow · {model}": "Flux automatique · {model}",
   "Manual · {executor} → {reviewer}": "Manuel · {executor} → {reviewer}",
-  "Manual · {executor}": "Manuel · {executor}"
+  "Manual · {executor}": "Manuel · {executor}",
+  "Invalid diagram": "Diagramme non valide",
+  "The reviewer runs on the same model that made the change ({0}), so this review is not a second opinion.": "Le relecteur utilise le même modèle que celui qui a fait la modification ({0}) : cette relecture n'est donc pas un second avis."
 }

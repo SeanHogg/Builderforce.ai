@@ -14,6 +14,18 @@ export interface FinishedTool {
   label: string;
   mutating: boolean;
   ok: boolean;
+  /** The file an edit/delete/move wrote (the call's first location), for the Visualization's "Written by". */
+  path?: string;
+}
+
+/** Kinds whose first location is the file written (a command's location is where it ran, not what it wrote). */
+const FILE_WRITE_KINDS: ReadonlySet<ToolKind> = new Set(["edit", "delete", "move"]);
+
+/** The file path a finished ACP tool call wrote: its first non-empty location, only for an edit/delete/move kind; else undefined. */
+export function writtenPathOf(kind: ToolKind | undefined, locations: ReadonlyArray<{ path?: string }> | null | undefined): string | undefined {
+  if (kind === undefined || !FILE_WRITE_KINDS.has(kind)) return undefined;
+  const path = locations?.find((l) => typeof l?.path === "string" && l.path !== "")?.path;
+  return path || undefined;
 }
 
 /** Where a run's mapped output goes. */
@@ -34,6 +46,7 @@ interface OpenTool {
   title: string;
   kind: ToolKind | undefined;
   rawInput: unknown;
+  locations: ReadonlyArray<{ path?: string }> | null | undefined;
   startedAt: number;
 }
 
@@ -70,7 +83,8 @@ export function createRunUpdateMapper(effects: RunEffects, now: () => number = D
       durationMs: Math.max(0, at - tool.startedAt),
       ...(ok ? {} : { isError: true }),
     });
-    effects.toolFinished({ name: tool.title, label: tool.title, mutating: tool.kind !== undefined && MUTATING_KINDS.has(tool.kind), ok });
+    const path = writtenPathOf(tool.kind, tool.locations);
+    effects.toolFinished({ name: tool.title, label: tool.title, mutating: tool.kind !== undefined && MUTATING_KINDS.has(tool.kind), ok, ...(path ? { path } : {}) });
   };
 
   return {
@@ -83,7 +97,7 @@ export function createRunUpdateMapper(effects: RunEffects, now: () => number = D
           }
           return;
         case "tool_call":
-          open.set(update.toolCallId, { title: update.title, kind: update.kind, rawInput: update.rawInput, startedAt: now() });
+          open.set(update.toolCallId, { title: update.title, kind: update.kind, rawInput: update.rawInput, locations: update.locations, startedAt: now() });
           if (update.status && FINISHED.has(update.status)) finish(update.toolCallId, update.status, update.rawOutput);
           return;
         case "tool_call_update": {
@@ -92,6 +106,7 @@ export function createRunUpdateMapper(effects: RunEffects, now: () => number = D
             if (update.title) tool.title = update.title;
             if (update.kind) tool.kind = update.kind;
             if (update.rawInput !== undefined) tool.rawInput = update.rawInput;
+            if (update.locations && update.locations.length > 0) tool.locations = update.locations;
           }
           if (update.status && FINISHED.has(update.status)) finish(update.toolCallId, update.status, update.rawOutput);
           return;

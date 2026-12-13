@@ -49,6 +49,10 @@ export interface CanvasBrainRequestInput {
   model?: string;
   modelStrict?: boolean;
   routingMode?: 'auto' | 'byo_pool';
+  /** Models the gateway routes around (an Agent Flow reviewer avoids the writer's). */
+  excludeModels?: readonly string[];
+  /** The Agent Flow directive of a Work turn, appended to the system block. */
+  agentFlow?: string;
   arcStage?: CanvasPhase;
   /** The shared, persisted run shaping (Balanced, thinking off by default). */
   effort: BrainEffort;
@@ -98,7 +102,7 @@ export function buildCanvasBrainRequest(input: CanvasBrainRequestInput): BrainRu
     // The run's uniform outcome row (PRD 35 section 8.2) goes to the one write-back door, ambient and skipped on a guest board.
     reportRunRecord: reportWebRunOutcome,
     ...(input.runId ? { runId: input.runId } : {}),
-    resolvedSystemPrompt: canvasSystemBlock(input),
+    resolvedSystemPrompt: input.agentFlow ? `${canvasSystemBlock(input)}\n\n${input.agentFlow}` : canvasSystemBlock(input),
     // Where each round trip runs is the config's: the Brain's own stream (so an unpinned, tool-free turn may be served on the
     // browser's model first). The failover policy and the model hand-off are the stream's and the run's, never re-pinned here.
     stream: withArcStage(resolveBrainStream(config), input.arcStage),
@@ -115,6 +119,7 @@ export function buildCanvasBrainRequest(input: CanvasBrainRequestInput): BrainRu
     afterSettle: input.afterSettle,
     ...(input.model ? { model: input.model, modelStrict: input.modelStrict === true } : {}),
     ...(input.routingMode ? { routingMode: input.routingMode } : {}),
+    ...(input.excludeModels?.length ? { excludeModels: input.excludeModels } : {}),
     maxTokens: effortProfile(input.effort).maxTokens,
     reasoning: reasoningForRun({ effort: input.effort, thinking: input.thinking }),
     onDeviceTasks: browserOnDeviceTasks(),

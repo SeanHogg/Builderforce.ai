@@ -50,6 +50,8 @@ export async function runCreationCanvasAi(options: CanvasAiOptions): Promise<str
     ...(options.projectId !== undefined ? { projectId: options.projectId } : {}),
     ...(options.model ? { model: options.model, modelStrict: options.modelStrict === true } : {}),
     ...(options.routingMode ? { routingMode: options.routingMode } : {}),
+    ...(options.excludeModels?.length ? { excludeModels: options.excludeModels } : {}),
+    ...(options.agentFlow ? { agentFlow: options.agentFlow } : {}),
     ...(options.arcStage ? { arcStage: options.arcStage } : {}),
     effort: options.effort,
     thinking: options.thinking,

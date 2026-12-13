@@ -24,12 +24,25 @@ export interface PartitionedDirty {
   chatDirtyTotal: number;
 }
 
-/** Split a checkout's uncommitted paths into pre-existing ones and this chat's own. */
-export function partitionDirty(paths: readonly string[], chatTouched: readonly string[] | undefined): PartitionedDirty {
+/**
+ * A repo-relative path qualified by the checkout it lives in (the change-set record's repo key): `src/a.ts` in two
+ * checkouts is two different files, so the chat's touched set is compared in this form.
+ */
+export function qualifyDirtyPath(repoKey: string, path: string): string {
+  return `${repoKey}:${normalizeDirtyPath(path)}`;
+}
+
+/**
+ * Split a checkout's uncommitted paths into pre-existing ones and this chat's own. With `repoKey` (the checkout's
+ * key) the touched set holds {@link qualifyDirtyPath} entries and only this checkout's own count; without it the
+ * touched set holds bare relative paths (a caller that has no repo identity).
+ */
+export function partitionDirty(paths: readonly string[], chatTouched: readonly string[] | undefined, repoKey?: string): PartitionedDirty {
   const touched = new Set((chatTouched ?? []).map(normalizeDirtyPath));
   const own: string[] = [];
   const rest: string[] = [];
-  for (const p of paths) (touched.has(normalizeDirtyPath(p)) ? own : rest).push(p);
+  const keyOf = (p: string): string => (repoKey === undefined ? normalizeDirtyPath(p) : qualifyDirtyPath(repoKey, p));
+  for (const p of paths) (touched.has(keyOf(p)) ? own : rest).push(p);
   return {
     dirty: rest.slice(0, DIRTY_FILES_SHOWN),
     dirtyTotal: rest.length,

@@ -26,7 +26,7 @@ function modeCopy(): InferenceModeLabels {
     inferenceModeSpecificHint: t("The model you pick always runs — cloud, your connected accounts or one local model"),
     inferenceModeRecommended: t("Recommended"),
     inferenceModeAskTitle: t("How should BuilderForce run models?"),
-    inferenceModeAskBody: t("You can change this any time in the / menu, under Agents."),
+    inferenceModeAskBody: t("You can change this any time by choosing a model in the / menu, under Agents."),
   };
 }
 
@@ -73,7 +73,7 @@ export function inferenceModeLabels(): Record<string, string> {
     "app.continuationTimedOut": t("That took too long. Your message is kept and will be read with your next message."),
     // A refusal by the person's own platform policy (`platform_refused`): the mode, the
     // sync switch, or another `builderforce.platform.*` switch — never the raw code.
-    "app.platformRefusedMode": t("Local only keeps this run on this device, so it could not reach BuilderForce. Switch to Hybrid in the / menu under Model to let it."),
+    "app.platformRefusedMode": t("Local only keeps this run on this device, so it could not reach BuilderForce. Pick a model in the / menu under Agents to let it."),
     "app.platformRefusedSync": t("Account sync is off, so this could not be saved to your account. Turn on builderforce.platform.synchronize in Settings, or keep working locally."),
     "app.platformRefusedSetting": t("One of your builderforce.platform.* settings turned off what this run needed. Change it in Settings, or pick another model in the / menu."),
     // The webview's Hybrid fallback notice — the participant's catalog string, its `{0}`

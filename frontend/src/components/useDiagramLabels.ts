@@ -19,6 +19,7 @@ export function useDiagramLabels(): DiagramLabels {
       dragToRotate: t('diagramDragToRotate'),
       noWebgl: t('diagramNoWebgl'),
       renderFailed: t('diagramRenderFailed'),
+      invalidDiagram: t('diagramInvalid'),
     }),
     [t],
   );

@@ -107,7 +107,7 @@ export const DEFAULT_CHAT_ERROR_LABELS: ChatErrorBannerLabels = {
   providerSignIn: '{label} needs you to sign in again.',
   signInToProvider: 'Sign in to {label}',
   manageLocalModels: 'Manage on-device models',
-  platformRefusedMode: 'Local only keeps this run on this device, so it could not reach BuilderForce. Switch to Hybrid in the / menu under Model to let it.',
+  platformRefusedMode: 'Local only keeps this run on this device, so it could not reach BuilderForce. Pick a model in the / menu under Agents to let it.',
   platformRefusedSync: 'Account sync is off, so this could not be saved to your account. Turn on sync in your platform settings, or keep working locally.',
   platformRefusedSetting: 'One of your platform settings turned off what this run needed. Change it in your platform settings, or pick another model in the / menu.',
   dismiss: 'Dismiss',

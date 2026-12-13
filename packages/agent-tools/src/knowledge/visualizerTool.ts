@@ -7,7 +7,7 @@ const failed = (error: string): ToolResult => ({ data: { ok: false, error } });
 
 export const visualizerShowTool: ToolDefinition = defineTool({
     name: 'visualizer_show',
-    description: 'Show something in the code visualizer: pick a view, optionally drill to, select or highlight node refs. Returns how much was drawn and which refs are not on the map.',
+    description: 'Show something in the code visualizer: pick a view, optionally drill to, select or highlight node refs. Returns how much was drawn, which refs are not on the map (`missing`), and `pending`: refs accepted but not yet confirmed lit because the map is truncated.',
     parameters: {
         type: 'object',
         properties: {
@@ -33,8 +33,8 @@ export const visualizerShowTool: ToolDefinition = defineTool({
         const spec = parseViewSpec(args);
         if (!spec) return failed(`Invalid view: give a title, a view (one of ${VIEW_IDS.join(', ')}) and well-formed optional fields.`);
         try {
-            const { drawn, missing } = await visualizer.show(spec);
-            return { data: { ok: true, drawn, missing } };
+            const { drawn, missing, pending } = await visualizer.show(spec);
+            return { data: { ok: true, drawn, missing, ...(pending?.length ? { pending } : {}) } };
         } catch (error) {
             return failed(error instanceof Error ? error.message : String(error));
         }

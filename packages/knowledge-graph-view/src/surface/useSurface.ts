@@ -27,8 +27,12 @@ import type { TowerHighlight } from './towerHighlight';
 
 export interface Pin { stationId: string; count: number }
 
+/** Whether the stations (and the lines over them) are folded: still computing, ready, or the fold threw (its error is in the render trace). */
+export type StationsStatus = 'computing' | 'ready' | 'failed';
+
 export interface SurfaceModel {
     stations: StationModel;
+    stationsStatus: StationsStatus;
     /** Each station's mark type (`transit/stationType.ts`), read ONCE here: the Map draws it and the legend lists it. */
     types: ReadonlyMap<string, MarkType>;
     lines: LinesModel;
@@ -143,9 +147,12 @@ export function useSurface(graph: KnowledgeGraph | null, baseline: KnowledgeGrap
     // same render when the graph is small. The previous model stays until the new one lands.
     const changed = useMemo(() => (graph ? [...new Set([...changedRefs(graph, baseline), ...(historyChanged ?? [])])] : []), [graph, baseline, historyChanged]);
     const inline = !graph || isSmall(graph);
-    const { stations, lines } = useComputed(
+    // A fold that throws is reported by `useComputed` (its trace) and surfaces here as `stationsStatus: 'failed'`, so a caller waiting on the stations can say so.
+    const folded = useComputed(
         'surface', { graph: graph ?? EMPTY_GRAPH, changed, repoConfigName, communityFallback }, [graph, changed, repoConfigName, communityFallback], EMPTY_SURFACE, { enabled: graph !== null, inline },
-    ).value ?? EMPTY_SURFACE;
+    );
+    const { stations, lines } = folded.value ?? EMPTY_SURFACE;
+    const stationsStatus: StationsStatus = folded.failed ? 'failed' : folded.pending ? 'computing' : 'ready';
     const types = useMemo(() => stationTypes(graph, stations), [graph, stations]);
     const coverage = useMemo(() => (graph ? dataCoverage(graph) : null), [graph]);
     const overlay = useMemo(() => makeOverlay(bindings, stations.stations), [bindings, stations]);
@@ -208,7 +215,7 @@ export function useSurface(graph: KnowledgeGraph | null, baseline: KnowledgeGrap
     }, [path]);
 
     return {
-        stations, types, lines, coverage, overlay, drill, readSource: opts.readSource, readSourceAt: opts.readSourceAt, editorView: opts.editorView, preset: presetOf(bindings), question, family, line, lineChosen: chosen !== null, station, step, path, lit,
+        stations, stationsStatus, types, lines, coverage, overlay, drill, readSource: opts.readSource, readSourceAt: opts.readSourceAt, editorView: opts.editorView, preset: presetOf(bindings), question, family, line, lineChosen: chosen !== null, station, step, path, lit,
         context, pins, scope, pinned, panel, resolving, changedFiles: changed, highlight, setHighlight, towers, setTowers, fixFlows, dispatchFix,
         setPreset: (id) => setBindings(PRESETS[id]),
         setChannel: (channel, metric) => setBindings((b) => setChannel(b, channel, metric)),

@@ -16,6 +16,7 @@ const CATALOG_KEY: Record<keyof DiagramLabels, string> = {
   dragToRotate: 'diagramDragToRotate',
   noWebgl: 'diagramNoWebgl',
   renderFailed: 'diagramRenderFailed',
+  invalidDiagram: 'diagramInvalid',
 };
 
 /**

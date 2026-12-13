@@ -31,11 +31,20 @@ export interface RetryFacts {
    * truncated, with or without tool calls - so a mix of them shares ONE `MAX_INTERRUPTED_RETRIES` budget.
    */
   retries?: number;
+  /** Consecutive FINAL (tool-less) turns the output limit cut short, so a final report has a budget of its own (`MAX_FINAL_CONTINUATIONS`). */
+  finalTruncations?: number;
 }
 
-/** Whether a truncated turn (already counted by `nextRetry`) is still owed a continuation: its attempt is within `MAX_INTERRUPTED_RETRIES`. */
-export function continuesTruncated(facts: RetryFacts, interruption: TurnInterruption | undefined): boolean {
-  return interruption === "truncated" && (facts.retries ?? 0) <= MAX_INTERRUPTED_RETRIES;
+/** A truncated FINAL report is continued exactly once: a second cut-off settles on what was written. Its own budget, apart from the shared retries. */
+export const MAX_FINAL_CONTINUATIONS = 1;
+
+/**
+ * Whether a truncated turn (already counted by `nextRetry`) is still owed a continuation. An ordinary turn: its attempt is within
+ * `MAX_INTERRUPTED_RETRIES`. A FINAL turn (`final`): exactly {@link MAX_FINAL_CONTINUATIONS} continuation, whatever the shared budget has left.
+ */
+export function continuesTruncated(facts: RetryFacts, interruption: TurnInterruption | undefined, final = false): boolean {
+  if (interruption !== "truncated") return false;
+  return final ? (facts.finalTruncations ?? 0) <= MAX_FINAL_CONTINUATIONS : (facts.retries ?? 0) <= MAX_INTERRUPTED_RETRIES;
 }
 
 /**
@@ -43,12 +52,14 @@ export function continuesTruncated(facts: RetryFacts, interruption: TurnInterrup
  * clears the count. An interruption past `MAX_INTERRUPTED_RETRIES` is still named (with `attempt > max`) so the trace shows every one;
  * when every retry is spent the behaviour stays the turn-tail notice and no extra row.
  */
-export function nextRetry(facts: RetryFacts, interruption: TurnInterruption | undefined): RunRetry | undefined {
+export function nextRetry(facts: RetryFacts, interruption: TurnInterruption | undefined, final = false): RunRetry | undefined {
   if (!interruption) {
     facts.retries = 0;
+    facts.finalTruncations = 0;
     return undefined;
   }
   facts.retries = (facts.retries ?? 0) + 1;
+  facts.finalTruncations = final && interruption === "truncated" ? (facts.finalTruncations ?? 0) + 1 : 0;
   return {
     reason: interruption === "truncated" ? "truncated" : "malformed",
     attempt: facts.retries,

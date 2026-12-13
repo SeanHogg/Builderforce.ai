@@ -413,7 +413,7 @@
     "inferenceModeSpecificHint": "Das gewählte Modell läuft immer – in der Cloud, über deine verbundenen Konten oder lokal",
     "inferenceModeRecommended": "Empfohlen",
     "inferenceModeAskTitle": "Wie soll BuilderForce Modelle ausführen?",
-    "inferenceModeAskBody": "Du kannst das jederzeit im /-Menü unter „Agenten“ ändern.",
+    "inferenceModeAskBody": "Du kannst das jederzeit ändern, indem du im /-Menü unter „Agenten“ ein Modell wählst.",
     "agentsTab": "Agenten",
     "agentsFlow": "Ablauf",
     "agentsSwitchAria": "Wie Agenten zusammenarbeiten",
@@ -429,8 +429,7 @@
     "agentsRolesManual": "Rollen",
     "agentsExecutes": "Führt aus",
     "agentsReviews": "Prüft",
-    "agentsReviewClone": "Unabhängige BuilderForce-Prüfung",
-    "agentsRolesChatNote": "Der Chat antwortet nur, daher führt niemand aus und niemand prüft. Wenn du hier einen installierten Agenten wählst, geht der Chat an diesen Agenten.",
+    "agentsReviewClone": "Unabhängige BuilderForce-Prüfung",    "agentsRolesChatNote": "Der Chat antwortet nur, daher führt niemand aus und niemand prüft. Wenn du hier einen installierten Agenten wählst, geht der Chat an diesen Agenten.",
     "agentsOwnSubscription": "sein eigenes Abonnement",
     "agentsNoModel": "kein Modell",
     "agentsExecutesChanges": "Führt Änderungen aus",
@@ -2199,6 +2198,7 @@
     "diagramDragToRotate": "Zum Drehen ziehen",
     "diagramNoWebgl": "Die 3D-Ansicht ist hier nicht verfügbar — die Daten werden als Tabelle angezeigt.",
     "diagramRenderFailed": "Dieser Block konnte nicht gezeichnet werden",
+    "diagramInvalid": "Ungültiges Diagramm",
     "skipToContent": "Zum Hauptinhalt springen",
     "signIn": "Anmelden",
     "getStarted": "Loslegen →",
@@ -13292,6 +13292,10 @@
       "tags": "Schlagwörter"
     },
     "posts": {
+      "agents-that-review-each-other": {
+        "title": "Agenten, die sich gegenseitig prüfen: Wer baut, prüft nie",
+        "description": "In der VS-Code-Erweiterung bündelt ein Agenten-Tab Ihren Modus, Ihren Koordinator und jeden auf Ihrem Rechner installierten Agenten. Der Auto-Ablauf wählt einen Entwickler und einen anderen Prüfer, und eine Änderung, die ein Agent pusht, wird geprüft, bevor seine Aufgabe geschlossen wird."
+      },
       "see-what-your-agents-changed-on-the-canvas": {
         "title": "Sehen, was Ihre Agenten geändert haben – im Bild Ihrer Codebasis, aus jedem Browser",
         "description": "Der Code-Visualizer zeigt jetzt, was Ihre Agenten schreiben, sobald es landet. Öffnen Sie die Wissens-Ansicht der Leinwand, und ein Änderungen-Blatt listet jede berührte Datei, welches Ticket und welcher Agent sie geschrieben hat, und beim Aufklappen den Diff. Kein lokaler Checkout, kein Editor, kein Git."
@@ -14248,7 +14252,7 @@
         "engineCrashed": "Das Modell auf diesem Gerät ist abgestürzt. Sende die Nachricht erneut, um es neu zu starten.",
         "engineDetached": "Das Modell auf diesem Gerät hat vor dem Ende aufgehört. Sende die Nachricht erneut, um es noch einmal zu versuchen.",
         "modelKeepsCrashing": "Dieses Modell stürzt auf diesem Gerät immer wieder ab. Entferne es oder probiere ein anderes Modell.",
-        "platformRefusedMode": "„Nur lokal“ hält diesen Lauf auf diesem Gerät, daher konnte er BuilderForce nicht erreichen. Wechsle im /-Menü unter „Modell“ zu Hybrid, um es zu erlauben.",
+        "platformRefusedMode": "„Nur lokal“ hält diesen Lauf auf diesem Gerät, daher konnte er BuilderForce nicht erreichen. Wähle im /-Menü unter „Agenten“ ein Modell, um es zu erlauben.",
         "platformRefusedSync": "Die Kontosynchronisierung ist aus, daher konnte dies nicht in deinem Konto gespeichert werden. Schalte die Synchronisierung in deinen Plattformeinstellungen ein oder arbeite lokal weiter.",
         "platformRefusedSetting": "Eine deiner Plattformeinstellungen hat abgeschaltet, was dieser Lauf brauchte. Ändere sie in deinen Plattformeinstellungen oder wähle im /-Menü ein anderes Modell."
       }
@@ -14600,7 +14604,7 @@
     "ratingSaveFailed": "Deine Bewertung konnte nicht gespeichert werden: {reason}",
     "providerSignIn": "Bitte melde dich erneut bei {label} an. Verbinde es neu unter Einstellungen ▸ Modellanbieter.",
     "manageLocalModels": "Modelle auf diesem Gerät verwalten",
-    "platformRefusedMode": "„Nur lokal“ hält diesen Lauf auf diesem Gerät, daher konnte er BuilderForce nicht erreichen. Wechsle im /-Menü unter „Modell“ zu Hybrid, um es zu erlauben.",
+    "platformRefusedMode": "„Nur lokal“ hält diesen Lauf auf diesem Gerät, daher konnte er BuilderForce nicht erreichen. Wähle im /-Menü unter „Agenten“ ein Modell, um es zu erlauben.",
     "platformRefusedSync": "Die Kontosynchronisierung ist aus, daher konnte dies nicht in deinem Konto gespeichert werden. Schalte die Synchronisierung in deinen Plattformeinstellungen ein oder arbeite lokal weiter.",
     "platformRefusedSetting": "Eine deiner Plattformeinstellungen hat abgeschaltet, was dieser Lauf brauchte. Ändere sie in deinen Plattformeinstellungen oder wähle im /-Menü ein anderes Modell.",
     "prefetch": {
@@ -26354,6 +26358,7 @@
     "noticeAgentTestStatusError": "Fehler · {reason}",
     "noticeAgentGroupTurnFailed": "Die Agentengruppe konnte ihren Zug nicht abschließen: {reason}",
     "noticeSpecialistTurnFailed": "{name} konnte den Zug nicht abschließen: {reason}",
+    "noticeReviewSameModel": "Die Prüfung läuft auf demselben Modell, das die Änderung vorgenommen hat ({model}), daher ist sie keine zweite Meinung.",
     "workforceChat": {
       "assigned": "Übernommen: {task}",
       "approval": "Bittet um Ihre Freigabe für {tool}: {summary}",
@@ -40655,10 +40660,6 @@
 
       "typeInterfaceMeaning": "Ein Vertrag: ein Interface, Typalias oder Trait, den anderer Code implementiert.",
       "typeSystemMeaning": "Ein Aggregat: ein ganzes System oder Paket.",
-      "linesTitle": "Linien",
-      "lineFlow": "Eine Route: ein Ablauf durch den Code, in eigener Farbe.",
-      "lineUntested": "Lange Striche in der Warnfarbe: ein Schritt, den kein Test abdeckt.",
-      "lineCycle": "Kurze Striche: ein Schritt innerhalb eines Abhängigkeitszyklus.",
       "linksTitle": "Verbindungen",
       "linkCalls": "ruft auf",
       "linkComposes": "besteht aus",
@@ -40667,9 +40668,6 @@
       "linkImplements": "implementiert",
       "typeField": "Feld",
       "typeFieldMeaning": "Ein Feld oder eine Eigenschaft, die eine Klasse enthält.",
-      "colourTitle": "Farbe",
-      "colourNote": "Die Füllfarbe folgt der aktiven Überlagerung ({preset}); ändern Sie sie im Überlagerungsmenü.",
-      "fadedNote": "Verblasste Markierungen liegen außerhalb der Antwort auf die aktuelle Frage.",
       "colourBy": "Einfärben nach",
       "showingChanges": "Änderungen werden angezeigt",
       "shapesShow": "Formen anzeigen",
@@ -40696,6 +40694,11 @@
     "panelResolve": "Korrekturliste",
     "panelSimulate": "Simulieren",
     "panelAgentRuns": "Agentenläufe",
+    "panelChanges": "Änderungen",
+    "viewSpecStationsFailed": "Die Karte konnte für diesen Ordner nicht erstellt werden, daher kann die Ansicht nicht angezeigt werden.",
+    "viewSpecRootUnknown": "Der Ordner, auf den sich diese Ansicht bezieht, kann in diesem Editor nicht angezeigt werden.",
+    "viewSpecRootChanged": "Ein anderer Ordner wurde geöffnet, bevor diese Ansicht angezeigt werden konnte.",
+    "viewSpecNotRun": "Für diesen Ordner wurde noch nichts gelesen. Drücke Ausführen und fordere die Ansicht dann erneut an.",
     "panelDomains": "Domänen",
     "domainsTitle": "Nach Domäne ordnen",
     "domainsFolder": "Ordner",
@@ -40939,6 +40942,36 @@
       "done": "Fertig"
     },
     "surface": {
+      "changes": {
+        "chipTitle": "Änderungen: was der Agent geschrieben und noch nicht committet hat",
+        "writing": "Agent schreibt",
+        "finished": "Lauf beendet",
+        "fileOne": "1 Datei",
+        "fileMany": "{count} Dateien",
+        "chipWriting": "Agent schreibt · {files}",
+        "statusAdded": "hinzugefügt",
+        "statusModified": "geändert",
+        "statusDeleted": "gelöscht",
+        "statusRenamed": "umbenannt",
+        "sourceWorkingTree": "Aus dem Arbeitsverzeichnis dieses Ordners, noch nicht committet.",
+        "sourceCloud": "Aus den Cloud-Läufen der Tickets dieses Projekts.",
+        "lightsEdits": "Bearbeitete Formen leuchten im Bild.",
+        "lightsClosed": "Schließe den Vergleich, damit die bearbeiteten Formen im Bild leuchten.",
+        "lightsNeedStage": "Öffne eine 3D- oder Kartenansicht, um die bearbeiteten Formen leuchtend im Bild zu sehen.",
+        "lightsStageFailed": "Das Bild kann hier nicht gezeichnet werden, daher leuchten bearbeitete Formen nicht.",
+        "empty": "Noch nichts geschrieben. Sobald ein Agent eine Datei bearbeitet, erscheint sie hier und im Bild.",
+        "ticket": "Ticket #{id}",
+        "showInPicture": "Im Bild zeigen",
+        "openDiff": "Diff öffnen",
+        "openBranch": "Im Branch öffnen",
+        "newFile": "Neue Datei: im Bild nach der nächsten Prüfung",
+        "loadingDiff": "Diff wird geladen…",
+        "noDiff": "Für diese Datei gibt es keinen Diff.",
+        "diffFailed": "Der Diff konnte nicht gelesen werden.",
+        "keepTitle": "Prüfung aktuell halten",
+        "keepBody": "Die Antworten wurden vor diesen Änderungen gelesen.",
+        "keepAction": "Prüfung aktualisieren · {files}"
+      },
       "agentRuns": {
         "loading": "Die aufgezeichneten Agentenläufe werden gelesen…",
         "failed": "Die Agentenläufe konnten nicht gelesen werden.",

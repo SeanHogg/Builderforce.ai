@@ -1,6 +1,33 @@
 import { describe, expect, it, vi } from "vitest";
 import type { SessionUpdate } from "@agentclientprotocol/sdk";
-import { createRunUpdateMapper, promptBlocksFor, turnText } from "./acpRunMapping";
+import { createRunUpdateMapper, promptBlocksFor, turnText, writtenPathOf } from "./acpRunMapping";
+
+describe("writtenPathOf", () => {
+  it("is the first non-empty location of an edit, delete or move", () => {
+    expect(writtenPathOf("edit", [{ path: "" }, { path: "a.ts" }, { path: "b.ts" }])).toBe("a.ts");
+    expect(writtenPathOf("delete", [{ path: "a.ts" }])).toBe("a.ts");
+    expect(writtenPathOf("move", [{ path: "a.ts" }])).toBe("a.ts");
+  });
+  it("is undefined for execute, read, an unknown kind or no locations", () => {
+    expect(writtenPathOf("execute", [{ path: "/cwd" }])).toBeUndefined();
+    expect(writtenPathOf("read", [{ path: "a.ts" }])).toBeUndefined();
+    expect(writtenPathOf(undefined, [{ path: "a.ts" }])).toBeUndefined();
+    expect(writtenPathOf("edit", [])).toBeUndefined();
+    expect(writtenPathOf("edit", undefined)).toBeUndefined();
+  });
+});
+
+describe("regression: the mapper carries the written path to toolFinished", () => {
+  it("takes locations from tool_call, or from a later tool_call_update", () => {
+    const first = (() => { const effects = { text: vi.fn(), trace: vi.fn(), toolFinished: vi.fn() }; return { m: createRunUpdateMapper(effects), effects }; })();
+    first.m.write({ sessionUpdate: "tool_call", toolCallId: "1", title: "Edit a.ts", kind: "edit", status: "completed", locations: [{ path: "a.ts" }] });
+    expect(first.effects.toolFinished).toHaveBeenCalledWith(expect.objectContaining({ path: "a.ts", mutating: true }));
+    const second = (() => { const effects = { text: vi.fn(), trace: vi.fn(), toolFinished: vi.fn() }; return { m: createRunUpdateMapper(effects), effects }; })();
+    second.m.write({ sessionUpdate: "tool_call", toolCallId: "2", title: "Edit", kind: "edit", status: "in_progress" });
+    second.m.write({ sessionUpdate: "tool_call_update", toolCallId: "2", status: "completed", locations: [{ path: "c.ts" }] });
+    expect(second.effects.toolFinished).toHaveBeenCalledWith(expect.objectContaining({ path: "c.ts" }));
+  });
+});
 
 function mapper() {
   const effects = { text: vi.fn(), trace: vi.fn(), toolFinished: vi.fn() };

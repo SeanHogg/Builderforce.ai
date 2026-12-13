@@ -19,7 +19,7 @@ import { roundedPath } from '../surface/transit/geometry';
 import { placeLabels, type Box, type LabelItem } from '../surface/transit/labelPlacement';
 import { groupTermini } from '../surface/transit/termini';
 import { placeTerminus, terminusBox } from '../surface/transit/terminusPlace';
-import { byDepth, towerBox } from '../surface/transit/TowerMark';
+import { byDepth, towerBox } from '../surface/transit/towerHeight';
 import { satelliteBoxes, satellitePlaces, satellitesOf } from '../surface/transit/unfold';
 import { httpWalls, routeStations } from '../surface/transit/wall';
 import { layoutTransit } from '../surface/transitLayout';

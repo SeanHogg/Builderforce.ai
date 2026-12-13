@@ -90,6 +90,8 @@ export interface BrainRunHostPorts {
    * settles, with the failure to report, or undefined. Absent: a child that named a local agent runs as a clone.
    */
   startLocalAgent?(spec: LocalAgentRunStart): Promise<string | undefined>;
+  /** A reviewer sub-agent was pinned to the model that made the change: tell the person (localized) it is not a second opinion. */
+  sameModelReview?(model: string): void;
   /**
    * The transport-bound streamer for the CURRENT route (gateway or on-device).
    * `onFallback` is told when Hybrid's pick failed and the turn was answered with Auto.

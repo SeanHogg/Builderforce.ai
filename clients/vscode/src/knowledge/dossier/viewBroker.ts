@@ -57,7 +57,9 @@ export class ViewBroker {
     if (!waiter) return;
     clearTimeout(waiter.timer);
     this.waiters.delete(frame.requestId);
-    waiter.resolve(frame);
+    // The view says why it could not show the spec (an empty or failed graph): the asker hears that, not a timeout that blames the panel.
+    if (frame.error) waiter.reject(new Error(`The visualizer could not show the view: ${frame.error}`));
+    else waiter.resolve(frame);
   }
 
   /** Rejects the ask (the panel could not open). */

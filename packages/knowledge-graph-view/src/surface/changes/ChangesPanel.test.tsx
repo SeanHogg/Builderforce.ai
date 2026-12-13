@@ -46,6 +46,11 @@ describe('ChangesPanel', () => {
         expect(screen.getByTestId('kg-changes-lights').textContent).toBe(L.surface.changes.lightsNeedStage);
     });
 
+    it('regression: says the picture cannot be drawn when the stage fell back, not that a 3D view is needed', () => {
+        mount({ lights: 'stageFailed' });
+        expect(screen.getByTestId('kg-changes-lights').textContent).toBe(L.surface.changes.lightsStageFailed);
+    });
+
     it('says nothing about lit shapes beside the empty state', () => {
         mount({ set: { ...set, files: [] } });
         expect(screen.queryByTestId('kg-changes-lights')).toBeNull();

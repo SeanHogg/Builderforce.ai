@@ -54,6 +54,7 @@ import type { LabelBundle } from '../bridge/vscodeBridge';
 import type { PendingChange, PendingChangeSet } from '../../../src/git/gitChangeModel';
 import { parseUnifiedDiff, type FileDiff } from './diffModel';
 import { buildChangeGraph, type ChangeGraph } from './changeGraph';
+import { useRunToolCalls } from './useRunToolCalls';
 import { ChangeTree } from './ChangeTree';
 import { ViewSwitch } from './ViewSwitch';
 import {
@@ -183,6 +184,7 @@ export function VisualizationPanel({
   }, [owns]);
 
   const changes = useHostPendingChanges(pendingChanges);
+  const toolCalls = useRunToolCalls(owns);
 
   // ── The tree (AC4) ───────────────────────────────────────────────────────────
   const flat: PendingChange[] = useMemo(() => changes?.repos.flatMap((repo) => repo.changes) ?? [], [changes]);
@@ -213,8 +215,8 @@ export function VisualizationPanel({
   const diffs: FileDiff[] = useMemo(() => (diffText ? parseUnifiedDiff(diffText, untracked) : []), [diffText, untracked]);
 
   const visible: ChangeGraph = useMemo(
-    () => buildChangeGraph(scoped, diffs, []),
-    [scoped, diffs],
+    () => buildChangeGraph(scoped, diffs, toolCalls),
+    [scoped, diffs, toolCalls],
   );
 
   const running = isRunActive(state);

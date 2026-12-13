@@ -3,8 +3,8 @@
  *   Flow (Auto Flow | Manual) · Mode (Chat | Work, auto-approve, memory) · Coordinator (BuilderForce + its model list, or an
  *   installed agent) · Roles (Work mode) · Installed agents (which may take part).
  *
- * The viewer's account state (`useViewerTier`) is read HERE, once, and decides what each part offers; no part is
- * handed a `canPin`-style flag. It replaces the separate Mode and Model tabs and holds no state of its own beyond
+ * The viewer's account state, model list and flow plan (`useAgentsModel`) are computed ONCE by the menu and arrive as
+ * one value; the account state decides what each part offers, and no part is handed a `canPin`-style flag. It replaces the separate Mode and Model tabs and holds no state of its own beyond
  * what the menu already owns: the policy and the persona come in as props and go out through their handlers.
  */
 import {
@@ -50,17 +50,13 @@ export interface AgentsPaneProps {
 }
 
 export function AgentsPane({
-  labels, agents, mode, memory, autoMode, session, model, identity, inUse, inferenceMode, focusSection, onSectionFocused, close,
+  labels, agents, agentsModel, mode, memory, autoMode, session, model, identity, inUse, inferenceMode, focusSection, onSectionFocused, close,
 }: AgentsPaneProps) {
-  const tier = useViewerTier(agents?.signedIn ?? true, identity);
-  const installed = agents?.installed ?? [];
-  const items = useMemo(() => (model ? buildModelItems(model.options, labels, identity) : []), [model, labels, identity]);
+  const { tier, installed, items, plan } = agentsModel;
   const policy = agents?.flow;
   const onFlowChange = agents?.onFlowChange;
   const flowWired = !!policy && !!onFlowChange;
   const commit = (next: AgentFlowPolicy) => onFlowChange?.(normalizeAgentFlow(next));
-  const byoIds = useMemo(() => byoModelIds(items), [items]);
-  const plan = useMemo(() => (policy ? planAgentFlow(installed, policy, tier, byoIds) : null), [policy, installed, tier, byoIds]);
 
   const chat = mode?.value === 'chat';
   // Memory needs an account; signed out the row shows, inert, and says so.

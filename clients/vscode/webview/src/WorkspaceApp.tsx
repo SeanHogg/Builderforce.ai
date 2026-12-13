@@ -293,6 +293,7 @@ function VisualizationBody({ init, diff, canvas }: { init: InitData; diff: strin
             editorView={knowledge.editor}
             headerTools={viewSwitch}
             viewSpec={view.spec}
+            viewSpecRootId={view.rootId}
             onViewApplied={view.onApplied}
           />
         </CanvasBoundary>

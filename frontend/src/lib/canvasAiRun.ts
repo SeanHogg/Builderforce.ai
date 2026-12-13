@@ -36,6 +36,10 @@ export type CanvasAiOptions = {
   model?: string;
   modelStrict?: boolean;
   routingMode?: 'auto' | 'byo_pool';
+  /** Models the gateway routes AROUND for this run (a hint): an Agent Flow reviewer avoids the models that wrote the change. */
+  excludeModels?: readonly string[];
+  /** The Agent Flow directive of a Work turn (who executes, who reviews), appended to the system block. Absent ⇒ no roles are named. */
+  agentFlow?: string;
   /** The session's chosen phase - the arc stage the gateway nudges its role/cost ordering by. */
   arcStage?: CanvasPhase;
   /** The shared, persisted run shaping: Balanced, thinking off by default. */

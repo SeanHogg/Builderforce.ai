@@ -1,7 +1,9 @@
 import * as react from 'react';
 import react__default, { ReactNode, HTMLAttributes, KeyboardEvent, RefObject } from 'react';
-import { BrainMessage, ChatActivity, EvermindRecallItem, EvermindLearnTarget, ChatInputAttachment, BrainTraceEvent, BrainRunActivity, LocalModelRow as LocalModelRow$1, InferenceMode, ModelChoiceLabels, FailoverSettings, ChatModelSelection, ChatModelOptions, ModelIdentityContext, LocalModelStore, ComposerHelpModel, Effort, ChatErrorAction, ChatActivityLabels, PrefetchResult, PrefetchConfirm, UseBrainConversation, AskUserPayload, ModelFallbackChannel, ModelFallbackEvent, QueuedItem, DirectedRecipient, RecipientChoice, ComposerDraftStore, BrainPersonaChoice, BrainPersonaAgent, LocalAgentOption, SavingsSourceKey, SpendSavingsSummary, ChatTicket, ChatDiagnosticsSources, ChatDiagnosticsPlanSnapshot, ChatMode, ContextUsage, OnDeviceTasks, ComposerCommandHostPort, BrainPersistenceAdapter, ComposerReply, CommandRuns } from '@seanhogg/builderforce-brain-embedded';
+import { BrainMessage, ChatActivity, EvermindRecallItem, EvermindLearnTarget, ChatInputAttachment, BrainTraceEvent, BrainRunActivity, LocalModelRow as LocalModelRow$1, InferenceMode, ModelChoiceLabels, FailoverSettings, ChatModelSelection, ChatModelOptions, ModelIdentityContext, LocalModelStore, ComposerHelpModel, LocalAgentOption, AgentFlowPolicy, BrainPersonaChoice, Effort, ChatErrorAction, ChatActivityLabels, PrefetchResult, PrefetchConfirm, UseBrainConversation, AskUserPayload, ModelFallbackChannel, ModelFallbackEvent, QueuedItem, ViewerTier, AgentFlowPlan, AgentRole, ModelItem, DirectedRecipient, RecipientChoice, ComposerDraftStore, BrainPersonaAgent, SavingsSourceKey, SpendSavingsSummary, ChatTicket, ChatDiagnosticsSources, ChatDiagnosticsPlanSnapshot, ChatMode, ContextUsage, OnDeviceTasks, ComposerCommandHostPort, BrainPersistenceAdapter, ComposerReply, CommandRuns } from '@seanhogg/builderforce-brain-embedded';
 export { AskUserMessageLike, AskUserOption, AskUserPayload, BUILDERFORCE_PRODUCT_NAME, ChatModelOptions, ChatModelSelection, DEFAULT_MODEL_IDENTITY, MODEL_CATEGORIES, ModelCategory, ModelChoiceLabels, ModelIdentityContext, ModelItem, PROJECT_EVERMIND_MODEL_PREFIX, PendingAskUser, QueuedItem, QueuedTurns, QueuedTurnsOptions, RoutedProduct, activeModelKey, askUserAnchorId, buildModelItems, byoVendorLabel, displayModelName, filterModelItems, isManagerRole, modelCategoryLabel, modelInUse, parseAskUser, perMillionUsd, premiumCostLabel, productForPlan, productModelName, revealsModelId, selectPendingAskUser, serializeAskUser, stripAskUser } from '@seanhogg/builderforce-brain-embedded';
+import { F as FenceRenderers } from './fenceTypes-wmDMLkis.cjs';
+export { b as FenceProps } from './fenceTypes-wmDMLkis.cjs';
 
 /**
  * THE clipboard button of this package.
@@ -556,50 +558,86 @@ declare function stringsFrom<T extends object>(defaults: T, lookup: LabelLookup,
  */
 declare function bundleLookup(bundle: Readonly<Record<string, string>>, keyOf: (key: string) => string | undefined, format?: (value: number) => string): LabelLookup;
 
-/** The copy of the `/` menu's AGENTS tab and the composer's Auto Flow chip. Hosts supply their own; English is the default. */
+/** The copy of the `/` menu's AGENTS tab and the composer's Flow chip. Hosts supply their own; English is the default. */
 interface AgentsLabels {
     /** Tab heading. */
     agentsTab: string;
+    /** Section heading over the Auto Flow | Manual switch. */
+    agentsFlow: string;
     /** Aria label of the Auto Flow | Manual switch. */
     agentsSwitchAria: string;
     agentsAutoFlow: string;
     agentsManual: string;
     /** One line under the Auto Flow segment. */
     agentsAutoHint: string;
-    /** Shown instead when the chat is "Acting as" a specific local agent. */
-    agentsActingAsHint: string;
-    /** The plan summary rows. */
+    /** One line under the Manual segment. */
+    agentsManualHint: string;
+    /** Section heading: who the chat is answered / coordinated by. */
     agentsCoordinator: string;
-    agentsCoordinatorName: string;
+    /** Heads the installed agents a chat can be coordinated by. */
+    agentsOrAgent: string;
+    /** What names BuilderForce in the plan, the coordinator row and the selects. */
+    agentsBuilderForce: string;
+    /** Beside a coordinator agent: it brings its own model, so there is no model list. `{name}` is the agent. */
+    agentsUsesOwnModel: string;
+    /** Roles section heading, Auto Flow (the coordinator picks) and Manual (the person picks). */
+    agentsRolesAuto: string;
+    agentsRolesManual: string;
     agentsExecutes: string;
     agentsReviews: string;
     /** The reviewer when BuilderForce reviews as an independent clone of itself. */
     agentsReviewClone: string;
-    /** What names BuilderForce in the plan and the selects. */
-    agentsBuilderForce: string;
-    agentsListHeading: string;
+    /** Shown in Chat mode, where nobody executes or reviews. */
+    agentsRolesChatNote: string;
+    /** Auto Flow plan: a role an installed agent holds runs on its own subscription. */
+    agentsOwnSubscription: string;
+    /** Auto Flow plan: a BuilderForce role with no model (signed out, nothing local). */
+    agentsNoModel: string;
+    /** Manual: the two selects. */
+    agentsExecutesChanges: string;
+    agentsReviewsChanges: string;
+    /** Manual: aria of a BuilderForce role's model select; `{role}` is the role's name. */
+    agentsRoleModel: string;
+    /** Manual: option meaning the routed pool. */
+    agentsPoolDefault: string;
+    /** Installed agents section. */
+    agentsInstalled: string;
     /** Aria label of an agent's toggle; `{name}` is the agent. */
     agentsMayTakePart: string;
     agentsReady: string;
     /** An agent that cannot run and gave no reason. */
     agentsUnavailable: string;
     agentsNoAgents: string;
-    /** Manual: the two selects. */
-    agentsExecutesChanges: string;
-    agentsReviewsChanges: string;
-    /** Manual: heading of the agents that cannot run, each beside its reason. */
-    agentsNotAvailable: string;
     agentsManage: string;
-    /** The composer chip: `{count}` agents take part. */
+    agentsRefresh: string;
+    /** Signed-out banner and its action. */
+    agentsNotSignedIn: string;
+    agentsSignIn: string;
+    /** Why Memory cannot be used signed out. */
+    agentsNeedsAccount: string;
+    /** Model list group headings. */
+    agentsGroupBuilderforce: string;
+    agentsGroupDevice: string;
+    agentsGroupLogins: string;
+    agentsGroupAccounts: string;
+    agentsGroupWorkspace: string;
+    /** The locked row a free viewer sees where the pool catalogue would be, and its badge. */
+    agentsPinPool: string;
+    agentsProBadge: string;
+    /** What Builderforce Free does instead of a pin. */
+    agentsFreeHint: string;
+    /** Signed out: what the model list holds. */
+    agentsSignedOutHint: string;
+    /** The composer chip: `{model}` is what BuilderForce runs on. */
     agentsChipAuto: string;
-    agentsChipAutoOne: string;
-    /** Auto Flow with no other agent ready. */
+    /** Auto Flow with nothing to name. */
     agentsChipAutoNone: string;
     /** The composer chip: `{executor}` → `{reviewer}`. */
     agentsChipManual: string;
     /** Manual with BuilderForce reviewing as a clone: `{executor}` only. */
     agentsChipManualSolo: string;
 }
+declare const DEFAULT_AGENTS_LABELS: AgentsLabels;
 
 /**
  * The contract for the composer's `/` control — the ONE place a prompt panel
@@ -748,7 +786,11 @@ interface PromptOptionsSession {
     onFork: () => void;
 }
 
-/** The mode wiring a host hands the composer. */
+/**
+ * The inference-mode wiring a host hands the composer. The mode is no longer a control of its own: a model picked in
+ * the `/` menu's Agents tab moves it (`inferenceModeForModelPick`), and the first-run gate (`useInferenceModeGate`)
+ * asks for it once. The host owns where it is stored and what it derives (`@builderforce/local-first` `resolveInferencePolicy`).
+ */
 interface PromptOptionsInferenceMode {
     /** The mode in force (the chosen one, else the host's derived default). */
     value: InferenceMode;
@@ -761,13 +803,6 @@ interface PromptOptionsInferenceMode {
      */
     needsChoice?: boolean;
 }
-interface InferenceModeControlProps {
-    inferenceMode?: PromptOptionsInferenceMode;
-    labels: InferenceModeLabels;
-    /** Called after a pick (the menu closes itself). */
-    onPicked?: () => void;
-}
-declare function InferenceModeControl({ inferenceMode, labels, onPicked }: InferenceModeControlProps): react.JSX.Element | null;
 
 interface FailoverLabels {
     /** The switch's label. */
@@ -866,6 +901,30 @@ interface ActionsPaneProps {
 }
 declare function ActionsPane({ commands, labels, close }: ActionsPaneProps): react.JSX.Element;
 
+/**
+ * What a host hands the `/` menu's AGENTS tab beyond the mode and model it already wires: who the viewer is, the
+ * agents installed on this machine and the Agent Flow policy. Every field but `signedIn` is optional - the web has no
+ * installed agents and keeps no policy, so its tab shows the mode and the coordinator's model only.
+ */
+interface PromptOptionsAgents {
+    /** Whether the viewer has an account. With the routed product it derives the account state (`useViewerTier`). */
+    signedIn: boolean;
+    /** Opens the host's sign-in; the signed-out banner shows its button only when given. */
+    onSignIn?: () => void;
+    /** The agents installed on this machine (Claude Code, Codex, ...). Absent on the web. */
+    installed?: readonly LocalAgentOption[];
+    /** The Agent Flow policy and its writer. Both present ⇒ the Flow, Roles and Installed-agents sections show. */
+    flow?: AgentFlowPolicy;
+    onFlowChange?: (policy: AgentFlowPolicy) => void;
+    /** The chat's coordinator: the Default Brain, or `local-agent:<id>` (the persona value the host already routes). */
+    coordinator?: {
+        value: BrainPersonaChoice;
+        onChange: (choice: BrainPersonaChoice) => void;
+    };
+    onManage?: () => void;
+    onRefresh?: () => void;
+}
+
 interface PromptOptionsMenuProps {
     labels?: Partial<PromptOptionsLabels>;
     disabled?: boolean;
@@ -885,8 +944,13 @@ interface PromptOptionsMenuProps {
     executionSteps?: boolean;
     onExecutionStepsChange?: (on: boolean) => void;
     model?: PromptOptionsModel;
-    /** Where models run (Hybrid · Local only · Specific) — the top of the Model tab. */
+    /**
+     * The mode a model pick moves with it (Hybrid · Local only · Specific). It is no longer a control in the menu: picking a
+     * model from the Agents tab's list applies it (`inferenceModeForModelPick`).
+     */
     inferenceMode?: PromptOptionsInferenceMode;
+    /** The Agents tab's account state, installed agents, Agent Flow policy and coordinator. */
+    agents?: PromptOptionsAgents;
     /**
      * A host's request to OPEN the menu on a tab (e.g. a "Download a local model" remedy
      * sending the person to the Model tab). Each new `token` opens it once; the same token
@@ -916,9 +980,9 @@ interface PromptOptionsMenuProps {
     onAccountSettings?: () => void;
     className?: string;
 }
-type PromptOptionsTab = 'mode' | 'effort' | 'model' | 'actions' | 'status' | 'spend';
-/** A part of a tab a request can scroll to and focus: the Model tab's failover control (the `failover_off` remedy). */
-type ComposerMenuSection = 'failover';
+type PromptOptionsTab = 'agents' | 'effort' | 'actions' | 'status' | 'spend';
+/** A part of the Agents tab a request can scroll to and focus: the coordinator's model list, or its failover control (the `failover_off` remedy). */
+type ComposerMenuSection = 'coordinator' | 'failover';
 /** Open the `/` menu on `tab`; bump `token` for each new request. */
 interface PromptOptionsOpenRequest {
     tab: PromptOptionsTab;
@@ -934,14 +998,14 @@ interface PromptOptionsOpenRequest {
  * affordance, shared by every BuilderForce prompt surface (web Brain, Creation
  * Canvas, the VS Code webview).
  *
- * The popover is tabbed (Mode, Effort, Model, Actions, Status, Spent) so the user is not scrolling
+ * The popover is tabbed (Agents, Effort, Actions, Status, Spent - Status and Spent only with an account) so the user is not scrolling
  * a single mixed list to find the setting they opened the menu for. The trigger
  * still states the two consequential ones (the armed mode, the model in use) so
  * nothing has to be opened to read what will happen.
  *
  * Self-gating: renders nothing until a host wires at least one section.
  */
-declare function PromptOptionsMenu({ labels: labelOverrides, disabled, mode, memory, autoMode, session, effort, onEffortChange, describeEffort, thinking, onThinkingChange, describeThinking, executionSteps, onExecutionStepsChange, model, inferenceMode, openOn, status, spend, commands, menuActions, onAccountSettings, className, }: PromptOptionsMenuProps): react.JSX.Element | null;
+declare function PromptOptionsMenu({ labels: labelOverrides, disabled, mode, memory, autoMode, session, effort, onEffortChange, describeEffort, thinking, onThinkingChange, describeThinking, executionSteps, onExecutionStepsChange, model, inferenceMode, agents, openOn, status, spend, commands, menuActions, onAccountSettings, className, }: PromptOptionsMenuProps): react.JSX.Element | null;
 
 /**
  * The chat's error banner — the message AND the fix.
@@ -1412,6 +1476,8 @@ interface BrainTimelineProps {
     /** The rating THIS viewer has already given, keyed by message id. */
     ratings?: Record<number, 1 | -1>;
     onInternalLink?: (href: string) => void;
+    /** Rich fenced blocks (`DIAGRAM_FENCES` from `/diagrams`) drawn inline in replies. Pass a stable object. */
+    fences?: FenceRenderers;
     onApplyCode?: (code: string) => void;
     onCreateFile?: (path: string, content: string) => void;
     /** Post the user's answer to an agent's `ask_user` question as their next turn.
@@ -1461,7 +1527,7 @@ interface BrainTimelineProps {
  * Input/Output, or an error. Presentational and theme-driven (CSS variables), so
  * it renders identically in the web app and a VS Code webview.
  */
-declare function BrainTimelineInner({ messages, trace, streamingText, isRunning, activity, pendingUserText, liveModel, liveAccount, loading, labels: labelOverrides, modelIdentity, assistantName, emptyState, renderMessage, isOwnMessage, renderStreaming, renderAssistantActions, renderAfterMessage, onReplayMessage, onRunCommand, onRateMessage, ratings, onInternalLink, onApplyCode, onCreateFile, onAnswerQuestion, autoScroll, showExecutionSteps, revealMessage, conversationKey, prefetch, onDownloadAttachment, }: BrainTimelineProps): react__default.JSX.Element;
+declare function BrainTimelineInner({ messages, trace, streamingText, isRunning, activity, pendingUserText, liveModel, liveAccount, loading, labels: labelOverrides, modelIdentity, assistantName, emptyState, renderMessage, isOwnMessage, renderStreaming, renderAssistantActions, renderAfterMessage, onReplayMessage, onRunCommand, onRateMessage, ratings, onInternalLink, fences, onApplyCode, onCreateFile, onAnswerQuestion, autoScroll, showExecutionSteps, revealMessage, conversationKey, prefetch, onDownloadAttachment, }: BrainTimelineProps): react__default.JSX.Element;
 /**
  * Memoized so an unrelated re-render of the host (e.g. every keystroke in the
  * composer, which lives in the same component tree) does not re-render the whole
@@ -1645,6 +1711,12 @@ interface MarkdownProps {
     /** When set, code blocks show a "Create file" button (path heuristically parsed). */
     onCreateFile?: (path: string, content: string) => void;
     labels?: Partial<MarkdownLabels>;
+    /**
+     * Fence language → the component that draws it (`DIAGRAM_FENCES` from `/diagrams`). A fenced block whose
+     * language is a key renders that component with the code; every other block is the normal code block.
+     * Pass a STABLE object (the message rows are memoized on it).
+     */
+    fences?: FenceRenderers;
 }
 /**
  * XSS-safe markdown (react-markdown does not render raw HTML by default) with
@@ -1652,7 +1724,7 @@ interface MarkdownProps {
  * Self-contained so both the web app and the VS Code webview render assistant
  * replies identically.
  */
-declare function MarkdownInner({ content, onInternalLink, onApplyCode, onCreateFile, labels }: MarkdownProps): react__default.JSX.Element;
+declare function MarkdownInner({ content, onInternalLink, onApplyCode, onCreateFile, labels, fences }: MarkdownProps): react__default.JSX.Element;
 /**
  * Memoized: parsing markdown through the remark pipeline is expensive, and the
  * transcript re-renders on every streaming token / composer keystroke. Skipping the
@@ -2583,6 +2655,34 @@ declare function useVoiceDictation(getValue: () => string, onChange: (value: str
     stopVoice: () => void;
 };
 
+/**
+ * The viewer's account state (paid, free, signed out), derived ONCE from what the composer already has: whether
+ * they are signed in, and the routed product its model identity names (`pro` ⇒ paid). Every part of the Agents tab
+ * reads this instead of being handed `canPin` / `canFailover` booleans.
+ */
+declare function useViewerTier(signedIn: boolean, identity: ModelIdentityContext | undefined): ViewerTier;
+
+/**
+ * What the Agents tab and the composer's Flow chip SAY about an Agent Flow plan - pure, so the pane, the chip and
+ * their tests read one set of sentences. The plan itself is brain-embedded's `planAgentFlow`; nothing here decides.
+ */
+
+/** The display name of an agent id: BuilderForce, an installed agent's label, or the id itself. */
+declare function flowAgentName(id: string, agents: readonly LocalAgentOption[], labels: Pick<AgentsLabels, 'agentsBuilderForce'>): string;
+/** What a role runs on, in words: the routed product, a pinned model, or the agent's own subscription. */
+declare function flowRoleModelText(role: AgentRole, items: readonly ModelItem[], identity: ModelIdentityContext, labels: Pick<PromptOptionsLabels, 'agentsOwnSubscription' | 'agentsNoModel' | 'poolLabel'>): string;
+/**
+ * The Flow chip: `Auto Flow · Builderforce Free`, or `Manual · BuilderForce → Codex`.
+ * `modelName` is what BuilderForce runs on (omitted when it runs on nothing, e.g. signed out on Auto).
+ */
+declare function flowChipLabel(input: {
+    plan: AgentFlowPlan;
+    policy: AgentFlowPolicy;
+    agents: readonly LocalAgentOption[];
+    labels: PromptOptionsLabels;
+    modelName?: string;
+}): string;
+
 interface LocalModelRowProps {
     row: LocalModelRow$1;
     labels: LocalModelLabels;
@@ -2857,13 +2957,6 @@ interface PersonaPickerLabels {
     personas: string;
     /** Heading over the Brain-assigned agents. */
     assignedAgents: string;
-    /** Heading over the local coding agents. */
-    localAgents: string;
-    localAgentsManage: string;
-    /** The row that re-detects the local agents. */
-    localAgentsRefresh: string;
-    /** Secondary text on a local agent that is not installed. */
-    localAgentUnavailable: string;
 }
 declare const DEFAULT_PERSONA_PICKER_LABELS: PersonaPickerLabels;
 /** A modality persona as the host names it (the label is the host's translation). */
@@ -2887,12 +2980,11 @@ interface PersonaPickerProps {
      * assigned or the person moves off the default (from a prior pick or a seed).
      */
     quietAt?: BrainPersonaChoice;
-    /** Local coding agents the host offers (Claude Code, Codex…); the group is omitted when none. */
+    /**
+     * The installed agents the host offers (Claude Code, Codex…), used only to NAME the agent this chat is acting as on the
+     * pill. Choosing one is the `/` menu's Agents tab (the coordinator), not this picker.
+     */
     localAgents?: readonly LocalAgentOption[];
-    /** Opens the host's local-agent management; the "Manage" row shows only when given. */
-    onManageLocalAgents?: () => void;
-    /** Looks for newly installed local agents; the "Re-detect" row shows only when given. */
-    onRefreshLocalAgents?: () => void;
 }
 /**
  * The composer's "Acting as" control: WHO the Brain answers as — the default Brain,
@@ -2900,7 +2992,7 @@ interface PersonaPickerProps {
  * composer and the VS Code webview; what a choice DOES to the run is the shared
  * persona domain's (`brainPersona.ts`), so this component only offers and names.
  */
-declare function PersonaPicker({ value, onChange, modalities, agents, labels, disabled, quietAt, localAgents: offeredAgents, onManageLocalAgents, onRefreshLocalAgents }: PersonaPickerProps): react.JSX.Element | null;
+declare function PersonaPicker({ value, onChange, modalities, agents, labels, disabled, quietAt, localAgents: offeredAgents }: PersonaPickerProps): react.JSX.Element | null;
 
 /**
  * HealthRing — a compact "% done" donut for a work item's health, rendered
@@ -5332,7 +5424,9 @@ interface ComposerOptions {
     /** Where models run (Hybrid · Local only · Specific). `needsChoice` holds the next turn
      *  behind the first-run question. */
     inferenceMode?: PromptOptionsInferenceMode;
-    /** Open the `/` menu on a tab (a remedy sending the person to the Model tab). */
+    /** The Agents tab's account state, installed agents, Agent Flow policy and coordinator. The web wires `signedIn` only. */
+    agents?: PromptOptionsAgents;
+    /** Open the `/` menu on a tab (a remedy sending the person to the Agents tab). */
     openMenu?: PromptOptionsOpenRequest;
     autoMode?: {
         enabled: boolean;
@@ -5439,6 +5533,8 @@ interface BrainComposerBaseProps {
     /** How full the model's context was on the last turn (`contextUsageOf`) — the meter
      *  after `context`. Omitted or null ⇒ no meter. */
     contextUsage?: ContextUsage | null;
+    /** What the person sent in this chat, oldest first (`useUserPromptHistory`): Up / Down in the box recall it. Omitted ⇒ no history. */
+    historyEntries?: readonly string[];
     /** Shown above the text (queued turns, starters). */
     above?: ReactNode;
     /**
@@ -5466,6 +5562,73 @@ declare function BrainComposerInner(props: BrainComposerProps): react.JSX.Elemen
  * state change in the host's tree does not re-render the prompt area at all.
  */
 declare const BrainComposer: react.MemoExoticComponent<typeof BrainComposerInner>;
+
+/**
+ * Shell-style prompt history, as pure functions: no React, no DOM. `usePromptHistory` is the one hook that drives them,
+ * so every prompt box recalls what the person sent the same way.
+ *
+ * The list is chronological (oldest first, newest last). A cursor is either idle (not browsing) or an index into the list
+ * plus the draft the person was typing before they started browsing.
+ */
+/** Most recent entries kept. */
+declare const PROMPT_HISTORY_CAP = 100;
+/** Not browsing: the box holds the person's own text. */
+interface HistoryCursor {
+    /** Index into the entries being shown, or null when not browsing. */
+    index: number | null;
+    /** What was in the box when browsing began; restored by stepping past the newest entry. */
+    draft: string;
+}
+/** A chat row as far as history is concerned. */
+interface HistorySourceMessage {
+    role: string;
+    content: string;
+    metadata?: string | null;
+}
+/**
+ * The texts the person sent in a chat, oldest first: user-role rows only, never a row the person did not write (an
+ * injected Resume continuation), blank rows dropped, consecutive duplicates collapsed, the newest {@link PROMPT_HISTORY_CAP} kept.
+ */
+declare function userPromptHistory(messages: readonly HistorySourceMessage[]): string[];
+type HistoryDirection = 'up' | 'down';
+interface HistoryStep {
+    cursor: HistoryCursor;
+    /** The text the box should now hold. */
+    value: string;
+}
+/**
+ * One arrow press. Returns null when the press is not history's to take (Up with nothing to recall, Down while not
+ * browsing); otherwise the new cursor and the text for the box. Up at the oldest entry stays put; Down past the newest
+ * restores the draft and goes idle.
+ */
+declare function stepHistory(entries: readonly string[], cursor: HistoryCursor, direction: HistoryDirection, currentValue: string): HistoryStep | null;
+
+interface UsePromptHistoryOptions {
+    /** What the person sent in this chat, oldest first (`useUserPromptHistory`). */
+    entries: readonly string[];
+    value: string;
+    setValue: (next: string) => void;
+    textareaRef: RefObject<HTMLTextAreaElement | null>;
+    /** A popup that owns the arrow keys is open (the `/`, @ or # menus): history stands down. */
+    blocked: boolean;
+}
+interface PromptHistory {
+    /** Offer a key to history; true when it was taken (the caller returns without handling it). */
+    onKeyDown: (e: KeyboardEvent<HTMLTextAreaElement>) => boolean;
+    /** Back to the draft (a send, a chat switch). */
+    reset: () => void;
+}
+/**
+ * Shell-style history for a prompt box: Up recalls the person's earlier messages, Down walks back to the newest and then to
+ * the draft they were typing. Up is taken only on an empty box, at caret index 0, or while browsing; Down only at the end
+ * of the text, or while browsing - with no modifier and no IME composition - so a long wrapped or multi-line prompt keeps its arrows. Nothing is stored: the entries come in.
+ */
+declare function usePromptHistory({ entries, value, setValue, textareaRef, blocked }: UsePromptHistoryOptions): PromptHistory;
+/**
+ * The chat's user messages as prompt history, with a stable identity while the texts do not change - so a streamed token
+ * (which re-creates the message list) does not re-render the prompt area that receives it.
+ */
+declare function useUserPromptHistory(messages: readonly HistorySourceMessage[]): readonly string[];
 
 type UploadGateNotice = 'waiting' | 'failed' | null;
 interface UploadGate {
@@ -5992,4 +6155,4 @@ interface CommandRowRendererInput {
  */
 declare function useCommandRowRenderer(live: CommandRowRendererInput): (msg: BrainMessage) => ReactNode | undefined;
 
-export { ActionsPane, type ActionsPaneProps, type AgentOptionVM, AiSurface, type AiSurfaceProps, type AskUserLabels, type AttachmentDownload, AttachmentPreview, type AttachmentPreviewItem, type AttachmentPreviewLabels, type AttachmentPreviewProps, type AttachmentPreviewState, Avatar, type AvatarProps, BrainComposer, type BrainComposerLabels, type BrainComposerProps, type BrainConversationSource, BrainConversationView, type BrainConversationViewProps, BrainMark, type BrainMarkProps, BrainTimeline, type BrainTimelineLabels, type BrainTimelineProps, type BuildTimelineInput, type ChatAgentVM, type ChatDiagnosticsChatReads, type ChatDiagnosticsReadAdapter, ChatErrorBanner, type ChatErrorBannerLabels, type ChatErrorBannerProps, type ChatHistoryChat, type ChatHistoryLabels, ChatHistoryList, type ChatHistoryListProps, ChatHistoryRow, type ChatHistoryRowProps, type ChatOptionVM, type ChatQuestionVM, type ChatRowActionProps, type ChatRowActions, type ChatRowRef, type ChatRunHistoryVM, type ChatRunVM, type ChatSubagentVM, ChatTicketStats, type ChatTicketStatsInput, type ChatTicketStatsLabels, type ChatTicketStatsText, type ChatTicketsAdapter, type ChatTicketsExtension, type ChatTicketsLabels, ChatTicketsPanel, type ChatTicketsPanelProps, type ChatTicketsRequest, type ChatTicketsRestOptions, type CloudTranslate, type CloudTranslateBody, type CloudTranslateRequest, type CommandRowRendererInput, type CommandRun, type ComposerAddMenuItem, type ComposerAttachment, ComposerCommandReply, type ComposerCommandReplyProps, type ComposerCommandRowLabels, type ComposerConnections, type ComposerLabels, type ComposerMenuSection, type ComposerModelCatalog, type ComposerModelInput, type ComposerOptions, type ComposerSuggestion, type ConnectionHealth, type ConnectionsLabels, ConnectionsPanel, type ConnectionsPanelProps, type ConsumptionSnapshot, ContextChip, type ContextChipOption, type ContextChipProps, CopyButton, type CopyLabels, DEFAULT_ASK_USER_LABELS, DEFAULT_ATTACHMENT_PREVIEW_LABELS, DEFAULT_CHAT_ERROR_LABELS, DEFAULT_CHAT_HISTORY_LABELS, DEFAULT_CHAT_TICKETS_LABELS, DEFAULT_COMPOSER_COMMAND_ROW_LABELS, DEFAULT_COMPOSER_LABELS, DEFAULT_CONNECTIONS_LABELS, DEFAULT_EVERMIND_LABELS, DEFAULT_FAILOVER_LABELS, DEFAULT_INFERENCE_MODE_LABELS, DEFAULT_INLINE_CHAT_TITLE_LABELS, DEFAULT_LIVE_ACTIVITY_LABELS, DEFAULT_LOCAL_MODEL_LABELS, DEFAULT_LOCAL_RAIL_LABELS, DEFAULT_MENTION_LABELS, DEFAULT_MODEL_FALLBACK_LABELS, DEFAULT_MODEL_MOVE_LABELS, DEFAULT_PENDING_CHANGES_LABELS, DEFAULT_PERSONA_PICKER_LABELS, DEFAULT_PREFETCH_CHIP_LABELS, DEFAULT_PROJECT360_LABELS, DEFAULT_PROJECT_LIST_LABELS, DEFAULT_PROMPT_OPTIONS_LABELS, DEFAULT_QUEUED_TURN_LABELS, DEFAULT_RECIPIENT_PICKER_LABELS, DEFAULT_SPEND_LABELS, DEFAULT_SURFACE_HEADER_LABELS, DEFAULT_TICKET_TAG_LABELS, DEFAULT_TIMELINE_LABELS, DEFAULT_TOOL_CONFIRM_LABELS, DEFAULT_TRANSLATION_LABELS, DEFAULT_WORK_STATUS_LABELS, type DetectedForeign, EXPAND_ICON_PATH, type EngineResult, type EvermindActionGuideInput, type EvermindActionId, type EvermindBuild, type EvermindCleanupResult, type EvermindCodingGateView, EvermindConsole, type EvermindConsoleAdapter, type EvermindConsoleData, type EvermindConsoleLabels, type EvermindConsoleProps, type EvermindContributionState, type EvermindContributionStatus, type EvermindEvalPoint, type EvermindHost, type EvermindHostPowers, type EvermindKnowledgeAnalysis, type EvermindKnowledgeFinding, type EvermindKnowledgeRepair, type EvermindKnowledgeVerdict, type EvermindLearnedStatus, type EvermindMode, type EvermindNextAction, type EvermindProbeResult, type EvermindProbeSample, type EvermindRecentEntry, type EvermindReindexResult, type EvermindRequest, type EvermindRestOptions, type EvermindSeedModel, type EvermindTarget, type EvermindTeachResult, type EvermindTeacherOptions, type EvermindTeacherSkipReason, type EvermindValidateMatch, type EvermindValidateResult, type FailoverCandidate, FailoverControl, type FailoverControlProps, type FailoverLabels, type FullBrainComposerLabels, HeaderIcon, HealthRing, type HealthRingProps, type HealthTier, INFERENCE_MODE_LABEL_FIELDS, InferenceModeControl, type InferenceModeControlProps, InferenceModeFirstRun, type InferenceModeFirstRunProps, type InferenceModeGate, type InferenceModeLabels, InlineChatTitle, type InlineChatTitleLabels, type InlineChatTitleProps, type InterruptedChatState, InterruptedRunRow, type JsonRequest, LOCAL_BACKEND_LABEL, LOCAL_MODEL_LABEL_FIELDS, LOCAL_UNSUPPORTED_LABEL, type LabelLookup, type LabelValues, type LearnedStatusInput, type LineageVM, type LinkType, LiveActivity, type LiveActivityLabels, type LiveActivityProps, type LocalModelLabelLookup, type LocalModelLabels, LocalModelList, type LocalModelListProps, LocalModelRow, type LocalModelRowProps, type LocalModelsState, type LocalRailLabels, MIN_DETECT_CONFIDENCE, Markdown, type MarkdownLabels, type MarkdownProps, type MemoryCompactRequest, type MentionLabels, type MessageRating, ModelFallbackNotice, type ModelFallbackNoticeLabels, type ModelFallbackNoticeProps, type ModelMove, type ModelMoveLabels, type ModelRemedies, type ModelRemedyPorts, OriginalRequest, type PendingChangeKind, type PendingChangeVM, type PendingChangesLabels, PendingChangesList, type PendingChangesListProps, PendingQuestionBanner, type PersonaModalityOption, PersonaPicker, type PersonaPickerLabels, type PersonaPickerProps, type PickedMemory, type PlanTier, type PrefetchAnswerChip, PrefetchAnswerChips, type PrefetchAnswerChipsProps, type PrefetchChipLabels, PrefetchConfirmChip, type PrefetchConfirmChipProps, type PrefetchLabelOf, type Project360, type Project360Action, type Project360Dimension, type Project360Gap, type Project360Labels, type Project360Member, type Project360Pillar, Project360View, type Project360ViewProps, type ProjectListAction, type ProjectListBadge, type ProjectListGroup, type ProjectListItem, type ProjectListLabels, type ProjectListModel, type ProjectListTicketRef, type ProjectListTone, ProjectListView, type ProjectListViewProps, type PromptOptionsAutoMode, type PromptOptionsCommands, type PromptOptionsFailover, type PromptOptionsInferenceMode, type PromptOptionsLabels, type PromptOptionsMemory, PromptOptionsMenu, type PromptOptionsMenuProps, type PromptOptionsMode, type PromptOptionsModeChoice, type PromptOptionsModel, type PromptOptionsOpenRequest, type PromptOptionsSession, type PromptOptionsTab, PromptPanel, type PromptPanelProps, type PromptTrailingAction, type PromptTrailingState, type ProviderConnectStart, type ProviderConnection, type ProviderConnectionsPort, type ProviderReconnect, QuestionCard, QueuedTurnChips, type QueuedTurnChipsLabels, type QueuedTurnChipsProps, RUNNABLE_KINDS, RailFreshnessLine, type RailFreshnessVM, type RailSyncStatus, RailSyncSummary, type RailSyncSummaryVM, RecipientPicker, type RecipientPickerLabels, type RecipientPickerProps, RecipientsBadge, type ReconnectFailure, type ReconnectFailureReason, type ReconnectPhase, type RovingRadioItemProps, SLOW_AFTER_MS, SpendBreakdown, type SpendLabels, SpendPill, StarterGroup, StarterTile, type StarterTileProps, SuggestionRow, Sunburst, type SunburstProps, SurfaceEmptyState, type SurfaceEmptyStateProps, SurfaceFooter, type SurfaceFooterProps, SurfaceHeader, type SurfaceHeaderHistory, type SurfaceHeaderLabels, type SurfaceHeaderProps, SurfaceLauncher, type SurfaceLauncherBadge, type SurfaceLauncherProps, type SurfaceTab, SurfaceTabs, type SurfaceTabsProps, SyncStatusBadge, TICKET_KINDS, TRANSLATE_BATCH_MAX, TRANSLATION_LABEL_FIELDS, type TeacherModelsPayload, type TenantModelRow, type TicketAutocompleteLabels, type TicketKind, type TicketLinkVM, type TicketOptionVM, type TicketParentVM, type TimelineCatalogLookup, type TimelineFile, type TimelineImage, type TimelineNode, type TimelinePrefetch, ToolConfirmBar, type ToolConfirmBarLabels, type ToolConfirmBarProps, type ToolPreview, ToolStep, type ToolStepLabels, type ToolStepNode, type ToolStepView, TranslatableText, type TranslatableTextProps, type TranslateSend, type TranslatedTextState, type TranslationCache, type TranslationContextValue, type TranslationEntry, type TranslationLabels, TranslationPickerScope, TranslationProvider, type TranslationProviderProps, type UpgradeTarget, type UploadGate, type UploadGateNotice, type UseChatRowActionsOptions, type UseComposerCommandsInput, type UseMentionAutocompleteOptions, type UseTicketAutocompleteOptions, WorkSpendPanel, type WorkSpendPanelProps, type WorkStatusLabels, WorkStatusPanel, type WorkStatusPanelProps, answeredJobIds, attachmentPreviewLabels, attachmentPreviewLabelsFrom, attachmentsOf, avatarColor, brainComposerLabelsFrom, browserDownload, buildSettledTimeline, buildTimeline, bundleLookup, cachedConsumptionSnapshot, chatActivityLabelsFrom, chatDiagnosticsReads, chatErrorMessage, chatHistoryLabelsFrom, chatQuestionsReader, chatSwitcherLabel, chatTicketStatsText, chatTicketsLabelsFrom, chatTicketsLabelsFromBundle, chipPreviewItem, commandOf, composerCatalogLoaded, composerCommandRowLabels, composerLabels, composerLabelsFrom, composerModel, connectionsLabelsFrom, createChatTicketsRestAdapter, createCloudTranslate, createEvermindRestAdapter, createTranslateBatcher, dataCopyOf, defaultTranslationCache, detectForeignLanguage, evermindLabelsFromBundle, evermindLearnedStatus, evermindNextAction, fetchConsumptionSnapshot, formatContextTokens, formatDownloadSize, formatDuration, formatElapsed, formatFileSize, formatParams, formatTokens, formatUsd, groupAbsorbed, healthRingColor, indexedDbTranslationCache, inferenceModeCopy, inferenceModeOption, initialsOf, invalidateConsumptionSnapshot, languageDisplayName, liveActivityLabelsFrom, loadEvermindBuilds, localModelLabelsFrom, localRailLabelsFrom, localRailLabelsFromBundle, memoryTranslationCache, modelMoveLine, modelMoveOf, modelRemedies, modelSelectionFrom, ownMessageOf, pendingChangesSummary, planIsPaid, preferredEvermindBuild, prefetchChipLabelsFrom, prefetchLabelText, promptOptionsLabels, promptOptionsLabelsFrom, promptTrailingAction, publishedEvermindModels, railTicketLabel, requestComposerMenu, resolvePendingChangesLabels, resolveTeacherOptions, rovingRadioNextIndex, safeAttachmentUrl, saveBlobAs, shellOutcomeOf, spendLabels, spendLabelsFrom, strandedReplyKey, streamingNode, stringsFrom, subscribeConsumptionSnapshot, timelineCatalogLookup, timelineLabelsFrom, toolConfirmLabelsFrom, toolConfirmPreview, toolPreview, toolStepView, translateWithEngines, translationCacheKey, translationLabelsFrom, useAttachmentPreview, useChatActivitySignal, useChatMemorySwitch, useChatParticipants, useChatRowActions, useCommandRowRenderer, useComposerCommands, useComposerMenuRequest, useConsumptionSnapshot, useDismissibleNotice, useHideDoneTickets, useInferenceModeGate, useLocalModels, useMentionAutocomplete, useModelFallback, usePickerOpener, usePopover, useProviderReconnect, useRecipientChoice, useRovingRadioGroup, useTicketAutocomplete, useTranslatedText, useTranslationContext, useUploadGate, useVoiceDictation, withLocalModels, workStatusLabels, workStatusLabelsFrom };
+export { ActionsPane, type ActionsPaneProps, type AgentOptionVM, type AgentsLabels, AiSurface, type AiSurfaceProps, type AskUserLabels, type AttachmentDownload, AttachmentPreview, type AttachmentPreviewItem, type AttachmentPreviewLabels, type AttachmentPreviewProps, type AttachmentPreviewState, Avatar, type AvatarProps, BrainComposer, type BrainComposerLabels, type BrainComposerProps, type BrainConversationSource, BrainConversationView, type BrainConversationViewProps, BrainMark, type BrainMarkProps, BrainTimeline, type BrainTimelineLabels, type BrainTimelineProps, type BuildTimelineInput, type ChatAgentVM, type ChatDiagnosticsChatReads, type ChatDiagnosticsReadAdapter, ChatErrorBanner, type ChatErrorBannerLabels, type ChatErrorBannerProps, type ChatHistoryChat, type ChatHistoryLabels, ChatHistoryList, type ChatHistoryListProps, ChatHistoryRow, type ChatHistoryRowProps, type ChatOptionVM, type ChatQuestionVM, type ChatRowActionProps, type ChatRowActions, type ChatRowRef, type ChatRunHistoryVM, type ChatRunVM, type ChatSubagentVM, ChatTicketStats, type ChatTicketStatsInput, type ChatTicketStatsLabels, type ChatTicketStatsText, type ChatTicketsAdapter, type ChatTicketsExtension, type ChatTicketsLabels, ChatTicketsPanel, type ChatTicketsPanelProps, type ChatTicketsRequest, type ChatTicketsRestOptions, type CloudTranslate, type CloudTranslateBody, type CloudTranslateRequest, type CommandRowRendererInput, type CommandRun, type ComposerAddMenuItem, type ComposerAttachment, ComposerCommandReply, type ComposerCommandReplyProps, type ComposerCommandRowLabels, type ComposerConnections, type ComposerLabels, type ComposerMenuSection, type ComposerModelCatalog, type ComposerModelInput, type ComposerOptions, type ComposerSuggestion, type ConnectionHealth, type ConnectionsLabels, ConnectionsPanel, type ConnectionsPanelProps, type ConsumptionSnapshot, ContextChip, type ContextChipOption, type ContextChipProps, CopyButton, type CopyLabels, DEFAULT_AGENTS_LABELS, DEFAULT_ASK_USER_LABELS, DEFAULT_ATTACHMENT_PREVIEW_LABELS, DEFAULT_CHAT_ERROR_LABELS, DEFAULT_CHAT_HISTORY_LABELS, DEFAULT_CHAT_TICKETS_LABELS, DEFAULT_COMPOSER_COMMAND_ROW_LABELS, DEFAULT_COMPOSER_LABELS, DEFAULT_CONNECTIONS_LABELS, DEFAULT_EVERMIND_LABELS, DEFAULT_FAILOVER_LABELS, DEFAULT_INFERENCE_MODE_LABELS, DEFAULT_INLINE_CHAT_TITLE_LABELS, DEFAULT_LIVE_ACTIVITY_LABELS, DEFAULT_LOCAL_MODEL_LABELS, DEFAULT_LOCAL_RAIL_LABELS, DEFAULT_MENTION_LABELS, DEFAULT_MODEL_FALLBACK_LABELS, DEFAULT_MODEL_MOVE_LABELS, DEFAULT_PENDING_CHANGES_LABELS, DEFAULT_PERSONA_PICKER_LABELS, DEFAULT_PREFETCH_CHIP_LABELS, DEFAULT_PROJECT360_LABELS, DEFAULT_PROJECT_LIST_LABELS, DEFAULT_PROMPT_OPTIONS_LABELS, DEFAULT_QUEUED_TURN_LABELS, DEFAULT_RECIPIENT_PICKER_LABELS, DEFAULT_SPEND_LABELS, DEFAULT_SURFACE_HEADER_LABELS, DEFAULT_TICKET_TAG_LABELS, DEFAULT_TIMELINE_LABELS, DEFAULT_TOOL_CONFIRM_LABELS, DEFAULT_TRANSLATION_LABELS, DEFAULT_WORK_STATUS_LABELS, type DetectedForeign, EXPAND_ICON_PATH, type EngineResult, type EvermindActionGuideInput, type EvermindActionId, type EvermindBuild, type EvermindCleanupResult, type EvermindCodingGateView, EvermindConsole, type EvermindConsoleAdapter, type EvermindConsoleData, type EvermindConsoleLabels, type EvermindConsoleProps, type EvermindContributionState, type EvermindContributionStatus, type EvermindEvalPoint, type EvermindHost, type EvermindHostPowers, type EvermindKnowledgeAnalysis, type EvermindKnowledgeFinding, type EvermindKnowledgeRepair, type EvermindKnowledgeVerdict, type EvermindLearnedStatus, type EvermindMode, type EvermindNextAction, type EvermindProbeResult, type EvermindProbeSample, type EvermindRecentEntry, type EvermindReindexResult, type EvermindRequest, type EvermindRestOptions, type EvermindSeedModel, type EvermindTarget, type EvermindTeachResult, type EvermindTeacherOptions, type EvermindTeacherSkipReason, type EvermindValidateMatch, type EvermindValidateResult, type FailoverCandidate, FailoverControl, type FailoverControlProps, type FailoverLabels, FenceRenderers, type FullBrainComposerLabels, HeaderIcon, HealthRing, type HealthRingProps, type HealthTier, INFERENCE_MODE_LABEL_FIELDS, InferenceModeFirstRun, type InferenceModeFirstRunProps, type InferenceModeGate, type InferenceModeLabels, InlineChatTitle, type InlineChatTitleLabels, type InlineChatTitleProps, type InterruptedChatState, InterruptedRunRow, type JsonRequest, LOCAL_BACKEND_LABEL, LOCAL_MODEL_LABEL_FIELDS, LOCAL_UNSUPPORTED_LABEL, type LabelLookup, type LabelValues, type LearnedStatusInput, type LineageVM, type LinkType, LiveActivity, type LiveActivityLabels, type LiveActivityProps, type LocalModelLabelLookup, type LocalModelLabels, LocalModelList, type LocalModelListProps, LocalModelRow, type LocalModelRowProps, type LocalModelsState, type LocalRailLabels, MIN_DETECT_CONFIDENCE, Markdown, type MarkdownLabels, type MarkdownProps, type MemoryCompactRequest, type MentionLabels, type MessageRating, ModelFallbackNotice, type ModelFallbackNoticeLabels, type ModelFallbackNoticeProps, type ModelMove, type ModelMoveLabels, type ModelRemedies, type ModelRemedyPorts, OriginalRequest, PROMPT_HISTORY_CAP, type PendingChangeKind, type PendingChangeVM, type PendingChangesLabels, PendingChangesList, type PendingChangesListProps, PendingQuestionBanner, type PersonaModalityOption, PersonaPicker, type PersonaPickerLabels, type PersonaPickerProps, type PickedMemory, type PlanTier, type PrefetchAnswerChip, PrefetchAnswerChips, type PrefetchAnswerChipsProps, type PrefetchChipLabels, PrefetchConfirmChip, type PrefetchConfirmChipProps, type PrefetchLabelOf, type Project360, type Project360Action, type Project360Dimension, type Project360Gap, type Project360Labels, type Project360Member, type Project360Pillar, Project360View, type Project360ViewProps, type ProjectListAction, type ProjectListBadge, type ProjectListGroup, type ProjectListItem, type ProjectListLabels, type ProjectListModel, type ProjectListTicketRef, type ProjectListTone, ProjectListView, type ProjectListViewProps, type PromptHistory, type PromptOptionsAgents, type PromptOptionsAutoMode, type PromptOptionsCommands, type PromptOptionsFailover, type PromptOptionsInferenceMode, type PromptOptionsLabels, type PromptOptionsMemory, PromptOptionsMenu, type PromptOptionsMenuProps, type PromptOptionsMode, type PromptOptionsModeChoice, type PromptOptionsModel, type PromptOptionsOpenRequest, type PromptOptionsSession, type PromptOptionsTab, PromptPanel, type PromptPanelProps, type PromptTrailingAction, type PromptTrailingState, type ProviderConnectStart, type ProviderConnection, type ProviderConnectionsPort, type ProviderReconnect, QuestionCard, QueuedTurnChips, type QueuedTurnChipsLabels, type QueuedTurnChipsProps, RUNNABLE_KINDS, RailFreshnessLine, type RailFreshnessVM, type RailSyncStatus, RailSyncSummary, type RailSyncSummaryVM, RecipientPicker, type RecipientPickerLabels, type RecipientPickerProps, RecipientsBadge, type ReconnectFailure, type ReconnectFailureReason, type ReconnectPhase, type RovingRadioItemProps, SLOW_AFTER_MS, SpendBreakdown, type SpendLabels, SpendPill, StarterGroup, StarterTile, type StarterTileProps, SuggestionRow, Sunburst, type SunburstProps, SurfaceEmptyState, type SurfaceEmptyStateProps, SurfaceFooter, type SurfaceFooterProps, SurfaceHeader, type SurfaceHeaderHistory, type SurfaceHeaderLabels, type SurfaceHeaderProps, SurfaceLauncher, type SurfaceLauncherBadge, type SurfaceLauncherProps, type SurfaceTab, SurfaceTabs, type SurfaceTabsProps, SyncStatusBadge, TICKET_KINDS, TRANSLATE_BATCH_MAX, TRANSLATION_LABEL_FIELDS, type TeacherModelsPayload, type TenantModelRow, type TicketAutocompleteLabels, type TicketKind, type TicketLinkVM, type TicketOptionVM, type TicketParentVM, type TimelineCatalogLookup, type TimelineFile, type TimelineImage, type TimelineNode, type TimelinePrefetch, ToolConfirmBar, type ToolConfirmBarLabels, type ToolConfirmBarProps, type ToolPreview, ToolStep, type ToolStepLabels, type ToolStepNode, type ToolStepView, TranslatableText, type TranslatableTextProps, type TranslateSend, type TranslatedTextState, type TranslationCache, type TranslationContextValue, type TranslationEntry, type TranslationLabels, TranslationPickerScope, TranslationProvider, type TranslationProviderProps, type UpgradeTarget, type UploadGate, type UploadGateNotice, type UseChatRowActionsOptions, type UseComposerCommandsInput, type UseMentionAutocompleteOptions, type UsePromptHistoryOptions, type UseTicketAutocompleteOptions, WorkSpendPanel, type WorkSpendPanelProps, type WorkStatusLabels, WorkStatusPanel, type WorkStatusPanelProps, answeredJobIds, attachmentPreviewLabels, attachmentPreviewLabelsFrom, attachmentsOf, avatarColor, brainComposerLabelsFrom, browserDownload, buildSettledTimeline, buildTimeline, bundleLookup, cachedConsumptionSnapshot, chatActivityLabelsFrom, chatDiagnosticsReads, chatErrorMessage, chatHistoryLabelsFrom, chatQuestionsReader, chatSwitcherLabel, chatTicketStatsText, chatTicketsLabelsFrom, chatTicketsLabelsFromBundle, chipPreviewItem, commandOf, composerCatalogLoaded, composerCommandRowLabels, composerLabels, composerLabelsFrom, composerModel, connectionsLabelsFrom, createChatTicketsRestAdapter, createCloudTranslate, createEvermindRestAdapter, createTranslateBatcher, dataCopyOf, defaultTranslationCache, detectForeignLanguage, evermindLabelsFromBundle, evermindLearnedStatus, evermindNextAction, fetchConsumptionSnapshot, flowAgentName, flowChipLabel, flowRoleModelText, formatContextTokens, formatDownloadSize, formatDuration, formatElapsed, formatFileSize, formatParams, formatTokens, formatUsd, groupAbsorbed, healthRingColor, indexedDbTranslationCache, inferenceModeCopy, inferenceModeOption, initialsOf, invalidateConsumptionSnapshot, languageDisplayName, liveActivityLabelsFrom, loadEvermindBuilds, localModelLabelsFrom, localRailLabelsFrom, localRailLabelsFromBundle, memoryTranslationCache, modelMoveLine, modelMoveOf, modelRemedies, modelSelectionFrom, ownMessageOf, pendingChangesSummary, planIsPaid, preferredEvermindBuild, prefetchChipLabelsFrom, prefetchLabelText, promptOptionsLabels, promptOptionsLabelsFrom, promptTrailingAction, publishedEvermindModels, railTicketLabel, requestComposerMenu, resolvePendingChangesLabels, resolveTeacherOptions, rovingRadioNextIndex, safeAttachmentUrl, saveBlobAs, shellOutcomeOf, spendLabels, spendLabelsFrom, stepHistory, strandedReplyKey, streamingNode, stringsFrom, subscribeConsumptionSnapshot, timelineCatalogLookup, timelineLabelsFrom, toolConfirmLabelsFrom, toolConfirmPreview, toolPreview, toolStepView, translateWithEngines, translationCacheKey, translationLabelsFrom, useAttachmentPreview, useChatActivitySignal, useChatMemorySwitch, useChatParticipants, useChatRowActions, useCommandRowRenderer, useComposerCommands, useComposerMenuRequest, useConsumptionSnapshot, useDismissibleNotice, useHideDoneTickets, useInferenceModeGate, useLocalModels, useMentionAutocomplete, useModelFallback, usePickerOpener, usePopover, usePromptHistory, useProviderReconnect, useRecipientChoice, useRovingRadioGroup, useTicketAutocomplete, useTranslatedText, useTranslationContext, useUploadGate, useUserPromptHistory, useViewerTier, useVoiceDictation, userPromptHistory, withLocalModels, workStatusLabels, workStatusLabelsFrom };

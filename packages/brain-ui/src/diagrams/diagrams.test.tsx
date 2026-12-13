@@ -87,7 +87,7 @@ describe('ChartBlock', () => {
 describe('MermaidBlock', () => {
   it('draws the svg mermaid returns, with strict security and the host theme', async () => {
     const initialize = vi.fn();
-    const render = vi.fn(async () => ({ svg: '<svg data-testid="m"></svg>' }));
+    const render = vi.fn(async (_id: string, _code: string) => ({ svg: '<svg data-testid="m"></svg>' }));
     document.body.classList.add('vscode-light');
     const el = await mount(<MermaidBlock code="graph TD; A-->B" loadMermaid={async () => ({ initialize, render })} />);
     await settle();

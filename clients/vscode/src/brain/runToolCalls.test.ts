@@ -34,7 +34,16 @@ describe("createHostRunTool", () => {
     const { run, onToolRun, broadcast } = setup();
     expect(await run("write_file", { path: "a" })).toBe("ok");
     expect(onToolRun).toHaveBeenCalledWith({ chatId: 9, name: "write_file", args: { path: "a" }, mutating: true, remote: false, ok: true });
-    expect(broadcast).toHaveBeenCalledWith({ type: "run.tool", chatId: 9, name: "write_file", mutating: true, remote: false, ok: true, label: "label:write_file" });
+    expect(broadcast).toHaveBeenCalledWith({ type: "run.tool", chatId: 9, name: "write_file", mutating: true, remote: false, ok: true, label: "label:write_file", path: "a" });
+  });
+
+  it("regression: a read-only call never carries a path; a mutating call without a path string omits it", async () => {
+    native.mockResolvedValue("ok");
+    const { run, broadcast } = setup();
+    await run("web", { path: "x" });
+    expect(broadcast.mock.calls.at(-1)![0]).not.toHaveProperty("path");
+    await run("write_file", { command: "ls" });
+    expect(broadcast.mock.calls.at(-1)![0]).not.toHaveProperty("path");
   });
 
   it("a failed result is recorded as ok:false", async () => {

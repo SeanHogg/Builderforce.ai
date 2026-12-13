@@ -18,6 +18,7 @@ import { briefWithHandoff, ownerHandoffBlock, roleMayEdit } from "@builderforce/
 import {
   appendRunMessage,
   drainRunSteering,
+  flowPickFields,
   requeueRunSteering,
   getRunTrace,
   savedChatOf,
@@ -34,7 +35,6 @@ import type { WebviewRunStart } from "../brain/brainRunHostProtocol";
 import { establishedCalls } from "./childCoverage";
 import { noteChildFailure, writeChildDataFile } from "./childDataFile";
 import { modelForChildRun } from "../models/roleModelPin";
-import { flowPickFields } from "../agents/agentFlowRun";
 import { HostStartSetupError } from "../run/hostStartGate";
 
 /** A run as the host executes it: what the panel sends, plus what only the host knows. */
@@ -77,14 +77,18 @@ export interface ChildRunHostDeps {
   workspaceRoot?(): string | undefined;
   /** Start a child ON an installed local ACP agent (`LocalAgentRuns.start`) on the child's run key; resolves, once it settles, with the failure to report, or undefined. Absent ⇒ a runtime child runs as a clone. */
   startLocalAgent?(spec: RunSpec): Promise<string | undefined>;
+  /** A reviewer child was pinned to the model that made the change: tell the person (localized) the review is not a second opinion. */
+  sameModelReview?(model: string): void;
 }
 
 /**
  * The models an Agent Flow reviewer avoids at spawn time: the owner's requested model (undefined under auto routing) AND the models
  * that actually served its turns - the writer is whoever served them, not whoever was asked for.
  */
-export function ownerModelsOf(requested: string | undefined, ownerKey: number): string[] {
-  return [...new Set([...(requested ? [requested] : []), ...servedModelsOf(ownerKey)])];
+export function ownerModelsOf(requested: string | undefined, ownerKey: number, writerChildKeys: readonly number[] = []): string[] {
+  // A code-writing clone the owner spawned wrote part of the change too: its models are the writer's.
+  const served = [ownerKey, ...writerChildKeys].flatMap((key) => servedModelsOf(key));
+  return [...new Set([...(requested ? [requested] : []), ...served])];
 }
 
 /** The hand-off a child's brief carries: the owner's `context`, then the calls its run already made. */
@@ -98,6 +102,8 @@ export function childBrief(req: Pick<ChildRequest, "task" | "context">, ownerKey
 
 
 export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
+  /** Per owner: the run keys of its code-writing clones (a role that may edit, not a local agent), for the reviewer's exclusion. */
+  const writerChildren = new Map<number, number[]>();
   const wake = (ownerKey: number): boolean => {
     const spec = deps.specOf(ownerKey);
     if (!spec || spec.wakeable === false) return false;
@@ -158,6 +164,9 @@ export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
       const parent: RunSpec = subagentModel ? { ...spec, subagentModel } : spec;
       const base = parent.basePrompt ?? parent.systemPrompt;
       const model = modelForChildRun(parent, req.role);
+      if (req.flowModel?.sameModelReview) deps.sameModelReview?.(req.flowModel.sameModelReview);
+      const writers = writerChildren.get(owner.key) ?? [];
+      if (roleMayEdit(req.role) && !(req.runtime && deps.startLocalAgent)) writerChildren.set(owner.key, [...writers, key]);
       /** The lineage the child's run carries, with the slice's ticket — the same on a clone and on a local agent. */
       const childOf = (child: { workItemIds: readonly string[] }): NonNullable<RunSpec["child"]> =>
         ({ lineage: { ...lineage, ...(child.workItemIds[0] ? { ticket: child.workItemIds[0] } : {}) } });
@@ -186,7 +195,7 @@ export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
           // The owner's opening DATA (IDE persona, project, editor context …): the child's prompt is built from it the same way.
           ...(parent.opening ? { opening: parent.opening } : {}),
           // The owner's pick, unless this child fills an Agent Flow role with a model of its own (or must avoid the executor's).
-          ...flowPickFields(req.flowModel, { ...(model ? { model } : {}), ...(parent.modelStrict != null ? { modelStrict: parent.modelStrict } : {}), ...(parent.routingMode ? { routingMode: parent.routingMode } : {}) }, ownerModelsOf(parent.model, owner.key)),
+          ...flowPickFields(req.flowModel, { ...(model ? { model } : {}), ...(parent.modelStrict != null ? { modelStrict: parent.modelStrict } : {}), ...(parent.routingMode ? { routingMode: parent.routingMode } : {}) }, ownerModelsOf(parent.model, owner.key, writers)),
           ...(parent.maxTokens ? { maxTokens: parent.maxTokens } : {}),
           ...(parent.reasoning ? { reasoning: parent.reasoning } : {}),
           // The brief plus what the owner already established (chat #273: the child re-derived it all).
