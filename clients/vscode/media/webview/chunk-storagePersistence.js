@@ -1,1 +1,0 @@
-async function t(e=globalThis.navigator?.storage){if(!e?.persist)return"unavailable";try{return await e.persisted?.()||await e.persist()?"persisted":"best-effort"}catch{return"unavailable"}}export{t as r};
