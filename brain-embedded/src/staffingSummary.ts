@@ -78,8 +78,10 @@ export interface PersonaSubagent {
   agent: string;
   /** The delegation's own label, so a reader can see WHAT that persona was given. */
   label: string;
-  /** Whether the child came back with an answer. */
+  /** Whether the child came back with an answer: the spawn succeeded and its final reported state is `done` (or unknown yet). */
   ok: boolean;
+  /** The final state a `wait_agents` report gave this child (`done`, `failed`, `stopped`, ...); absent while unknown. */
+  state?: string;
 }
 
 /** One refused staffing attempt: which tool, and the reason it gave. */
@@ -168,6 +170,18 @@ function asAgentOf(args: unknown): string {
   return typeof v === 'string' ? v.trim() : '';
 }
 
+const WAIT_AGENTS_TOOL = /(^|[._])wait_agents$/;
+
+/** Fold one `wait_agents` result's `reports[]` into handle → state; a later report overwrites an earlier one. */
+function recordWaitReports(ev: BrainTraceEvent, finalStates: Map<string, string>): void {
+  const reports = toolResultRecord(ev.result)?.reports;
+  if (!Array.isArray(reports)) return;
+  for (const raw of reports) {
+    const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
+    if (r && typeof r.handle === 'string' && typeof r.state === 'string') finalStates.set(r.handle, r.state);
+  }
+}
+
 /** Derive the staffing picture from a recorded trace. Pure — no clock, no I/O. */
 export function staffingSummaryInTrace(events: BrainTraceEvent[]): StaffingSummary {
   let ticketsCreated = 0;
@@ -176,6 +190,8 @@ export function staffingSummaryInTrace(events: BrainTraceEvent[]): StaffingSumma
   let dispatched = 0;
   const dispatchRefusals: DispatchRefusal[] = [];
   const personaSubagents: PersonaSubagent[] = [];
+  const handles: string[] = [];
+  const finalStates = new Map<string, string>();
 
   for (const ev of events) {
     if (ev.category !== 'tool') continue;
@@ -198,13 +214,26 @@ export function staffingSummaryInTrace(events: BrainTraceEvent[]): StaffingSumma
         || (typeof result?.label === 'string' && result.label.trim())
         || (typeof args?.task === 'string' ? args.task.trim().slice(0, 60) : '')
         || 'delegated work';
+      const handle = typeof result?.handle === 'string' ? result.handle : '';
+      handles.push(handle);
       personaSubagents.push({
         agent,
         label,
         ok: !ev.isError && !isFailedToolResult(ev.result) && result?.ok !== false,
       });
+    } else if (WAIT_AGENTS_TOOL.test(ev.label)) {
+      recordWaitReports(ev, finalStates);
     }
   }
+
+  // A spawn returns `{ok:true, running:true}` at start, so its own `ok` says nothing about how the
+  // child ENDED. The latest wait report for the handle does; no report yet means still running.
+  personaSubagents.forEach((p, i) => {
+    const state = handles[i] ? finalStates.get(handles[i]) : undefined;
+    if (!state) return;
+    p.state = state;
+    if (state !== 'done') p.ok = false;
+  });
 
   // Somebody on the work beats everything: a run that dispatched and was ALSO refused
   // once is staffed, not refused. Then a refusal, because it names an actionable cause.
@@ -282,7 +311,7 @@ export function formatStaffingSummary(s: StaffingSummary, opts?: { sessionWork?:
   // the work in Ada's and Kevin's personas reads identically to one that did it anonymously.
   if (s.personaSubagents.length) {
     lines.push(
-      `Persona sub-agents: ${s.personaSubagents.map((p) => `${p.agent} — ${p.label}${p.ok ? '' : ' (no answer)'}`).join('; ')}`,
+      `Persona sub-agents: ${s.personaSubagents.map((p) => `${p.agent} — ${p.label}${p.ok ? '' : ` (${p.state && p.state !== 'done' ? p.state : 'no answer'})`}`).join('; ')}`,
     );
   }
   return lines;

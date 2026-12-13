@@ -115,6 +115,44 @@ describe('staffingSummaryInTrace', () => {
     expect(staffingSummaryInTrace(events).personaSubagents).toEqual([]);
   });
 
+  const spawn = (agent: string, handle: string): BrainTraceEvent => ({
+    ts: '2026-09-15T10:01:00.000Z',
+    category: 'tool',
+    label: 'spawn_agent',
+    args: { as_agent: agent, label: `work for ${agent}` },
+    result: { ok: true, handle, running: true },
+  });
+  const wait = (...reports: Array<{ handle: string; state: string }>): BrainTraceEvent =>
+    tool('wait_agents', JSON.stringify({ ok: true, reports }));
+
+  it('regression: a spawned persona whose wait_agents report is failed is not ok, and the verdict is not staffed', () => {
+    const s = staffingSummaryInTrace([
+      spawn('claude-code', 'a1'),
+      spawn('codex', 'a2'),
+      wait({ handle: 'a1', state: 'failed' }, { handle: 'a2', state: 'failed' }),
+    ]);
+    expect(s.personaSubagents.map((p) => [p.ok, p.state])).toEqual([[false, 'failed'], [false, 'failed']]);
+    expect(s.verdict).not.toBe('staffed');
+    expect(formatStaffingSummary(s).join('\n')).toContain('(failed)');
+  });
+
+  it('regression: a later done report overrides an earlier failed one for the same handle', () => {
+    const s = staffingSummaryInTrace([
+      spawn('codex', 'a1'),
+      wait({ handle: 'a1', state: 'failed' }),
+      wait({ handle: 'a1', state: 'done' }),
+    ]);
+    expect(s.personaSubagents[0]).toMatchObject({ ok: true, state: 'done' });
+    expect(s.verdict).toBe('staffed');
+  });
+
+  it('regression: a spawn with no wait report yet stays ok', () => {
+    const s = staffingSummaryInTrace([spawn('codex', 'a1'), wait({ handle: 'zz', state: 'failed' })]);
+    expect(s.personaSubagents[0].ok).toBe(true);
+    expect(s.personaSubagents[0].state).toBeUndefined();
+    expect(s.verdict).toBe('staffed');
+  });
+
   it('a plain question files nothing and staffs nobody — and says nothing about it', () => {
     const events = [tool('builtin_projects_list', { ok: true, projects: [] })];
     const s = staffingSummaryInTrace(events);
