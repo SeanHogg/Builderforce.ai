@@ -1,6 +1,6 @@
 /**
  * The Worker's binding of the duplicate detector's parse port (`ParseProgram`, `@builderforce/code/duplicates`): oxc's WASM build
- * (`oxc-parser/workerd`), the same version (0.161.0) the editor and the CLI run natively, so every host counts identically. The ONE
+ * (`@oxc-parser/binding-wasm32-wasip1`), the same version (0.161.0) the editor and the CLI run natively, so every host counts identically. The ONE
  * place the API names oxc.
  *
  * The workerd entry is the raw binding: its `program` is the AST as a JSON string (what `oxc-parser`'s own `wrap` parses, minus the
@@ -11,18 +11,18 @@
 
 import type { ParseProgram } from '@builderforce/run-delta';
 
-interface RawParse {
-  program: string;
-  comments: ReadonlyArray<{ start: number; end: number }>;
-  errors: ReadonlyArray<{ message: string }>;
+async function loadParser() {
+  const [{ instantiate }, wasm] = await Promise.all([
+    import('@oxc-parser/binding-wasm32-wasip1/workerd'),
+    import('@oxc-parser/binding-wasm32-wasip1/wasm.wasm'),
+  ]);
+  return instantiate(wasm.default);
 }
 
-type RawBinding = { parseSync(path: string, source: string): unknown };
-
-let binding: Promise<RawBinding> | undefined;
+let binding: ReturnType<typeof loadParser> | undefined;
 
 export const oxcParse: ParseProgram = async (path, source) => {
-  binding ??= import('oxc-parser/workerd') as Promise<RawBinding>;
-  const raw = (await binding).parseSync(path, source) as RawParse;
-  return { program: (JSON.parse(raw.program) as { node: unknown }).node, comments: raw.comments, errors: raw.errors };
+  binding ??= loadParser();
+  const { program, comments, errors } = (await binding).parseSync(path, source);
+  return { program: typeof program === 'string' ? JSON.parse(program).node : program, comments, errors };
 };
