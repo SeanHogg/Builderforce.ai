@@ -93,7 +93,7 @@ export interface WorkforceDeps {
   memoryClient?: AgentMemoryClient;
   /** What qualifies an agent's platform memory (the platform project/session). Default: the workforce id, else the organisation's name. */
   memoryScope?: string;
-  /** The canvas board agents' granted `canvas.*` tools run on (Agent World phase E); absent, they refuse as `unavailable`. */
+  /** The board agents' granted `canvas.*` tools run on (Agent World phase E); absent, they refuse as `unavailable`. */
   canvas?: WorkforceCanvasPort;
   /** Durable agent conversations (`state.transcripts`): each turn is recorded, and a restored conversation precedes an agent's first run. */
   conversation?: AgentConversationPort;
@@ -115,8 +115,7 @@ export function createWorkforce(deps: WorkforceDeps) {
   const sources = createSourceRegistry({ sources: org.sources, connectors: [...BUILTIN_CONNECTORS, ...(deps.connectors ?? [])], context: deps.connectorContext, now });
   const audit = createAuditTrail({ now });
   const agents = new Map(org.agents.map((agent) => [agent.id, agent]));
-  const { memory, recallLines, rememberPrivate } = createWorkforceMemory({
-    injected: deps.memory, client: deps.memoryClient, scope: deps.memoryScope ?? deps.workforceId ?? org.name, knowledge,
+  const { memory, recallLines, rememberPrivate } = createWorkforceMemory({ injected: deps.memory, client: deps.memoryClient, scope: deps.memoryScope ?? deps.workforceId ?? org.name, knowledge,
     namespaceOf: (agentId) => agents.get(agentId)?.memory, isAgent: (agentId) => agents.has(agentId),
     onError: (agentId, reason) => log.emit({ type: "runtime.error", where: "memory", agentId, reason: clipText(reason) }),
   });
