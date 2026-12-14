@@ -31,6 +31,7 @@ export default [
   ['check:root-closure', 'check-root-closure.mjs'],
   ['check:primitives', 'check-primitive-duplication.mjs'],
   ['check:collect-source-files', '../../scripts/lib/collectSourceFiles.test.mjs'],
+  ['check:tsconfig-paths', '../../scripts/lib/tsconfigPaths.test.mjs'],
   ['check:blog-index', 'publish-blog-content.mjs', '--check'],
   // The marketing release gate (docs/specs/reach.md › Design — Marketing claims review process): the tested-wording
   // ratchet on public copy, and the vendor-fact rule on comparison content.
