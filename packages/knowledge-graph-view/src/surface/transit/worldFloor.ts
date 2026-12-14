@@ -1,3 +1,4 @@
+import { weakMemo } from '../../memo';
 import { fileNodesOf } from '../outlineGraph';
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 
@@ -17,13 +18,9 @@ export function parseWorldLayerRef(ref: string): { buildingId: string; layerId: 
     }
 }
 
-const partitions = new WeakMap<KnowledgeGraph, ReadonlyMap<string, string>>();
-
 /** Source partitions determine both floor geometry and the rooms navigation can enter. */
-export function worldPartitions(graph: KnowledgeGraph): ReadonlyMap<string, string> {
-    const cached = partitions.get(graph);
-    if (cached) return cached;
-    const byFile = new Map(fileNodesOf(graph).map((node) => [String(node.ref), node.partition || 'other']));
-    partitions.set(graph, byFile);
-    return byFile;
-}
+export const worldPartitions = weakMemo(
+    (graph: KnowledgeGraph): ReadonlyMap<string, string> =>
+        new Map(fileNodesOf(graph).map((node) => [String(node.ref), node.partition || 'other'])),
+    (graph) => graph,
+);

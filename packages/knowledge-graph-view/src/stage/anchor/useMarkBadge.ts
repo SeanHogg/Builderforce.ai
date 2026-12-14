@@ -30,5 +30,7 @@ export function useMarkBadge<T extends HTMLElement>(key: string, above?: number)
         const offFrame = bus.onFrame(write);
         const offSettle = bus.onSettle(() => write(bus.projector));
         const offTween = bus.onTween(() => write(bus.projector));
-        return ref;
+        return () => { offFrame(); offSettle(); offTween(); };
+    }, [bus, key, above]);
+    return ref;
 }

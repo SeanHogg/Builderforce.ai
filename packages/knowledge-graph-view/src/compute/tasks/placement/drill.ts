@@ -27,11 +27,9 @@ import { stationIdsOfFrame } from './levelChildren';
 import { placeMap } from './map';
 import { drillFrameOf, type PlacementReq } from './request';
 
-/** The cameras that draw one level at a time (`level.ts`), drilled or not. */
-
 
 export function placeDrill(g: KnowledgeGraph, model: StageModel, req: PlacementReq): Placement {
-    if (req.camera === 'map') return placeWorld(g, model, req);
+    if (req.camera === 'map' || req.camera === 'world') return placeWorld(g, model, req);
     if (req.camera === '3d') return placeLevel(g, model, req);
     const frame = drillFrameOf(req.drill);
     if (!frame) return placeMap(model, { ...req, drill: null });

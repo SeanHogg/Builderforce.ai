@@ -7,6 +7,9 @@ import type { DrillFrame } from '../../../surface/transit/drillView';
 import type { SymbolRecord } from '../../../types';
 import type { BuildingHeight } from './buildingHeight';
 
+/** The old Map placement id is accepted by saved views. Both ids select the World camera. */
+export const isWorldCamera = (camera: string): camera is 'world' | 'map' => camera === 'world' || camera === 'map';
+
 /**
  * Viewport widths a placement is laid out for: the stage re-places only when the width crosses a band (rule 6), never on
  * a scrollbar wobble. `viewportBand` indexes this.
@@ -82,7 +85,7 @@ export const channelBindings = (c: PlacementChannels = NO_CHANNELS): Bindings =>
  */
 export const placementCacheKey = (build: string, r: PlacementReq): string => {
     const c = r.channels ?? NO_CHANNELS;
-    return [build, r.camera, r.drill ?? '', r.unfolded ?? '', r.pathId ?? '', r.viewportBand, r.lod, r.depth ?? 'rest', c.size, c.width, r.symbols?.length ?? 0, r.method ?? '', ...(r.hiddenStations?.length ? [JSON.stringify(r.hiddenStations)] : []), ...(r.height ? [`h:${r.height}`] : [])].join('|');
+    return [build, r.camera === 'map' ? 'world' : r.camera, r.drill ?? '', r.unfolded ?? '', r.pathId ?? '', r.viewportBand, r.lod, r.depth ?? 'rest', c.size, c.width, r.symbols?.length ?? 0, r.method ?? '', ...(r.hiddenStations?.length ? [JSON.stringify(r.hiddenStations)] : []), ...(r.height ? [`h:${r.height}`] : [])].join('|');
 };
 
 /**

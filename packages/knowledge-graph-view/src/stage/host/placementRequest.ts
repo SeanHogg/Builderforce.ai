@@ -6,7 +6,7 @@
  */
 
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
-import { drillFrameOf, type PlacementReq } from '../../compute/tasks/placement/request';
+import { drillFrameOf, isWorldCamera, type PlacementReq } from '../../compute/tasks/placement/request';
 import { isStructuralLevel } from '../../surface/transit/levelFrames';
 import type { PlacementCamera } from '../types';
 
@@ -22,8 +22,8 @@ export function placementReqOf(i: PlaceInputs, camera: PlacementCamera, depth: n
         ...(depth === undefined ? {} : { depth }),
         ...(method ? { method } : {}),
         // Only the level scene (Map / 3D) has buildings to size; every other camera's key stays the same.
-        ...((camera === 'map' || camera === '3d') && i.height ? { height: i.height } : {}),
-        ...((camera === 'map' || camera === '3d') && structural && i.hiddenStations.length ? { hiddenStations: i.hiddenStations } : {}),
+        ...((isWorldCamera(camera) || camera === '3d') && i.height ? { height: i.height } : {}),
+        ...((isWorldCamera(camera) || camera === '3d') && structural && i.hiddenStations.length ? { hiddenStations: i.hiddenStations } : {}),
         ...((drill && !structural) || camera === 'sequence' || (camera === 'graph' && pathId) ? { symbols: i.symbols } : {}),
     };
 }

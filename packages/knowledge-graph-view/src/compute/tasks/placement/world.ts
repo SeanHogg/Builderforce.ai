@@ -21,6 +21,7 @@ import { graphWorld } from './worldModel';
 const COLORS: Readonly<Partial<Record<DesignToken, ThemeTone>>> = {
     [WORLD_COLOR_TOKENS.district]: 'district', [WORLD_COLOR_TOKENS.envelope]: 'envelope',
     [WORLD_COLOR_TOKENS.grid]: 'grid', [WORLD_COLOR_TOKENS.road]: 'road', [WORLD_COLOR_TOKENS.wall]: 'worldWall',
+    [WORLD_COLOR_TOKENS.border]: 'border',
     [WORLD_COLOR_TOKENS.roomFloor]: 'roomFloor', [WORLD_COLOR_TOKENS.accent]: 'worldAccent',
 };
 const radToDeg = 180 / Math.PI;
@@ -48,14 +49,14 @@ export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementR
     const children: NonNullable<Placement['level']>['children'] = [];
     const depth = req.depth ?? 1;
     let minX = Infinity, maxX = -Infinity, minY = 0, maxY = 0, minZ = Infinity, maxZ = -Infinity;
-    const box = (b: WorldBox) => {
+    const box = (b: WorldBox, wireframe = false) => {
         const [x, y, z] = b.center, [w, h, d] = b.size;
         const min = unit([x - w / 2, (y - h / 2) * depth, z - d / 2]);
         const max = unit([x + w / 2, (y + h / 2) * depth, z + d / 2]);
         minX = Math.min(minX, min[0]); maxX = Math.max(maxX, max[0]);
         minY = Math.min(minY, min[1]); maxY = Math.max(maxY, max[1]);
         minZ = Math.min(minZ, min[2]); maxZ = Math.max(maxZ, max[2]);
-        planes.push({ kind: 'room', min, max, tone: toneIndex(COLORS[b.tone] ?? 'room') });
+        planes.push({ kind: 'room', min, max, tone: toneIndex(COLORS[b.tone] ?? 'room'), ...(wireframe ? { wireframe } : {}) });
     };
     const pick = (slot: number | undefined, name: string, at: Vec3, width: number, length: number, files: number,
         kind: string, folder?: string) => {
@@ -72,11 +73,11 @@ export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementR
     if (open && interior) {
         for (const floor of interior.floors) {
             if (selectedFloor !== undefined && selectedFloor !== floor.index) continue;
-            box(floor.plate);
+            box(floor.plate); box(floor.glass, true);
             captions.push({ text: floor.label, position: unit(floor.labelAt), anchor: 'start', tone: toneIndex('text'), project: true });
             for (const room of floor.rooms) {
                 box(room.room); box(room.door); box(room.cap);
-                pick(nodeSlot.get(room.id), room.label, room.cap.center, room.cap.size[0], room.cap.size[2], 1, 'file');
+                pick(nodeSlot.get(room.id), room.label, [room.cap.center[0], room.cap.center[1] + room.cap.size[1] / 2, room.cap.center[2]], room.cap.size[0], room.cap.size[2], 1, 'file');
             }
         }
     } else if (buildingId === undefined && frame?.level !== 'layer') {
@@ -108,10 +109,11 @@ export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementR
     if (!Number.isFinite(minX)) minX = maxX = minZ = maxZ = 0;
     const target = open && interior ? interiorCameraTarget(open.position[0], open.position[2], interior.floors.length, selectedFloor ?? null)
         : { target: city.camera.target, distance: city.camera.distance };
-    const center = unit(target.target);
-    anchorHidden(marks, draft, 'station', center);
+
     const fitRadius = Math.max(U, Math.hypot(maxX - minX, maxY - minY, maxZ - minZ) / 2);
     const singleCity = city.districts.length <= 4 && maxZ - minZ < 64 * U && city.buildings.length > 0;
+    const center: Vec3 = !singleCity && !open ? [(minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2] : unit(target.target);
+    anchorHidden(marks, draft, 'station', center);
     const floorOptions = open && worldElevator(open, { viewport, selectedFloor });
     return {
         generation: marks.generation, cacheKey: placementKeyOf(marks, req), anchor: 'station',

@@ -22,8 +22,11 @@ import { placeSystem } from './system';
 
 export type PlacementBuilder = (g: KnowledgeGraph, model: StageModel, req: PlacementReq) => IdleTask<Placement>;
 
+const world: PlacementBuilder = (g, model, req) => once(() => placeWorld(g, model, req));
+
 export const PLACEMENTS: Readonly<Record<PlacementCamera, PlacementBuilder>> = {
-    map: (g, model, req) => once(() => placeWorld(g, model, req)),
+    world,
+    map: world,
     graph: placeGraph,
     '3d': (g, model, req) => once(() => placeLevel(g, model, req)),
     mind: (g, model, req) => once(() => placeMind(g, model, req)),

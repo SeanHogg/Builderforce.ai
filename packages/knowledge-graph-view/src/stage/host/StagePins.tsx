@@ -37,8 +37,6 @@ export function StagePins({ pins, stations, labels, onActivate }: StagePinsProps
 function StagePin({ pin, station, labels, onActivate }: { pin: Pin; station: Station; labels: KnowledgeGraphLabels; onActivate(key: string): void }) {
     const key = `st:${station.id}`;
     const ref = useMarkBadge<HTMLButtonElement>(key, PIN);
-    return () => { offFrame(); offSettle(); offTween(); };
-    }, [bus, key]);
     return (
         <button
             ref={ref} type="button" data-pin={station.id} onClick={() => onActivate(key)}

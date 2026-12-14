@@ -61,7 +61,7 @@ export interface LinkBatch {
  * `room`: a level's FLOOR PLATE, a lit slab — `min[1]` its underside, `max[1]` its top face, `tone` its body, `edge` the tone of
  * its outlined edges (the lit accent, or the warn tone when the room is risky). The other kinds are flat backdrop quads.
  */
-export interface PlaneSpec { kind: 'band' | 'partition' | 'lifeline' | 'room'; min: Vec3; max: Vec3; tone: number; edge?: number }
+export interface PlaneSpec { kind: 'band' | 'partition' | 'lifeline' | 'room'; min: Vec3; max: Vec3; tone: number; edge?: number; wireframe?: boolean }
 
 export interface LabelRun {
     slot: number; text: string; offsetPx: [number, number];

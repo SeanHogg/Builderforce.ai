@@ -11,7 +11,7 @@ import { FOOT, heightOf, MINIS_MAX } from './levelGeometry';
 import { drillKeyOf } from './request';
 
 const req = (m: StageModel, over: Partial<PlacementReq> = {}): PlacementReq =>
-    ({ graph: 1, generation: m.marks.generation, camera: 'map', drill: null, unfolded: null, pins: [], pathId: null, viewportBand: 2, lod: 0, depth: 1, ...over });
+    ({ graph: 1, generation: m.marks.generation, camera: '3d', drill: null, unfolded: null, pins: [], pathId: null, viewportBand: 2, lod: 0, depth: 1, ...over });
 const place = (g: KnowledgeGraph, m: StageModel, over: Partial<PlacementReq> = {}): Placement => {
     const r = req(m, over), t = PLACEMENTS[r.camera](g, m, r);
     while (!t.step());
@@ -26,7 +26,7 @@ const tagged = (system: (path: string) => string, app: (path: string) => string,
 const twoSystems = tagged((r) => (r.includes('web/') ? 'web' : 'backend'), (r) => (r.includes('web/') ? 'web/site' : r.includes('db/') ? 'backend/db' : 'backend/api'));
 const oneSystem = tagged(() => 'repo', (r) => (r.includes('web/') ? 'web' : r.includes('api/') ? 'api' : r.includes('db/') ? 'db' : ''));
 
-describe('the level scene (Map and 3D draw ONE level at a time)', () => {
+describe('the 3D level scene (one level at a time)', () => {
     it('the world of two systems is the two systems, on one floor', () => {
         const model = buildStageModel(twoSystems);
         const p = place(twoSystems, model);

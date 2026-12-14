@@ -18,6 +18,7 @@
  * No WebGL, or a context lost for good: the List (the registry's `fallback` row) instead (B8).
  */
 
+import { isWorldCamera } from '../../compute/tasks/placement/request';
 import { WorldElevator } from './WorldElevator';
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { fillTemplate } from '../../labels';
@@ -239,7 +240,7 @@ function StageBody({ renderer, onLost, onRenderError, onComputeError, camera, sc
     // picture is on show (the 3D scene, or the Map tilted).
     const bindings = surface.overlay.bindings;
     const lit = useMemo(() => (!drilled && surface.lit ? [...surface.lit] : null), [drilled, surface.lit]);
-    const towers = showsTowers(camera === 'map' ? 'transit' : camera === '3d' ? '3d' : 'graph', surface.towers);
+    const towers = showsTowers(isWorldCamera(camera) ? 'transit' : camera === '3d' ? '3d' : 'graph', surface.towers);
     const highlight = towers ? surface.highlight : null;
     const roles = useMemo(() => (highlight ? [...highlight.roles] : null), [highlight]);
     // Compare: how each ref differs on the side shown (a diff tone over the slot's own); a station mark is painted by its id.
@@ -259,8 +260,8 @@ function StageBody({ renderer, onLost, onRenderError, onComputeError, camera, sc
 
     // Placement: Map always (its drill and unfold wiring read it; the worker caches it), and the camera on show.
     const channels = useMemo(() => ({ size: bindings.size, width: bindings.width }), [bindings.size, bindings.width]);
-    const isMap = camera === 'map' || camera === '3d';
-    const mapCamera = camera === '3d' ? '3d' : 'map';
+    const isMap = isWorldCamera(camera) || camera === '3d';
+    const mapCamera = camera === '3d' ? '3d' : 'world';
     const lineId = surface.line?.id ?? null;
     // The Sequence's band is the semantic zoom's (its participants' size, or the band control that flies to it): one state, not two.
     const seqBand = wiring.zoom.sequenceLod;

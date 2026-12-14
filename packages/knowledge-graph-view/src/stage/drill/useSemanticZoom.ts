@@ -14,6 +14,7 @@
  * band's threshold; the crossing does the rest). With no rig (no stage yet) it drills directly, as before.
  */
 
+import { isWorldCamera } from '../../compute/tasks/placement/request';
 import { enterWorldFloor } from './enterWorldFloor';
 import { entryFileOf } from '../../surface/stations';
 import { folderOfKey, markOfFolderId, structuralDepth } from '../../surface/transit/levelFrames';
@@ -82,7 +83,7 @@ export const REACH_PX = 48;
 const SEQUENCE_LAST = 2;
 
 const cameraOf = (p: Placement): string => p.cacheKey.split('|')[1] ?? '';
-const hasSemanticMap = (camera: string): boolean => camera === 'map' || camera === '3d';
+const hasSemanticMap = (camera: string): boolean => isWorldCamera(camera) || camera === '3d';
 
 export function useSemanticZoom(bus: StageBus, drill: DrillModel, map: StageMap, reducedMotion: boolean): SemanticZoom {
     const { entries, add, nest, setBasis, awaitsBasis, nests } = useNestEntries(drill);

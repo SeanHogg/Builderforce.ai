@@ -28,10 +28,11 @@ out vec3 vColor;
 ${LIGHT_GLSL}
 void main() {
     vec3 unit = uEdges > 0.5 ? position : position + 0.5;   // an edge vertex is already 0..1; a box vertex is -.5..+.5
+    if (aRoom.z < 0.0 && uEdges < 0.5) unit = vec3(0.0); // wireframe storeys draw only their edges
     vec3 p = vec3(mix(aRect.x, aRect.z, unit.x), mix(aRoom.x, aRoom.y, unit.y), mix(aRect.y, aRect.w, unit.z));
     p.y *= uHeight;
     vec3 n = uEdges > 0.5 ? vec3(0.0, 1.0, 0.0) : normal;
-    vColor = uEdges > 0.5 ? uPalette[int(aRoom.w + 0.5)] : uPalette[int(aRoom.z + 0.5)] * clamp(stageLight(n), 0.0, 1.0);
+    vColor = uEdges > 0.5 ? uPalette[int(aRoom.w + 0.5)] : uPalette[int(max(0.0, aRoom.z) + 0.5)] * clamp(stageLight(n), 0.0, 1.0);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }`;
 
@@ -96,7 +97,7 @@ export class RoomLayer {
         rooms.forEach((p, i) => {
             r[i * 4] = Math.min(p.min[0], p.max[0]); r[i * 4 + 1] = Math.min(p.min[2], p.max[2]);
             r[i * 4 + 2] = Math.max(p.min[0], p.max[0]); r[i * 4 + 3] = Math.max(p.min[2], p.max[2]);
-            q[i * 4] = Math.min(p.min[1], p.max[1]); q[i * 4 + 1] = Math.max(p.min[1], p.max[1]); q[i * 4 + 2] = p.tone; q[i * 4 + 3] = p.edge ?? p.tone;
+            q[i * 4] = Math.min(p.min[1], p.max[1]); q[i * 4 + 1] = Math.max(p.min[1], p.max[1]); q[i * 4 + 2] = p.wireframe ? -1 : p.tone; q[i * 4 + 3] = p.edge ?? p.tone;
         });
         uploadRange(this.stats, this.rect, 0, rooms.length);
         uploadRange(this.stats, this.room, 0, rooms.length);

@@ -2,6 +2,12 @@
 
 Stop now reaches concurrent starts, descendant runs and idle waiters. The composer keeps held messages available after Stop. Workflow diagnostics reconstruct the measured execution path from live frames and persisted history. The editor offers local provider keys, Kimi CLI credentials and installed agents while signed out, and its composer supports `/login` and `/logout`. The execution-path specification describes the measured operations and how to compare captures.
 
+## VS Code scan and activation latency (AE-G104)
+
+The CPU profile of the 24.437 s composer scan attributed 13.97 s to canonical JSON and 3.91 s to a replica comparison. The fixture has 2,000 identical source files. Each successive path caused the previous paths sharing its content hash to be serialized again. The stores now reuse unchanged entries and still distinguish each source, including a source reverting to a previous hash. [Profiled Release job](https://github.com/SeanHogg/Builderforce.ai/actions/runs/49217983375/job/151415172693)
+
+The unprofiled packaged VSIX 2026.11.285 completed the composer scan in 6.333 s. Scan p99 was 41.65 ms, rescan max 36.08 ms, activation max 168.2 ms and whole-run p99 33.8 ms. Typing during checkpoint commits measured 21.2 ms p99. Peak host heap was 188.3 MB with zero idle growth. The knowledge walk counter stayed at zero until explicit rescan. Its separate warmed-journal barrier failure is tracked under AE-G097. [Packaged benchmark](https://github.com/SeanHogg/Builderforce.ai/actions/runs/49219398348/job/151422721634)
+
 ## Unified local-agent routing (AE-G103)
 
 Release run 49215545829 passed both workspace-surface routing cases. A local-agent start enters the unified run host, and Stop reaches both the host and the local-agent runner.

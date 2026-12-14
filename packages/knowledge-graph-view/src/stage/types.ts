@@ -70,4 +70,4 @@ export const DASH_DESCRIBES = 3;
 export const DASH_WALL = 4;
 
 /** The cameras that have a placement today (P1a: Map and Graph). A new camera is a row in `placement/index.ts`. */
-export type PlacementCamera = 'map' | 'graph' | '3d' | 'mind' | 'sequence' | 'flow' | 'system' | 'heat' | 'style' | 'features';
+export type PlacementCamera = 'world' | 'map' | 'graph' | '3d' | 'mind' | 'sequence' | 'flow' | 'system' | 'heat' | 'style' | 'features';
