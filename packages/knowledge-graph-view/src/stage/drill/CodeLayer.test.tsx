@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { DEFAULT_KNOWLEDGE_GRAPH_LABELS as L, fillTemplate } from '../../labels';
 import type { SourceReader, SymbolRecord } from '../../types';
 import { CodeLayer, ROW_PX, type CodeLayerProps } from './CodeLayer';
@@ -137,7 +137,7 @@ describe('a clicked line and the lines on screen', () => {
         const onViewport = vi.fn(), onText = vi.fn();
         const { container } = render(layer({ onViewport, onText }));
         await screen.findByText('// line 2');
-        expect(onText).toHaveBeenCalledWith(expect.objectContaining({ startLine: 1, lines: expect.any(Array) }));
+        await waitFor(() => expect(onText).toHaveBeenCalledWith(expect.objectContaining({ startLine: 1, lines: expect.any(Array) })));
         // jsdom measures no height: the rows rendered are on screen.
         expect(onViewport).toHaveBeenLastCalledWith(1, 40);
         scrollRows(container, 5);

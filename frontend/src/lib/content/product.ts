@@ -383,7 +383,7 @@ export const MARKETING_CLAIMS: readonly MarketingClaim[] = [
     status: 'beta',
     scope: 'BuilderForce Agents runtime, excluding hosted collaboration and publishing services',
     dataBoundaries: ['hybrid'],
-    evidence: ['agent-runtime/package.json', 'agent-runtime/docs/CLOUD_DEPLOY.md'],
+    evidence: ['agent-runtime/package.json', 'agent-runtime/setup-podman.sh', 'agent-runtime/README.md'],
     owner: 'Agent Runtime', lastReviewed: '2026-11-07', reviewBy: '2027-02-05', complianceReview: 'required',
   },
   {

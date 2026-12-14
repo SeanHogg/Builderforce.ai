@@ -1,18 +1,9 @@
 {
-  "//": "The extension-host suite is the only code in this package that spans BOTH the editor API (`vscode`, inside the running host) and plain Node (`@vscode/test-electron`, outside it). The root project excludes it (it only includes `src/**`), so without its own project `pnpm type-check` would skip the tests that guard activation and the webview bridge.",
+  "//": "The extension-host suite is the only code in this package that spans BOTH the editor API (`vscode`, inside the running host) and plain Node (`@vscode/test-electron`, outside it). The root project excludes it (it only includes `src/**`), so without its own project `pnpm type-check` would skip the tests that guard activation and the webview bridge. It EXTENDS the root tsconfig so the source-only package alias map (`paths`) stays single-sourced there: the scenarios import `../src/**`, which transitively reaches those packages. `paths` resolve relative to the root config (it declares no `baseUrl`), so they stay correct from here. Only what must differ is overridden: `types` (adds mocha) and `include` (this folder, not `src/**`).",
+  "extends": "../tsconfig.json",
   "compilerOptions": {
-    "target": "ES2022",
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "strict": true,
-    "esModuleInterop": true,
-    "skipLibCheck": true,
     "noEmit": true,
-    "types": ["node", "vscode", "mocha"],
-    "paths": {
-      "@builderforce/code/hash": ["../../../packages/code/src/hash/fnv.ts"]
-    }
+    "types": ["node", "vscode", "mocha"]
   },
   "include": ["**/*.ts"]
 }

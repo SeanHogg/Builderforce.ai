@@ -17,11 +17,11 @@ describe('MonacoEdit key', () => {
 
         const view = render(<MonacoEdit path="proj/a.ts" {...props} />);
         await waitFor(() => expect(view.container.querySelector('[data-fake-editor="proj/a.ts"]')).not.toBeNull());
-        expect(mounts).toBe(1);
+        await waitFor(() => expect(mounts).toBe(1));
 
         view.rerender(<MonacoEdit path="proj/b.ts" {...props} />);
         await waitFor(() => expect(view.container.querySelector('[data-fake-editor="proj/b.ts"]')).not.toBeNull());
-        expect(mounts).toBe(2);
+        await waitFor(() => expect(mounts).toBe(2));
 
         // The same path again is NOT a remount.
         view.rerender(<MonacoEdit path="proj/b.ts" {...props} text="changed" />);

@@ -116,14 +116,9 @@ export default [
   ['check:pinned-defects', 'check-pinned-defects.mjs'],
   ['check:prompt-tools', 'check-prompt-tool-names.mjs'],
   ['check:canvas-tools', 'check-canvas-tool-contract.mjs'],
-  // The Actions runner inlines a COPY of THE run sandbox (container/sandboxCore.mjs, a Worker
-  // has no filesystem to read it from at request time). This fails the build the moment that
-  // copy drifts, so "one sandbox, two transports" is enforced, not hoped for. Ordered after
-  // check:container-shared, whose output it inlines.
-  // The sandbox imports a compiled copy of the tool-output policy (container/toolOutputPolicy.mjs).
-  // This fails the build when its source changes without regenerating it.
-  ['check:container-shared', 'gen-container-shared.mjs', '--check'],
-  ['check:sandbox-core', 'gen-sandbox-core-source.mjs', '--check'],
+  // The generated container bundles are produced by install/CI/deploy (`npm run gen:container`), never committed:
+  // every output is gitignored and prepare / deploy:worker run the generators. Plain node:test.
+  ['check:generated-container-outputs', 'generatedContainerOutputs.test.mjs'],
   ['check:trigger-palette', 'check-trigger-palette-parity.mjs'],
   ['check:no-burnrate-runtime', 'check-no-burnrate-runtime.mjs'],
   ['check:burnrate-policy', 'check-burnrate-cutover-policy.mjs'],

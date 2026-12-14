@@ -50,7 +50,8 @@ describe("a sub-agent follows the person's live Auto switch", () => {
       { name: "edit_file", args: { path: "a.ts" } },
       { name: "edit_file", args: { path: "b.ts" } },
     ], [edit]);
-    await start(chatId, host, { autoApprove: false, userTurn: "have a sub-agent edit a.ts and b.ts" });
+    // The owner holds its finish while its sub-agent works (`ownerFinishHold`), so the start settles only after the child does.
+    const done = start(chatId, host, { autoApprove: false, userTurn: "have a sub-agent edit a.ts and b.ts" });
     await vi.waitFor(() => expect(awaitingChild(chatId)).toBeDefined());
     const childKey = awaitingChild(chatId)!;
     expect(edit.calls).toHaveLength(0);
@@ -60,6 +61,7 @@ describe("a sub-agent follows the person's live Auto switch", () => {
     // The paused call ran, and the child's NEXT mutating call never asked.
     await vi.waitFor(() => expect(edit.calls).toHaveLength(2));
     expect(getRunSnapshot(childKey).pendingConfirm).toBeNull();
+    await done;
   });
 
   it("regression: a destructive run_command still pauses a child in Auto, and its approval request carries the reason", async () => {
@@ -72,38 +74,37 @@ describe("a sub-agent follows the person's live Auto switch", () => {
     });
     host.setAutoApprove(chatId, true);
     // The panel's start says Auto is on (it is the person's word on the switch, `hostAutoApprove.noteStart`).
-    await start(chatId, host, { autoApprove: true, userTurn: "have a sub-agent reset the repo" });
+    const done = start(chatId, host, { autoApprove: true, userTurn: "have a sub-agent reset the repo" });
 
     await vi.waitFor(() => expect(asked).toHaveLength(1));
     expect(asked[0]?.autoPauseReason).toBe(REASON);
     expect(shell.calls).toHaveLength(0);
+    await done;
   });
 
   it("regression: flipping Auto on does not answer a paused destructive command", async () => {
     const chatId = freshChatId();
     const shell = toolDef("run_command", { mutating: true });
     const { host } = hostWithChild([{ name: "run_command", args: { command: "git clean -fd" } }], [shell]);
-    await start(chatId, host, { autoApprove: false, userTurn: "have a sub-agent clean the repo" });
+    const done = start(chatId, host, { autoApprove: false, userTurn: "have a sub-agent clean the repo" });
     await vi.waitFor(() => expect(awaitingChild(chatId)).toBeDefined());
 
     host.setAutoApprove(chatId, true);
     await new Promise((r) => setTimeout(r, 20));
-    expect(awaitingChild(chatId)).toBeDefined();
+    const childKey = awaitingChild(chatId)!;
+    expect(childKey).toBeDefined();
     expect(shell.calls).toHaveLength(0);
+    // Declined, the child finishes and releases its owner.
+    host.confirm(childKey, false);
+    await done;
   });
 });
 
 describe("an internal run never overwrites the person's Auto choice", () => {
-  /** Edits once per distinct turn text, then answers. */
-  const editOncePerTurn = () => {
-    const seen = new Map<string, number>();
-    return (ctx: Parameters<typeof lastUser>[0]) => {
-      const turn = lastUser(ctx);
-      const n = seen.get(turn) ?? 0;
-      seen.set(turn, n + 1);
-      return n === 0 ? { toolCalls: [{ name: "edit_file", args: { path: "a.ts" } }] } : { text: "Done." };
-    };
-  };
+  /** Edits until a tool result (even a declined one) is in the transcript, then answers. The loop re-prompts with a user-role
+   *  message after a decline, so keying on the last user message would ask for the edit forever. */
+  const editOncePerTurn = () => (ctx: { messages: Array<{ role: string }> }) =>
+    ctx.messages.some((m) => m.role === "tool") ? { text: "Done." } : { toolCalls: [{ name: "edit_file", args: { path: "a.ts" } }] };
 
   it("regression: Auto is on for the person's chat, an audit run (its OWN chat id, autoApprove:false) asks, and the person's switch is untouched", async () => {
     const chatId = freshChatId();

@@ -22,7 +22,8 @@ COPY sandboxCore.mjs ./
 # Trusts the platform egress-interception CA for spawned tools (see egressTrust.mjs).
 COPY egressTrust.mjs ./
 # THE tool-output policy (@builderforce/tool-output-policy), compiled by
-# api/scripts/gen-container-shared.mjs, the post-edit fast checks (D7 / D1) and the
+# api/scripts/gen-container-shared.mjs (generated at install/deploy by `npm run gen:container`,
+# gitignored, never committed), the post-edit fast checks (D7 / D1) and the
 # background-job table (`run_command` background / `command_status`).
 COPY nodeProcess.mjs toolOutputPolicy.mjs workspaceGlob.mjs postEditChecks.mjs sandboxJobs.mjs workspaceClient.mjs sandboxGit.mjs ./
 # The live preview's dev server: its output ring and restart (`preview_logs` / `preview_restart`).

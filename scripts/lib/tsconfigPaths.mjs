@@ -79,15 +79,47 @@ export function readTsconfig(file, seen = new Set()) {
     : null;
   if (!parentPath || !existsSync(parentPath)) return own;
 
-  const parent = readTsconfig(parentPath, seen);
+  // The parent is fully resolved (its own chain already rebased onto ITS dir), so
+  // everything it carries is relative to `dirname(parentPath)`. Rebase it onto the
+  // child's dir before merging: callers resolve against the child's dir only.
+  const parent = rebaseConfig(readTsconfig(parentPath, seen), dirname(parentPath), dirname(file));
   return {
     // `paths` in the child REPLACES the parent's — tsc merges compilerOptions
-    // key by key, not deeply — and `baseUrl`/`paths` are then relative to the
-    // file that declared them, which is why resolution below takes the owning dir.
+    // key by key, not deeply. The child's own values are already relative to its dir.
     compilerOptions: { ...parent.compilerOptions, ...own.compilerOptions },
     include: own.include.length ? own.include : parent.include,
     exclude: own.exclude.length ? own.exclude : parent.exclude,
   };
+}
+
+/** `target` (relative to `fromDir`) re-expressed relative to `toDir`, POSIX-separated, `./`-led when local. */
+function rebasePath(target, fromDir, toDir) {
+  const rel = relative(toDir, resolve(fromDir, target)).split('\\').join('/');
+  return rel.startsWith('.') ? rel : `./${rel}`;
+}
+
+/**
+ * Re-express an inherited config's path-like values (`paths` targets, `baseUrl`,
+ * `rootDir`, `outDir`, `include`, `exclude`) relative to the extending config's dir.
+ * tsc resolves each against the config that DECLARED it; the guard resolves against
+ * the project's own dir, so inherited values must be moved to match.
+ */
+function rebaseConfig(config, fromDir, toDir) {
+  if (fromDir === toDir) return config;
+  const options = { ...config.compilerOptions };
+  if (options.paths) {
+    options.paths = Object.fromEntries(
+      Object.entries(options.paths).map(([key, targets]) => [key, (targets ?? []).map((t) => rebasePath(t, fromDir, toDir))]),
+    );
+  }
+  for (const key of ['baseUrl', 'rootDir', 'outDir']) {
+    if (typeof options[key] === 'string') options[key] = rebasePath(options[key], fromDir, toDir);
+  }
+  const rebaseGlobs = (globs) => globs.map((g) => {
+    const rel = relative(toDir, resolve(fromDir, g)).split('\\').join('/');
+    return rel || '.';
+  });
+  return { compilerOptions: options, include: rebaseGlobs(config.include), exclude: rebaseGlobs(config.exclude) };
 }
 
 /**
