@@ -22,14 +22,29 @@ export function normalizeLocalBaseUrl(raw: string): string {
   return raw.trim().replace(/\/+$/, '').replace(/\/v1$/i, '');
 }
 
+/**
+ * A base whose path already names its OpenAI-compatible version — Gemini's
+ * `…/v1beta/openai` — serves the routes straight off it; there is no `/v1` under it.
+ */
+const VERSIONED_OPENAI_BASE = /\/v\d+[a-z0-9]*\/openai$/i;
+
+/**
+ * The URL the OpenAI routes (`/models`, `/chat/completions`) hang off for a configured
+ * base: the runtime root plus `/v1`, or a versioned OpenAI-compatible base as it is.
+ */
+export function localApiBase(baseUrl: string): string {
+  const root = normalizeLocalBaseUrl(baseUrl);
+  return VERSIONED_OPENAI_BASE.test(root) ? root : `${root}/v1`;
+}
+
 /** The OpenAI-compatible chat endpoint for a runtime root. */
 export function localChatCompletionsUrl(baseUrl: string): string {
-  return `${normalizeLocalBaseUrl(baseUrl)}/v1/chat/completions`;
+  return `${localApiBase(baseUrl)}/chat/completions`;
 }
 
 /** The OpenAI-compatible catalog endpoint for a runtime root. */
 export function localModelsUrl(baseUrl: string): string {
-  return `${normalizeLocalBaseUrl(baseUrl)}/v1/models`;
+  return `${localApiBase(baseUrl)}/models`;
 }
 
 /**
@@ -47,8 +62,9 @@ export const LOCAL_COMPLETIONS_PATH = '/v1/chat/completions';
  *  passes through untouched, so a future streamer call to a different path fails loudly
  *  at the runtime rather than being silently mangled here. */
 export function rewriteToLocalUrl(url: string): string {
+  // Through the same base rule as every other route, so a versioned base (Gemini's) gets no extra `/v1`.
   return url.endsWith(GATEWAY_COMPLETIONS_PATH)
-    ? `${url.slice(0, -GATEWAY_COMPLETIONS_PATH.length)}${LOCAL_COMPLETIONS_PATH}`
+    ? localChatCompletionsUrl(url.slice(0, -GATEWAY_COMPLETIONS_PATH.length))
     : url;
 }
 

@@ -36,7 +36,10 @@ const json = (body: unknown, status = 200): Response => new Response(JSON.string
 
 describe('registry', () => {
   it('lists every runtime once, on-device engines first', () => {
-    expect(LOCAL_RUNTIME_IDS).toEqual(['bfi-serve', 'ollama', 'freetoken', 'bfi', 'webllm', 'browser', 'kimi-code']);
+    expect(LOCAL_RUNTIME_IDS).toEqual([
+      'bfi-serve', 'ollama', 'freetoken', 'bfi', 'webllm', 'browser', 'kimi-code',
+      'key-openai', 'key-anthropic', 'key-xai', 'key-openrouter', 'key-moonshot', 'key-gemini', 'key-deepseek', 'key-groq',
+    ]);
     expect(LOCAL_RUNTIMES.filter((r) => r.onDevice).map((r) => r.id)).toEqual([
       'bfi-serve',
       'ollama',
@@ -59,7 +62,10 @@ describe('registry', () => {
 
   it('marks the in-page engines as reached by the page, never over HTTP', () => {
     expect(LOCAL_RUNTIMES.filter((r) => r.reach === 'page').map((r) => r.id)).toEqual(['bfi', 'webllm', 'browser']);
-    expect(HTTP_LOCAL_RUNTIMES.map((r) => r.id)).toEqual(['bfi-serve', 'ollama', 'freetoken', 'kimi-code']);
+    expect(HTTP_LOCAL_RUNTIMES.map((r) => r.id)).toEqual([
+      'bfi-serve', 'ollama', 'freetoken', 'kimi-code',
+      'key-openai', 'key-anthropic', 'key-xai', 'key-openrouter', 'key-moonshot', 'key-gemini', 'key-deepseek', 'key-groq',
+    ]);
     expect(LOCAL_RUNTIMES.find((r) => r.id === 'browser')).toMatchObject({
       defaultBaseUrl: BROWSER_ENGINE_BASE_URL,
       tools: 'unknown',
@@ -85,6 +91,14 @@ describe('registry', () => {
       webllm: 'WebLLM',
       browser: 'Built-in model',
       'kimi-code': 'Kimi Code',
+      'key-openai': 'OpenAI (your key)',
+      'key-anthropic': 'Anthropic (your key)',
+      'key-xai': 'xAI (your key)',
+      'key-openrouter': 'OpenRouter (your key)',
+      'key-moonshot': 'Moonshot AI (your key)',
+      'key-gemini': 'Google Gemini (your key)',
+      'key-deepseek': 'DeepSeek (your key)',
+      'key-groq': 'Groq (your key)',
     });
   });
 });

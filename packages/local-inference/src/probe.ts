@@ -256,12 +256,25 @@ function servedWindow(card: { contextTokens?: number; numCtx?: number }, loaded:
   return Math.min(window, card.contextTokens ?? window);
 }
 
+/**
+ * The endpoint with its bearer in hand for a probe. An endpoint whose host resolves the
+ * bearer per request (`credential` — an API key read from the OS keychain) is asked once,
+ * here; a failed ask probes without one, which the runtime answers as unreachable.
+ */
+async function withProbeToken(endpoint: LocalEndpoint): Promise<LocalEndpoint> {
+  if (endpoint.token || !endpoint.credential) return endpoint;
+  const token = await endpoint.credential().catch(() => null);
+  return token ? { ...endpoint, token } : endpoint;
+}
+
 async function probeRuntime(
   fetchImpl: FetchLike,
   provider: LocalRuntimeId,
-  endpoint: LocalEndpoint,
+  configured: LocalEndpoint,
   options: Required<LocalProbeOptions>,
 ): Promise<{ probe: LocalRuntimeProbe; ownedBy: Map<string, string | undefined> }> {
+  // The probe carries the endpoint as configured: a resolved bearer is used for these calls only.
+  const endpoint = await withProbeToken(configured);
   const runtime = localRuntime(provider);
   const ownedBy = new Map<string, string | undefined>();
   const json = await fetchJson(
@@ -270,7 +283,7 @@ async function probeRuntime(
     { headers: { accept: 'application/json', ...localAuthHeaders(endpoint) } },
     options.timeoutMs,
   );
-  if (json === undefined) return { probe: { provider, endpoint, reachable: false, models: [] }, ownedBy };
+  if (json === undefined) return { probe: { provider, endpoint: configured, reachable: false, models: [] }, ownedBy };
   const rows = catalogRows(json);
   const loaded = runtime.tools === 'probe' && options.capabilities
     ? await ollamaLoadedWindows(fetchImpl, endpoint, options.timeoutMs)
@@ -296,7 +309,7 @@ async function probeRuntime(
     }),
   );
   return {
-    probe: { provider, endpoint, reachable: true, models: models.filter((m): m is LocalModel => m !== null) },
+    probe: { provider, endpoint: configured, reachable: true, models: models.filter((m): m is LocalModel => m !== null) },
     ownedBy,
   };
 }
