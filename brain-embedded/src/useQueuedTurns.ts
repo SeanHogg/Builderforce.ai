@@ -35,6 +35,8 @@ export interface QueuedItem<T> {
   readonly value: T;
   /** Held only because no run was live yet - in THIS chat's run: steered into it the moment it goes live. */
   readonly preLiveFor?: number;
+  /** A stopped chat keeps this item visible without sending it on a later idle edge. */
+  readonly pausedFor?: string | number;
   /**
    * Held for a DRAFT's creation (`draftBinding.ts`): typed while the first send was still creating the chat. Owned by that
    * creation's token - not by a chat id and not by the chat showing - so switching the visible chat leaves it alone. It is
@@ -115,7 +117,7 @@ export interface QueuedTurnsOptions<T> {
   landDraft?: (held: readonly DraftHeld<T>[], outcome: DraftOutcome, token: DraftToken) => void;
 }
 
-export function useQueuedTurns<T = string>({ running, send, resetKey = null, textOf, mayFlush, handOff, drafts = NO_DRAFTS, landDraft }: QueuedTurnsOptions<T>): QueuedTurns<T> {
+export function useQueuedTurns<T = string>({ running, send, resetKey = null, textOf, mayFlush, handOff, drafts = NO_DRAFTS, landDraft }: QueuedTurnsOptions<T>): QueuedTurns<T> & { pause: () => void } {
   const [queued, setQueued] = useState<QueuedItem<T>[]>([]);
   // The queue is READ synchronously too (`takeFront`, the flush): this ref is the source of
   // truth and every change goes through `update`, so two moves in one tick see each other.
@@ -176,13 +178,17 @@ export function useQueuedTurns<T = string>({ running, send, resetKey = null, tex
   // draft's own held turns, because they ARE that conversation's queue. Turns held for another draft's creation (still
   // answering for a draft the person left) are in no view of this chat, and a Stop here is not theirs.
   const clear = useCallback(() => update((current) => {
-    const own = (item: QueuedItem<T>): boolean => !item.draft || item.draft.token === shownRef.current;
+    const own = (item: QueuedItem<T>): boolean => item.draft ? item.draft.token === shownRef.current : item.pausedFor === undefined || item.pausedFor === resetKey;
     return current.some(own) ? current.filter((item) => !own(item)) : current;
-  }), [update]);
+  }), [update, resetKey]);
+  const pause = useCallback(() => {
+    if (resetKey == null) return clear();
+    update(current => current.map(item => item.draft || item.pausedFor !== undefined ? item : { ...item, pausedFor: resetKey }));
+  }, [resetKey, clear, update]);
   const requeue = useCallback((value: T) => update((current) => [{ id: (nextId.current += 1), value }, ...current]), [update]);
   const pushBack = useCallback((value: T) => update((current) => [...current, { id: (nextId.current += 1), value }]), [update]);
   const takeFront = useCallback((): T | undefined => {
-    const first = queueRef.current.find((item) => !item.draft);
+    const first = queueRef.current.find((item) => !item.draft && item.pausedFor === undefined);
     if (!first) return undefined;
     update((current) => current.filter((item) => item !== first));
     return first.value;
@@ -218,12 +224,12 @@ export function useQueuedTurns<T = string>({ running, send, resetKey = null, tex
     const from = heldIn.current;
     if (from === resetKey) return;
     heldIn.current = resetKey;
-    const held = queueRef.current.filter((item) => !item.draft);
+    const held = queueRef.current.filter((item) => !item.draft && item.pausedFor === undefined);
     if (held.length === 0) return;
-    update((current) => current.filter((item) => item.draft));
+    update((current) => current.filter((item) => item.draft || item.pausedFor !== undefined));
     handOffRef.current?.(held, from);
   }, [resetKey, update]);
 
-  const items = useMemo(() => queued.filter((item) => !item.draft || item.draft.token === shown), [queued, shown]);
-  return { items, count: items.length, submit, remove, requeue, pushBack, takeFront, clear };
+  const items = useMemo(() => queued.filter((item) => (!item.draft || item.draft.token === shown) && (item.pausedFor === undefined || item.pausedFor === resetKey)), [queued, shown, resetKey]);
+  return { items, count: items.length, submit, remove, requeue, pushBack, takeFront, clear, pause };
 }

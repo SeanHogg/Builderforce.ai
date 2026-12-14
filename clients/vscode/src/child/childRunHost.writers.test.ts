@@ -26,7 +26,7 @@ function host(over: Partial<ChildRunHostDeps> = {}) {
   const startLocalAgent = vi.fn(async () => undefined);
   const sameModelReview = vi.fn();
   const deps: ChildRunHostDeps = {
-    registry: { liveOf: () => live, lineageOf: () => undefined, requestStop: vi.fn() } as unknown as ChildRuns,
+    registry: { liveOf: () => live, liveDescendants: () => live.map(child => child.key), lineageOf: () => undefined, requestStop: vi.fn() } as unknown as ChildRuns,
     specOf: (key) => (key === OWNER.key ? { ...OWNER_SPEC, model: "owner/model" } as RunSpec : undefined),
     start,
     wakeFailed: vi.fn(),
@@ -43,6 +43,22 @@ function host(over: Partial<ChildRunHostDeps> = {}) {
 const specOf = (call: unknown[]) => call[0] as RunSpec;
 
 describe("createChildRunHost: writers, the role filter and the same-model notice", () => {
+  it("regression: Stop reaches every descendant and late reports cannot restart the owner", () => {
+    const onDescendantStop = vi.fn();
+    const registry = { liveOf: () => [], liveDescendants: () => [41, 42],
+      lineageOf: () => undefined, requestStop: vi.fn() } as unknown as ChildRuns;
+    const { childHost, start } = host({ registry, onDescendantStop });
+    childHost.stop(7);
+    expect(onDescendantStop.mock.calls).toEqual([[41], [42]]);
+    queueRunSteering(7, "finished child");
+    expect(childHost.wake(7, "child-report")).toBe(false);
+    expect(childHost.wake(7)).toBe(false);
+    expect(start).not.toHaveBeenCalled();
+    queueRunSteering(7, "new request", { fromPerson: true });
+    expect(childHost.wake(7)).toBe(true);
+    expect(start).toHaveBeenCalledOnce();
+  });
+
   it("regression: a local-agent child of an editing role is not a writer, and a read-only role runs it read-only", async () => {
     const { childHost, start, startLocalAgent } = host();
     await childHost.startChild(40, LINEAGE, OWNER, req("code", { runtime: { agentId: "codex", label: "Codex" } }));

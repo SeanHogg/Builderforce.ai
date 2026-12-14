@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { ChatModelSelection } from '@seanhogg/builderforce-brain-embedded';
+import { DEFAULT_PROMPT_OPTIONS_LABELS } from './types';
+import { ModelPane } from './ModelPane';
 import { PromptOptionsMenu } from './PromptOptionsMenu';
 import { catalogRow, fakeLocalModelStore } from '../localModels/testStore';
 
@@ -72,6 +74,17 @@ async function openModelTab(
 }
 
 describe('<PromptOptionsMenu> Model tab — on-device models', () => {
+  it('regression: the signed-out empty state opens each local setup action', () => {
+    const actions = { addApiKey: vi.fn(), useKimiLogin: vi.fn(), useLocalModel: vi.fn(), useInstalledAgent: vi.fn(), agentsSignIn: vi.fn() };
+    const el = mount(<ModelPane model={{ selection: { mode: 'auto' }, options: { byo: [], free: [], plan: [], paid: [] },
+      onChange: vi.fn(), signedOutActions: actions }} labels={DEFAULT_PROMPT_OPTIONS_LABELS}
+      identity={{ product: 'free', canChoose: false }} inUse={null} tier="signedOut" onPicked={vi.fn()} />);
+    for (const key of Object.keys(actions) as (keyof typeof actions)[]) {
+      click(byText(el, 'button', DEFAULT_PROMPT_OPTIONS_LABELS[key]));
+      expect(actions[key]).toHaveBeenCalledOnce();
+    }
+  });
+
   it('offers the on-device chip and renders every runnable store state, hiding what cannot run', async () => {
     const onChange = vi.fn();
     const { el } = await openModelTab(onChange, true);

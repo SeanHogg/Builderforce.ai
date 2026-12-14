@@ -6,6 +6,7 @@
  * The kits and extras come from the `ide-templates` part registry (`listKitOptions`) — never a second list — so a part
  * added there is offered here and in `/help` with no edit.
  */
+import type { ComposerAccountLabels } from "./labels";
 import type {
   ComposerCommand,
   ComposerCommandAvailability,
@@ -33,6 +34,7 @@ export const LAUNCH_SUBCOMMANDS: ReadonlySet<string> = new Set([LAUNCH_EXTERNAL,
 export interface ComposerCommandContext {
   /** A workspace folder is open. Every command here works on one. */
   hasWorkspace: boolean;
+  account?: ComposerAccountLabels & { signedIn: boolean };
   /** Why not, in the person's language (shown disabled with this reason, never hidden). */
   noWorkspaceReason: string;
   /**
@@ -90,7 +92,14 @@ export function buildComposerCommands(context: ComposerCommandContext): Composer
   // The example is an app kit: the agent kits are listed first, and a `--with` extra needs a backend.
   const exampleKit = kits.find((kit) => kit.category !== "agents")?.value ?? "react-node";
   const exampleExtra = extras[0]?.value;
+  const account = context.account;
+  const accountCommands: ComposerCommand[] = account ? ["login", "logout"].map(id => ({
+    id, syntax: `/${id}`, example: `/${id}`, args: [],
+    availability: (id === "login") !== account.signedIn ? { ok: true }
+      : { ok: false, reason: account.signedIn ? account.signedInLabel : account.signedOutLabel },
+  })) : [];
   return [
+    ...accountCommands,
     {
       id: STARTER_KIT_COMMAND_ID,
       syntax: "/starter-kit <kit> [--with <extra,...>]",

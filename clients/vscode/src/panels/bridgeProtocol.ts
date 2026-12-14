@@ -55,6 +55,9 @@ export const SHARED_HOST_MESSAGES = [
   'local.chatRail',
   /** Run the sign-in command (the webview cannot execute commands). */
   'signin',
+  'signout',
+  'addApiKey',
+  'kimiLogin',
   /** Act as another workspace (`tenantId`): the parked-workspace notice's "Use workspace #N". Runs
    *  the extension's one workspace switch (`builderforce.useWorkspace`). Fire-and-forget. */
   'workspace.use',

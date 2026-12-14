@@ -52,3 +52,14 @@ export type { CommandActionDeps } from './actions';
 // NOT exported here: the registration seam (`contributions.tsx`, the web's provider and hooks) is React. This subpath
 // (`@seanhogg/builderforce-brain-embedded/composerCommands`) is React-free for the extension host, so the seam is
 // exported from the package root (`src/index.ts`) alone.
+
+/** Default Actions-tab copy shared with the editor translation bundle. */
+export const COMPOSER_ACTION_LABELS = {
+  actionsTab: 'Actions',
+  actionsEmpty: 'No commands are available here',
+  commandUnavailable: 'Unavailable',
+  noSuchCommand: 'No such command: /{name}',
+  commandValues: '{name} values:',
+  commandOpenValue: 'or another value',
+  commandOpenPath: 'or a file or folder path',
+} as const;

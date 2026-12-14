@@ -34,7 +34,7 @@ async function eventually(check: () => boolean, ms: number): Promise<boolean> {
 }
 
 describe("localShell Stop", () => {
-  it("kills a long-running child (the whole tree) within 2s of the abort", async () => {
+  it("regression: kills a long-running child (the whole tree) within 2s of the abort", async () => {
     const shell = createLocalShell(os.tmpdir());
     const ac = new AbortController();
     const t0 = Date.now();
@@ -45,9 +45,8 @@ describe("localShell Stop", () => {
     expect(r.aborted).toBe(true);
     // The grandchild (the real `node`, not the shell that started it) is gone too.
     const pid = Number(/\d+/.exec(r.stdout ?? "")?.[0]);
-    if (Number.isFinite(pid) && pid > 0) {
-      expect(await eventually(() => !alive(pid), 2_000)).toBe(true);
-    }
+    expect(pid).toBeGreaterThan(0);
+    expect(await eventually(() => !alive(pid), 2_000)).toBe(true);
   }, 10_000);
 
   it("never starts a command whose signal is already aborted", async () => {

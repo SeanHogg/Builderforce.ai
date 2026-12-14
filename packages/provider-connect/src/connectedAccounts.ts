@@ -139,13 +139,14 @@ function withoutCredential(
 
 export function createConnectedAccounts(deps: {
   request: GatewayRequest;
+  signedIn?: () => Promise<boolean>;
   store: CredentialStringStore;
   now: () => number;
   /** A credential arrived or was dropped — a host re-reads its model list. */
   onChange?: () => void;
 }): ConnectedAccounts {
   const stores = new Map<string, LocalCredentialStore>();
-  const orders = createByoOrderCache({ request: deps.request, now: deps.now });
+  const orders = createByoOrderCache(deps);
 
   const store = (provider: string): LocalCredentialStore => {
     const existing = stores.get(provider);

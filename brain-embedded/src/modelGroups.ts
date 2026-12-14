@@ -61,8 +61,9 @@ export function byoIdsOfModelOptions(
   options: ChatModelOptions,
   labels: ModelChoiceLabels = DEFAULT_MODEL_CHOICE_LABELS,
   identity?: ModelIdentityContext,
+  signedIn = true,
 ): Set<string> {
-  return byoModelIds(buildModelItems(options, labels, identity));
+  return byoModelIds(buildModelItems(options, labels, identity, { signedIn }));
 }
 
 /**

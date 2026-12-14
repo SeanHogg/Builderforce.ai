@@ -28,6 +28,7 @@ export interface RunSteerDeps {
   childHost: Pick<ChildRunHost, "postDirection" | "stop" | "wake">;
   /** Whether the host has claimed this key (setting up, running or unwinding). */
   isBusy(runKey: number): boolean;
+  owns?(runKey: number): boolean;
   /** Whether the host has claimed this key and its loop has not started yet. */
   isSettingUp(runKey: number): boolean;
   /** Drop the turns parked behind this key's live run (a Stop ends them with it). */
@@ -37,6 +38,7 @@ export interface RunSteerDeps {
 }
 
 export interface RunSteer {
+  markStopped(runKey: number): void;
   steer(runKey: number, text: string, attachments?: ChatInputAttachment[]): void;
   /**
    * SEVERAL turns said to a chat's run together (`BrainRunDriver.steer`): each is heard as `steer` hears it, in order, and a chat
@@ -73,7 +75,7 @@ export function createRunSteer(deps: RunSteerDeps): RunSteer {
     deps.childHost.postDirection(savedChatOf(runKey, lineage), "person", lineage?.ownerName ?? deps.ownerName, lineage?.agent ?? null, text);
   };
 
-  const stop = (runKey: number): void => {
+  const markStopped = (runKey: number): void => {
     // The Stop is ALWAYS forwarded to the run's own stop (`childHost.stop` -> `stopRun`),
     // which is itself a safe no-op when nothing is running: a Stop pressed in the gap
     // between the host claiming a key and its `beginRun` must still reach the abort the
@@ -81,11 +83,12 @@ export function createRunSteer(deps: RunSteerDeps): RunSteer {
     // (dropping what waits, marking the run stopped so `settled` drops its words) are
     // gated on there being work to end - a Stop while truly idle leaves no mark that
     // could swallow the NEXT run's words.
-    const busy = deps.isBusy(runKey);
-    if (busy) {
-      deps.dropParked?.(runKey);
-      stopped.add(runKey);
-    }
+    const busy = deps.owns?.(runKey) ?? deps.isBusy(runKey);
+    deps.dropParked?.(runKey);
+    if (busy) stopped.add(runKey);
+  };
+  const stop = (runKey: number): void => {
+    markStopped(runKey);
     deps.childHost.stop(runKey);
   };
 
@@ -134,6 +137,7 @@ export function createRunSteer(deps: RunSteerDeps): RunSteer {
   };
 
   return {
+    markStopped,
     stop,
     stopped: (runKey) => stopped.has(runKey),
 

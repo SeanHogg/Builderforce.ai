@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkflowMetric } from '@builderforce/agent-run';
 import { executionPathOf, formatExecutionPath, formatExecutionPathLine, formatHopMs, formatTotalMs } from './executionPath';
+import { workflowHistoryRow, workflowWithHistory } from './workflowHistory';
 import { workflowSpanEvent } from './runStore/runWorkflow';
 
 let seq = 0;
@@ -13,6 +14,13 @@ function span(fields: Partial<WorkflowMetric> & Pick<WorkflowMetric, 'stage' | '
 }
 
 describe('executionPathOf', () => {
+  it('regression: a reopened chat recovers the same execution path without double counting a live frame', () => {
+    const live = span({ runId: 'r1', stage: 'surface', operation: 'host_grounding', startedAt: 0 });
+    const row = workflowHistoryRow('r1', live)!;
+    expect(executionPathOf(workflowWithHistory([row], []))).toEqual(executionPathOf(live));
+    expect(executionPathOf(workflowWithHistory([row], live))).toEqual(executionPathOf(live));
+  });
+
   it('is null when nothing was measured', () => {
     expect(executionPathOf([{ ts: new Date(0).toISOString(), category: 'message', label: 'turn.started' }])).toBeNull();
   });

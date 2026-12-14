@@ -146,6 +146,7 @@ export async function startRun(runKey: RunKey, request: BrainRunRequest, claim?:
       recordRunFailure(c, 'agent.run', c.error);
     }
   } finally {
+    const finishEpoch = c.stopEpoch;
     const aborted = c.abort?.signal.aborted ?? false;
     // Opted in by the conversation that launched it (the editor's host wakes its own).
     const continues = takeContinueOnSettle(runKey);
@@ -231,7 +232,7 @@ export async function startRun(runKey: RunKey, request: BrainRunRequest, claim?:
       await within(left(), async () => { await steps.flush(); }, () => undefined);
       // Direction nobody read becomes THIS chat's next turn, whichever chat is on screen. A Stop
       // ends the conversation's work, waiting words included.
-      if (continues && !aborted && typeof runKey === 'number') await continueLeftovers(runKey, c, startRun, settleClaim, finished);
+      if (continues && !aborted && c.stopEpoch === finishEpoch && typeof runKey === 'number') await continueLeftovers(runKey, c, startRun, settleClaim, finished);
     } finally {
       releaseClaim(c, settleClaim);
     }

@@ -30,10 +30,10 @@ export function useWebAgentsTab(p: Pick<ChatInputProps, 'signedIn' | 'modelOptio
   // The ONE derivation of the own-account ids (`byoIdsOfModelOptions`), the same the Agents tab's plan and the editor's run ports call.
   const facts = useMemo<WebFlowFacts>(() => ({
     tier,
-    byoIds: modelOptions ? byoIdsOfModelOptions(modelOptions, undefined, modelIdentity) : new Set<string>(),
+    byoIds: modelOptions ? byoIdsOfModelOptions(modelOptions, undefined, modelIdentity, signedIn) : new Set<string>(),
     // Only models this device runs: `local` also lists hosted login runtimes (Kimi Code) that leave it (`onDeviceModelRefs`).
     localModels: onDeviceModelRefs((modelOptions?.local ?? []).map((model) => model.id)),
-  }), [tier, modelOptions, modelIdentity]);
+  }), [tier, modelOptions, modelIdentity, signedIn]);
   // Noted in a layout effect (never while rendering): it runs before any user-initiated turn, and its cleanup forgets only what this
   // composer noted, on unmount and when the session or the facts change.
   useLayoutEffect(() => (agentSessionId ? noteWebFlowFacts(agentSessionId, facts) : undefined), [agentSessionId, facts]);

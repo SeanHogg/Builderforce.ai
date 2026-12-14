@@ -19,6 +19,7 @@ vi.mock("@builderforce/provider-connect", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@builderforce/provider-connect")>()),
   startProviderConnect: (...args: unknown[]) => startProviderConnect(...args),
 }));
+vi.mock("../gateway/gateway", () => ({ getApiKey: (secrets: { get(): Promise<string> }) => secrets.get() }));
 vi.mock("../gateway/gatewayRequest", () => ({ gatewayRequest: () => vi.fn() }));
 vi.mock("./localProviderCredentials", () => ({
   connectedAccounts: () => ({ store: () => ({ resolve: async () => ({ kind: "not_connected" }) }) }),
@@ -34,7 +35,7 @@ import {
 
 const kimi = LOCAL_RUNTIMES.find((r) => r.id === "kimi-code")!;
 const provider = kimi.accountProvider!;
-const secrets = {} as never;
+const secrets = { get: async () => "signed-in" } as never;
 
 describe("the automatic provider sign-in", () => {
   beforeEach(() => {
@@ -44,6 +45,12 @@ describe("the automatic provider sign-in", () => {
     // A paste grant the person cancels at the code box.
     startProviderConnect.mockResolvedValue({ grant: "paste", authorizeUrl: "https://kimi/authorize", state: "s" });
     showInputBox.mockResolvedValue(undefined);
+  });
+
+  it("regression: signed-out runs skip workspace credentials and provider sign-in", async () => {
+    const signedOut = { get: async () => undefined } as never;
+    await expect(ensureLocalProviderCredential(signedOut, provider, "Kimi", { prompt: true })).resolves.toEqual({ kind: "not_connected" });
+    expect(startProviderConnect).not.toHaveBeenCalled();
   });
 
   it("is not relaunched after a cancel, until the banner's Sign-in button asks again", async () => {

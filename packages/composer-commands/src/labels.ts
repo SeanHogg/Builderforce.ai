@@ -25,6 +25,11 @@ export interface LocLabels {
   locDelta(code: string, percent: string, tests: string, godFiles: string): string;
 }
 
+export interface ComposerAccountLabels {
+  signedInLabel: string;
+  signedOutLabel: string;
+}
+
 export interface ComposerCommandText extends ComposerCommandLabels, ComposerDispatchText, LocLabels {
   /** Why a workspace command cannot run with no folder open. */
   noWorkspace: string;

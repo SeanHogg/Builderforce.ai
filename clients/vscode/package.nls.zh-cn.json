@@ -153,6 +153,8 @@
   "command.refreshChanges": "BuilderForce：刷新更改",
   "command.openChange": "BuilderForce：打开更改",
   "command.openSourceControl": "BuilderForce：打开源代码管理",
+  "command.addApiKey": "BuilderForce: 添加 API 密钥",
+  "command.removeApiKey": "BuilderForce: 删除 API 密钥",
   "command.manageByoConnections": "BuilderForce：管理模型连接",
   "view.work": "工作",
   "view.health": "健康",

@@ -2,7 +2,7 @@ import * as os from "os";
 import { createTimeBudgetedYield } from "@builderforce/agent-tools/time-budgeted-yield";
 import { manageMcpServers } from "./tools/mcpServers";
 import { setShipCatalogSecrets } from "./verify/editorShipPorts";
-import { manageByoConnections } from "./auth/byoConnections";
+import { registerLocalConnections } from "./auth/localConnectionCommands";
 import * as vscode from "vscode";
 import { BuilderForceAuthProvider } from "./auth/auth";
 import * as bfApi from "./bfApi";
@@ -48,7 +48,7 @@ import { clearPlatformToolsCache } from "./platform/platformTools";
 import { setGroundingSummary } from "./memory/grounding";
 import { onDesktopStart, watchDesktopStarts } from "./context/desktopConnect";
 import { registerWorkspace } from "./context/desktopContext";
-import { bindModelPickStore, onModelChange, setSelectedModel } from "./models/modelState";
+import { bindModelPickStore, clearGatewayPick, onModelChange, setSelectedModel } from "./models/modelState";
 import { applyModelPick } from "./models/modelPick";
 import { modelChoiceLabels } from "./models/modelChoiceLabels";
 // The model list itself: one builder for the composer `/` menu AND this picker.
@@ -469,6 +469,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Builde
   const output = initErrorReporter(context);
   // Before any surface resolves a route: the pick made before the reload is the pick now.
   bindModelPickStore(context.globalState);
+  registerLocalConnections(context, refreshWorkspaceSurfaces);
   // The connected accounts create themselves on first use; warming them here only lets the
   // model lists show the account's models before the first turn. A credential arriving or
   // dropped re-pushes those lists.
@@ -640,12 +641,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<Builde
     // panel drives, so a server registered from either surface serves both.
     vscode.commands.registerCommand("builderforce.registerMcpServer", async () => {
       await manageMcpServers(context.secrets, () => ensureSignedIn(context));
-    }),
-    // Bring-your-own model provider connections (Anthropic, OpenAI, Google, etc.):
-    // connect, test, reconnect, or remove BYO provider credentials.
-    vscode.commands.registerCommand("builderforce.manageByoConnections", async () => {
-      if (!(await ensureSignedIn(context))) return;
-      await manageByoConnections(context.secrets);
     }),
     vscode.commands.registerCommand("builderforce.refreshProjects", () => {
       bfApi.invalidateTasks();
@@ -1525,6 +1520,7 @@ async function signOut(
   opts: { quiet?: boolean } = {},
 ): Promise<void> {
   await auth.removeSession();
+  await clearGatewayPick();
   await syncSignedInContext(context); // collapse back to the login-only Welcome panel
   bfApi.clearJwt();
   clearPlatformToolsCache();
@@ -1579,8 +1575,8 @@ function localModelRows(
   // sentence are already translated once in `modelChoiceLabels`.
   const items = buildModelItems(
     { local: localModelOptions(models), byo: [], free: [], plan: [], paid: [] },
-    labels,
-  ).filter((item) => item.category !== "auto");
+    labels, undefined, { signedIn: false },
+  );
   // The builder files each row by where it RUNS (`runsOnDevice`): an engine on this machine under "On this device", a hosted
   // runtime reached from here (Kimi Code) under the accounts - so a heading per group, as the main picker does.
   const rows: ModelPickRow[] = [];
@@ -1672,7 +1668,7 @@ async function pickModel(context: vscode.ExtensionContext): Promise<boolean> {
         paid: canUsePremiumModels ? premiumModels : [],
       },
       labels,
-      identity,
+      identity, { signedIn: true },
     );
 
     // One separator per funding tier, in the builder's cost order. `auto` and the BYO

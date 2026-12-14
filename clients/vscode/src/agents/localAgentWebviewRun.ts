@@ -171,6 +171,7 @@ export function createLocalAgentRuns(ports: LocalAgentRunPorts): LocalAgentRuns 
       agent: await ports.agents.resolve(agentId),
       definition: await ports.agents.definition(agentId),
     }));
+    if (control.signal.aborted) return undefined;
     const label = definition?.label ?? agentId;
     if (!agent) {
       const detail = await ports.agents.unavailableDetail(agentId);

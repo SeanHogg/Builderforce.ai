@@ -299,7 +299,8 @@ export async function handleSharedHostMessage(
       respondWithAnswer(webview, msg.id, await handleChatRailRequest(ctx, webview, owner, msg));
       return true;
     case "signin":
-      void vscode.commands.executeCommand("builderforce.signIn");
+    case "signout":
+      void vscode.commands.executeCommand(msg.type === "signin" ? "builderforce.signIn" : "builderforce.signOut");
       return true;
     // The parked-workspace notice's "Use workspace #N": the extension's own switch, for a workspace id.
     case "workspace.use": {
@@ -317,6 +318,12 @@ export async function handleSharedHostMessage(
       return true;
     }
     // "Download a local model" from the chat banner: the model picker's on-device list.
+    case "addApiKey":
+      void vscode.commands.executeCommand("builderforce.addApiKey");
+      return true;
+    case "kimiLogin":
+      void import("../auth/localConnectionCommands").then(module => module.openKimiLogin());
+      return true;
     case "downloadLocalModel":
       void vscode.commands.executeCommand(DOWNLOAD_LOCAL_MODEL_COMMAND);
       return true;

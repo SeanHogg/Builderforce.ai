@@ -107,7 +107,7 @@ describe('Rovr platform policy', () => {
     online.set(true);
     expect(online.isOnline()).toBe(true);
     expect(policy.allows('synchronize')).toBe(false);
-    expect(policy.inferenceMode()).toEqual({ mode: 'local-only', chosen: false, signedIn: false, loaded: true });
+    expect(policy.inferenceMode()).toEqual({ mode: 'hybrid', chosen: false, signedIn: false, loaded: true });
     expect(platformSendPermission(policy).isAllowed()).toBe(false); // genuinely unreachable
 
     // Signing in (unchosen) is Hybrid: the gateway and connected features open, so the

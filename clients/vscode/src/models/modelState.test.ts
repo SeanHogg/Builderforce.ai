@@ -63,6 +63,19 @@ describe("the model pick survives a reload", () => {
     expect(await after.resolveEffectiveModelChoice({} as never)).toEqual({ routingMode: "byo_pool" });
   });
 
+  it("regression: signing out clears gateway choices and keeps local provider choices", async () => {
+    const store = memento();
+    const state = await import("./modelState");
+    state.bindModelPickStore(store as never);
+    state.setSelectedModelPool();
+    await state.clearGatewayPick();
+    expect(store.get("builderforce.modelPick")).toBeUndefined();
+    expect(state.pickedChoice()).toEqual({});
+    state.setSelectedModel("local/kimi-code/k3");
+    await state.clearGatewayPick();
+    expect(store.get("builderforce.modelPick")).toMatchObject({ model: "local/kimi-code/k3" });
+  });
+
   it("ignores a malformed saved value", async () => {
     const store = memento();
     await store.update("builderforce.modelPick", { mode: "model" });

@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { byoOrderPath, parseByoOrder, placeAccount, type ByoOrderEntry, type ByoOrderOutcome } from './byoOrder.js';
+import { describe, expect, it, vi } from 'vitest';
+import { createByoOrderCache, byoOrderPath, parseByoOrder, placeAccount, type ByoOrderEntry, type ByoOrderOutcome } from './byoOrder.js';
 
 const entry = (ref: string, provider: string | null, healthy = true, callableByGateway = true): ByoOrderEntry =>
   ({ ref, vendor: ref.split('/')[1] ?? '', provider, healthy, callableByGateway });
@@ -8,6 +8,13 @@ const kimiHeads = (freeFirst: boolean): ByoOrderOutcome => ({
   kind: 'order',
   freeFirst,
   entries: [entry('direct/kimi-code/k3', 'kimi'), entry('direct/anthropic/claude-sonnet', 'anthropic')],
+});
+
+it('regression: a signed-out order lookup never requests the platform', async () => {
+  const request = vi.fn();
+  const cache = createByoOrderCache({ request, signedIn: async () => false, now: Date.now });
+  expect(await cache.read({ agentic: true })).toMatchObject({ kind: 'unreadable' });
+  expect(request).not.toHaveBeenCalled();
 });
 
 describe('byoOrderPath', () => {

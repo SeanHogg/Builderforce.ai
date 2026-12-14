@@ -62,6 +62,7 @@ export interface RunSpec extends WebviewRunStart {
 
 export interface ChildRunHostDeps {
   registry: ChildRuns;
+  onDescendantStop?(key: number): void;
   /** The spec a run key was last started with. */
   specOf(key: number): RunSpec | undefined;
   /** The ONE door every run opens through: the editor binds the gated start here (`BrainRunHostPorts.startThrough`), so a child, a resumed child and a wake get the change-set identity, journal start and delta capture their owner gets. */
@@ -99,6 +100,11 @@ export function childHandoffBrief(req: Pick<ChildRequest, "task" | "context">, o
 export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
   const lifecycle = createOwnerLifecycle({
     registry: deps.registry,
+    stopDescendant(key) {
+      stoppedOwners.add(key);
+      deps.onDescendantStop?.(key);
+      stopRun(key);
+    },
     ownerModelOf: (ownerKey) => deps.specOf(ownerKey)?.model,
     isBusy: (key) => deps.isBusy(key),
     ...(deps.sameModelReview ? { sameModelReview: deps.sameModelReview } : {}),
@@ -119,6 +125,11 @@ export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
     }
     const steered = drainRunSteering(ownerKey);
     if (!steered.length) return false;
+    if (stoppedOwners.has(ownerKey) && !steered.some(turn => turn.fromPerson)) {
+      requeueRunSteering(ownerKey, steered);
+      return false;
+    }
+    stoppedOwners.delete(ownerKey);
     // A wake that carries images becomes vision content parts; text-only stays a string.
     const imageAtts = steered.flatMap((m) => (m.attachments ?? []).filter((a) => a.imageUrl));
     const joinedText = steered.map((m) => m.text).join("\n\n");
@@ -202,6 +213,7 @@ export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
           persona: req.persona, basePrompt: onLocalAgent ? undefined : base,
         }, {
           openRun: async (child) => {
+            if (abort.signal.aborted) return;
             if (req.runtime && deps.startLocalAgent) {
               return startOnLocalAgent(deps.startLocalAgent, {
                 chatId: key,
@@ -279,8 +291,6 @@ export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
     },
 
     wake(ownerKey, cause) {
-      // The person's own words wake a stopped owner: that is the new ask the Stop was waiting for.
-      if (cause === undefined) stoppedOwners.delete(ownerKey);
       return wake(ownerKey, cause);
     },
 
@@ -304,10 +314,11 @@ export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
 }
 
 /** The owner a run is, for the controls its catalog carries. */
-export function ownerOfRun(spec: RunSpec, ownerName: string): ChildOwner {
+export function ownerOfRun(spec: RunSpec, ownerName: string, runId?: string): ChildOwner {
   const lineage = spec.child?.lineage;
   return {
     key: spec.chatId,
+    ...(runId ? { runId } : {}),
     rootChatId: savedChatOf(spec.chatId, lineage),
     // A minimal sub-agent spec may carry a bare lineage (no agent yet): the owner's name stands in.
     name: lineage?.agent?.name ?? ownerName,

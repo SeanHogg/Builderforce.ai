@@ -1,3 +1,7 @@
+## ✅ RESOLVED 2026-12-13 — VS Code chat Stop, execution diagnostics and local accounts
+
+Stop now reaches concurrent starts, descendant runs and idle waiters. The composer keeps held messages available after Stop. Workflow diagnostics reconstruct the measured execution path from live frames and persisted history. The editor offers local provider keys, Kimi CLI credentials and installed agents while signed out, and its composer supports `/login` and `/logout`. The execution-path specification describes the measured operations and how to compare captures.
+
 ## VS Code stall diagnostics and Auto approvals (AE-G099, AE-G100)
 
 - **AE-G099.** Copy diagnostics includes captured stall profiles when profiling is enabled. Interrupted run deltas normalize persisted array fields before settlement.

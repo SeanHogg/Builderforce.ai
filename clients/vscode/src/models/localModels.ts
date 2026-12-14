@@ -139,7 +139,7 @@ export async function probeOnDeviceRuntimes(
 ): Promise<LocalRuntimeProbe[]> {
   if (!config.enabled) return [];
   const [http, page] = await Promise.all([
-    localFirstProber.probe(config.endpoints),
+    localFirstProber.probe(Object.fromEntries(Object.entries(config.endpoints).filter(([id]) => localRuntime(id as LocalRuntimeId).onDevice))),
     pageProbe().catch((): LocalRuntimeProbe[] => []),
   ]);
   const probes = [...http, ...page];

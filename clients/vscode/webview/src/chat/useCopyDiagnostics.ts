@@ -128,7 +128,7 @@ export function useCopyDiagnostics({
       });
       // Every run's workflow spans (the chat's own and each sub-agent's), relayed by the host beside the trace: the
       // report's `workflow.metrics` and execution path read them, and the merged trace never holds them.
-      const workflow = chatWorkflowEvents(chatId);
+      const workflow = chatWorkflowEvents(chatId, conv.messages);
       // The SAME capture as one versioned JSON object, built from the MERGED trace (live
       // steps plus those recovered from durable history) and the spans.
       const report = buildChatDiagnosticsReport({

@@ -60,6 +60,22 @@ describe("gateStarts", () => {
     expect(calls).toEqual(["stop 7", "start", "stop 7"]);
   });
 
+  it("regression: every pending start receives the Stop, including a local agent child", async () => {
+    const { host } = setup();
+    const agent = { label: "local-agent:codex", start: vi.fn(async () => {}), stop: vi.fn() };
+    let open!: () => void;
+    const baseline = new Promise<void>(resolve => { open = resolve; });
+    const resolveAgent = vi.fn(() => agent);
+    const gate = gateStarts(host, async (_payload, start) => { await baseline; await start(); }, resolveAgent);
+    const starts = [gate.start(payload), gate.start({ ...payload, localAgent: "codex" })];
+    expect(resolveAgent).not.toHaveBeenCalled();
+    gate.holdStop(payload.chatId);
+    open();
+    await Promise.all(starts);
+    expect(host.stop).toHaveBeenCalledWith(payload.chatId);
+    expect(agent.stop).toHaveBeenCalledWith(payload.chatId);
+  });
+
   it("holds a typed stop the same way, and leaves other words alone", async () => {
     const { calls, gated, release } = setup();
     const started = gated.start(payload);

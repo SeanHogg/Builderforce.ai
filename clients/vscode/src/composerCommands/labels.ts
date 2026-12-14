@@ -1,12 +1,15 @@
 import * as vscode from "vscode";
 import { detectionNoteText, kitIssueText } from "./noteLabels";
-import { MANIFEST_PATH, WORKSPACE_DIR, type ComposerCommandText } from "@builderforce/composer-commands";
+import { MANIFEST_PATH, WORKSPACE_DIR, type ComposerAccountLabels, type ComposerCommandText } from "@builderforce/composer-commands";
+import { COMPOSER_ACTION_LABELS } from "@seanhogg/builderforce-brain-embedded/composerCommands";
 import { locLabels } from "./locLabels";
 
 /** The editor's implementation of the composer commands' copy contract (`ComposerCommandText`), worded with `vscode.l10n`. */
-export function composerCommandText(): ComposerCommandText {
+export function composerCommandText() {
   const t = vscode.l10n.t;
   const descriptions: Record<string, string> = {
+    login: t("Sign in to BuilderForce."),
+    logout: t("Sign out of BuilderForce."),
     help: t("List every command, or one command in full."),
     "starter-kit": t("Write a starter app (frontend, backend and extras) and its manifest, {0}, into this workspace folder.", MANIFEST_PATH),
     manifest: t("Detect this app and write its manifest, {0}, after showing you the diff. /manifest move moves a root builderforce.json there.", MANIFEST_PATH),
@@ -16,6 +19,8 @@ export function composerCommandText(): ComposerCommandText {
     launch: t("Run this workspace's app with the local launcher in VS Code's built-in browser. /launch external opens it in your browser; /launch stop stops it."),
   };
   return {
+    signedInLabel: t("Signed in to BuilderForce."),
+    signedOutLabel: t("Signed out of BuilderForce."),
     ...locLabels(),
     describe: (id) => descriptions[id] ?? id,
     problem: (problem) => {
@@ -146,7 +151,7 @@ export function composerCommandText(): ComposerCommandText {
     trustFailed: (error) => t("The launcher's local certificate could not be trusted: {0}", error),
     trustTimedOut: (seconds) => t("The certificate tool did not finish within {0} seconds, so the launcher's local certificate was not trusted. If your system asked you to confirm, answer it, then type /launch trust.", seconds),
     trustManual: (caCertPath) => t("Add this certificate to your system or browser certificate store to remove the browser warning: {0}", caCertPath),
-  };
+  } satisfies ComposerCommandText & ComposerAccountLabels;
 }
 
 /**
@@ -155,14 +160,5 @@ export function composerCommandText(): ComposerCommandText {
  * `{name}` is filled in by brain-ui, not by l10n.
  */
 export function composerCommandWebviewLabels(): Record<string, string> {
-  const t = vscode.l10n.t;
-  return {
-    "app.actionsTab": t("Actions"),
-    "app.actionsEmpty": t("No commands are available here"),
-    "app.commandUnavailable": t("Unavailable"),
-    "app.noSuchCommand": t("No such command: /{name}"),
-    "app.commandValues": t("{name} values:"),
-    "app.commandOpenValue": t("or another value"),
-    "app.commandOpenPath": t("or a file or folder path"),
-  };
+  return Object.fromEntries(Object.entries(COMPOSER_ACTION_LABELS).map(([field, label]) => [`app.${field}`, vscode.l10n.t(label)]));
 }

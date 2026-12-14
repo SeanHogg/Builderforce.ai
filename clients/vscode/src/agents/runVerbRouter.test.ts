@@ -66,6 +66,14 @@ describe("runVerbRouter", () => {
     expect(t.spies.runHost.setAutoApprove).toHaveBeenCalledWith(1, true);
   });
 
+  it("regression: typed Stop on ACP reaches the local and kernel executors", () => {
+    const t = targets(true);
+    routeRunSteer({ chatId: 1, text: "Stop the run" }, t, inline);
+    expect(t.spies.localAgentRuns.stop).toHaveBeenCalledWith(1);
+    expect(t.spies.runHost.stop).toHaveBeenCalledWith(1);
+    expect(t.spies.localAgentRuns.steer).not.toHaveBeenCalled();
+  });
+
   it("steer: a local-agent chat queues on the runner and never reaches the Brain host", () => {
     const t = targets(true);
     routeRunSteer({ chatId: 1, text: "more" }, t, inline);

@@ -88,8 +88,8 @@ afterAll(() => {
 });
 
 describe("mode-derived platform policy", () => {
-  it("signed out and undecided: Local only — nothing reaches the platform", () => {
-    expect(inferenceModeState()).toEqual({ mode: "local-only", chosen: false, signedIn: false });
+  it("signed out and undecided: Hybrid — nothing reaches the platform", () => {
+    expect(inferenceModeState()).toEqual({ mode: "hybrid", chosen: false, signedIn: false });
     const policy = platformPolicy();
     for (const capability of ["gateway-inference", "connected-feature", "synchronize", "direct-provider", "authenticate"] as const) {
       expect(policy.allows(capability)).toBe(false);

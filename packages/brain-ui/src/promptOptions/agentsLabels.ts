@@ -67,6 +67,10 @@ export interface AgentsLabels {
   /** What Builderforce Free does instead of a pin. */
   agentsFreeHint: string;
   /** Signed out: what the model list holds. */
+  addApiKey: string;
+  useKimiLogin: string;
+  useLocalModel: string;
+  useInstalledAgent: string;
   agentsSignedOutHint: string;
   /** The composer chip: `{model}` is what BuilderForce runs on. */
   agentsChipAuto: string;
@@ -119,6 +123,10 @@ export const DEFAULT_AGENTS_LABELS: AgentsLabels = {
   agentsPinPool: 'Pin a pool model',
   agentsProBadge: 'PRO',
   agentsFreeHint: 'Builderforce Free picks a pool model each turn and fails over inside the pool. You cannot pin a pool model. Connecting a provider account lets you pin its models.',
+  addApiKey: 'Add an API key',
+  useKimiLogin: 'Use Kimi Code login',
+  useLocalModel: 'Use a local model',
+  useInstalledAgent: 'Use an installed agent',
   agentsSignedOutHint: 'Signed out, BuilderForce runs on your own logins and models on this device.',
   agentsChipAuto: 'Auto Flow · {model}',
   agentsChipAutoNone: 'Auto Flow',

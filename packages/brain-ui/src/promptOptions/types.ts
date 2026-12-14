@@ -13,6 +13,7 @@
  * for each) lives in brain-embedded's `modelChoice` — the VS Code extension HOST
  * shares it too, and it cannot import React.
  */
+import { COMPOSER_ACTION_LABELS } from '@seanhogg/builderforce-brain-embedded/composerCommands';
 import { DEFAULT_MODEL_CHOICE_LABELS, type ModelChoiceLabels } from '@seanhogg/builderforce-brain-embedded';
 import { DEFAULT_LOCAL_MODEL_LABELS, type LocalModelLabels } from '../localModels/labels';
 import { DEFAULT_INFERENCE_MODE_LABELS, type InferenceModeLabels } from '../inferenceMode/labels';
@@ -129,13 +130,7 @@ export const DEFAULT_PROMPT_OPTIONS_LABELS: PromptOptionsLabels = {
   modelLocked: 'Model choice needs a paid plan or a connected provider account.',
   accountSettings: 'Account settings',
   status: 'Status',
-  actionsTab: 'Actions',
-  actionsEmpty: 'No commands are available here',
-  commandUnavailable: 'Unavailable',
-  noSuchCommand: 'No such command: /{name}',
-  commandValues: '{name} values:',
-  commandOpenValue: 'or another value',
-  commandOpenPath: 'or a file or folder path',
+  ...COMPOSER_ACTION_LABELS,
 };
 
 /** Merge a host's partial overrides over the English defaults. */

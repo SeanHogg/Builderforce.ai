@@ -29,7 +29,7 @@ export interface TurnQueue<S> {
   /** Park a turn behind the key's live run. Resolves when that turn has run (or was dropped by a Stop). */
   park(key: number, spec: S): Promise<void>;
   /** Resolves when no run holds the key. */
-  whenIdle(key: number): Promise<void>;
+  whenIdle(key: number): Promise<boolean>;
   /** The key was stopped: the turns parked behind its run are dropped with it. */
   drop(key: number): void;
   /** The key's run settled: start the next parked turn, unless the key is claimed again. */
@@ -42,9 +42,10 @@ const DEFAULT_RECHECK_MS = 1_000;
 
 export function createTurnQueue<S>(deps: TurnQueueDeps<S>): TurnQueue<S> {
   const parked = new Map<number, Array<{ spec: S; resolve: () => void; reject: (e: unknown) => void }>>();
-  const waiting = new Set<() => void>();
+  const waiting = new Map<(idle: boolean) => void, number>();
 
   const drop = (key: number): void => {
+    for (const [end, waitingKey] of waiting) if (waitingKey === key) end(false);
     const line = parked.get(key);
     if (!line) return;
     parked.delete(key);
@@ -61,22 +62,22 @@ export function createTurnQueue<S>(deps: TurnQueueDeps<S>): TurnQueue<S> {
     },
 
     whenIdle(key) {
-      return new Promise<void>((resolve) => {
-        if (!deps.isRunning(key)) return resolve();
+      return new Promise<boolean>((resolve) => {
+        if (!deps.isRunning(key)) return resolve(true);
         let off: () => void = () => undefined;
         let timer: ReturnType<typeof setInterval> | undefined;
-        const end = (): void => {
+        const end = (idle: boolean): void => {
           off();
           if (timer !== undefined) clearInterval(timer);
           waiting.delete(end);
-          resolve();
+          resolve(idle);
         };
         const check = (): void => {
-          if (!deps.isRunning(key)) end();
+          if (!deps.isRunning(key)) end(true);
         };
         off = deps.subscribe(key, check);
         timer = setInterval(check, deps.recheckMs ?? DEFAULT_RECHECK_MS);
-        waiting.add(end);
+        waiting.set(end, key);
       });
     },
 
@@ -95,7 +96,7 @@ export function createTurnQueue<S>(deps: TurnQueueDeps<S>): TurnQueue<S> {
 
     dispose() {
       for (const key of [...parked.keys()]) drop(key);
-      for (const end of [...waiting]) end();
+      for (const end of waiting.keys()) end(false);
     },
   };
 }

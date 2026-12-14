@@ -18,7 +18,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
  * (menus, keybindings) or `view` (viewsWelcome). Welcome IS the sign-in surface; Work (tickets) and Inbox are account data
  * (PRD 41 A1 table: "Tickets, inbox, cloud runs, team features").
  */
-export const SIGNED_IN_ALLOWLIST = Object.freeze(["builderforce.welcome"]);
+export const SIGNED_IN_ALLOWLIST = Object.freeze(["builderforce.welcome", "builderforce.signIn", "builderforce.signOut"]);
 
 const KEY = /\bbuilderforce\.signedIn\b/;
 

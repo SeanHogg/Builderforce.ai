@@ -25,10 +25,7 @@
  * model selects Specific, so the model picked is the model that runs; Auto returns to Hybrid.
  * What each mode does with a pick is brain-embedded's `createHostModelStream`.
  *
- * Default: `hybrid` once signed in, `local-only` signed out. A host persists only the
- * person's explicit choice; an unset mode is re-derived, so signing in moves an
- * undecided person onto Hybrid and their heartbeat / assigned work / insights keep
- * working.
+ * Hybrid is the default on every host. Signed-out hosts can still call local accounts.
  *
  * Pure — no storage, no host.
  */
@@ -44,8 +41,8 @@ export function isInferenceMode(value: unknown): value is InferenceMode {
 }
 
 /** The mode a person who never chose runs in. */
-export function defaultInferenceMode(context: { signedIn: boolean }): InferenceMode {
-  return context.signedIn ? 'hybrid' : 'local-only';
+export function defaultInferenceMode(_context: { signedIn: boolean }): InferenceMode {
+  return 'hybrid';
 }
 
 /**
@@ -105,6 +102,12 @@ export function resolveInferencePolicy(input: {
   };
   if (mode === 'local-only') for (const field of LOCAL_ONLY_LOCKED) snapshot[field] = false;
   // Sync needs an account: signed out it is off whatever the mode or an override says.
-  if (!input.signedIn) snapshot.synchronize = false;
+  if (!input.signedIn) {
+    snapshot.synchronize = false;
+    if (!chosen) {
+      snapshot.gatewayInference = false;
+      snapshot.connectedFeatures = false;
+    }
+  }
   return { mode, chosen, snapshot };
 }

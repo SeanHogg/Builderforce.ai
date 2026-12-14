@@ -44,6 +44,7 @@ import { FailoverControl, type PromptOptionsFailover } from './FailoverControl';
 
 /** Model wiring for the `/` menu. Omit it on a surface with no model choice. */
 export interface PromptOptionsModel {
+  signedOutActions?: Partial<Record<'addApiKey' | 'useKimiLogin' | 'useLocalModel' | 'useInstalledAgent' | 'agentsSignIn', () => void>>;
   selection: ChatModelSelection;
   options: ChatModelOptions;
   onChange: (selection: ChatModelSelection) => void;
@@ -185,7 +186,14 @@ export function ModelPane({ model, labels, identity, inUse, inferenceMode, tier,
           </div>
         )}
         {tier === 'signedOut' && (
-          <div className="bf-pmenu__info"><span className="bf-pmenu__desc">{labels.agentsSignedOutHint}</span></div>
+          <>
+            <div className="bf-pmenu__info"><span className="bf-pmenu__desc">{labels.agentsSignedOutHint}</span></div>
+            {items.length === 0 && model.signedOutActions && Object.entries(model.signedOutActions).map(([label, action]) => (
+              <button key={label} type="button" className="bf-pmenu__item" onClick={action}>
+                {labels[label as keyof NonNullable<PromptOptionsModel['signedOutActions']>]}
+              </button>
+            ))}
+          </>
         )}
         {searchable ? (
           <>

@@ -129,6 +129,7 @@ export interface ByoOrderCache {
 export function createByoOrderCache(deps: {
   request: GatewayRequest;
   now: () => number;
+  signedIn?: () => Promise<boolean>;
   ttlMs?: number;
   unreadableTtlMs?: number;
 }): ByoOrderCache {
@@ -138,7 +139,8 @@ export function createByoOrderCache(deps: {
   /** Each reason the order was unreadable is logged once, not per call. */
   const logged = new Set<string>();
   return {
-    read(query) {
+    async read(query) {
+      if (deps.signedIn && !await deps.signedIn()) return { kind: 'unreadable', detail: 'signed out' };
       const key = byoOrderPath(query);
       const at = deps.now();
       const hit = held.get(key);

@@ -16,8 +16,9 @@ const options: ChatModelOptions = {
 };
 
 describe('buildModelItems for a signed-out viewer', () => {
-  it('builds no Builderforce routed row — no Auto, no "Builderforce Free" / "PRO"', () => {
+  it('regression: builds no Builderforce routed row — no Auto, no "Builderforce Free" / "PRO"', () => {
     const items = buildModelItems(options, L, { product: 'pro', canChoose: true }, { signedIn: false });
+    expect(items.every(item => item.key.startsWith('model:local/'))).toBe(true);
     expect(items.some((item) => item.key === 'auto' || item.category === 'auto')).toBe(false);
     expect(items.some((item) => item.label === BUILDERFORCE_PRODUCT_NAME.free || item.label === BUILDERFORCE_PRODUCT_NAME.pro)).toBe(false);
   });

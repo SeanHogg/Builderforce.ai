@@ -4,6 +4,7 @@
  * verb cannot be routed to one runner and forgotten for the other. No `vscode` import: the surface supplies `inline` (attachment ingress).
  */
 
+import { stopIntent } from "@builderforce/run-guards";
 import type { ChatInputAttachment } from "@seanhogg/builderforce-brain-embedded";
 import type { BrainRunHost } from "../brain/brainRunHostContract";
 import type { WebviewRunStart } from "../brain/brainRunHostProtocol";
@@ -33,8 +34,8 @@ export function routeRunStart(run: WebviewRunStart | undefined, targets: RunVerb
  */
 export function routeRunStop(chatId: unknown, targets: RunVerbTargets): void {
   if (typeof chatId !== "number") return;
-  targets.localAgentRuns?.stop(chatId);
   targets.runHost?.stop(chatId);
+  targets.localAgentRuns?.stop(chatId);
 }
 
 export function routeRunConfirm(chatId: unknown, ok: boolean, targets: RunVerbTargets): void {
@@ -55,6 +56,10 @@ export function routeRunAutoApprove(chatId: unknown, on: boolean, targets: RunVe
 export function routeRunSteer(msg: Omit<SteerMessage, "chatId"> & { chatId?: unknown }, targets: RunVerbTargets, inline: Inline): void {
   if (typeof msg.chatId !== "number") return;
   const message: SteerMessage = { ...msg, chatId: msg.chatId };
-  if (targets.localAgentRuns?.owns(msg.chatId)) targets.localAgentRuns.steer(msg.chatId, steerTextOf(message, inline));
+  if (targets.localAgentRuns?.owns(msg.chatId)) {
+    const turns = Array.isArray(message.turns) ? message.turns : [message];
+    if (turns.some(turn => typeof turn?.text === "string" && stopIntent(turn.text))) routeRunStop(msg.chatId, targets);
+    else targets.localAgentRuns.steer(msg.chatId, steerTextOf(message, inline));
+  }
   else steerFromMessage(targets.runHost, message, inline);
 }

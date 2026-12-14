@@ -47,6 +47,25 @@ const spec = (chatId: number, extra: Record<string, unknown> = {}) =>
 const onStopOf = () => seen.requests[0]?.onStop as ((i: typeof stopInput) => Promise<string | null | undefined>) | undefined;
 
 describe("run host stop-hook composition", () => {
+  it("regression: Stop during policy setup skips the remaining setup and kernel", async () => {
+    let release!: () => void;
+    let entered!: () => void;
+    const waiting = new Promise<void>(resolve => { entered = resolve; });
+    const directives = vi.fn();
+    const host = hostWith({ directives, policyGates: () => {
+      entered();
+      return new Promise<void>(resolve => { release = resolve; });
+    } });
+    const run = host.start(spec(207));
+    await waiting;
+    host.stop(207);
+    release();
+    await run;
+    expect(directives).not.toHaveBeenCalled();
+    expect(seen.requests).toHaveLength(0);
+    host.dispose();
+  });
+
   it("the workspace hook is asked first, then the editor grounding stop (both workspace-level), for a top-level run", async () => {
     const order: string[] = [];
     const groundingStop = vi.fn((_root?: string) => async () => { order.push("grounding"); return "fix citations"; });

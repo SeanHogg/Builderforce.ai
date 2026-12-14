@@ -86,6 +86,8 @@ export interface BrainRunHostPorts {
    * child gets what its owner gets. Absent: the host's own inner start (a host with no gate, as in tests).
    */
   startThrough?(spec: WebviewRunStart): Promise<void>;
+  holdDescendantStop?(key: number): void;
+  startPending?(key: number): boolean;
   /**
    * Run a sub-agent ON an installed local ACP agent (`LocalAgentRuns.start`), on the child's run key. Resolves, once the turn
    * settles, with the failure to report, or undefined. Absent: a child that named a local agent runs as a clone.
@@ -274,6 +276,7 @@ export interface EngineRunRelay {
 }
 
 export interface BrainRunHost {
+  noteExecution?(key: number, runId: string): void;
   /** Run one turn. Resolves when the loop has settled (like `startRun`). */
   start(payload: WebviewRunStart, runId?: string): Promise<void>;
   /** Relay a run hosted by another engine in the run store (`startEngineRun` on a chat key): its changes reach every panel exactly as a Brain run's do. */

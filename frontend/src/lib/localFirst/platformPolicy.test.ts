@@ -162,7 +162,7 @@ describe('the inference mode', () => {
 
   it('follows sign-in and sign-out in this tab when the auth provider re-applies it', () => {
     bootWebPlatformPolicy();
-    expect(webInferenceMode().mode).toBe('local-only');
+    expect(webInferenceMode().mode).toBe('hybrid');
     window.localStorage.setItem('bf_web_token', 'present');
     refreshWebPlatformPolicy();
     expect(webInferenceMode().mode).toBe('hybrid');
@@ -172,13 +172,13 @@ describe('the inference mode', () => {
     expect(snapshot()).toEqual(ALL_REFUSED);
   });
 
-  it('a guest session token is NOT signed in — an anonymous visitor stays Local only until they choose Hybrid', () => {
+  it('a guest session token is NOT signed in — a guest has no default gateway permission', () => {
     expect(webSignedIn()).toBe(false);
     window.localStorage.setItem('bf_guest_token', 'guest');
     window.localStorage.setItem('bf_guest_token_exp', String(Date.now() + 3_600_000));
     expect(webSignedIn()).toBe(false);
     bootWebPlatformPolicy();
-    expect(webInferenceMode()).toEqual({ mode: 'local-only', chosen: false });
+    expect(webInferenceMode()).toEqual({ mode: 'hybrid', chosen: false });
     expect(webPlatformPolicy().allows('gateway-inference')).toBe(false);
     // The opt-in is the stored mode, not the token.
     setWebInferenceMode('hybrid');

@@ -10,6 +10,13 @@ describe("check-signed-in-when guard (PRD 41 A1)", () => {
     expect(signedInViolations(manifest)).toEqual([]);
   });
 
+  it("regression: each chat view has the account action for its current sign-in state", () => {
+    const menus = (manifest as { contributes: { menus: Record<string, Array<{ command: string; when?: string }>> } }).contributes.menus;
+    for (const [command, condition] of [["signIn", "!builderforce.signedIn"], ["signOut", "&& builderforce.signedIn"]]) {
+      expect(menus["view/title"]?.some(row => row.command === `builderforce.${command}` && row.when?.includes("builderforce.chatViewSidebar") && row.when.includes(condition!))).toBe(true);
+    }
+  });
+
   it("fails a new signedIn view when-clause outside the allowlist", () => {
     const added = { contributes: { views: { builderforce: [{ id: "builderforce.health", when: "builderforce.signedIn" }] } } };
     const violations = signedInViolations(added);

@@ -199,7 +199,7 @@ describe('useChatTurns', () => {
     expect(result.current.queued.count).toBe(0);
   });
 
-  it('stop clears the queue and stops the run on its key', async () => {
+  it('regression: Stop keeps the queued words visible and stops the run on its key', async () => {
     const send = vi.fn();
     const { result } = mount({ running: true, runKey: 'canvas:9', send });
 
@@ -207,7 +207,7 @@ describe('useChatTurns', () => {
     expect(result.current.queued.count).toBe(2);
 
     act(() => result.current.stop());
-    expect(result.current.queued.count).toBe(0);
+    expect(result.current.queued.items.map(item => item.value)).toEqual(['one', 'two']);
     expect(stopRun).toHaveBeenCalledWith('canvas:9');
   });
 
@@ -220,7 +220,7 @@ describe('useChatTurns', () => {
     act(() => result.current.stop());
     rerender({ running: false, runKey: 1, send, stop: vi.fn() }); // the stopped run unwinds: its falling edge
     expect(send).not.toHaveBeenCalled();
-    expect(result.current.queued.count).toBe(0);
+    expect(result.current.queued.count).toBe(2);
   });
 
   it('uses the stop port instead of the store when one is given', () => {

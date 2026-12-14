@@ -124,7 +124,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     relay.forget,
   );
   /** A Stop's latency, press → the run AND its sub-agent tree settled, as the `finish.user_stop` span (`stopLatency.ts`). */
-  const treeBusy = (key: number): boolean => isBusy(key) || registry.liveOf(key).some((c) => treeBusy(c.key));
+  const treeBusy = (key: number): boolean => isBusy(key) || !!ports.startPending?.(key) || registry.liveDescendants(key).length > 0;
   const stopLatency = createStopLatency({ busy: treeBusy, sink: runWorkflowSink });
   const offStore = subscribeRunStore(() => {
     ports.onRunsChanged?.(getGlobalRunState());
@@ -133,7 +133,10 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
 
   /** The server chat a run lives in — its owner's, for a sub-agent. */
   const chatOf = (p: RunSpec): number => savedChatOf(p.chatId, p.child?.lineage);
-  const announce = (chatId: number): void => broadcast({ type: "run.children", chatId, children: registry.viewsIn(chatId) });
+  const announce = (chatId: number): void => {
+    broadcast({ type: "run.children", chatId, children: registry.viewsIn(chatId) });
+    stopLatency.changed();
+  };
   /** Chats with a turn being set up or run by THIS host — claimed before the async setup. */
   const active = new Set<number>();
   /** The claimed keys whose loop has not ENDED yet — before it starts, a steer is heard at turn 1. */
@@ -143,7 +146,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
   /** Set by `dispose`: a turn that was waiting must not start a run on a host that is gone. */
   let disposed = false;
   /** A turn for a key whose run is live waits here, never dropped (`runTurnQueue.ts`). */
-  const turnQueue = createTurnQueue<RunSpec>({ isRunning, isLive: isBusy, subscribe: subscribeRun, run: (spec) => run(spec) });
+  const turnQueue = createTurnQueue<{ spec: RunSpec; runId: string }>({ isRunning, isLive: isBusy, subscribe: subscribeRun, run: ({ spec, runId }) => run(spec, runId) });
 
   /**
    * ONE run entry for every run: a chat's turn, a sub-agent (its key is its own, its
@@ -155,11 +158,11 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     watches.watch(key);
     // A run is live on this key (a second tab, a double submit, a steer turn re-submitted as
     // the run that woke for it ends): parking before the setup keeps the live run's Auto flag.
-    if (active.has(key)) return turnQueue.park(key, p);
+    if (active.has(key)) return turnQueue.park(key, { spec: p, runId });
     if (isRunning(key)) {
-      await turnQueue.whenIdle(key);
+      const idle = await turnQueue.whenIdle(key);
       // The wait also ends because the host was disposed; a disposed host starts nothing.
-      return disposed ? undefined : run(p, runId);
+      return disposed || !idle ? undefined : run(p, runId);
     }
     active.add(key);
     settingUp.add(key);
@@ -244,12 +247,13 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     const serverChatId = identity ? identity.serverChatId : chatId;
     // THIS run's sub-agents — and, for a sub-agent, its own (the pointer nests). Read at
     // call time: the run's abort controller is created by `startRun`, after this catalog.
-    const children = childControls(childHost, ownerOfRun(p, OWNER_NAME));
+    const children = childControls(childHost, ownerOfRun(p, OWNER_NAME, runId));
     // The run's tool surface: its catalog, the gated runner and the confirm predicate (`hostRunTools.ts`).
     const { defs, runTool, needsConfirm, onToolsRequested, onToolAbandoned, onToolDispatching, onToolsSettled } = await measure("host_tool_catalog", () => bindHostRunTools(ports, p, { key, chatId, projectId, root, gates, directives, repo, identity, children, autoOn, broadcast, approvals }));
     if (await halted()) return;
     // The run's model choice, transport and failover policy (`runModelSetup.ts`).
     const { pick, usage, stream, settings, requestFields: modelFields } = await measure("host_model_setup", () => setupRunModel(ports, p, key, chatId, projectId, broadcast));
+    if (await halted()) return;
     const runSettings = runRequestFields(settings);
     // The workspace's hooks, then the citation check. Code health is NOT a stop hook: it rides `codeHealth` below, the finish
     // policy's one route.
@@ -346,6 +350,10 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
   const childHost = createChildRunHost({
     registry,
     specOf: (key) => specs.get(key),
+    onDescendantStop(key) {
+      ports.holdDescendantStop?.(key);
+      steering.markStopped(key);
+    },
     // `builderforce.models.subagent` — what a sub-agent codes on unless its owner's pick is strict.
     ...(ports.runSettings ? { subagentModel: async () => (await ports.runSettings!()).subagentModel } : {}),
     start: ports.startThrough ?? start,
@@ -366,6 +374,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     registry,
     childHost,
     isBusy,
+    owns: key => active.has(key),
     isSettingUp: (key) => settingUp.has(key),
     // A Stop ends the conversation's work: the turns parked behind the run go with it.
     dropParked: (key) => turnQueue.drop(key),
@@ -373,6 +382,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
   });
 
   return {
+    noteExecution: stopLatency.noteRun,
     start,
     broadcast,
     relayEngineRun(chatId) {

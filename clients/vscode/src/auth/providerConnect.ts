@@ -26,6 +26,7 @@ import {
   type LocalCredentialOutcome,
 } from "@builderforce/provider-connect";
 import { LOCAL_RUNTIMES } from "@seanhogg/builderforce-local-inference";
+import { getApiKey } from "../gateway/gateway";
 import { gatewayRequest } from "../gateway/gatewayRequest";
 import { sleep } from "../shared/sleep";
 import { connectedAccounts } from "./localProviderCredentials";
@@ -57,6 +58,7 @@ export async function connectProviderInteractively(
   provider: string,
   label: string,
 ): Promise<boolean> {
+  if (!await getApiKey(secrets)) return false;
   const request = gatewayRequest(secrets);
   try {
     const start = await startProviderConnect(request, provider);
@@ -127,7 +129,11 @@ export async function signInToAccountProvider(secrets: vscode.SecretStorage, pro
 /** The editor's connected accounts (the shared implementation Rovr runs too), created on
  *  first use with this editor's authenticated gateway call. */
 export function editorAccounts(secrets: vscode.SecretStorage): ConnectedAccounts {
-  return connectedAccounts(secrets, () => gatewayRequest(secrets));
+  const signedIn = async () => !!await getApiKey(secrets);
+  return connectedAccounts(secrets, () => {
+    const request = gatewayRequest(secrets);
+    return async (path, init) => await signedIn() ? request(path, init) : { status: 401, body: null };
+  }, signedIn);
 }
 
 /** One sign-in per provider at a time: three turns that start together (or a turn and the banner's button) ask once. */
@@ -173,6 +179,7 @@ export async function ensureLocalProviderCredential(
   label: string,
   { prompt }: { prompt: boolean },
 ): Promise<LocalCredentialOutcome> {
+  if (!await getApiKey(secrets)) return { kind: "not_connected" };
   const store = editorAccounts(secrets).store(provider);
   // The read goes to BuilderForce (the gateway holds the grant): bounded, so an unreachable platform fails
   // the turn quickly with a message naming both ways out instead of holding it for the transport's timeout.

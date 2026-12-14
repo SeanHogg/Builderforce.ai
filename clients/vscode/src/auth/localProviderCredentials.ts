@@ -20,9 +20,10 @@ let accounts: ConnectedAccounts | undefined;
 const listeners = new Set<() => void>();
 
 /** The editor's connected accounts, created on first use. */
-export function connectedAccounts(secrets: vscode.SecretStorage, request: () => GatewayRequest): ConnectedAccounts {
+export function connectedAccounts(secrets: vscode.SecretStorage, request: () => GatewayRequest, signedIn: () => Promise<boolean>): ConnectedAccounts {
   accounts ??= createConnectedAccounts({
     request: request(),
+    signedIn,
     store: {
       get: (key) => Promise.resolve(secrets.get(key)),
       set: (key, value) => Promise.resolve(secrets.store(key, value)),

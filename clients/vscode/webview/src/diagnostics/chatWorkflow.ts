@@ -5,10 +5,10 @@
  * trace alone carries none (spans are measurement, never persisted as steps).
  */
 
-import { getRunWorkflow, type BrainTraceEvent } from '@seanhogg/builderforce-brain-embedded';
+import { getRunWorkflow, workflowWithHistory, type BrainMessage, type BrainTraceEvent } from '@seanhogg/builderforce-brain-embedded';
 import { announcedChildKeys } from '../chat/chatChildren';
 
-export function chatWorkflowEvents(chatId: number | null): BrainTraceEvent[] {
+export function chatWorkflowEvents(chatId: number | null, messages: readonly BrainMessage[]): BrainTraceEvent[] {
   if (chatId == null) return [];
-  return [chatId, ...announcedChildKeys(chatId)].flatMap((key) => getRunWorkflow(key));
+  return workflowWithHistory(messages, [chatId, ...announcedChildKeys(chatId)].flatMap((key) => getRunWorkflow(key)));
 }

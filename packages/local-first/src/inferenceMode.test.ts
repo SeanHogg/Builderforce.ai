@@ -10,9 +10,9 @@ import {
 } from './index.js';
 
 describe('inference mode', () => {
-  it('defaults to Hybrid signed in and Local only signed out', () => {
+  it('regression: Hybrid defaults allow locally held provider accounts while signed out', () => {
     expect(defaultInferenceMode({ signedIn: true })).toBe('hybrid');
-    expect(defaultInferenceMode({ signedIn: false })).toBe('local-only');
+    expect(defaultInferenceMode({ signedIn: false })).toBe('hybrid');
   });
 
   it('lists every mode once, Hybrid first', () => {
@@ -57,7 +57,7 @@ describe('inference mode', () => {
 
   it('a signed-out person who never chose sends nothing to the platform', () => {
     const resolved = resolveInferencePolicy({ signedIn: false });
-    expect(resolved).toEqual({ mode: 'local-only', chosen: false, snapshot: { ...LOCAL_FIRST_POLICY } });
+    expect(resolved).toEqual({ mode: 'hybrid', chosen: false, snapshot: { ...LOCAL_FIRST_POLICY } });
     const policy = createPlatformPolicy(resolved.snapshot);
     expect(policy.allows('authenticate')).toBe(false);
   });

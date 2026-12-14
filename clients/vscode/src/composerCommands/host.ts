@@ -10,6 +10,7 @@
 import * as path from "node:path";
 import { existsSync } from "node:fs";
 import * as vscode from "vscode";
+import { getApiKey } from "../gateway/gateway";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { caTrustCheckCommand, caTrustCommand, createLocalLauncher, type LauncherReport } from "@seanhogg/builderforce-webcontainers/launcher/server";
@@ -159,9 +160,11 @@ export function composerCommandHost(ctx: vscode.ExtensionContext): ComposerComma
   );
 
   // Never fails the `init` frame it rides in: a registry that cannot be built is reported and the tab is empty.
+  const registryFor = async (text: ReturnType<typeof composerCommandText>) =>
+    workspaceRegistry(port, text, logLine, { signedIn: !!await getApiKey(ctx.secrets), signedInLabel: text.signedInLabel, signedOutLabel: text.signedOutLabel });
   const init = async (): Promise<ComposerCommandsInit> => {
     try {
-      return { help: (await workspaceRegistry(port, composerCommandText(), logLine)).help() };
+      return { help: (await registryFor(composerCommandText())).help() };
     } catch (error) {
       logLine(`[composer] the command registry could not be built: ${messageOf(error)}`);
       return { help: { entries: [] } };
@@ -178,7 +181,13 @@ export function composerCommandHost(ctx: vscode.ExtensionContext): ComposerComma
   };
 
   /** One executor per command, worded for the editor's language at the time of the call. */
-  const executorsFor = (text: ComposerCommandText): Record<string, ComposerCommandExecutor> => ({
+  const accountExecutor = (command: string, text: ReturnType<typeof composerCommandText>): ComposerCommandExecutor => async () => {
+    await vscode.commands.executeCommand(command);
+    return { kind: "text", tone: "info", lines: [await getApiKey(ctx.secrets) ? text.signedInLabel : text.signedOutLabel] };
+  };
+  const executorsFor = (text: ReturnType<typeof composerCommandText>): Record<string, ComposerCommandExecutor> => ({
+    login: accountExecutor("builderforce.signIn", text),
+    logout: accountExecutor("builderforce.signOut", text),
     [SCAN_COMMAND_ID]: scan(text, false),
     [SCAN_FIX_COMMAND_ID]: scan(text, true),
     [LOC_COMMAND_ID]: locExecutor({ port, text, measure: (root, scope) => measureCodeSize(nodeCodeSizePort(root), { scope }), report: logLine }),
@@ -221,7 +230,7 @@ export function composerCommandHost(ctx: vscode.ExtensionContext): ComposerComma
     begin: async (line) => {
       // Worded per call: the editor's language is read when the person types, not at activation.
       const text = composerCommandText();
-      const registry = await workspaceRegistry(port, text, logLine);
+      const registry = await registryFor(text);
       const parsed = classifyComposerLine(line, registry);
       if (!parsed.handled) return parsed;
       const reply = replyToComposerLine(parsed.input, { registry, text, executors: executorsFor(text), mapError: writeRefusedMapper(text) }).then((answer) => {

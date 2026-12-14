@@ -155,6 +155,7 @@ export function childControls(host: ChildRunHost, owner: ChildOwner): ChildContr
       const registered = host.registry.register({
         rootChatId: owner.rootChatId,
         ownerKey: owner.key,
+        ...(owner.runId ? { ownerRunId: owner.runId } : {}),
         ownerName: owner.name,
         label: req.label,
         agent: req.asAgent ?? { ref: `subagent:${req.label}`, name },

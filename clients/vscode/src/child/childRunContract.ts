@@ -63,6 +63,7 @@ export interface ChildControls {
 
 /** The run a set of controls acts for. */
 export interface ChildOwner {
+  runId?: RunLineage["ownerRunId"];
   /** The owner's run key (its chat id for a top-level run). */
   key: number;
   /** The chat the whole tree lives in. */

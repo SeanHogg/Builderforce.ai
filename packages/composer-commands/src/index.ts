@@ -4,7 +4,7 @@
  * in-memory port tests share is the `./testing` subpath.
  */
 export * from "./entries";
-export type { ComposerCommandText, LocLabels } from "./labels";
+export type { ComposerAccountLabels, ComposerCommandText, LocLabels } from "./labels";
 export {
   chooseFolder,
   inFolder,

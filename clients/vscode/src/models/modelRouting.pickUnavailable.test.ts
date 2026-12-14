@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
   mode: "hybrid" as "hybrid" | "specific" | "local-only",
+  kimiReady: false,
   streamInput: undefined as undefined | Record<string, unknown>,
 }));
 
@@ -34,7 +35,7 @@ vi.mock("../gateway/gateway", () => ({
   getBaseUrl: () => "https://api.example",
   getLocalModelsConfig: () => ({ enabled: false, localFirst: false, endpoints: { "kimi-code": { baseUrl: "https://kimi.example" } } }),
 }));
-vi.mock("../auth/localEndpointAuth", () => ({ authorizeLocalEndpoint: async () => ({ ok: false, detail: "Kimi is not connected." }) }));
+vi.mock("../auth/localEndpointAuth", () => ({ authorizeLocalEndpoint: async () => h.kimiReady ? { ok: true, endpoint: { baseUrl: "https://kimi.example" } } : { ok: false, detail: "Kimi is not connected." } }));
 vi.mock("../auth/providerConnect", () => ({ editorAccounts: () => ({ hybridAccounts: async () => ({ accounts: [] }) }) }));
 vi.mock("../diagnostics/errorReporter", () => ({ logLine: vi.fn() }));
 vi.mock("./localModels", () => ({ probeLocalFirstRuntimes: async () => [], probeOnDeviceRuntimes: async () => [] }));
@@ -51,11 +52,20 @@ import { resolveModelRoute, routeStream } from "./modelRouting";
 const secrets = {} as never;
 
 beforeEach(() => {
+  h.kimiReady = false;
   h.mode = "hybrid";
   h.streamInput = undefined;
 });
 
 describe("a Hybrid pick that cannot be authorized", () => {
+  it("regression: a signed-out Kimi pick uses the locally authorized provider", async () => {
+    h.kimiReady = true;
+    const route = await resolveModelRoute(secrets, { turn: true });
+    expect(route.local).toMatchObject({ provider: "kimi-code", endpoint: { baseUrl: "https://kimi.example" } });
+    routeStream(route, undefined);
+    expect(h.streamInput).toBeDefined();
+  });
+
   it("is carried on the route for a real turn", async () => {
     const route = await resolveModelRoute(secrets, { turn: true });
     expect(route.pickUnavailable).toEqual({ model: "direct/kimi-code/k3.1-pro", detail: "Kimi is not connected." });

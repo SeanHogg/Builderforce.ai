@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { localApiKeyEndpoints } from "../auth/localApiKeys";
 import nodeFs from "node:fs";
 import nodeOs from "node:os";
 import nodePath from "node:path";
@@ -143,6 +144,7 @@ export function getLocalModelsConfig(): LocalModelsConfig {
     // the product behaviour, and an explicit model pick still wins over it.
     localFirst: cfg.get<boolean>("localModels.localFirst") !== false,
     endpoints: {
+      ...localApiKeyEndpoints(),
       ollama: { baseUrl: cfg.get<string>("localModels.ollamaUrl") || localRuntime("ollama").defaultBaseUrl! },
       freetoken: { baseUrl: cfg.get<string>("localModels.freetokenUrl") || localRuntime("freetoken").defaultBaseUrl! },
       // Endpoint only — deliberately NO token. Kimi's access tokens last fifteen minutes,
@@ -338,11 +340,13 @@ export async function getModels(
   /** A shorter read budget (ms) for a caller on a run's start path; default `GATEWAY_READ_TIMEOUT_MS`. */
   timeoutMs: number = GATEWAY_READ_TIMEOUT_MS,
 ): Promise<ModelChoices> {
+  const key = await getApiKey(secrets);
+  if (!key) throw new Error(NOT_SIGNED_IN);
   if (!forceRefresh && modelsCache && Date.now() - modelsCache.ts < MODELS_TTL_MS) {
     return modelsCache.data;
   }
   try {
-    return await fetchModels(secrets, timeoutMs);
+    return await fetchModels(secrets, key, timeoutMs);
   } catch (error) {
     // The platform cannot be reached: the LAST KNOWN list (however old) beats no list, and says so in the log.
     // A forced refresh asked for the live answer, so it still fails rather than showing an old one as fresh.
@@ -354,9 +358,7 @@ export async function getModels(
   }
 }
 
-async function fetchModels(secrets: vscode.SecretStorage, timeoutMs: number): Promise<ModelChoices> {
-  const key = await getApiKey(secrets);
-  if (!key) throw new Error(NOT_SIGNED_IN);
+async function fetchModels(secrets: vscode.SecretStorage, key: string, timeoutMs: number): Promise<ModelChoices> {
   const headers = gatewayAuthHeaders(key);
   const res = await trackReachability(fetch(`${getBaseUrl()}/llm/v1/models`, {
     headers,

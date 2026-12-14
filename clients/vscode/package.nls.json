@@ -49,6 +49,8 @@
   "walkthrough.aiProject.knowledgePack.alt": "A sealed package of knowledge",
   "command.createWorkspace": "BuilderForce: Create / Switch Workspace",
   "command.registerMcpServer": "BuilderForce: Register MCP Server",
+  "command.addApiKey": "BuilderForce: Add an API key",
+  "command.removeApiKey": "BuilderForce: Remove an API key",
   "command.manageByoConnections": "BuilderForce: Manage Model Provider Connections",
   "command.refreshProjects": "BuilderForce: Refresh Tasks",
   "command.projectViewHierarchy": "BuilderForce: Show Tasks as Hierarchy",

@@ -240,25 +240,28 @@ export function buildModelItems(
     if (runsOnDevice(model.id)) add(model.id, model.label, labels.localDetail.replace('{runtime}', model.runtime), 'local');
     else hosted.push(model);
   }
-  for (const value of options.free) {
-    const model = normalized(value);
-    add(model.id, model.id, model.cost ?? labels.freeDetail, 'free');
-  }
-  const free = new Set(options.free.map((value) => normalized(value).id));
-  for (const value of options.plan) {
-    const model = normalized(value);
-    if (!free.has(model.id)) add(model.id, model.id, model.cost ?? labels.planDetail, 'plan');
-  }
-  for (const value of options.paid) {
-    const model = normalized(value);
-    add(model.id, model.id, model.cost ?? labels.paidDetail, 'paid');
-  }
-  if (options.byo.length && options.byoPool !== false) {
-    items.push({ key: 'byo_pool', label: labels.poolLabel, detail: labels.poolDetail, category: 'byo', selection: { mode: 'byo_pool' } });
+  if (viewer.signedIn) {
+    for (const value of options.free) {
+      const model = normalized(value);
+      add(model.id, model.id, model.cost ?? labels.freeDetail, 'free');
+    }
+    const free = new Set(options.free.map((value) => normalized(value).id));
+    for (const value of options.plan) {
+      const model = normalized(value);
+      if (!free.has(model.id)) add(model.id, model.id, model.cost ?? labels.planDetail, 'plan');
+    }
+    for (const value of options.paid) {
+      const model = normalized(value);
+      add(model.id, model.id, model.cost ?? labels.paidDetail, 'paid');
+    }
+    if (options.byo.length && options.byoPool !== false) {
+      items.push({ key: 'byo_pool', label: labels.poolLabel, detail: labels.poolDetail, category: 'byo', selection: { mode: 'byo_pool' } });
+    }
   }
   for (const model of hosted) {
     add(model.id, model.label, labels.byoDetail.replace('{vendor}', model.runtime), 'byo', labels.hostedTip.replace('{vendor}', model.runtime));
   }
+  if (!viewer.signedIn) return items;
   for (const model of options.byo) {
     add(model.id, model.id, model.cost ?? labels.byoDetail.replace('{vendor}', byoVendorLabel(model.vendor)), 'byo');
   }

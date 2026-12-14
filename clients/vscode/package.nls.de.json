@@ -153,6 +153,8 @@
   "command.refreshChanges": "BuilderForce: Änderungen aktualisieren",
   "command.openChange": "BuilderForce: Änderung öffnen",
   "command.openSourceControl": "BuilderForce: Quellcodeverwaltung öffnen",
+  "command.addApiKey": "BuilderForce: API-Schlüssel hinzufügen",
+  "command.removeApiKey": "BuilderForce: API-Schlüssel entfernen",
   "command.manageByoConnections": "BuilderForce: Modellverbindungen verwalten",
   "view.work": "Arbeit",
   "view.health": "Zustand",

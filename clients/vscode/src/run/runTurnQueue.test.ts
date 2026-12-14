@@ -82,6 +82,20 @@ describe("the turns parked behind a live run", () => {
 });
 
 describe("waiting for a key to go idle", () => {
+  it("regression: Stop cancels every idle wait for its key", async () => {
+    const { queue, running, listeners } = fixture();
+    running.add(1);
+    running.add(2);
+    const stopped = [queue.whenIdle(1), queue.whenIdle(1)];
+    const other = queue.whenIdle(2);
+    queue.drop(1);
+    expect(await Promise.all(stopped)).toEqual([false, false]);
+    expect(listeners.get(1)?.size).toBe(0);
+    running.delete(2);
+    for (const notify of listeners.get(2) ?? []) notify();
+    expect(await other).toBe(true);
+  });
+
   it("ends when the run store says so", async () => {
     const { queue, running, listeners } = fixture();
     running.add(1);

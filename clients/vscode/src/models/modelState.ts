@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { clientPinOf } from "@seanhogg/builderforce-local-inference";
 import { NOT_SIGNED_IN, routingModeForSelection, type ChatModelSelection } from "@seanhogg/builderforce-brain-embedded";
 import { hostLog } from "../host/hostLog";
 import { readFailureKind } from "../platform/policyReadFailure";
@@ -7,7 +8,6 @@ import { readOrDegrade, START_READ_BUDGET_MS } from "../shared/degradedRead";
 import { getProjectEvermindHead } from "../bfApi";
 import { platformHealth } from "../bfApi/platformHealth";
 import { getModels, isModelAllowed } from "../gateway/gateway";
-import { isLocalModelRef } from "./localModels";
 import { getSelectedProject } from "../project/projectState";
 import { explicitRoleModelPin, NATIVE_RUN_ROLE, reviewModelPin, roleModelPin } from "./roleModelPin";
 import { stageModels, type ModelPolicy, type StageModels } from "./stageModels";
@@ -74,6 +74,13 @@ function choose(pick: ModelPick): void {
 
 export function setSelectedModel(model: string | undefined): void {
   choose(model ? { mode: "model", model } : { mode: "auto" });
+}
+
+export async function clearGatewayPick(): Promise<void> {
+  if (!selected || clientPinOf(selected.model)) return;
+  selected = undefined;
+  await pickStore?.update(PICK_KEY, undefined);
+  emitter.fire(undefined);
 }
 
 export function setSelectedModelPool(): void {
@@ -197,7 +204,7 @@ async function entitled(
   // statement about what the GATEWAY will serve, so applying it here would drop a
   // perfectly good local pin the moment the user signed in — the exact failure this
   // function exists to prevent, inverted.
-  if (isLocalModelRef(model)) return model;
+  if (clientPinOf(model)) return model;
   // Known unreachable: the catalog cannot answer, and the pin is honoured as it would be on a failed read.
   if (platformHealth.state() === "unreachable") return model;
   // `getModels` answers from the last-known list when the platform is unreachable; with none, the pick

@@ -13,6 +13,7 @@ import { noteChildFailure } from "./childDataFile";
 
 export interface OwnerLifecycleDeps {
   registry: ChildRuns;
+  stopDescendant(key: number): void;
   /** The model an owner's run was last started with. */
   ownerModelOf(ownerKey: number): string | undefined;
   /** Whether a run key is being set up, running or unwinding in the host. */
@@ -70,14 +71,13 @@ export function createOwnerLifecycle(deps: OwnerLifecycleDeps) {
    * late report never wakes anyone) and, recursively, each child's own children. The ONE tree stop a person's Stop and a closed chat
    * share; a local-agent child is a run key like any other, so `stopRun` aborts its engine turn and its ACP session is cancelled.
    */
-  const stopTree = (owner: number, seen = new Set<number>()): void => {
-    if (seen.has(owner)) return;
-    seen.add(owner);
-    for (const entry of startAborts.values()) if (entry.ownerKey === owner) entry.abort.abort();
-    for (const child of deps.registry.liveOf(owner)) {
-      deps.registry.requestStop(child.key);
-      stopRun(child.key);
-      stopTree(child.key, seen);
+  const stopTree = (owner: number): void => {
+    const descendants = deps.registry.liveDescendants(owner);
+    const owners = new Set([owner, ...descendants]);
+    for (const entry of startAborts.values()) if (owners.has(entry.ownerKey)) entry.abort.abort();
+    for (const key of descendants) {
+      deps.registry.requestStop(key);
+      deps.stopDescendant(key);
     }
   };
   /** Every owner with flow state in the chat tree `rootChatId`. */

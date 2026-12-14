@@ -7,7 +7,7 @@
  */
 
 import * as vscode from "vscode";
-import { getGlobalRunState, getRunSnapshot, isRunning, type BrainStreamFn, type ModelFallbackEvent, utilityUsageObserver } from "@seanhogg/builderforce-brain-embedded";
+import { getRunWorkflow, workflowHistoryRow, getGlobalRunState, getRunSnapshot, isRunning, type BrainStreamFn, type ModelFallbackEvent, utilityUsageObserver } from "@seanhogg/builderforce-brain-embedded";
 import { postRunOutcome } from "../gateway/gateway";
 import { hostAutoApprove } from "../agents/autoApproveState";
 import { activeEntityScope } from "../auth/chatAccount";
@@ -42,6 +42,7 @@ import { editorChatSessionKey } from "../memory/sessionNotes";
 import { createBrainRunHost, type BrainRunHost } from "./brainRunHost";
 import { editorShipPorts } from "../verify/editorShipPorts";
 import { gateStarts } from "../run/hostStartGate";
+import type { RunSpec } from "../child/childRunHost";
 import { hostWorkflow } from "../run/hostWorkflow";
 import { localAgentExecutor } from "../run/runExecutor";
 import { changeSetIdentityForHostRun, recordChangeSetAroundRun } from "../run/runChangeSets";
@@ -137,6 +138,8 @@ export function createVsCodeRunHost(ctx: vscode.ExtensionContext, hooks: VsCodeR
     autoApprove: hostAutoApprove,
     // A sub-agent, a resumed child and an idle owner's wake open through the SAME gated start as a panel turn (below).
     startThrough: (spec) => gated.start(spec),
+    holdDescendantStop: (key) => gated.holdStop(key),
+    startPending: key => gated.startPending(key),
     // A sub-agent on a local ACP agent opens through the SAME gated door; the gate's executor keeps the failure it reports.
     startLocalAgent: async (spec) => {
       localFailures.delete(spec.chatId);
@@ -292,8 +295,10 @@ export function createVsCodeRunHost(ctx: vscode.ExtensionContext, hooks: VsCodeR
   const localAgent = localAgentExecutor(() => hooks.localAgentRuns?.(), localFailures, vscode.l10n.t("Local agents are not ready yet."));
   const gated = gateStarts(host, async (payload, start, executor) => {
     const { runId, author } = changeSetIdentityForHostRun(payload, () => crypto.randomUUID());
+    if (!isRunning(payload.chatId)) host.noteExecution?.(payload.chatId, runId);
     // The gate's own steps are timed on the run's execution path, beside the executor's (`hostWorkflow.ts`).
-    const ownerRunId = (payload as { child?: { lineage?: { ownerRunId?: string } } }).child?.lineage?.ownerRunId;
+    const lineage = (payload as RunSpec).child?.lineage;
+    const ownerRunId = lineage?.ownerRunId;
     const measure = hostWorkflow(payload.chatId, { runId, executor, ...(ownerRunId ? { parentRunId: String(ownerRunId) } : {}) });
     // §12.5: an audit, or a turn started with Auto on (no human approves its writes), is autonomous; only a human-driven
     // turn with approvals is interactive. A sub-agent is autonomous when its owner ran with Auto on, as its start carries that.
@@ -326,7 +331,15 @@ export function createVsCodeRunHost(ctx: vscode.ExtensionContext, hooks: VsCodeR
           ...(typeof payload.projectId === "number" ? { projectId: payload.projectId } : {}),
         }),
       },
-      () => start(runId),
+      async () => {
+        try {
+          await start(runId);
+        } finally {
+          const row = workflowHistoryRow(runId, getRunWorkflow(payload.chatId));
+          if (row) await local.persistence.sendMessages(lineage?.rootChatId ?? payload.chatId, [row])
+            .catch((error: unknown) => hostLog(`[workflow] could not save spans: ${messageOf(error)}`));
+        }
+      },
     );
     if (mode !== "autonomous") return void (await recorded);
     try {

@@ -67,9 +67,11 @@ export async function workspaceRegistry(
   port: ComposerWorkspacePort,
   text: ComposerCommandText,
   report: RegistryReport,
+  account?: NonNullable<Parameters<typeof buildComposerCommands>[0]["account"]>,
 ): Promise<ComposerCommandRegistry> {
   const remote = port.remoteName();
   const entries = buildComposerCommands({
+    ...(account ? { account } : {}),
     hasWorkspace: port.folders().length > 0,
     noWorkspaceReason: text.noWorkspace,
     environments: await launchEnvironmentChoices(port, text, report),

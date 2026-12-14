@@ -2,7 +2,7 @@
   "name": "builderforce-ai",
   "displayName": "BuilderForce.ai",
   "description": "%extension.description%",
-  "version": "2026.11.278",
+  "version": "2026.11.279",
   "publisher": "builderforce",
   "license": "MIT",
   "author": "Sean Hogg",
@@ -433,6 +433,14 @@
         "icon": "$(plug)"
       },
       {
+        "command": "builderforce.addApiKey",
+        "title": "%command.addApiKey%"
+      },
+      {
+        "command": "builderforce.removeApiKey",
+        "title": "%command.removeApiKey%"
+      },
+      {
         "command": "builderforce.manageByoConnections",
         "title": "%command.manageByoConnections%",
         "category": "BuilderForce",
@@ -716,6 +724,16 @@
         }
       ],
       "view/title": [
+        {
+          "command": "builderforce.signIn",
+          "when": "(view == builderforce.chatView || view == builderforce.chatViewSidebar) && !builderforce.signedIn",
+          "group": "3_account"
+        },
+        {
+          "command": "builderforce.signOut",
+          "when": "(view == builderforce.chatView || view == builderforce.chatViewSidebar) && builderforce.signedIn",
+          "group": "3_account"
+        },
         {
           "command": "builderforce.localWork.createTicket",
           "when": "view == builderforce.localWork",

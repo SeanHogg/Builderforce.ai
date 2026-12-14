@@ -110,7 +110,7 @@ export function callRunner(run: BrainRunContext): (...args: Parameters<LoopPorts
       // Stop skips and a closed/reloaded surface never reaches. One call per run,
       // and from here on the work is on the board and linked to this chat whatever
       // becomes of the rest of the turn.
-      if (first && !c.ticketRecorded && req.projectId != null && req.runTool) {
+      if (first && !c.abort?.signal.aborted && !c.ticketRecorded && req.projectId != null && req.runTool) {
         await recordCodeChangeTicket(run.serverChatId, c, req, 'open').catch(() => { /* never fail the run on the backstop */ });
       }
     }

@@ -261,8 +261,14 @@ async function reviewLandedChange(run: BrainRunContext): Promise<string | null> 
  * work finishes in the background on the snapshot, writing nothing into a later run; a failure is traced, never unhandled.
  */
 async function finishCloseOut(run: BrainRunContext, mode: CloseOutMode): Promise<void> {
-  const { c, req } = run;
-  if (req.projectId == null || !req.runTool || c.abort?.signal.aborted || !c.codeChanged) return;
+  const { c } = run;
+  const signal = c.abort?.signal;
+  const runTool = run.req.runTool;
+  if (run.req.projectId == null || !runTool || signal?.aborted || !c.codeChanged) return;
+  const req: BrainRunRequest = { ...run.req, runTool: (...args) => {
+    signal?.throwIfAborted();
+    return runTool(...args);
+  } };
   // Post-run work is still work: minting and advancing tickets are real calls that take real time, so the surface says so.
   c.activity = { phase: 'finishing', startedAt: Date.now(), step: 0 };
   emit(c);
@@ -274,6 +280,7 @@ async function finishCloseOut(run: BrainRunContext, mode: CloseOutMode): Promise
     // no ship read, no review, no preview close, no move to done.
     const settledOnly = mode === 'settled';
     const shipped = settledOnly ? false : await shippedOf(run);
+    if (signal?.aborted) return;
     const reviewedDiffHash = shipped ? await reviewLandedChange(run) : null;
     const openPlaceholders = run.placeholderLedger.outstanding().length;
     // Verified from the run's own evidence: a finish with no passing check must not move its tickets to done.
@@ -290,6 +297,7 @@ async function finishCloseOut(run: BrainRunContext, mode: CloseOutMode): Promise
       reviewedInPreview: settledOnly ? [] : ticketsReviewedInPreview(trace), openPlaceholders, trace, evidence: run.evidence,
       reviewedDiffHash, verified, hasTicket,
     };
+    if (signal?.aborted) return;
     const result = await deterministicFinish(input, run);
     // A settled (unfinished) run never reports a finish: only the finish-mode close-out sets the verdict.
     if (!settledOnly) c.closeOutFinished = result.finished;

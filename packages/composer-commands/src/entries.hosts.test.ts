@@ -24,6 +24,12 @@ describe("buildComposerCommands for hosts without a launcher certificate", () =>
   });
 });
 
+it.each([true, false])("regression: login and logout follow account state without a workspace (%s)", signedIn => {
+  const entries = buildComposerCommands({ ...base, hasWorkspace: false, account: { signedIn, signedInLabel: "in", signedOutLabel: "out" } });
+  expect(byId(entries, signedIn ? "logout" : "login").availability).toEqual({ ok: true });
+  expect(byId(entries, signedIn ? "login" : "logout").availability).toEqual({ ok: false, reason: signedIn ? "in" : "out" });
+});
+
 describe("buildComposerCommands: per-command unavailability", () => {
   it("marks exactly the named commands { ok:false, reason } and never hides them", () => {
     const commands = buildComposerCommands({ ...base, unavailable: { [LAUNCH_COMMAND_ID]: "the web cannot launch here" } });

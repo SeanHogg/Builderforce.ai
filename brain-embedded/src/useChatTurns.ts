@@ -242,7 +242,7 @@ export function useChatTurns<T = string>({ running, steerable = running, runKey,
   // The queue the door SHOWS: the turns waiting for this chat's run (typed while a draft created it) in front of the held ones.
   // The Send rule reads it too - a waiting turn is held like any other, and a new message waits behind it.
   const shown = useQueueWithWaiting(queued, runKey);
-  const { submit: hold, clear, takeFront, pushBack } = queued;
+  const { submit: hold, pause, takeFront, pushBack } = queued;
   // Hold a turn for the creation of the draft showing (true), or land it at once when that creation has already answered but
   // the chat is not selected yet. False: not a draft held by a creation - the ordinary queue's to decide.
   const holdForDraft = useCallback((turn: T, followUp: boolean): boolean => {
@@ -302,7 +302,7 @@ export function useChatTurns<T = string>({ running, steerable = running, runKey,
     // Only THIS chat's: a chat switch can leave another chat's items in the ref for a render.
     let blocked = false;
     for (const item of itemsRef.current) {
-      if (item.preLiveFor !== key) continue;
+      if (item.preLiveFor !== key || item.pausedFor !== undefined) continue;
       const turn = item.value;
       if (!blocked) {
         const carries = steersByDefault({ directed: !!directed?.(turn), held: 0, attachments: attached?.(turn) });
@@ -318,7 +318,7 @@ export function useChatTurns<T = string>({ running, steerable = running, runKey,
     }
   }, [running, steerable, remove, runKey]);
 
-  const stopTurns = useCallback(() => stopDoorTurns(ports.current, marks, clear), [clear, marks]);
+  const stopTurns = useCallback(() => stopDoorTurns(ports.current, marks, pause), [pause, marks]);
 
   const submit = useCallback(async (turn: T): Promise<boolean> => {
     const { steer: route, textOf: text, isDirected: directed, attachmentsOf: attached, runKey: key, running: live } = ports.current;

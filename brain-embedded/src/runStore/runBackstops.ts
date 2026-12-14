@@ -117,7 +117,8 @@ export async function recordCodeChangeTicket(
   req: BrainRunRequest,
   phase: 'open' | 'settle',
 ): Promise<void> {
-  if (!req.runTool || req.projectId == null) return;
+  const signal = 'abort' in c ? c.abort?.signal : undefined;
+  if (signal?.aborted || !req.runTool || req.projectId == null) return;
   // The open pass already hit a terminal refusal (the caller's role may not mint a
   // ticket) — the settle retry would 403 identically, so don't spend it.
   if (phase === 'settle' && c.deltaCaptureRefused) return;
@@ -157,6 +158,7 @@ export async function recordCodeChangeTicket(
   /** The call's answer, and whether it THREW (a transport failure or timeout — the server may have minted anyway). */
   const send = async (bag: Record<string, unknown>): Promise<{ out: unknown; thrown: boolean }> => {
     try {
+      signal?.throwIfAborted();
       return { out: await req.runTool!(TICKET_FROM_DELTA_TOOL, bag), thrown: false };
     } catch (e) {
       return { out: { ok: false, error: e instanceof Error ? e.message : String(e) }, thrown: true };

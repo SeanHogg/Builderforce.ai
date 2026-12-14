@@ -55,8 +55,3 @@ export function localAgentExecutor(runs: () => LocalAgentRuns | undefined, failu
     stop: (key) => void runs()?.stop(key),
   });
 }
-
-/** The executor of a run: its named local agent when one can run it, else the kernel. THE one place the choice is made. */
-export function resolveRunExecutor(payload: WebviewRunStart, kernel: RunExecutor, localAgent?: (agentId: string) => RunExecutor): RunExecutor {
-  return payload.localAgent && localAgent ? localAgent(payload.localAgent) : kernel;
-}

@@ -11,7 +11,7 @@
 import { stopIntent } from "@builderforce/run-guards";
 import type { BrainRunHost } from "../brain/brainRunHostContract";
 import { messageOf } from "../shared/messageOf";
-import { kernelExecutor, resolveRunExecutor, type RunExecutor } from "./runExecutor";
+import { kernelExecutor, localAgentExecutorLabel, type RunExecutor } from "./runExecutor";
 
 type Gated = Pick<BrainRunHost, "start" | "stop" | "steer" | "steerTurns">;
 type StartPayload = Parameters<BrainRunHost["start"]>[0];
@@ -35,34 +35,36 @@ export function gateStarts(
   host: Gated,
   around: (payload: StartPayload, start: (runId?: string) => Promise<void>, executor: string) => Promise<void>,
   localAgent?: (agentId: string) => RunExecutor,
-): Gated {
+): Gated & { holdStop(key: number): void; startPending(key: number): boolean } {
   const kernel = kernelExecutor(host);
-  /** Chats whose start has not reached the host yet. */
-  const starting = new Set<number>();
-  /** Of those, the ones a Stop was asked for. */
-  const stopAsked = new Set<number>();
+  const pending = new Set<{ key: number; stopped: boolean }>();
   const hold = (key: number): void => {
-    if (starting.has(key)) stopAsked.add(key);
+    for (const start of pending) if (start.key === key) start.stopped = true;
   };
   return {
+    holdStop: hold,
+    startPending: key => [...pending].some(attempt => attempt.key === key),
     async start(payload) {
       const key = payload.chatId;
-      starting.add(key);
+      const attempt = { key, stopped: false };
+      pending.add(attempt);
       let enteredHost = false;
-      const executor = resolveRunExecutor(payload, kernel, localAgent);
+      const agentId = localAgent && payload.localAgent;
       try {
         await around(payload, (runId) => {
           enteredHost = true;
-          starting.delete(key);
+          pending.delete(attempt);
           // Each executor claims the key before its first await, so the Stop is heard now.
+          const executor = agentId && localAgent ? localAgent(agentId) : kernel;
           const started = executor.start(payload, runId);
-          if (stopAsked.delete(key)) executor.stop(key);
+          if (attempt.stopped) executor.stop(key);
           return started;
-        }, executor.label);
+        }, agentId ? localAgentExecutorLabel(agentId) : kernel.label);
       } catch (error) {
         if (enteredHost) throw error;
-        starting.delete(key);
-        throw new HostStartSetupError(error, stopAsked.delete(key));
+        throw new HostStartSetupError(error, attempt.stopped);
+      } finally {
+        pending.delete(attempt);
       }
     },
     stop(key) {
