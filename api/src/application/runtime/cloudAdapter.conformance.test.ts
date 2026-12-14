@@ -8,7 +8,7 @@
  * continuously and one tick at a time must give the same trace, the same requests and the same outcome.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { openRun, type RunEvent, type RunOutcome, type RunPolicy, type RunPorts, type RunState, type RunTask } from '@builderforce/agent-run';
+import { openRun, WORKFLOW_AUDIT_CATEGORY, type RunEvent, type RunOutcome, type RunPolicy, type RunPorts, type RunState, type RunTask } from '@builderforce/agent-run';
 
 const h = vi.hoisted(() => ({
   rows: [] as Array<Record<string, unknown>>,
@@ -103,7 +103,7 @@ function ports(store: { saved?: RunState }, requests: unknown[]): RunPorts {
   };
 }
 
-async function drive(maxSteps?: number): Promise<{ outcome: RunOutcome; trace: string[]; requests: unknown[] }> {
+async function drive(maxSteps?: number): Promise<{ outcome: RunOutcome; trace: string[]; timed: string[]; requests: unknown[] }> {
   h.turn = 0;
   h.rows.length = 0;
   const store: { saved?: RunState } = {};
@@ -118,8 +118,13 @@ async function drive(maxSteps?: number): Promise<{ outcome: RunOutcome; trace: s
   const landedRow = { id: 4, taskId: 3, agentId: null, agentRegistrationId: null, agentHostId: null, tenantId: 1, submittedBy: 'u', sessionId: null, status: 'completed', payload: null, source: 'agent', cloudAgentRef: null, result: null, errorMessage: null, produced: null, startedAt: null, completedAt: null, createdAt: new Date(0), updatedAt: new Date(0) };
   const landingDb = { update: () => ({ set: () => ({ where: () => ({ returning: async () => [landedRow] }) }) }) } as never;
   await buildExecutionRepository(landingDb).land(asExecutionId(4), ExecutionStatus.COMPLETED);
-  // The timeline the adapter wrote: the rows' names in order (durations are measured, so not compared).
-  return { outcome, trace: h.rows.map((r) => `${String(r.toolName)}`), requests };
+  // Each resumed tick measures its own setup. The semantic events still match in order.
+  const names = (rows: typeof h.rows) => rows.map(row => String(row.toolName));
+  return {
+    outcome, requests,
+    trace: names(h.rows.filter(row => row.category !== WORKFLOW_AUDIT_CATEGORY)),
+    timed: names(h.rows.filter(row => row.category === WORKFLOW_AUDIT_CATEGORY)),
+  };
 }
 
 beforeEach(() => { h.script = SCRIPT; });
@@ -128,6 +133,9 @@ describe('cloud adapter conformance — the real port builders', () => {
   it('a tick-per-step run gives the same timeline, requests and outcome as a continuous run', async () => {
     const continuous = await drive();
     const stepped = await drive(1);
+    for (const run of [continuous, stepped]) {
+      expect(run.timed).toContainEqual(expect.stringMatching(/^workflow\.stage\..+\.completed$/));
+    }
     expect(stepped.trace).toEqual(continuous.trace);
     expect(stepped.requests).toEqual(continuous.requests);
     expect(stepped.outcome.kind).toBe('finished');

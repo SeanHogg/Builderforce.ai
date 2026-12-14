@@ -140,6 +140,7 @@ export async function recordCodeChangeTicket(
   // A MINT in a bound chat files under the chat's one open epic, so the epic's progress counts it — read only from a listing the
   // host's catalog declares: on an undeclared catalog the mint goes on without a parent instead of spending a call on a guess.
   const parentTaskId = attachTo == null && serverChatId != null && declaresChatTicketListing(req.tools) ? await soleOpenLinkedEpic(serverChatId, c, req) : null;
+  if (signal?.aborted) return;
   const toolStart = nowMs();
   const args = {
     projectId: req.projectId,

@@ -52,15 +52,19 @@ describe("run host stop-hook composition", () => {
     let entered!: () => void;
     const waiting = new Promise<void>(resolve => { entered = resolve; });
     const directives = vi.fn();
-    const host = hostWith({ directives, policyGates: () => {
+    const persistence = transientRunPersistence();
+    const saved = vi.spyOn(persistence, 'sendMessages');
+    const host = hostWith({ directives, persistence, policyGates: () => {
       entered();
       return new Promise<void>(resolve => { release = resolve; });
     } });
-    const run = host.start(spec(207));
+    const run = host.start(spec(207), "test-stop");
     await waiting;
     host.stop(207);
     release();
     await run;
+    const rows = saved.mock.calls.flatMap(([, messages]) => messages);
+    expect(rows.some(row => row.metadata?.includes('"operation":"user_stop"'))).toBe(true);
     expect(directives).not.toHaveBeenCalled();
     expect(seen.requests).toHaveLength(0);
     host.dispose();

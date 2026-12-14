@@ -277,6 +277,8 @@ export interface EngineRunRelay {
 
 export interface BrainRunHost {
   noteExecution?(key: number, runId: string): void;
+  /** A start left the gate without claiming an executor. */
+  gateSettled?(): void;
   /** Run one turn. Resolves when the loop has settled (like `startRun`). */
   start(payload: WebviewRunStart, runId?: string): Promise<void>;
   /** Relay a run hosted by another engine in the run store (`startEngineRun` on a chat key): its changes reach every panel exactly as a Brain run's do. */

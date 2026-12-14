@@ -76,6 +76,18 @@ describe("gateStarts", () => {
     expect(agent.stop).toHaveBeenCalledWith(payload.chatId);
   });
 
+  it("regression: failed setup releases a pending Stop latency measurement", async () => {
+    const { host } = setup();
+    const settled = vi.fn();
+    const gate = gateStarts({ ...host, gateSettled: settled }, async () => { throw new Error("capture failed"); });
+    const run = gate.start(payload);
+    expect(gate.startPending(payload.chatId)).toBe(true);
+    gate.stop(payload.chatId);
+    await expect(run).rejects.toMatchObject({ stopped: true });
+    expect(gate.startPending(payload.chatId)).toBe(false);
+    expect(settled).toHaveBeenCalledOnce();
+  });
+
   it("holds a typed stop the same way, and leaves other words alone", async () => {
     const { calls, gated, release } = setup();
     const started = gated.start(payload);

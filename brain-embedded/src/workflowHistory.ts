@@ -1,4 +1,4 @@
-import { workflowMetricOf } from '@builderforce/agent-run';
+import { workflowMetricOf, type WorkflowMetric } from '@builderforce/agent-run';
 import type { BrainTraceEvent } from './brainTraceEvent';
 import { workflowSpanEvent } from './runStore/runWorkflow';
 import type { BrainMessage } from './types';
@@ -7,6 +7,10 @@ import { workflowMetricsIn } from './workflowDiagnostics';
 /** A single diagnostic row per execution. Tool rows stay out of the model transcript. */
 export function workflowHistoryRow(runId: string, events: readonly BrainTraceEvent[]) {
   const spans = workflowMetricsIn(events).filter(metric => metric.runId === runId && metric.status !== 'running');
+  return workflowMetricRow(runId, spans);
+}
+
+export function workflowMetricRow(runId: string, spans: readonly WorkflowMetric[]) {
   return spans.length ? { role: 'tool' as const, content: '', metadata: JSON.stringify({ kind: 'workflow', runId, spans }) } : null;
 }
 

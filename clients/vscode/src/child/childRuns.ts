@@ -90,6 +90,8 @@ export interface ChildRuns {
   stopRequested(key: number): boolean;
   /** The record behind a run key, when that run is a child. */
   lineageOf(key: number): RunLineage | null;
+  /** Running descendants, including children of a settled run. */
+  liveDescendants(ownerKey: number): number[];
   /** Live children of one owner. */
   liveOf(ownerKey: number): Array<{ key: number; handle: string }>;
   /** Live children anywhere in a chat, for the panel. */
@@ -156,6 +158,17 @@ export function createChildRuns(): ChildRuns {
 
     lineageOf: (key) => records.get(key)?.lineage ?? null,
 
+    liveDescendants(ownerKey) {
+      const owners = new Set([ownerKey]);
+      const running: number[] = [];
+      // Registration order puts each owner before its children, even after it settles.
+      for (const record of records.values()) {
+        if (!owners.has(record.lineage.ownerKey)) continue;
+        owners.add(record.key);
+        if (record.state === "running") running.push(record.key);
+      }
+      return running;
+    },
     liveOf: (ownerKey) => live((r) => r.lineage.ownerKey === ownerKey).map((r) => ({ key: r.key, handle: r.lineage.handle })),
 
     viewsIn: (rootChatId) =>
