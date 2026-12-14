@@ -1,0 +1,116 @@
+import { createElement, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { KnowledgeGraphState } from '../graphState';
+import type { KnowledgeGraphLabels } from '../labels';
+import type { Commit, StoredReviewRun } from '../types';
+import type { CompareApi } from '../surface/useCompare';
+import { CopyDiagnostics } from '../surface/run/CopyDiagnostics';
+import { activePhase, rateText, spanText } from '../surface/run/runModel';
+import { extractProgress } from '../surface/run/runPace';
+import { placePanelIds, rangeCommit, replayCommits, WorldGraphContext } from './worldGraph';
+import type { PlaceTab, SiteSignState } from './agentWorldTypes';
+
+interface Input {
+    kg: KnowledgeGraphState;
+    history: readonly Commit[];
+    historyLoading: boolean;
+    compare: CompareApi;
+    labels: KnowledgeGraphLabels;
+    run: StoredReviewRun | null;
+    phase: string | undefined;
+    fallen: boolean;
+    pending: boolean;
+    back(): void;
+    diagnostics(): string;
+    hasChanges: boolean;
+    panel: string | null;
+    setPanel(id: string | null): void;
+    question(id: 'changed' | 'where'): void;
+}
+export function useWorldGraph(input: Input) {
+    const shell = useContext(WorldGraphContext);
+    const current = useRef(input);
+    current.current = input;
+    const { kg, compare, history, historyLoading, labels, phase, run, fallen, pending, hasChanges, panel } = input;
+    const { state } = kg.review;
+    const running = ['planning', 'running', 'stopping'].includes(state.status);
+    const liveRun = run && run.endedAt === undefined ? run : null;
+    const loading = kg.status === 'loading' || running || !!liveRun;
+    const [slow, setSlow] = useState(false);
+    useEffect(() => {
+        setSlow(false);
+        if (!shell || !loading) return;
+        const id = setTimeout(() => setSlow(true), 10000);
+        return () => clearTimeout(id);
+    }, [!!shell, loading, kg.rootId]);
+    const site = useMemo<SiteSignState>(() => {
+        const status = fallen ? 'view-crashed' : state.status === 'error' ? 'error' : loading ? 'loading' :
+            kg.refreshFailed ? 'refreshFailed' : kg.stale ? 'stale' : pending && kg.status === 'ready' ? 'layout-pending' : kg.status;
+        const progress = 'progress' in state ? state.progress : undefined;
+        const step = progress?.phase ?? (liveRun && activePhase(liveRun));
+        const read = liveRun && extractProgress(liveRun);
+        return { status, ...(status === 'not-here' ? { canSeed: !!kg.notHere?.canSeed } : {}), ...(loading && !running && !liveRun && slow ? { slow } : {}), ...(phase && loading ? { phase } : {}),
+            ...(step ? { step: labels.phases[step] } : {}),
+            ...(read ? { filesDone: read.done, filesTotal: read.total } : progress?.phase === 'extract' ? { filesDone: progress.done, filesTotal: progress.total } : {}),
+            ...(read?.rate !== undefined ? { rate: rateText(read.rate) } : {}), ...(read?.etaMs !== undefined ? { eta: spanText(labels, read.etaMs) } : {}) };
+    }, [fallen, state, loading, running, kg.refreshFailed, kg.stale, pending, kg.status, kg.notHere?.canSeed, liveRun, slow, phase, labels]);
+    const publish = shell?.publish;
+    const choose = shell?.choose;
+    useEffect(() => {
+        if (!publish) return;
+        const act = (id: string) => {
+            const p = current.current;
+            if (id === 'stop') p.kg.review.stop();
+            if (id === 'run') p.kg.run();
+            if (id === 'start') p.kg.review.answer(true);
+            if (id === 'review' || id === 'change') { choose?.('reviews'); p.setPanel('run'); }
+            if (id === 'use-server' && p.kg.notHere?.canSeed && p.kg.rootId) p.kg.review.start({ rootId: p.kg.rootId, seed: true });
+            if (id === 'retry') { if (p.kg.review.state.status === 'error') { choose?.('reviews'); p.setPanel('run'); } else p.kg.reload(); }
+            if (id === 'back') p.back();
+        };
+        const r = labels.surface.run.review;
+        const plan = state.status === 'confirm' ? { summary: [r.tileFiles + ' ' + state.plan.files, r.tileUnchanged + ' ' + state.plan.unchanged,
+            r.tileLeftOut + ' ' + state.plan.skipped.length].join(' · '), changeLabel: r.readTitle } : undefined;
+        const actionable = !(site.status === 'empty' && !kg.review.available || site.status === 'loading' && !running && !site.slow);
+        publish({ site, act: actionable ? act : undefined, search: q => {
+            const graph = current.current.kg;
+            if (!q && graph.query) { graph.select(null); graph.setFocus([]); }
+            void graph.search(q);
+        }, commits: history, hasChanges,
+            diagnostics: site.slow ? createElement(CopyDiagnostics, { labels, text: () => current.current.diagnostics() }) : undefined,
+            sites: kg.scopes, root: kg.rootId, sitesLabel: labels.surface.header.rootsLabel, viewsLabel: labels.viewModesLabel,
+            selectRoot: id => current.current.kg.selectRoot(id), plan, historyMessage: history.length ? undefined : historyLoading ? labels.surface.sync.deltaLoading : labels.surface.sync.deltaEmpty });
+    }, [publish, site, history, hasChanges, choose, kg.notHere?.canSeed, kg.review.available, running, kg.scopes, kg.rootId, labels, state, historyLoading]);
+    useEffect(() => () => publish?.(null), [publish]);
+    const selection = shell?.replay;
+    const replaying = useRef(false);
+    useEffect(() => {
+        if (!selection) return;
+        const commit = rangeCommit(replayCommits(history, selection));
+        if (commit) {
+            compare.open({ source: 'commit', side: 'after', commit });
+            current.current.question('changed');
+        } else if (replaying.current) {
+            compare.pickCommit(null);
+            current.current.question('where');
+        }
+        replaying.current = !!commit;
+    }, [selection, history, compare.open, compare.pickCommit]);
+
+    const requested = !shell?.open ? null : shell.tab === 'reviews' ? 'run' : shell.tab === 'changes' && hasChanges ? 'changes' :
+        shell.tab === 'places' ? placePanelIds[shell.placeTab] ?? null : null;
+    useEffect(() => {
+        if (choose && current.current.panel !== requested) current.current.setPanel(requested);
+    }, [requested, choose]);
+    const place = shell?.place;
+    useEffect(() => {
+        if (!choose || !panel) return;
+        if (panel === 'run') choose('reviews');
+        else if (panel === 'changes') choose('changes');
+        else {
+            const id = Object.entries(placePanelIds).find(([, value]) => value === panel)?.[0] as PlaceTab | undefined;
+            if (id) { place?.(id); choose('places'); }
+        }
+    }, [panel, choose, place]);
+    useEffect(() => { if (kg.selected) choose?.('selected'); }, [kg.selected, choose]);
+    return shell;
+}

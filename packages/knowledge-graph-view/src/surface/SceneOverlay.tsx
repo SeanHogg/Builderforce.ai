@@ -9,7 +9,9 @@
  * Pure presentation. Every datum comes in by prop; the pieces it composes are `CameraBar` and `QuestionBar`.
  */
 
-import { useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { useContext, useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
+import { WorldGraphContext } from '../viewSpec/worldGraph';
 import type { KnowledgeGraphLabels } from '../labels';
 import type { LensDef } from '../lenses';
 import { cssVar } from '../scene/themeColors';
@@ -72,7 +74,9 @@ function useSceneTop(root: RefObject<HTMLElement | null>, controls: RefObject<HT
 }
 
 export function SceneOverlay(p: SceneOverlayProps) {
-    const { labels, narrow = false } = p;
+    const world = useContext(WorldGraphContext);
+    const { labels } = p;
+    const narrow = !!world || (p.narrow ?? false);
     const t = labels.surface.overlay;
     const rootRef = useRef<HTMLDivElement>(null);
     const controls = useRef<HTMLDivElement>(null);
@@ -81,7 +85,7 @@ export function SceneOverlay(p: SceneOverlayProps) {
         ? { position: 'relative', display: 'grid', gap: 0 }
         : { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 2, display: 'flex', flexDirection: 'column', pointerEvents: 'none', minHeight: 0 };
 
-    return (
+    const tools = (
         <div ref={rootRef} role="group" aria-label={t.controls} data-testid="kg-scene-overlay" style={root}>
             {/* The controls block: what the scene must sit below. Its height is measured, never assumed. */}
             <div ref={controls} data-testid="kg-scene-controls" style={{ display: 'grid', gap: 0, minWidth: 0 }}>
@@ -101,4 +105,5 @@ export function SceneOverlay(p: SceneOverlayProps) {
             </div>
         </div>
     );
+    return world ? world.views && createPortal(tools, world.views) : tools;
 }

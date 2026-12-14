@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom';
+import { WorldGraphContext } from '../../viewSpec/worldGraph';
 import { isWorldCamera } from '../../compute/tasks/placement/request';
 import { useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
@@ -116,8 +118,8 @@ function ProjectDiagramPicker({ active: requested, onPick, graph, records, scope
         setImported((current) => new Map(current).set(keyOfRequest, model));
         setFailed(null);
     };
-    return <>
-        <div data-diagram-controls style={{
+    const world = useContext(WorldGraphContext);
+    const controls = <div data-diagram-controls style={{
             display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, padding: '4px 10px',
             background: cssVar('panel'), borderBottom: `1px solid ${cssVar('border')}`, ...TYPE.meta,
         }}>
@@ -167,7 +169,9 @@ function ProjectDiagramPicker({ active: requested, onPick, graph, records, scope
                 {diagram?.nodes.length ? <span>{provided || observed ? t.diagramProvided : t.diagramIndexed}</span> : null}
                 {failed === key && <span role="alert">{t.diagramInvalid}</span>}
             </>}
-        </div>
+        </div>;
+    return <>
+        {world ? world.views && createPortal(controls, world.views) : controls}
         {active && !onScene && <div data-diagram-pane style={{
             position: 'relative', flex: 1, minHeight: 0, minWidth: 0, overflow: 'auto', background: cssVar('bg'),
         }}>

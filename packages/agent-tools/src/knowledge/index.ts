@@ -116,6 +116,7 @@ export { LAYER_IDS, isDefaultLayers, type LayerId, type LayerRule } from './code
 export { COVERAGE_FILES, coverageSourceState, type CoverageRoot, type CoverageSkip, type CoverageSourceState } from './codeCoverage.js';
 export { istanbulLineHits, lcovLineHits, type CoverageLineHits } from './codeCoverage.js';
 export { TRACE_DIR, MAX_STEPS_PER_RUN, MAX_TRACE_FILES, MAX_TOTAL_STEPS, MAX_TRACE_FILE_BYTES, readRunTraces, traceSourceState, type LastRecording, type RecordTracesProblem, type RecordTracesResult, type TraceSourceRow, type RunTrace, type RunTraceStep, type RunTraces, type TraceFileProblem, type TraceReport, type TraceSourceState } from './runTraces.js';
+export { historyOf } from './worldHistory.js';
 export { CHURN_DAYS, HISTORY_DAYS, HISTORY_MAX_COMMITS, churnCapWarning, churnOf, type HistoryCommit, type HistoryPort } from './historyPort.js';
 export { CODEOWNERS_LOCATIONS } from './codeOwners.js';
 // The code dossier (docs/specs/code-dossier.md): contract, registry, algorithms, ViewSpec and its two tools.

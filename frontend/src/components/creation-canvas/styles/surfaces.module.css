@@ -451,3 +451,6 @@
        below it instead of disappearing — a phone can still place and edit a prop. */
   :global([data-canvas-shell]:not([data-host='editor'])) .worldStage { flex-direction:column; }
 }
+
+/* The shared tool fills its tab when it opens inside Agent World. */
+.worldDock > aside { position: static; inset: auto; width: 100%; max-width: 100%; height: auto; max-height: none; box-sizing: border-box; }

@@ -214,6 +214,12 @@ export function createProjectKnowledgeRoutes(db: Db, door: FrontDoor = tenantDoo
     return result.ok ? json(result) : json({ error: result.error }, result.status);
   }));
 
+  router.get('/:projectId/knowledge/history', (c) => withPorts(c, async (p) => {
+    const root = c.req.query('root')?.trim();
+    if (!root) return json({ error: 'root is required' }, 400);
+    return json({ commits: await p.history(root) });
+  }));
+
   router.get('/:projectId/knowledge/facts', (c) => withPorts(c, async (p) => {
     const rootId = c.req.query('root')?.trim();
     if (!rootId) return json({ error: 'root is required' }, 400);

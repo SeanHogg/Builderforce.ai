@@ -235,7 +235,7 @@ export const MODEL_FILE_HOST_MESSAGES = [
 ] as const;
 
 /** Project 360 and the project pages. */
-export const PROJECT_HOST_MESSAGES = ['p360.action', 'page.action'] as const;
+export const PROJECT_HOST_MESSAGES = ['p360.action', 'page.action', 'agentWorld.board', 'agentWorld.place'] as const;
 
 /** The Evermind sidebar view — the host owns these because only it has a filesystem. */
 export const EVERMIND_HOST_MESSAGES = [
@@ -263,7 +263,7 @@ export const SKILLS_HOST_MESSAGES = [
   'skill.delete',
 ] as const;
 
-/** The audit-results panel (`auditResultsPanel.ts`): open a finding's source location. */
+/** Open a World audit finding at its source location. */
 export const AUDIT_HOST_MESSAGES = ['audit.source'] as const;
 
 /** The canvas surface of the workspace panel. */

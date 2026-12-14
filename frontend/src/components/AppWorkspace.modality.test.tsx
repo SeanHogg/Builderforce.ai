@@ -94,7 +94,6 @@ vi.mock('./AgentStateViewer', () => ({ AgentStateViewer: () => <div /> }));
 vi.mock('./PreviewFrame', () => ({ PreviewFrame: () => <div data-testid="center-preview-frame" /> }));
 vi.mock('./builder/DevicePreview', () => ({ DevicePreview: () => <div data-testid="center-device-preview" /> }));
 vi.mock('./builder/MobileDevicePanel', () => ({ MobileDevicePanel: () => <div data-testid="mobile-device-panel" /> }));
-vi.mock('./builder/BuilderProjectsSlideOutPanel', () => ({ BuilderProjectsSlideOutPanel: () => <div /> }));
 vi.mock('./brain/BrainPanel', () => ({ BrainPanel: () => <div /> }));
 vi.mock('./BuilderSettingsPanel', () => ({ BuilderSettingsPanel: () => <div /> }));
 vi.mock('./ArtifactReviewModals', () => ({
@@ -103,7 +102,19 @@ vi.mock('./ArtifactReviewModals', () => ({
 }));
 
 // Import AFTER mocks are registered.
-import { BuilderWorkspace } from './BuilderWorkspace';
+import { WorkspaceCenter } from './builder/WorkspaceCenter';
+import { WorkspaceOverlays } from './builder/WorkspaceOverlays';
+import { WorkspaceSidePanels } from './builder/WorkspaceSidePanels';
+import { useBuilderWorkspace } from './builder/useBuilderWorkspace';
+import { serverFileStore } from '@/lib/workspace/workspaceFileStore';
+import { useMemo } from 'react';
+import type { FileEntry } from '@/lib/types';
+
+function AppWorkspace({project, initialFiles}: {project: Project; initialFiles: FileEntry[]}) {
+  const store = useMemo(() => serverFileStore(project.id), [project.id]);
+  const ws = useBuilderWorkspace({store, name: project.name, modality: project.modality, initialFiles});
+  return <><WorkspaceOverlays ws={ws} /><WorkspaceCenter ws={ws} hosted /><WorkspaceSidePanels ws={ws} visible /></>;
+}
 import type { Project } from '@/lib/types';
 
 function makeProject(modality: string): Project {
@@ -114,17 +125,17 @@ function makeProject(modality: string): Project {
   } as unknown as Project;
 }
 
-describe('BuilderWorkspace center-panel modality switch', () => {
+describe('Canvas App workspace center-panel modality switch', () => {
   beforeEach(() => cleanup());
 
   it('evermind modality (no active file) mounts <EvermindStudioPanel>', () => {
-    render(<BuilderWorkspace project={makeProject('evermind')} initialFiles={[]} />);
+    render(<AppWorkspace project={makeProject('evermind')} initialFiles={[]} />);
     expect(screen.getByTestId('center-evermind-panel')).toBeTruthy();
     expect(screen.queryByTestId('center-finetune-panel')).toBeNull();
   });
 
   it('finetune modality (no active file) mounts <FinetuneStudioPanel>', () => {
-    render(<BuilderWorkspace project={makeProject('finetune')} initialFiles={[]} />);
+    render(<AppWorkspace project={makeProject('finetune')} initialFiles={[]} />);
     expect(screen.getByTestId('center-finetune-panel')).toBeTruthy();
     expect(screen.queryByTestId('center-evermind-panel')).toBeNull();
   });
@@ -132,13 +143,13 @@ describe('BuilderWorkspace center-panel modality switch', () => {
   // Legacy `llm` projects predate the split; getModality aliases them to evermind,
   // so BuilderWorkspace must mount the Evermind studio for them.
   it('legacy llm modality mounts <EvermindStudioPanel>', () => {
-    render(<BuilderWorkspace project={makeProject('llm')} initialFiles={[]} />);
+    render(<AppWorkspace project={makeProject('llm')} initialFiles={[]} />);
     expect(screen.getByTestId('center-evermind-panel')).toBeTruthy();
     expect(screen.queryByTestId('center-finetune-panel')).toBeNull();
   });
 
   it('designer modality mounts the preview/code view, not a studio panel', () => {
-    render(<BuilderWorkspace project={makeProject('designer')} initialFiles={[]} />);
+    render(<AppWorkspace project={makeProject('designer')} initialFiles={[]} />);
     expect(screen.queryByTestId('center-evermind-panel')).toBeNull();
     expect(screen.queryByTestId('center-finetune-panel')).toBeNull();
     // The designer center is the Preview frame (default centerView = 'preview').
@@ -150,13 +161,13 @@ describe('BuilderWorkspace center-panel modality switch', () => {
   // Mobile shares Designer's Preview/Code chrome but frames the preview in a
   // device bezel, so the swap has to be the DevicePreview and not the plain one.
   it('mobile modality mounts the device preview instead of the plain frame', () => {
-    render(<BuilderWorkspace project={makeProject('mobile')} initialFiles={[]} />);
+    render(<AppWorkspace project={makeProject('mobile')} initialFiles={[]} />);
     expect(screen.getByTestId('center-device-preview')).toBeTruthy();
     expect(screen.queryByTestId('center-preview-frame')).toBeNull();
   });
 
   it('mobile modality mounts the scan-to-phone slide-out', () => {
-    render(<BuilderWorkspace project={makeProject('mobile')} initialFiles={[]} />);
+    render(<AppWorkspace project={makeProject('mobile')} initialFiles={[]} />);
     expect(screen.getByTestId('mobile-device-panel')).toBeTruthy();
   });
 
@@ -164,39 +175,14 @@ describe('BuilderWorkspace center-panel modality switch', () => {
   // and before there is anything to run the preview says so instead of asking
   // the person to press one.
   it('designer has no Run button and an empty project explains the preview', () => {
-    render(<BuilderWorkspace project={makeProject('designer')} initialFiles={[]} />);
+    render(<AppWorkspace project={makeProject('designer')} initialFiles={[]} />);
     expect(screen.queryByText('ide.modality.designer.runLabel')).toBeNull();
     expect(screen.getByText('ide.workspace.emptyTitle')).toBeTruthy();
   });
 
-  // One header row: a host (Studio) hands its actions to the workspace header
-  // instead of stacking a second bar of actions above it.
-  it('renders the host actions inside the workspace header', () => {
-    render(
-      <BuilderWorkspace
-        project={makeProject('designer')}
-        initialFiles={[]}
-        headerLeading={<span data-testid="host-brand" />}
-        headerTrailing={<span data-testid="host-actions" />}
-      />,
-    );
-    const header = screen.getByRole('banner');
-    expect(header.contains(screen.getByTestId('host-brand'))).toBe(true);
-    expect(header.contains(screen.getByTestId('host-actions'))).toBe(true);
-  });
-
-  // The header reads as "Projects / <name>" and says the work is kept ("Saved · v2").
-  it('shows the projects breadcrumb and the saved version in the header', async () => {
-    render(<BuilderWorkspace project={makeProject('designer')} initialFiles={[]} />);
-    const header = screen.getByRole('banner');
-    expect(header.textContent).toContain('ide.workspace.projects');
-    expect(await screen.findByText(/^ide\.workspace\.savedVersion 2$/)).toBeTruthy();
-  });
-
   // Closed, the bottom panel is a status bar: run state, problems, the Terminal toggle.
-  it('starts with the bottom panel as a status bar', () => {
-    render(<BuilderWorkspace project={makeProject('designer')} initialFiles={[]} />);
-    expect(screen.getByText('builderPanels.noProblemsShort')).toBeTruthy();
+  it('regression: the App place starts with its bottom panel closed', () => {
+    render(<AppWorkspace project={makeProject('designer')} initialFiles={[]} />);
     expect(screen.queryByRole('tablist', { name: 'builderPanels.panelLabel' })).toBeNull();
   });
 });

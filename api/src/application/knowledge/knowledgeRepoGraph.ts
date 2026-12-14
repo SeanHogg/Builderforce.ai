@@ -8,6 +8,9 @@
  * repository root. The map is built from the repository's default branch.
  */
 import { rootIdFor } from '@builderforce/agent-tools';
+import { historyOf } from '@builderforce/agent-tools/knowledge';
+import { sourceOf } from '../repos/readRepoContents';
+import { loadCloudHistory } from './cloudHistoryPort';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { integrationCredentialSecret } from '../integrations/integrationCredentialSecret';
@@ -65,4 +68,17 @@ export function cloudRepoGraphPort(env: Env, db: Db, tenantId: number, projectId
     };
   };
   return { linked: () => (linked ??= resolve()) };
+}
+
+/** Only the authenticated project's linked root can supply a git timeline. */
+export async function linkedWorldHistory(db: Db, env: Env, tenantId: number, projectId: number, rootId: string) {
+  const linked = await resolveLinkedRepoRead(db, env, tenantId, projectId);
+  if (!linked || linked.rootId !== rootId) return [];
+  const history = await loadCloudHistory({ cacheEnv: env, repo: linked.read, source: sourceOf(linked.read), limit: 20 });
+  if (!history) throw new Error('Linked repository history is unavailable');
+  return historyOf(history.flatMap(c => c.sha ? [{
+    sha: c.sha, at: c.at, title: c.subject ?? c.sha, paths: c.paths,
+    ...(c.author ? { author: c.author.name } : {}),
+    ...(c.agentIds ? { agentIds: c.agentIds } : {}),
+  }] : []), rootId);
 }

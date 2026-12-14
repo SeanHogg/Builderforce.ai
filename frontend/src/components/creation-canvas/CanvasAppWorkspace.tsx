@@ -2,8 +2,10 @@
  * No `'use client'` here, for the reason `CanvasAppSurface.tsx` gives: it is imported only
  * from inside the `CreationCanvas` client boundary.
  */
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { studioPublishLinkFrom } from '@/lib/studio/studioDeepLink';
 import { useTranslations } from 'next-intl';
 import { Icon } from '@/components/ui/Icon';
 import { VoiceGenerateButton } from '@/components/builder/VoiceGenerateButton';
@@ -110,6 +112,18 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp, activ
   // Only the site on screen, in an open panel, owns the header's controls and the readings requests.
   const panelOpen = useObjectPanelOpen();
   const shown = active && panelOpen;
+  const query = useSearchParams();
+  const publishLink = studioPublishLinkFrom(query);
+  const project = app.binding?.storageProjectId;
+  const addressed = project !== undefined && query.get('storageProject') === String(project) && publishLink.openPublish;
+  const publishTarget = addressed ? `${project}:${publishLink.prescriptionId ?? ''}` : null;
+  const opened = useRef<string | null>(null);
+  useEffect(() => {
+    if (!publishTarget) { opened.current = null; return; }
+    if (!active || opened.current === publishTarget) return;
+    opened.current = publishTarget;
+    sendWorkspaceCommand(store.id, { type: 'openTab', tab: 'publish' }, { whenReady: true });
+  }, [active, publishTarget, store.id]);
   useApplyRequestedReading(ws.centerViews, ws.selectView, shown);
 
   useCanvasSurfaceActions(() => ({

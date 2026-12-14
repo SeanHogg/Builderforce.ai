@@ -6,6 +6,7 @@
  */
 import { useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import { DaysWindowSelect } from '@/components/insights/LensShell';
 import { WidgetGrid } from '@/components/widgets/WidgetGrid';
@@ -20,6 +21,7 @@ import styles from './styles/surfaces.module.css';
  *  one guaranteed tile so this surface is never empty before anyone has pinned
  *  anything of their own. */
 const ASK_IDS = ['overview.ask'];
+const ProjectAnalyticsPanel = dynamic(() => import('../project360/ProjectAnalyticsPanel').then(m => m.ProjectAnalyticsPanel));
 
 /**
  * What this session is worth, read back — the "Measure" reading of the canvas.
@@ -43,9 +45,10 @@ export interface CanvasInsightsSurfaceProps {
   /** Escape hands the board back. No exit button: this surface is in the rail, so
    *  pressing Insights again is the way out. */
   onExit: () => void;
+  projectId?: number | null;
 }
 
-export function CanvasInsightsSurface({ onExit }: CanvasInsightsSurfaceProps) {
+export function CanvasInsightsSurface({ onExit, projectId }: CanvasInsightsSurfaceProps) {
   const t = useTranslations('creationCanvas.surface.insights');
   const ti = useTranslations('insights');
   const { pinned, loading } = usePins();
@@ -77,6 +80,7 @@ export function CanvasInsightsSurface({ onExit }: CanvasInsightsSurfaceProps) {
       <div className={styles.insightsSurfaceBody}>
         {/* This canvas's own metrics first; the Ask card and the workspace's pins below. */}
         <CanvasInsightsThisCanvas />
+        {projectId != null && <ProjectAnalyticsPanel projectId={projectId} />}
         <WidgetGrid ids={ASK_IDS} days={days} />
         {pinned.length === 0 ? (
           <div className={styles.insightsEmpty} role="status">

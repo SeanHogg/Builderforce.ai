@@ -27,6 +27,7 @@ import { brainChatLabels } from "../brain/brainChatLabels";
 import { getSelectedProject } from "../project/projectState";
 import { getProjectNames } from "../project/projectNames";
 import { canvasLabels, isLightTheme } from "../panels/canvasHostActions";
+import { worldPlaceLabels } from "../panels/projectPageLabels";
 import { authLabels } from "../auth/authLabels";
 import { subagentLabels } from "../subagent/subagentLabels";
 import { workStatusLabels } from "./workStatusLabels";
@@ -185,7 +186,7 @@ export async function buildWorkspaceInit(
     personalityBlock,
     // BOTH label sets: one surface renders the chat AND the board, so both have to
     // be present whichever surface it opens at.
-    labels: { ...authLabels(), ...brainChatLabels(), ...canvasLabels(), ...subagentLabels(), ...localModelLabels(), ...inferenceModeLabels(), ...translationLabels(), ...chatTicketsLabels(), ...interruptedRunsLabels(), ...chatSurfaceLabels(), ...workStatusLabels(), ...connectionsLabels(), ...prefetchLabels(), ...knowledgeViewLabels(), ...composerCommandWebviewLabels(), ...agentsMenuWebviewLabels() },
+    labels: { ...worldPlaceLabels(), ...authLabels(), ...brainChatLabels(), ...canvasLabels(), ...subagentLabels(), ...localModelLabels(), ...inferenceModeLabels(), ...translationLabels(), ...chatTicketsLabels(), ...interruptedRunsLabels(), ...chatSurfaceLabels(), ...workStatusLabels(), ...connectionsLabels(), ...prefetchLabels(), ...knowledgeViewLabels(), ...composerCommandWebviewLabels(), ...agentsMenuWebviewLabels() },
     // The composer commands' `/help` model, drawn as the `/` menu's Actions tab.
     composerCommands,
     // The local ACP agents (Claude Code, Codex, ...) the composer's agent picker lists; a turn routed to one carries `localAgent`.

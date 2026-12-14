@@ -1,20 +1,13 @@
-/**
- * The one Agent World shell (§4.7): a left slide-out over the stage, no right inspector,
- * a timeline (Live / commit / range), and the construction site sign (§4.6).
- *
- * `site` is a prop. The review/load state machine lives outside `viewSpec/` (knowledge
- * surface and the VS Code review host). Stage files are not imported or edited.
- *
- * The header carries the site name, search and More. It has no status chips. Views and
- * the stage strip stay on the stage the host mounts — this shell does not invent a second one.
- */
+/** The shared World shell owns the left drawer and timeline. An embedded knowledge view publishes its root, review and history through WorldGraphContext. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { WorldActivityContext } from './worldActivity';
 import { useWorldActivity } from './useWorldActivity';
 import { EmptyAgentLot } from '../stage/agents/EmptyAgentLot';
+import { replayCommits, WorldGraphContext, type GraphChrome } from './worldGraph';
 import type { AgentWorldSurfaceProps, AgentWorldTab, PlaceTab, ReplaySelection } from './agentWorldTypes';
 import { AGENT_WORLD_TABS, isPlaceTab } from './agentWorldTypes';
-import { AGENT_WORLD_COPY_EN, fillCopy } from './agentWorldCopy';
+import { fillTemplate } from '../template';
+import { AGENT_WORLD_COPY_EN } from './agentWorldCopy';
 import { LeftDrawer } from './LeftDrawer';
 import { SiteSign } from './SiteSign';
 import { WorldTimeline } from './WorldTimeline';
@@ -46,6 +39,7 @@ export function AgentWorldSurface({
     copy: copyProp,
     stage,
     worldState,
+    replayHistory,
     listedAgentIds,
     onAnswer,
     site = { status: 'ready' },
@@ -76,6 +70,7 @@ export function AgentWorldSurface({
     const copy = useMemo(() => ({ ...AGENT_WORLD_COPY_EN, ...copyProp }), [copyProp]);
     const [open, setOpen] = useState(initiallyOpen);
     const [tab, setTab] = useState<AgentWorldTab>(() => focusTab?.tab ?? readStoredTab(initialTab));
+    const [hostPlace, setHostPlace] = useState(true);
     const [placeTab, setPlaceTab] = useState<PlaceTab>('room');
     const [replay, setReplay] = useState<ReplaySelection>(replayProp ?? { mode: 'live' });
     const seenInitial = useRef(initialTab);
@@ -93,6 +88,7 @@ export function AgentWorldSurface({
     useEffect(() => {
         if (!focusTab) return;
         setTab(focusTab.tab);
+        if (focusTab.tab === 'places') setHostPlace(true);
         setOpen(true);
         rememberTab(focusTab.tab);
         onTab?.(focusTab.tab);
@@ -126,14 +122,24 @@ export function AgentWorldSurface({
         rememberTab(next);
         onTab?.(next);
     }, [onTab]);
+    const [query, setQuery] = useState('');
+    const [graph, publish] = useState<GraphChrome | null>(null);
+    const [views, setViews] = useState<HTMLDivElement | null>(null);
+    const [panel, setPanel] = useState<HTMLDivElement | null>(null);
+    const pickPlaceTab = useCallback((next: PlaceTab) => { setPlaceTab(next); setHostPlace(false); }, []);
+    const graphShell = useMemo(() => ({ copy, tab, open, placeTab, panel, views, choose, place: pickPlaceTab, replay, publish }), [copy, tab, open, placeTab, panel, views, choose, pickPlaceTab, replay]);
+    const effectiveSite = graph?.site ?? site;
     const live = replay.mode === 'live';
-    const workforce = useWorldActivity({ world: worldState, copy, tab, open, live, choose, onAnswer, chats, listed: live && tabPanels?.agents ? listedAgentIds : undefined });
+    const activityState = useMemo(() => live ? worldState : graph && replayHistory ? replayHistory(replayCommits(graph.commits, replay)) : undefined, [live, worldState, graph?.commits, replayHistory, replay]);
+    const workforce = useWorldActivity({ world: activityState, copy, tab, open, live, choose, onAnswer, chats, listed: live && tabPanels?.agents ? listedAgentIds : undefined });
     const hostRoster = live ? tabPanels?.agents : undefined;
     const openPlace = (id: string) => {
+        setHostPlace(!isPlaceTab(id));
         if (isPlaceTab(id)) setPlaceTab(id);
         choose('places');
         onPlace?.(id);
     };
+    const search = (value: string) => { setQuery(value); graph?.search(value); onSearch?.(value); };
     const changeReplay = (next: ReplaySelection) => {
         setReplay(next);
         onReplay?.(next);
@@ -143,22 +149,30 @@ export function AgentWorldSurface({
     return (
         <section className="aw-shell" data-testid="agent-world-surface" aria-label={copy.aria} data-open={open || undefined}>
             <header className="aw-header" data-testid="agent-world-header">
-                <p className="aw-header__site">{siteName ?? copy.signTitle}</p>
+                {graph && graph.sites.length > 1 ? <select className="aw-header__site" aria-label={graph.sitesLabel} value={graph.root ?? ''} onChange={event => graph.selectRoot(event.target.value)}>
+                    {graph.sites.map(s => <option key={s.rootId} value={s.rootId}>{s.title}</option>)}
+                </select> : <p className="aw-header__site">{siteName ?? graph?.sites[0]?.title ?? copy.signTitle}</p>}
+                {places.some(row => row.id.startsWith('canvas:')) && <nav className="aw-stage-strip" aria-label={copy.tabPlaces}>
+                    {places.filter(row => row.id.startsWith('canvas:')).map(row => <button type="button" key={row.id} className="aw-btn" onClick={() => openPlace(row.id)}>{row.title}</button>)}
+                </nav>}
+                {graph && <details className="aw-views"><summary className="aw-btn">{graph.viewsLabel}</summary><div ref={setViews} className="aw-views__body" /></details>}
                 <label className="aw-field aw-header__search">
                     <span className="aw-sr">{copy.search}</span>
-                    <input aria-label={copy.search} onChange={(event) => onSearch?.(event.target.value)} />
+                    <input type="search" aria-label={copy.search} value={query} onChange={event => search(event.target.value)} onKeyDown={event => {
+                        if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); search(''); }
+                    }} />
                 </label>
                 {onMore ? <button type="button" className="aw-btn" onClick={onMore}>{copy.more}</button> : null}
             </header>
-            <div className="aw-stage">
+            <div className="aw-stage" data-site-status={effectiveSite.status}>
                 <WorldActivityContext.Provider value={workforce.activity}>
-                    {stage}
-                    {worldState?.agents.length && workforce.needsLot && (!stage || site.status === 'empty' || site.status === 'idle') ? <EmptyAgentLot /> : null}
+                    <div className="aw-stage__content"><WorldGraphContext.Provider value={graphShell}>{stage}</WorldGraphContext.Provider></div>
+                    {activityState?.agents.length && workforce.needsLot && (!stage || effectiveSite.status === 'empty' || effectiveSite.status === 'idle') ? <EmptyAgentLot /> : null}
                 </WorldActivityContext.Provider>
                 {workforce.overlay}
-                <SiteSign site={site} copy={copy} onAction={onSiteAction} />
+                <SiteSign site={effectiveSite} plan={graph?.plan} diagnostics={graph?.diagnostics} copy={copy} onAction={graph ? graph.act : onSiteAction} />
                 {hudLine ? <p className="aw-hud aw-hud--top">{hudLine}</p> : null}
-                {notInView ? <p className="aw-hud">{fillCopy(copy.notInView, { n: notInView })}</p> : null}
+                {notInView ? <p className="aw-hud">{fillTemplate(copy.notInView, { n: notInView })}</p> : null}
                 <LeftDrawer
                     copy={copy}
                     open={open}
@@ -168,16 +182,17 @@ export function AgentWorldSurface({
                     onClose={() => setOpen(false)}
                     onTab={choose}
                     selected={selected}
-                    panels={{ ...tabPanels, ...workforce.panels, agents: hostRoster && workforce.panels.agents
+                    panels={{ ...tabPanels, ...workforce.panels, places: hostPlace ? tabPanels?.places : undefined, agents: hostRoster && workforce.panels.agents
                         ? <>{hostRoster}{workforce.panels.agents}</> : hostRoster ?? workforce.panels.agents }}
                     placeTab={placeTab}
-                    onPlaceTab={setPlaceTab}
+                    onPlaceTab={pickPlaceTab}
                     onPlace={openPlace}
                     placePanel={placePanels?.[placeTab]}
+                    graphMount={graph && (tab === 'selected' && !selected || tab === 'reviews' || tab === 'changes' && graph.hasChanges || tab === 'places' && placeTab !== 'app' && !placePanels?.[placeTab] && !(hostPlace && tabPanels?.places)) ? setPanel : undefined}
                     rows={{ needsYou: worldState ? [] : asks, chats, agents: worldState ? [] : agents, selected: [], reviews, changes, places }}
                 />
             </div>
-            <WorldTimeline copy={copy} value={replay} onChange={changeReplay} />
+            <WorldTimeline copy={copy} value={replay} commits={graph?.commits} historyMessage={graph?.historyMessage} onChange={changeReplay} />
             {prompt ? <div className="aw-prompt">{prompt}</div> : null}
         </section>
     );

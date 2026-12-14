@@ -10,7 +10,7 @@ import { cloudFailoverEmbedder, knowledgeEmbeddingAvailable } from './knowledgeE
 import type { KnowledgeGraphDeps } from './getKnowledgeGraph';
 import { r2KnowledgeIndexPort, type KnowledgeIndexPort } from './knowledgeIndexPort';
 import type { ExtractedCachePort, KnowledgeStorePort } from './knowledgePorts';
-import { cloudRepoGraphPort } from './knowledgeRepoGraph';
+import { cloudRepoGraphPort, linkedWorldHistory } from './knowledgeRepoGraph';
 import { knowledgeVersion } from './knowledgeVersion';
 import { knowledgeWritePortsFor } from './knowledgeWritePorts';
 import { r2KnowledgeSync } from './sync/knowledgeSyncBlobs';
@@ -25,6 +25,7 @@ export interface KnowledgePorts {
   store: KnowledgeStorePort;
   extracted: ExtractedCachePort;
   graph: KnowledgeGraphDeps;
+  history(root: string): ReturnType<typeof linkedWorldHistory>;
   index: KnowledgeIndexPort;
   /** Pack sync's state and staging (PRD 41 A11). */
   sync: KnowledgeSyncPort;
@@ -37,6 +38,7 @@ export function knowledgePortsFor(env: Env, db: Db, tenantId: number, projectId:
   const ledger = drizzleLedger(db, tenantId, projectId);
   return {
     env, db, tenantId, projectId, store, extracted, sync: r2KnowledgeSync(env, tenantId, projectId, ledger), ledger,
+    history: root => linkedWorldHistory(db, env, tenantId, projectId, root),
     graph: {
       cacheEnv: env, tenantId, projectId, store, extracted,
       analysis: r2AnalysisSnapshots(env, tenantId, projectId),

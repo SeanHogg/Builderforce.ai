@@ -19,9 +19,13 @@ vi.mock('@builderforce/knowledge-browser', async (importOriginal) => ({
   createKnowledgeSource: mocks.createKnowledgeSource,
 }));
 vi.mock('@/lib/knowledge/webKnowledgeClient', () => ({ createWebKnowledgeClient: mocks.createClient }));
+vi.mock('@/lib/knowledge/useAgentWorldCopy', async () => {
+  const copy = (await import('@/i18n/messages/en.json')).default.agentWorldShell;
+  return { useAgentWorldCopy: () => copy };
+});
 vi.mock('@/lib/knowledge/webDirectoryProviders', () => ({ webDirectoryProviders: mocks.providers }));
 
-import { CanvasKnowledgeSurface } from './CanvasKnowledgeSurface';
+import { CanvasWorldSurface as CanvasKnowledgeSurface } from './CanvasWorldSurface';
 
 const REF = 'src:p::a.md';
 const GRAPH = {
@@ -88,8 +92,7 @@ describe('CanvasKnowledgeSurface', () => {
   it('shows the view\'s own empty state, with Review a folder, for a project with nothing reviewed', async () => {
     stubSource([]);
     render(<CanvasKnowledgeSurface projectId={7} onExit={vi.fn()} />);
-    // Labels fall back to the English defaults when the catalog hands back its own key.
-    expect(await screen.findByText('No folder reviewed yet')).toBeTruthy();
+    expect(await screen.findByText('Empty lot')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Review a folder' })).toBeTruthy();
   });
 
@@ -134,8 +137,7 @@ describe('CanvasKnowledgeSurface', () => {
     render(<CanvasKnowledgeSurface projectId={7} onExit={onExit} />);
     const region = screen.getByTestId('canvas-knowledge-surface');
     await openList({ screen, fireEvent });
-    fireEvent.click(screen.getByRole('button', { name: 'Search the graph' }));
-    fireEvent.keyDown(await screen.findByRole('searchbox'), { key: 'Escape' });
+    fireEvent.keyDown(await screen.findByRole('searchbox', { name: 'Search' }), { key: 'Escape' });
     expect(onExit).not.toHaveBeenCalled();
     fireEvent.keyDown(region, { key: 'Escape' });
     expect(onExit).toHaveBeenCalledTimes(1);

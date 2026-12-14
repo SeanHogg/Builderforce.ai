@@ -15,7 +15,7 @@ export const BOARD_GROUPS = {
 export const BOARD_STATE_GROUPS = {
   refs: ['shellRef', 'hydratedRef', 'revisionRef', 'commitRevision', 'revealObjectRef', 'composerDockRef', 'topChromeSpaceRef', 'inFlightRequestRef', 'inFlightUseCaseIdRef', 'turnScopeRef', 'turnToolCallsRef', 'lastSavedGraphRef', 'sessionOpenCorrelationRef', 'currentGraphRef', 'saveInFlightRef', 'activePresenceInitializedRef', 'activeMemberIdsRef', 'viewportRef', 'cursorRef', 'liveSocketRef', 'pendingViewportRef', 'drawingPointsRef', 'initialPromptSubmittedRef', 'modelComparisonStartedRef', 'autoApplyRef', 'mobileViewportFittedRef'],
   revision: ['revision'],
-  surface: ['comparisonModelIds', 'setSurfaceState', 'surfaceTarget', 'surface', 'exitSurface', 'surfaceDef', 'setSurface', 'promptPlacement', 'setPromptPlacement', 'barCollapsed', 'setBarCollapsed', 'phase', 'setPhase', 'phaseReadiness', 'settleLoadedPhase'],
+  surface: ['comparisonModelIds', 'setSurfaceState', 'surfaceTarget', 'surfaceOrigin', 'surface', 'exitSurface', 'surfaceDef', 'setSurface', 'promptPlacement', 'setPromptPlacement', 'barCollapsed', 'setBarCollapsed', 'phase', 'setPhase', 'phaseReadiness', 'settleLoadedPhase'],
   menus: ['shareOpen', 'setShareOpen', 'closeShareSheet', 'moreOpen', 'setMoreOpen', 'closeMoreMenu', 'toggleMoreMenu', 'actionsOpen', 'closeActionsSheet', 'toggleActionsSheet', 'closeActionMenus'],
   templates: ['templateOpen', 'setTemplateOpen', 'templateBrowser', 'serverTemplates', 'setServerTemplates', 'framePresets', 'setFramePresets', 'inviteDraft'],
   panels: ['openObjectPicker', 'setNodePanel', 'openNodeInspector', 'openNodePanel', 'setObjectPicker', 'openInsertPicker', 'nodePanel', 'anchorFrom', 'objectPicker', 'objectPickerOpen', 'inspectorFocus', 'setInspectorFocus'],

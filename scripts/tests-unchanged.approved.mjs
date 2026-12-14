@@ -16,6 +16,55 @@ export const APPROVED_BY = 'planning model';
  */
 export const APPROVED_PERMANENT = [
   {
+    file: 'frontend/src/components/creation-canvas/BuildCanvasRedirect.test.tsx',
+    blob: 'ed5f8f20834b1018bd907017acfb6686e96be853',
+    changed: 'Verifies project-bound chat and ticket links and the publish prescription on the canonical Canvas workspace.',
+    reason: 'P5 removes the legacy Studio IDE and preserves its deep links.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'clients/vscode/webview/src/visualization/useAgentWorld.test.ts',
+    blob: 'a6a8ff8df0448e57302a50db6141521e5a3b912f',
+    changed: "Checks live mutation counts and focus through the new drawer predicate while retaining replay filtering.",
+    reason: "Changes now opens in the World drawer.",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'clients/vscode/src/panels/visualizationPanel.test.ts',
+    blob: '5a844ec301664961a4f536528b70d5db2db37a52',
+    changed: "Adds regressions for project labels and deep links, board authorization and historical audit source revisions.",
+    reason: "The shared panel owns these actions for all entry points.",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'clients/vscode/src/contracts/authPanelSync.test.ts',
+    blob: 'c43a3c5493b2d1b711b32df9bd264eeee05f8a88',
+    changed: "Checks the one remaining embedded canvas authentication gate and removes assertions that read deleted panel files.",
+    reason: "Every World place receives the workspace authentication frame.",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'clients/vscode/src/audit/auditExecution.test.ts',
+    blob: '06a52a9e397184fa79822be46c0401ccb0550511',
+    changed: "Routes the audit panel spy to the shared World and retains the original lifecycle checks.",
+    reason: "The audit report and source navigation now open in Reviews.",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/knowledge-graph-view/src/compute/placementCache.test.ts',
+    blob: 'a77dd638957bdea05f5bf439b45cfbe99269efea',
+    changed: 'The simulated worker reply includes the required empty planes array. Every cache assertion is preserved.',
+    reason: 'P4 transfers placement planes through the shared codec for cached and fresh results.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'frontend/src/components/creation-canvas/CanvasKnowledgeSurface.test.tsx',
+    blob: '9a0665006ad5096f6f5c2ffc181b4550f8293479',
+    changed: 'Exercises the same empty-project action and Escape handling through the shared site sign and header search using the English shell catalog.',
+    reason: 'P5 removes the standalone graph header and its empty-state panel from the World host.',
+    approvedBy: APPROVED_BY,
+  },
+  {
     file: 'clients/vscode/src/composerCommands/launcherAgents/pluginManifestBudget.test.ts',
     blob: '4e6b43b37a5d411751591121e630d1c619573b25',
     changed: 'The launch harness spies on the workforce controls mount under its new name.',
@@ -45,8 +94,8 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'frontend/src/components/creation-canvas/CanvasWorldSurface.test.tsx',
-    blob: 'b348c2613b5478017d7ec9238c0f8b625822c601',
-    changed: "The host spy passes through the shared translation defaults along with the mocked shell. All existing assertions remain.",
+    blob: '11c1e02135407cc359193d92ee9a8347a27c5a5a',
+    changed: "The host spy passes through the shared translation defaults and supplies the graph source and stage after the two web hosts merged. All existing assertions remain.",
     reason: "The web host resolves the localized Agent World copy when it mounts.",
     approvedBy: APPROVED_BY,
   },
@@ -201,8 +250,8 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'clients/vscode/src/brain/brainRunHost.stopHooks.test.ts',
-    blob: 'e96185fd0543d442812326da3abfab518652cda2',
-    changed: 'The subsequent stop-during-policy-setup regression is append-only and verifies that the kernel never starts. Code health is no longer a stop hook, so the three code-health cases here (workspace then health; workspace nudge wins; sub-agent gets no code-health hook) are removed, and the grounding case now expects ["workspace", "grounding"].',
+    blob: '9dc4266d1c89750b49b0688158f07a1731e30127',
+    changed: 'The stop-during-policy-setup regression moved to brainRunHost.stopDuringSetup.test.ts in 85418ebab. Code health is no longer a stop hook, so the three code-health cases here (workspace then health; workspace nudge wins; sub-agent gets no code-health hook) are removed, and the grounding case now expects ["workspace", "grounding"].',
     reason: 'Intended change (25be6498a): code health became the request\'s own finish-policy port. The three removed cases live on as regression tests in brainRunHost.codeHealth.test.ts (onStop carries only the workspace hooks; workspace nudge fires first; a sub-agent gets no code-health port).',
     approvedBy: APPROVED_BY,
     cases: 3,
@@ -281,6 +330,26 @@ export const APPROVED_PERMANENT = [
 /** The parity snapshots whose host call log apply-intended-snapshot-change-ticket-listing.mjs reconciled (see the last block). */
 const TICKET_LISTING_RECONCILED = new Set(['ship-gate', 'child-report-ship-gate', 'hand-off-execution']);
 export const APPROVED_THIS_PUSH = [
+  {
+    file: 'frontend/src/components/BuilderWorkspace.modality.test.tsx',
+    changed: 'Moves modality coverage to AppWorkspace.modality.test.tsx on the shared workspace center and bottom panel.',
+    reason: 'The old Studio workspace and its header are retired by P5.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'clients/vscode/webview/src/visualization/visualizationViewState.test.ts',
+    cases: 23,
+    changed: "Retires the removed three-way switch reducer. worldChangeFocus.test.ts covers read-only, pinned, review and live-write focus.",
+    reason: "P5 explicitly deletes the old view switch.",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'clients/vscode/src/panels/projectWebviewPanel.test.ts',
+    cases: 1,
+    changed: "Retired with the two standalone panels. The shared panel suite covers project scope, initialization and navigation.",
+    reason: "The shared workspace owns the authentication frame and routes.",
+    approvedBy: APPROVED_BY,
+  },
   {
     file: 'brain-embedded/src/useChatTurns.test.tsx',
     blob: 'e40717c208d93d48b989179b3cfcde4d2d2b8a30',

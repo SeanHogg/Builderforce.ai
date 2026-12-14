@@ -17,6 +17,8 @@
  * stacks above the journey. With no reviewed folder it offers **Review a folder**.
  */
 
+import { createPortal } from 'react-dom';
+import { useWorldGraph } from './viewSpec/useWorldGraph';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Finding } from '@seanhogg/builderforce-memory/knowledge';
 import { resolveLabels, fillTemplate, type KnowledgeGraphLabels } from './labels';
@@ -268,6 +270,13 @@ function KnowledgeGraphSurface({
         scopeName: chrome.scopeName, sync: sync.status, run: runRead.live,
     });
 
+    const [stageAttempt, setStageAttempt] = useState(0);
+    const [worldCode, setWorldCode] = useState(false);
+    const [layoutPending, setLayoutPending] = useState(false);
+    const world = useWorldGraph({ kg, history: history.commits, historyLoading: history.loading, compare, labels, run: runRead.live,
+        phase: currentLoadPhase(hostTrace.trace, kg.rootId), fallen: stageFallen, pending: layoutPending,
+        back: () => { setStageFallen(false); setMode('transit'); surface.drill.climb(0); setStageAttempt(n => n + 1); }, diagnostics: () => diagnostics().text, hasChanges: !!changes, panel, setPanel, question: pickQuestion });
+
     const hasLines = surface.lines.lines.length > 0;
     // The marks the map draws beyond the channels, so the legend can explain them.
     const legendExtras = useMemo(() => ({
@@ -304,14 +313,14 @@ function KnowledgeGraphSurface({
     const overlay = (
         <SceneOverlay
             {...chrome.overlayProps} narrow={stageCamera || layout.phone} flat={flatView.flat} onFlat={onFlat}
-            time={showTime ? <TimeSlider commits={history.commits} capped={history.total} picked={compare.picked?.sha ?? null} labels={labels} changedStations={changedStations} onPick={(sha) => { compare.pickCommit(sha); if (sha) pickQuestion('changed'); }} onClose={() => { compare.pickCommit(null); pickQuestion('where'); }} /> : undefined}
+            time={!world && showTime ? <TimeSlider commits={history.commits} capped={history.total} picked={compare.picked?.sha ?? null} labels={labels} changedStations={changedStations} onPick={(sha) => { compare.pickCommit(sha); if (sha) pickQuestion('changed'); }} onClose={() => { compare.pickCommit(null); pickQuestion('where'); }} /> : undefined}
         />
     );
     const leftDock = !stageCamera && hasLines && !layout.linesStacked;
     const stackLines = !stageCamera && hasLines && layout.linesStacked;
     const journey = hasLines && panel !== 'simulate' ? <WorldRoute path={surface.path} step={surface.step} labels={labels}
         onStep={(step) => { selectCode(null); kg.select(null); surface.drill.climb(0); surface.setStep(step); }} pathTitle={chrome.pathTitle} stations={surface.stations.byId} /> : null;
-    const notice = <SceneStatus stale={kg.stale} refreshFailed={kg.refreshFailed} labels={labels} onRetry={kg.reload} onRun={real && !kg.running ? kg.run : undefined} />;
+    const notice = !world && <SceneStatus stale={kg.stale} refreshFailed={kg.refreshFailed} labels={labels} onRetry={kg.reload} onRun={real && !kg.running ? kg.run : undefined} />;
     // Code | Picture | Answer (PRD design `#main`): three columns when wide, the picture plus ONE side column to 1200px, one pane at a time at ≤900px. The switch, the code slot
     // the stage reads and the Answer column are all `usePane`'s, so they never disagree. With no graph the Answer exists for ONE panel: Reviews (a review started from the
     // empty state opens it, as `useReviewsPanel` documents); Act and the rest need a graph.
@@ -322,7 +331,7 @@ function KnowledgeGraphSurface({
     return (
         <FlatViewContext.Provider value={flatView.setFlat}><RestructureContext.Provider value={actions.restructureFinding}><RetryUploadContext.Provider value={retryUpload}><ChangesPanelContext.Provider value={changesWiring.panel}>
         <SurfaceFrame ref={rootRef} label={labels.regionLabel}>
-            <SurfaceHeader
+            {!world && <SurfaceHeader
                 kg={kg} source={source} labels={labels} graph={graph} surface={surface} env={surfaceEnv} wrapped={layout.drawerSheet} sync={sync.status}
                 run={runRead.live} onOpenReviews={openReviews} outTo={chrome.out.to} onOut={chrome.out.onOut}
                 panes={panes} diagnostics={copyDiagnostics}
@@ -330,10 +339,10 @@ function KnowledgeGraphSurface({
                 spine={<Spine labels={labels} items={chrome.spineItems} roots={{ scopes: kg.scopes, rootId: kg.rootId, onRoot: kg.selectRoot }} onPick={chrome.onSpinePick} />}
                 askName={chrome.askName}
                 onSearch={(q) => void kg.search(q)} onSelect={select} onMatches={pinpointed} onClear={unpin} onCompose={onCompose} targets={targets}
-            />
+            />}
             {noHits !== null && <p role="status" style={{ ...muted, margin: 0, padding: '4px 12px' }}>{fillTemplate(labels.searchNoHits, { query: noHits })}</p>}
             <ViewColumns
-                pane={pane}
+                pane={pane} world={world} showAnswer={world?.tab !== 'selected'}
                 answer={(column) => (
                     <AnswerColumn
                         column={column} kg={kg} source={source} labels={labels} graph={graph} env={surfaceEnv} surface={surface} drawer={drawer} act={act} mode={mode} lens={lens} cameras={cameras.map((c) => c.id)}
@@ -344,30 +353,30 @@ function KnowledgeGraphSurface({
                 )}
                 overlay={<FirstReview kg={kg} source={source} labels={labels} targets={targets} hasGraph={!!real} lastReviewedAt={lastReviewedAt} sync={sync.status} run={runRead.live} history={runRead.history.runs} narrow={layout.phone} />}
                 stage={<>
-                    {leftDock && (
+                    {!world && leftDock && (
                         <DockEdge slot="left" shown={panels.visibility.left} onToggle={panels.toggle} labels={labels}>
                             {linesPanel(true)}
                         </DockEdge>
                     )}
                     <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-                        {!stageCamera && layout.phone && overlay}{actions.bar}
+                        {!stageCamera && layout.phone && overlay}{(!world || compare.state?.source !== 'commit') && actions.bar}
                         <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
                             {/* Below the floating controls in every camera: `--kg-scene-top` is the measured height `SceneOverlay` publishes on this box (a phone stacks them in flow, so 0). */}
                             <div data-testid="kg-scene-box" style={{ position: 'absolute', top: stageCamera || layout.phone ? 0 : `var(--kg-scene-top, ${SCENE_TOP_FALLBACK})`, right: 0, bottom: 0, left: 0, overflow: 'auto' }}>
                                 {real ? (
                                     <ZoomProvider host={zoom}>
-                                        <ViewSurface
+                                        <ViewSurface key={stageAttempt}
                                             mode={mode} graph={graph} drawn={drawn} lens={lens} labels={labels} rootTitle={titleOf(graph.scope.rootId)} agentRuns={source.agentRuns}
                                             selected={selected} focus={kg.focus} reducedMotion={env.reducedMotion} surface={surface} onSelect={select} onShow={show} onCamera={setMode} cameras={cameras.map((c) => c.id)}
                                             onCompose={onCompose} evidence={evidenceOf} onOpenSource={onOpenSource}
-                                            codeShown={codeShown} onToggleCode={toggleCode} onSimulate={actions.onSimulate} onRestructure={actions.onRestructure} restructureLoading={actions.restructureStatus === 'loading'} compare={compare.view} changesPaint={changesWiring.surface?.paint} onStageFallen={setStageFallen} flat={flatView.flat}
-                                            lines={stageCamera && hasLines ? linesPanel(false) : undefined} hierarchy={hierarchy} onHierarchy={setHierarchy}
+                                            codeShown={world ? worldCode : codeShown} onToggleCode={world ? () => setWorldCode(v => !v) : toggleCode} onSimulate={actions.onSimulate} onRestructure={actions.onRestructure} restructureLoading={actions.restructureStatus === 'loading'} compare={compare.view} changesPaint={changesWiring.surface?.paint} onStageFallen={setStageFallen} onLayoutPending={world ? setLayoutPending : undefined} flat={flatView.flat}
+                                            lines={!world && stageCamera && hasLines ? linesPanel(false) : undefined} hierarchy={hierarchy} onHierarchy={setHierarchy}
                                             codeFiles={codeFiles} codeRef={codeRef} onCodeRef={selectCode}
                                             tools={stageCamera ? overlay : undefined} journey={stageCamera ? journey : undefined} notice={stageCamera ? notice : undefined}
                                             scale={<span data-testid="kg-scale-note"><ScaleLine {...chrome.scaleProps} /></span>}
                                         />
                                     </ZoomProvider>
-                                ) : (
+                                ) : !world && (
                                     <SceneState status={kg.status} labels={labels} source={source} targets={targets} review={null} reviewStatus={kg.review.state.status} start={kg.review.start} openReview={openReview} onRetry={kg.reload}
                                         loading={{ phase: currentLoadPhase(hostTrace.trace, kg.rootId), diagnostics: () => diagnostics().text }}
                                         onSeed={kg.notHere?.canSeed && kg.rootId ? () => kg.review.start({ rootId: kg.rootId!, seed: true }) : undefined} onRun={kg.run} />
@@ -377,7 +386,7 @@ function KnowledgeGraphSurface({
                             {!stageCamera && !layout.phone && overlay}
                             {surface.highlight && showsTowers(mode, surface.towers) && <TowerLegend highlight={surface.highlight} labels={labels} compact={layout.compact} onClose={() => surface.setHighlight(null)} />}
                         </div>
-                        {stackLines && (
+                        {!world && stackLines && (
                             <DockEdge slot="left" shown={panels.visibility.left} onToggle={panels.toggle} labels={labels} below>
                                 <div style={{ padding: 12, maxHeight: 260, overflow: 'auto', borderTop: `1px solid ${cssVar('border')}`, background: cssVar('panel') }}>{linesPanel(false)}</div>
                             </DockEdge>
@@ -386,8 +395,10 @@ function KnowledgeGraphSurface({
                     </div>
                 </>}
             />
+            {world?.open && world.tab === 'selected' && world.panel && !selected && !stageCamera && createPortal(<p>{world.copy.emptySelected}</p>, world.panel)}
             <NodeSheet
-                graph={graph} index={index} selected={selected} tracing={tracing} labels={labels} source={source} confirm={confirm} renderPanel={renderPanel}
+                graph={graph} index={index} selected={selected} tracing={tracing} labels={labels} source={source} confirm={confirm} renderPanel={world ? p => p.open && world.open && world.tab === 'selected' && world.panel
+                    ? createPortal(<><h3>{p.title}</h3>{p.headerActions}{p.children}</>, world.panel) : null : renderPanel}
                 compact={layout.compact} onClose={() => { setTracing(false); kg.select(null); }} onTrace={() => setTracing((v) => !v)} onSelect={select} onChanged={kg.reload} onShow={show}
                 onResolve={surface.resolve}
                 onShowInTower={showInTower}

@@ -7,7 +7,8 @@
 
 import { createKnowledgeClient, type KnowledgeClient, type KnowledgeFetch } from '@builderforce/knowledge-client';
 import { judgeClientFirstFor } from '@seanhogg/builderforce-brain-embedded';
-import { apiRequestStream } from '@/lib/apiClient';
+import type { KnowledgeGraphSource } from '@builderforce/knowledge-graph-view';
+import { apiRequest, apiRequestStream } from '@/lib/apiClient';
 import { browserClientFirst } from '@/lib/brain/onDeviceTasks';
 
 /** Statuses the knowledge client turns into a typed result (404 → null/miss, 4xx → KnowledgeApiError). */
@@ -22,7 +23,8 @@ export const webKnowledgeFetch: KnowledgeFetch = (path, init = {}) => {
   });
 };
 
-export function createWebKnowledgeClient(projectId: number): KnowledgeClient {
+export function createWebKnowledgeClient(projectId: number): KnowledgeClient & { history: NonNullable<KnowledgeGraphSource['history']> } {
   // The device judges first (PRD 42 · D2); the server judges what it declines or refuses.
-  return createKnowledgeClient({ projectId, fetch: webKnowledgeFetch, judgeClientFirst: judgeClientFirstFor(browserClientFirst()) });
+  const client = createKnowledgeClient({ projectId, fetch: webKnowledgeFetch, judgeClientFirst: judgeClientFirstFor(browserClientFirst()) });
+  return { ...client, history: rootId => apiRequest(`/api/projects/${projectId}/knowledge/history?${new URLSearchParams({ root: rootId })}`) };
 }

@@ -24,6 +24,8 @@ export interface Commit {
     at: string;
     /** The node refs the commit touched. */
     refs: string[];
+    /** Agent identities reported by trailers or the session that committed the files. */
+    agentIds?: string[];
     /** Who made it, when the host knows. */
     author?: string;
 }

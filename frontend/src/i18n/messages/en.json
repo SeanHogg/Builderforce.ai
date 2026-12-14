@@ -28919,6 +28919,9 @@
     "noticeIdeaRevealMet": "The evidence answered. This idea is validated.",
     "noticeIdeaRevealMissed": "The named evidence is on the board but has not answered yet. Not a grade of yes — a miss until it does.",
     "surface": {
+      "facilitate": {
+        "label": "Facilitate"
+      },
       "chat": {
         "label": "Chat",
         "enter": "Just have a conversation",
@@ -41848,6 +41851,7 @@
     }
   },
   "runDelta": {
+    "replayBaseline": "Replay the baseline commit",
     "predictedUnusualLines": "≈ {count} unusual new lines (predicted)",
     "predictedHint": "Estimated from how unusual the new code is for this repository. A place to look, not a verdict.",
     "rankedNote": "{k} findings, highest-value first (ranked)",

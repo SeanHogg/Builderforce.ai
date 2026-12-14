@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { decodeViewSpec } from '@builderforce/agent-tools/knowledge';
 import type { RunDelta } from '@builderforce/run-delta';
 import en from '@/i18n/messages/en.json';
 import { ApiRequestError } from '@/lib/apiClient';
@@ -67,6 +68,21 @@ describe('ProjectRunDeltas', () => {
     fireEvent.click(document.querySelector('li[data-run="r2"] button')!);
     expect(await screen.findByRole('complementary', { name: 'What this run changed' })).toBeTruthy();
     expect(get).toHaveBeenCalledWith('r2', expect.anything());
+  });
+
+  it('regression: replays the recorded Git baseline in the project World', async () => {
+    list.mockResolvedValue({ items: FIRST });
+    const record = delta('r2');
+    const commit = 'd'.repeat(40);
+    get.mockResolvedValue([{ ...FIRST[0]!, delta: { ...record, before: { ...record.before, baseCommit: commit } } }]);
+    renderProject();
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    fireEvent.click(document.querySelector('li[data-run="r2"] button')!);
+    const href = (await screen.findByRole('link', { name: 'Replay the baseline commit' })).getAttribute('href')!;
+    const url = new URL(href, 'https://example.com');
+    expect(url.pathname).toBe('/projects/42');
+    expect(url.searchParams.get('surface')).toBe('knowledge');
+    expect(decodeViewSpec(url.searchParams.get('view')!)?.replay).toEqual({ mode: 'commit', commit });
   });
 
   it('keeps the rows when "show older runs" fails, and retries that same page', async () => {

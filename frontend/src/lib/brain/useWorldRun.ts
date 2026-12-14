@@ -1,6 +1,6 @@
 import { fileToolKind, fileToolPath } from '@builderforce/agent-tools';
 import { agentStateFromSnapshot } from '../canvas/agentRunState';
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { createAskPort, foldProtocol, initialWorld, type AskDecision, type WorldState } from '@builderforce/agent-world';
 import { getRunSnapshot, resolveRunConfirm, useRunSnapshot, type RunKey } from '@seanhogg/builderforce-brain-embedded';
 
@@ -47,15 +47,19 @@ export function useWorldRun(runKey: RunKey | null, workforce: WorldState = empty
   const live = useRef(context);
   useLayoutEffect(() => { live.current = context; });
   // The same port owns the in-flight decision while streaming snapshots re-render this host.
-  const port = useMemo(() => createAskPort({
-    async release(decision) {
-      const current = live.current;
-      if (decision.askId === current.askId && current.runKey !== null) {
-        if (getRunSnapshot(current.runKey).pendingConfirm === current.pending) resolveRunConfirm(current.runKey, decision.approved);
-      } else if (current.onWorkforceAnswer && current.workforce.asks.some((ask) => ask.id === decision.askId)) {
-        await current.onWorkforceAnswer(decision);
-      }
-    },
-  }, { current: () => live.current.worldState }), []);
-  return { worldState, onAnswer: port.answerFromWorld };
+  const port = useRef<ReturnType<typeof createAskPort> | null>(null);
+  const onAnswer = useCallback((answer: AskDecision) => {
+    port.current ??= createAskPort({
+      async release(decision) {
+        const current = live.current;
+        if (decision.askId === current.askId && current.runKey !== null) {
+          if (getRunSnapshot(current.runKey).pendingConfirm === current.pending) resolveRunConfirm(current.runKey, decision.approved);
+        } else if (current.onWorkforceAnswer && current.workforce.asks.some((ask) => ask.id === decision.askId)) {
+          await current.onWorkforceAnswer(decision);
+        }
+      },
+    }, { current: () => live.current.worldState });
+    return port.current.answerFromWorld(answer);
+  }, []);
+  return { worldState, onAnswer };
 }

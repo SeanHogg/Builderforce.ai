@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import type { AuditExecution } from "../audit/auditExecution";
 import { appUrl } from '../auth/auth';
-import { AuditResultsPanel } from '../audit/auditResultsPanel';
+import { VisualizationPanel } from '../panels/visualizationPanel';
 import { SECRET_KEY } from "../gateway/gateway";
 import { getSelectedProject, onProjectChange } from "../project/projectState";
 import {
@@ -137,7 +137,7 @@ export class DiagnosticsController implements vscode.Disposable {
       return;
     }
     const r = row.result;
-    if (r.codeAnalysis) { AuditResultsPanel.open(this.ctx, r); return; }
+    if (r.codeAnalysis) { await VisualizationPanel.openPlace(this.ctx, { kind: 'audit', codeAnalysis: r.codeAnalysis }); return; }
     const lines: string[] = [`# ${row.emoji} ${row.name}`, "", `**${r.headline}**`, ""];
     if (r.audit) lines.push(r.audit.status === 'preview' ? vscode.l10n.t('Audit preview. Source review is pending.') : vscode.l10n.t('Audit source review completed.'), '');
     if (r.summary) lines.push(r.summary, "");

@@ -21,7 +21,7 @@
  *             the review's record; source states from the badges the graph carries (`syncStatus.ts`).
  *   pinpoint → when the host passes `pinpoint` (vision + catalogs): the shared matching core
  *             over a literal scan of the open directory, else the server search (`pinpoint.ts`).
- *             No `history`/`applyFix`: the browser has no git and no shell, so the view hides those controls
+ *             Hosts can supply linked-repository history. Applying a local fix requires a shell.
  *
  * The host supplies the client (built on ITS authenticated fetch), where it can review
  * from (`directorySources`), its worker when its bundler needs one, and its reporter.
@@ -67,6 +67,7 @@ export interface DirectoryProvider {
 export interface KnowledgeSourceOptions {
   projectId: number;
   client: KnowledgeClient;
+  history?: KnowledgeGraphSource['history'];
   directorySources: () => Promise<DirectoryProvider[]>;
   createWorker?: WorkerFactory;
   /** The price of one judgement call, for the confirm chip's cost (the web and Rovr pass the
@@ -227,6 +228,7 @@ export function createKnowledgeSource(opts: KnowledgeSourceOptions): BrowserKnow
   }
 
   return {
+    ...(opts.history ? { history: opts.history } : {}),
     async scopes() {
       const listing = client.scopes();
       scopesListing = listing.catch(() => undefined);

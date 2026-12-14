@@ -1,0 +1,146 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { CodeAnalysisComparison, ViewSpec } from '@builderforce/agent-tools';
+import { useWorldPlaces, type WorldPlacePorts } from './useWorldPlaces';
+import { getPendingChanges, onPendingChanges } from '../bridge/bridgeState';
+import { makeT } from '../chat/chatLabels';
+import { scopeChangesToChat } from '../changes/chatChangeScope';
+import type { InitData } from '../bridge/vscodeBridge';
+import type { PendingChange, PendingChangeSet } from '../../../src/git/gitChangeModel';
+import { parseUnifiedDiff, type FileDiff } from './diffModel';
+import { buildChangeGraph, type ChangeGraph } from './changeGraph';
+import { inPanelScope, liveFiles, runningKeys, useAgentWorld, writtenCalls } from './useAgentWorld';
+import { request } from '../bridge/bridgeTransport';
+import { authedFetch } from '../bridge/authedFetch';
+import { getToken, refreshToken } from '../bridge/vscodeBridge';
+import { useChatChangedFiles } from '../changes/useChatChangedFiles';
+import type { ChatRef, RailSnapshot } from '../../../src/chatRail/railProtocol';
+
+import { replayWorldHistory, type AskDecision } from '@builderforce/agent-world';
+import { AgentWorldSurface, focusFromViewSpec, type AgentWorldTab, type AgentWorldCopy } from '@builderforce/knowledge-graph-view';
+import './visualization.css';
+import { shouldFocusChanges } from './worldChangeFocus';
+import { ChangeTree } from './ChangeTree';
+
+const chatFileReader = {
+  async chatChangedFiles(chatId: ChatRef) {
+    return (await request<RailSnapshot>('local.chatRail', { action: 'read', chatId })).chatChangedFiles ?? null;
+  },
+};
+
+function useHostPendingChanges(hostValue: PendingChangeSet | null | undefined): PendingChangeSet | null {
+  const [host, setHost] = useState<PendingChangeSet | null>(hostValue ?? null);
+  useEffect(() => { if (hostValue !== undefined) setHost(hostValue); }, [hostValue]);
+  useEffect(() => {
+    const current = getPendingChanges();
+    if (current) setHost(current);
+    return onPendingChanges((next) => { if (next) setHost(next); });
+  }, []);
+  return host;
+}
+
+
+interface Props {
+  init: InitData;
+  ports: WorldPlacePorts;
+  copy: AgentWorldCopy;
+  stage(analysis: CodeAnalysisComparison | null): ReactNode;
+  diffText?: string;
+  reviewing?: boolean;
+  knowledgeRequests?: number;
+  spec?: ViewSpec | null;
+}
+export function AgentWorldHost({init, ports, copy, stage, spec, diffText, reviewing, knowledgeRequests}: Props) {
+  const labels = init.labels;
+  const t = makeT(labels);
+  const pendingChanges = init.pendingChanges;
+  const [focusTab, setFocusTab] = useState<{ tab: AgentWorldTab; nonce: number }>();
+  const nonce = useRef(0);
+  const focus = useCallback((tab: AgentWorldTab) => setFocusTab({ tab, nonce: ++nonce.current }), []);
+  const destinations = useWorldPlaces(init, focus, ports);
+  const requested = useMemo(() => focusFromViewSpec(spec), [spec]);
+  useEffect(() => { if (spec?.chat || spec?.agents || spec?.replay) focus(requested.initialTab); }, [requested, spec, focus]);
+  const view = useAgentWorld();
+  const world = view.world;
+  const watched = requested.chats.find(chat => chat.watching)?.id;
+  const key = watched?.replace(/^(?:chat|child):/, '');
+  const chatId = key && /^-?\d+$/.test(key) ? Number(key) : null;
+  const api = useMemo(() => authedFetch(init.baseUrl, getToken, refreshToken), [init.baseUrl]);
+  const chatFiles = useChatChangedFiles(api, chatFileReader, chatId ?? key ?? null, chatId === null || chatId < 0,
+    world.files.at(-1)?.seq ?? 0);
+  const activity = useMemo(() => chatId === null ? world : {
+    asks: world.asks.filter((ask) => inPanelScope(ask.agentId, chatId)),
+    agents: world.agents.filter((agent) => inPanelScope(agent.id, chatId)),
+  }, [world, chatId]);
+  const onAnswer = async (decision: AskDecision) => {
+    const pending = activity.asks.find(ask => ask.id === decision.askId);
+    if (!pending) return;
+    await request('run.confirm', { worldAsk: decision.askId, openedSeq: pending.openedSeq, ok: decision.approved, answer: decision.answer });
+  };
+  const toolCalls = useMemo(() => writtenCalls(world, chatId), [world, chatId]);
+  const running = useMemo(() => runningKeys(world, chatId), [world, chatId]);
+
+  const pinned = useRef(false);
+  const seenFileSeq = useRef(0);
+  const priorRun = useRef('');
+  const [hasWritten, setHasWritten] = useState(false);
+  useEffect(() => {
+    const ids = running.join(',');
+    if (priorRun.current !== ids) { priorRun.current = ids; pinned.current = false; }
+    const fresh = liveFiles(view, seenFileSeq.current, chatId);
+    seenFileSeq.current = Math.max(seenFileSeq.current, ...world.files.map(file => file.seq));
+    if (!fresh.length) return;
+    setHasWritten(true);
+    if (shouldFocusChanges(fresh.length, !!reviewing, pinned.current)) { pinned.current = true; focus('changes'); }
+  }, [view, world.files, chatId, running, reviewing, focus]);
+  useEffect(() => { if (knowledgeRequests) pinned.current = true; }, [knowledgeRequests]);
+  const changes = useHostPendingChanges(pendingChanges);
+
+  // ── The tree (AC4) ───────────────────────────────────────────────────────────
+  const flat: PendingChange[] = useMemo(() => changes?.repos.flatMap((repo) => repo.changes) ?? [], [changes]);
+
+  /**
+   * Scope to THIS chat before building the graph, not after: `buildChangeGraph` takes
+   * the whole `PendingChangeSet`, and a post-filter on `ChangeGraph.nodes` would drop
+   * edges whose endpoint went out of scope and leave a node pointing at a file that
+   * is no longer listed. Narrowing the input keeps the graph internally consistent.
+   *
+   * No file list ⇒ everything in the working tree. Hiding unattributable work behind
+   * an empty state would read as "nothing changed", which is the worse lie.
+   */
+  const scoped: PendingChangeSet = useMemo(() => {
+    if (!changes) return { total: 0, repos: [] };
+    const keep = chatFiles ? scopeChangesToChat(flat, chatFiles) : flat;
+    if (keep.length === flat.length) return changes;
+    const kept = new Set(keep);
+    return { ...changes, total: keep.length, repos: changes.repos.map((repo) => ({
+      ...repo,
+      changes: repo.changes.filter((c) => kept.has(c)),
+    })) };
+  }, [changes, flat, chatFiles]);
+
+  // Untracked files have no diff in `git diff` output, so they are passed in by path
+  // and rendered from their own content — see `parseUnifiedDiff`'s second parameter.
+  const untracked = useMemo(() => flat.filter((c) => c.status === 'untracked').map((c) => c.relativePath), [flat]);
+  const diffs: FileDiff[] = useMemo(() => (diffText ? parseUnifiedDiff(diffText, untracked) : []), [diffText, untracked]);
+
+  const visible: ChangeGraph = useMemo(
+    () => buildChangeGraph(scoped, diffs, toolCalls),
+    [scoped, diffs, toolCalls],
+  );
+
+  const chats = useMemo(() => {
+    const ids = new Set<number>();
+    if (chatId != null) ids.add(chatId);
+    for (const key of running) ids.add(key);
+    return [...ids].map((id) => ({ id: String(id), title: String(id), watching: id === chatId }));
+  }, [chatId, running]);
+
+  return <section className="bf-agent-world" aria-label={t('viz.ariaLabel', 'Agent World')} data-view="world">
+    <AgentWorldSurface copy={copy} worldState={activity} onAnswer={onAnswer} stage={stage(destinations.audit)}
+      replayHistory={replayWorldHistory} replay={requested.replay} agents={requested.agents}
+      chats={requested.chats.length ? requested.chats : chats} focusTab={focusTab} onTab={() => { pinned.current = true; }}
+      places={destinations.places} onPlace={destinations.onPlace}
+      tabPanels={{ places: destinations.placesBody, reviews: destinations.audit && <article><h3>{destinations.audit.current.source.scope}</h3><p>{destinations.audit.current.source.commit}</p>{destinations.audit.current.tools.map(tool => <p key={tool.name}>{tool.name} {tool.version} · {tool.status}{tool.error && <span> · {tool.error}</span>}</p>)}</article>,
+        changes: <ChangeTree graph={visible} labels={labels} hasEverWritten={hasWritten} /> }} />
+  </section>;
+}

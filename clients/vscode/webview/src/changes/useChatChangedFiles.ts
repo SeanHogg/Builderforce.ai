@@ -38,6 +38,7 @@ export function useChatChangedFiles(
       setFiles(null);
       return;
     }
+    setFiles(null);
     let cancelled = false;
     (async () => {
       // Local first: the chat's own runs recorded their changed files on this device.

@@ -93,11 +93,10 @@ export function useCanvasSurfaceState({ initialModelComparisonIds, initialSurfac
   const [surfaceOrigin, setSurfaceOrigin] = useState<CanvasSurfaceId | null>(null);
   const setSurface = useCallback((next: CanvasSurfaceId, targetId: string | null = null, origin: CanvasSurfaceId | null = null) => {
     setSurfaceState(next);
-    // Only an object-scoped surface keeps a target (and an origin); the rail's switcher
-    // never passes either.
+    // Only object surfaces take an object id. Any destination can have a return route.
     const objectScoped = canvasSurfaceDefinition(next).scope === 'object';
     setSurfaceTarget(objectScoped ? targetId : null);
-    setSurfaceOrigin(objectScoped ? origin : null);
+    setSurfaceOrigin(origin);
     // The registry decides what is worth remembering — a PLACE the user chose, never a
     // projection of the board they were already on, and never a surface that cannot be
     // restored without the object it was about.
@@ -149,5 +148,5 @@ export function useCanvasSurfaceState({ initialModelComparisonIds, initialSurfac
     if (view.reading) requestReading(view.reading);
     setSurface(view.surface);
   }, [sessionId, setSurface, requestReading]);
-  return { comparisonModelIds, setSurfaceState, surfaceTarget, surface, exitSurface, surfaceDef, setSurface, promptPlacement, setPromptPlacement, barCollapsed, phase, setPhase, phaseReadiness, settleLoadedPhase, setBarCollapsed };
+  return { comparisonModelIds, setSurfaceState, surfaceTarget, surfaceOrigin, surface, exitSurface, surfaceDef, setSurface, promptPlacement, setPromptPlacement, barCollapsed, phase, setPhase, phaseReadiness, settleLoadedPhase, setBarCollapsed };
 }

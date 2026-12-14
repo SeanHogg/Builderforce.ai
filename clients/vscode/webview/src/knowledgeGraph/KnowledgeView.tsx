@@ -7,7 +7,7 @@
 
 import type { ReactNode } from 'react';
 import {
-  KnowledgeGraphView, setWorkerFactory, type ComposeFn, type EditorView, type KnowledgeGraphLabels, type KnowledgeGraphSource, type SourceLocation, type ViewSpec, type ViewSpecReport,
+  KnowledgeGraphView, setWorkerFactory, type ComposeFn, type LensId, type EditorView, type KnowledgeGraphLabels, type KnowledgeGraphSource, type SourceLocation, type ViewSpec, type ViewSpecReport,
 } from '@builderforce/knowledge-graph-view';
 // The compute worker as a BLOB worker (`?worker&inline`): a webview may refuse a worker loaded from its resource origin, and the
 // view would then compute on the main thread, the freeze the worker exists to prevent. Registered before the first view renders.
@@ -17,6 +17,7 @@ setWorkerFactory(() => new KnowledgeComputeWorker() as never);
 
 export interface KnowledgeViewProps {
   source: KnowledgeGraphSource;
+  lenses?: readonly LensId[];
   labels: Partial<KnowledgeGraphLabels>;
   /** Refs to open focused on (`src:<root>::<path>`). */
   focus?: readonly string[] | null;
@@ -38,12 +39,13 @@ export interface KnowledgeViewProps {
   onViewApplied?: ((report: ViewSpecReport, spec: ViewSpec) => void) | undefined;
 }
 
-export function KnowledgeView({ source, labels, focus, focusKey = 0, onCompose, onOpenSource, editorView, headerTools, viewSpec, viewSpecRootId, onViewApplied }: KnowledgeViewProps) {
+export function KnowledgeView({ source, labels, lenses, focus, focusKey = 0, onCompose, onOpenSource, editorView, headerTools, viewSpec, viewSpecRootId, onViewApplied }: KnowledgeViewProps) {
   return (
     <div className="bf-viz__knowledge" data-testid="viz-knowledge">
       <KnowledgeGraphView
         key={focusKey}
         source={source}
+        {...(lenses ? { lenses } : {})}
         labels={labels}
         {...(focus && focus.length > 0 ? { initialFocus: [...focus] } : {})}
         {...(onCompose ? { onCompose } : {})}

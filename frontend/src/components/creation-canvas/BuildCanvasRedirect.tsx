@@ -4,19 +4,13 @@ import { useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { fetchProject } from '@/lib/api';
 import { ensureIdeProjectForStorage } from '@/lib/ideProjectsApi';
-import { creationSessionsApi } from '@/lib/builderforceApi';
+import { brain, creationSessionsApi, type TicketKind } from '@/lib/builderforceApi';
 import type { CanvasLens } from '@/lib/canvasLens';
 import { openedBoardHref } from '@/lib/openedBoardHref';
 import { LEGACY_CREATION_ROUTE_PARAM } from '@/lib/canvas/legacyCreationRoute';
-import { namesProjectChat, studioChatHref, studioChatLinkFrom } from '@/lib/studio/studioDeepLink';
+import { namesProjectChat, studioPublishLinkFrom, studioChatLinkFrom } from '@/lib/studio/studioDeepLink';
 
-/**
- * Resolve a legacy storage-project reference into its Builder object on Canvas — the App
- * surface, on that object. A link that names a project CHAT opens Studio instead, where
- * project chats live beside the editor (`lib/studio/studioDeepLink.ts`). `lens` picks the
- * lens the board opens in; `onUnresolved` replaces the redirect to the Build list when the
- * board can't be resolved, so a caller can fall back to its own screen.
- */
+/** Resolve project, task and chat deep links into their existing Canvas session and focused object. */
 export function BuildCanvasRedirect({ projectRef, lens, onUnresolved }: { projectRef: string; lens?: CanvasLens; onUnresolved?: () => void }) {
   const router = useRouter();
   const onUnresolvedRef = useRef(onUnresolved);
@@ -38,17 +32,44 @@ export function BuildCanvasRedirect({ projectRef, lens, onUnresolved }: { projec
     };
     void (async () => {
       const project = await fetchProject(projectRef);
+      if (cancelled) return;
+      const publish = studioPublishLinkFrom(searchParams);
+      const publishing = publish.openPublish || Boolean(publish.prescriptionId);
+      let chatId = chatLink.chatId;
       if (namesProjectChat(chatLink)) {
-        if (!cancelled) router.replace(studioChatHref(project.id, chatLink));
-        return;
+        if (chatId != null && (await brain.getChat(chatId)).projectId !== project.id) {
+          fallback();
+          return;
+        }
+        if (chatLink.ticket) {
+          const { kind, ref } = chatLink.ticket;
+          if (chatId == null) {
+            const linked = await brain.listTicketChats(kind as TicketKind, ref);
+            if (cancelled) return;
+            const existing = linked.find(chat => chat.projectId === project.id && !chat.isArchived && !chat.mergedIntoChatId);
+            chatId = existing?.chatId ?? (await brain.createChat({ projectId: project.id })).id;
+          }
+          if (cancelled) return;
+          await brain.linkChatTicket(chatId, { kind: kind as TicketKind, ref, linkType: 'linked' });
+        }
+        if (chatId != null && !publishing) {
+          const chat = await creationSessionsApi.openResource('chat', chatId);
+          if (!cancelled) router.replace(openedBoardHref(chat, { surface: 'brain', prompt: searchParams.get('prompt') }, lens));
+          return;
+        }
       }
       // A project started in Studio has no build record yet; this binds one in
       // place, so it lands on a board the same way a canvas-born app does.
       const build = await ensureIdeProjectForStorage(project.id);
       const opened = await creationSessionsApi.openIdeProject(build.id);
       if (cancelled) return;
+
       router.replace(openedBoardHref(opened, {
-        surface: 'app',
+        surface: lens === 'studio' && !publishing ? 'knowledge' : 'app',
+        storageProject: publishing ? String(project.id) : null,
+        chat: chatId == null ? null : String(chatId),
+        panel: publish.openPublish || publish.prescriptionId ? 'publish' : null,
+        prescription: publish.prescriptionId,
         prompt: searchParams.get('prompt'),
       }, lens));
     })().catch(fallback);

@@ -1,0 +1,61 @@
+import { CanvasFilesPanel } from '../CanvasFilesPanel';
+import { CanvasMiroPanel } from '../CanvasMiroPanel';
+import { CanvasSocialPanel } from '../CanvasSocialPanel';
+import { CanvasAdsPanel } from '../CanvasAdsPanel';
+import { CanvasOutlinePanel } from '../CanvasOutlinePanel';
+import { EnvironmentsPanel } from '../canvasLazyPanels';
+import { useCanvasGraph, useCanvasPanelsSlice, useCanvasSelection } from '../canvasBoardSlices';
+import { useCanvasActionGroup } from '../canvasActionsContext';
+import { useCanvasSessionControls, useCanvasSessionFacts } from '../chrome/canvasSessionContext';
+import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
+import { useCanvasPhase } from '../phase/CanvasPhaseContext';
+
+/** The same six board tools mount in the World drawer or beside the flat board. */
+export function CanvasDockContent() {
+  const { boardPath } = useCanvasSessionFacts();
+  const { connectedAccountGate } = useCanvasSessionControls();
+  const { nodes, edges } = useCanvasGraph();
+  const { setSelectedId, setSelectedIds } = useCanvasSelection();
+  const { openNodePanel } = useCanvasPanelsSlice();
+  const { dockPanel, closeDockPanel, setOutlineHighlightIds } = useSessionDockSlice();
+  const files = useCanvasActionGroup('files');
+  const intake = useCanvasActionGroup('intake');
+  const phase = useCanvasPhase();
+  return <>
+        {dockPanel === 'files' && <CanvasFilesPanel
+          files={files.sessionFiles}
+          onOpen={files.revealObject}
+          onDownload={files.downloadCanvasFile}
+          onClose={closeDockPanel}
+          onImportFile={(file) => intake.addFilesToCanvas([file], undefined, 'drive_import')}
+          returnTo={boardPath}
+          onRequireAccount={connectedAccountGate}
+        />}
+        {dockPanel === 'miro' && <CanvasMiroPanel
+          onImport={intake.importMiroBoard}
+          onClose={closeDockPanel}
+          // `/settings/integrations`, not `/settings/connectors` — the latter does not
+          // exist, and a "Connect Miro" button that 404s is worse than no button.
+          // `ConnectorsGallery` lives on this page under the connectors category, which
+          // is where a `miro` connection is actually created. No deep-link query here:
+          // the page keeps its category and search in local state and reads no params,
+          // so `?category=connectors` would be a promise the destination does not keep.
+          connectHref="/settings/integrations"
+        />}
+        {dockPanel === 'social' && <CanvasSocialPanel
+          onAddFeed={intake.addSocialFeedToBoard}
+          onAddCampaign={intake.addSocialCampaignToBoard}
+          boardMedia={intake.boardMedia}
+          onClose={closeDockPanel}
+        />}
+        {dockPanel === 'ads' && <CanvasAdsPanel onClose={closeDockPanel} />}
+        {dockPanel === 'environments' && <EnvironmentsPanel onClose={closeDockPanel} onAskBrain={phase?.askBrain} />}
+        {dockPanel === 'outline' && <CanvasOutlinePanel
+          nodes={nodes}
+          edges={edges}
+          onFocus={(nodeId, rect) => { setSelectedId(nodeId); setSelectedIds([nodeId]); openNodePanel(nodeId, 'config', rect); }}
+          onClose={closeDockPanel}
+          onVisibleChange={setOutlineHighlightIds}
+        />}
+  </>;
+}

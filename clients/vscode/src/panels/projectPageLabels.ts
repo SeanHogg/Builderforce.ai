@@ -1,5 +1,15 @@
 import { webviewLabels } from "../shared/webviewLabels";
 
+export const worldPlaceLabels = webviewLabels({
+  "world.board": "Open board",
+  "world.health": "Project 360",
+  "world.showClosed": "Show closed",
+  "world.hideClosed": "Hide closed",
+  "world.runTask": "Run",
+  "world.closedHidden": "({0} closed hidden)",
+  "world.status": "Status",
+});
+
 /**
  * Localized UI strings for the bundled <ProjectListView> + the per-view mappers.
  * The webview ships no i18n stack (next-intl is web-only), so the host translates

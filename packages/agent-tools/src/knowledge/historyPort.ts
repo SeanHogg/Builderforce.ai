@@ -30,6 +30,7 @@ export interface HistoryCommit {
     fileCount: number;
     /** Commit id; with `author`, `subject` and `added`, filled only by a host that reads them (docs/specs/code-dossier.md §5). */
     sha?: string;
+    agentIds?: string[];
     author?: { name: string; email: string };
     /** First line of the commit message. */
     subject?: string;

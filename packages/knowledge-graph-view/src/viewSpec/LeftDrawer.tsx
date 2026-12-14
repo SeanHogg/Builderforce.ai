@@ -49,7 +49,7 @@ function Rows({ rows, watchingLabel }: { rows: readonly AgentWorldRow[]; watchin
 }
 
 export function LeftDrawer({
-    copy, open, tab, onToggle, onClose, onTab, rows, selected, panels, placeTab, onPlaceTab, onPlace, placePanel, wide,
+    copy, open, tab, onToggle, onClose, onTab, rows, selected, panels, placeTab, onPlaceTab, onPlace, placePanel, wide, graphMount,
 }: {
     copy: AgentWorldCopy;
     open: boolean;
@@ -65,10 +65,11 @@ export function LeftDrawer({
     onPlace?: (id: string) => void;
     placePanel?: ReactNode;
     wide?: boolean;
+    graphMount?: ((element: HTMLDivElement | null) => void) | undefined;
 }) {
     const panel = panels?.[tab];
     const list = tab === 'selected' ? (selected ? [selected] : []) : rows[tab];
-    const placeList = tab === 'places' && !placePanel && !panel;
+    const placeList = tab === 'places' && list.length > 0;
     return (
         <div className="aw-drawer" data-open={open} data-wide={wide || undefined} data-testid="agent-world-drawer">
             <button
@@ -122,7 +123,7 @@ export function LeftDrawer({
                                 ))}
                             </div>
                         ) : null}
-                        {panel ?? (tab === 'places' && placePanel ? placePanel : placeList && list.length > 0 ? (
+                        {placeList ? (
                             <ul className="aw-rows">
                                 {list.map((row) => (
                                     <li key={row.id}>
@@ -131,7 +132,10 @@ export function LeftDrawer({
                                     </li>
                                 ))}
                             </ul>
-                        ) : list.length > 0 ? <Rows rows={list} watchingLabel={copy.watch} /> : <p className="aw-empty">{copy[EMPTY_COPY[tab]]}</p>)}
+                        ) : null}
+                        {panel ?? (tab === 'places' ? placePanel : null)}
+                        {graphMount ? <div ref={graphMount} data-world-graph-panel="" /> : !panel && !placePanel && !placeList
+                            ? list.length ? <Rows rows={list} watchingLabel={copy.watch} /> : <p className="aw-empty">{copy[EMPTY_COPY[tab]]}</p> : null}
                     </div>
                 </div>
             ) : null}

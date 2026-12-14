@@ -1,14 +1,4 @@
-/**
- * Agent World shell types (docs/specs/agent-world.md §4.6–§4.7).
- *
- * `chat`, `agents` and `replay` mirror `@builderforce/agent-tools` `ViewSpec`.
- * The shell does not import that package: knowledge-graph-view must stay host-agnostic.
- *
- * Site sign: the review/load state machine is NOT here. It lives with the knowledge
- * surface and the VS Code review host, outside `viewSpec/`, and stage files are
- * forbidden. Hosts fold that machine into {@link SiteSignState} and pass it.
- * Absent `site` means the lot is ready — the shell never invents a phase.
- */
+/** World shell inputs for the web and editor, including destinations, activity, review status and replay. */
 import type { ReactNode } from 'react';
 
 export const AGENT_WORLD_TABS = ['needsYou', 'chats', 'agents', 'selected', 'reviews', 'changes', 'places'] as const;
@@ -30,6 +20,7 @@ export type SiteStatus = (typeof SITE_STATUSES)[number];
 /** Folded review/load status for the construction sign. See the file comment. */
 export interface SiteSignState {
     status: SiteStatus;
+    canSeed?: boolean;
     /** "Now: {phase}" while loading. */
     phase?: string;
     /** Construction step name (Count, Read and save, Judge, …). */
@@ -170,6 +161,7 @@ export interface AgentWorldSurfaceProps {
     /** Agents already shown by a host-provided Agents panel. The shared list shows the remaining agents. */
     listedAgentIds?: readonly string[];
     worldState?: import('@builderforce/agent-world/stage').WorldActivityState;
+    replayHistory?: (commits: readonly import('../sourceTypes').Commit[]) => import('@builderforce/agent-world/stage').WorldActivityState;
     onAnswer?: (decision: import('@builderforce/agent-world/stage').AskDecision) => Promise<void>;
     copy?: Partial<AgentWorldCopy>;
     /** The world. Opening a tab never unmounts this. */

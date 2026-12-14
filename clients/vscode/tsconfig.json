@@ -9,6 +9,8 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["node", "vscode"],
     "paths": {
+      "react-dom": ["../../frontend/node_modules/@types/react-dom"],
+      "react-dom/*": ["../../frontend/node_modules/@types/react-dom/*"],
       "@builderforce/code/chunk": ["../../packages/code/src/chunk/index.ts"],
       "@builderforce/code/edit": ["../../packages/code/src/edit/index.ts"],
       "@builderforce/code/parse/node": ["../../packages/code/src/parse/node/index.ts"],

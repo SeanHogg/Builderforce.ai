@@ -20,7 +20,7 @@ vi.mock('@/lib/knowledge/webKnowledgeClient', () => ({ createWebKnowledgeClient:
 vi.mock('@/lib/knowledge/webDirectoryProviders', () => ({ webDirectoryProviders: vi.fn(async () => []) }));
 vi.mock('@/lib/knowledge/cloudChangesPort', () => ({ createCloudChangesPort: mocks.createPort }));
 
-import { CanvasKnowledgeSurface } from './CanvasKnowledgeSurface';
+import { CanvasWorldSurface as CanvasKnowledgeSurface } from './CanvasWorldSurface';
 
 const fakePort = () => ({ current: () => null, subscribe: () => () => {}, dispose: vi.fn() });
 

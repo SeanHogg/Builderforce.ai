@@ -7,6 +7,8 @@
  * empty run.
  */
 
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { strict as assert } from 'node:assert';
 import { writeFile } from 'node:fs/promises';
 import { relative, isAbsolute } from 'node:path';
@@ -34,6 +36,20 @@ export async function run(): Promise<void> {
     assert.ok(extension, 'packaged extension was not installed');
     const location = relative(packagedRoot, extension.extensionPath);
     assert.ok(location && !location.startsWith('..') && !isAbsolute(location), 'extension was loaded outside the installed VSIX directory');
+  }
+  const worldScript = process.env.BF_VSIX_WORLD_SCRIPT;
+  if (packagedRoot && worldScript) {
+    const portFile = process.env.BF_VSIX_DEBUG_PORT_FILE;
+    assert.ok(portFile);
+    await vscode.commands.executeCommand('builderforce.chatView.focus');
+    const result = await promisify(execFile)(process.execPath, [worldScript, portFile], {
+      timeout: 110_000, env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+    });
+    console.info(result.stdout.trim());
+    const tabs = vscode.window.tabGroups.all.flatMap(group => group.tabs);
+    assert.ok(tabs.some(tab => tab.input instanceof vscode.TabInputWebview && tab.input.viewType.endsWith('builderforce.visualization')),
+      'the Visualizer icon must open the extension World editor');
+    return;
   }
   // The measured performance gate: runs against the generated large workspace the launcher opened (`runTests.ts`).
   if (process.env.BF_PERF_SCENARIO) {

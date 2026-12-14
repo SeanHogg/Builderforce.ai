@@ -29661,6 +29661,9 @@
     "noticeIdeaRevealMet": "La evidencia respondió. Esta idea está validada.",
     "noticeIdeaRevealMissed": "La evidencia nombrada está en el tablero pero aún no ha respondido. No es un sí — es un fallo hasta que lo haga.",
     "surface": {
+      "facilitate": {
+        "label": "Facilitar"
+      },
       "chat": {
         "label": "Chat",
         "enter": "Solo conversar",
@@ -42777,6 +42780,7 @@
     }
   },
   "runDelta": {
+    "replayBaseline": "Reproducir el commit de referencia",
     "predictedUnusualLines": "≈ {count} líneas inusuales nuevas (previsto)",
     "predictedHint": "Estimado según lo inusual que es el código nuevo para este repositorio. Un lugar donde mirar, no un veredicto.",
     "rankedNote": "{k} hallazgos, de mayor valor primero (ordenados)",

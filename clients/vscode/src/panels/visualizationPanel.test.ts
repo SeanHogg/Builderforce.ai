@@ -79,6 +79,9 @@ vi.mock("vscode", () => ({
   Uri: { joinPath: (...parts: unknown[]) => parts.join("/") },
   l10n: { t: (message: string) => message },
 }));
+vi.mock("./worldBoard", () => ({ projectBoard: vi.fn() }));
+vi.mock("./worldPlaceActions", () => ({ projectPlaceAction: vi.fn() }));
+vi.mock("../audit/openAuditSource", () => ({ openAuditSource: vi.fn() }));
 vi.mock("../gateway/gateway", () => ({ getBaseUrl: () => "https://api.example" }));
 vi.mock("../diagnostics/errorReporter", () => ({ logLine: vi.fn(), reportExtensionError: vi.fn(async () => undefined) }));
 vi.mock("./webviewBundleShell", () => ({ makeNonce: () => "n", renderBundleShell: () => "<html></html>" }));
@@ -117,6 +120,8 @@ vi.mock("../knowledge/knowledgeBridge", () => ({
 }));
 
 import * as path from "node:path";
+import { openAuditSource } from "../audit/openAuditSource";
+import { projectBoard } from "./worldBoard";
 import { EDITOR_FEED_MS, VisualizationPanel } from "./visualizationPanel";
 import { KNOWLEDGE_CALL, KNOWLEDGE_EDITOR } from "../knowledge/knowledgeProtocol";
 
@@ -162,6 +167,65 @@ describe("VisualizationPanel after its panel is disposed", () => {
     host.state.disposed = true;
     await expect(VisualizationPanel.openKnowledge(ctx, { focus: [] } as never)).resolves.toBeUndefined();
     host.panel.dispose();
+  });
+});
+
+describe("World command and message destinations", () => {
+  afterEach(() => host.panel.dispose());
+
+  it("opens audit findings in their original revision and clears the archived source on a graph deep link", async () => {
+    host.state.disposed = false;
+    host.state.posted = [];
+    const report = { current: { source: { commit: "a".repeat(40) } } };
+    await VisualizationPanel.openPlace(ctx, { kind: "audit", codeAnalysis: report as never });
+    expect(host.state.posted.at(-1)).toMatchObject({ type: "agentWorld.place", place: { kind: "audit", codeAnalysis: report } });
+    const message = { type: "audit.source", location: { path: "src/a.ts", startLine: 3 }, commit: "a".repeat(40) };
+    host.state.onMessage?.(message);
+    await flush();
+    expect(openAuditSource).toHaveBeenCalledWith(message.location, message.commit);
+    await VisualizationPanel.openKnowledge(ctx, { focus: [] } as never);
+    expect(host.state.posted.at(-2)).toMatchObject({ type: "agentWorld.place", place: null });
+    vi.mocked(openAuditSource).mockClear();
+    host.state.onMessage?.(message);
+    await flush();
+    expect(openAuditSource).not.toHaveBeenCalled();
+  });
+
+  it("allows board updates only for the currently opened project", async () => {
+    host.state.disposed = false;
+    await VisualizationPanel.openPlace(ctx, { kind: "board", project: { id: 2, name: "Two" } });
+    const move = { type: "agentWorld.board", id: "b1", projectId: 1, action: "move", status: "done", taskId: 4 };
+    host.state.onMessage?.(move);
+    await flush();
+    expect(projectBoard).not.toHaveBeenCalled();
+    expect(host.state.posted.at(-1)).toMatchObject({ id: "b1", ok: false });
+    host.state.onMessage?.({ ...move, projectId: 2 });
+    await flush();
+    expect(projectBoard).toHaveBeenCalledWith(ctx, 2, expect.objectContaining({ taskId: 4, status: "done" }));
+  });
+
+  it("retains the selected project across health, board, and a startup replay", async () => {
+    host.state.disposed = false;
+    host.state.posted = [];
+    const project = { id: 7, name: "Seven" };
+    await VisualizationPanel.openPlace(ctx, { kind: "health", project });
+    const posted = () => host.state.posted.at(-1);
+    expect(posted()).toMatchObject({ type: "agentWorld.place", place: { kind: "health", project }, labels: { "p360.title": expect.any(String) } });
+    host.state.onMessage?.({ type: "page.action", action: { kind: "board" } });
+    await flush();
+    expect(posted()).toMatchObject({ place: { kind: "health" } });
+    host.state.onMessage?.({ type: "p360.action", action: { kind: "board" } });
+    await flush();
+    expect(posted()).toMatchObject({ place: { kind: "board", project } });
+    const next = { id: 8, name: "Eight" };
+    await VisualizationPanel.openPlace(ctx, { kind: "backlog", project: next });
+    host.state.posted = [];
+    host.state.onMessage?.({ type: "agentWorld.replay" });
+    await flush();
+    expect(posted()).toMatchObject({ place: { kind: "backlog", project: next }, labels: { "list.refresh": expect.any(String) } });
+    host.state.onMessage?.({ type: "page.action", action: { kind: "open-360" } });
+    await flush();
+    expect(posted()).toMatchObject({ place: { kind: "health", project: next } });
   });
 });
 

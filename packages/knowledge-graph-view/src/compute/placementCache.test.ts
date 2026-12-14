@@ -17,7 +17,7 @@ describe('the placement cache (PRD 43 B1a rule 6: a return trip is a buffer swap
             graph, generation, camera: 'map', drill, unfolded: null, pins: [], pathId: null, viewportBand: 2, lod: 0,
         });
         // The worker stamps each answer with its own key (what a placement builder does): the cache stores it under that.
-        const answer = (r: KindInput<'placement'>) => ({ cacheKey: placementCacheKey(String(r.generation), { ...r, graph: 0 }), tag: r.drill ?? 'world' });
+        const answer = (r: KindInput<'placement'>) => ({ cacheKey: placementCacheKey(String(r.generation), { ...r, graph: 0 }), planes: [], tag: r.drill ?? 'world' });
         const ask = async (r: KindInput<'placement'>) => {
             const done = vi.fn();
             client.run('placement', r, { done, fail: vi.fn() });

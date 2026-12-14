@@ -71,7 +71,3 @@ export const AGENT_WORLD_COPY_EN: AgentWorldCopy = {
     backToAllChats: 'Show all chats',
     acceptStart: 'Accept and start',
 };
-
-export function fillCopy(template: string, values: Record<string, string | number>): string {
-    return template.replace(/\{(\w+)\}/g, (_, key: string) => (values[key] === undefined ? `{${key}}` : String(values[key])));
-}

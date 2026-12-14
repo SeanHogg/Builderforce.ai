@@ -3,6 +3,7 @@ export * from "./runState.js";
 export * from "./protocol.js";
 export * from "./worldModel.js";
 export * from "./state.js";
+export * from "./replayHistory.js";
 export * from "./mapWorkforce.js";
 export * from "./reduceAgents.js";
 export * from "./workforceLabels.js";

@@ -22,7 +22,8 @@
   z-index: var(--bf-z-overlay, 20);
   inset: 0 auto 0 0;
   display: flex;
-  width: 32px;
+  box-sizing: border-box;
+  width: 28px;
   max-width: calc(100% - 32px);
   color: var(--bf-text);
   background: var(--bf-surface);
@@ -50,7 +51,8 @@
 }
 
 .aw-chevron {
-  flex: 0 0 32px;
+  flex: 0 0 27px;
+  min-width: 27px;
   border: 0;
   border-radius: 0;
   background: var(--bf-surface);
@@ -176,9 +178,11 @@
 
 .aw-timeline {
   display: flex;
-  flex-wrap: wrap;
+  box-sizing: border-box;
+  flex: 0 0 64px;
+  align-items: center;
+  overflow-x: auto;
   gap: 8px;
-  align-items: flex-end;
   padding: 8px;
   background: var(--bf-surface);
   border-top: 1px solid color-mix(in srgb, var(--bf-text) 18%, transparent);
@@ -232,8 +236,11 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 32px;
-  padding: 8px;
+  box-sizing: border-box;
+  flex: 0 0 48px;
+  min-width: 0;
+  height: 48px;
+  padding: 4px 8px;
   background: var(--bf-surface);
   border-bottom: 1px solid color-mix(in srgb, var(--bf-text) 18%, transparent);
 }
@@ -291,3 +298,22 @@
 .aw-ask-overlay { position: absolute; z-index: 4; top: 8px; left: 50%; transform: translateX(-50%); }
 .aw-ask__actions, .aw-activity-list > div { display: flex; flex-wrap: wrap; gap: 4px; }
 .aw-activity-list, .aw-ask-list { display: grid; gap: 6px; }
+
+.aw-stage__content { position: absolute; inset: 0 0 0 28px; min-width: 0; }
+.aw-stage-strip, .aw-commits { display: flex; align-items: center; gap: 4px; overflow-x: auto; }
+.aw-stage-strip { min-width: 2rem; max-width: 56%; }
+.aw-stage-strip button, .aw-timeline__modes { flex: none; white-space: nowrap; }
+.aw-timeline__range, .aw-timeline__modes { flex-wrap: nowrap; }
+.aw-timeline__range input { width: clamp(4rem, 10vw, 8rem); }
+.aw-commits { min-width: 3rem; flex: 1; }
+.aw-commit { min-width: 11px; height: 20px; border: 0; border-radius: 3px; background: var(--bf-border); cursor: pointer; }
+.aw-commit[aria-pressed='true'] { background: var(--stage-focus); }
+[data-world-graph-panel] { display: flex; flex-direction: column; min-height: 0; }
+
+[data-world-graph-panel] [data-note-card] { position: static !important; width: 100% !important; max-width: 100%; transform: none !important; }
+
+.aw-header { position: relative; z-index: var(--bf-z-overlay, 20); }
+.aw-header__site { max-width: 25%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aw-views { flex: none; }
+.aw-views summary { display: grid; place-items: center; box-sizing: border-box; }
+.aw-views__body { position: absolute; z-index: 3; inset: 100% 8px auto auto; width: min(35rem, calc(100% - 16px)); max-height: 60vh; overflow: auto; border: 1px solid var(--bf-border); background: var(--bf-surface); }

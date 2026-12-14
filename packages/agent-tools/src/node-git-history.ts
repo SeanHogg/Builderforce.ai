@@ -36,8 +36,8 @@ const formatEscape = (char: string): string => `%x${char.charCodeAt(0).toString(
 /** Separates the sha from its parents (a GROUP SEPARATOR, `%x1d`) in a `recentCommits` header: `%H<GS>%P`. */
 export const PARENT_SEP = "\u001d";
 
-/** THE `--format` of `recentCommits`, read back by `parseRecentCommits`: `<RS>%H<GS>%P|%cI|%an<US>%s`. */
-export const RECENT_COMMITS_FORMAT = `${formatEscape(COMMIT_MARK)}%H${formatEscape(PARENT_SEP)}%P|%cI|%an${formatEscape(AUTHOR_END)}%s`;
+/** The compact history header includes explicit agent trailers, separated from the subject. */
+export const RECENT_COMMITS_FORMAT = `${formatEscape(COMMIT_MARK)}%H${formatEscape(PARENT_SEP)}%P|%cI|%an${formatEscape(AUTHOR_END)}%s${formatEscape(AUTHOR_END)}%(trailers:key=Agent-Id,key=BuilderForce-Agent,valueonly,separator=%x1d)`;
 
 const AUTHOR_IDENTITY_FORMAT = `${formatEscape(COMMIT_MARK)}%H|%aI|%an <%ae>${formatEscape(AUTHOR_END)}%s`;
 
@@ -81,14 +81,9 @@ export function runGit(cwd: string, args: string[], opts: { timeoutMs?: number; 
 }
 const git = runGit;
 
-/** One commit of `git log`, with the root-relative paths it touched. */
-export interface RecentCommit {
-  sha: string; at: string; title: string; paths: string[];
-  /** `%an`; absent when the log did not carry one. */
-  author?: string;
-  /** The FIRST parent's sha (`%P`); absent for a root commit or a log without parents. */
-  parent?: string;
-}
+import type { RecentCommit } from './knowledge/worldHistory.js';
+export type { RecentCommit };
+
 
 /** `git log --format=${RECENT_COMMITS_FORMAT} --name-only` output as commits (a header with no author separator is the older `%H|%cI|%s`). Pure. */
 export function parseRecentCommits(log: string): RecentCommit[] {
@@ -106,8 +101,11 @@ export function parseRecentCommits(log: string): RecentCommit[] {
       const author = split > 0 ? rest.slice(0, split).trim() : "";
       const [sha = "", parents = ""] = body.slice(0, first).split(PARENT_SEP);
       const parent = parents.split(" ")[0] ?? "";
+      const [title = "", trailer = ""] = (split >= 0 ? rest.slice(split + 1) : rest).split(AUTHOR_END);
+      const agentIds = [...new Set(trailer.split(PARENT_SEP).map(id => id.trim()).filter(Boolean))];
       current = {
-        sha, at: body.slice(first + 1, second), title: split >= 0 ? rest.slice(split + 1) : rest, paths: [],
+        sha, at: body.slice(first + 1, second), title, paths: [],
+        ...(agentIds.length ? { agentIds } : {}),
         ...(author ? { author } : {}),
         ...(parent ? { parent } : {}),
       };

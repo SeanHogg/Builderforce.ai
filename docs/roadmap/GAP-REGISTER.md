@@ -579,10 +579,8 @@ Last measured 2026-07-26: 6 of 767 tickets fully autonomous; 69% of 6,195 runs f
     - the Reviews tab's "Changed since then" and "Keep it current" sections
   - **Blocked: "Fundamental" colouring.** The live view has no "What are the basics?" question and no per-node fundamentals data: no finding kind or badge marks a fundamental as failed, and there is no list of the 22 checks. The mockup offers the option only on that question. Blocker: the fundamentals check (its checks and a per-node pass/fail result) must exist in the review first. Then add a `fund` preset to `surface/overlays.ts`.
 - `AE-G059` **The 3D view is copied per surface, the canvas Room is a separate scene, and app components and agents are not drawn in 3D** (user, 2026-11-26).
-  - There are four `<Canvas>` roots and three camera systems: the KG `stage/*`, `world3d/WorldViewport`+`Scene3D`, `RoomScene` and `Model3dViewport`.
-  - Agents appear only as generic Room seats, and nothing renders an `AppBlueprint`.
-  - Fix: extract `@builderforce/stage3d` from the KG stage, and add one content source each for code, blueprint, agents, room, model3d and brain. Walk becomes a rig camera mode. Delete the per-surface canvases.
-  - Fixing this unblocks one 3D picture of an app while it is built in the starter, canvas, Studio and VS Code. Design: [one-stage-one-editor.md](../specs/tasks/one-stage-one-editor.md).
+  - The canvas room, model viewer and knowledge stage now use the shared stage and camera rig. Agent World draws run activity on that stage.
+  - Still open: an `AppBlueprint` content source and end-to-end coverage of the same application in the starter, canvas, Studio and VS Code. [Design](../specs/tasks/one-stage-one-editor.md).
 - `AE-G060` **Code is shown by two different editors**: Monaco (`CodeEditor.tsx`, `FileChangeViewer.tsx`) and the KG custom reader and diff (`drill/CodeLayer`, `codeDiff.ts`).
   - Fix: one `@builderforce/code-editor` `CodeSurface` (Monaco; edit/read/diff modes) that carries the KG reader's symbol rails and lenses as decorations. Migrate the three editors and delete the old copies.
   - Design: [one-stage-one-editor.md](../specs/tasks/one-stage-one-editor.md).
@@ -593,16 +591,10 @@ Last measured 2026-07-26: 6 of 767 tickets fully autonomous; 69% of 6,195 runs f
   - Fix: measure the per-step `[prepublish]` timings first, then split the entry, keep the stamp independent of the version, and cache the hash.
   - Fixing this unblocks faster ship loops.
 - `AE-G082` **Agent World: the Visualizer, the old Agent World and the Canvas room are three separate pictures of the same project** (user, 2026-12-12).
-  - The Visualizer's map is the same hierarchy as Agent World's city (district › building › floor › room › code), but it draws no agents, asks or Canvas objects.
-  - The old Agent World is a DOM isometric office that folds only `WorkforceEvent`. Chat runs, ACP agents, subagents and approvals reach no world.
-  - The Canvas room is a third scene.
-  - Fix: Agent World becomes the Visualizer's stage plus:
-    - a `world` placement with a layer level;
-    - one agent reducer fed by an `AgentWorldHub`;
-    - an `AgentLayer` with in-world ask cards (no chat inside);
-    - one `AgentWorldSurface` shell for the VSIX and the web.
-  - Delivered in phases P0–P8.
-  - Fixing this unblocks one world for code, agents and the Canvas on both hosts, and folds in `AE-G059`, `AE-G060` and `AE-G057` §10.
+  - P6 brings the room designer, board cards, kiosks, sources, creations and game portal into the World and verifies room-file round trips.
+  - P7 brings reviewer questions, findings, clean-ups and proposed-commit replay into the World.
+  - P8 retires the remaining renderers and diff copies, consolidates the code editor and measures bundle size, rendering and heap use.
+  - P2–P5 are recorded in [DONE.md](../../DONE.md). The outstanding work overlaps `AE-G059`, `AE-G060` and `AE-G057` §10.
   - Design: [agent-world.md](../specs/agent-world.md). Mockup: `.builderforce/design/agent-world.html`.
 - `AE-G087` **There is no single design system across the VSIX webview, the web app, the 3D packages and the Agent World mockup** (review, 2026-12-12; user: "review the overall Design System").
   - Tokens are defined in 11 places with 5 naming dialects. Two incompatible `--bf-*` vocabularies exist (`-text-muted/-success/-warning/-danger` against `-muted/-ok/-warn/-error/-bg`). `--stage-*` is read but never defined, including the `--stage-focus` that spec §4.8 needs. Packages read the app's legacy `--surface`/`--text-primary` tokens, which mis-theme in the VSIX.

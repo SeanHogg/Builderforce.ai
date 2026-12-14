@@ -8,7 +8,7 @@ import { initialWorld, PROTOCOL_VERSION, reduceWorld, type ProtocolBody, type Pr
 import { buildChangeGraph } from './changeGraph';
 import { parseUnifiedDiff } from './diffModel';
 import { changeSet } from './diffFixtures.test-util';
-import { INITIAL_VIEW_STATE, visualizationViewReducer, type VisualizationViewState } from './visualizationViewState';
+import { shouldFocusChanges } from './worldChangeFocus';
 import { agentWorldViewReducer, INITIAL_AGENT_WORLD_VIEW, inPanelScope, liveFiles, runningKeys, writtenCalls, type AgentWorldView } from './useAgentWorld';
 
 let seq = 0;
@@ -69,21 +69,17 @@ describe('regression: Written by is no longer always empty', () => {
 });
 
 describe('regression: only LIVE activity auto-swaps the panel', () => {
-  /** What the panel does with the files a view reports as live: each is a mutation, as in `VisualizationPanel`. */
-  const swap = (view: AgentWorldView, seen = 0) => liveFiles(view, seen, null).reduce<VisualizationViewState>((state) => visualizationViewReducer(state, { type: 'run.tool', mutating: true }), { ...INITIAL_VIEW_STATE, view: 'knowledge' as const });
   const frame = (view: AgentWorldView, body: ProtocolBody, replayed: boolean) => agentWorldViewReducer(view, { event: ev(body), replayed });
 
   it('mounting with a replayed log that contains a file write does not change the view, and a live write after mount still does', () => {
     let view = INITIAL_AGENT_WORLD_VIEW;
     for (const body of [join(1), start(1), wrote(1, 'old.ts')]) view = frame(view, body, true);
     expect(paths(view.world)).toEqual(['old.ts']);
-    expect(swap(view).view).toBe('knowledge');
-    expect(swap(view).mutations).toBe(0);
+    expect(shouldFocusChanges(liveFiles(view, 0, null).length, false, false)).toBe(false);
 
     view = frame(view, wrote(1, 'new.ts'), false);
-    const swapped = swap(view);
-    expect(swapped.view).toBe('changes');
-    expect(swapped.mutations).toBe(1);
+    expect(liveFiles(view, 0, null)).toHaveLength(1);
+    expect(shouldFocusChanges(liveFiles(view, 0, null).length, false, false)).toBe(true);
   });
 
   it('a file already counted is not counted again', () => {

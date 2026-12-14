@@ -43,6 +43,7 @@ export interface CloudHistoryDeps {
   source: RepoSource;
   repo: CloudHistoryRepo;
   now?: () => number;
+  limit?: number;
 }
 
 export function commitFilesCacheKey(repo: Pick<CloudHistoryRepo, 'provider' | 'host' | 'owner' | 'repo'>, sha: string): string {
@@ -56,7 +57,13 @@ const subjectOf = (message: string): string => message.split(/\r?\n/, 1)[0]?.tri
 export function toHistoryCommit(commit: RepoCommit, files: readonly RepoCommitFile[]): HistoryCommit {
   const paths = [...new Set(files.map((f) => f.path))];
   const added = [...new Set(files.filter((f) => f.status === 'added').map((f) => f.path))];
+  const footer = commit.message.trimEnd().split(/\r?\n\s*\r?\n/).slice(1).pop() ?? '';
+  const agentIds = [...new Set(footer.split(/\r?\n/).flatMap(line => {
+    const id = /^(?:Agent-Id|BuilderForce-Agent):\s*(.+)$/i.exec(line)?.[1]?.trim();
+    return id ? [id] : [];
+  }))];
   return {
+    ...(agentIds.length ? { agentIds } : {}),
     at: commit.date,
     paths,
     fileCount: files.length,
@@ -73,7 +80,7 @@ export async function loadCloudHistory(deps: CloudHistoryDeps): Promise<HistoryC
   const since = (deps.now ?? Date.now)() - HISTORY_DAYS * DAY_MS;
   let listed: RepoCommit[];
   try {
-    listed = await source.listCommits(repo.ref, Math.min(HISTORY_MAX_COMMITS, CLOUD_HISTORY_PAGE));
+    listed = await source.listCommits(repo.ref, Math.min(deps.limit ?? CLOUD_HISTORY_PAGE, HISTORY_MAX_COMMITS, CLOUD_HISTORY_PAGE));
   } catch (error) {
     reportCaughtError(error, { source: SOURCE, operation: 'listCommits', context: { repo: `${repo.owner}/${repo.repo}`, ref: repo.ref } });
     return undefined;

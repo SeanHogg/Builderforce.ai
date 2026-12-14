@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom';
+import { WorldGraphContext } from '../../viewSpec/worldGraph';
 /**
  * Hosts the shared stage across camera changes. The worker places the same marks for each
  * camera. The World placement also supplies the current building's elevator and rooms.
@@ -90,6 +92,7 @@ export interface StageFlatProps {
 
 /** Told whether the stage fell back to the List (no WebGL, a lost context, a render or compute failure): nothing is painted then, so what reads paint must know. */
 export interface StageFallenProps {
+    onLayoutPending?: ((pending: boolean) => void) | undefined;
     onStageFallen?: ((fallen: boolean) => void) | undefined;
 }
 
@@ -283,8 +286,12 @@ function StageBody({ renderer, onLost, onRenderError, onComputeError, camera, sc
     // Before / After: the same placement with the slots the side lacks shrunk onto their anchor (the tween moves them).
     const placement = useSideMask(isMap ? wiring.patchMap(map) : otherPlacement, marks, compare);
     // A zoom-entered level whose entry went stale with the rebuilt world waits for the placements it re-nests from (not when they failed: nothing is coming).
+    const world = useContext(WorldGraphContext);
+    const choose = world?.choose;
+    useEffect(() => { if (wiring.cardSelection) choose?.('selected'); }, [wiring.cardSelection, choose]);
     const nesting = isMap && !!map && holdsForNestBasis(nestBasis.pending, nestBasis.basis, wiring.zoom.awaitsBasis(map));
     const ready = !!marks && !!placement && placement.generation === marks.generation && !nesting;
+    useEffect(() => { p.onLayoutPending?.(!ready); return () => p.onLayoutPending?.(false); }, [ready, p.onLayoutPending]);
     // The last ready frame bridges a regeneration of the SAME root, camera and drill depth (a live or growth repaint, a re-anchor);
     // any navigation (another root, camera or level) drops it. The Stage itself stays mounted on the MarkSet, as before.
     const drillIdentity = useDrillIdentity(surface.drill.stack, surface.drill.reanchored.moves);
@@ -295,6 +302,8 @@ function StageBody({ renderer, onLost, onRenderError, onComputeError, camera, sc
     const notationFrame = useMemo(() => notation ? placeDiagram(notation, labels, -generation - 1) : null, [notation, labels, generation]);
     const stageMarks = notationFrame?.marks ?? shownMarks;
     const notationNode = notation?.model.nodes.find((node) => diagramKey(node.id) === diagramSelection);
+    useEffect(() => { if (diagramSelection) choose?.('selected'); }, [diagramSelection, choose]);
+    const diagramInspector = notationNode && <DiagramInspector node={notationNode} labels={labels} onOpen={(ref) => activateDiagram.current?.(ref)} onClose={() => setDiagramSelection(null)} />;
     const pickNotation = (key: string, open = false) => {
         setDiagramSelection(key);
         const node = notation?.model.nodes.find((candidate) => diagramKey(candidate.id) === key);
@@ -411,11 +420,11 @@ function StageBody({ renderer, onLost, onRenderError, onComputeError, camera, sc
                     />
                 )}
                 {notation && notation.model.nodes.length === 0 && <p role="status" style={{ position: 'absolute', top: 8, left: 12, ...TYPE.body }}>{sc.diagramNoData}</p>}
-                {notationNode && <div style={{ position: 'absolute', zIndex: 2, top: 12, right: 12, width: 'min(280px, 75%)', maxHeight: '65%', overflow: 'auto', background: cssVar('panel'), border: `1px solid ${cssVar('border')}`, borderRadius: 6 }}>
-                    <DiagramInspector node={notationNode} labels={labels} onOpen={(ref) => activateDiagram.current?.(ref)} onClose={() => setDiagramSelection(null)} />
-                </div>}
+                {diagramInspector && (world ? world.open && world.tab === 'selected' && world.panel && createPortal(diagramInspector, world.panel)
+                    : <div style={{ position: 'absolute', zIndex: 2, top: 12, right: 12, width: 'min(280px, 75%)', maxHeight: '65%', overflow: 'auto', background: cssVar('panel'), border: `1px solid ${cssVar('border')}`, borderRadius: 6 }}>{diagramInspector}</div>)}
                 {!diagramVisible && !ready && <LayingOut labels={labels} corner={!!frame} />}
-                {!diagramVisible && ready && wiring.card}
+                {!diagramVisible && ready && (world ? world.panel && world.tab === 'selected' && !p.selected
+                    && createPortal(wiring.cardSelection ? wiring.card : <p>{world.copy.emptySelected}</p>, world.panel) : wiring.card)}
                 {!diagramVisible && ready && isMap && !drilled && (
                     <StageBusContext.Provider value={bus}>
                         <StagePins pins={surface.pins} stations={surface.stations.byId} labels={labels} onActivate={wiring.onSelect} />

@@ -5,6 +5,7 @@ import { CanvasInsightsSurface } from '../CanvasInsightsSurface';
 import { CanvasVisitorsSurface } from '../CanvasVisitorsSurface';
 import { CanvasOperateSurface } from '../CanvasOperateSurface';
 import { CanvasLaunchSurface, type CanvasPlaceDoors } from '../CanvasLaunchSurface';
+import { BoardAgentWorld } from './BoardAgentWorld';
 import { CanvasRoomStage } from './CanvasRoomStage';
 import { CanvasIdeasSurface } from '../CanvasIdeasSurface';
 import { CanvasPageSurface } from '../CanvasPageSurface';
@@ -13,7 +14,7 @@ import { CanvasSiteSurface } from '../CanvasSiteSurface';
 import { CanvasFacilitateSurface } from '../CanvasFacilitateSurface';
 import { CanvasFormSurface } from '../CanvasFormSurface';
 import { CanvasCalendarSurface } from '../CanvasCalendarSurface';
-import { CanvasModel3dSurface, CanvasSceneGeneratorPanel, CanvasTimelineSurface, CanvasWorldSurface, CanvasWorldView } from '../canvasLazyPanels';
+import { CanvasModel3dSurface, CanvasSceneGeneratorPanel, CanvasTimelineSurface, CanvasWorldView } from '../canvasLazyPanels';
 import type { CreationNodeData } from '../types';
 import type { SceneMovieDraft } from '@/hooks/useCloudScene';
 import { useCanvasGraph, useCanvasI18nSlice, useCanvasMenusSlice, useCanvasPromptSlice, useCanvasSurfaceSlice } from '../canvasBoardSlices';
@@ -123,13 +124,13 @@ export function CanvasSurfaceStage() {
             // `app` is — the metrics are about the whole session, not one card.
             // What is RUNNING (from Run): deployments, releases, the app — see the component.
             operate: <CanvasOperateSurface nodes={nodes} onExit={exitToBoard} onOpenApp={() => setSurface('app')} onOpenReleases={() => doors.openReleases()} />,
-            insights: <CanvasInsightsSurface onExit={exitToBoard} />,
+            insights: <CanvasInsightsSurface projectId={projectId} onExit={exitToBoard} />,
             // Measure ▸ Visitors — THE Insights home for this board's app (PRD 33 S7),
             // board-scoped like Insights: the app it reads is the board's primary app.
             sessions: <CanvasVisitorsSurface nodes={nodes} onExit={exitToBoard} composeDraft={composeDraft} />,
             // What the project's folders KNOW (PRD 38): the knowledge graph, board-scoped.
             // Fix with agent seeds the ONE composer, the same seam as Visitors.
-            knowledge: <CanvasWorldSurface sessionId={sessionId} projectId={projectId} onExit={exitToBoard} composeDraft={composeDraft} />,
+            knowledge: <BoardAgentWorld prompt={promptInBrainPanel ? undefined : composer} sessionId={sessionId} projectId={projectId} onExit={exitToBoard} composeDraft={composeDraft} />,
             // Reach as a PLACE: the Make-it-real doors laid out as sections.
             launch: <CanvasLaunchSurface nodes={nodes} doors={doors} onExit={exitToBoard} />,
             // The idea scratchpad — board-scoped like `insights`. It reads the `idea` cards

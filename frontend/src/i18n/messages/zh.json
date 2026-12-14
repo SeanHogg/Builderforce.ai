@@ -29655,6 +29655,9 @@
     "noticeIdeaRevealMet": "证据已作答。这个想法已验证。",
     "noticeIdeaRevealMissed": "点名的证据在画板上，但尚未作答。这不是通过——在作答之前是未达标。",
     "surface": {
+      "facilitate": {
+        "label": "主持"
+      },
       "chat": {
         "label": "对话",
         "enter": "只进行对话",
@@ -42777,6 +42780,7 @@
     }
   },
   "runDelta": {
+    "replayBaseline": "回放基准提交",
     "resolveHint": "修复本次运行发现的问题",
     "copyDiagnostics": "复制诊断信息",
     "copied": "已复制",

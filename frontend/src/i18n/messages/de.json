@@ -29661,6 +29661,9 @@
     "noticeIdeaRevealMet": "Die Nachweise haben geantwortet. Diese Idee ist validiert.",
     "noticeIdeaRevealMissed": "Die genannten Nachweise sind auf dem Board, haben aber noch nicht geantwortet. Kein Ja — ein Miss, bis sie es tun.",
     "surface": {
+      "facilitate": {
+        "label": "Moderieren"
+      },
       "chat": {
         "label": "Chat",
         "enter": "Einfach unterhalten",
@@ -42777,6 +42780,7 @@
     }
   },
   "runDelta": {
+    "replayBaseline": "Basis-Commit wiedergeben",
     "predictedUnusualLines": "≈ {count} ungewöhnliche neue Zeilen (vorhergesagt)",
     "predictedHint": "Geschätzt danach, wie ungewöhnlich der neue Code für dieses Repository ist. Ein Hinweis, wo man hinschauen sollte, kein Urteil.",
     "rankedNote": "{k} Befunde, wertvollste zuerst (sortiert)",

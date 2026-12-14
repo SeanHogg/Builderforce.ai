@@ -24,7 +24,7 @@ vi.mock('./systemAuditApi', () => ({
   getSystemAuditRun: vi.fn(async () => ({ status: 'completed', ticketIds: [] })),
 }));
 vi.mock('../bfApi', () => ({ createBrainChat: vi.fn(async () => 42), listSystemAudits: vi.fn(async () => []) }));
-vi.mock('./auditResultsPanel', () => ({ AuditResultsPanel: { open: vi.fn() } }));
+vi.mock('../panels/visualizationPanel', () => ({ VisualizationPanel: { openPlace: vi.fn() } }));
 vi.mock('../workspace/openWorkspace', () => ({ openWorkspace: vi.fn() }));
 vi.mock('../project/projectState', () => ({ getSelectedProject: () => ({ id: 7 }), onProjectChange: () => ({ dispose() {} }) }));
 vi.mock('../platform/platformPolicy', () => ({

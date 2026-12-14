@@ -9,14 +9,12 @@ import * as bfApi from "./bfApi";
 import { syncSignedInContext, wireCapabilities } from "./tools/capabilityWiring";
 import { promptSignInAgain, watchRejectedEditorKey } from "./auth/editorKeyGuard";
 import { initActivity, trackVsix } from "./diagnostics/activity";
-import { BoardPanel } from "./panels/boardPanel";
 import { BuilderForcePanel } from "./panels/builderforcePanel";
 import { openWorkspace } from "./workspace/openWorkspace";
 import { configureWorkspaceSurfaces, notifyChatDeleted, notifyComposerCommands, refreshWorkspaceSurfaces } from "./workspace/workspaceSurface";
 import { closeComposerLaunchers, composerCommandHost, RUN_COMPOSER_COMMAND, setLauncherReportSink } from "./composerCommands/host";
 import { registerChatView } from "./panels/chatView";
-import { Project360Panel } from "./panels/project360Panel";
-import { ProjectPagePanel, projectPageChoices } from "./panels/projectPagePanel";
+import { projectPageChoices } from "./panels/worldPlaceActions";
 import { registerRunAgentTool } from "./chat/runAgentTool";
 import { registerChatSessions } from "./chat/chatSessions";
 import { scanCodebase } from "./diagnostics/codebaseScan";
@@ -724,14 +722,14 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
     // page) — reliable inside a VS Code webview where the /embed iframe is not.
     vscode.commands.registerCommand("builderforce.openBoard", async () => {
       const project = await ensureSelectedProject(context, projects);
-      if (project) BoardPanel.open(context, project.id, project.name);
+      if (project) await VisualizationPanel.openPlace(context, { kind: "board", project: { id: project.id, name: project.name } });
     }),
     // Project 360 — the whole-picture management view (health wheel, missing items,
     // who's working / idle). Renders NATIVELY as a bundled React webview (the shared
     // <Project360View>, same hosting model as the Brain chat), fed by /api/projects/:id/360.
     vscode.commands.registerCommand("builderforce.openProject360", async () => {
       const project = await ensureSelectedProject(context, projects);
-      if (project) Project360Panel.open(context, project.id, project.name);
+      if (project) await VisualizationPanel.openPlace(context, { kind: "health", project: { id: project.id, name: project.name } });
     }),
     // Open a list-shaped project page (Backlog, PRDs, …) — NATIVE bundled-React
     // webview screens (shared <ProjectListView>, same hosting model as the chat +
@@ -744,7 +742,7 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
       );
       if (!pick) return;
       const project = await ensureSelectedProject(context, projects);
-      if (project) ProjectPagePanel.open(context, pick.view, project.id, project.name);
+      if (project) await VisualizationPanel.openPlace(context, { kind: pick.view, project: { id: project.id, name: project.name } });
     }),
     // Publish Site — upload the workspace's built dist/ folder to the same publish route the
     // Web IDE uses, so the app lands on its xxx.builderforce.ai subdomain.

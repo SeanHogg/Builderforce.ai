@@ -29661,6 +29661,9 @@
     "noticeIdeaRevealMet": "Les preuves ont répondu. Cette idée est validée.",
     "noticeIdeaRevealMissed": "Les preuves nommées sont sur le tableau mais n’ont pas encore répondu. Ce n’est pas un oui — un échec jusqu’à ce qu’elles le fassent.",
     "surface": {
+      "facilitate": {
+        "label": "Animer"
+      },
       "chat": {
         "label": "Discussion",
         "enter": "Simplement discuter",
@@ -42777,6 +42780,7 @@
     }
   },
   "runDelta": {
+    "replayBaseline": "Rejouer le commit de référence",
     "predictedUnusualLines": "≈ {count} lignes inhabituelles nouvelles (prédit)",
     "predictedHint": "Estimé d'après le caractère inhabituel du nouveau code pour ce dépôt. Un endroit où regarder, pas un verdict.",
     "rankedNote": "{k} constatations, les plus importantes d’abord (classées)",

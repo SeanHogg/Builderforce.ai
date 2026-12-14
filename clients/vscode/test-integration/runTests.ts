@@ -187,17 +187,19 @@ async function runPackaged(vscodeExecutablePath: string, extensionTestsPath: str
       await exec(cli, install, { timeout: INSTALL_TIMEOUT_MS });
     }
 
-    const launch = async (phase?: 'act' | 'read' | 'grant' | 'composer', ticketId?: string): Promise<void> => {
+    const launch = async (phase?: 'act' | 'read' | 'grant' | 'composer' | 'world', ticketId?: string): Promise<void> => {
       const launchArgs = [
-        ...(phase ? [workspace, '--password-store=basic'] : []), ...args, '--disable-gpu', '--disable-workspace-trust',
+        ...(phase ? [workspace, '--password-store=basic'] : []),
+        ...(phase === 'world' ? ['--locale=en', '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1'] : []), ...args, '--disable-gpu', '--disable-workspace-trust',
       ];
       const extensionTestsEnv = {
         BF_PACKAGED_VSIX_ROOT: extensions,
-        BF_VSIX_OFFLINE_PHASE: phase,
+        BF_VSIX_OFFLINE_PHASE: phase === 'world' ? undefined : phase,
+        BF_VSIX_WORLD_SCRIPT: phase === 'world' ? path.resolve(__dirname, '../../../qa-e2e/src/packagedWorld.mjs') : undefined,
         BF_VSIX_OFFLINE_RESULT: phase ? phaseOutput : undefined,
         BF_VSIX_OFFLINE_TICKET: ticketId,
         BF_VSIX_OFFLINE_INJECT: inject && phase === 'act' ? '1' : undefined,
-        BF_VSIX_DEBUG_PORT_FILE: phase === 'grant' || phase === 'composer' ? debugPortFile : undefined,
+        BF_VSIX_DEBUG_PORT_FILE: phase === 'world' || phase === 'grant' || phase === 'composer' ? debugPortFile : undefined,
       };
       if (phase === 'grant' || phase === 'composer') {
         // A window launched with --extensionTestsPath deliberately refuses consent dialogs.
@@ -218,6 +220,10 @@ async function runPackaged(vscodeExecutablePath: string, extensionTestsPath: str
       if (packages.length !== 1) throw new Error(`Expected one installed ${EXTENSION_ID}, found ${packages.length}`);
       await runPerfScenario({ vscodeExecutablePath, productPath: path.join(extensions, packages[0]!.name), extensionTestsPath });
     };
+    if (process.argv.includes('--world-only')) {
+      await launch('world');
+      return;
+    }
     if (perfOnly && !offline) {
       await perf();
       return;

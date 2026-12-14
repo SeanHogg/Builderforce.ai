@@ -7,7 +7,8 @@
  * It is controlled by `useDrawer` (the tab), so a card's `onOpenPanel` opens it at that tab; Escape and a panel's own close return to Act.
  */
 
-import type { CSSProperties, ReactNode } from 'react';
+import { WorldGraphContext, placePanelIds } from '../viewSpec/worldGraph';
+import { useContext, type CSSProperties, type ReactNode } from 'react';
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import type { KnowledgeGraphLabels } from '../labels';
 import { cssVar } from '../scene/themeColors';
@@ -72,7 +73,9 @@ export function drawerTabs(graph: KnowledgeGraph, env: SurfaceEnv, panels: reado
 export function Drawer(p: DrawerProps) {
     const { labels, drawer, graph, env } = p;
     const tabs = drawerTabs(graph, env, p.panels);
-    const open = tabs.find((t) => t.id === drawer.tab) ?? null;
+    const world = useContext(WorldGraphContext);
+    const requested = world ? world.tab === 'places' ? placePanelIds[world.placeTab] : world.tab === 'reviews' ? 'run' : world.tab : drawer.tab;
+    const open = tabs.find((t) => t.id === requested) ?? null;
     // A panel this graph does not offer (asked for by id from elsewhere) shows the Act tab rather than an empty body.
     const tabId = open ? open.id : ACT_TAB;
     const Body = open?.component;
@@ -90,20 +93,9 @@ export function Drawer(p: DrawerProps) {
             {chromeGlyph(id)}{on ? name : null}
         </button>
     );
-    return (
-        <aside
-            aria-label={labels.surface.header.paneAnswer} data-testid="kg-drawer" data-column={p.column}
-            onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); drawer.close(); } }}
-            style={{ ...placement, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0, boxSizing: 'border-box', background: cssVar('panel'), color: cssVar('text'), maxWidth: '100%' }}
-        >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '0 6px', borderBottom: `1px solid ${cssVar('border')}`, flex: 'none' }}>
-                <div role="tablist" aria-label={labels.surface.header.paneAnswer} style={{ display: 'flex', gap: 2, minWidth: 0, overflowX: 'auto', scrollbarWidth: 'none' }}>
-                    {tab(ACT_TAB, labels.surface.header.drawerTabAct, tabId === ACT_TAB)}
-                    {tabs.map((t) => tab(t.id, nameOf(t), t.id === tabId))}
-                </div>
-            </div>
+    const body = (
             <div
-                id="kg-drawer-body" role="tabpanel" aria-labelledby={`kg-drawer-tab-${tabId}`}
+                id="kg-drawer-body" role={world ? undefined : "tabpanel"} aria-labelledby={world ? undefined : `kg-drawer-tab-${tabId}`}
                 style={open?.fill ? { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' } : { flex: 1, minHeight: 0, overflow: 'auto', padding: 12, display: 'flex', flexDirection: 'column', gap: 12 }}
             >
                 {tabId === ACT_TAB ? p.act : Body && (
@@ -121,6 +113,24 @@ export function Drawer(p: DrawerProps) {
                     </>
                 )}
             </div>
+    );
+    if (world) {
+        if (requested && !open) return <p>{world.tab === 'reviews' ? world.copy.emptyReviews : world.tab === 'changes' ? world.copy.emptyChanges : world.copy.emptyPlaces}</p>;
+        return body;
+    }
+    return (
+        <aside
+            aria-label={labels.surface.header.paneAnswer} data-testid="kg-drawer" data-column={p.column}
+            onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); drawer.close(); } }}
+            style={{ ...placement, display: 'flex', flexDirection: 'column', minHeight: 0, minWidth: 0, boxSizing: 'border-box', background: cssVar('panel'), color: cssVar('text'), maxWidth: '100%' }}
+        >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '0 6px', borderBottom: `1px solid ${cssVar('border')}`, flex: 'none' }}>
+                <div role="tablist" aria-label={labels.surface.header.paneAnswer} style={{ display: 'flex', gap: 2, minWidth: 0, overflowX: 'auto', scrollbarWidth: 'none' }}>
+                    {tab(ACT_TAB, labels.surface.header.drawerTabAct, tabId === ACT_TAB)}
+                    {tabs.map((t) => tab(t.id, nameOf(t), t.id === tabId))}
+                </div>
+            </div>
+            {body}
         </aside>
     );
 }

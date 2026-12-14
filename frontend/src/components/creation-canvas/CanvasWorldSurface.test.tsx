@@ -6,6 +6,7 @@ const seen = vi.hoisted(() => ({ props: undefined as Record<string, unknown> | u
 
 vi.mock('@builderforce/knowledge-graph-view', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@builderforce/knowledge-graph-view')>()),
+  KnowledgeGraphView: () => <canvas data-testid="world-graph" />,
   AgentWorldSurface: (props: { stage?: unknown; chats?: unknown; agents?: unknown; replay?: unknown; initialTab?: unknown }) => {
     seen.props = props;
     return <div data-testid="agent-world-surface">{props.stage as never}</div>;
@@ -18,8 +19,9 @@ vi.mock('@builderforce/knowledge-graph-view', async (importOriginal) => ({
   }),
 }));
 
-vi.mock('./CanvasKnowledgeSurface', () => ({
-  CanvasKnowledgeSurface: () => <div data-testid="canvas-knowledge-surface" />,
+vi.mock('@builderforce/knowledge-browser', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@builderforce/knowledge-browser')>()),
+  createKnowledgeSource: () => ({ dispose: vi.fn() }),
 }));
 
 vi.mock('@/lib/knowledge/knowledgeChipRoute', () => ({

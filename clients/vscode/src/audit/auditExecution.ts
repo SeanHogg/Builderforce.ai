@@ -4,7 +4,7 @@ import { startSystemAudit, getSystemAuditRun } from './systemAuditApi';
 import { openWorkspace } from '../workspace/openWorkspace';
 import { getSelectedProject, onProjectChange } from '../project/projectState';
 import { listSystemAudits } from '../bfApi';
-import { AuditResultsPanel } from './auditResultsPanel';
+import { VisualizationPanel } from '../panels/visualizationPanel';
 import { registerAuditFindingsSink } from './auditToolCatalog';
 import { findRepository, getGitApi } from '../git/gitApi';
 import { localBrainApplication } from '../localFirst/localFirstStore';
@@ -160,7 +160,7 @@ export class AuditExecution implements vscode.Disposable {
       if (await this.reportHeld(run.runId, chatId)) return;
       const catalog = await listSystemAudits(this.ctx.secrets);
       const definition = catalog.find((d) => d.id === auditId);
-      if (saved.result?.codeAnalysis) AuditResultsPanel.open(this.ctx, saved.result);
+      if (saved.result?.codeAnalysis) await VisualizationPanel.openPlace(this.ctx, { kind: 'audit', codeAnalysis: saved.result.codeAnalysis });
       else if (saved.result) await vscode.commands.executeCommand('builderforce.openDiagnosticReport', {
         auditId, name: definition?.name ?? auditId, emoji: definition?.icon ?? '',
         result: saved.result, ticketIds: saved.ticketIds, projectId,

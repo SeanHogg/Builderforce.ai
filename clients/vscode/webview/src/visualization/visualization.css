@@ -1,19 +1,4 @@
-/*
- * The right-hand Visualization panel (Epic #5330).
- *
- * Split out of `index.css` rather than appended to it for one reason: this file
- * belongs to ONE component, and `index.css` is the sheet every surface in the bundle
- * loads. A `bf-viz__*` rule in it is a rule every board, every Project 360 screen and
- * every chat surface pays for and none of them use.
- *
- * The palette is entirely VS Code's own, so the panel follows the user's theme the
- * instant it changes and needs no dark-mode variant of its own.
- */
-
-/* The panel fills the editor group and owns its own scrolling context, so the canvas
-   (absolutely positioned, per `.bf-canvas-chat-surface`) and the file tree scroll
-   independently rather than the whole column moving as one. */
-.bf-viz {
+.bf-agent-world {
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -21,58 +6,6 @@
   box-sizing: border-box;
   color: var(--vscode-foreground);
   background: var(--vscode-editor-background);
-}
-
-/* ── The bar: meters on the left, the AC5 toggle on the right ─────────────────────
-   `flex: 0 0 auto` on a column flex child is what keeps the bar from being squashed
-   by a long diff below it — without it the toggle shrinks out of reach exactly when
-   there is a lot to read, which is when it is most wanted. */
-.bf-viz__bar {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--vscode-panel-border, rgba(128, 128, 128, 0.35));
-  background: var(--vscode-sideBar-background, transparent);
-}
-
-.bf-viz__meters {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  overflow: hidden;
-  font-size: 11px;
-  opacity: 0.85;
-}
-
-.bf-viz__stat {
-  white-space: nowrap;
-}
-
-/* The live indicator. `::before` rather than a text change so the label stays
-   readable and the dot is pure decoration — screen readers do not announce a glyph. */
-.bf-viz__stat[data-active]::before {
-  content: '';
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-right: 5px;
-  border-radius: 50%;
-  vertical-align: middle;
-  background: var(--vscode-charts-blue, #4fc1ff);
-  animation: bf-viz-pulse 1.2s ease-in-out infinite;
-}
-
-@keyframes bf-viz-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.25; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .bf-viz__stat[data-active]::before { animation: none; }
 }
 
 /* Git's own colours for added/removed, so a line means what it means in every other
@@ -91,29 +24,6 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
-}
-
-/* The wrapper that keeps the Knowledge view mounted while off-view (a running review must
-   survive a view change). It is a flex column so the view inside fills it exactly as it
-   filled `.bf-viz`; `[hidden]` is restated because the `display` here would beat the UA rule. */
-.bf-viz__knowledge-slot {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  min-height: 0;
-}
-
-.bf-viz__knowledge-slot[hidden] {
-  display: none;
-}
-
-/* ── The canvas slot (AC3) ───────────────────────────────────────────────────────
-   `position: relative` is load-bearing: the canvas surface inside is absolutely
-   positioned and would otherwise resolve against the viewport instead of this box. */
-.bf-viz__canvas {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
 }
 
 /* ── The change tree ────────────────────────────────────────────────────────── */
@@ -239,3 +149,7 @@
   font-style: italic;
 }
 
+
+.bf-world-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(11rem, 1fr); gap: .5rem; overflow-x: auto; }
+.bf-world-board > section { padding: .5rem; background: var(--vscode-sideBar-background); }
+.bf-world-board article { display: grid; gap: .4rem; padding: .5rem; margin-block: .4rem; border: 1px solid var(--vscode-panel-border); }

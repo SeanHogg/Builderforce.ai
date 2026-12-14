@@ -103,9 +103,9 @@ describe("post-login auth surface sync", () => {
     // The board mints for itself — the root's gate skips a local route.
     expect(gate).toMatch(/if \(needsToken && signedIn && !getToken\(\)\) void retry\(\)/);
     expect(app).not.toMatch(/tokenReady \|\| !!init\.localRoute/);
-    // BOTH board screens read the one gate, and say why a board is not drawn.
-    expect(app.match(/useBoardAuth\(session, init\.signedIn\)/g)?.length).toBe(2);
-    expect(app.match(/<BoardAuthNotice auth=\{board\}/g)?.length).toBe(2);
+    // Only the standalone canvas mounts a board. World reads its objects through its host ports.
+    expect(app.match(/useBoardAuth\(session, init\.signedIn\)/g)?.length).toBe(1);
+    expect(app.match(/<BoardAuthNotice auth=\{board\}/g)?.length).toBe(1);
   });
 
   it("offers Retry instead of an endless Connecting… when the mint comes back empty", () => {
@@ -135,7 +135,7 @@ describe("post-login auth surface sync", () => {
   });
 
   it("ships the shared auth labels to every auth-gated surface", () => {
-    for (const file of ["workspace/workspaceInit.ts", "panels/evermindView.ts", "panels/project360Panel.ts", "panels/projectPagePanel.ts"]) {
+    for (const file of ["workspace/workspaceInit.ts", "panels/evermindView.ts"]) {
       expect(src(file)).toContain("...authLabels()");
     }
   });

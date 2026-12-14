@@ -98,6 +98,7 @@ export interface StageWiring {
     /** The Map placement with the unfold patch applied (memoized: the same placement in, the same out). */
     patchMap(p: Placement | null): Placement | null;
     card: ReactNode;
+    cardSelection: string | null;
     /**
      * The code pane. `visible`: shown at all (docked or read); `split`: beside the map (else one half of the Code | Picture
      * switch); `reading`: a file is open, so the bar over the map shows. `show` brings a hidden pane back; `hide` collapses it.
@@ -390,7 +391,7 @@ export function useStageWiring(p: SceneProps, renderer: StageRenderer, marks: Ma
             dock.onCodeRef?.(ref);
             drill.loadFileSymbols?.(fileRefOf(ref));
             d.openCode();
-        }, zoom, selected, onSelect, onDrill, onOut: out, onEscape, clearSelection, dismissed, wheelStep, toBand, toRung, method: methodTarget?.ref ?? null, patchMap, card, code,
+        }, zoom, selected, onSelect, onDrill, onOut: out, onEscape, clearSelection, dismissed, wheelStep, toBand, toRung, method: methodTarget?.ref ?? null, patchMap, card, cardSelection: cardKey ?? cardSubject?.ref ?? null, code,
     };
 }
 

@@ -13,27 +13,18 @@ import { messageOf } from "../shared/messageOf";
 import { createAgentWorldLink, type AgentWorldHub } from "../agentWorld/agentWorldHub";
 import { releaseLauncherApproval } from "../composerCommands/launcherAgents/launcherApprovalBridge";
 import { bindHubApprovals, runKeyOfAsk } from "../agentWorld/askPort";
+import { buildProject360Labels } from "./project360Labels";
+import { buildProjectPageLabels } from "./projectPageLabels";
+import { projectPlaceAction, type ProjectPlaceAction } from "./worldPlaceActions";
+import { projectBoard } from "./worldBoard";
+import { openAuditSource } from "../audit/openAuditSource";
+import { WORLD_BOARD_REQUEST, WORLD_PLACE_FRAME, type BoardAction, type WorldPlace } from "./worldPlaceProtocol";
 import { AGENT_WORLD_REPLAY_REQUEST } from "./agentWorldFrames";
 
 /** At most one `knowledge.editor` post per this window (ms): the LAST editor state in it, posted when it ends. */
 export const EDITOR_FEED_MS = 100;
 
-/**
- * The RIGHT-HAND half of the chat split: the same Creation Canvas beside the live run's
- * changes (AC2). It boots the SAME bundle, the same CSP and the same assets as the
- * workspace panel (`renderWebviewHtml`, inherited), and the webview routes its
- * `init.view: "visualization"` to `VisualizationScreen` (`webview/src/WorkspaceApp.tsx`).
- *
- * WHAT IT HOSTS: the one {@link WorkspaceSurface} — exactly as the editor tab
- * (`BuilderForcePanel`) and the sidebar chat view do. The board this panel draws is the
- * same component, and it reaches the host for persistence, captures, run frames and
- * its error report; a panel that answered only `ready` (as this one first did) left
- * every one of those unanswered and the board failed to draw. The surface also brings
- * the run mirror, the live working tree, theme re-push and sign-in refresh, so nothing
- * here re-implements them.
- *
- * What stays the panel's own: where it opens, and that there is only one.
- */
+/** The singleton Agent World, backed by the workspace and the Agent World hub. */
 export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
   /** One reused panel: asking for the visualization twice reveals it, never stacks tabs. */
   private static current: VisualizationPanel | undefined;
@@ -49,6 +40,7 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
   /** The host's Agent World hub, set once at activation (`extension.ts`). */
   private static world: AgentWorldHub | undefined;
   private readonly approvals: ReturnType<typeof bindHubApprovals> | undefined;
+  private place: WorldPlace | undefined;
   private readonly worldLink: ReturnType<typeof createAgentWorldLink>;
 
   /** Give panels the hub whose events they show. Called at activation, before any panel opens. */
@@ -62,8 +54,8 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
     // focus — the person is typing in the chat or reading a file when it appears.
     super(ctx, {
       viewType: "builderforce.visualization",
-      title: vscode.l10n.t("BuilderForce Visualization"),
-      htmlTitle: "BuilderForce Visualization",
+      title: vscode.l10n.t("Agent World"),
+      htmlTitle: "Agent World",
       show: { viewColumn: vscode.ViewColumn.Active, preserveFocus: true },
     });
     // The board is the SAME session the chat is working in — the canvas must not fork
@@ -143,13 +135,25 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
   static async openKnowledge(ctx: vscode.ExtensionContext, frame: KnowledgeFocusFrame): Promise<void> {
     setPendingKnowledgeFocus(frame);
     await VisualizationPanel.open(ctx);
-    const current = VisualizationPanel.current;
-    if (current) current.post({ type: KNOWLEDGE_FOCUS, ...frame });
+    VisualizationPanel.postToCurrent({ type: KNOWLEDGE_FOCUS, ...frame });
+  }
+
+  static async openPlace(ctx: vscode.ExtensionContext, place: WorldPlace): Promise<void> {
+    await VisualizationPanel.open(ctx);
+    VisualizationPanel.current?.showPlace(place);
+  }
+
+  private showPlace(place: WorldPlace) {
+    this.place = place;
+    const labels = place.kind === "health" ? buildProject360Labels() : buildProjectPageLabels();
+    this.post({ type: WORLD_PLACE_FRAME, place, labels });
   }
 
   /** Posts a frame to the open panel (nothing when none is open): `knowledge.view`. */
   static postToCurrent(msg: unknown): void {
-    VisualizationPanel.current?.post(msg);
+    const panel = VisualizationPanel.current;
+    if (panel?.place) { panel.place = undefined; panel.post({ type: WORLD_PLACE_FRAME, place: null, labels: {} }); }
+    panel?.post(msg);
   }
 
   /** Open (or reveal) the visualization panel in the editor area. Rejects when the
@@ -173,7 +177,33 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
     // The view applied a ViewSpec: the ask that sent it (`visualizer.view`) is answered.
     if (msg.type === KNOWLEDGE_VIEW_APPLIED) return viewBroker.applied(msg as unknown as KnowledgeViewAppliedFrame);
     // The Agent World hook mounted: send it the hub's whole log, then the live frames (attached right after, so nothing is missed or reordered).
-    if ((msg.type as string) === AGENT_WORLD_REPLAY_REQUEST) return this.worldLink.replay();
+    if ((msg.type as string) === AGENT_WORLD_REPLAY_REQUEST) {
+      this.worldLink.replay();
+      if (this.place) this.showPlace(this.place);
+      return;
+    }
+    if (msg.type === "audit.source" && this.place?.kind === "audit") return openAuditSource(msg.location, msg.commit);
+    if (msg.type === WORLD_PLACE_FRAME) {
+      if (msg.kind === "board" || msg.kind === "health") {
+        if (this.place && "project" in this.place) this.showPlace({ kind: msg.kind, project: this.place.project });
+        else await vscode.commands.executeCommand(msg.kind === "board" ? "builderforce.openBoard" : "builderforce.openProject360");
+      }
+      return;
+    }
+    if (msg.type === WORLD_BOARD_REQUEST) {
+      try {
+        if (this.place?.kind !== "board" || this.place.project.id !== msg.projectId) throw new Error(vscode.l10n.t("No project is selected."));
+        this.respond(msg.id, true, await projectBoard(this.ctx, this.place.project.id, msg as BoardAction));
+      } catch (error) { this.respond(msg.id, false, undefined, messageOf(error)); }
+      return;
+    }
+    if (this.place && "project" in this.place && ((msg.type === "p360.action" && this.place.kind === "health") ||
+        (msg.type === "page.action" && this.place.kind !== "health" && this.place.kind !== "board")) && msg.action && typeof msg.action === "object") {
+      const action = msg.action as ProjectPlaceAction;
+      if (action.kind === "board" || action.kind === "open-360") this.showPlace({ kind: action.kind === "board" ? "board" : "health", project: this.place.project });
+      else await projectPlaceAction(this.ctx, this.place.project.id, action);
+      return;
+    }
     if (msg.type === "run.confirm" && msg.worldAsk !== undefined) {
       try {
         if (!this.approvals || typeof msg.worldAsk !== "string" || typeof msg.ok !== "boolean" || typeof msg.openedSeq !== "number") {
