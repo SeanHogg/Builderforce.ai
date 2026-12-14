@@ -45,6 +45,20 @@ export function activationChunks(outputs, entry) {
   return order;
 }
 
+/** esbuild emits a literal relative import for each split point. These generated modules
+ * have CommonJS export objects after the final transform. Load them through require so
+ * their default exports and namespace identity survive. Runtime URL imports (the
+ * launcher loads ESM assets this way) must still go through Node's native import().
+ * @param {string} source
+ * @param {import('esbuild').Metafile['outputs'][string]} output
+ */
+export function useChunkRequires(source, output) {
+  const internal = new Set(output.imports.filter(edge => !edge.external && edge.kind === "dynamic-import")
+    .map(edge => "./" + path.basename(edge.path)));
+  return source.replace(/\bimport\((["'])(\.\/host-[\w-]+\.js)\1\)/g, (call, _quote, specifier) =>
+    internal.has(specifier) ? `Promise.resolve().then(() => require(${JSON.stringify(specifier)}))` : call);
+}
+
 /** @param {import('esbuild').BuildOptions & { outfile: string }} base
  * @returns {import('esbuild').BuildOptions} */
 export function hostChunkOptions(base) {
@@ -77,11 +91,10 @@ export function hostChunkOptions(base) {
           if (!entry) throw new Error("Missing extension activation entry in host bundle");
           await mkdir(outdir, { recursive: true });
           await Promise.all(result.outputFiles.map(async file => {
-            const transformed = await esbuild.transform(file.text, {
+            const key = path.relative(build.initialOptions.absWorkingDir ?? process.cwd(), file.path).split(path.sep).join("/");
+            const transformed = await esbuild.transform(useChunkRequires(file.text, outputs[key]), {
               format: "cjs", platform: "node", target: base.target, minify: base.minify,
               sourcefile: file.path, sourcemap: sourcemap ? "external" : false,
-              // Retain the synchronous CommonJS module cache for dynamic imports too.
-              supported: { "dynamic-import": false },
             });
             if (sourcemap) await writeFile(file.path + ".map", transformed.map);
             const map = sourcemap ? "\n//# sourceMappingURL=" + path.basename(file.path) + ".map\n" : "";
