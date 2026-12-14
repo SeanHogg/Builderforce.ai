@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 /**
  * THE platform gate on WebSockets (`openSocket`): the same decision `fetch` gets, read from
- * the shared route table. Under Local only (an anonymous visitor's default) a socket that
+ * the shared route table. Under an explicit Local only choice a socket that
  * carries the person's content — live canvas sync, a room, an execution stream — is never
  * CONSTRUCTED, and its reconnector parks quietly (no retry loop) until the person opts
  * into Hybrid; a "something changed" socket still opens.
@@ -27,6 +27,7 @@ class FakeSocket {
 beforeEach(() => {
   constructed = [];
   window.localStorage.clear();
+  window.localStorage.setItem(WEB_INFERENCE_MODE_STORAGE_KEY, 'local-only');
   vi.stubGlobal('WebSocket', FakeSocket);
   vi.useFakeTimers();
 });
@@ -38,7 +39,7 @@ afterEach(() => {
 });
 
 describe('openSocket — the platform gate', () => {
-  it('Local only (the anonymous default): content sockets are never constructed', () => {
+  it('Local only: content sockets are never constructed', () => {
     expect(openSocket(CANVAS_SYNC)).toBeNull();
     expect(openSocket(ROOM)).toBeNull();
     expect(openSocket(EXECUTION)).toBeNull();

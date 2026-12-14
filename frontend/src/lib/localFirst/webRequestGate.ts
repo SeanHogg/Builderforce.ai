@@ -17,7 +17,7 @@ import {
 } from '@builderforce/local-first';
 import { API_ORIGIN } from '../apiOrigin';
 import { readLocal } from '../storage';
-import { readStoredInferenceMode, webSignedIn } from './webInferenceMode';
+import { readStoredInferenceMode, webPlatformMode, webSignedIn } from './webInferenceMode';
 
 export const WEB_PLATFORM_POLICY_STORAGE_KEY = 'bf_platform_policy_v1';
 
@@ -119,7 +119,10 @@ export function webApiRequestRefusal(input: string, method: string, _credentiale
   if (!url) return null;
   // THE shared decision (`platformRequestRefusal`) — the VS Code host, its webview and
   // Rovr call the same function, so one URL in one mode has one answer everywhere.
-  return platformRequestRefusal({ pathname: url.pathname, method }, webInferencePolicyFor(webSignedIn()));
+  const signedIn = webSignedIn();
+  const policy = webInferencePolicyFor(signedIn);
+  const mode = webPlatformMode(policy.chosen ? policy.mode : null, signedIn);
+  return platformRequestRefusal({ pathname: url.pathname, method }, { mode, snapshot: policy.snapshot });
 }
 
 /**

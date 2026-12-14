@@ -1,6 +1,14 @@
+## ✅ RESOLVED 2026-12-14 — AE-G104 packaged VS Code scan latency
+
+The packaged 2026.11.285 extension passed the existing performance gate. Whole-run event-loop p99 fell from 117.7 ms to 33.8 ms and scan-step p99 from 125.6 ms to 41.6 ms, both below the 80 ms ceiling. Cold activation’s maximum stall was 168.2 ms and the scan’s maximum stall was 121.5 ms, both below 200 ms. The scan reuses unchanged extracts that share a content hash. The warmed journal barrier check runs separately under AE-G097. [Packaged measurements](https://github.com/SeanHogg/Builderforce.ai/actions/runs/49219398348/job/151422721634)
+
 ## ✅ RESOLVED 2026-12-13 — VS Code chat Stop, execution diagnostics and local accounts
 
 Stop now reaches concurrent starts, descendant runs and idle waiters. The composer keeps held messages available after Stop. Workflow diagnostics reconstruct the measured execution path from live frames and persisted history. The editor offers local provider keys, Kimi CLI credentials and installed agents while signed out, and its composer supports `/login` and `/logout`. The execution-path specification describes the measured operations and how to compare captures.
+
+## Unified local-agent routing (AE-G103)
+
+Release run 49215545829 passed both workspace-surface routing cases. A local-agent start enters the unified run host, and Stop reaches both the host and the local-agent runner.
 
 ## VS Code stall diagnostics and Auto approvals (AE-G099, AE-G100)
 
@@ -1359,7 +1367,7 @@ packages/document-contract (new)            request/response types + zod schemas
 
 ## ✅ RESOLVED 2026-12-04 — AE-G080: the knowledge indexer ran the extension host out of memory on a multi-root workspace
 
-- **Cause.** VSIX 2026.11.247, with `builderforce.knowledge.autoIndex` on, on a workspace where `c:/code/agentic` holds 5 nested workspace folders (31k files). The host stalled for 18–28 s at a time and then crashed with 0xE0000008 (main-thread OOM, heap 1.7–2.3 GB against a 1.6 GB budget). Four causes:
+- **Cause.** VSIX 2026.11.247, with automatic knowledge indexing enabled, on a workspace where `c:/code/agentic` holds 5 nested workspace folders (31k files). The host stalled for 18–28 s at a time and then crashed with 0xE0000008 (main-thread OOM, heap 1.7–2.3 GB against a 1.6 GB budget). Four causes:
   - the indexer and the startup workspace scan walked the same root at the same time;
   - the plan walk bypassed the heap gate;
   - the parent root walked and watched the nested folders, which are also roots of their own;
@@ -1372,7 +1380,7 @@ packages/document-contract (new)            request/response types + zod schemas
   - **No god class.** `rootIndexer.ts` was split into `reconcileLoop.ts`, `unknownReconcile.ts`, `indexWaits.ts` and `rootIndexerPorts.ts`.
 - Every behaviour has a `regression:` test. The fix was reviewed by Sonnet once and by Opus twice (final verdict: SHIP).
 - **Follow-up (shipped).** The watch batch builds the nested-folder matcher once (`nestedFolderMatcher`), and the coalescer rejects paths outside the root before running the nested check. The walk-skipped registry is cleared when the indexer stops a root (`forgetWalkSkipped`). Records written by a person's review for a root with no running indexer live until the process ends (one small array per root).
-- **Stop-gap still in place.** `builderforce.knowledge.autoIndex` was turned off in the user's settings; turn it back on once a VSIX with this fix is installed.
+- **Current behavior.** Use Scan in the Visualizer or Agent World, run `/scan`, or invoke `builderforce.rescanCodebase` to refresh knowledge.
 
 ## ✅ RESOLVED 2026-12-04 — WC-G014: VSIX `/launch` hung on "Reading the project files…"
 

@@ -24,7 +24,7 @@ import { usePolledResource } from '@/hooks/usePolledResource';
 import { useLatestRef } from '@/components/creation-canvas/hooks/useLatestRef';
 import { useRatingFailureLabel } from '@/lib/brain/hooks/useRatingFailureLabel';
 import { useWebInferenceMode } from '@/lib/localFirst/useWebInferenceMode';
-import { webInferenceModeNow } from '@/lib/localFirst/webInferenceMode';
+import { webPlatformMode } from '@/lib/localFirst/webInferenceMode';
 import { useBrainChats, useBrainConversation, isStepMessage, getBrainCapability, GUEST_ROOM_CHAT_ID, type BrainCapabilityId } from '@/lib/brain';
 import { mintGuestSession, getGuestUsage } from '@/lib/guestChatApi';
 import { onGuestLimit, type GuestLimitRefusal } from '@/lib/guestLimit';
@@ -122,11 +122,11 @@ export function useGuestBrainSession({ initialPrompt, inviteCode }: { initialPro
     relayStream(streamingText);
   }, [inRoom, streamingText, relayStream]);
 
-  // Where models run — THE web mode (anonymous default: Local only) — and THE first-run
+  // Where models run and the first-run
   // gate the composer's Send and the landing prompt both pass.
   const inference = useWebInferenceMode();
   const modeGate = useInferenceModeGate(inference);
-  const reachesGateway = inference.value !== 'local-only';
+  const reachesGateway = webPlatformMode(inference.chosen ? inference.value : null, inference.signedIn) !== 'local-only';
   // The kill switch closes only what it governs — the gateway allowance. Local only runs
   // on this device whatever the switch says.
   const usable = enabled || !reachesGateway;
@@ -198,7 +198,7 @@ export function useGuestBrainSession({ initialPrompt, inviteCode }: { initialPro
     // The server consumed one message either way — refresh the counter so the wall
     // appears the instant the allowance is spent. Local only spent nothing and sends
     // nothing (read live: the mode may have been chosen this very turn).
-    if (webInferenceModeNow() !== 'local-only') void refreshUsage();
+    if (webPlatformMode() !== 'local-only') void refreshUsage();
     return ok;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conv, refreshUsage, room]);
@@ -275,7 +275,7 @@ export function useGuestBrainSession({ initialPrompt, inviteCode }: { initialPro
     // Back to a solo guest: mint a fresh, room-less token (only for a mode that reaches
     // the gateway — Local only needs none) and reload the local transcript this browser
     // still owns.
-    const usage = webInferenceModeNow() !== 'local-only' ? await mintGuestSession() : null;
+    const usage = webPlatformMode() !== 'local-only' ? await mintGuestSession() : null;
     if (usage) { setSoloRemaining(usage.remaining); setSoloLimit(usage.limit); setRoomsEnabled(usage.roomsEnabled); }
     reloadMessages();
   }, [reloadMessages]);

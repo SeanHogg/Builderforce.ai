@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-import type { SecretStorage } from "vscode";
 import { API_KEY_RUNTIMES } from "@seanhogg/builderforce-local-inference";
 import { localKeyStore } from "./localApiKeys";
 
@@ -10,7 +9,7 @@ describe("machine-local API keys", () => {
       get: async (key: string) => data.get(key),
       store: async (key: string, value: string) => { data.set(key, value); },
       delete: async (key: string) => { data.delete(key); },
-    } as SecretStorage;
+    };
     const store = localKeyStore(secrets);
     const runtime = API_KEY_RUNTIMES.find(row => row.id === "key-openai")!;
     const request = vi.fn(async () => Response.json({ data: [{ id: "model" }] }));

@@ -19,7 +19,10 @@ import { LOCAL_FIRST_POLICY } from "@builderforce/local-first";
 
 vi.mock("vscode", () => ({
   workspace: {
-    getConfiguration: () => ({ get: (_key: string, fallback?: unknown) => fallback }),
+    getConfiguration: () => ({
+      get: (_key: string, fallback?: unknown) => fallback,
+      inspect: (key: string) => key === "inferenceMode" ? { globalValue: "local-only" } : undefined,
+    }),
     onDidChangeConfiguration: () => ({ dispose() {} }),
   },
   window: {},

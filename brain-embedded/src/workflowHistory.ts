@@ -27,7 +27,10 @@ export function workflowWithHistory(messages: readonly Pick<BrainMessage, 'role'
         const metric = workflowMetricOf(value);
         if (metric && metric.runId === metadata.runId) add(workflowSpanEvent(metric));
       }
-    } catch { /* An older or malformed metadata row contributes no spans. */ }
+    } catch {
+      // Older tools may have written plain text metadata. Skip that row and inspect the next.
+      continue;
+    }
   }
   live.forEach(add);
   return [...events.values()];
