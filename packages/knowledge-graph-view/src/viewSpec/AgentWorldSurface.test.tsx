@@ -24,7 +24,8 @@ describe('AgentWorldSurface', () => {
     it('toggles the drawer with [ and remembers the tab', () => {
         const view = render(<AgentWorldSurface />);
         fireEvent.click(screen.getByTestId('agent-world-tab-agents'));
-        window.dispatchEvent(new KeyboardEvent('keydown', { key: '[' }));
+        // fireEvent wraps the dispatch in act(), so the state update is flushed before the assertion.
+        fireEvent.keyDown(window, { key: '[' });
         expect(screen.getByTestId('agent-world-surface').getAttribute('data-open')).toBeNull();
         view.unmount();
         render(<AgentWorldSurface />);
