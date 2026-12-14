@@ -148,6 +148,7 @@ describe("a transaction that fails after its frame landed", { timeout: 30_000 },
     vi.restoreAllMocks();
     await expect(store.transact(tx => tx.put(ticket("blocked")))).rejects.toThrow("rollback failed");
     await expect(store.flush()).rejects.toThrow("rollback failed");
+    await expect(idsOf(store)).rejects.toMatchObject({ code: "local_first_commit_indeterminate" });
     // In this injected failure the complete frame remained readable. A fresh window can reconcile that outcome.
     expect(await idsOf(createDurableLocalFirstStore(root))).toEqual(["uncertain", "warm"]);
   });

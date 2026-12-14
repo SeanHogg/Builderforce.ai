@@ -50,13 +50,13 @@ import { writeSnapshotCache } from "./localFirstSnapshotCacheWrite";
 import { createCompactionScheduler } from "./localFirstCompactionScheduler";
 import { createCompactionBackoff } from "./localFirstCompactionBackoff";
 import { createNodeJournalIo, JournalAppendRollbackError } from "./localFirstJournalIo";
-import { LocalFirstCommitIndeterminateError, type JournalStageTiming, type LoadedJournal } from "./localFirstJournalTypes";
+import { LocalFirstCommitIndeterminateError, type LoadedJournal } from "./localFirstJournalTypes";
+import { LocalFirstPartitionBatch } from "./localFirstPartitionBatch";
 import { createPartitionedStorage } from "./localFirstPartitionedStorage";
 import { PARTITION_PROMOTION_ENABLED } from "./localFirstPartitionRegistry";
 import { createPromotionGuard, type PromotionGuard } from "./localFirstPromotionGuard";
 import { V4_JOURNAL_FILE } from "./localFirstPartitionNames";
-import { hostLog } from "../host/hostLog";
-import { createCommitStages } from "./localFirstCommitStages";
+import { durableStoreObservers } from "./localFirstCommitObservers";
 import { createCommitLane } from "./localFirstCommitLane";
 import { createCommitObservers } from "./localFirstCommitObservers";
 import { createGroupCommit } from "./localFirstGroupCommit";
@@ -76,15 +76,6 @@ const OPEN_GRACE_MS = 1_500;
 /** A commit slower than this is reported through `onSlowCommit`. */
 const SLOW_COMMIT_MS = 250;
 
-/**
- * Stage timings for the first import and every commit. Off by default (zero overhead);
- * `BUILDERFORCE_LOCAL_FIRST_PERF` enables them, emitted through the host debug log.
- */
-const envPerfFlag = (): boolean => {
-  const value = process.env.BUILDERFORCE_LOCAL_FIRST_PERF;
-  return value !== undefined && value !== "0" && value.toLowerCase() !== "false";
-};
-
 // The store's contract (what it returns and takes) lives in `durableLocalFirstStoreContract.ts`.
 export { VSIX_LOCAL_FIRST_REDACTION_RULE, type DurableLocalFirstStore, type DurableLocalFirstStoreOptions } from "./durableLocalFirstStoreContract";
 
@@ -93,34 +84,7 @@ export function createDurableLocalFirstStore(
   options: DurableLocalFirstStoreOptions = {},
 ): DurableLocalFirstStore {
   const snapshotFile = nodePath.join(directory, SNAPSHOT_FILE);
-  const onBackgroundError = (error: unknown): void => {
-    if (options.onBackgroundError) {
-      try {
-        options.onBackgroundError(error);
-        return;
-      } catch (observerError) {
-        console.warn("local-first: error reporter failed", observerError);
-      }
-    }
-    console.warn("local-first: background write failed", error);
-  };
-  // Stage timings are ALWAYS collected for the commit in flight (a few `Date.now` deltas) so a SLOW commit can report
-  // them (`localFirstCommitStages.ts`). They are FORWARDED to a caller's `onStageTiming`, else to the host debug log when
-  // the BUILDERFORCE_LOCAL_FIRST_PERF env flag is set; with neither they are only kept for the slow-commit report.
-  const forwardTiming = options.onStageTiming
-    ?? (envPerfFlag()
-      ? ({ stage, ms, detail }: JournalStageTiming) =>
-          hostLog(`local-first perf: ${stage} ${ms}ms${detail ? ` (${detail})` : ""}`)
-      : undefined);
-  // A timing observer runs inside the commit (`commit.total` after the transaction published, `commit.fsync` after the
-  // fsync): one that throws must never fail or un-commit a write. Its fault is reported.
-  const stages = createCommitStages(forwardTiming && ((timing: JournalStageTiming) => {
-    try {
-      forwardTiming(timing);
-    } catch (error) {
-      onBackgroundError(error);
-    }
-  }));
+  const { stages, onBackgroundError } = durableStoreObservers(options);
   // Declared partitions make this a v4 store (`local-first-v4.journal` + partition files); none leaves it v3.
   const io = createNodeJournalIo(directory, { onStageTiming: stages.sink, onBackgroundError, ...(options.partitions?.length ? { fileName: V4_JOURNAL_FILE } : {}) });
   const lock = createLocalFirstFileLock(nodePath.join(directory, LOCK_FILE), options.lock);
@@ -139,6 +103,7 @@ export function createDurableLocalFirstStore(
   let lastFrameBytes = 0;
   /** Where the transaction in flight's frame landed in the journal, once it has (unsynced). */
   let appendedAt: number | undefined;
+  let partitionBatch: LocalFirstPartitionBatch | undefined;
 
   /** The delta applied to the memory store's own rows — the state a first frame must hold. */
   const snapshotAfter = (delta: LocalFirstDelta): LocalFirstSnapshot => {
@@ -151,17 +116,19 @@ export function createDurableLocalFirstStore(
     // The commit boundary: the memory store publishes the commit only after this resolves.
     onCommit: async (delta) => {
       // An empty journal opens with a whole-snapshot frame (a base); every later commit is a delta.
-      const first = io.frames() === 0;
+      const first = io.frames() === 0 && !partitionBatch?.size;
       const frame = await stages.timed("commit.serialize", async () => {
         partitioned?.declare(delta, first); // a store's first commit carries every declaration (none is written at open)
         // A partitioned commit first appends its partition frames, then returns the main frame (the commit point).
-        return partitioned ? await partitioned.commit.prepare(delta, first, snapshotAfter) : first ? encodeJournalFrame(snapshotAfter(delta)) : encodeDeltaFrame(delta);
+        return partitionBatch ? await partitionBatch.prepare(delta, first, snapshotAfter) : first ? encodeJournalFrame(snapshotAfter(delta)) : encodeDeltaFrame(delta);
       }, (built) => `${built.byteLength} bytes`);
       lastFrameBytes = frame.byteLength;
       const offset = io.committedBytes();
       // UNSYNCED: the group commit's one fsync is this frame's commit point; the caller is told only after it.
-      await io.append(frame, { sync: false });
-      appendedAt = offset;
+      if (!partitionBatch) {
+        await io.append(frame, { sync: false });
+        appendedAt = offset;
+      }
       partitioned?.commit.committed(delta);
       compaction.noteCommit(delta);
     },
@@ -255,21 +222,25 @@ export function createDurableLocalFirstStore(
 
   // A failed rollback leaves the journal's end uncertain. Block writes/flush until a full batch rollback recovers it.
   let recoveryError: Error | undefined;
+  const indeterminate = (offset: number, cause: unknown, rollbackError: unknown): never => {
+    recoveryError = new LocalFirstCommitIndeterminateError(io.journalFile, offset, cause, rollbackError);
+    onBackgroundError(recoveryError);
+    throw recoveryError;
+  };
   const cutBack = async (offset: number, cause: unknown): Promise<void> => {
     try {
       await io.truncate(offset);
       await sync.refreshForCommit();
       recoveryError = undefined;
     } catch (error) {
-      recoveryError = new LocalFirstCommitIndeterminateError(io.journalFile, offset, cause, error);
-      onBackgroundError(recoveryError);
-      throw recoveryError;
+      indeterminate(offset, cause, error);
     }
   };
 
   // Every transaction: queued, run in a batch under ONE lock hold, made durable by ONE fsync (`localFirstGroupCommit.ts`).
   let batchStart = 0;
   let batchFrameBytes = 0;
+  const reloadBatchBase = async (): Promise<void> => { sync.adopt(await io.load(), true); };
   const groupCommit = createGroupCommit({
     serialized: lane.serialized,
     async hold(body) {
@@ -282,7 +253,12 @@ export function createDurableLocalFirstStore(
         await beforeWrite;
         batchStart = io.committedBytes();
         batchFrameBytes = 0;
-        await observers.duringBatch(body);
+        partitionBatch = partitioned && new LocalFirstPartitionBatch(directory, partitioned.commit);
+        try {
+          await observers.duringBatch(body);
+        } finally {
+          partitionBatch = undefined;
+        }
         // Slow = the whole batch: lock wait, refresh / reload, promotion, the transactions, then the one fsync.
         const wholeCommit = Date.now() - began;
         if (wholeCommit > SLOW_COMMIT_MS) options.onSlowCommit?.(wholeCommit, batchFrameBytes, stages.summary());
@@ -295,6 +271,7 @@ export function createDurableLocalFirstStore(
       if (recoveryError) throw recoveryError;
       lastFrameBytes = 0;
       appendedAt = undefined;
+      const previousFrames = partitionBatch?.size ?? 0;
       let result: Awaited<ReturnType<typeof run>>;
       try {
         // The transaction's OWN time (the callback and publishing it); serialize, write and fsync report themselves.
@@ -304,6 +281,16 @@ export function createDurableLocalFirstStore(
         // the frame must not ride the batch's fsync into the journal: cut it, and memory reloads what is on disk.
         const rollbackFrom = error instanceof JournalAppendRollbackError ? error.offset : appendedAt;
         if (rollbackFrom !== undefined) await cutBack(rollbackFrom, error);
+        if (partitionBatch && partitionBatch.size > previousFrames) {
+          try {
+            await partitionBatch.undoLast(reloadBatchBase, delta => {
+              quiet = true;
+              try { memory.applyDelta(delta); } finally { quiet = false; }
+            });
+          } catch (rollbackError) {
+            indeterminate(batchStart, error, rollbackError);
+          }
+        }
         throw error;
       }
       const wrote = lastFrameBytes > 0;
@@ -315,17 +302,34 @@ export function createDurableLocalFirstStore(
     },
     async barrier() {
       if (recoveryError) throw recoveryError;
+      await partitionBatch?.appendAfterPartitionBarriers(io);
       await io.sync();
     },
-    rollback: (cause) => cutBack(batchStart, cause),
+    rollback: async (cause) => {
+      if (!partitionBatch || io.committedBytes() !== batchStart || cause instanceof JournalAppendRollbackError) {
+        await cutBack(batchStart, cause);
+      } else {
+        try {
+          await reloadBatchBase();
+          recoveryError = undefined;
+        } catch (error) {
+          indeterminate(batchStart, cause, error);
+        }
+      }
+    },
     report: onBackgroundError,
   });
 
+  const refreshForRead = async (): Promise<void> => {
+    if (recoveryError) throw recoveryError;
+    await lane.refreshForRead();
+    if (recoveryError) throw recoveryError;
+  };
   const store: DurableLocalFirstStore = {
     snapshotFile,
     journalFile: io.journalFile,
     async read(work) {
-      await lane.refreshForRead();
+      await refreshForRead();
       return memory.read(work);
     },
     async readWhenLoaded(work) {
@@ -337,22 +341,22 @@ export function createDurableLocalFirstStore(
       let grace: ReturnType<typeof setTimeout> | undefined;
       await Promise.race([open.whenSettled(), new Promise<void>((resolve) => { grace = setTimeout(resolve, OPEN_GRACE_MS); })]);
       clearTimeout(grace);
-      if (open.isOpen()) await lane.refreshForRead();
+      if (open.isOpen()) await refreshForRead();
       return memory.read(work);
     },
     transact(work) {
       return groupCommit.submit(() => memory.transact(work));
     },
     async export() {
-      await lane.refreshForRead();
+      await refreshForRead();
       return memory.export();
     },
     async syncFacts() {
-      await lane.refreshForRead();
+      await refreshForRead();
       return memory.syncFacts();
     },
     async view() {
-      await lane.refreshForRead();
+      await refreshForRead();
       return memory.view();
     },
     /** Upload/log boundary. The rule is VSIX_LOCAL_FIRST_REDACTION_RULE. */

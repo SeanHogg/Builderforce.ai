@@ -116,7 +116,7 @@ export async function loadPartition(
  * it is a leftover of a commit that never reached the main journal, and is cut. Written and fsynced
  * before it returns; a new file also gets its directory fsynced. Returns the file's new length.
  */
-export async function appendPartitionFrame(directory: string, file: string, frame: Uint8Array, from: number, created: boolean): Promise<number> {
+export async function appendPartitionFrame(directory: string, file: string, frame: Uint8Array, from: number, created: boolean, durable = true): Promise<number> {
   const path = nodePath.join(directory, file);
   await fs.mkdir(nodePath.dirname(path), { recursive: true });
   const handle = await fs.open(path, nodeFs.constants.O_RDWR | nodeFs.constants.O_CREAT);
@@ -126,7 +126,7 @@ export async function appendPartitionFrame(directory: string, file: string, fram
     if (size !== from) await handle.truncate(from);
     try {
       await writeWhole(handle, frame, from);
-      await handle.sync();
+      if (durable) await handle.sync();
     } catch (error) {
       await handle.truncate(from).catch(() => undefined);
       throw error;
@@ -134,7 +134,7 @@ export async function appendPartitionFrame(directory: string, file: string, fram
   } finally {
     await handle.close();
   }
-  if (created) {
+  if (created && durable) {
     await fsyncDirectory(nodePath.dirname(path));
     await fsyncDirectory(directory);
   }

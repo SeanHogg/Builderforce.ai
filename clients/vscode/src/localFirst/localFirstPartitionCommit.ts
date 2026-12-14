@@ -93,7 +93,7 @@ export interface PartitionCommit {
    * itself (the state applies that same object once the main frame is durable). `first`: the main journal is
    * empty, so its first frame is a whole snapshot (`snapshotAfter`).
    */
-  prepare(delta: LocalFirstDelta, first: boolean, snapshotAfter: (delta: LocalFirstDelta) => LocalFirstSnapshot): Promise<Uint8Array>;
+  prepare(delta: LocalFirstDelta, first: boolean, snapshotAfter: (delta: LocalFirstDelta) => LocalFirstSnapshot, deferSync?: (file: string, created: boolean) => void): Promise<Uint8Array>;
   /** The main frame is durable and the state has (or is about to have) the delta. */
   committed(delta: LocalFirstDelta): void;
 }
@@ -115,7 +115,7 @@ export function createPartitionCommit(ports: PartitionCommitPorts): PartitionCom
   };
 
   return {
-    async prepare(delta, first, snapshotAfter) {
+    async prepare(delta, first, snapshotAfter, deferSync) {
       const { main, partitions } = splitPartitionedDelta(delta, ports.types);
       if (partitions.size > 0) {
         const commitSeq = ports.pointers.nextCommitSeq();
@@ -127,7 +127,8 @@ export function createPartitionCommit(ports: PartitionCommitPorts): PartitionCom
           const frame = encodeDeltaFrame({ commitSeq, ...part } as LocalFirstDelta);
           let length: number;
           try {
-            length = await appendPartitionFrame(ports.directory, target.file, frame, prior?.length ?? 0, !prior);
+            length = await appendPartitionFrame(ports.directory, target.file, frame, prior?.length ?? 0, !prior, !deferSync);
+            deferSync?.(target.file, !prior);
           } catch (error) {
             if (error instanceof PartitionDamagedError && prior) ports.onDamaged(id, prior, error.message);
             throw error;

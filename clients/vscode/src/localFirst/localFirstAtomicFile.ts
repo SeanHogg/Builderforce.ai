@@ -7,27 +7,34 @@
 import nodeFs from "node:fs";
 import type { FileHandle } from "node:fs/promises";
 import nodePath from "node:path";
+import os from "node:os";
 import { sleep } from "../shared/sleep";
 
 const fs = nodeFs.promises;
 
-/** Make a directory entry durable. Windows cannot open a directory: that is not a failure. */
+const WINDOWS_DIRECTORY_OPEN_ERRORS = new Set(["EISDIR", "EPERM", "EACCES", "EINVAL", "ENOTSUP"]);
+
+/** Windows can refuse directory handles. Once open succeeds, every platform must complete the durability barrier. */
 export async function fsyncDirectory(directory: string): Promise<void> {
+  let handle: FileHandle;
   try {
-    const handle = await fs.open(directory, "r");
-    try {
-      await handle.sync();
-    } finally {
-      await handle.close();
-    }
+    handle = await fs.open(directory, "r");
   } catch (error) {
-    // A platform that cannot open a directory (Windows) is not a failure; anything else is.
-    if (!NO_DIRECTORY_HANDLE.has((error as NodeJS.ErrnoException).code ?? "")) throw error;
+    if (os.platform() === "win32" && WINDOWS_DIRECTORY_OPEN_ERRORS.has((error as NodeJS.ErrnoException).code ?? "")) return;
+    throw error;
   }
+  try {
+    await handle.sync();
+  } catch (syncError) {
+    try {
+      await handle.close();
+    } catch (closeError) {
+      throw new AggregateError([syncError, closeError], "Directory sync and close both failed");
+    }
+    throw syncError;
+  }
+  await handle.close();
 }
-
-const NO_DIRECTORY_HANDLE = new Set(["EISDIR", "EPERM", "EACCES", "EINVAL", "ENOTSUP"]);
-
 
 /** A unique sibling temp name for `target`: `<target>.<pid>.<ms>.<base36>.tmp` (what orphan cleanup matches). */
 export const temporaryPathFor = (target: string): string =>
