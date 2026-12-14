@@ -32,6 +32,24 @@ export { CAMERA_DISTANCE, DEFAULT_FOV, FLAT_PITCH, MAX_ZOOM_FACTOR, MIN_ZOOM_FAC
 export type { OrbitState, RigPose, RigView } from './rigPose';
 
 export class RigController {
+    private distanceBounds?: readonly [number, number];
+    private orbitTiltBounds?: [number, number];
+
+    /** A room's dimensions may change independently of the orbit's panned target. */
+    setOrbitLimits(distance: readonly [number, number], tilt: [number, number]): void {
+        this.distanceBounds = distance;
+        this.orbitTiltBounds = tilt;
+        this.tiltRange = tilt;
+        if (!this.orbiting) return;
+        const constrain = (pose: OrbitState) => ({
+            ...pose, distance: clamp(pose.distance, ...distance), pitch: clamp(pose.pitch, ...tilt),
+        });
+        this.restingPitch = clamp(this.restingPitch, ...tilt);
+        this.orbitHome = constrain(this.orbitHome);
+        this.orbit = constrain(this.orbit);
+        this.changed();
+    }
+
     private view: RigView = { cx: 0, cz: 0, zoom: 1 };
     private home: RigView = { cx: 0, cz: 0, zoom: 1 };
     private from: RigView = this.view;
@@ -110,14 +128,15 @@ export class RigController {
         // The FIRST ground home is already at the resting depth: no extrude tween from flat on first paint.
         this.depthT = ms > 0 && !(!wasOrbit && !rig.view && this.depthFrom === RESTING_DEPTH) ? 0 : 1;
         const fromOrbit = this.liveOrbit(rig.view?.fov);
-        this.tiltRange = rig.depth.tilt;
+        this.tiltRange = this.orbitTiltBounds ?? rig.depth.tilt;
         this.home = home;
         if (rig.view) {
             const t = rig.home.target;
             this.restingPitch = clamp(rig.view.pitch, ...this.tiltRange);
             this.fitRadius = rig.view.radius;
             this.flatDepth = rig.view.flatDepth;
-            const distance = this.fitRadius === undefined ? rig.view.distance : orbitFitDistance(this.fitRadius, rig.view.fov, width, height);
+            const fitted = this.fitRadius === undefined ? rig.view.distance : orbitFitDistance(this.fitRadius, rig.view.fov, width, height);
+            const distance = this.distanceBounds ? clamp(fitted, ...this.distanceBounds) : fitted;
             this.orbitHome = { tx: t[0], ty: t[1], tz: t[2], yaw: rig.view.yaw, pitch: this.flatNow ? FLAT_PITCH : this.restingPitch, distance, fov: rig.view.fov };
             this.kind = 'orbit';
             this.goOrbit(fromOrbit, this.orbitHome, now, ms);
@@ -167,7 +186,7 @@ export class RigController {
         if (this.kind === 'orbit') {
             const h = this.orbitHome.distance;
             const minimum = Math.min(this.orbit.distance, h * (this.flatDepth === undefined ? DOLLY_MIN : 1 / MAX_ZOOM_FACTOR));
-            this.orbit = { ...this.orbit, distance: clamp(this.orbit.distance / factor, minimum, h * DOLLY_MAX) };
+            this.orbit = { ...this.orbit, distance: clamp(this.orbit.distance / factor, this.distanceBounds?.[0] ?? minimum, this.distanceBounds?.[1] ?? h * DOLLY_MAX) };
             this.moved = true; this.reframed = true;
             this.changed();
             return;
@@ -196,7 +215,7 @@ export class RigController {
         if (this.kind === 'orbit') {
             const from = this.liveOrbit();
             const home = this.orbitHome.distance;
-            const distance = clamp(orbitDistanceFor(zoom, from.fov, this.height), home / MAX_ZOOM_FACTOR, home * DOLLY_MAX);
+            const distance = clamp(orbitDistanceFor(zoom, from.fov, this.height), this.distanceBounds?.[0] ?? home / MAX_ZOOM_FACTOR, this.distanceBounds?.[1] ?? home * DOLLY_MAX);
             this.reframed = true;
             this.goOrbit(from, { ...from, tx: x, ty: y, tz: z, distance }, now, ms);
             return;

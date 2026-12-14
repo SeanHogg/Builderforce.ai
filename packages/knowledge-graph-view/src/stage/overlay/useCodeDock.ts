@@ -109,7 +109,8 @@ export function useCodeDock(a: CodeDockInput): CodeDockModel {
     const reading = codeOpen || !!zoom.code || !!drillSource && drillSource !== closedFrame;
     const visible = shown;
     // One pane at a time (≤900px): the code covers the picture whatever the stage box's width.
-    const split = visible && !useSinglePane() && codePaneWidth(width) > 0;
+    const singlePane = useSinglePane();
+    const split = visible && !singlePane && codePaneWidth(width) > 0;
     // Computed once per graph: the lens rows, the gutter and the outline's marks all read it.
     // While comparing, the graph is the union (both sides' findings): the facts read the shown side's own graph.
     const factsGraph = a.factsGraph ?? graph;

@@ -5,15 +5,15 @@ import { aimCamera } from './kit/rig/aim';
 import type { RigController, RigPose } from './kit/rig/rig';
 import { now } from './kit/tween';
 
-// drei loads only when an orbit or walk view mounts: the knowledge graph's `ground` mode never pulls it.
-const OrbitControls = lazy(() => import('./StageOrbitControls'));
+// Orbit input is loaded only by a room or model that uses it.
+const StageOrbitControls = lazy(() => import('./StageOrbitControls'));
 
 /**
  * The ONE camera rig. Every surface that draws a 3D scene mounts `StageViewport` with a `view`, and this module moves its
  * camera. Four modes, one owner:
  *
  * - `fixed`: the scene owns its camera.
- * - `orbit`: free orbit around a target (the rig owns the drei `OrbitControls`; no surface imports them).
+ * - `orbit`: free orbit around a target (the same gesture controller drives the room and knowledge views).
  * - `walk`: a scene-owned walker steps its physics and returns a pose; the orbit pose stays parked and blends back on exit.
  * - `ground`: the knowledge graph's {@link RigController} (orthographic ground view, perspective orbit, semantic zoom,
  *   tweens between them) poses the camera every frame; the scene reads the frame through {@link useRigFrame}.
@@ -126,17 +126,15 @@ function StageCameraMotion({ view, walker }: { view: Exclude<StageCameraView, { 
   const { enabled = true, minDistance = 0, maxDistance = Infinity, minPolarAngle = 0, maxPolarAngle = Math.PI, target } = view.orbit;
   return (
     <Suspense fallback={null}>
-      <OrbitControls
+      <StageOrbitControls
         camera={orbitCamera}
+        reducedMotion={view.reducedMotion ?? false}
         target={target}
         minDistance={minDistance}
         maxDistance={maxDistance}
         minPolarAngle={minPolarAngle}
         maxPolarAngle={maxPolarAngle}
         enabled={view.mode === 'orbit' && enabled}
-        enableDamping
-        dampingFactor={0.1}
-        enablePan
       />
     </Suspense>
   );
