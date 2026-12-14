@@ -12,6 +12,7 @@
  * index (the editor, on-prem) shares the rule, and a test pins both.
  */
 
+import { clipText } from '../../spend-contract/src/clipText.js';
 import { escapeRegex, extractSymbols } from "@builderforce/code/parse";
 import type { RepoSearchResult, SymbolFindResult, SymbolMatch } from "./capabilities.js";
 
@@ -111,10 +112,6 @@ export function extractIdentifiers(request: string, max = DEFAULTS.maxIdentifier
   return out;
 }
 
-function clip(s: string, n: number): string {
-  const t = s.replace(/\s+/g, " ").trim();
-  return t.length > n ? `${t.slice(0, n - 1)}…` : t;
-}
 
 /** Render the hits as the run's pre-search block, bounded by `maxChars`. */
 export function renderPreSearchBlock(r: Omit<PreSearchResult, "block">, maxChars = DEFAULTS.maxChars): string {
@@ -128,7 +125,7 @@ export function renderPreSearchBlock(r: Omit<PreSearchResult, "block">, maxChars
       lines.push(`- \`${id}\` defined at ${d.path}:${d.line} (${d.kind}${d.exported ? ", exported" : ""})`);
     }
     for (const ref of r.references.filter((x) => x.identifier === id)) {
-      lines.push(`- \`${id}\` at ${ref.path}:${ref.line} — ${clip(ref.text, REFERENCE_TEXT_MAX)}`);
+      lines.push(`- \`${id}\` at ${ref.path}:${ref.line} — ${clipText(ref.text, REFERENCE_TEXT_MAX)}`);
     }
   }
   lines.push("Start from these locations (read_file with a line range) instead of searching for them again.");
