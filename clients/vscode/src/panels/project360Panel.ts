@@ -1,15 +1,8 @@
 import { buildProject360Labels } from "./project360Labels";
-import * as vscode from "vscode";
-import { getTenantJwt } from "../bfApi";
-import { openWorkspace } from "../workspace/openWorkspace";
-import { getBaseUrl, SECRET_KEY } from "../gateway/gateway";
 import { authLabels } from "../auth/authLabels";
-import { WebviewPanelBase, type WebviewInbound } from "./webviewShared";
-
-/** Inbound messages unique to the Project 360 panel (shared cases live in the base). */
-interface Project360Inbound extends WebviewInbound {
-  action?: Project360ActionMsg;
-}
+import * as vscode from "vscode";
+import { openWorkspace } from "../workspace/openWorkspace";
+import { ProjectWebviewPanel } from "./projectWebviewPanel";
 
 /**
  * Project 360 — the whole-picture project management view, rendered as a bundled
@@ -24,7 +17,7 @@ interface Project360Inbound extends WebviewInbound {
  *   - executing the improve/workforce actions the view raises, by delegating to the
  *     commands it already has (Open Board, Human Requests, run/open a task, Brain seed)
  */
-export class Project360Panel extends WebviewPanelBase<Project360Inbound> {
+export class Project360Panel extends ProjectWebviewPanel<Project360ActionMsg> {
   private static readonly panels = new Map<number, Project360Panel>();
 
   static open(ctx: vscode.ExtensionContext, projectId: number, projectName: string): void {
@@ -39,37 +32,22 @@ export class Project360Panel extends WebviewPanelBase<Project360Inbound> {
 
   private constructor(
     ctx: vscode.ExtensionContext,
-    private readonly projectId: number,
-    private readonly projectName: string,
+    projectId: number,
+    projectName: string,
   ) {
-    super(ctx, {
+    super(ctx, projectId, projectName, {
       viewType: "builderforce.project360",
       title: `Project 360 — ${projectName}`,
       htmlTitle: "Project 360",
+      view: "project360",
+      actionType: "p360.action",
+      labels: () => ({ ...authLabels(), ...buildProject360Labels() }),
     });
-    // When the panel regains focus, nudge the screen to re-pull — a run may have
-    // started or work moved, so "who's working" and the counts stay live.
-    this.onDidBecomeVisible(() => this.revalidate());
-  }
-
-  private revalidate(): void {
-    this.post({ type: "intent", intent: { kind: "revalidate" } });
-  }
-
-  protected async onMessage(msg: Project360Inbound): Promise<void> {
-    switch (msg.type) {
-      case "ready":
-        await this.sendInit();
-        break;
-      case "p360.action":
-        if (msg.action) this.runAction(msg.action);
-        break;
-    }
   }
 
   /** Delegate a view action to the command the host already owns (DRY — no duplicated
    *  dispatch/approval/plan-limit handling; the panel is a thin trigger surface). */
-  private runAction(action: Project360ActionMsg): void {
+  protected runAction(action: Project360ActionMsg): void {
     switch (action.kind) {
       case "board":
         void vscode.commands.executeCommand("builderforce.openBoard");
@@ -87,22 +65,6 @@ export class Project360Panel extends WebviewPanelBase<Project360Inbound> {
         if (action.task) void vscode.commands.executeCommand("builderforce.startTaskSession", { kind: "task", task: action.task });
         break;
     }
-  }
-
-  private async sendInit(): Promise<void> {
-    const signedIn = !!(await this.ctx.secrets.get(SECRET_KEY));
-    const token = signedIn ? ((await getTenantJwt(this.ctx.secrets)) ?? null) : null;
-    this.post({
-      type: "init",
-      view: "project360",
-      baseUrl: getBaseUrl(),
-      token,
-      signedIn,
-      hasWorkspace: !!vscode.workspace.workspaceFolders?.[0],
-      project: { id: this.projectId, name: this.projectName },
-      tools: [],
-      labels: { ...authLabels(), ...buildProject360Labels() },
-    });
   }
 
   protected onDispose(): void {

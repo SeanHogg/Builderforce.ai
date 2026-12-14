@@ -14,22 +14,11 @@
 import { consumeSteps, consumeStepsAsync } from './consumeSteps.js';
 import type { LocalFirstDelta } from './localFirstDelta.js';
 import { CommittedState } from './storeState.js';
-import type { LocalFirstSnapshot } from './storeContract.js';
+import { isLocalFirstSnapshot, type LocalFirstSnapshot } from './storeContract.js';
 import { damagedAfterStop, isBaseFrame, walkFrames, type JournalFrameBound } from './journalCodec.js';
 import { expandBlocks } from './compactBlocks.js';
 
-export function isLocalFirstSnapshot(value: unknown): value is LocalFirstSnapshot {
-  if (!value || typeof value !== 'object') return false;
-  const snapshot = value as Partial<LocalFirstSnapshot>;
-  return Array.isArray(snapshot.records)
-    && Array.isArray(snapshot.events)
-    && Array.isArray(snapshot.mappings)
-    && Array.isArray(snapshot.receipts)
-    && Array.isArray(snapshot.conflicts)
-    && !!snapshot.cursors
-    && typeof snapshot.cursors === 'object'
-    && typeof snapshot.nextSequence === 'number';
-}
+export { isLocalFirstSnapshot } from './storeContract.js';
 
 const isDelta = (value: unknown): value is LocalFirstDelta =>
   !!value && typeof value === 'object' && !Array.isArray(value);

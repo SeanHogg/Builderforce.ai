@@ -237,6 +237,19 @@ export interface LocalFirstSnapshot {
   partitionDeclarations?: PartitionDeclaration[];
 }
 
+export function isLocalFirstSnapshot(value: unknown): value is LocalFirstSnapshot {
+  if (!value || typeof value !== 'object') return false;
+  const snapshot = value as Partial<LocalFirstSnapshot>;
+  return Array.isArray(snapshot.records)
+    && Array.isArray(snapshot.events)
+    && Array.isArray(snapshot.mappings)
+    && Array.isArray(snapshot.receipts)
+    && Array.isArray(snapshot.conflicts)
+    && !!snapshot.cursors
+    && typeof snapshot.cursors === 'object'
+    && typeof snapshot.nextSequence === 'number';
+}
+
 /**
  * A store listener. `change` names what the commit touched so a listener decides
  * whether it cares WITHOUT reading the store. `undefined` means "unknown — assume

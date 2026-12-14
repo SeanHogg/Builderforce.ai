@@ -30,6 +30,7 @@ import {
 } from './records.js';
 import { resolveCreateDestination } from './creationDestination.js';
 import { createMemoryLocalFirstStore, newLocalRecord, selectRecords, type LocalFirstSnapshot, type LocalFirstStore, type LocalFirstTransaction } from './store.js';
+import { isLocalFirstSnapshot } from './storeContract.js';
 import { selectPending } from './pendingQueries.js';
 
 export const TRANSACTIONAL_SNAPSHOT_INVALID = 'transactional_record_snapshot_invalid';
@@ -457,19 +458,6 @@ export function encodeTransactionalSnapshot(snapshot: LocalFirstSnapshot): Uint8
     nextSequence: snapshot.nextSequence,
   };
   return new TextEncoder().encode(JSON.stringify(canonical));
-}
-
-function isLocalFirstSnapshot(value: unknown): value is LocalFirstSnapshot {
-  if (!value || typeof value !== 'object') return false;
-  const snapshot = value as Partial<LocalFirstSnapshot>;
-  return Array.isArray(snapshot.records)
-    && Array.isArray(snapshot.events)
-    && Array.isArray(snapshot.mappings)
-    && Array.isArray(snapshot.receipts)
-    && Array.isArray(snapshot.conflicts)
-    && !!snapshot.cursors
-    && typeof snapshot.cursors === 'object'
-    && typeof snapshot.nextSequence === 'number';
 }
 
 export function decodeTransactionalSnapshot(bytes: Uint8Array): LocalFirstSnapshot {
