@@ -14,7 +14,7 @@ import { computeBuildId } from "./buildId.mjs";
 import { writeIdeLauncherAssets } from "./scripts/launcher-assets.mjs";
 import { manifestEditorSchema } from "./scripts/manifest-editor-schema.mjs";
 import { analyzerBindingSpecs, bindingMismatches } from "./scripts/analyzer-bindings.mjs";
-import { pinnedInstallResolve, sourcePackageAliasMap, sourcePackageRoots } from "../../scripts/sourcePackages.mjs";
+import { LAUNCHER_PLUGINS, TRACE_RECORDER_PLUGINS, nodeBundleResolution } from "./scripts/bundleResolution.mjs";
 import { copyBfiAddons } from "../../scripts/lib/copyBfiAddons.mjs";
 
 const watch = process.argv.includes("--watch");
@@ -46,92 +46,13 @@ if (!harness && !integration && traceOnlyDir === undefined && fs.existsSync("out
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "../..");
 
-// The shared contracts (`@builderforce/agent-tools`, `run-context`, the canvas
-// contract) are consumed as SOURCE (no dist — mirrors how `api` resolves them via
-// tsconfig paths), so the editor surface runs the SAME tool definitions as the cloud.
-// Both the alias map and the roots below are derived from the package manifests, so a
-// new shared package is bundled here, in the harness and on the web without a list to
-// remember. See `scripts/sourcePackages.mjs`.
-//
-// `@builderforce/agent-tools/node-path` is agent-tools' node-only export condition (the
-// shared workspace-containment path resolver). The package ROOT stays node-builtin-free
-// because the Cloudflare Worker imports it; this subpath is Node-surface-only, which is
-// why it is a separate entry rather than a re-export from the index — esbuild matches
-// the longest alias key, so both resolve correctly.
-const sharedPackageAliases = sourcePackageAliasMap(repoRoot);
-
-/** Source-only packages with PEERS and no install of their own (`@builderforce/knowledge-client`:
- *  `@seanhogg/builderforce-memory`) resolve those bare imports from THIS package's install,
- *  as `tsconfig.json` maps them for tsc — a fallback only, after node's own walk (the same
- *  shape as `clients/chrome/build.mjs`). */
-const peerNodePaths = [path.join(here, "node_modules")];
-
-/** ONE memory engine in every bundle: `@seanhogg/builderforce-memory` (+ subpaths) and
- *  `-memory-engine` always resolve from THIS package's install, whoever imports them — a
- *  source-only package's own `node_modules` copy is never bundled beside it. */
-const pinnedMemoryResolve = pinnedInstallResolve(here);
-
-/** Source-consumed shared packages whose NodeNext `./x.js` imports must be rewritten to
- *  `./x.ts`. The resolver plugin below reads these roots rather than hard-coding one
- *  (which is how `run-context` would otherwise have failed to bundle the moment it
- *  imported its own `blocks.js`). */
-const tsSourcePackageRoots = sourcePackageRoots(repoRoot);
-
-/** …and rewrite its NodeNext `./x.js` relative imports to the real `./x.ts` source
- *  (esbuild won't map .js→.ts on its own). Scoped to that package so nothing else
- *  is affected. */
-const agentToolsTsResolve = {
-  name: "shared-package-ts-resolve",
-  setup(build) {
-    build.onResolve({ filter: /\.js$/ }, (args) => {
-      if (!tsSourcePackageRoots.some((root) => args.importer.startsWith(root))) return undefined;
-      const tsPath = path.resolve(path.dirname(args.importer), args.path.replace(/\.js$/, ".ts"));
-      return fs.existsSync(tsPath) ? { path: tsPath } : undefined;
-    });
-  },
-};
-
-/**
- * `jsonc-parser` must bundle from its ESM build (`lib/esm/main.js`). With `platform: "node"` esbuild
- * reads `main` first, which is a UMD wrapper that does `require("./impl/format")` etc. at RUNTIME; esbuild
- * leaves those relative requires unbundled, so the bundle throws `Cannot find module './impl/format'` at
- * load and the extension fails to activate (2026.11.225). A narrow resolve plugin, rather than a global
- * `mainFields: ["module", "main"]`, so no other package's resolution changes. The package root is found from
- * the importer, so either `node_modules` copy works.
- */
-const jsoncParserEsmResolve = {
-  name: "jsonc-parser-esm",
-  setup(build) {
-    build.onResolve({ filter: /^jsonc-parser$/ }, (args) => {
-      const pkg = createRequire(path.join(args.resolveDir, "noop.js")).resolve("jsonc-parser/package.json");
-      return { path: path.join(path.dirname(pkg), "lib", "esm", "main.js") };
-    });
-  },
-};
-
-// Resolve the published memory MCP SDK's package-version lookup before its import.meta.url
-// becomes out/extension.js. The relative lookup would otherwise leave the installed VSIX.
-const memoryMcpPackageVersion = {
-  name: "memory-mcp-package-version",
-  setup(build) {
-    build.onLoad({ filter: /[\\/]transports[\\/](sdk|version)\.js$/ }, (args) => {
-      const normalized = args.path.replaceAll("\\", "/");
-      if (!/\/@seanhogg\/builderforce-memory-mcp\/dist\/transports\/(sdk|version)\.js$/.test(normalized)) return;
-      const source = fs.readFileSync(args.path, "utf8");
-      if (!source.includes("../../package.json")) return;
-      const packageFile = path.resolve(path.dirname(args.path), "../../package.json");
-      const { name, version } = JSON.parse(fs.readFileSync(packageFile, "utf8"));
-      if (name !== "@seanhogg/builderforce-memory-mcp" || typeof version !== "string" || !version) {
-        throw new Error(`[esbuild] Missing memory MCP version in ${packageFile}`);
-      }
-      const contents = source.replace(/\brequire\(["']\.\.\/\.\.\/package\.json["']\)\.version\b/g, JSON.stringify(version));
-      if (contents.includes("../../package.json")) {
-        throw new Error(`[esbuild] Unrecognized memory MCP package lookup in ${args.path}`);
-      }
-      return { contents, loader: "js", resolveDir: path.dirname(args.path) };
-    });
-  },
-};
+// The shared contracts (`@builderforce/agent-tools`, `run-context`, the canvas contract) are consumed as SOURCE (no
+// dist — mirrors how `api` resolves them via tsconfig paths), so the editor surface runs the SAME tool definitions as
+// the cloud. The alias map, peer `nodePaths` and the resolve plugins live in `scripts/bundleResolution.mjs` and are
+// spread into EVERY build below (`...resolution`): a per-branch copy drifted once and broke the `--integration` bundle.
+const resolution = nodeBundleResolution({ here, repoRoot });
+const traceRecorderResolution = nodeBundleResolution({ here, repoRoot, only: TRACE_RECORDER_PLUGINS });
+const launcherResolution = nodeBundleResolution({ here, repoRoot, only: LAUNCHER_PLUGINS });
 
 /**
  * Post-build guard: a bundle containing an unbundled UMD factory (`define(["require","exports","./x"]`
@@ -198,6 +119,10 @@ const options = integration
       // this package's `node_modules` at runtime: bundling Mocha inlines its
       // `require.resolve` worker paths, which only resolve as real files on disk.
       external: ["vscode", "mocha", "@vscode/test-electron", "oxc-parser"],
+      // The SAME resolution as the extension: the suite imports source-only packages (code-shield,
+      // provider-connect) whose own bare imports resolve only through the source-package alias map.
+      // Without it CI's `esbuild.mjs --integration` failed on "Could not resolve" (Release job 151393901146).
+      ...resolution,
       // The suite imports source that does `createRequire(import.meta.url)` (`node-local-sqlite`): without the shim
       // it throws inside the CJS bundle and `node:sqlite` is reported "not available" in a host that has it.
       ...importMetaUrlShim,
@@ -215,9 +140,7 @@ const options = integration
       // The harness never runs inside the editor, so `vscode` must not even be
       // reachable — anything that reaches for it belongs on the extension side.
       external: ["vscode", "react", "react-dom", "oxc-parser"],
-      alias: sharedPackageAliases,
-      nodePaths: peerNodePaths,
-      plugins: [agentToolsTsResolve, pinnedMemoryResolve, jsoncParserEsmResolve, memoryMcpPackageVersion],
+      ...resolution,
       ...importMetaUrlShim,
       define: { ...importMetaUrlShim.define, ...buildIdentity.define },
       sourcemap: true,
@@ -233,9 +156,7 @@ const options = integration
       // `oxc-parser` is a native addon (the duplicates parse port, `runDelta/analyzers/oxcParse.ts`): it is required at runtime
       // from `out/analyzers/node_modules`, and every worker bundle below inherits this list (`...options`).
       external: ["vscode", "oxc-parser"],
-      alias: sharedPackageAliases,
-      nodePaths: peerNodePaths,
-      plugins: [agentToolsTsResolve, pinnedMemoryResolve, jsoncParserEsmResolve, memoryMcpPackageVersion],
+      ...resolution,
       ...importMetaUrlShim,
       define: { ...importMetaUrlShim.define, ...buildIdentity.define },
       sourcemap: !production,
@@ -305,9 +226,7 @@ function traceRecorderBuild(outdir = "out") {
     format: "esm",
     target: "node20",
     external: ["vitest", "vite", "vitest/*", "vite/*"],
-    alias: sharedPackageAliases,
-    nodePaths: peerNodePaths,
-    plugins: [agentToolsTsResolve, pinnedMemoryResolve, memoryMcpPackageVersion],
+    ...traceRecorderResolution,
     banner: { js: `import { createRequire as __bfCreateRequire } from "node:module"; const require = __bfCreateRequire(import.meta.url);` },
     logLevel: "warning",
   };
@@ -327,9 +246,7 @@ const launcherAgentsPlugin = harness || integration ? null : {
   platform: "browser",
   format: "esm",
   target: "es2022",
-  alias: sharedPackageAliases,
-  nodePaths: peerNodePaths,
-  plugins: [agentToolsTsResolve, pinnedMemoryResolve],
+  ...launcherResolution,
   sourcemap: !production,
   // Always minified, not only in a production build: the page downloads this module on every `/launch`, so it is held to a
   // size budget (`launcherAgents/pluginBundleBudget.test.ts`, target 600 KB) in the build a person runs too. A dev build
@@ -503,7 +420,7 @@ async function treeSitterManifest(codePackage) {
     format: "esm",
     platform: "node",
     target: "node20",
-    plugins: [agentToolsTsResolve, pinnedMemoryResolve, memoryMcpPackageVersion],
+    plugins: traceRecorderResolution.plugins,
     logLevel: "silent",
   });
   return import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`);

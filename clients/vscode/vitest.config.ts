@@ -13,7 +13,7 @@ const tsSourcePackageRoots = sourcePackageRoots(repoRoot);
 
 /** Map that package's NodeNext `./x.js` relative imports onto the real `./x.ts` source.
  *  Scoped to it by importer path, so nothing else is affected. Mirrors the esbuild
- *  plugin in `esbuild.mjs` — same rule, same scope. */
+ *  plugin in `scripts/bundleResolution.mjs` — same rule, same scope. */
 const agentToolsTsResolve = {
   name: 'agent-tools-ts-resolve',
   enforce: 'pre' as const,

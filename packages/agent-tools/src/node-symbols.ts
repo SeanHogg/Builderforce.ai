@@ -95,6 +95,26 @@ function nameScore(name: string, query: string, queryLower: string): number | nu
   return null;
 }
 
+/** One indexed file and its definitions, as the digest readers receive it. */
+export interface IndexedFile {
+  path: string;
+  symbols: CodeSymbol[];
+}
+
+/**
+ * The ONE scope selection over what an index holds: every entry whose repo-relative path is under `scope`
+ * (`normalizeScopeDir`; an empty/root scope selects all), in the map's order. Pure — it never stats, walks or
+ * parses, so `filesUnder` (fresh) and `indexedFilesUnder` (snapshot-only) differ only in how ready they make the map first.
+ */
+export function selectIndexedFilesUnder(files: ReadonlyMap<string, { symbols: CodeSymbol[] }>, scope?: string): IndexedFile[] {
+  const dir = normalizeScopeDir(scope);
+  const out: IndexedFile[] = [];
+  for (const [rel, entry] of files) {
+    if (!dir || isUnderScopeDir(rel, dir)) out.push({ path: rel, symbols: entry.symbols });
+  }
+  return out;
+}
+
 /** Declarations outrank members, members outrank headings, when names score the same. */
 const KIND_RANK: Partial<Record<SymbolKind, number>> = { method: 1, heading: 2 };
 
@@ -203,28 +223,18 @@ export class WorkspaceSymbolIndex implements RepoSymbolsCapability {
   }
 
   /** Every indexed file under `scope` with its symbols — for building workspace digests. */
-  async filesUnder(scope?: string): Promise<Array<{ path: string; symbols: CodeSymbol[] }>> {
+  async filesUnder(scope?: string): Promise<IndexedFile[]> {
     await this.ensureFresh();
-    const dir = normalizeScopeDir(scope);
-    const out: Array<{ path: string; symbols: CodeSymbol[] }> = [];
-    for (const [rel, entry] of this.files) {
-      if (!dir || isUnderScopeDir(rel, dir)) out.push({ path: rel, symbols: entry.symbols });
-    }
-    return out;
+    return selectIndexedFilesUnder(this.files, scope);
   }
 
   /**
    * What the index ALREADY holds under `scope` (the persisted snapshot, plus whatever this process indexed): never a walk, a stat or a
    * parse. For surfaces that must not scan the workspace on their own (the Brain's grounding, a digest publish); a cold index gives `[]`.
    */
-  async indexedFilesUnder(scope?: string): Promise<Array<{ path: string; symbols: CodeSymbol[] }>> {
+  async indexedFilesUnder(scope?: string): Promise<IndexedFile[]> {
     await this.ensureSnapshot();
-    const dir = normalizeScopeDir(scope);
-    const out: Array<{ path: string; symbols: CodeSymbol[] }> = [];
-    for (const [rel, entry] of this.files) {
-      if (!dir || isUnderScopeDir(rel, dir)) out.push({ path: rel, symbols: entry.symbols });
-    }
-    return out;
+    return selectIndexedFilesUnder(this.files, scope);
   }
 
   async find(query: string, opts: { scope?: string; kind?: SymbolKind; limit?: number; staleOk?: boolean } = {}): Promise<SymbolFindResult> {
