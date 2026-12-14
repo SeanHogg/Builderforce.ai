@@ -183,6 +183,14 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
       return;
     }
     if (msg.type === "audit.source" && this.place?.kind === "audit") return openAuditSource(msg.location, msg.commit);
+    if (msg.type === "agentWorld.openRecord" && this.place?.kind === "work") {
+      const { record } = this.place;
+      if (record.kind === "task") await vscode.commands.executeCommand("builderforce.startTaskSession", { kind: "task", task: record.task });
+      if (record.kind === "chat") await vscode.commands.executeCommand("builderforce.openSession", record.id, record.chat);
+      if (record.kind === "session") await vscode.commands.executeCommand("builderforce.openCreationSessionItem", record);
+      if (record.kind === "local" && record.node.kind === "ticket") await vscode.commands.executeCommand("builderforce.localWork.openChat", record.node);
+      return;
+    }
     if (msg.type === WORLD_PLACE_FRAME) {
       if (msg.kind === "board" || msg.kind === "health") {
         if (this.place && "project" in this.place) this.showPlace({ kind: msg.kind, project: this.place.project });

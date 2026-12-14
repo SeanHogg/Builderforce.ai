@@ -10,7 +10,6 @@ import { runWorkforceAgentControl } from '@builderforce/agent-workforce';
 import { useCanvasBoardBridge, type CanvasBoardBridge } from '../canvasBoardBridge';
 import { useCanvasPhase } from '../phase/CanvasPhaseContext';
 import { AcademicFace } from './academic/AcademicFace';
-import { AgentWorkforceSection } from './AgentWorkforceSection';
 import type { RoomStationModel, RoomStationView } from './types';
 import styles from './roomStations.module.css';
 import agentStyles from './agentStation.module.css';
@@ -24,8 +23,7 @@ import agentStyles from './agentStation.module.css';
  * a run that is busy. Steer and cancel go through the canvas's existing MCP tool-call
  * client (`runAgentControl`); talking ABOUT the agent goes through the canvas's ONE turn
  * door (`askBrain`), so there is never a second composer in the room. When the agent is one
- * of the app's own (a workforce in this tab), its launch, grant review, start and approvals
- * are here too (`AgentWorkforceSection`).
+ * of the app's own (a workforce in this tab), the desk opens its launch, grant review and approvals in the World Agents tab.
  */
 
 /** The panel's run controls, as data — one button each. */
@@ -76,6 +74,7 @@ function useAgentModel(instance: RoomStationInstance): RoomStationModel | null {
 function AgentPanel({ instance }: { instance: RoomStationInstance }) {
   const t = useTranslations('roomAgents');
   const reading = useAgent(instance);
+  const world = useTranslations('agentWorldShell');
   const askBrain = useCanvasPhase()?.askBrain;
   const [message, setMessage] = useState('');
   const [status, setStatus] = useState<{ tone: 'done' | 'refused'; text: string } | null>(null);
@@ -109,7 +108,8 @@ function AgentPanel({ instance }: { instance: RoomStationInstance }) {
         {t('status', { state: t(`state.${state}` as 'state.idle') })}
       </p>
 
-      <AgentWorkforceSection sessionId={board.sessionId} agentId={agent.id} />
+      {board.openWorldAgent && <button type="button" className={styles.primary}
+        onClick={() => board.openWorldAgent?.(agent.id)}>{world('tabAgents')}</button>}
 
       <h3 className={agentStyles.heading}>{t('declaration')}</h3>
       <dl className={agentStyles.declaration}>

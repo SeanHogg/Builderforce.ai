@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { HunkView } from '@builderforce/code-editor';
+import { post } from '../bridge/vscodeBridge';
 import { makeT } from '../chat/chatLabels';
 import type { LabelBundle } from '../bridge/vscodeBridge';
 import type { ChangeGraph } from './changeGraph';
@@ -18,7 +19,7 @@ const STATUS_GLYPH: Record<string, string> = {
  * is the only representation of a change that reconciles with the Source Control view
  * the user has open in the same window.
  */
-export function ChangeTree({ graph, labels, hasEverWritten }: { graph: ChangeGraph; labels: LabelBundle; hasEverWritten: boolean }) {
+export function ChangeTree({ graph, labels, hasEverWritten, focus }: { focus?: { path?: string } | null; graph: ChangeGraph; labels: LabelBundle; hasEverWritten: boolean }) {
   const t = makeT(labels);
   /**
    * WHICH file is expanded, as a tri-state:
@@ -33,6 +34,13 @@ export function ChangeTree({ graph, labels, hasEverWritten }: { graph: ChangeGra
    * empty at mount and a value seeded once would open nothing when it fills in.
    */
   const [picked, setPicked] = useState<string | null | undefined>(undefined);
+  const applied = useRef<typeof focus>(null);
+  const selection = graph.nodes.find(node => node.absolutePath === focus?.path);
+  useEffect(() => {
+    if (!selection || applied.current === focus) return;
+    applied.current = focus;
+    setPicked(selection.id);
+  }, [focus, selection]);
   const open = picked === undefined ? graph.nodes[0]?.id ?? null : picked;
   /** Who each node references, by id → the referenced files' paths. */
   const linked = useMemo(() => {
@@ -85,6 +93,7 @@ export function ChangeTree({ graph, labels, hasEverWritten }: { graph: ChangeGra
 
               {expanded && (
                 <div className="bf-viz__diff" role="group" aria-label={t('viz.diffLabel', 'Before and after')}>
+                  <button type="button" className="ds-btn" onClick={() => post('changes.diff', { changePath: node.absolutePath })}>{t('world.openDiff', 'Open change')}</button>
                   {node.diff.hunks.length === 0
                     ? <p className="bf-viz__nodiff">{t('viz.noDiff', 'No diff to show (untracked file).')}</p>
                     : <HunkView hunks={node.diff.hunks} />}

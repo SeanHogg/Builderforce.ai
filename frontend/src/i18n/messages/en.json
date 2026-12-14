@@ -28953,6 +28953,7 @@
         "panels": "App panels",
         "files": "Files",
         "terminal": "Terminal",
+        "linkedChat": "Open linked chat",
         "openInStudio": "Open in Studio",
         "switchApp": "Switch app",
         "localBadge": "In this browser",

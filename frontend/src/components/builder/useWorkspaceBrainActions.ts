@@ -2,12 +2,9 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import { coerceFileContent } from '@builderforce/ide-file-contract';
-import { canvasBuildActions } from '@/lib/canvasBuildTools';
-import { useConfirmShellCommand } from '@/hooks/useConfirmShellCommand';
 import { inspectPreviewAction } from '@/lib/previewProbe/inspectPreviewAction';
-import { notifyWorkspaceFilesChanged } from '@/lib/workspaceFileEvents';
 import { isBrainAutoApprove } from '@/lib/brain/autoApprove';
-import { useRegisterBrainActions, savePrd, saveTasks, type BrainAction } from '@/lib/brain';
+import { savePrd, saveTasks, type BrainAction } from '@/lib/brain';
 import { toolErrorMessage } from '@/lib/toolErrorMessage';
 import { workspaceApplicationActions } from './workspaceApplicationActions';
 import type { WorkspaceRun } from './useWorkspaceRun';
@@ -30,22 +27,13 @@ export interface WorkspaceBrainTargets {
   setVoiceText: (text: string) => void;
 }
 
-/**
- * Register the workspace's capabilities as Brain tools: the canvas BUILD
- * vocabulary bound to this project (list / read / search / surgical edit — the
- * same implementation the board uses, minus `canvas_create_build`: an open
- * workspace has nothing to create), the live-preview review probe that lets the agent
- * verify its own change, plus file creation, whole-file apply, AI
- * image and video generation for the app's pictures and clips, the voice studio's lines, and the
- * PRD / task generators behind a review.
- */
-export function useWorkspaceBrainActions({ store, application, projectName, modality, previewUrl, targets, review, media }: {
+/** The active App workspace contributes its editor, runtime, media and reviewed PRD/task actions to the board's Brain. */
+export function useWorkspaceBrainActions({ store, application, modality, previewUrl, targets, review, media }: {
   /** The open workspace's files — what the build tools read and write. */
   store: WorkspaceFileStore;
   application: WorkspaceRun['application'];
   /** The running preview, while there is one — what `canvas_inspect_preview` measures. */
   previewUrl: string | undefined;
-  projectName: string;
   modality: ProjectModality;
   targets: WorkspaceBrainTargets;
   /** The Media panel: where generated images and clips are previewed before the app uses them. */
@@ -54,26 +42,16 @@ export function useWorkspaceBrainActions({ store, application, projectName, moda
     requestPrd: (prd: string) => Promise<boolean>;
     requestTasks: (draft: { titles: string[]; descriptions: string[] }) => Promise<boolean>;
   };
-}): void {
+}): BrainAction[] {
   // Specs and tasks belong to a durable project; a browser-held workspace has none.
   const projectId = typeof store.id === 'number' ? store.id : null;
-  const confirmShellCommand = useConfirmShellCommand();
   const liveRef = useRef({ targets, modality, projectId, review, previewUrl });
   // Synced after commit, never during render; a tool runs long after either.
   useEffect(() => {
     liveRef.current = { targets, modality, projectId, review, previewUrl };
   });
 
-  // No `turnScope` here: no within-step build dedupe and no failure record. Fine, because this workspace is one fixed build (`builds()` is never stale) and `createBuild` always refuses.
-  const buildToolActions = useMemo<BrainAction[]>(() => canvasBuildActions({
-    builds: () => [{ objectId: String(store.id), title: projectName, modality, store }],
-    createBuild: async () => { throw new Error('This workspace is already open — edit its files instead of creating another build.'); },
-    onFilesChanged: notifyWorkspaceFilesChanged,
-    confirmShellCommand,
-  }).filter((action) => action.name !== 'canvas_create_build'), [confirmShellCommand, modality, projectName, store]);
-
   const actions = useMemo<BrainAction[]>(() => [
-    ...buildToolActions,
     ...workspaceApplicationActions(application),
     inspectPreviewAction({ previewUrl: () => liveRef.current.previewUrl }),
     generateImageAssetAction(media),
@@ -195,9 +173,7 @@ export function useWorkspaceBrainActions({ store, application, projectName, moda
         return saved ? { added: list.length } : { added: 0, note: 'User declined to add the tasks.' };
       },
     },
-    // Closures read only the live ref + module imports. `buildToolActions` is the
-    // one real dependency: the tools must follow the workspace they edit.
-  ], [application, buildToolActions, media]);
+  ], [application, media]);
 
-  useRegisterBrainActions(actions);
+  return actions;
 }

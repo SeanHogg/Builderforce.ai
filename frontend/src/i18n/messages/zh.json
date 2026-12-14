@@ -29689,6 +29689,7 @@
         "panels": "应用面板",
         "files": "文件",
         "terminal": "终端",
+        "linkedChat": "打开关联聊天",
         "openInStudio": "在 Studio 中打开",
         "switchApp": "切换应用",
         "localBadge": "保存在此浏览器中",

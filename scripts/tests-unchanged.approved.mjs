@@ -16,6 +16,27 @@ export const APPROVED_BY = 'planning model';
  */
 export const APPROVED_PERMANENT = [
   {
+    file: 'frontend/src/components/runDelta/ProjectRunDeltas.test.tsx',
+    blob: '3ed70f114f204641b90d343dad24e0dc84f2cbc6',
+    changed: 'Exercises navigation from the stored before.baseCommit to the same project World timeline.',
+    reason: 'P5 routes the existing project entry point into the shared shell.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'frontend/src/components/creation-canvas/room-stations/agentStation.test.tsx',
+    blob: '837ed64f85261c8c0535499725fae50385b77c48',
+    changed: 'Adds a regression for the focused HQ agent opening the shared World.',
+    reason: 'P5 routes the existing project entry point into the shared shell.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/agent-tools/src/knowledge/replicatedStore.unchangedBody.test.ts',
+    blob: 'cd158d69cebbe4db3ae8e5e6bc701ba056429cb4',
+    changed: 'Uses the typed ref/key pair for the changed-body fixture. The original write-count assertion is preserved.',
+    reason: 'The upstream fixture used a string where Extracted requires a source reference and key, preventing the agent-tools type check.',
+    approvedBy: APPROVED_BY,
+  },
+  {
     file: 'frontend/src/components/creation-canvas/BuildCanvasRedirect.test.tsx',
     blob: 'ed5f8f20834b1018bd907017acfb6686e96be853',
     changed: 'Verifies project-bound chat and ticket links and the publish prescription on the canonical Canvas workspace.',
@@ -31,7 +52,7 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'clients/vscode/src/panels/visualizationPanel.test.ts',
-    blob: '5a844ec301664961a4f536528b70d5db2db37a52',
+    blob: '5e157887cab5b1dede8e045466d51f56ba21a873',
     changed: "Adds regressions for project labels and deep links, board authorization and historical audit source revisions.",
     reason: "The shared panel owns these actions for all entry points.",
     approvedBy: APPROVED_BY,
@@ -364,7 +385,7 @@ export const APPROVED_THIS_PUSH = [
   { file: 'packages/agent-workforce/src/platformWorkforceState.test.ts', changed: 'Exercise GET separately from PUT and assert recipient-scoped receipts.', reason: 'Distinct subscribers must each consume and checkpoint the same message.', approvedBy: APPROVED_BY },
   { file: 'packages/agent-workforce/src/crossHostWorkforce.test.ts', changed: 'Use a typed relay fixture and expect the recipient-scoped checkpoint receipt.', reason: 'A restart must recognise delivery to the specific agent.', approvedBy: APPROVED_BY },
   { file: 'api/src/infrastructure/repositories/WorkforceCrossHostRepository.pglite.test.ts', changed: 'Use the Node URL type and assert that inactive cursors retain unread rows.', reason: 'Retention must respect the minimum cursor regardless of age.', approvedBy: APPROVED_BY },
-  { file: 'frontend/src/components/creation-canvas/room-stations/AgentWorkforceSection.test.tsx', changed: 'Add coverage of station event publication.', reason: 'Exercise the production caller for cross-host inbox events.', approvedBy: APPROVED_BY },
+  { file: 'frontend/src/components/creation-canvas/room-stations/AgentWorkforceSection.test.tsx', cases: 7, changed: 'The station event, launch and grant cases moved to WorldAgents.test.tsx. Shared World activity tests exercise agent approval isolation and settlement.', reason: 'The station opens the shared World controls for its agent.', approvedBy: APPROVED_BY },
   {
     file: 'packages/agent-tools/src/worktree-path.test.ts',
     changed: 'Allow 30 seconds per fixture that starts real Git and Bash subprocesses.',

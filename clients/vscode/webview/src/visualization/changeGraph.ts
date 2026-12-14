@@ -29,6 +29,8 @@ export interface ChangeNode {
   id: NodeRef;
   /** The repository the file belongs to (see {@link changeRootIds}). */
   rootId: string;
+  /** Native path used by the Changes tree and git diff command. */
+  absolutePath: string;
   /** Repo-relative POSIX path. */
   path: string;
   status: PendingChangeStatus;
@@ -233,6 +235,7 @@ export function buildChangeGraph(
       const parsed = diffByKey.get(pathKey);
       const node: ChangeNode = {
         id: srcRef(rootId, relative),
+        absolutePath: change.path,
         rootId,
         path: relative,
         status: change.status,

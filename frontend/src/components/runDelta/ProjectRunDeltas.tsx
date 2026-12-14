@@ -11,8 +11,8 @@
  * rows already shown and retries that same page.
  */
 
-import { useTranslations } from 'next-intl';
 import { knowledgeViewHref } from '@/lib/knowledge/knowledgeChipRoute';
+import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RunDeltaHistory, summaryKey } from '@builderforce/knowledge-graph-view';
 import type { RunDelta } from '@builderforce/run-delta';
@@ -34,7 +34,7 @@ interface PageState {
 const IDLE: PageState = { loading: false, failed: false, failedCursor: undefined };
 
 export function ProjectRunDeltas({ projectId }: { projectId: number }) {
-  const t = useTranslations('runDelta');
+  const replayBaseline = useTranslations('runDelta')('replayBaseline');
   const { labels, historyLabels } = useRunDeltaLabels();
   const fmt = useFormat();
   const [items, setItems] = useState<RunDeltaSummary[]>([]);
@@ -125,8 +125,8 @@ export function ProjectRunDeltas({ projectId }: { projectId: number }) {
 
   if (unavailable) return null;
   const commit = open?.before?.baseCommit;
-  const replay = commit ? { label: t('replayBaseline'), href: knowledgeViewHref(projectId, {
-    title: t('replayBaseline'), view: 'map', pieces: [], replay: { mode: 'commit', commit },
+  const replay = commit ? { label: replayBaseline, href: knowledgeViewHref(projectId, {
+    title: replayBaseline, view: 'map', pieces: [], replay: { mode: 'commit', commit },
   }) } : undefined;
   return (
     <>

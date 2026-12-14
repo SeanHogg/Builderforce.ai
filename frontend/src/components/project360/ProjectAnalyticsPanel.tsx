@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * PROJECT ANALYTICS — the single consolidated Analytics surface (consolidate
  * Analytics with Diagnostics: the tab stays "Analytics", the diagnostics

@@ -74,6 +74,7 @@ const editorEvents = vi.hoisted(() => {
 });
 
 vi.mock("vscode", () => ({
+  commands: { executeCommand: vi.fn() },
   window: Object.assign(editorEvents.window, { createWebviewPanel: () => host.panel }),
   ViewColumn: { Active: -1 },
   Uri: { joinPath: (...parts: unknown[]) => parts.join("/") },
@@ -172,6 +173,21 @@ describe("VisualizationPanel after its panel is disposed", () => {
 
 describe("World command and message destinations", () => {
   afterEach(() => host.panel.dispose());
+
+  it("replays a native Changes file or work record and preserves its explicit editor action", async () => {
+    host.state.disposed = false;
+    host.state.posted = [];
+    await VisualizationPanel.openPlace(ctx, { kind: "changes", path: "c:/project/src/a.ts" });
+    host.state.onMessage?.({ type: "agentWorld.replay" });
+    await flush();
+    expect(host.state.posted.at(-1)).toMatchObject({ place: { kind: "changes", path: "c:/project/src/a.ts" } });
+    const task = { id: 31, title: "Fix build" };
+    await VisualizationPanel.openPlace(ctx, { kind: "work", record: { kind: "task", task } });
+    host.state.onMessage?.({ type: "agentWorld.openRecord" });
+    await flush();
+    const vscode = await import("vscode");
+    expect(vscode.commands.executeCommand).toHaveBeenCalledWith("builderforce.startTaskSession", { kind: "task", task });
+  });
 
   it("opens audit findings in their original revision and clears the archived source on a graph deep link", async () => {
     host.state.disposed = false;

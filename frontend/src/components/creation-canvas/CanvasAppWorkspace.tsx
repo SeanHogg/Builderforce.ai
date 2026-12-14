@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { studioPublishLinkFrom } from '@/lib/studio/studioDeepLink';
+import { studioChatHref, studioChatLinkFrom, studioPublishLinkFrom } from '@/lib/studio/studioDeepLink';
 import { useTranslations } from 'next-intl';
 import { Icon } from '@/components/ui/Icon';
 import { VoiceGenerateButton } from '@/components/builder/VoiceGenerateButton';
@@ -13,6 +13,8 @@ import { DownloadProjectButton } from '@/components/builder/DownloadProjectButto
 import { WorkspaceCenter } from '@/components/builder/WorkspaceCenter';
 import { WorkspaceOverlays } from '@/components/builder/WorkspaceOverlays';
 import { WorkspaceSidePanels } from '@/components/builder/WorkspaceSidePanels';
+import { useArtifactReviews } from '@/components/builder/useArtifactReviews';
+import { useWorkspaceBrainActions } from '@/components/builder/useWorkspaceBrainActions';
 import { useBuilderWorkspace } from '@/components/builder/useBuilderWorkspace';
 import { BrainModelStatus } from './chrome/BrainModelStatus';
 import { useApplyRequestedReading } from './useApplyRequestedReading';
@@ -65,6 +67,12 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp, activ
   const tViews = useTranslations('creationCanvas.workspaceViews');
   const ws = useBuilderWorkspace({ store: app.store, name: app.title, modality: app.modality, initialFiles });
   const { runner, store, modalityDef, modalityCopy, livePreview } = ws;
+  const reviews = useArtifactReviews(app.binding?.storageProjectId ?? null);
+  const appActions = useWorkspaceBrainActions({
+    store, application: runner.application, modality: ws.modality, previewUrl: runner.previewUrl, review: reviews, media: ws.media.port,
+    targets: { activeFile: ws.editor.activeFile, applyCodeToActiveFile: ws.editor.applyCodeToActiveFile,
+      createProjectFile: ws.editor.createProjectFile, setVoiceText: ws.voice.setText },
+  });
   // "Open in Studio" is the SAME board seen through the Studio lens — every app has it,
   // a guest's included, because the lens needs no durable project. The lens decides
   // (`appSurfaceLink`): Studio's own bar already carries "Open on canvas", so it has none.
@@ -117,6 +125,8 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp, activ
   const project = app.binding?.storageProjectId;
   const addressed = project !== undefined && query.get('storageProject') === String(project) && publishLink.openPublish;
   const publishTarget = addressed ? `${project}:${publishLink.prescriptionId ?? ''}` : null;
+  const chatId = studioChatLinkFrom(query).chatId;
+  const chatHref = addressed && chatId && project ? studioChatHref(project, { chatId, ticket: null }) : null;
   const opened = useRef<string | null>(null);
   useEffect(() => {
     if (!publishTarget) { opened.current = null; return; }
@@ -127,6 +137,7 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp, activ
   useApplyRequestedReading(ws.centerViews, ws.selectView, shown);
 
   useCanvasSurfaceActions(() => ({
+    appActions,
     // ONE Publish door: the object panel's own Publish ships this site (`SitePublishPanel`),
     // the same flow the Launch place opens (`useSitePublish`) — there is no Publish in the global header.
     publish: publishes ? { run: () => ws.openRail('publish'), active: publishOpen } : undefined,
@@ -167,6 +178,8 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp, activ
             </Link>
           )}
 
+          {chatHref && <Link className={chromeStyles.appStudioLink} href={chatHref}>{t('linkedChat')}</Link>}
+
           {apps.length > 1 && (
             <label className={styles.appSwitcher}>
               <span className="sr-only">{t('switchApp')}</span>
@@ -179,10 +192,11 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp, activ
         </div>
       </CanvasBarGroup>
     ),
-  }), [runner.phase, siteRun, ws.previewChrome, ws.centerView, ws.centerViews, filesOpen, publishes, publishOpen, appChoices, app.nodeId, app.title, studioHref, store.id, ws.durable, persistence, livePreview, modalityDef.showRunButton, voiceState, ws.selectView, ws.openRail, ws.setRailOpen, onSelectApp, t, tViews], shown);
+  }), [appActions, chatHref, runner.phase, siteRun, ws.previewChrome, ws.centerView, ws.centerViews, filesOpen, publishes, publishOpen, appChoices, app.nodeId, app.title, studioHref, store.id, ws.durable, persistence, livePreview, modalityDef.showRunButton, voiceState, ws.selectView, ws.openRail, ws.setRailOpen, onSelectApp, t, tViews], shown);
 
   return (
     <div className={shellStyles.appWorkspace} data-testid="canvas-app-workspace">
+      {reviews.modals}
       <WorkspaceOverlays ws={ws} />
       <WorkspaceCenter ws={ws} hidden={ws.narrow && ws.railOpen} statusExtra={<BrainModelStatus />} hosted />
       <WorkspaceSidePanels ws={ws} visible />

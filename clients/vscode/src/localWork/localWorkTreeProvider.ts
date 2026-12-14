@@ -54,6 +54,7 @@ export function localWorkTreeItem(node: LocalWorkNode): vscode.TreeItem {
     node.label,
     node.kind === "project" ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.None,
   );
+  item.command = { command: "builderforce.openWorldRecord", title: vscode.l10n.t("Agent World"), arguments: [{ kind: "local", node }] };
   item.id = node.key;
   item.contextValue = node.kind === "project" ? "localWork.project" : "localWork.ticket";
   item.iconPath = syncIcon(node.sync);

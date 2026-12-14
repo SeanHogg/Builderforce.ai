@@ -1,4 +1,5 @@
 /** The Brain's tool vocabulary for this board — the inline actions plus every tool-module family, built once per session/role/locale. */
+import { useContributedSurfaceActions } from '../canvasSurfaceActions';
 import { type RefObject, useMemo } from 'react';
 import type { CanvasTurnScope } from '@/lib/canvasTurnScope';
 import { useCanvasFlowRefs, useCanvasGraph, useCanvasI18nSlice, useCanvasRefsSlice } from '../canvasBoardSlices';
@@ -193,7 +194,8 @@ export function useCanvasBrainVocabulary({ buildSocialFeedNode, convertObjectToD
   const actionContext = useMemo(() => createCanvasActionContext({
     sessionId, persistence, canEdit, t, tSocial, fmt, stage, setDockPanel, inFlightRequestRef, turnScopeRef, layoutViewportRef, inFlightUseCaseIdRef, turnToolCallsRef,
   }, actionLiveRef), [actionLiveRef, canEdit, fmt, inFlightUseCaseIdRef, layoutViewportRef, persistence, inFlightRequestRef, turnScopeRef, sessionId, setDockPanel, stage, t, tSocial, turnToolCallsRef]);
-  const canvasActions = useMemo<BrainAction[]>(() => ([...canvasInlineActions(actionContext), ...canvasBuildActionList, ...canvasFounderOpsActionList, ...canvasEquityActionList, ...canvasHiringPostingActionList, ...canvasDataRoomActionList, ...canvasDocumentTemplateActionList, ...canvasLegalDocumentActionList, ...canvasLegalRecordActionList, ...canvasSignatureActionList, ...canvasSellMotionActionList, ...canvasPromptLibraryActionList].filter((action) => persistence === 'server' || !canvasToolRequiresAccount(action.name))),
-  [actionContext, canvasBuildActionList, canvasFounderOpsActionList, canvasEquityActionList, canvasHiringPostingActionList, canvasDataRoomActionList, canvasDocumentTemplateActionList, canvasLegalDocumentActionList, canvasLegalRecordActionList, canvasSignatureActionList, canvasSellMotionActionList, canvasPromptLibraryActionList, persistence]);
+  const { appActions } = useContributedSurfaceActions();
+  const canvasActions = useMemo<BrainAction[]>(() => ([...canvasInlineActions(actionContext), ...canvasBuildActionList, ...canvasFounderOpsActionList, ...canvasEquityActionList, ...canvasHiringPostingActionList, ...canvasDataRoomActionList, ...canvasDocumentTemplateActionList, ...canvasLegalDocumentActionList, ...canvasLegalRecordActionList, ...canvasSignatureActionList, ...canvasSellMotionActionList, ...canvasPromptLibraryActionList, ...(canEdit && persistence === 'server' ? appActions ?? [] : [])].filter((action) => persistence === 'server' || !canvasToolRequiresAccount(action.name))),
+  [actionContext, appActions, canEdit, canvasBuildActionList, canvasFounderOpsActionList, canvasEquityActionList, canvasHiringPostingActionList, canvasDataRoomActionList, canvasDocumentTemplateActionList, canvasLegalDocumentActionList, canvasLegalRecordActionList, canvasSignatureActionList, canvasSellMotionActionList, canvasPromptLibraryActionList, persistence]);
   return { canvasActions };
 }

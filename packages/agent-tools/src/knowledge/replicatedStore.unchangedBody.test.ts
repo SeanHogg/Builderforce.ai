@@ -25,7 +25,7 @@ describe('replicatedKnowledgeStore.putExtracted: the unchanged body', () => {
     it('a changed body is still stored', async () => {
         const { store, put } = spied();
         await store.putExtracted!('h1', [extracted('h1')]);
-        await store.putExtracted!('h1', [{ ...extracted('h1'), keys: ['k'] }]);
+        await store.putExtracted!('h1', [{ ...extracted('h1'), keys: [{ ref: srcRef('docs', 'a.md'), key: 'k' }] }]);
         expect(put).toHaveBeenCalledTimes(2);
     });
 

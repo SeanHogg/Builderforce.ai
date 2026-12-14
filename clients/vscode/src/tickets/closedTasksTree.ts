@@ -51,7 +51,7 @@ export class ClosedTasksTreeProvider implements vscode.TreeDataProvider<Node>, v
     item.tooltip = t.description ?? t.title;
     item.iconPath = taskStatusIcon(t);
     item.contextValue = t.archived ? "builderforceArchivedTask" : "builderforceClosedTask";
-    item.command = { command: "builderforce.startTaskSession", title: vscode.l10n.t("Start Session"), arguments: [node] };
+    item.command = { command: "builderforce.openWorldRecord", title: vscode.l10n.t("Agent World"), arguments: [{ kind: "task", task: node.task }] };
     return item;
   }
 

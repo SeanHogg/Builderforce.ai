@@ -7,6 +7,10 @@ export const worldPlaceLabels = webviewLabels({
   "world.hideClosed": "Hide closed",
   "world.runTask": "Run",
   "world.closedHidden": "({0} closed hidden)",
+  "world.openDiff": "Open the diff",
+  "world.openChat": "Open Chat",
+  "world.startSession": "Start Session",
+  "world.openSession": "Open Creation Session",
   "world.status": "Status",
 });
 

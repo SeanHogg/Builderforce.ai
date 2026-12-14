@@ -190,6 +190,7 @@ export const BRAIN_HOST_MESSAGES = [
   'connections.testLocally',
   'open.artifact',
   'changes.open',
+  'changes.diff',
   'changes.review',
   /** The working tree's unified diff (request → string) — the Visualization panel's before/after rows. */
   'changes.diff',
@@ -235,7 +236,7 @@ export const MODEL_FILE_HOST_MESSAGES = [
 ] as const;
 
 /** Project 360 and the project pages. */
-export const PROJECT_HOST_MESSAGES = ['p360.action', 'page.action', 'agentWorld.board', 'agentWorld.place'] as const;
+export const PROJECT_HOST_MESSAGES = ['p360.action', 'page.action', 'agentWorld.openRecord', 'agentWorld.board', 'agentWorld.place'] as const;
 
 /** The Evermind sidebar view — the host owns these because only it has a filesystem. */
 export const EVERMIND_HOST_MESSAGES = [

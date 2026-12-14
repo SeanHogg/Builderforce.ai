@@ -133,6 +133,7 @@ export function AgentWorldSurface({
     const activityState = useMemo(() => live ? worldState : graph && replayHistory ? replayHistory(replayCommits(graph.commits, replay)) : undefined, [live, worldState, graph?.commits, replayHistory, replay]);
     const workforce = useWorldActivity({ world: activityState, copy, tab, open, live, choose, onAnswer, chats, listed: live && tabPanels?.agents ? listedAgentIds : undefined });
     const hostRoster = live ? tabPanels?.agents : undefined;
+    const hostChats = live ? tabPanels?.chats : undefined;
     const openPlace = (id: string) => {
         setHostPlace(!isPlaceTab(id));
         if (isPlaceTab(id)) setPlaceTab(id);
@@ -182,8 +183,9 @@ export function AgentWorldSurface({
                     onClose={() => setOpen(false)}
                     onTab={choose}
                     selected={selected}
-                    panels={{ ...tabPanels, ...workforce.panels, places: hostPlace ? tabPanels?.places : undefined, agents: hostRoster && workforce.panels.agents
-                        ? <>{hostRoster}{workforce.panels.agents}</> : hostRoster ?? workforce.panels.agents }}
+                    panels={{ ...tabPanels, ...workforce.panels, places: hostPlace ? tabPanels?.places : undefined,
+                        chats: hostChats && workforce.panels.chats ? <>{hostChats}{workforce.panels.chats}</> : hostChats ?? workforce.panels.chats,
+                        agents: hostRoster && workforce.panels.agents ? <>{hostRoster}{workforce.panels.agents}</> : hostRoster ?? workforce.panels.agents }}
                     placeTab={placeTab}
                     onPlaceTab={pickPlaceTab}
                     onPlace={openPlace}

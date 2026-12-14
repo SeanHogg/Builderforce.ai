@@ -46,7 +46,8 @@ export function useCanvasBrainSurface({ cardActBoard, deleteObjects, openBrainDo
   const { sessionId, persistence, boardPath } = useCanvasSessionFacts();
   const { activeAgentIds, brainRunStartedAt, brainTrace, canvasComposerId, guestLimit, modelRefusal, setModelRefusal, thinking } = useCanvasTurnSlice();
   const { presentMode } = useCanvasLiveSlice();
-  const { surfaceDef } = useCanvasSurfaceSlice();
+  const { surfaceDef, setSurface } = useCanvasSurfaceSlice();
+  const openWorldAgent = useCallback((id: string) => setSurface('knowledge', id, 'room'), [setSurface]);
   const { t } = useCanvasI18nSlice();
   const { title } = useCanvasViewSlice();
   const { brainDock } = useSessionDockSlice();
@@ -127,7 +128,7 @@ export function useCanvasBrainSurface({ cardActBoard, deleteObjects, openBrainDo
     setBrainReveal((current) => ({ id: messageId, nonce: (current?.nonce ?? 0) + 1 }));
   }, [openBrainDock]);
   // The board as the room's stations and a framed third-party widget read and edit it.
-  const boardBridge = useCanvasBoardBridgeFor({ sessionId, title, persistence, objects: nodes, appManifest: sessionApp?.manifest ?? null, agentNodes, act: cardActBoard, patch: cardsEditable ? updateNodeData : null, remove: cardsEditable ? deleteObjects : null, selfId: rosterSelfId, occupants: roomOccupants });
+  const boardBridge = useCanvasBoardBridgeFor({ sessionId, title, persistence, objects: nodes, appManifest: sessionApp?.manifest ?? null, agentNodes, openWorldAgent, act: cardActBoard, patch: cardsEditable ? updateNodeData : null, remove: cardsEditable ? deleteObjects : null, selfId: rosterSelfId, occupants: roomOccupants });
   // Who is walking which space — a level played in the room, a game on its own surface.
   // Published once, read by any walker by object id (`useSpacePresence`).
   const spacePresence = useMemo<CanvasSpacePresenceValue>(

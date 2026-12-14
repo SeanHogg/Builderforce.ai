@@ -4,20 +4,21 @@ import { onHostMessage } from '../bridge/bridgeTransport';
 import { Project360Screen } from '../screens/Project360Screen';
 import { ProjectPageScreen } from '../screens/ProjectPageScreen';
 import type { AgentWorldTab } from '@builderforce/knowledge-graph-view';
-import type { WorldPlaceFrame } from '../../../src/panels/worldPlaceProtocol';
+import type { WorldPlaceFrame, WorldWorkRecord } from '../../../src/panels/worldPlaceProtocol';
 import { ProjectBoardPlace } from './ProjectBoardPlace';
 
 export interface ObjectPlace { id: string; title: string; kind: string; detail?: string }
 export interface WorldPlacePorts {
-  loadObjects(init: InitData, session: NonNullable<InitData['session']>): Promise<ObjectPlace[]>;
+  loadObjects(init: InitData, session: { id: string; durable?: boolean }): Promise<ObjectPlace[]>;
 }
 
-function useCanvasPlaces(init: InitData, loadObjects: WorldPlacePorts['loadObjects']) {
+function useCanvasPlaces(init: InitData, loadObjects: WorldPlacePorts['loadObjects'], sessionId?: string) {
   const [objects, setObjects] = useState<ObjectPlace[]>([]);
   const [error, setError] = useState('');
   useEffect(() => {
-    const session = init.session;
-    if (!session) return;
+    const session = sessionId ? { id: sessionId, durable: true } : init.session;
+    if (!session) { setObjects([]); setError(''); return; }
+    setObjects([]);
     let generation = 0;
     const load = async () => {
       const mine = ++generation;
@@ -33,22 +34,32 @@ function useCanvasPlaces(init: InitData, loadObjects: WorldPlacePorts['loadObjec
     window.addEventListener('focus', refresh);
     const off = onIntent(intent => { if (intent.kind === 'revalidate') refresh(); });
     return () => { generation++; window.removeEventListener('focus', refresh); off(); };
-  }, [init, loadObjects]);
+  }, [init, loadObjects, sessionId]);
   return { objects, error };
 }
 
 export function useWorldPlaces(init: InitData, focus: (tab: AgentWorldTab) => void, ports: WorldPlacePorts) {
   const [frame, setFrame] = useState<WorldPlaceFrame | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const { objects, error } = useCanvasPlaces(init, ports.loadObjects);
+  const place = frame?.place;
+  const work = place?.kind === 'work' ? place.record : null;
+  const { objects, error } = useCanvasPlaces(init, ports.loadObjects, work?.kind === 'session' ? work.id : undefined);
   useEffect(() => onHostMessage<WorldPlaceFrame>('agentWorld.place', next => {
-    setFrame(next); setSelected(next.place?.kind ?? null); if (next.place) focus(next.place.kind === 'audit' ? 'reviews' : 'places');
+    setFrame(next);
+    const place = next.place;
+    setSelected(place?.kind ?? null);
+    if (!place) return;
+    if (place.kind === 'work') {
+      focus(place.record.kind === 'chat' ? 'chats' : place.record.kind === 'session' ? 'places' : 'selected');
+    } else {
+      focus(place.kind === 'audit' ? 'reviews' : place.kind === 'changes' ? 'changes' : 'places');
+    }
   }), [focus]);
   const onPlace = useCallback((id: string) => {
-    setSelected(id);
-    if (id === 'board' || id === 'health') post('agentWorld.place', { kind: id });
+    const kind = id === 'canvas:board' ? 'board' : id === 'canvas:health' ? 'health' : null;
+    setSelected(kind ?? id);
+    if (kind) post('agentWorld.place', { kind });
   }, []);
-  const place = frame?.place;
   const labels = { ...init.labels, ...frame?.labels };
   const object = objects.find(item => item.id === selected);
   let body = object ? <article><h3>{object.title}</h3><p>{object.kind}</p>{object.detail && <p>{object.detail}</p>}</article> : null;
@@ -58,7 +69,20 @@ export function useWorldPlaces(init: InitData, focus: (tab: AgentWorldTab) => vo
     else if (place.kind === 'health') body = <Project360Screen init={context} />;
     else body = <ProjectPageScreen init={context} view={place.kind} />;
   }
+  const record = work && recordDetails(work);
+  const details = record && <article><h3>{record.title}</h3><p>{record.detail}</p>
+    {record.action && <button type="button" className="ds-btn" onClick={() => post('agentWorld.openRecord')}>{labels[record.action]}</button>}
+  </article>;
   const audit = place?.kind === 'audit' ? place.codeAnalysis : null;
-  return { places: [{ id: 'board', title: labels['world.board'] ?? 'Board' }, { id: 'health', title: labels['world.health'] ?? 'Project health' }, ...objects],
-    onPlace, placesBody: <>{body}{error && <p role="status">{error}</p>}</>, audit };
+  return { work, details, change: place?.kind === 'changes' ? place : null, places: [{ id: 'canvas:board', title: labels['world.board'] ?? 'Board' }, { id: 'canvas:health', title: labels['world.health'] ?? 'Project health' }, ...objects],
+    onPlace, placesBody: <>{work?.kind === 'session' && selected === 'work' && details}{body}{error && <p role="status">{error}</p>}</>, audit };
+}
+
+function recordDetails(record: WorldWorkRecord) {
+  switch (record.kind) {
+    case 'task': return { title: record.task.title, detail: [record.task.key, record.task.status, record.task.description].filter(Boolean).join(' · '), action: 'world.startSession' };
+    case 'session': return { title: record.title, detail: record.id, action: 'world.openSession' };
+    case 'chat': return { title: record.chat.title, detail: String(record.id), action: 'world.openChat' };
+    case 'local': return { title: record.node.label, detail: [record.node.id, record.node.workStatus, record.node.sync].filter(Boolean).join(' · '), action: record.node.kind === 'ticket' ? 'world.openChat' : null };
+  }
 }

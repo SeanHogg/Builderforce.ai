@@ -75,6 +75,14 @@ export async function handleOpenMessage(msg: BrainInbound, env: SurfaceHandlerEn
     // The chat's pending-changes bar: open ONE changed file's diff, or take the
     // user to the full Changes list. Both go through the same commands the sidebar
     // uses, so "open" and "review" mean exactly one thing across the extension.
+    case "changes.diff": {
+      const { detectPendingChanges } = await import("../git/gitChanges");
+      const { openPendingChange } = await import("../git/pendingChangesTree");
+      const set = await detectPendingChanges();
+      const file = set.repos.flatMap(repo => repo.changes).find(change => change.path === msg.changePath);
+      if (file) await openPendingChange(file);
+      return true;
+    }
     case "changes.open":
       if (typeof msg.changePath === "string" && msg.changePath) {
         void vscode.commands.executeCommand("builderforce.openChange", {

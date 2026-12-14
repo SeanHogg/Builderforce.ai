@@ -29695,6 +29695,7 @@
         "panels": "Panneaux de l’app",
         "files": "Fichiers",
         "terminal": "Terminal",
+        "linkedChat": "Ouvrir la discussion associée",
         "openInStudio": "Ouvrir dans Studio",
         "switchApp": "Changer d’app",
         "localBadge": "Dans ce navigateur",

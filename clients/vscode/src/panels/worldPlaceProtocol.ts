@@ -4,7 +4,13 @@ export const WORLD_PLACE_FRAME = "agentWorld.place";
 export const WORLD_BOARD_REQUEST = "agentWorld.board";
 export type ProjectPageView = "backlog" | "prd" | "roadmap" | "retros" | "poker";
 export type ProjectPlace = "board" | "health" | ProjectPageView;
-export type WorldPlace = { kind: ProjectPlace; project: { id: number; name: string } } |
+export type WorldWorkRecord =
+  | { kind: "task"; task: { id: number; key?: string; title: string; description?: string | null; status?: string; taskType?: string } }
+  | { kind: "chat"; id: number; chat: { title: string; projectId: number | null; ownerId?: string | null }; runKey?: number }
+  | { kind: "session"; id: string; title: string }
+  | { kind: "local"; node: { kind: "project" | "ticket" | "unfiled"; key: string; id: string; label: string; workStatus?: string; sync?: string } };
+export type WorldPlace = { kind: "work"; record: WorldWorkRecord } | { kind: ProjectPlace; project: { id: number; name: string } } |
+  { kind: "changes"; path?: string } |
   { kind: "audit"; codeAnalysis: CodeAnalysisComparison };
 export interface WorldPlaceFrame {
   place: WorldPlace | null;

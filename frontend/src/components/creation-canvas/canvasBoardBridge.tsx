@@ -52,6 +52,7 @@ export interface CanvasBoardBridge {
    * per board and read by every surface that shows an agent (the room's desks, its figures, the board's cards).
    */
   agentNodes: readonly ManifestAgentNode[];
+  openWorldAgent?: (agentId: string) => void;
   /** The PERSON looking, or null when the board cannot say who that is. Never an agent. */
   viewer: CanvasBoardViewer | null;
   /** Null when this viewer may not edit the board. */
@@ -67,6 +68,7 @@ export interface CanvasBoardBridgeInput {
   objects: readonly CanvasObject[];
   appManifest: string | null;
   agentNodes: readonly ManifestAgentNode[];
+  openWorldAgent?: (agentId: string) => void;
   /** The card-act binding — its factory and its node writer are the add path. */
   act: CardActBoardBinding;
   /** The board's own edit and delete paths, or null when this viewer cannot edit. */
@@ -79,7 +81,7 @@ export interface CanvasBoardBridgeInput {
 
 /** Build the bridge for one board. The board mounts it once and publishes it. */
 export function useCanvasBoardBridgeFor(input: CanvasBoardBridgeInput): CanvasBoardBridge {
-  const { sessionId, title, persistence, objects, appManifest, agentNodes, act, patch, remove, selfId, occupants } = input;
+  const { sessionId, title, persistence, objects, appManifest, agentNodes, openWorldAgent, act, patch, remove, selfId, occupants } = input;
   const viewer = useMemo<CanvasBoardViewer | null>(() => {
     const row = selfId ? occupants.find((occupant) => occupant.userId === selfId) : undefined;
     // An occupant with no kind is a person (`RoomOccupant`); an agent is never the viewer.
@@ -97,8 +99,8 @@ export function useCanvasBoardBridgeFor(input: CanvasBoardBridgeInput): CanvasBo
     },
   } : null), [act, patch, remove]);
   return useMemo(() => ({
-    sessionId, title, persistence, objects, appManifest, agentNodes, viewer, edits, notice: act.setNotice,
-  }), [act.setNotice, agentNodes, appManifest, edits, objects, persistence, sessionId, title, viewer]);
+    sessionId, title, persistence, objects, appManifest, agentNodes, openWorldAgent, viewer, edits, notice: act.setNotice,
+  }), [act.setNotice, agentNodes, openWorldAgent, appManifest, edits, objects, persistence, sessionId, title, viewer]);
 }
 
 /** The board's provider, and its read: null outside one (a preview, an embed, a test) — a consumer renders nothing then. */

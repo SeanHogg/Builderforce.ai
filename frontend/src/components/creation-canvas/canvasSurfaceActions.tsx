@@ -3,6 +3,7 @@
 // themselves: every importer sits inside the `CreationCanvas` client boundary
 // already, so the directive marks nothing that has not already begun.
 
+import type { BrainAction } from '@seanhogg/builderforce-brain-embedded';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { WorkspaceReading } from '@/lib/workspaceViews';
 
@@ -43,6 +44,8 @@ import type { WorkspaceReading } from '@/lib/workspaceViews';
  * opaque node would force the bar to guess, and it would guess the same way for both.
  */
 export interface CanvasSurfaceContribution {
+  /** Tools for the App workspace currently focused on this board. */
+  appActions?: readonly BrainAction[];
   /** Pressable things — hidden when the bar is folded away. */
   controls?: ReactNode;
   /** The site's ONE Play/Stop — drawn in the object panel's header, never in the global one. */

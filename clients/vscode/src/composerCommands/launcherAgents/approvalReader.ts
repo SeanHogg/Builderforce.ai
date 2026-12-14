@@ -29,7 +29,8 @@ export function launcherApprovalReader(context: LauncherPluginContext, applicati
           if (typeof answer?.approved === "boolean" && pending.has(answer.id)) resolve(answer.id, answer.approved);
         }
       }
-    } catch {
+    } catch (error) {
+      if (!context.signal.aborted) context.report({ kind: "error", subject: "agentWorld.approval", text: error instanceof Error ? error.message : String(error) });
       failures++;
     } finally {
       reading = false;

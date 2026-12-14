@@ -206,7 +206,7 @@ export class SessionsTreeProvider implements vscode.TreeDataProvider<SessionTree
       item.tooltip = new vscode.MarkdownString(`**${session.title}**\n\n${session.pinned ? `${vscode.l10n.t("Pinned")} · ` : ""}${session.unread ? `${vscode.l10n.t("Updated")} · ` : ""}${vscode.l10n.t("{0} revisions", session.revision)}`);
       item.iconPath = new vscode.ThemeIcon(session.preview?.objects?.some((object) => object.status?.toLowerCase() === "running") ? "loading~spin" : session.unread ? "circle-filled" : "multiple-windows");
       item.contextValue = "builderforceCreationSession";
-      item.command = { command: "builderforce.openCreationSessionItem", title: vscode.l10n.t("Open Creation Session"), arguments: [session] };
+      item.command = { command: "builderforce.openWorldRecord", title: vscode.l10n.t("Agent World"), arguments: [{ kind: "session", id: session.id, title: session.title }] };
       return item;
     }
     // A conversation. Same panel, opened at its chat surface — which is why this row
@@ -283,7 +283,7 @@ export class SessionsTreeProvider implements vscode.TreeDataProvider<SessionTree
     };
     item.description = description;
     item.contextValue = "builderforceSession";
-    item.command = { command: "builderforce.openSession", title: vscode.l10n.t("Open Chat"), arguments: [chat.id, { title: chat.title, projectId: chat.projectId, ownerId: chat.ownerId ?? null }] };
+    item.command = { command: "builderforce.openWorldRecord", title: vscode.l10n.t("Agent World"), arguments: [{ kind: "chat", id: chat.id, chat: { title: chat.title, projectId: chat.projectId, ownerId: chat.ownerId ?? null } }] };
     return item;
   }
 

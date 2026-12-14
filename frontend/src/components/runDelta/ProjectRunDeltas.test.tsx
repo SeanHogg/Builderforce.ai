@@ -8,6 +8,8 @@ import { ApiRequestError } from '@/lib/apiClient';
 import { getRunDeltas, listProjectRunDeltas, type RunDeltaSummary } from '@/lib/runDeltasApi';
 import { ProjectRunDeltas } from './ProjectRunDeltas';
 
+vi.unmock('next-intl');
+
 vi.mock('@/lib/runDeltasApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/runDeltasApi')>()),
   listProjectRunDeltas: vi.fn(),
@@ -78,7 +80,11 @@ describe('ProjectRunDeltas', () => {
     renderProject();
     await waitFor(() => expect(rows()).toHaveLength(2));
     fireEvent.click(document.querySelector('li[data-run="r2"] button')!);
-    const href = (await screen.findByRole('link', { name: 'Replay the baseline commit' })).getAttribute('href')!;
+    expect(get).toHaveBeenCalledWith('r2', expect.anything());
+    const panel = await screen.findByRole('complementary', { name: 'What this run changed' });
+    const anchor = panel.querySelector('a');
+    expect(anchor?.textContent).toBe('Replay the baseline commit');
+    const href = anchor!.getAttribute('href')!;
     const url = new URL(href, 'https://example.com');
     expect(url.pathname).toBe('/projects/42');
     expect(url.searchParams.get('surface')).toBe('knowledge');

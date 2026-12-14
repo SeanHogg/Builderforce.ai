@@ -69,10 +69,10 @@ const RECOVERED: Partial<BrainRunSnapshot> = {
   ],
 };
 
-function renderPanel() {
+function renderPanel(openWorldAgent?: (id: string) => void) {
   const bridge: CanvasBoardBridge = {
     sessionId: SESSION, title: 'Agents', persistence: 'local', objects: OBJECTS, appManifest: null, agentNodes: appManifestAgentNodes(OBJECTS),
-    viewer: { userId: 'u1', displayName: 'Ada' }, edits: null, notice: vi.fn(),
+    openWorldAgent, viewer: { userId: 'u1', displayName: 'Ada' }, edits: null, notice: vi.fn(),
   };
   const [instance] = roomStationInstances(OBJECTS).filter((candidate) => candidate.station === 'agents');
   const { Panel } = ROOM_STATION_VIEWS.agents;
@@ -156,4 +156,11 @@ describe('agent station', () => {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
     }
   });
+});
+
+it('regression: the HQ desk opens the focused agent in the shared World', () => {
+  const open = vi.fn();
+  renderPanel(open);
+  fireEvent.click(screen.getByRole('button', { name: 'Agents' }));
+  expect(open).toHaveBeenCalledWith('reviewer');
 });

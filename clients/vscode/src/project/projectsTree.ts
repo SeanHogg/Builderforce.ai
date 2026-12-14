@@ -213,7 +213,7 @@ export class ProjectsTreeProvider implements vscode.TreeDataProvider<Node> {
     const approvalId = live === "awaiting_input" ? attentionApprovalId("task", t.id) : undefined;
     item.command = approvalId
       ? { command: "builderforce.humanRequests", title: vscode.l10n.t("Answer the agent's question"), arguments: [approvalId] }
-      : { command: "builderforce.startTaskSession", title: "Start Session", arguments: [node] };
+      : { command: "builderforce.openWorldRecord", title: vscode.l10n.t("Agent World"), arguments: [{ kind: "task", task: t }] };
     return item;
   }
 

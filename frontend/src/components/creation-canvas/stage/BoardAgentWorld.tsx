@@ -24,7 +24,7 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps) {
   const environments = useTranslations('environments');
   const { title } = useCanvasViewSlice();
   const { nodes } = useCanvasGraph();
-  const { setSurface } = useCanvasSurfaceSlice();
+  const { setSurface, surfaceTarget } = useCanvasSurfaceSlice();
   const { dockPanel, setDockPanel } = useSessionDockSlice();
   const { connectedAccountGate } = useCanvasSessionControls();
   const handlers = useCanvasHandlers();
@@ -56,6 +56,7 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps) {
     <CanvasWorldSurface
       {...props}
       siteName={title}
+      agentId={surfaceTarget ?? undefined}
       places={destinations}
       onPlace={id => destinations.find(place => place.id === id)?.open()}
       placeContent={dockPanel ? <div className={styles.worldDock}><CanvasDockContent /></div> : undefined}

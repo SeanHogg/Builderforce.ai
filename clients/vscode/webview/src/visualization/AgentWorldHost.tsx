@@ -63,9 +63,10 @@ export function AgentWorldHost({init, ports, copy, stage, spec, diffText, review
   const world = view.world;
   const watched = requested.chats.find(chat => chat.watching)?.id;
   const key = watched?.replace(/^(?:chat|child):/, '');
-  const chatId = key && /^-?\d+$/.test(key) ? Number(key) : null;
+  const chatRecord = destinations.work?.kind === 'chat' ? destinations.work : null;
+  const chatId = chatRecord?.runKey ?? (key && /^-?\d+$/.test(key) ? Number(key) : null);
   const api = useMemo(() => authedFetch(init.baseUrl, getToken, refreshToken), [init.baseUrl]);
-  const chatFiles = useChatChangedFiles(api, chatFileReader, chatId ?? key ?? null, chatId === null || chatId < 0,
+  const chatFiles = useChatChangedFiles(api, chatFileReader, chatRecord?.id ?? chatId ?? key ?? null, chatRecord ? false : chatId === null || chatId < 0,
     world.files.at(-1)?.seq ?? 0);
   const activity = useMemo(() => chatId === null ? world : {
     asks: world.asks.filter((ask) => inPanelScope(ask.agentId, chatId)),
@@ -80,6 +81,7 @@ export function AgentWorldHost({init, ports, copy, stage, spec, diffText, review
   const running = useMemo(() => runningKeys(world, chatId), [world, chatId]);
 
   const pinned = useRef(false);
+  const pinTab = useCallback(() => { pinned.current = true; }, []);
   const seenFileSeq = useRef(0);
   const priorRun = useRef('');
   const [hasWritten, setHasWritten] = useState(false);
@@ -109,14 +111,14 @@ export function AgentWorldHost({init, ports, copy, stage, spec, diffText, review
    */
   const scoped: PendingChangeSet = useMemo(() => {
     if (!changes) return { total: 0, repos: [] };
-    const keep = chatFiles ? scopeChangesToChat(flat, chatFiles) : flat;
+    const keep = !destinations.change && chatFiles ? scopeChangesToChat(flat, chatFiles) : flat;
     if (keep.length === flat.length) return changes;
     const kept = new Set(keep);
     return { ...changes, total: keep.length, repos: changes.repos.map((repo) => ({
       ...repo,
       changes: repo.changes.filter((c) => kept.has(c)),
     })) };
-  }, [changes, flat, chatFiles]);
+  }, [changes, flat, chatFiles, destinations.change]);
 
   // Untracked files have no diff in `git diff` output, so they are passed in by path
   // and rendered from their own content — see `parseUnifiedDiff`'s second parameter.
@@ -138,9 +140,13 @@ export function AgentWorldHost({init, ports, copy, stage, spec, diffText, review
   return <section className="bf-agent-world" aria-label={t('viz.ariaLabel', 'Agent World')} data-view="world">
     <AgentWorldSurface copy={copy} worldState={activity} onAnswer={onAnswer} stage={stage(destinations.audit)}
       replayHistory={replayWorldHistory} replay={requested.replay} agents={requested.agents}
-      chats={requested.chats.length ? requested.chats : chats} focusTab={focusTab} onTab={() => { pinned.current = true; }}
+      chats={chatRecord ? [{ id: String(chatRecord.runKey ?? chatRecord.id), title: chatRecord.chat.title, watching: true }] : requested.chats.length ? requested.chats : chats} focusTab={focusTab} onTab={pinTab}
+      selected={destinations.work?.kind === 'local' ? { id: destinations.work.node.key, title: destinations.work.node.label } :
+        destinations.work?.kind === 'task' ? { id: String(destinations.work.task.id), title: destinations.work.task.title } : undefined}
       places={destinations.places} onPlace={destinations.onPlace}
-      tabPanels={{ places: destinations.placesBody, reviews: destinations.audit && <article><h3>{destinations.audit.current.source.scope}</h3><p>{destinations.audit.current.source.commit}</p>{destinations.audit.current.tools.map(tool => <p key={tool.name}>{tool.name} {tool.version} · {tool.status}{tool.error && <span> · {tool.error}</span>}</p>)}</article>,
-        changes: <ChangeTree graph={visible} labels={labels} hasEverWritten={hasWritten} /> }} />
+      tabPanels={{ ...(chatRecord ? { chats: destinations.details } : {}),
+        ...(destinations.work?.kind === 'task' || destinations.work?.kind === 'local' ? { selected: destinations.details } : {}),
+        places: destinations.placesBody, reviews: destinations.audit && <article><h3>{destinations.audit.current.source.scope}</h3><p>{destinations.audit.current.source.commit}</p>{destinations.audit.current.tools.map(tool => <p key={tool.name}>{tool.name} {tool.version} · {tool.status}{tool.error && <span> · {tool.error}</span>}</p>)}</article>,
+        changes: <ChangeTree focus={destinations.change} graph={visible} labels={labels} hasEverWritten={hasWritten} /> }} />
   </section>;
 }

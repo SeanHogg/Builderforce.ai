@@ -18,7 +18,7 @@ interface TasksDraft {
  * `requestPrd` / `requestTasks` resolve `true` once the person saved, `false`
  * when they cancelled; `modals` is the review dialog to render.
  */
-export function useArtifactReviews(projectId: number): {
+export function useArtifactReviews(projectId: number | null): {
   requestPrd: (prd: string) => Promise<boolean>;
   requestTasks: (draft: TasksDraft) => Promise<boolean>;
   modals: ReactNode;
@@ -53,7 +53,7 @@ export function useArtifactReviews(projectId: number): {
 
   const modals = (
     <>
-      {prdReview && (
+      {projectId !== null && prdReview && (
         <PrdReviewModal
           prd={prdReview.prd}
           onCancel={() => { prdReview.resolve(false); setPrdReview(null); setError(null); }}
@@ -62,7 +62,7 @@ export function useArtifactReviews(projectId: number): {
           error={error}
         />
       )}
-      {tasksReview && (
+      {projectId !== null && tasksReview && (
         <TasksReviewModal
           titles={tasksReview.titles}
           descriptions={tasksReview.descriptions}

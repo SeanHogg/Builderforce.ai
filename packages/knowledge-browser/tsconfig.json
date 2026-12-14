@@ -70,6 +70,6 @@
       "vitest": ["../../frontend/node_modules/vitest"]
     }
   },
-  "include": ["src/**/*.ts"],
+  "include": ["../knowledge-graph-view/src/raw.d.ts", "src/**/*.ts"],
   "exclude": ["node_modules", "dist"]
 }

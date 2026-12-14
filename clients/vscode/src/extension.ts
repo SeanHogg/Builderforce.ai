@@ -14,6 +14,7 @@ import { openWorkspace } from "./workspace/openWorkspace";
 import { configureWorkspaceSurfaces, notifyChatDeleted, notifyComposerCommands, refreshWorkspaceSurfaces } from "./workspace/workspaceSurface";
 import { closeComposerLaunchers, composerCommandHost, RUN_COMPOSER_COMMAND, setLauncherReportSink } from "./composerCommands/host";
 import { registerChatView } from "./panels/chatView";
+import type { WorldWorkRecord } from "./panels/worldPlaceProtocol";
 import { projectPageChoices } from "./panels/worldPlaceActions";
 import { registerRunAgentTool } from "./chat/runAgentTool";
 import { registerChatSessions } from "./chat/chatSessions";
@@ -380,6 +381,10 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
           vscode.l10n.t("Could not open Creation Sessions: {0}", (error as Error).message));
       }
     }),
+    vscode.commands.registerCommand("builderforce.openWorldRecord", async (record: WorldWorkRecord) => {
+      const value = record.kind === "chat" ? { ...record, runKey: await localChatOf(context, record.id) } : record;
+      return VisualizationPanel.openPlace(context, { kind: "work", record: value });
+    }),
     vscode.commands.registerCommand("builderforce.openCreationSessionItem", (session: bfApi.BfCreationSessionSummary) =>
       openWorkspace(context, undefined, { surface: "graph", sessionId: session.id })),
     attention.onDidChange(() => {
@@ -583,7 +588,7 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
   // Changes sidebar — what the agent (or you) changed and hasn't committed, with a
   // count badge and one click per file to the editor's own diff. Self-contained: it
   // registers its own view, commands and git subscription.
-  context.subscriptions.push(new PendingChangesController());
+  context.subscriptions.push(new PendingChangesController(change => VisualizationPanel.openPlace(context, { kind: "changes", path: change?.path })));
 
   // Editor activity capture — heartbeats + file-open navigation feed the billable
   // timecard pipeline (source 'vscode'). Best-effort; no-op when signed out.

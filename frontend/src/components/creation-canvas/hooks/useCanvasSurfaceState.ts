@@ -93,9 +93,9 @@ export function useCanvasSurfaceState({ initialModelComparisonIds, initialSurfac
   const [surfaceOrigin, setSurfaceOrigin] = useState<CanvasSurfaceId | null>(null);
   const setSurface = useCallback((next: CanvasSurfaceId, targetId: string | null = null, origin: CanvasSurfaceId | null = null) => {
     setSurfaceState(next);
-    // Only object surfaces take an object id. Any destination can have a return route.
+    // Object editors address a board object; World also accepts a focused agent.
     const objectScoped = canvasSurfaceDefinition(next).scope === 'object';
-    setSurfaceTarget(objectScoped ? targetId : null);
+    setSurfaceTarget(objectScoped || next === 'knowledge' ? targetId : null);
     setSurfaceOrigin(origin);
     // The registry decides what is worth remembering — a PLACE the user chose, never a
     // projection of the board they were already on, and never a surface that cannot be

@@ -219,7 +219,7 @@ export class PendingChangesController implements vscode.Disposable {
   private readonly subs: vscode.Disposable[] = [];
   private disposed = false;
 
-  constructor() {
+  constructor(openWorld: (change?: PendingChange) => Promise<void>) {
     this.treeView = vscode.window.createTreeView("builderforce.changes", {
       treeDataProvider: this.provider,
     });
@@ -227,7 +227,7 @@ export class PendingChangesController implements vscode.Disposable {
       this.treeView,
       // Every surface opens a change through this ONE command (see openPendingChange).
       vscode.commands.registerCommand("builderforce.openChange", (change: PendingChange) =>
-        change?.path ? openPendingChange(change) : this.reveal(),
+        openWorld(change?.path ? change : undefined),
       ),
       vscode.commands.registerCommand("builderforce.refreshChanges", () => {
         refreshPendingChanges();
@@ -235,7 +235,7 @@ export class PendingChangesController implements vscode.Disposable {
       }),
       // "Review changes" from the palette, the chat's pending-changes bar and the
       // Inbox all mean the same thing: show me the list.
-      vscode.commands.registerCommand("builderforce.reviewChanges", () => this.reveal()),
+      vscode.commands.registerCommand("builderforce.reviewChanges", () => openWorld()),
       vscode.commands.registerCommand("builderforce.openSourceControl", () => openSourceControl()),
       // Recount whenever git moves — an edit, a stage, a commit, a checkout — and
       // whenever an agent tool writes to disk (the host fires refreshPendingChanges).
@@ -263,12 +263,6 @@ export class PendingChangesController implements vscode.Disposable {
       set.total > 0 ? vscode.l10n.t("{0} pending", set.total) : undefined;
     // Lets the manifest hide review-only actions on a clean tree.
     await vscode.commands.executeCommand("setContext", "builderforce.hasPendingChanges", set.total > 0);
-  }
-
-  /** Bring the Changes section into view (and expand the panel if it is collapsed). */
-  private async reveal(): Promise<void> {
-    await this.refresh();
-    await vscode.commands.executeCommand("builderforce.changes.focus").then(undefined, () => undefined);
   }
 
   dispose(): void {

@@ -29,6 +29,7 @@ export interface CanvasWorldSurfaceProps {
   composeDraft?: (text: string) => void;
   sessionId?: string;
   siteName?: string;
+  agentId?: string;
   workforceKey?: string;
   places?: AgentWorldSurfaceProps['places'];
   onPlace?: AgentWorldSurfaceProps['onPlace'];
@@ -37,7 +38,7 @@ export interface CanvasWorldSurfaceProps {
 }
 
 /** The board and preview supply project ports to the same World used by the editor. */
-export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, workforceKey, places, onPlace, prompt, placeContent }: CanvasWorldSurfaceProps) {
+export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, agentId, workforceKey, places, onPlace, prompt, placeContent }: CanvasWorldSurfaceProps) {
   const t = useTranslations('creationCanvas.surface.knowledge');
   const labels = useKnowledgeGraphLabels();
   const confirm = useConfirm();
@@ -85,8 +86,9 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
   );
 
   const copy = useAgentWorldCopy();
-  const focus = focusFromViewSpec(viewSpec);
-  const workforce = useWorldWorkforce(workforceKey ?? projectId?.toString());
+  const focus = focusFromViewSpec(agentId ? { ...viewSpec, agents: { focus: agentId } } : viewSpec);
+  const stationTab = useMemo(() => agentId ? { tab: 'agents' as const, nonce: 0 } : undefined, [agentId]);
+  const workforce = useWorldWorkforce(workforceKey ?? projectId?.toString(), sessionId, agentId);
   const runs = useWorldRun(sessionId ? canvasRunKey(sessionId) : null, workforce.world, workforce.onAnswer);
   const activity = useWorldApprovalInbox(runs);
   const stage = (
@@ -133,6 +135,7 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
       agents={focus.agents}
       replay={focus.replay}
       initialTab={focus.initialTab}
+      focusTab={stationTab}
     />
   );
 }

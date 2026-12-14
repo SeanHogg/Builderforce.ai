@@ -5,7 +5,11 @@ import {
   type AskDecision, type WorldStore, type WorldLabels,
 } from '@builderforce/agent-world';
 import type { LaunchedWorkforce } from '@/lib/workforce/tabWorkforces';
-import { useLaunchedWorkforce } from './useLaunchedWorkforce';
+import { subscribeWorkforces, workforceFor } from '@/lib/workforce/tabWorkforces';
+import { roomLaunchRun, roomProjectOf, roomWorkforceFor } from '@/lib/workforce/roomWorkforce';
+import { subscribeActiveRuns } from '@/lib/runTarget/activeRun';
+import { WorkforceLaunch } from './WorkforceLaunch';
+import { WorkforceEvents } from './WorkforceEvents';
 
 const getEmpty = () => undefined;
 
@@ -27,8 +31,11 @@ function workforceStream(launched?: LaunchedWorkforce) {
 }
 
 /** The listener owns the stream for this launch, including its history on first subscribe. */
-export function useWorldWorkforce(projectKey?: string) {
-  const launched = useLaunchedWorkforce(projectKey);
+export function useWorldWorkforce(projectKey?: string, sessionId?: string, focusedAgent?: string) {
+  const room = sessionId ? roomProjectOf(sessionId) ?? projectKey ?? null : null;
+  const launched = useSyncExternalStore(subscribeWorkforces, () => sessionId ? roomWorkforceFor(room) : projectKey ? workforceFor(projectKey) : undefined, getEmpty);
+  const run = useSyncExternalStore(subscribeActiveRuns, () => sessionId && !launched ? roomLaunchRun(room) : undefined, getEmpty);
+  const t = useTranslations('roomAgents');
   const stream = useMemo(() => workforceStream(launched), [launched]);
   const snapshot = useSyncExternalStore(stream.subscribe, stream.get, getEmpty);
   const store = snapshot?.store;
@@ -37,10 +44,14 @@ export function useWorldWorkforce(projectKey?: string) {
       await launched.workforce.resolveApproval(askId, approved);
     }
   }, [store, launched]);
-  return { world: snapshot?.world, onAnswer, controls: store && launched ? <WorkforceControls launched={launched} store={store} /> : undefined };
+  const controls = store && launched ? <>
+    <WorkforceControls launched={launched} store={store} agentId={focusedAgent} />
+    <WorkforceEvents launched={launched} agentId={focusedAgent} />
+  </> : run ? <WorkforceLaunch projectId={run.projectId} /> : focusedAgent ? <p>{t('workforceNoRun')}</p> : undefined;
+  return { world: snapshot?.world, onAnswer, controls };
 }
 
-function WorkforceControls({ launched, store }: { launched: LaunchedWorkforce; store: WorldStore }) {
+function WorkforceControls({ launched, store, agentId }: { launched: LaunchedWorkforce; store: WorldStore; agentId?: string }) {
   const host = useRef<HTMLDivElement>(null);
   const t = useTranslations();
   const locale = useLocale();
@@ -57,7 +68,8 @@ function WorkforceControls({ launched, store }: { launched: LaunchedWorkforce; s
         kickoff: () => void workforce.kickoff(),
       },
     });
+    if (agentId) controls.select(agentId);
     return () => controls.destroy();
-  }, [launched, locale, store, t]);
+  }, [launched, locale, store, agentId, t]);
   return <div ref={host} />;
 }
