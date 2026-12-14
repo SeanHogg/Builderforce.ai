@@ -15,6 +15,8 @@ export interface WorldLayerInput {
 }
 
 export interface WorldBuildingInput {
+  /** A height overlay scales each storey equally, preserving layer and room identities. */
+  heightScale?: number;
   id: string;
   label: string;
   layers: readonly WorldLayerInput[];

@@ -101,6 +101,7 @@ export const KG_TOKENS = {
     hall: ['--kg-s-hall', '--bf-border'],
     lit: ['--kg-s-lit', '--bf-accent'],
     sel: ['--kg-s-sel', '--bf-text'],
+    plaza: ['--stage-plaza', '--bf-surface-2'],
     district: ['--stage-district', '--bf-surface-2'],
     envelope: ['--stage-envelope', '--bf-surface'],
     grid: ['--stage-grid', '--bf-border'],

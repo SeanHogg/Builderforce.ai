@@ -1,14 +1,6 @@
 /**
- * What a stage camera wires to the surface (PRD 43 B5, B7): selection (a station opens its card and selects it on the
- * surface or in the drilled level; a node selects its ref), the card, the Map's drill and unfold (`useStageMap`), the
- * ranked incident index (asked for ONCE per graph and handed to the stage bus, so a selection slices it on the main
- * thread), the selected line as the path highlight, and Escape / Backspace "Out" (of a callee opened across, the code
- * level, then a drilled level).
- *
- * The code (B1a rule 9, Part C1): the pane is docked beside the map (the outline of the level; a file once one is open),
- * wired by `useCodeDock`, which also owns what reading drives on the map side (the reading ring and the open method's
- * numbered call arcs). Here the pane, the bar over the map (`CodeTrail`), the call numbers (`CallBadges`) and the cards
- * are composed from it.
+ * Connects stage picks and gestures to the surface drill, floor navigation, code dock and
+ * context cards. StageBus tracks the visible placement so hit testing follows camera changes.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -38,6 +30,7 @@ import { CodeTrail } from './CodeTrail';
 import { StepCard } from './StepCard';
 import { useCodeDock } from './useCodeDock';
 import type { CodeCompare } from '../drill/useCodeDiff';
+import { isWorldCamera } from '../../compute/tasks/placement/request';
 import { useSemanticZoom, type SemanticZoom } from '../drill/useSemanticZoom';
 import { useStageMap, type StageMap } from '../drill/useStageMap';
 import type { StageRenderer } from '../renderer';
@@ -128,7 +121,7 @@ export function useStageWiring(p: SceneProps, renderer: StageRenderer, marks: Ma
     const [pickedKey, setSelected] = useState<string | null>(null);
     const pickedStation = (drill.view ? map.stations.byId.get(drill.selected ?? '') : surface.station) ?? null;
     const stationKey = pickedStation ? map.keyOfStation(pickedStation) : null;
-    const selected = pickedKey?.startsWith('node:') && !map.stationOfKey(pickedKey) ? pickedKey : stationKey;
+    const selected = pickedKey && !map.stationOfKey(pickedKey) ? pickedKey : stationKey;
     const [cardPick, setCardKey] = useState<string | null>(null);
     const cardKey = cardPick === stationKey ? cardPick : null;
     const [callersTarget, setCallersTarget] = useState<string | null>(null);
@@ -198,7 +191,8 @@ export function useStageWiring(p: SceneProps, renderer: StageRenderer, marks: Ma
         if (folder) { if (drill.canEnter(folder).can) zoom.zoomInto(folder); return; }
         // A method is a station too (the method band's marks), so a station that cannot be entered falls through to its code.
         const station = map.stationOfKey(key);
-        const file = drill.view ? (station && drill.view.leaves.has(station.id) ? station.refs[0] : undefined) : entryFileOf(station);
+        const worldCamera = isWorldCamera(bus.placement?.cacheKey.split('|')[1] ?? '');
+        const file = drill.view ? (station && drill.view.leaves.has(station.id) ? station.refs[0] : undefined) : !worldCamera ? entryFileOf(station) : undefined;
         if (file && drill.openFile) { drill.openFile(file); return; }
         if (station && (!key.startsWith('node:') || fileRefOf(key.slice(5)) === key.slice(5) || drill.hasMembers?.(station.id))
             && drill.canEnter(station.id).can) { zoom.zoomInto(station.id); return; }

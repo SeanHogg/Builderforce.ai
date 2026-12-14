@@ -25,10 +25,14 @@ describe('WorldRoute', () => {
         bus.setPlacement(placement, model.marks.keys);
         bus.frame(frameProjector(frameOf(placement, 800, 600)));
         const onStep = vi.fn();
-        const props = { path: { stops, hops: [] }, step: 0, onStep, labels };
+        const props = { path: { stops: [...stops, stops[0]!], hops: [] }, step: 0, onStep, labels };
         const view = render(<StageBusContext.Provider value={bus}><WorldRoute {...props} /></StageBusContext.Provider>);
         const handle = screen.getByRole('button', { name: stops[1]!.name });
         expect(handle.closest('li')?.style.transform).toMatch(/^translate3d/);
+        const visits = screen.getAllByRole('button', { name: stops[0]!.name });
+        expect(visits[0]!.closest('li')).toBe(visits[1]!.closest('li'));
+        fireEvent.click(visits[1]!);
+        expect(onStep).toHaveBeenLastCalledWith(2);
         fireEvent.click(handle);
         expect(onStep).toHaveBeenCalledWith(1);
         view.rerender(<WorldRoute {...props} step={1} simulation />);

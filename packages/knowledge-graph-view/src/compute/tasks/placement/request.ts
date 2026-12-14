@@ -85,7 +85,7 @@ export const channelBindings = (c: PlacementChannels = NO_CHANNELS): Bindings =>
  */
 export const placementCacheKey = (build: string, r: PlacementReq): string => {
     const c = r.channels ?? NO_CHANNELS;
-    return [build, r.camera === 'map' ? 'world' : r.camera, r.drill ?? '', r.unfolded ?? '', r.pathId ?? '', r.viewportBand, r.lod, r.depth ?? 'rest', c.size, c.width, r.symbols?.length ?? 0, r.method ?? '', ...(r.hiddenStations?.length ? [JSON.stringify(r.hiddenStations)] : []), ...(r.height ? [`h:${r.height}`] : [])].join('|');
+    return [build, isWorldCamera(r.camera) ? 'world' : r.camera, r.drill ?? '', r.unfolded ?? '', r.pathId ?? '', r.viewportBand, r.lod, r.depth ?? 'rest', c.size, c.width, r.symbols?.length ?? 0, r.method ?? '', ...(r.hiddenStations?.length ? [JSON.stringify(r.hiddenStations)] : []), ...(r.height ? [`h:${r.height}`] : [])].join('|');
 };
 
 /**

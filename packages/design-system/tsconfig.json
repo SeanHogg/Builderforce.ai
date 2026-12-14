@@ -7,12 +7,15 @@
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": [],
+    "types": ["node"],
+    "typeRoots": ["../../frontend/node_modules/@types"],
     "skipLibCheck": true,
     "noEmit": true,
     "paths": {
       "react": ["../../frontend/node_modules/@types/react"],
-      "react/*": ["../../frontend/node_modules/@types/react/*"]
+      "react/*": ["../../frontend/node_modules/@types/react/*"],
+      "vitest": ["../../frontend/node_modules/vitest"],
+      "@testing-library/react": ["../../frontend/node_modules/@testing-library/react"]
     }
   },
   "include": ["src/**/*.ts", "src/**/*.tsx"]

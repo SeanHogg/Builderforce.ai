@@ -77,10 +77,9 @@ export function interiorRoom(interior: ExplodedInteriorPlacement, roomId: string
   return interior.rooms.find((room) => room.id === roomId);
 }
 
-export function worldElevator(building: WorldBuildingPlacement, options: ElevatorOptions): ElevatorPlacement {
-  const viewport = worldViewport(options.viewport);
+export function worldElevatorFloors(building: WorldBuildingPlacement, options: Omit<ElevatorOptions, "viewport">): ElevatorFloor[] {
   const selectedFloor = options.selectedFloor ?? null;
-  const floors: ElevatorFloor[] = [...building.storeys].reverse().map((storey) => ({
+  return [...building.storeys].reverse().map((storey) => ({
     buildingId: building.id,
     layerId: storey.layerId,
     floor: storey.index,
@@ -89,13 +88,17 @@ export function worldElevator(building: WorldBuildingPlacement, options: Elevato
     selected: selectedFloor === storey.index,
     occupants: storey.rooms.flatMap((room) => options.occupants?.get(room.id) ?? []),
   }));
+}
+
+export function worldElevator(building: WorldBuildingPlacement, options: ElevatorOptions): ElevatorPlacement {
+  const viewport = worldViewport(options.viewport);
   return {
     buildingId: building.id,
     visible: !viewport.compact,
     left: viewport.stageWidth - WORLD_ELEVATOR.right - WORLD_ELEVATOR.width,
     top: WORLD_ELEVATOR.top,
     width: WORLD_ELEVATOR.width,
-    floors,
+    floors: worldElevatorFloors(building, options),
     exitAction: "world",
   };
 }

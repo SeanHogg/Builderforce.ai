@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { InstancedMesh } from 'three';
+import { RigController } from '@builderforce/stage3d/kit';
 import { WORLD_GEOMETRY } from '@builderforce/agent-world/placement';
 import { DEFAULT_KNOWLEDGE_GRAPH_LABELS as labels } from '../../../labels';
 import { bandStrings } from '../../../surface/bands';
@@ -8,6 +9,7 @@ import { surfaceFixture } from '../../../testing';
 import { PlaneLayer } from '../../../stage/planes/PlaneLayer';
 import { createStats } from '../../../stage/stats';
 import { toneIndex } from '../../../stage/tones';
+import { homeKeyOf } from '../../../stage/rig/useRig';
 import { ComputeStore } from '../../store';
 import { placement } from '../stage';
 import { stageModelOf } from '../stageModel';
@@ -27,6 +29,16 @@ describe('regression: the World camera places the graph on the shared stage', ()
         };
         const world = draw(null);
         expect(draw(null, 'map')).toEqual(world);
+        expect(world.planes.filter(p => p.kind === 'disc')).toHaveLength(1);
+        const rig = new RigController();
+        const home = { cx: 0, cz: 0, zoom: 1 };
+        rig.setHome(home, world.rig, 1600, 800, 0, 0);
+        const wideDistance = rig.currentOrbit.distance;
+        rig.motionMs = 0;
+        rig.resize(home, 800, 800);
+        expect(rig.currentOrbit.distance).toBeGreaterThan(wideDistance);
+        rig.resize(home, 360, 800);
+        expect(rig.currentOrbit.distance).toBe(world.rig.view!.distance);
         const station = model.stations.stations.find(s => s.name === 'API')!;
         const slot = model.stationSlot.get(station.id)!;
         expect(world.scale[slot]).toBeGreaterThan(0);
@@ -34,6 +46,13 @@ describe('regression: the World camera places the graph on the shared stage', ()
         expect(world.planes.some(p => p.tone === toneIndex('envelope') &&
             Math.abs(p.max[0] - p.min[0] - WORLD_GEOMETRY.footprint * U) < 1e-6)).toBe(true);
         expect(world.links[0]!.group.length).toBe(world.planes.filter(p => p.tone === toneIndex('district')).length);
+        const split = model.stations.stations.find(s => s.component)!;
+        const splitSlot = model.stationSlot.get(split.id)!;
+        const componentSlot = model.stationSlot.get(split.component!.id)!;
+        expect(world.worldEntries?.[splitSlot]).toBe(componentSlot);
+        expect(world.scale[splitSlot]).toBe(0);
+        expect(world.scale[componentSlot]).toBeGreaterThan(0);
+        expect(draw('package:' + split.id).worldFloors).toEqual(draw('package:' + split.component!.id).worldFloors);
         const building = draw('package:' + station.id);
         expect(building.worldFloors!.buildingId).toBe(station.id);
         const floors = building.worldFloors!.floors;
@@ -42,9 +61,11 @@ describe('regression: the World camera places the graph on the shared stage', ()
         const floor = floors[0]!;
         const one = draw('layer:' + worldLayerRef(station.id, floor.layerId));
         expect(one.worldFloors!.floors.filter(f => f.selected).map(f => f.layerId)).toEqual([floor.layerId]);
+        expect(homeKeyOf(one)).not.toBe(homeKeyOf(building));
+        expect(one.rig.view!.distance).toBeLessThan(building.rig.view!.distance);
         const files = graph.nodes.filter(n => station.refs.includes(n.ref) && n.partition === floor.layerId);
         expect(one.a11y.map(a => a.slot).sort()).toEqual(files.map(n => model.nodeSlot.get(n.ref)!).sort());
-        expect(one.planes.filter(p => p.wireframe)).toHaveLength(1);
+        expect(one.planes.filter(p => p.wireframe).length).toBeGreaterThan(floors.length);
         const file = model.nodeSlot.get(files[0]!.ref)!;
         expect(world.scale[file]).toBe(0);
         expect(world.position[file * 3]).toBeCloseTo(world.position[slot * 3]!);

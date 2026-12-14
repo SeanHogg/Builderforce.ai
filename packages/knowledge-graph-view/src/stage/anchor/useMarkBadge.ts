@@ -14,7 +14,7 @@ export function useMarkBadge<T extends HTMLElement>(key: string, above?: number)
         const write = (projector: Projector | null) => {
             const el = ref.current;
             if (!el) return;
-            const p = bus.placement, slot = bus.slotOf(key);
+            const p = bus.placement, slot = bus.displaySlotOf(key);
             const shown = !!projector && !!p && !bus.tweening && slot >= 0 && p.scale[slot]! > 0;
             if (!shown || !projector || !p) { el.style.visibility = 'hidden'; return; }
             const x = p.position[slot * 3]!, y = slotTopY(bus, p, slot), z = p.position[slot * 3 + 2]!;

@@ -17,7 +17,7 @@ export {
   WORLD_GEOMETRY,
   WORLD_ZOOM_OVERSHOOT,
 } from "./constants.js";
-export { explodeWorldBuilding, interiorRoom, worldElevator } from "./interior.js";
+export { explodeWorldBuilding, interiorRoom, worldElevator, worldElevatorFloors } from "./interior.js";
 export { layoutWorldGeometry, type WorldGeometryLayout } from "./layout.js";
 export {
   WORLD_ZOOM_BANDS,

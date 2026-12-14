@@ -61,7 +61,7 @@ export interface LinkBatch {
  * `room`: a level's FLOOR PLATE, a lit slab — `min[1]` its underside, `max[1]` its top face, `tone` its body, `edge` the tone of
  * its outlined edges (the lit accent, or the warn tone when the room is risky). The other kinds are flat backdrop quads.
  */
-export interface PlaneSpec { kind: 'band' | 'partition' | 'lifeline' | 'room'; min: Vec3; max: Vec3; tone: number; edge?: number; wireframe?: boolean }
+export interface PlaneSpec { kind: 'band' | 'partition' | 'lifeline' | 'room' | 'disc'; min: Vec3; max: Vec3; tone: number; edge?: number; wireframe?: boolean }
 
 export interface LabelRun {
     slot: number; text: string; offsetPx: [number, number];
@@ -134,6 +134,8 @@ export interface OrbitView {
      * aspect (the narrower of the vertical and horizontal half-angles), and again on every resize while the view is unmoved.
      */
     radius?: number;
+    /** Minimum horizontal scene span to keep on screen at the current viewport aspect. */
+    frameWidth?: { span: number; above: number };
     /** The extrude multiplier Flat collapses heights to (the design's 0.03); absent = heights stay full in Flat. */
     flatDepth?: number;
 }
@@ -141,6 +143,7 @@ export interface OrbitView {
 /** All a camera supplies (rule 4): a position, scale and extrude for EVERY slot (hidden = scale 0 at its anchor). */
 export interface Placement {
     /** Floors offered by the active building's elevator. Layer ids stay stable as files change. */
+    worldEntries?: Readonly<Record<number, number>>;
     worldFloors?: { buildingId: string; floors: { layerId: string; label: string; number: number; selected: boolean }[] };
     generation: number;
     cacheKey: string;

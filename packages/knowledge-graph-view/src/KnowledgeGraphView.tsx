@@ -5,7 +5,7 @@
  * parts, each its own module. Header (`surface/SurfaceHeader.tsx`: Out, the spine, search, the review
  * status and the review button); left, the lines and their stations; centre, the scene with its
  * toolbar (`surface/SceneOverlay.tsx`: views, 3D | Flat, questions, the compare bar) and the
- * journey row below; right, the Answer column (`surface/Drawer.tsx`: Act, then Coverage, Patterns, API,
+ * projected journey stops; right, the Answer column (`surface/Drawer.tsx`: Act, then Coverage, Patterns, API,
  * Simulate, Fix, Review... as tabs), always there. The columns and the pane switch are
  * `surface/ViewColumns.tsx` and `surface/usePane.ts`. The lines and the stage's code pane hide via
  * `surface/usePanelVisibility.ts`. The cameras and the panels are registries (`surface/cameras.tsx`,
@@ -221,7 +221,7 @@ function KnowledgeGraphSurface({
     } : undefined), [source, kg.rootId, renderTrace]);
     const readSource = useMemo(() => (source.readSource && kg.rootId ? (path: string, range: SourceRange) => source.readSource!(kg.rootId!, path, range) : undefined), [source, kg.rootId]);
     const readSourceAt = useMemo(() => (source.readSourceAt && kg.rootId ? (path: string, rev: string, range: SourceRange) => source.readSourceAt!(kg.rootId!, path, rev, range) : undefined), [source, kg.rootId]);
-    const surface = useSurface(graph, compare.showingBefore ? null : kg.baseline?.graph ?? null, { question: questionForLens(kg.requested.id), focus: kg.focus, changed, symbols, readSource, readSourceAt, editorView, repoConfigName: labels.surface.repoConfig, communityFallback: labels.communityFallback });
+    const surface = useSurface(graph, compare.showingBefore ? null : kg.baseline?.graph ?? null, { worldCamera: chosen === null || chosen === 'transit', question: questionForLens(kg.requested.id), focus: kg.focus, changed, symbols, readSource, readSourceAt, editorView, repoConfigName: labels.surface.repoConfig, communityFallback: labels.communityFallback });
     // The question follows the lens in effect: a requested lens the graph cannot show falls back, and the pills must say which one is on.
     const lensInEffect = lens.id, lensAsked = kg.requested.id, setQuestion = surface.setQuestion;
     useEffect(() => {

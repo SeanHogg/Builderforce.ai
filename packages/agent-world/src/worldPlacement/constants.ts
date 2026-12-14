@@ -11,6 +11,7 @@ export const WORLD_CHROME = {
 } as const;
 
 export const WORLD_GEOMETRY = {
+  plazaRadius: 10.5,
   districtColumns: 2,
   buildingPitch: 7,
   districtPadding: 2.4,

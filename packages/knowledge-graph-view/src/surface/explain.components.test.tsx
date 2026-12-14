@@ -9,7 +9,7 @@ import { LinesPanel } from './LinesPanel';
 import { makeOverlay, PRESETS } from './overlays';
 import { truncatedFixture } from './outlineFixture';
 import { pathOfLine } from './path';
-import { PathStrip } from './PathStrip';
+import { WorldRoute as PathStrip } from './WorldRoute';
 import { ScaleLine } from './ScaleLine';
 import { buildLines } from './lines';
 import { buildStations } from './stations';

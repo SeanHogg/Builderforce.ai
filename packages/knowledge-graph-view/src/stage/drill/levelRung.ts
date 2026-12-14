@@ -1,8 +1,4 @@
-/**
- * The level rail's rung of a drill (the mockup's System / Component / Class / Method / Line), from the drill's innermost
- * frame: the world and a system are System, an app and a package are Component, a class Class, a function Method, and the
- * code band Line. ONE table, read by the rail (where it stands) and by the zoom ladder (where a rung click walks to). Pure.
- */
+/** Map drill frames to the World rail, including a building's floor between the component and its files. */
 
 import type { DrillFrame, DrillLevel } from '../../surface/transit/drillView';
 
@@ -28,7 +24,7 @@ export function rungOf(stack: readonly Pick<DrillFrame, 'level'>[], codeOpen: bo
 export const RUNG_OF_BAND: readonly number[] = [RUNG_WORLD, RUNG_COMPONENT, RUNG_CLASS, RUNG_LINE];
 
 /**
- * How many frames to keep to stand on rung `rung` (going OUT): none for System (the world), else the frames up to and
+ * How many frames to keep to stand on rung `rung` (going OUT): none for World, else the frames up to and
  * including the deepest one whose rung is at most `rung`.
  */
 export function stackLengthForRung(stack: readonly Pick<DrillFrame, 'level'>[], rung: number): number {

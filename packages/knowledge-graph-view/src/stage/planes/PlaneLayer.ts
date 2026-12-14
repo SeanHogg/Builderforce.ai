@@ -19,10 +19,12 @@ const QUAD = [0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 1];
 
 const VERTEX = /* glsl */ `
 in vec4 aRect;   // min x, min z, max x, max z
-in vec2 aPlane;  // y, tone
+in vec3 aPlane;  // y, tone, disc
 uniform vec3 uPalette[${PALETTE_SIZE}];
 out vec3 vColor;
+out vec3 vShape;
 void main() {
+    vShape = vec3(position.xz - 0.5, aPlane.z);
     vColor = uPalette[int(aPlane.y + 0.5)];
     vec3 p = vec3(mix(aRect.x, aRect.z, position.x), aPlane.x, mix(aRect.y, aRect.w, position.z));
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
@@ -31,8 +33,12 @@ void main() {
 const FRAGMENT = /* glsl */ `
 precision highp float;
 in vec3 vColor;
+in vec3 vShape;
 out vec4 fragColor;
-void main() { fragColor = vec4(vColor, 1.0); }`;
+void main() {
+    if (vShape.z > 0.5 && dot(vShape.xy, vShape.xy) > 0.25) discard;
+    fragColor = vec4(vColor, 1.0);
+}`;
 
 export class PlaneLayer {
     readonly group = new Group();
@@ -65,7 +71,7 @@ export class PlaneLayer {
         planes.forEach((p, i) => {
             r[i * 4] = Math.min(p.min[0], p.max[0]); r[i * 4 + 1] = Math.min(p.min[2], p.max[2]);
             r[i * 4 + 2] = Math.max(p.min[0], p.max[0]); r[i * 4 + 3] = Math.max(p.min[2], p.max[2]);
-            q[i * 2] = p.min[1]; q[i * 2 + 1] = p.tone;
+            q[i * 3] = p.min[1]; q[i * 3 + 1] = p.tone; q[i * 3 + 2] = p.kind === 'disc' ? 1 : 0;
         });
         uploadRange(this.stats, this.rect, 0, planes.length);
         uploadRange(this.stats, this.plane, 0, planes.length);
@@ -83,7 +89,7 @@ export class PlaneLayer {
         const geometry = new InstancedBufferGeometry();
         geometry.setAttribute('position', new Float32BufferAttribute(QUAD, 3));
         this.rect = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(DynamicDrawUsage);
-        this.plane = new InstancedBufferAttribute(new Float32Array(capacity * 2), 2).setUsage(DynamicDrawUsage);
+        this.plane = new InstancedBufferAttribute(new Float32Array(capacity * 3), 3).setUsage(DynamicDrawUsage);
         geometry.setAttribute('aRect', this.rect);
         geometry.setAttribute('aPlane', this.plane);
         const material = new ShaderMaterial({

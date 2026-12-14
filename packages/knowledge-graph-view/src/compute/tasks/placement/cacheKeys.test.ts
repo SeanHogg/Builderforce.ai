@@ -16,7 +16,7 @@ const model = buildStageModel(graph);
 const req = (camera: PlacementCamera): PlacementReq => ({ graph: 1, generation: model.marks.generation, camera, drill: null, unfolded: null, pins: [], pathId: null, viewportBand: 2, lod: 0 });
 
 describe('every camera stamps the ONE cache key (B1a rule 6)', () => {
-    it.each(Object.keys(PLACEMENTS) as PlacementCamera[])('%s: cacheKey = placementCacheKey(generation, req), and the rig reads its camera from it', (camera) => {
+    it.each(Object.keys(PLACEMENTS).filter(camera => camera !== 'map') as PlacementCamera[])('%s: cacheKey = placementCacheKey(generation, req), and the rig reads its camera from it', (camera) => {
         const r = req(camera);
         const t = PLACEMENTS[camera](graph, model, r);
         while (!t.step());

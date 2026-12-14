@@ -16,6 +16,34 @@ export const APPROVED_BY = 'planning model';
  */
 export const APPROVED_PERMANENT = [
   {
+    file: 'packages/design-system/src/tokens.regression.test.ts',
+    blob: '3afd9c9848fbe00c840ec915279b4f5707f7379a',
+    changed: 'Checks both themes for the materials and overlays used by the World placement.',
+    reason: 'P3 introduces district and road materials. Missing values made the browser render these surfaces white.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/knowledge-graph-view/src/compute/tasks/placement/cacheKeys.test.ts',
+    blob: '65467d4e25fc93d7b208048f59a846da17583936',
+    changed: 'The exact camera-name matrix covers canonical cameras. World alias equality has a worker regression.',
+    reason: 'AE-G082 P3 aliases the persisted map request to the same world placement, cache key and rig.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/knowledge-graph-view/src/compute/tasks/placement/placement.test.ts',
+    blob: '2caa280e95e7203703cb008fa14e3d98332b2926',
+    changed: 'The two single-slab geometry and extrusion cases use the 3D camera. Assertions are unchanged.',
+    reason: 'AE-G082 P3 keeps the original geometry on 3D. World topology and elevation are exercised through the worker.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/knowledge-graph-view/src/compute/tasks/placement/level.test.ts',
+    blob: 'dbab18cf4d6ab8afa362cfcc89996f47d9a30a16',
+    changed: 'The existing level-scene fixture requests 3D. Assertions are unchanged.',
+    reason: 'AE-G082 P3 replaces the Map scene with world placement. The single-floor level scene remains a 3D camera.',
+    approvedBy: APPROVED_BY,
+  },
+  {
     file: 'packages/knowledge-graph-view/src/stage/overlay/useCodeDock.test.tsx',
     blob: '17d998b10b840f059ca71d2aeb18ce683eb4916f',
     changed: 'Adds a hidden → shown → hidden regression on the same mounted stage.',

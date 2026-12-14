@@ -25,11 +25,11 @@ import { placeWorld } from './world';
 import { placeLevel } from './level';
 import { stationIdsOfFrame } from './levelChildren';
 import { placeMap } from './map';
-import { drillFrameOf, type PlacementReq } from './request';
+import { drillFrameOf, isWorldCamera, type PlacementReq } from './request';
 
 
 export function placeDrill(g: KnowledgeGraph, model: StageModel, req: PlacementReq): Placement {
-    if (req.camera === 'map' || req.camera === 'world') return placeWorld(g, model, req);
+    if (isWorldCamera(req.camera)) return placeWorld(g, model, req);
     if (req.camera === '3d') return placeLevel(g, model, req);
     const frame = drillFrameOf(req.drill);
     if (!frame) return placeMap(model, { ...req, drill: null });

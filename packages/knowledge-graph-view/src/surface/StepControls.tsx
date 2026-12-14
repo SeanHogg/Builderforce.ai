@@ -1,6 +1,5 @@
 /**
- * The path's step controls (Reset, ◀ Step, Step ▶, Run to end): ONE component, so the path strip
- * and the Simulate drawer step the same shared index the same way. "Run to end" also reports the
+ * The ground route and simulation advance the same step index. Simulation also offers reset and run to end, reporting the
  * stop it ran from, so the caller can show the most likely walk out of it ({@link LikelyWalk}, PRD 38 P7).
  */
 

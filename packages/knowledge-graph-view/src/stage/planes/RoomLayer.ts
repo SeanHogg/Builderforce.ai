@@ -111,6 +111,7 @@ export class RoomLayer {
 
     dispose(): void {
         this.group.remove(this.box, this.edges);
+        this.box.dispose();
         this.box.geometry.dispose();
         this.edgeGeometry.dispose();
         for (const m of this.materials) m.dispose();

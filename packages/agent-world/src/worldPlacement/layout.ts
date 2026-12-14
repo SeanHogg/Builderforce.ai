@@ -44,11 +44,12 @@ export function layoutWorldGeometry(model: WorldModel, heightFactor = 1): WorldG
       const z = district.z + (Math.floor(index / columns) - (rows - 1) / 2) * WORLD_GEOMETRY.buildingPitch;
       const distance = Math.hypot(x, z);
       const direction: readonly [number, number] = distance === 0 ? [0, 1] : [-x / distance, -z / distance];
+      const storeyScale = hf * (building.heightScale ?? 1);
       const storeys: WorldStoreyPlacement[] = building.layers.map((layer, floor) => {
-        const bodyHeight = WORLD_GEOMETRY.storeyBodyHeight * hf;
-        const y = floor * WORLD_GEOMETRY.storey * hf;
+        const bodyHeight = WORLD_GEOMETRY.storeyBodyHeight * storeyScale;
+        const y = floor * WORLD_GEOMETRY.storey * storeyScale;
         const bodyCenter: readonly [number, number, number] = [x, WORLD_GEOMETRY.districtHeight + y + bodyHeight / 2, z];
-        const seamY = WORLD_GEOMETRY.districtHeight + y + WORLD_GEOMETRY.storey * hf;
+        const seamY = WORLD_GEOMETRY.districtHeight + y + WORLD_GEOMETRY.storey * storeyScale;
         const slots = layer.rooms.map((room): WorldRoomSlot => {
           if (rooms.has(room.id)) throw new Error(`Duplicate world room: ${room.id}`);
           const slot: WorldRoomSlot = {
@@ -57,7 +58,7 @@ export function layoutWorldGeometry(model: WorldModel, heightFactor = 1): WorldG
             buildingId: building.id,
             layerId: layer.id,
             floor,
-            position: [x, WORLD_GEOMETRY.districtHeight + (floor + 0.5) * WORLD_GEOMETRY.storey * hf, z],
+            position: [x, WORLD_GEOMETRY.districtHeight + (floor + 0.5) * WORLD_GEOMETRY.storey * storeyScale, z],
             scale: WORLD_GEOMETRY.markScale,
           };
           rooms.set(room.id, slot);
@@ -82,7 +83,7 @@ export function layoutWorldGeometry(model: WorldModel, heightFactor = 1): WorldG
           rooms: slots,
         };
       });
-      const top = building.layers.length * WORLD_GEOMETRY.storey * hf;
+      const top = building.layers.length * WORLD_GEOMETRY.storey * storeyScale;
       const placedBuilding: WorldBuildingPlacement = {
         id: building.id,
         districtId: district.id,

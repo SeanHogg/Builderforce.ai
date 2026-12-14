@@ -97,6 +97,7 @@ export interface SurfaceModel {
 }
 
 export interface SurfaceOptions {
+    worldCamera?: boolean;
     /** The question to open on (the host's initial lens). Read once, on mount. */
     question?: QuestionId | undefined;
     /** Refs that are searched for or shown: their stations are the lit ones, whatever the question. */
@@ -156,7 +157,7 @@ export function useSurface(graph: KnowledgeGraph | null, baseline: KnowledgeGrap
     const types = useMemo(() => stationTypes(graph, stations), [graph, stations]);
     const coverage = useMemo(() => (graph ? dataCoverage(graph) : null), [graph]);
     const overlay = useMemo(() => makeOverlay(bindings, stations.stations), [bindings, stations]);
-    const drill = useDrill(graph, stations, opts.symbols);
+    const drill = useDrill(graph, stations, opts.symbols, opts.worldCamera);
 
     const chosen = lines.lines.find((l) => l.id === lineId) ?? null;
     const line = chosen ?? lines.lines[0] ?? null;

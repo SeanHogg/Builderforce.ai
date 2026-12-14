@@ -1,6 +1,17 @@
+import { pathOf } from '../../graphModel';
+import type { Station, StationModel } from '../stations';
+import { groupWorldStations } from './worldBuilding';
 import { weakMemo } from '../../memo';
 import { fileNodesOf } from '../outlineGraph';
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
+
+export function worldDistrictId(station: Pick<Station, 'app' | 'system' | 'refs'>): string {
+    if (station.app) return station.app;
+    if (station.system) return station.system;
+    const path = pathOf(station.refs[0] ?? '') ?? '';
+    const slash = path.indexOf('/');
+    return slash > 0 ? path.slice(0, slash) : '';
+}
 
 export function worldLayerRef(buildingId: string, layerId: string): string {
     return JSON.stringify([buildingId, layerId]);
@@ -24,3 +35,9 @@ export const worldPartitions = weakMemo(
         new Map(fileNodesOf(graph).map((node) => [String(node.ref), node.partition || 'other'])),
     (graph) => graph,
 );
+
+export function worldFloorFiles(graph: KnowledgeGraph, world: StationModel, buildingId: string, layerId: string): string[] {
+    const partitions = worldPartitions(graph);
+    const building = groupWorldStations(world).byStation.get(buildingId);
+    return building?.stations.flatMap((station) => station.refs.filter((ref) => partitions.get(ref) === layerId)) ?? [];
+}

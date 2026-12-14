@@ -1,4 +1,4 @@
-import { useContext } from 'react';
+import { useCallback, useContext, useSyncExternalStore } from 'react';
 import { CopiedNote, CopyFallback, useCopyText } from '../copyText';
 import type { KnowledgeGraphLabels } from '../labels';
 import { StageBusContext } from '../stage/anchor/stageBus';
@@ -34,22 +34,34 @@ function StopButton({ stop, index, active, title, onStep }: StopProps) {
     </button>;
 }
 
-function ProjectedStop(props: StopProps) {
-    const element = useMarkBadge<HTMLLIElement>(`st:${props.stop.id}`);
-    return <li ref={element} style={{ visibility: 'hidden', position: 'absolute', top: 0, left: 0, pointerEvents: 'auto' }}>
-        <StopButton {...props} />
+function ProjectedStops({ stops }: { stops: StopProps[] }) {
+    const element = useMarkBadge<HTMLLIElement>(`st:${stops[0]!.stop.id}`);
+    return <li ref={element} style={{ display: 'grid', gap: 2, visibility: 'hidden', position: 'absolute', top: 0, left: 0, pointerEvents: 'auto' }}>
+        {stops.map((props) => <StopButton key={props.index} {...props} />)}
     </li>;
 }
 
 /** The ground route's numbered handles; the list camera and simulation use the same stops and actions. */
 export function WorldRoute({ path, step, labels, onStep, pathTitle, stations, simulation = false }: RouteProps) {
     const bus = useContext(StageBusContext);
+    const subscribe = useCallback((notify: () => void) => bus?.onPlacement(notify) ?? (() => {}), [bus]);
+    const placement = useSyncExternalStore(subscribe, () => bus?.placement ?? null, () => null);
     const projected = bus !== null && !simulation;
     const copy = useCopyText();
     const last = path.stops.length - 1;
     const at = Math.min(Math.max(step, 0), Math.max(0, last));
     const mermaid = pathMermaid(path, labels);
     const words = labels.surface;
+    const stops = path.stops.map((stop, index) => ({ stop, index, active: index === at, onStep, title: stations?.get(stop.id)?.path }));
+    const groups = new Map<number, StopProps[]>();
+    if (projected && placement) {
+        for (const item of stops) {
+            const slot = bus.displaySlotOf(`st:${item.stop.id}`);
+            if (slot < 0) continue;
+            const group = groups.get(slot);
+            if (group) group.push(item); else groups.set(slot, [item]);
+        }
+    }
     const controls = <>
         <strong>{pathTitle || words.pathTitle}</strong>
         <StepControls at={at} last={last} labels={labels} onStep={onStep} simulation={simulation} />
@@ -65,10 +77,8 @@ export function WorldRoute({ path, step, labels, onStep, pathTitle, stations, si
         </details> : <><h2>{words.path.journey}</h2>{controls}</>}
         {last < 0 ? <p>{words.pathEmpty}</p> :
             <ol aria-label={words.path.stops} style={{ listStyle: 'none', display: 'flex', flexWrap: 'wrap', gap: 4, margin: 0, padding: 0 }}>
-                {path.stops.map((stop, index) => {
-                    const props = { stop, index, active: index === at, onStep, title: stations?.get(stop.id)?.path };
-                    return projected ? <ProjectedStop key={stop.id} {...props} /> : <li key={stop.id}><StopButton {...props} /></li>;
-                })}
+                {projected ? Array.from(groups, ([slot, items]) => <ProjectedStops key={slot} stops={items} />)
+                    : stops.map((props) => <li key={props.index}><StopButton {...props} /></li>)}
             </ol>}
     </section>;
 }

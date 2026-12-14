@@ -7,8 +7,8 @@
 import { RESTING_DEPTH } from '../depth';
 import { now as clock, Tween, TWEEN_MS } from '../tween';
 import type { Projector, ScreenFrame } from '../pick';
-import { orbitDistanceFor, orbitFitDistance, orbitPxPerWorld, projectGround, projectOrbit, type GroundView, type OrbitPose } from '../projection';
-import type { CameraRig } from '../types';
+import { orbitDistanceFor, fittedOrbitDistance, orbitPxPerWorld, projectGround, projectOrbit, type GroundView, type OrbitPose } from '../projection';
+import type { CameraRig, OrbitView } from '../types';
 import { fillPose, type OrbitState, type RigPose, type RigView } from './rigPose';
 import {
     clamp, DEFAULT_FOV, DOLLY_MAX, DOLLY_MIN, FLAT_PITCH, groundProjector, lerp, lerpAngle, MAX_ZOOM_FACTOR, MIN_ZOOM_FACTOR,
@@ -66,7 +66,7 @@ export class RigController {
     /** A tween in orbit space (orbit → orbit, or across the kinds): from, to. */
     private blend: { from: OrbitState; to: OrbitState } | null = null;
     /** Fit-to-content (`OrbitView.radius`): the radius the orbit must keep in frame; the distance follows the box's aspect. */
-    private fitRadius: number | undefined;
+    private fitView: OrbitView | undefined;
     /** The extrude multiplier Flat collapses an orbit to (`OrbitView.flatDepth`); undefined = heights stay full. */
     private flatDepth: number | undefined;
     /** How long a resize re-fit and a view change take (the stage sets 0 under reduced motion). */
@@ -121,9 +121,9 @@ export class RigController {
         if (rig.view) {
             const t = rig.home.target;
             this.restingPitch = clamp(rig.view.pitch, ...this.tiltRange);
-            this.fitRadius = rig.view.radius;
+            this.fitView = rig.view;
             this.flatDepth = rig.view.flatDepth;
-            const fitted = this.fitRadius === undefined ? rig.view.distance : orbitFitDistance(this.fitRadius, rig.view.fov, width, height);
+            const fitted = fittedOrbitDistance(rig.view, width, height);
             const distance = this.distanceBounds ? clamp(fitted, ...this.distanceBounds) : fitted;
             this.orbitHome = { tx: t[0], ty: t[1], tz: t[2], yaw: rig.view.yaw, pitch: this.flatNow ? FLAT_PITCH : this.restingPitch, distance, fov: rig.view.fov };
             this.kind = 'orbit';
@@ -148,8 +148,8 @@ export class RigController {
         if (!this.moved && this.kind === 'ground') { this.tween.finish(); this.blend = null; this.view = home; this.target = home; }
         // A fitted orbit re-fits to the box's NEW aspect and eases there (yaw and pitch stay), unless the person zoomed or
         // panned: opening the drawer or the code pane never undoes their own framing.
-        if (!this.reframed && this.kind === 'orbit' && this.fitRadius !== undefined) {
-            const distance = orbitFitDistance(this.fitRadius, this.orbitHome.fov, width, height);
+        if (!this.reframed && this.kind === 'orbit' && this.fitView && (this.fitView.radius !== undefined || this.fitView.frameWidth !== undefined)) {
+            const distance = fittedOrbitDistance(this.fitView, width, height);
             if (Math.abs(distance - this.orbitHome.distance) > 1e-6) {
                 this.orbitHome = { ...this.orbitHome, distance };
                 const live = this.liveOrbit();
@@ -257,7 +257,7 @@ export class RigController {
         this.stop();
         const o = this.orbit, k = 1 / Math.max(1e-6, this.pxPerWorld), yaw = (o.yaw * Math.PI) / 180;
         const c = Math.cos(yaw), s = Math.sin(yaw);
-        const limit = (this.fitRadius ?? Infinity) * 1.1, h = this.orbitHome;
+        const limit = (this.fitView?.radius ?? Infinity) * 1.1, h = this.orbitHome;
         this.orbit = { ...o, tx: clamp(o.tx - (dx * c + dy * s) * k, h.tx - limit, h.tx + limit), tz: clamp(o.tz + (dx * s - dy * c) * k, h.tz - limit, h.tz + limit) };
         this.moved = true; this.reframed = true;
         this.changed();
