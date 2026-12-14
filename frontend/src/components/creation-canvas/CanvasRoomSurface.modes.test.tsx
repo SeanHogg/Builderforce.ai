@@ -72,8 +72,8 @@ vi.mock('@builderforce/stage3d/walk', () => {
 });
 
 // Records what each boundary was given, and otherwise IS the real boundary.
-vi.mock('./room/LoadFailureBoundary', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./room/LoadFailureBoundary')>();
+vi.mock('@/components/creation-canvas/room/LoadFailureBoundary', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/components/creation-canvas/room/LoadFailureBoundary')>();
   return {
     LoadFailureBoundary: (props: { boundary: string; fallback?: ReactNode; onFail: () => void; children: ReactNode }) => {
       boundaries.seen.push({ boundary: props.boundary, fallback: props.fallback });
@@ -84,13 +84,13 @@ vi.mock('./room/LoadFailureBoundary', async (importOriginal) => {
 vi.mock('@/lib/canRenderWebgl', () => ({ canRenderWebgl: () => true }));
 vi.mock('@/lib/useTheme', () => ({ useTheme: () => ({ theme: 'dark' }) }));
 vi.mock('./canvasSurfaceActions', () => ({ useCanvasSurfaceActions: () => undefined }));
-vi.mock('./canvasBoardBridge', () => ({ useCanvasBoardBridge: () => ({ edits: {}, objects: [] }) }));
-vi.mock('./room/useRoomDesign', () => ({
+vi.mock('@/components/creation-canvas/canvasBoardBridge', () => ({ useCanvasBoardBridge: () => ({ edits: {}, objects: [] }) }));
+vi.mock('@/components/creation-canvas/room/useRoomDesign', () => ({
   useRoomDesign: () => ({ design: design.value, rooms: [], active: null, editable: true, change: vi.fn(), applyPreset: vi.fn(), choose: vi.fn() }),
 }));
 vi.mock('./room/useBodyAnnouncer', () => ({ useBodyAnnouncer: () => vi.fn() }));
 vi.mock('./room/useCreationLabels', () => ({ useCreationLabels: () => () => ({ title: '', kind: '', openLabel: '', openName: '' }) }));
-vi.mock('./room/RoomDesignerRail', () => ({
+vi.mock('@/components/creation-canvas/room/RoomDesignerRail', () => ({
   RoomDesignerRail: ({ designer }: { designer: { select: (id: string | null) => void } }) => (
     <button type="button" data-testid="designer-rail" onClick={() => designer.select('sofa-1')} />
   ),
@@ -105,9 +105,13 @@ vi.mock('./room-stations/RoomStations', () => ({
   RoomStationStands: () => null,
   useRoomStationInstances: () => [],
 }));
+// Alias and relative: the surface imports the relative path. An empty object is truthy, so
+// canvas3dScene must return null — otherwise the real diorama mounts and reads scene.plane.
+vi.mock('@/components/creation-canvas/world3d/RoomSessionDiorama', () => ({ RoomSessionDiorama: () => null }));
 vi.mock('./world3d/RoomSessionDiorama', () => ({ RoomSessionDiorama: () => null }));
+vi.mock('@/components/creation-canvas/world3d/RoomCreationItem', () => ({ RoomCreationItem: () => null }));
 vi.mock('./world3d/RoomCreationItem', () => ({ RoomCreationItem: () => null }));
-vi.mock('@/lib/canvas/canvas3d', () => ({ canvas3dScene: () => ({}) }));
+vi.mock('@/lib/canvas/canvas3d', () => ({ canvas3dScene: () => null }));
 
 import { CanvasRoomSurface } from './CanvasRoomSurface';
 import { FurnitureGrip } from './room/FurnitureGrip';
