@@ -561,14 +561,22 @@ jobs:
       # non-git workspace, heap and event-loop stalls measured in the extension host. Over budget, it throws with the
       # measured-vs-budget table and this job fails before the VSIX is published. The deterministic layer
       # (`*.perfBudget.test.ts`) runs in the extension `test` matrix job above (`npm run test`), never in the pre-push hook.
+      - name: Build release integration and benchmark drivers
+        id: integration-drivers
+        working-directory: clients/vscode
+        run: node esbuild.mjs --integration
+
       - name: Verify the extension activates in a real VS Code
         working-directory: clients/vscode
         env:
           BF_PERF_PROFILE: '1'
           BF_PERF_PROFILE_DIR: ${{ runner.temp }}/bf-perf-profiles
-        run: |
-          node esbuild.mjs --integration
-          xvfb-run -a node out-integration/runTests.cjs --vsix builderforce.vsix
+        run: xvfb-run -a node out-integration/runTests.cjs --vsix builderforce.vsix
+
+      - name: Measure warmed journal commits at two store sizes
+        if: ${{ !cancelled() && steps.integration-drivers.outcome == 'success' }}
+        working-directory: clients/vscode
+        run: node --expose-gc out-integration/perfWarmedJournal.cjs
 
       - name: Preserve failed benchmark profiles and their matching bundle
         if: failure()
