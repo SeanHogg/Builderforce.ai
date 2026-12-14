@@ -2,10 +2,9 @@
  * The web's persisted INFERENCE MODE — Local only · Hybrid · Specific — the one choice a
  * person sees (`@builderforce/local-first` derives the platform capabilities from it).
  *
- * Only an explicit choice is stored (`bf_inference_mode_v1`); an unset mode is re-derived
- * per read from whether the person is signed in ({@link webSignedIn}), so an undecided
- * person moves onto Hybrid the moment they sign in. Mirrored across tabs through the storage event by the policy
- * module, which owns applying it (`setWebInferenceMode` in `./platformPolicy`).
+ * Only an explicit choice is stored. The model picker defaults to Hybrid. The platform
+ * request gate still requires a session or explicit guest opt-in for connected features.
+ * Storage events mirror the choice across tabs.
  *
  * No `'use client'`: a plain module that guards on `window` through `../storage`.
  */
@@ -21,7 +20,7 @@ export const WEB_INFERENCE_MODE_STORAGE_KEY = 'bf_inference_mode_v1';
  * (`useWebInferenceMode`) all read. Signed in = a web or tenant SESSION is stored.
  *
  * A guest's minted token is NOT a session (operator decision: Rovr and Studio are used
- * anonymously). An anonymous visitor defaults to Local only; Hybrid is their explicit
+ * anonymously). An anonymous visitor sees Hybrid by default. Choosing Hybrid is their explicit
  * opt-in, and choosing it is what mints the guest allowance — so a mint can never move
  * a visitor onto Hybrid behind their back.
  *
@@ -39,12 +38,11 @@ export function readStoredInferenceMode(): InferenceMode | null {
 }
 
 /**
- * The mode in force right now — the stored choice, else the default for whether a session
- * is present (anonymous = Local only). For code that decides without the policy module
- * (the guest mint, the canvas's guest tools); `useWebInferenceMode` is the hook twin.
+ * The mode for platform traffic. An anonymous visitor may use the Hybrid model picker before
+ * choosing a mode. Guest billing, content transport and telemetry require an explicit opt-in.
  */
-export function webInferenceModeNow(): InferenceMode {
-  return readStoredInferenceMode() ?? defaultInferenceMode({ signedIn: webSignedIn() });
+export function webPlatformMode(chosen = readStoredInferenceMode(), signedIn = webSignedIn()): InferenceMode {
+  return chosen ?? (signedIn ? defaultInferenceMode({ signedIn }) : 'local-only');
 }
 
 export function writeStoredInferenceMode(mode: InferenceMode | null): void {

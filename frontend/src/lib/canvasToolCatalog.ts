@@ -5,7 +5,7 @@ import {
 } from '@seanhogg/builderforce-brain-embedded';
 import { brainConfig } from '@/lib/brain/runtime';
 import { guestBrainConfig } from '@/lib/brain/guestRuntime';
-import { webInferenceModeNow } from '@/lib/localFirst/webInferenceMode';
+import { webPlatformMode } from '@/lib/localFirst/webInferenceMode';
 import { GUEST_RESEARCH_ACTIONS } from '@/lib/guestResearchActions';
 import { loadGuestCareerActions } from '@/lib/guestCareerActions';
 import { recordedFailure } from '@/lib/reportError';
@@ -38,7 +38,7 @@ export async function loadCanvasToolCatalog(persistence: 'local' | 'server', can
   // (see guestResearchActions), so one system prompt is correct on both. Career tools are pure over text the visitor supplies; their
   // catalogue is a platform read, so under Local only they are skipped.
   const researchActions = persistence === 'server' ? [] : GUEST_RESEARCH_ACTIONS;
-  const careerActions = persistence === 'server' || webInferenceModeNow() === 'local-only' ? [] : await loadGuestCareerActions();
+  const careerActions = persistence === 'server' || webPlatformMode() === 'local-only' ? [] : await loadGuestCareerActions();
   return {
     actions: [...canvasActions, ...mcpActions, ...researchActions, ...careerActions],
     wireToolNames: mcpActions.flatMap(({ name, wireName }) => wireName ? [{ name, wireName }] : []),

@@ -52,7 +52,7 @@ export async function chooseWebInferenceMode(mode: InferenceMode): Promise<void>
  * The web's inference mode for the composer's `/` menu and first-run question: the
  * stored choice, else the default for whether the person is signed in — THE web's one
  * definition, `webSignedIn` (a web or tenant session; a guest token is not one: signed
- * in = Hybrid, signed out = Local only). `needsChoice` — never asked, signed in OR
+ * in and signed out both default to Hybrid). `needsChoice` — never asked, signed in OR
  * anonymous — makes the shared first-run gate ask once before the next turn: for a
  * signed-in person it confirms Hybrid, for an anonymous visitor it is the Hybrid opt-in
  * (choosing it mints the guest allowance). The policy module is imported lazily, so a

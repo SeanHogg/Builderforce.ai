@@ -19,7 +19,7 @@ import { apiRequestStream } from './apiClient';
 import { apiSocketUrl } from './apiSocket';
 import { getVisitorId, getExistingVisitorId, getFirstTouch } from './visitor';
 import { storeGuestToken, clearGuestToken, getStoredGuestToken, mintGuestSession } from './guestChatApi';
-import { webInferenceModeNow } from './localFirst/webInferenceMode';
+import { webPlatformMode } from './localFirst/webInferenceMode';
 import type { MediaRoomTransport } from './useMediaRoom';
 
 const ROOM_CODE_KEY = 'bf_guest_room';
@@ -191,7 +191,7 @@ export async function ensureGuestToken(): Promise<string | null> {
   if (existing) return existing;
   // The mint is the Hybrid opt-in's, never a side effect of using the product: an
   // anonymous visitor on Local only (the default) sends nothing — not even a mint.
-  if (webInferenceModeNow() === 'local-only') return null;
+  if (webPlatformMode() === 'local-only') return null;
   await refreshGuestCredentials();
   return getStoredGuestToken();
 }
