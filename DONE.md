@@ -1,3 +1,7 @@
+## ✅ RESOLVED 2026-12-14 — AE-G104 packaged scan latency
+
+The published .290 VSIX builds the symbol seed graph in the graph worker. Two independent GitHub-hosted VS Code runs measured scan-step p99 of 61.5 ms and 54.2 ms against the 80 ms limit. The composer scans completed in 3.75 seconds and 2.77 seconds. Release retains CPU profiles if the packaged host fails verification. [Published build](https://github.com/SeanHogg/Builderforce.ai/actions/runs/49233341677/job/151464409548) and [independent repeat](https://github.com/SeanHogg/Builderforce.ai/actions/runs/49237377932/job/151475807175).
+
 ## ✅ RESOLVED 2026-12-14 — Agent World P2–P5 (AE-G082)
 
 P2 moved room walking, orbit navigation and model viewing onto the shared stage and camera rig. P3 added the World placement with districts, building interiors, storeys and elevator navigation. P4 added the instanced agent layer, chat visibility and focus, and approval cards backed by the same pending requests as chat. P5 consolidated the web and VS Code hosts onto one Agent World shell with a left drawer, places and timeline. The graph-view suite passed 2,220 tests, with 12 skipped. Browser checks at 360, 760, 1220 and 1600 px in light and dark themes found one canvas, one drawer and no horizontal overflow. The remaining Canvas integration, reviewer workflows and performance work are tracked as P6–P8 in the [gap register](docs/roadmap/GAP-REGISTER.md).
