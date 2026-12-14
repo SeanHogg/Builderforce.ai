@@ -38,7 +38,7 @@ export async function brainToolCatalog(
    *  tools: a child is an ordinary run, and a surface that cannot start one must not
    *  advertise a call that is certain to fail. */
   children?: ChildControls,
-  /** This run's Stop, read when a `wait_agents` call starts. */
+  /** This run's Stop, read when a `wait_agents` call starts and when a platform execution is dispatched. */
   signal?: () => AbortSignal | undefined,
   /** `memory: false` — the chat's Memory switch is off: no `recall_facts` /
    *  `remember_fact`, so the run neither reads nor writes project memory. Default on. */
@@ -70,7 +70,8 @@ export async function brainToolCatalog(
   // and the local tools below still make the catalog: the turn starts within the budget.
   const platformTools = await readOrDegrade<ToolDef[]>(
     "platform tool catalog",
-    () => listPlatformTools(secrets, opts.chatIdentity),
+    // The run's Stop also cancels any platform execution the run dispatched (`cloudExecutionStop.ts`).
+    () => listPlatformTools(secrets, opts.chatIdentity, signal),
     START_READ_BUDGET_MS,
     [],
     "the run gets the local tools only",

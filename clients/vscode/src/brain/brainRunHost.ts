@@ -30,6 +30,7 @@ import {
   getRunSnapshot,
   isRunning,
   resolveRunConfirm,
+  runWorkflowSink,
   savedChatOf,
   startRun,
   stopBeforeStart,
@@ -67,6 +68,7 @@ import { createRunNotes } from "./runNotes";
 import { specRequestFields } from "./runSpecFields";
 import { hostWorkflow } from "../run/hostWorkflow";
 import { KERNEL_EXECUTOR } from "../run/runExecutor";
+import { createStopLatency } from "../run/stopLatency";
 
 export { syncMessageFor } from "./brainRunHostProtocol";
 export type { RunHostMessage, RunSink, RunSyncMessage, RunToolMessage, SinkEntry, WebviewRunStart } from "./brainRunHostProtocol";
@@ -114,7 +116,13 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     },
     relay.forget,
   );
-  const offStore = subscribeRunStore(() => ports.onRunsChanged?.(getGlobalRunState()));
+  /** A Stop's latency, press → the run AND its sub-agent tree settled, as the `finish.user_stop` span (`stopLatency.ts`). */
+  const treeBusy = (key: number): boolean => isBusy(key) || registry.liveOf(key).some((c) => treeBusy(c.key));
+  const stopLatency = createStopLatency({ busy: treeBusy, sink: runWorkflowSink });
+  const offStore = subscribeRunStore(() => {
+    ports.onRunsChanged?.(getGlobalRunState());
+    stopLatency.changed();
+  });
 
   /** The server chat a run lives in — its owner's, for a sub-agent. */
   const chatOf = (p: RunSpec): number => savedChatOf(p.chatId, p.child?.lineage);
@@ -150,6 +158,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     settingUp.add(key);
     // A new run of the key: a previous Stop's hold on child-report wakes is lifted (`childRunHost.wake`).
     childHost.runStarted?.(key);
+    stopLatency.noteRun(key, runId);
     // What a child derives from and a wake restarts with; the turn's own seed, research and
     // message are never reused (a wake passes the next turn), so they are not kept.
     const { seed: _seed, priorResearch: _prior, userTurn: _turn, seedIds: _ids, injectedTurnIds: _injected, userTurnMessageId: _turnId, ...kept } = p;
@@ -169,6 +178,8 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
       // A Stop drops the inbox and any previously parked turns.
       steering.settled(key);
       turnQueue.settled(key);
+      // The key is no longer claimed: a Stop waiting on it (or on its owner's tree) may now be settled.
+      stopLatency.changed();
     }
   };
 
@@ -357,7 +368,11 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     },
     // A sub-agent's Stop is its own run's Stop, marked as on purpose so it reports
     // "stopped" rather than "failed".
-    stop: (runKey) => steering.stop(runKey),
+    stop: (runKey) => {
+      // Measured from the press (before anything is torn down) until the tree is quiet.
+      stopLatency.stopped(runKey);
+      steering.stop(runKey);
+    },
     chatClosed: (chatId) => {
       // The chat's OWN run stops first, whether or not it ever spawned (a chat with no flow state is invisible to the child host's
       // owner sweep), then every owner in its tree is stopped and released.
@@ -398,6 +413,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     dispose() {
       disposed = true;
       childHost.dispose?.();
+      stopLatency.dispose();
       turnQueue.dispose();
       offStore();
       watches.dispose();

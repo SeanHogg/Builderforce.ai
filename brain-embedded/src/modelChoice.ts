@@ -174,6 +174,11 @@ export function premiumCostLabel(pricing: { prompt: number; completion: number }
   return template.replace('{input}', perMillionUsd(pricing.prompt)).replace('{output}', perMillionUsd(pricing.completion));
 }
 
+/** Who the list is built for. Signed out there is no Builderforce pool, so no routed (Auto) row. */
+export interface ModelListViewer {
+  signedIn: boolean;
+}
+
 /** The categories, in display order. Only the populated ones are ever offered. */
 export const MODEL_CATEGORIES: ModelCategory[] = ['auto', 'local', 'byo', 'free', 'plan', 'paid', 'configured'];
 
@@ -204,15 +209,20 @@ export function modelCategoryLabel(category: ModelCategory, labels: ModelChoiceL
  * is the thing the user bought and the only honest answer to "what am I running on?"
  * when the gateway picks per turn. Omit it and the row degrades to the free product
  * (see {@link DEFAULT_MODEL_IDENTITY}: the safe default is masked, never leaked).
+ *
+ * `viewer.signedIn: false` — there is no Builderforce pool at all, so there is no routed
+ * row to name: no "Builderforce Free" / "PRO" is offered in ANY picker built from this
+ * list. Decided here, once, rather than filtered per picker. Omitted ⇒ signed in.
  */
 export function buildModelItems(
   options: ChatModelOptions,
   labels: ModelChoiceLabels,
   identity: ModelIdentityContext = DEFAULT_MODEL_IDENTITY,
+  viewer: ModelListViewer = { signedIn: true },
 ): ModelItem[] {
-  const items: ModelItem[] = [
-    { key: 'auto', label: productModelName(identity), detail: labels.autoDetail, category: 'auto', selection: { mode: 'auto' } },
-  ];
+  const items: ModelItem[] = viewer.signedIn
+    ? [{ key: 'auto', label: productModelName(identity), detail: labels.autoDetail, category: 'auto', selection: { mode: 'auto' } }]
+    : [];
   const normalized = (value: string | { id: string; cost?: string }) => (typeof value === 'string' ? { id: value } : value);
   const seen = new Set<string>();
   const add = (id: string, label: string, detail: string, category: ModelCategory, title?: string) => {

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { WORKFLOW_STAGES } from '../../src/telemetry/workflowMetrics.js';
-import { beginWorkflowStage, measureWorkflow, summarizeWorkflow, workflowMetricOf, type WorkflowMetric } from '../../src/telemetry/workflowMetrics.js';
+import { beginWorkflowStage, measureWorkflow, recordWorkflowSpan, summarizeWorkflow, WORKFLOW_EVENT_PREFIX, WORKFLOW_OPERATIONS, workflowAuditRow, workflowEventLabel, workflowMetricOf, workflowScope, type WorkflowMetric } from '../../src/telemetry/workflowMetrics.js';
 import { tapEvents } from '../../src/tapEvents.js';
 import { openRun } from '../../src/openRun.js';
 import type { RunPorts } from '../../src/contract.js';
@@ -101,5 +101,49 @@ describe('workflow measurements', () => {
     expect(events.filter((e) => e === 'run.started')).toHaveLength(1);
     expect(events.filter((e) => e === 'run.finished')).toHaveLength(1);
     expect(events).not.toContain('workflow.stage');
+  });
+});
+
+describe('execution-path operations and identifiers', () => {
+  it('maps each new operation to its stage', () => {
+    expect(WORKFLOW_OPERATIONS).toMatchObject({
+      host_policy_gates: 'surface', host_directives: 'surface', host_grounding: 'surface', host_identity_bind: 'surface',
+      host_tool_catalog: 'surface', host_model_setup: 'surface', host_journal: 'start', host_change_set: 'start',
+      answered_prefetch: 'outcome', answered_memory: 'outcome', answered_context_pack: 'outcome',
+      acp_resolve: 'surface', acp_turn: 'work', acp_save_reply: 'settle', acp_outcome: 'outcome', user_stop: 'finish',
+    });
+  });
+
+  it('keeps an executor and a parent run id only when each is an identifier, where made and where read', () => {
+    const metrics: WorkflowMetric[] = [];
+    beginWorkflowStage({ workflow: (m) => { metrics.push(m); } }, { ...scope, executor: 'local-agent:codex', parentRunId: 'run-0' }, 'work')();
+    beginWorkflowStage({ workflow: (m) => { metrics.push(m); } }, { ...scope, executor: 'rm -rf /', parentRunId: '/home/me/secret' }, 'work')();
+    expect(metrics[1]).toMatchObject({ executor: 'local-agent:codex', parentRunId: 'run-0' });
+    expect(metrics[3]).not.toHaveProperty('executor');
+    expect(metrics[3]).not.toHaveProperty('parentRunId');
+    const read = workflowMetricOf({ ...metrics[1]!, executor: 'x'.repeat(100), parentRunId: 'run-0' });
+    expect(read).not.toHaveProperty('executor');
+    expect(read).toMatchObject({ parentRunId: 'run-0' });
+  });
+
+  it('a scope takes the parent run id from the task dispatch', () => {
+    const withParent = workflowScope({ task: { ...TEST_TASK, runId: 'child-1', dispatch: { parentRunId: 'owner-1' } } as never, policy: TEST_POLICY });
+    expect(withParent).toMatchObject({ runId: 'child-1', parentRunId: 'owner-1' });
+    expect(workflowScope({ task: TEST_TASK, policy: TEST_POLICY })).not.toHaveProperty('parentRunId');
+  });
+
+  it('recordWorkflowSpan reports an already-run span opened at its start and closed now', () => {
+    const metrics: WorkflowMetric[] = [];
+    recordWorkflowSpan({ workflow: (m) => { metrics.push(m); } }, { ...scope, operation: 'answered_prefetch', executor: 'answered:prefetch' }, 'outcome', 100, 'completed', () => 160);
+    expect(metrics).toHaveLength(2);
+    expect(metrics[0]).toMatchObject({ status: 'running', startedAt: 100 });
+    expect(metrics[1]).toMatchObject({ stage: 'outcome', operation: 'answered_prefetch', executor: 'answered:prefetch', status: 'completed', startedAt: 100, endedAt: 160, durationMs: 60 });
+  });
+
+  it('labels a span for every reader, and makes one audit row per CLOSED span', () => {
+    const closed = workflowMetricOf({ schemaVersion: 1, ...scope, id: '5:1', stage: 'kernel', operation: 'model_request', status: 'completed', startedAt: 5, endedAt: 9, durationMs: 4 })!;
+    expect(workflowEventLabel(closed)).toBe(`${WORKFLOW_EVENT_PREFIX}.5:1.completed`);
+    expect(workflowAuditRow({ ...closed, status: 'running' })).toBeNull();
+    expect(workflowAuditRow(closed)).toEqual({ toolName: 'workflow.stage.5:1.completed', category: 'workflow', detail: closed, durationMs: 4 });
   });
 });

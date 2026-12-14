@@ -828,6 +828,7 @@ export type {
   ModelCategory,
   ModelChoiceLabels,
   ModelItem,
+  ModelListViewer,
 } from './modelChoice';
 // The gateway's model catalogue — the ONE parser + entitlement rule every client reads
 // it through (web lists, VS Code host + webview, Rovr).

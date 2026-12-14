@@ -64,6 +64,16 @@ export const WORKFLOW_EVENT_PREFIX = 'workflow.stage';
 export function workflowEventLabel(metric: Pick<WorkflowMetric, 'id' | 'status'>): string {
   return `${WORKFLOW_EVENT_PREFIX}.${metric.id}.${metric.status}`;
 }
+/** The audit category a span is written under where a surface keeps spans as audit rows (cloud, on-prem). */
+export const WORKFLOW_AUDIT_CATEGORY = 'workflow';
+/**
+ * The one audit row a CLOSED span becomes on a surface that persists spans (the cloud timeline, the on-prem relay).
+ * An opening (`running`) span is not written: its close carries the same fields plus the duration, so one row per span.
+ */
+export function workflowAuditRow(metric: WorkflowMetric): { toolName: string; category: string; detail: WorkflowMetric; durationMs?: number } | null {
+  if (metric.status === 'running') return null;
+  return { toolName: workflowEventLabel(metric), category: WORKFLOW_AUDIT_CATEGORY, detail: metric, ...(metric.durationMs !== undefined ? { durationMs: metric.durationMs } : {}) };
+}
 let sequence = 0;
 
 /** Telemetry is best effort and never changes execution, including a rejecting async sink. */

@@ -38,7 +38,12 @@ export function useAgentsModel(
 ): AgentsModel {
   const tier = useViewerTier(agents?.signedIn ?? true, identity);
   const installed = agents?.installed ?? NO_AGENTS;
-  const items = useMemo(() => (model ? buildModelItems(model.options, labels, identity) : []), [model, labels, identity]);
+  // Signed out there is no Builderforce pool: the shared builder leaves the routed row out.
+  const signedIn = tier !== 'signedOut';
+  const items = useMemo(
+    () => (model ? buildModelItems(model.options, labels, identity, { signedIn }) : []),
+    [model, labels, identity, signedIn],
+  );
   // The same derivation `byoIdsOfModelOptions` makes, over the items built just above (one build, not two).
   const byoIds = useMemo(() => byoModelIds(items), [items]);
   const policy = agents?.flow;

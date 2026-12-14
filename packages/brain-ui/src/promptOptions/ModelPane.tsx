@@ -109,9 +109,11 @@ export function ModelPane({ model, labels, identity, inUse, inferenceMode, tier,
   const local = useLocalModels(model.localStore);
   const hasStore = !!model.localStore;
 
+  // Signed out there is no Builderforce pool, so the shared builder offers no Auto row on either path.
+  const signedIn = tier !== 'signedOut';
   const items = useMemo(
-    () => buildModelItems(withReadyPageModels(model.options, local.rows), labels, identity),
-    [model.options, local.rows, labels, identity],
+    () => buildModelItems(withReadyPageModels(model.options, local.rows), labels, identity, { signedIn }),
+    [model.options, local.rows, labels, identity, signedIn],
   );
   // The store's rows render as their own list under the on-device chip, so they are
   // not repeated as ordinary rows there.

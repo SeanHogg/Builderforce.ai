@@ -91,4 +91,11 @@ describe("relayEventSink", () => {
     relayEventSink(s, () => "").outcome?.(row);
     expect(s.onOutcome).toHaveBeenCalledWith(row);
   });
+
+  it("hands each execution-path span to the host", () => {
+    const s = { ...sinks(), onWorkflow: vi.fn() };
+    const metric = { schemaVersion: 1 as const, id: "1:1", stage: "kernel" as const, entryPoint: "on-prem", step: 1, status: "completed" as const, startedAt: 1, durationMs: 5 };
+    void relayEventSink(s, () => "").workflow?.(metric);
+    expect(s.onWorkflow).toHaveBeenCalledWith(metric);
+  });
 });

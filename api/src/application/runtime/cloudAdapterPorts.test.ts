@@ -65,6 +65,15 @@ describe('timelineSink', () => {
     await sink.emit({ kind: 'run.finished', step: 3, outcome: 'finished' });
     expect(h.record).not.toHaveBeenCalled();
   });
+
+  it('writes each CLOSED workflow span as one timeline row with its duration (an opening span writes nothing)', async () => {
+    const sink = timelineSink({} as never, run, () => null);
+    const opened = { schemaVersion: 1 as const, id: '1:1', stage: 'kernel' as const, runId: 'r-1', entryPoint: 'cloud', step: 2, operation: 'model_request' as const, status: 'running' as const, startedAt: 1 };
+    await sink.workflow?.(opened);
+    expect(h.record).not.toHaveBeenCalled();
+    await sink.workflow?.({ ...opened, status: 'completed', endedAt: 41, durationMs: 40 });
+    expect(rowOf('workflow.stage.1:1.completed')).toMatchObject({ tenantId: 1, executionId: 4, category: 'workflow', durationMs: 40, detail: { stage: 'kernel', operation: 'model_request', runId: 'r-1' } });
+  });
 });
 
 describe('durableHuman', () => {

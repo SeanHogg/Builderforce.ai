@@ -16,6 +16,7 @@ import type {
   RunEvent,
   RunOutcomeRow,
   SteeringSource,
+  WorkflowMetric,
 } from "@builderforce/agent-run";
 
 /** What the host (the relay) renders a run's progress with. */
@@ -30,6 +31,8 @@ export interface OnPremRunSinks {
   onSteerApplied?(text: string): void;
   /** The run's uniform outcome row (§8.2), written once at its end. */
   onOutcome?(row: RunOutcomeRow): void;
+  /** One execution-path span (a hop and its timing), opened and closed: the host keeps the closed ones. */
+  onWorkflow?(metric: WorkflowMetric): void;
   /**
    * The observer of one SUB-AGENT of this run, tagged with the child's label. A child's
    * turns and calls go here and nowhere else — never to this run's chat. Absent ⇒ a child
@@ -93,11 +96,14 @@ export function acknowledgedSteering(
   };
 }
 
-/** The event sink: steer acknowledgements and the outcome row go to the host. */
+/** The event sink: steer acknowledgements, the execution path's spans and the outcome row go to the host. */
 export function relayEventSink(sinks: OnPremRunSinks, takeApplied: () => string): EventSink {
   return {
     emit(event: RunEvent) {
       if (event.kind === "steer.applied") sinks.onSteerApplied?.(takeApplied());
+    },
+    workflow(metric: WorkflowMetric) {
+      sinks.onWorkflow?.(metric);
     },
     outcome(row: RunOutcomeRow) {
       sinks.onOutcome?.(row);

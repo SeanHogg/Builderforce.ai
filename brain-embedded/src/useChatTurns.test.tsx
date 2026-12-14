@@ -211,6 +211,18 @@ describe('useChatTurns', () => {
     expect(stopRun).toHaveBeenCalledWith('canvas:9');
   });
 
+  it('regression: the Stop-caused running→idle edge sends nothing that was held before the Stop', async () => {
+    const send = vi.fn();
+    const { result, rerender } = mount({ running: true, runKey: 1, send, stop: vi.fn() });
+    await act(async () => { await result.current.queueAfter('held one'); await result.current.queueAfter('held two'); });
+    expect(result.current.queued.count).toBe(2);
+
+    act(() => result.current.stop());
+    rerender({ running: false, runKey: 1, send, stop: vi.fn() }); // the stopped run unwinds: its falling edge
+    expect(send).not.toHaveBeenCalled();
+    expect(result.current.queued.count).toBe(0);
+  });
+
   it('uses the stop port instead of the store when one is given', () => {
     const stop = vi.fn();
     const { result } = mount({ running: true, runKey: 1, send: vi.fn(), stop });

@@ -171,7 +171,19 @@ describe('the route report — an unpriced run is unknown, never $0', () => {
 });
 
 describe('the runtime registry — a hosted runtime must be priceable', () => {
-  const hosted = LOCAL_RUNTIMES.filter((runtime) => !runtime.onDevice);
+  // An account-backed hosted runtime (Kimi Code). A runtime called with the person's own API key (`apiKey`) lists whatever its
+  // provider serves and is billed to that key, so its calls are unpriced — reported unknown, never free (the pin below).
+  const hosted = LOCAL_RUNTIMES.filter((runtime) => !runtime.onDevice && !runtime.apiKey);
+
+  it('reports an API-key runtime\'s call as unpriced, never as the device\'s free work', () => {
+    const keyed = LOCAL_RUNTIMES.filter((runtime) => runtime.apiKey);
+    expect(keyed.length).toBeGreaterThan(0);
+    for (const runtime of keyed) {
+      expect(runtime.onDevice).toBe(false);
+      expect(runtime.catalogAliases).toBeUndefined();
+      expect(runtime.gatewayVendor).toBeUndefined();
+    }
+  });
 
   it('has at least one hosted runtime to hold to the rule', () => {
     expect(hosted.length).toBeGreaterThan(0);

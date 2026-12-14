@@ -8,6 +8,7 @@ import { namesRunChat } from "../tickets/localTicketScope";
 import { describeNetworkError, retryOnConnectFailure } from "@seanhogg/builderforce-brain-embedded";
 import { messageOf } from "../shared/messageOf";
 import { readFailureKind } from "./policyReadFailure";
+import { CANCEL_EXECUTION_TOOL, cancelOnStop, SUBMIT_EXECUTION_TOOL } from "./cloudExecutionStop";
 
 /**
  * Platform tools = the SHARED, server-side capability catalog (projects, tasks,
@@ -150,6 +151,8 @@ export function clearPlatformToolsCache(): void {
 export async function listPlatformTools(
   secrets: vscode.SecretStorage,
   identity?: PlatformChatIdentity,
+  /** The run's Stop, read when a call returns: an execution the run dispatched is cancelled with it (`cloudExecutionStop.ts`). */
+  stopSignal?: () => AbortSignal | undefined,
 ): Promise<ToolDef[]> {
   const key = await getApiKey(secrets);
   if (!key) {
@@ -181,7 +184,16 @@ export async function listPlatformTools(
       execute: async (args) => {
         const translated = await chatIdForServer(identity, args);
         if ("error" in translated) return translated.error;
-        return callPlatformTool(secrets, entry.extensionId, entry.tool, translated.args);
+        const result = await callPlatformTool(secrets, entry.extensionId, entry.tool, translated.args);
+        if (entry.extensionId === PLATFORM_EXTENSION_ID && entry.tool === SUBMIT_EXECUTION_TOOL) {
+          cancelOnStop(
+            result,
+            stopSignal?.(),
+            (id) => callPlatformTool(secrets, PLATFORM_EXTENSION_ID, CANCEL_EXECUTION_TOOL, { id }),
+            (id, error) => hostLog(`[platform tools] cancelling execution #${id} on Stop failed: ${messageOf(error)}`),
+          );
+        }
+        return result;
       },
     };
   });

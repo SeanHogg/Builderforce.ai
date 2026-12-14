@@ -13,7 +13,7 @@
  * None of this is policy: what a gate means, when to steer and how to ask are the agent's.
  */
 import { and, eq } from 'drizzle-orm';
-import { cascadeReason } from '@builderforce/agent-run';
+import { cascadeReason, workflowAuditRow } from '@builderforce/agent-run';
 import { approvals } from '../../infrastructure/database/schema';
 import type { EventSink, HumanChannel, RunEvent, SteeringSource } from '@builderforce/agent-run';
 import type { Env } from '../../env';
@@ -120,6 +120,12 @@ export function timelineSink(db: Db, run: CloudRunRefs, served: () => string | n
         await recordTypedExecutionClaim(db, { tenantId: run.tenantId, executionId: run.executionId, kind, statement: `${event.tool} completed successfully` })
           .catch((error) => reportCaughtError(error, { source: 'application/runtime/cloudAdapterPorts.ts', operation: 'typedClaim', context: { executionId: run.executionId, error } }));
       }
+    },
+    // The execution path's per-hop timing: each closed span is one timeline row (`workflow.stage.<id>.<status>`), so the
+    // cloud run's hops read the same as the editor's. Never a semantic event; a write that fails is reported, never thrown.
+    async workflow(metric) {
+      const row = workflowAuditRow(metric);
+      if (row) await write(row);
     },
     // No `outcome`: the run's outcome row is written by the ONE owner (`cloudOutcomeRow`) at the terminal transition, with the landed status.
   };
