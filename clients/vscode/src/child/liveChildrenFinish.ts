@@ -10,7 +10,9 @@
  *   - a child the owner (or the person) already asked to stop is unwinding, not working: it does not hold the finish, and
  *     its late report does not wake the owner (`childRunSpawner.ts`);
  *   - a child that makes NO progress across {@link MAX_STALLED_HOLDS} holds in a row is hung: the hold stops it and lets
- *     the owner finish, with a note naming who was stopped. Any progress of any held child starts the count again.
+ *     the owner finish, with a note naming who was stopped. Any progress of any held child starts the count again;
+ *   - a child paused on a PERSON's approval is waiting, not hung: it keeps holding the finish (the owner waits for its
+ *     report) but never accrues toward the stalled count and is never stopped.
  *
  * Pure: the host passes the ports (`ChildRuns.liveOf`, `stopRequested`, a progress token per child, the stop).
  */
@@ -33,6 +35,11 @@ export interface LiveChildrenHoldPorts {
   stopRequested(key: number): boolean;
   /** A token that changes whenever the child does something (a trace step, streamed text). */
   progress(key: number): string;
+  /**
+   * Whether the child is paused on a PERSON's answer (an approval prompt). It shows no progress by definition, so it is
+   * never counted as stalled and never stopped as hung. Absent = no child is ever awaiting a person.
+   */
+  awaitingPerson?(key: number): boolean;
   /** Stop these children (they are hung). */
   stop(children: ReadonlyArray<HeldChild>): void;
   /** Record why the hold let the owner finish anyway. Best-effort. */
@@ -69,7 +76,15 @@ export function createLiveChildrenHold(ports: LiveChildrenHoldPorts, maxStalled 
       stalled = 0;
       return null;
     }
-    const fingerprint = held.map((child) => `${child.key}=${ports.progress(child.key)}`).join("|");
+    // A child waiting on a person is legitimately idle: it stays held (the owner keeps waiting for its report) but is left
+    // out of the stall accounting, so it can never be stopped as hung.
+    const working = held.filter((child) => !ports.awaitingPerson?.(child.key));
+    if (working.length === 0) {
+      last = null;
+      stalled = 0;
+      return liveChildrenBlock(held);
+    }
+    const fingerprint = working.map((child) => `${child.key}=${ports.progress(child.key)}`).join("|");
     if (fingerprint !== last) {
       last = fingerprint;
       stalled = 1;
@@ -79,9 +94,9 @@ export function createLiveChildrenHold(ports: LiveChildrenHoldPorts, maxStalled 
       stalled += 1;
       return liveChildrenBlock(held);
     }
-    // Hung: stopped, and the owner finishes - with a note, never silently.
-    ports.stop(held);
-    ports.released?.(held, stalled);
+    // Hung: stopped, and the owner finishes - with a note, never silently. Children awaiting a person are not stopped.
+    ports.stop(working);
+    ports.released?.(working, stalled);
     last = null;
     stalled = 0;
     return null;

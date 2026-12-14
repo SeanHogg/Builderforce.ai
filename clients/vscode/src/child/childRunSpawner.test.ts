@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 /** The run store a child's report is read from, faked per child key. */
+const pendingConfirms = new Set<number>();
 const traces = new Map<number, Array<{ category: string; label: string; ts?: string; args?: unknown; result?: unknown }>>();
 vi.mock("@seanhogg/builderforce-brain-embedded", () => ({
   codeChangesOf: () => [],
-  getRunSnapshot: () => ({ appended: [{ role: "assistant", content: "All three passed." }], error: "" }),
+  getRunSnapshot: (key: number) => ({ appended: [{ role: "assistant", content: "All three passed." }], error: "", pendingConfirm: pendingConfirms.has(key) ? { name: "write_file", args: {} } : undefined }),
   getRunTrace: (key: number) => traces.get(key) ?? [],
   isModelReply: (m: { role: string }) => m.role === "assistant",
   queueRunSteering: vi.fn(),
@@ -53,6 +54,7 @@ const shell = (ran: string[]): ToolDef => ({
 
 afterEach(() => {
   traces.clear();
+  pendingConfirms.clear();
   vi.useRealTimers();
 });
 
@@ -206,6 +208,24 @@ describe("the owner's finish hold always has an exit", () => {
     expect(await hold()).toBeNull();
     expect(stopped).toEqual([key]);
     expect(host.registry.stopRequested(key)).toBe(true);
+  });
+
+  it("regression: a child paused on a person's approval is not stopped as hung, however many holds pass", async () => {
+    const { host } = fakeHost();
+    const stopped: number[] = [];
+    host.stop = (k) => void stopped.push(k);
+    childControls(host, OWNER).spawn({ label: "audit", task: "Audit it.", role: "review" });
+    const key = host.registry.liveOf(OWNER.key)[0]!.key;
+    pendingConfirms.add(key);
+    const hold = ownerFinishHold(host, OWNER.key);
+    for (let i = 0; i < MAX_STALLED_HOLDS * 3; i += 1) expect(await hold()).toContain("a1");
+    expect(stopped).toEqual([]);
+    expect(host.registry.stopRequested(key)).toBe(false);
+    // Once the person answers and the child then stalls, the normal cap applies again.
+    pendingConfirms.delete(key);
+    for (let i = 0; i < MAX_STALLED_HOLDS; i += 1) expect(await hold()).not.toBeNull();
+    expect(await hold()).toBeNull();
+    expect(stopped).toEqual([key]);
   });
 });
 

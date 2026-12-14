@@ -92,6 +92,7 @@ export function ownerFinishHold(host: ChildRunHost, ownerKey: number): () => Pro
     live: () => host.registry.liveOf(ownerKey),
     stopRequested: (key) => host.registry.stopRequested(key),
     progress: childProgressOf,
+    awaitingPerson: (key) => getRunSnapshot(key).pendingConfirm != null,
     stop: (children) => stopChildren(host, children),
     released: (children: ReadonlyArray<HeldChild>, holds) =>
       noteRunStep(ownerKey, {

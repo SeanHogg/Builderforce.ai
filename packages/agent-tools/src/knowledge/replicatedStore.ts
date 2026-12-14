@@ -199,6 +199,13 @@ export function replicatedKnowledgeStore(args: ReplicatedStoreArgs): KnowledgeSt
             // What this hash held before: a body that was `[]` (nothing extracted) now gets an entry, which replaces
             // the project's entry-less marker. The file's hash is unchanged, so nothing else would send it.
             const before = await local.getExtracted?.(hash);
+            if (before && sameBody(before, extracted)) {
+                // Unchanged body: the local store already holds it and the replica already has its keys, so neither is touched.
+                // A pump that was waiting for this output (staled file, re-check) is still answered.
+                const staledWaited = extracted.some((e) => staled.delete(fileKey(sourcePathIn(e.sourceRef, args.rootId ?? ''), hash)));
+                if (staledWaited || (await local.hasRecheck?.(hash)) === true) args.onQueued?.();
+                return;
+            }
             await local.putExtracted!(hash, extracted);
             const keys: string[] = [];
             for (const e of extracted) {
