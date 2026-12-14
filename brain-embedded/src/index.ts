@@ -324,7 +324,7 @@ export { noteRunStep, type RunNoteStep } from './runStore/runNote';
 export { useRunSnapshot } from './useRunSnapshot';
 // A sub-agent is an ordinary run with an OWNER pointer (`runLineage.ts`), redirected
 // mid-run through the same inbox any run has (`runSteering.ts`).
-export { workflowHistoryRow, workflowWithHistory } from './workflowHistory';
+export { workflowHistoryRow, workflowMetricRow, workflowWithHistory } from './workflowHistory';
 export { parseSubagentOrigin, savedChatOf, SUBAGENT_OF_META_KEY } from './runLineage';
 export type { RunLineage, SubagentOrigin } from './runLineage';
 export { queueRunSteering, requeueRunSteering, drainRunSteering, hasQueuedRunSteering, steerModelContent } from './runSteering';
