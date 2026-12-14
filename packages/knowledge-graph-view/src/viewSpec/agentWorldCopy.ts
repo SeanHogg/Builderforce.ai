@@ -61,6 +61,14 @@ export const AGENT_WORLD_COPY_EN: AgentWorldCopy = {
     emptyPlaces: 'No places',
     watch: 'Watch',
     notInView: '+{n} not in this view',
+    approve: 'Approve',
+    deny: 'Deny',
+    answer: 'Answer',
+    answerFailed: 'Could not send your answer',
+    focusChat: 'Focus chat',
+    showChat: 'Show chat agents',
+    hideChat: 'Hide chat agents',
+    backToAllChats: 'Show all chats',
     acceptStart: 'Accept and start',
 };
 

@@ -28,12 +28,16 @@ export function buildSlotIncident(g: KnowledgeGraph, model: Pick<StageModel, 'ma
     const from: number[] = [], to: number[] = [], w: number[] = [];
     const add = (a: number, b: number, weight: number) => { from.push(a, b); to.push(b, a); w.push(weight, weight); };
     const station = model.marks.parentStation;
+    const folder = model.marks.parentFolder;
     for (const e of g.edges) {
         const a = model.nodeSlot.get(e.from), b = model.nodeSlot.get(e.to);
         if (a === undefined || b === undefined || a === b) continue;
         add(a, b, Number.isFinite(e.weight) && e.weight > 0 ? e.weight : 1);
         const sa = station[a]!, sb = station[b]!;
         if (sa >= 0 && sb >= 0 && sa !== sb) add(sa, sb, 1);
+        // Paths that cross folder boundaries connect the corresponding districts on World.
+        const fa = folder[a]!, fb = folder[b]!;
+        if (fa >= 0 && fb >= 0 && fa !== fb) add(fa, fb, 1);
     }
 
     // Bucket by source slot (CSR), then per slot merge parallel pairs and rank.

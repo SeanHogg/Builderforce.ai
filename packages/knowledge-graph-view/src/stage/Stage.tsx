@@ -14,7 +14,9 @@
  * stage's RigController); the stage never mounts orbit controls of its own.
  */
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { WorldActivityContext } from '../viewSpec/worldActivity';
+import { AgentMeshes, AgentPlates, agentLayout } from './agents/AgentLayer';
 import { useFrame, useThree, type RootState } from '@react-three/fiber';
 import { StageViewport, useFlatTilt, useRigFrame } from '@builderforce/stage3d/stage';
 import type { ThemeColors } from '../scene/themeColors';
@@ -36,6 +38,7 @@ import type { Caption, MarkPaint, MarkSet, Placement } from './types';
 import { useRenderTrace } from '../renderTrace';
 
 export interface StageProps {
+    emptyLot?: boolean;
     renderer: StageRenderer;
     marks: MarkSet;
     paint: MarkPaint | null;
@@ -258,7 +261,12 @@ export function Stage(p: StageProps) {
     const panZoom = useMemo(() => panZoomOf(rig, p.reducedMotion, settle), [rig, p.reducedMotion, settle]);
     // The semantic zoom (outside this component) flies and reads the same rig through the bus.
     useEffect(() => bindRig(bus, rig), [bus, rig]);
-    const { setDepth } = useDepth(renderer, rig, bus);
+    const { setDepth, depth } = useDepth(renderer, rig, bus);
+    const activity = useContext(WorldActivityContext);
+    const register = activity?.registerStage;
+    useLayoutEffect(() => p.emptyLot ? undefined : register?.(), [p.emptyLot, register]);
+    const crowd = useMemo(() => activity && placement && activity.agents.length ? agentLayout(activity, keys, placement, bus) : null,
+        [activity, keys, placement, bus, depth]);
     // A tilt asked for from outside lands only when the depth is on the other side of flat (never undoes a drag). With the
     // 3D / Flat switch controlled (`flat` given) `useFlatTilt` is the ONE depth driver and takes `tilt` as its 3D target.
     const ready = placement !== null;
@@ -313,9 +321,11 @@ export function Stage(p: StageProps) {
                     ? (
                         <StageViewport orthographic view={{ mode: 'ground', controller: rig }} gl={{ antialias: false, alpha: true, failIfMajorPerformanceCaveat: true }} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
                             <StageScene {...scene} canvasLabel={p.description ?? ''} width={width} height={height} bus={bus} />
+                            {crowd && p.colors && <AgentMeshes layout={crowd} colors={p.colors} />}
                         </StageViewport>
                     )
                     : <NoCanvas {...scene} bus={bus} />}
+                {activity && crowd && <AgentPlates activity={activity} layout={crowd} bus={bus} />}
                 {placement && <CaptionLayer ref={captions} captions={groundCaptions} names={groundNames} hidden={tweening} />}
                 {projectedCaptions.length > 0 && <ProjectedCaptions captions={projectedCaptions} bus={bus} hidden={tweening} />}
                 {placement && chips.length > 0 && <ChipLayer bus={bus} chips={chips} selected={p.selected} hidden={tweening} onSelect={p.onSelect} onDrill={p.onDrill} />}

@@ -3,7 +3,7 @@
  * sub-agent, an approval, a workforce). The host's sources map onto it, the one reducer (`reduceAgents.ts`) folds it. Plain
  * JSON, paths and ranges only: an event never carries file contents or a secret. Pure: types and one guard.
  */
-import type { AgentRunState } from "./runState.js";
+import type { AgentRunState } from "./activityModel.js";
 
 export const PROTOCOL_VERSION = 1 as const;
 

@@ -7,6 +7,9 @@
 import {
   createAskPort,
   foldProtocol,
+  initialWorld,
+  reduceWorld,
+  isProtocolEvent,
   type AskDecision,
   type AskPort,
   type ProtocolBody,
@@ -14,8 +17,8 @@ import {
   type WorldAskView,
 } from "@builderforce/agent-world";
 import { resolveRunConfirm } from "@seanhogg/builderforce-brain-embedded";
-import { observeToolCallPrompts, type ToolCallPromptEvent } from "../chat/toolCallPromptEvents";
-import type { AgentWorldHub } from "./agentWorldHub";
+import { answerOpenPrompt, observeToolCallPrompts, type ToolCallPromptEvent } from "../chat/toolCallPromptEvents";
+import type { AgentWorldHub, AgentWorldSink } from "./agentWorldHub";
 import { mapToolCallPrompt } from "./agentWorldSources";
 
 /** `chat:7:confirm` and `child:-2:confirm` name a run cell. A bare `confirm:N` does not. */
@@ -50,6 +53,8 @@ export interface ApprovalAskOptions {
    * is released. A chat answer does not: `installAgentWorld` already recorded it.
    */
   hub?: Pick<AgentWorldHub, "emit">;
+  /** The activation hub already forwards prompt events. */
+  observePrompts?: boolean;
 }
 
 export interface BoundAskPort {
@@ -70,21 +75,20 @@ export function bindApprovalAskPort(options: ApprovalAskOptions): BoundAskPort {
     }
     world.apply(state);
   };
-  const port = createAskPort(inbox, world);
-  const api: AskPort = {
-    async answerFromWorld(decision: AskDecision) {
-      const pending = world.current().asks.find((ask) => ask.id === decision.askId);
-      await port.answerFromWorld(decision);
-      if (!pending) return;
-      const body: ProtocolBody = pending.kind === "approval"
+  const api = createAskPort({
+    async release(decision) {
+      const ask = world.current().asks.find(item => item.id === decision.askId);
+      if (!ask) return;
+      if (answerOpenPrompt(decision.askId, decision.approved ? "apply" : "skip")) return;
+      await inbox.release(decision);
+      if (!world.current().asks.includes(ask)) return;
+      const body: ProtocolBody = ask.kind === "approval"
         ? { type: "agent.approved", askId: decision.askId, approved: decision.approved, by: "person" }
         : { type: "agent.answered", askId: decision.askId };
       hub?.emit([body]);
     },
-    answerFromChat(decision) {
-      port.answerFromChat(decision);
-    },
-  };
+  }, world);
+  if (options.observePrompts === false) return { port: api, dispose() {} };
   const off = observeToolCallPrompts((event: ToolCallPromptEvent) => {
     if (event.phase === "answered") {
       api.answerFromChat({ askId: event.askId, approved: event.decision === "apply" });
@@ -93,4 +97,20 @@ export function bindApprovalAskPort(options: ApprovalAskOptions): BoundAskPort {
     fold(mapToolCallPrompt(event));
   });
   return { port: api, dispose: off };
+}
+
+/** A live authority for the visualization panel, with the same pending record as the originating chat. */
+export function bindHubApprovals(hub: AgentWorldHub, inbox: RunRelease) {
+  let state = initialWorld();
+  const sink: AgentWorldSink = { post: ({ event }) => { if (isProtocolEvent(event)) state = reduceWorld(state, event); } };
+  hub.replay(sink);
+  const off = hub.attach(sink);
+  const bound = bindApprovalAskPort({ world: { current: () => state, apply: (value) => { state = value; } }, hub, inbox, observePrompts: false });
+  return {
+    async answer(decision: AskDecision, openedSeq: number) {
+      const ask = state.asks.find(item => item.id === decision.askId);
+      if (ask?.openedSeq === openedSeq) await bound.port.answerFromWorld(decision);
+    },
+    dispose() { off(); bound.dispose(); },
+  };
 }

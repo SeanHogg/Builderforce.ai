@@ -48,7 +48,9 @@ function useStops(bus: StageBus, keep: readonly number[]): { stops: Stop[]; of: 
     useEffect(() => {
         const rebuild = () => {
             const index = bus.pickIndex, p = bus.placement, view = bus.projector, keys = bus.keys;
-            const items = index && p && view ? proxyItems(p.a11y, index, view, keep, MAX_PROXIES) : [];
+            // A compact World level keeps its entire keyboard route even when the camera crops several districts.
+            const retain = p?.cacheKey.split('|')[1] === 'world' && p.a11y.length <= MAX_PROXIES ? p.a11y.map(item => item.slot) : keep;
+            const items = index && p && view ? proxyItems(p.a11y, index, view, retain, MAX_PROXIES) : [];
             setBuilt({ stops: items.flatMap((item) => { const key = keys[item.slot]; return key ? [{ ...item, key }] : []; }), of: index ? p : null });
         };
         rebuild();

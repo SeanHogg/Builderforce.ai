@@ -144,6 +144,8 @@ export interface OrbitView {
 export interface Placement {
     /** Floors offered by the active building's elevator. Layer ids stay stable as files change. */
     worldEntries?: Readonly<Record<number, number>>;
+    /** Where an agent working on each file stands (the building or room door). */
+    agentDoors?: Readonly<Record<number, Vec3>>;
     worldFloors?: { buildingId: string; floors: { layerId: string; label: string; number: number; selected: boolean }[] };
     generation: number;
     cacheKey: string;

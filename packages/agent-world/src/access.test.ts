@@ -6,10 +6,10 @@
 import { describe, expect, it, vi } from "vitest";
 import type { GrantDecision, RequestedGrants, WorkforceEvent, WorkforceEventBody } from "@builderforce/agent-workforce";
 import { createWorldStore, initialWorld, reduceWorld, type WorldEventSource } from "./state.js";
-import { mountAgentWorld } from "./view.js";
-import { DEFAULT_WORLD_LABELS, formatLabel, pickLabel, resolveWorldLabels } from "./labels.js";
+import { mountWorkforceControls } from "./workforceControls.js";
+import { DEFAULT_WORLD_LABELS, formatLabel, pickLabel, resolveWorldLabels } from "./workforceLabels.js";
 import { nextAgentIndex } from "./keyboard.js";
-import { WORLD_CSS } from "./styles.js";
+import { WORKFORCE_CONTROL_CSS } from "./workforceControlStyles.js";
 import type { GrantReviewPort } from "./grantReview.js";
 
 const ORG = {
@@ -77,12 +77,12 @@ function fakeGate(initial: GrantDecision = "pending") {
   return port;
 }
 
-function mount(options: { actions?: Parameters<typeof mountAgentWorld>[1]["actions"]; grantReview?: GrantReviewPort; locale?: string } = {}) {
+function mount(options: { actions?: Parameters<typeof mountWorkforceControls>[1]["actions"]; grantReview?: GrantReviewPort; locale?: string } = {}) {
   const source = stream();
   const store = createWorldStore(source, ORG);
   const parent = document.createElement("div");
   document.body.append(parent);
-  const view = mountAgentWorld(parent, { store, actions: options.actions ?? {}, locale: options.locale ?? "en-US", schedule: (render) => render(), ...(options.grantReview ? { grantReview: options.grantReview } : {}) });
+  const view = mountWorkforceControls(parent, { store, actions: options.actions ?? {}, locale: options.locale ?? "en-US", schedule: (render) => render(), ...(options.grantReview ? { grantReview: options.grantReview } : {}) });
   return { source, store, view, parent };
 }
 
@@ -143,23 +143,23 @@ describe("keyboard use", () => {
   it("makes every agent, approval button and list link reachable and labelled", () => {
     const { source, parent } = mount({ actions: { approve: vi.fn() } });
     source.emit({ type: "approval.requested", approvalId: "a1", agentId: "sales", tool: "external_crm_lead", summary: "Lead" });
-    const agents = [...parent.querySelectorAll("g[data-agent]")];
+    const agents = [...parent.querySelectorAll<HTMLButtonElement>("button[data-agent]")];
     expect(agents).toHaveLength(3);
     for (const agent of agents) {
-      expect(agent.getAttribute("tabindex")).toBe("0");
-      expect(agent.getAttribute("role")).toBe("button");
+      expect(agent.tabIndex).toBe(0);
+      expect(agent.tagName).toBe("BUTTON");
       expect(agent.getAttribute("aria-label")).toBeTruthy();
     }
     for (const button of parent.querySelectorAll<HTMLButtonElement>("button")) expect(button.disabled || button.tabIndex >= 0).toBe(true);
     expect(parent.querySelectorAll(".bfw-approve, .bfw-decline")).toHaveLength(2);
     expect(parent.querySelectorAll(".bfw-link").length).toBe(3);
     expect(parent.querySelector(".bfw-hint")!.textContent).toBe(DEFAULT_WORLD_LABELS.keyboardHint);
-    expect(parent.querySelector(".bfw-svg")!.getAttribute("aria-describedby")).toBe(parent.querySelector(".bfw-hint")!.id);
+    expect(parent.querySelector(".bfw-table[aria-describedby]")!.getAttribute("aria-describedby")).toBe(parent.querySelector(".bfw-hint")!.id);
   });
 
   it("opens an agent with Enter and Space, and closes the inspector with Escape back onto the agent", () => {
     const { parent } = mount();
-    const content = () => parent.querySelector<SVGElement>('g[data-agent="content"]')!;
+    const content = () => parent.querySelector<HTMLButtonElement>('button[data-agent="content"]')!;
     content().focus();
     content().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     const inspector = parent.querySelector<HTMLElement>(".bfw-inspector")!;
@@ -176,7 +176,7 @@ describe("keyboard use", () => {
 
   it("moves between agents with the arrow keys, wrapping at the ends", () => {
     const { parent } = mount();
-    const agent = (id: string) => parent.querySelector<SVGElement>(`g[data-agent="${id}"]`)!;
+    const agent = (id: string) => parent.querySelector<HTMLButtonElement>(`button[data-agent="${id}"]`)!;
     agent("executive").focus();
     agent("executive").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
     expect(document.activeElement?.getAttribute("data-agent")).toBe("content");
@@ -205,10 +205,10 @@ describe("keyboard use", () => {
   });
 
   it("styles a visible focus ring from theme tokens and turns animation and transitions off for reduced motion", () => {
-    expect(WORLD_CSS).toContain(".bfw-agent:focus-visible .bfw-ring");
-    expect(WORLD_CSS).toContain(".bfw-button:focus-visible");
-    expect(WORLD_CSS).toMatch(/@media \(prefers-reduced-motion: reduce\) \{[^@]*animation: none !important;[^@]*transition: none !important/);
-    const focusRules = WORLD_CSS.split("\n").filter((line) => line.includes(":focus-visible"));
+    expect(WORKFORCE_CONTROL_CSS).toContain(".bfw-link:focus-visible");
+    expect(WORKFORCE_CONTROL_CSS).toContain(".bfw-button:focus-visible");
+    expect(WORKFORCE_CONTROL_CSS).toMatch(/@media \(prefers-reduced-motion: reduce\) \{[^@]*animation: none !important;[^@]*transition: none !important/);
+    const focusRules = WORKFORCE_CONTROL_CSS.split("\n").filter((line) => line.includes(":focus-visible"));
     for (const rule of focusRules) expect(rule).not.toMatch(/#[0-9a-f]{3,6}\b/i);
   });
 });

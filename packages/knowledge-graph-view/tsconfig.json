@@ -32,6 +32,7 @@
       "@builderforce/design-system/tokens": ["../design-system/src/tokens.ts"],
       "@builderforce/design-system/react": ["../design-system/src/react/index.ts"],
       "@builderforce/stage3d/stage": ["../stage3d/src/stage.ts"],
+      "@builderforce/agent-world/stage": ["../agent-world/src/stage.ts"],
       "@builderforce/agent-world/placement": ["../agent-world/src/worldPlacement/index.ts"],
       "@builderforce/stage3d/kit": ["../stage3d/src/kit/index.ts"],
       "@builderforce/creation-canvas-contract": ["../creation-canvas-contract/src/index.ts"],

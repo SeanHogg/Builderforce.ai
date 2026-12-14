@@ -35,7 +35,7 @@ export function agentWorldLabels(): WorldLabels {
     spentEstimatedLine: template("≈ {spent} ({estimated})", "spent", "estimated"),
     fixtureNotice: t("Fixture data: the sources in this launch are test fixtures, not live feeds."),
     stopped: t("Stopped"),
-    briefIntro: t("Your manager uses this brief to assign work. You can follow each handoff in the shared office."),
+    briefIntro: t("Your manager uses this brief to assign work. Follow each handoff in Agent World."),
     briefTitle: t("Brief your growth manager"),
     purpose: t("What should the team accomplish?"),
     example: t("For example, find a market opportunity in the sample sources and draft a post for our sales team."),
@@ -49,7 +49,6 @@ export function agentWorldLabels(): WorldLabels {
     sendBrief: t("Send brief to manager"),
     briefSent: t("Brief sent. Follow the handoffs in team activity."),
     start: t("Start the workforce"),
-    office: t("The office"),
     headquarters: t("Headquarters"),
     lead: t("Lead"),
     executive: t("Executive"),
@@ -70,7 +69,7 @@ export function agentWorldLabels(): WorldLabels {
     actionsCount: plural("{count} simulated action", "{count} simulated actions"),
     approvalsWaiting: plural("{count} approval waiting for you", "{count} approvals waiting for you"),
     announceState: template("{agent}: {state}", "agent", "state"),
-    keyboardHint: t("Keyboard: Tab moves between agents and buttons, the arrow keys move between agents in the office, Enter or Space opens an agent, Escape closes it."),
+    keyboardHint: t("Use Tab to move between controls and the arrow keys to move between agents. Enter or Space opens an agent. Escape closes the details."),
     grants: {
       heading: t("Review what this workforce asks for"),
       intro: t("Nothing runs until you accept. Every external action is simulated: it is recorded and nothing is sent outside."),
@@ -149,6 +148,7 @@ export function agentsPluginConfig(projectId?: string): AgentsPluginConfig {
   return {
     ...(projectId ? { projectId } : {}),
     tab: t("Agents"),
+    openWorld: t("Open Agent World"),
     failed: template("The agents could not start: {message}", "message"),
     budgetFailed: template("{message}: the edited budget could not be applied", "message"),
     noModel: t("This launch has no AI resource, so its agents cannot reach a model. Add an `ai` resource to the manifest."),

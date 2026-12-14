@@ -8,7 +8,7 @@
  */
 import { useTranslations } from 'next-intl';
 import type { RunSession } from '@/lib/runTarget/runTarget';
-import { AgentWorldView } from './AgentWorldView';
+import { CanvasWorldSurface } from '../creation-canvas/canvasLazyPanels';
 import { useLaunchedWorkforce } from './useLaunchedWorkforce';
 import { usePlayWorkforce } from './usePlayWorkforce';
 import styles from '@/components/preview/LivePreviewPanel.module.css';
@@ -19,7 +19,10 @@ export function AgentsView({ projectId, session }: { projectId: string; session:
   // The run is up (this view is its preview's): the one Play plays it as it is.
   const { play, playing: launching, problem } = usePlayWorkforce(projectId);
 
-  if (launched?.session === session) return <AgentWorldView launched={launched} />;
+  if (launched?.session === session) {
+    const numericId = Number(projectId);
+    return <CanvasWorldSurface projectId={Number.isSafeInteger(numericId) && numericId > 0 ? numericId : null} workforceKey={projectId} />;
+  }
 
   return (
     <div className={styles.runCta}>

@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 import type { NativeApprovalRequest } from "../native/nativeRunTypes";
 import { hostLog } from "../host/hostLog";
 import { messageOf } from "../shared/messageOf";
-import { notifyToolCallPrompt, promptAskId } from "./toolCallPromptEvents";
+import { awaitPrompt, notifyToolCallPrompt, promptAskId } from "./toolCallPromptEvents";
 
 /** What the person answered about one paused tool call: run it, skip it, or dismissed the prompt without choosing. */
 export type ToolCallDecision = "apply" | "skip" | "cancelled";
@@ -29,9 +29,11 @@ export async function confirmToolCall(req: ToolCallPrompt, agentName?: string): 
   // The Agent World sees the prompt (and its answer) through one observer seam; it never changes what the person is asked.
   const askId = promptAskId(req.runKey);
   const onObserverError = (error: unknown): void => hostLog(`[confirm] a prompt observer threw: ${messageOf(error)}`);
-  notifyToolCallPrompt({ phase: "asked", askId, label: req.label, ...(agentName ? { agentName } : {}), ...(req.runKey !== undefined ? { runKey: req.runKey } : {}) }, onObserverError);
-  const pick = await vscode.window.showWarningMessage(prompt, options, apply, skip);
-  const decision: ToolCallDecision = pick === apply ? "apply" : pick === skip ? "skip" : "cancelled";
+  const decision = await awaitPrompt(askId, async () => {
+    notifyToolCallPrompt({ phase: "asked", askId, label: req.label, ...(agentName ? { agentName } : {}), ...(req.runKey !== undefined ? { runKey: req.runKey } : {}) }, onObserverError);
+    const pick = await vscode.window.showWarningMessage(prompt, options, apply, skip);
+    return pick === apply ? "apply" : pick === skip ? "skip" : "cancelled";
+  });
   notifyToolCallPrompt({ phase: "answered", askId, decision }, onObserverError);
   return decision;
 }

@@ -7,38 +7,9 @@
  */
 import type { WorkforceEvent, WorkforceOrg } from "@builderforce/agent-workforce";
 import { usdToMillicents } from "@builderforce/spend-contract";
-import type { AgentRunState } from "./runState.js";
-import type { AgentSource, AskKind, LineRange } from "./protocol.js";
-
-export interface WorldAgent {
-  id: string;
-  role: string;
-  /** What to call it, when that differs from its role (a chat's agent, a sub-agent's handle). */
-  name?: string;
-  department?: string;
-  /** Which adapter reported it (absent for an agent the organisation declared). */
-  source?: AgentSource;
-  /** The agent that started it (a sub-agent's owner). */
-  parentId?: string;
-  lead: boolean;
-  executive: boolean;
-  state: AgentRunState;
-  /** The task it is working on, while it works. */
-  task?: string;
-  /** The tool its run called last. */
-  tool?: string;
-  /** The file its last tool call or change named: where the agent stands in the code. */
-  focus?: string;
-  /** What it said last (clipped). */
-  said?: string;
-  /** What its last finished run answered. */
-  output?: string;
-  runs: number;
-  tokens: number;
-  spentMc: number;
-  /** Simulated external actions it recorded. */
-  actions: number;
-}
+import type { WorldAgent, WorldAsk } from "./activityModel.js";
+export type { WorldAgent, WorldAsk } from "./activityModel.js";
+import type { LineRange } from "./protocol.js";
 
 export interface WorldDepartment {
   id: string;
@@ -53,18 +24,6 @@ export interface WorldMessage {
   to: string[];
   event: string;
   summary: string;
-}
-
-/** A question an agent put to a person, until it is answered: the ONE ask record (an approval is an ask of kind `approval`). */
-export interface WorldAsk {
-  id: string;
-  agentId: string;
-  kind: AskKind;
-  question: string;
-  options: string[];
-  /** The tool call an approval is about. */
-  tool?: string;
-  ts: number;
 }
 
 /** An approval waiting for a person: the projection of an ask of kind `approval` that the office view lists. */

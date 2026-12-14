@@ -64,7 +64,7 @@ function searchLabel(name: string, args: unknown): string | undefined {
 }
 
 /** The file a call acts on — the shared extraction the policy gates use too. */
-function argPath(args: unknown): string | undefined {
+export function fileToolPath(args: unknown): string | undefined {
   if (!args || typeof args !== "object" || Array.isArray(args)) return undefined;
   return toolCallPaths(args as Record<string, unknown>)[0];
 }
@@ -203,7 +203,7 @@ export class RunKnowledgeRecorder implements RunKnowledgeLog {
       for (const path of toolCallPaths(args as Record<string, unknown>)) this.memory.observe({ kind: OBSERVATION[kind], path });
       return;
     }
-    const p = kind ? argPath(args) : undefined;
+    const p = kind ? fileToolPath(args) : undefined;
     if (kind && p) this.memory.observe({ kind: OBSERVATION[kind], path: p });
   }
 

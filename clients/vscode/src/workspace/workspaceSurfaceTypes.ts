@@ -24,6 +24,9 @@ export interface BrainInbound extends WebviewInbound {
   runId?: string;
   /** For `run.confirm`: the human's answer to the paused tool call. */
   ok?: boolean;
+  worldAsk?: string;
+  openedSeq?: number;
+  answer?: string;
   /** For `run.steer`: image attachments the message was sent with, riding along as
    *  vision parts of the steered turn (a mid-run message keeps its images). */
   attachments?: ChatInputAttachment[];

@@ -1,0 +1,61 @@
+import { fileToolKind, fileToolPath } from '@builderforce/agent-tools';
+import { agentStateFromSnapshot } from '../canvas/agentRunState';
+import { useLayoutEffect, useMemo, useRef } from 'react';
+import { createAskPort, foldProtocol, initialWorld, type AskDecision, type WorldState } from '@builderforce/agent-world';
+import { getRunSnapshot, resolveRunConfirm, useRunSnapshot, type RunKey } from '@seanhogg/builderforce-brain-embedded';
+
+const empty = initialWorld();
+const requests = new WeakMap<object, { id: number; ts: number }>();
+let next = 0;
+
+function ticketOf(pending: object) {
+  let ticket = requests.get(pending);
+  if (!ticket) {
+    ticket = { id: ++next, ts: Date.now() };
+    requests.set(pending, ticket);
+  }
+  return ticket;
+}
+
+/** The board's live chat and workforce use the same World state and their original pending requests. */
+export function useWorldRun(runKey: RunKey | null, workforce: WorldState = empty, onWorkforceAnswer?: (decision: AskDecision) => Promise<void>) {
+  const snapshot = useRunSnapshot(runKey);
+  const pending = snapshot.pendingConfirm;
+  const agentId = `chat:${runKey}`;
+  const ticket = pending && ticketOf(pending);
+  const askId = ticket && `${agentId}:confirm:${ticket.id}`;
+  const worldState = useMemo(() => {
+    if (runKey === null || (!snapshot.running && !pending)) return workforce;
+    const stamp = { seq: 0, ts: ticket?.ts ?? 0 };
+    let state = foldProtocol(workforce, { type: 'agent.joined', source: 'chat', role: 'chat', agentId }, stamp);
+    state = foldProtocol(state, { type: 'agent.status', agentId, state: agentStateFromSnapshot(snapshot) }, stamp);
+    for (const step of snapshot.trace) {
+      if (step.category !== 'tool' || step.isError) continue;
+      const kind = fileToolKind(step.label);
+      const path = kind && fileToolPath(step.args);
+      if (!path) continue;
+      const finished = { seq: 0, ts: Date.parse(step.ts) };
+      state = foldProtocol(state, { type: 'agent.tool', agentId, tool: step.label, phase: 'end', path }, finished);
+      if (kind !== 'read') state = foldProtocol(state, { type: 'file.changed', agentId, tool: step.label, path, change: kind === 'delete' ? 'delete' : 'edit' }, finished);
+    }
+    const tool = snapshot.activity?.label;
+    if (tool) state = foldProtocol(state, { type: 'agent.tool', agentId, tool, phase: 'start' }, stamp);
+    if (!pending || !askId) return state;
+    return foldProtocol(state, { type: 'agent.waiting', kind: 'approval', agentId, askId, question: pending.name, tool: pending.name, options: [] }, stamp);
+  }, [workforce, runKey, snapshot, ticket, agentId, pending, askId]);
+  const context = { worldState, runKey, askId, pending, workforce, onWorkforceAnswer };
+  const live = useRef(context);
+  useLayoutEffect(() => { live.current = context; });
+  // The same port owns the in-flight decision while streaming snapshots re-render this host.
+  const port = useMemo(() => createAskPort({
+    async release(decision) {
+      const current = live.current;
+      if (decision.askId === current.askId && current.runKey !== null) {
+        if (getRunSnapshot(current.runKey).pendingConfirm === current.pending) resolveRunConfirm(current.runKey, decision.approved);
+      } else if (current.onWorkforceAnswer && current.workforce.asks.some((ask) => ask.id === decision.askId)) {
+        await current.onWorkforceAnswer(decision);
+      }
+    },
+  }, { current: () => live.current.worldState }), []);
+  return { worldState, onAnswer: port.answerFromWorld };
+}

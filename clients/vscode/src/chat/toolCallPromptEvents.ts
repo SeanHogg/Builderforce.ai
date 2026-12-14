@@ -16,6 +16,28 @@ type Observer = (event: ToolCallPromptEvent) => void;
 const observers = new Set<Observer>();
 let counter = 0;
 
+const open = new Map<string, (decision: ToolCallDecision) => void>();
+
+/** Both the chat prompt and the World card complete the same waiting call. */
+export function answerOpenPrompt(id: string, decision: ToolCallDecision): boolean {
+  const resolve = open.get(id);
+  if (!resolve) return false;
+  open.delete(id);
+  resolve(decision);
+  return true;
+}
+
+export async function awaitPrompt(id: string, show: () => PromiseLike<ToolCallDecision>): Promise<ToolCallDecision> {
+  let finish!: (decision: ToolCallDecision) => void;
+  const answered = new Promise<ToolCallDecision>(resolve => { finish = resolve; });
+  open.set(id, finish);
+  try {
+    return await Promise.race([answered, show()]);
+  } finally {
+    if (open.get(id) === finish) open.delete(id);
+  }
+}
+
 /** Watch every prompt. Returns the unsubscribe. */
 export function observeToolCallPrompts(observer: Observer): () => void {
   observers.add(observer);

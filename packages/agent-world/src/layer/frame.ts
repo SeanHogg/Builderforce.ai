@@ -6,7 +6,7 @@ import { crowdPositions, packInstanceMatrices, type CrowdOptions } from "./crowd
 import { declutterPlates, namePlateRects, type DeclutterOptions } from "./declutter.js";
 import { LAYER_CLASS, LAYER_TOKEN } from "./tokens.js";
 import { tethers } from "./tethers.js";
-import type { DeclutteredPlate, InstancePose, LayerAgent, PlateRect, SlotPosition, Tether } from "./types.js";
+import type { DeclutteredPlate, InstancePose, LayerAgent, SlotPosition, Tether } from "./types.js";
 import { focusDim, visibleAgents, type DimmedAgent } from "./visibility.js";
 
 export interface AgentLayerInput {
@@ -47,13 +47,18 @@ function platePriority(agent: LayerAgent, focusedChatId: string | undefined): nu
   return waiting + focused + 1;
 }
 
+/** Projected points are the centre-bottom of each DOM plate above its agent. */
+export function projectedAgentPlates(shown: readonly LayerAgent[], projected: AgentLayerInput["projected"], focusedChatId?: string, options?: DeclutterOptions) {
+  const rects = namePlateRects(shown, projected, agent => platePriority(agent, focusedChatId));
+  for (const rect of rects) { rect.x -= rect.width / 2; rect.y -= rect.height; }
+  return new Map(declutterPlates(rects, options).map(plate => [plate.id, plate]));
+}
+
 /** The frame a stage draws. Hidden chats are omitted from the crowd, not drawn dim. */
 export function agentLayerFrame(input: AgentLayerInput): AgentLayerFrame {
   const shown = visibleAgents(input.agents, input.hiddenChats);
   const poses = crowdPositions(shown, input.slots, input.crowd);
-  const rects: PlateRect[] = namePlateRects(shown, input.projected, (agent) => platePriority(agent, input.focusedChatId));
-  const decluttered = declutterPlates(rects, input.plates);
-  const byId = new Map(decluttered.map((plate) => [plate.id, plate]));
+  const byId = projectedAgentPlates(shown, input.projected, input.focusedChatId, input.plates);
   const plates: NamePlateView[] = shown
     .filter((agent) => byId.has(agent.id))
     .map((agent) => ({

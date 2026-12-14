@@ -112,6 +112,14 @@ export interface AgentWorldCopy {
     emptyPlaces: string;
     watch: string;
     notInView: string;
+    approve: string;
+    deny: string;
+    answer: string;
+    answerFailed: string;
+    focusChat: string;
+    showChat: string;
+    hideChat: string;
+    backToAllChats: string;
     acceptStart: string;
 }
 
@@ -159,6 +167,10 @@ export function focusFromViewSpec(spec: ViewSpecShellFocus | null | undefined): 
 }
 
 export interface AgentWorldSurfaceProps {
+    /** Agents already shown by a host-provided Agents panel. The shared list shows the remaining agents. */
+    listedAgentIds?: readonly string[];
+    worldState?: import('@builderforce/agent-world/stage').WorldActivityState;
+    onAnswer?: (decision: import('@builderforce/agent-world/stage').AskDecision) => Promise<void>;
     copy?: Partial<AgentWorldCopy>;
     /** The world. Opening a tab never unmounts this. */
     stage?: ReactNode;

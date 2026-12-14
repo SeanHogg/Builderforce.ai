@@ -51,7 +51,7 @@ describe('the stage layers (PRD 43 B3)', () => {
         expect(meshes(stage.object!, 'planes')).toHaveLength(1);
         stage.setMarks(model.marks);
         const created = stage.stats.meshesCreated;
-        const map = place('map');
+        const map = place('3d');
         stage.setPlacement(map, 0, 0);
         expect(stage.stats.meshesCreated).toBe(created);
         // The Map's routes are HALLS (raised 3D bars), and its level stands on ONE floor plate (a lit room slab).

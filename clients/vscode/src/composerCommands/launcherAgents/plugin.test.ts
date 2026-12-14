@@ -8,7 +8,7 @@ import type { LauncherPluginContext } from "@seanhogg/builderforce-webcontainers
 import { DEFAULT_WORLD_LABELS } from "@builderforce/agent-world";
 import { activate, type AgentsPluginConfig } from "./plugin";
 
-const CONFIG: AgentsPluginConfig = { tab: "Agents", failed: "Failed: {message}", budgetFailed: "{message}: budget not applied", noModel: "No model relay.", labels: {} };
+const CONFIG: AgentsPluginConfig = { tab: "Agents", openWorld: "Open Agent World", failed: "Failed: {message}", budgetFailed: "{message}: budget not applied", noModel: "No model relay.", labels: {} };
 
 const MANIFEST = {
   version: 1,
@@ -51,9 +51,22 @@ function page(overrides: Partial<LauncherPluginContext> = {}) {
 }
 
 describe("the agents launcher plugin", () => {
-  it("mounts the world as the first view, and runs the executive through the relay when a person starts it", async () => {
-    const { context, panels, sent } = page();
+  it("opens the editor World from a keyboard-accessible launcher button alongside a preview", async () => {
+    const { context, panels, report, abort } = page({ hasPreview: true });
     await activate(context);
+    const button = panels[0]!.element.querySelector<HTMLButtonElement>("button")!;
+    expect(button.textContent).toBe(CONFIG.openWorld);
+    const open = { kind: "diagnostics", subject: "agentWorld.open", text: "" };
+    expect(report).not.toHaveBeenCalledWith(open);
+    button.click();
+    expect(report).toHaveBeenCalledWith(open);
+    abort.abort();
+  });
+
+  it("mounts the world as the first view, and runs the executive through the relay when a person starts it", async () => {
+    const { context, panels, sent, report } = page();
+    await activate(context);
+    expect(report).toHaveBeenCalledWith({ kind: "diagnostics", subject: "agentWorld.open", text: "" });
     expect(panels).toHaveLength(1);
     expect(panels[0]).toMatchObject({ id: "world", primary: true });
     const world = panels[0]!.element;
@@ -134,7 +147,7 @@ describe("the agents launcher plugin", () => {
 
     const noRelay = page({ hostRelay: undefined });
     await activate(noRelay.context);
-    expect(noRelay.panels[0]!.element.textContent).toBe(CONFIG.noModel);
+    expect(noRelay.panels[0]!.element.querySelector(".bfw-notice")!.textContent).toBe(CONFIG.noModel);
     expect(noRelay.report).toHaveBeenCalledWith({ kind: "error", subject: "agents", text: CONFIG.noModel });
   });
 

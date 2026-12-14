@@ -9,7 +9,7 @@
  */
 import type { GrantDecision, RequestedGrants } from "@builderforce/agent-workforce";
 import type { Dom } from "./dom.js";
-import { autonomyLabel, formatLabel, type WorldLabels } from "./labels.js";
+import { autonomyLabel, formatLabel, type WorldLabels } from "./workforceLabels.js";
 
 /** What the panel needs of the gate: the request, the answer so far, and the two ways to answer. */
 export interface GrantReviewPort {

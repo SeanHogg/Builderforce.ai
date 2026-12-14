@@ -86,10 +86,8 @@ describe('the station card on the stage (migrated from the SVG map)', () => {
         expect(seen.surface!.drill.canOut).toBe(true);
 
         const file = seen.surface!.drill.view!.stations.stations.find((s) => s.name === 'useCase.ts')!;
-        // The level scene (0c767de6c, 2026-11-28) swaps the proxies once more after the drill lands. The swap is done when the level's
-        // leaf stations (`st:` proxies) are on the layer too; clicking before that can reach a proxy the swap has already replaced.
-        const leaf = [...seen.surface!.drill.view!.leaves].find((id) => seen.surface!.drill.view!.stations.byId.has(id))!;
-        await proxy(`st:${leaf}`);
+        // The level swap is complete when the elevator and the storey's file proxy are present.
+        await waitFor(() => expect(document.querySelector('[data-world-elevator]')).not.toBeNull());
         await openCard(`node:${file.refs[0]}`);
         expect(await screen.findByRole('region', { name: 'useCase.ts' })).toBeTruthy();
         fireEvent.click(screen.getByRole('button', { name: L.surface.map.card.whoCalls }));

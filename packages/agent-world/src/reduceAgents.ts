@@ -32,7 +32,7 @@ export function withAsks(state: WorldState, asks: WorldAsk[]): WorldState {
 
 /** The agent is blocked on a person: record the ask and hold the agent as waiting. */
 export function raiseAsk(state: WorldState, event: Waiting, ts: number): WorldState {
-  const ask: WorldAsk = { id: event.askId, agentId: event.agentId, kind: event.kind, question: event.question, options: event.options, ...(event.tool ? { tool: event.tool } : {}), ts };
+  const ask: WorldAsk = { ...("seq" in event && typeof event.seq === "number" ? { openedSeq: event.seq } : {}), id: event.askId, agentId: event.agentId, kind: event.kind, question: event.question, options: event.options, ...(event.tool ? { tool: event.tool } : {}), ts };
   // An ask raised again (the modal's copy of the tool's own) updates in place: position and the first non-empty question stay.
   const index = state.asks.findIndex((existing) => existing.id === ask.id);
   const asks = index < 0

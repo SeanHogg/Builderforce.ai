@@ -53,7 +53,9 @@ import type { PendingChange, PendingChangeSet } from '../../../src/git/gitChange
 import { parseUnifiedDiff, type FileDiff } from './diffModel';
 import { buildChangeGraph, type ChangeGraph } from './changeGraph';
 import { inPanelScope, liveFiles, runningKeys, useAgentWorld, writtenCalls } from './useAgentWorld';
-import { AgentWorldSurface, type AgentWorldTab } from '@builderforce/knowledge-graph-view';
+import { request } from '../bridge/bridgeTransport';
+import type { AskDecision } from '@builderforce/agent-world';
+import { AgentWorldSurface, type AgentWorldTab, type AgentWorldCopy } from '@builderforce/knowledge-graph-view';
 import { ChangeTree } from './ChangeTree';
 import {
   hasChanges,
@@ -65,6 +67,7 @@ import {
 export interface VisualizationPanelProps {
   /** Localized strings supplied by the extension host with its `init` frame. */
   labels?: LabelBundle;
+  copy?: AgentWorldCopy;
   /**
    * The working tree, as the host detected it (`pendingChanges`). Optional so the
    * panel still mounts — on the canvas — if no tree has arrived yet.
@@ -117,7 +120,7 @@ function useHostPendingChanges(hostValue: PendingChangeSet | null | undefined): 
 }
 
 export function VisualizationColumn({
-  labels,
+  copy, labels,
   pendingChanges,
   diffText = '',
   chatId = null,
@@ -155,6 +158,15 @@ export function VisualizationColumn({
   // The runs come from the Agent World (the host hub's events folded by agent-world's one reducer), not from `run.*` frames.
   const view = useAgentWorld();
   const world = view.world;
+  const activity = useMemo(() => chatId === null ? world : {
+    asks: world.asks.filter((ask) => inPanelScope(ask.agentId, chatId)),
+    agents: world.agents.filter((agent) => inPanelScope(agent.id, chatId)),
+  }, [world, chatId]);
+  const onAnswer = async (decision: AskDecision) => {
+    const pending = activity.asks.find(ask => ask.id === decision.askId);
+    if (!pending) return;
+    await request('run.confirm', { worldAsk: decision.askId, openedSeq: pending.openedSeq, ok: decision.approved, answer: decision.answer });
+  };
   const toolCalls = useMemo(() => writtenCalls(world, chatId), [world, chatId]);
   const running = useMemo(() => runningKeys(world, chatId), [world, chatId]);
   const liveKeys = useRef<number[]>([]);
@@ -223,27 +235,15 @@ export function VisualizationColumn({
     for (const key of running) ids.add(key);
     return [...ids].map((id) => ({ id: String(id), title: String(id), watching: id === chatId }));
   }, [chatId, running]);
-  const asks = useMemo(
-    () => world.asks
-      .filter((ask) => inPanelScope(ask.agentId, chatId))
-      .map((ask) => ({ id: ask.id, title: ask.question, ...(ask.tool ? { detail: ask.tool } : {}) })),
-    [world.asks, chatId],
-  );
-  const agents = useMemo(
-    () => world.agents
-      .filter((agent) => inPanelScope(agent.id, chatId))
-      .map((agent) => ({ id: agent.id, title: agent.name ?? agent.role, detail: agent.state })),
-    [world.agents, chatId],
-  );
-
   return (
     <section className="bf-viz bf-viz--world" aria-label={t('viz.ariaLabel', 'BuilderForce Visualization')} data-view="world">
       <AgentWorldSurface
         site={site}
         focusTab={focusTab}
-        asks={asks}
+        {...(copy ? { copy } : {})}
+        worldState={activity}
+        onAnswer={onAnswer}
         chats={chats}
-        agents={agents}
         stage={(
           <>
             {knowledge !== undefined ? knowledgeView : children}

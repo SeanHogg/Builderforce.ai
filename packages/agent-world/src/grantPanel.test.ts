@@ -7,9 +7,9 @@
 import { describe, expect, it, vi } from "vitest";
 import type { GrantDecision, RequestedGrants, WorkforceEvent } from "@builderforce/agent-workforce";
 import type { GrantReviewPort } from "./grantReview.js";
-import { autonomyLabel, DEFAULT_WORLD_LABELS } from "./labels.js";
+import { autonomyLabel, DEFAULT_WORLD_LABELS } from "./workforceLabels.js";
 import { createWorldStore, type WorldEventSource } from "./state.js";
-import { mountAgentWorld } from "./view.js";
+import { mountWorkforceControls as mountAgentWorld } from "./workforceControls.js";
 
 const ORG = {
   name: "Growth Workforce",

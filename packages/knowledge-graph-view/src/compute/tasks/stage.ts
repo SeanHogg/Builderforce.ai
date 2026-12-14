@@ -4,6 +4,7 @@
  * worker hands over (`transfer.ts`); the pinned model keeps its own copies.
  */
 
+import { packPlacement } from '../placementWire';
 import type { ModelInputs } from '../protocol';
 import { once, type Handler } from './handler';
 import { paintMarks } from './markPaint';
@@ -22,10 +23,11 @@ export const markPaint: Handler<'markPaint'> = (store, { graph, lensId, question
 
 export const placement: Handler<'placement'> = (store, req) => {
     // A drilled level is its own placement of the same marks (B7: drill enter / exit), whatever the camera.
-    if (req.drill) return once(() => placeDrill(store.graph(req.graph), modelOf(store, req.graph, req.model), req));
+    if (req.drill) return once(() => packPlacement(placeDrill(store.graph(req.graph), modelOf(store, req.graph, req.model), req)));
     const builder = PLACEMENTS[req.camera];
     if (!builder) return once(() => { throw new Error(`stage: no placement for camera ${String(req.camera)}`); });
-    return builder(store.graph(req.graph), modelOf(store, req.graph, req.model), req);
+    const task = builder(store.graph(req.graph), modelOf(store, req.graph, req.model), req);
+    return { step: () => task.step(), result: () => packPlacement(task.result()) };
 };
 
 /** The ranked incident index by slot (B5), once per graph. */

@@ -4,6 +4,7 @@
  */
 import type { ReactNode } from 'react';
 import { Html } from '@react-three/drei';
+import { AVATAR_FOOT_OFFSET as FOOT_OFFSET } from './avatarBody';
 import { AvatarFigure } from './PlayerAvatar';
 import { PeerSpeechBubble } from './PeerSpeechBubble';
 
@@ -28,7 +29,7 @@ import { PeerSpeechBubble } from './PeerSpeechBubble';
 
 /** Height of the figure's feet below its group origin, from `AvatarFigure`'s
  *  own box layout (legs reach -0.95). Lifting by this stands it on the floor. */
-const FOOT_OFFSET = 0.95;
+
 /** Where the plate floats, measured from the figure's origin. */
 const PLATE_HEIGHT = 1.15;
 /** Where a speech bubble's bottom edge floats — just clear of the plate. */

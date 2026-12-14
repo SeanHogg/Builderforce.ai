@@ -8,14 +8,12 @@ import type { Locale } from '@/i18n/config';
 import type { Actor } from '@/lib/canvasApprovalGate';
 import {
   actsUnblockedBy,
-  approvalInboxOf,
   pendingChangeCount,
-  reviewPendingChanges,
   type ApprovalInboxItem,
   type ReviewVerdict,
 } from '@/lib/canvas/approvalInbox';
 import type { RoomStationInstance } from '@/lib/canvas/roomStations';
-import { useCanvasBoardBridge } from '../canvasBoardBridge';
+import { useApprovalInbox } from '../useApprovalInbox';
 import { useCardActRunner } from '../cardActRunner';
 import type { RoomStationModel, RoomStationView } from './types';
 import styles from './roomStations.module.css';
@@ -34,18 +32,6 @@ import styles from './roomStations.module.css';
  * Entitlement: a PERSON on this board sees the desk (null for a guest the board cannot
  * name, and never for an agent); only an editor can sign.
  */
-
-function useApprovalInbox() {
-  const board = useCanvasBoardBridge();
-  const objects = board?.objects;
-  const items = useMemo(() => (objects ? approvalInboxOf(objects) : []), [objects]);
-  const viewer = board?.viewer ?? null;
-  const reviewer = useMemo<Actor | null>(
-    () => (viewer ? { kind: 'human', ref: viewer.userId, name: viewer.displayName } : null),
-    [viewer],
-  );
-  return { board, items, reviewer };
-}
 
 function useKindLabel() {
   const tCanvas = useTranslations('creationCanvas');
@@ -85,7 +71,7 @@ function ApprovalDeskPanel(_props: { instance: RoomStationInstance }) {
   const fmt = useMemo(() => formatterFor(locale), [locale]);
   const label = useKindLabel();
   const runAct = useCardActRunner();
-  const { board, items, reviewer } = useApprovalInbox();
+  const { board, items, reviewer, decide } = useApprovalInbox();
   const [status, setStatus] = useState<{ tone: 'done' | 'refused'; text: string } | null>(null);
   if (!board || !reviewer) return null;
   const edits = board.edits;
@@ -93,14 +79,12 @@ function ApprovalDeskPanel(_props: { instance: RoomStationInstance }) {
   const actorName = (actor: Actor) => actor.name ?? t(`actor.${actor.kind}`);
 
   const review = (item: ApprovalInboxItem, verdict: ReviewVerdict, act?: string) => {
-    const object = board.objects.find((candidate) => candidate.id === item.objectId);
-    if (!object || !edits) return;
-    const outcome = reviewPendingChanges(object.data, reviewer, new Date().toISOString(), verdict);
+    const outcome = decide(item, verdict);
+    if (!outcome) return;
     if (!outcome.ok) {
       setStatus({ tone: 'refused', text: outcome.reason === 'self-approval' ? t('selfApproval') : t('nothingPending') });
       return;
     }
-    edits.patch(item.objectId, outcome.patch);
     const text = verdict === 'approve'
       ? t('approved', { count: outcome.count, title: label(item) })
       : t('refused', { count: outcome.count, title: label(item) });

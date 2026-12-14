@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 const seen = vi.hoisted(() => ({ props: undefined as Record<string, unknown> | undefined }));
 
-vi.mock('@builderforce/knowledge-graph-view', () => ({
+vi.mock('@builderforce/knowledge-graph-view', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@builderforce/knowledge-graph-view')>()),
   AgentWorldSurface: (props: { stage?: unknown; chats?: unknown; agents?: unknown; replay?: unknown; initialTab?: unknown }) => {
     seen.props = props;
     return <div data-testid="agent-world-surface">{props.stage as never}</div>;

@@ -22,7 +22,7 @@ import { useCanvasLensScope, useCanvasSync } from '../canvasRuntimeContext';
 import { useCanvasActionGroup, useCanvasSites } from '../canvasActionsContext';
 import { useCanvasHandlers } from '../chrome/useCanvasSessionActionHandlers';
 import { useCanvasChatComposer, useCanvasChatConversation, useCanvasChatPlacement } from '../canvasChatContext';
-import { useCanvasSessionControls } from '../chrome/canvasSessionContext';
+import { useCanvasSessionFacts, useCanvasSessionControls } from '../chrome/canvasSessionContext';
 import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import { useExitToBoard } from '../regions/useExitToBoard';
 
@@ -36,6 +36,7 @@ interface ObjectScopedProps { data: CreationNodeData; onExit: () => void; onEdit
  * panel, `CanvasObjectPanelRegion`, over the still-visible world.)
  */
 export function CanvasSurfaceStage() {
+  const { sessionId } = useCanvasSessionFacts();
   const { hostSurfaces } = useCanvasHost();
   const { connectedAccountGate } = useCanvasSessionControls();
   const { nodes } = useCanvasGraph();
@@ -128,7 +129,7 @@ export function CanvasSurfaceStage() {
             sessions: <CanvasVisitorsSurface nodes={nodes} onExit={exitToBoard} composeDraft={composeDraft} />,
             // What the project's folders KNOW (PRD 38): the knowledge graph, board-scoped.
             // Fix with agent seeds the ONE composer, the same seam as Visitors.
-            knowledge: <CanvasWorldSurface projectId={projectId} onExit={exitToBoard} composeDraft={composeDraft} />,
+            knowledge: <CanvasWorldSurface sessionId={sessionId} projectId={projectId} onExit={exitToBoard} composeDraft={composeDraft} />,
             // Reach as a PLACE: the Make-it-real doors laid out as sections.
             launch: <CanvasLaunchSurface nodes={nodes} doors={doors} onExit={exitToBoard} />,
             // The idea scratchpad — board-scoped like `insights`. It reads the `idea` cards

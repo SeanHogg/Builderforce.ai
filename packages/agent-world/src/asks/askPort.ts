@@ -1,11 +1,8 @@
 import { answerAsk } from "../reduceAgents.js";
 import type { WorldState } from "../worldModel.js";
 
-/** A person's decision on one ask. `approved` is the approval inbox's release; a question still names the ask. */
-export interface AskDecision {
-  readonly askId: string;
-  readonly approved: boolean;
-}
+import type { AskDecision } from "../activityModel.js";
+export type { AskDecision } from "../activityModel.js";
 
 /** The approval inbox. Only a world answer releases the run; a chat answer already did. */
 export interface RunRelease {
@@ -23,16 +20,23 @@ export interface AskPort {
   answerFromChat(decision: AskDecision): void;
 }
 
-export function createAskPort(inbox: RunRelease, world: WorldAskView): AskPort {
+export function createAskPort(inbox: RunRelease, world: Pick<WorldAskView, "current"> & Partial<Pick<WorldAskView, "apply">>): AskPort {
+  const releasing = new Set<string>();
   return {
     async answerFromWorld(decision) {
-      const pending = world.current().asks.some((ask) => ask.id === decision.askId);
-      if (!pending) return;
-      await inbox.release(decision);
-      world.apply(answerAsk(world.current(), decision.askId));
+      const pending = world.current().asks.find((ask) => ask.id === decision.askId);
+      if (!pending || releasing.has(decision.askId)) return;
+      releasing.add(decision.askId);
+      try {
+        await inbox.release(decision);
+        const state = world.current();
+        if (state.asks.includes(pending)) world.apply?.(answerAsk(state, decision.askId));
+      } finally {
+        releasing.delete(decision.askId);
+      }
     },
     answerFromChat(decision) {
-      world.apply(answerAsk(world.current(), decision.askId));
+      world.apply?.(answerAsk(world.current(), decision.askId));
     },
   };
 }

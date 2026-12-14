@@ -278,3 +278,16 @@
 @media (prefers-reduced-motion: reduce) {
   .aw-drawer { transition: none; }
 }
+
+.aw-empty-lot, .aw-agent-plates { position: absolute; inset: 0; overflow: hidden; }
+.aw-agent-plates { z-index: 2; pointer-events: none; }
+.aw-agent-plates > div { position: absolute; transform: translate(-50%, -100%); pointer-events: auto; }
+.aw-agent-name, .aw-ask { color: var(--bf-text); background: var(--bf-surface-2); border: 1px solid var(--bf-border); border-radius: var(--bf-radius-sm, 4px); }
+.aw-agent-name { cursor: pointer; padding: 2px 6px; white-space: nowrap; }
+.aw-agent-plates [data-dot="true"] .aw-agent-name { width: 12px; height: 12px; padding: 0; border-radius: 50%; background: var(--stage-focus); }
+.aw-agent-plates [data-dot="true"] .aw-agent-name span { display: none; }
+.aw-ask { display: grid; gap: 6px; padding: 8px; max-width: min(28rem, 90vw); overflow-wrap: anywhere; }
+.aw-agent-plates .aw-ask { width: max-content; max-width: min(18rem, 75vw); }
+.aw-ask-overlay { position: absolute; z-index: 4; top: 8px; left: 50%; transform: translateX(-50%); }
+.aw-ask__actions, .aw-activity-list > div { display: flex; flex-wrap: wrap; gap: 4px; }
+.aw-activity-list, .aw-ask-list { display: grid; gap: 6px; }

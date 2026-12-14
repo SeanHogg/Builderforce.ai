@@ -1,6 +1,6 @@
 import * as path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { WORLD_CSS } from "@builderforce/agent-world";
+import { WORKFORCE_CONTROL_CSS as WORLD_CSS } from "@builderforce/agent-world";
 
 vi.mock("vscode", () => ({ l10n: { t: (message: string) => message }, env: { language: "en" } }));
 

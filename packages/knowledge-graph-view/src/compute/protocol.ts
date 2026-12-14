@@ -21,7 +21,8 @@ import type { EdgeBuffer } from '../scene/buffers';
 import type { Layout3D } from '../scene/layout3d';
 import type { PartitionCell } from '../graphModel';
 import type { EdgePath } from '../graph2d/edgePaths';
-import type { MarkPaint, MarkSet, Placement } from '../stage/types';
+import type { WirePlacement } from './placementWire';
+import type { MarkPaint, MarkSet } from '../stage/types';
 import type { Bindings } from '../surface/overlays';
 import type { TowerRole } from '../scene/highlightRoles';
 import type { PlacementReq } from './tasks/placement/request';
@@ -122,7 +123,7 @@ export interface TaskTable {
         raw: MarkPaint;
     };
     /** One camera's layout of the marks: position / scale / extrude for every slot, plus its links, planes and rig. */
-    placement: { req: PlacementReq; raw: Placement };
+    placement: { req: PlacementReq; raw: WirePlacement };
     /** The ranked incident index by slot, once per graph (B5): select slices it on the main thread. */
     stageIncident: { req: { graph: GraphId; generation: number; model?: ModelInputs }; raw: SlotIncidentRaw };
 }

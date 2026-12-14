@@ -15,6 +15,8 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { caTrustCheckCommand, caTrustCommand, createLocalLauncher, type LauncherReport } from "@seanhogg/builderforce-webcontainers/launcher/server";
 import { admitLaunchManifest } from "./admitLaunchManifest";
+import { createLauncherApprovalBridge } from "./launcherAgents/launcherApprovalBridge";
+import { opensAgentWorld } from "./launcherAgents/worldReport";
 import { launcherSourceOptions } from "./launcherAgents/sourceFetch";
 import { vsixPlatformFetch } from "./launcherAgents/platformFetch";
 import { linkedProject } from "../knowledge/knowledgeService";
@@ -205,12 +207,21 @@ export function composerCommandHost(ctx: vscode.ExtensionContext): ComposerComma
         const admitted = await admitLaunchManifest(request, text);
         // Live sources (Hacker News) are read by this host, only from the manifest's own enabled sources' hosts.
         const projectId = linkedProject()?.id?.toString();
-        return createLocalLauncher({ ...admitted, ...launcherSourceOptions(admitted), ...launcherLogSinks(logLine),
+        const approvals = createLauncherApprovalBridge(projectId);
+        const launcher = await createLocalLauncher({ ...admitted, ...launcherSourceOptions(admitted), ...launcherLogSinks(logLine),
           distDir, dotnetBundleDir, tls: { storeDir: caDir }, labels: launcherPageLabels(),
-          forwardAi: vsixForwardAi(ctx.secrets), workforceStateApplicationId: projectId,
-          platformFetch: vsixPlatformFetch(ctx.secrets, undefined, projectId),
-          onReport: (report) => reportSink?.(report), plugins: launcherPlugins(distDir, logLine, undefined, projectId),
-        });
+          forwardAi: vsixForwardAi(ctx.secrets), workforceStateApplicationId: approvals.applicationId,
+          platformFetch: approvals.relay(vsixPlatformFetch(ctx.secrets, undefined, projectId)),
+          onReport: (report) => {
+            if (opensAgentWorld(report)) {
+              void vscode.commands.executeCommand("builderforce.openVisualization").then(undefined, (error: unknown) => {
+                logLine(`[launcher] Agent World could not open: ${messageOf(error)}`);
+              });
+            } else reportSink?.(approvals.report(report));
+          },
+          plugins: launcherPlugins(distDir, logLine, undefined, projectId, approvals.applicationId),
+        }).catch(error => { approvals.close(); throw error; });
+        return { ...launcher, close: async () => { approvals.close(); await launcher.close(); } };
       },
       trust: (ca, force) => ensureLauncherTrust(ca, launcherTrustDeps(ctx, text), force),
       openExternal: openUrlVerbatim((target) => vscode.env.openExternal(target)),

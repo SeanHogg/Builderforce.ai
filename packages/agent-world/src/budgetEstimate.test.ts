@@ -1,7 +1,7 @@
 /** A budget stop that came from an estimate (an unpriced turn counted at a ceiling) is shown as one. */
 import { describe, expect, it } from "vitest";
 import type { WorkforceEvent } from "@builderforce/agent-workforce";
-import { DEFAULT_WORLD_LABELS } from "./labels.js";
+import { DEFAULT_WORLD_LABELS } from "./workforceLabels.js";
 import { initialWorld, reduceWorld } from "./state.js";
 
 const reached = (estimated?: true): WorkforceEvent => ({ type: "budget.threshold.reached", spentMc: 500, capMc: 400, ...(estimated ? { estimated } : {}), seq: 1, ts: 1 }) as WorkforceEvent;

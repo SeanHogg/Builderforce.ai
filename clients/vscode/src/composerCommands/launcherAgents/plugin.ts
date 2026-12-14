@@ -4,7 +4,7 @@
  * first view when the application has no page of its own (`capabilities.workforce.world.preview`).
  *
  * Built by esbuild into `out/bfwc/plugins/agents.js` (a browser ES module the page imports from its own origin); its
- * stylesheet is `@builderforce/agent-world`'s `WORLD_CSS`, served beside it. Everything it does goes through what the
+ * stylesheet is `@builderforce/agent-world`'s `WORKFORCE_CONTROL_CSS`, served beside it. Everything it does goes through what the
  * page hands it:
  *  - the model: the launch's AI relay (`hostRelay.forwardAi`) to the manifest's `ai` resource, the host attaching the
  *    signed-in session — no credential is ever in the page;
@@ -20,13 +20,16 @@ import type { LauncherPluginContext } from "@seanhogg/builderforce-webcontainers
 import { browserCapabilityRegistry, createWorkforceCapability, loadCapabilities, workforceHostServices } from "@seanhogg/builderforce-webcontainers/agents";
 import { declaresAgents, readWorkforce, worldIsPrimary } from "@builderforce/agent-workforce";
 import { bindManifestFollower, bindWorkforceSchedule, createManifestWorkforceRuntime, relayAgentMemory, relayFetchSource } from "@builderforce/agent-workforce/browser";
-import { createWorldStore, formatLabel, mapWorkforceEvent, mountAgentWorld, type DeepPartial, type WorldLabels } from "@builderforce/agent-world";
-import { AGENT_WORLD_REPORT_SUBJECT } from "./worldReport";
+import { createWorldStore, formatLabel, mapWorkforceEvent, mountWorkforceControls, type DeepPartial, type WorldLabels } from "@builderforce/agent-world";
+import { launcherApprovalReader } from "./approvalReader";
+import { AGENT_WORLD_REPORT_SUBJECT, OPEN_AGENT_WORLD_SUBJECT } from "./worldReport";
 
 /** What the extension hands the plugin (`agentsPluginConfig.ts`). JSON only: it travels in `launch.json`. */
 export interface AgentsPluginConfig {
   /** The panel's tab. */
   tab: string;
+  openWorld?: string;
+  approvalApplicationId?: string;
   /** `{message}`: the workforce could not start. */
   failed: string;
   /** `{message}`: an edited workforce budget could not be applied to the running workforce. */
@@ -47,7 +50,16 @@ export async function activate(context: LauncherPluginContext): Promise<void> {
   if (!declaresAgents(context.manifest)) return;
   const element = document.createElement("div");
   element.className = "bf-agents-panel";
-  context.panels.add({ id: "world", title: config.tab, element }, { primary: worldIsPrimary(readWorkforce(context.manifest), context.hasPreview) });
+  const primary = worldIsPrimary(readWorkforce(context.manifest), context.hasPreview);
+  const open = () => context.report({ kind: "diagnostics", subject: OPEN_AGENT_WORLD_SUBJECT, text: "" });
+  const openButton = document.createElement("button");
+  openButton.type = "button";
+  openButton.className = "ds-btn bfw-button";
+  openButton.textContent = config.openWorld ?? config.tab;
+  openButton.addEventListener("click", open, { signal: context.signal });
+  element.append(openButton);
+  context.panels.add({ id: "world", title: config.tab, element }, { primary });
+  if (primary) open();
 
   // The ONE host assembly the web tab uses too (`createManifestWorkforceRuntime`): the Builderforce engine over this page's services.
   const runtime = createManifestWorkforceRuntime({
@@ -105,14 +117,16 @@ export async function activate(context: LauncherPluginContext): Promise<void> {
   const unbind = bindWorkforceSchedule(runtime, context.schedule);
 
   const { org, workforce, grants } = session;
+  const reader = launcherApprovalReader(context, config.approvalApplicationId, (id, approved) => workforce.resolveApproval(id, approved));
   const active = lifecycle;
   // ONE way down: the abort listener, an abort that landed during start, and a failure while mounting all use it.
-  const mounted: { store?: ReturnType<typeof createWorldStore>; world?: { destroy(): void }; unreport?: () => void } = {};
+  const mounted: { store?: ReturnType<typeof createWorldStore>; controls?: { destroy(): void }; unreport?: () => void } = {};
   const closeDown = () => {
     unsubscribeManifest();
+    reader.stop();
     unbind();
     void active.deactivate().finally(() => {
-      mounted.world?.destroy();
+      mounted.controls?.destroy();
       mounted.unreport?.();
       mounted.store?.close();
     });
@@ -127,10 +141,13 @@ export async function activate(context: LauncherPluginContext): Promise<void> {
     mounted.store = createWorldStore(workforce.events, org, workforce.scope);
     // The host's Agent World hub gets the same events in Protocol v1 (the one mapper), through the launch's report channel (`worldReport.ts`).
     mounted.unreport = workforce.events.subscribe((event) => {
-      const bodies = mapWorkforceEvent(event);
+      const bodies = mapWorkforceEvent(event).map(body => body.type === "agent.waiting" || body.type === "agent.approved"
+        ? { ...body, askId: reader.key(body.askId) } : body);
       if (bodies.length > 0) context.report({ kind: "diagnostics", subject: AGENT_WORLD_REPORT_SUBJECT, text: JSON.stringify(bodies) });
+      if (event.type === "approval.requested") reader.wait(event.approvalId);
+      if (event.type === "approval.resolved") reader.done(event.approvalId);
     });
-    mounted.world = mountAgentWorld(element, {
+    mounted.controls = mountWorkforceControls(element, {
       store: mounted.store,
       labels: config.labels,
       // The editor's language: numbers, money and times are written the way the person reads them.

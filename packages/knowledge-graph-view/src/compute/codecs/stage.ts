@@ -1,5 +1,6 @@
 /** The stage tasks' codecs (PRD 43 B1a): the request names the resident graph by id; the reply is already wire data (typed arrays). */
 
+import { unpackPlacement } from '../placementWire';
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import type { GraphId, ModelInputs } from '../protocol';
 import type { Residency } from '../residency';
@@ -39,8 +40,8 @@ export const markPaint: Codec<'markPaint'> = { encode: (input, residency) => nam
 const PLACEMENTS_KEPT = 24;
 
 export const placement: Codec<'placement'> = {
-    encode: (input, residency) => named(withModel(input), residency),
-    decode: (raw) => raw,
+    encode: ({ pins, ...input }, residency) => named(withModel(pins?.length ? { ...input, pins } : input), residency),
+    decode: unpackPlacement,
     cache: {
         size: PLACEMENTS_KEPT,
         keyOf: (req, graph) => `${graph}|${placementCacheKey(String(req.generation), req)}`,

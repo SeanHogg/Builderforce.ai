@@ -18,7 +18,7 @@ export function WorldElevator({ elevator, zoom, narrow, onFloor }: ElevatorProps
     const title = (floor: ElevatorProps['elevator']['floors'][number]) =>
         fillTemplate(zoom.floorNumber, { number: String(floor.number), name: floor.label });
     if (narrow) return (
-        <select className="ds-btn" aria-label={zoom.elevator} style={{ pointerEvents: 'auto', maxWidth: 'min(44vw, 180px)' }}
+        <select data-world-elevator className="ds-btn" aria-label={zoom.elevator} style={{ pointerEvents: 'auto', maxWidth: 'min(44vw, 180px)' }}
             value={elevator.floors.find((floor) => floor.selected)?.layerId ?? ''} onChange={(e) => choose(e.currentTarget.value)}>
             <option value="" disabled>{zoom.elevator}</option>
             {elevator.floors.map((floor) => <option key={floor.layerId} value={floor.layerId}>{title(floor)}</option>)}

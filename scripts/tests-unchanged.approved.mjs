@@ -16,6 +16,56 @@ export const APPROVED_BY = 'planning model';
  */
 export const APPROVED_PERMANENT = [
   {
+    file: 'clients/vscode/src/composerCommands/launcherAgents/plugin.test.ts',
+    blob: '07c465c4554eedd95665e84a940ebf1b6f82ff97',
+    changed: "Checks the launcher open button and fixed host event, and scopes the original no-model text assertion to its notice.",
+    reason: "The launcher now opens the shared World while preserving its workforce lifecycle.",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/agent-world/src/access.test.ts',
+    blob: '68033721237d03b6f2352606212cca932a7e3380',
+    changed: "Checks keyboard selection, focus, localized states, announcements and reduced motion on native roster buttons and the scoped controls stylesheet.",
+    reason: "The independent SVG drawing was removed. Native buttons carry the equivalent keyboard and selection contract.",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/agent-world/src/world.test.ts',
+    blob: 'f693e73fc3e6dcc9b870cbc1c0231b375ab38ef6',
+    changed: "Replaces desk geometry checks with roster coverage and a no-second-scene assertion. Message delivery is verified in the feed.",
+    reason: "World geometry and communication now belong to the common stage. The workforce panel retains controls, events and governance.",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'frontend/src/components/creation-canvas/CanvasWorldSurface.test.tsx',
+    blob: 'b348c2613b5478017d7ec9238c0f8b625822c601',
+    changed: "The host spy passes through the shared translation defaults along with the mocked shell. All existing assertions remain.",
+    reason: "The web host resolves the localized Agent World copy when it mounts.",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/knowledge-graph-view/src/stage/overlay/stageCard.test.tsx',
+    blob: '01b1eec58c403b03f9a87593f8527384b9c7f760',
+    changed: "Wait for the elevator to mount before selecting a room by its existing file proxy.",
+    reason: "The World interior exposes file rooms and an elevator in place of the former list of leaf stations. The card and selection checks remain.",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    // The fixture decodes the transferred planes before checking renderer coordinates.
+    file: 'packages/knowledge-graph-view/src/compute/tasks/placement/world.test.ts',
+    blob: 'd083066cbfdf9cd00c3cb332ab9a485fb6a03dbf',
+    changed: 'The hidden file anchor is checked against the shared building-door clearance.',
+    reason: 'P4 grounds avatars at the building entrance. The invisible overview slot now carries that entrance directly.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/knowledge-graph-view/src/stage/renderer.layers.test.ts',
+    blob: 'fc88cad758fe908c7ed2c0e2501ab59cb9146cac',
+    changed: 'The first-allocation single-slab fixture requests the retained architecture 3D camera. Every assertion remains.',
+    reason: 'The World camera places multiple storeys and districts. Its batch growth and reuse have independent regression coverage.',
+    approvedBy: APPROVED_BY,
+  },
+  {
     file: 'packages/design-system/src/tokens.regression.test.ts',
     blob: '3afd9c9848fbe00c840ec915279b4f5707f7379a',
     changed: 'Checks both themes for the materials and overlays used by the World placement.',
@@ -144,8 +194,8 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'clients/vscode/src/brain/brainRunHost.stopHooks.test.ts',
-    blob: '9dc4266d1c89750b49b0688158f07a1731e30127',
-    changed: 'Code health is no longer a stop hook, so the three code-health cases here (workspace then health; workspace nudge wins; sub-agent gets no code-health hook) are removed, and the grounding case now expects ["workspace", "grounding"].',
+    blob: 'e96185fd0543d442812326da3abfab518652cda2',
+    changed: 'The subsequent stop-during-policy-setup regression is append-only and verifies that the kernel never starts. Code health is no longer a stop hook, so the three code-health cases here (workspace then health; workspace nudge wins; sub-agent gets no code-health hook) are removed, and the grounding case now expects ["workspace", "grounding"].',
     reason: 'Intended change (25be6498a): code health became the request\'s own finish-policy port. The three removed cases live on as regression tests in brainRunHost.codeHealth.test.ts (onStop carries only the workspace hooks; workspace nudge fires first; a sub-agent gets no code-health port).',
     approvedBy: APPROVED_BY,
     cases: 3,

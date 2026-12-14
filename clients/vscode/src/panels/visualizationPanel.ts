@@ -11,6 +11,8 @@ import { viewBroker } from "../knowledge/dossier/viewBroker";
 import { editorFrameOf, sameFrame } from "../knowledge/knowledgeEditorFrame";
 import { messageOf } from "../shared/messageOf";
 import { createAgentWorldLink, type AgentWorldHub } from "../agentWorld/agentWorldHub";
+import { releaseLauncherApproval } from "../composerCommands/launcherAgents/launcherApprovalBridge";
+import { bindHubApprovals, runKeyOfAsk } from "../agentWorld/askPort";
 import { AGENT_WORLD_REPLAY_REQUEST } from "./agentWorldFrames";
 
 /** At most one `knowledge.editor` post per this window (ms): the LAST editor state in it, posted when it ends. */
@@ -46,6 +48,7 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
   private readonly knowledge: KnowledgeBridge;
   /** The host's Agent World hub, set once at activation (`extension.ts`). */
   private static world: AgentWorldHub | undefined;
+  private readonly approvals: ReturnType<typeof bindHubApprovals> | undefined;
   private readonly worldLink: ReturnType<typeof createAgentWorldLink>;
 
   /** Give panels the hub whose events they show. Called at activation, before any panel opens. */
@@ -78,6 +81,14 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
     // `postAwaited`: the graph's parts are sent one post at a time and waited for, so the host never queues a whole graph ahead of the webview.
     this.knowledge = new KnowledgeBridge({ ctx, post: (msg) => this.post(msg), postAwaited: (msg) => this.postAwaited(msg) });
     // The Agent World's event log, replayed then live (`agentWorld.event` frames), both on the webview's `agentWorld.replay` ask.
+    const hub = VisualizationPanel.world;
+    this.approvals = hub && bindHubApprovals(hub, {
+      release: async (decision) => {
+        const chatId = runKeyOfAsk(decision.askId);
+        if (chatId !== undefined) return this.surface.handle({ type: "run.confirm", chatId, ok: decision.approved });
+        if (!await releaseLauncherApproval(decision.askId, decision.approved)) throw new Error(vscode.l10n.t("This approval is no longer available."));
+      },
+    });
     this.worldLink = createAgentWorldLink({ hub: () => VisualizationPanel.world, post: (frame) => this.post(frame), log: (message) => console.warn(message) });
     // The code band follows the editor only while the panel shows: hidden, it listens to nothing.
     this.followEditor(this.panel.visible);
@@ -163,6 +174,18 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
     if (msg.type === KNOWLEDGE_VIEW_APPLIED) return viewBroker.applied(msg as unknown as KnowledgeViewAppliedFrame);
     // The Agent World hook mounted: send it the hub's whole log, then the live frames (attached right after, so nothing is missed or reordered).
     if ((msg.type as string) === AGENT_WORLD_REPLAY_REQUEST) return this.worldLink.replay();
+    if (msg.type === "run.confirm" && msg.worldAsk !== undefined) {
+      try {
+        if (!this.approvals || typeof msg.worldAsk !== "string" || typeof msg.ok !== "boolean" || typeof msg.openedSeq !== "number") {
+          throw new Error(vscode.l10n.t("This approval is no longer available."));
+        }
+        await this.approvals.answer({ askId: msg.worldAsk, approved: msg.ok, ...(typeof msg.answer === "string" ? { answer: msg.answer } : {}) }, msg.openedSeq);
+        this.respond(msg.id, true);
+      } catch (error) {
+        this.respond(msg.id, false, undefined, messageOf(error));
+      }
+      return;
+    }
     if (msg.type !== KNOWLEDGE_CALL) return this.surface.handle(msg);
     const { type: _type, id, ...call } = msg as unknown as KnowledgeCall & { type: string; id?: string };
     try {
@@ -174,6 +197,7 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
 
   protected onDispose(): void {
     this.stopEditorFeed();
+    this.approvals?.dispose();
     this.worldLink.dispose();
     this.surface.dispose();
     this.knowledge.dispose();

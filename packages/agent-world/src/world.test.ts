@@ -1,16 +1,15 @@
 // @vitest-environment jsdom
 /**
- * The Agent World: the state folded from a workforce's events, and the view drawn from it — the office, the dashboard,
+ * The Agent World: the state folded from a workforce's events, and the workforce controls — the dashboard,
  * approvals a person answers, the feed, the inspector — with every word from the labels and no markup from the stream.
  */
 import { describe, expect, it, vi } from "vitest";
 import type { WorkforceEvent, WorkforceEventBody } from "@builderforce/agent-workforce";
 import { agentStateFromEvents } from "./runState.js";
 import { createWorldStore, initialWorld, reduceWorld, worldCounts, type WorldEventSource } from "./state.js";
-import { layoutOffice } from "./geometry.js";
-import { mountAgentWorld } from "./view.js";
-import { DEFAULT_WORLD_LABELS, formatLabel, resolveWorldLabels } from "./labels.js";
-import { WORLD_CSS } from "./styles.js";
+import { mountWorkforceControls } from "./workforceControls.js";
+import { DEFAULT_WORLD_LABELS, formatLabel, resolveWorldLabels } from "./workforceLabels.js";
+import { WORKFORCE_CONTROL_CSS } from "./workforceControlStyles.js";
 
 const ORG = {
   name: "Growth Workforce",
@@ -104,35 +103,30 @@ describe("reduceWorld", () => {
   });
 });
 
-describe("layoutOffice", () => {
-  it("puts headquarters first, a room per department, and a desk per agent", () => {
-    const state = initialWorld(ORG);
-    const layout = layoutOffice(state.agents, state.departments, "HQ");
-    expect(layout.rooms.map((room) => room.label)).toEqual(["HQ", "Growth"]);
-    expect(layout.desks.map((desk) => desk.agentId)).toEqual(["executive", "content", "sales"]);
-    expect(layout.box[2]).toBeGreaterThan(0);
-    expect(layout.box[3]).toBeGreaterThan(0);
-  });
-});
-
-describe("mountAgentWorld", () => {
+describe("mountWorkforceControls", () => {
   function mount(actions = {}) {
     const source = stream();
     const store = createWorldStore(source, ORG);
     const parent = document.createElement("div");
     document.body.append(parent);
-    const view = mountAgentWorld(parent, { store, actions, locale: "en-US", schedule: (render) => render(), labels: { title: "Mundo", states: { waiting: "Esperando" } } });
+    const view = mountWorkforceControls(parent, { store, actions, locale: "en-US", schedule: (render) => render(), labels: { title: "Mundo", states: { waiting: "Esperando" } } });
     return { source, store, view, parent };
   }
 
-  it("draws the office, the dashboard and the feed from the stream, with the host's labels", () => {
+  it("regression: a workforce controls panel exposes one named control per agent and no independent scene", () => {
+    const { parent } = mount();
+    expect([...parent.querySelectorAll("button[data-agent]")].map(button => button.getAttribute("data-agent"))).toEqual(["executive", "content", "sales"]);
+    expect(parent.querySelector("svg, canvas")).toBeNull();
+  });
+
+  it("renders the workforce table and feed from the stream, with the host's labels", () => {
     const { source, parent } = mount();
     opening(source);
     expect(parent.querySelector(".bfw-title")!.textContent).toBe("Mundo · Growth Workforce");
-    expect(parent.querySelectorAll("g.bfw-agent")).toHaveLength(3);
-    expect(parent.querySelector('g[data-agent="sales"]')!.getAttribute("class")).toContain("bfw-state-waiting");
-    expect(parent.querySelector('g[data-agent="sales"]')!.getAttribute("aria-label")).toBe("sales, Esperando");
-    expect(parent.querySelectorAll(".bfw-message")).toHaveLength(2);
+    expect(parent.querySelectorAll("button[data-agent]")).toHaveLength(3);
+    expect(parent.querySelector('button[data-agent="sales"]')!.getAttribute("class")).toContain("bfw-state-waiting");
+    expect(parent.querySelector('button[data-agent="sales"]')!.getAttribute("aria-label")).toBe("sales, Esperando");
+    expect(parent.querySelectorAll(".bfw-feed-message-sent")).toHaveLength(1);
     expect(parent.querySelector(".bfw-status")!.textContent).toBe("1 working · 1 idle · 1 waiting · 0 failed");
     expect(parent.querySelector(".bfw-spend")!.textContent).toBe("Spent $0.005 of $1.00 today");
     expect(parent.querySelector(".bfw-notice-fixture")!.textContent).toBe(DEFAULT_WORLD_LABELS.fixtureNotice);
@@ -158,7 +152,7 @@ describe("mountAgentWorld", () => {
     parent.querySelector<HTMLButtonElement>(".bfw-decline")!.click();
     expect(approve).toHaveBeenCalledWith("approval-1", false);
 
-    parent.querySelector<SVGElement>('g[data-agent="content"]')!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    parent.querySelector<HTMLButtonElement>('button[data-agent="content"]')!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     const inspector = parent.querySelector<HTMLElement>(".bfw-inspector")!;
     expect(inspector.hidden).toBe(false);
     expect(inspector.querySelector(".bfw-inspector-title")!.textContent).toBe("content");
@@ -217,6 +211,6 @@ describe("labels and styles", () => {
   });
 
   it("styles every class the view uses", () => {
-    for (const name of ["bfw-office", "bfw-agent", "bfw-approval", "bfw-feed", "bfw-table", "bfw-inspector", "bfw-notice-fixture", "bfw-message-new"]) expect(WORLD_CSS).toContain(`.${name}`);
+    for (const name of ["bfw-panel", "bfw-link", "bfw-approval", "bfw-feed", "bfw-table", "bfw-inspector", "bfw-notice-fixture", "bfw-feed-item"]) expect(WORKFORCE_CONTROL_CSS).toContain(`.${name}`);
   });
 });

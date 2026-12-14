@@ -1,3 +1,5 @@
+import type { AgentRunState } from "./activityModel.js";
+export type { AgentRunState } from "./activityModel.js";
 import type { RunEvent } from "@builderforce/agent-run";
 
 /**
@@ -24,8 +26,6 @@ import type { RunEvent } from "@builderforce/agent-run";
  *
  * Pure: no DOM, no I/O.
  */
-export type AgentRunState = "idle" | "thinking" | "executing" | "waiting" | "failed" | "recovering";
-
 /** Every state, in the order a legend lists them. */
 export const AGENT_RUN_STATES: readonly AgentRunState[] = ["idle", "thinking", "executing", "waiting", "failed", "recovering"];
 

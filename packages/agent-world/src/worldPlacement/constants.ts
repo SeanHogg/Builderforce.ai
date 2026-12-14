@@ -17,6 +17,7 @@ export const WORLD_GEOMETRY = {
   districtPadding: 2.4,
   districtHeight: 0.24,
   footprint: 3.6,
+  doorClearance: 1.1,
   storey: 1.3,
   storeyBodyHeight: 1.22,
   storeySeam: 0.08,

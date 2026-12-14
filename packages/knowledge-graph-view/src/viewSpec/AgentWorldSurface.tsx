@@ -8,7 +8,10 @@
  * The header carries the site name, search and More. It has no status chips. Views and
  * the stage strip stay on the stage the host mounts — this shell does not invent a second one.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { WorldActivityContext } from './worldActivity';
+import { useWorldActivity } from './useWorldActivity';
+import { EmptyAgentLot } from '../stage/agents/EmptyAgentLot';
 import type { AgentWorldSurfaceProps, AgentWorldTab, PlaceTab, ReplaySelection } from './agentWorldTypes';
 import { AGENT_WORLD_TABS, isPlaceTab } from './agentWorldTypes';
 import { AGENT_WORLD_COPY_EN, fillCopy } from './agentWorldCopy';
@@ -42,6 +45,9 @@ function rememberTab(tab: AgentWorldTab): void {
 export function AgentWorldSurface({
     copy: copyProp,
     stage,
+    worldState,
+    listedAgentIds,
+    onAnswer,
     site = { status: 'ready' },
     onSiteAction,
     replay: replayProp,
@@ -67,7 +73,7 @@ export function AgentWorldSurface({
     prompt,
     notInView,
 }: AgentWorldSurfaceProps) {
-    const copy = { ...AGENT_WORLD_COPY_EN, ...copyProp };
+    const copy = useMemo(() => ({ ...AGENT_WORLD_COPY_EN, ...copyProp }), [copyProp]);
     const [open, setOpen] = useState(initiallyOpen);
     const [tab, setTab] = useState<AgentWorldTab>(() => focusTab?.tab ?? readStoredTab(initialTab));
     const [placeTab, setPlaceTab] = useState<PlaceTab>('room');
@@ -114,12 +120,15 @@ export function AgentWorldSurface({
         return () => window.removeEventListener('keydown', onKey);
     }, []);
 
-    const choose = (next: AgentWorldTab) => {
+    const choose = useCallback((next: AgentWorldTab) => {
         setTab(next);
         setOpen(true);
         rememberTab(next);
         onTab?.(next);
-    };
+    }, [onTab]);
+    const live = replay.mode === 'live';
+    const workforce = useWorldActivity({ world: worldState, copy, tab, open, live, choose, onAnswer, chats, listed: live && tabPanels?.agents ? listedAgentIds : undefined });
+    const hostRoster = live ? tabPanels?.agents : undefined;
     const openPlace = (id: string) => {
         if (isPlaceTab(id)) setPlaceTab(id);
         choose('places');
@@ -142,7 +151,11 @@ export function AgentWorldSurface({
                 {onMore ? <button type="button" className="aw-btn" onClick={onMore}>{copy.more}</button> : null}
             </header>
             <div className="aw-stage">
-                {stage}
+                <WorldActivityContext.Provider value={workforce.activity}>
+                    {stage}
+                    {worldState?.agents.length && workforce.needsLot && (!stage || site.status === 'empty' || site.status === 'idle') ? <EmptyAgentLot /> : null}
+                </WorldActivityContext.Provider>
+                {workforce.overlay}
                 <SiteSign site={site} copy={copy} onAction={onSiteAction} />
                 {hudLine ? <p className="aw-hud aw-hud--top">{hudLine}</p> : null}
                 {notInView ? <p className="aw-hud">{fillCopy(copy.notInView, { n: notInView })}</p> : null}
@@ -155,12 +168,13 @@ export function AgentWorldSurface({
                     onClose={() => setOpen(false)}
                     onTab={choose}
                     selected={selected}
-                    panels={tabPanels}
+                    panels={{ ...tabPanels, ...workforce.panels, agents: hostRoster && workforce.panels.agents
+                        ? <>{hostRoster}{workforce.panels.agents}</> : hostRoster ?? workforce.panels.agents }}
                     placeTab={placeTab}
                     onPlaceTab={setPlaceTab}
                     onPlace={openPlace}
                     placePanel={placePanels?.[placeTab]}
-                    rows={{ needsYou: asks, chats, agents, selected: [], reviews, changes, places }}
+                    rows={{ needsYou: worldState ? [] : asks, chats, agents: worldState ? [] : agents, selected: [], reviews, changes, places }}
                 />
             </div>
             <WorldTimeline copy={copy} value={replay} onChange={changeReplay} />
@@ -171,3 +185,4 @@ export function AgentWorldSurface({
 
 export type { AgentWorldSurfaceProps, SiteSignState, AgentWorldCopy, AgentWorldTab, PlaceTab, ReplaySelection } from './agentWorldTypes';
 export { focusFromViewSpec } from './agentWorldTypes';
+export { AGENT_WORLD_COPY_EN } from './agentWorldCopy';

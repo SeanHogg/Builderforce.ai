@@ -47,6 +47,7 @@ export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementR
     const aspect = new Float32Array(marks.keys.length).fill(1);
     const labels: Placement['labels'] = [], a11y: Placement['a11y'] = [], captions: Placement['captions'] = [], planes: Placement['planes'] = [];
     const entries: Record<number, number> = {};
+    const doors: Record<number, Vec3> = {};
     const links: Placement['links'] = [];
     const children: NonNullable<Placement['level']>['children'] = [];
     const depth = req.depth ?? 1;
@@ -79,6 +80,8 @@ export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementR
             captions.push({ text: floor.label, position: unit(floor.labelAt), anchor: 'start', tone: toneIndex('text'), project: true });
             for (const room of floor.rooms) {
                 box(room.room, false, context);
+                const roomSlot = nodeSlot.get(room.id);
+                if (roomSlot !== undefined) doors[roomSlot] = unit(room.agentAnchor);
                 if (context) {
                     const slot = nodeSlot.get(room.id);
                     if (slot !== undefined) hide(draft, slot, ...unit(room.agentAnchor));
@@ -106,7 +109,10 @@ export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementR
                 box(storey.body); box(storey.seam);
                 for (const room of storey.rooms) {
                     const slot = nodeSlot.get(room.id);
-                    if (slot !== undefined) hide(draft, slot, ...unit(room.position));
+                    if (slot !== undefined) {
+                        // A folded room grows from its entrance when the building opens.
+                        hide(draft, slot, ...unit(building.door));
+                    }
                 }
             }
             box(building.cap);
@@ -138,10 +144,10 @@ export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementR
     anchorHidden(marks, draft, 'station', center);
     const floors = open && worldElevatorFloors(open, { selectedFloor });
     const horizontalSpan = Math.abs((maxX - minX) * Math.cos(city.camera.theta)) + Math.abs((maxZ - minZ) * Math.sin(city.camera.theta));
-    const framing = !singleCity && !open ? { radius: fitRadius } : { frameWidth: { span: horizontalSpan, above: WORLD_COMPACT_BREAKPOINT } };
+    const framing = city.buildings.length > 0 && !singleCity && !open ? { radius: fitRadius } : { frameWidth: { span: horizontalSpan, above: WORLD_COMPACT_BREAKPOINT } };
     return {
         generation: marks.generation, cacheKey: placementKeyOf(marks, req), anchor: 'station',
-        position: draft.position, scale: draft.scale, extrude: draft.extrude, labels, a11y, planes, captions, links, aspect, liftWithDepth: true,
+        position: draft.position, scale: draft.scale, extrude: draft.extrude, labels, a11y, planes, captions, links, ...(aspect.some(ratio => ratio !== 1) ? { aspect } : {}), liftWithDepth: true,
         bounds: { min: [minX, minY, minZ], max: [maxX, maxY, maxZ] },
         caption: { shown: children.length, total: children.length, capped: false },
         rig: { projection: 'perspective', frame: 'fill', home: { position: unit(city.camera.position), target: center, up: [0, 1, 0] },
@@ -149,6 +155,7 @@ export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementR
                 fov: city.camera.fov, distance: target.distance * U, flatDepth: 0.07,
                 ...framing } },
         ...(append ? { append } : {}), ...(Object.keys(entries).length ? { worldEntries: entries } : {}),
+        ...(Object.keys(doors).length ? { agentDoors: doors } : {}),
         ...(floors && open ? { worldFloors: { buildingId: open.id, floors: floors.map(({ layerId, label, number, selected }) => ({ layerId, label, number, selected })) } } : {}),
         level: { level: frame?.level ?? 'world', ref: frame?.ref ?? null, name: open?.label ?? frame?.ref ?? model.strings.root ?? '',
             children, total: children.length, notOnMap: { stations: 0, files: 0, examples: [] } },

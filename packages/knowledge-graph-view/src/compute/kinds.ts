@@ -3,6 +3,7 @@
  * (`result`, real objects again). The wire shapes between them are in `protocol.ts`; the codecs in `codecs/` translate.
  */
 
+import type { Placement } from '../stage/types';
 import type { Finding, KEdge, KNode, KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import type { Layout2D } from '../graph2d/layout2d';
 import type { EdgePath } from '../graph2d/edgePaths';
@@ -39,7 +40,7 @@ export interface Kinds {
     antiPatterns: { input: { graph: KnowledgeGraph; layer: string | null; stations: StationModel }; result: AntiPatternGroup[] };
     markSet: { input: StageInput<'markSet'>; result: TaskTable['markSet']['raw'] };
     markPaint: { input: StageInput<'markPaint'>; result: TaskTable['markPaint']['raw'] };
-    placement: { input: StageInput<'placement'>; result: TaskTable['placement']['raw'] };
+    placement: { input: StageInput<'placement'>; result: Placement };
     stageIncident: { input: StageInput<'stageIncident'>; result: TaskTable['stageIncident']['raw'] };
 }
 

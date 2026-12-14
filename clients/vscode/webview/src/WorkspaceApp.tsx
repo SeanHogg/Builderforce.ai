@@ -47,6 +47,7 @@ import { SkillsScreen } from './skills/SkillsScreen';
 import { VisualizationColumn } from './visualization/VisualizationPanel';
 import { usePendingDiff } from './visualization/usePendingDiff';
 import { applyLiveOverlay } from '@builderforce/knowledge-browser';
+import { useAgentWorldCopy } from '@/lib/knowledge/useAgentWorldCopy';
 import { useKnowledgeGraphLabels } from '@/lib/knowledge/labels';
 import { KnowledgeView } from './knowledgeGraph/KnowledgeView';
 import { useKnowledgeHost, useViewRequest } from './knowledgeGraph/knowledgeHost';
@@ -268,9 +269,11 @@ function VisualizationBody({ init, diff, canvas }: { init: InitData; diff: strin
   const knowledge = useKnowledgeHost(applyLiveOverlay);
   const view = useViewRequest();
   const labels = useKnowledgeGraphLabels();
+  const copy = useAgentWorldCopy();
   return (
     // No `chatId`: the visualization frame names no chat, so every run drives the swap.
     <VisualizationColumn
+      copy={copy}
       labels={init.labels}
       diffText={diff}
       knowledgeRequests={knowledge.focusRequests}

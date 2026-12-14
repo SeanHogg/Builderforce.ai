@@ -1,7 +1,0 @@
-/* The Agent World's host: the view's own stylesheet (agent-world WORLD_CSS) draws inside, reading the design system's `--bf-*` tokens. */
-.world {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 12px;
-}

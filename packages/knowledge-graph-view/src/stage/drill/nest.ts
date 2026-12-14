@@ -81,6 +81,7 @@ export function nestPlacement(raw: Placement, e: NestEntry): Placement {
         cacheKey: `${raw.cacheKey}|nest:${e.centre.join(',')}:${e.diameter}`,
         position, scale, extrude,
         links: raw.links.map(link),
+        ...(raw.agentDoors ? { agentDoors: Object.fromEntries(Object.entries(raw.agentDoors).map(([id, door]) => [id, at(...door)])) } : {}),
         planes: raw.planes.map((pl) => ({ ...pl, min: at(...pl.min), max: at(...pl.max) })),
         captions: raw.captions.map((c) => ({ ...c, position: at(...c.position) })),
         labels: raw.labels.map((r) => (r.scale === 'world'

@@ -1,26 +1,16 @@
-/**
- * The Agent World view: the office (an isometric drawing of the workforce, each agent at its desk in its department's
- * room, coloured by what its run is doing, messages arcing between them), the dashboard (every agent in a table, the
- * sources, the tallies), the approvals waiting for a person, the activity feed, and an inspector for one agent.
- *
- * Framework-free DOM, so the launcher page (no framework, a strict CSP) and the web app's Canvas (React, through a ref)
- * mount the same component. Every word comes from `WorldLabels`; every text node is set with `textContent`, never parsed
- * as markup — summaries rest on untrusted source content. Styles are `WORLD_CSS`, which the host links (`styles.ts`).
- */
+/** The workforce controls shared by the launcher and the Agent World Agents tab. */
 import { millicentsToUsd } from "@builderforce/spend-contract";
 import { budgetNotice } from "./budgetNotice.js";
 import { makeDom, type Children } from "./dom.js";
-import { arcPath, layoutOffice, pointsAttr, type Point } from "./geometry.js";
 import { createGrantReview, type GrantReviewPort } from "./grantReview.js";
 import { createGrowthBrief, type BriefResult } from "./growthBrief.js";
 import { installKeyboard } from "./keyboard.js";
-import { autonomyLabel as autonomyOf, formatLabel, resolveWorldLabels, type DeepPartial, type WorldLabels } from "./labels.js";
-import { ATTENTION_STATES } from "./runState.js";
+import { autonomyLabel as autonomyOf, formatLabel, resolveWorldLabels, type DeepPartial, type WorldLabels } from "./workforceLabels.js";
 import { worldCounts, type WorldStore } from "./state.js";
 import type { WorldAgent, WorldState } from "./worldModel.js";
 import type { WorkforceEvent } from "@builderforce/agent-workforce";
 
-export interface AgentWorldActions {
+export interface WorkforceControlActions {
   /** A person's answer to an approval. */
   approve?(approvalId: string, approved: boolean): void;
   /** A person gives an agent a task. Absent: the inspector shows no task box. */
@@ -29,10 +19,10 @@ export interface AgentWorldActions {
   kickoff?(): void;
 }
 
-export interface AgentWorldOptions {
+export interface WorkforceControlOptions {
   store: Pick<WorldStore, "get" | "subscribe">;
   labels?: DeepPartial<WorldLabels>;
-  actions?: AgentWorldActions;
+  actions?: WorkforceControlActions;
   /**
    * The grant review (AVR-16): while it is pending the world lists what the workforce asks for and offers Accept and
    * Decline; the start button and the task box wait for Accept, and a decline says nothing was started. Absent: no review.
@@ -44,7 +34,7 @@ export interface AgentWorldOptions {
   schedule?: (render: () => void) => void;
 }
 
-export interface AgentWorldView {
+export interface WorkforceControls {
   /** The view's root, already in `parent`. */
   element: HTMLElement;
   /** Draw now (a test, or a host that just became visible). */
@@ -53,7 +43,7 @@ export interface AgentWorldView {
   destroy(): void;
 }
 
-export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions): AgentWorldView {
+export function mountWorkforceControls(parent: HTMLElement, options: WorkforceControlOptions): WorkforceControls {
   const doc = parent.ownerDocument;
   const labels = resolveWorldLabels(options.labels);
   const locale = options.locale ?? (doc.documentElement.lang || undefined);
@@ -64,7 +54,7 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
 
   // ── Element helpers: text only through text nodes ─────────────────────────────
   const dom = makeDom(doc);
-  const { el, svg, th } = dom;
+  const { el, th } = dom;
   /** A label filled in for this locale: plural forms by count, numbers written the locale's way. */
   const say = (label: Parameters<typeof formatLabel>[0], values: Record<string, string | number>) => formatLabel(label, values, locale);
 
@@ -79,7 +69,6 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
   const spend = el("span", "bfw-spend");
   const startButton = el("button", "bfw-button bfw-primary bfw-start", [labels.start], { type: "button", "data-focus": "start", hidden: "" });
   const notices = el("div", "bfw-notices");
-  const office = el("div", "bfw-office");
   const approvalsList = el("ul", "bfw-approvals");
   const feedList = el("ol", "bfw-feed");
   const tableBody = el("tbody");
@@ -91,7 +80,7 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
   const taskInput = el("input", "bfw-input", [], { type: "text", "aria-label": labels.assign });
   const assignButton = el("button", "bfw-button", [labels.assign], { type: "submit" });
   const assignForm = el("form", "bfw-assign", [taskInput, assignButton]);
-  const inspector = el("aside", "bfw-inspector", [el("div", "bfw-inspector-head", [inspectorTitle, closeButton]), inspectorBody, options.actions?.assign ? assignForm : undefined], { hidden: "" });
+  const inspector = el("section", "bfw-inspector", [el("div", "bfw-inspector-head", [inspectorTitle, closeButton]), inspectorBody, options.actions?.assign ? assignForm : undefined], { hidden: "" });
 
   const heading = (text: string) => el("h3", "bfw-heading", [text]);
   const c = labels.columns;
@@ -116,14 +105,11 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
     review?.element,
     keyboardHint,
     el("div", "bfw-main", [
-      office,
-      el("div", "bfw-side", [
         el("section", "bfw-panel", [heading(labels.approvalsHeading), approvalsList]),
         el("section", "bfw-panel bfw-panel-feed", [heading(labels.activityHeading), feedList]),
-      ]),
     ]),
     el("div", "bfw-lower", [
-      el("section", "bfw-panel bfw-panel-agents", [heading(labels.agentsHeading), el("table", "bfw-table", [el("thead", undefined, [el("tr", undefined, [th(c.agent), th(c.role), th(c.department), th(c.state), th(c.task), th(c.runs), th(c.tokens)])]), tableBody], { "aria-label": labels.agentsHeading })]),
+      el("section", "bfw-panel bfw-panel-agents", [heading(labels.agentsHeading), el("table", "bfw-table", [el("thead", undefined, [el("tr", undefined, [th(c.agent), th(c.role), th(c.department), th(c.state), th(c.task), th(c.runs), th(c.tokens)])]), tableBody], { "aria-label": labels.agentsHeading, "aria-describedby": keyboardHint.id })]),
       el("section", "bfw-panel", [heading(labels.sourcesHeading), sourcesList, tallies]),
     ]),
     inspector,
@@ -150,52 +136,6 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
     if (target && "focus" in target) (target as HTMLElement).focus();
   }
 
-  // ── The office ─────────────────────────────────────────────────────────────────
-  function drawOffice(state: WorldState): SVGElement {
-    const layout = layoutOffice(state.agents, state.departments, labels.headquarters);
-    const at = new Map(layout.desks.map((desk) => [desk.agentId, desk.at]));
-    const waiting = new Set(state.approvals.map((approval) => approval.agentId));
-    const rooms = layout.rooms.map((room) =>
-      svg("g", { class: "bfw-room" }, [
-        svg("polygon", { class: "bfw-wall bfw-wall-back", points: pointsAttr(room.backWall) }),
-        svg("polygon", { class: "bfw-wall bfw-wall-side", points: pointsAttr(room.sideWall) }),
-        svg("polygon", { class: "bfw-floor", points: pointsAttr(room.floor) }),
-        svg("text", { class: "bfw-room-label", x: room.labelAt[0], y: room.labelAt[1], "text-anchor": "middle" }, [room.label]),
-      ]),
-    );
-    const desks = layout.desks.map((desk) => {
-      const agent = state.agents.find((entry) => entry.id === desk.agentId)!;
-      const [x, y] = desk.at;
-      const role = agent.executive ? labels.executive : agent.lead ? labels.lead : undefined;
-      const name = `${agent.id}, ${stateLabel(agent)}${role ? `, ${role}` : ""}`;
-      const node = svg("g", { class: `bfw-agent bfw-state-${agent.state}${selected === agent.id ? " bfw-selected" : ""}`, role: "button", tabindex: 0, "aria-label": name, "aria-pressed": String(selected === agent.id), "data-agent": agent.id, "data-focus": `agent:${agent.id}` }, [
-        svg("title", {}, [name]),
-        svg("polygon", { class: "bfw-desk-top", points: pointsAttr(desk.top) }),
-        svg("polygon", { class: "bfw-desk-left", points: pointsAttr(desk.left) }),
-        svg("polygon", { class: "bfw-desk-right", points: pointsAttr(desk.right) }),
-        svg("ellipse", { class: "bfw-shadow", cx: x, cy: y, rx: 11, ry: 5 }),
-        svg("path", { class: "bfw-body", d: `M${x - 9},${y} q0,-20 9,-20 q9,0 9,20 z` }),
-        svg("circle", { class: "bfw-head", cx: x, cy: y - 27, r: 7 }),
-        svg("circle", { class: "bfw-ring", cx: x, cy: y - 27, r: 10.5 }),
-        waiting.has(agent.id) || ATTENTION_STATES.has(agent.state) ? svg("g", { class: "bfw-alert" }, [svg("circle", { cx: x + 10, cy: y - 38, r: 6 }), svg("text", { x: x + 10, y: y - 35, "text-anchor": "middle" }, ["!"])]) : undefined,
-        svg("text", { class: "bfw-name", x, y: y + 14, "text-anchor": "middle" }, [agent.id]),
-        agent.state !== "idle" ? svg("text", { class: "bfw-doing", x, y: y + 25, "text-anchor": "middle" }, [agent.tool && agent.state === "executing" ? agent.tool : stateLabel(agent)]) : undefined,
-      ]);
-      return node;
-    });
-    // The latest messages, newest drawn last (and animated); an agent no longer in the world draws no arc.
-    const arcs = state.messages.slice(-3).flatMap((message, index, recent) => {
-      const from = at.get(message.from);
-      if (!from) return [];
-      return message.to.flatMap((to) => {
-        const target: Point | undefined = at.get(to);
-        return target ? [svg("path", { class: `bfw-message${index === recent.length - 1 ? " bfw-message-new" : ""}`, d: arcPath(from, target) })] : [];
-      });
-    });
-    const [minX, minY, width, height] = layout.box;
-    return svg("svg", { class: "bfw-svg", viewBox: `${minX.toFixed(0)} ${minY.toFixed(0)} ${width.toFixed(0)} ${height.toFixed(0)}`, role: "group", "aria-label": labels.office, "aria-describedby": keyboardHint.id }, [...rooms, ...desks, svg("g", { class: "bfw-messages", "aria-hidden": "true" }, arcs)]);
-  }
-
   // ── The feed ───────────────────────────────────────────────────────────────────
   function feedLine(event: WorkforceEvent): string | undefined {
     const f = labels.feed;
@@ -218,7 +158,7 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
     }
   }
 
-  // ── Spoken changes: the list's accessible equivalent of the office's colours ────
+  // ── Spoken changes: workforce status and approvals ────
   let spokenStates: Map<string, string> | undefined;
   let spokenApprovals = 0;
   function announce(state: WorldState): void {
@@ -280,8 +220,6 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
       state.budgetReached && el("p", "bfw-notice bfw-notice-warn", [budgetNotice(state, labels)], { role: "alert" }),
     ]);
 
-    replace(office, [drawOffice(state)]);
-
     replace(approvalsList, state.approvals.length === 0
       ? [el("li", "bfw-empty", [labels.approvalsEmpty])]
       : state.approvals.map((approval) =>
@@ -303,7 +241,7 @@ export function mountAgentWorld(parent: HTMLElement, options: AgentWorldOptions)
 
     replace(tableBody, state.agents.map((agent) =>
       el("tr", `bfw-row bfw-state-${agent.state}${selected === agent.id ? " bfw-selected" : ""}`, [
-        el("th", undefined, [el("button", "bfw-link", [agent.id], { type: "button", "data-agent": agent.id, "data-focus": `row:${agent.id}` })], { scope: "row" }),
+        el("th", undefined, [el("button", `bfw-link bfw-state-${agent.state}`, [agent.id], { type: "button", "aria-pressed": String(selected === agent.id), "aria-label": [agent.id, stateLabel(agent), agent.executive ? labels.executive : agent.lead ? labels.lead : undefined].filter(Boolean).join(", "), "data-agent": agent.id, "data-focus": `row:${agent.id}` })], { scope: "row" }),
         el("td", undefined, [agent.role]),
         el("td", undefined, [departmentLabel(state, agent.department)]),
         el("td", undefined, [el("span", `bfw-pill bfw-state-${agent.state}`, [stateLabel(agent)])]),

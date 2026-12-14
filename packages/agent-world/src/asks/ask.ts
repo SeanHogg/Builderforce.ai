@@ -1,4 +1,4 @@
-import type { WorldAsk } from "../worldModel.js";
+import type { WorldAsk } from "../activityModel.js";
 
 /** Where an open ask is drawn: over the world, in the panel, or on the agent. */
 export type AskPresentation = "overlay" | "panel" | "agent";

@@ -6,9 +6,9 @@
 import { describe, expect, it } from "vitest";
 import type { WorkforceEvent, WorkforceEventBody } from "@builderforce/agent-workforce";
 import { budgetNotice } from "./budgetNotice.js";
-import { DEFAULT_WORLD_LABELS } from "./labels.js";
+import { DEFAULT_WORLD_LABELS } from "./workforceLabels.js";
 import { createWorldStore, initialWorld, reduceWorld, type WorldEventSource } from "./state.js";
-import { mountAgentWorld } from "./view.js";
+import { mountWorkforceControls as mountAgentWorld } from "./workforceControls.js";
 
 const ORG = { name: "Capped", autonomy: "supervised" as const, budget: { usdPerDay: 2 }, departments: [], agents: [{ id: "writer", role: "writer", tools: [], triggers: [], lead: false, executive: false }] };
 

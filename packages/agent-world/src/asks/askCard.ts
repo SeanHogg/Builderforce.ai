@@ -4,9 +4,9 @@
  * no chat transcript — the card is the question and the answers, nothing the agent said.
  */
 import { LAYER_CLASS, LAYER_TOKEN } from "../layer/tokens.js";
-import type { WorldAsk } from "../worldModel.js";
+import type { WorldAsk } from "../activityModel.js";
 import { presentationFor, type AskPresentation } from "./ask.js";
-import type { AskDecision } from "./askPort.js";
+import type { AskDecision } from "../activityModel.js";
 
 /** A full card, or a compact pill (an ask past the first on its agent). */
 export type AskCardForm = "card" | "pill";
@@ -64,7 +64,7 @@ function actionsFor(ask: WorldAsk): AskCardAction[] {
     ];
   }
   if (ask.options.length === 0) return [button(ask, "answer", { askId: ask.id, approved: true }, LAYER_TOKEN.onAccent)];
-  return ask.options.map((option) => button(ask, "answer", { askId: ask.id, approved: true }, LAYER_TOKEN.onAccent, option));
+  return ask.options.map((option) => button(ask, "answer", { askId: ask.id, approved: true, answer: option }, LAYER_TOKEN.onAccent, option));
 }
 
 /** One ask, placed by `presentationFor`. */

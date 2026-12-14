@@ -92,9 +92,9 @@ export function layoutWorldGeometry(model: WorldModel, heightFactor = 1): WorldG
         footprint: WORLD_GEOMETRY.footprint,
         direction,
         door: [
-          x + direction[0] * (WORLD_GEOMETRY.footprint / 2 + 1.1),
+          x + direction[0] * (WORLD_GEOMETRY.footprint / 2 + WORLD_GEOMETRY.doorClearance),
           0,
-          z + direction[1] * (WORLD_GEOMETRY.footprint / 2 + 1.1),
+          z + direction[1] * (WORLD_GEOMETRY.footprint / 2 + WORLD_GEOMETRY.doorClearance),
         ],
         storeys,
         top,

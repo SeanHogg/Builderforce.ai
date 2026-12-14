@@ -10,6 +10,7 @@ import { PlaneLayer } from '../../../stage/planes/PlaneLayer';
 import { createStats } from '../../../stage/stats';
 import { toneIndex } from '../../../stage/tones';
 import { homeKeyOf } from '../../../stage/rig/useRig';
+import { unpackPlacement } from '../../placementWire';
 import { ComputeStore } from '../../store';
 import { placement } from '../stage';
 import { stageModelOf } from '../stageModel';
@@ -25,7 +26,7 @@ describe('regression: the World camera places the graph on the shared stage', ()
             const task = placement(store, { graph: 1, generation: model.marks.generation, camera,
                 drill, viewportBand: 4, pins: [], pathId: null, unfolded: null, lod: 0 });
             while (!task.step()) { /* drain the real worker task */ }
-            return task.result();
+            return unpackPlacement(task.result());
         };
         const world = draw(null);
         expect(draw(null, 'map')).toEqual(world);
@@ -68,7 +69,8 @@ describe('regression: the World camera places the graph on the shared stage', ()
         expect(one.planes.filter(p => p.wireframe).length).toBeGreaterThan(floors.length);
         const file = model.nodeSlot.get(files[0]!.ref)!;
         expect(world.scale[file]).toBe(0);
-        expect(world.position[file * 3]).toBeCloseTo(world.position[slot * 3]!);
+        const doorOffset = Math.hypot(world.position[file * 3]! - world.position[slot * 3]!, world.position[file * 3 + 2]! - world.position[slot * 3 + 2]!);
+        expect(doorOffset / U).toBeCloseTo(WORLD_GEOMETRY.footprint / 2 + WORLD_GEOMETRY.doorClearance);
         expect(one.scale[file]).toBeGreaterThan(0);
     });
 

@@ -28,7 +28,7 @@ export interface PlacementReq {
     camera: PlacementCamera;
     drill: string | null;
     unfolded: string | null;
-    pins: readonly string[];
+    pins?: readonly string[];
     pathId: string | null;
     /**
      * Code depth (Sequence): the symbol ref of the method whose calls are drawn — the participants are that method and the

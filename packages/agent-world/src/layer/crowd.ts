@@ -24,9 +24,9 @@ export function slotMap(slots: readonly SlotPosition[]): Map<string, SlotPositio
   return new Map(slots.map((slot) => [slot.id, slot]));
 }
 
-/** Yaw that faces `target` from `from` (Y-up). */
+/** Yaw that points the stage avatar's front (−Z in its Y-up body) at the target. */
 export function yawToward(from: CrowdOrigin, target: CrowdOrigin): number {
-  return Math.atan2(target.x - from.x, target.z - from.z);
+  return Math.atan2(from.x - target.x, from.z - target.z);
 }
 
 /**
@@ -39,11 +39,21 @@ export function crowdPositions(agents: readonly LayerAgent[], slots: readonly Sl
   const columns = Math.max(1, options.columns ?? CROWD_COLUMNS);
   const offset = options.anchorOffset ?? ANCHOR_OFFSET;
   const byId = slotMap(slots);
+  const occupancy = new Map<string, number>();
+  const used = new Map<string, number>();
+  const doorOf = (slot: SlotPosition) => [slot.x, slot.y, slot.z].join(',');
+  for (const agent of agents) {
+    const slot = agent.focus && byId.get(agent.focus);
+    if (slot) { const door = doorOf(slot); occupancy.set(door, (occupancy.get(door) ?? 0) + 1); }
+  }
   let crowd = 0;
   return agents.map((agent, index) => {
     const slot = agent.focus ? byId.get(agent.focus) : undefined;
     if (slot) {
-      const at = { x: slot.x + offset.x, y: slot.y + offset.y, z: slot.z + offset.z };
+      const door = doorOf(slot), order = used.get(door) ?? 0;
+      used.set(door, order + 1);
+      const spread = (order - (occupancy.get(door)! - 1) / 2) * spacing;
+      const at = { x: slot.x + offset.x + spread, y: slot.y + offset.y, z: slot.z + offset.z };
       return { agentId: agent.id, index, ...at, yaw: yawToward(at, slot) };
     }
     const column = crowd % columns;

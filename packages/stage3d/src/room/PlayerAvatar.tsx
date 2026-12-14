@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Color } from 'three';
+import { AVATAR_BODY } from './avatarBody';
 import { useFaceTexture } from './useFaceTexture';
 
 /**
@@ -39,26 +40,14 @@ export function AvatarFigure({ color, faceUrl }: AvatarFigureProps) {
 
   return (
     <group>
-      <group position={[0, 0.65, 0]}>
-        <mesh castShadow><boxGeometry args={[0.55, 0.55, 0.55]} /><meshStandardMaterial color={headColor} /></mesh>
-        {face ? (
-          // A plane faces +Z; turned half a circle it faces -Z, the way the body looks.
-          <mesh position={[0, 0, FACE_Z]} rotation={[0, Math.PI, 0]}>
-            <planeGeometry args={[FACE_SIZE, FACE_SIZE]} />
-            <meshBasicMaterial map={face} toneMapped={false} />
-          </mesh>
-        ) : (
-          <>
-            <mesh position={[-0.13, 0.05, -0.29]}><boxGeometry args={[0.1, 0.12, 0.04]} /><meshStandardMaterial color="#1f2937" /></mesh>
-            <mesh position={[0.13, 0.05, -0.29]}><boxGeometry args={[0.1, 0.12, 0.04]} /><meshStandardMaterial color="#1f2937" /></mesh>
-          </>
-        )}
-      </group>
-      <mesh position={[0, 0.05, 0]} castShadow><boxGeometry args={[0.6, 0.65, 0.32]} /><meshStandardMaterial color={color} /></mesh>
-      <mesh position={[-0.43, 0.08, 0]} castShadow><boxGeometry args={[0.22, 0.6, 0.28]} /><meshStandardMaterial color={color} /></mesh>
-      <mesh position={[0.43, 0.08, 0]} castShadow><boxGeometry args={[0.22, 0.6, 0.28]} /><meshStandardMaterial color={color} /></mesh>
-      <mesh position={[-0.16, -0.6, 0]} castShadow><boxGeometry args={[0.24, 0.7, 0.3]} /><meshStandardMaterial color={color} /></mesh>
-      <mesh position={[0.16, -0.6, 0]} castShadow><boxGeometry args={[0.24, 0.7, 0.3]} /><meshStandardMaterial color={color} /></mesh>
+      {AVATAR_BODY.map(({ part, at, size }, index) => face && part === 'eye' ? null : (
+        <mesh key={index} position={at} castShadow={part !== 'eye'}>
+          <boxGeometry args={size} /><meshStandardMaterial color={part === 'head' ? headColor : part === 'eye' ? '#1f2937' : color} />
+        </mesh>
+      ))}
+      {face && <mesh position={[0, AVATAR_BODY[0]!.at[1], FACE_Z]} rotation={[0, Math.PI, 0]}>
+        <planeGeometry args={[FACE_SIZE, FACE_SIZE]} /><meshBasicMaterial map={face} toneMapped={false} />
+      </mesh>}
     </group>
   );
 }

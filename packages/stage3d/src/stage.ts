@@ -17,3 +17,5 @@ export { ChipLayer, type ChipBus, type ChipLayerProps, type ChipTheme } from './
 export { homeKeyOf, isZoomStep, panZoomOf, useStageRig, type PanZoom, type StageRigOptions } from './rig/useStageRig';
 export { NavControl, ZOOM_STEP, type NavControlProps, type NavLabels, type NavTheme } from './rig/NavControl';
 export { Glyph } from './ui/Glyph';
+
+export { agentGeometry } from './room/avatarBody';

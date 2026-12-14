@@ -36,7 +36,7 @@ import styles from './styles/surfaces.module.css';
 export interface CanvasKnowledgeSurfaceProps {
   /** The project this board belongs to; knowledge is stored per project. Null ⇒ explained empty state. */
   projectId: number | null;
-  onExit: () => void;
+  onExit?: () => void;
   composeDraft?: (text: string) => void;
 }
 
@@ -91,7 +91,7 @@ export function CanvasKnowledgeSurface({ projectId, onExit, composeDraft }: Canv
       className={styles.placeSurface}
       data-testid="canvas-knowledge-surface"
       aria-label={t('regionLabel')}
-      onKeyDown={(event) => { if (event.key === 'Escape' && event.target === event.currentTarget) { event.stopPropagation(); onExit(); } }}
+      onKeyDown={(event) => { if (event.key === 'Escape' && onExit && event.target === event.currentTarget) { event.stopPropagation(); onExit(); } }}
     >
       {source ? (
         <KnowledgeGraphView
