@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUDGET_NAMES, failedBudgets, formatBudgetTable, judgeBudgets, parsePerfBaseline } from "./perfBaseline";
+import { BUDGET_NAMES, failedBudgets, formatBudgetTable, judgeBudgets, medianOfRepetitions, parsePerfBaseline } from "./perfBaseline";
 import { perfBaselineForTests } from "./perfBaseline.test-util";
 
 const budget = (max: number) => ({ max, unit: "ms", why: "an incident" });
@@ -56,5 +56,37 @@ describe("regression: the checked-in perf-baseline.json is complete and names th
     expect(budgets.eventLoopMaxStallMs.max).toBeLessThanOrEqual(1500);
     expect(budgets.activationMs.max).toBeLessThanOrEqual(5000);
     expect(budgets.acpLogLinesPer1000.max).toBeLessThanOrEqual(5);
+  });
+});
+
+describe("medianOfRepetitions", () => {
+  it("takes the middle value of an odd count and the mean of the two middle values of an even count, whatever the order", () => {
+    expect(medianOfRepetitions([3, 1, 2])).toBe(2);
+    expect(medianOfRepetitions([4, 1, 2, 3])).toBe(2.5);
+    expect(medianOfRepetitions([7])).toBe(7);
+  });
+
+  it("is NaN for no repetitions or any NaN one, so missing evidence fails the budget", () => {
+    expect(medianOfRepetitions([])).toBeNaN();
+    expect(medianOfRepetitions([100, Number.NaN, 100])).toBeNaN();
+  });
+
+  it("does not mutate its input", () => {
+    const samples = [3, 1, 2];
+    medianOfRepetitions(samples);
+    expect(samples).toEqual([3, 1, 2]);
+  });
+});
+
+describe("regression: eventLoopP99Ms is judged on the median of the typing repetitions, so one noisy runner slice does not fail the release", () => {
+  const baseline = perfBaselineForTests();
+  const verdict = (samples: number[]): boolean => judgeBudgets(baseline, { eventLoopP99Ms: medianOfRepetitions(samples) })[0].pass;
+
+  it("passes [112, 167, 133] (median 133) against the 150 ms ceiling", () => {
+    expect(verdict([112, 167, 133])).toBe(true);
+  });
+
+  it("fails [160, 170, 165] (every repetition over budget: a real regression)", () => {
+    expect(verdict([160, 170, 165])).toBe(false);
   });
 });

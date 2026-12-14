@@ -75,6 +75,18 @@ export function judgeBudgets(baseline: PerfBaseline, measured: Partial<Record<Bu
   return rows;
 }
 
+/**
+ * The aggregate of a budget measured over several repetitions of the same phase: the MEDIAN (the mean of the two middle values for
+ * an even count). One noisy slice of a shared runner moves one repetition; a real regression moves every one, so it still fails.
+ * A NaN repetition (nothing sampled) makes the whole aggregate NaN, which judges as a failure: missing evidence never passes.
+ */
+export function medianOfRepetitions(samples: readonly number[]): number {
+  if (samples.length === 0 || samples.some((value) => !Number.isFinite(value))) return Number.NaN;
+  const sorted = [...samples].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
 /** One table of measured vs budget, pass or fail, for a CI log (printed whether or not the run passes). */
 export function formatBudgetTable(rows: readonly BudgetRow[]): string {
   const width = Math.max(6, ...rows.map((row) => row.name.length));

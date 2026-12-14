@@ -18,13 +18,17 @@ import * as vscode from 'vscode';
 import { startHostLag } from '../src/knowledge/review/reviewHostLag';
 import { createStepLagMeter, formatStepLagTable } from './perfStepLag';
 import { idleGrowthBytes, startHeapPeakSampler } from '../src/diagnostics/heapPeakSampler';
-import { failedBudgets, formatBudgetTable, judgeBudgets, parsePerfBaseline, type BudgetName } from '../src/diagnostics/perfBaseline';
+import { failedBudgets, formatBudgetTable, judgeBudgets, medianOfRepetitions, parsePerfBaseline, type BudgetName } from '../src/diagnostics/perfBaseline';
 
 const EXTENSION_ID = 'builderforce.builderforce-ai';
 const RUN_COMPOSER_COMMAND = 'builderforce.workspace.runComposerCommand';
 const HEAP_SAMPLE_MS = 250;
 const TYPED_MESSAGES = 200;
 const TYPING_GAP_MS = 5;
+/** Lines typed before measuring, so cold-start compilation (JIT, first regex builds) is not charged to the typing p99. */
+const TYPING_WARMUP_LINES = 20;
+/** The typing phase is measured this many times; `eventLoopP99Ms` is the median of the repetitions' p99. */
+const TYPING_REPETITIONS = 3;
 const IDLE_MS = 30_000;
 /** Quiet time after activation in which a background walk would show itself (the old startup scan began within seconds). */
 const AUTOMATIC_SETTLE_MS = 20_000;
@@ -76,6 +80,8 @@ export async function runPerfScenario(): Promise<void> {
   assert.ok(extension, `extension ${EXTENSION_ID} is not installed in this host`);
 
   const lag = startHostLag();
+  const typingLag = startHostLag();
+  const typingP99Ms: number[] = [];
   const heap = startHeapPeakSampler(HEAP_SAMPLE_MS);
   const steps: StepResult[] = [];
   const idleSamples: number[] = [];
@@ -92,10 +98,20 @@ export async function runPerfScenario(): Promise<void> {
     //    editor's one directory source (`builderforce.diagnostics.walkCount`) must still be 0 after all of them.
     await sleep(AUTOMATIC_SETTLE_MS);
     await step(steps, 'builderforce.openBrain', () => vscode.commands.executeCommand('builderforce.openBrain'));
-    await step(steps, `${TYPED_MESSAGES} composer input lines`, async () => {
-      for (let i = 0; i < TYPED_MESSAGES; i++) {
-        await vscode.commands.executeCommand(RUN_COMPOSER_COMMAND, `typing sample ${i}`);
-        await sleep(TYPING_GAP_MS);
+    //    The typing phase is what `eventLoopP99Ms` guards, so ONLY it feeds that budget: after a short warmup (cold start / JIT),
+    //    it is typed TYPING_REPETITIONS times, each with a fresh histogram, and the budget is judged on the MEDIAN p99.
+    await step(steps, `${TYPED_MESSAGES} composer input lines x${TYPING_REPETITIONS}`, async () => {
+      const typeLines = async (count: number): Promise<void> => {
+        for (let i = 0; i < count; i++) {
+          await vscode.commands.executeCommand(RUN_COMPOSER_COMMAND, `typing sample ${i}`);
+          await sleep(TYPING_GAP_MS);
+        }
+      };
+      await typeLines(TYPING_WARMUP_LINES);
+      for (let repetition = 0; repetition < TYPING_REPETITIONS; repetition++) {
+        typingLag.reset();
+        await typeLines(TYPED_MESSAGES);
+        typingP99Ms.push(typingLag.read()?.p99Ms ?? Number.NaN);
       }
     });
     heap.sample();
@@ -131,10 +147,12 @@ export async function runPerfScenario(): Promise<void> {
     heap.stop();
     const read = lag.read();
     lag.stop();
+    typingLag.stop();
     const measured: Partial<Record<BudgetName, number>> = {
       hostHeapPeakMB: heap.peakBytes() / MB,
       hostHeapIdleGrowthMB: idleGrowthBytes(idleSamples) / MB,
-      eventLoopP99Ms: read?.p99Ms ?? Number.NaN,
+      // Median of the per-repetition typing p99s; NaN (typing never ran to the end) fails, as missing evidence must.
+      eventLoopP99Ms: medianOfRepetitions(typingP99Ms.length === TYPING_REPETITIONS ? typingP99Ms : []),
       eventLoopMaxStallMs: read?.maxMs ?? Number.NaN,
       activationMs,
     };
