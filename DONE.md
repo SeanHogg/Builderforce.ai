@@ -1,4 +1,4 @@
-## ✅ RESOLVED 2026-12-14 — AE-G104 packaged composer scan latency in 2026.11.289
+## ✅ RESOLVED 2026-12-14 — Time-budgeted extract writes in 2026.11.289
 
 The extension host yields between extract writes after a 16 ms slice. The CI-built VSIX measured 46.5 ms p99 during `/scan`, down from 108.3 ms on .288. Whole-run p99 was 29.1 ms. Both passed the 80 ms ceiling. The extension type-check and tests passed, including the new write ordering and error propagation cases. [Packaged performance check](https://github.com/SeanHogg/Builderforce.ai/actions/runs/49226058539/job/151445011550) and [extension tests](https://github.com/SeanHogg/Builderforce.ai/actions/runs/49226058539/job/151445011623).
 
