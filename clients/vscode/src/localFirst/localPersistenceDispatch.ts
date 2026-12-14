@@ -41,6 +41,19 @@ export async function callLocalPersistence(
 }
 
 /**
+ * `local.historyReady`: answers once the store's state is IN MEMORY (`readWhenLoaded`, the same read the history list goes
+ * through), so the webview shows its Loading state while the store opens and the list the moment it can be read. A failed
+ * open is answered as a refusal naming the error, never a hang.
+ */
+export async function awaitHistoryReadable(store: { readWhenLoaded(work: () => true): Promise<true> }): Promise<LocalPersistenceAnswer> {
+  try {
+    return { ok: true, result: await store.readWhenLoaded(() => true) };
+  } catch (error) {
+    return { ok: false, error: messageOf(error) };
+  }
+}
+
+/**
  * E5 on the editor: the model stream (and so the deferred local-success label) lives in
  * this extension host, not the webview that drew the thumb — so the webview's rating
  * carries `localVerdict` (set by the shared conversation hook only for the chat's latest

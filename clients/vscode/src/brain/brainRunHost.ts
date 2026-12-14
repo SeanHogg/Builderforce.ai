@@ -107,10 +107,17 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
   });
 
   const { broadcast } = relay;
+  /**
+   * Keys whose HOST setup (gates, directives, grounding, identity, catalog, model) is in flight. Their cell changes then are
+   * the setup's own spans (`hostWorkflow.ts`) on a cell that is not running: relayed as they happen, the panel's first view
+   * of the run was an idle one, ahead of the catalog's `run.tools`. They stay in the cell and ride the run's first LIVE
+   * frame (the workflow delta from what each panel was sent); a setup that never opens the run is relayed once as it ends.
+   */
+  const opening = new Set<number>();
   /** The runs this host relays: subscribed while live, the recent ones replayed to a new panel. */
   const watches = createRunWatches(
     (chatId) => {
-      relay.sync(chatId);
+      if (!opening.has(chatId)) relay.sync(chatId);
       approvals.changed(chatId);
       logLlmFailures(getRunSnapshot(chatId).trace);
     },
@@ -156,6 +163,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     }
     active.add(key);
     settingUp.add(key);
+    opening.add(key);
     // A new run of the key: a previous Stop's hold on child-report wakes is lifted (`childRunHost.wake`).
     childHost.runStarted?.(key);
     stopLatency.noteRun(key, runId);
@@ -166,6 +174,9 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     try {
       await runTurn(p, runId);
     } finally {
+      // The setup ended without opening the run (a Stop during it, a step that threw): what it wrote (its spans, the
+      // stopped turn) reaches the panels once, before `run.settled` / `run.failed` and while the key is still watched.
+      if (opening.delete(key)) relay.sync(key);
       active.delete(key);
       settingUp.delete(key);
       // Settled: stop pinning its cell. Before `afterRun`, whose wake re-watches the key.
@@ -250,6 +261,8 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     try {
       // Stopped during the last setup step: the loop never starts (`settled` drops what waits).
       if (await halted()) return;
+      // The run opens: from here every change of its cell is relayed, and the first (live) frame carries the setup's spans.
+      opening.delete(key);
       // Gates, the workspace's rules and the grounding map go to the run as DATA; the brain
       // assembles the one opening prompt (`openingSections.ts`). They are the host's: whatever
       // the panel posted under these keys is overwritten.

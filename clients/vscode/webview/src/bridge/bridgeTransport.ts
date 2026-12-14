@@ -10,6 +10,7 @@
  */
 
 import type { HostMessageType } from '../../../src/panels/bridgeProtocol';
+import { requestTimeoutError } from './requestTimeout';
 
 interface VsCodeApi {
   postMessage(msg: unknown): void;
@@ -82,7 +83,7 @@ function settlePending(id: string, error: Error): void {
 export function request<T = unknown>(type: HostMessageType, payload?: Record<string, unknown>): Promise<T> {
   const id = nextId('r');
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => settlePending(id, new Error(`Request "${type}" timed out`)), REQUEST_TIMEOUT_MS);
+    const timer = setTimeout(() => settlePending(id, requestTimeoutError(type)), REQUEST_TIMEOUT_MS);
     pending.set(id, { resolve: resolve as (v: unknown) => void, reject, timer });
     api.postMessage(envelope(payload, { type, id }));
   });

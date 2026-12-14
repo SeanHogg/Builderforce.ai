@@ -10,7 +10,7 @@ import { isInferenceMode } from "@builderforce/local-first";
 import { setInferenceMode } from "../models/inferenceModeSetting";
 import { DOWNLOAD_LOCAL_MODEL_COMMAND } from "../models/noLocalModelPrompt";
 import { USE_WORKSPACE_COMMAND } from "../bfApi/workspaceParkInit";
-import { callLocalPersistence } from "../localFirst/localPersistenceDispatch";
+import { awaitHistoryReadable, callLocalPersistence, type LocalPersistenceAnswer } from "../localFirst/localPersistenceDispatch";
 import { createLocalWorkRepository } from "../localWork/localWorkRepository";
 import { handleChatRailRequest } from "../chatRail/chatRailHost";
 import { signInToAccountProvider } from "../auth/providerConnect";
@@ -183,6 +183,12 @@ export function respondToWebview(
   void webview.postMessage({ type: "response", id, ok, result, ...(error ? { error } : {}) });
 }
 
+/** Reply with a host answer: its result, or its refusal sentence. */
+function respondWithAnswer(webview: vscode.Webview | undefined, id: string | undefined, answer: LocalPersistenceAnswer): void {
+  if (answer.ok) respondToWebview(webview, id, true, answer.result);
+  else respondToWebview(webview, id, false, undefined, answer.error);
+}
+
 /** A failed API answer relayed by `webview/src/diagnostics/apiFailureRelay.ts`. */
 interface ApiFailureMessage extends WebviewInbound {
   method?: string;
@@ -258,11 +264,12 @@ export async function handleSharedHostMessage(
     }
     case "local.persistence": {
       const request = msg as WebviewInbound & { method?: unknown; args?: unknown[] };
-      const answer = await callLocalPersistence(localBrainApplication(ctx).persistence, request.method, request.args, logLine);
-      if (answer.ok) respondToWebview(webview, msg.id, true, answer.result);
-      else respondToWebview(webview, msg.id, false, undefined, answer.error);
+      respondWithAnswer(webview, msg.id, await callLocalPersistence(localBrainApplication(ctx).persistence, request.method, request.args, logLine));
       return true;
     }
+    case "local.historyReady":
+      respondWithAnswer(webview, msg.id, await awaitHistoryReadable(localBrainApplication(ctx).durableStore));
+      return true;
     /**
      * The `#` typeahead's OFFLINE fallback: the host's local ticket store (G05). No
      * network — the repository reads only the durable local-first store, so this
@@ -288,12 +295,9 @@ export async function handleSharedHostMessage(
       return true;
     }
     // The rail's local copy and its local link writes (G21).
-    case "local.chatRail": {
-      const answer = await handleChatRailRequest(ctx, webview, owner, msg);
-      if (answer.ok) respondToWebview(webview, msg.id, true, answer.result);
-      else respondToWebview(webview, msg.id, false, undefined, answer.error);
+    case "local.chatRail":
+      respondWithAnswer(webview, msg.id, await handleChatRailRequest(ctx, webview, owner, msg));
       return true;
-    }
     case "signin":
       void vscode.commands.executeCommand("builderforce.signIn");
       return true;

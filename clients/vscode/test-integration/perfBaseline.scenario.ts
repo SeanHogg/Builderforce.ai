@@ -10,6 +10,8 @@
  * `run/stallMonitor.ts`, `reviewHostLag.startHostLag`) and `process.memoryUsage().heapUsed` every 250 ms, drives the real commands the
  * extension registers, idles 30 s, then judges every number against `perf-baseline.json` (the path arrives in `BF_PERF_BASELINE`).
  * One phase types while a run's checkpoints commit through the real durable store (`perfTypingDuringRun.ts`, `typingDuringRunP99Ms`).
+ * The typing budgets read their own windows; the whole run (`eventLoopOverallP99Ms`, `eventLoopMaxStallMs`) and the activation and
+ * scan steps (`activationMaxStallMs`, `scanStepP99Ms`, `scanMaxStallMs`, `perfStepBudgets.ts`) are gated too, so no stall hides.
  * The table of measured vs budget is ALWAYS printed; a failing run throws with it, so the release job fails before the VSIX is published.
  */
 
@@ -21,6 +23,7 @@ import { createStepLagMeter, formatStepLagTable } from './perfStepLag';
 import { idleGrowthBytes, startHeapPeakSampler } from '../src/diagnostics/heapPeakSampler';
 import { failedBudgets, formatBudgetTable, judgeBudgets, medianOfRepetitions, parsePerfBaseline, type BudgetName } from '../src/diagnostics/perfBaseline';
 import { CHECKPOINTS_DURING_RUN, TYPED_LINES_DURING_RUN, typeDuringRun } from './perfTypingDuringRun';
+import { worstStepLag } from '../src/diagnostics/perfStepBudgets';
 
 const EXTENSION_ID = 'builderforce.builderforce-ai';
 const RUN_COMPOSER_COMMAND = 'builderforce.workspace.runComposerCommand';
@@ -39,6 +42,10 @@ const walkCount = async (): Promise<number> => Number(await vscode.commands.exec
 /** One scenario command may take this long before it is reported as not finished (the run goes on; the heap and loop numbers still count). */
 const STEP_TIMEOUT_MS = 90_000;
 const MB = 1048576;
+/** The step activation is measured as; `activationMaxStallMs` is its max event-loop block. */
+const ACTIVATE_STEP = 'activate';
+/** The person's explicit scan commands (step 3); `scanStepP99Ms` / `scanMaxStallMs` are their worst p99 / max block. */
+const SCAN_STEPS = ['builderforce.rescanCodebase', `${RUN_COMPOSER_COMMAND} /scan`, 'builderforce.openKnowledgeGraph'] as const;
 
 /** Per-step event-loop delay (and CPU profile with BF_PERF_PROFILE=1), so a failing p99/max names the step. */
 const stepLag = createStepLagMeter();
@@ -94,7 +101,7 @@ export async function runPerfScenario(): Promise<void> {
   try {
     // 1. Activation.
     const activationStarted = Date.now();
-    await stepLag.measure('activate', () => Promise.resolve(extension.activate()));
+    await stepLag.measure(ACTIVATE_STEP, () => Promise.resolve(extension.activate()));
     activationMs = Date.now() - activationStarted;
     assert.equal(extension.isActive, true, 'activate() resolved but the extension is not active');
 
@@ -135,10 +142,11 @@ export async function runPerfScenario(): Promise<void> {
     assert.equal(automaticWalks, 0, `${automaticWalks} workspace walk(s) started with no scan requested (activation, chat open, typing, idle): the extension must never scan on its own`);
 
     // 3. The person's scan, through the commands the extension registers: the explicit actions that DO walk.
+    const [rescanStep, scanCommandStep, graphStep] = SCAN_STEPS;
     const triggers = [
-      await step(steps, 'builderforce.rescanCodebase', () => vscode.commands.executeCommand('builderforce.rescanCodebase')),
-      await step(steps, `${RUN_COMPOSER_COMMAND} /scan`, () => vscode.commands.executeCommand(RUN_COMPOSER_COMMAND, '/scan')),
-      await step(steps, 'builderforce.openKnowledgeGraph', () => vscode.commands.executeCommand('builderforce.openKnowledgeGraph')),
+      await step(steps, rescanStep, () => vscode.commands.executeCommand('builderforce.rescanCodebase')),
+      await step(steps, scanCommandStep, () => vscode.commands.executeCommand(RUN_COMPOSER_COMMAND, '/scan')),
+      await step(steps, graphStep, () => vscode.commands.executeCommand('builderforce.openKnowledgeGraph')),
     ];
     heap.sample();
     const walksAfterScan = await walkCount();
@@ -174,6 +182,12 @@ export async function runPerfScenario(): Promise<void> {
       typingDuringRunP99Ms: medianOfRepetitions(typingDuringRunP99Ms.length === TYPING_REPETITIONS ? typingDuringRunP99Ms : []),
       eventLoopMaxStallMs: read?.maxMs ?? Number.NaN,
       activationMs,
+      // The whole-run p99 (35370b479 moved eventLoopP99Ms to typing only; this keeps activation, the scans and idle gated)
+      // and the per-step budgets, so a stall outside the typing window still fails the release. A missing step is NaN: a fail.
+      eventLoopOverallP99Ms: read?.p99Ms ?? Number.NaN,
+      activationMaxStallMs: worstStepLag(stepLag.rows, [ACTIVATE_STEP], 'maxMs'),
+      scanStepP99Ms: worstStepLag(stepLag.rows, SCAN_STEPS, 'p99Ms'),
+      scanMaxStallMs: worstStepLag(stepLag.rows, SCAN_STEPS, 'maxMs'),
     };
     const rows = judgeBudgets(baseline, measured);
     const table = formatBudgetTable(rows);

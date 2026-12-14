@@ -18,7 +18,9 @@ import { DEFAULT_CHAT_TITLE, useArmedNewChat, useBrainChats, useChatCreation, ty
 import { selectPendingAskUser } from '@seanhogg/builderforce-brain-ui';
 import { onHostMessage, onRefresh, post, request, type InitData } from '../bridge/vscodeBridge';
 import { createHostPersistence } from '../bridge/hostPersistence';
+import { isRequestTimeout } from '../bridge/requestTimeout';
 import { daysIdleOf } from './chatIdle';
+import { historyListLoading, historyRereadNeeded, waitForHistoryReady } from './historyReady';
 import { useGlobalRunState } from './useGlobalRunState';
 
 export interface VsCodeChats {
@@ -63,7 +65,7 @@ export interface VsCodeChats {
   /** Delete a chat through the panel's own store — the gateway signed in, this webview
    *  signed out — so the open chat is left only when it IS the deleted one. */
   remove: (chat: { id: number; title: string }) => Promise<void>;
-  /** The list is still on its first read. */
+  /** The list is still on its first read, or the host's store is still opening (`historyReady.ts`). */
   loading: boolean;
   /** The last failed list action (summarize, rename, delete…), until dismissed. */
   error: string;
@@ -123,6 +125,25 @@ export function useVsCodeChats(init: InitData, newChatLabel: string): VsCodeChat
 
   // The host re-reads after work done outside this view.
   useEffect(() => onRefresh(() => { void reload(); }), [reload]);
+  // The history shows Loading until the host's store is readable (`historyReady.ts`). The list's own first read waits on the
+  // same readiness host-side (`readWhenLoaded`), so it normally lands with it and is NOT read again; only a first read that
+  // already failed (it timed out on a long open) is re-read, and Loading holds until that re-read lands, so no empty list
+  // flashes in between. A refused open ends Loading and is shown.
+  const [historyReady, setHistoryReady] = useState(false);
+  const reloadRef = useRef(reload);
+  reloadRef.current = reload;
+  const listErrorRef = useRef(brainChats.error);
+  listErrorRef.current = brainChats.error;
+  useEffect(() => {
+    let cancelled = false;
+    void waitForHistoryReady(() => request('local.historyReady'), isRequestTimeout, () => cancelled).then(async (refusal) => {
+      if (cancelled) return;
+      if (refusal) setError(refusal);
+      else if (historyRereadNeeded(listErrorRef.current)) await reloadRef.current();
+      if (!cancelled) setHistoryReady(true);
+    });
+    return () => { cancelled = true; };
+  }, [setError]);
   // A chat deleted from the Sessions tree: leave it only if it is the one open here.
   const chatIdRef = useRef(chatId);
   chatIdRef.current = chatId;
@@ -255,6 +276,6 @@ export function useVsCodeChats(init: InitData, newChatLabel: string): VsCodeChat
   return {
     chatId, setChatId, chats, archivedChats: brainChats.archivedChats, chatOptions, activeChat, reloadChats, onFirstUserTurn, ensureChatId, drafts,
     runStatus, titleOf, chatMode, selectMode, setMemoryEnabled, armMemory, rename, summarize, confirmDelete, archive, unarchive, remove,
-    loading: brainChats.loading, error: brainChats.error, clearError,
+    loading: historyListLoading(brainChats.loading, historyReady), error: brainChats.error, clearError,
   };
 }

@@ -36,6 +36,8 @@ export const SHARED_HOST_MESSAGES = [
   'token.refresh',
   /** Run a host-local Brain persistence method (request/response). */
   'local.persistence',
+  /** Answers once the store's state is in memory (`readWhenLoaded`): the history shows Loading until then. Request/response. */
+  'local.historyReady',
   /**
    * The host's LOCAL ticket store (G05 `localWorkRepository`) — the `#` typeahead's
    * offline fallback. Returns the live (not tombstoned) local tickets as
