@@ -1779,6 +1779,9 @@
       "statusStarting": "Démarrage…",
       "statusStopped": "Arrêté",
       "statusIdle": "Non démarré",
+      "noWebPreview": "Aucun aperçu web",
+      "noWebPreviewHint": "Cette application fonctionne sans page web accessible.",
+      "openWorldAgents": "Ouvrir les agents dans le Monde",
       "startingTitle": "Démarrage de votre aperçu…",
       "startingHint": "Cela se fait tout seul à l’ouverture du projet et à chaque modification de ses fichiers.",
       "step": {
@@ -31523,6 +31526,7 @@
       "barLabel": "Vue de l’espace de travail",
       "toolsLabel": "Outils de la vue",
       "tabs": {
+        "room": "Monde",
         "board": "Tableau",
         "preview": "Aperçu",
         "code": "Code",

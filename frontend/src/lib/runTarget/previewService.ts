@@ -28,7 +28,7 @@ const candidateOf = (run: RunService): Candidate => ({
  * frontend that is not previewable at all (not on the ingress, no port) never blocks. With no site intended, the first with a URL.
  */
 export function previewServiceOf(services: readonly RunService[]): RunService | undefined {
-  return defaultPreviewOf(services.filter((service) => service.previewable).map(candidateOf), (candidate) => !!candidate.run.url)?.run;
+  return defaultPreviewOf(services.filter((service) => service.previewable).map(candidateOf), (candidate) => candidate.run.state === 'live' && !!candidate.run.url)?.run;
 }
 
 /**
@@ -39,4 +39,15 @@ export function previewServiceOf(services: readonly RunService[]): RunService | 
 export function defaultPreviewTabOf(services: readonly RunService[]): RunService | undefined {
   const tabs = services.filter((service) => service.previewable);
   return previewServiceOf(tabs) ?? preferredSiteOf(tabs) ?? tabs[0];
+}
+
+export type ApplicationPreviewPhase = 'idle' | 'starting' | 'live' | 'failed' | 'noWebPreview';
+
+/** Report the exposed service the frame is waiting for, even if another service is already live. */
+export function applicationPreviewOf(services: readonly RunService[]): { phase: ApplicationPreviewPhase; url?: string } {
+  const service = defaultPreviewTabOf(services);
+  if (!service) return { phase: services.some((run) => run.state === 'failed') ? 'failed' : 'noWebPreview' };
+  if (service.state === 'failed') return { phase: 'failed' };
+  if (service.state === 'stopped') return { phase: 'idle' };
+  return service.state === 'live' && service.url ? { phase: 'live', url: service.url } : { phase: 'starting' };
 }

@@ -2,6 +2,12 @@
 
 Ready-to-run briefs for six parallel implementation agents. Source of truth: [`../AGENT-WORLD-CONVERGENCE-2026-12-09.md`](../AGENT-WORLD-CONVERGENCE-2026-12-09.md) (operating model §1, decisions §6, research §7, plan §8). Read it before starting any phase.
 
+## Web workspace entry
+
+Open a workspace at `/create/<sessionId>`. Existing Studio session bookmarks redirect there with their query parameters. World is the default and Board opens the flat graph. Preview, Code, and Data use the same App panel inside the session. Chat and Knowledge are available from the workspace navigation. Use `?surface=app` to open the App panel from a link. The Studio build form adds `starter=designer` to request a starter for an editable, empty workspace.
+
+An agent-only run shows a preview status with an action to open the World’s Agents drawer. For a web app, Preview waits for the exposed site’s URL. The device page still opens cached boards offline, and an accepted workspace board returns to its canonical address on reconnect.
+
 ## How to run
 
 - One agent per phase, all six in parallel. Each brief lists the files it **owns**; an agent edits only its own files and asks (or leaves a `TODO(phase-X)`) for anything owned by another phase.

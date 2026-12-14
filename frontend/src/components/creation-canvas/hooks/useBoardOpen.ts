@@ -57,6 +57,7 @@ export function useBoardOpen() {
   const [boardLoaded, setBoardLoaded] = useState(false);
   /** The server has this board (it was seeded from it, or has accepted it): server-only calls may be made. */
   const [serverReady, setServerReady] = useState(false);
+  const [serverRoleResolved, setServerRoleResolved] = useState(false);
   /** This tab's open board (`boardSession`): what autosave commits through. */
   const boardSessionRef = useRef<BoardSession | null>(null);
   /**
@@ -91,6 +92,7 @@ export function useBoardOpen() {
     setSelectedIds(personalSelection);
     setSelectedId(personalSelection.length === 1 ? personalSelection[0]! : null);
     setSessionRole(detail.role);
+    setServerRoleResolved(true);
     // Kept with the replica: a viewer who opens this board offline must not be offered an editor's board.
     void updateLocalCreationSession(sessionId, { role: detail.role }).catch((error: unknown) => reportLocalFirstFailure('useBoardOpen.role', error));
     const camera = detail.personalViewport;
@@ -247,5 +249,5 @@ export function useBoardOpen() {
     return session;
   }, [sessionId]);
 
-  return { boardLoaded, boardSessionRef, ensureBoardSession, refreshFromServer, serverReady };
+  return { boardLoaded, boardSessionRef, ensureBoardSession, refreshFromServer, serverReady, serverRoleResolved: serverReady && serverRoleResolved };
 }

@@ -20,6 +20,7 @@ import { useCanvasHost } from '../canvasHostContext';
 import { useCanvasRuntimeState } from '../canvasRuntimeState';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useSessionObjectsSlice, useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
+import { useReadingRequest } from '../canvasSurfaceActions';
 import type { useBoardOpen } from './useBoardOpen';
 import type { useOpenCanvasApp } from './useCanvasSessionApp';
 
@@ -31,7 +32,8 @@ type PresenceMember = Awaited<ReturnType<typeof creationSessionsApi.presence>>['
  */
 export function useCanvasSessionSync({ ensureBoardSession, refreshFromServer, serverReady, openApp }: Pick<ReturnType<typeof useBoardOpen>, 'ensureBoardSession' | 'refreshFromServer' | 'serverReady'> & { openApp: ReturnType<typeof useOpenCanvasApp> }) {
   const { sessionId, persistence, canEdit } = useCanvasSessionFacts();
-  const { initialSurface, initialFocusId } = useCanvasHost();
+  const { initialSurface, initialFocusId, initialReading } = useCanvasHost();
+  const { request: requestReading } = useReadingRequest();
   const { nodes, edges } = useCanvasGraph();
   const { selectedIds, setSelectedId } = useCanvasSelection();
   const { setNotice, noteSaveState } = useCanvasNoticeWriters();
@@ -62,26 +64,22 @@ export function useCanvasSessionSync({ ensureBoardSession, refreshFromServer, se
     return () => window.clearTimeout(handle);
   }, [flowRef, loadingSession, mobileViewportFittedRef, nodes]);
 
+  const appliedEntry = useRef<string | null>(null);
   useEffect(() => {
-    if (!initialFocusId || !nodes.some((node) => node.id === initialFocusId)) return;
-    setSelectedId(initialFocusId);
-    window.setTimeout(() => void flowRef.current?.fitView({ nodes: [{ id: initialFocusId }], padding: 0.45, duration: 350 }), 0);
-  }, [flowRef, initialFocusId, nodes, setSelectedId]);
-
-  // A focused build or video opens in the corresponding surface once its board object loads.
-  const focusedSurfaceOpened = useRef<string | null>(null);
-  useEffect(() => {
-    if (!initialFocusId || !initialSurface || focusedSurfaceOpened.current === initialFocusId) return;
-    const target = nodes.find((node) => node.id === initialFocusId);
-    if (initialSurface === 'app' && target?.data.kind === 'build') {
-      openApp(target.id);
-    } else if (initialSurface === 'timeline' && target?.data.kind === 'video') {
-      setSurface('timeline', target.id);
-    } else {
-      return;
+    const entry = JSON.stringify([initialSurface, initialFocusId, initialReading]);
+    if (appliedEntry.current === entry) return;
+    const target = initialFocusId ? nodes.find((node) => node.id === initialFocusId) : undefined;
+    if (loadingSession && initialFocusId && !target) return;
+    if (initialSurface === 'timeline' && target?.data.kind !== 'video') return;
+    appliedEntry.current = entry;
+    if (target) {
+      setSelectedId(target.id);
+      window.setTimeout(() => void flowRef.current?.fitView({ nodes: [{ id: target.id }], padding: 0.45, duration: 350 }), 0);
     }
-    focusedSurfaceOpened.current = initialFocusId;
-  }, [initialFocusId, initialSurface, nodes, openApp, setSurface]);
+    if (initialSurface === 'app') requestReading(initialReading ?? 'preview');
+    if (initialSurface === 'app' && target?.data.kind === 'build') openApp(target.id);
+    else if (initialSurface) setSurface(initialSurface, target?.id ?? null);
+  }, [flowRef, initialFocusId, initialReading, initialSurface, loadingSession, nodes, openApp, requestReading, setSelectedId, setSurface]);
 
   /**
    * AUTOSAVE. Debounced 300ms behind the edit that triggered it.

@@ -1779,6 +1779,9 @@
       "statusStarting": "Startet…",
       "statusStopped": "Gestoppt",
       "statusIdle": "Nicht gestartet",
+      "noWebPreview": "Keine Webvorschau",
+      "noWebPreviewHint": "Diese Anwendung wird ohne öffentlich erreichbare Webseite ausgeführt.",
+      "openWorldAgents": "Agenten in der Welt öffnen",
       "startingTitle": "Deine Vorschau startet…",
       "startingHint": "Das passiert von selbst, wenn du das Projekt öffnest und wann immer sich seine Dateien ändern.",
       "step": {
@@ -31523,6 +31526,7 @@
       "barLabel": "Arbeitsbereich-Ansicht",
       "toolsLabel": "Werkzeuge der Ansicht",
       "tabs": {
+        "room": "Welt",
         "board": "Board",
         "preview": "Vorschau",
         "code": "Code",

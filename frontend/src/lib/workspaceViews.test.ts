@@ -11,8 +11,8 @@ import {
 } from './workspaceViews';
 
 describe('workspace views — the one view bar as data', () => {
-  it('has the six tabs in order', () => {
-    expect(WORKSPACE_VIEWS.map((def) => def.id)).toEqual(['board', 'preview', 'code', 'data', 'runs', 'insights']);
+  it('includes World and the explicit Board view', () => {
+    expect(WORKSPACE_VIEWS.map((def) => def.id)).toEqual(['room', 'board', 'preview', 'code', 'data', 'runs', 'insights']);
     expect(isWorkspaceView('runs')).toBe(true);
     expect(isWorkspaceView('nope')).toBe(false);
   });
@@ -43,7 +43,7 @@ describe('workspace views — the one view bar as data', () => {
     expect(viewForSurface('app')).toBe('preview');
     expect(viewForSurface('operate')).toBe('runs');
     expect(viewForSurface('ideas')).toBeNull();
-    expect(viewForSurface('room')).toBeNull();
+    expect(viewForSurface('room')).toBe('room');
   });
 
   it('falls back to the board for an unknown view', () => {

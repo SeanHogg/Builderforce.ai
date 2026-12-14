@@ -37,6 +37,7 @@ export interface BuilderWorkspaceSubject {
   name: string;
   modality: string | null | undefined;
   initialFiles: FileEntry[];
+  autoRun?: boolean;
 }
 
 /**
@@ -49,7 +50,7 @@ export interface BuilderWorkspaceSubject {
  * the controls go into the session bar and the canvas Brain does the talking. Neither
  * layout re-derives a capability decision: it is made here, once.
  */
-export function useBuilderWorkspace({ store, name, modality: requestedModality, initialFiles }: BuilderWorkspaceSubject) {
+export function useBuilderWorkspace({ store, name, modality: requestedModality, initialFiles, autoRun = true }: BuilderWorkspaceSubject) {
   // Modality is fixed at creation, not switchable in-session, so it's derived (and
   // clamped) rather than state. Layout comes from the registry, not `modality === '…'`.
   const modalityDef = getModality(requestedModality);
@@ -131,12 +132,12 @@ export function useBuilderWorkspace({ store, name, modality: requestedModality, 
     store, modality, files, setFiles, fileContents, setFileContents,
     log: logs.log, publishLog: logs.publishLog,
   });
-  useAutoRun({ enabled: livePreview, files, phase: runner.phase, run: runner.run });
+  useAutoRun({ enabled: livePreview && autoRun, files, phase: runner.phase, run: runner.run });
   const edit = usePointAndEdit({ store, appName: name, previewUrl: runner.previewUrl });
   // The preview's toolbar state lives here so the host can draw it where it wants (Studio: above the preview; the canvas: the object panel's header).
   const previewChrome = usePreviewChrome({
-    projectId: store.id, projectName: name, url: runner.previewUrl, phase: runner.phase, runnable: hasRunnableEntry(files),
-    onRestart: () => { void runner.run(); }, edit, framing: previewFramingFor(modalityDef), agentsSession: runner.agentsSession,
+    projectId: store.id, projectName: name, url: runner.previewUrl, phase: runner.previewPhase, runnable: hasRunnableEntry(files),
+    onRestart: () => { void runner.run(); }, edit, framing: previewFramingFor(modalityDef), hasAgents: runner.hasAgents,
   });
   const editor = useWorkspaceFiles({
     store, modality, setFiles, fileContents, setFileContents,

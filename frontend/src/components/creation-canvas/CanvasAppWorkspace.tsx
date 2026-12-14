@@ -2,9 +2,9 @@
  * No `'use client'` here, for the reason `CanvasAppSurface.tsx` gives: it is imported only
  * from inside the `CreationCanvas` client boundary.
  */
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { studioChatHref, studioChatLinkFrom, studioPublishLinkFrom } from '@/lib/studio/studioDeepLink';
 import { useTranslations } from 'next-intl';
 import { Icon } from '@/components/ui/Icon';
@@ -29,12 +29,13 @@ import { playSession } from '@/lib/workspace/workspacePlay';
 import { claimScheduledRun, runScheduledPlay, scheduledRunFrom, SCHEDULED_RUN_GLOBAL } from '@/lib/workspace/scheduledPlay';
 import { scheduledRunPorts } from '@/lib/workspace/scheduledRunPorts';
 import { enterCloudScheduledRun, runCloudScheduleDue } from '@/lib/runTarget/cloudScheduleHost';
-import { canvasLensDefinition, canvasLensSessionPath } from '@/lib/canvasLens';
 import type { SessionApp } from '@/lib/canvasSessionApp';
 import type { FileEntry } from '@/lib/types';
 import { CanvasBarGroup } from './CanvasBarGroup';
 import { useCanvasSurfaceActions } from './canvasSurfaceActions';
-import { useCanvasSessionFacts } from './chrome/canvasSessionContext';
+import { useCanvasActionGroup } from './canvasActionsContext';
+import { useCanvasSync } from './canvasRuntimeContext';
+import { useCanvasSessionControls, useCanvasSessionFacts } from './chrome/canvasSessionContext';
 import styles from './styles/surfaces.module.css';
 import chromeStyles from './styles/chrome.module.css';
 import shellStyles from './CreationCanvas.module.css';
@@ -65,7 +66,11 @@ export interface CanvasAppWorkspaceProps {
 export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp, active }: CanvasAppWorkspaceProps) {
   const t = useTranslations('creationCanvas.surface.app');
   const tViews = useTranslations('creationCanvas.workspaceViews');
-  const ws = useBuilderWorkspace({ store: app.store, name: app.title, modality: app.modality, initialFiles });
+  const pathname = usePathname();
+  const query = useSearchParams();
+  const search = query.toString();
+  const scheduled = useMemo(() => scheduledRunFrom(search), [search]);
+  const ws = useBuilderWorkspace({ store: app.store, name: app.title, modality: app.modality, initialFiles, autoRun: !scheduled });
   const { runner, store, modalityDef, modalityCopy, livePreview } = ws;
   const reviews = useArtifactReviews(app.binding?.storageProjectId ?? null);
   const appActions = useWorkspaceBrainActions({
@@ -73,12 +78,12 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp, activ
     targets: { activeFile: ws.editor.activeFile, applyCodeToActiveFile: ws.editor.applyCodeToActiveFile,
       createProjectFile: ws.editor.createProjectFile, setVoiceText: ws.voice.setText },
   });
-  // "Open in Studio" is the SAME board seen through the Studio lens — every app has it,
-  // a guest's included, because the lens needs no durable project. The lens decides
-  // (`appSurfaceLink`): Studio's own bar already carries "Open on canvas", so it has none.
-  const { sessionId, lens, persistence } = useCanvasSessionFacts();
-  const linkLens = canvasLensDefinition(lens).appSurfaceLink;
-  const studioHref = linkLens ? canvasLensSessionPath(linkLens, sessionId) : null;
+  const { sessionId, persistence, boardPath } = useCanvasSessionFacts();
+  const panelOpen = useObjectPanelOpen();
+  const shown = active && panelOpen;
+  const { canRun } = useCanvasSessionControls();
+  const { boardLoaded, serverRoleResolved } = useCanvasSync();
+  const { openWorldAgent: onOpenAgents } = useCanvasActionGroup('brain');
   const filesOpen = ws.railOpen && ws.rightTab === 'files';
   const publishes = ws.rightTabs.includes('publish');
   const publishOpen = ws.railOpen && ws.rightTab === 'publish';
@@ -104,23 +109,20 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp, activ
   // The run's schedule is built with the cloud ScheduleHost (`cloudScheduleHost.ts`) and its due work fired after Play.
   const startRunRef = useLatestRef(startRun);
   useEffect(() => {
-    const scheduled = scheduledRunFrom(window.location.search);
+    if (!shown || pathname !== boardPath || !boardLoaded || !serverRoleResolved || !canRun) return;
     if (!scheduled || !claimScheduledRun(scheduled.runId)) return;
     enterCloudScheduledRun(sessionId);
     void runScheduledPlay({
-      search: window.location.search,
+      search,
       play: (options) => playSession(String(store.id), () => startRunRef.current(), options),
       runDue: runCloudScheduleDue,
       ...scheduledRunPorts(sessionId, String(store.id)),
       report: (report) => { (window as unknown as Record<string, unknown>)[SCHEDULED_RUN_GLOBAL] = report; },
     });
-  }, [sessionId, startRunRef, store.id]);
+  }, [boardLoaded, boardPath, canRun, pathname, scheduled, search, serverRoleResolved, sessionId, shown, startRunRef, store.id]);
 
   // The readings are the view bar's tabs (Preview · Code · Data): it asks, this answers.
   // Only the site on screen, in an open panel, owns the header's controls and the readings requests.
-  const panelOpen = useObjectPanelOpen();
-  const shown = active && panelOpen;
-  const query = useSearchParams();
   const publishLink = studioPublishLinkFrom(query);
   const project = app.binding?.storageProjectId;
   const addressed = project !== undefined && query.get('storageProject') === String(project) && publishLink.openPublish;
@@ -148,9 +150,9 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp, activ
         {t(`phase.${runner.phase}` as 'phase.idle')}
       </span>
     ),
-    runControl: livePreview && <SiteRunControl run={siteRun} />,
+    runControl: livePreview && canRun && <SiteRunControl run={siteRun} />,
     liveUrl: livePreview ? ws.previewChrome.url ?? null : null,
-    previewToolbar: livePreview && ws.centerView === 'preview' ? <PreviewToolbar chrome={ws.previewChrome} /> : undefined,
+    previewToolbar: livePreview && ws.centerView === 'preview' ? <PreviewToolbar chrome={ws.previewChrome} onOpenAgents={onOpenAgents} /> : undefined,
     controls: (
       <CanvasBarGroup caption={t('label')} label={t('regionLabel')}>
         <div className={styles.appBarControls}>
@@ -170,14 +172,6 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp, activ
           </div>
           {livePreview && <ProblemsFootItem projectId={store.id} />}
 
-          {/* The same board in Studio, in this tab; Studio's "Open on canvas" comes back. */}
-          {studioHref && (
-            <Link className={chromeStyles.appStudioLink} href={studioHref} title={t('openInStudio')}>
-              <Icon name="external-link" size={14} />
-              <span>{t('openInStudio')}</span>
-            </Link>
-          )}
-
           {chatHref && <Link className={chromeStyles.appStudioLink} href={chatHref}>{t('linkedChat')}</Link>}
 
           {apps.length > 1 && (
@@ -192,13 +186,13 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp, activ
         </div>
       </CanvasBarGroup>
     ),
-  }), [appActions, chatHref, runner.phase, siteRun, ws.previewChrome, ws.centerView, ws.centerViews, filesOpen, publishes, publishOpen, appChoices, app.nodeId, app.title, studioHref, store.id, ws.durable, persistence, livePreview, modalityDef.showRunButton, voiceState, ws.selectView, ws.openRail, ws.setRailOpen, onSelectApp, t, tViews], shown);
+  }), [appActions, canRun, chatHref, runner.phase, siteRun, ws.previewChrome, ws.centerView, ws.centerViews, filesOpen, publishes, publishOpen, appChoices, app.nodeId, app.title, onOpenAgents, store.id, ws.durable, persistence, livePreview, modalityDef.showRunButton, voiceState, ws.selectView, ws.openRail, ws.setRailOpen, onSelectApp, t, tViews], shown);
 
   return (
     <div className={shellStyles.appWorkspace} data-testid="canvas-app-workspace">
       {reviews.modals}
       <WorkspaceOverlays ws={ws} />
-      <WorkspaceCenter ws={ws} hidden={ws.narrow && ws.railOpen} statusExtra={<BrainModelStatus />} hosted />
+      <WorkspaceCenter ws={ws} hidden={ws.narrow && ws.railOpen} statusExtra={<BrainModelStatus />} onOpenAgents={onOpenAgents} hosted />
       <WorkspaceSidePanels ws={ws} visible />
     </div>
   );

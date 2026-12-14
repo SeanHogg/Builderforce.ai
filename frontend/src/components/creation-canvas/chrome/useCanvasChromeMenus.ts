@@ -1,8 +1,12 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 /** State for the invite sheet, the board menu and the phone actions sheet. */
 export function useCanvasChromeMenus(initialShareOpen: boolean) {
   const [shareOpen, setShareOpen] = useState(initialShareOpen);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Re-apply a share link to an already mounted board.
+    if (initialShareOpen) setShareOpen(true);
+  }, [initialShareOpen]);
   const [moreOpen, setMoreOpen] = useState(false);
   /** The phone's actions sheet — the one that IS the command bar at that width. Its own
    *  flag for the reason `realOpen` has one: three sheets, three presses. */

@@ -9,11 +9,11 @@ describe('canvas lenses — the registry', () => {
     expect(ids).toEqual(['canvas', 'studio', 'media']);
   });
 
-  it('keeps the canvas lens on the Board: full chrome, nothing forced on entry', () => {
+  it('opens the canvas in the World: full chrome, nothing forced on entry', () => {
     expect(canvasLensDefinition('canvas')).toMatchObject({
       chrome: { topChrome: true, commandBar: true, shellSidebar: true, shellMobileNav: true, shellTeamBar: true },
-      initialView: 'board', holdsSurface: false, appModality: null, phaseFloor: null, brainDock: null, promptPlacement: null,
-      tours: true, appSurfaceLink: 'studio', entryObject: null,
+      initialView: 'room', holdsSurface: false, appModality: null, phaseFloor: null, brainDock: null, promptPlacement: null,
+      tours: true, entryObject: null,
     });
     expect(canvasLensHome(canvasLensDefinition('canvas'))).toBeNull();
   });
@@ -34,7 +34,7 @@ describe('canvas lenses — the registry', () => {
       chrome: { topChrome: true, commandBar: true, shellSidebar: true, shellMobileNav: true, shellTeamBar: true },
       initialView: 'board', holdsSurface: false, appModality: null, phaseFloor: 'make',
       brainDock: null, promptPlacement: null,
-      tours: true, appSurfaceLink: 'studio', entryObject: { kind: 'video', surface: 'timeline' },
+      tours: true, entryObject: { kind: 'video', surface: 'timeline' },
     });
     expect(canvasLensHome(canvasLensDefinition('media'))).toBeNull();
   });
@@ -49,9 +49,9 @@ describe('canvas lenses — the registry', () => {
 });
 
 describe('lensForRoute — one answer for "is this a board" and "how is it presented"', () => {
-  it('reads a Studio session as the studio lens, guest and server ids alike', () => {
-    expect(lensForRoute('/studio/local-abc')).toBe('studio');
-    expect(lensForRoute('/studio/2f1c0b7e-0000-4000-8000-000000000000')).toBe('studio');
+  it('keeps Studio bookmarks in the canonical workspace shell, guest and server ids alike', () => {
+    expect(lensForRoute('/studio/local-abc')).toBe('canvas');
+    expect(lensForRoute('/studio/2f1c0b7e-0000-4000-8000-000000000000')).toBe('canvas');
   });
 
   it('never reads the Studio home or the durable-project IDE as a board', () => {
@@ -88,11 +88,11 @@ describe('lensForRoute — one answer for "is this a board" and "how is it prese
 describe('canvasLensSessionPath — the redirect that keeps the lens', () => {
   it('addresses the same session through either lens', () => {
     expect(canvasLensSessionPath('canvas', 'local-abc')).toBe('/create/local-abc');
-    expect(canvasLensSessionPath('studio', 'local-abc')).toBe('/studio/local-abc');
+    expect(canvasLensSessionPath('studio', 'local-abc')).toBe('/create/local-abc');
   });
 
   it('carries the query it is given and drops the empty entries', () => {
-    expect(canvasLensSessionPath('studio', 'srv-1', { surface: 'app', prompt: null })).toBe('/studio/srv-1?surface=app');
+    expect(canvasLensSessionPath('studio', 'srv-1', { surface: 'app', prompt: null })).toBe('/create/srv-1?surface=app');
     expect(canvasLensSessionPath('canvas', 'srv-1', { surface: null })).toBe('/create/srv-1');
   });
 });

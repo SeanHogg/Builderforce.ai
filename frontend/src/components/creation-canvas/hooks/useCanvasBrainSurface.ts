@@ -36,7 +36,7 @@ export function useCanvasBrainSurface({ cardActBoard, deleteObjects, openBrainDo
   const { sharedRoom, inRoom, members, livePresence, joinedCollaborator, currentUserId, sendPresence } = useCanvasRoom();
   const { liveMembers, presenceSelfId } = useCanvasPresenceGroup();
   const { cardsEditable, updateNodeData } = useCanvasSync();
-  const { evermindProjectId, roomSessionApp: sessionApp } = useCanvasLensScope();
+  const { roomSessionApp: sessionApp } = useCanvasLensScope();
   const { updateBrainDock, runShapingControls, canvasConversation, canvasComposer } = useCanvasComposerRuntime();
   const { showExecutionSteps, setShowExecutionSteps } = runShapingControls;
   const { messages: brainMessages, ratings: brainRatings, rateMessage: rateBrainMessage } = canvasConversation;
@@ -47,15 +47,17 @@ export function useCanvasBrainSurface({ cardActBoard, deleteObjects, openBrainDo
   const { activeAgentIds, brainRunStartedAt, brainTrace, canvasComposerId, guestLimit, modelRefusal, setModelRefusal, thinking } = useCanvasTurnSlice();
   const { presentMode } = useCanvasLiveSlice();
   const { surfaceDef, setSurface } = useCanvasSurfaceSlice();
-  const openWorldAgent = useCallback((id: string) => setSurface('knowledge', id, 'room'), [setSurface]);
+  const [worldAgentsRequest, setWorldAgentsRequest] = useState<{ agentId?: string; nonce: number }>();
+  const openWorldAgent = useCallback((agentId?: string) => {
+    setWorldAgentsRequest((request) => ({ agentId, nonce: (request?.nonce ?? 0) + 1 }));
+    setSurface('room');
+  }, [setSurface]);
   const { t } = useCanvasI18nSlice();
   const { title } = useCanvasViewSlice();
   const { brainDock } = useSessionDockSlice();
   const { timeline } = useSessionTimelineSlice();
   const brainNode = nodes.find((node) => node.data.kind === 'chat') ?? null;
-  // The project's launched workforce lights the room's agent stations (each agent's state under `agentRunKey`).
-  // Its project: the project card's, else the session app's own workspace (a board kept in this browser has no card).
-  useWorkforceRoomRuns(sessionId, evermindProjectId != null ? String(evermindProjectId) : sessionApp?.id ?? null);
+  useWorkforceRoomRuns(sessionId, sessionApp?.id ?? null);
   /**
    * Where the ONE Brain surface actually renders.
    *
@@ -243,5 +245,5 @@ export function useCanvasBrainSurface({ cardActBoard, deleteObjects, openBrainDo
     onShowExecutionStepsChange: setShowExecutionSteps,
     onClose: () => updateBrainDock({ open: false }),
   }), [brainCollaborators, composerCommands, showExecutionSteps, setShowExecutionSteps, brainMessages, brainPlacement, brainRatings, brainRunShownStartedAt, brainRunning, brainSurfaceOpen, brainTrace, brainUnreadReplies, edges, guestSignupPrompt, joinedCollaborator, nodes, openBrainDock, persistence, presentMode, rateBrainMessage, brainRefusal, refusalComposerId, replayBrainMessage, answerBrainQuestion, runSnapshot.pendingTurn, runSnapshot.servedBy, sessionId, setSelectedId, setSelectedIds, updateBrainDock]);
-  return { brainSurfaceOpen, brainPlacement, rosterMembers, seatedAgents, agentNodes, boardBridge, spacePresence, brainDockReserved, brainSurface, brainMessages, brainReveal, brainRunning, brainRunShownStartedAt, brainNode, brainCollaborators, replayBrainMessage, answerBrainQuestion, guestSignupPrompt, roomOccupants, roomSpeechBySeat, revealSpeechInChat, rosterSelfId, brainUnreadReplies, brainRefusal, brainContextUsage };
+  return { openWorldAgent, worldAgentsRequest, brainSurfaceOpen, brainPlacement, rosterMembers, seatedAgents, agentNodes, boardBridge, spacePresence, brainDockReserved, brainSurface, brainMessages, brainReveal, brainRunning, brainRunShownStartedAt, brainNode, brainCollaborators, replayBrainMessage, answerBrainQuestion, guestSignupPrompt, roomOccupants, roomSpeechBySeat, revealSpeechInChat, rosterSelfId, brainUnreadReplies, brainRefusal, brainContextUsage };
 }

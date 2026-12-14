@@ -19,7 +19,7 @@ import type { WorkforceRunSpec } from './workforceRunSpec';
 /** The body the container's `/run` reads (`api/session-container/server.mjs`). */
 export interface SessionContainerRunBody {
   runId: string;
-  /** The board to load: `<app>/create/<sessionId>?play=scheduled&run=<runId>`. */
+  /** The board to load: `<app>/create/<sessionId>?surface=app&play=scheduled&run=<runId>`. */
   sessionUrl: string;
   maxRunMs: number;
   /** The run-scoped session the container writes into the app's own storage, for that origin only. */
@@ -90,7 +90,7 @@ export function sessionContainerRunBody(
  * it): `objects=<id,id>` the due objects, `session=0` when the wake is for those objects only.
  */
 export function scheduledRunUrl(appBaseUrl: string, sessionId: string, runId: string, scope: ScheduledRunScope = {}): string {
-  const base = `${appBaseUrl}/create/${encodeURIComponent(sessionId)}?play=scheduled&run=${encodeURIComponent(runId)}`;
+  const base = `${appBaseUrl}/create/${encodeURIComponent(sessionId)}?surface=app&play=scheduled&run=${encodeURIComponent(runId)}`;
   const objects = scope.dueObjectIds && scope.dueObjectIds.length > 0 ? `&objects=${scope.dueObjectIds.map(encodeURIComponent).join(',')}` : '';
   return `${base}${objects}${scope.sessionDue === false ? '&session=0' : ''}`;
 }

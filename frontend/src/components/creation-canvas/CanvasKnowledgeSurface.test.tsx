@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => {
     createClient: vi.fn((_projectId?: number) => ({ judgeEstimate })),
   };
 });
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(window.location.search) }));
 vi.mock('@builderforce/knowledge-browser', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@builderforce/knowledge-browser')>()),
   createKnowledgeSource: mocks.createKnowledgeSource,

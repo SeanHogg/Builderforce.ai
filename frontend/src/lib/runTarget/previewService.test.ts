@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultPreviewTabOf, previewServiceOf } from './previewService';
+import { applicationPreviewOf, defaultPreviewTabOf, previewServiceOf } from './previewService';
 import type { RunService } from './runTarget';
 
 const svc = (over: Partial<RunService> & { id: string }): RunService => ({ state: 'live', previewable: true, ...over });
@@ -69,5 +69,28 @@ describe('previewServiceOf over the services that can serve', () => {
     const withUrl = svc({ id: 'app-b', url: 'https://preview.test/b' });
     expect(previewServiceOf([noUrl, withUrl])?.id).toBe('app-b');
     expect(defaultPreviewTabOf([noUrl, withUrl])?.id).toBe('app-b');
+  });
+});
+
+describe('application preview status', () => {
+  it('waits for the frontend when the backend is already live', () => {
+    const frontend = svc({ id: 'web', role: 'frontend', state: 'starting' });
+    expect(applicationPreviewOf([api, frontend])).toEqual({ phase: 'starting' });
+    expect(applicationPreviewOf([api, { ...frontend, url: web.url }])).toEqual({ phase: 'starting' });
+    expect(applicationPreviewOf([api, { ...frontend, state: 'failed' }])).toEqual({ phase: 'failed' });
+    expect(applicationPreviewOf([api, web])).toEqual({ phase: 'live', url: web.url });
+  });
+
+  it('reports a run without an exposed service as having no web preview', () => {
+    expect(applicationPreviewOf([])).toEqual({ phase: 'noWebPreview' });
+  });
+
+  it('reports failure for a failed run without an exposed service', () => {
+    expect(applicationPreviewOf([svc({ id: 'worker', previewable: false, state: 'failed' })])).toEqual({ phase: 'failed' });
+  });
+
+  it('ignores an old URL for a stopped service when another service can be framed', () => {
+    const stopped = svc({ id: 'old', state: 'stopped', url: 'https://preview.test/old' });
+    expect(applicationPreviewOf([stopped, api])).toEqual({ phase: 'live', url: api.url });
   });
 });

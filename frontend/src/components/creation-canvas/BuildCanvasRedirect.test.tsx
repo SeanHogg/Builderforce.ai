@@ -33,15 +33,15 @@ it('keeps resolving the same build when activity attribution is removed', async 
   await waitFor(() => expect(fetchProject).toHaveBeenCalledTimes(2));
 });
 
-it('opens the board in the requested lens', async () => {
+it('opens the requested reading at the canonical board address', async () => {
   navigation.router.replace.mockClear();
   navigation.search = '';
   vi.mocked(fetchProject).mockResolvedValue({ id: 4 } as never);
   vi.mocked(ensureIdeProjectForStorage).mockResolvedValue({ id: 9 } as never);
   vi.mocked(creationSessionsApi.openIdeProject).mockResolvedValue({ sessionId: 's1', objectId: null } as never);
-  render(<BuildCanvasRedirect projectRef="4" lens="studio" />);
+  render(<BuildCanvasRedirect projectRef="4" defaultReading="code" />);
   await waitFor(() => expect(navigation.router.replace).toHaveBeenCalled());
-  expect(navigation.router.replace.mock.calls[0][0]).toMatch(/^\/studio\//);
+  expect(navigation.router.replace.mock.calls[0][0]).toBe('/create/s1?surface=app&reading=code');
 });
 
 it('hands an unresolved board to onUnresolved instead of leaving the page', async () => {
@@ -60,11 +60,11 @@ it('regression: a Studio ticket opens the matching project chat on Canvas', asyn
   vi.mocked(fetchProject).mockResolvedValue({ id: 4 } as never);
   vi.mocked(brain.listTicketChats).mockResolvedValue([{ projectId: 7, chatId: 88 }, { projectId: 4, chatId: 21 }] as never);
   vi.mocked(creationSessionsApi.openResource).mockResolvedValue({ sessionId: 'board', objectId: 'chat-21' } as never);
-  render(<BuildCanvasRedirect projectRef="4" lens="studio" />);
+  render(<BuildCanvasRedirect projectRef="4" defaultReading="code" />);
   await waitFor(() => expect(navigation.router.replace).toHaveBeenCalledOnce());
   expect(brain.linkChatTicket).toHaveBeenCalledWith(21, { kind: 'task', ref: '12', linkType: 'linked' });
   expect(creationSessionsApi.openResource).toHaveBeenCalledWith('chat', 21);
-  expect(Object.fromEntries(new URL(navigation.router.replace.mock.calls[0][0], 'https://example.com').searchParams)).toMatchObject({ surface: 'brain', focus: 'chat-21' });
+  expect(Object.fromEntries(new URL(navigation.router.replace.mock.calls[0][0], 'https://example.com').searchParams)).toMatchObject({ surface: 'chat', focus: 'chat-21' });
 });
 
 it('regression: a foreign project chat cannot change the ticket or open its board', async () => {
@@ -74,7 +74,7 @@ it('regression: a foreign project chat cannot change the ticket or open its boar
   vi.mocked(fetchProject).mockResolvedValue({ id: 4 } as never);
   vi.mocked(brain.getChat).mockResolvedValue({ projectId: 17 } as never);
   const unresolved = vi.fn();
-  render(<BuildCanvasRedirect projectRef="4" lens="studio" onUnresolved={unresolved} />);
+  render(<BuildCanvasRedirect projectRef="4" defaultReading="code" onUnresolved={unresolved} />);
   await waitFor(() => expect(unresolved).toHaveBeenCalledOnce());
   expect(creationSessionsApi.openResource).not.toHaveBeenCalled();
   expect(brain.linkChatTicket).not.toHaveBeenCalled();
@@ -86,7 +86,7 @@ it('regression: a publish prescription addresses the same app after redirect', a
   vi.mocked(fetchProject).mockResolvedValue({ id: 4 } as never);
   vi.mocked(ensureIdeProjectForStorage).mockResolvedValue({ id: 9 } as never);
   vi.mocked(creationSessionsApi.openIdeProject).mockResolvedValue({ sessionId: 's1', objectId: 'site' } as never);
-  render(<BuildCanvasRedirect projectRef="4" lens="studio" />);
+  render(<BuildCanvasRedirect projectRef="4" defaultReading="code" />);
   await waitFor(() => expect(navigation.router.replace).toHaveBeenCalledOnce());
   expect(Object.fromEntries(new URL(navigation.router.replace.mock.calls[0][0], 'https://example.com').searchParams)).toMatchObject({ focus: 'site', surface: 'app', storageProject: '4', panel: 'publish', prescription: 'rx-9' });
 });

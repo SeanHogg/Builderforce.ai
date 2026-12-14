@@ -21,9 +21,9 @@ describe('openedBoardHref', () => {
     )).toBe('/create/board-1?focus=object-9&surface=app&ticket=task%3APRJ-3');
   });
 
-  it('builds the URL for another lens through the lens path rule', () => {
+  it('uses the workspace URL for the legacy Studio lens', () => {
     expect(openedBoardHref({ sessionId: 's1', objectId: 'o' }, { surface: 'app' }, 'studio'))
-      .toBe('/studio/s1?focus=o&surface=app');
+      .toBe('/create/s1?focus=o&surface=app');
   });
 
   it('encodes the session id rather than trusting it into the path', () => {

@@ -9,7 +9,7 @@ import { sessionHasApp } from '@/lib/canvasSessionApp';
 import { readChosenCanvasPhase, type CanvasPhase } from '@/lib/canvasPhases';
 import { frontierPhase, readinessSignals, type ReadinessNode } from '@/lib/canvasPhaseReadiness';
 import { reportBackgroundFailure } from '@/lib/reportError';
-import { studioBoardHref, studioSessionPath } from '@/lib/studio/studioHost';
+import { studioBoardHref } from '@/lib/studio/studioHost';
 import type { StudioCard } from './StudioCardList';
 
 /** One page of the visitor's boards is plenty to find a dozen apps in. */
@@ -41,20 +41,13 @@ async function localStudioCards(): Promise<StudioCard[]> {
   for (const entry of entries) {
     const snapshot = await readLocalCreationSession(entry.sessionId);
     if (snapshot && sessionHasApp(snapshot.nodes)) {
-      cards.push({ key: entry.sessionId, href: studioSessionPath(entry.sessionId), title: entry.title, updatedAt: entry.updatedAt, availableOffline: true, stage: appStageOf(entry.sessionId, snapshot.nodes) });
+      cards.push({ key: entry.sessionId, href: studioBoardHref(entry.sessionId, true), title: entry.title, updatedAt: entry.updatedAt, availableOffline: true, stage: appStageOf(entry.sessionId, snapshot.nodes) });
     }
   }
   return cards;
 }
 
-/**
- * The visitor's APPS — every board with an app on it, opened through the Studio lens.
- *
- * What "Build it" makes is a canvas session (`startCreationSession`), so this is where
- * those land: the boards this device holds, and a workspace's boards from the
- * server once the stored session is known. Each opens at `/studio/<sessionId>`, the same
- * board the canvas shows, so the home is a way back in and not only a way to start.
- */
+/** Apps in the device replica and the current workspace, linked to their World. */
 export function useStudioApps(): StudioCard[] {
   const { authReady, hasTenant } = useAuth();
   const [cards, setCards] = useState<StudioCard[]>([]);
@@ -76,7 +69,7 @@ export function useStudioApps(): StudioCard[] {
         if (cancelled) return;
         const held = new Set(local.map((card) => card.key));
         const server = sessions.filter(summaryHasApp).filter((session) => !held.has(session.id)).map((session) => ({
-          key: session.id, href: studioSessionPath(session.id), title: session.title, updatedAt: session.lastActivityAt, stage: appStageOf(session.id),
+          key: session.id, href: studioBoardHref(session.id, true), title: session.title, updatedAt: session.lastActivityAt, stage: appStageOf(session.id),
         }));
         setCards([...local, ...server]);
       })

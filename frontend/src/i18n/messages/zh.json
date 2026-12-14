@@ -1765,6 +1765,9 @@
       "statusStarting": "正在启动…",
       "statusStopped": "已停止",
       "statusIdle": "未运行",
+      "noWebPreview": "无网页预览",
+      "noWebPreviewHint": "此应用运行时不提供可访问的网页。",
+      "openWorldAgents": "打开世界中的智能体",
       "startingTitle": "正在启动预览…",
       "startingHint": "打开项目时以及项目文件每次变化时，预览都会自动启动。",
       "step": {
@@ -31521,6 +31524,7 @@
       "barLabel": "工作区视图",
       "toolsLabel": "视图工具",
       "tabs": {
+        "room": "世界",
         "board": "看板",
         "preview": "预览",
         "code": "代码",

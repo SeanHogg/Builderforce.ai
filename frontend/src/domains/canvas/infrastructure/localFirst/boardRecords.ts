@@ -381,14 +381,7 @@ export function rewriteMediaRefs<T>(value: T, mediaId: string, uploaded: { url: 
   return walk(value) as T;
 }
 
-/**
- * The board id a legacy `local-<uuid>` route id becomes: the uuid itself, or a deterministic id when
- * the suffix is not one. The legacy import and the route's URL swap name the same board by this one rule.
- */
-export const legacyBoardId = (localId: string): string => {
-  const suffix = localId.startsWith('local-') ? localId.slice('local-'.length) : localId;
-  return isLocalId(suffix) ? suffix : stableEntityId(`canvas-legacy:${localId}`);
-};
+export { legacyBoardId } from '../../domain/boardId';
 
 /** The legacy import's marker name for one board (`canvas-legacy-import:<localId>`). */
 export const legacyImportMark = (localId: string): string => `canvas-legacy-import:${localId}`;

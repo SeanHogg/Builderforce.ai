@@ -23,13 +23,14 @@ import type { BuilderWorkspaceState } from './useBuilderWorkspace';
  * shows for a project type is decided once. `overlay` is the layout's own floating
  * control, drawn over the centre (Studio's "Ask AI" for types with no docked Brain).
  */
-export function WorkspaceCenter({ ws, hidden = false, overlay, statusExtra, hosted = false }: {
+export function WorkspaceCenter({ ws, hidden = false, overlay, statusExtra, onOpenAgents, hosted = false }: {
   ws: BuilderWorkspaceState;
   /** Hidden rather than unmounted on a narrow screen, so a running preview survives a trip to another pane. */
   hidden?: boolean;
   overlay?: ReactNode;
   /** The layout's own fact on the status bar, before the Terminal toggle (the canvas: the Brain's model line). */
   statusExtra?: ReactNode;
+  onOpenAgents?: () => void;
   /** The layout draws the preview toolbar and the Problems count itself (the canvas: the object panel's header and foot), so the pane and the bar draw none. */
   hosted?: boolean;
 }) {
@@ -73,9 +74,10 @@ export function WorkspaceCenter({ ws, hidden = false, overlay, statusExtra, host
                 projectId={store.id}
                 projectName={ws.name}
                 url={runner.previewUrl}
-                phase={runner.phase}
+                phase={runner.previewPhase}
                 step={runner.step}
-                agentsSession={runner.agentsSession}
+                hasAgents={runner.hasAgents}
+                onOpenAgents={onOpenAgents}
                 runnable={hasRunnableEntry(ws.files)}
                 onRestart={() => { void runner.run(); }}
                 onOpenVersions={ws.rightTabs.includes('versions') ? () => ws.openRail('versions') : undefined}

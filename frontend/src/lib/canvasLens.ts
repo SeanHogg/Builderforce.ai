@@ -1,32 +1,9 @@
-/**
- * Canvas LENSES — which route the ONE workspace was opened through, as data.
- *
- * ── ONE SHELL, THREE DEEP LINKS ────────────────────────────────────────────────────
- * Studio (`/studio/<sessionId>`), the canvas (`/create/<sessionId>`) and Media (`/media/<sessionId>`) are the SAME board
- * in the SAME shell: the same session id, the same mounted `CreationCanvas` instance on the
- * shell's stage (`CanvasStage` keys by `persistence:sessionId`), the same App surface over the
- * same session app — and now the same CHROME: the operator's left menu, the top bar, the view
- * bar over the stage (`lib/workspaceViews.ts`), the Brain docked on the same edge. There is no
- * separate Studio product chrome. A lens differs only in WHERE IT OPENS (`initialView`: the
- * canvas on the Board, Studio on the Preview), so switching between the two is a route change
- * with the board kept — and they stay deep links, which published links already point at.
- *
- * Every decision a lens makes lives in its row below. Nothing downstream branches on
- * `lens === 'studio'`; it reads {@link canvasLensDefinition} and asks the field it
- * needs — so a third lens is one row, not a hunt for string comparisons.
- *
- * Import-light on purpose (type-only imports, plus the import-free `studioHost`):
- * `lensForRoute` is read by the shell's routing policy, which must not drag the canvas
- * in behind it.
- *
- * No 'use client' directive: a plain module, imported from client boundaries.
- */
+/** Presentation defaults for the workspace and media editor. */
 import type { CanvasSurfaceId } from './canvasSurfaces';
 import type { ProjectModality } from './modality';
 import type { CanvasPhase } from './canvasPhases';
 import type { CanvasPromptPlacement } from './canvasPromptPlacement';
 import { workspaceViewDefinition, type WorkspaceViewId } from './workspaceViews';
-import { studioSessionPath } from './studio/studioHost';
 
 export type CanvasLens = 'canvas' | 'studio' | 'media';
 
@@ -75,9 +52,6 @@ export interface CanvasLensDef {
   /** The canvas's own tours (the chrome walkthrough, the board walkthrough). A lens that does
    *  not draw the chrome they point at must not offer them — nor spend the first-visit offer. */
   tours: boolean;
-  /** The lens the App surface's bar links across to ("Open in Studio"), or null when this
-   *  lens is already that one. */
-  appSurfaceLink: CanvasLens | null;
   /** The object the lens opens on arrival (creating one when the board has none and the
    *  viewer may edit), or null. Object-scoped surfaces need an object, so a lens cannot
    *  name `timeline` as its `surface`; it names the object instead. */
@@ -85,12 +59,11 @@ export interface CanvasLensDef {
 }
 
 export const CANVAS_LENSES: readonly CanvasLensDef[] = [
-  { id: 'canvas', chrome: { topChrome: true, commandBar: true, shellSidebar: true, shellMobileNav: true, shellTeamBar: true }, initialView: 'board', holdsSurface: false, appModality: null, phaseFloor: null, brainDock: null, promptPlacement: null, tours: true, appSurfaceLink: 'studio', entryObject: null },
-  // Studio: the SAME chrome, opened on the preview. It still expects an app (so entering with
-  // none makes one) and needs Make offered for the surface that app lives on.
-  { id: 'studio', chrome: { topChrome: true, commandBar: true, shellSidebar: true, shellMobileNav: true, shellTeamBar: true }, initialView: 'preview', holdsSurface: false, appModality: 'designer', phaseFloor: 'make', brainDock: null, promptPlacement: null, tours: true, appSurfaceLink: null, entryObject: null },
+  { id: 'canvas', chrome: { topChrome: true, commandBar: true, shellSidebar: true, shellMobileNav: true, shellTeamBar: true }, initialView: 'room', holdsSurface: false, appModality: null, phaseFloor: null, brainDock: null, promptPlacement: null, tours: true, entryObject: null },
+  // Keep the legacy lens ID readable for existing host values. Web bookmarks use the canvas row.
+  { id: 'studio', chrome: { topChrome: true, commandBar: true, shellSidebar: true, shellMobileNav: true, shellTeamBar: true }, initialView: 'preview', holdsSurface: false, appModality: 'designer', phaseFloor: 'make', brainDock: null, promptPlacement: null, tours: true, entryObject: null },
   // Media: the canvas chrome, opened on the board's video in the timeline editor.
-  { id: 'media', chrome: { topChrome: true, commandBar: true, shellSidebar: true, shellMobileNav: true, shellTeamBar: true }, initialView: 'board', holdsSurface: false, appModality: null, phaseFloor: 'make', brainDock: null, promptPlacement: null, tours: true, appSurfaceLink: 'studio', entryObject: { kind: 'video', surface: 'timeline' } },
+  { id: 'media', chrome: { topChrome: true, commandBar: true, shellSidebar: true, shellMobileNav: true, shellTeamBar: true }, initialView: 'board', holdsSurface: false, appModality: null, phaseFloor: 'make', brainDock: null, promptPlacement: null, tours: true, entryObject: { kind: 'video', surface: 'timeline' } },
 ];
 
 export const DEFAULT_CANVAS_LENS: CanvasLens = 'canvas';
@@ -106,11 +79,7 @@ export function canvasLensDefinition(id: CanvasLens): CanvasLensDef {
   return BY_ID.get(id) ?? BY_ID.get(DEFAULT_CANVAS_LENS)!;
 }
 
-/**
- * The Studio lens's sessions: `/studio/<sessionId>`, but NOT `/studio/project/<id>` —
- * that is the durable-project Studio IDE, a different page with its own chrome — and not
- * the bare `/studio` home, which is a public page.
- */
+/** Legacy session bookmarks and the precached device entry share workspace chrome. */
 const STUDIO_LENS_ROUTE = /^\/studio\/(?!project(?:\/|$))[^/]+\/?$/;
 /** A board opened on the canvas: `/create/<sessionId>` (and the creation entries under it). */
 const CANVAS_LENS_ROUTE = /^\/create\/[^/]+/;
@@ -124,7 +93,7 @@ const MEDIA_LENS_ROUTE = /^\/media\/[^/]+\/?$/;
  * board" and "how is it presented" can never be answered from two lists.
  */
 export function lensForRoute(pathname: string): CanvasLens | null {
-  if (STUDIO_LENS_ROUTE.test(pathname)) return 'studio';
+  if (STUDIO_LENS_ROUTE.test(pathname)) return 'canvas';
   if (MEDIA_LENS_ROUTE.test(pathname)) return 'media';
   if (CANVAS_LENS_ROUTE.test(pathname)) return 'canvas';
   return null;
@@ -135,35 +104,27 @@ export function canvasLensHome(def: CanvasLensDef): CanvasSurfaceId | null {
   return def.holdsSurface ? workspaceViewDefinition(def.initialView).surface : null;
 }
 
-/**
- * Where "leave this surface" goes under a lens: the lens's HOME surface when it keeps one,
- * otherwise the board — or null when the reader is already home, where leaving is not a
- * thing. ONE answer for every surface's exit (the App surface's Escape, the chat's "open
- * the board", the room's exit), so none of them can strand a Studio reader on a bare board.
- */
+/** The default destination for exits without a recorded origin. */
 export function canvasLensExit(def: CanvasLensDef, surface: CanvasSurfaceId): CanvasSurfaceId | null {
   const home = canvasLensHome(def);
   if (home === surface) return null;
-  return home ?? 'graph';
+  const destination = home ?? workspaceViewDefinition(def.initialView).surface;
+  return destination === surface ? null : destination;
 }
 
 /** Where each lens addresses a session — one row per lens, beside the registry. */
-const LENS_SESSION_PATHS: Readonly<Record<CanvasLens, (sessionId: string) => string>> = {
-  canvas: (sessionId) => `/create/${encodeURIComponent(sessionId)}`,
-  studio: studioSessionPath,
-  media: (sessionId) => `/media/${encodeURIComponent(sessionId)}`,
+const LENS_SESSION_PATHS: Readonly<Record<CanvasLens, string>> = {
+  canvas: '/create',
+  studio: '/create',
+  media: '/media',
 };
 
-/**
- * The URL of a session seen through a lens — where a redirect that must KEEP the lens
- * goes (claiming a guest draft swaps its `local-…` id for the server id, and the person
- * must stay in Studio if that is where they were). `query` entries with an empty value
- * are dropped.
- */
-export function canvasLensSessionPath(lens: CanvasLens, sessionId: string, query?: Readonly<Record<string, string | null | undefined>>): string {
-  const path = LENS_SESSION_PATHS[lens](sessionId);
-  const search = new URLSearchParams();
-  for (const [key, value] of Object.entries(query ?? {})) if (value) search.set(key, value);
+export function canvasLensSessionPath(lens: CanvasLens, sessionId: string, query?: URLSearchParams | Readonly<Record<string, string | null | undefined>>): string {
+  const path = LENS_SESSION_PATHS[lens] + '/' + encodeURIComponent(sessionId);
+  const search = query instanceof URLSearchParams ? query : new URLSearchParams();
+  if (!(query instanceof URLSearchParams)) {
+    for (const [key, value] of Object.entries(query ?? {})) if (value) search.set(key, value);
+  }
   const tail = search.toString();
   return tail ? `${path}?${tail}` : path;
 }

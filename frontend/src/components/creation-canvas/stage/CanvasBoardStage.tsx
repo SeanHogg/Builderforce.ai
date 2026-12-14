@@ -1,19 +1,9 @@
 import type { ReactNode } from 'react';
-import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
 import { useCanvasDrawingSlice, useCanvasFlowRefs, useCanvasSurfaceSlice } from '../canvasBoardSlices';
 import { useCanvasActionGroup } from '../canvasActionsContext';
 import { useCanvasChatPlacement } from '../canvasChatContext';
 import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import styles from '../CreationCanvas.module.css';
-
-/**
- * What the stylesheet reads as "the view on screen". The App surface opens in the object panel
- * OVER the world (`CanvasObjectPanel`), so the board behind it keeps drawing as the board: opening
- * an object never replaces the world. Every other runtime still takes the centre.
- */
-export function boardViewFor(surface: CanvasSurfaceId): CanvasSurfaceId {
-  return surface === 'app' ? 'graph' : surface;
-}
 
 /** The board's box: what is drawn over it, the board itself and every runtime that takes its centre. Reads its pointer and drop handlers, the surface, the pen and the Brain dock's edge itself. */
 export function CanvasBoardStage({ children }: { children: ReactNode }) {
@@ -45,7 +35,7 @@ export function CanvasBoardStage({ children }: { children: ReactNode }) {
         // The active surface, published to the stylesheet. It keys on "not the board"
         // rather than on any single id, so a new runtime suppresses the flat viewport,
         // the palette and the remote cursors without a new rule being written for it.
-        data-view={boardViewFor(surface)}
+        data-view={surface}
         data-cursor-mode={drawingMode ? 'draw' : 'pan'} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} onPointerLeave={onPointerLeave} onDragEnter={onDragEnter} onDragLeave={onDragLeave} onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; }} onDrop={onDrop}>
     {children}
   </div>;

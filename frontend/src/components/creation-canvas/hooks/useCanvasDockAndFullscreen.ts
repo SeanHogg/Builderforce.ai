@@ -35,23 +35,11 @@ export function useCanvasDockAndFullscreen() {
     if (!phoneViewport) return;
     setBrainDock((current) => (current.open ? { ...current, open: false } : current));
   }, [phoneViewport, setBrainDock]);
-  /**
-   * The surface the visitor last chose to work on, restored after hydration rather than
-   * in the initial state — `localStorage` does not exist on the server, and a first
-   * render that disagreed with the markup would flash the wrong surface. A canvas opened
-   * FOR a model comparison keeps the space it was opened into; the stored preference is
-   * about where someone works, not about what a link asked for.
-   */
+  // URL entries provide a surface. Embedded canvases without one keep their preference.
   useEffect(() => {
-    if (comparisonModelIds.length >= 2) return;
-    // An ENTRY that named a surface outranks the stored preference: "open my chat" has
-    // to open the chat even for someone whose last visit left them on the board. The
-    // preference is where you were, not what you just asked for — the same precedence
-    // the comparison case above already asserts.
-    setSurfaceState(initialSurface ?? readCanvasSurface());
-    // Mount only: this restores a preference, and re-running it would drag the visitor
-    // back out of whatever surface they have since switched to.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (initialSurface || comparisonModelIds.length >= 2) return;
+    setSurfaceState(readCanvasSurface());
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- Restore on mount only.
   }, []);
 
   /**

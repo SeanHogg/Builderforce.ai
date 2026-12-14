@@ -17,7 +17,7 @@ import { useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
 import { useBoardOpen } from './useBoardOpen';
 
 export function useCanvasSession() {
-  const { boardLoaded, ensureBoardSession, refreshFromServer, serverReady } = useBoardOpen();
+  const { boardLoaded, ensureBoardSession, refreshFromServer, serverReady, serverRoleResolved } = useBoardOpen();
   const { sessionId, persistence } = useCanvasSessionFacts();
   const { nodes, edges, setNodesOnScreen: setNodes, setEdgesOnScreen: setEdges } = useCanvasGraph();
   const { hydratedRef, lastSavedGraphRef, viewportRef } = useCanvasRefsSlice();
@@ -102,5 +102,5 @@ export function useCanvasSession() {
         return JSON.stringify(current) === JSON.stringify(next) ? current : next;
       });
   }, { intervalMs: 20_000, enabled: evermindLiveEnabled && onScreen, restartKey: evermindBindingKey });
-  return { currentSnapshot, refreshFromServer, ensureBoardSession, serverReady, boardLoaded };
+  return { currentSnapshot, refreshFromServer, ensureBoardSession, serverReady, boardLoaded, serverRoleResolved };
 }

@@ -10,7 +10,7 @@
     "empty-catch": 163,
     "empty-promise-catch": 70,
     "literal-promise-catch": 231,
-    "console-only": 16,
+    "console-only": 15,
     "durable-object-direct-report": 0
   },
   "agent-runtime/src": {

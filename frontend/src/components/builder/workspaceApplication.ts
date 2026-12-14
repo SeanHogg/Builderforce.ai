@@ -1,5 +1,6 @@
 import { MANIFEST_PATH, MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
 import type { RunSession } from '@/lib/runTarget/runTarget';
+import { applicationPreviewOf } from '@/lib/runTarget/previewService';
 import { publishActiveRun, withdrawActiveRun } from '@/lib/runTarget/activeRun';
 import { registerRunRestart } from '@/lib/runTarget/runRestarts';
 import { toolErrorMessage } from '@/lib/toolErrorMessage';
@@ -121,7 +122,13 @@ export function createWorkspaceApplication(store: WorkspaceFileStore, changed: (
       return serialize(async () => {
         if (requested !== generation) return { ok: false as const, code: 'superseded' as const };
         // A run with no services (an agents-only app) is live while held: starting it again would drop its workforce.
-        if (session && (session.services().length === 0 || session.services().some(service => service.state !== 'stopped'))) return status();
+        if (session) {
+          const services = session.services();
+          if (services.length === 0 || (applicationPreviewOf(services).phase !== 'failed' && services.some(service => service.state === 'live' || service.state === 'starting'))) {
+            changed(session);
+            return status();
+          }
+        }
         if (session) await release(false);
         return launch(requested);
       });

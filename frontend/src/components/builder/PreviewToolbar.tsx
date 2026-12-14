@@ -6,7 +6,7 @@ import { useFormat } from '@/i18n/useFormat';
 import { openPreviewInTab, previewDisplayAddress } from '@/lib/browserRuntime/previewAddress';
 import { usePreviewFreshness } from './usePreviewFreshness';
 import { PREVIEW_SIZES, type PreviewChrome } from './usePreviewChrome';
-import type { RunPhase } from './useWorkspaceRun';
+import type { PreviewPhase } from './useWorkspaceRun';
 import styles from './workspaceChrome.module.css';
 
 /**
@@ -14,9 +14,8 @@ import styles from './workspaceChrome.module.css';
  * device size, Agents, open in a tab. Presentational over `usePreviewChrome`; the host decides where it is drawn —
  * above the preview (`PreviewPane`) or in the object panel's header — and there is exactly one.
  */
-export function PreviewToolbar({ chrome }: { chrome: PreviewChrome }) {
+export function PreviewToolbar({ chrome, onOpenAgents }: { chrome: PreviewChrome; onOpenAgents?: () => void }) {
   const t = useTranslations('ide');
-  const tAgents = useTranslations('agentWorkforce');
   const { bezel, url, framing } = chrome;
   return (
     <div className={styles.previewToolbar} data-testid="preview-toolbar">
@@ -58,9 +57,9 @@ export function PreviewToolbar({ chrome }: { chrome: PreviewChrome }) {
           ))}
         </div>
       )}
-      {chrome.hasAgents && url && (
-        <button type="button" className={styles.toolbarButton} aria-pressed={chrome.agentsChosen} onClick={chrome.toggleAgents}>
-          <span className={styles.toolbarButtonLabel}>{tAgents('tab')}</span>
+      {chrome.hasAgents && onOpenAgents && url && (
+        <button type="button" className={styles.toolbarButton} onClick={() => onOpenAgents()}>
+          <span className={styles.toolbarButtonLabel}>{t('workspace.openWorldAgents')}</span>
         </button>
       )}
       {!bezel && (
@@ -81,10 +80,9 @@ function ToolbarIcon({ icon, label, disabled, onClick }: { icon: IconName; label
 function AddressPill({ chrome }: { chrome: PreviewChrome }) {
   const t = useTranslations('ide.workspace');
   const fmt = useFormat();
-  const { projectId, projectName, url, phase, hasAgents } = chrome;
+  const { projectId, projectName, url, phase } = chrome;
   const { updatedAt, now } = usePreviewFreshness(projectId, url);
-  // An agents-only run is live with no address: its agents are what runs.
-  const live = (!!url || hasAgents) && phase === 'live';
+  const live = !!url && phase === 'live';
   const label = addressLabel(phase, live, t);
   return (
     <div className={styles.addressPill}>
@@ -100,7 +98,8 @@ function AddressPill({ chrome }: { chrome: PreviewChrome }) {
   );
 }
 
-function addressLabel(phase: RunPhase, live: boolean, t: ReturnType<typeof useTranslations<'ide.workspace'>>): string {
+function addressLabel(phase: PreviewPhase, live: boolean, t: ReturnType<typeof useTranslations<'ide.workspace'>>): string {
+  if (phase === 'noWebPreview') return t('noWebPreview');
   if (phase === 'starting') return t('statusStarting');
   if (live) return t('statusLive');
   return phase === 'failed' || phase === 'blocked' ? t('statusStopped') : t('statusIdle');

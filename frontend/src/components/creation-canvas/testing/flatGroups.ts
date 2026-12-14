@@ -43,7 +43,7 @@ export const SESSION_GROUPS = {
 export const RUNTIME_GROUPS = {
   room: ['loadingSession', 'realtimeState', 'sharedRoom', 'inRoom', 'persistSnapshot', 'presenceLive', 'livePresence', 'members', 'joinedCollaborator', 'allMembers', 'setAllMembers', 'pendingInvitations', 'setPendingInvitations', 'currentUserId', 'sendPresence'],
   presence: ['liveMembers', 'presenceSelfId'],
-  sync: ['currentSnapshot', 'boardLoaded', 'nodesRef', 'framedBoardRef', 'edgesRef', 'stage', 'appendTimeline', 'updateNodeData', 'moveDealFromNode', 'updateWebsiteViewport', 'lockBlocked', 'cardsEditable', 'surfaceNode', 'assistantGate'],
+  sync: ['currentSnapshot', 'boardLoaded', 'serverRoleResolved', 'nodesRef', 'framedBoardRef', 'edgesRef', 'stage', 'appendTimeline', 'updateNodeData', 'moveDealFromNode', 'updateWebsiteViewport', 'lockBlocked', 'cardsEditable', 'surfaceNode', 'assistantGate'],
   lensScope: ['lensState', 'lensDef', 'scopedNodes', 'scopedNodeIds', 'effectiveSelectedIds', 'resolvedScopeMode', 'scopeLabel', 'showApp', 'openApp', 'sessionApp', 'roomSessionApp', 'entryApp', 'evermindProjectId'],
   composer: ['canvasComposer', 'canvasConversation', 'canvasModelSurface', 'failoverPolicy', 'failoverControl', 'pickFallbackModel', 'windowSources', 'runShapingControls', 'memoryEnabled', 'memoryLoading', 'setMemoryMode', 'setAutoApplyMode', 'setSessionMode', 'updateBrainDock', 'toggleFullscreen'],
   tour: ['localizedTourDefaults', 'sectionTour', 'prepareTourStep'],

@@ -9,11 +9,9 @@ import { PreviewChangeToast } from './PreviewChangeToast';
 import type { PointAndEdit } from './usePointAndEdit';
 import type { ProjectVersions } from './useProjectVersions';
 import { PREVIEW_SIZES, usePreviewChrome, type PreviewChrome, type PreviewFraming } from './usePreviewChrome';
-import type { RunPhase, RunStep } from './useWorkspaceRun';
+import type { PreviewPhase, RunStep } from './useWorkspaceRun';
 import styles from './workspaceChrome.module.css';
 import type { WorkspaceId } from '@/lib/workspace/workspaceId';
-import type { RunSession } from '@/lib/runTarget/runTarget';
-import { AgentsView } from '@/components/workforce/AgentsView';
 
 export type { PreviewFraming };
 
@@ -23,12 +21,12 @@ export type { PreviewFraming };
  * `PreviewToolbar`, drawn above the preview by default, or by the host (the object panel's header) when it passes
  * `hostedToolbar` and the `chrome` it drew it from — never both.
  */
-export function PreviewPane({ projectId, projectName, url, phase, step, runnable, onRestart, onOpenVersions, versions, edit, framing, onOpenDevicePanel, agentsSession, chrome: lifted, hostedToolbar = false }: {
+export function PreviewPane({ projectId, projectName, url, phase, step, runnable, onRestart, onOpenVersions, versions, edit, framing, onOpenDevicePanel, hasAgents, onOpenAgents, chrome: lifted, hostedToolbar = false }: {
   projectId: WorkspaceId;
   /** Names the preview's address (`<project>-preview.builderforce.ai`). */
   projectName: string;
   url: string | undefined;
-  phase: RunPhase;
+  phase: PreviewPhase;
   step: RunStep | null;
   /** Whether the project has anything a preview could start from. */
   runnable: boolean;
@@ -40,29 +38,25 @@ export function PreviewPane({ projectId, projectName, url, phase, step, runnable
   edit: PointAndEdit;
   framing: PreviewFraming;
   onOpenDevicePanel?: () => void;
-  /**
-   * The run's session while it holds the manifest's agents. An agents-only app (no page to frame) shows their Agent
-   * World as the whole preview; an app with a page offers it beside the page ("Agents").
-   */
-  agentsSession?: RunSession | null;
+  hasAgents?: boolean;
+  onOpenAgents?: () => void;
   /** The chrome state when the host owns it (so its toolbar can be drawn elsewhere); otherwise the pane keeps its own. */
   chrome?: PreviewChrome;
   /** The host draws the toolbar (in the object panel's header): the pane draws none. */
   hostedToolbar?: boolean;
 }) {
   const t = useTranslations('ide');
-  const own = usePreviewChrome({ projectId, projectName, url, phase, runnable, onRestart, edit, framing, agentsSession });
+  const own = usePreviewChrome({ projectId, projectName, url, phase, runnable, onRestart, edit, framing, hasAgents });
   const chrome = lifted ?? own;
-  const showAgents = chrome.hasAgents && (!url || chrome.agentsChosen);
   const { bezel, size } = chrome;
   const width = PREVIEW_SIZES.find((s) => s.id === size)?.width ?? '100%';
   const desktop = size === 'desktop';
 
-  const status = showAgents ? null : previewStatusFor({ url, phase, runnable });
+  const status = previewStatusFor({ url, phase, runnable });
 
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-      {!hostedToolbar && <PreviewToolbar chrome={chrome} />}
+      {!hostedToolbar && <PreviewToolbar chrome={chrome} onOpenAgents={onOpenAgents} />}
 
       {edit.unresolved && (
         <p role="status" style={{ margin: 0, padding: '6px 12px', fontSize: 'var(--font-size-small)', color: 'var(--text-secondary)', background: 'var(--surface-interactive)', borderBottom: '1px solid var(--border-subtle)' }}>
@@ -70,11 +64,7 @@ export function PreviewPane({ projectId, projectName, url, phase, step, runnable
         </p>
       )}
       <div className={styles.previewStage}>
-        {showAgents && agentsSession ? (
-          <div style={{ height: '100%', overflow: 'auto' }}>
-            <AgentsView projectId={String(projectId)} session={agentsSession} />
-          </div>
-        ) : bezel ? (
+        {url && (bezel ? (
           <DevicePreview url={url} onOpenDevicePanel={onOpenDevicePanel ?? (() => {})} />
         ) : (
           <div className={styles.previewStageInner} data-size={size}>
@@ -86,17 +76,17 @@ export function PreviewPane({ projectId, projectName, url, phase, step, runnable
               <PreviewFrame url={url} frameRef={edit.frameRef} />
             </div>
           </div>
-        )}
+        ))}
         {!status && versions && <PreviewChangeToast versions={versions} />}
-        {status && <PreviewStatus state={status} step={step} projectId={projectId} onRetry={onRestart} onOpenVersions={onOpenVersions} />}
+        {status && <PreviewStatus state={status} step={step} projectId={projectId} onRetry={onRestart} onOpenVersions={onOpenVersions} onOpenAgents={hasAgents ? onOpenAgents : undefined} />}
       </div>
     </div>
   );
 }
 
 /** Which status (if any) covers the preview. */
-function previewStatusFor({ url, phase, runnable }: { url: string | undefined; phase: RunPhase; runnable: boolean }): PreviewStatusState | null {
-  if (phase === 'failed' || phase === 'blocked') return phase;
+function previewStatusFor({ url, phase, runnable }: { url: string | undefined; phase: PreviewPhase; runnable: boolean }): PreviewStatusState | null {
+  if (phase === 'failed' || phase === 'blocked' || phase === 'noWebPreview') return phase;
   if (url) return null;
   if (phase === 'starting') return 'starting';
   // Idle with something to run: the auto-runner is about to start it.

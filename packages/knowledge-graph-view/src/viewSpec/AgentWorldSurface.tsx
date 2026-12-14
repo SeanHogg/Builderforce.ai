@@ -50,6 +50,7 @@ export function AgentWorldSurface({
     initiallyOpen = true,
     onTab,
     focusTab,
+    interactive = true,
     asks = [],
     chats = [],
     agents = [],
@@ -105,6 +106,7 @@ export function AgentWorldSurface({
     useEffect(() => { if (replayProp) setReplay(replayProp); }, [replayProp]);
 
     useEffect(() => {
+        if (!interactive) return;
         const onKey = (event: KeyboardEvent) => {
             if (event.key !== '[' || event.metaKey || event.ctrlKey || event.altKey) return;
             const target = event.target as HTMLElement | null;
@@ -114,7 +116,7 @@ export function AgentWorldSurface({
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, []);
+    }, [interactive]);
 
     const choose = useCallback((next: AgentWorldTab) => {
         setTab(next);

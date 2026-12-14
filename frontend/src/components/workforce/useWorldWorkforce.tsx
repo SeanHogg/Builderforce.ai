@@ -6,7 +6,7 @@ import {
 } from '@builderforce/agent-world';
 import type { LaunchedWorkforce } from '@/lib/workforce/tabWorkforces';
 import { subscribeWorkforces, workforceFor } from '@/lib/workforce/tabWorkforces';
-import { roomLaunchRun, roomProjectOf, roomWorkforceFor } from '@/lib/workforce/roomWorkforce';
+import { roomLaunchRun, roomWorkforceFor } from '@/lib/workforce/roomWorkforce';
 import { subscribeActiveRuns } from '@/lib/runTarget/activeRun';
 import { WorkforceLaunch } from './WorkforceLaunch';
 import { WorkforceEvents } from './WorkforceEvents';
@@ -31,8 +31,8 @@ function workforceStream(launched?: LaunchedWorkforce) {
 }
 
 /** The listener owns the stream for this launch, including its history on first subscribe. */
-export function useWorldWorkforce(projectKey?: string, sessionId?: string, focusedAgent?: string) {
-  const room = sessionId ? roomProjectOf(sessionId) ?? projectKey ?? null : null;
+export function useWorldWorkforce(projectKey?: string, sessionId?: string, focusedAgent?: string, canRun = true) {
+  const room = sessionId ? projectKey ?? null : null;
   const launched = useSyncExternalStore(subscribeWorkforces, () => sessionId ? roomWorkforceFor(room) : projectKey ? workforceFor(projectKey) : undefined, getEmpty);
   const run = useSyncExternalStore(subscribeActiveRuns, () => sessionId && !launched ? roomLaunchRun(room) : undefined, getEmpty);
   const t = useTranslations('roomAgents');
@@ -40,11 +40,11 @@ export function useWorldWorkforce(projectKey?: string, sessionId?: string, focus
   const snapshot = useSyncExternalStore(stream.subscribe, stream.get, getEmpty);
   const store = snapshot?.store;
   const onAnswer = useCallback(async ({ askId, approved }: AskDecision) => {
-    if (launched && store?.get().asks.some(ask => ask.id === askId)) {
+    if (canRun && launched && store?.get().asks.some(ask => ask.id === askId)) {
       await launched.workforce.resolveApproval(askId, approved);
     }
-  }, [store, launched]);
-  const controls = store && launched ? <>
+  }, [store, launched, canRun]);
+  const controls = !canRun ? undefined : store && launched ? <>
     <WorkforceControls launched={launched} store={store} agentId={focusedAgent} />
     <WorkforceEvents launched={launched} agentId={focusedAgent} />
   </> : run ? <WorkforceLaunch projectId={run.projectId} /> : focusedAgent ? <p>{t('workforceNoRun')}</p> : undefined;

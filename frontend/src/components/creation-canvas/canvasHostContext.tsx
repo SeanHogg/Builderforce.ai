@@ -1,4 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
+import type { WorkspaceReading } from '@/lib/workspaceViews';
 import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
 import { createRequiredContext } from './canvasSliceContext';
 import type { CanvasSurfaceNodes } from './CanvasSurfaceRouter';
@@ -13,6 +14,8 @@ export interface CanvasHostValue {
   initialSurface: CanvasSurfaceId | undefined;
   initialFocusId: string | null | undefined;
   initialPrompt: string | null | undefined;
+  initialStarter?: 'designer';
+  initialReading?: WorkspaceReading;
   stageActive: boolean;
   /** The way OUT of this board on a phone; absent when the host has no library to go back to. */
   onExitToLibrary: (() => void) | undefined;
@@ -23,10 +26,10 @@ export interface CanvasHostValue {
 /** The raw provider, for a test that already holds the value. */
 export const [CanvasHostValueProvider, useCanvasHost] = createRequiredContext<CanvasHostValue>('useCanvasHost', 'CanvasHostProvider');
 
-export function CanvasHostProvider({ hostSurfaces, initialSurface, initialFocusId, initialPrompt, stageActive, onExitToLibrary, workspaceSwitcher, children }: CanvasHostValue & { children: ReactNode }) {
+export function CanvasHostProvider({ hostSurfaces, initialSurface, initialFocusId, initialPrompt, initialStarter, initialReading, stageActive, onExitToLibrary, workspaceSwitcher, children }: CanvasHostValue & { children: ReactNode }) {
   const value = useMemo(
-    () => ({ hostSurfaces, initialSurface, initialFocusId, initialPrompt, stageActive, onExitToLibrary, workspaceSwitcher }),
-    [hostSurfaces, initialFocusId, initialPrompt, initialSurface, onExitToLibrary, stageActive, workspaceSwitcher],
+    () => ({ hostSurfaces, initialSurface, initialFocusId, initialPrompt, initialStarter, initialReading, stageActive, onExitToLibrary, workspaceSwitcher }),
+    [hostSurfaces, initialFocusId, initialPrompt, initialReading, initialStarter, initialSurface, onExitToLibrary, stageActive, workspaceSwitcher],
   );
   return <CanvasHostValueProvider value={value}>{children}</CanvasHostValueProvider>;
 }

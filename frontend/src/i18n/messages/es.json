@@ -1779,6 +1779,9 @@
       "statusStarting": "Iniciando…",
       "statusStopped": "Detenida",
       "statusIdle": "Sin ejecutar",
+      "noWebPreview": "Sin vista previa web",
+      "noWebPreviewHint": "Esta aplicación se ejecuta sin una página web accesible.",
+      "openWorldAgents": "Abrir agentes en el Mundo",
       "startingTitle": "Iniciando tu vista previa…",
       "startingHint": "Ocurre automáticamente al abrir el proyecto y cada vez que cambian sus archivos.",
       "step": {
@@ -31523,6 +31526,7 @@
       "barLabel": "Vista del espacio de trabajo",
       "toolsLabel": "Herramientas de la vista",
       "tabs": {
+        "room": "Mundo",
         "board": "Tablero",
         "preview": "Vista previa",
         "code": "Código",

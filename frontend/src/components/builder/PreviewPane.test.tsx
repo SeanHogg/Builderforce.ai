@@ -1,48 +1,48 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import type { RunSession } from '@/lib/runTarget/runTarget';
+import type { PreviewPhase } from './useWorkspaceRun';
 
-vi.mock('@/components/workforce/AgentsView', () => ({ AgentsView: ({ projectId }: { projectId: string }) => <div data-testid="agents">{projectId}</div> }));
-vi.mock('@/components/PreviewFrame', () => ({ PreviewFrame: ({ url }: { url?: string }) => <div data-testid="frame">{url ?? ''}</div> }));
 vi.mock('./usePreviewFreshness', () => ({ usePreviewFreshness: () => ({ updatedAt: null, now: 0 }) }));
-vi.mock('./PreviewStatus', () => ({ PreviewStatus: ({ state }: { state: string }) => <div data-testid="status">{state}</div> }));
-vi.mock('./PreviewChangeToast', () => ({ PreviewChangeToast: () => null }));
+vi.mock('./useFixWithBrain', () => ({ useFixWithBrain: () => null }));
+vi.mock('./useBuildFailures', () => ({ useBuildFailures: () => [] }));
 
 import { PreviewPane } from './PreviewPane';
 
-const session = {} as RunSession;
 const edit = { armed: false, arm: vi.fn(), unresolved: false, frameRef: { current: null } } as never;
 
-function pane(props: { url?: string; phase?: 'idle' | 'live' | 'starting'; agentsSession?: RunSession | null }) {
-  return render(
-    <PreviewPane projectId={7 as never} projectName="kit" url={props.url} phase={props.phase ?? 'live'} step={null} runnable
-      onRestart={vi.fn()} edit={edit} framing="frame" agentsSession={props.agentsSession} />,
-  );
+function pane({ url, ...props }: { url?: string; phase: PreviewPhase; hasAgents?: boolean; onOpenAgents?: () => void }) {
+  return render(<PreviewPane projectId={7 as never} projectName="kit" step={null} runnable
+    onRestart={vi.fn()} edit={edit} framing="frame" url={url} {...props} />);
 }
 
-describe('PreviewPane with the run\'s agents', () => {
-  it('regression: an agents-only app (no page) shows its Agent World, not a "starting" status that never ends', () => {
-    pane({ agentsSession: session });
-    expect(screen.getByTestId('agents').textContent).toBe('7');
-    expect(screen.queryByTestId('status')).toBeNull();
-    expect(screen.queryByTestId('frame')).toBeNull();
+describe('workspace preview', () => {
+  it('opens the World Agents drawer from a run without a web page', () => {
+    const onOpenAgents = vi.fn();
+    pane({ phase: 'noWebPreview', hasAgents: true, onOpenAgents });
+    expect(screen.queryByTitle('ide.previewTitle')).toBeNull();
+    expect(screen.queryByText('ide.workspace.statusLive')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'ide.workspace.openWorldAgents' }));
+    expect(onOpenAgents).toHaveBeenCalledOnce();
   });
 
-  it('an app with a page shows the page, and "Agents" switches to the Agent World and back', () => {
-    pane({ url: 'https://p.example/', agentsSession: session });
-    expect(screen.getByTestId('frame')).toBeTruthy();
-    const toggle = screen.getByRole('button', { pressed: false, name: /agentWorkforce.tab/ });
-    fireEvent.click(toggle);
-    expect(screen.getByTestId('agents')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { pressed: true, name: /agentWorkforce.tab/ }));
-    expect(screen.getByTestId('frame')).toBeTruthy();
+  it('shows startup while an exposed page has no URL', () => {
+    pane({ phase: 'starting', hasAgents: true });
+    expect(screen.getByText('ide.workspace.startingTitle')).toBeVisible();
+    expect(screen.queryByTitle('ide.previewTitle')).toBeNull();
   });
 
-  it('no agents: unchanged — a page frame, no Agents button', () => {
-    pane({ url: 'https://p.example/' });
-    expect(screen.getByTestId('frame')).toBeTruthy();
-    expect(screen.queryByTestId('agents')).toBeNull();
-    expect(screen.queryByRole('button', { name: /agentWorkforce.tab/ })).toBeNull();
+  it('renders a failed boot without framing a page', () => {
+    pane({ phase: 'failed' });
+    expect(screen.getByText('ide.workspace.failedTitle')).toBeVisible();
+    expect(screen.queryByTitle('ide.previewTitle')).toBeNull();
+  });
+
+  it('frames the website with the existing sandbox and shows its live address', () => {
+    pane({ phase: 'live', url: 'https://preview.example/' });
+    expect(screen.getByText('ide.workspace.statusLive')).toBeVisible();
+    const frame = screen.getByTitle('ide.previewTitle');
+    expect(frame).toHaveAttribute('src', 'https://preview.example/');
+    expect(frame).toHaveAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups');
   });
 });

@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { rendersAppShell } from '@/lib/shellRouting';
 import type { AssessmentMode } from '@/lib/academic/assessment';
 import type { CanvasLens } from '@/lib/canvasLens';
+import type { WorkspaceReading } from '@/lib/workspaceViews';
 import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
 import { recordedFailure } from '@/lib/reportError';
 import { boardKey,boardsToRelease, type RetainedBoard } from './boardRetention';
@@ -27,14 +28,11 @@ export interface ActiveCanvas {
   focusId: string | null;
   /** Open the share panel on arrival (`?share=1`). */
   shareOpen: boolean;
-  /** How the board is presented — the route's lens (`/create/<id>` = canvas,
-   *  `/studio/<id>` = studio). Same board, same mounted instance; see `lib/canvasLens.ts`. */
+  /** Workspace presentation and explicit entry surface, if one was requested. */
   lens: CanvasLens;
-  /** The board surface this ENTRY asked for (`?surface=`; the legacy `?build=1` is `app`),
-   *  or null. With `?focus=` naming a Builder object and `app` here, that build opens in
-   *  the App surface. A link naming a project chat goes to Studio instead
-   *  (`lib/studio/studioDeepLink.ts`). */
   surface: CanvasSurfaceId | null;
+  starter?: 'designer';
+  reading?: WorkspaceReading;
   /** One-shot Brain prompt carried by a legacy creation deep link. */
   prompt: string | null;
   /** Arrive in presentation mode (`?present=1`). */
@@ -134,6 +132,8 @@ export function ActiveCanvasProvider({
         && current.shareOpen === canvas.shareOpen
         && current.lens === canvas.lens
         && current.surface === canvas.surface
+        && current.starter === canvas.starter
+        && current.reading === canvas.reading
         && current.prompt === canvas.prompt
         && current.present === canvas.present
         && current.modelComparisonIds.length === canvas.modelComparisonIds.length

@@ -21,6 +21,6 @@ export function StudioProjectRoute({ projectId }: { projectId: number }) {
     {workspace.status === 'signedOut' ? <p>{t('signInLead')}</p>
       : workspace.status !== 'ready' ? <WorkspacePicker state={workspace} onChoose={tenant => { void workspace.choose(tenant); }} />
       : failed ? <p role="alert">{t('loadFailed')} <button type="button" onClick={() => setFailed(false)}>{t('openOnCanvas')}</button></p>
-      : <><p role="status">{t('loading')}</p><BuildCanvasRedirect projectRef={String(projectId)} lens="studio" onUnresolved={() => setFailed(true)} /></>}
+      : <><p role="status">{t('loading')}</p><BuildCanvasRedirect projectRef={String(projectId)} defaultReading="preview" onUnresolved={() => setFailed(true)} /></>}
   </main>;
 }

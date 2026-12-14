@@ -1765,6 +1765,9 @@
       "statusStarting": "Starting…",
       "statusStopped": "Stopped",
       "statusIdle": "Not running",
+      "noWebPreview": "No web preview",
+      "noWebPreviewHint": "This application runs without an exposed web page.",
+      "openWorldAgents": "Open World Agents",
       "startingTitle": "Starting your preview…",
       "startingHint": "This happens by itself when you open the project and whenever its files change.",
       "step": {
@@ -30785,6 +30788,7 @@
       "barLabel": "Workspace view",
       "toolsLabel": "View tools",
       "tabs": {
+        "room": "World",
         "board": "Board",
         "preview": "Preview",
         "code": "Code",

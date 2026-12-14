@@ -19,7 +19,7 @@ import type { CanvasSurfaceNodes } from './CanvasSurfaceRouter';
 import { CanvasSurfaceActionsProvider } from './canvasSurfaceActions';
 import { CanvasBoardProvider } from './canvasBoardContext';
 import { CanvasHistoryProvider } from './canvasHistoryContext';
-import { CanvasHostProvider } from './canvasHostContext';
+import { CanvasHostProvider, type CanvasHostValue } from './canvasHostContext';
 import { CanvasRuntimeProvider } from './canvasRuntimeContext';
 import { CanvasActionsProvider } from './canvasActionsContext';
 import { CanvasChatProvider } from './canvasChatContext';
@@ -57,7 +57,7 @@ function CanvasInner() {
   );
 }
 
-export function CreationCanvas({ sessionId, persistence = 'server', lens = 'canvas', initialFocusId, initialShareOpen, initialPrompt, initialPresent, initialModelComparisonIds, stageActive = true, hostSurfaces, initialSurface, onExitToLibrary, workspaceSwitcher }: { sessionId: string; persistence?: 'local' | 'server'; /** How the board is presented — `/create` (canvas) or `/studio` (studio). LIVE: the same instance switches lens with the route. See `lib/canvasLens.ts`. */ lens?: CanvasLens; initialFocusId?: string | null; initialShareOpen?: boolean; initialPrompt?: string | null; initialPresent?: boolean; initialModelComparisonIds?: readonly string[]; stageActive?: boolean; /** Surfaces the embedding host implements itself — see `CanvasSurfaceRouter`. VS Code supplies `chat`, whose runs execute in the extension host. */ hostSurfaces?: CanvasSurfaceNodes; /** The surface this ENTRY asked for, above the stored preference — what "open my chat" means. */ initialSurface?: CanvasSurfaceId;
+export function CreationCanvas({ sessionId, persistence = 'server', lens = 'canvas', initialFocusId, initialShareOpen, initialPrompt, initialStarter, initialReading, initialPresent, initialModelComparisonIds, stageActive = true, hostSurfaces, initialSurface, onExitToLibrary, workspaceSwitcher }: { sessionId: string; persistence?: 'local' | 'server'; /** Workspace or media presentation. */ lens?: CanvasLens; initialFocusId?: string | null; initialShareOpen?: boolean; initialPrompt?: string | null; initialStarter?: 'designer'; initialReading?: CanvasHostValue['initialReading']; initialPresent?: boolean; initialModelComparisonIds?: readonly string[]; stageActive?: boolean; /** Surfaces the embedding host implements itself — see `CanvasSurfaceRouter`. VS Code supplies `chat`, whose runs execute in the extension host. */ hostSurfaces?: CanvasSurfaceNodes; /** The initial surface requested by a deep link. */ initialSurface?: CanvasSurfaceId;
   /**
    * The way OUT of this board, on a phone — the back button in the canvas app bar.
    *
@@ -73,5 +73,5 @@ export function CreationCanvas({ sessionId, persistence = 'server', lens = 'canv
   // The 3D scene publishes its view commands to the canvas rail rather than carrying a toolbar of its own, so both
   // live under one provider — and the app surface publishes ITS controls into the session bar for the same reason,
   // which is what leaves this canvas with one bar instead of one per runtime.
-  return <ReactFlowProvider><CanvasBoardProvider sessionId={sessionId} persistence={persistence} initialShareOpen={initialShareOpen} initialPresent={initialPresent} initialModelComparisonIds={initialModelComparisonIds} hostSurfaces={hostSurfaces} initialSurface={initialSurface}><CanvasHistoryProvider sessionId={sessionId}><CanvasSessionHost sessionId={sessionId} persistence={persistence} lens={lens}><CanvasHostProvider hostSurfaces={hostSurfaces} initialSurface={initialSurface} initialFocusId={initialFocusId} initialPrompt={initialPrompt} stageActive={stageActive} onExitToLibrary={onExitToLibrary} workspaceSwitcher={workspaceSwitcher}><Canvas3DControlsProvider><CanvasSurfaceActionsProvider><CanvasInner /></CanvasSurfaceActionsProvider></Canvas3DControlsProvider></CanvasHostProvider></CanvasSessionHost></CanvasHistoryProvider></CanvasBoardProvider></ReactFlowProvider>;
+  return <ReactFlowProvider><CanvasBoardProvider sessionId={sessionId} persistence={persistence} initialShareOpen={initialShareOpen} initialPresent={initialPresent} initialModelComparisonIds={initialModelComparisonIds} hostSurfaces={hostSurfaces} initialSurface={initialSurface}><CanvasHistoryProvider sessionId={sessionId}><CanvasSessionHost sessionId={sessionId} persistence={persistence} lens={lens}><CanvasHostProvider hostSurfaces={hostSurfaces} initialSurface={initialSurface} initialFocusId={initialFocusId} initialPrompt={initialPrompt} initialStarter={initialStarter} initialReading={initialReading} stageActive={stageActive} onExitToLibrary={onExitToLibrary} workspaceSwitcher={workspaceSwitcher}><Canvas3DControlsProvider><CanvasSurfaceActionsProvider><CanvasInner /></CanvasSurfaceActionsProvider></Canvas3DControlsProvider></CanvasHostProvider></CanvasSessionHost></CanvasHistoryProvider></CanvasBoardProvider></ReactFlowProvider>;
 }

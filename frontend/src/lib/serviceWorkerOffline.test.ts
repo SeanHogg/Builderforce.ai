@@ -179,12 +179,12 @@ describe('offline service worker: offline-capable routes', () => {
       expect(res.status).toBe(503);
     });
 
-    it('keeps the Canvas lens and deep-link query for a device-held board', async () => {
+    it.each(['/create/', '/studio/local-'])('preserves the deep-link query for %s bookmarks', async (prefix) => {
       const sw = boot();
       await sw.install();
       sw.setOnline(false);
-      const res = await sw.dispatch(sw.request(`/create/${BOARD}?surface=graph`, { navigate: true }))!;
-      expect(res.headers.get('Location')).toBe(`https://builderforce.ai/studio/local?surface=graph&board=${BOARD}&lens=canvas`);
+      const response = await sw.dispatch(sw.request(prefix + BOARD + '?surface=graph&share=1', { navigate: true }));
+      expect(response?.headers.get('Location')).toBe('https://builderforce.ai/studio/local?surface=graph&share=1&board=' + BOARD);
     });
 
     it('redirects an unvisited board during a server outage, but passes the 5xx through without a shell', async () => {

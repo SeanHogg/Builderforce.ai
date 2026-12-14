@@ -25,11 +25,11 @@ export function useActiveWorkspaceView(surface: CanvasSurfaceId): WorkspaceViewI
 }
 
 /** Open a view: the surface it shows, and the reading the App surface should land on. */
-export function useSelectWorkspaceView(setSurface: (surface: CanvasSurfaceId) => void): (view: WorkspaceViewId) => void {
+export function useSelectWorkspaceView(setSurface: (surface: CanvasSurfaceId, target?: string | null, origin?: CanvasSurfaceId) => void, surface: CanvasSurfaceId): (view: WorkspaceViewId) => void {
   const { request } = useReadingRequest();
   return useCallback((view) => {
     const def = workspaceViewDefinition(view);
     if (def.reading) request(def.reading);
-    setSurface(def.surface);
-  }, [request, setSurface]);
+    if (surface !== def.surface) setSurface(def.surface, null, def.surface === 'app' ? surface : undefined);
+  }, [request, setSurface, surface]);
 }

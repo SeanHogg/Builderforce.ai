@@ -54,7 +54,7 @@ function isOfflineCapable(pathname) {
 // is precached, kept under its BARE path (one entry for every `?board=`), and a
 // `/studio/<uuid>` navigation that has no cached page is redirected to it.
 const DEVICE_BOARD_SHELL = '/studio/local';
-const DEVICE_BOARD_PATH = /^\/(studio|create)\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+const DEVICE_BOARD_PATH = /^\/(studio|create)\/(?:local-)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i;
 
 // The shell, when it is cached, as a same-origin redirect to a FIXED path with a
 // regex-constrained id; otherwise `otherwise()` (the offline page, or the server's 5xx).
@@ -62,8 +62,7 @@ function deviceBoardFallback(url, board, otherwise) {
   const destination = new URL(DEVICE_BOARD_SHELL, self.location.origin);
   destination.search = url.search;
   destination.searchParams.set('board', board[2].toLowerCase());
-  if (board[1] === 'create') destination.searchParams.set('lens', 'canvas');
-  else destination.searchParams.delete('lens');
+  destination.searchParams.delete('lens');
   return caches.open(PAGES_CACHE)
     .then((cache) => cache.match(DEVICE_BOARD_SHELL))
     .then((shell) => (shell

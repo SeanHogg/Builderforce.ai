@@ -24,7 +24,7 @@ export function useObjectPanelTabs(setSurface: (surface: CanvasSurfaceId) => voi
   const t = useTranslations('creationCanvas.workspaceViews');
   const { readings } = useContributedSurfaceActions();
   const active = useActiveWorkspaceView('app');
-  const select = useSelectWorkspaceView(setSurface);
+  const select = useSelectWorkspaceView(setSurface, 'app');
   const tabs = useMemo(() => {
     if (!readings) return undefined;
     return WORKSPACE_VIEWS

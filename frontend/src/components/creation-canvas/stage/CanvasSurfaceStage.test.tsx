@@ -32,6 +32,7 @@ vi.mock('../CanvasInsightsSurface', () => ({ CanvasInsightsSurface: () => null }
 vi.mock('../CanvasVisitorsSurface', () => ({ CanvasVisitorsSurface: () => null }));
 vi.mock('../CanvasOperateSurface', () => ({ CanvasOperateSurface: () => null }));
 vi.mock('../CanvasLaunchSurface', () => ({ CanvasLaunchSurface: () => null }));
+vi.mock('./CanvasDockContent', () => ({ CanvasDockContent: () => null }));
 vi.mock('./CanvasRoomStage', () => ({ CanvasRoomStage: () => null }));
 vi.mock('../CanvasIdeasSurface', () => ({ CanvasIdeasSurface: () => null }));
 
@@ -128,5 +129,15 @@ describe('CanvasSurfaceStage object-scoped surfaces', () => {
       expect(probe.seen[surface]).toBeUndefined();
       cleanup();
     }
+  });
+});
+
+describe('workspace World stage', () => {
+  it.each(['room', 'app', 'knowledge'])('uses one World shell for %s', (surface) => {
+    renderStage(surface);
+    const props = probe.seen.knowledge;
+    expect(props?.reading).toBe(surface === 'knowledge' ? 'knowledge' : 'room');
+    expect(props?.interactive).toBe(surface !== 'app');
+    expect(Boolean(props?.stage)).toBe(surface !== 'knowledge');
   });
 });

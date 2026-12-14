@@ -2,7 +2,9 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-const seen = vi.hoisted(() => ({ props: undefined as Record<string, unknown> | undefined }));
+const seen = vi.hoisted(() => ({ props: undefined as Record<string, unknown> | undefined, search: 'chat=7' }));
+
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(seen.search) }));
 
 vi.mock('@builderforce/knowledge-graph-view', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@builderforce/knowledge-graph-view')>()),
@@ -25,7 +27,10 @@ vi.mock('@builderforce/knowledge-browser', async (importOriginal) => ({
 }));
 
 vi.mock('@/lib/knowledge/knowledgeChipRoute', () => ({
-  knowledgeViewFromQuery: () => ({ chat: '7', agents: ['bob'], replay: { mode: 'commit', commit: 'abc' } }),
+  knowledgeViewFromQuery: (search: string) => {
+    const chat = new URLSearchParams(search).get('chat');
+    return chat ? { chat, agents: ['bob'], replay: { mode: 'commit', commit: 'abc' } } : undefined;
+  },
 }));
 
 import { CanvasWorldSurface } from './CanvasWorldSurface';
@@ -39,5 +44,16 @@ describe('CanvasWorldSurface', () => {
     expect(seen.props?.agents).toEqual([{ id: 'bob', title: 'bob' }]);
     expect(seen.props?.replay).toEqual({ mode: 'commit', commit: 'abc' });
     expect(seen.props?.initialTab).toBe('chats');
+  });
+
+  it('applies new knowledge links on the same World and returns to live in the room', () => {
+    const view = render(<CanvasWorldSurface projectId={7} reading="room" />);
+    expect(seen.props?.replay).toEqual({ mode: 'live' });
+    seen.search = 'chat=8';
+    view.rerender(<CanvasWorldSurface projectId={7} reading="knowledge" />);
+    expect(seen.props?.chats).toEqual([{ id: '8', title: '8', watching: true }]);
+    expect(seen.props?.replay).toEqual({ mode: 'commit', commit: 'abc' });
+    view.rerender(<CanvasWorldSurface projectId={7} reading="room" />);
+    expect(seen.props?.replay).toEqual({ mode: 'live' });
   });
 });

@@ -12,7 +12,7 @@ import type { RunStep } from './useWorkspaceRun';
 import styles from './workspaceChrome.module.css';
 import type { WorkspaceId } from '@/lib/workspace/workspaceId';
 
-export type PreviewStatusState = 'starting' | 'failed' | 'blocked' | 'empty';
+export type PreviewStatusState = 'starting' | 'failed' | 'blocked' | 'empty' | 'noWebPreview';
 
 const STEPS: readonly RunStep[] = ['preparing', 'installing', 'starting'];
 
@@ -25,13 +25,14 @@ const SUGGESTIONS = ['landing', 'portfolio', 'menu'] as const;
  * starting (and which step it is on), why it stopped and how to get it back, or
  * that there is nothing to show yet and where to start.
  */
-export function PreviewStatus({ state, step, projectId, onRetry, onOpenVersions }: {
+export function PreviewStatus({ state, step, projectId, onRetry, onOpenVersions, onOpenAgents }: {
   state: PreviewStatusState;
   step: RunStep | null;
   projectId: WorkspaceId;
   onRetry: () => void;
   /** Opens the project's versions, when it has them. */
   onOpenVersions?: () => void;
+  onOpenAgents?: () => void;
 }) {
   const t = useTranslations('ide.workspace');
 
@@ -57,6 +58,12 @@ export function PreviewStatus({ state, step, projectId, onRetry, onOpenVersions 
 
   if (state === 'failed' || state === 'blocked') {
     return <StoppedStatus blocked={state === 'blocked'} projectId={projectId} onRetry={onRetry} onOpenVersions={onOpenVersions} />;
+  }
+
+  if (state === 'noWebPreview') {
+    return <StatusCard icon={<StatusGlyph name="eye" tone="accent" />} title={t('noWebPreview')} hint={t('noWebPreviewHint')}>
+      {onOpenAgents && <Button type="button" variant="primary" size="sm" onClick={() => onOpenAgents()}>{t('openWorldAgents')}</Button>}
+    </StatusCard>;
   }
 
   return <EmptyStatus />;

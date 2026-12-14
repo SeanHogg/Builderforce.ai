@@ -20,8 +20,8 @@ describe('studio chat links', () => {
   });
 
   it('builds the Studio page for that chat', () => {
-    expect(studioChatHref(900, { chatId: 42, ticket: null })).toBe('/studio/project/900?chat=42');
-    expect(studioChatHref(900, { chatId: null, ticket: { kind: 'epic', ref: 'E1' } })).toBe('/studio/project/900?ticket=epic%3AE1');
-    expect(studioChatHref(900, { chatId: null, ticket: null })).toBe('/studio/project/900');
+    expect(studioChatHref(900, { chatId: 42, ticket: null })).toBe('/create/build/900?chat=42');
+    expect(studioChatHref(900, { chatId: null, ticket: { kind: 'epic', ref: 'E1' } })).toBe('/create/build/900?ticket=epic%3AE1');
+    expect(studioChatHref(900, { chatId: null, ticket: null })).toBe('/create/build/900');
   });
 });

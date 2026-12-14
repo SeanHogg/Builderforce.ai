@@ -8,7 +8,6 @@ vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')
 import { reportSiteRun, resetSiteRuns } from '@/lib/workspace/siteRunRegistry';
 import { SiteRunBadge } from './SiteRunBadge';
 import { SiteRunControl } from './SiteRunControl';
-import { boardViewFor } from './stage/CanvasBoardStage';
 
 afterEach(() => resetSiteRuns());
 
@@ -54,17 +53,5 @@ describe('SiteRunBadge — a running site\'s place in the world', () => {
     reportSiteRun('a', 'starting');
     render(<SiteRunBadge nodeId="a" kind="build" />);
     expect(screen.queryByTestId('site-run-badge-a')).toBeNull();
-  });
-});
-
-describe('boardViewFor', () => {
-  it('regression: the App surface leaves the board drawn as the board (the preview no longer replaces the canvas)', () => {
-    expect(boardViewFor('app')).toBe('graph');
-  });
-
-  it('every other runtime still takes the centre', () => {
-    expect(boardViewFor('operate')).toBe('operate');
-    expect(boardViewFor('chat')).toBe('chat');
-    expect(boardViewFor('graph')).toBe('graph');
   });
 });

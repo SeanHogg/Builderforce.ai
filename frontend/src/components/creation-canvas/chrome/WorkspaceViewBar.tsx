@@ -19,29 +19,11 @@ export interface WorkspaceViewBarProps {
   surfaceNavigation?: ReactNode;
 }
 
-/**
- * THE ONE VIEW BAR — Board · Preview · Code · Data · Runs · Insights, over the stage, for both
- * lenses (`lib/canvasLens.ts`: the two routes differ only in which view they open on).
- *
- * It replaced two switchers: the Studio bar (`CanvasLensBar`) and the Preview · Code · Data
- * segment the App surface drew inside its own toolbar. The tabs are DATA (`lib/workspaceViews.ts`,
- * each a surface plus, for an app, the reading to land on); the lit tab is read back from where
- * the board actually is, so the bar can never disagree with the stage. Surfaces that are not views
- * (ideas, knowledge, room, …) stay in the surface switcher, and while one is open no tab is lit.
- *
- * Beside the tabs it shows the open view's TOOLS — the controls and status the surface already
- * contributes through `useCanvasSurfaceActions` (the insights window, the board's view controls).
- * A site's own controls — Play/Stop, Publish, Files, Terminal — are the object panel's, not this
- * bar's. Preview's own toolbar (reload, device, open in a tab) is the preview pane's,
- * drawn in the stage under this bar, not repeated here.
- *
- * A tab whose reading this app cannot show (a browser-held app has no Data) is disabled rather
- * than hidden, so the six tabs are always the same six.
- */
+/** Workspace tabs and the active surface’s contributed tools. */
 export function WorkspaceViewBar({ surface, setSurface, collapsed, surfaceNavigation }: WorkspaceViewBarProps) {
   const t = useTranslations('creationCanvas.workspaceViews');
   const active = useActiveWorkspaceView(surface);
-  const select = useSelectWorkspaceView(setSurface);
+  const select = useSelectWorkspaceView(setSurface, surface);
   const { controls, status, readings } = useContributedSurfaceActions();
 
   const unavailable = (id: WorkspaceViewId): boolean => {

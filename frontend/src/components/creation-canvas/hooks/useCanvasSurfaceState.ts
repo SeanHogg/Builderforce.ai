@@ -51,8 +51,8 @@ export function useCanvasSurfaceState({ initialModelComparisonIds, initialSurfac
    * models side by side is to read the results in depth.
    */
   const comparisonModelIds = useMemo(() => normalizeModelComparisonIds(initialModelComparisonIds), [initialModelComparisonIds]);
-  const initialBoardSurface = initialSurface && canvasSurfaceDefinition(initialSurface).scope === 'board' ? initialSurface : 'graph';
-  const [surface, setSurfaceState] = useState<CanvasSurfaceId>(comparisonModelIds.length >= 2 ? 'room' : initialBoardSurface);
+  const initialBoardSurface = initialSurface && canvasSurfaceDefinition(initialSurface).scope === 'board' ? initialSurface : comparisonModelIds.length >= 2 ? 'room' : 'graph';
+  const [surface, setSurfaceState] = useState<CanvasSurfaceId>(initialBoardSurface);
   /**
    * The object an object-scoped surface is about. Null for every board surface, and
    * the reason a surface can be `page` at all: a page is a page OF something.
@@ -93,9 +93,9 @@ export function useCanvasSurfaceState({ initialModelComparisonIds, initialSurfac
   const [surfaceOrigin, setSurfaceOrigin] = useState<CanvasSurfaceId | null>(null);
   const setSurface = useCallback((next: CanvasSurfaceId, targetId: string | null = null, origin: CanvasSurfaceId | null = null) => {
     setSurfaceState(next);
-    // Object editors address a board object; World also accepts a focused agent.
+    // Object editors address a board object.
     const objectScoped = canvasSurfaceDefinition(next).scope === 'object';
-    setSurfaceTarget(objectScoped || next === 'knowledge' ? targetId : null);
+    setSurfaceTarget(objectScoped ? targetId : null);
     setSurfaceOrigin(origin);
     // The registry decides what is worth remembering — a PLACE the user chose, never a
     // projection of the board they were already on, and never a surface that cannot be
@@ -103,7 +103,7 @@ export function useCanvasSurfaceState({ initialModelComparisonIds, initialSurfac
     writeCanvasSurface(next);
   }, []);
   /** Leave an object surface: back to wherever it was opened from, else the board. */
-  const exitSurface = useCallback(() => setSurface(surfaceOrigin ?? 'graph'), [setSurface, surfaceOrigin]);
+  const exitSurface = useCallback(() => setSurface(surfaceOrigin ?? 'room'), [setSurface, surfaceOrigin]);
   /**
    * Which stage of ITS OWN methodology this canvas is in — see `lib/canvasPhases.ts`
    * for why this is not `useFounderJourney()`. Remembered PER CANVAS: a choice made on

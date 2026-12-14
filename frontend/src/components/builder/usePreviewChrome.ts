@@ -3,10 +3,9 @@
 import { useCallback, useInsertionEffect, useMemo, useRef, useState } from 'react';
 import { navigatePreview } from '@/lib/visualEditor';
 import type { IconName } from '@/components/ui/Icon';
-import type { RunSession } from '@/lib/runTarget/runTarget';
 import type { WorkspaceId } from '@/lib/workspace/workspaceId';
 import type { PointAndEdit } from './usePointAndEdit';
-import type { RunPhase } from './useWorkspaceRun';
+import type { PreviewPhase } from './useWorkspaceRun';
 
 /**
  * How a project type frames its preview:
@@ -29,14 +28,12 @@ export interface PreviewChrome {
   projectId: WorkspaceId;
   projectName: string;
   url: string | undefined;
-  phase: RunPhase;
+  phase: PreviewPhase;
   runnable: boolean;
   framing: PreviewFraming;
   hasAgents: boolean;
   size: PreviewSize;
   setSize: (size: PreviewSize) => void;
-  agentsChosen: boolean;
-  toggleAgents: () => void;
   /** Select to edit is armed. */
   armed: boolean;
   arm: (armed: boolean) => void;
@@ -54,33 +51,30 @@ export interface PreviewChrome {
  * only changes when a plain value does (callbacks read the latest `edit` and `onRestart` through a ref), so a
  * host that publishes the toolbar into a header does not republish on every render.
  */
-export function usePreviewChrome({ projectId, projectName, url, phase, runnable, onRestart, edit, framing, agentsSession }: {
+export function usePreviewChrome({ projectId, projectName, url, phase, runnable, onRestart, edit, framing, hasAgents = false }: {
   projectId: WorkspaceId;
   projectName: string;
   url: string | undefined;
-  phase: RunPhase;
+  phase: PreviewPhase;
   runnable: boolean;
   onRestart: () => void;
   edit: PointAndEdit;
   framing: PreviewFraming;
-  agentsSession?: RunSession | null;
+  hasAgents?: boolean;
 }): PreviewChrome {
   const [size, setSize] = useState<PreviewSize>('desktop');
-  const [agentsChosen, setAgentsChosen] = useState(false);
   const latest = useRef({ onRestart, edit });
   useInsertionEffect(() => { latest.current = { onRestart, edit }; });
-  const toggleAgents = useCallback(() => setAgentsChosen((chosen) => !chosen), []);
   const arm = useCallback((next: boolean) => latest.current.edit.arm(next), []);
   const back = useCallback(() => navigatePreview(latest.current.edit.frameRef.current, 'back'), []);
   const forward = useCallback(() => navigatePreview(latest.current.edit.frameRef.current, 'forward'), []);
   const restart = useCallback(() => latest.current.onRestart(), []);
-  const hasAgents = !!agentsSession;
   const armed = edit.armed;
   const bezel = framing === 'bezel' || (framing === 'both' && size === 'phone');
   const starting = phase === 'starting';
   return useMemo(() => ({
-    projectId, projectName, url, phase, runnable, framing, hasAgents, size, setSize, agentsChosen, toggleAgents, armed, arm, back, forward, restart, bezel, starting,
-  }), [projectId, projectName, url, phase, runnable, framing, hasAgents, size, agentsChosen, toggleAgents, armed, arm, back, forward, restart, bezel, starting]);
+    projectId, projectName, url, phase, runnable, framing, hasAgents, size, setSize, armed, arm, back, forward, restart, bezel, starting,
+  }), [projectId, projectName, url, phase, runnable, framing, hasAgents, size, armed, arm, back, forward, restart, bezel, starting]);
 }
 
 /** How a project type frames its preview — decided once, for the chrome and the pane alike. */

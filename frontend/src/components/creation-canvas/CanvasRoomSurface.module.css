@@ -26,6 +26,8 @@
   color: var(--text-primary);
 }
 
+.surface[data-world-stage] { inset:0; }
+
 /* The 3D stage. `min-height: 0` matters: without it the flex child refuses to
    shrink and the WebGL canvas grows past the surface on short viewports. */
 .stage {

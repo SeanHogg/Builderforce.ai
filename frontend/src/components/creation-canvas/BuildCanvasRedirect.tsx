@@ -5,13 +5,14 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { fetchProject } from '@/lib/api';
 import { ensureIdeProjectForStorage } from '@/lib/ideProjectsApi';
 import { brain, creationSessionsApi, type TicketKind } from '@/lib/builderforceApi';
-import type { CanvasLens } from '@/lib/canvasLens';
+import type { WorkspaceReading } from '@/lib/workspaceViews';
+import { reportBackgroundFailure } from '@/lib/reportError';
 import { openedBoardHref } from '@/lib/openedBoardHref';
 import { LEGACY_CREATION_ROUTE_PARAM } from '@/lib/canvas/legacyCreationRoute';
 import { namesProjectChat, studioPublishLinkFrom, studioChatLinkFrom } from '@/lib/studio/studioDeepLink';
 
 /** Resolve project, task and chat deep links into their existing Canvas session and focused object. */
-export function BuildCanvasRedirect({ projectRef, lens, onUnresolved }: { projectRef: string; lens?: CanvasLens; onUnresolved?: () => void }) {
+export function BuildCanvasRedirect({ projectRef, defaultReading = 'preview', onUnresolved }: { projectRef: string; defaultReading?: WorkspaceReading; onUnresolved?: () => void }) {
   const router = useRouter();
   const onUnresolvedRef = useRef(onUnresolved);
   useEffect(() => { onUnresolvedRef.current = onUnresolved; }, [onUnresolved]);
@@ -54,7 +55,7 @@ export function BuildCanvasRedirect({ projectRef, lens, onUnresolved }: { projec
         }
         if (chatId != null && !publishing) {
           const chat = await creationSessionsApi.openResource('chat', chatId);
-          if (!cancelled) router.replace(openedBoardHref(chat, { surface: 'brain', prompt: searchParams.get('prompt') }, lens));
+          if (!cancelled) router.replace(openedBoardHref(chat, { surface: 'chat', prompt: searchParams.get('prompt') }));
           return;
         }
       }
@@ -65,16 +66,20 @@ export function BuildCanvasRedirect({ projectRef, lens, onUnresolved }: { projec
       if (cancelled) return;
 
       router.replace(openedBoardHref(opened, {
-        surface: lens === 'studio' && !publishing ? 'knowledge' : 'app',
+        surface: 'app',
+        reading: publishing ? 'preview' : defaultReading,
         storageProject: publishing ? String(project.id) : null,
         chat: chatId == null ? null : String(chatId),
         panel: publish.openPublish || publish.prescriptionId ? 'publish' : null,
         prescription: publish.prescriptionId,
         prompt: searchParams.get('prompt'),
-      }, lens));
-    })().catch(fallback);
+      }));
+    })().catch((error: unknown) => {
+      void reportBackgroundFailure({ title: 'OpenProjectBoardFailed', message: String(error), level: 'warning' });
+      fallback();
+    });
     return () => { cancelled = true; };
-  }, [projectRef, router, destinationSearch, lens]);
+  }, [projectRef, router, destinationSearch, defaultReading]);
 
   return null;
 }

@@ -1,17 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { deviceBoardPath, isDeviceBoardId, studioBoardHref, studioProjectPath, studioSessionPath, STUDIO_ROUTE } from './studioHost';
+import { canvasAppPath, deviceBoardPath, isDeviceBoardId, studioBoardHref, studioSessionPath, STUDIO_ROUTE } from './studioHost';
 
 const read = (relative: string) => readFileSync(new URL(relative, import.meta.url), 'utf8');
 
 describe('studio addressing', () => {
-  it('builds project paths under the Studio route', () => {
-    expect(studioProjectPath(42)).toBe('/studio/project/42');
+  it('routes project links through the canvas resolver', () => {
+    expect(canvasAppPath(42)).toBe('/create/build/42');
   });
 
   it('builds session paths for the Studio lens — guest and server ids alike', () => {
-    expect(studioSessionPath('local-abc')).toBe('/studio/local-abc');
-    expect(studioSessionPath('2f1c0b7e-0000-4000-8000-000000000000')).toBe('/studio/2f1c0b7e-0000-4000-8000-000000000000');
+    expect(studioSessionPath('local-abc')).toBe('/create/local-abc');
+    expect(studioSessionPath('2f1c0b7e-0000-4000-8000-000000000000')).toBe('/create/2f1c0b7e-0000-4000-8000-000000000000');
   });
 
   describe('device board shell', () => {
@@ -22,12 +22,12 @@ describe('studio addressing', () => {
     });
 
     it('opens the server page online and the device shell offline', () => {
-      expect(studioBoardHref(ID, true)).toBe(`/studio/${ID}`);
+      expect(studioBoardHref(ID, true)).toBe(`/create/${ID}`);
       expect(studioBoardHref(ID, false)).toBe(`/studio/local?board=${ID}`);
     });
 
     it('never sends an id the shell cannot open (a legacy local-<uuid>) to the shell', () => {
-      expect(studioBoardHref('local-abc', false)).toBe('/studio/local-abc');
+      expect(studioBoardHref('local-abc', false)).toBe('/create/local-abc');
     });
 
     it('accepts only plain board UUIDs', () => {

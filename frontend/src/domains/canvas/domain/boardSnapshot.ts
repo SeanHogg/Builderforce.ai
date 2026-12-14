@@ -18,7 +18,9 @@ import { NEW_CHAT_MODE, normalizeChatMode, type ChatMode } from '@/lib/brain';
 import { STICKY_COLORS } from './authoredColors';
 import type { CanvasObject } from './canvasObject';
 
-export const LOCAL_CREATION_PREFIX = 'local-';
+import { LOCAL_CREATION_PREFIX } from './boardId';
+
+export { isLocalCreationSession, LOCAL_CREATION_PREFIX } from './boardId';
 
 /** The key prefix of a board's device-side SIDECARS (checkpoints) in `localStorage`. */
 const STORAGE_PREFIX = 'builderforce:create:';
@@ -44,10 +46,6 @@ export interface LocalCreationSnapshot {
   edges: Edge[];
   viewport?: { x: number; y: number; zoom: number };
   updatedAt: string;
-}
-
-export function isLocalCreationSession(sessionId: string): boolean {
-  return sessionId.startsWith(LOCAL_CREATION_PREFIX);
 }
 
 /**

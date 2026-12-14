@@ -181,6 +181,8 @@ export interface AgentWorldSurfaceProps {
      * Host ask to show a tab (a run's changes, an opened place). Identity must change
      * only when the host wants the drawer to move — a new object every render would lock the tab.
      */
+    /** Whether the shell can take keyboard shortcuts. */
+    interactive?: boolean;
     focusTab?: { tab: AgentWorldTab; nonce: number };
     asks?: readonly AgentWorldRow[];
     chats?: readonly (AgentWorldRow & { watching?: boolean })[];

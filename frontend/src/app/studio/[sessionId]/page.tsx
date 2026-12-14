@@ -1,16 +1,22 @@
 import type { Metadata } from 'next';
-import CreationSessionClient from '@/components/canvas/CreationSessionClient';
+import { notFound, redirect } from 'next/navigation';
+import { isLocalId } from '@builderforce/local-first';
+import { isLocalCreationSession, legacyBoardId } from '@/domains/canvas/domain/boardId';
+import { canvasLensSessionPath } from '@/lib/canvasLens';
 
-/** Someone's own board, guest or workspace — never an indexable page. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-/**
- * A creation session seen through the STUDIO lens — the same board as
- * `/create/<sessionId>` (same id, same mounted canvas on the shell's stage), drawn as
- * prompt + preview. The static `project` segment beside this one keeps precedence, so
- * `/studio/project/<id>` is still the durable-project Studio IDE. See `lib/canvasLens.ts`.
- */
-export default async function StudioSessionPage({ params }: { params: Promise<{ sessionId: string }> }) {
-  const { sessionId } = await params;
-  return <CreationSessionClient sessionId={sessionId} lens="studio" />;
+export default async function StudioSessionPage({ params, searchParams }: {
+  params: Promise<{ sessionId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const [{ sessionId }, query] = await Promise.all([params, searchParams]);
+  const id = isLocalCreationSession(sessionId) ? legacyBoardId(sessionId) : sessionId;
+  if (!isLocalId(id)) notFound();
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query)) {
+    if (Array.isArray(value)) for (const item of value) search.append(name, item);
+    else if (value !== undefined) search.set(name, value);
+  }
+  redirect(canvasLensSessionPath('canvas', id, search));
 }

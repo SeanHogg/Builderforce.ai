@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type 
 import { MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
 import { createWorkspaceApplication } from './workspaceApplication';
 import { runDeclaresAgents, runStopped } from '@/lib/workforce/tabWorkforces';
-import type { RunSession } from '@/lib/runTarget/runTarget';
 import { usePreviewGate } from './usePreviewGate';
 import { useWorkspaceMount } from './useWorkspaceMount';
 import { recordedFailure } from '@/lib/reportError';
@@ -24,7 +23,7 @@ import { withPreviewProbe } from '@/lib/previewProbe/probeScript';
 import type { FileEntry } from '@/lib/types';
 import type { WorkspaceFileStore } from '@/lib/workspace/workspaceFileStore';
 import type { ProjectModality } from '@/lib/modality';
-import { previewServiceOf } from '@/lib/runTarget/previewService';
+import { applicationPreviewOf, type ApplicationPreviewPhase } from '@/lib/runTarget/previewService';
 
 /**
  * Where the preview is in its life:
@@ -35,6 +34,7 @@ import { previewServiceOf } from '@/lib/runTarget/previewService';
  * - `blocked`  the run was refused because the last checks or an agent build failed and the gate is on
  */
 export type RunPhase = 'idle' | 'starting' | 'live' | 'failed' | 'blocked';
+export type PreviewPhase = RunPhase | 'noWebPreview';
 
 /** The step a starting run is on — what the preview's progress list highlights. */
 export type RunStep = 'preparing' | 'installing' | 'starting';
@@ -69,17 +69,17 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
   const [phase, setPhase] = useState<RunPhase>('idle');
   const [step, setStep] = useState<RunStep | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | undefined>();
-  // The run's session while it holds agents: the preview shows their Agent World (an agents-only app has nothing else).
-  const [agentsSession, setAgentsSession] = useState<RunSession | null>(null);
+  const [manifestPreview, setManifestPreview] = useState<ApplicationPreviewPhase | null>(null);
+  const [hasAgents, setHasAgents] = useState(false);
   const application = useMemo(() => createWorkspaceApplication(store, session => {
     const services = session?.services() ?? [];
-    const url = previewServiceOf(services)?.url;
-    setPreviewUrl(url);
+    const running = !!session && !runStopped(session);
+    const preview = running ? applicationPreviewOf(services) : null;
+    setPreviewUrl(preview?.url);
+    setManifestPreview(preview?.phase ?? null);
     setStep(null);
-    setAgentsSession(session && runDeclaresAgents(session) && !runStopped(session) ? session : null);
-    // A run with NO services (an agents-only app) is live while held: "every service stopped" is vacuously true
-    // there, which read the agents' run as "Not running". `runStopped` asks the session itself.
-    setPhase(!session || runStopped(session) ? 'idle'
+    setHasAgents(running && runDeclaresAgents(session));
+    setPhase(!running ? 'idle'
       : services.length === 0 ? 'live'
       : services.some(service => service.state === 'failed') ? 'failed'
       : services.some(service => service.state === 'live') ? 'live' : 'starting');
@@ -117,31 +117,36 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
       if (gate.blocked) {
         log.error('runBlocked', { summary });
         log.hint('runBlockedHint');
+        setPreviewUrl(undefined);
+        setManifestPreview(null);
         setPhase('blocked');
         return;
       }
       toast.warning(tc('servingPreviewAnyway', { summary }));
     }
-    if (files.some(file => MANIFEST_READ_PATHS.includes(file.path))) {
-      const result = await application.start();
-      if (result.ok) return;
-      // Partial metadata files still use Studio's ordinary scaffold preview.
-      if (result.code !== 'noBlueprint') {
-        log.error('errorPrefix', { message: 'declined' in result ? JSON.stringify(result.declined) : result.code });
-        setPhase('failed');
-        return;
-      }
-    }
+    const hasManifest = files.some(file => file.type === 'file' && MANIFEST_READ_PATHS.includes(file.path));
     runningRef.current = true;
+    setManifestPreview(null);
+    setHasAgents(false);
+    setPreviewUrl(undefined);
     setPhase('starting');
     setStep('preparing');
     // A new run is judged on its own output: the preview's errors and console now go to
     // this workspace, and the previous attempt's are cleared, so a repair turn is never
     // handed an error the user has already fixed.
-    setPreviewWorkspace(store.id);
     let live = false;
+    let manifestStarted = false;
     try {
+      setPreviewWorkspace(store.id);
       log.banner('runStarted');
+      if (hasManifest) {
+        const result = await application.start();
+        if (result.ok) {
+          manifestStarted = true;
+          return;
+        }
+        if (result.code !== 'noBlueprint') throw new Error(result.code);
+      }
 
       log.step('stepPreparing');
       const mountContents = await assembleMountContents(log);
@@ -206,12 +211,11 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
       live = true;
     } catch (e) {
       const errorMsg = e instanceof Error ? e.message : String(e);
-      console.error('Run failed:', e);
       // Recorded BEFORE the terminal formatting below, so the agent's copy is the
       // raw message rather than whichever branch happened to render it.
       recordBuildFailure(store.id, {
         source: 'build',
-        command: 'npm run dev',
+        command: hasManifest ? 'application start' : 'npm run dev',
         message: errorMsg.split('\n')[0] || 'The dev server failed to start.',
         detail: errorMsg,
       });
@@ -240,7 +244,7 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
     } finally {
       runningRef.current = false;
       setStep(null);
-      setPhase(live ? 'live' : 'failed');
+      if (!manifestStarted) setPhase(live ? 'live' : 'failed');
     }
   }, [application, files, startDevServer, startInstantPreview, mountFiles, assembleMountContents, ensureInstalled, log, evaluateGate, toast, t, tc, store.id]);
 
@@ -335,8 +339,9 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
   }), [application, evaluateGate]);
   return {
     application: applicationControls,
-    agentsSession,
+    hasAgents,
     phase,
+    previewPhase: manifestPreview ?? phase,
     step,
     previewUrl,
     run,

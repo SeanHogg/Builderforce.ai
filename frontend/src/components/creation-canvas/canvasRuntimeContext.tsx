@@ -28,6 +28,7 @@ import { useCanvasEntryApp } from './hooks/useCanvasEntryApp';
 import { useCanvasTourDefaults } from './hooks/useCanvasTourDefaults';
 import { useAppManifestText } from './hooks/useAppManifestText';
 import { useCanvasSessionApp, useOpenCanvasApp } from './hooks/useCanvasSessionApp';
+import { useCanvasHost } from './canvasHostContext';
 import { useCanvasComposer } from './hooks/useCanvasComposer';
 
 /**
@@ -49,6 +50,7 @@ function useBuildCanvasRuntime() {
   const { thinking } = useCanvasTurnSlice();
   const { modelSelection } = useCanvasModelSlice();
   const { sessionId, persistence, lens, canEdit } = useCanvasSessionFacts();
+  const { initialStarter } = useCanvasHost();
   const { timeline } = useSessionTimelineSlice();
   const room = useCanvasRuntimeState();
   const { currentUserId } = room;
@@ -71,7 +73,7 @@ function useBuildCanvasRuntime() {
   const { memoryEnabled, memoryLoading, setMemoryMode } = useCanvasMemorySwitch({ nodes, sessionId, persistence });
   // PRD 51 D2: Balanced, thinking off, persisted per user — the SAME account preferences the web Brain chat reads.
   const runShapingControls = useBrainAccountPreferences();
-  const { currentSnapshot, refreshFromServer, ensureBoardSession, serverReady, boardLoaded } = useCanvasSession();
+  const { currentSnapshot, refreshFromServer, ensureBoardSession, serverReady, boardLoaded, serverRoleResolved } = useCanvasSession();
   // HOW THIS BOARD IS PRESENTED (`lib/canvasLens.ts`) — every lens decision reads this def, never the id.
   const lensState = useCanvasLens({ boardLoaded, updateBrainDock });
   const lensDef = lensState.def;
@@ -106,12 +108,12 @@ function useBuildCanvasRuntime() {
   const roomSessionApp = useMemo(() => (sessionAppStore ? { id: String(sessionAppStore.id), manifest: sessionAppManifest } : null), [sessionAppStore, sessionAppManifest]);
   const canvasComposer = useCanvasComposer({ app: sessionApp.app, createApp: sessionApp.createApp, selectApp: sessionApp.selectApp, showApp, canEdit, prompt, setPrompt, appendTimeline, messages: canvasConversation.messages });
   // The app the lens expects, made once the loaded board is on screen — before the first turn.
-  const entryApp = useCanvasEntryApp({ boardLoaded, nodes, modality: lensDef.appModality, canEdit, appTitle: title.trim() || t('surface.app.defaultAppTitle'), createApp: sessionApp.createApp });
+  const entryApp = useCanvasEntryApp({ boardLoaded, nodes, modality: initialStarter ?? lensDef.appModality, canEdit, appTitle: title.trim() || t('surface.app.defaultAppTitle'), createApp: sessionApp.createApp });
 
   return {
     room: { ...room },
     presence,
-    sync: { currentSnapshot, boardLoaded, nodesRef, framedBoardRef, edgesRef, stage, appendTimeline, updateNodeData, moveDealFromNode, updateWebsiteViewport, lockBlocked, cardsEditable, surfaceNode, assistantGate },
+    sync: { currentSnapshot, boardLoaded, serverRoleResolved, nodesRef, framedBoardRef, edgesRef, stage, appendTimeline, updateNodeData, moveDealFromNode, updateWebsiteViewport, lockBlocked, cardsEditable, surfaceNode, assistantGate },
     lensScope: { lensState, lensDef, scopedNodes, scopedNodeIds, effectiveSelectedIds, resolvedScopeMode, scopeLabel, showApp, openApp, sessionApp, roomSessionApp, entryApp, evermindProjectId },
     composer: {
       canvasComposer, canvasConversation, canvasModelSurface, failoverPolicy, failoverControl, pickFallbackModel, windowSources, runShapingControls, memoryEnabled, memoryLoading,

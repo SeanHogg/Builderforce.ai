@@ -25,7 +25,7 @@ describe('Build the preview', () => {
     render(<PrescriptionActions siteId="site-1" prescription={applied()} onChanged={() => undefined} />);
     const link = screen.getByRole('link', { name: /replay\.prescription\.actions\.build-preview/ });
     const href = new URL(link.getAttribute('href')!, 'https://app.test');
-    expect(href.pathname).toBe('/studio/project/42');
+    expect(href.pathname).toBe('/create/build/42');
     expect(href.searchParams.get('panel')).toBe('publish');
     expect(href.searchParams.get('prescription')).toBe('rx-9');
   });

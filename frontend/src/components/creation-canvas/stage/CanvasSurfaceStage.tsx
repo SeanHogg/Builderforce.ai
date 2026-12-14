@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import { useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
 import { CanvasSurfaceRouter } from '../CanvasSurfaceRouter';
 import { CanvasChatSurface } from '../CanvasChatSurface';
 import { CanvasInsightsSurface } from '../CanvasInsightsSurface';
@@ -37,6 +38,7 @@ interface ObjectScopedProps { data: CreationNodeData; onExit: () => void; onEdit
  * panel, `CanvasObjectPanelRegion`, over the still-visible world.)
  */
 export function CanvasSurfaceStage() {
+  const onScreen = useBoardOnScreen();
   const { sessionId } = useCanvasSessionFacts();
   const { hostSurfaces } = useCanvasHost();
   const { connectedAccountGate } = useCanvasSessionControls();
@@ -47,7 +49,7 @@ export function CanvasSurfaceStage() {
   const { tSocial } = useCanvasI18nSlice();
   const { setDockPanel } = useSessionDockSlice();
   const { surfaceNode, cardsEditable: editable, updateNodeData } = useCanvasSync();
-  const { evermindProjectId: projectId } = useCanvasLensScope();
+  const { evermindProjectId: projectId, roomSessionApp } = useCanvasLensScope();
   const intake = useCanvasActionGroup('intake');
   const files = useCanvasActionGroup('files');
   const publishing = useCanvasActionGroup('publishing');
@@ -91,7 +93,20 @@ export function CanvasSurfaceStage() {
   };
   /** The runtimes that also name the object they publish from. */
   const withObjectId = (id: string) => ({ objectId: id });
+  const worldReading = surface === 'knowledge' ? 'knowledge' : surface === 'room' || surface === 'app' ? 'room' : null;
   return <>
+    {onScreen && worldReading && !hostSurfaces?.[surface] && <BoardAgentWorld
+      reading={worldReading}
+      background={surface === 'app'}
+      stage={worldReading === 'room' ? <CanvasRoomStage background={surface === 'app'} /> : undefined}
+      prompt={surface === 'knowledge' && !promptInBrainPanel ? composer : undefined}
+      sessionId={sessionId}
+      projectId={projectId}
+      workforceKey={roomSessionApp?.id}
+      agentsRequest={brain.worldAgentsRequest}
+      onExit={exitToBoard}
+      composeDraft={composeDraft}
+    />}
     <CanvasSurfaceRouter
           surface={surface}
           hostSurfaces={hostSurfaces}
@@ -114,7 +129,7 @@ export function CanvasSurfaceStage() {
             chat: <CanvasChatSurface
               {...conversation}
               composer={chatComposer}
-              onOpenBoard={exitToBoard}
+              onOpenBoard={() => setSurface('graph')}
               objectCount={nodes.length}
               participants={roster}
             />,
@@ -128,9 +143,6 @@ export function CanvasSurfaceStage() {
             // Measure ▸ Visitors — THE Insights home for this board's app (PRD 33 S7),
             // board-scoped like Insights: the app it reads is the board's primary app.
             sessions: <CanvasVisitorsSurface nodes={nodes} onExit={exitToBoard} composeDraft={composeDraft} />,
-            // What the project's folders KNOW (PRD 38): the knowledge graph, board-scoped.
-            // Fix with agent seeds the ONE composer, the same seam as Visitors.
-            knowledge: <BoardAgentWorld prompt={promptInBrainPanel ? undefined : composer} sessionId={sessionId} projectId={projectId} onExit={exitToBoard} composeDraft={composeDraft} />,
             // Reach as a PLACE: the Make-it-real doors laid out as sections.
             launch: <CanvasLaunchSurface nodes={nodes} doors={doors} onExit={exitToBoard} />,
             // The idea scratchpad — board-scoped like `insights`. It reads the `idea` cards
@@ -146,8 +158,6 @@ export function CanvasSurfaceStage() {
                 onUpdate: updateNodeData,
               } : {})}
             />,
-            // THE ROOM surface: the 3D projection of the board with the people and agents seated in it.
-            room: <CanvasRoomStage />,
             // The medium runtimes. Each takes the object the surface is ABOUT (see `objectScoped`).
             page: objectScoped(CanvasPageSurface, (id) => ({
               onTailor: (prompt: string) => resume.tailorResumeFromNode(id, prompt),

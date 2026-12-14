@@ -23,14 +23,13 @@ const listOf = (value: string | string[] | undefined): string[] => (Array.isArra
 
 /**
  * `/starter-kit` on a board with NO app yet: the kit becomes the board's first app — a new Builder object with the kit's files
- * behind it, made the app the surface runs and shown on the App surface (its preview starts it, and an agent kit's Agent World
- * appears there) — instead of being written into an existing workspace. A kit with issues makes nothing.
+ * behind it, made the app the surface runs and shown on the App surface (its preview starts it, and an agent kit can open the World’s Agents drawer from there) — instead of being written into an existing workspace. A kit with issues makes nothing.
  */
 export function canvasStarterKitExecutor({ text, createApp, selectApp, showApp, added }: {
   text: Pick<WebComposerCommandText, 'kitIssues' | 'kitIssue' | 'launchHint'>;
   createApp: CanvasSessionAppActions['createApp'];
   selectApp: CanvasSessionAppActions['selectApp'];
-  /** Show the App surface: the new app's preview (and its Agent World) is what the person sees next. */
+  /** Show the App surface: the new app’s preview is what the person sees next. */
   showApp: () => void;
   /** "Added the <kit> starter app to the board." */
   added: (kitTitle: string) => string;

@@ -92,8 +92,9 @@ test.describe('Studio offline and outage acceptance', () => {
     await page.reload();
     await expect(page.getByRole('textbox', { name: /session title/i })).toHaveValue('Offline guest board');
 
-    await page.goto(`/studio/${boardId}`);
-    await expect(page).toHaveURL(new RegExp(`/studio/local\\?board=${boardId}`));
+    await page.goto(`/studio/${boardId}?surface=graph`);
+    await expect(page).toHaveURL(new RegExp(`/studio/local\\?surface=graph&board=${boardId}`));
+    await expect(page.getByRole('tab', { name: 'Board', exact: true })).toHaveAttribute('aria-selected', 'true');
 
     await context.setOffline(false);
     await page.reload();

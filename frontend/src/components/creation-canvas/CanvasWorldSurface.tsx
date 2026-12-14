@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { replayWorldHistory } from '@builderforce/agent-world';
 import { useTranslations } from 'next-intl';
 import { AgentWorldSurface, focusFromViewSpec, KnowledgeGraphView, type AgentWorldSurfaceProps, type KnowledgePanelRenderProps } from '@builderforce/knowledge-graph-view';
@@ -29,7 +30,11 @@ export interface CanvasWorldSurfaceProps {
   composeDraft?: (text: string) => void;
   sessionId?: string;
   siteName?: string;
-  agentId?: string;
+  reading?: 'room' | 'knowledge';
+  interactive?: boolean;
+  canRun?: boolean;
+  stage?: ReactNode;
+  agentsRequest?: { agentId?: string; nonce: number };
   workforceKey?: string;
   places?: AgentWorldSurfaceProps['places'];
   onPlace?: AgentWorldSurfaceProps['onPlace'];
@@ -37,18 +42,50 @@ export interface CanvasWorldSurfaceProps {
   placeContent?: ReactNode;
 }
 
+const LIVE_REPLAY = { mode: 'live' } as const;
+
 /** The board and preview supply project ports to the same World used by the editor. */
-export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, agentId, workforceKey, places, onPlace, prompt, placeContent }: CanvasWorldSurfaceProps) {
+export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, reading = 'knowledge', interactive, canRun, stage, agentsRequest, workforceKey, places, onPlace, prompt, placeContent }: CanvasWorldSurfaceProps) {
+  const roomRequest = reading === 'room' ? agentsRequest : undefined;
+  const { agentId } = roomRequest ?? {};
+  const stationTab = useMemo(() => roomRequest ? { tab: 'agents' as const, nonce: roomRequest.nonce } : undefined, [roomRequest]);
+  const workforce = useWorldWorkforce(workforceKey, sessionId, agentId, canRun);
+  const runs = useWorldRun(sessionId ? canvasRunKey(sessionId) : null, workforce.world, workforce.onAnswer);
+  const activity = useWorldApprovalInbox(runs);
+  const copy = useAgentWorldCopy();
+  const params = useSearchParams();
+  const search = reading === 'knowledge' ? params?.toString() ?? '' : '';
+  const knowledgeView = useMemo(() => knowledgeViewFromQuery(search), [search]);
+  const focus = focusFromViewSpec(agentId ? { ...knowledgeView, agents: { focus: agentId } } : knowledgeView);
+  return (
+    <AgentWorldSurface
+      stage={reading === 'knowledge' ? <CanvasKnowledgeStage search={search} viewSpec={knowledgeView} projectId={projectId} onExit={onExit} composeDraft={composeDraft} /> : stage}
+      siteName={siteName}
+      replayHistory={replayWorldHistory}
+      places={places}
+      onPlace={onPlace}
+      prompt={prompt}
+      {...activity}
+      copy={copy}
+      listedAgentIds={workforce.world?.agents.map(agent => agent.id)}
+      tabPanels={{ agents: workforce.controls, places: placeContent }}
+      chats={focus.chats}
+      agents={focus.agents}
+      replay={focus.replay ?? LIVE_REPLAY}
+      initialTab={focus.initialTab}
+      focusTab={stationTab}
+      interactive={interactive}
+    />
+  );
+}
+
+function CanvasKnowledgeStage({ projectId, onExit, composeDraft, viewSpec, search }: Pick<CanvasWorldSurfaceProps, 'projectId' | 'onExit' | 'composeDraft'> & { viewSpec: ReturnType<typeof knowledgeViewFromQuery>; search: string }) {
   const t = useTranslations('creationCanvas.surface.knowledge');
   const labels = useKnowledgeGraphLabels();
   const confirm = useConfirm();
   const workspaceTitle = t('workspaceTitle');
-  // What a chat's knowledge chip opened the board on (focused refs, or the review
-  // launcher) — read once: the view takes it as its initial state.
-  const [intent] = useState(() => knowledgeIntentFromQuery(typeof window === 'undefined' ? '' : window.location.search));
-
-  // A dossier link's ViewSpec (`?view=`), read once like the intent.
-  const [viewSpec] = useState(() => knowledgeViewFromQuery(typeof window === 'undefined' ? '' : window.location.search));
+  // Intent changes reset the graph's initial selection while keeping its project ports.
+  const intent = useMemo(() => knowledgeIntentFromQuery(search), [search]);
 
   // The last-seen graphs are module-level: a sign-out or a workspace switch must not leave one person's graph for the next.
   const auth = useOptionalAuth();
@@ -85,21 +122,16 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
     [confirm, labels.deleteFact],
   );
 
-  const copy = useAgentWorldCopy();
-  const focus = focusFromViewSpec(agentId ? { ...viewSpec, agents: { focus: agentId } } : viewSpec);
-  const stationTab = useMemo(() => agentId ? { tab: 'agents' as const, nonce: 0 } : undefined, [agentId]);
-  const workforce = useWorldWorkforce(workforceKey ?? projectId?.toString(), sessionId, agentId);
-  const runs = useWorldRun(sessionId ? canvasRunKey(sessionId) : null, workforce.world, workforce.onAnswer);
-  const activity = useWorldApprovalInbox(runs);
-  const stage = (
+  return (
     <section
-      className={styles.placeSurface}
+      className={styles.worldKnowledgeStage}
       data-testid="canvas-knowledge-surface"
       aria-label={t('regionLabel')}
       onKeyDown={(event) => { if (event.key === 'Escape' && onExit && event.target === event.currentTarget) { event.stopPropagation(); onExit(); } }}
     >
       {source ? (
         <KnowledgeGraphView
+          key={JSON.stringify([intent.focus, intent.review])}
           source={source}
           labels={labels}
           renderPanel={renderPanel}
@@ -117,25 +149,5 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
         </div>
       )}
     </section>
-  );
-  return (
-    <AgentWorldSurface
-      stage={stage}
-      siteName={siteName}
-      replayHistory={replayWorldHistory}
-      places={places}
-      onPlace={onPlace}
-      prompt={prompt}
-      {...activity}
-      copy={copy}
-      site={projectId === null ? { status: 'empty' } : undefined}
-      listedAgentIds={workforce.world?.agents.map(agent => agent.id)}
-      tabPanels={{ agents: workforce.controls, places: placeContent }}
-      chats={focus.chats}
-      agents={focus.agents}
-      replay={focus.replay}
-      initialTab={focus.initialTab}
-      focusTab={stationTab}
-    />
   );
 }

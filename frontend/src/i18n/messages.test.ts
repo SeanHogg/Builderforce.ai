@@ -1,3 +1,4 @@
+import { WORKSPACE_VIEWS } from '@/lib/workspaceViews';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DEFAULT_TIMELINE_LABELS } from '@seanhogg/builderforce-brain-ui';
@@ -719,6 +720,14 @@ describe('message catalogs', () => {
       if (out === path) broken.push(path);
     }
     expect(broken).toEqual([]);
+  });
+});
+
+describe('workspace view catalogs', () => {
+  it.each(LOCALES)('%s resolves every workspace tab label', (locale) => {
+    const t = createTranslator({ locale, messages: CATALOGS[locale], onError: () => {} });
+    const keys = WORKSPACE_VIEWS.map(({ id }) => 'creationCanvas.workspaceViews.tabs.' + id);
+    expect(keys.filter((key) => t(key as never) === key)).toEqual([]);
   });
 });
 

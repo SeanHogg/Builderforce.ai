@@ -26,7 +26,7 @@ it('regression: World places open the current board and its objects through thei
     actions={{ handlers: { present: { run: present } } as never }}
     controls={{ connectedAccountGate }}
   >
-    <BoardAgentWorld projectId={35} prompt={<textarea aria-label="Composer" />} />
+    <BoardAgentWorld reading="knowledge" background={false} projectId={35} prompt={<textarea aria-label="Composer" />} />
   </CanvasTestValues>);
 
   fireEvent.click(screen.getByRole('button', { name: 'Yard' }));

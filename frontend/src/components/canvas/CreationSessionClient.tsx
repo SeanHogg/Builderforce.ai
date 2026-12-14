@@ -4,8 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/AuthContext';
-import { isLocalCreationSession } from '@/domains/canvas/domain/boardSnapshot';
-import { legacyBoardId } from '@/domains/canvas/infrastructure/localFirst/boardRecords';
+import { isLocalCreationSession, legacyBoardId } from '@/domains/canvas/domain/boardId';
 import { BOARD_PLAN_LIMIT_CODE } from '@/domains/canvas/infrastructure/localFirst/boardSyncOutcome';
 import { bindLocalBoard, rememberLastCanvas } from '@/lib/pendingWork';
 import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailure';
@@ -17,26 +16,24 @@ import { readModelComparison } from '@/lib/modelComparisonRequest';
 import { PlanLimitError } from '@/lib/planLimitError';
 import { usePlanLimitWall } from '@/components/usePlanLimitWall';
 import { faultMessage } from '@/lib/apiClient';
-import { canvasLensSessionPath, type CanvasLens } from '@/lib/canvasLens';
+import { isWorkspaceReading, workspaceViewDefinition } from '@/lib/workspaceViews';
+import { canvasLensDefinition, canvasLensSessionPath, type CanvasLens } from '@/lib/canvasLens';
 import { canvasSurfaceDefinition, isCanvasSurfaceId, type CanvasSurfaceId } from '@/lib/canvasSurfaces';
 
 /**
  * A board surface, or the timeline of a video identified by `focus`.
  * `?build=1` is the legacy spelling of `surface=app`, kept because published deep links
- * still carry it.
+ * still carry it. A focus-only bookmark reveals the object on the Board.
  */
 function entrySurface(params: { get: (name: string) => string | null }): CanvasSurfaceId | null {
   const asked = params.get('surface');
   if (asked === 'timeline' && params.get('focus')) return asked;
   if (isCanvasSurfaceId(asked) && canvasSurfaceDefinition(asked).scope === 'board') return asked;
-  return params.get('build') === '1' ? 'app' : null;
+  if (params.get('build') === '1') return 'app';
+  return params.get('focus') ? 'graph' : null;
 }
 
-/**
- * The route half of a board: `/create/<id>` (lens `canvas`) and `/studio/<id>` (lens
- * `studio`) both render THIS, so the two are one board seen two ways rather than two
- * pages. See `lib/canvasLens.ts`.
- */
+/** Registers the workspace entry with the shell that retains the board. */
 export default function CreationSessionClient({ sessionId, lens = 'canvas' }: { sessionId: string; lens?: CanvasLens }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -56,14 +53,17 @@ export default function CreationSessionClient({ sessionId, lens = 'canvas' }: { 
   const canvas = useOptionalActiveCanvas();
   const focusId = searchParams.get('focus');
   const shareOpen = searchParams.get('share') === '1';
-  const surface = entrySurface(searchParams);
+  const surface = entrySurface(searchParams) ?? workspaceViewDefinition(canvasLensDefinition(lens).initialView).surface;
+  const starter = searchParams.get('surface') === 'app' && searchParams.get('starter') === 'designer' ? 'designer' : undefined;
+  const requestedReading = searchParams.get('reading');
+  const reading = surface === 'app' && isWorkspaceReading(requestedReading) ? requestedReading : undefined;
   const prompt = searchParams.get('prompt');
   const present = searchParams.get('present') === '1';
   const modelComparisonIds = useMemo(() => readModelComparison(searchParams), [searchParams]);
 
   useEffect(() => {
-    if (legacy) router.replace(canvasLensSessionPath(lens, legacyBoardId(sessionId), { surface }));
-  }, [legacy, lens, router, sessionId, surface]);
+    if (legacy) router.replace(canvasLensSessionPath(lens, legacyBoardId(sessionId), new URLSearchParams(searchParams)));
+  }, [legacy, lens, router, searchParams, sessionId]);
 
   // THE ROUTE NO LONGER OWNS THE BOARD. It says which board belongs on the stage
   // and the shell keeps that board mounted, so opening a page (or coming back)
@@ -79,8 +79,8 @@ export default function CreationSessionClient({ sessionId, lens = 'canvas' }: { 
   const registerCanvas = canvas?.open;
   useEffect(() => {
     if (!registerCanvas || !authReady || legacy) return;
-    registerCanvas({ sessionId, persistence, focusId, shareOpen, lens, surface, prompt, present, modelComparisonIds });
-  }, [authReady, focusId, legacy, lens, modelComparisonIds, persistence, present, prompt, registerCanvas, sessionId, shareOpen, surface]);
+    registerCanvas({ sessionId, persistence, focusId, shareOpen, lens, surface, starter, reading, prompt, present, modelComparisonIds });
+  }, [authReady, focusId, legacy, lens, modelComparisonIds, persistence, present, prompt, reading, registerCanvas, sessionId, shareOpen, starter, surface]);
 
   // Binding a board built before sign-in to the workspace lives in `lib/pendingWork` — this route and
   // the shell-level <ResumeWorkBridge> both call the same coalesced function, so whichever gets there

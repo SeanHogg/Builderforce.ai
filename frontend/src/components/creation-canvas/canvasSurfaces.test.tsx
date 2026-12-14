@@ -370,7 +370,7 @@ describe('the chat surface on the canvas', () => {
     // and gating a meeting by which stage a board says it is in would be the wrong rule.
     // Knowledge (PRD 38) is offered from Idea too: reviewing a folder is how an idea is read.
     const offered = within(switcher()).getAllByRole('button').map((button) => button.textContent);
-    expect(offered).toEqual(['Chat', 'Ideas', 'Knowledge', 'Room']);
+    expect(offered).toEqual(['Chat', 'Ideas', 'Knowledge']);
     expect(within(screen.getByTestId('stage-toolbar')).getByRole('tab', { name: 'Board' })).toBeVisible();
   });
 
@@ -388,7 +388,7 @@ describe('the chat surface on the canvas', () => {
     render(<CreationCanvas sessionId="surface-placement-test" persistence="local" />);
 
     const group = screen.getByRole('group', { name: 'Canvas view' });
-    for (const name of ['Chat', 'Room']) {
+    for (const name of ['Chat']) {
       const button = within(group).getByRole('button', { name });
       // The label is DRAWN, not only announced — the whole defect was three glyphs that
       // said nothing about which one was a conversation.

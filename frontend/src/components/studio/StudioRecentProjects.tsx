@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { fetchProjects } from '@/lib/api';
 import { useAuth } from '@/lib/AuthContext';
-import { studioProjectPath } from '@/lib/studio/studioHost';
+import { canvasAppPath } from '@/lib/studio/studioHost';
 import { StudioCardList, type StudioCard } from './StudioCardList';
 
 /**
@@ -27,7 +27,7 @@ export function StudioRecentProjects() {
         if (cancelled) return;
         setCards(all
           .filter((project) => project.origin === 'studio')
-          .map((project) => ({ key: String(project.id), href: studioProjectPath(project.id), title: project.name, updatedAt: project.updated_at ?? project.updatedAt ?? null })));
+          .map((project) => ({ key: String(project.id), href: canvasAppPath(project.id), title: project.name, updatedAt: project.updated_at ?? project.updatedAt ?? null })));
       })
       .catch(() => { if (!cancelled) setCards([]); });
     return () => { cancelled = true; };

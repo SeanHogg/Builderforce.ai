@@ -4,6 +4,7 @@ import { Canvas3DView, CanvasRoomSurface } from '../canvasLazyPanels';
 import { useCanvasGraph, useCanvasSurfaceSlice, useCanvasViewSlice } from '../canvasBoardSlices';
 import { useCanvasLensScope, useCanvasRoom } from '../canvasRuntimeContext';
 import { useCanvasActionGroup } from '../canvasActionsContext';
+import { useExitToBoard } from '../regions/useExitToBoard';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 
 /**
@@ -12,17 +13,19 @@ import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
  * drawn small on the table and full size through `renderSession`, whose (X) and Escape minimise it. Its stations read the board
  * through `CanvasBoardBridgeProvider`, not props.
  */
-export function CanvasRoomStage() {
+export function CanvasRoomStage({ background = false }: { background?: boolean }) {
   const { sessionId, canEdit } = useCanvasSessionFacts();
   const { edges } = useCanvasGraph();
   const { title } = useCanvasViewSlice();
   const { comparisonModelIds } = useCanvasSurfaceSlice();
   const { livePresence, sendPresence } = useCanvasRoom();
-  const { effectiveSelectedIds, lensState } = useCanvasLensScope();
+  const { effectiveSelectedIds } = useCanvasLensScope();
   const view = useCanvasActionGroup('view');
   const brain = useCanvasActionGroup('brain');
   const { openPublishPanel } = useCanvasActionGroup('publishing');
+  const exit = useExitToBoard();
   return <CanvasRoomSurface
+              background={background}
               sessionId={sessionId}
               sessionTitle={title}
               members={brain.roomOccupants}
@@ -54,6 +57,6 @@ export function CanvasRoomStage() {
               {...(canEdit ? { onPublishRoom: openPublishPanel } : {})}
               // Two or more models are being compared, so the session opens at full size.
               sessionInitiallyOpen={comparisonModelIds.length >= 2}
-              onExit={lensState.leaveSurface}
+              onExit={exit}
             />;
 }

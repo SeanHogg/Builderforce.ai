@@ -38,7 +38,7 @@ export function StudioPrimaryActions() {
   const handlers = useCanvasHandlers();
   return (
     <div className={styles.shareAnchor} data-testid="canvas-roster-invite">
-      <BoardActionButtons share={handlers.share} run={surface === 'graph' && runnableApp ? <CanvasRunButton onRun={showApp} /> : null} />
+      <BoardActionButtons share={handlers.share} run={(surface === 'graph' || surface === 'room') && runnableApp ? <CanvasRunButton onRun={showApp} /> : null} />
       <CanvasInviteSheet />
     </div>
   );

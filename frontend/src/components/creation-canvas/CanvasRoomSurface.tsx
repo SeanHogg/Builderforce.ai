@@ -132,6 +132,7 @@ export interface CanvasRoomSurfaceProps<T extends Canvas3DNode> {
   /** Show a speech bubble's source message in the chat. */
   onSelectSpeech?: (messageId: number) => void;
   onExit: () => void;
+  background?: boolean;
 }
 
 export function CanvasRoomSurface<T extends Canvas3DNode>({
@@ -150,6 +151,7 @@ export function CanvasRoomSurface<T extends Canvas3DNode>({
   sessionInitiallyOpen = false,
   onSelectSpeech,
   onExit,
+  background = false,
 }: CanvasRoomSurfaceProps<T>) {
   const t = useTranslations('creationCanvas.surface.room');
   const touchLabels = useWalkerTouchLabels();
@@ -161,7 +163,8 @@ export function CanvasRoomSurface<T extends Canvas3DNode>({
   const [reducedMotion] = useState(() => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const stageRef = useRef<HTMLDivElement>(null);
 
-  const [sessionOpen, setSessionOpen] = useState(sessionInitiallyOpen);
+  const [sessionExpanded, setSessionOpen] = useState(sessionInitiallyOpen);
+  const sessionOpen = !background && sessionExpanded;
   const openSession = useCallback(() => setSessionOpen(true), []);
   const minimizeSession = useCallback(() => setSessionOpen(false), []);
   const [level, setLevel] = useState<RoomCreation | null>(null);
@@ -176,7 +179,7 @@ export function CanvasRoomSurface<T extends Canvas3DNode>({
   const room = useRoomDesign();
   // A viewer whose edit rights went away mid-design is back to looking — derived from
   // the rights, never reset by an effect, so there is no render where both are true.
-  const mode: RoomMode = chosenMode === 'design' && !room.editable ? 'look' : chosenMode;
+  const mode: RoomMode = background || chosenMode === 'design' && !room.editable ? 'look' : chosenMode;
   const designing = mode === 'design';
   const designer = useFurnitureDesigner(room.design, room.change, designing);
   const design = designer.shown;
@@ -225,7 +228,7 @@ export function CanvasRoomSurface<T extends Canvas3DNode>({
 
   // The room announces my body unless a level is being played in it — the level's
   // own walker announces me in THAT space then (`useSpacePresence`).
-  const announce = useBodyAnnouncer(onPresence, level === null);
+  const announce = useBodyAnnouncer(onPresence, !background && level === null);
   const walking = mode === 'walk' && !level && !sessionOpen;
   useEffect(() => { if (!walking && !level) announce(body); }, [announce, body, level, walking]);
   const walkMove = useCallback((position: [number, number, number], yaw: number) => announce({ position, yaw }), [announce]);
@@ -258,20 +261,21 @@ export function CanvasRoomSurface<T extends Canvas3DNode>({
         </span>
       </CanvasBarGroup>
     ),
-  }), [hereCount, seats.length, t]);
+  }), [hereCount, seats.length, t], !background);
 
   const session = sessionOpen ? (
     <div className={styles.sessionFrame} data-testid="room-session-frame">
       {renderSession({ onMinimize: minimizeSession, exitLabel: t('session.back') })}
     </div>
   ) : null;
-  const overlay = session ?? (level
+  const overlay = session ?? (!background && level
     ? <RoomLevelStage creation={level} title={labelsOf(level).title} onBack={closeLevel} onOpenFull={() => { setLevel(null); onOpenCreation(level); }} />
     : null);
 
   return (
     <section
       className={styles.surface}
+      data-world-stage={true}
       data-testid="canvas-room-surface"
       data-session={sessionOpen ? 'open' : 'placed'}
       data-mode={level ? 'level' : mode}
@@ -298,7 +302,7 @@ export function CanvasRoomSurface<T extends Canvas3DNode>({
             <>
               <StageViewport
                 shadows
-                frameloop="always"
+                frameloop={background ? 'demand' : 'always'}
                 camera={roomCamera}
                 view={{ mode: walking ? 'walk' : 'orbit', reducedMotion, orbit: {
                   enabled: !dragging,
@@ -392,7 +396,7 @@ export function CanvasRoomSurface<T extends Canvas3DNode>({
       {!overlay && (designing
         ? <RoomDesignerRail room={room} designer={designer} palette={palette} onPublishRoom={onPublishRoom} />
         : <RoomRoster seats={seats} palette={palette} stations={stations} onOpenStation={setStationKey} />)}
-      <RoomStationPanel instance={openStation} onClose={closeStation} />
+      <RoomStationPanel instance={background ? null : openStation} onClose={closeStation} />
       <CanvasRoomMedia />
     </section>
   );

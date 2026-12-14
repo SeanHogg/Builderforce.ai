@@ -1,14 +1,5 @@
-/**
- * A link into a Studio project that opens a particular project CHAT — `?chat=<id>`, or a
- * chat linked to a work item, `?ticket=<kind>:<ref>`.
- *
- * Project chats live beside the editor in Studio. The canvas App surface runs the same
- * workspace but talks through the canvas Brain, so a link that names a project chat
- * (`/create/build/<id>?chat=…`, the Brain conversation header, Project 360's "open task")
- * opens Studio, and a plain build link opens the canvas. `BuildCanvasRedirect` is the one
- * place that decides; this module is the one reading of the parameters.
- */
-import { studioProjectPath } from './studioHost';
+/** Project chat and publish intents resolved into the owning workspace. */
+import { canvasAppPath } from './studioHost';
 
 export interface StudioChatLink {
   chatId: number | null;
@@ -47,8 +38,7 @@ export function studioChatHref(projectId: number, link: StudioChatLink): string 
   const query = new URLSearchParams();
   if (link.chatId !== null) query.set('chat', String(link.chatId));
   if (link.ticket) query.set('ticket', `${link.ticket.kind}:${link.ticket.ref}`);
-  const qs = query.toString();
-  return qs ? `${studioProjectPath(projectId)}?${qs}` : studioProjectPath(projectId);
+  return canvasAppPath(projectId, query.toString());
 }
 
 /** `?panel=publish` opens the workspace's Publish panel; `?prescription=<id>` names the Insights fix being built. */
@@ -77,5 +67,5 @@ export function studioPublishLinkFrom(params: { get: (name: string) => string | 
 /** The Studio page for a project with its Publish panel open, building the preview of an Insights fix. */
 export function studioFixPreviewHref(projectId: number, prescriptionId: string): string {
   const query = new URLSearchParams({ [PUBLISH_PANEL_PARAM]: PUBLISH_PANEL_VALUE, [PRESCRIPTION_PARAM]: prescriptionId });
-  return `${studioProjectPath(projectId)}?${query.toString()}`;
+  return canvasAppPath(projectId, query.toString());
 }
