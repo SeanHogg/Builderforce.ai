@@ -1,3 +1,7 @@
+## ✅ RESOLVED 2026-12-14 — AE-G104 packaged composer scan latency in 2026.11.289
+
+The extension host yields between extract writes after a 16 ms slice. The CI-built VSIX measured 46.5 ms p99 during `/scan`, down from 108.3 ms on .288. Whole-run p99 was 29.1 ms. Both passed the 80 ms ceiling. The extension type-check and tests passed, including the new write ordering and error propagation cases. [Packaged performance check](https://github.com/SeanHogg/Builderforce.ai/actions/runs/49226058539/job/151445011550) and [extension tests](https://github.com/SeanHogg/Builderforce.ai/actions/runs/49226058539/job/151445011623).
+
 ## ✅ RESOLVED 2026-12-14 — Shared-hash extract serialization during packaged scans
 
 The packaged 2026.11.285 extension passed the existing performance gate. Whole-run event-loop p99 fell from 117.7 ms to 33.8 ms and scan-step p99 from 125.6 ms to 41.6 ms, both below the 80 ms ceiling. Cold activation’s maximum stall was 168.2 ms and the scan’s maximum stall was 121.5 ms, both below 200 ms. The scan reuses unchanged extracts that share a content hash. The warmed journal barrier check runs separately under AE-G097. [Packaged measurements](https://github.com/SeanHogg/Builderforce.ai/actions/runs/49219398348/job/151422721634)
