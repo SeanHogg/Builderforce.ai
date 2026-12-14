@@ -38,9 +38,9 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'frontend/src/components/creation-canvas/BuildCanvasRedirect.test.tsx',
-    blob: 'ed5f8f20834b1018bd907017acfb6686e96be853',
-    changed: 'Verifies project-bound chat and ticket links and the publish prescription on the canonical Canvas workspace.',
-    reason: 'P5 removes the legacy Studio IDE and preserves its deep links.',
+    blob: '1a681fee37667e8505cc622a2f4171ec282bdd5f',
+    changed: 'Asserts the exact canonical /create destination for the requested Code reading and Chat as the linked-ticket surface. Retains the foreign-project and publish checks.',
+    reason: 'The unified workspace route preserves legacy deep links and opens their requested reading or surface.',
     approvedBy: APPROVED_BY,
   },
   {
@@ -80,9 +80,9 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'frontend/src/components/creation-canvas/CanvasKnowledgeSurface.test.tsx',
-    blob: '9a0665006ad5096f6f5c2ffc181b4550f8293479',
-    changed: 'Exercises the same empty-project action and Escape handling through the shared site sign and header search using the English shell catalog.',
-    reason: 'P5 removes the standalone graph header and its empty-state panel from the World host.',
+    blob: 'aee3ecdaee0b74d9da3b51de403ec79345788f33',
+    changed: 'Supplies Next.js search parameters from browser history and preserves all existing assertions, including the empty-project action and Escape handling.',
+    reason: 'The shared World reads search parameters through the router and uses its site sign and header search for Knowledge.',
     approvedBy: APPROVED_BY,
   },
   {
@@ -115,9 +115,9 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'frontend/src/components/creation-canvas/CanvasWorldSurface.test.tsx',
-    blob: '11c1e02135407cc359193d92ee9a8347a27c5a5a',
-    changed: "The host spy passes through the shared translation defaults and supplies the graph source and stage after the two web hosts merged. All existing assertions remain.",
-    reason: "The web host resolves the localized Agent World copy when it mounts.",
+    blob: 'b8e4fab06b568fc64c53764fc1c54257e94293f8',
+    changed: 'Changes the Knowledge link on the mounted World, checks the updated chat and replay, and verifies that returning to Room restores live mode.',
+    reason: 'The shared World applies Knowledge links and restores live mode as users navigate within the same mounted workspace.',
     approvedBy: APPROVED_BY,
   },
   {
