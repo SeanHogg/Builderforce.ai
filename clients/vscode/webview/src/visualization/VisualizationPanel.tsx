@@ -21,10 +21,10 @@
  * The FIRST file written is the swap. See `visualizationViewState.ts` for why the
  * decision lives in a pure reducer and not in this component.
  *
- * ── AC5: THE TOGGLE OUTRANKS THE RUN ────────────────────────────────────────────
- * The toggle is always mounted, in both views, and stays live while a run is
- * streaming. Asking for the canvas PINS it: later writes keep counting into the tree
- * (that is the data) but stop stealing the view.
+ * ── AC5: A RUN OPENS CHANGES, IT DOES NOT STEAL THE STAGE ───────────────────────
+ * The Knowledge/Canvas/Changes switch is gone. A run that starts writing focuses the
+ * Changes tab. The stage stays mounted, so later writes keep counting into the tree
+ * without unmounting the canvas session.
  *
  * ── THE KNOWLEDGE VIEW (PRD 38) ─────────────────────────────────────────────────
  * A third view, beside the canvas and the changes: the workspace's knowledge graph,
@@ -52,7 +52,7 @@ import type { LabelBundle } from '../bridge/vscodeBridge';
 import type { PendingChange, PendingChangeSet } from '../../../src/git/gitChangeModel';
 import { parseUnifiedDiff, type FileDiff } from './diffModel';
 import { buildChangeGraph, type ChangeGraph } from './changeGraph';
-import { liveFiles, runningKeys, useAgentWorld, writtenCalls } from './useAgentWorld';
+import { inPanelScope, liveFiles, runningKeys, useAgentWorld, writtenCalls } from './useAgentWorld';
 import { AgentWorldSurface, type AgentWorldTab } from '@builderforce/knowledge-graph-view';
 import { ChangeTree } from './ChangeTree';
 import {
@@ -208,27 +208,51 @@ export function VisualizationColumn({
   );
 
   const runActive = isRunActive(state);
-  // The graph stays mounted: unmounting it would abort a running review. The canvas stays mounted too
-  // (one mount site) but is not a second view — the Knowledge/Canvas/Changes switch is gone.
+  // The graph stays mounted: unmounting it would abort a running review. The canvas stays mounted once,
+  // on the stage, so its session survives a tab change. It is not also a Places body: one node cannot
+  // have two parents, and the drawer unmounts its body when it closes.
   const knowledgeView = useMemo(() => knowledge?.(null), [knowledge]);
   const site = reviewing
     ? { status: 'loading' as const, phase: 'Review', step: 'Judge' }
     : runActive
       ? { status: 'loading' as const, step: 'Read and save' }
       : { status: 'ready' as const };
+  const chats = useMemo(() => {
+    const ids = new Set<number>();
+    if (chatId != null) ids.add(chatId);
+    for (const key of running) ids.add(key);
+    return [...ids].map((id) => ({ id: String(id), title: String(id), watching: id === chatId }));
+  }, [chatId, running]);
+  const asks = useMemo(
+    () => world.asks
+      .filter((ask) => inPanelScope(ask.agentId, chatId))
+      .map((ask) => ({ id: ask.id, title: ask.question, ...(ask.tool ? { detail: ask.tool } : {}) })),
+    [world.asks, chatId],
+  );
+  const agents = useMemo(
+    () => world.agents
+      .filter((agent) => inPanelScope(agent.id, chatId))
+      .map((agent) => ({ id: agent.id, title: agent.name ?? agent.role, detail: agent.state })),
+    [world.agents, chatId],
+  );
 
   return (
     <section className="bf-viz bf-viz--world" aria-label={t('viz.ariaLabel', 'BuilderForce Visualization')} data-view="world">
       <AgentWorldSurface
         site={site}
         focusTab={focusTab}
+        asks={asks}
+        chats={chats}
+        agents={agents}
         stage={(
           <>
             {knowledge !== undefined ? knowledgeView : children}
             {knowledge !== undefined && children ? <div hidden>{children}</div> : null}
           </>
         )}
-        tabPanels={{ changes: <ChangeTree graph={visible} labels={labels ?? {}} hasEverWritten={hasChanges(state)} /> }}
+        tabPanels={{
+          changes: <ChangeTree graph={visible} labels={labels ?? {}} hasEverWritten={hasChanges(state)} />,
+        }}
       />
     </section>
   );

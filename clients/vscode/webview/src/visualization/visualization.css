@@ -81,25 +81,6 @@
 .bf-viz__add { color: var(--vscode-gitDecoration-addedResourceForeground, #81b88b); }
 .bf-viz__del { color: var(--vscode-gitDecoration-deletedResourceForeground, #c74e39); }
 
-/* ── The view switch on Canvas / Changes: the knowledge-graph-view `Seg`, right-aligned in the slim row.
-   (In the Knowledge view the same switch sits in the visualizer's own header.) It wraps under the meters
-   on a narrow (360px) panel instead of overflowing. */
-.bf-viz__bar { flex-wrap: wrap; }
-
-.bf-viz__switch {
-  display: inline-flex;
-  min-width: 0;
-  max-width: 100%;
-  margin-inline-start: auto;
-}
-
-/* The switch's buttons carry inline styles but no focus ring: the editor's focus border, inset so adjacent segments do not clip it.
-   Scoped to the panel, so it covers the switch in the Knowledge header too. */
-.bf-viz [data-seg]:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
-  outline-offset: -1px;
-}
-
 /* ── The Knowledge slot (PRD 38) ──────────────────────────────────────────────────
    The graph view sizes itself to its container; its `--kg-*` tokens fall back to the
    `--bf-*` theme tokens the one stylesheet sets from the editor theme (light and dark). */

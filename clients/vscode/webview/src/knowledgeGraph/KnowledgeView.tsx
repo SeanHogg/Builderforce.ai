@@ -28,7 +28,7 @@ export interface KnowledgeViewProps {
   onOpenSource?(location: SourceLocation): void;
   /** What the editor shows of a file of the loaded root: the code band follows it. */
   editorView?: EditorView | null;
-  /** The panel's view switch, drawn in the visualizer header's right group (there is no separate bar). */
+  /** Extra header tools. The Knowledge/Canvas/Changes switch is gone; the host passes none. */
   headerTools?: ReactNode;
   /** What the host asked the view to show (`visualizer_show`): the view applies it once its graph is ready. */
   viewSpec?: ViewSpec | undefined;
