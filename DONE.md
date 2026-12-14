@@ -1,3 +1,7 @@
+## ✅ RESOLVED 2026-12-14 — AE-G104 packaged VS Code scan latency
+
+The packaged 2026.11.285 extension passed the existing performance gate. Whole-run event-loop p99 fell from 117.7 ms to 33.8 ms and scan-step p99 from 125.6 ms to 41.6 ms, both below the 80 ms ceiling. Cold activation’s maximum stall was 168.2 ms and the scan’s maximum stall was 121.5 ms, both below 200 ms. The scan reuses unchanged extracts that share a content hash. The warmed journal barrier check runs separately under AE-G097. [Packaged measurements](https://github.com/SeanHogg/Builderforce.ai/actions/runs/49219398348/job/151422721634)
+
 ## ✅ RESOLVED 2026-12-13 — VS Code chat Stop, execution diagnostics and local accounts
 
 Stop now reaches concurrent starts, descendant runs and idle waiters. The composer keeps held messages available after Stop. Workflow diagnostics reconstruct the measured execution path from live frames and persisted history. The editor offers local provider keys, Kimi CLI credentials and installed agents while signed out, and its composer supports `/login` and `/logout`. The execution-path specification describes the measured operations and how to compare captures.
