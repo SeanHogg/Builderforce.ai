@@ -65,7 +65,8 @@ class HostIndex implements HostKnowledgeIndexCore {
     private readonly hashes = new Map<string, string>();
     private readonly meta = new Map<string, HitMeta>();
     private readonly adjacency = new Map<string, Edge[]>();
-    private nearDup: { digest: string; pairs: SimilarPair[] } | undefined;
+    private nearDup: SimilarPair[] | undefined;
+    private mutating = false;
     /**
      * Cards `similar` added for a review's new claims before the graph (and so a node) backs
      * them. They answer no search and are never persisted; the next graph upsert (or
@@ -103,7 +104,13 @@ class HostIndex implements HostKnowledgeIndexCore {
 
     /** Mutations and the idle pass run one at a time (the idle pass may swap the index). */
     private exclusive<T>(work: () => Promise<T>): Promise<T> {
-        const run = this.chain.then(work, work);
+        const mutate = async (): Promise<T> => {
+            this.mutating = true;
+            this.nearDup = undefined;
+            try { return await work(); }
+            finally { this.mutating = false; }
+        };
+        const run = this.chain.then(mutate, mutate);
         this.chain = run.catch(() => undefined);
         return run;
     }
@@ -165,10 +172,10 @@ class HostIndex implements HostKnowledgeIndexCore {
             // A claim an earlier run already indexed keeps its card (label + sections, entity keys): upsert replaces by id, and the raw claim text is the poorer card.
             const unseen = fresh.filter((d) => !index.has(d.id));
             if (unseen.length > 0) {
-                const before = index.digest();
+                const before = this.bound ? index.digest() : undefined;
                 await index.upsert(unseen);
                 for (const doc of unseen) this.provisional.add(doc.id);
-                if (index.digest() !== before && this.bound) {
+                if (before !== undefined && index.digest() !== before) {
                     await index.compact();
                     this.churn = 0;
                     this.scheduleIdle();
@@ -195,11 +202,11 @@ class HostIndex implements HostKnowledgeIndexCore {
             void this.ready();
             return [];
         }
-        const digest = index.digest();
-        if (this.nearDup?.digest !== digest) {
-            this.nearDup = { digest, pairs: index.similarPairs({ minSimilarity: NEAR_DUPLICATE_MIN, maxPairs: NEAR_DUPLICATE_MAX_PAIRS, idPrefix: 'src:' }) };
-        }
-        return this.nearDup.pairs;
+        if (this.nearDup) return this.nearDup;
+        const pairs = index.similarPairs({ minSimilarity: NEAR_DUPLICATE_MIN, maxPairs: NEAR_DUPLICATE_MAX_PAIRS, idPrefix: 'src:' });
+        // A synchronous query during an asynchronous upsert sees the current rows, but may not cache an intermediate state.
+        if (!this.mutating) this.nearDup = pairs;
+        return pairs;
     }
 
     /** The review's graph upsert: the only one that settles provisional cards (the graph is the truth about what was written). */
@@ -340,9 +347,9 @@ class HostIndex implements HostKnowledgeIndexCore {
             this.churn = 0;
         }
         // Claims a review is still comparing are not knowledge yet: nothing is saved until they are written or dropped.
-        if (this.provisional.size > 0) return;
+        if (this.provisional.size > 0 || !this.o.path || !this.o.files) return;
         const digest = index.digest();
-        if (digest === this.persisted || !this.o.path || !this.o.files) return;
+        if (digest === this.persisted) return;
         await writeIndexAtomic(this.o.files, this.o.path, index.serialize(), digest);
         this.persisted = digest;
     }

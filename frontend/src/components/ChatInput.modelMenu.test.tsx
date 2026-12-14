@@ -1,9 +1,12 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import type { ModelIdentityContext } from '@seanhogg/builderforce-brain-ui';
 import { ChatInput, type ChatModelOptions } from './ChatInput';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
+// Opening the menu starts a lazy model-store import. Let it finish before Vitest tears down the DOM.
+afterAll(async () => { await vi.dynamicImportSettled(); });
 
 /** A tenant entitled to pick a model — the only viewer shown upstream model ids. */
 const CHOOSER: ModelIdentityContext = { product: 'pro', canChoose: true };

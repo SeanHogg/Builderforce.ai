@@ -16,6 +16,13 @@ export const APPROVED_BY = 'planning model';
  */
 export const APPROVED_PERMANENT = [
   {
+    file: 'clients/vscode/src/composerCommands/launcherAgents/pluginManifestBudget.test.ts',
+    blob: '4e6b43b37a5d411751591121e630d1c619573b25',
+    changed: 'The launch harness spies on the workforce controls mount under its new name.',
+    reason: 'The DOM office has been removed. The budget and cleanup assertions stay intact.',
+    approvedBy: APPROVED_BY,
+  },
+  {
     file: 'clients/vscode/src/composerCommands/launcherAgents/plugin.test.ts',
     blob: '07c465c4554eedd95665e84a940ebf1b6f82ff97',
     changed: "Checks the launcher open button and fixed host event, and scopes the original no-model text assertion to its notice.",
@@ -102,8 +109,8 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'frontend/src/components/creation-canvas/world3d/StageViewport.test.tsx',
-    blob: 'a5793a63ecdef7689c360ca368d3805df5eaf2c5',
-    changed: 'The room-walk harness mocks the default export of the shared stage orbit input. Its assertions are unchanged.',
+    blob: '0eb56b70cae8eed37b6cf143d981f8537e8b6056',
+    changed: 'The room-walk harness mocks the default export of the shared stage orbit input with the upstream named mock component. Its assertions are unchanged.',
     reason: 'AE-G059 P2 removes the drei OrbitControls implementation. The room-walk test still observes the parked camera and gesture enablement.',
     approvedBy: APPROVED_BY,
   },
@@ -274,6 +281,13 @@ export const APPROVED_PERMANENT = [
 /** The parity snapshots whose host call log apply-intended-snapshot-change-ticket-listing.mjs reconciled (see the last block). */
 const TICKET_LISTING_RECONCILED = new Set(['ship-gate', 'child-report-ship-gate', 'hand-off-execution']);
 export const APPROVED_THIS_PUSH = [
+  {
+    file: 'brain-embedded/src/useChatTurns.test.tsx',
+    blob: 'e40717c208d93d48b989179b3cfcde4d2d2b8a30',
+    changed: 'Stop retains queued words on screen, including when the editor routes a typed Stop. The falling edge must send none of the paused turns.',
+    reason: 'User-approved 2026-12-14. The requested Stop behavior preserves the person’s queued words until they choose what to do with them.',
+    approvedBy: 'repository owner',
+  },
   { file: 'api/src/application/workspace/manifestSource.factory.test.ts', changed: 'Check the manifest factory at its moved scheduled run consumer.', reason: 'The container adapter now delegates request construction to scheduledRunBody.', approvedBy: APPROVED_BY },
   { file: 'frontend/src/lib/workforce/tabWorkforces.test.ts', changed: 'Add the signed-in browser transport case.', reason: 'A durable browser tab must be able to send checkpoint and inbox requests.', approvedBy: APPROVED_BY },
   { file: 'api/session-container/workforceRun.test.mjs', changed: 'Assert that the cloud launcher receives its authorised project id.', reason: 'Runs must hand off within the same platform project.', approvedBy: APPROVED_BY },
@@ -595,8 +609,9 @@ export const APPROVED_THIS_PUSH = [
   },
   {
     file: 'api/src/application/runtime/cloudAdapter.conformance.test.ts',
-    changed: "The `../llm/vendors/registry` vi.mock factory spreads the real module (importOriginal) and overrides only `catalogEntry: () => null` (was a factory exporting catalogEntry alone); every expectation is unchanged.",
-    reason: "Mock repair, no behaviour change: modules on the cloud adapter's import path now read the registry at load (llm/vendors/modelTwins.ts calls getCatalog, llm/modelPoolComposition.ts calls autoRoutableModelsByTier), so the catalogEntry-only factory failed the suite before any case ran ('No \"getCatalog\" export is defined on the mock'). The fake the cases depend on (no catalog entry for the fake model) is kept.",
+    blob: '536a43bb37358e5bc23dde3bd4b8ef84bcc17b95',
+    changed: "The `../llm/vendors/registry` vi.mock factory spreads the real module (importOriginal) and overrides only `catalogEntry: () => null` (was a factory exporting catalogEntry alone); the original mock repair preserved its expectations. The conformance comparison now checks measured spans separately from deterministic semantic events.",
+    reason: "Mock repair, no behaviour change: modules on the cloud adapter's import path now read the registry at load (llm/vendors/modelTwins.ts calls getCatalog, llm/modelPoolComposition.ts calls autoRoutableModelsByTier), so the catalogEntry-only factory failed the suite before any case ran ('No \"getCatalog\" export is defined on the mock'). The fake the cases depend on (no catalog entry for the fake model) is kept. User-approved 2026-12-14: cloud timing spans have per-execution IDs and resumed ticks measure additional setup. Both runs must write completed timing spans and have identical ordered semantic events and model requests.",
     approvedBy: APPROVED_BY,
   },
   ...[

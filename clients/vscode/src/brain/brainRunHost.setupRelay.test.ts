@@ -77,6 +77,7 @@ describe("the relay of a run's host setup", () => {
     expect(syncs.length).toBeGreaterThan(0);
     expect(syncs[syncs.length - 1]?.snapshot.running).toBe(false);
     expect(operationsOf(syncs.flatMap((f) => f.workflow ?? []))).toContain("host_policy_gates");
+    expect(operationsOf(syncs.flatMap((f) => f.workflow ?? []))).toContain("user_stop");
     // Relayed once as the setup ended, not on every span it wrote.
     expect(syncs.length).toBe(1);
   });

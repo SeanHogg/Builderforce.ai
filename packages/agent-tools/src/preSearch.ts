@@ -12,8 +12,9 @@
  * index (the editor, on-prem) shares the rule, and a test pins both.
  */
 
-import { escapeRegex } from "@builderforce/code/parse";
-import type { RepoSearchResult, SymbolFindResult } from "./capabilities.js";
+import { clipText } from '../../spend-contract/src/clipText.js';
+import { escapeRegex, extractSymbols } from "@builderforce/code/parse";
+import type { RepoSearchResult, SymbolFindResult, SymbolMatch } from "./capabilities.js";
 
 export interface PreSearchPorts {
   /** The definition index (`repo.symbols`). */
@@ -111,10 +112,6 @@ export function extractIdentifiers(request: string, max = DEFAULTS.maxIdentifier
   return out;
 }
 
-function clip(s: string, n: number): string {
-  const t = s.replace(/\s+/g, " ").trim();
-  return t.length > n ? `${t.slice(0, n - 1)}…` : t;
-}
 
 /** Render the hits as the run's pre-search block, bounded by `maxChars`. */
 export function renderPreSearchBlock(r: Omit<PreSearchResult, "block">, maxChars = DEFAULTS.maxChars): string {
@@ -128,13 +125,25 @@ export function renderPreSearchBlock(r: Omit<PreSearchResult, "block">, maxChars
       lines.push(`- \`${id}\` defined at ${d.path}:${d.line} (${d.kind}${d.exported ? ", exported" : ""})`);
     }
     for (const ref of r.references.filter((x) => x.identifier === id)) {
-      lines.push(`- \`${id}\` at ${ref.path}:${ref.line} — ${clip(ref.text, REFERENCE_TEXT_MAX)}`);
+      lines.push(`- \`${id}\` at ${ref.path}:${ref.line} — ${clipText(ref.text, REFERENCE_TEXT_MAX)}`);
     }
   }
   lines.push("Start from these locations (read_file with a line range) instead of searching for them again.");
   let out = lines.join("\n");
   if (out.length > maxChars) out = `${out.slice(0, maxChars).replace(/\n[^\n]*$/, "")}\n- …`;
   return out;
+}
+
+/** A cold symbol snapshot can still resolve unambiguous declarations on the lines the text search already returned. */
+export function definitionsInSearchHits(name: string, hits: RepoSearchResult): SymbolMatch[] {
+  const matches: SymbolMatch[] = [];
+  for (const hit of hits.ok ? hits.matches ?? [] : []) {
+    if (typeof hit.line !== "number" || typeof hit.text !== "string") continue;
+    for (const symbol of extractSymbols(hit.path, hit.text)) {
+      if (symbol.name === name && symbol.kind !== "heading") matches.push({ ...symbol, path: hit.path, line: hit.line });
+    }
+  }
+  return matches;
 }
 
 /**
@@ -155,7 +164,8 @@ export async function preSearch(request: string, ports: PreSearchPorts, options:
         : Promise.resolve<RepoSearchResult>({ ok: false }),
     ]);
     const exact = (defs.ok ? defs.matches ?? [] : []).filter((m) => m.name === identifier && m.kind !== "heading");
-    const definitions: PreSearchDefinition[] = exact.slice(0, o.definitionsPerIdentifier).map((m) => ({
+    const identified = exact.length ? exact : definitionsInSearchHits(identifier, refs);
+    const definitions: PreSearchDefinition[] = identified.slice(0, o.definitionsPerIdentifier).map((m) => ({
       identifier, path: m.path, line: m.line, kind: m.kind, exported: m.exported,
     }));
     const defined = new Set(definitions.map((d) => `${d.path}:${d.line}`));

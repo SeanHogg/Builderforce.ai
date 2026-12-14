@@ -16,6 +16,7 @@
  * and hands the agent a bounded digest of it.
  */
 
+import { clipText } from '@builderforce/spend-contract';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { readPublicBoardGraph } from '../publicApi/publicCanvasBoardService';
@@ -47,15 +48,11 @@ export function creationSessionIdFromMetadata(metadata: string | null | undefine
   }
 }
 
-function clip(text: string, max: number): string {
-  const flat = text.replace(/\s+/g, ' ').trim();
-  return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
-}
 
 /** A field value as one short line, or null when it carries nothing worth reading. */
 function fieldText(value: unknown): string | null {
   if (value == null || value === '') return null;
-  if (typeof value === 'string') return clip(value, FIELD_MAX_CHARS);
+  if (typeof value === 'string') return clipText(value, FIELD_MAX_CHARS);
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
   if (Array.isArray(value)) {
     const items = value
@@ -70,7 +67,7 @@ function fieldText(value: unknown): string | null {
         return null;
       })
       .filter((item): item is string => !!item);
-    return items.length ? clip(items.join('; '), FIELD_MAX_CHARS) : null;
+    return items.length ? clipText(items.join('; '), FIELD_MAX_CHARS) : null;
   }
   return null;
 }
@@ -86,8 +83,8 @@ export function canvasBoardDigest(boardTitle: string | null | undefined, objects
   let used = 0;
   for (const object of work) {
     const content = (object.content && typeof object.content === 'object' ? object.content : {}) as Record<string, unknown>;
-    const title = typeof content.title === 'string' && content.title.trim() ? clip(content.title, 120) : '(untitled)';
-    const status = typeof content.status === 'string' && content.status.trim() ? ` — ${clip(content.status, 80)}` : '';
+    const title = typeof content.title === 'string' && content.title.trim() ? clipText(content.title, 120) : '(untitled)';
+    const status = typeof content.status === 'string' && content.status.trim() ? ` — ${clipText(content.status, 80)}` : '';
     const lines = [`- [${object.kind}] ${title}${status}`];
     const summary = fieldText(content.summary);
     if (summary) lines.push(`  ${summary}`);
@@ -103,7 +100,7 @@ export function canvasBoardDigest(boardTitle: string | null | undefined, objects
   }
   const shown = entries.length < work.length ? `, the first ${entries.length} shown` : '';
   return [
-    `This conversation is taking place on the Creation Canvas board "${clip(boardTitle || 'Untitled board', 120)}". `,
+    `This conversation is taking place on the Creation Canvas board "${clipText(boardTitle || 'Untitled board', 120)}". `,
     'The board IS the team\'s current work: answer from it first, and never say something does not exist when it is listed below. ',
     'You cannot change the board from this reply — Brain on the canvas does that — so say what should be made and let it build.\n\n',
     `Board objects (${work.length}${shown}):\n`,

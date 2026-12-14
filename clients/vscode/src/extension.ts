@@ -1783,7 +1783,7 @@ async function scanWorkspaceOnRequest(context: vscode.ExtensionContext): Promise
     scan: (root, route, f) => scanCodebase(context.secrets, root, route, f),
     setGrounding: setGroundingSummary,
     syncAllowed: () => currentCapabilities().sync,
-    afterScan: (root, scan) => afterWorkspaceScan(context.secrets, root, scan),
+    afterScan: afterWorkspaceScan.bind(undefined, context.secrets),
     withProgress: (title, work) => Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title }, work)),
     info: (message) => void vscode.window.showInformationMessage(message),
     error: (message, e) => console.error(message, e),

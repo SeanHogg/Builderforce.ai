@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { writeStoredInferenceMode } from './localFirst/webInferenceMode';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/i18n/config', () => ({
@@ -92,6 +93,7 @@ describe('apiRequest 401 handling', () => {
 
   it('does not renew for a request that carried no credential', async () => {
     localStorage.clear();
+    writeStoredInferenceMode('hybrid');
     const api = fakeApi({ acceptedToken: null, renew: () => json(200, { token: NEW_WEB }) });
 
     await expect(apiRequest('/api/thing')).rejects.toThrow('Token expired');

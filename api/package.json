@@ -105,6 +105,9 @@
     "wrangler": "^4.157.0"
   },
   "pnpm": {
+    "patchedDependencies": {
+      "@seanhogg/builderforce-memory@2026.10.100": "../packages/agent-tools/patches/builderforce-memory-2026.10.100.patch"
+    },
     "overrides": {
       "sharp": "0.35.5",
       "esbuild": "^0.28.2",

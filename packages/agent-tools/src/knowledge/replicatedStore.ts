@@ -21,15 +21,34 @@
  * reached the seed stops at the first failure and the review extracts as usual.
  */
 
-import type { Extracted, KnowledgeStore, NodeRef, Scope, StoredFact, StoredRelation } from '@seanhogg/builderforce-memory/knowledge';
+import { canonicalJson, type Extracted, type KnowledgeStore, type NodeRef, type Scope, type StoredFact, type StoredRelation } from '@seanhogg/builderforce-memory/knowledge';
 import { factDigest, relationDigest } from '@seanhogg/builderforce-memory/knowledge/pack';
 import { sourcePathIn } from './rootId.js';
 import { factKey, fileKey, relationKey, type ReplicaQueue } from './replicaQueue.js';
 
-/** The server's copy, read-only (a client store satisfies the first two). */
 /** Whether two extract bodies serialise identically (same entries, same key order): a fast, conservative "unchanged" test. */
 export function sameBody(a: unknown, b: unknown): boolean {
-    return a === b || JSON.stringify(a) === JSON.stringify(b);
+    if (a === b) return true;
+    if (Array.isArray(a) && Array.isArray(b)) {
+        if (a.length !== b.length) return false;
+        for (let i = 0; i < a.length; i++) {
+            if (a[i] !== b[i] && JSON.stringify([a[i]]) !== JSON.stringify([b[i]])) return false;
+        }
+        return true;
+    }
+    return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** Only a new or changed source can become current at this hash. Old siblings may already belong to a newer hash. */
+function* changedExtracts(before: readonly Extracted[], after: readonly Extracted[]): Generator<Extracted> {
+    let priorByRef: Map<NodeRef, Extracted> | undefined;
+    for (let i = 0; i < after.length; i++) {
+        const entry = after[i]!;
+        if (entry === before[i]) continue;
+        priorByRef ??= new Map(before.map(previous => [previous.sourceRef, previous]));
+        const previous = priorByRef.get(entry.sourceRef);
+        if (!previous || (previous !== entry && canonicalJson(previous) !== canonicalJson(entry))) yield entry;
+    }
 }
 
 /** The server's copy, read-only (a client store satisfies the first two). */
@@ -199,23 +218,20 @@ export function replicatedKnowledgeStore(args: ReplicatedStoreArgs): KnowledgeSt
             // What this hash held before: a body that was `[]` (nothing extracted) now gets an entry, which replaces
             // the project's entry-less marker. The file's hash is unchanged, so nothing else would send it.
             const before = await local.getExtracted?.(hash);
-            if (before && sameBody(before, extracted)) {
-                // Unchanged body: the local store already holds it and the replica already has its keys, so neither is touched.
-                // A pump that was waiting for this output (staled file, re-check) is still answered.
-                const staledWaited = extracted.some((e) => staled.delete(fileKey(sourcePathIn(e.sourceRef, args.rootId ?? ''), hash)));
-                if (staledWaited || (await local.hasRecheck?.(hash)) === true) args.onQueued?.();
-                return;
+            if (!before || !sameBody(before, extracted)) {
+                await local.putExtracted!(hash, extracted);
+                if (replica) {
+                    const keys: string[] = [];
+                    for (const e of before?.length ? changedExtracts(before, extracted) : extracted) {
+                        keys.push(...(await fileChanged(e.sourceRef, args.rootId, hash)));
+                        if (before?.length === 0) keys.push(fileKey(sourcePathIn(e.sourceRef, args.rootId ?? ''), hash));
+                    }
+                    await mark(keys);
+                }
             }
-            await local.putExtracted!(hash, extracted);
-            const keys: string[] = [];
-            for (const e of extracted) {
-                keys.push(...(await fileChanged(e.sourceRef, args.rootId, hash)));
-                if (before && before.length === 0 && replica) keys.push(fileKey(sourcePathIn(e.sourceRef, args.rootId ?? ''), hash));
-            }
-            await mark(keys);
             // A file staled before its output was stored (a live edit) may already have been held back by a pump that ran in between: the same
             // hash is not a change, so nothing re-kicked it. Kick the pump when this output is one that was waited for. Debounced by the host.
-            const waited = extracted.some((e) => staled.delete(fileKey(sourcePathIn(e.sourceRef, args.rootId ?? ''), hash)))
+            const waited = staled.size > 0 && extracted.some((e) => staled.delete(fileKey(sourcePathIn(e.sourceRef, args.rootId ?? ''), hash)))
                 || (await local.hasRecheck?.(hash)) === true; // an answer of [] (nothing extracted) is as much an answer as a body
             if (waited) args.onQueued?.();
         };

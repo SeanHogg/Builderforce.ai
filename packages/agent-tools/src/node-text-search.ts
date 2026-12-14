@@ -101,6 +101,8 @@ function toRepoRel(root: string, printed: string): string {
 
 /** What a search run carries beyond its target: the run's Stop and its rg gate. */
 export interface SearchRunOptions {
+  /** Search the Git index and corresponding working-tree paths only. */
+  trackedOnly?: boolean;
   signal?: AbortSignal;
   gate?: RgSemaphore;
 }
@@ -182,6 +184,11 @@ export function rgGateFor(signal?: AbortSignal): RgSemaphore {
  * A timeout or the match cap hands back what was found, marked truncated.
  */
 export async function ripgrepSearch(root: string, start: string, query: string, ripgrep: string, run: SearchRunOptions = {}): Promise<RepoSearchResult | null> {
+  return nativeTextSearch(root, start, query, ripgrep, run);
+}
+
+/** The same bounded process and match budget for Git grep when the editor lacks ripgrep. */
+export async function nativeTextSearch(root: string, start: string, query: string, ripgrep: string | null, run: SearchRunOptions = {}): Promise<RepoSearchResult | null> {
   if (run.signal?.aborted) return { ok: false, query, error: SEARCH_STOPPED };
   // At most RG_MAX_CONCURRENT rg children per run: the third call of a 3-wide batch
   // waits for a slot instead of thrashing the disk with a third full-tree scan.
@@ -193,7 +200,7 @@ export async function ripgrepSearch(root: string, start: string, query: string, 
     return { ok: false, query, error: SEARCH_STOPPED };
   }
   try {
-    return await spawnRipgrepSearch(root, start, query, ripgrep, run);
+    return await spawnTextSearch(root, start, query, ripgrep, run);
   } finally {
     release();
   }
@@ -211,22 +218,26 @@ function policyGlobs(target: string): string[] {
   // A target that itself sits in a hidden directory is the caller's explicit choice: no dot-dir glob then.
   const targetIsHidden = target.split("/").some((seg) => seg !== "." && seg.startsWith("."));
   return [
-    ...[...WORKSPACE_SKIP_DIRS].flatMap((dir) => ["--glob", `!**/${dir}/**`]),
-    "--glob", "!**/.worktrees/**",
-    "--glob", "!**/*.local/**",
-    "--glob", "!**/_*_src/**",
-    "--glob", `!**/${GENERATED_WEBVIEW}**`,
-    ...(targetIsHidden ? [] : ["--glob", "!**/.[!g]*/**"]),
+    ...[...WORKSPACE_SKIP_DIRS].map(dir => `**/${dir}/**`),
+    "**/.worktrees/**", "**/*.local/**", "**/_*_src/**", `**/${GENERATED_WEBVIEW}**`,
+    ...(targetIsHidden ? [] : ["**/.[!g]*/**"]),
   ];
 }
 
+/** Git grep -n -z separates path and line number with NUL, preserving literal colons and spaces. */
+export function parseGitGrepLine(line: string, root: string): SearchMatch | null {
+  const match = /^([^\0]+)\0(\d+)\0(.*)$/s.exec(line);
+  return match ? { path: toRepoRel(root, match[1]!), line: Number(match[2]), text: match[3]!.trim().slice(0, MATCH_TEXT_MAX) } : null;
+}
+
 /** The rg child itself, run under the caller's gate slot. */
-function spawnRipgrepSearch(root: string, start: string, query: string, ripgrep: string, run: SearchRunOptions): Promise<RepoSearchResult | null> {
+function spawnTextSearch(root: string, start: string, query: string, ripgrep: string | null, run: SearchRunOptions): Promise<RepoSearchResult | null> {
   // The resolved scope IS ripgrep's search path (`-- <target>` from cwd=root), never a
   // post-filter over a whole-root scan — a scoped search only walks the subtree.
   const target = toPosixRel(root, start) || ".";
   if (run.signal?.aborted) return Promise.resolve({ ok: false, query, error: SEARCH_STOPPED });
-  const args = [
+  const excludes = policyGlobs(target);
+  const args = ripgrep ? [
     // JSON events, not `path:line:text` — on Windows that colon format collides with
     // drive letters and a directory search silently reported total:0 (chat #111).
     // The case rule (smart case) is decided HERE and passed explicitly, so ripgrep and
@@ -235,7 +246,7 @@ function spawnRipgrepSearch(root: string, start: string, query: string, ripgrep:
     // ONE file policy with the scan: hidden entries are walked (a `.github` tree and dotfiles are source), then the policy excludes.
     // Ignore files stay honoured (no `--no-ignore`): a gitignored `.env` or `*.local.md` must never reach the model.
     "--hidden",
-    ...policyGlobs(target),
+    ...excludes.flatMap(glob => ["--glob", "!" + glob]),
     // The JS engine's escaping rule, expressed as ripgrep's own flag: a query that is not
     // a regex is a literal, never a refused search.
     ...(isValidRegex(query) ? [] : ["--fixed-strings"]),
@@ -243,6 +254,10 @@ function spawnRipgrepSearch(root: string, start: string, query: string, ripgrep:
     "--search-zip",
     "--regexp", query,
     "--", target,
+  ] : [
+    "-c", "grep.fallbackToNoIndex=false", "grep", ...(run.trackedOnly ? ["--no-recurse-submodules"] : ["--no-index", "--exclude-standard"]), "--threads=1", "-I", "-n", "-z", "-E",
+    ...(smartCaseSensitive(query) ? [] : ["-i"]), "-e", query, "--", target,
+    ...excludes.map(glob => ":(exclude,glob)" + glob),
   ];
   return new Promise((resolve) => {
     const matches: SearchMatch[] = [];
@@ -269,13 +284,13 @@ function spawnRipgrepSearch(root: string, start: string, query: string, ripgrep:
       done();
     }, RIPGREP_TIMEOUT_MS);
     const take = (line: string): boolean => {
-      const match = parseRipgrepJsonLine(line, root);
+      const match = ripgrep ? parseRipgrepJsonLine(line, root) : parseGitGrepLine(line, root);
       if (!match || isGeneratedSearchPath(match.path) || !underIndexedPolicy(match.path, target)) return false;
       matches.push(match);
       return true;
     };
     try {
-      child = spawn(ripgrep, args, { cwd: root, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
+      child = spawn(ripgrep ?? "git", args, { cwd: root, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
     } catch {
       finish(null);
       return;
@@ -286,15 +301,28 @@ function spawnRipgrepSearch(root: string, start: string, query: string, ripgrep:
     child.stdout?.on("data", (chunk: string) => {
       if (settled) return;
       pending += chunk;
-      const lines = pending.split("\n");
-      pending = lines.pop() ?? "";
-      for (const line of lines) {
+      let start = 0;
+      while (start < pending.length) {
+        // Git quotes no filenames with -z: even a newline in a path precedes the second NUL.
+        const pathEnd = ripgrep ? start : pending.indexOf("\0", start);
+        const textStart = ripgrep ? start : pathEnd < 0 ? -1 : pending.indexOf("\0", pathEnd + 1);
+        const end = textStart < 0 ? -1 : pending.indexOf("\n", textStart);
+        if (end < 0) break;
+        const line = pending.slice(start, end);
+        start = end + 1;
         if (take(line) && matches.length >= SEARCH_MAX_MATCHES) {
           truncated = true;
           try { child?.kill(); } catch { /* already gone */ }
           done();
           return;
         }
+      }
+      pending = pending.slice(start);
+      // A native backend can emit an unbounded source line. Never retain more than the normal file budget.
+      if (pending.length > SCAN_MAX_FILE_BYTES) {
+        truncated = true;
+        child?.kill();
+        done();
       }
     });
     child.on("close", (code) => {

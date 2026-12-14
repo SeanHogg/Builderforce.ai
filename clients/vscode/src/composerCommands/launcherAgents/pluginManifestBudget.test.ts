@@ -49,7 +49,7 @@ vi.mock("@builderforce/agent-workforce/browser", async (importActual) => {
 vi.mock("@builderforce/agent-world", async (importActual) => ({
   ...(await importActual<Record<string, unknown>>()),
   createWorldStore: () => ({ close: vi.fn() }),
-  mountAgentWorld: () => {
+  mountWorkforceControls: () => {
     if (fake.mountError) throw fake.mountError;
     return { destroy: vi.fn() };
   },

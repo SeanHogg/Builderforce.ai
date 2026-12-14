@@ -139,6 +139,9 @@ export async function runPerfScenario(): Promise<void> {
     await step(stepLag, steps, rescanStep, () => vscode.commands.executeCommand('builderforce.rescanCodebase'));
     const walksAfterRescan = await walkCount();
     assert.ok(walksAfterRescan > automaticWalks, 'explicit rescan did not start a knowledge walk');
+    const mapFile = vscode.Uri.joinPath(folder.uri, '.builderforce', 'project-map.md');
+    const map = Buffer.from(await vscode.workspace.fs.readFile(mapFile)).toString('utf8');
+    assert.match(map, /src\/\s+g0\//, 'rescan did not publish the generated workspace tree');
     await step(stepLag, steps, scanCommandStep, async () => {
       const result = await vscode.commands.executeCommand<ComposerOutcome>(RUN_COMPOSER_COMMAND, '/scan');
       assert.ok(result?.handled && result.reply.kind === 'text', 'the composer did not handle /scan');

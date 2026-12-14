@@ -2,7 +2,7 @@ import type { BrainRunOutcome } from '@seanhogg/builderforce-brain-embedded';
 import type { RunOutcomeRequest } from '@builderforce/learned-routing';
 import { learnedRoutingApi } from '@/lib/learnedRoutingApi';
 import { getStoredTenantToken } from '@/lib/auth';
-import { webInferenceModeNow } from '@/lib/localFirst/webInferenceMode';
+import { webPlatformMode } from '@/lib/localFirst/webInferenceMode';
 
 /**
  * The web Brain's report port, for both reports a settled run can make (PRD 35 §8.2): the coder's grade (with the agent's telemetry riding on
@@ -16,6 +16,6 @@ import { webInferenceModeNow } from '@/lib/localFirst/webInferenceMode';
  */
 export async function reportWebRunOutcome(outcome: BrainRunOutcome | RunOutcomeRequest): Promise<void> {
   if (!getStoredTenantToken()) return;
-  if (webInferenceModeNow() === 'local-only') return;
+  if (webPlatformMode() === 'local-only') return;
   await learnedRoutingApi.reportRunOutcome(outcome as RunOutcomeRequest);
 }

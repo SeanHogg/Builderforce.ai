@@ -58,7 +58,7 @@ function build(config: EditorKnowledgeIndexConfig): KnowledgeIndexRegistry {
   return createKnowledgeIndexRegistry({
     workspaceRoots: config.workspaceRoots,
     rootIdOf: knowledgeRootId,
-    symbolFiles: config.symbolFiles ?? ((root) => workspaceSymbolIndex(root).filesUnder()),
+    symbolFiles: config.symbolFiles ?? ((root) => workspaceSymbolIndex(root, "snapshot").filesUnder()),
     ...(config.files ? { files: config.files } : {}),
     embedder: config.embedder ?? hostEmbedder,
     idle: config.idle ?? debouncedIdle(KNOWLEDGE_IDLE_MS, logError),

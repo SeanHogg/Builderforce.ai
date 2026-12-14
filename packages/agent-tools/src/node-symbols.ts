@@ -22,8 +22,8 @@ import * as path from "node:path";
 import type { RepoSymbolsCapability, SymbolFindResult, SymbolMatch } from "./capabilities.js";
 import { isUnderScopeDir, normalizeScopeDir, isIndexedDirName, WORKSPACE_SKIP_DIRS } from "@builderforce/code/walk";
 import { isPathInside, toPosixRel } from "./node-path.js";
-import { walkSymbolFiles } from "./node-symbol-walk.js";
-import { gitIgnoredSubset } from "./node-git-ignore.js";
+import { walkSymbolFiles } from "./symbolWalk.js";
+import { gitIgnoredMatcher, gitIgnoredSubset } from "./node-git-ignore.js";
 import { readSnapshotText, reportIndexFailure, writeSnapshotText, type IndexFailureSink } from "./node-index-layout.js";
 import { extractSymbols, isSymbolIndexable, SYMBOL_KINDS, type CodeSymbol, type SymbolKind } from "@builderforce/code/parse";
 import type { WatchPort } from "./watch-port.js";
@@ -312,7 +312,10 @@ export class WorkspaceSymbolIndex implements RepoSymbolsCapability {
     // Changes reported during this walk need another pass.
     this.dirty.clear();
     await this.ensureSnapshot();
-    const { paths, truncated } = await walkSymbolFiles(this.root, this.skipDirs, this.maxFiles, this.markedDirectories);
+    const { paths, truncated } = await walkSymbolFiles({
+      readDirectory: dir => fs.readdir(path.join(this.root, dir), { withFileTypes: true }),
+      isIgnored: await gitIgnoredMatcher(this.root),
+    }, this.skipDirs, this.maxFiles, this.markedDirectories);
     this.partial = truncated;
     const seen = new Set(paths);
     let changed = false;

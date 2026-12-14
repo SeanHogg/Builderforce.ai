@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { writeStoredInferenceMode } from './localFirst/webInferenceMode';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   fetchProjects,
@@ -97,6 +98,7 @@ describe('fetchProjects', () => {
     // Guests see marketing teasers, not invented data: nothing in the transport
     // answers a credential-less read locally any more.
     localStorage.clear();
+    writeStoredInferenceMode('hybrid');
     fetchSpy.mockResolvedValueOnce(new Response(JSON.stringify({ projects: [] }), { status: 200 }));
     const result = await fetchProjects();
     expect(fetchSpy).toHaveBeenCalledOnce();

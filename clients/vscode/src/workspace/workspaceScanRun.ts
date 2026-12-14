@@ -43,7 +43,7 @@ export interface WorkspaceScanPorts {
   /** The `sync` capability (a session AND the `synchronize` grant): the only state that may publish the digest. */
   syncAllowed(): boolean;
   /** Publishes the digest to the project; only meaningful (and only attempted) when {@link syncAllowed}. */
-  afterScan(root: string, scan: ScanResult): Promise<void>;
+  afterScan(root: string, scan: ScanResult, symbolsReady: Promise<void>): Promise<void>;
   withProgress(title: string, work: () => Promise<void>): Promise<void>;
   info(message: string): void;
   error(message: string, e: unknown): void;
@@ -82,7 +82,8 @@ async function scanOnce(root: string, ports: WorkspaceScanPorts, force: boolean)
   // Hand the folder to Builderforce Desktop so its index starts now: the local index needs no account.
   ports.registerWorkspace(root);
   // The definition-index refresh is UNGATED: no model, no account, no key.
-  const symbols = ports.refreshSymbolIndex(root).catch((e) => ports.error("BuilderForce symbol index refresh failed:", e));
+  const refresh = ports.refreshSymbolIndex(root);
+  const symbols = refresh.catch((e) => ports.error("BuilderForce symbol index refresh failed:", e));
   // The route reads the inference mode, which is only real once the policy resolved.
   await ports.policyResolved();
   const key = await ports.key();
@@ -123,7 +124,7 @@ async function scanOnce(root: string, ports: WorkspaceScanPorts, force: boolean)
         parts.push({ rel: scope.rel, grounding: scan.grounding });
         // The digest goes to the project's facts in the background, only when the `sync` capability is granted
         // — for the open folder only: a checkout's scan is written in place, not published separately.
-        if (scope.kind === "folder" && key && ports.syncAllowed()) void ports.afterScan(root, scan).catch((e) => ports.error("BuilderForce workspace digest failed:", e));
+        if (scope.kind === "folder" && key && ports.syncAllowed()) void ports.afterScan(root, scan, refresh).catch((e) => ports.error("BuilderForce workspace digest failed:", e));
       } catch (e) {
         ports.error(scope.rel ? `BuilderForce codebase scan failed for ${scope.rel}:` : "BuilderForce codebase scan failed:", e);
       }

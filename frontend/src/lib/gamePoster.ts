@@ -20,15 +20,12 @@
  * the badge does not appear.
  */
 
+import { clipText } from '@builderforce/spend-contract';
 import { escapeHtml } from '@builderforce/creation-canvas-contract';
 
 const MAX_TITLE = 26;
 const MAX_BRIEF = 96;
 
-function clamp(value: string, length: number): string {
-  const text = value.replace(/\s+/g, ' ').trim();
-  return text.length > length ? `${text.slice(0, length - 1)}…` : text;
-}
 
 /**
  * The same derivation the API uses, so a game's poster, its app icon and its
@@ -96,8 +93,8 @@ export function controlLabels(controls: GameControls): string[] {
  * unreadable in whichever theme it lost.
  */
 export function gamePosterSvg(input: { title: string; brief?: string; html?: string }): string {
-  const title = clamp(input.title || 'Game', MAX_TITLE);
-  const brief = clamp(input.brief ?? '', MAX_BRIEF);
+  const title = clipText(input.title || 'Game', MAX_TITLE);
+  const brief = clipText(input.brief ?? '', MAX_BRIEF);
   const accent = gameAccent(input.title || 'Game');
   const labels = input.html ? controlLabels(readGameControls(input.html)) : [];
 

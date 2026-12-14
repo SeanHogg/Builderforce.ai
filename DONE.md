@@ -1,3 +1,9 @@
+## ✅ RESOLVED 2026-12-14 — Shared-hash extract serialization during packaged scans
+
+The packaged 2026.11.285 extension passed the existing performance gate. Whole-run event-loop p99 fell from 117.7 ms to 33.8 ms and scan-step p99 from 125.6 ms to 41.6 ms, both below the 80 ms ceiling. Cold activation’s maximum stall was 168.2 ms and the scan’s maximum stall was 121.5 ms, both below 200 ms. The scan reuses unchanged extracts that share a content hash. The warmed journal barrier check runs separately under AE-G097. [Packaged measurements](https://github.com/SeanHogg/Builderforce.ai/actions/runs/49219398348/job/151422721634)
+
+The CPU profile of the 24.437 s composer scan attributed 13.97 s to canonical JSON and 3.91 s to a replica comparison. The fixture has 2,000 identical source files. Each successive path caused the previous paths sharing its content hash to be serialized again. The stores now reuse unchanged entries and still distinguish each source, including a source reverting to a previous hash. [Profiled Release job](https://github.com/SeanHogg/Builderforce.ai/actions/runs/49217983375/job/151415172693)
+
 ## ✅ RESOLVED 2026-12-13 — VS Code chat Stop, execution diagnostics and local accounts
 
 Stop now reaches concurrent starts, descendant runs and idle waiters. The composer keeps held messages available after Stop. Workflow diagnostics reconstruct the measured execution path from live frames and persisted history. The editor offers local provider keys, Kimi CLI credentials and installed agents while signed out, and its composer supports `/login` and `/logout`. The execution-path specification describes the measured operations and how to compare captures.

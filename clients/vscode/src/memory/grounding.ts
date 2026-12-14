@@ -13,7 +13,7 @@ let groundingSummary: string | undefined;
 
 /** The stable grounding, computed once per workspace root and kept until a rescan or an
  *  explicit refresh ({@link invalidateStableGrounding}). */
-let stableGrounding: { root: string; map: string; value: Promise<string | undefined> } | undefined;
+let stableGrounding: { root: string; map: ReturnType<typeof lastScannedWorkspaceMap>; value: Promise<string | undefined> } | undefined;
 
 /** A rescan's result (or a cleared workspace): the next turn recomputes the stable grounding. */
 export function setGroundingSummary(summary: string | undefined): void {

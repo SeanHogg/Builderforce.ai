@@ -41,8 +41,7 @@ import { useQueueWithWaiting } from './waitingTurns';
  * (nothing waits behind it); idle it is sent, kept as the answer, and starts nothing
  * (`userTurnRuns.ts`). A stop addressed to a participant is a message, never the Stop.
  *
- * Stop drops everything queued (the person stopped the conversation, not one sentence)
- * and stops the run: the `stop` port when given, else `stopRun(runKey)` on the store.
+ * Stop pauses queued messages for this chat and stops the run through the `stop` port when given, else `stopRun(runKey)` on the store.
  *
  * Policy that differs per host stays with the host and runs BEFORE `submit`: an exam
  * gate, an activity signal, clearing the draft. Draft restore uses `submit`'s result.

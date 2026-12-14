@@ -183,7 +183,7 @@ export function createPartitionedStorage(config: PartitionedStorageConfig): Part
     partitions,
     pointers,
     commit: {
-      prepare: (delta, first, snapshotAfter) => commit.prepare(delta, first, snapshotAfter),
+      prepare: commit.prepare,
       committed(delta) {
         commit.committed(delta);
         promotion?.settle(delta); // a row written to its partition supersedes the main copy it held

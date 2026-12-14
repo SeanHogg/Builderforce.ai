@@ -39,6 +39,11 @@ overrides:
   cross-spawn@<7.1.0: ^7.1.0
   node-forge@<1.4.4: ^1.4.4
 
+patchedDependencies:
+  '@seanhogg/builderforce-memory@2026.10.100':
+    hash: 8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743
+    path: ../../packages/agent-tools/patches/builderforce-memory-2026.10.100.patch
+
 importers:
 
   .:
@@ -87,13 +92,13 @@ importers:
         version: link:../../packages/brain-ui
       '@seanhogg/builderforce-memory':
         specifier: ^2026.10.100
-        version: 2026.10.100(@seanhogg/builderforce-memory-engine@2026.10.67)
+        version: 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine':
         specifier: ^2026.10.67
         version: 2026.10.67
       '@seanhogg/builderforce-memory-mcp':
         specifier: ^2026.10.96
-        version: 2026.10.96(@seanhogg/builderforce-memory-engine@2026.10.67)(@seanhogg/builderforce-memory@2026.10.100(@seanhogg/builderforce-memory-engine@2026.10.67))(fake-indexeddb@6.2.5)
+        version: 2026.10.96(@seanhogg/builderforce-memory-engine@2026.10.67)(@seanhogg/builderforce-memory@2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67))(fake-indexeddb@6.2.5)
       '@seanhogg/builderforce-studio':
         specifier: link:../../studio
         version: link:../../studio
@@ -6133,7 +6138,7 @@ snapshots:
 
   '@seanhogg/builderforce-local-inference@2026.11.4(@seanhogg/builderforce-memory-engine@2026.10.67)':
     dependencies:
-      '@seanhogg/builderforce-memory': 2026.10.100(@seanhogg/builderforce-memory-engine@2026.10.67)
+      '@seanhogg/builderforce-memory': 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
     transitivePeerDependencies:
       - '@seanhogg/builderforce-memory-engine'
 
@@ -6149,20 +6154,20 @@ snapshots:
 
   '@seanhogg/builderforce-memory-engine@2026.10.67': {}
 
-  '@seanhogg/builderforce-memory-mcp@2026.10.96(@seanhogg/builderforce-memory-engine@2026.10.67)(@seanhogg/builderforce-memory@2026.10.100(@seanhogg/builderforce-memory-engine@2026.10.67))(fake-indexeddb@6.2.5)':
+  '@seanhogg/builderforce-memory-mcp@2026.10.96(@seanhogg/builderforce-memory-engine@2026.10.67)(@seanhogg/builderforce-memory@2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67))(fake-indexeddb@6.2.5)':
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.2(zod@4.6.7)
       '@seanhogg/builderforce-mcp': 0.1.1(zod@4.6.7)
       zod: 4.6.7
     optionalDependencies:
-      '@seanhogg/builderforce-memory': 2026.10.100(@seanhogg/builderforce-memory-engine@2026.10.67)
+      '@seanhogg/builderforce-memory': 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine': 2026.10.67
       fake-indexeddb: 6.2.5
     transitivePeerDependencies:
       - '@cfworker/json-schema'
       - supports-color
 
-  '@seanhogg/builderforce-memory@2026.10.100(@seanhogg/builderforce-memory-engine@2026.10.67)':
+  '@seanhogg/builderforce-memory@2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)':
     dependencies:
       '@seanhogg/builderforce-memory-engine': 2026.10.67
 
@@ -6179,7 +6184,7 @@ snapshots:
   '@seanhogg/builderforce-webcontainers@2026.11.70(@typescript/typescript6@6.0.2)':
     dependencies:
       '@seanhogg/builderforce-local-inference': 2026.11.4(@seanhogg/builderforce-memory-engine@2026.10.67)
-      '@seanhogg/builderforce-memory': 2026.10.100(@seanhogg/builderforce-memory-engine@2026.10.67)
+      '@seanhogg/builderforce-memory': 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine': 2026.10.67
       '@seanhogg/builderforce-webcontainers-core': 2026.11.70(@typescript/typescript6@6.0.2)
       drizzle-orm: 0.45.4

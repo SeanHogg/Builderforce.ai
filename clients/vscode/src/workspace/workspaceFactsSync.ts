@@ -152,10 +152,7 @@ async function readPackages(root: string, manifests: string[]): Promise<Workspac
   return out;
 }
 
-async function publish(secrets: vscode.SecretStorage): Promise<void> {
-  // Captured here so a scan or explicit rebind that lands mid-publish cannot redirect
-  // this attempt, and so the live selection is never consulted.
-  const intent = latest;
+async function publish(secrets: vscode.SecretStorage, intent: FactIntent | undefined): Promise<void> {
   // The stored key is the destination. A live selection is not consulted, and a
   // destination object that no longer matches its key is not published.
   const project = intent && intent.destinationKey === destinationKey({ kind: "bound", projectId: String(intent.destination?.id) })
@@ -163,7 +160,7 @@ async function publish(secrets: vscode.SecretStorage): Promise<void> {
     : null;
   if (!project || !intent) return;
   const { root, digest } = intent;
-  const facts = buildWorkspaceFacts(digest, await workspaceSymbolIndex(root).filesUnder());
+  const facts = buildWorkspaceFacts(digest, await workspaceSymbolIndex(root, "snapshot").filesUnder());
   const state = await readState(root);
   const previous = state[String(project.id)] ?? {};
   const next: Record<string, string> = {};
@@ -220,7 +217,9 @@ async function publish(secrets: vscode.SecretStorage): Promise<void> {
 
 /** Publish the snapshotted digest. A project-selection change is not a rebind. Serialized. */
 export function syncWorkspaceFacts(secrets: vscode.SecretStorage): Promise<void> {
-  const attempt = queue.then(() => publish(secrets), () => publish(secrets));
+  const intent = latest;
+  const send = () => publish(secrets, intent);
+  const attempt = queue.then(send, send);
   // A failed publish must not stall the next sync, and must not be reported as acknowledged.
   queue = attempt.then(
     () => undefined,
@@ -235,10 +234,10 @@ export function syncWorkspaceFacts(secrets: vscode.SecretStorage): Promise<void>
  * The scan's follow-through: warm the definition index (so the first `find_symbol` is
  * instant rather than a cold walk), then publish the digest built from it.
  */
-export async function afterWorkspaceScan(secrets: vscode.SecretStorage, root: string, scan: ScanResult): Promise<void> {
+export async function afterWorkspaceScan(secrets: vscode.SecretStorage, root: string, scan: ScanResult, symbolsReady?: Promise<void>): Promise<void> {
   // Before any await: a selection change during the index refresh must not redirect this digest.
   const captured = snapshotSelection(getSelectedProject());
-  await workspaceSymbolIndex(root).refresh();
+  await (symbolsReady ?? workspaceSymbolIndex(root).refresh());
   // The rescan's fresh index belongs in the stable grounding: recompute it on the next turn.
   invalidateStableGrounding();
   latest = {

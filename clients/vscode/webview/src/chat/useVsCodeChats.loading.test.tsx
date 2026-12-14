@@ -45,7 +45,7 @@ describe('history while the local store opens', () => {
       expect(container.textContent).toBe('Lädt…');
       const timeout = () => failList(new Error('Timed out waiting for the store'));
       await act(async () => (readyFirst ? opened : timeout)());
-      expect(container.textContent).toBe('L�dt�');
+      expect(container.textContent).toBe('Lädt…');
       expect(listChats).toHaveBeenCalledTimes(1);
       await act(async () => (readyFirst ? timeout : opened)());
       expect(listChats).toHaveBeenCalledTimes(2);
