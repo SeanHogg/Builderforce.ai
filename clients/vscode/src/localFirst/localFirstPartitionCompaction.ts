@@ -105,6 +105,7 @@ export function createPartitionCompactor(ports: PartitionCompactionPorts): Parti
    * `retain` false: the fold forgets NOTHING, so a frame that lands meanwhile is simply carried over by the tail copy.
    */
   const foldOnce = async (partitionId: string, { force, retain }: { force: boolean; retain: boolean }): Promise<FoldOutcome> => {
+    const adoption = ports.pointers.adoption();
     const before = ports.pointers.get(partitionId);
     if (!before || (!force && !shouldCompactJournal(tailOf(before), policy))) return "skipped";
     let folded: Awaited<ReturnType<typeof foldPartitionFile>>;
@@ -130,7 +131,7 @@ export function createPartitionCompactor(ports: PartitionCompactionPorts): Parti
     try {
       return await ports.exclusive<FoldOutcome>(async () => {
         const now = ports.pointers.get(partitionId);
-        if (!now || now.file !== before.file || now.generation !== before.generation || now.length < before.length) {
+        if (ports.pointers.adoption() !== adoption || !now || now.file !== before.file || now.generation !== before.generation || now.length < before.length) {
           await fs.rm(temporary, { force: true });
           return "skipped";
         }

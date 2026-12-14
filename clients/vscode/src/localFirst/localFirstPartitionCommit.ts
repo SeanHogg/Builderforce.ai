@@ -32,6 +32,12 @@ import { asVsixPointer, partitionFileName, partitionRelativePath, type VsixParti
 export class PointerTracker {
   private readonly pointers = new Map<string, VsixPartitionPointer>();
   private maxSeq = 0;
+  private adoptions = 0;
+
+  /** Changes when a journal reload or reset replaces the pointer table, including rollback to the same offsets. */
+  adoption(): number {
+    return this.adoptions;
+  }
 
   get(id: string): VsixPartitionPointer | undefined {
     return this.pointers.get(id);
@@ -59,6 +65,7 @@ export class PointerTracker {
 
   /** Adopt the pointers of a loaded or rebuilt state. */
   seed(pointers: Readonly<Record<string, PartitionPointer>> | undefined): void {
+    this.adoptions++;
     this.pointers.clear();
     this.maxSeq = 0;
     for (const [id, pointer] of Object.entries(pointers ?? {})) this.set(id, pointer);

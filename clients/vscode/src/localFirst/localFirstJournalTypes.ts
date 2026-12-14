@@ -46,11 +46,11 @@ export interface FileIdentity {
   generation?: string;
 }
 
-/** Both sides carry a generation: it decides. Otherwise (pre-migration journal) the stat identity does. */
+/** A rollback can replace a file with a copy of its prefix, preserving its base generation. Check both identities. */
 export function sameFile(a: FileIdentity | undefined, b: FileIdentity | undefined): boolean {
   if (!a || !b) return a === b;
-  if (a.generation !== undefined && b.generation !== undefined) return a.generation === b.generation;
-  return a.ino === b.ino && a.birthtimeNs === b.birthtimeNs;
+  return a.ino === b.ino && a.birthtimeNs === b.birthtimeNs
+    && (a.generation === undefined || b.generation === undefined || a.generation === b.generation);
 }
 
 export interface JournalOpen {
