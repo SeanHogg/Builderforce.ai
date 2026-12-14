@@ -26,6 +26,20 @@ const epic = (ref: string, status = 'in_progress') => ({ kind: 'epic', ref, stat
 const page = (tickets: unknown[]) => ({ tickets, total: tickets.length, matched: tickets.length, hasMore: false });
 
 describe('recordCodeChangeTicket · the parent epic', () => {
+  it('regression: Stop while listing the parent epic prevents a later ticket mutation', async () => {
+    const abort = new AbortController();
+    const run = { ...state(), abort };
+    const { req, deltas } = relay(page([epic('6902')]));
+    const dispatch = req.runTool!;
+    req.runTool = async (name, args) => {
+      if (name === 'builtin_chats_list_tickets') abort.abort();
+      return dispatch(name, args);
+    };
+    await recordCodeChangeTicket(10, run, req, 'open');
+    expect(abort.signal.aborted).toBe(true);
+    expect(deltas).toEqual([]);
+  });
+
   it('passes parentTaskId when exactly one open epic is linked', async () => {
     const { deltas, req } = relay(page([epic('6902'), { kind: 'task', ref: '6903', status: 'in_review', exists: true }]));
     await recordCodeChangeTicket(276, state(), req, 'open');

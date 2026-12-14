@@ -13,7 +13,7 @@ import type { BrainRunHost } from "../brain/brainRunHostContract";
 import { messageOf } from "../shared/messageOf";
 import { kernelExecutor, localAgentExecutorLabel, type RunExecutor } from "./runExecutor";
 
-type Gated = Pick<BrainRunHost, "start" | "stop" | "steer" | "steerTurns">;
+type Gated = Pick<BrainRunHost, "start" | "stop" | "steer" | "steerTurns" | "gateSettled">;
 type StartPayload = Parameters<BrainRunHost["start"]>[0];
 
 /** The gate failed before calling the host, so its queued direction has not been admitted. */
@@ -64,7 +64,7 @@ export function gateStarts(
         if (enteredHost) throw error;
         throw new HostStartSetupError(error, attempt.stopped);
       } finally {
-        pending.delete(attempt);
+        if (pending.delete(attempt)) host.gateSettled?.();
       }
     },
     stop(key) {

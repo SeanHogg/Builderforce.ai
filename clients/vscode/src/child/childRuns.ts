@@ -90,8 +90,9 @@ export interface ChildRuns {
   stopRequested(key: number): boolean;
   /** The record behind a run key, when that run is a child. */
   lineageOf(key: number): RunLineage | null;
-  /** Live children of one owner. */
+  /** Running descendants, including children of a settled run. */
   liveDescendants(ownerKey: number): number[];
+  /** Live children of one owner. */
   liveOf(ownerKey: number): Array<{ key: number; handle: string }>;
   /** Live children anywhere in a chat, for the panel. */
   viewsIn(rootChatId: number): ChildView[];

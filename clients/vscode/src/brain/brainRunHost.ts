@@ -31,6 +31,7 @@ import {
   isRunning,
   resolveRunConfirm,
   runWorkflowSink,
+  workflowMetricRow,
   savedChatOf,
   startRun,
   stopBeforeStart,
@@ -125,7 +126,22 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
   );
   /** A Stop's latency, press → the run AND its sub-agent tree settled, as the `finish.user_stop` span (`stopLatency.ts`). */
   const treeBusy = (key: number): boolean => isBusy(key) || !!ports.startPending?.(key) || registry.liveDescendants(key).length > 0;
-  const stopLatency = createStopLatency({ busy: treeBusy, sink: runWorkflowSink });
+  const stopLatency = createStopLatency({
+    busy: treeBusy,
+    sink: key => ({
+      workflow(metric) {
+        runWorkflowSink(key).workflow?.(metric);
+        if (metric.status === "running") return;
+        // A grandchild can settle after the root released its relay subscription and saved its history.
+        relay.sync(key);
+        if (!metric.runId) return;
+        const row = workflowMetricRow(metric.runId, [metric]);
+        const chatId = savedChatOf(key, registry.lineageOf(key));
+        if (row) return ports.persistence.sendMessages(chatId, [row]).then(() => undefined)
+          .catch(error => hostLog(`[workflow] could not save Stop latency: ${messageOf(error)}`));
+      },
+    }),
+  });
   const offStore = subscribeRunStore(() => {
     ports.onRunsChanged?.(getGlobalRunState());
     stopLatency.changed();
@@ -383,6 +399,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
 
   return {
     noteExecution: stopLatency.noteRun,
+    gateSettled: stopLatency.changed,
     start,
     broadcast,
     relayEngineRun(chatId) {
