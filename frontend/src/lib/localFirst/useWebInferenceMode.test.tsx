@@ -11,7 +11,7 @@ import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useWebInferenceMode, useWebTurnGate } from './useWebInferenceMode';
-import { WEB_INFERENCE_MODE_STORAGE_KEY, webInferenceModeNow } from './webInferenceMode';
+import { WEB_INFERENCE_MODE_STORAGE_KEY, webPlatformMode } from './webInferenceMode';
 
 function mount(ui: ReactElement): () => void {
   const el = document.createElement('div');
@@ -37,7 +37,7 @@ describe('useWebInferenceMode', () => {
     const unmount = mount(<Probe />);
     expect(seen.signedIn).toBe(true);
     expect(seen.value).toBe('hybrid');
-    expect(webInferenceModeNow()).toBe('hybrid');
+    expect(webPlatformMode()).toBe('hybrid');
     // Never chosen: asked once all the same — for a signed-in person it confirms Hybrid.
     expect(seen.needsChoice).toBe(true);
     unmount();
@@ -49,6 +49,7 @@ describe('useWebInferenceMode', () => {
     const unmount = mount(<Probe />);
     expect(seen.signedIn).toBe(false);
     expect(seen.value).toBe('hybrid');
+    expect(webPlatformMode()).toBe('local-only');
     expect(seen.needsChoice).toBe(true);
     unmount();
   });

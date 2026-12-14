@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ token: 'tok' as string | null, mode: 'hybrid' as string, report: vi.fn(async () => ({ ok: true })) }));
 vi.mock('@/lib/auth', () => ({ getStoredTenantToken: () => mocks.token }));
-vi.mock('@/lib/localFirst/webInferenceMode', () => ({ webInferenceModeNow: () => mocks.mode }));
+vi.mock('@/lib/localFirst/webInferenceMode', () => ({ webPlatformMode: () => mocks.mode }));
 vi.mock('@/lib/learnedRoutingApi', () => ({ learnedRoutingApi: { reportRunOutcome: mocks.report } }));
 
 const { reportWebRunOutcome } = await import('./webRunOutcome');

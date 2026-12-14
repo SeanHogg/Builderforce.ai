@@ -4,7 +4,7 @@ import type { BrainAction } from '@seanhogg/builderforce-brain-embedded';
 const mocks = vi.hoisted(() => ({
   fetchMcpToolEntries: vi.fn(),
   mcpActionsFrom: vi.fn(),
-  webInferenceModeNow: vi.fn(() => 'cloud'),
+  webPlatformMode: vi.fn(() => 'cloud'),
   loadGuestCareerActions: vi.fn(),
   recorded: vi.fn(),
   recordedFailure: vi.fn(),
@@ -19,7 +19,7 @@ vi.mock('@seanhogg/builderforce-brain-embedded', async (importOriginal) => ({
 }));
 vi.mock('@/lib/brain/runtime', () => ({ brainConfig: { transport: 'server-transport' } }));
 vi.mock('@/lib/brain/guestRuntime', () => ({ guestBrainConfig: { transport: 'guest-transport' } }));
-vi.mock('@/lib/localFirst/webInferenceMode', () => ({ webInferenceModeNow: mocks.webInferenceModeNow }));
+vi.mock('@/lib/localFirst/webInferenceMode', () => ({ webPlatformMode: mocks.webPlatformMode }));
 vi.mock('@/lib/guestResearchActions', () => ({ GUEST_RESEARCH_ACTIONS: [{ name: 'research_web' }] }));
 vi.mock('@/lib/guestCareerActions', () => ({ loadGuestCareerActions: mocks.loadGuestCareerActions }));
 vi.mock('@/lib/runTarget/runtimeTools/runtimeToolRoute', () => ({ localRuntimeToolRouter: {}, webPlatformWireToolName: () => undefined }));
@@ -32,8 +32,8 @@ const names = (actions: readonly BrainAction[]) => actions.map((action) => actio
 beforeEach(() => {
   mocks.fetchMcpToolEntries.mockReset();
   mocks.mcpActionsFrom.mockReset();
-  mocks.webInferenceModeNow.mockReset();
-  mocks.webInferenceModeNow.mockReturnValue('cloud');
+  mocks.webPlatformMode.mockReset();
+  mocks.webPlatformMode.mockReturnValue('cloud');
   mocks.loadGuestCareerActions.mockReset();
   mocks.loadGuestCareerActions.mockResolvedValue([{ name: 'career_match' }]);
 });
@@ -71,7 +71,7 @@ describe('loadCanvasToolCatalog', () => {
   });
 
   it('regression: Local-only inference skips the career pack (its catalogue is a platform read)', async () => {
-    mocks.webInferenceModeNow.mockReturnValue('local-only');
+    mocks.webPlatformMode.mockReturnValue('local-only');
     const catalog = await loadCanvasToolCatalog('local', [canvasAction]);
     expect(names(catalog.actions)).toEqual(['canvas_add', 'research_web']);
     expect(mocks.loadGuestCareerActions).not.toHaveBeenCalled();
