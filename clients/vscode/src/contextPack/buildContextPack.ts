@@ -123,7 +123,7 @@ export async function buildContextPack(
             { request: input.request, focusPaths: loaded.map((f) => f.focus.path), focusContents: loaded.map((f) => f.text) },
             {
               recall: (query, limit) => recallProjectFacts(secrets, projectId, query, limit),
-              ...(input.symbols ? { symbols: input.symbols } : input.root ? { symbols: workspaceSymbolIndex(input.root) } : {}),
+              ...(input.symbols ? { symbols: input.symbols } : input.root ? { symbols: workspaceSymbolIndex(input.root, "snapshot") } : {}),
             },
           ))
         // The ONE staleness check `recall_facts` uses, inside the SAME deadline as the recall:
@@ -140,7 +140,7 @@ export async function buildContextPack(
     input.serverChatId != null ? withinMs<ContextPackChat | undefined>(readChatState(secrets, input.serverChatId), deadlineMs, undefined) : Promise.resolve(undefined),
     withinMs<ContextPackRepo[]>(readCheckoutState(input.chatTouchedPaths),deadlineMs, []),
     withinMs<MarkedRequestFacts>(facts, deadlineMs, noFacts),
-    withinMs(workspaceMapFor(input.root), deadlineMs, ""),
+    withinMs(workspaceMapFor(input.root, "last-scan"), deadlineMs, ""),
   ]);
   const remembered = requestFacts.remembered;
   const parts: ContextPackParts = {

@@ -55,7 +55,7 @@ export function editorRunSetupPorts(
     contextPack: (input) => {
       const root = workspaceRoot();
       // ONE look-up of the request's symbols per run, read by the pack's areas and the hits.
-      const symbols = root ? requestSymbolLookup(workspaceSymbolIndex(root)) : undefined;
+      const symbols = root ? requestSymbolLookup(workspaceSymbolIndex(root, "snapshot")) : undefined;
       const { chatId, ...packInput } = input;
       const pack = (async () => {
         // ONE deadline budget for the touched-paths read AND the pack: the pack gets what the read left, never a fresh full deadline.

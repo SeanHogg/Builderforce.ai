@@ -207,7 +207,7 @@ export function onKnowledgeChanged(cb: (rootId: string) => void): () => void {
 export function reviewRoot(
   secrets: vscode.SecretStorage,
   root: KnowledgeRoot,
-  opts: { seed?: boolean; history?: boolean; open?: OpenRoot; recorder?: ReviewRecorder } = {},
+  opts: { seed?: boolean; history?: boolean; graphBuild?: typeof storedGraphOffThread; open?: OpenRoot; recorder?: ReviewRecorder } = {},
 ): RootReview {
   // `open` / `recorder`: a root already opened and its recorder (the background indexer keeps ONE of each for its life, so
   // its source and stat manifest carry over from cycle to cycle while the run ports are made fresh).
@@ -215,7 +215,7 @@ export function reviewRoot(
   // What this review skips (plan, folders, coverage, uploads during the run) is recorded per root for the sync status.
   // Records land only in `finish()`, which only `run` calls: a background `mapPass` never writes the sync status.
   const recorder = opts.recorder ?? createReviewRecorder({ rootId: root.rootId, store: reviewRecords, folders: () => walkSkippedFolders(root.rootId, () => open.source.skippedFolders()) });
-  const ports = reviewPortsFor({ secrets, open, recorder, log, ...(opts.history === false ? { history: false } : {}) });
+  const ports = reviewPortsFor({ secrets, open, recorder, log, ...(opts.graphBuild ? { graphBuild: opts.graphBuild } : {}), ...(opts.history === false ? { history: false } : {}) });
   // Every plan walk of this root passes the heap gate and the interrupted-walk sentinel (`planGuard.ts`).
   const guarded = <T>(op: string, automatic: boolean, walk: () => Promise<T>): Promise<T> => guardedPlan({
     key: root.folderPath, sentinel: planSentinelOf(root.folderPath), admit: assertHostMemoryResampled, log: (message) => log("plan guard", message),
@@ -344,7 +344,7 @@ export async function loadGraph(
   if (!inputs) return null;
   // The build runs in the graph worker (`graphWorker.ts`), never on this thread: the extension host is the webview bridge.
   // Its findings are memory's and the code pack's rules over the whole graph, computed by the build itself.
-  const graph = await timer.phase("build", () => storedGraphOffThread({
+  const graph = await timer.phase("build", () => (options?.graphBuild ?? storedGraphOffThread)({
     ...inputs,
     ...(options?.view ? { view: true } : {}),
   }, undefined, options?.signal, timer));
@@ -355,6 +355,7 @@ export async function loadGraph(
 }
 
 export interface LoadGraphOptions {
+  graphBuild?: typeof storedGraphOffThread;
   /** Aborted when a newer load supersedes this one: the worker drops its result. */
   signal?: AbortSignal;
   /** The graph goes to the knowledge VIEW (its load, a live push): bounded in the build. Absent ⇒ the whole graph (a domain proposal). */

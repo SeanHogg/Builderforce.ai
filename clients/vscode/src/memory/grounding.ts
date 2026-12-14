@@ -4,6 +4,7 @@ import { desktopRepoMapSection } from "../context/desktopContext";
 import { hostCostLeverOn } from "../host/hostCostLevers";
 import { symbolIndexGrounding } from "../workspace/workspaceSymbols";
 import { withinMs } from "../contextPack/withinMs";
+import { lastScannedWorkspaceMap } from "../contextPack/scannedWorkspaceMap";
 import { workspaceMapFor } from "../contextPack/workspaceMapScan";
 
 /** Single source of truth for the current workspace grounding summary, shared by the
@@ -12,7 +13,7 @@ let groundingSummary: string | undefined;
 
 /** The stable grounding, computed once per workspace root and kept until a rescan or an
  *  explicit refresh ({@link invalidateStableGrounding}). */
-let stableGrounding: { root: string; value: Promise<string | undefined> } | undefined;
+let stableGrounding: { root: string; map: string; value: Promise<string | undefined> } | undefined;
 
 /** A rescan's result (or a cleared workspace): the next turn recomputes the stable grounding. */
 export function setGroundingSummary(summary: string | undefined): void {
@@ -66,9 +67,10 @@ export async function getGroundingWithHistory(root: string | undefined, opts: { 
  */
 export function getStableGrounding(root: string | undefined): Promise<string | undefined> {
   if (!root) return Promise.resolve(groundingSummary);
-  if (stableGrounding?.root !== root) {
+  const map = lastScannedWorkspaceMap(root);
+  if (stableGrounding?.root !== root || stableGrounding.map !== map) {
     const value = buildStableGrounding(root, groundingSummary);
-    stableGrounding = { root, value };
+    stableGrounding = { root, map, value };
     // A failed build is never served again: the next turn retries.
     value.catch(() => {
       if (stableGrounding?.value === value) stableGrounding = undefined;
@@ -110,7 +112,7 @@ export async function stableGroundingWithin(
 
 async function buildStableGrounding(root: string, map: string | undefined): Promise<string | undefined> {
   const [workspaceMap, repoMap, symbols] = await Promise.all([
-    workspaceMapFor(root),
+    workspaceMapFor(root, "last-scan"),
     desktopRepoMapSection(root, { adaptive: hostCostLeverOn("c4_adaptive_context") }),
     symbolIndexGrounding(root),
   ]);

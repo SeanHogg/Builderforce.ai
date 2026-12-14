@@ -239,15 +239,20 @@ export class WorkspaceSymbolIndex implements RepoSymbolsCapability {
     return selectIndexedFilesUnder(this.files, scope);
   }
 
-  async find(query: string, opts: { scope?: string; kind?: SymbolKind; limit?: number; staleOk?: boolean } = {}): Promise<SymbolFindResult> {
+  async find(query: string, opts: { scope?: string; kind?: SymbolKind; limit?: number; staleOk?: boolean; snapshotOnly?: boolean } = {}): Promise<SymbolFindResult> {
     const q = query.trim();
     if (!q) return { ok: false, error: "query is required" };
-    if (opts.staleOk && !this.loadedSnapshot) await this.ensureSnapshot();
-    const refresh = this.ensureFresh();
-    const staleIndex = opts.staleOk === true && this.inflight !== null && (this.lastFullRefresh > 0 || this.files.size > 0);
+    let staleIndex = false;
     try {
-      if (staleIndex) void refresh.catch(() => undefined); // Retain the snapshot and retry on the next lookup.
-      else await refresh;
+      if (opts.snapshotOnly) {
+        await this.ensureSnapshot();
+      } else {
+        if (opts.staleOk && !this.loadedSnapshot) await this.ensureSnapshot();
+        const refresh = this.ensureFresh();
+        staleIndex = opts.staleOk === true && this.inflight !== null && (this.lastFullRefresh > 0 || this.files.size > 0);
+        if (staleIndex) void refresh.catch(() => undefined); // Retain the snapshot and retry on the next lookup.
+        else await refresh;
+      }
     } catch (e) {
       return { ok: false, query: q, error: `symbol index unavailable: ${e instanceof Error ? e.message : String(e)}` };
     }

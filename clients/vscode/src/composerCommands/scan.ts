@@ -1,5 +1,6 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
+import { scanGraphBuild } from "../knowledge/scanGraphBuild";
 import { scanTestCases } from "./scanTestCases";
 import { CODE_BADGES } from "@builderforce/agent-tools/knowledge";
 import { rootForPath } from "../knowledge/knowledgeRoots";
@@ -38,10 +39,11 @@ async function graphScan(secrets: vscode.SecretStorage, folder: string): Promise
   const root = rootForPath(folder, workspaceFolders());
   if (!root) throw Error(vscode.l10n.t("Unavailable: {0}", folder));
   await assertHostMemoryResampled("composer.scan");
-  const review = reviewRoot(secrets, root, { history: false });
+  const graphBuild = scanGraphBuild();
+  const review = reviewRoot(secrets, root, { history: false, graphBuild });
   const plan = await review.backgroundPlan();
   const report = await review.run({ plan, judgeFiles: 0, modelCalls: 0 });
-  const graph = await loadGraph(secrets, root.rootId);
+  const graph = await loadGraph(secrets, root.rootId, {}, undefined, undefined, { graphBuild });
   if (!graph || report.aborted) throw Error(vscode.l10n.t("Unavailable: {0}", root.title));
   const measured = graph.nodes.filter(node => node.kind === "file" && typeof node.badges?.[CODE_BADGES.coverage] === "number");
   const priority = { error: 0, warn: 1, info: 2 };

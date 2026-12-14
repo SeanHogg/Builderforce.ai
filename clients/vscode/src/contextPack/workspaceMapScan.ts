@@ -19,6 +19,7 @@ import * as path from "node:path";
 import { isSkippedDirName } from "@builderforce/code/walk";
 import { walkWorkspace } from "@builderforce/agent-tools/workspace";
 import { nodeWorkspaceFs } from "@builderforce/agent-tools/node-workspace";
+import { lastScannedWorkspaceMap, publishWorkspaceMap } from "./scannedWorkspaceMap";
 import { hostLog } from "../host/hostLog";
 import { LOCKFILE_MANAGERS, PNPM_WORKSPACE_FILE, readPackageJson, renderWorkspaceMap, type PackageDir } from "./workspaceMap";
 
@@ -52,7 +53,7 @@ const dirName = (p: string): string => (p.includes("/") ? p.slice(0, p.lastIndex
 const absOf = (root: string, rel: string): string => (rel ? path.join(root, ...rel.split("/")) : root);
 
 /** One folder's package facts, from the tracked file names the walk found in it. */
-async function packageDirOf(root: string, rel: string, names: ReadonlySet<string>, stamps: Map<string, string>): Promise<PackageDir | undefined> {
+async function packageDirOf(root: string, rel: string, names: ReadonlySet<string>, stamps?: Map<string, string>): Promise<PackageDir | undefined> {
   const hasManifest = names.has("package.json");
   const lockfiles = LOCKFILE_NAMES.filter((l) => names.has(l));
   const pnpmWorkspace = names.has(PNPM_WORKSPACE_FILE);
@@ -63,12 +64,24 @@ async function packageDirOf(root: string, rel: string, names: ReadonlySet<string
     hasManifest
       ? fs.readFile(path.join(abs, "package.json"), "utf8").catch(() => "").then(readPackageJson)
       : Promise.resolve({ scripts: [], declaresWorkspaces: false }),
-    ...tracked.map(async (f) => {
+    ...(stamps ? tracked : []).map(async (f) => {
       const s = await statStamp(path.join(abs, f));
-      if (s) stamps.set(path.join(abs, f), s);
+      if (s) stamps?.set(path.join(abs, f), s);
     }),
   ]);
   return { path: rel, hasManifest, ...pkg, lockfiles, pnpmWorkspace };
+}
+
+function trackedByFolder(paths: Iterable<string>): Map<string, Set<string>> {
+  const names = new Map<string, Set<string>>();
+  for (const p of paths) {
+    if (!TRACKED_FILES.has(baseName(p))) continue;
+    const d = dirName(p);
+    const set = names.get(d) ?? new Set<string>();
+    set.add(baseName(p));
+    names.set(d, set);
+  }
+  return names;
 }
 
 /** Walk `root` for its package folders, breadth-first, bounded by depth and folder count. */
@@ -94,13 +107,7 @@ export async function scanWorkspacePackages(root: string, maxDepth: number = WOR
     hostLog(`[workspace-map] cannot walk ${root}: ${error instanceof Error ? error.message : String(error)}`);
     return { dirs: [], stamps };
   }
-  const names = new Map<string, Set<string>>();
-  for (const p of found.paths) {
-    const d = dirName(p);
-    const set = names.get(d) ?? new Set<string>();
-    set.add(baseName(p));
-    names.set(d, set);
-  }
+  const names = trackedByFolder(found.paths);
   // Breadth-first discovery order, the root first.
   const walked = ["", ...found.dirs];
   const [packageDirs] = await Promise.all([
@@ -125,6 +132,20 @@ interface Cached {
   text: string;
 }
 
+/** Build the chat map from the scan's existing listing. Only explicitly listed manifests are opened. */
+export async function rememberWorkspaceMap(root: string, files: readonly { path: string }[]): Promise<void> {
+  const names = trackedByFolder(files.map(file => file.path));
+  const dirs: PackageDir[] = [];
+  for (const [rel, tracked] of names) {
+    const segments = rel ? rel.split("/") : [];
+    if (segments.length > WORKSPACE_MAP_MAX_DEPTH || segments.some((name, i) =>
+      name.startsWith(".") || isSkippedDirName(name) || (PACKAGE_INTERNAL_DIRS.has(name) && names.get(segments.slice(0, i).join("/"))?.has("package.json")))) continue;
+    const dir = await packageDirOf(root, rel, tracked);
+    if (dir) dirs.push(dir);
+  }
+  publishWorkspaceMap(root, renderWorkspaceMap(dirs));
+}
+
 const cache = new Map<string, Cached>();
 const pending = new Map<string, Promise<string>>();
 
@@ -143,8 +164,9 @@ async function compute(root: string): Promise<string> {
  * a read while one runs shares it (a pack that gave up on it at its deadline still
  * leaves the result cached for the next run).
  */
-export function workspaceMapFor(root: string): Promise<string> {
+export function workspaceMapFor(root: string, read?: "last-scan"): Promise<string> {
   if (!root) return Promise.resolve("");
+  if (read === "last-scan") return Promise.resolve(lastScannedWorkspaceMap(root));
   const inFlight = pending.get(root);
   if (inFlight) return inFlight;
   const work = compute(root)

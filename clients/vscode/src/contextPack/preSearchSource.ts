@@ -50,7 +50,7 @@ export async function preSearchBlock(root: string, request: string, deadlineMs: 
   if (opts.signal?.aborted) stop.abort(opts.signal.reason);
   else opts.signal?.addEventListener("abort", onStop, { once: true });
   try {
-    const symbols = opts.symbols ?? workspaceSymbolIndex(root);
+    const symbols = opts.symbols ?? workspaceSymbolIndex(root, "snapshot");
     const ripgrep = findRipgrep().catch(() => null);
     // The knowledge index's recall starts beside the searches, under the same deadline.
     const knowledge = knowledgeRecall(root, request, deadlineMs, { signal: stop.signal });
@@ -74,7 +74,7 @@ export async function preSearchBlock(root: string, request: string, deadlineMs: 
  */
 export function whereDefinedAnswer(root: string, request: string, deadlineMs: number): Promise<string | undefined> {
   if (!root || !whereDefinedTargets(request)) return Promise.resolve(undefined);
-  const work = answerWhereDefined(request, (name) => workspaceSymbolIndex(root).find(name, { limit: 50 })).then((a) => a ?? undefined);
+  const work = answerWhereDefined(request, (name) => workspaceSymbolIndex(root, "snapshot").find(name, { limit: 50 })).then((a) => a ?? undefined);
   return withinMs<string | undefined>(work, deadlineMs, undefined);
 }
 

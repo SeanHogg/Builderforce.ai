@@ -16,6 +16,7 @@
  * Both stages draw on the same memoised steps, so nothing is set up twice.
  */
 
+import { rememberWorkspaceMap } from "../contextPack/workspaceMapScan";
 import { rememberModuleFiles } from "./rootModules";
 import type * as vscode from "vscode";
 import {
@@ -122,6 +123,7 @@ export interface RootPortsBuilder {
 }
 
 export interface RootPortsDeps {
+  graphBuild?: typeof storedGraphOffThread;
   secrets: vscode.SecretStorage;
   open: OpenRoot;
   recorder: ReviewRecorder;
@@ -194,7 +196,7 @@ export function reviewPortsFor(deps: RootPortsDeps): RootPortsBuilder {
         : reviewIndexPort(() => getHostKnowledgeIndex(root.rootId)),
       // No `platformGraph`: the knowledge index is fed from the LOCAL graph too, so nothing the editor
       // shows or searches depends on the server's version (PRD 41 A7). That graph is built in the graph worker, never here.
-      storedGraph: (rootId) => storedGraphOffThread({ folderPath: root.folderPath, rootId, ...(parts ? { partitions: parts } : {}) }, open.local),
+      storedGraph: (rootId) => (deps.graphBuild ?? storedGraphOffThread)({ folderPath: root.folderPath, rootId, ...(parts ? { partitions: parts } : {}) }, open.local),
       onIndexError: (error) => log("index upsert", error),
       onSystemsError: (error) => log("systems", error),
     };
@@ -255,6 +257,7 @@ export function reviewPortsFor(deps: RootPortsDeps): RootPortsBuilder {
         { force, compare: judge },
       );
       rememberModuleFiles(root, detail.files);
+      await rememberWorkspaceMap(root.rootPath, detail.files);
       lastPlan.detail = detail;
       const total = Date.now() - started;
       log("plan", `${root.rootPath}: ${files} files walked in ${walkMs}ms, ports ${portsMs}ms, manifest+diff ${Math.max(0, total - portsMs - walkMs)}ms, total ${total}ms`);
