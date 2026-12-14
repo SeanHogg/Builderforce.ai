@@ -281,7 +281,7 @@ _Unreleased build. The deleted-ticket "% complete" rollup fix originally credite
 ## [2026.10.177] — The Visualizer runs only when you press Run, and never blocks typing
 
 - **Fixed: typing stalled for 0.5–4 seconds whenever the knowledge graph rebuilt.** VS Code's own CPU profiles blamed the extension for 50–95% of each stall: the whole-repo graph (its fingerprint, layer matching and ranking) was rebuilt on the editor's thread on every save, on opening the Visualizer, for the run-delta card and for the agent's code checks. Every graph build now runs in a background worker that reads the folder's store itself.
-- **Changed: the Visualizer does nothing until you open it and press Run.** Nothing indexes when VS Code starts (`builderforce.knowledge.autoIndex` is now off by default; turn it on to keep the old always-on indexing). Opening the panel shows the last picture you built; Run builds it once and starts live tracking for that folder; closing the panel stops it.
+- **Changed: the Visualizer does nothing until you open it and press Run.** This release disabled startup indexing by default. Opening the panel shows the last picture you built; Run builds it once and starts live tracking for that folder; closing the panel stops it.
 - **Changed: after Run, edits arrive as small updates.** A saved file updates only its own nodes and edges; the whole graph is refreshed in the worker at most every 30 seconds while something changed (a branch switch touching 200+ files refreshes it once).
 
 ## [2026.10.176] — A chat waiting on your answer keeps its “?” after you reload
@@ -299,7 +299,7 @@ _Unreleased build. The deleted-ticket "% complete" rollup fix originally credite
 - **Fixed: a crash during the analysis no longer repeats on every restart.** Before the analysis starts, BuilderForce now records that it is running. If VS Code finds that record on the next start, the previous run took the extension host down: the analysis is skipped for that folder until its commit changes (or for 24 hours when the folder is not a git repository), and the BuilderForce output channel says why. Run **BuilderForce: Retry Code Analyzers** to analyse it again right away. Reloading or closing VS Code during an analysis is not treated as a crash.
 - **Fixed: an analysis whose analyzer failed was counted as complete.** It is now logged as failed and runs again the next time you ask, and an analysis that ran out of memory or produced too large a result is not retried for the same commit.
 - **Changed: opening the knowledge view on a sub-folder analyses that sub-folder only, not its whole workspace folder; closing the view cancels an analysis that has not started yet.**
-- **Changed: the bundled code analyzers never run on their own.** Background indexing (the file list, symbols and facts) still runs under `builderforce.knowledge.autoIndex`, but the heavy analyzer pass now runs only when you ask for it: opening the knowledge view on a folder, running a review, or a chat code action. Analyzer checks queued by an agent run still finish while you are idle.
+- **Changed: the bundled code analyzers never run on their own.** At the time of this release the background index tracked files, symbols and facts. The heavy analyzer ran on request through opening the knowledge view on a folder, running a review, or a chat code action. Analyzer checks queued by an agent run still finish while you are idle.
 
 ## [2026.10.171] — Agent commits and checks no longer pop up Terminal/CMD windows on Windows
 

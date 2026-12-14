@@ -32,4 +32,3 @@ export async function preparePerfInstall(root: string, source: string, probe: st
   await fs.writeFile(path.join(driver, 'driver.cjs'), 'module.exports = {};\n');
   return { folder, extensions, driver };
 }
-
