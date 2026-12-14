@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { AgentWorldCopy, ReplayMode, ReplaySelection } from './agentWorldTypes';
 
 const MODES: readonly ReplayMode[] = ['live', 'commit', 'range'];
