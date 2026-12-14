@@ -30,7 +30,7 @@ vi.mock('@react-three/fiber', async () => {
 vi.mock('../../../../../packages/stage3d/src/StageOrbitControls', async () => {
   const { useLayoutEffect } = await import('react');
   return {
-    default: ({ camera, enabled }: { camera: PerspectiveCamera; enabled: boolean }) => {
+    default: function MockStageOrbitControls({ camera, enabled }: { camera: PerspectiveCamera; enabled: boolean }) {
       useLayoutEffect(() => {
         stage.orbitCamera = camera;
         stage.enabled = enabled;
