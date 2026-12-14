@@ -1,0 +1,65 @@
+node_modules
+**/node_modules/
+.env
+docker-compose.extra.yml
+dist
+bun.lock
+bun.lockb
+!docs/bun.lock
+coverage
+__pycache__/
+*.pyc
+.tsbuildinfo
+.pnpm-store
+.worktrees/
+.DS_Store
+**/.DS_Store
+ui/src/ui/__screenshots__/
+ui/playwright-report/
+ui/test-results/
+
+# Bun build artifacts
+*.bun-build
+**/ModuleCache/
+bin/
+# The jest→vitest shim ships a committed bin; don't let the blanket bin/ rule above drop it.
+!test/jest-shim-package/bin/
+bin/docs-list
+Core/
+vendor/
+**/*.bun-build
+
+# Vendor build artifacts
+vendor/a2ui/renderers/lit/dist/
+src/canvas-host/a2ui/*.bundle.js
+src/canvas-host/a2ui/*.map
+.bundle.hash
+
+# Local untracked files
+.local/
+docs/.local/
+IDENTITY.md
+USER.md
+.tgz
+.idea
+
+# local tooling
+.serena/
+
+# Agent credentials and memory (NEVER COMMIT)
+/memory/
+.agent/*.json
+!.agent/workflows/
+/local/
+package-lock.json
+
+# Agent workspace files seeded from foundation/ templates (recreated by build)
+/AGENTS.md
+/SOUL.md
+/TOOLS.md
+/HEARTBEAT.md
+/MEMORY.md
+/IDENTITY.md
+/USER.md
+/BOOTSTRAP.md
+/BOOT.md
