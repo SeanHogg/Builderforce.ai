@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Generate (and, with `--check`, verify) the inlinable copy of THE run sandbox.
+ * Generate the inlinable copy of THE run sandbox. The output is gitignored: it is produced
+ * by `prepare` (every install), `npm run gen:container` and `deploy:worker`, never committed.
  *
  * `api/container/sandboxCore.mjs` is the one implementation of a run sandbox's
  * primitives (shell, working tree, post-edit checks), and two transports serve it. The
@@ -10,16 +11,13 @@
  * — with the siblings it imports — is baked into the Worker bundle as a
  * string, and the runner inlines it.
  *
- * That makes the generated file a COPY, so `--check` runs in the api check chain and
- * fails the build the moment it diverges. The fix is never to hand-edit the generated
- * file; it is to run this script.
+ * Never hand-edit the generated file; run this script (after gen-container-shared.mjs).
  *
  *   node scripts/gen-sandbox-core-source.mjs           # write
- *   node scripts/gen-sandbox-core-source.mjs --check   # verify, exit 1 on drift
  */
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const API_ROOT = resolve(HERE, '..');
@@ -31,6 +29,8 @@ const HELPER = 'workspaceAgent.mjs';
 /** The generated modules the helper imports. The runner writes the helper ALONE to a file, so they are inlined into it (see {@link toHelperInline}). */
 const HELPER_SIBLINGS = ['toolOutputPolicy.mjs', 'workspaceGlob.mjs'];
 const OUT = join(API_ROOT, 'src', 'application', 'runtime', 'generated', 'sandboxCoreSource.ts');
+/** Every file this script writes (gitignored). */
+export const OUTPUTS = [OUT];
 
 /**
  * One module as the runner needs it: LF line endings (so the artifact does not depend on
@@ -89,9 +89,9 @@ function render(sources, helper) {
  * can emit it inside the single-file runner script it serves. \`SANDBOX_CORE_IMPORTS\`
  * is the node builtins the code needs, which the runner places at its top.
  *
- * Regenerate with \`node scripts/gen-sandbox-core-source.mjs\` (from \`api/\`).
- * \`scripts/gen-sandbox-core-source.mjs --check\` runs in the check chain and fails if
- * this file has drifted from the modules it copies.
+ * Gitignored: produced by \`npm run gen:container\` (run from \`prepare\` and \`deploy:worker\`),
+ * never committed. Regenerate with \`node scripts/gen-sandbox-core-source.mjs\` (from \`api/\`),
+ * AFTER \`gen-container-shared.mjs\` (it reads that script's output).
  */
 
 export const SANDBOX_CORE_IMPORTS = ${JSON.stringify(imports)};
@@ -103,28 +103,11 @@ export const WORKSPACE_AGENT_SOURCE = ${JSON.stringify(helper)};
 `;
 }
 
-const sources = await Promise.all(MODULES.map((m) => readFile(join(CONTAINER, m), 'utf8')));
-const helperSiblings = await Promise.all(HELPER_SIBLINGS.map((m) => readFile(join(CONTAINER, m), 'utf8')));
-const helperSource = toHelperInline((await readFile(join(CONTAINER, HELPER), 'utf8')).replace(/\r\n/g, '\n'), helperSiblings);
-const expected = render(sources, helperSource);
-
-if (process.argv.includes('--check')) {
-  let actual = null;
-  try {
-    actual = (await readFile(OUT, 'utf8')).replace(/\r\n/g, '\n');
-  } catch {
-    actual = null;
-  }
-  if (actual !== expected) {
-    console.error('[gen-sandbox-core-source] src/application/runtime/generated/sandboxCoreSource.ts is out of date.');
-    console.error('[gen-sandbox-core-source] The GitHub Actions runner would ship a STALE copy of container/sandboxCore.mjs.');
-    console.error('[gen-sandbox-core-source] Fix: cd api && node scripts/gen-sandbox-core-source.mjs');
-    process.exit(1);
-  }
-  console.log('[gen-sandbox-core-source] ok — the runner inlines the current sandbox core.');
-  process.exit(0);
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const sources = await Promise.all(MODULES.map((m) => readFile(join(CONTAINER, m), 'utf8')));
+  const helperSiblings = await Promise.all(HELPER_SIBLINGS.map((m) => readFile(join(CONTAINER, m), 'utf8')));
+  const helperSource = toHelperInline((await readFile(join(CONTAINER, HELPER), 'utf8')).replace(/\r\n/g, '\n'), helperSiblings);
+  await mkdir(dirname(OUT), { recursive: true });
+  await writeFile(OUT, render(sources, helperSource));
+  console.log(`[gen-sandbox-core-source] wrote ${OUT}`);
 }
-
-await mkdir(dirname(OUT), { recursive: true });
-await writeFile(OUT, expected);
-console.log(`[gen-sandbox-core-source] wrote ${OUT}`);

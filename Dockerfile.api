@@ -32,7 +32,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY api/package.json api/pnpm-lock.yaml* ./
 RUN corepack enable && corepack prepare pnpm@10.23.0 --activate
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
-    pnpm install --frozen-lockfile
+    pnpm install --frozen-lockfile --ignore-scripts
+# --ignore-scripts: api's `prepare` (scripts/prepare.mjs) is not in this stage's
+# context yet; the container bundles are generated in the dev stage (`npm run gen:container`).
 # Force workerd download into the wrangler cache so first `wrangler dev`
 # doesn't pause for the pull.
 RUN npx wrangler --version
@@ -53,8 +55,14 @@ COPY packages/canvas-widget-protocol /repo/packages/canvas-widget-protocol
 COPY packages/ide-templates /repo/packages/ide-templates
 COPY packages/ide-file-contract /repo/packages/ide-file-contract
 COPY packages/secret-redaction /repo/packages/secret-redaction
+# The sources api/scripts/gen-container-shared.mjs compiles into the (gitignored) container
+# bundles: it resolves them relative to api/.. . agent-tools is copied above.
+COPY packages/code/src /repo/packages/code/src
+COPY packages/tool-output-policy/src /repo/packages/tool-output-policy/src
 WORKDIR /repo/api
 COPY api/ ./
+# Generated, never committed (api/.gitignore): container/*.mjs + sandboxCoreSource.ts.
+RUN npm run gen:container
 ENV NODE_ENV=development
 EXPOSE 8787
 # --enable-containers=false: wrangler.toml declares the `builderforce-qa-runner`

@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /**
- * Generate (and, with `--check`, verify) the shared TypeScript module the Cloudflare
- * Container sandbox imports — the same pattern as `gen-agent-loop-bundle.mjs`.
+ * Generate the shared TypeScript modules the Cloudflare Container sandbox imports —
+ * the same pattern as `gen-agent-loop-bundle.mjs`. The outputs are gitignored: they are
+ * produced by `prepare` (every install), `npm run gen:container` and `deploy:worker`,
+ * never committed.
  *
  * The container is plain Node ESM with no build step (its Dockerfile copies `.mjs`
  * files), so it cannot import a source-only package. Rather than hand-copy the logic
@@ -17,17 +19,14 @@
  *     workspace agent's `list` walk: the glob matcher, the directory ignore policy and the walk itself
  *     (`walkWorkspace`), so the container lists exactly what the editor, the on-prem agent and the Worker list);
  *
- * `--check` needs no compiler: each bundle's header carries a hash of the source it was
- * built from, so the check recomputes it and fails the moment a source changes without
- * the bundle being regenerated. The fix is never to hand-edit a generated file.
+ * Never hand-edit a generated file; each header carries a hash of the source it was built from.
  *
  *   node scripts/gen-container-shared.mjs           # write (needs `typescript`)
- *   node scripts/gen-container-shared.mjs --check   # verify, exit 1 on drift
  */
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const API_ROOT = resolve(HERE, '..');
@@ -67,6 +66,9 @@ const BUNDLES = [
   },
 ];
 
+/** Every file this script writes (all gitignored). */
+export const OUTPUTS = BUNDLES.map((bundle) => bundle.out);
+
 const lf = (text) => text.replace(/\r\n/g, '\n');
 
 async function readSources(bundle) {
@@ -101,8 +103,8 @@ function render(bundle, hash, modules) {
  * Compiled from \`${rel}\` (${bundle.files.join(', ')}) into one dependency-free ESM
  * module for the Cloudflare Container, which has no build step.
  *
- * Regenerate with \`node scripts/gen-container-shared.mjs\` (from \`api/\`).
- * \`--check\` fails the build when the source no longer matches the hash below.
+ * Gitignored: produced by \`npm run gen:container\` (run from \`prepare\` and \`deploy:worker\`),
+ * never committed. Regenerate with \`node scripts/gen-container-shared.mjs\` (from \`api/\`).
  *
  * ${HASH_TAG} ${hash}
  */
@@ -111,29 +113,12 @@ export { ${bundle.exports.join(', ')} };
 `;
 }
 
-const check = process.argv.includes('--check');
-const ts = check ? null : (await import('typescript')).default;
-const problems = [];
-
-for (const bundle of BUNDLES) {
-  const sources = await readSources(bundle);
-  const hash = sourceHash(sources);
-  if (check) {
-    const current = await readFile(bundle.out, 'utf8').catch(() => null);
-    if (!current || !lf(current).includes(`${HASH_TAG} ${hash}`)) {
-      problems.push(`${bundle.out.slice(API_ROOT.length + 1)} was not built from the current source.`);
-    }
-    continue;
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const ts = (await import('typescript')).default;
+  for (const bundle of BUNDLES) {
+    const sources = await readSources(bundle);
+    const hash = sourceHash(sources);
+    await writeFile(bundle.out, render(bundle, hash, sources.map(([file, text]) => flatten(ts, file, text))));
+    console.log(`[gen-container-shared] wrote ${bundle.out}`);
   }
-  await writeFile(bundle.out, render(bundle, hash, sources.map(([file, text]) => flatten(ts, file, text))));
-  console.log(`[gen-container-shared] wrote ${bundle.out}`);
-}
-
-if (check) {
-  if (problems.length > 0) {
-    for (const problem of problems) console.error(`[gen-container-shared] ${problem}`);
-    console.error('[gen-container-shared] Fix: cd api && node scripts/gen-container-shared.mjs');
-    process.exit(1);
-  }
-  console.log('[gen-container-shared] ok — the container runs the current shared modules.');
 }

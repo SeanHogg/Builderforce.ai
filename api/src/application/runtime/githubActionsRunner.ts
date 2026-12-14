@@ -121,8 +121,8 @@ async function op(name, args) {
 // ── THE sandbox primitives ───────────────────────────────────────────────────
 // Inlined VERBATIM from api/container/sandboxCore.mjs (with the tool-output policy and
 // the post-edit checks it imports) — the same module the Cloudflare Container serves, so
-// both transports run one implementation. \`check:sandbox-core\` fails the build if this
-// copy drifts from it.
+// both transports run one implementation. This copy is generated from it at
+// install/deploy (\`npm run gen:container\`), so it cannot drift.
 ${SANDBOX_CORE_INLINE}
 
 /** While a command runs, a cancel of the run kills it instead of waiting it out. */
