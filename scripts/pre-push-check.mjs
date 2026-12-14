@@ -13,7 +13,8 @@
  * tests on): the ONLY code the hook blocks on. 2: a usage error. Any other code (1, a Node crash, a broken import) means
  * the check itself broke; the hook lets the push through. Hook mode (BF_PREPUSH_HOOK=1, set by .githooks/pre-push): no
  * tests unless --tests / BF_PREPUSH_TESTS=1, a 90 s total budget (BF_PREPUSH_BUDGET_S) and a pass cache. Never prompts,
- * never reads the TTY. Testing the hook: BF_PREPUSH_BASE=<ref> picks the base without pushing.
+ * never reads the TTY. The tests-unchanged guard blocks a push only when it can show the finding. Testing the hook:
+ * BF_PREPUSH_BASE=<ref> picks the base without pushing.
  */
 import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
@@ -132,7 +133,12 @@ async function main() {
 
   const tasks = [];
   if (!isHook || [...files, ...state.tracked].some((f) => TEST_FILE.test(f))) {
-    tasks.push({ name: 'tests-unchanged', dir: '.', kind: 'base', steps: [['node', 'scripts/check-tests-unchanged.mjs']], env: { AGENT_RUN_BASE: baseRef } });
+    tasks.push({
+      name: 'tests-unchanged', dir: '.', kind: 'base',
+      steps: [['node', 'scripts/check-tests-unchanged.mjs']], env: { AGENT_RUN_BASE: baseRef },
+      // Match the guard's repo-relative file headings and its repository-wide skip marker violation.
+      hookDetailPattern: /^  FAIL (?:skip markers|[^/:\s]+\/[^:]+|[^/:\s]+\.[\w.-]+): \S/,
+    });
   }
   let complete = true;
   for (const area of active) {
@@ -171,12 +177,14 @@ async function main() {
   const results = await runAll(root, ordered, Math.max(1, availableParallelism() - 1), { budgetEnd, verbose: !isHook, typecheckLimit: isHook ? 1 : 2 });
   saveTimes(timesFile, Object.fromEntries(results.filter((r) => ['pass', 'fail'].includes(r.status) && r.ms > 0).map((r) => [r.task.name, r.ms])));
   if (orphanRisk()) warnings.push('a timed-out process could not be killed (taskkill failed); check Task Manager for stray node processes');
-  const { lines, failed, hookError } = summarize({ results, warnings, areas, seconds: (Date.now() - startedAt) / 1000 });
+  const { lines, failed, hookError, hookWarning } = summarize({ results, warnings, areas, isHook, seconds: (Date.now() - startedAt) / 1000 });
   console.log(lines.join('\n'));
-  if (isHook && hookError) console.error(hookError);
+  if (hookError) console.error(hookError);
+  if (hookWarning) console.error(hookWarning);
   // Stamp only a full verification: any timeout, missing tool, install problem, crash or truncation means "not proven".
   if (!failed && complete && !orphanRisk() && results.every((r) => r.status === 'pass' || r.advisoryOnly)) cache?.record();
-  return failed ? FINDING : 0;
+  const blocks = isHook ? Boolean(hookError) : failed;
+  return blocks ? FINDING : 0;
 }
 
 // Set the code and let output flush (a piped FAIL summary must not be cut off); a backstop ends a hung loop.
