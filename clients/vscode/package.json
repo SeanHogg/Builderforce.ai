@@ -2,7 +2,7 @@
   "name": "builderforce-ai",
   "displayName": "BuilderForce.ai",
   "description": "%extension.description%",
-  "version": "2026.11.284",
+  "version": "2026.11.285",
   "publisher": "builderforce",
   "license": "MIT",
   "author": "Sean Hogg",
@@ -1724,6 +1724,9 @@
     "vitest": "^4.0.3"
   },
   "pnpm": {
+    "patchedDependencies": {
+      "@seanhogg/builderforce-memory@2026.10.100": "../../packages/agent-tools/patches/builderforce-memory-2026.10.100.patch"
+    },
     "overrides": {
       "sharp": "0.35.5",
       "fast-uri": "^3.1.9",

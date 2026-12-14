@@ -568,26 +568,12 @@ jobs:
 
       - name: Verify the extension activates in a real VS Code
         working-directory: clients/vscode
-        env:
-          BF_PERF_PROFILE: '1'
-          BF_PERF_PROFILE_DIR: ${{ runner.temp }}/bf-perf-profiles
         run: xvfb-run -a node out-integration/runTests.cjs --vsix builderforce.vsix
 
       - name: Measure warmed journal commits at two store sizes
         if: ${{ !cancelled() && steps.integration-drivers.outcome == 'success' }}
         working-directory: clients/vscode
         run: node --expose-gc out-integration/perfWarmedJournal.cjs
-
-      - name: Preserve failed benchmark profiles and their matching bundle
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: vsix-perf-profile
-          path: |
-            ${{ runner.temp }}/bf-perf-profiles/*.cpuprofile
-            clients/vscode/builderforce.vsix
-          retention-days: 1
-          if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
         with:

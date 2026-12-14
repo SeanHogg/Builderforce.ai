@@ -9,13 +9,18 @@ overrides:
   vite: ^8.1.6
   postcss: ^8.5.23
 
+patchedDependencies:
+  '@seanhogg/builderforce-memory@2026.10.100':
+    hash: 8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743
+    path: patches/builderforce-memory-2026.10.100.patch
+
 importers:
 
   .:
     dependencies:
       '@seanhogg/builderforce-memory':
         specifier: ^2026.10.100
-        version: 2026.10.100(@seanhogg/builderforce-memory-engine@2026.10.67)
+        version: 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine':
         specifier: ^2026.10.67
         version: 2026.10.67
@@ -799,7 +804,7 @@ snapshots:
 
   '@seanhogg/builderforce-memory-engine@2026.10.67': {}
 
-  '@seanhogg/builderforce-memory@2026.10.100(@seanhogg/builderforce-memory-engine@2026.10.67)':
+  '@seanhogg/builderforce-memory@2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)':
     dependencies:
       '@seanhogg/builderforce-memory-engine': 2026.10.67
 
