@@ -1,4 +1,5 @@
 import * as os from "os";
+import { createTimeBudgetedYield } from "@builderforce/agent-tools/time-budgeted-yield";
 import { manageMcpServers } from "./tools/mcpServers";
 import { setShipCatalogSecrets } from "./verify/editorShipPorts";
 import { manageByoConnections } from "./auth/byoConnections";
@@ -175,7 +176,8 @@ let diagnostics: DiagnosticsController | undefined;
 /** The Inbox view's Meetings group (upcoming/live video calls); refreshed on auth change. */
 let meetings: MeetingsTreeProvider | undefined;
 
-export function activate(context: vscode.ExtensionContext): BuilderforceApi {
+export async function activate(context: vscode.ExtensionContext): Promise<BuilderforceApi> {
+  const pause = createTimeBudgetedYield();
   // The ship-gate reviewer's OD-1 auto-switch reads the model catalog from SecretStorage;
   // hand it the storage now (logic lives in verify/editorShipPorts.ts).
   setShipCatalogSecrets(context.secrets);
@@ -251,6 +253,7 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
   // G09: a sign-out drops the in-memory gate cache. The durable snapshot must already
   // be the resolver's fallback, or managed records lose their policy. Same device id
   // localFirstStore mints — read it, never mint a second one here.
+  await pause();
   const localFirst = localBrainApplication(context);
   bindProjectDataSnapshots(createProjectDataSnapshots(localFirst.store, localFirst.deviceId));
   configurePolicyGatesPersistence(createPolicyGatesPersistence(localFirst.store, {
@@ -289,6 +292,7 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
       })();
     }),
   );
+  await pause();
   const tree = new SessionsTreeProvider(context.secrets, context);
   const projects = new ProjectsTreeProvider(context);
   const closedTasks = new ClosedTasksTreeProvider(context, projects);
@@ -406,6 +410,7 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
     attention.refresh();
     projectContext?.refresh();
   };
+  await pause();
   void installRunRecovery(context);
   // ONE LocalAgentRuns (its live and steer state stay in one place): the composer's turns and a sub-agent that names a local agent share it.
   let localAgentRuns: LocalAgentRuns | undefined;
@@ -431,6 +436,7 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
     openBoard: (sessionId) => void openWorkspace(context, undefined, { surface: "graph", sessionId }),
   });
   // The `/` menu's help model follows the workspace (folders, each folder's .builderforce/builderforce.json): re-pushed to every surface.
+  await pause();
   const composer = composerCommandHost(context);
   context.subscriptions.push(
     composer.onDidChangeHelp(notifyComposerCommands),
@@ -525,6 +531,7 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
     }),
   );
   // The knowledge graph: Review with BuilderForce, Open in graph, upload on link (PRD 38).
+  await pause();
   registerKnowledgeCommands(context);
 
   // Security & compliance Diagnostics — SOC 2, Architecture, Quality, and Privacy
@@ -877,6 +884,7 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
   // `vscode_connections.last_seen_at` against a staleness threshold (it orders the
   // connections list and feeds engagement), and coming back to the window re-checks
   // assigned work at once, so a returning person still sees a new assignment promptly.
+  await pause();
   activateConnectionRefresh(context, projects);
   const api = createBuilderforceApi({
     getBaseUrl,

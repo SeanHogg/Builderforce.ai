@@ -46,6 +46,7 @@
       "@seanhogg/builderforce-memory/idb": ["./node_modules/@seanhogg/builderforce-memory/dist/storage/idbStore.d.ts"],
       "@seanhogg/builderforce-memory/*": ["./node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts"],
       "@seanhogg/builderforce-memory-engine/ml/tasks/check-scheduler": ["./node_modules/@seanhogg/builderforce-memory-engine/dist/ml/tasks/check_scheduler.d.ts"],
+      "@builderforce/agent-tools/time-budgeted-yield": ["../../packages/agent-tools/src/knowledge/timeBudgetedYield.ts"],
       "@builderforce/agent-tools/*": ["../../packages/agent-tools/src/*"],
       "@builderforce/agent-tools/shell-conformance": ["../../packages/agent-tools/src/shellConformance.test-util.ts"],
       "@builderforce/code/walk": ["../../packages/code/src/walk/index.ts"],

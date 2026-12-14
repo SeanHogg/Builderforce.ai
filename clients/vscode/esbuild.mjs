@@ -1,5 +1,5 @@
 /**
- * Bundles the extension into a single CommonJS file so ESM-only dependencies
+ * Bundles the extension and its dependencies as CommonJS so ESM-only dependencies
  * (e.g. @seanhogg/builderforce-memory — Evermind Write-Through Cognition) can be
  * imported normally. `vscode` is provided by the host, so it stays external.
  */
@@ -15,6 +15,7 @@ import { writeIdeLauncherAssets } from "./scripts/launcher-assets.mjs";
 import { manifestEditorSchema } from "./scripts/manifest-editor-schema.mjs";
 import { analyzerBindingSpecs, bindingMismatches } from "./scripts/analyzer-bindings.mjs";
 import { bundleResolution } from "./scripts/bundleResolution.mjs";
+import { hostChunkOptions, hostChunkFiles } from "./scripts/hostChunks.mjs";
 import { copyBfiAddons } from "../../scripts/lib/copyBfiAddons.mjs";
 
 const watch = process.argv.includes("--watch");
@@ -463,10 +464,13 @@ function copyTeachHelper() {
   if (!copied) console.warn("[esbuild] no Teach helper vendored: self-directed agents will report unsupported.");
 }
 
+// Workers keep their standalone CommonJS entries. Only the editor process needs sliced activation.
+const primary = harness || integration ? options : hostChunkOptions(options);
+
 if (traceOnlyDir !== undefined) {
   await esbuild.build(traceRecorderBuild(traceOnlyDir));
 } else if (watch) {
-  const ctx = await esbuild.context(options);
+  const ctx = await esbuild.context(primary);
   await ctx.watch();
   if (hostWorker) {
     await (await esbuild.context(hostWorker)).watch();
@@ -486,7 +490,7 @@ if (traceOnlyDir !== undefined) {
   // concurrently; the out/ cleanup above has finished. `copyBfiWasm` only needs `out/` to exist, so
   // it chains after the host worker as before. Any failure rejects the `Promise.all`, failing the build.
   await Promise.all([
-    esbuild.build(options),
+    esbuild.build(primary),
     hostWorker ? esbuild.build(hostWorker).then(() => copyBfiWasm()).then(() => (launcherAgentsPlugin ? esbuild.build(launcherAgentsPlugin) : null)) : null,
     extractWorker ? esbuild.build(extractWorker) : null,
     deltaWorker ? esbuild.build(deltaWorker) : null,
@@ -498,7 +502,7 @@ if (traceOnlyDir !== undefined) {
   ]);
   if (!harness && !integration) {
     assertBundledRuntimePaths([
-      "out/extension.js",
+      ...hostChunkFiles("out"),
       ...["bfiHostWorker", "knowledgeExtractWorker", "runDeltaWorker", "runOutcomeWorker", "knowledgeL3Worker", "knowledgeGraphWorker", "knowledgeVacuumWorker"].map((n) => `out/${n}.js`),
     ]);
   }

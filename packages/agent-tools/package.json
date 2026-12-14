@@ -7,6 +7,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./knowledge": "./src/knowledge/index.ts",
+    "./time-budgeted-yield": "./src/knowledge/timeBudgetedYield.ts",
     "./commit-intent": "./src/knowledge/dossier/algorithms/commitIntent.ts",
     "./run-traces": "./src/knowledge/runTraces.ts",
     "./gateway-error": "./src/knowledge/gatewayError.ts",

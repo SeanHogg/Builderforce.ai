@@ -14,6 +14,7 @@
  *   node scripts/check-bundle-dynamic-imports.mjs [path/to/extension.js]
  */
 import fs from "node:fs";
+import { hostChunkFiles } from "./hostChunks.mjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -39,10 +40,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.error(`check-bundle-dynamic-imports: ${file} does not exist; build first.`);
     process.exit(1);
   }
-  const bad = unguardedDynamicImports(fs.readFileSync(file, "utf8"));
+  const files = process.argv[2] ? [file] : hostChunkFiles(path.dirname(file));
+  const bad = files.flatMap(source => unguardedDynamicImports(fs.readFileSync(source, "utf8")).map(hit => ({ ...hit, source })));
   if (bad.length) {
     console.error(`check-bundle-dynamic-imports: ${bad.length} run-time import(s) of a memory package that no host can inject:`);
-    for (const b of bad) console.error(`  ${path.basename(file)}:${b.line}  dynamicImport("${b.module}")`);
+    for (const b of bad) console.error(`  ${path.basename(b.source)}:${b.line}  dynamicImport("${b.module}")`);
     console.error("Pass the statically imported module into the memory-mcp call (engine / memory / idbFactory) so the bundle never imports it by name.");
     process.exit(1);
   }
