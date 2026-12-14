@@ -15,7 +15,7 @@ function errorLines(output, n) {
 
 /**
  * @param {{ results: object[], warnings: string[], areas: string[], seconds: number }} run
- * @returns {{ lines: string[], failed: boolean }}
+ * @returns {{ lines: string[], failed: boolean, hookError?: string }}
  */
 export function summarize({ results, warnings, areas, seconds }) {
   const failed = results.filter((r) => r.status === 'fail');
@@ -26,8 +26,10 @@ export function summarize({ results, warnings, areas, seconds }) {
   if (warned.length > MAX_WARN_LINES) shown.push(`WARN: +${warned.length - MAX_WARN_LINES} more warning(s); see the check logs`);
   if (!failed.length) return { lines: [...lines, ...shown].slice(0, 6), failed: false };
   const [first] = failed;
-  lines.push(`FAIL ${first.task.name}${failed.length > 1 ? ` (+${failed.length - 1} more: ${failed.slice(1).map((r) => r.task.name).join(', ')})` : ''}; log ${first.logPath}; re-run ${first.rerun}`);
+  const failureLabel = failed.map((r) => r.task.name).join(', ');
+  const logDetail = first.logPath ? `; log ${first.logPath}` : '';
+  lines.push(`FAIL ${failureLabel}${logDetail}; re-run ${first.rerun}`);
   lines.push(...errorLines(first.output, 5).map((l) => `  ${l}`));
   lines.push('skip once: git push --no-verify or BF_SKIP_PREPUSH=1');
-  return { lines, failed: true };
+  return { lines, failed: true, hookError: `pre-push: push blocked by ${failureLabel}${logDetail}` };
 }

@@ -171,8 +171,9 @@ async function main() {
   const results = await runAll(root, ordered, Math.max(1, availableParallelism() - 1), { budgetEnd, verbose: !isHook, typecheckLimit: isHook ? 1 : 2 });
   saveTimes(timesFile, Object.fromEntries(results.filter((r) => ['pass', 'fail'].includes(r.status) && r.ms > 0).map((r) => [r.task.name, r.ms])));
   if (orphanRisk()) warnings.push('a timed-out process could not be killed (taskkill failed); check Task Manager for stray node processes');
-  const { lines, failed } = summarize({ results, warnings, areas, seconds: (Date.now() - startedAt) / 1000 });
+  const { lines, failed, hookError } = summarize({ results, warnings, areas, seconds: (Date.now() - startedAt) / 1000 });
   console.log(lines.join('\n'));
+  if (isHook && hookError) console.error(hookError);
   // Stamp only a full verification: any timeout, missing tool, install problem, crash or truncation means "not proven".
   if (!failed && complete && !orphanRisk() && results.every((r) => r.status === 'pass' || r.advisoryOnly)) cache?.record();
   return failed ? FINDING : 0;

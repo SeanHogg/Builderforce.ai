@@ -13,11 +13,11 @@ export function parsePushedRefs(stdin) {
 
 /**
  * Whether the working tree can verify this push. The check runs when ANY pushed branch is the checked-out HEAD (the other
- * refs are named in a warning). A push with no stdin lines (a by-hand run) is checked.
+ * refs are named in a warning). Git can call the hook with no refs when it already rejected the update.
  * @returns {{ skip?: string, warnings: string[] }}
  */
 export function pushDecision(refs, headSha) {
-  if (refs.length === 0) return { warnings: [] };
+  if (refs.length === 0) return { skip: 'Git provided no refs to check', warnings: [] };
   const branches = refs.filter((r) => !ZERO_SHA.test(r.localSha) && !r.remoteRef.startsWith('refs/tags/') && !r.localRef.startsWith('refs/tags/'));
   if (branches.length === 0) return { skip: refs.every((r) => ZERO_SHA.test(r.localSha)) ? 'the push only deletes refs' : 'the push only deletes refs or carries tags', warnings: [] };
   const checked = branches.filter((r) => r.localSha === headSha);
