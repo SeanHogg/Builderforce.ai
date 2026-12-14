@@ -60,7 +60,7 @@ const stores: FolderStores = (folderPath) => {
 const parts = new PartsReceiver();
 
 async function build(id: number, head: GraphBuildRequest): Promise<void> {
-  const request = head.kind === "extracted" ? assembleBounded(head, parts, EXTRACTED_REQUEST_ARRAYS) : head;
+  const request = "extracted" in head ? assembleBounded(head, parts, EXTRACTED_REQUEST_ARRAYS) : head;
   parts.clear();
   try {
     if (request.kind === "lastSeenRead") {

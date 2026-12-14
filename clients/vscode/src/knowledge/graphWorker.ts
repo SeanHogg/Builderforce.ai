@@ -142,7 +142,7 @@ function sendRequest(worker: ActiveWorker, entry: QueueEntry): void {
   const send: (message: GraphWorkerMessage) => void = (m) => worker.handle.postMessage(m);
   // `send`: the host-thread cost of cloning the request (partitions, near-duplicate pairs) into the worker.
   (entry.trace ?? UNTIMED).phase("send", () => {
-    if (entry.request.kind === "extracted") {
+    if ("extracted" in entry.request) {
       const head = postBounded(send, entry.request, [...EXTRACTED_REQUEST_ARRAYS]);
       send({ type: "build", id: entry.id, request: head });
     } else {

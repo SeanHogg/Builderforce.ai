@@ -52,8 +52,8 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'frontend/src/components/creation-canvas/world3d/StageViewport.test.tsx',
-    blob: 'a5793a63ecdef7689c360ca368d3805df5eaf2c5',
-    changed: 'The room-walk harness mocks the default export of the shared stage orbit input. Its assertions are unchanged.',
+    blob: '0eb56b70cae8eed37b6cf143d981f8537e8b6056',
+    changed: 'The room-walk harness mocks the default export of the shared stage orbit input with the upstream named mock component. Its assertions are unchanged.',
     reason: 'AE-G059 P2 removes the drei OrbitControls implementation. The room-walk test still observes the parked camera and gesture enablement.',
     approvedBy: APPROVED_BY,
   },

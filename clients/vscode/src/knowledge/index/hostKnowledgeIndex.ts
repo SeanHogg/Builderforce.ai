@@ -58,6 +58,12 @@ function build(config: EditorKnowledgeIndexConfig): KnowledgeIndexRegistry {
   return createKnowledgeIndexRegistry({
     workspaceRoots: config.workspaceRoots,
     rootIdOf: knowledgeRootId,
+    buildSeedGraph: async (chunk, signal) => {
+      const { buildOffThread } = await import("../graphWorker");
+      const graph = await buildOffThread({ kind: "seed", ...chunk }, signal);
+      if (!graph) throw new Error("Knowledge graph worker returned no seed graph");
+      return graph;
+    },
     symbolFiles: config.symbolFiles ?? ((root) => workspaceSymbolIndex(root, "snapshot").filesUnder()),
     ...(config.files ? { files: config.files } : {}),
     embedder: config.embedder ?? hostEmbedder,

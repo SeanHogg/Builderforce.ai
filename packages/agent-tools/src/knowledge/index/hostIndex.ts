@@ -45,6 +45,8 @@ export interface HostIndexOptions {
     idle: IdleScheduler;
     /** Fills the root on first use (the workspace repository: the code pack). Runs in the background. */
     seed?: (index: HostKnowledgeIndexCore) => Promise<void>;
+    /** A review must publish after the workspace seed it supersedes. Reads can use the current index throughout. */
+    waitForSeed?: () => Promise<void> | undefined;
     params?: Partial<IndexParams>;
     onError?: (e: unknown) => void;
 }
@@ -221,6 +223,7 @@ class HostIndex implements HostKnowledgeIndexCore {
 
     private async upsert(g: KnowledgeGraph, extraKeys: ReadonlyMap<string, readonly string[]> | undefined, settleProvisional: boolean): Promise<void> {
         await this.ready();
+        if (settleProvisional) await this.o.waitForSeed?.()?.catch(() => undefined);
         await this.exclusive(async () => {
             // The review's graph is the truth: provisional claim cards it does not hold were never written.
             if (settleProvisional) this.dropProvisional(new Set(g.nodes.map((n) => n.ref)));

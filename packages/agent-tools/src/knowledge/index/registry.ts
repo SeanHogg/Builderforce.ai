@@ -16,7 +16,7 @@ import type { HostKnowledgeIndexCore, IdleScheduler, KnowledgeIndexFiles } from 
 import { createHostKnowledgeIndex } from './hostIndex.js';
 import { knowledgeIndexPath } from './persistence.js';
 import { rootRelOf } from '../rootId.js';
-import { seedCodeCards, type SymbolFile } from './seedCode.js';
+import { seedCodeCards, type SeedGraphBuilder, type SymbolFile } from './seedCode.js';
 
 /** Quiet period after a file change before the workspace root is re-seeded. */
 export const RESEED_DEBOUNCE_MS = 3_000;
@@ -30,6 +30,7 @@ export interface KnowledgeIndexRegistryOptions {
     rootIdOf(workspaceRoot: string): string;
     /** The host's definition index for a workspace root: every file with its symbols. */
     symbolFiles?(workspaceRoot: string): Promise<SymbolFile[]>;
+    buildSeedGraph?: SeedGraphBuilder;
     /** The host's files; absent ⇒ indexes live in memory only. */
     files?: KnowledgeIndexFiles;
     embedder?(): Promise<EmbedderPort | undefined>;
@@ -81,7 +82,7 @@ export function createKnowledgeIndexRegistry(o: KnowledgeIndexRegistryOptions): 
             if (prior) await prior.catch(() => undefined);
             const [files, partitions] = await Promise.all([o.symbolFiles!(workspace), readSeedPartitions(o.files, workspace)]);
             const previous = seeded.get(rootId);
-            seeded.set(rootId, await seedCodeCards(index, files, { ...(partitions ? { partitions } : {}), ...(previous ? { previous } : {}) }));
+            seeded.set(rootId, await seedCodeCards(index, files, { ...(o.buildSeedGraph ? { build: o.buildSeedGraph } : {}), ...(partitions ? { partitions } : {}), ...(previous ? { previous } : {}) }));
         })();
         seeding.set(rootId, work);
         try { await work; } finally { if (seeding.get(rootId) === work) seeding.delete(rootId); }
@@ -96,7 +97,7 @@ export function createKnowledgeIndexRegistry(o: KnowledgeIndexRegistryOptions): 
             ...(workspace && o.files ? { path: knowledgeIndexPath(workspace, rootId), files: o.files } : {}),
             ...(o.embedder ? { embedder: o.embedder } : {}),
             idle: o.idle,
-            ...(isCodeRoot(rootId, workspace) ? { seed: seed(rootId, workspace) } : {}),
+            ...(isCodeRoot(rootId, workspace) ? { seed: seed(rootId, workspace), waitForSeed: () => seeding.get(rootId) } : {}),
             ...(o.onError ? { onError: o.onError } : {}),
         });
         indexes.set(rootId, index);

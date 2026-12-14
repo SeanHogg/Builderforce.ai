@@ -11,6 +11,7 @@
  * Runs inside a `worker_threads` worker: nothing here (nor anything it imports) may reach `vscode`.
  */
 
+import { buildSeedGraph } from "@builderforce/agent-tools/knowledge-index";
 import { buildStoredGraph, codeGraphFindings, graphCounts, packGraph, reviewPacks, type CodeGraphFindings } from "@builderforce/agent-tools/knowledge";
 import type { KnowledgeGraph, KnowledgeStore } from "@seanhogg/builderforce-memory/knowledge";
 import type { IngestManifest } from "@seanhogg/builderforce-memory/ingest";
@@ -136,6 +137,7 @@ function isViewGraph(request: GraphBuildRequest, built: KnowledgeGraph | CodeGra
 
 async function buildOf(request: GraphBuildRequest, stores: FolderStores): Promise<KnowledgeGraph | CodeGraphFindings | null> {
   if (request.kind === "lastSeenRead") throw new Error("a last-seen read is answered by runLastSeenRead, not a graph build");
+  if (request.kind === "seed") return buildSeedGraph(request);
   if (request.kind === "extracted") return codeGraphFindings(request.rootId, request.extracted, request.partitions);
   if (request.kind === "pack") {
     return packGraph(await readPackFile(request.file), {
