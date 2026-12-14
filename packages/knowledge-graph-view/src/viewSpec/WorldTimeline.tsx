@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { AgentWorldCopy, ReplayMode, ReplaySelection } from './agentWorldTypes';
 
 const MODES: readonly ReplayMode[] = ['live', 'commit', 'range'];
@@ -13,6 +13,8 @@ export function WorldTimeline({
     const [commit, setCommit] = useState(value.commit ?? '');
     const [from, setFrom] = useState(value.from ?? '');
     const [to, setTo] = useState(value.to ?? '');
+    // A new selection from the host replaces the typed fields; none of the old selection's fields survive.
+    useEffect(() => { setCommit(value.commit ?? ''); setFrom(value.from ?? ''); setTo(value.to ?? ''); }, [value.commit, value.from, value.to]);
     const pick = (mode: ReplayMode) => {
         const next: ReplaySelection = mode === 'commit' ? { mode, commit } : mode === 'range' ? { mode, from, to } : { mode };
         onChange(next);
