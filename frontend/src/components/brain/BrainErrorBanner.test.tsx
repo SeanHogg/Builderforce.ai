@@ -106,6 +106,7 @@ describe('BrainErrorBanner', () => {
   });
 
   it('on no_local_model offers Switch to Hybrid, which moves the mode and then re-sends the refused turn', async () => {
+    window.localStorage.setItem('bf_inference_mode_v1', 'local-only');
     // A live guest allowance, so the Hybrid opt-in needs no mint here.
     window.localStorage.setItem('bf_guest_token', 'guest-token');
     window.localStorage.setItem('bf_guest_token_exp', String(Date.now() + 3_600_000));
