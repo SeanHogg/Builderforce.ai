@@ -176,7 +176,7 @@ let diagnostics: DiagnosticsController | undefined;
 /** The Inbox view's Meetings group (upcoming/live video calls); refreshed on auth change. */
 let meetings: MeetingsTreeProvider | undefined;
 
-export async function activate(context: vscode.ExtensionContext): Promise<BuilderforceApi> {
+export function activate(context: vscode.ExtensionContext): Promise<BuilderforceApi> {
   const pause = createTimeBudgetedYield();
   // The ship-gate reviewer's OD-1 auto-switch reads the model catalog from SecretStorage;
   // hand it the storage now (logic lives in verify/editorShipPorts.ts).
@@ -201,6 +201,11 @@ export async function activate(context: vscode.ExtensionContext): Promise<Builde
   // installed it. Install is idempotent and disposes to nothing — it wires no commands
   // and starts nothing — so it is safe beside the other policy bindings above.
   context.subscriptions.push(installAuditClose());
+  return activateServices(context, pause);
+}
+
+async function activateServices(context: vscode.ExtensionContext, pause: () => Promise<void>): Promise<BuilderforceApi> {
+  await pause();
   const webLlmConnector = startWebLlmNativeConnector(hostPageEngines).catch((error) => {
     logLine(`WebLLM native connector: ${messageOf(error)}`);
   });

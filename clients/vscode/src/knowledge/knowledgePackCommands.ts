@@ -2,16 +2,15 @@
  * The portable knowledge pack's editor entry points (PRD 40) — four commands, registered
  * from `registerKnowledgeCommands` so `extension.ts` stays untouched:
  *
- *   - `builderforce.createKnowledgePack` — review a workspace folder (skipped when its last
- *     review is current), then write the reviewed knowledge (snapshot + retrieval cards) as
+ *   - `builderforce.createKnowledgePack` — write the last reviewed knowledge (snapshot + retrieval cards) as
  *     one `.bfpack` into the pack library (`<workspace>/.builderforce/knowledge/packs/<root stem>.bfpack`);
  *   - `builderforce.exportKnowledgePack` — write a reviewed root's pack (or an in-library
  *     one) to a path the person picks;
  *   - `builderforce.loadKnowledgePack` — open a `.bfpack` and make it queryable: its graph is
  *     indexed under its own root (`packs/packIndexing.ts`) and the pack remembered
  *     (`packs/loadedPackRegistry.ts`), so chat and the knowledge view see it;
- *   - `builderforce.updateKnowledgePack` — re-review a loaded pack's source folder, merge
- *     fresh knowledge onto the pack (`mergePacksWithCards`, mirroring the folder), rewrite the file and re-index.
+ *   - `builderforce.updateKnowledgePack` — merge the source folder's most recently reviewed
+ *     knowledge onto the pack (`mergePacksWithCards`, mirroring the folder), rewrite the file and re-index.
  *
  * A pack is LLM-agnostic: it carries the reviewed facts/relations plus the retrieval
  * cards (`toCards`), so any consumer — Canvas, another editor — queries it and
@@ -20,6 +19,7 @@
  */
 
 import * as path from "path";
+import { knowledgeFolder } from "./knowledgeFolder";
 import * as vscode from "vscode";
 import { mergePacksWithCards, rebasePackRoot, type PortableKnowledgePack } from "@builderforce/agent-tools/knowledge";
 import { rootFileStem, type KnowledgePackEntry } from "@builderforce/agent-tools/knowledge-index";
@@ -30,7 +30,7 @@ import { loadedPackRegistry, recordOfPack } from "./packs/loadedPackRegistry";
 import { indexPack, readPackFile, writePackFile } from "./packs/packIndexing";
 import { packWritePath } from "./packs/packCompress";
 import { provenanceDetail } from "./packs/packProvenanceDetail";
-import { packOfRoot, reviewForPack } from "./packs/packReview";
+import { packOfRoot, storedPackScope } from "./packs/packReview";
 import { registerPackPlatformCommands } from "./packs/packRemove";
 import { PACK_FILTER } from "./packs/packUi";
 import { messageOf } from "../shared/messageOf";
@@ -55,21 +55,8 @@ const detailOf = (entry: KnowledgePackEntry): { detail?: string } => {
   return detail ? { detail } : {};
 };
 
-/** The folder the command was invoked on (explorer), else the one the person picks. */
-async function folderToPack(uri: unknown): Promise<vscode.Uri | undefined> {
-  if (uri instanceof vscode.Uri) return uri;
-  const first = vscode.workspace.workspaceFolders?.[0]?.uri;
-  return (await vscode.window.showOpenDialog({
-    canSelectFiles: false,
-    canSelectFolders: true,
-    canSelectMany: false,
-    openLabel: vscode.l10n.t("Create Knowledge Pack"),
-    ...(first ? { defaultUri: first } : {}),
-  }))?.[0];
-}
-
 async function createKnowledgePack(context: vscode.ExtensionContext, uri?: unknown): Promise<void> {
-  const target = await folderToPack(uri);
+  const target = await knowledgeFolder(uri, vscode.l10n.t("Create Knowledge Pack"));
   if (!target) return;
   const root = rootForPath(target.fsPath, workspaceFolders());
   if (!root) {
@@ -77,27 +64,18 @@ async function createKnowledgePack(context: vscode.ExtensionContext, uri?: unkno
     return;
   }
   const name = root.title || "knowledge";
-  const { skipped, provenance } = await reviewForPack(
-    context,
-    root,
-    vscode.l10n.t("BuilderForce: reviewing {0} for the knowledge pack…", root.title),
-    { skipIfFresh: true },
-  );
-  const pack = await packOfRoot(context, root, name, provenance);
+  const scope = await storedPackScope(context, root);
+  if (!scope) return;
+  const pack = await packOfRoot(context, root, name, scope);
   const file = packLibraryFile(root.folderPath, root.rootId);
   await writePackFile(file, pack);
   await loadedPackRegistry().remember(name, recordOfPack(pack, file));
   const n = countOf(pack);
   void vscode.window.showInformationMessage(
-    skipped
-      ? vscode.l10n.t(
-        "BuilderForce: nothing changed since the last review of {0} — knowledge pack \"{1}\" written to {2} ({3} sources, {4} facts, {5} relations).",
-        root.title, name, file, n.sources, n.facts, n.relations,
-      )
-      : vscode.l10n.t(
-        "BuilderForce: knowledge pack \"{0}\" written to {1} ({2} sources, {3} facts, {4} relations).",
-        name, file, n.sources, n.facts, n.relations,
-      ),
+    vscode.l10n.t(
+      "BuilderForce: knowledge pack \"{0}\" written to {1} ({2} sources, {3} facts, {4} relations).",
+      name, file, n.sources, n.facts, n.relations,
+    ),
   );
 }
 
@@ -239,7 +217,8 @@ async function updateKnowledgePack(context: vscode.ExtensionContext): Promise<vo
     }
   }
   const before = countOf(pack);
-  const { provenance } = await reviewForPack(context, root, vscode.l10n.t("BuilderForce: re-reviewing {0} for the knowledge pack…", root.title));
+  const provenance = await storedPackScope(context, root);
+  if (!provenance) return;
   // A moved folder reviews under ITS root id; the pack keeps its own, so the fresh knowledge is rebased onto it.
   const fresh = rebasePackRoot(await packOfRoot(context, root, pack.name, provenance), pack.rootId);
   // Update mirrors the folder: files it no longer holds leave the pack, and the cards are rebuilt from what the pack now holds.

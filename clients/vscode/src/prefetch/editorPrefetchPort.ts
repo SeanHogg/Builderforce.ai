@@ -16,12 +16,12 @@ import type { LocalModelsConfig } from "../models/localModels";
 import { lspDiagnostics, openWorkspaceFiles } from "./lspDiagnostics";
 import { createVscodePrefetchPort, type CalibrationMemento } from "./vscodePrefetchPort";
 import { defineRegistry, type PrefetchPort } from "@builderforce/prefetch";
-import { withKnowledgeRows, type KnowledgeRowsHost } from "@builderforce/agent-tools/prefetch";
+import { withKnowledgeRows } from "@builderforce/agent-tools/prefetch";
 
 export function editorPrefetchPort(
   root: () => string,
   state: CalibrationMemento,
-  opts: { ownWords?: string; knowledge?: KnowledgeRowsHost; localModels?: () => LocalModelsConfig } = {},
+  opts: { ownWords?: string; knowledge?: Parameters<typeof withKnowledgeRows>[1]; localModels?: () => LocalModelsConfig } = {},
 ): PrefetchPort {
   const port = createVscodePrefetchPort({
     root,

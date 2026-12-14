@@ -14,7 +14,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import nodePath from 'node:path';
-import { newLocalRecord } from '@builderforce/local-first';
+import { newLocalRecord, type ExecutionValue } from '@builderforce/local-first';
 import { createDurableLocalFirstStore } from '../src/localFirst/durableLocalFirstStore';
 import { activePartitions, VSIX_KNOWN_PARTITIONS } from '../src/localFirst/localFirstPartitionRegistry';
 import { recordRunCheckpoint, recordRunStarted } from '../src/run/runRecovery';
@@ -29,11 +29,12 @@ const SEED_BATCH = 500;
 const DEVICE_ID = 'perf-typing-device';
 
 /** A run's resume state of about 11 KB: the ask, the plan, the files changed and the last steps (`resumeStateOf`). */
-function resumeState(step: number): unknown {
+export function resumeState(step: number): unknown {
   return {
     ask: `Refactor the billing module and keep every test green (perf scenario step ${step}). `.repeat(20),
     plan: Array.from({ length: 12 }, (_, index) => `${index + 1}. Update the ${index}th service and its contract tests`),
     filesChanged: Array.from({ length: 40 }, (_, index) => `src/services/billing/module-${index}/handler.ts`),
+    facts: Array.from({ length: 8 }, (_, index) => ({ key: `billing-contract-${index}`, content: "Validated the service boundary and recorded its contract. ".repeat(9) })),
     lastSteps: Array.from({ length: 30 }, (_, index) => ({ tool: 'read_file', path: `src/services/billing/module-${index}.ts`, ok: true, step: step - index })),
   };
 }
@@ -67,32 +68,47 @@ async function seededStore(directory: string): Promise<ReturnType<typeof createD
   return store;
 }
 
-/**
- * One repetition: `TYPED_LINES_DURING_RUN` lines with `CHECKPOINTS_DURING_RUN` checkpoint commits spread through them.
- * Resolves once every checkpoint landed; a checkpoint that failed fails the phase (missing evidence never passes).
- */
-export async function typeDuringRun(ports: TypingDuringRunPorts, repetition: number): Promise<void> {
-  const directory = await mkdtemp(nodePath.join(tmpdir(), 'bf-perf-typing-run-'));
+/** Keeps every launched write observed until it settles, including when typing or another checkpoint fails. */
+export async function typeWithCheckpoints(ports: TypingDuringRunPorts, checkpoint: (step: number) => Promise<void>): Promise<void> {
+  const every = TYPED_LINES_DURING_RUN / CHECKPOINTS_DURING_RUN;
+  const landing: Promise<void>[] = [];
+  const failures: unknown[] = [];
+  let step = 0;
+  ports.startMeasuring();
   try {
-    const store = await seededStore(directory);
-    const deps = { deviceId: DEVICE_ID };
-    const runId = `perf-run-${repetition}`;
-    await recordRunStarted(store, deps, { runId, chatId: '1' });
-    const landing: Promise<void>[] = [];
-    const every = TYPED_LINES_DURING_RUN / CHECKPOINTS_DURING_RUN;
-    let step = 0;
-    ports.startMeasuring();
     for (let line = 0; line < TYPED_LINES_DURING_RUN; line++) {
       if (step < CHECKPOINTS_DURING_RUN && line >= Math.round(step * every)) {
-        step += 1;
-        landing.push(recordRunCheckpoint(store, deps, { runId, step, safeToResume: false, state: resumeState(step) }));
+        step++;
+        landing.push(checkpoint(step).catch(error => { failures.push(error); }));
       }
       await ports.typeLine(line);
       await ports.gap();
     }
+  } catch (error) {
+    failures.push(error);
+  } finally {
     await Promise.all(landing);
-    ports.stopMeasuring();
-    await store.flush();
+  }
+  if (failures.length) throw new AggregateError(failures, "Typing or checkpoint failed: " + failures.map(String).join(", "));
+  ports.stopMeasuring();
+}
+
+export async function typeDuringRun(ports: TypingDuringRunPorts, repetition: number): Promise<void> {
+  const directory = await mkdtemp(nodePath.join(tmpdir(), 'bf-perf-typing-run-'));
+  try {
+    const store = await seededStore(directory);
+    try {
+      const deps = { deviceId: DEVICE_ID };
+      const runId = `perf-run-${repetition}`;
+      await recordRunStarted(store, deps, { runId, chatId: '1' });
+      await typeWithCheckpoints(ports, step => recordRunCheckpoint(store, deps, { runId, step, safeToResume: false, state: resumeState(step) }));
+      const run = await store.read(tx => tx.get<ExecutionValue>("execution", runId));
+      if (run?.payload.checkpoint?.step !== CHECKPOINTS_DURING_RUN || run.version !== CHECKPOINTS_DURING_RUN + 1) {
+        throw new Error("Typing scenario did not persist every run checkpoint");
+      }
+    } finally {
+      await store.flush();
+    }
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

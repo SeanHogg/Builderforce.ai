@@ -18,7 +18,7 @@ import { existsSync } from "node:fs";
 import { cappedFileFacts, moduleAliasesDigest, moduleFileCandidates, reviewPacks, type ModuleAliases, type ModuleResolution } from "@builderforce/agent-tools/knowledge";
 import { documentDoc } from "@builderforce/agent-tools/documents";
 import { extractFileFacts, FILE_FACTS_REVISION, hasFileFacts } from "@builderforce/agent-tools/node-file-facts";
-import { treeSitterLanguageOf } from "@builderforce/code/parse/node";
+import { treeSitterLanguageOf, treeSitterSymbolExtractor } from "@builderforce/code/parse/node";
 import { DEFAULT_MAX_FILE_BYTES, ExtractFailed, extractJob, isBinaryText, isDocumentPath, reasonOf, type ExtractJob, type ExtractJobResult, type FileFacts } from "@seanhogg/builderforce-memory/knowledge";
 import { nodeContentHash } from "../nodeSha256";
 
@@ -40,7 +40,7 @@ export interface ReadFrom { rootPath: string; path: string; hash: string }
  * `factsText` carries a side's text instead; `wasmDir` is where the worker loads grammars.
  */
 export type HostExtractJob = ExtractJob & {
-  symbols?: readonly CodeSymbol[]; readFrom?: ReadFrom; aliases?: ModuleAliases; factsOnly?: true; factsText?: string; wasmDir?: string;
+  symbolsOnly?: true; symbols?: readonly CodeSymbol[]; readFrom?: ReadFrom; aliases?: ModuleAliases; factsOnly?: true; factsText?: string; wasmDir?: string;
 };
 
 /** Module paths found (or not) on a root's disk, per root: a worker answers `exists` for many jobs of one review. */
@@ -78,7 +78,7 @@ function jobModules(job: HostExtractJob): ModuleResolution | undefined {
  * What a host job returns: memory's result; `binary` ⇒ the file is binary text and nothing was extracted (the step is `skipped: binary`).
  * A `factsOnly` job answers `fileFacts` (absent when the file has no fact grammar) with `extracted: []`.
  */
-export type HostExtractResult = ExtractJobResult & { binary?: true; fileFacts?: FileFacts };
+export type HostExtractResult = ExtractJobResult & { binary?: true; fileFacts?: FileFacts; symbols?: CodeSymbol[] };
 
 /**
  * A `factsOnly` job: the file's RAW FileFacts (imports as specifiers: the host resolves them against its listing, never the
@@ -127,7 +127,18 @@ async function readDocument(job: HostExtractJob, from: ReadFrom, timeoutMs: numb
   return documentDoc(job.rootId, job.path, bytes, signal);
 }
 
+const symbolExtractors = new Map<string, ReturnType<typeof treeSitterSymbolExtractor>>();
+
 export async function handleExtractJob(job: HostExtractJob, readTimeoutMs: number = READ_TIMEOUT_MS, signal?: AbortSignal): Promise<HostExtractResult> {
+  if (job.symbolsOnly && job.doc?.content.kind === "text") {
+    const key = job.wasmDir ?? "";
+    let extractor = symbolExtractors.get(key);
+    if (!extractor) {
+      extractor = treeSitterSymbolExtractor({ wasmDir: job.wasmDir });
+      symbolExtractors.set(key, extractor);
+    }
+    return { extracted: [], symbols: await extractor.extract(job.path, job.doc.content.text) };
+  }
   if (job.factsOnly) return factsJob(job, readTimeoutMs, signal);
   const modules = jobModules(job);
   const workerKey = modules ? moduleAliasesDigest(modules.aliases) : '';

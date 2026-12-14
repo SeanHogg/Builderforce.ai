@@ -10,7 +10,7 @@
  *     workspace folder's `.builderforce/knowledge/`.
  */
 
-import { appendFile, mkdir, open, rename, rm, stat as nodeStat, type FileHandle } from "node:fs/promises";
+import { appendFile, mkdir, open, readFile, readdir, rename, rm, stat as nodeStat, type FileHandle } from "node:fs/promises";
 import { dirname } from "node:path";
 import * as vscode from "vscode";
 import type { KnowledgeFs } from "./vscodeDirectorySource";
@@ -42,8 +42,14 @@ function exclusiveOn<T>(path: string, task: () => Promise<T>): Promise<T> {
 export function vscodeKnowledgeFs(opts: { watchDebounceMs?: number } = {}): KnowledgeFs {
   const fs = vscode.workspace.fs;
   const watchDebounceMs = opts.watchDebounceMs ?? WATCH_DEBOUNCE_MS;
+  const local = vscode.workspace.workspaceFolders?.every(folder => folder.uri.scheme === "file");
   return {
     async readDirectory(path) {
+      if (local) {
+        const entries = await readdir(path, { withFileTypes: true });
+        return entries.filter(entry => entry.isDirectory() || entry.isFile())
+          .map(entry => [entry.name, entry.isDirectory() ? "dir" : "file"] as [string, "file" | "dir"]);
+      }
       const entries = await fs.readDirectory(uriOf(path));
       return entries
         .filter(([, type]) => (type & vscode.FileType.SymbolicLink) === 0)
@@ -60,7 +66,7 @@ export function vscodeKnowledgeFs(opts: { watchDebounceMs?: number } = {}): Know
         return { mtime: st.mtime, size: st.size };
       }
     },
-    readFile: (path) => Promise.resolve(fs.readFile(uriOf(path))),
+    readFile: (path) => local ? readFile(path) : Promise.resolve(fs.readFile(uriOf(path))),
     watch(base, cb) {
       const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(uriOf(base), "**/*"));
       const changed = new Set<string>();

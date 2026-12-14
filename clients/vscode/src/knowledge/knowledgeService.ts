@@ -237,7 +237,7 @@ export function reviewRoot(
       await vacuumSettled(root.folderPath); // a running VACUUM holds the file's write lock: the review waits, never blocks the host behind it
       const release = await preemptBackground(root.rootId);
       try {
-        const p = await ports.full();
+        const p = opts.modelCalls === 0 && opts.judgeFiles === 0 ? await ports.mapOnly(true) : await ports.full();
         if (reviewedRootsMemento) await rememberRoot(reviewedRootsMemento, root.rootId);
         // The shared runner feeds the knowledge index (reported as the `index` phase).
         recorder.begin();
@@ -253,7 +253,7 @@ export function reviewRoot(
         });
         // The review has ended and holds nothing: the folder's extract cache is collected with the root's background passes held
         // off, so an in-flight L3 job's body is never swept (a failure is logged; the review's result stands).
-        void sweepAfterReview({ rootId: root.rootId, folderPath: root.folderPath, listed: opts.plan?.files.map((f) => f.hash) ?? [], busy: () => isReviewingUnder(root.rootId), log });
+        await sweepAfterReview({ rootId: root.rootId, folderPath: root.folderPath, listed: opts.plan?.files.map((f) => f.hash) ?? [], busy: () => isReviewingUnder(root.rootId), log });
         return finished;
       } finally {
         release();
@@ -267,7 +267,7 @@ export function reviewRoot(
     async backgroundPlan() {
       const detail = await singleFlightPlan(root.rootId, async () => {
         await open.migrated;
-        const walked = await guarded("background.plan", true, () => ports.plan({ force: false, background: true }));
+        const walked = await guarded("scan.plan", false, () => ports.plan({ force: false, background: true }));
         // What this walk skipped (nested workspace folders, `.worktrees/`, …): a joiner's own source never walked.
         recordWalkSkipped(root.rootId, open.source.skippedFolders());
         return walked;

@@ -283,13 +283,19 @@ export class CommittedState {
     return this.snapshotOf([...this.records.values(), ...this.table.loadedRows()]);
   }
 
+  /** A sync-status read has no reason to enumerate records, partition stubs or mappings. */
+  syncFacts(): Pick<LocalFirstSnapshot, 'events' | 'receipts' | 'conflicts'> {
+    return { events: [...this.events.values()], receipts: [...this.receipts.values()], conflicts: [...this.conflicts.values()] };
+  }
+
   private snapshotOf(records: LocalRecord[]): LocalFirstSnapshot {
+    const { events, receipts, conflicts } = this.syncFacts();
     return {
       records,
-      events: [...this.events.values()],
+      events,
       mappings: [...this.mappings.values()],
-      receipts: [...this.receipts.values()],
-      conflicts: [...this.conflicts.values()],
+      receipts,
+      conflicts,
       cursors: Object.fromEntries(this.cursors),
       nextSequence: this.nextSequence,
     };

@@ -9,9 +9,9 @@ import type { DurableLocalFirstStore } from "../localFirst/durableLocalFirstStor
 import { platformInferenceMode } from "../platform/platformPolicy";
 import type { SyncSummaryPorts } from "./syncSummary";
 
-export function hostSyncSummaryPorts(store: Pick<DurableLocalFirstStore, "view" | "read">): SyncSummaryPorts {
+export function hostSyncSummaryPorts(store: Pick<DurableLocalFirstStore, "syncFacts" | "read">): SyncSummaryPorts {
   return {
-    facts: () => store.view(),
+    facts: () => store.syncFacts(),
     mode: platformInferenceMode,
     destination: chatAccountDestination,
     lastPullAt: (destination) => store.read((tx) => tx.lastPullAt(destination)),

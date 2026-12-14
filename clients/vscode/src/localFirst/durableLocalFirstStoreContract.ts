@@ -32,6 +32,7 @@ export interface DurableLocalFirstStore extends LocalFirstStore {
    * mutate or retain a row. What the rail and the sync summary read their statuses from.
    */
   view(): Promise<LocalFirstView>;
+  syncFacts(): Promise<Pick<LocalFirstView, "events" | "receipts" | "conflicts">>;
   /**
    * Only snapshot eligible to be uploaded or logged.
    * Rule: `VSIX_LOCAL_FIRST_REDACTION_RULE`, which is `INDEXEDDB_REDACTION_RULE`.

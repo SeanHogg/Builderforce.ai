@@ -1,3 +1,4 @@
+import { buildProjectPageLabels } from "./projectPageLabels";
 import * as vscode from "vscode";
 import { getTenantJwt } from "../bfApi";
 import { openWorkspace } from "../workspace/openWorkspace";
@@ -135,72 +136,4 @@ interface ProjectPageActionMsg {
 
 function titleForView(view: ProjectPageView): string {
   return projectPageChoices().find((c) => c.view === view)?.label ?? "BuilderForce";
-}
-
-/**
- * Localized UI strings for the bundled <ProjectListView> + the per-view mappers.
- * The webview ships no i18n stack (next-intl is web-only), so the host translates
- * via `vscode.l10n` and forwards a `list.*` / `page.*` / `st.*` / `pr.*` bundle
- * through `init` — the SAME pattern the Brain chat + Project 360 use for labels.
- */
-function buildProjectPageLabels(): Record<string, string> {
-  const t = vscode.l10n.t;
-  return {
-    // Generic <ProjectListView>
-    "list.refresh": t("Refresh"),
-    "list.connecting": t("Loading…"),
-    "list.loadError": t("Couldn't load this page"),
-    "list.items": t("items"),
-    // Per-view titles + empty hints
-    "backlog.title": t("Backlog"),
-    "backlog.empty": t("No tasks yet"),
-    "backlog.emptyHint": t("Create tasks in this project to see them here."),
-    "prd.title": t("PRDs & Specs"),
-    "prd.empty": t("No specs yet"),
-    "prd.emptyHint": t("Draft a PRD or spec for this project to see it here."),
-    // Task statuses (Backlog groups)
-    "st.in_progress": t("In progress"),
-    "st.in_review": t("In review"),
-    "st.todo": t("To do"),
-    "st.blocked": t("Blocked"),
-    "st.done": t("Done"),
-    "st.backlog": t("Backlog"),
-    // Spec statuses (PRD groups)
-    "st.draft": t("Draft"),
-    "st.ready": t("Ready"),
-    "st.complete": t("Complete"),
-    "st.other": t("Other"),
-    // Task priorities (badges)
-    "pr.urgent": t("Urgent"),
-    "pr.high": t("High"),
-    "pr.medium": t("Medium"),
-    "pr.low": t("Low"),
-    // Row actions
-    "act.openTask": t("Open a working session for this task"),
-    "act.workPrd": t("Work on this spec with the Brain"),
-    "prd.seed": t("Let's work on the spec \"{title}\". Summarise it, then help me move it forward."),
-    // Roadmap
-    "roadmap.title": t("Roadmap"),
-    "roadmap.empty": t("No roadmap items yet"),
-    "roadmap.emptyHint": t("Add roadmap items to this project to see them here."),
-    "hz.now": t("Now"),
-    "hz.next": t("Next"),
-    "hz.later": t("Later"),
-    "roadmap.seed": t("Let's work on the roadmap item \"{title}\". Summarise it and help me plan the work to deliver it."),
-    "act.workRoadmap": t("Plan this roadmap item with the Brain"),
-    // Retrospectives + Planning Poker (workspace-scoped)
-    "retros.title": t("Retrospectives"),
-    "retros.empty": t("No retrospectives yet"),
-    "retros.emptyHint": t("Start a retrospective in your workspace to see it here."),
-    "retros.seed": t("Open the retrospective \"{title}\": summarise the feedback and turn the action items into tasks."),
-    "act.workRetro": t("Review this retrospective with the Brain"),
-    "poker.title": t("Planning Poker"),
-    "poker.empty": t("No planning-poker sessions yet"),
-    "poker.emptyHint": t("Start a planning-poker session in your workspace to see it here."),
-    "poker.seed": t("Summarise the planning-poker session \"{title}\" and its story estimates, and flag anything unestimated."),
-    "act.workPoker": t("Review this session with the Brain"),
-    // Session statuses (retros/poker groups)
-    "st.active": t("Active"),
-    "st.closed": t("Closed"),
-  };
 }

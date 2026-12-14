@@ -1,0 +1,66 @@
+import { webviewLabels } from "../shared/webviewLabels";
+
+/**
+ * Localized UI strings for the bundled <ProjectListView> + the per-view mappers.
+ * The webview ships no i18n stack (next-intl is web-only), so the host translates
+ * via `vscode.l10n` and forwards a `list.*` / `page.*` / `st.*` / `pr.*` bundle
+ * through `init` — the SAME pattern the Brain chat + Project 360 use for labels.
+ */
+export const buildProjectPageLabels = webviewLabels({
+  // Generic <ProjectListView>
+  "list.refresh": "Refresh",
+  "list.connecting": "Loading…",
+  "list.loadError": "Couldn't load this page",
+  "list.items": "items",
+  // Per-view titles + empty hints
+  "backlog.title": "Backlog",
+  "backlog.empty": "No tasks yet",
+  "backlog.emptyHint": "Create tasks in this project to see them here.",
+  "prd.title": "PRDs & Specs",
+  "prd.empty": "No specs yet",
+  "prd.emptyHint": "Draft a PRD or spec for this project to see it here.",
+  // Task statuses (Backlog groups)
+  "st.in_progress": "In progress",
+  "st.in_review": "In review",
+  "st.todo": "To do",
+  "st.blocked": "Blocked",
+  "st.done": "Done",
+  "st.backlog": "Backlog",
+  // Spec statuses (PRD groups)
+  "st.draft": "Draft",
+  "st.ready": "Ready",
+  "st.complete": "Complete",
+  "st.other": "Other",
+  // Task priorities (badges)
+  "pr.urgent": "Urgent",
+  "pr.high": "High",
+  "pr.medium": "Medium",
+  "pr.low": "Low",
+  // Row actions
+  "act.openTask": "Open a working session for this task",
+  "act.workPrd": "Work on this spec with the Brain",
+  "prd.seed": "Let's work on the spec \"{title}\". Summarise it, then help me move it forward.",
+  // Roadmap
+  "roadmap.title": "Roadmap",
+  "roadmap.empty": "No roadmap items yet",
+  "roadmap.emptyHint": "Add roadmap items to this project to see them here.",
+  "hz.now": "Now",
+  "hz.next": "Next",
+  "hz.later": "Later",
+  "roadmap.seed": "Let's work on the roadmap item \"{title}\". Summarise it and help me plan the work to deliver it.",
+  "act.workRoadmap": "Plan this roadmap item with the Brain",
+  // Retrospectives + Planning Poker (workspace-scoped)
+  "retros.title": "Retrospectives",
+  "retros.empty": "No retrospectives yet",
+  "retros.emptyHint": "Start a retrospective in your workspace to see it here.",
+  "retros.seed": "Open the retrospective \"{title}\": summarise the feedback and turn the action items into tasks.",
+  "act.workRetro": "Review this retrospective with the Brain",
+  "poker.title": "Planning Poker",
+  "poker.empty": "No planning-poker sessions yet",
+  "poker.emptyHint": "Start a planning-poker session in your workspace to see it here.",
+  "poker.seed": "Summarise the planning-poker session \"{title}\" and its story estimates, and flag anything unestimated.",
+  "act.workPoker": "Review this session with the Brain",
+  // Session statuses (retros/poker groups)
+  "st.active": "Active",
+  "st.closed": "Closed",
+});

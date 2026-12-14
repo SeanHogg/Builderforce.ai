@@ -226,6 +226,7 @@ export function createHostKnowledgeGraphSource(t: KnowledgeTransport, opts: Host
     search: (rootId, q) => t.call<KnowledgeSearchHit[]>({ op: 'search', rootId, q }),
     // The extension builds nothing until the view's Run: then one load, and `live` starts the root's session (deltas only).
     runGated: true,
+    scanOnRun: true,
     subscribeLive(rootId, cb, onPatch) {
       const stream = nextStream('live');
       const forwarded = liveGraphParts(t, stream);

@@ -91,7 +91,7 @@ export function scanExecutor(secrets: vscode.SecretStorage, port: ComposerWorksp
       lines.push(...linted.lines);
       const offerFix = linted.offerFix;
       try {
-        lines.push(...await graphScan(secrets, root));
+        if (!fix) lines.push(...await graphScan(secrets, root));
       } catch (err) {
         lines.push(scanText().unavailable(`Visualizer · ${String(err)}`));
       }

@@ -16,6 +16,7 @@
  * Both stages draw on the same memoised steps, so nothing is set up twice.
  */
 
+import { rememberModuleFiles } from "./rootModules";
 import type * as vscode from "vscode";
 import {
   claimSimilarity, indexedSymbolLookup, indexedSymbolSource, planKnowledgeReviewDetail, reviewIndexPort, workspaceCodeAnalyzers,
@@ -253,6 +254,7 @@ export function reviewPortsFor(deps: RootPortsDeps): RootPortsBuilder {
         { source, store: open.store, manifest: open.manifest, ...(parts ? { partitions: parts } : {}) },
         { force, compare: judge },
       );
+      rememberModuleFiles(root, detail.files);
       lastPlan.detail = detail;
       const total = Date.now() - started;
       log("plan", `${root.rootPath}: ${files} files walked in ${walkMs}ms, ports ${portsMs}ms, manifest+diff ${Math.max(0, total - portsMs - walkMs)}ms, total ${total}ms`);

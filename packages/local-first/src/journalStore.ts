@@ -35,6 +35,7 @@ export {
   decodeJournalFrames,
   isLocalFirstSnapshot,
   readJournalTail,
+  readJournalTailAsync,
   scanJournal,
   scanJournalAsync,
   scanJournalStateAsync,

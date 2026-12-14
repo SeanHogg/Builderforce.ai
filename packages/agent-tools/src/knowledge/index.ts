@@ -110,8 +110,8 @@ export {
     NO_MODULE_ALIASES, PACKAGE_MODULE_DIR, aliasCandidates, aliasesOf, isAliasSpecifier, moduleAliasesDigest, parseConfigText, resolveImportPath,
     type ModuleAliases, type ModuleResolution,
 } from './moduleAliases.js';
-export { ModuleAliasCache, type AliasConfigPorts } from './moduleAliasLoader.js';
-export { fileRollup, moduleFileCandidates, moduleFileOf, repointRollupEdges } from './codeRollup.js';
+export { loadModuleAliases, ModuleAliasCache, type AliasConfigPorts } from './moduleAliasLoader.js';
+export { listedModuleResolution, fileRollup, moduleFileCandidates, moduleFileOf, repointRollupEdges } from './codeRollup.js';
 export { LAYER_IDS, isDefaultLayers, type LayerId, type LayerRule } from './codeLayers.js';
 export { COVERAGE_FILES, coverageSourceState, type CoverageRoot, type CoverageSkip, type CoverageSourceState } from './codeCoverage.js';
 export { istanbulLineHits, lcovLineHits, type CoverageLineHits } from './codeCoverage.js';

@@ -40,8 +40,7 @@ import { nodeDomainPorts, organizeDomains, planDomainMoves, rootDomainInput, roo
 import { fixText } from "./knowledgeFixText";
 import { subscribeLiveGraph } from "./knowledgeLive";
 import { LastBuiltCounts } from "./lastBuiltCounts";
-import { visualizerSessions } from "./visualizerSession";
-import { onIndexLevel, preemptBackground, requestL3, withdrawL3Request } from "./indexLevels";
+import { preemptBackground } from "./indexLevels";
 import { vacuumSettled } from "./vacuumRunning";
 import { notReviewedHere } from "./knowledgeNotHere";
 import { assertWritable, packRootGraph, readOnlyPack } from "./packs/packRoots";
@@ -172,22 +171,17 @@ export class KnowledgeBridge implements vscode.Disposable {
         return (await index.search(call.q, SEARCH_HITS)).map((h) => ({ ref: h.id, score: h.score, tier: h.tier }));
       }
       case "live": {
-        // The view's Run on a root: from here the root RUNS (its session starts the background indexer and the save re-seed)
-        // and the view hears deltas only. Only a root an open workspace folder holds runs; a stale id starts nothing.
+        // Subscribe to completed scans. Opening or remounting the view never starts an indexer.
         this.live.get(call.stream)?.();
         const { rootId, stream } = call;
         this.seen.note("run", `live start root=${rootId} stream=${stream}`);
         if (!rootById(rootId, workspaceFolders())) return null;
-        visualizerSessions.start(rootId);
         const stopGraph = subscribeLiveGraph(this.secrets, rootId, {
           onPatch: (patch) => this.event({ stream, type: "patch", patch }),
           // The refresh is built in the worker and forwarded part by part: this host never holds the graph.
           forwarded: this.viewLoads.liveForwarded(rootId, stream, (e) => this.event(e)),
-        }, (id) => this.loadedBy.get(id));
-        // The indexer's level rides the same stream (PRD 41 B6); running the view is THE on-demand ask for L3, withdrawn on unlive.
-        const stopLevel = onIndexLevel(rootId, (status) => this.event({ stream, type: "level", status }));
-        void requestL3(rootId).catch((error: unknown) => log("L3 request", error));
-        this.live.set(stream, () => { stopGraph(); stopLevel(); withdrawL3Request(rootId); visualizerSessions.stop(rootId); });
+        }, (id) => this.loadedBy.get(id), { watchFiles: false });
+        this.live.set(stream, stopGraph);
         return null;
       }
       case "unlive": this.live.get(call.stream)?.(); this.live.delete(call.stream); return null;

@@ -22,7 +22,8 @@
  *
  * Failure: a callback that throws (or a frame that fails to append) rejects THAT transaction only; nothing of it was
  * published. A failed fsync rejects every transaction of the batch and `rollback` takes the batch's frames back, so
- * memory and the file agree again. No `vscode` import.
+ * memory and the file agree again. A failure AFTER the fsync returned (the hold's follow-up work, the lock release)
+ * does not un-commit anything: the applied transactions resolve and the failure is `report`ed. No `vscode` import.
  */
 
 /** Most transactions one batch runs under one lock hold; the rest form the next batch. */
@@ -33,11 +34,15 @@ export interface GroupCommitPorts {
   serialized(job: () => Promise<void>): Promise<unknown>;
   /** Hold the cross-window lock, caught up with the journal, for the whole of `body`. */
   hold(body: () => Promise<void>): Promise<void>;
-  /** Run one transaction with its frame appended UNSYNCED. `wrote`: it appended a frame (an empty one writes nothing). */
+  /**
+   * Run one transaction with its frame appended UNSYNCED. `wrote`: it appended a frame (an empty one writes nothing).
+   * One that REJECTS must leave no frame behind (a frame that landed before the failure is taken back), so the
+   * batch's fsync never makes a write durable that its caller was told failed.
+   */
   apply<T>(run: () => Promise<T>): Promise<{ result: T; wrote: boolean }>;
   /** The batch's commit point: one fsync for every frame it appended. */
   barrier(): Promise<void>;
-  /** The barrier failed: take the batch's frames back. Reports its own failure; never throws. */
+  /** The barrier failed: take the batch's frames back. A failed rollback rejects the batch. */
   rollback(): Promise<void>;
   /** A batch job failed outside every transaction (a bug, not a failed commit). */
   report(error: unknown): void;
@@ -57,6 +62,7 @@ interface Entry {
 
 export function createGroupCommit(ports: GroupCommitPorts): GroupCommit {
   let queue: Entry[] = [];
+  let nextEntry = 0;
   let scheduled = false;
 
   const settle = (entry: Entry, outcome: { error: unknown } | { value: unknown }): void => {
@@ -68,11 +74,23 @@ export function createGroupCommit(ports: GroupCommitPorts): GroupCommit {
 
   const runBatch = async (): Promise<void> => {
     scheduled = false;
-    const batch = queue.slice(0, MAX_BATCH);
-    queue = queue.slice(MAX_BATCH);
-    if (queue.length > 0) schedule(); // the overflow is the next batch
+    const batch = queue.slice(nextEntry, nextEntry + MAX_BATCH);
+    nextEntry += batch.length;
+    if (nextEntry < queue.length) {
+      // Amortize retirement of completed entries. Copying the entire waiting suffix for every batch is quadratic.
+      if (nextEntry >= queue.length / 2) {
+        queue = queue.slice(nextEntry);
+        nextEntry = 0;
+      }
+      schedule();
+    } else {
+      queue = [];
+      nextEntry = 0;
+    }
     if (batch.length === 0) return;
     const applied: Array<{ entry: Entry; result: unknown }> = [];
+    /** Set once the batch's commit point has passed (the fsync returned, or nothing needed one). */
+    let durable = false;
     try {
       await ports.hold(async () => {
         let wrote = false;
@@ -85,18 +103,25 @@ export function createGroupCommit(ports: GroupCommitPorts): GroupCommit {
             settle(entry, { error }); // this transaction only: nothing of it was published
           }
         }
-        if (!wrote) return;
-        try {
-          await ports.barrier();
-        } catch (error) {
-          await ports.rollback();
-          throw error;
+        if (wrote) {
+          try {
+            await ports.barrier();
+          } catch (error) {
+            await ports.rollback();
+            throw error;
+          }
         }
+        durable = true;
       });
     } catch (error) {
-      // The lock, the catch-up or the fsync failed: no transaction of this batch is durable.
-      for (const entry of batch) settle(entry, { error });
-      return;
+      if (!durable) {
+        // The lock, the catch-up or the fsync failed: no transaction of this batch is durable.
+        for (const entry of batch) settle(entry, { error });
+        return;
+      }
+      // A failure AFTER the commit point (the hold's own follow-up work, releasing the lock): every applied
+      // transaction is on disk, so telling its caller it failed would invite a duplicate retry. Reported instead.
+      ports.report(error);
     }
     for (const { entry, result } of applied) settle(entry, { value: result });
   };

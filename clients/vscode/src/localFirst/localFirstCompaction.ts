@@ -23,7 +23,7 @@ import type { FileHandle } from "node:fs/promises";
 import nodePath from "node:path";
 import {
   mintJournalGeneration,
-  readJournalTail,
+  readJournalTailAsync,
   shouldCompactJournal,
   snapshotFrames,
   type JournalCompactionPolicy,
@@ -110,7 +110,7 @@ export async function copyCommittedTail(
       const bytes = new Uint8Array(carry.byteLength + filled);
       bytes.set(carry, 0);
       bytes.set(chunk, carry.byteLength);
-      const tail = readJournalTail(bytes);
+      const tail = await readJournalTailAsync(bytes, yieldToEventLoop);
       if (tail.needsReload || tail.damaged) throw new Error("local_first_compaction_unexpected_frame: base or damaged frame in the committed tail");
       if (tail.consumedBytes > 0) {
         await writeWhole(temp, bytes.subarray(0, tail.consumedBytes), writeAt);

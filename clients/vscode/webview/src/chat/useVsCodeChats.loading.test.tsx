@@ -2,9 +2,10 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
-import { BrainProvider, type BrainChat, type BrainPersistenceAdapter } from '@seanhogg/builderforce-brain-embedded';
+import { BrainProvider, type BrainChat } from '@seanhogg/builderforce-brain-embedded';
 import { ChatHistoryList } from '@seanhogg/builderforce-brain-ui';
 import { request, type InitData } from '../bridge/vscodeBridge';
+import { createHostPersistence } from '../bridge/hostPersistence';
 import { useVsCodeChats } from './useVsCodeChats';
 
 vi.mock('../bridge/vscodeBridge', () => ({
@@ -35,7 +36,7 @@ describe('history while the local store opens', () => {
     const root = createRoot(container);
     try {
       await act(async () => root.render(
-        <BrainProvider config={{ transport: {} as never, persistence: { listChats } as BrainPersistenceAdapter }}>
+        <BrainProvider config={{ transport: {} as never, persistence: { ...createHostPersistence(), listChats } }}>
           <History />
         </BrainProvider>,
       ));

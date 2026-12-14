@@ -22,7 +22,8 @@ import * as path from "node:path";
 import type { RepoSymbolsCapability, SymbolFindResult, SymbolMatch } from "./capabilities.js";
 import { isUnderScopeDir, normalizeScopeDir, isIndexedDirName, WORKSPACE_SKIP_DIRS } from "@builderforce/code/walk";
 import { isPathInside, toPosixRel } from "./node-path.js";
-import { gitIgnoredMatcher, gitIgnoredSubset } from "./node-git-ignore.js";
+import { walkSymbolFiles } from "./node-symbol-walk.js";
+import { gitIgnoredSubset } from "./node-git-ignore.js";
 import { readSnapshotText, reportIndexFailure, writeSnapshotText, type IndexFailureSink } from "./node-index-layout.js";
 import { extractSymbols, isSymbolIndexable, SYMBOL_KINDS, type CodeSymbol, type SymbolKind } from "@builderforce/code/parse";
 import type { WatchPort } from "./watch-port.js";
@@ -154,6 +155,7 @@ export class WorkspaceSymbolIndex implements RepoSymbolsCapability {
   private readonly pause: () => Promise<void>;
   private lastSaveFailure?: string;
   private files = new Map<string, FileEntry>();
+  private readonly markedDirectories = new Set<string>();
   private readonly dirty = new Set<string>();
   private lastFullRefresh = 0;
   /** A root-level change arrived: the next query re-walks the whole tree. */
@@ -181,7 +183,7 @@ export class WorkspaceSymbolIndex implements RepoSymbolsCapability {
   private skipped(rel: string): boolean {
     const segments = rel.split("/");
     const dirs = isSymbolIndexable(rel) ? segments.slice(0, -1) : segments;
-    return dirs.some((d) => !isIndexedDirName(d, this.skipDirs));
+    return dirs.some((d, index) => !isIndexedDirName(d, this.skipDirs) || this.markedDirectories.has(dirs.slice(0, index + 1).join("/")));
   }
 
   /** Mark every file `watch` reports under this root dirty; returns the unsubscribe. The one change feed (`WatchPort`). */
@@ -219,7 +221,7 @@ export class WorkspaceSymbolIndex implements RepoSymbolsCapability {
 
   /** Force a full stat walk now (e.g. after a workspace rescan). */
   refresh(): Promise<void> {
-    return this.run(() => this.fullRefresh());
+    return this.run(() => this.fullRefresh()).then(() => this.savesSettled());
   }
 
   /** Every indexed file under `scope` with its symbols — for building workspace digests. */
@@ -305,7 +307,7 @@ export class WorkspaceSymbolIndex implements RepoSymbolsCapability {
     // Changes reported during this walk need another pass.
     this.dirty.clear();
     await this.ensureSnapshot();
-    const { paths, truncated } = await this.walk();
+    const { paths, truncated } = await walkSymbolFiles(this.root, this.skipDirs, this.maxFiles, this.markedDirectories);
     this.partial = truncated;
     const seen = new Set(paths);
     let changed = false;
@@ -358,40 +360,6 @@ export class WorkspaceSymbolIndex implements RepoSymbolsCapability {
     return true;
   }
 
-  /**
-   * Breadth-first walk of indexable files (shallow files first, so a cap drops the deep tail).
-   * Gitignored paths are skipped: the snapshot can be committed, and a file the repository
-   * refuses to track must not reach it.
-   */
-  private async walk(): Promise<{ paths: string[]; truncated: boolean }> {
-    const isIgnored = await gitIgnoredMatcher(this.root);
-    const toRel = (abs: string) => path.relative(this.root, abs).split(path.sep).join("/");
-    const out: string[] = [];
-    const queue: string[] = [this.root];
-    while (queue.length > 0) {
-      const dir = queue.shift()!;
-      let entries: import("node:fs").Dirent[];
-      try {
-        entries = await fs.readdir(dir, { withFileTypes: true });
-      } catch {
-        continue;
-      }
-      for (const entry of entries) {
-        const abs = path.join(dir, entry.name);
-        if (entry.isDirectory()) {
-          if (!isIndexedDirName(entry.name, this.skipDirs) || isIgnored(toRel(abs))) continue;
-          queue.push(abs);
-        } else if (entry.isFile() && isSymbolIndexable(entry.name)) {
-          const rel = toRel(abs);
-          if (isIgnored(rel)) continue;
-          if (out.length >= this.maxFiles) return { paths: out, truncated: true };
-          out.push(rel);
-        }
-      }
-    }
-    return { paths: out, truncated: false };
-  }
-
   private async loadSnapshot(): Promise<void> {
     if (!this.cachePath) return;
     try {
@@ -431,13 +399,15 @@ export class WorkspaceSymbolIndex implements RepoSymbolsCapability {
 
   private async saveSnapshot(): Promise<void> {
     if (!this.cachePath) return;
-    const files: SnapshotFile[] = [];
-    for (const [rel, entry] of this.files) {
-      files.push([rel, entry.mtime, entry.size, entry.symbols.map((s) => [s.name, SYMBOL_KINDS.indexOf(s.kind), s.line, s.exported ? 1 : 0])]);
-    }
     try {
-      const snapshot: Snapshot = { v: 1, ...(this.extractor.id !== REGEX_SYMBOL_EXTRACTOR.id ? { extractor: this.extractor.id } : {}), files };
-      await writeSnapshotText(this.cachePath, this.legacyCachePaths, JSON.stringify(snapshot));
+      const meta = { v: 1, ...(this.extractor.id !== REGEX_SYMBOL_EXTRACTOR.id ? { extractor: this.extractor.id } : {}) };
+      const rows: string[] = [];
+      for (const [rel, entry] of [...this.files]) {
+        if (rows.length % SNAPSHOT_CHUNK === 0) await this.pause();
+        const row: SnapshotFile = [rel, entry.mtime, entry.size, entry.symbols.map(s => [s.name, SYMBOL_KINDS.indexOf(s.kind), s.line, s.exported ? 1 : 0])];
+        rows.push(JSON.stringify(row));
+      }
+      await writeSnapshotText(this.cachePath, this.legacyCachePaths, JSON.stringify(meta).slice(0, -1) + ',"files":[' + rows.join(",") + "]}");
     } catch (error) {
       // Non-fatal (an unwritable snapshot only costs a re-read on the next start) but never silent:
       // the path and reason are reported, once per distinct reason so a watcher burst does not flood.

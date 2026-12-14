@@ -70,7 +70,7 @@ export function editorRunSetupPorts(
       );
     },
     prefetch: editorPrefetchPort(workspaceRoot, globalState, {
-      knowledge: editorKnowledgeRowsHost(secrets),
+      knowledge: editorKnowledgeRowsHost(),
       ...(localModels ? { localModels } : {}),
       ...(ownWords !== undefined ? { ownWords } : {}),
     }),

@@ -1,3 +1,4 @@
+import { buildProject360Labels } from "./project360Labels";
 import * as vscode from "vscode";
 import { getTenantJwt } from "../bfApi";
 import { openWorkspace } from "../workspace/openWorkspace";
@@ -114,44 +115,4 @@ interface Project360ActionMsg {
   label?: string;
   text?: string;
   task?: { id: number; key?: string; title: string; taskType?: "task" | "epic" | "gap" };
-}
-
-/**
- * Localized UI strings for the bundled <Project360View>. The webview ships no i18n
- * stack (next-intl is web-only), so the host translates via `vscode.l10n` (editor
- * display language) and forwards a `p360.*` bundle through `init` — the SAME pattern
- * the Brain chat uses for its labels.
- */
-function buildProject360Labels(): Record<string, string> {
-  const t = vscode.l10n.t;
-  return {
-    "p360.title": t("Project 360"),
-    "p360.subtitle": t("The whole picture — health, gaps, and who is moving the work."),
-    "p360.overall": t("Overall health"),
-    "p360.progress": t("Progress"),
-    "p360.refresh": t("Refresh"),
-    "p360.openBoard": t("Open board"),
-    "p360.improveAll": t("Improve with Brain"),
-    "p360.connecting": t("Loading Project 360…"),
-    "p360.loadError": t("Couldn't load Project 360"),
-    "p360.noData": t("No tasks yet"),
-    "p360.noDataHint": t("Add tasks to this project to see its health, gaps, and team activity."),
-    "p360.missingItems": t("Missing items — improve health"),
-    "p360.noGaps": t("No gaps found. This project is in good shape."),
-    "p360.workforce": t("Who's working / idle"),
-    "p360.noWorkforce": t("Nobody is assigned to this project yet."),
-    "p360.allDimensions": t("All dimensions"),
-    "p360.counts_open": t("open"),
-    "p360.counts_blocked": t("blocked"),
-    "p360.counts_overdue": t("overdue"),
-    "p360.counts_running": t("running"),
-    "p360.status_working": t("Working"),
-    "p360.status_awaiting": t("Awaiting input"),
-    "p360.status_blocked": t("Blocked"),
-    "p360.status_idle": t("Idle"),
-    "p360.status_available": t("Available"),
-    "p360.member_run": t("Run"),
-    "p360.member_open": t("Open"),
-    "p360.improveSeedIntro": t("Here is my project's Project 360 health check. Help me work through these gaps, highest impact first."),
-  };
 }

@@ -1,4 +1,4 @@
-import * as vscode from "vscode";
+import { webviewLabels } from "../shared/webviewLabels";
 
 /**
  * The account-state strings EVERY bundled-React surface renders before its own screen
@@ -10,17 +10,14 @@ import * as vscode from "vscode";
  * the wall in English whatever the editor's language. One builder, spread into every
  * surface's `init.labels`.
  */
-export function authLabels(): Record<string, string> {
-  const t = vscode.l10n.t;
-  return {
-    "app.signInPrompt": t("Sign in to BuilderForce to start."),
-    "app.signIn": t("Sign in"),
-    "app.signedOutBanner": t("You're not signed in. You can still chat with a local model or your own provider keys."),
-    "app.connectProvider": t("Connect a provider"),
-    "app.useLocalModel": t("Use a local model"),
-    "app.connecting": t("Connecting…"),
-    "app.connectFailed": t("Couldn't reach BuilderForce. Check your connection and try again."),
-    "app.retry": t("Retry"),
-    "app.signInAgain": t("Sign in again"),
-  };
-}
+export const authLabels = webviewLabels({
+  "app.signInPrompt": "Sign in to BuilderForce to start.",
+  "app.signIn": "Sign in",
+  "app.signedOutBanner": "You're not signed in. You can still chat with a local model or your own provider keys.",
+  "app.connectProvider": "Connect a provider",
+  "app.useLocalModel": "Use a local model",
+  "app.connecting": "Connecting…",
+  "app.connectFailed": "Couldn't reach BuilderForce. Check your connection and try again.",
+  "app.retry": "Retry",
+  "app.signInAgain": "Sign in again",
+});

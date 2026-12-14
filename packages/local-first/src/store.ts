@@ -139,6 +139,8 @@ export interface MemoryLocalFirstStore extends LocalFirstStore {
    * never loads a partition.
    */
   view(): LocalFirstSnapshot;
+  /** The three sync-status tables, with no traversal of unrelated records or partitions. */
+  syncFacts(): Pick<LocalFirstSnapshot, 'events' | 'receipts' | 'conflicts'>;
   /** Bring these partitions current (`partitionIdOf`). A load commits nothing and notifies nobody. */
   ensureLoaded(partitionIds: Iterable<string>): Promise<void>;
   /**
@@ -197,6 +199,7 @@ export function createMemoryLocalFirstStore(
       state = replayed;
     },
     view: () => state.view(),
+    syncFacts: () => state.syncFacts(),
     // The whole store, every partition loaded: a caller of `export` gets every row, as always.
     export: async () => clone(await state.fullView()),
     ensureLoaded: (partitionIds) => state.ensureLoaded(partitionIds),

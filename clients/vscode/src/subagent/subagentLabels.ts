@@ -5,29 +5,26 @@
  * the panel's label bundle; its own module so the panel does not grow for it.
  */
 
-import * as vscode from "vscode";
+import { webviewLabels } from "../shared/webviewLabels";
 
-export function subagentLabels(): Record<string, string> {
-  const t = vscode.l10n.t;
-  return {
-    // <BrainTimeline>: whose a sub-agent's reply is, and that the chat's agent owns them.
-    // `{owner}` is substituted by the renderer, not by l10n.
-    "tl.subagentOf": t("sub-agent of {owner}"),
-    "tl.ownerTag": t("owner"),
-    // <SubagentStrip>
-    "sub.region": t("Sub-agents working in this chat"),
-    "sub.title": t("Sub-agents ({count})"),
-    "sub.stopAll": t("Stop all"),
-    "sub.collapse": t("Hide sub-agents"),
-    "sub.expand": t("Show sub-agents"),
-    "sub.asks": t("{name} wants to run"),
-    "sub.redirect": t("Redirect"),
-    "sub.stop": t("Stop"),
-    "sub.redirectPlaceholder": t("Tell {name} what to do differently…"),
-    "sub.redirectAria": t("Direction for {name}"),
-    "sub.send": t("Send"),
-    // A queued message pushed into the running turn instead of waiting for it to finish.
-    "app.steerNow": t("Steer now"),
-    "app.steerNowHint": t("Send it into the running turn now instead of after it"),
-  };
-}
+export const subagentLabels = webviewLabels({
+  // <BrainTimeline>: whose a sub-agent's reply is, and that the chat's agent owns them.
+  // `{owner}` is substituted by the renderer, not by l10n.
+  "tl.subagentOf": "sub-agent of {owner}",
+  "tl.ownerTag": "owner",
+  // <SubagentStrip>
+  "sub.region": "Sub-agents working in this chat",
+  "sub.title": "Sub-agents ({count})",
+  "sub.stopAll": "Stop all",
+  "sub.collapse": "Hide sub-agents",
+  "sub.expand": "Show sub-agents",
+  "sub.asks": "{name} wants to run",
+  "sub.redirect": "Redirect",
+  "sub.stop": "Stop",
+  "sub.redirectPlaceholder": "Tell {name} what to do differently…",
+  "sub.redirectAria": "Direction for {name}",
+  "sub.send": "Send",
+  // A queued message pushed into the running turn instead of waiting for it to finish.
+  "app.steerNow": "Steer now",
+  "app.steerNowHint": "Send it into the running turn now instead of after it",
+});

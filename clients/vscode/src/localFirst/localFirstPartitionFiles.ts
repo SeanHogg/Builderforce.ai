@@ -14,13 +14,14 @@ import nodeFs from "node:fs";
 import type { FileHandle } from "node:fs/promises";
 import nodePath from "node:path";
 import {
-  readJournalTail,
+  readJournalTailAsync,
   scanJournalStateAsync,
   type LocalFirstDelta,
   type LocalFirstSnapshot,
   type PartitionPointer,
 } from "@builderforce/local-first";
 import { writeWhole } from "./localFirstAtomicFile";
+import { readFileInChunks } from "./localFirstFileRead";
 import { yieldToEventLoop } from "./localFirstEventLoop";
 import { PARTITIONS_DIR, partitionRelativePath } from "./localFirstPartitionNames";
 
@@ -53,13 +54,9 @@ export async function readRange(path: string, from: number, to: number): Promise
     throw error;
   }
   try {
-    const bytes = Buffer.alloc(Math.max(0, to - from));
-    let read = 0;
-    while (read < bytes.length) {
-      const { bytesRead } = await handle.read(bytes, read, bytes.length - read, from + read);
-      if (bytesRead === 0) throw new PartitionDamagedError(path, `holds ${from + read} bytes, its pointer says ${to}`);
-      read += bytesRead;
-    }
+    const length = Math.max(0, to - from);
+    const bytes = await readFileInChunks(handle, length, yieldToEventLoop, undefined, from);
+    if (bytes.length !== length) throw new PartitionDamagedError(path, `holds ${from + bytes.length} bytes, its pointer says ${to}`);
     return bytes;
   } catch (error) {
     if (error instanceof PartitionDamagedError) throw error;
@@ -96,7 +93,7 @@ export async function loadPartition(
     return { records: folded?.records ?? [] };
   }
   const bytes = await readRange(path, from.length, pointer.length);
-  const tail = readJournalTail(bytesOf(bytes));
+  const tail = await readJournalTailAsync(bytesOf(bytes), yieldToEventLoop);
   if (tail.needsReload || tail.damaged || tail.consumedBytes !== bytes.length) {
     throw new PartitionDamagedError(path, `the frames between ${from.length} and ${pointer.length} do not parse`);
   }

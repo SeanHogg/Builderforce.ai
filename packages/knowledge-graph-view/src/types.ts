@@ -243,6 +243,8 @@ export interface KnowledgeGraphSource {
      * view paints `lastSeen` or a Run card; Run loads the root once and starts `subscribeLive`. Absent ⇒ the view loads on open.
      */
     runGated?: boolean;
+    /** Scan this host's selected root when the person presses Run. */
+    scanOnRun?: boolean;
     rememberFact?(fact: { content: string; ref: string; rootId: string }): Promise<void>;
     /** The actions this viewer has on a fact node; `undefined` when they have none. */
     factActions?(ref: string): Promise<FactActions | undefined>;

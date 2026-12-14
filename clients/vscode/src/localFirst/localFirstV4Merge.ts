@@ -27,7 +27,7 @@ import nodePath from "node:path";
 import {
   destinationKey,
   isEmptyDelta,
-  readJournalTail,
+  readJournalTailAsync,
   stubOf,
   type AnyRecordPartition,
   type JournalEvent,
@@ -181,7 +181,7 @@ async function readV3Writes(directory: string, baseline: V3Baseline, size: numbe
     await handle.close();
   }
   if (bytes) {
-    const tail = readJournalTail(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+    const tail = await readJournalTailAsync(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength), yieldToEventLoop);
     if (!tail.needsReload && !tail.damaged) {
       const folded = foldTail(tail.deltas);
       return {

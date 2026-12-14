@@ -18,6 +18,7 @@
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import * as vscode from 'vscode';
+import type { ComposerOutcome } from '@seanhogg/builderforce-brain-embedded/composerCommands';
 import { startHostLag } from '../src/knowledge/review/reviewHostLag';
 import { createStepLagMeter, formatStepLagTable } from './perfStepLag';
 import { idleGrowthBytes, startHeapPeakSampler } from '../src/diagnostics/heapPeakSampler';
@@ -67,15 +68,13 @@ async function withTimeout<T>(work: Thenable<T>, ms: number, label: string): Pro
 }
 
 /** Runs one scenario step; a failure is RECORDED with its message (printed in the report), never swallowed. */
-async function step(results: StepResult[], name: string, work: () => Thenable<unknown>): Promise<boolean> {
+async function step(results: StepResult[], name: string, work: () => Thenable<unknown>): Promise<void> {
   const started = Date.now();
   try {
     await stepLag.measure(name, () => withTimeout(work(), STEP_TIMEOUT_MS, name));
     results.push({ name, ok: true, ms: Date.now() - started });
-    return true;
   } catch (error) {
     results.push({ name, ok: false, ms: Date.now() - started, error: error instanceof Error ? error.message : String(error) });
-    return false;
   }
 }
 
@@ -97,7 +96,6 @@ export async function runPerfScenario(): Promise<void> {
   const steps: StepResult[] = [];
   const idleSamples: number[] = [];
   let activationMs = 0;
-  const wasActive = extension.isActive;
   try {
     // 1. Activation.
     await stepLag.measure(ACTIVATE_STEP, async () => {
@@ -147,7 +145,12 @@ export async function runPerfScenario(): Promise<void> {
     // 3. The person's scan, through the commands the extension registers: the explicit actions that DO walk.
     const [rescanStep, scanCommandStep, graphStep] = SCAN_STEPS;
     await step(steps, rescanStep, () => vscode.commands.executeCommand('builderforce.rescanCodebase'));
-    await step(steps, scanCommandStep, () => vscode.commands.executeCommand(RUN_COMPOSER_COMMAND, '/scan'));
+    assert.ok(await walkCount() > automaticWalks, 'explicit rescan did not start a knowledge walk');
+    await step(steps, scanCommandStep, async () => {
+      const result = await vscode.commands.executeCommand<ComposerOutcome>(RUN_COMPOSER_COMMAND, '/scan');
+      assert.ok(result?.handled && result.reply.kind === 'text', 'the composer did not handle /scan');
+      assert.notEqual(result.reply.tone, 'error', result.reply.lines.join('\n'));
+    });
     heap.sample();
     const walksAfterScan = await walkCount();
     assert.ok(walksAfterScan > 0, 'the explicit scan commands ran no workspace walk: the walk counter or the scan wiring is broken');
@@ -192,7 +195,7 @@ export async function runPerfScenario(): Promise<void> {
     };
     const rows = judgeBudgets(baseline, measured);
     const table = formatBudgetTable(rows);
-    console.log(`\nPERF BASELINE (workspace ${folder.uri.fsPath}${wasActive ? '; the extension was already active, so activationMs is the activate() call alone' : ''})\n${table}\n${report(steps)}\n\nEVENT-LOOP DELAY PER STEP\n${formatStepLagTable(stepLag.rows)}\n`);
+    console.log(`\nPERF BASELINE (workspace ${folder.uri.fsPath})\n${table}\n${report(steps)}\n\nEVENT-LOOP DELAY PER STEP\n${formatStepLagTable(stepLag.rows)}\n`);
     stepLag.dispose();
     const failed = failedBudgets(rows);
     if (failed.length > 0) {

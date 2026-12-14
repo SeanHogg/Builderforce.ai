@@ -104,6 +104,8 @@ export function createCompactionScheduler(ports: CompactionSchedulerPorts): Comp
         acknowledged = Math.max(0, acknowledged - counted);
         ports.backoff.succeeded();
       } catch (error) {
+        // Recheck the failed job's partitions after backoff, even when the next commit touches none of them.
+        judgedAll = false;
         ports.backoff.failed();
         throw error;
       } finally {

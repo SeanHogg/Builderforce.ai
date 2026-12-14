@@ -86,6 +86,7 @@ export function subscribeLiveGraph(
   rootId: string,
   handlers: LiveGraphHandlers,
   queryOf?: (rootId: string) => GraphQuery | undefined,
+  options: { watchFiles?: boolean } = {},
 ): () => void {
   const root = rootById(rootId, workspaceFolders());
   if (!root) return () => undefined;
@@ -239,8 +240,9 @@ export function subscribeLiveGraph(
     if (!running) { subscribe(); return; }
     void Promise.race([running, new Promise<void>((resolve) => { setTimeout(resolve, IN_FLIGHT_WAIT_MS); })]).then(() => { inFlight?.end(); subscribe(); }); // a batch that never reported is closed here
   };
-  useMode(indexerWatches(rootId));
-  const stopMode = onIndexerWatching(rootId, (indexed) => { if (live) useMode(indexed); });
+  const watchesFiles = options.watchFiles !== false;
+  if (watchesFiles) useMode(indexerWatches(rootId));
+  const stopMode = watchesFiles ? onIndexerWatching(rootId, (indexed) => { if (live) useMode(indexed); }) : undefined;
   // The working tree's pending changes only move the changed-set: a patch with no files, sent only when the set moved.
   const readPending = (): void => {
     void pendingUnder(root).then((paths) => {
@@ -264,7 +266,7 @@ export function subscribeLiveGraph(
     refreshAbort.abort();
     cancelDeferred?.();
     full.dispose();
-    stopMode();
+    stopMode?.();
     stopWatch?.();
     pendingWatch.dispose();
     stopReviewed();

@@ -11,7 +11,8 @@
  * takes its facts and its last-pull time from ports. No `vscode`, no network.
  */
 
-import { isRecordPayloadFence, type EntityDestination, type InferenceMode, type LocalFirstChange } from "@builderforce/local-first";
+import { createTimeBudgetedYield } from "@builderforce/agent-tools/knowledge";
+import { consumeSteps, consumeStepsAsync, isRecordPayloadFence, type EntityDestination, type InferenceMode, type LocalFirstChange } from "@builderforce/local-first";
 import type { LocalFirstView } from "../localFirst/localFirstView";
 
 export type SyncSummaryDestination =
@@ -63,7 +64,8 @@ function payloadBytes(event: { payload: unknown }): number {
   let bytes = 0;
   try {
     bytes = encoder.encode(JSON.stringify(event.payload) ?? "").length;
-  } catch {
+  } catch (error) {
+    console.warn("local-first: sync payload has no wire size", error);
     bytes = 0; // a payload JSON cannot encode (a cycle, a BigInt) has no wire size: it is counted, as 0 bytes
   }
   measuredBytes.set(event, bytes);
@@ -78,11 +80,14 @@ export function changesSyncSummary(change: LocalFirstChange | undefined): boolea
   return !change || change.events || change.syncState;
 }
 
-export function buildSyncSummary(facts: SyncSummaryFacts, context: SyncSummaryContext): SyncSummary {
+function* summarize(facts: SyncSummaryFacts, context: SyncSummaryContext): Generator<void, SyncSummary> {
+  // Checking once per row includes the cost of a first encoding of a large payload.
+
   let items = 0;
   let bytes = 0;
   let deadLetters = 0;
   for (const event of facts.events) {
+    yield;
     // The record-payload fence is no failed write: it only holds older builds off markers.
     if (isRecordPayloadFence(event)) continue;
     if (event.deadLetter) {
@@ -97,18 +102,29 @@ export function buildSyncSummary(facts: SyncSummaryFacts, context: SyncSummaryCo
   }
   let lastPushAt: string | undefined;
   for (const receipt of facts.receipts) {
+    yield;
     if (receipt.status !== "accepted" && receipt.status !== "duplicate") continue;
     if (lastPushAt === undefined || receipt.receivedAt > lastPushAt) lastPushAt = receipt.receivedAt;
+  }
+  let conflicts = 0;
+  for (const conflict of facts.conflicts) {
+    yield;
+    if (!conflict.resolvedAt) conflicts++;
   }
   return {
     mode: context.mode,
     destination: summaryDestination(context.destination),
     queued: { items, bytes },
-    conflicts: facts.conflicts.filter((conflict) => !conflict.resolvedAt).length,
+    conflicts,
     deadLetters,
     ...(lastPushAt !== undefined ? { lastPushAt } : {}),
     ...(context.lastPullAt !== undefined ? { lastPullAt: context.lastPullAt } : {}),
   };
+}
+
+/** Synchronous projection for callers that already own a small snapshot. The host reader slices the same traversal. */
+export function buildSyncSummary(facts: SyncSummaryFacts, context: SyncSummaryContext): SyncSummary {
+  return consumeSteps(summarize(facts, context));
 }
 
 /** What the reader needs from its host: the committed facts, the mode, the destination, the last pull. */
@@ -119,11 +135,11 @@ export interface SyncSummaryPorts {
   lastPullAt(destination: EntityDestination): Promise<string | undefined>;
 }
 
-export async function readSyncSummary(ports: SyncSummaryPorts): Promise<SyncSummary> {
+export async function readSyncSummary(ports: SyncSummaryPorts, pause = createTimeBudgetedYield()): Promise<SyncSummary> {
   const destination = ports.destination();
   const [facts, lastPullAt] = await Promise.all([
     ports.facts(),
     destination ? ports.lastPullAt(destination) : Promise.resolve(undefined),
   ]);
-  return buildSyncSummary(facts, { mode: ports.mode(), destination, lastPullAt });
+  return consumeStepsAsync(summarize(facts, { mode: ports.mode(), destination, lastPullAt }), pause);
 }

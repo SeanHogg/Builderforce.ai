@@ -10,36 +10,33 @@
  * by the renderer, not by l10n.
  */
 
-import * as vscode from "vscode";
+import { webviewLabels } from "../shared/webviewLabels";
 
-export function chatSurfaceLabels(): Record<string, string> {
-  const t = vscode.l10n.t;
-  return {
-    "app.historyShow": t("Chat history"),
-    "app.historyHide": t("Back to the chat"),
-    "app.historyLoading": t("Loading…"),
-    "app.historyEmpty": t("No chats yet"),
-    "app.chatActions": t("Chat actions"),
-    "app.chatActionsAria": t("Actions for {title}"),
-    "app.chatRunning": t("Running"),
-    "app.chatAwaiting": t("Needs an answer"),
-    "app.chatSummarize": t("Summarize"),
-    "app.chatDelete": t("Delete"),
-    "app.chatArchive": t("Archive"),
-    "app.chatStatsAgents": t("{count} agents"),
-    // The history row's linked-ticket column (brain-ui `ChatTicketStats`). The
-    // `{pct}`/`{open}`/`{done}`/`{count}`/`{id}` tokens are filled by the row, not by l10n.
-    "app.chatTicketStats": t("{pct}% · {open} open · {done} done"),
-    "app.chatTicketStatsAria": t("{pct}% complete: {open} open and {done} done tickets"),
-    "app.chatTicketStatsCount": t("{pct}% · {count} tickets"),
-    "app.chatTicketStatsCountAria": t("{pct}% complete across {count} tickets"),
-    "app.chatTicketStatsCountOnly": t("{count} tickets"),
-    "app.chatTicketStatsCountOne": t("{count} ticket"),
-    "app.chatUntitled": t("Chat {id}"),
-    "app.chatDaysIdle": t("{days}D"),
-    "app.chatTicketStatsNone": t("No tickets"),
-    "app.emptyTitle": t("What are we working on?"),
-    "app.emptyHint": t("Ask about this workspace, or start from one of these."),
-    "app.startersHeading": t("Start with"),
-  };
-}
+export const chatSurfaceLabels = webviewLabels({
+  "app.historyShow": "Chat history",
+  "app.historyHide": "Back to the chat",
+  "app.historyLoading": "Loading…",
+  "app.historyEmpty": "No chats yet",
+  "app.chatActions": "Chat actions",
+  "app.chatActionsAria": "Actions for {title}",
+  "app.chatRunning": "Running",
+  "app.chatAwaiting": "Needs an answer",
+  "app.chatSummarize": "Summarize",
+  "app.chatDelete": "Delete",
+  "app.chatArchive": "Archive",
+  "app.chatStatsAgents": "{count} agents",
+  // The history row's linked-ticket column (brain-ui `ChatTicketStats`). The
+  // `{pct}`/`{open}`/`{done}`/`{count}`/`{id}` tokens are filled by the row, not by l10n.
+  "app.chatTicketStats": "{pct}% · {open} open · {done} done",
+  "app.chatTicketStatsAria": "{pct}% complete: {open} open and {done} done tickets",
+  "app.chatTicketStatsCount": "{pct}% · {count} tickets",
+  "app.chatTicketStatsCountAria": "{pct}% complete across {count} tickets",
+  "app.chatTicketStatsCountOnly": "{count} tickets",
+  "app.chatTicketStatsCountOne": "{count} ticket",
+  "app.chatUntitled": "Chat {id}",
+  "app.chatDaysIdle": "{days}D",
+  "app.chatTicketStatsNone": "No tickets",
+  "app.emptyTitle": "What are we working on?",
+  "app.emptyHint": "Ask about this workspace, or start from one of these.",
+  "app.startersHeading": "Start with",
+});

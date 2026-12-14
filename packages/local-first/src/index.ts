@@ -73,6 +73,7 @@ export {
   isLocalFirstSnapshot,
   mintJournalGeneration,
   readJournalTail,
+  readJournalTailAsync,
   scanJournal,
   scanJournalAsync,
   scanJournalStateAsync,
@@ -210,3 +211,5 @@ export {
   type IngestServerRecordsResult,
   type ServerRecordRow,
 } from './ingestServerRecords.js';
+
+export { consumeSteps, consumeStepsAsync } from './consumeSteps.js';

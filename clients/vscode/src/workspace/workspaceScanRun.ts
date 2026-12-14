@@ -82,7 +82,7 @@ async function scanOnce(root: string, ports: WorkspaceScanPorts, force: boolean)
   // Hand the folder to Builderforce Desktop so its index starts now: the local index needs no account.
   ports.registerWorkspace(root);
   // The definition-index refresh is UNGATED: no model, no account, no key.
-  void ports.refreshSymbolIndex(root).catch((e) => ports.error("BuilderForce symbol index refresh failed:", e));
+  const symbols = ports.refreshSymbolIndex(root).catch((e) => ports.error("BuilderForce symbol index refresh failed:", e));
   // The route reads the inference mode, which is only real once the policy resolved.
   await ports.policyResolved();
   const key = await ports.key();
@@ -129,6 +129,7 @@ async function scanOnce(root: string, ports: WorkspaceScanPorts, force: boolean)
       }
     }
     if (parts.length > 0) ports.setGrounding(combineGrounding(parts));
+    await symbols;
   };
 
   if (force) {

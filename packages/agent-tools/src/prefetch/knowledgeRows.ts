@@ -134,7 +134,9 @@ export interface KnowledgeRowsHost {
     callPrice?: ReviewCallPricePort;
 }
 
-export function knowledgePrefetchExecutors(host: KnowledgeRowsHost, now: () => number = Date.now): Record<string, PrefetchRunner> {
+export type KnowledgeViewHost = Omit<KnowledgeRowsHost, "openReview"> & Partial<Pick<KnowledgeRowsHost, "openReview">>;
+
+export function knowledgePrefetchExecutors(host: KnowledgeViewHost, now: () => number = Date.now): Record<string, PrefetchRunner> {
     /** The preview's plan, kept for the confirmed run of the SAME request (the plan is reused, §4.3). */
     const planned = new Map<string, { at: number; session: KnowledgeReviewSession; plan: PlanDetail }>();
     const fresh = (request: string) => {
@@ -144,7 +146,7 @@ export function knowledgePrefetchExecutors(host: KnowledgeRowsHost, now: () => n
     const plan = async (request: string, signal: AbortSignal) => {
         const hit = fresh(request);
         if (hit) return hit;
-        const session = await host.openReview(reviewTargetOf(request));
+        const session = await host.openReview?.(reviewTargetOf(request));
         if (!session || signal.aborted) return undefined;
         const entry = { at: now(), session, plan: await session.plan(signal, { force: reviewForcedBy(request) }) };
         planned.set(request, entry);
@@ -191,7 +193,7 @@ export function knowledgePrefetchExecutors(host: KnowledgeRowsHost, now: () => n
         },
     };
 
-    return { [KNOWLEDGE_REVIEW_DIR]: review, [KNOWLEDGE_GRAPH]: graph };
+    return { [KNOWLEDGE_REVIEW_DIR]: host.openReview ? review : reviewInViewExecutor(), [KNOWLEDGE_GRAPH]: graph };
 }
 
 /**
@@ -228,7 +230,7 @@ export interface PortWithRows {
  */
 export function withKnowledgeRows<P extends PortWithRows>(
     port: P,
-    host: KnowledgeRowsHost,
+    host: KnowledgeViewHost,
     defineRegistry: (rows: readonly PrefetchRow[]) => readonly PrefetchRow[],
 ): P {
     return {

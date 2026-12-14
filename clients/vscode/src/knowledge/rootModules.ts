@@ -1,31 +1,43 @@
-/**
- * A root's path aliases and module listing (`ModuleResolution`) for the extract paths that run outside a review — the
- * live stale-marking watcher and the run delta — read through agent-tools' ONE helper (`rootModuleResolution`) and kept
- * per root until an alias config (`tsconfig.json` / `jsconfig.json`) under it is created, changed or deleted
- * ({@link noteAliasConfigChanged}, fed by the knowledge folder watcher). The listing walks names only (no file is
- * hashed); a file created later is seen by the next load.
- */
-
-import { NO_MODULE_ALIASES, rootModuleResolution, type ModuleResolution } from "@builderforce/agent-tools/knowledge";
+/** Aliases for run deltas and live views come from the last explicit scan or the root config and its references. */
+import { isCodePath, listedModuleResolution, loadModuleAliases, type ModuleResolution } from "@builderforce/agent-tools/knowledge";
 import { vscodeKnowledgeFs } from "./knowledgeFs";
-import type { WorkspaceFolderRef } from "./knowledgeRoots";
-import { createDirectorySource } from "./vscodeDirectorySource";
+import { nestedFolderMatcher, type WorkspaceFolderRef } from "./knowledgeRoots";
 import { onAliasConfigChanged } from "./aliasConfigEvents";
 
-const held = new Map<string, { rootPath: string; modules: Promise<ModuleResolution> }>();
+interface ModulesRoot { rootId: string; rootPath: string; title: string }
+interface ModuleState { rootPath: string; files?: ReadonlySet<string>; modules?: Promise<ModuleResolution> }
+const held = new Map<string, ModuleState>();
 
-/** The root's {@link ModuleResolution}, loaded once and reused until one of its alias configs changes. */
-export function rootModules(root: { rootId: string; rootPath: string; title: string }, folders: () => readonly WorkspaceFolderRef[]): Promise<ModuleResolution> {
-  const hit = held.get(root.rootId);
-  if (hit) return hit.modules;
-  // Names only: `skipHashAbove: 0` lists every file without reading it (the configs are read on their own).
-  // The editor's ONE source: its skip list, and the workspace folders nested inside this root (their own roots' tsconfigs) left out.
-  const source = createDirectorySource({ fs: vscodeKnowledgeFs(), rootPath: root.rootPath, rootId: root.rootId, title: root.title, skipHashAbove: 0, workspaceFolders: folders });
-  const modules = rootModuleResolution(source).catch((): ModuleResolution => ({ aliases: NO_MODULE_ALIASES }));
-  held.set(root.rootId, { rootPath: root.rootPath, modules });
-  return modules;
+/** Only names from the explicit plan are retained; config reads and module resolution never initiate a second walk. */
+export function rememberModuleFiles(root: ModulesRoot, files: readonly { path: string }[]): void {
+  held.set(root.rootId, { rootPath: root.rootPath, files: new Set(files.map(file => file.path)) });
 }
 
-onAliasConfigChanged((path) => {
-  for (const [rootId, h] of held) if (path === h.rootPath || path.startsWith(`${h.rootPath}/`)) held.delete(rootId);
+export function rootModules(root: ModulesRoot, folders: () => readonly WorkspaceFolderRef[]): Promise<ModuleResolution> {
+  let state = held.get(root.rootId);
+  if (!state || state.rootPath !== root.rootPath) {
+    state = { rootPath: root.rootPath };
+    held.set(root.rootId, state);
+  }
+  if (!state.modules) {
+    const files = state.files;
+    const nested = nestedFolderMatcher(root.rootPath, folders());
+    const fs = vscodeKnowledgeFs();
+    const read = async (relative: string): Promise<string | undefined> => {
+      const path = `${root.rootPath}/${relative}`;
+      if (nested(path)) return undefined;
+      return new TextDecoder().decode(await fs.readFile(path));
+    };
+    // Before the first scan, probe only tsconfig/jsconfig at the root (plus their declared references).
+    const paths = files ? [...files].filter(isCodePath) : ["tsconfig.json"];
+    state.modules = loadModuleAliases(paths, read, files ? { listed: files } : {}).then(aliases =>
+      files ? listedModuleResolution(aliases, files) : { aliases });
+  }
+  return state.modules;
+}
+
+onAliasConfigChanged(path => {
+  for (const state of held.values()) {
+    if (path === state.rootPath || path.startsWith(`${state.rootPath}/`)) state.modules = undefined;
+  }
 });

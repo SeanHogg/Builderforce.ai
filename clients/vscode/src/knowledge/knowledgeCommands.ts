@@ -4,7 +4,7 @@
  *
  *   - `builderforce.reviewFolder` — **Review with BuilderForce** on a folder in the
  *     explorer: the ONE composer, seeded with `/review <folder>` — the gate's
- *     `knowledge.review-dir` row then shows the confirm chip with the plan's numbers;
+ *     `knowledge.review-dir` row opens the Visualizer for an explicit scan;
  *   - `builderforce.openKnowledgeGraph` `{ focus?, rootId? }` — the Visualization panel on
  *     its Knowledge view, focused (Open in graph chips, `/graph`);
  *   - linking: when the workspace is linked to a project (the selected project, now or at
@@ -12,6 +12,7 @@
  *     sends it in the background), and a queue left waiting by an earlier session resumes.
  */
 
+import { knowledgeFolder } from "./knowledgeFolder";
 import * as vscode from "vscode";
 import { openWorkspace } from "../workspace/openWorkspace";
 import { onProjectChange } from "../project/projectState";
@@ -21,7 +22,7 @@ import { configureVisualizerViewHost, showInVisualizer } from "./dossier/visuali
 import { VisualizationPanel } from "../panels/visualizationPanel";
 import { KNOWLEDGE_VIEW } from "./knowledgeDossierProtocol";
 import { rootIdOfSourceRef } from "@builderforce/agent-tools/knowledge";
-import { reviewArgumentOf, rootForPath } from "./knowledgeRoots";
+import { reviewArgumentOf, rootForPath, rootForRelative } from "./knowledgeRoots";
 import { registerKnowledgePackCommands } from "./knowledgePackCommands";
 import { configureKnowledgeHost, linkedProject, workspaceFolders } from "./knowledgeService";
 import { pendingBinding, type PendingBinding } from "./pendingBinding";
@@ -30,27 +31,11 @@ import { BuilderForceAuthProvider } from "../auth/auth";
 import { resumeAuthPaused } from "./knowledgeReplica";
 import { shutdownKnowledge } from "./folderKnowledge";
 import { replicateReviewedRoots } from "./knowledgeReplicate";
-import { startBackgroundIndexer } from "./backgroundIndexer";
 import { registerL3RetryCommand } from "./l3RetryCommand";
 import { recoverLeftoverSentinels } from "./l3SentinelRecovery";
-import { KnowledgeReviewSessions } from "./knowledgeReviewSessions";
-import { broadcastUnattendedRun } from "./review/reviewRunBroadcast";
 import { directoryWalksStarted } from "./vscodeDirectorySource";
 import { reportExtensionError } from "../diagnostics/errorReporter";
 import { startTraceRecording } from "./traceRecording/recordingHost";
-
-/** The folder the command was invoked on (explorer), else the one the person picks. */
-async function folderToReview(uri: unknown): Promise<vscode.Uri | undefined> {
-  if (uri instanceof vscode.Uri) return uri;
-  const first = vscode.workspace.workspaceFolders?.[0]?.uri;
-  return (await vscode.window.showOpenDialog({
-    canSelectFiles: false,
-    canSelectFolders: true,
-    canSelectMany: false,
-    openLabel: vscode.l10n.t("Review with BuilderForce"),
-    ...(first ? { defaultUri: first } : {}),
-  }))?.[0];
-}
 
 let pending: PendingBinding | undefined;
 
@@ -76,20 +61,15 @@ export function registerKnowledgeCommands(context: vscode.ExtensionContext): voi
   });
   // The review's extraction pool lives as long as the extension (started on the first review).
   configureExtractPool(context.extensionPath);
-  // (the pool's width is `min(cores - 1, 8)`; at one it is not used and the review runs at memory's default width)
   registerKnowledgePackCommands(context);
   // The L3 crash guard's escape hatch, and its clean-shutdown clear (`l3RetryCommand.ts`).
   registerL3RetryCommand(context);
-  // "Keep it current": the scheduled reviews (after a commit, nightly) run through sessions of their own, with no panel to post to: their run records are broadcast to every open panel (`reviewRunBroadcast.ts`).
-  const scheduled = new KnowledgeReviewSessions(context.secrets, (event) => { if (event.type === "run") broadcastUnattendedRun(event.run, (error) => { void reportExtensionError(error, { operation: "broadcast unattended run" }); }); }, `BuilderForce for VS Code ${context.extension.packageJSON.version as string}`);
-  // No schedule is started: a review (after a commit, nightly) is a scan, and nothing scans on its own.
-  context.subscriptions.push(scheduled);
   // The trace recording is the extension's, not a panel's: a run outlives the panel that started it (and adopts one a reload left running).
   context.subscriptions.push(startTraceRecording(context));
   context.subscriptions.push(
     { dispose: disposeExtractPool },
     vscode.commands.registerCommand("builderforce.reviewFolder", async (uri?: unknown) => {
-      const target = await folderToReview(uri);
+      const target = await knowledgeFolder(uri, vscode.l10n.t("Review with BuilderForce"));
       if (!target) return;
       const folders = workspaceFolders();
       const root = rootForPath(target.fsPath, folders);
@@ -98,6 +78,10 @@ export function registerKnowledgeCommands(context: vscode.ExtensionContext): voi
         return;
       }
       await openWorkspace(context, { kind: "seed", text: `/review ${reviewArgumentOf(root, folders)}` });
+    }),
+    vscode.commands.registerCommand("builderforce.openKnowledgeReview", (args?: { dir?: string }) => {
+      const root = rootForRelative(args?.dir ?? "", workspaceFolders());
+      return VisualizationPanel.openKnowledge(context, { focus: [], ...(root ? { rootId: root.rootId } : {}) });
     }),
     vscode.commands.registerCommand("builderforce.openKnowledgeGraph", (args?: { focus?: unknown; rootId?: unknown }) => {
       const focus = Array.isArray(args?.focus) ? args.focus.filter((f): f is string => typeof f === "string") : [];
@@ -113,10 +97,6 @@ export function registerKnowledgeCommands(context: vscode.ExtensionContext): voi
     vscode.authentication.onDidChangeSessions((e) => {
       if (e.provider.id === BuilderForceAuthProvider.id) void resumeAuthPaused();
     }),
-    // PRD 41 B6: the background indexer, wired to WHEN knowledge runs (`visualizerSession.ts`): nothing starts here; a folder
-    // is indexed while a Visualizer the person pressed Run on holds a root in it.
-    // Registered BEFORE the shutdown below, and the shutdown itself awaits the indexer's quiet (`beforeKnowledgeShutdown`).
-    startBackgroundIndexer(context),
     // Queues are made durable and pumps stop with the extension (the queues resume on the next open); then the folders' SQLite connections close (one shared shutdown, also awaited by `deactivate`).
     { dispose: () => { void shutdownKnowledge(); } },
   );

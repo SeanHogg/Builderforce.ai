@@ -1,3 +1,4 @@
+import { knowledgeFolder } from "./knowledgeFolder";
 /**
  * The Knowledge view's reviews, held in the extension host between the plan and the run
  * (the view's confirm handshake, `knowledgeProtocol.ts`):
@@ -70,14 +71,7 @@ export async function reviewRootFor(req: KnowledgeReviewRequest): Promise<Knowle
   const named = req.rootId ?? req.target;
   if (named) return rootById(named, folders);
   if (!req.pick) return folders[0] ? rootForPath(folders[0].path, folders) : undefined;
-  const picked = await vscode.window.showOpenDialog({
-    canSelectFiles: false,
-    canSelectFolders: true,
-    canSelectMany: false,
-    openLabel: vscode.l10n.t("Review with BuilderForce"),
-    ...(folders[0] ? { defaultUri: vscode.Uri.file(folders[0].path) } : {}),
-  });
-  const uri = picked?.[0];
+  const uri = await knowledgeFolder(undefined, vscode.l10n.t("Review with BuilderForce"));
   if (!uri) return undefined;
   const root = rootForPath(uri.fsPath, folders);
   if (!root) void vscode.window.showWarningMessage(vscode.l10n.t("BuilderForce reviews folders inside the open workspace."));

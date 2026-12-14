@@ -11,6 +11,7 @@
  * the sync driver ignores the yields and the async driver `await pause()`s on each.
  */
 
+import { consumeSteps, consumeStepsAsync } from './consumeSteps.js';
 import type { LocalFirstDelta } from './localFirstDelta.js';
 import { CommittedState } from './storeState.js';
 import type { LocalFirstSnapshot } from './storeContract.js';
@@ -194,19 +195,12 @@ function* scanSteps(bytes: Uint8Array): Generator<void, JournalStateScan> {
   return { state: folded.state, frames: committed, committedBytes, tailFrames, tailBytes, generation: folded.generation, corrupt, baseClosed };
 }
 
-function drive(steps: Generator<void, JournalStateScan>): JournalStateScan {
-  for (;;) {
-    const next = steps.next();
-    if (next.done) return next.value;
-  }
-}
-
 /**
  * Open a journal: the last committed snapshot, how many frames committed, and where the
  * committed bytes end. Only the frames from the last base onward are parsed.
  */
 export function scanJournal(bytes: Uint8Array): JournalScan {
-  const { state, frames, committedBytes } = drive(scanSteps(bytes));
+  const { state, frames, committedBytes } = consumeSteps(scanSteps(bytes));
   return { latest: state?.view(), frames, committedBytes };
 }
 
@@ -218,12 +212,7 @@ export async function scanJournalAsync(bytes: Uint8Array, pause: () => Promise<v
 
 /** Open a store from the replayed state without indexing the same rows twice. */
 export async function scanJournalStateAsync(bytes: Uint8Array, pause: () => Promise<void>): Promise<JournalStateScan> {
-  const steps = scanSteps(bytes);
-  for (;;) {
-    const next = steps.next();
-    if (next.done) return next.value;
-    await pause();
-  }
+  return consumeStepsAsync(scanSteps(bytes), pause);
 }
 
 /** What follows a position the reader already holds. */
@@ -242,7 +231,7 @@ export interface JournalTail {
  * Parse the bytes AFTER a reader's tracked offset: complete delta frames, stopping at a
  * torn tail (left for the next committer to cut) or at a base frame (`needsReload`).
  */
-export function readJournalTail(bytes: Uint8Array): JournalTail {
+function* tailSteps(bytes: Uint8Array): Generator<void, JournalTail> {
   const deltas: LocalFirstDelta[] = [];
   let consumedBytes = 0;
   let walkedTo = 0;
@@ -250,10 +239,20 @@ export function readJournalTail(bytes: Uint8Array): JournalTail {
     if (isBaseFrame(bytes, bound)) return { deltas, consumedBytes, needsReload: true, damaged: false };
     walkedTo = bound.end;
     const parsed = parseFrame(bytes, bound);
-    if (!parsed || parsed.kind !== 'delta') break;
+    if (!parsed || parsed.kind !== 'delta') return { deltas, consumedBytes, needsReload: false, damaged: true };
     deltas.push(parsed.delta);
     consumedBytes = bound.end;
+    yield;
   }
   const damaged = walkedTo < bytes.byteLength && damagedAfterStop(bytes, walkedTo);
   return { deltas, consumedBytes, needsReload: false, damaged };
+}
+
+export function readJournalTail(bytes: Uint8Array): JournalTail {
+  return consumeSteps(tailSteps(bytes));
+}
+
+/** Catch up a live host without decoding its entire foreign tail in one event-loop turn. */
+export function readJournalTailAsync(bytes: Uint8Array, pause: () => Promise<void>): Promise<JournalTail> {
+  return consumeStepsAsync(tailSteps(bytes), pause);
 }

@@ -2060,5 +2060,10 @@
   "Manual · {executor} → {reviewer}": "Manual · {executor} → {reviewer}",
   "Manual · {executor}": "Manual · {executor}",
   "Invalid diagram": "Invalid diagram",
-  "The reviewer runs on the same model that made the change ({0}), so this review is not a second opinion.": "The reviewer runs on the same model that made the change ({0}), so this review is not a second opinion."
+  "The reviewer runs on the same model that made the change ({0}), so this review is not a second opinion.": "The reviewer runs on the same model that made the change ({0}), so this review is not a second opinion.",
+  "Archive": "Archive",
+  "Connect a provider": "Connect a provider",
+  "The extension was busy and could not answer in time — the request timed out. This is usually a heavy local load (chat history or knowledge). Open the BuilderForce output channel to see any stall warnings, then try again.": "The extension was busy and could not answer in time — the request timed out. This is usually a heavy local load (chat history or knowledge). Open the BuilderForce output channel to see any stall warnings, then try again.",
+  "You're not signed in. You can still chat with a local model or your own provider keys.": "You're not signed in. You can still chat with a local model or your own provider keys.",
+  "{days}D": "{days}D"
 }

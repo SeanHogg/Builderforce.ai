@@ -35,12 +35,14 @@ export function configureExtractPool(extensionPath: string, size: () => number =
   downReason = undefined;
 }
 
-function poolHandle(): ExtractPoolHandle | undefined {
-  if (handle || unavailable || !outDir) return handle;
+function poolHandle(singleWorker = false): ExtractPoolHandle | undefined {
+  if (handle) return singleWorker || handle.size > 1 ? handle : undefined;
+  if (unavailable || !outDir) return undefined;
   const workerFile = path.join(outDir, EXTRACT_WORKER_FILE);
   const size = sizeOf();
-  // One core to spare or fewer: a pool of one only adds a thread hop. The review keeps its default width.
-  if (size <= 1 || !fs.existsSync(workerFile)) {
+  // A file-backed review or symbol parse uses a worker even on a single-core host.
+  if (size <= 1 && !singleWorker) return undefined;
+  if (!fs.existsSync(workerFile)) {
     unavailable = true;
     return undefined;
   }
@@ -48,6 +50,15 @@ function poolHandle(): ExtractPoolHandle | undefined {
     size, workerFile, fallback: (job, signal) => handleExtractJob(job as HostExtractJob, undefined, signal), onDown: (reason) => { downReason = reason; },
   });
   return handle;
+}
+
+/** Parse a workspace symbol snapshot on the shared extraction worker. A single worker still keeps WASM off the host. */
+export async function extractWorkspaceSymbols(rel: string, text: string, wasmDir?: string): Promise<CodeSymbol[]> {
+  const job: HostExtractJob = { rootId: "", path: rel, hash: "", knownKeys: [], doc: { id: rel, tenantId: "code", content: { kind: "text", text } }, symbolsOnly: true, ...(wasmDir ? { wasmDir } : {}) };
+  const handle = poolHandle(true);
+  const result = (handle ? await handle.pool(job) : await handleExtractJob(job)) as HostExtractResult;
+  if (!result.symbols) throw new Error(`No symbol extraction result for ${rel}`);
+  return result.symbols;
 }
 
 /** Why parallel extraction is unavailable in this session (a worker that never loaded); undefined while it works or is not used. */
@@ -74,7 +85,7 @@ export function withIndexSymbols(pool: ExtractPool, lookup: SymbolLookup | undef
  * and without `deferRead` a document is read and extracted in-thread under that same read deadline.
  */
 export function reviewParallelism(lookup?: SymbolLookup, rootPath?: string): Pick<KnowledgeReviewOptions, "extractPool" | "concurrency" | "judgeConcurrency" | "deferRead"> {
-  const pool = poolHandle();
+  const pool = poolHandle(!!rootPath);
   return { judgeConcurrency: JUDGE_CONCURRENCY, ...(pool ? { extractPool: withIndexSymbols(pool.pool, lookup, rootPath), concurrency: pool.size, ...(rootPath ? { deferRead: true } : {}) } : {}) };
 }
 

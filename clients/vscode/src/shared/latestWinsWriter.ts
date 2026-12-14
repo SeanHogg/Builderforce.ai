@@ -37,7 +37,11 @@ export function createLatestWinsWriter<A>(
       try {
         await write(make());
       } catch (error) {
-        onError(key, error);
+        try {
+          onError(key, error);
+        } catch (reportError) {
+          console.warn("Could not report failed checkpoint", key, error, reportError);
+        }
       }
     }
     if (slots.get(key) === slot) slots.delete(key);
@@ -50,9 +54,11 @@ export function createLatestWinsWriter<A>(
         busy.next = make;
         return;
       }
-      const slot: Slot<A> = { next: make, running: Promise.resolve() };
+      let settled!: () => void;
+      const running = new Promise<void>(resolve => { settled = resolve; });
+      const slot: Slot<A> = { next: make, running };
       slots.set(key, slot); // before the pump starts: its first write runs synchronously up to its first await
-      slot.running = pump(key, slot);
+      void pump(key, slot).finally(settled);
     },
     flush: (key) => slots.get(key)?.running ?? Promise.resolve(),
   };

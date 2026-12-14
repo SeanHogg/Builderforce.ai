@@ -7,6 +7,7 @@
 
 import * as vscode from "vscode";
 import type { DurableLocalFirstStore } from "../localFirst/durableLocalFirstStore";
+import { reportExtensionError } from "../diagnostics/errorReporter";
 import { platformPolicy } from "../platform/platformPolicy";
 import { hostSyncSummaryPorts } from "./hostSyncSummary";
 import { changesSyncSummary, readSyncSummary, type SyncSummary } from "./syncSummary";
@@ -64,11 +65,14 @@ export function registerSyncSummary(context: vscode.ExtensionContext, store: Dur
   let latest: SyncSummary | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
+  let generation = 0;
   const repaint = (): void => {
+    const requested = ++generation;
     void readSyncSummary(ports).then((summary) => {
+      if (generation !== requested) return;
       latest = summary;
       paint(item, summary);
-    }).catch(() => { /* a failed local read leaves the last paint standing */ });
+    }).catch((error) => { void reportExtensionError(error, { operation: "refresh sync summary" }); });
   };
   const schedule = (): void => {
     if (timer !== undefined) clearTimeout(timer);
@@ -80,7 +84,7 @@ export function registerSyncSummary(context: vscode.ExtensionContext, store: Dur
     // Only a commit that can move the numbers repaints (a run's checkpoint every tool step cannot).
     { dispose: store.subscribe((change) => { if (changesSyncSummary(change)) schedule(); }) },
     { dispose: platformPolicy().subscribe(schedule) },
-    { dispose: () => { if (timer !== undefined) clearTimeout(timer); } },
+    { dispose: () => { generation++; if (timer !== undefined) clearTimeout(timer); } },
     vscode.commands.registerCommand(SHOW_SYNC_SUMMARY_COMMAND, async () => {
       const summary = latest ?? await readSyncSummary(ports);
       void vscode.window.showInformationMessage(syncSummaryLines(summary).join("  |  "));

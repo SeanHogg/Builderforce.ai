@@ -50,7 +50,11 @@ export function symbolGrammarOptions(): { wasmDir?: string } {
 
 /** Tree-sitter where a grammar loads, the line-regex extractor everywhere else. */
 function editorExtractor(): SymbolExtractor {
-  extractor ??= treeSitterSymbolExtractor(symbolGrammarOptions());
+  if (!extractor) {
+    const { wasmDir } = symbolGrammarOptions();
+    const { id } = treeSitterSymbolExtractor({ wasmDir });
+    extractor = { id, extract: async (path, text) => (await import("../knowledge/review/extractPoolHost")).extractWorkspaceSymbols(path, text, wasmDir) };
+  }
   return extractor;
 }
 

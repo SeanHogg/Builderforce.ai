@@ -27,6 +27,8 @@ export interface JournalStageTiming {
 
 /** Optional instrumentation. Absent (the default) = no timings computed at all. */
 export interface NodeJournalIoOptions {
+  /** A handle cleanup failed after the journal operation completed. */
+  onBackgroundError?: (error: unknown) => void;
   onStageTiming?: (timing: JournalStageTiming) => void;
   /** The journal's file name in the directory. Default `local-first-v3.journal`; a partitioned store uses v4's. */
   fileName?: string;

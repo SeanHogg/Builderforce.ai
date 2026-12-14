@@ -36,7 +36,7 @@ import type { FileHandle } from "node:fs/promises";
 import nodePath from "node:path";
 import {
   mintJournalGeneration,
-  readJournalTail,
+  readJournalTailAsync,
   snapshotFrames,
   scanJournalStateAsync,
 } from "@builderforce/local-first";
@@ -60,6 +60,14 @@ export { sameFile, type FileIdentity, type JournalStageTiming } from "./localFir
 
 const fs = nodeFs.promises;
 
+/** A failed append could not restore the previous end. The owning transaction must recover it under the lock. */
+export class JournalAppendRollbackError extends AggregateError {
+  constructor(readonly offset: number, writeError: unknown, rollbackError: unknown) {
+    super([writeError, rollbackError], "Journal append and rollback both failed");
+  }
+}
+
+
 export const JOURNAL_FILE = "local-first-v3.journal";
 /** Only ever READ (the one-time import) — never written to, so a rollback still finds it whole. */
 export const LEGACY_JOURNAL_FILE = "local-first-v2.journal";
@@ -74,6 +82,7 @@ const isMissing = (error: unknown): boolean => (error as NodeJS.ErrnoException).
 
 export function createNodeJournalIo(directory: string, options: NodeJournalIoOptions = {}): NodeJournalIo {
   const onStageTiming = options.onStageTiming;
+  const report = options.onBackgroundError ?? ((error: unknown) => console.warn("local-first: journal cleanup failed", error));
   const journalFile = nodePath.join(directory, options.fileName ?? JOURNAL_FILE);
   let committedBytes = 0;
   let frameCount = 0;
@@ -186,21 +195,33 @@ export function createNodeJournalIo(directory: string, options: NodeJournalIoOpt
       // A header with no generation (an older build's file on a reused inode) is a different file too.
       if (identity?.generation !== undefined && (await readBaseGeneration(handle)) !== identity.generation) return { kind: "reload" };
       if (currentSize === committedBytes) return { kind: "unchanged" };
-      bytes = Buffer.alloc(currentSize - committedBytes);
-      let read = 0;
-      while (read < bytes.length) {
-        const { bytesRead } = await handle.read(bytes, read, bytes.length - read, committedBytes + read);
-        if (bytesRead === 0) break;
-        read += bytesRead;
-      }
-      bytes = bytes.subarray(0, read);
+      bytes = await readFileInChunks(handle, currentSize - committedBytes, yieldToEventLoop, undefined, committedBytes);
     } finally {
       await handle.close();
     }
-    const tail = readJournalTail(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+    const tail = await readJournalTailAsync(new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength), yieldToEventLoop);
     if (tail.needsReload || tail.damaged) return { kind: "reload" };
     if (tail.deltas.length === 0) return { kind: "unchanged" };
     return { kind: "deltas", deltas: tail.deltas, consumedBytes: tail.consumedBytes };
+  };
+
+  // A reader may already track an unsynced frame. Restoring the prefix in a distinct file lets even a reader that
+  // missed the shorter intermediate length detect that its offset was invalidated. The existing BFJF bytes are kept.
+  const restorePrefix = async (bytes: number): Promise<void> => {
+    const temp = temporaryPathFor(journalFile);
+    try {
+      await fs.copyFile(journalFile, temp, nodeFs.constants.COPYFILE_FICLONE);
+      const handle = await fs.open(temp, "r+");
+      try {
+        await handle.truncate(bytes);
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+      await renameDurably(temp, journalFile);
+    } finally {
+      await fs.rm(temp, { force: true }).catch(report);
+    }
   };
 
   return {
@@ -231,7 +252,9 @@ export function createNodeJournalIo(directory: string, options: NodeJournalIoOpt
       const handle = await fs.open(journalFile, nodeFs.constants.O_RDWR | nodeFs.constants.O_CREAT);
       try {
         // A torn tail from a crashed append is not a commit: cut it before the next frame.
-        if ((await handle.stat()).size !== committedBytes) await handle.truncate(committedBytes);
+        const stat = await handle.stat({ bigint: true });
+        const written = identityOf(stat);
+        if (stat.size !== BigInt(committedBytes)) await handle.truncate(committedBytes);
         try {
           const writeStarted = onStageTiming ? Date.now() : 0;
           await writeWhole(handle, frame, committedBytes);
@@ -242,14 +265,18 @@ export function createNodeJournalIo(directory: string, options: NodeJournalIoOpt
         } catch (error) {
           // A frame that may be complete on disk but was never acknowledged must not be
           // taken for a commit by another window's tail read.
-          await handle.truncate(committedBytes).catch(() => undefined);
+          try {
+            await restorePrefix(committedBytes);
+          } catch (rollbackError) {
+            throw new JournalAppendRollbackError(committedBytes, error, rollbackError);
+          }
           throw error;
         }
         // Appending does not change the base generation: keep it while the file is the same one.
-        const written = identityOf(await handle.stat({ bigint: true }));
         identity = identity?.ino === written.ino && identity.generation !== undefined ? { ...written, generation: identity.generation } : written;
       } finally {
-        await handle.close();
+        // A close error must not hide a complete append from the batch's barrier or turn a durable append into a retry.
+        await handle.close().catch(report);
       }
       committedBytes += frame.byteLength;
       frameCount += 1;
@@ -265,17 +292,10 @@ export function createNodeJournalIo(directory: string, options: NodeJournalIoOpt
       try {
         await timedSync(handle);
       } finally {
-        await handle.close();
+        await handle.close().catch(report);
       }
     },
-    async truncate(bytes: number) {
-      const handle = await fs.open(journalFile, "r+");
-      try {
-        await handle.truncate(bytes);
-      } finally {
-        await handle.close();
-      }
-    },
+    truncate: restorePrefix,
     async compact(snapshot, pause = yieldToEventLoop) {
       const generation = mintJournalGeneration();
       const frames = snapshotFrames(snapshot, pause, undefined, generation);

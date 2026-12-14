@@ -113,7 +113,8 @@ function journaledResume(ask: string | undefined, events: ReadonlyArray<ResumeTr
 }
 
 export function createHostRunLifecycle(deps: HostRunLifecycleDeps): HostRunLifecycle {
-  const live = new Map<number, { runId: string; startedAt: string; step: number; ask?: string }>();
+  type LiveRun = { runId: string; startedAt: string; step: number; ask?: string; finalTrace?: RunOutcomeSnapshot["trace"] };
+  const live = new Map<number, LiveRun>();
   const now = deps.now ?? (() => new Date());
   const report = (what: string, runId: string) => (error: unknown): void => {
     deps.log(`[run journal] ${what} ${runId} failed: ${messageOf(error)}`);
@@ -144,7 +145,7 @@ export function createHostRunLifecycle(deps: HostRunLifecycleDeps): HostRunLifec
     started(chatId, runId, ask) {
       live.set(chatId, { runId, startedAt: now().toISOString(), step: 0, ...(ask ? { ask } : {}) });
       const state = journaledResume(ask, []);
-      void deps.recovery.recordStarted({ runId, chatId: String(chatId), ...(state ? { state } : {}) });
+      void deps.recovery.recordStarted({ runId, chatId: String(chatId), ...(state ? { state } : {}) }).catch(report("start", runId));
     },
     sink: {
       post(message) {
@@ -158,13 +159,17 @@ export function createHostRunLifecycle(deps: HostRunLifecycleDeps): HostRunLifec
           const { chatId } = message;
           checkpoints.write(run.runId, () => {
             // What a Resume continues from: the ask, the plan, the files changed and the last steps of THIS run (G22, chat #61651).
-            const state = journaledResume(run.ask, deps.snapshot(chatId).trace.filter((event) => event.ts >= run.startedAt));
+            const trace = run.finalTrace ?? deps.snapshot(chatId).trace;
+            const state = journaledResume(run.ask, trace.filter((event) => event.ts >= run.startedAt));
             return { runId: run.runId, step, safeToResume, ...(state ? { state } : {}) };
           });
           return;
         }
         live.delete(message.chatId);
-        const status = terminalStatusOf(message, deps.snapshot(message.chatId), run.startedAt);
+        const final = deps.snapshot(message.chatId);
+        // A trailing write may run after the chat has already opened its next turn.
+        run.finalTrace = final.trace;
+        const status = terminalStatusOf(message, final, run.startedAt);
         // The run's last checkpoint lands BEFORE its terminal status (a checkpoint is refused once the run is not running).
         void checkpoints.flush(run.runId).then(() => finish(run.runId, message.chatId, status));
       },
