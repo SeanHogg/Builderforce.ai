@@ -9,7 +9,7 @@
  *     the result back as bounded parts then a `done` head, reassembled here ({@link assembleBounded});
  *   - ONE build at a time, in arrival order: a build waits behind the one in flight (a view load and
  *     a run-delta side never build at once), each named by an id the replies echo;
- *   - an `extracted` request's large array crosses host → worker as bounded parts, then its `build`;
+ *   - a seed or extracted request's large array crosses host → worker as bounded parts, then its `build`;
  *   - the caller's `AbortSignal` drops a queued build or terminates the worker under a running one —
  *     the build rejects with {@link GRAPH_BUILD_ABORTED}, so a superseded load never fails the view;
  *   - a worker crash (out-of-memory, an exit) rejects the build in flight and the NEXT build spawns

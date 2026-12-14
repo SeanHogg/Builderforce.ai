@@ -6,7 +6,7 @@
  *
  *   - a `stored` build reads the folder's knowledge file through the worker's OWN read-only connection
  *     (`nodeKnowledgeReader`), opened once per folder and kept: its store reloads when the writer's generation moves;
- *   - an `extracted` request's array arrives in bounded parts before its `build` message;
+ *   - a seed or extracted request's array arrives in bounded parts before its `build` message;
  *   - the result goes back in bounded parts (`workers/boundedTransfer.ts`); one past the budget is refused with
  *     `graph_result_over_budget` — a `postMessage` clone's serializer buffer lives outside the heap limit, and in Electron its
  *     failed growth ends the whole extension host.

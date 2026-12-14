@@ -6,6 +6,7 @@
  *   - `stored`: the knowledge view's graph and a run delta's side (`buildStoredGraph`). The request names the folder and the
  *     root; the worker opens the folder's knowledge file through its OWN read-only connection, so the repository's extracts
  *     never cross. Only the knobs cross (focus, node cap, the side's hash overrides, the index's near-duplicate pairs).
+ *   - `seed`: the workspace index's symbol-derived extracts, sent in bounded parts and built into a full code graph.
  *   - `pack`: a loaded knowledge pack's graph (a read-only pack root, the pack's index cards); the worker reads the `.bfpack`
  *     file by its path.
  *   - `extracted`: the PreFetch code actions' graph over an analysis the host already holds (`codeGraphFindings`); its
