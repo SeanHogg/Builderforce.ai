@@ -43,12 +43,12 @@ describe('useWebInferenceMode', () => {
     unmount();
   });
 
-  it('defaults an anonymous visitor to Local only, and asks them', () => {
+  it('defaults an anonymous visitor to Hybrid and asks them to choose', () => {
     let seen!: ReturnType<typeof useWebInferenceMode>;
     function Probe() { seen = useWebInferenceMode(); return null; }
     const unmount = mount(<Probe />);
     expect(seen.signedIn).toBe(false);
-    expect(seen.value).toBe('local-only');
+    expect(seen.value).toBe('hybrid');
     expect(seen.needsChoice).toBe(true);
     unmount();
   });

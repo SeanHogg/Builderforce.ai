@@ -222,13 +222,13 @@ describe('the inference mode', () => {
     stop();
   });
 
-  it('a sign-out in another tab moves an undecided person back to Local only', () => {
+  it('a sign-out in another tab keeps Hybrid selected and revokes platform access', () => {
     window.localStorage.setItem('bf_web_token', 'present');
     bootWebPlatformPolicy();
     expect(webInferenceMode().mode).toBe('hybrid');
     window.localStorage.removeItem('bf_web_token');
     window.dispatchEvent(new StorageEvent('storage', { key: 'bf_web_token', newValue: null }));
-    expect(webInferenceMode().mode).toBe('local-only');
+    expect(webInferenceMode().mode).toBe('hybrid');
     expect(snapshot()).toEqual(ALL_REFUSED);
   });
 });
