@@ -107,7 +107,7 @@ const options = integration
   ? {
       // `suite.cjs` runs INSIDE the extension host (so `vscode` is provided);
       // `runTests.cjs` runs outside it, in plain Node.
-      entryPoints: { suite: "test-integration/index.ts", runTests: "test-integration/runTests.ts" },
+      entryPoints: { suite: "test-integration/index.ts", runTests: "test-integration/runTests.ts", perfActivationProbe: "test-integration/perfActivationProbe.ts" },
       bundle: true,
       outdir: "out-integration",
       outExtension: { ".js": ".cjs" },

@@ -17,18 +17,20 @@
 
 import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { PERF_ENTRY } from './perfInstall';
+import { ACTIVATE_STEP, HEAP_SAMPLE_MS, type instrumentActivation } from './perfActivationProbe';
 import * as vscode from 'vscode';
 import type { ComposerOutcome } from '@seanhogg/builderforce-brain-embedded/composerCommands';
 import { startHostLag } from '../src/knowledge/review/reviewHostLag';
-import { createStepLagMeter, formatStepLagTable } from './perfStepLag';
-import { idleGrowthBytes, startHeapPeakSampler } from '../src/diagnostics/heapPeakSampler';
+import { type createStepLagMeter, formatStepLagTable } from './perfStepLag';
+import { idleGrowthBytes } from '../src/diagnostics/heapPeakSampler';
 import { failedBudgets, formatBudgetTable, judgeBudgets, medianOfRepetitions, parsePerfBaseline, type BudgetName } from '../src/diagnostics/perfBaseline';
 import { CHECKPOINTS_DURING_RUN, TYPED_LINES_DURING_RUN, typeDuringRun } from './perfTypingDuringRun';
 import { worstStepLag } from '../src/diagnostics/perfStepBudgets';
 
 const EXTENSION_ID = 'builderforce.builderforce-ai';
 const RUN_COMPOSER_COMMAND = 'builderforce.workspace.runComposerCommand';
-const HEAP_SAMPLE_MS = 250;
 const TYPED_MESSAGES = 200;
 const TYPING_GAP_MS = 5;
 /** Lines typed before measuring, so cold-start compilation (JIT, first regex builds) is not charged to the typing p99. */
@@ -43,13 +45,9 @@ const walkCount = async (): Promise<number> => Number(await vscode.commands.exec
 /** One scenario command may take this long before it is reported as not finished (the run goes on; the heap and loop numbers still count). */
 const STEP_TIMEOUT_MS = 90_000;
 const MB = 1048576;
-/** The step activation is measured as; `activationMaxStallMs` is its max event-loop block. */
-const ACTIVATE_STEP = 'activate';
 /** The person's explicit scan commands (step 3); `scanStepP99Ms` / `scanMaxStallMs` are their worst p99 / max block. */
 const SCAN_STEPS = ['builderforce.rescanCodebase', `${RUN_COMPOSER_COMMAND} /scan`, 'builderforce.openKnowledgeGraph'] as const;
 
-/** Per-step event-loop delay (and CPU profile with BF_PERF_PROFILE=1), so a failing p99/max names the step. */
-const stepLag = createStepLagMeter();
 
 interface StepResult { name: string; ok: boolean; ms: number; error?: string }
 
@@ -68,7 +66,7 @@ async function withTimeout<T>(work: Thenable<T>, ms: number, label: string): Pro
 }
 
 /** Runs one scenario step; a failure is RECORDED with its message (printed in the report), never swallowed. */
-async function step(results: StepResult[], name: string, work: () => Thenable<unknown>): Promise<void> {
+async function step(stepLag: ReturnType<typeof createStepLagMeter>, results: StepResult[], name: string, work: () => Thenable<unknown>): Promise<void> {
   const started = Date.now();
   try {
     await stepLag.measure(name, () => withTimeout(work(), STEP_TIMEOUT_MS, name));
@@ -87,32 +85,26 @@ export async function runPerfScenario(): Promise<void> {
   const extension = vscode.extensions.getExtension(EXTENSION_ID);
   assert.ok(extension, `extension ${EXTENSION_ID} is not installed in this host`);
 
-  const lag = startHostLag();
+  // VS Code may have started onStartupFinished before this suite ran. Its perf entry wrapped
+  // require(realMain) and activate(realContext) in this same process in either ordering.
+  await extension.activate();
+  assert.equal(extension.isActive, true, 'activation did not finish');
+  const probe = require(join(extension.extensionPath, PERF_ENTRY)) as ReturnType<typeof instrumentActivation>;
+  const { lag, heap, stepLag, activationMs } = probe.measurements();
   const typingLag = startHostLag();
   const typingP99Ms: number[] = [];
   const typingRunLag = startHostLag();
   const typingDuringRunP99Ms: number[] = [];
-  const heap = startHeapPeakSampler(HEAP_SAMPLE_MS);
   const steps: StepResult[] = [];
   const idleSamples: number[] = [];
-  let activationMs = 0;
   try {
-    // 1. Activation.
-    await stepLag.measure(ACTIVATE_STEP, async () => {
-      assert.equal(extension.isActive, false, 'the perf scenario needs a cold extension host to measure activation');
-      const activationStarted = Date.now();
-      await extension.activate();
-      activationMs = Date.now() - activationStarted;
-    });
-    assert.equal(extension.isActive, true, 'activate() resolved but the extension is not active');
-
     // 2. NOTHING walks the workspace on its own: not activation, not opening the chat, not typing, not idle. The walk count of the
     //    editor's one directory source (`builderforce.diagnostics.walkCount`) must still be 0 after all of them.
     await sleep(AUTOMATIC_SETTLE_MS);
-    await step(steps, 'builderforce.openBrain', () => vscode.commands.executeCommand('builderforce.openBrain'));
+    await step(stepLag, steps, 'builderforce.openBrain', () => vscode.commands.executeCommand('builderforce.openBrain'));
     //    The typing phase is what `eventLoopP99Ms` guards, so ONLY it feeds that budget: after a short warmup (cold start / JIT),
     //    it is typed TYPING_REPETITIONS times, each with a fresh histogram, and the budget is judged on the MEDIAN p99.
-    await step(steps, `${TYPED_MESSAGES} composer input lines x${TYPING_REPETITIONS}`, async () => {
+    await step(stepLag, steps, `${TYPED_MESSAGES} composer input lines x${TYPING_REPETITIONS}`, async () => {
       const typeLines = async (count: number): Promise<void> => {
         for (let i = 0; i < count; i++) {
           await vscode.commands.executeCommand(RUN_COMPOSER_COMMAND, `typing sample ${i}`);
@@ -128,7 +120,7 @@ export async function runPerfScenario(): Promise<void> {
     });
     //    Typing while a run commits its ~11 KB checkpoints through the real store (`typingDuringRunP99Ms`, the 2026-12-13
     //    slow-commit incident): the same lines, ~60 commits landing between them, judged on the median of the repetitions.
-    await step(steps, `${TYPED_LINES_DURING_RUN} composer input lines with ${CHECKPOINTS_DURING_RUN} run-checkpoint commits x${TYPING_REPETITIONS}`, async () => {
+    await step(stepLag, steps, `${TYPED_LINES_DURING_RUN} composer input lines with ${CHECKPOINTS_DURING_RUN} run-checkpoint commits x${TYPING_REPETITIONS}`, async () => {
       for (let repetition = 0; repetition < TYPING_REPETITIONS; repetition++) {
         await typeDuringRun({
           typeLine: async (i) => { await vscode.commands.executeCommand(RUN_COMPOSER_COMMAND, `typing during run ${i}`); },
@@ -144,10 +136,10 @@ export async function runPerfScenario(): Promise<void> {
 
     // 3. The person's scan, through the commands the extension registers: the explicit actions that DO walk.
     const [rescanStep, scanCommandStep, graphStep] = SCAN_STEPS;
-    await step(steps, rescanStep, () => vscode.commands.executeCommand('builderforce.rescanCodebase'));
+    await step(stepLag, steps, rescanStep, () => vscode.commands.executeCommand('builderforce.rescanCodebase'));
     const walksAfterRescan = await walkCount();
     assert.ok(walksAfterRescan > automaticWalks, 'explicit rescan did not start a knowledge walk');
-    await step(steps, scanCommandStep, async () => {
+    await step(stepLag, steps, scanCommandStep, async () => {
       const result = await vscode.commands.executeCommand<ComposerOutcome>(RUN_COMPOSER_COMMAND, '/scan');
       assert.ok(result?.handled && result.reply.kind === 'text', 'the composer did not handle /scan');
       assert.notEqual(result.reply.tone, 'error', result.reply.lines.join('\n'));
@@ -155,7 +147,7 @@ export async function runPerfScenario(): Promise<void> {
     heap.sample();
     const walksAfterScan = await walkCount();
     assert.ok(walksAfterScan > walksAfterRescan, '/scan did not start a knowledge walk');
-    await step(steps, graphStep, () => vscode.commands.executeCommand('builderforce.openKnowledgeGraph'));
+    await step(stepLag, steps, graphStep, () => vscode.commands.executeCommand('builderforce.openKnowledgeGraph'));
     assert.equal(await walkCount(), walksAfterScan, 'opening the saved graph must not start a workspace walk');
 
     // 4. Idle: the work the scan started settles, and whatever still grows is a leak. No further walk may begin by itself.

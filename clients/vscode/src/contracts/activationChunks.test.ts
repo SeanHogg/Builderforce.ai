@@ -1,6 +1,6 @@
 import type { Metafile } from "esbuild";
 import { describe, expect, it } from "vitest";
-import { activationChunks } from "../../scripts/hostChunks.mjs";
+import { activationChunks, useChunkRequires } from "../../scripts/hostChunks.mjs";
 
 type Output = Metafile["outputs"][string];
 const dependency = (path: string, kind: "import-statement" | "dynamic-import" = "import-statement"): Output["imports"][number] => ({ path, kind });
@@ -27,4 +27,12 @@ describe("activationChunks", () => {
     };
     expect(activationChunks(graph, "out/host.js")).toEqual(["first.js", "after.js", "host.js"]);
   });
+});
+
+it("regression: only lazy split chunks listed in the output graph use CommonJS requires", () => {
+  const input = 'import("./host-shared.js"); import("./host-external.js"); import(url)';
+  const edges = output(dependency("out/host-shared.js", "dynamic-import"),
+    { ...dependency("./host-external.js", "dynamic-import"), external: true });
+  expect(useChunkRequires(input, edges)).toEqual(
+    'Promise.resolve().then(() => require("./host-shared.js")); import("./host-external.js"); import(url)');
 });

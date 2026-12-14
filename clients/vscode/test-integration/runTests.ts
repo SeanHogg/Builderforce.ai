@@ -18,6 +18,7 @@ import { runNetworkDenialScenario, NetworkDenialViolation, type OfflineWorkIdent
 import { startFakeSyncServer } from '../../../packages/local-first/src/acceptance/fakeSyncServer.js';
 import type { ChatTicketLinkValue } from '../../../packages/local-first/src/records.js';
 import { startVsixOfflineGateway } from './offlineGateway.js';
+import { preparePerfInstall } from './perfInstall.js';
 import { generatePerfTree } from '../src/diagnostics/perfWorkspaceTree.js';
 
 const exec = promisify(execFile);
@@ -126,28 +127,32 @@ const PERF_WORKSPACE = { sourceFiles: 2_000, depFilesPerFolder: 3_600, git: fals
 /**
  * The measured performance gate (`perfBaseline.scenario.ts`): generates the large non-git workspace, opens it in a VS Code that has
  * the extension (the dev build, or the installed VSIX), and runs the scenario inside its host. A run over budget rejects with the
- * table of measured vs budget, which fails the release job before the VSIX is published. `launchArgs` are the caller's flags
- * (profile dirs, `--disable-gpu`, ...); the workspace folder is prepended.
+ * table of measured vs budget, which fails the release job before the VSIX is published. The perf host has its own clean
+ * profile and an independent driver, so the smoke driver's activation dependencies never preload the product.
  */
 async function runPerfScenario(opts: {
   vscodeExecutablePath: string;
-  extensionDevelopmentPath: string;
+  productPath: string;
   extensionTestsPath: string;
-  launchArgs: string[];
+  dev?: boolean;
 }): Promise<void> {
-  const workspace = await fs.mkdtemp(path.join(tmpdir(), 'bf-perf-workspace-'));
+  const profile = await fs.mkdtemp(path.join(tmpdir(), 'bf-perf-host-'));
+  const workspace = path.join(profile, 'workspace');
   try {
+    await fs.mkdir(workspace);
+    const install = await preparePerfInstall(profile, opts.productPath, path.join(__dirname, 'perfActivationProbe.cjs'), opts.dev === true);
     const tree = await generatePerfTree(workspace, PERF_WORKSPACE);
     console.log(`perf workspace: ${tree.totalFiles} files (${tree.sources.length} sources, the rest dependency folders) at ${workspace}`);
     await runTests({
       vscodeExecutablePath: opts.vscodeExecutablePath,
-      extensionDevelopmentPath: opts.extensionDevelopmentPath,
+      extensionDevelopmentPath: install.driver,
       extensionTestsPath: opts.extensionTestsPath,
-      launchArgs: [workspace, ...opts.launchArgs],
-      extensionTestsEnv: { BF_PERF_SCENARIO: '1', BF_PERF_BASELINE: path.resolve(__dirname, '../perf-baseline.json'), BF_PERF_PROFILE: process.env.BF_PERF_PROFILE },
+      launchArgs: [workspace, `--extensions-dir=${install.extensions}`, `--user-data-dir=${path.join(profile, 'user-data')}`,
+        '--password-store=basic', '--disable-gpu', '--disable-workspace-trust'],
+      extensionTestsEnv: { BF_PACKAGED_VSIX_ROOT: install.extensions, BF_PERF_SCENARIO: '1', BF_PERF_BASELINE: path.resolve(__dirname, '../perf-baseline.json'), BF_PERF_PROFILE: process.env.BF_PERF_PROFILE },
     });
   } finally {
-    await fs.rm(workspace, { force: true, recursive: true, maxRetries: 6 });
+    await fs.rm(profile, { force: true, recursive: true, maxRetries: 6 });
   }
 }
 
@@ -207,10 +212,12 @@ async function runPackaged(vscodeExecutablePath: string, extensionTestsPath: str
       await runTests({ vscodeExecutablePath, extensionDevelopmentPath: development, extensionTestsPath, launchArgs, extensionTestsEnv });
     };
     // The performance gate runs against the INSTALLED VSIX, after the composer verification (or alone with `--perf-only`).
-    const perf = (): Promise<void> => runPerfScenario({
-      vscodeExecutablePath, extensionDevelopmentPath: development, extensionTestsPath,
-      launchArgs: [...args, '--password-store=basic', '--disable-gpu', '--disable-workspace-trust'],
-    });
+    const perf = async (): Promise<void> => {
+      const packages = (await fs.readdir(extensions, { withFileTypes: true })).filter(entry =>
+        entry.isDirectory() && entry.name.startsWith(EXTENSION_ID + '-'));
+      if (packages.length !== 1) throw new Error(`Expected one installed ${EXTENSION_ID}, found ${packages.length}`);
+      await runPerfScenario({ vscodeExecutablePath, productPath: path.join(extensions, packages[0]!.name), extensionTestsPath });
+    };
     if (perfOnly && !offline) {
       await perf();
       return;
@@ -323,7 +330,7 @@ async function main(): Promise<void> {
   }
   if (process.argv.includes('--perf-only')) {
     // `pnpm test:perf`: the same scenario against the dev build, with no other suite.
-    await runPerfScenario({ vscodeExecutablePath, extensionDevelopmentPath, extensionTestsPath, launchArgs: ['--disable-extensions', '--disable-gpu', '--disable-workspace-trust'] });
+    await runPerfScenario({ vscodeExecutablePath, productPath: extensionDevelopmentPath, extensionTestsPath, dev: true });
     return;
   }
   await runTests({
