@@ -1,9 +1,8 @@
 /** Up to two initials from a display name (e.g. "Bob Developer" → "BD"). */
 export function initialsOf(name: string): string {
-  const words = name.trim().replace(/[()[\]{}]/g, ' ').split(/\s+/).filter(Boolean);
-  if (words.length === 0) return '?';
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-  return (words[0][0] + words[1][0]).toUpperCase();
+  const [first, second] = name.trim().replace(/[()[\]{}]/g, ' ').split(/\s+/).filter(Boolean);
+  if (!first) return '?';
+  return (second ? first.charAt(0) + second.charAt(0) : first.slice(0, 2)).toUpperCase();
 }
 
 // A small, WCAG-friendly palette; every colour carries white text at ≥4.5:1.
