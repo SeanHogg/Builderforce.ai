@@ -86,7 +86,7 @@ export function createStepLagMeter(profiling: boolean = process.env.BF_PERF_PROF
         const profile = await profiler?.stop();
         if (profile && typeof profile !== 'string') await saveProfile(name, profile);
         const top = startError ? [startError] : typeof profile === 'string' ? [profile] : topSelfTime(profile, TOP_FUNCTIONS).map(selfTimeText);
-        const ms = (ns: number) => Math.round(ns / 1e6);
+        const ms = (ns: number) => ns / 1e6;
         rows.push({ step: name, p99Ms: ms(intervals.percentile(99)), maxMs: ms(intervals.max), meanMs: ms(intervals.mean), top });
       }
     },
@@ -108,7 +108,7 @@ async function saveProfile(name: string, profile: CpuProfile): Promise<void> {
 export function formatStepLagTable(rows: readonly StepLag[]): string {
   const width = Math.max(4, ...rows.map((r) => r.step.length));
   const lines = [`${'step'.padEnd(width)}  ${'p99 ms'.padStart(7)}  ${'max ms'.padStart(7)}  ${'mean ms'.padStart(8)}`];
-  for (const r of rows) lines.push(`${r.step.padEnd(width)}  ${String(r.p99Ms).padStart(7)}  ${String(r.maxMs).padStart(7)}  ${String(r.meanMs).padStart(8)}`);
+  for (const r of rows) lines.push(`${r.step.padEnd(width)}  ${r.p99Ms.toFixed(2).padStart(7)}  ${r.maxMs.toFixed(2).padStart(7)}  ${r.meanMs.toFixed(2).padStart(8)}`);
   const profiled = rows.filter((r) => r.top.length > 0);
   for (const r of profiled) lines.push(`  top CPU in ${r.step}:`, ...r.top.map((t) => `    ${t}`));
   return lines.join('\n');

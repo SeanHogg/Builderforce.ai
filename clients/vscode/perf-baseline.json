@@ -63,21 +63,25 @@
       "why": "2026-12-13 typing lag during an agent run: every local-first commit blocked the extension host for hundreds of ms ('slow commit: 1888 ms, 11305 byte frame', commit.total 806 ms, commit.fsync 1311 ms, commit.lock 443 ms, then a 15460 ms host stall) while ~11 KB run checkpoints committed every few seconds against a ~100 MB journal. Measured on the 'typing during a run' phase only: 200 composer lines typed while ~60 checkpoint-shaped commits land through the real durable store, 3 repetitions, the MEDIAN of their p99 event-loop delay is gated."
     },
     "eventLoopOverallP99Ms": {
+      "exclusive": true,
       "max": 80,
       "unit": "ms",
       "why": "Restores the whole-run coverage 35370b479 removed when eventLoopP99Ms moved to the typing phase only: the p99 event-loop delay over the ENTIRE scenario (activation, the 20 s settle, chat open, typing, the explicit scans and the 30 s idle), one histogram. Last measured 168 ms (2026-12-13) with a 35 s /scan; anything the person does while a scan or activation runs is delayed by this much."
     },
     "activationMaxStallMs": {
+      "exclusive": true,
       "max": 200,
       "unit": "ms",
       "why": "The longest single event-loop block inside activate() (per-step meter, step 'activate'). Activation once ran a startup knowledge walk and eager lexical-index/journal work; activation measured 749 ms max on 2026-12-13. A block above 200 ms freezes every other extension's startup and the first keystrokes."
     },
     "scanStepP99Ms": {
+      "exclusive": true,
       "max": 80,
       "unit": "ms",
       "why": "The worst per-step p99 event-loop delay of the explicit scan commands (builderforce.rescanCodebase, /scan, builderforce.openKnowledgeGraph). 2026-12-13: /scan step p99 180 ms over a 35 s scan; a person typing while their scan runs must not feel it."
     },
     "scanMaxStallMs": {
+      "exclusive": true,
       "max": 200,
       "unit": "ms",
       "why": "The longest single event-loop block inside any explicit scan command (rescan, /scan, open knowledge graph). The 2026-12-13 64k-file plan walk blocked the host for seconds; every chunk of the walk must yield well before a person notices (the time-budgeted yield)."

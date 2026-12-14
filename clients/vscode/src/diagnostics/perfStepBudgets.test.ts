@@ -54,6 +54,15 @@ describe("regression: the typing-only eventLoopP99Ms (35370b479) does not hide s
     })).toEqual(["eventLoopOverallP99Ms", "scanStepP99Ms", "scanMaxStallMs"]);
   });
 
+  it("regression: strict scan and activation bounds use fractional samples", () => {
+    for (const name of ["eventLoopOverallP99Ms", "activationMaxStallMs", "scanStepP99Ms", "scanMaxStallMs"] as const) {
+      const limit = baseline.budgets[name].max;
+      expect(failing({ [name]: limit - 0.1 })).toEqual([]);
+      expect(failing({ [name]: limit })).toEqual([name]);
+      expect(failing({ [name]: limit + 0.1 })).toEqual([name]);
+    }
+  });
+
   it("fails an activation stall even when every other step is within budget", () => {
     const rows = [row("activate", 30, 450), row(SCAN[0], 20, 100), row(SCAN[1], 20, 100), row(SCAN[2], 20, 100)];
     expect(failing({ activationMaxStallMs: worstStepLag(rows, ["activate"], "maxMs"), scanMaxStallMs: worstStepLag(rows, SCAN, "maxMs") }))

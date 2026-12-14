@@ -79,3 +79,13 @@ it("regression: an untrusted folder never executes workspace checks", async () =
   expect(await run(true)).toMatchObject({ tone: "error" });
   expect(state.lint).not.toHaveBeenCalled();
 });
+
+it("regression: a graph review failure after planning reaches the command caller", async () => {
+  state.lint.mockResolvedValue(clean);
+  state.review.mockRejectedValueOnce(new Error("graph write failed"));
+  expect(await run(false)).toMatchObject({
+    tone: "error",
+    lines: expect.arrayContaining([expect.stringContaining("graph write failed")]),
+  });
+  expect(state.review).toHaveBeenCalledOnce();
+});

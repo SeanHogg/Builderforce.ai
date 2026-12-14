@@ -11,6 +11,7 @@ import type { KnowledgeHostLag } from "../knowledgeProtocol";
 export interface LagHistogram {
   enable(): boolean;
   disable(): boolean;
+  readonly count?: number;
   readonly max: number;
   readonly mean: number;
   percentile(p: number): number;
@@ -23,7 +24,7 @@ const NS_PER_MS = 1e6;
 export const SAMPLE_RESOLUTION_MS = 20;
 
 export interface HostLagMonitor {
-  /** The stall so far, in whole ms; undefined when nothing was sampled. */
+  /** The stall so far, in ms; undefined when nothing was sampled. */
   read(): KnowledgeHostLag | undefined;
   /** Restart the sampling window, so the next `read` is not polluted by earlier stalls. */
   reset(): void;
@@ -38,10 +39,10 @@ export function startHostLag(sampler: LagSampler = monitorEventLoopDelay as LagS
   } catch {
     histogram = undefined;
   }
-  const ms = (ns: number): number => (Number.isFinite(ns) ? Math.round(ns / NS_PER_MS) : 0);
+  const ms = (ns: number): number => ns / NS_PER_MS;
   const reset = (): void => { try { histogram?.reset?.(); } catch { /* sampling is best effort */ } };
   return {
-    read: () => (histogram ? { maxMs: ms(histogram.max), p99Ms: ms(histogram.percentile(99)), meanMs: ms(histogram.mean) } : undefined),
+    read: () => (histogram && histogram.count !== 0 && Number.isFinite(histogram.mean) ? { maxMs: ms(histogram.max), p99Ms: ms(histogram.percentile(99)), meanMs: ms(histogram.mean) } : undefined),
     reset,
     stop: () => { try { histogram?.disable(); } catch { /* sampling is best effort */ } },
   };

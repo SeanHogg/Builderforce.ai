@@ -130,20 +130,30 @@ export function useVsCodeChats(init: InitData, newChatLabel: string): VsCodeChat
   // already failed (it timed out on a long open) is re-read, and Loading holds until that re-read lands, so no empty list
   // flashes in between. A refused open ends Loading and is shown.
   const [historyReady, setHistoryReady] = useState(false);
-  const reloadRef = useRef(reload);
-  reloadRef.current = reload;
-  const listErrorRef = useRef(brainChats.error);
-  listErrorRef.current = brainChats.error;
+  const [storeReadable, setStoreReadable] = useState(false);
+  const retriedFirstList = useRef(false);
   useEffect(() => {
     let cancelled = false;
-    void waitForHistoryReady(() => request('local.historyReady'), isRequestTimeout, () => cancelled).then(async (refusal) => {
+    void waitForHistoryReady(() => request('local.historyReady'), isRequestTimeout, () => cancelled).then((refusal) => {
       if (cancelled) return;
-      if (refusal) setError(refusal);
-      else if (historyRereadNeeded(listErrorRef.current)) await reloadRef.current();
-      if (!cancelled) setHistoryReady(true);
+      if (refusal) {
+        setError(refusal);
+        setHistoryReady(true);
+      } else {
+        setStoreReadable(true);
+      }
     });
     return () => { cancelled = true; };
   }, [setError]);
+  useEffect(() => {
+    if (!storeReadable || brainChats.loading || historyReady) return;
+    if (!retriedFirstList.current && historyRereadNeeded(brainChats.error)) {
+      retriedFirstList.current = true;
+      void reload();
+    } else {
+      setHistoryReady(true);
+    }
+  }, [storeReadable, brainChats.loading, brainChats.error, historyReady, reload]);
   // A chat deleted from the Sessions tree: leave it only if it is the one open here.
   const chatIdRef = useRef(chatId);
   chatIdRef.current = chatId;

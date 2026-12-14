@@ -20,6 +20,7 @@ export type BudgetName = typeof BUDGET_NAMES[number];
 export interface Budget {
   /** The ceiling: a measured value above it fails. */
   readonly max: number;
+  readonly exclusive?: boolean;
   readonly unit: string;
   /** The incident this budget guards. */
   readonly why: string;
@@ -49,7 +50,8 @@ export function parsePerfBaseline(text: string): PerfBaseline {
     if (typeof budget.max !== "number" || !Number.isFinite(budget.max) || budget.max < 0) throw new Error(`budget "${name}" needs a finite \`max\` >= 0`);
     if (typeof budget.unit !== "string" || !budget.unit) throw new Error(`budget "${name}" needs a \`unit\``);
     if (typeof budget.why !== "string" || budget.why.trim().length === 0) throw new Error(`budget "${name}" needs a \`why\` naming the incident it guards`);
-    budgets[name] = { max: budget.max, unit: budget.unit, why: budget.why };
+    if (budget.exclusive !== undefined && typeof budget.exclusive !== "boolean") throw new Error(`budget "${name}" needs a boolean exclusive flag`);
+    budgets[name] = { ...(budget.exclusive ? { exclusive: true } : {}), max: budget.max, unit: budget.unit, why: budget.why };
   }
   const unknown = Object.keys(root.budgets).filter((name) => !(BUDGET_NAMES as readonly string[]).includes(name));
   if (unknown.length > 0) throw new Error(`perf-baseline.json declares budgets the loader does not know: ${unknown.join(", ")}`);
@@ -60,18 +62,19 @@ export interface BudgetRow {
   readonly name: BudgetName;
   readonly measured: number;
   readonly max: number;
+  readonly exclusive?: boolean;
   readonly unit: string;
   readonly pass: boolean;
 }
 
-/** Judges each measured value against its budget (a value equal to the ceiling passes; NaN fails). */
+/** Judges each measured value against its budget (NaN fails). */
 export function judgeBudgets(baseline: PerfBaseline, measured: Partial<Record<BudgetName, number>>): BudgetRow[] {
   const rows: BudgetRow[] = [];
   for (const name of BUDGET_NAMES) {
     const value = measured[name];
     if (value === undefined) continue;
-    const { max, unit } = baseline.budgets[name];
-    rows.push({ name, measured: value, max, unit, pass: value <= max });
+    const { max, unit, exclusive } = baseline.budgets[name];
+    rows.push({ name, measured: value, max, unit, exclusive, pass: exclusive ? value < max : value <= max });
   }
   return rows;
 }
@@ -92,7 +95,7 @@ export function medianOfRepetitions(samples: readonly number[]): number {
 export function formatBudgetTable(rows: readonly BudgetRow[]): string {
   const width = Math.max(6, ...rows.map((row) => row.name.length));
   const line = (a: string, b: string, c: string, d: string): string => `${a.padEnd(width)}  ${b.padStart(12)}  ${c.padStart(12)}  ${d}`;
-  const body = rows.map((row) => line(row.name, `${round(row.measured)} ${row.unit}`, `<= ${round(row.max)}`, row.pass ? "PASS" : "FAIL"));
+  const body = rows.map((row) => line(row.name, `${round(row.measured)} ${row.unit}`, `${row.exclusive ? "<" : "<="} ${round(row.max)}`, row.pass ? "PASS" : "FAIL"));
   return [line("budget", "measured", "ceiling", "result"), ...body].join("\n");
 }
 

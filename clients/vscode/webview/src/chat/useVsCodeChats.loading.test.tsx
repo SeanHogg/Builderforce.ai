@@ -24,13 +24,14 @@ function History() {
 }
 
 describe('history while the local store opens', () => {
-  it('regression: a timed-out list stays in its localized loading state until the readable store supplies the saved rows', async () => {
+  it.each([true, false])('regression: a timed-out list shows loading through recovery when readiness arrives first=%s', async (readyFirst) => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     let opened!: () => void;
+    let failList!: (error: Error) => void;
     let reply!: (rows: BrainChat[]) => void;
     vi.mocked(request).mockImplementation(() => new Promise<void>((resolve) => { opened = resolve; }) as never);
     const listChats = vi.fn<() => Promise<BrainChat[]>>()
-      .mockRejectedValueOnce(new Error('Timed out waiting for the store'))
+      .mockImplementationOnce(() => new Promise((_resolve, reject) => { failList = reject; }))
       .mockImplementationOnce(() => new Promise((resolve) => { reply = resolve; }));
     const container = document.createElement('div');
     const root = createRoot(container);
@@ -42,7 +43,11 @@ describe('history while the local store opens', () => {
       ));
       expect(request).toHaveBeenCalledWith('local.historyReady');
       expect(container.textContent).toBe('Lädt…');
-      await act(async () => opened());
+      const timeout = () => failList(new Error('Timed out waiting for the store'));
+      await act(async () => (readyFirst ? opened : timeout)());
+      expect(container.textContent).toBe('L�dt�');
+      expect(listChats).toHaveBeenCalledTimes(1);
+      await act(async () => (readyFirst ? timeout : opened)());
       expect(listChats).toHaveBeenCalledTimes(2);
       expect(container.textContent).toBe('Lädt…');
       await act(async () => reply([chat]));
