@@ -18,6 +18,8 @@ vi.mock("./localProviderCredentials", () => ({
 import { ensureLocalProviderCredential } from "./providerConnect";
 import { START_READ_BUDGET_MS } from "../shared/degradedRead";
 
+const signedIn = { get: async () => "test-editor-token" } as never;
+
 afterEach(() => {
   vi.useRealTimers();
   h.resolve.mockReset();
@@ -28,7 +30,7 @@ describe("the workspace connection read behind a Kimi turn", () => {
   it("regression: a gateway that never answers fails the read within the budget, naming both ways out", async () => {
     vi.useFakeTimers();
     h.resolve.mockReturnValue(new Promise(() => undefined));
-    const pending = ensureLocalProviderCredential({} as never, "kimi", "Kimi", { prompt: true });
+    const pending = ensureLocalProviderCredential(signedIn, "kimi", "Kimi", { prompt: true });
     await vi.advanceTimersByTimeAsync(START_READ_BUDGET_MS + 1);
     await expect(pending).resolves.toEqual({
       kind: "unavailable",
@@ -39,7 +41,7 @@ describe("the workspace connection read behind a Kimi turn", () => {
 
   it("regression: an unreachable read (fetch failed) gives the same answer, without offering a browser sign-in", async () => {
     h.resolve.mockRejectedValue(new TypeError("fetch failed"));
-    const outcome = await ensureLocalProviderCredential({} as never, "kimi", "Kimi", { prompt: true });
+    const outcome = await ensureLocalProviderCredential(signedIn, "kimi", "Kimi", { prompt: true });
     expect(outcome).toMatchObject({ kind: "unavailable" });
     expect(h.log).toHaveBeenCalledWith(expect.stringContaining("unavailable (unreachable: fetch failed)"));
   });

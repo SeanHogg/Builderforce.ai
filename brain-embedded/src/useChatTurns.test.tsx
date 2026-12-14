@@ -284,14 +284,16 @@ describe('useChatTurns — a typed stop', () => {
     expect(result.current.queued.count).toBe(1);
   });
 
-  it("routed by the host (the editor's run hears it), still drops what is held", async () => {
+  it("regression: a host-routed Stop keeps the queued turn visible without sending it", async () => {
     const send = vi.fn();
     const steer = vi.fn((t: Turn) => t.text === 'Stop the run');
-    const { result } = mountTurns(base(send, { steer }));
+    const { result, rerender } = mountTurns(base(send, { steer }));
     await act(async () => { await result.current.submit({ text: 'queued for after', to: null }); });
     await act(async () => { await result.current.submit({ text: 'Stop the run', to: null }); });
     expect(steer).toHaveBeenCalledWith({ text: 'Stop the run', to: null });
-    expect(result.current.queued.count).toBe(0);
+    rerender(base(send, { running: false, steer }));
+    expect(result.current.queued.count).toBe(1);
+    expect(send).not.toHaveBeenCalled();
   });
 
   it('idle, is sent (kept as the answer) — the conversation starts no run for it', async () => {

@@ -3,7 +3,7 @@ import { API_KEY_RUNTIMES, probeLocalRuntimes, type LocalEndpoints, type LocalRu
 
 const nameOf = (runtime: LocalRuntime) => `builderforce.localKey.${runtime.id}`;
 
-export function localKeyStore(secrets: SecretStorage) {
+export function localKeyStore(secrets: Pick<SecretStorage, "get" | "store" | "delete">) {
   const configured = new Map<string, LocalRuntime>();
   async function refresh(runtime: LocalRuntime) {
     if (await secrets.get(nameOf(runtime))) configured.set(runtime.id, runtime);
