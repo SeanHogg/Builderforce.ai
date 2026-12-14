@@ -1,14 +1,9 @@
+import { avatarColor } from '@builderforce/design-system/avatar';
 import { useEffect, useRef } from 'react';
 import { initialsOf } from '@/lib/initials';
 
 /** Deterministic accent from a name (theme-token hues, readable in both themes). */
-const HUES = ['var(--coral-bright)', 'var(--cyan-bright)', 'var(--violet-bright, var(--violet-bright))', 'var(--amber-bright, var(--amber-bright))', 'var(--emerald-bright, var(--emerald-bright))'];
-function accentFor(name: string): string {
-  let h = 0;
-  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
-  return HUES[h % HUES.length];
-}
-
+const HUES = ['var(--coral-bright)', 'var(--cyan-bright)', 'var(--violet-bright, var(--violet-bright))', 'var(--amber-bright, var(--amber-bright))', 'var(--emerald-bright, var(--emerald-bright))'] as const;
 /**
  * A single participant video/audio tile. Shows the live camera when on, else an
  * avatar disc. Self-tile is muted (no echo) and mirrored. A mic-off badge shows
@@ -51,7 +46,7 @@ export function VideoTile({
     if (el && stream && el.srcObject !== stream) el.srcObject = stream;
   }, [stream]);
 
-  const accent = accentFor(name);
+  const accent = avatarColor(name, HUES);
   const showVideo = camOn && !!stream && stream.getVideoTracks().some((t) => t.enabled);
   const avatarSize = expanded ? 96 : 56;
 

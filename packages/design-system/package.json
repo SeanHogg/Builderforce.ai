@@ -6,6 +6,7 @@
   "description": "ONE design system: the `--bf-*` / `--stage-*` token vocabulary (tokens.css), the token reader (tokens.ts) and the icon registry (icons). The root, /tokens, /icons and tokens.css are framework-free; React wrappers live in /react. Source-only.",
   "exports": {
     ".": "./src/index.ts",
+    "./avatar": "./src/avatar.ts",
     "./tokens": "./src/tokens.ts",
     "./tokens.css": "./src/tokens.css",
     "./icons": "./src/icons/index.ts",

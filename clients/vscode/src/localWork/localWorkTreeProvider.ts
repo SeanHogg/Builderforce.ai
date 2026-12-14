@@ -23,15 +23,10 @@ export function ticketStatusText(status: string): string {
   return lane ? vscode.l10n.t(lane.label) : status;
 }
 
-function syncText(status: PresentedSyncStatus): string {
-  switch (status) {
-    case "synced": return vscode.l10n.t("Synced");
-    case "syncing": return vscode.l10n.t("Syncing");
-    case "conflict": return vscode.l10n.t("Conflict");
-    case "dead-letter": return vscode.l10n.t("Failed to sync");
-    default: return vscode.l10n.t("Not synced yet");
-  }
-}
+const SYNC_LABEL: Record<PresentedSyncStatus, string> = {
+  synced: "Synced", syncing: "Syncing", conflict: "Conflict",
+  "dead-letter": "Failed to sync", pending: "Not synced yet",
+};
 
 function syncIcon(status: PresentedSyncStatus | undefined): vscode.ThemeIcon {
   switch (status) {
@@ -58,7 +53,7 @@ export function localWorkTreeItem(node: LocalWorkNode): vscode.TreeItem {
   item.id = node.key;
   item.contextValue = node.kind === "project" ? "localWork.project" : "localWork.ticket";
   item.iconPath = syncIcon(node.sync);
-  const parts = [node.workStatus ? ticketStatusText(node.workStatus) : undefined, node.sync ? syncText(node.sync) : undefined].filter((part): part is string => !!part);
+  const parts = [node.workStatus ? ticketStatusText(node.workStatus) : undefined, node.sync ? vscode.l10n.t(SYNC_LABEL[node.sync]) : undefined].filter((part): part is string => !!part);
   item.description = parts.join(" · ");
   item.tooltip = `${node.label}\n${parts.join("\n")}`;
   return item;

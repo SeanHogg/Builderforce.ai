@@ -62,24 +62,10 @@ function statusIcon(status: PendingChangeStatus): vscode.ThemeIcon {
 }
 
 /** Status → the word shown beside the path. */
-function statusLabel(status: PendingChangeStatus): string {
-  switch (status) {
-    case "added":
-      return vscode.l10n.t("added");
-    case "untracked":
-      return vscode.l10n.t("new");
-    case "deleted":
-      return vscode.l10n.t("deleted");
-    case "renamed":
-      return vscode.l10n.t("renamed");
-    case "conflict":
-      return vscode.l10n.t("conflict");
-    case "typechange":
-      return vscode.l10n.t("type changed");
-    default:
-      return vscode.l10n.t("modified");
-  }
-}
+const CHANGE_LABEL: Record<PendingChangeStatus, string> = {
+  added: "added", untracked: "new", deleted: "deleted", renamed: "renamed",
+  conflict: "conflict", typechange: "type changed", modified: "modified",
+};
 
 /** The directory part of a repo-relative path (empty at the repository root). */
 function dirOf(relativePath: string): string {
@@ -195,7 +181,8 @@ class PendingChangesTreeProvider implements vscode.TreeDataProvider<ChangesNode>
     item.resourceUri = vscode.Uri.file(change.path);
     item.iconPath = statusIcon(change.status);
     const dir = dirOf(change.relativePath);
-    const state = change.staged ? vscode.l10n.t("{0} · staged", statusLabel(change.status)) : statusLabel(change.status);
+    const label = vscode.l10n.t(CHANGE_LABEL[change.status]);
+    const state = change.staged ? vscode.l10n.t("{0} · staged", label) : label;
     item.description = dir ? `${state} · ${dir}` : state;
     item.tooltip = vscode.l10n.t("{0} — {1}. Click to open the diff.", change.relativePath, state);
     item.command = {

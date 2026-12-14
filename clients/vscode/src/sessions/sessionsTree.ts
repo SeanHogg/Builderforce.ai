@@ -1,3 +1,4 @@
+import { avatarColor, initialsOf } from "@builderforce/design-system/avatar";
 import * as vscode from "vscode";
 import type { BfBrainChat } from "../bfApi";
 import { SECRET_KEY } from "../gateway/gateway";
@@ -243,7 +244,7 @@ export class SessionsTreeProvider implements vscode.TreeDataProvider<SessionTree
       .map((p) => this.store.current?.agentNames.get(p.ref) || (p as { name?: string }).name || p.ref)
       .filter(Boolean);
     if (names.length > 0) {
-      const badge = names.slice(0, 3).map(initials).join(" ");
+      const badge = names.slice(0, 3).map(initialsOf).join(" ");
       const extra = names.length > 3 ? ` +${names.length - 3}` : "";
       description = description ? `${description} · ${badge}${extra}` : `${badge}${extra}`;
       item.iconPath = participantAvatarUri(names);
@@ -347,23 +348,6 @@ export class SessionsTreeProvider implements vscode.TreeDataProvider<SessionTree
   }
 }
 
-/** Up to two initials from a display name (e.g. "Bob Developer" → "BD"). */
-function initials(name: string): string {
-  const words = name.trim().replace(/[()[\]{}]/g, " ").split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "?";
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-  return (words[0][0] + words[1][0]).toUpperCase();
-}
-
-// KEEP IN SYNC with brain-ui `avatarColor` (packages/brain-ui/src/ParticipantBadge.tsx)
-// so the same participant is the same hue in the tree, the composer chip and the
-// transcript badge. WCAG-friendly discs; white text sits at ≥4.5:1 on each.
-const AVATAR_COLORS = ["#2563eb", "#7c3aed", "#db2777", "#dc2626", "#ea580c", "#0891b2", "#059669", "#4f46e5"];
-function avatarColor(seed: string): string {
-  let h = 0;
-  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-  return AVATAR_COLORS[h % AVATAR_COLORS.length];
-}
 function esc(s: string): string {
   return s.replace(/[<>&]/g, (c) => (c === "<" ? "&lt;" : c === ">" ? "&gt;" : "&amp;"));
 }
@@ -379,7 +363,7 @@ function participantAvatarUri(names: string[]): vscode.Uri {
   const discs = first.map((name, i) => {
     // One disc → centred; two → offset so they overlap (back one first for z-order).
     const cx = first.length === 1 ? 8 : i === 0 ? 6 : 10;
-    const glyph = esc(initials(name).slice(0, 1));
+    const glyph = esc(initialsOf(name).slice(0, 1));
     return (
       `<circle cx="${cx}" cy="8" r="${R - (first.length > 1 ? 0.5 : 0)}" fill="${avatarColor(name)}" stroke="#00000022" stroke-width="0.5"/>` +
       `<text x="${cx}" y="11.2" font-family="system-ui,-apple-system,Segoe UI,sans-serif" font-size="8" font-weight="700" fill="#ffffff" text-anchor="middle">${glyph}</text>`

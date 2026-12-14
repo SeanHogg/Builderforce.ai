@@ -14,6 +14,7 @@
     "verbatimModuleSyntax": false,
     "types": ["react", "react-dom"],
     "paths": {
+      "@builderforce/design-system/avatar": ["../design-system/src/avatar.ts"],
       "@builderforce/code/hash": ["../code/src/hash/fnv.ts"],
       "@builderforce/diagnostics-report": ["../diagnostics-report/src/index.ts"],
       "@builderforce/design-system/react": ["../design-system/src/react/index.ts"]

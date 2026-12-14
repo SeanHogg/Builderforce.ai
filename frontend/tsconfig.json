@@ -22,6 +22,7 @@
       }
     ],
     "paths": {
+      "@builderforce/design-system/avatar": ["../packages/design-system/src/avatar.ts"],
       "@builderforce/device-auth": ["../packages/device-auth/src/index.ts"],
       "@builderforce/api-errors": ["../packages/api-errors/src/index.ts"],
       "@seanhogg/builderforce-mcp": ["../packages/builderforce-mcp/src/index.ts"],

@@ -109,31 +109,22 @@ export class ProjectsTreeProvider implements vscode.TreeDataProvider<Node> {
   }
 
   /** View-options entry points — each opens a quick-pick and persists the choice. */
-  async pickGroupBy(): Promise<void> {
-    const opts: { label: string; value: ProjectGroupBy }[] = [
-      { label: vscode.l10n.t("None"), value: "none" },
-      { label: vscode.l10n.t("Status"), value: "status" },
-      { label: vscode.l10n.t("Priority"), value: "priority" },
-    ];
-    const pick = await vscode.window.showQuickPick(
-      opts.map((o) => ({ label: o.label, value: o.value, picked: this.config.groupBy === o.value })),
-      { title: vscode.l10n.t("Group tasks by") },
-    );
-    if (pick) this.saveConfig({ groupBy: pick.value });
+  pickGroupBy(): Promise<void> {
+    return this.pickArrangement("groupBy", vscode.l10n.t("Group tasks by"), {
+      none: vscode.l10n.t("None"), status: vscode.l10n.t("Status"), priority: vscode.l10n.t("Priority"),
+    });
   }
 
-  async pickSortBy(): Promise<void> {
-    const opts: { label: string; value: ProjectSortBy }[] = [
-      { label: vscode.l10n.t("Status"), value: "status" },
-      { label: vscode.l10n.t("Priority"), value: "priority" },
-      { label: vscode.l10n.t("Title"), value: "title" },
-      { label: vscode.l10n.t("Key"), value: "key" },
-    ];
-    const pick = await vscode.window.showQuickPick(
-      opts.map((o) => ({ label: o.label, value: o.value, picked: this.config.sortBy === o.value })),
-      { title: vscode.l10n.t("Sort tasks by") },
-    );
-    if (pick) this.saveConfig({ sortBy: pick.value });
+  pickSortBy(): Promise<void> {
+    return this.pickArrangement("sortBy", vscode.l10n.t("Sort tasks by"), {
+      status: vscode.l10n.t("Status"), priority: vscode.l10n.t("Priority"), title: vscode.l10n.t("Title"), key: vscode.l10n.t("Key"),
+    });
+  }
+
+  private async pickArrangement<K extends "groupBy" | "sortBy">(field: K, title: string, labels: Record<TreeConfig[K], string>): Promise<void> {
+    const choices = (Object.keys(labels) as TreeConfig[K][]).map(value => ({ label: labels[value], value, picked: this.config[field] === value }));
+    const pick = await vscode.window.showQuickPick(choices, { title });
+    if (pick) this.saveConfig({ [field]: pick.value });
   }
 
   /** Multi-select the statuses to show (built from the open tickets' actual lane keys). */
