@@ -37,5 +37,5 @@ export function saveSession(session: BfSession): void {
   // Only the first serial worker can adopt this rotating session.
   if (process.env.BF_QA_BROWSER_LOGIN === '1') process.env.BF_QA_INITIAL_STATE = STATE_PATH;
   // eslint-disable-next-line no-console
-  console.log(`[qa-e2e] authenticated as ${session.user.email} → ${session.tenant.name} (#${session.tenant.id})`);
+  console.log(`[qa-e2e] Builderforce user ID ${session.user.id} authenticated to workspace #${session.tenant.id}`);
 }
