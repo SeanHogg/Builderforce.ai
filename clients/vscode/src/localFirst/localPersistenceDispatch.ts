@@ -45,9 +45,9 @@ export async function callLocalPersistence(
  * through), so the webview shows its Loading state while the store opens and the list the moment it can be read. A failed
  * open is answered as a refusal naming the error, never a hang.
  */
-export async function awaitHistoryReadable(store: { readWhenLoaded(work: () => true): Promise<true> }): Promise<LocalPersistenceAnswer> {
+export async function awaitHistoryReadable(store: { readWhenLoaded(work: () => Promise<boolean>): Promise<boolean> }): Promise<LocalPersistenceAnswer> {
   try {
-    return { ok: true, result: await store.readWhenLoaded(() => true) };
+    return { ok: true, result: await store.readWhenLoaded(async () => true) };
   } catch (error) {
     return { ok: false, error: messageOf(error) };
   }

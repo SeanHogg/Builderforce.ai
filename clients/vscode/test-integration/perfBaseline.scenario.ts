@@ -100,9 +100,12 @@ export async function runPerfScenario(): Promise<void> {
   const wasActive = extension.isActive;
   try {
     // 1. Activation.
-    const activationStarted = Date.now();
-    await stepLag.measure(ACTIVATE_STEP, () => Promise.resolve(extension.activate()));
-    activationMs = Date.now() - activationStarted;
+    await stepLag.measure(ACTIVATE_STEP, async () => {
+      assert.equal(extension.isActive, false, 'the perf scenario needs a cold extension host to measure activation');
+      const activationStarted = Date.now();
+      await extension.activate();
+      activationMs = Date.now() - activationStarted;
+    });
     assert.equal(extension.isActive, true, 'activate() resolved but the extension is not active');
 
     // 2. NOTHING walks the workspace on its own: not activation, not opening the chat, not typing, not idle. The walk count of the
@@ -143,14 +146,13 @@ export async function runPerfScenario(): Promise<void> {
 
     // 3. The person's scan, through the commands the extension registers: the explicit actions that DO walk.
     const [rescanStep, scanCommandStep, graphStep] = SCAN_STEPS;
-    const triggers = [
-      await step(steps, rescanStep, () => vscode.commands.executeCommand('builderforce.rescanCodebase')),
-      await step(steps, scanCommandStep, () => vscode.commands.executeCommand(RUN_COMPOSER_COMMAND, '/scan')),
-      await step(steps, graphStep, () => vscode.commands.executeCommand('builderforce.openKnowledgeGraph')),
-    ];
+    await step(steps, rescanStep, () => vscode.commands.executeCommand('builderforce.rescanCodebase'));
+    await step(steps, scanCommandStep, () => vscode.commands.executeCommand(RUN_COMPOSER_COMMAND, '/scan'));
     heap.sample();
     const walksAfterScan = await walkCount();
     assert.ok(walksAfterScan > 0, 'the explicit scan commands ran no workspace walk: the walk counter or the scan wiring is broken');
+    await step(steps, graphStep, () => vscode.commands.executeCommand('builderforce.openKnowledgeGraph'));
+    assert.equal(await walkCount(), walksAfterScan, 'opening the saved graph must not start a workspace walk');
 
     // 4. Idle: the work the scan started settles, and whatever still grows is a leak. No further walk may begin by itself.
     const idleEnds = Date.now() + IDLE_MS;
@@ -161,8 +163,7 @@ export async function runPerfScenario(): Promise<void> {
     const walksAfterIdle = await walkCount();
     assert.equal(walksAfterIdle, walksAfterScan, `${walksAfterIdle - walksAfterScan} workspace walk(s) started by themselves after the scan finished`);
 
-    // A run in which nothing triggered the plan measured nothing: that is a failure, not a pass.
-    assert.ok(triggers.some(Boolean), `no knowledge trigger command succeeded, so the plan was never exercised:\n${report(steps)}`);
+    assert.ok(steps.every((result) => result.ok), `one or more commands failed:\n${report(steps)}`);
   } catch (error) {
     // The budget check below may throw too; the scenario's own failure must still reach the log.
     console.error('perf scenario aborted before its measurements finished:', error);

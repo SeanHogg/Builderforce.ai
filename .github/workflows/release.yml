@@ -563,6 +563,8 @@ jobs:
       # (`*.perfBudget.test.ts`) runs in the extension `test` matrix job above (`npm run test`), never in the pre-push hook.
       - name: Verify the extension activates in a real VS Code
         working-directory: clients/vscode
+        env:
+          BF_PERF_PROFILE: '1'
         run: |
           node esbuild.mjs --integration
           xvfb-run -a node out-integration/runTests.cjs --vsix builderforce.vsix

@@ -20,7 +20,7 @@ export interface LagHistogram {
 export type LagSampler = (opts: { resolution: number }) => LagHistogram;
 
 const NS_PER_MS = 1e6;
-const SAMPLE_RESOLUTION_MS = 20;
+export const SAMPLE_RESOLUTION_MS = 20;
 
 export interface HostLagMonitor {
   /** The stall so far, in whole ms; undefined when nothing was sampled. */

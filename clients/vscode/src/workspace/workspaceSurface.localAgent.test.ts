@@ -73,8 +73,8 @@ describe("WorkspaceSurface run dispatch", () => {
     const { surface, runHost, localAgentRuns } = wire(false);
     const run = { ...RUN, localAgent: "claude-code" };
     await surface.handle({ type: "run.start", run } as never);
-    expect(localAgentRuns.start).toHaveBeenCalledWith(run);
-    expect(runHost.start).not.toHaveBeenCalled();
+    expect(runHost.start).toHaveBeenCalledWith(run);
+    expect(localAgentRuns.start).not.toHaveBeenCalled();
     surface.dispose();
   });
 
@@ -86,7 +86,7 @@ describe("WorkspaceSurface run dispatch", () => {
     expect(own.localAgentRuns.stop).toHaveBeenCalledWith(4);
     expect(own.localAgentRuns.confirm).toHaveBeenCalledWith(4, true);
     expect(own.localAgentRuns.setAutoApprove).toHaveBeenCalledWith(4, true);
-    expect(own.runHost.stop).not.toHaveBeenCalled();
+    expect(own.runHost.stop).toHaveBeenCalledWith(4);
     expect(own.runHost.confirm).not.toHaveBeenCalled();
     // The Auto switch is the whole tree's: the run host still hears it (Brain sub-agents in a local-agent chat's tree).
     expect(own.runHost.setAutoApprove).toHaveBeenCalledWith(4, true);

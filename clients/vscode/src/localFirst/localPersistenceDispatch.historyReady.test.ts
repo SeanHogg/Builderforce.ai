@@ -7,7 +7,7 @@ function openingStore() {
   let fail!: (error: Error) => void;
   const loaded = new Promise<void>((resolve, reject) => { land = resolve; fail = reject; });
   return {
-    store: { readWhenLoaded: async (work: () => true) => { await loaded; return work(); } },
+    store: { readWhenLoaded: async (work: () => Promise<boolean>) => { await loaded; return work(); } },
     land: () => land(),
     fail: (error: Error) => fail(error),
   };

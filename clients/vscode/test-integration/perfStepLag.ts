@@ -5,7 +5,7 @@
  */
 
 import { Session } from 'node:inspector';
-import { startHostLag, type HostLagMonitor } from '../src/knowledge/review/reviewHostLag';
+import { SAMPLE_RESOLUTION_MS, startHostLag, type HostLagMonitor } from '../src/knowledge/review/reviewHostLag';
 import { tmpdir } from 'node:os';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -63,10 +63,15 @@ export function createStepLagMeter(profiling: boolean = process.env.BF_PERF_PROF
       if (profiling) {
         try { profiler = await startStepProfiler(); } catch (error) { startError = `profiler did not start: ${error instanceof Error ? error.message : String(error)}`; }
       }
+      // Let the native histogram arm before the first synchronous call. At the end, allow its timer to
+      // observe the last blocked turn before reading/resetting it for the next command.
+      const sampleTick = () => new Promise<void>((resolve) => setTimeout(resolve, SAMPLE_RESOLUTION_MS + 1));
+      await sampleTick();
       lag.reset();
       try {
         return await work();
       } finally {
+        await sampleTick();
         const read = lag.read();
         const profile = await profiler?.stop();
         if (profile && typeof profile !== 'string') await saveProfile(name, profile);
