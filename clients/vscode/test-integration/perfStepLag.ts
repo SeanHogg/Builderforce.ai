@@ -5,7 +5,8 @@
  */
 
 import { Session } from 'node:inspector';
-import { SAMPLE_RESOLUTION_MS, startHostLag, type HostLagMonitor } from '../src/knowledge/review/reviewHostLag';
+import { createHistogram, performance } from 'node:perf_hooks';
+import { SAMPLE_RESOLUTION_MS } from '../src/knowledge/review/reviewHostLag';
 import { tmpdir } from 'node:os';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -52,31 +53,41 @@ export function createStepLagMeter(profiling: boolean = process.env.BF_PERF_PROF
   readonly rows: readonly StepLag[];
   dispose(): void;
 } {
-  const lag: HostLagMonitor = startHostLag();
   const rows: StepLag[] = [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
   return {
     rows,
-    dispose: () => lag.stop(),
+    dispose: () => clearTimeout(timer),
     async measure(name, work) {
       let profiler: StepProfiler | undefined;
       let startError = '';
       if (profiling) {
         try { profiler = await startStepProfiler(); } catch (error) { startError = `profiler did not start: ${error instanceof Error ? error.message : String(error)}`; }
       }
-      // Let the native histogram arm before the first synchronous call. At the end, allow its timer to
-      // observe the last blocked turn before reading/resetting it for the next command.
-      const sampleTick = () => new Promise<void>((resolve) => setTimeout(resolve, SAMPLE_RESOLUTION_MS + 1));
-      await sampleTick();
-      lag.reset();
+      // Arm the first sample *before* invoking work. A native histogram reset between steps
+      // can miss a synchronous command that returns before its first sample is armed.
+      const intervals = createHistogram();
+      let finish: (() => void) | undefined;
+      let last = performance.now();
+      const sample = () => {
+        const now = performance.now();
+        intervals.record(Math.max(1, Math.round((now - last) * 1e6)));
+        last = now;
+        if (finish) finish();
+        else timer = setTimeout(sample, SAMPLE_RESOLUTION_MS);
+      };
+      timer = setTimeout(sample, SAMPLE_RESOLUTION_MS);
       try {
         return await work();
       } finally {
-        await sampleTick();
-        const read = lag.read();
+        // Wait for the already-scheduled timer. Its interval includes the last turn of work
+        // even when a command resolves immediately after blocking.
+        await new Promise<void>(resolve => { finish = resolve; });
         const profile = await profiler?.stop();
         if (profile && typeof profile !== 'string') await saveProfile(name, profile);
         const top = startError ? [startError] : typeof profile === 'string' ? [profile] : topSelfTime(profile, TOP_FUNCTIONS).map(selfTimeText);
-        rows.push({ step: name, p99Ms: read?.p99Ms ?? Number.NaN, maxMs: read?.maxMs ?? Number.NaN, meanMs: read?.meanMs ?? Number.NaN, top });
+        const ms = (ns: number) => Math.round(ns / 1e6);
+        rows.push({ step: name, p99Ms: ms(intervals.percentile(99)), maxMs: ms(intervals.max), meanMs: ms(intervals.mean), top });
       }
     },
   };

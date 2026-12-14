@@ -26,7 +26,7 @@ function host(over: Partial<ChildRunHostDeps> = {}) {
   const startLocalAgent = vi.fn(async () => undefined);
   const sameModelReview = vi.fn();
   const deps: ChildRunHostDeps = {
-    registry: { liveOf: () => live, liveDescendants: () => live.map(child => child.key), lineageOf: () => undefined, requestStop: vi.fn() } as unknown as ChildRuns,
+    registry: { liveOf: () => live, lineageOf: () => undefined, requestStop: vi.fn() } as unknown as ChildRuns,
     specOf: (key) => (key === OWNER.key ? { ...OWNER_SPEC, model: "owner/model" } as RunSpec : undefined),
     start,
     wakeFailed: vi.fn(),
@@ -45,7 +45,7 @@ const specOf = (call: unknown[]) => call[0] as RunSpec;
 describe("createChildRunHost: writers, the role filter and the same-model notice", () => {
   it("regression: Stop reaches every descendant and late reports cannot restart the owner", () => {
     const onDescendantStop = vi.fn();
-    const registry = { liveOf: () => [], liveDescendants: () => [41, 42],
+    const registry = { liveOf: (key: number) => (key === 7 ? [{ key: 41 }] : key === 41 ? [{ key: 42 }] : []),
       lineageOf: () => undefined, requestStop: vi.fn() } as unknown as ChildRuns;
     const { childHost, start } = host({ registry, onDescendantStop });
     childHost.stop(7);

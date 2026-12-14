@@ -28,7 +28,7 @@ const live: Array<{ key: number; handle: string }> = [];
 function host(busy = false) {
   const start = vi.fn(async () => undefined);
   const deps: ChildRunHostDeps = {
-    registry: { liveOf: () => live, liveDescendants: () => live.map(child => child.key), lineageOf: () => undefined, requestStop: vi.fn() } as unknown as ChildRuns,
+    registry: { liveOf: () => live, lineageOf: () => undefined, requestStop: vi.fn() } as unknown as ChildRuns,
     specOf: () => ({ chatId: 7, systemPrompt: "base", userTurn: "go", projectId: 3, chatMode: "work", autoApprove: false, model: "owner/model" } as unknown as RunSpec),
     start,
     wakeFailed: vi.fn(),

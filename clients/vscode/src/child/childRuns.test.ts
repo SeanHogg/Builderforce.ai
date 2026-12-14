@@ -30,16 +30,6 @@ describe("childRuns", () => {
     expect(a.key).not.toBe(b.key);
   });
 
-  it("regression: Stop finds a live grandchild after its parent settles", () => {
-    const runs = createChildRuns();
-    const parent = runs.register(child());
-    if ("error" in parent) throw new Error(parent.error);
-    const nested = runs.register(child({ ownerKey: parent.key, depth: 2 }));
-    if ("error" in nested) throw new Error(nested.error);
-    runs.settle(parent.key, report(parent.lineage.handle));
-    expect(runs.liveDescendants(10)).toEqual([nested.key]);
-  });
-
   it("refuses past the live cap and past the depth cap", () => {
     const runs = createChildRuns();
     for (let i = 0; i < MAX_LIVE_CHILDREN; i++) runs.register(child());

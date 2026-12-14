@@ -124,7 +124,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     relay.forget,
   );
   /** A Stop's latency, press → the run AND its sub-agent tree settled, as the `finish.user_stop` span (`stopLatency.ts`). */
-  const treeBusy = (key: number): boolean => isBusy(key) || !!ports.startPending?.(key) || registry.liveDescendants(key).length > 0;
+  const treeBusy = (key: number): boolean => isBusy(key) || !!ports.startPending?.(key) || registry.liveOf(key).length > 0;
   const stopLatency = createStopLatency({ busy: treeBusy, sink: runWorkflowSink });
   const offStore = subscribeRunStore(() => {
     ports.onRunsChanged?.(getGlobalRunState());
