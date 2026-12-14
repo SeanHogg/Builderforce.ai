@@ -29,7 +29,7 @@ import {
   type LocalFirstSnapshot,
 } from "@builderforce/local-first";
 import { renameDurably, temporaryPathFor, writeFileAtomically } from "./localFirstAtomicFile";
-import { yieldToEventLoop } from "./localFirstJournalIo";
+import { yieldToEventLoop } from "./localFirstEventLoop";
 
 const fs = nodeFs.promises;
 

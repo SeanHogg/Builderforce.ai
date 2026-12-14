@@ -86,6 +86,9 @@ export function localBrainApplication(ctx: vscode.ExtensionContext): LocalApplic
   // promise resolves only after that frame is fsynced. `local-first-v1.json` is a cache.
   const store = createVsCodeLocalFirstStore(ctx, devicePersisted);
   const identity = createLocalChatIdentity({ store, deviceId, port: chatBindingPort(ctx.secrets) });
+  // The chat history list is read through the store as soon as the journal's state is in memory: it never waits for the open's
+  // promotion, merges and folds (a 100 MB first open once left the history EMPTY for minutes).
+  const historyStore: LocalFirstStore = { ...store, read: (work) => store.readWhenLoaded(work) };
   const application: LocalApplication = {
     store,
     durableStore: store,
@@ -94,7 +97,7 @@ export function localBrainApplication(ctx: vscode.ExtensionContext): LocalApplic
     // ticket summary is rolled up from the same tickets its rail shows (`mergeLocalTicketSummaries`).
     // A saved consolidation marker (auto fold or manual Consolidate) also promotes the session stash to long-term memory.
     persistence: promoteOnConsolidationMarker(mergeLocalTicketSummaries(pruneRailReadMarkOnDelete(createLocalBrainPersistence({
-      store,
+      store: historyStore,
       deviceId,
       summarizeUnavailable: vscode.l10n.t("Summarizing a chat needs a BuilderForce account. This conversation is only on this machine."),
       // "Consolidate" / "Fork" summarize through the run's own gateway route.
@@ -104,7 +107,7 @@ export function localBrainApplication(ctx: vscode.ExtensionContext): LocalApplic
       serverSpend: serverChatSpend(ctx.secrets),
       serverSpendSync: serverChatSpendCache,
       bindChat: (chatId) => identity.bind(chatId),
-    }), store), store), () => promoteSessionToLongTerm(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? ""), hostLog),
+    }), store), historyStore), () => promoteSessionToLongTerm(vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? ""), hostLog),
     identity,
     usage: createRunUsageLedger({ store, deviceId }),
   };

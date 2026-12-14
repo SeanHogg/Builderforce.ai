@@ -825,7 +825,7 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
     // runs the real flow) instead of leaving "signed in" over empty panels.
     watchRejectedEditorKey(context.secrets, () => signOut(context, auth, { quiet: true })),
     vscode.commands.registerCommand("builderforce.pickModel", () => pickModel(context)),
-    vscode.commands.registerCommand("builderforce.rescanCodebase", () => maybeScan(context, true)),
+    vscode.commands.registerCommand("builderforce.rescanCodebase", () => scanWorkspaceOnRequest(context)),
     registerConsolidateMemoryCommand(),
     // The committed `.builderforce/hooks.json` every run in this repository follows.
     vscode.commands.registerCommand("builderforce.editWorkspaceHooks", () =>
@@ -834,10 +834,9 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
     vscode.commands.registerCommand("builderforce.openSettings", () =>
       vscode.commands.executeCommand("workbench.action.openSettings", "builderforce"),
     ),
-    vscode.workspace.onDidChangeWorkspaceFolders(() => {
-      setGroundingSummary(undefined);
-      void maybeScan(context, false);
-    }),
+    // A folder change drops the grounding of the folders it replaced. It starts NO scan: scanning is the person's action only
+    // (the Visualizer's scan, `/scan`, `builderforce.rescanCodebase`).
+    vscode.workspace.onDidChangeWorkspaceFolders(() => { setGroundingSummary(undefined); }),
     // Keep the find_symbol / file_outline definition index current as files change.
     ...watchWorkspaceSymbols(vscode.workspace),
     // Desktop started after the workspace was grounded: its repo map joins the next run.
@@ -867,7 +866,7 @@ export function activate(context: vscode.ExtensionContext): BuilderforceApi {
     watchAgentFlowSetting(refreshWorkspaceSurfaces),
   );
 
-  void maybeScan(context, false);
+  // No scan at activation: the codebase is scanned only when the person asks (see `scanWorkspaceOnRequest`).
 
   // Track this VS Code coder-agent connection (human-in-the-loop) via heartbeat, and
   // on the same cadence poll for newly-assigned work so a ticket assigned on the web
@@ -1490,7 +1489,6 @@ async function signIn(context: vscode.ExtensionContext, auth: BuilderForceAuthPr
   // Land the user on a ready board instead of "Select or create a project…":
   // zero-setup onboarding provisions a Default project, so auto-select it.
   void autoSelectDefaultProject(context);
-  void maybeScan(context, false);
 }
 
 /** After sign-in, if no project is selected yet, select the workspace's sole/first
@@ -1756,8 +1754,11 @@ async function pickModel(context: vscode.ExtensionContext): Promise<boolean> {
   }
 }
 
-/** Run the codebase scan if a folder is open (PRD 41 A4: the deterministic part never needs a key; see `workspaceScanRun.ts`). */
-async function maybeScan(context: vscode.ExtensionContext, force: boolean): Promise<void> {
+/**
+ * Run the codebase scan if a folder is open (PRD 41 A4: the deterministic part never needs a key; see `workspaceScanRun.ts`). Only ever
+ * called on the person's request (`builderforce.rescanCodebase`): nothing scans or walks the workspace on its own.
+ */
+async function scanWorkspaceOnRequest(context: vscode.ExtensionContext): Promise<void> {
   await runWorkspaceScan({
     root: () => vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
     registerWorkspace: (root) => void registerWorkspace(root),
@@ -1777,5 +1778,5 @@ async function maybeScan(context: vscode.ExtensionContext, force: boolean): Prom
     withProgress: (title, work) => Promise.resolve(vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title }, work)),
     info: (message) => void vscode.window.showInformationMessage(message),
     error: (message, e) => console.error(message, e),
-  }, force);
+  }, true);
 }

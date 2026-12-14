@@ -35,7 +35,7 @@ import { registerL3RetryCommand } from "./l3RetryCommand";
 import { recoverLeftoverSentinels } from "./l3SentinelRecovery";
 import { KnowledgeReviewSessions } from "./knowledgeReviewSessions";
 import { broadcastUnattendedRun } from "./review/reviewRunBroadcast";
-import { startReviewSchedule } from "./review/reviewScheduleHost";
+import { directoryWalksStarted } from "./vscodeDirectorySource";
 import { reportExtensionError } from "../diagnostics/errorReporter";
 import { startTraceRecording } from "./traceRecording/recordingHost";
 
@@ -82,7 +82,8 @@ export function registerKnowledgeCommands(context: vscode.ExtensionContext): voi
   registerL3RetryCommand(context);
   // "Keep it current": the scheduled reviews (after a commit, nightly) run through sessions of their own, with no panel to post to: their run records are broadcast to every open panel (`reviewRunBroadcast.ts`).
   const scheduled = new KnowledgeReviewSessions(context.secrets, (event) => { if (event.type === "run") broadcastUnattendedRun(event.run, (error) => { void reportExtensionError(error, { operation: "broadcast unattended run" }); }); }, `BuilderForce for VS Code ${context.extension.packageJSON.version as string}`);
-  context.subscriptions.push(scheduled, startReviewSchedule(scheduled));
+  // No schedule is started: a review (after a commit, nightly) is a scan, and nothing scans on its own.
+  context.subscriptions.push(scheduled);
   // The trace recording is the extension's, not a panel's: a run outlives the panel that started it (and adopts one a reload left running).
   context.subscriptions.push(startTraceRecording(context));
   context.subscriptions.push(
@@ -104,6 +105,8 @@ export function registerKnowledgeCommands(context: vscode.ExtensionContext): voi
       // ONE path: the same `visualizer.view` the agent's `visualizer_show` tool and `/explain` use.
       return showInVisualizer({ title: vscode.l10n.t("Knowledge graph"), view: "map", ...(focus.length > 0 ? { highlight: focus } : {}), pieces: [] }, rootId).then(() => undefined);
     }),
+    // The count of workspace walks started in this host: the perf gate asserts it stays 0 until the person starts a scan.
+    vscode.commands.registerCommand("builderforce.diagnostics.walkCount", () => directoryWalksStarted()),
     // A selection change re-evaluates the link edge (the watcher owns it; never replicates directly).
     onProjectChange(() => { void pending?.check(); }),
     // A pump that paused because the token was refused resumes when the person signs in again.
@@ -111,7 +114,7 @@ export function registerKnowledgeCommands(context: vscode.ExtensionContext): voi
       if (e.provider.id === BuilderForceAuthProvider.id) void resumeAuthPaused();
     }),
     // PRD 41 B6: the background indexer, wired to WHEN knowledge runs (`visualizerSession.ts`): nothing starts here; a folder
-    // is indexed while a Visualizer the person pressed Run on holds a root in it (or `autoIndex`, default off, is on).
+    // is indexed while a Visualizer the person pressed Run on holds a root in it.
     // Registered BEFORE the shutdown below, and the shutdown itself awaits the indexer's quiet (`beforeKnowledgeShutdown`).
     startBackgroundIndexer(context),
     // Queues are made durable and pumps stop with the extension (the queues resume on the next open); then the folders' SQLite connections close (one shared shutdown, also awaited by `deactivate`).

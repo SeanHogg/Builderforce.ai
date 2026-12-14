@@ -2,7 +2,7 @@
   "name": "builderforce-ai",
   "displayName": "BuilderForce.ai",
   "description": "%extension.description%",
-  "version": "2026.11.267",
+  "version": "2026.11.268",
   "publisher": "builderforce",
   "license": "MIT",
   "author": "Sean Hogg",
@@ -1196,18 +1196,13 @@
         },
         "builderforce.diagnostics.stallProfiler": {
           "type": "boolean",
-          "default": true,
+          "default": false,
           "markdownDescription": "%config.diagnosticsStallProfiler.desc%"
         },
         "builderforce.diagnostics.snapshotOnHeapRefusal": {
           "type": "boolean",
           "default": true,
           "markdownDescription": "%config.diagnosticsSnapshotOnHeapRefusal.desc%"
-        },
-        "builderforce.knowledge.autoIndex": {
-          "type": "boolean",
-          "default": false,
-          "markdownDescription": "%config.knowledgeAutoIndex.desc%"
         },
         "builderforce.runDelta.dynamicTier": {
           "type": "boolean",

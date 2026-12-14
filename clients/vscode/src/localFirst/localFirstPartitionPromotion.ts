@@ -94,6 +94,11 @@ export interface PartitionPromotionPorts {
    * `PARTITION_PROMOTION_ENABLED`). False: only rows that are pending are moved, and only their types declared.
    */
   declareAll: boolean;
+  /**
+   * Whether the main journal holds a frame yet. Declarations are LAZY on a journal with none: a store that never committed
+   * writes no file, and its first commit carries every declaration in its own frame (`PartitionedStorage.declare`). Default: true.
+   */
+  journalStarted?(): boolean;
   /** `promoteLocked` moved one batch and more wait: run the next one in a LATER commit, after the lock has been released. */
   continueLater?(): void;
 }
@@ -146,12 +151,14 @@ export function createPartitionPromotion(ports: PartitionPromotionPorts): Partit
       missing: ports.partitions.filter((partition) => !declared.has(partition.index.entityType as string)),
     };
   };
+  /** An open persists declarations only where a journal exists to hold them; a fresh store declares in its first commit. */
+  const declaring = (): boolean => ports.declareAll && (ports.journalStarted?.() ?? true);
   const check = (): { rows: boolean; declarations: boolean } => {
     const heldRows = held.size > 0;
     if (!unchecked) return { rows: heldRows, declarations: false };
     const found = scan();
     const rows = heldRows || found.pending.size > 0;
-    const declarations = ports.declareAll && found.missing.length > 0;
+    const declarations = declaring() && found.missing.length > 0;
     if (!rows && !declarations) unchecked = false;
     return { rows, declarations };
   };
@@ -241,7 +248,7 @@ export function createPartitionPromotion(ports: PartitionPromotionPorts): Partit
       await clearLeftovers(pending);
       moved = await commitBatch(batches[0]!, groups, declared);
     }
-    if (ports.declareAll) await declareMissing(declared);
+    if (declaring()) await declareMissing(declared);
     const more = batches.length > 1;
     if (!more) unchecked = false; // reached only when every commit above landed and nothing waits
     return { moved, more };

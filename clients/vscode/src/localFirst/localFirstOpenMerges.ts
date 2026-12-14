@@ -9,7 +9,7 @@
 import type { LocalFirstDelta, LocalFirstSnapshot } from "@builderforce/local-first";
 import { hostLog } from "../host/hostLog";
 import { migrateEventBacklog } from "./localFirstEventMigration";
-import { yieldToEventLoop } from "./localFirstJournalIo";
+import { yieldToEventLoop } from "./localFirstEventLoop";
 import { legacyMoved, readLegacyMerge, writeLegacyBaseline } from "./localFirstLegacyMerge";
 import type { PartitionedStorage } from "./localFirstPartitionedStorage";
 

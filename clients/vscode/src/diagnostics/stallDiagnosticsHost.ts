@@ -10,17 +10,17 @@ import { messageOf } from "../shared/messageOf";
 import { startStallMonitor } from "../run/stallMonitor";
 import { logLine } from "./errorReporter";
 import { recordStall } from "./stallHistory";
-import { diagnosticsFolder, nodeProfilerSession, startStallProfiler } from "./stallProfiler";
+import { diagnosticsFolder, MIN_CAPTURE_INTERVAL_MS, nodeProfilerSession, startStallProfiler } from "./stallProfiler";
 import { createStallProfilerSwitch, STALL_PROFILER_SETTING } from "./stallProfilerSwitch";
 
 export function registerStallDiagnostics(context: Pick<vscode.ExtensionContext, "globalStorageUri" | "subscriptions">): void {
   const onError = (error: unknown): void => logLine(`[diagnostics] stall profiler: ${messageOf(error)}`);
   const profilerSwitch = createStallProfilerSwitch({
-    enabled: () => vscode.workspace.getConfiguration(STALL_PROFILER_SETTING.section).get<boolean>(STALL_PROFILER_SETTING.key, true),
+    enabled: () => vscode.workspace.getConfiguration(STALL_PROFILER_SETTING.section).get<boolean>(STALL_PROFILER_SETTING.key, false),
     start: async () => {
       const session = await nodeProfilerSession();
       try {
-        return await startStallProfiler({ session, dir: diagnosticsFolder(context.globalStorageUri.fsPath), onError });
+        return await startStallProfiler({ session, dir: diagnosticsFolder(context.globalStorageUri.fsPath), onError, minCaptureIntervalMs: MIN_CAPTURE_INTERVAL_MS });
       } catch (error) {
         session.disconnect();
         throw error;

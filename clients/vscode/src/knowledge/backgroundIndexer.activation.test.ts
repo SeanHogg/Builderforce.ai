@@ -1,6 +1,6 @@
 /**
  * Operator decision 2026-11-15: nothing knowledge-related runs at activation. The background indexer is wired only once a
- * Visualizer's Run makes a root run (or the autoIndex opt-in is on), and unwired when the last one stops.
+ * Visualizer's Run makes a root run, and unwired when the last one stops.
  *
  * Evidence re-verification: busts the verify cache (content-hash key) so the pre-push
  * gate re-runs checks against the repaired install instead of replaying a stale record.
@@ -67,10 +67,10 @@ describe("startBackgroundIndexer — wired to when knowledge runs", () => {
     handle.dispose();
   });
 
-  it("the autoIndex opt-in starts it at activation", () => {
+  it("regression: the retired autoIndex opt-in, even set to true, starts nothing at activation (the user wants no automatic walk)", () => {
     mocks.autoIndex = true;
     const handle = startBackgroundIndexer(context);
-    expect(mocks.typing).toHaveBeenCalledTimes(1);
+    expect(mocks.typing).not.toHaveBeenCalled();
     handle.dispose();
   });
 });

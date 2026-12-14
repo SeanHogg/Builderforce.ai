@@ -11,8 +11,6 @@ import { freshChatId, ports, sink, start, toolDef } from "./brainRunHostTestKit"
 
 const REASON = "Auto is on, but this command is destructive.";
 const isChild = (ctx: { messages: Array<{ content?: unknown }> }): boolean => String(ctx.messages[0]?.content ?? "").includes("sub-agent spawned by");
-const lastUser = (ctx: { messages: Array<{ role: string; content?: unknown }> }): string =>
-  String(ctx.messages.filter((m) => m.role === "user").at(-1)?.content ?? "");
 
 beforeEach(() => resetBrainRunStore());
 
@@ -32,13 +30,22 @@ describe("a sub-agent follows the person's live Auto switch", () => {
             const call = calls[childStep++];
             return call ? { toolCalls: [call] } : { text: "Child done." };
           }
-          if (ctx.turn === 0) return { toolCalls: [{ name: "spawn_agent", args: { label: "edit things", task: "Edit the files.", role: "implement" } }] };
+          if (ctx.turn === 0) return { toolCalls: [{ name: "spawn_agent", args: { label: "edit things", task: "Edit the files.", role: "code" } }] };
+          // Like a real owner, wait on the child: without it the finish hold re-prompts the owner every few ms, and a child
+          // paused on a person's answer looks hung (no progress) to it and is stopped.
+          if (ctx.turn === 1) return { toolCalls: [{ name: "wait_agents", args: {} }] };
           return { text: "Carrying on." };
         },
       }),
     );
     return { host, asked };
   }
+
+  /** With Auto off the ROOT asks before it spawns (spawn_agent is a mutating call): answer that one, so the child exists. */
+  const allowSpawn = async (chatId: number, host: ReturnType<typeof createBrainRunHost>): Promise<void> => {
+    await vi.waitFor(() => expect(getRunSnapshot(chatId).pendingConfirm?.name).toBe("spawn_agent"));
+    host.confirm(chatId, true);
+  };
 
   /** The child run key: the one run awaiting an answer that is not the chat's own. */
   const awaitingChild = (chatId: number): number | undefined => getGlobalRunState().awaiting.find((key) => key !== chatId);
@@ -52,6 +59,7 @@ describe("a sub-agent follows the person's live Auto switch", () => {
     ], [edit]);
     // The owner holds its finish while its sub-agent works (`ownerFinishHold`), so the start settles only after the child does.
     const done = start(chatId, host, { autoApprove: false, userTurn: "have a sub-agent edit a.ts and b.ts" });
+    await allowSpawn(chatId, host);
     await vi.waitFor(() => expect(awaitingChild(chatId)).toBeDefined());
     const childKey = awaitingChild(chatId)!;
     expect(edit.calls).toHaveLength(0);
@@ -87,6 +95,7 @@ describe("a sub-agent follows the person's live Auto switch", () => {
     const shell = toolDef("run_command", { mutating: true });
     const { host } = hostWithChild([{ name: "run_command", args: { command: "git clean -fd" } }], [shell]);
     const done = start(chatId, host, { autoApprove: false, userTurn: "have a sub-agent clean the repo" });
+    await allowSpawn(chatId, host);
     await vi.waitFor(() => expect(awaitingChild(chatId)).toBeDefined());
 
     host.setAutoApprove(chatId, true);

@@ -15,6 +15,7 @@
 
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
+import { yieldToEventLoop } from "@builderforce/agent-tools/knowledge";
 import { boundProfile, profileTooLarge, writeProfileFile } from "./cpuProfileFile";
 import { topSelfTime, selfTimeText, type CpuProfile } from "./cpuProfileSummary";
 import { pruneSnapshots } from "./heapSnapshots";
@@ -28,6 +29,8 @@ export const SAMPLING_INTERVAL_US = 5_000;
 /** First wait before a failed profiler start is retried; doubles per failure up to {@link MAX_RESTART_BACKOFF_MS}. */
 export const RESTART_BACKOFF_MS = 5_000;
 export const MAX_RESTART_BACKOFF_MS = 300_000;
+/** The host's minimum gap between two captures: stopping a profile serialises it on the event loop, so a burst of stalls must not each pay for one. */
+export const MIN_CAPTURE_INTERVAL_MS = 300_000;
 export const PROFILE_PREFIX = "stall-";
 export const PROFILE_EXTENSION = ".cpuprofile";
 
@@ -62,6 +65,8 @@ export interface StallProfilerOptions {
   onError: (error: unknown) => void;
   /** Rotation period; `0` ⇒ no timer (tests rotate by hand). */
   windowMs?: number;
+  /** Minimum gap between two captures (a capture inside it is rejected, so its stall line says so). Default 0 = none; the host passes {@link MIN_CAPTURE_INTERVAL_MS}. */
+  minCaptureIntervalMs?: number;
 }
 
 export const diagnosticsFolder = (storageDir: string): string => join(storageDir, "diagnostics");
@@ -150,9 +155,13 @@ export async function startStallProfiler(opts: StallProfilerOptions): Promise<St
 
   const rotate = (): Promise<void> => serial(async () => { await roll(); });
 
-  const nextTurn = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+  const nextTurn = yieldToEventLoop;
 
+  let lastCaptureAt = Number.NEGATIVE_INFINITY;
+  const minGap = opts.minCaptureIntervalMs ?? 0;
   const capture = (maxMs: number): Promise<StallCapture> => serial(async () => {
+    if (now() - lastCaptureAt < minGap) throw new Error(`rate-limited: one capture per ${Math.round(minGap / 60_000)} min`);
+    lastCaptureAt = now();
     // Nothing synchronous right after the stall beyond the profiler's own stop: let the loop breathe first.
     await nextTurn();
     const endedAt = now();

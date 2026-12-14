@@ -21,7 +21,7 @@ import {
   type PartitionPointer,
 } from "@builderforce/local-first";
 import { writeWhole } from "./localFirstAtomicFile";
-import { yieldToEventLoop } from "./localFirstJournalIo";
+import { yieldToEventLoop } from "./localFirstEventLoop";
 import { PARTITIONS_DIR, partitionRelativePath } from "./localFirstPartitionNames";
 
 const fs = nodeFs.promises;

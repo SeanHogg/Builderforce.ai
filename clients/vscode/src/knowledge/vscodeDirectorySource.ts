@@ -9,7 +9,7 @@
  * file the plan skips as too large (it needs the size only).
  */
 
-import { createFsDirectorySource, yieldToEventLoop, type FsDirectorySource, type FsDirectorySourceOptions, type KnowledgeFs } from "@builderforce/agent-tools/knowledge";
+import { createFsDirectorySource, MAX_LISTED_FILES, yieldToEventLoop, type FsDirectorySource, type FsDirectorySourceOptions, type KnowledgeFs } from "@builderforce/agent-tools/knowledge";
 import { withFsDocumentText } from "@builderforce/agent-tools/documents";
 import { CONTENT_HASH_RULE, DEFAULT_MAX_FILE_BYTES, type HashCache } from "@seanhogg/builderforce-memory/knowledge";
 import { EDITOR_WORKSPACE_SKIP_DIRS } from "../workspace/hostSkipDirs";
@@ -18,7 +18,7 @@ import { nodeContentHash } from "./nodeSha256";
 
 export type { KnowledgeFs };
 
-export interface DirectorySourceOptions extends Pick<FsDirectorySourceOptions, "gitHints" | "gitBlobId" | "onHashCacheError" | "skipHashAbove"> {
+export interface DirectorySourceOptions extends Pick<FsDirectorySourceOptions, "gitHints" | "gitBlobId" | "onHashCacheError" | "skipHashAbove" | "maxListed"> {
   fs: KnowledgeFs;
   /** Absolute path of the folder reviewed. */
   rootPath: string;
@@ -96,20 +96,39 @@ function withoutNestedFolders(fs: KnowledgeFs, rootPath: string, folders: () => 
   };
 }
 
+let walksStarted = 0;
+
+/**
+ * How many workspace listings (plan / scan walks through the editor's ONE directory source) have STARTED in this process. Nothing walks
+ * on its own, so this stays 0 from activation until the person starts a scan; the perf gate and the regression tests read it.
+ */
+export const directoryWalksStarted = (): number => walksStarted;
+
+/** Counts each `list()` the source starts (every plan and scan walk), leaving every other member untouched. */
+function countingWalks<T extends FsDirectorySource>(source: T): T {
+  return {
+    ...source,
+    async *list() {
+      walksStarted += 1;
+      yield* source.list();
+    },
+  };
+}
+
 export function createDirectorySource(opts: DirectorySourceOptions): FsDirectorySource {
   const { yieldEvery, yieldDelay, workspaceFolders, ...rest } = opts;
   const nested = workspaceFolders ? withoutNestedFolders(rest.fs, rest.rootPath, workspaceFolders) : undefined;
   const fs = nested ? nested.fs : rest.fs;
-  const walked = withEventLoopYield(
+  const walked = countingWalks(withEventLoopYield(
     // The hash and its rule go together: the stat manifest never reuses a hash made under another rule.
     // pdf/office files are read as the text of their content (the listing hash stays over the bytes).
     withFsDocumentText(
-      createFsDirectorySource({ ...rest, fs, skipDirs: EDITOR_WORKSPACE_SKIP_DIRS, hash: nodeContentHash, hashRule: CONTENT_HASH_RULE, skipHashAbove: rest.skipHashAbove ?? DEFAULT_MAX_FILE_BYTES }),
+      createFsDirectorySource({ ...rest, fs, maxListed: rest.maxListed ?? MAX_LISTED_FILES, skipDirs: EDITOR_WORKSPACE_SKIP_DIRS, hash: nodeContentHash, hashRule: CONTENT_HASH_RULE, skipHashAbove: rest.skipHashAbove ?? DEFAULT_MAX_FILE_BYTES }),
       fs, rest.rootPath,
     ),
     yieldEvery ?? EVENT_LOOP_YIELD_EVERY,
     yieldDelay ?? eventLoopYield,
-  );
+  ));
   if (!nested) return walked;
   return { ...walked, skippedFolders: () => [...walked.skippedFolders(), ...nested.skipped().map((path) => ({ path, reason: "nested-checkout" as const }))] };
 }

@@ -32,7 +32,8 @@ import {
 } from "@builderforce/local-first";
 import { renameDurably, temporaryPathFor, writeFrameFile } from "./localFirstAtomicFile";
 import type { LocalFirstFileLock } from "./localFirstLock";
-import { JOURNAL_FILE, createNodeJournalIo, yieldToEventLoop } from "./localFirstJournalIo";
+import { yieldToEventLoop } from "./localFirstEventLoop";
+import { JOURNAL_FILE, createNodeJournalIo } from "./localFirstJournalIo";
 import { fsyncDirectory, setAsideUnreferencedPartitions } from "./localFirstPartitionFiles";
 import {
   PARTITIONS_DIR,

@@ -15,7 +15,8 @@
 import nodeFs from "node:fs";
 import nodePath from "node:path";
 import type { LocalFirstSnapshot } from "@builderforce/local-first";
-import { LEGACY_JOURNAL_FILE, type LoadedJournal } from "./localFirstJournalIo";
+import { LEGACY_JOURNAL_FILE } from "./localFirstJournalIo";
+import type { LoadedJournal } from "./localFirstJournalTypes";
 import { readLegacyJournal, readSnapshotCache } from "./localFirstMigration";
 import { snapshotHasState } from "./localFirstSnapshotFile";
 import { statLegacyJournal, type LegacyStat } from "./localFirstLegacyMerge";

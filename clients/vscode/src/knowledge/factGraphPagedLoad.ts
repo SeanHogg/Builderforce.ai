@@ -10,6 +10,7 @@
  * `…_derived_corrupt`, `fact_store_generation_conflict:load`).
  */
 
+import { yieldToEventLoop } from "@builderforce/agent-tools/knowledge";
 import {
   FACT_STORE_LOAD_ATTEMPTS, derivedRowKey, factKindHashes, readFileFacts,
   type DerivedRow, type FactGraph, type FactManifestEntry, type FactStorePort, type FactStoreVersion, type FileFacts, type StoredFactGraph,
@@ -37,7 +38,7 @@ export interface PagedLoadOptions {
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 const sameVersion = (a: FactStoreVersion, b: FactStoreVersion) => a.epoch === b.epoch && a.generation === b.generation;
-const defaultYield = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+const defaultYield = yieldToEventLoop;
 const sameEntry = (a: FactManifestEntry, b: FactManifestEntry): boolean =>
   a.factsHash === b.factsHash && a.contentHash === b.contentHash && a.kinds.body === b.kinds.body && a.kinds.content === b.kinds.content && a.kinds.structure === b.kinds.structure;
 

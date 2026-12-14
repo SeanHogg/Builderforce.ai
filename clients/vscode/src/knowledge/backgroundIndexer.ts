@@ -3,8 +3,7 @@
  * every workspace folder is a root with its own {@link RootIndexer}; this wires them to VS Code and nothing else.
  *
  *   - it runs only while knowledge runs (`visualizerSession.ts`): a folder is indexed while a Visualizer that the person
- *     pressed Run on holds a root in it, and stops when the last such Visualizer closes; `builderforce.knowledge.autoIndex`
- *     (default OFF) is the opt-in that indexes every folder from startup. Activation alone starts nothing;
+ *     pressed Run on holds a root in it, and stops when the last such Visualizer closes. There is no opt-in that indexes\n *     at startup: activation alone starts nothing;
  *   - its start, a new workspace folder and every window refocus run a reconciling plan (watchers drop events);
  *   - one FileSystemWatcher per folder (`vscodeKnowledgeFs().watch`, which already drops `.builderforce/cache/**`)
  *     feeds the 100 ms coalescer (`indexWatcher.ts`);
@@ -40,7 +39,7 @@ import { nestedFolderMatcher, pathKey, rootForPath, type KnowledgeRoot } from ".
 import { forgetWalkSkipped } from "./sharedPlan";
 import { log, workspaceFolders } from "./knowledgeService";
 import { RootIndexer, type IndexRootPorts, type IndexTelemetry } from "./rootIndexer";
-import { AUTO_INDEX_SETTING, autoIndexOn, indexesFolder, visualizerSessions } from "./visualizerSession";
+import { indexesFolder, visualizerSessions } from "./visualizerSession";
 
 /** How often the tick looks for a pending L3 request, the sweep and a queued L3 task. */
 export const L3_CHECK_MS = 30_000;
@@ -258,7 +257,7 @@ function wireEvents(indexer: BackgroundIndexer): vscode.Disposable[] {
 
 /**
  * Wires the background indexer to when knowledge runs (`visualizerSession.ts`): nothing starts here at activation; the
- * indexer starts when a Visualizer's Run makes a root run (or `builderforce.knowledge.autoIndex` is turned on), follows the
+ * indexer starts when a Visualizer's Run makes a root run , follows the
  * running roots' folders, and stops when none runs and the setting is off. Shutdown (`shutdownKnowledge`, also run by
  * deactivation) waits for it to be quiet before the stores close; the returned disposable stops it too.
  */
@@ -275,8 +274,8 @@ export function startBackgroundIndexer(context: Pick<vscode.ExtensionContext, "s
     }
     return stopping;
   };
-  /** Knowledge runs somewhere: the opt-in setting, or a root a Visualizer is running. */
-  const wanted = (): boolean => autoIndexOn() || visualizerSessions.runningRoots().length > 0;
+  /** Knowledge runs only while a root a Visualizer is running. */
+  const wanted = (): boolean => visualizerSessions.runningRoots().length > 0;
   const apply = (): void => {
     try {
       if (wanted() && !running) {
@@ -293,12 +292,11 @@ export function startBackgroundIndexer(context: Pick<vscode.ExtensionContext, "s
       log("background indexer start", error);
     }
   };
-  const config = vscode.workspace.onDidChangeConfiguration((e) => { if (e.affectsConfiguration(`builderforce.${AUTO_INDEX_SETTING}`)) apply(); });
   const sessions = visualizerSessions.onChange(apply);
   // Stays registered for the process: whichever runs first, the dispose below or `shutdownKnowledge`, the shutdown
   // still awaits the stop in flight before the stores close.
   beforeKnowledgeShutdown(stop);
   // Only the opt-in starts it here; without it nothing runs until a Visualizer's Run.
   apply();
-  return { dispose: () => { config.dispose(); sessions(); void stop().catch(() => undefined); } };
+  return { dispose: () => { sessions(); void stop().catch(() => undefined); } };
 }

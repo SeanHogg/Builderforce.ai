@@ -23,6 +23,9 @@ import type { PartitionCompactor } from "./localFirstPartitionCompaction";
 /** Events this window acknowledged since its last compaction that fold a new base. */
 export const COMPACT_AFTER_ACKNOWLEDGED = 20_000;
 
+/** A policy every tail satisfies, the empty one too (`frames >= 0`): folds whatever the tail measures. */
+export const FORCE_COMPACTION: Partial<JournalCompactionPolicy> = Object.freeze({ maxFrames: 0 });
+
 export interface CompactionSchedulerPorts {
   readonly io: CompactionPorts["io"];
   view(): LocalFirstSnapshot;
@@ -124,7 +127,9 @@ export function createCompactionScheduler(ports: CompactionSchedulerPorts): Comp
       if (pending || !ports.backoff.allowed() || !ports.retention?.length) return;
       // The first compaction after the open also cuts the RESIDENT state: fold now when retention has rows to forget.
       const { dropped } = applyJournalRetention(ports.view(), ports.retention, now());
-      if (dropped.length > 0) queue({ maxFrames: 1 });
+      // FORCED: right after an open the tail is often EMPTY (a journal that is one base frame), and `maxFrames: 1` never
+      // trips on 0 frames — retention would then never fold. Zero frames is "any tail", the empty one included.
+      if (dropped.length > 0) queue(FORCE_COMPACTION);
     },
   };
 }

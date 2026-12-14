@@ -13,6 +13,7 @@ import { createHash } from "node:crypto";
 import { appendFile, mkdir, readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { writeFileAtomically } from "../localFirst/localFirstAtomicFile";
+import { yieldToEventLoop } from "@builderforce/agent-tools/knowledge";
 import type { KnowledgeGraph } from "@seanhogg/builderforce-memory/knowledge";
 import type { KnowledgeScopeRow } from "./knowledgeProtocol";
 import { deltaBetween, deltaFileFor, dueForCompaction, overlayDeltas, sha1, stateOf, type DeltaState } from "./lastSeenDelta";
@@ -70,7 +71,7 @@ export interface LastSeenWriteReport {
 
 /** Array members serialised per slice, and the pause between slices: a huge graph never holds the host's thread for seconds. */
 const SLICE = 4000;
-const yieldThread = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+const yieldThread = yieldToEventLoop;
 
 /**
  * `JSON.stringify(record)` in slices: each large array of the graph is serialised {@link SLICE} members at a time with the

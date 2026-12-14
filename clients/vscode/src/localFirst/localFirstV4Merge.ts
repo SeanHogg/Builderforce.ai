@@ -40,7 +40,8 @@ import {
   type SyncReceipt,
 } from "@builderforce/local-first";
 import { writeFileAtomically } from "./localFirstAtomicFile";
-import { JOURNAL_FILE, createNodeJournalIo, yieldToEventLoop } from "./localFirstJournalIo";
+import { yieldToEventLoop } from "./localFirstEventLoop";
+import { JOURNAL_FILE, createNodeJournalIo } from "./localFirstJournalIo";
 import { readBaseGeneration } from "./localFirstJournalHeader";
 import { planLegacyMerge, type RowVersions } from "./localFirstLegacyMerge";
 import { V4_IMPORT_SIDECAR_FILE } from "./localFirstPartitionNames";

@@ -3,7 +3,7 @@
  * folders and the workspace fs it persists through, and the save / delete events that
  * re-seed the workspace repository's code cards (debounced by the registry) — only for a
  * file under a root knowledge runs for (`visualizerSession.knowledgeRunsAt`: a Visualizer
- * the person pressed Run on, or the `autoIndex` opt-in). A save elsewhere re-seeds nothing.
+ * the person pressed Run on). A save elsewhere re-seeds nothing.
  */
 
 import * as vscode from "vscode";

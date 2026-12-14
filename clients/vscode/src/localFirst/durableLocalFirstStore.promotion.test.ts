@@ -128,6 +128,29 @@ describe("PARTITION_PROMOTION_ENABLED (the CONTRACT is live)", () => {
   });
 });
 
+describe("declarations are lazy on a store that has not committed", () => {
+  it("regression: open writes no journal; a rolled-back transaction leaves none; the first commit carries the declarations AND the records", async () => {
+    const root = await directory();
+    const store = createDurableLocalFirstStore(root, { partitions: ALL, partitionPromotion: true });
+    await store.read(async () => undefined);
+    await store.flush();
+    expect(nodeFs.existsSync(store.journalFile)).toBe(false);
+
+    await expect(store.transact(async (tx) => { await tx.put(ticket("t0")); throw new Error("boom"); })).rejects.toThrow("boom");
+    await store.flush();
+    expect(nodeFs.existsSync(store.journalFile)).toBe(false);
+
+    await store.transact(async (tx) => { await tx.put(ticket("t1")); });
+    await store.flush();
+    expect(mainOf(root)?.records.some((row) => row.id === "t1")).toBe(true);
+    expect(declaredIn(root)).toEqual(["message", "project-data-snapshot", "usage"]);
+    const reopened = createDurableLocalFirstStore(root, { partitions: ALL, partitionPromotion: true });
+    expect(await readUsage(reopened)).toEqual([]);
+    await reopened.flush();
+    expect(declaredIn(root)).toEqual(["message", "project-data-snapshot", "usage"]);
+  });
+});
+
 describe("rows an older build wrote to main arrive by TAIL (AE-G077 data loss)", { timeout: 30_000 }, () => {
   it("regression: flag ON — a commit's refresh promotes rows that arrived by tail, and no row is lost across compaction and reopen", async () => {
     const root = await directory();

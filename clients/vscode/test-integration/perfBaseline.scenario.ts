@@ -16,6 +16,7 @@ import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import * as vscode from 'vscode';
 import { startHostLag } from '../src/knowledge/review/reviewHostLag';
+import { createStepLagMeter, formatStepLagTable } from './perfStepLag';
 import { idleGrowthBytes, startHeapPeakSampler } from '../src/diagnostics/heapPeakSampler';
 import { failedBudgets, formatBudgetTable, judgeBudgets, parsePerfBaseline, type BudgetName } from '../src/diagnostics/perfBaseline';
 
@@ -25,9 +26,16 @@ const HEAP_SAMPLE_MS = 250;
 const TYPED_MESSAGES = 200;
 const TYPING_GAP_MS = 5;
 const IDLE_MS = 30_000;
+/** Quiet time after activation in which a background walk would show itself (the old startup scan began within seconds). */
+const AUTOMATIC_SETTLE_MS = 20_000;
+const WALK_COUNT_COMMAND = 'builderforce.diagnostics.walkCount';
+const walkCount = async (): Promise<number> => Number(await vscode.commands.executeCommand(WALK_COUNT_COMMAND));
 /** One scenario command may take this long before it is reported as not finished (the run goes on; the heap and loop numbers still count). */
 const STEP_TIMEOUT_MS = 90_000;
 const MB = 1048576;
+
+/** Per-step event-loop delay (and CPU profile with BF_PERF_PROFILE=1), so a failing p99/max names the step. */
+const stepLag = createStepLagMeter();
 
 interface StepResult { name: string; ok: boolean; ms: number; error?: string }
 
@@ -49,7 +57,7 @@ async function withTimeout<T>(work: Thenable<T>, ms: number, label: string): Pro
 async function step(results: StepResult[], name: string, work: () => Thenable<unknown>): Promise<boolean> {
   const started = Date.now();
   try {
-    await withTimeout(work(), STEP_TIMEOUT_MS, name);
+    await stepLag.measure(name, () => withTimeout(work(), STEP_TIMEOUT_MS, name));
     results.push({ name, ok: true, ms: Date.now() - started });
     return true;
   } catch (error) {
@@ -76,23 +84,14 @@ export async function runPerfScenario(): Promise<void> {
   try {
     // 1. Activation.
     const activationStarted = Date.now();
-    await extension.activate();
+    await stepLag.measure('activate', () => Promise.resolve(extension.activate()));
     activationMs = Date.now() - activationStarted;
     assert.equal(extension.isActive, true, 'activate() resolved but the extension is not active');
 
-    // 2. The knowledge plan and scan, through the commands the extension registers (the indexer also plans in the background at startup).
-    const triggers = [
-      await step(steps, 'builderforce.rescanCodebase', () => vscode.commands.executeCommand('builderforce.rescanCodebase')),
-      await step(steps, `${RUN_COMPOSER_COMMAND} /scan`, () => vscode.commands.executeCommand(RUN_COMPOSER_COMMAND, '/scan')),
-      await step(steps, 'builderforce.openKnowledgeGraph', () => vscode.commands.executeCommand('builderforce.openKnowledgeGraph')),
-    ];
-    heap.sample();
-
-    // 3. The chat view.
+    // 2. NOTHING walks the workspace on its own: not activation, not opening the chat, not typing, not idle. The walk count of the
+    //    editor's one directory source (`builderforce.diagnostics.walkCount`) must still be 0 after all of them.
+    await sleep(AUTOMATIC_SETTLE_MS);
     await step(steps, 'builderforce.openBrain', () => vscode.commands.executeCommand('builderforce.openBrain'));
-
-    // 4. Typing. No test hook feeds the webview composer, so the host side of a keystroke is exercised: the composer line goes
-    //    through the real command host, a few ms apart like typing, and is not a command (`handled: false`).
     await step(steps, `${TYPED_MESSAGES} composer input lines`, async () => {
       for (let i = 0; i < TYPED_MESSAGES; i++) {
         await vscode.commands.executeCommand(RUN_COMPOSER_COMMAND, `typing sample ${i}`);
@@ -100,13 +99,27 @@ export async function runPerfScenario(): Promise<void> {
       }
     });
     heap.sample();
+    const automaticWalks = await walkCount();
+    assert.equal(automaticWalks, 0, `${automaticWalks} workspace walk(s) started with no scan requested (activation, chat open, typing, idle): the extension must never scan on its own`);
 
-    // 5. Idle: the background work the steps started settles, and whatever still grows is a leak.
+    // 3. The person's scan, through the commands the extension registers: the explicit actions that DO walk.
+    const triggers = [
+      await step(steps, 'builderforce.rescanCodebase', () => vscode.commands.executeCommand('builderforce.rescanCodebase')),
+      await step(steps, `${RUN_COMPOSER_COMMAND} /scan`, () => vscode.commands.executeCommand(RUN_COMPOSER_COMMAND, '/scan')),
+      await step(steps, 'builderforce.openKnowledgeGraph', () => vscode.commands.executeCommand('builderforce.openKnowledgeGraph')),
+    ];
+    heap.sample();
+    const walksAfterScan = await walkCount();
+    assert.ok(walksAfterScan > 0, 'the explicit scan commands ran no workspace walk: the walk counter or the scan wiring is broken');
+
+    // 4. Idle: the work the scan started settles, and whatever still grows is a leak. No further walk may begin by itself.
     const idleEnds = Date.now() + IDLE_MS;
     while (Date.now() < idleEnds) {
       await sleep(HEAP_SAMPLE_MS);
       idleSamples.push(heap.sample());
     }
+    const walksAfterIdle = await walkCount();
+    assert.equal(walksAfterIdle, walksAfterScan, `${walksAfterIdle - walksAfterScan} workspace walk(s) started by themselves after the scan finished`);
 
     // A run in which nothing triggered the plan measured nothing: that is a failure, not a pass.
     assert.ok(triggers.some(Boolean), `no knowledge trigger command succeeded, so the plan was never exercised:\n${report(steps)}`);
@@ -127,7 +140,8 @@ export async function runPerfScenario(): Promise<void> {
     };
     const rows = judgeBudgets(baseline, measured);
     const table = formatBudgetTable(rows);
-    console.log(`\nPERF BASELINE (workspace ${folder.uri.fsPath}${wasActive ? '; the extension was already active, so activationMs is the activate() call alone' : ''})\n${table}\n${report(steps)}\n`);
+    console.log(`\nPERF BASELINE (workspace ${folder.uri.fsPath}${wasActive ? '; the extension was already active, so activationMs is the activate() call alone' : ''})\n${table}\n${report(steps)}\n\nEVENT-LOOP DELAY PER STEP\n${formatStepLagTable(stepLag.rows)}\n`);
+    stepLag.dispose();
     const failed = failedBudgets(rows);
     if (failed.length > 0) {
       throw new Error(`performance baseline exceeded:\n${table}\n${failed.map((row) => `- ${row.name}: ${baseline.budgets[row.name].why}`).join('\n')}`);

@@ -9,7 +9,7 @@ import type { StallCapture, StallProfiler } from "./stallProfiler";
 export const STALL_PROFILER_SETTING = { section: "builderforce.diagnostics", key: "stallProfiler" } as const;
 
 export interface StallProfilerSwitchOptions {
-  /** The setting's current value (default on). */
+  /** The setting's current value (default OFF: profiling is opt-in diagnostics). */
   enabled: () => boolean;
   /** Starts a profiler; throws when it cannot. */
   start: () => Promise<StallProfiler>;

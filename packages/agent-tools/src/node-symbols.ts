@@ -202,6 +202,20 @@ export class WorkspaceSymbolIndex implements RepoSymbolsCapability {
     return out;
   }
 
+  /**
+   * What the index ALREADY holds under `scope` (the persisted snapshot, plus whatever this process indexed): never a walk, a stat or a
+   * parse. For surfaces that must not scan the workspace on their own (the Brain's grounding, a digest publish); a cold index gives `[]`.
+   */
+  async indexedFilesUnder(scope?: string): Promise<Array<{ path: string; symbols: CodeSymbol[] }>> {
+    await this.ensureSnapshot();
+    const dir = normalizeScopeDir(scope);
+    const out: Array<{ path: string; symbols: CodeSymbol[] }> = [];
+    for (const [rel, entry] of this.files) {
+      if (!dir || isUnderScopeDir(rel, dir)) out.push({ path: rel, symbols: entry.symbols });
+    }
+    return out;
+  }
+
   async find(query: string, opts: { scope?: string; kind?: SymbolKind; limit?: number; staleOk?: boolean } = {}): Promise<SymbolFindResult> {
     const q = query.trim();
     if (!q) return { ok: false, error: "query is required" };

@@ -75,10 +75,10 @@ describe("visualizerSession — THE gate for knowledge work", () => {
     expect(knowledgeRunsAt(path.join(other, "a.ts"))).toBe(false);
   });
 
-  it("the autoIndex opt-in counts every folder as running", () => {
+  it("regression: the retired autoIndex opt-in, even set to true, runs no folder", () => {
     mocks.autoIndex = true;
     mocks.folders = [{ path: folder }];
-    expect(indexesFolder(rootForPath(folder, mocks.folders)!)).toBe(true);
-    expect(knowledgeRunsAt(path.join(folder, "a.ts"))).toBe(true);
+    expect(indexesFolder(rootForPath(folder, mocks.folders)!)).toBe(false);
+    expect(knowledgeRunsAt(path.join(folder, "a.ts"))).toBe(false);
   });
 });

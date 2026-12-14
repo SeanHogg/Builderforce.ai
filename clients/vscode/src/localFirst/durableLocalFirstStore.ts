@@ -17,19 +17,25 @@
  * wait for it; other windows do not). It streams the store as small frames WITHOUT the
  * cross-window lock, then holds the lock only to catch up the tail and rename.
  *
+ * This file only WIRES the parts, each of which owns one concern:
+ *
+ *   the serial queue, the lock, lock-free reads   `localFirstCommitLane.ts`
+ *   memory following the journal file             `localFirstJournalSync.ts`
+ *   the open and what it queues                   `localFirstStoreOpen.ts`
+ *   import / rebuild                              `durableLocalFirstRecovery.ts`
+ *   when the journal compacts                     `localFirstCompactionScheduler.ts`
+ *   per-stage timings                             `localFirstCommitStages.ts`
+ *
  * No `vscode` import: `bootVsixHost` opens the same store over a plain directory, and
  * `createVsCodeLocalFirstStore` over global storage.
  */
 
-import nodeFs from "node:fs";
 import nodePath from "node:path";
 import {
-  EMPTY_LOCAL_FIRST_SNAPSHOT,
   createMemoryLocalFirstStore,
   encodeDeltaFrame,
   encodeJournalFrame,
   redactSnapshotForUploadOrLog,
-  resetDeltaOf,
   type LocalFirstDelta,
   type LocalFirstListener,
   type LocalFirstSnapshot,
@@ -42,25 +48,25 @@ import { createRecovery } from "./durableLocalFirstRecovery";
 import { writeSnapshotCache } from "./localFirstSnapshotCacheWrite";
 import { createCompactionScheduler } from "./localFirstCompactionScheduler";
 import { createCompactionBackoff } from "./localFirstCompactionBackoff";
-import { createNodeJournalIo, yieldToEventLoop, type JournalStageTiming, type LoadedJournal, type TailRead } from "./localFirstJournalIo";
+import { createNodeJournalIo } from "./localFirstJournalIo";
+import type { JournalStageTiming, LoadedJournal } from "./localFirstJournalTypes";
 import { createPartitionedStorage } from "./localFirstPartitionedStorage";
 import { PARTITION_PROMOTION_ENABLED } from "./localFirstPartitionRegistry";
 import { createPromotionGuard, type PromotionGuard } from "./localFirstPromotionGuard";
 import { V4_JOURNAL_FILE } from "./localFirstPartitionNames";
-import {
-  checkSnapshotCache,
-  hasLegacyState,
-  removeOrphanedTemporaries,
-} from "./localFirstMigration";
 import { hostLog } from "../host/hostLog";
 import { createCommitStages } from "./localFirstCommitStages";
+import { createCommitLane } from "./localFirstCommitLane";
+import { createJournalSync } from "./localFirstJournalSync";
+import { createStoreOpen } from "./localFirstStoreOpen";
 import { dropRetainedRows } from "./localFirstRetentionDrop";
 import { VSIX_JOURNAL_RETENTION } from "./localFirstRetentionRules";
 
-const fs = nodeFs.promises;
-
 export const SNAPSHOT_FILE = "local-first-v1.json";
 export const LOCK_FILE = "local-first-v1.lock";
+
+/** How long `readWhenLoaded` lets the rest of the open run before it answers from the adopted state. */
+const OPEN_GRACE_MS = 1_500;
 
 /** A commit slower than this is reported through `onSlowCommit`. */
 const SLOW_COMMIT_MS = 250;
@@ -90,9 +96,8 @@ export function createDurableLocalFirstStore(
       ? ({ stage, ms, detail }: JournalStageTiming) =>
           hostLog(`local-first perf: ${stage} ${ms}ms${detail ? ` (${detail})` : ""}`)
       : undefined));
-  const onStageTiming = stages.sink;
   // Declared partitions make this a v4 store (`local-first-v4.journal` + partition files); none leaves it v3.
-  const io = createNodeJournalIo(directory, { onStageTiming, ...(options.partitions?.length ? { fileName: V4_JOURNAL_FILE } : {}) });
+  const io = createNodeJournalIo(directory, { onStageTiming: stages.sink, ...(options.partitions?.length ? { fileName: V4_JOURNAL_FILE } : {}) });
   const lock = createLocalFirstFileLock(nodePath.join(directory, LOCK_FILE), options.lock);
   const beforeWrite = options.beforeWrite ?? Promise.resolve();
   const compactionBackoff = options.compactionBackoff ?? createCompactionBackoff();
@@ -107,14 +112,6 @@ export function createDurableLocalFirstStore(
     : undefined;
   const listeners = new Set<LocalFirstListener>();
   let quiet = false;
-  let opened: Promise<void> | undefined;
-  let openDone = false;
-  let tail: Promise<unknown> = Promise.resolve();
-  let inTransaction = false;
-  /** Set while a commit (or compaction) holding the lock catches up; readers wait for it. `mergeLegacyWrites` also
-   *  catches up under the lock unpublished: safe only as every read awaits `ensureOpen`, so it must stay inside the open. */
-  let catchingUp: Promise<void> | undefined;
-  let commitGeneration = 0;
   let dirty = false;
   let lastFrameBytes = 0;
 
@@ -129,11 +126,12 @@ export function createDurableLocalFirstStore(
     // The commit boundary: the memory store publishes the commit only after this resolves.
     onCommit: async (delta) => {
       // An empty journal opens with a whole-snapshot frame (a base); every later commit is a delta.
-      const serializeStart = Date.now();
       const first = io.frames() === 0;
-      // A partitioned commit first appends its partition frames, then returns the main frame (the commit point).
-      const frame = partitioned ? await partitioned.commit.prepare(delta, first, snapshotAfter) : first ? encodeJournalFrame(snapshotAfter(delta)) : encodeDeltaFrame(delta);
-      onStageTiming({ stage: "commit.serialize", ms: Date.now() - serializeStart, detail: `${frame.byteLength} bytes` });
+      const frame = await stages.timed("commit.serialize", async () => {
+        partitioned?.declare(delta, first); // a store's first commit carries every declaration (none is written at open)
+        // A partitioned commit first appends its partition frames, then returns the main frame (the commit point).
+        return partitioned ? await partitioned.commit.prepare(delta, first, snapshotAfter) : first ? encodeJournalFrame(snapshotAfter(delta)) : encodeDeltaFrame(delta);
+      }, (built) => `${built.byteLength} bytes`);
       lastFrameBytes = frame.byteLength;
       compaction.noteCommit(delta);
       await io.append(frame);
@@ -146,38 +144,26 @@ export function createDurableLocalFirstStore(
     for (const listener of [...listeners]) listener(change);
   });
 
-  /** Adopt a loaded journal as the store's state. `silent` for the open, which nobody is waiting on. */
-  const adopt = (loaded: LoadedJournal, silent: boolean): void => {
-    io.adopt(loaded);
-    partitioned?.adopted(loaded);
-    partitioned?.observeLoaded();
-    if (silent && loaded.state) memory.adoptInitialState(loaded.state);
-    else replaceMemory(loaded.latest ?? EMPTY_LOCAL_FIRST_SNAPSHOT, silent);
-  };
+  const rawSync = createJournalSync({
+    io, memory, partitioned, stages,
+    setQuiet: (silent) => { quiet = silent; },
+    rebuildCorrupt: (loaded, held) => recovery.rebuildCorrupt(loaded, held),
+  });
 
-  const replaceMemory = (snapshot: LocalFirstSnapshot, silent: boolean): void => {
-    const rebuildStart = Date.now();
-    quiet = silent;
-    partitioned?.pointers.seed(snapshot.partitionPointers);
-    try {
-      memory.applyDelta(resetDeltaOf(snapshot));
-    } finally {
-      quiet = false;
-    }
-    onStageTiming({ stage: "import.rebuild", ms: Date.now() - rebuildStart });
-  };
+  // Every adopted journal is also "the state is in memory": a read waits for THAT, not for the rest of the open.
+  const sync = { ...rawSync, adopt: (loaded: LoadedJournal, silent: boolean): void => { rawSync.adopt(loaded, silent); open.markLoaded(); } };
 
   // The one-time v2 import, the damaged-v3 rebuild and the pre-v3 copy's retirement (`durableLocalFirstRecovery.ts`).
-  const { importLegacy, rebuildCorrupt, retirePreV3Snapshot } = createRecovery({
-    directory, snapshotFile, io, lock, openWaitMs, onBackgroundError, adopt, replaceMemory,
+  const recovery = createRecovery({
+    directory, snapshotFile, io, lock, openWaitMs, onBackgroundError, adopt: sync.adopt, replaceMemory: sync.replaceMemory,
     ...(partitioned ? { prepareSnapshot: partitioned.prepareSnapshot, retireExtra: partitioned.retire } : {}),
   });
 
-  /** During the open: hold the cross-window lock, caught up with the journal (still unpublished — see `catchingUp`). */
+  /** During the open: hold the cross-window lock, caught up with the journal (still unpublished — see `CommitLane`). */
   const underOpenLock = async <T,>(work: () => Promise<T>): Promise<T> => {
     await lock.acquire(openWaitMs);
     try {
-      await refreshForCommit();
+      await sync.refreshForCommit();
       return await work();
     } finally {
       await lock.release();
@@ -196,168 +182,37 @@ export function createDurableLocalFirstStore(
     dirty = true;
   };
 
-  /** Set when the open migrated the event backlog: the slim state is folded into a new base right after. */
-  let compactAfterOpen = false;
   // The v2 merge and the one-time event-backlog migration, as ordinary commits under the lock (`localFirstOpenMerges.ts`).
-  const { mergeLegacyWrites, migrateBacklog: migrateEventBacklogOnce } = createOpenMerges({
+  const { mergeLegacyWrites, migrateBacklog } = createOpenMerges({
     directory, journalFile: io.journalFile, view: () => memory.view(), partitioned,
     underOpenLock, commitOpenDelta, onBackgroundError,
   });
-  const migrateBacklog = async (): Promise<void> => {
-    if (await migrateEventBacklogOnce()) compactAfterOpen = true;
-  };
+
+  // The serial queue, the cross-window lock and the lock-free reads (`localFirstCommitLane.ts`).
+  const lane = createCommitLane({
+    directory, lock, io, stages, sync,
+    ensureOpen: () => open.ensureOpen(),
+    ...(partitioned ? { promoteAfterRefresh: () => promotion!.promoteAfterRefresh() } : {}),
+  });
 
   // A failed promotion never fails the store (it is reported, retried, and blocks compaction); see `localFirstPromotionGuard.ts`.
   const promotion: PromotionGuard | undefined = partitioned && createPromotionGuard({
-    storage: partitioned, enabled: promotionEnabled, isOpen: () => openDone, report: onBackgroundError,
-    compactNow: () => compaction.compactNow(), compactAfterOpen: () => { compactAfterOpen = true; },
-    retry: () => serialized(() => exclusive(async () => undefined)),
+    storage: partitioned, enabled: promotionEnabled, isOpen: () => open.isOpen(), report: onBackgroundError,
+    compactNow: () => compaction.compactNow(), compactAfterOpen: () => open.compactAfterOpen(),
+    retry: () => lane.serialized(() => lane.exclusive(async () => undefined)),
     ...(options.promotionRetryDelayMs ? { retryDelayMs: options.promotionRetryDelayMs } : {}),
   });
 
-  const openStore = async (): Promise<void> => {
-    await partitioned?.ensureV4(); // v4 absent beside a v3: cut it out of v3 (two-phase, `localFirstV4Migration.ts`)
-    const loaded = await io.load(yieldToEventLoop);
-    if (loaded.corrupt) {
-      await importLegacy();
-    } else if (loaded.state) {
-      adopt(loaded, true);
-      // Rows of a partitioned type still in main go to their partitions (and every declaration is persisted) before
-      // anything can fold main without them. A failed move does not fail the open: the store opens "promotion
-      // pending" — compaction blocked, the failure reported, the move retried (`localFirstPromotionGuard.ts`).
-      await promotion?.promoteOnOpen();
-      // The journal is the record, so the cache is not imported — but a small corrupt cache
-      // is still moved aside here. Failing to do so must not fail the open.
-      await checkSnapshotCache(snapshotFile).catch(onBackgroundError);
-      await mergeLegacyWrites().catch(onBackgroundError);
-      await partitioned?.mergeV3().catch(onBackgroundError); // what an old window wrote to v3 after v4 was cut
-      // v3 is live and healthy: the pre-v3 rollback copy only costs disk now.
-      await retirePreV3Snapshot();
-      await migrateBacklog().catch(onBackgroundError);
-    } else if (await hasLegacyState(directory, snapshotFile)) {
-      await importLegacy();
-    } else {
-      adopt(loaded, true);
-    }
-    await removeOrphanedTemporaries(directory);
-  };
-
-  /** Never call this while holding the lock: an import takes it. */
-  const ensureOpen = (): Promise<void> => {
-    const openedAt = Date.now();
-    opened ??= openStore().then(() => {
-      openDone = true;
-      onStageTiming({ stage: "import.open", ms: Date.now() - openedAt });
-      // After the open has resolved (the compaction's `exclusive` waits on it), never inside it.
-      if (compactAfterOpen) {
-        compactAfterOpen = false;
-        compaction.compactNow();
-      } else compaction.compactIfRetained();
-    }).catch((error: unknown) => {
-      opened = undefined;
-      throw error;
-    });
-    return opened;
-  };
-
-  const applyTail = (read: Extract<TailRead, { kind: "deltas" }>): void => {
-    for (const delta of read.deltas) {
-      memory.applyDelta(delta);
-      partitioned?.pointers.apply(delta);
-      partitioned?.observe(delta); // an older build's write can bring rows of a declared type into main
-    }
-    io.advance(read);
-  };
-
-  /**
-   * Under the lock: another window committed since this process last saw the journal, so
-   * catch up before committing on top of it — its new frames, or a reload if it compacted.
-   */
-  const refreshForCommit = async (): Promise<void> => {
-    const read = await io.readTail();
-    if (read.kind === "deltas") applyTail(read);
-    else if (read.kind === "reload") {
-      const loaded = await io.load(yieldToEventLoop);
-      if (loaded.corrupt) await rebuildCorrupt(loaded, io.frames() > 0 ? memory.view() : undefined); // only state this window really tracked
-      else adopt(loaded, false); // rows of a partitioned type another window's fold left in main move in `exclusive`
-    }
-  };
-
-  /**
-   * Lock-free readers see another window's commits too. A read never waits on a running
-   * commit's WORK, never truncates, and discards what it read if a commit started or landed (or
-   * another read overtook it) meanwhile — the commit's own refresh is the authoritative one, so
-   * a read that discarded waits for that refresh (`catchingUp`) rather than return state that
-   * predates a commit another window already finished.
-   */
-  const refreshForRead = async (): Promise<void> => {
-    await readTailIfIdle();
-    const pending = catchingUp, epoch = io.epoch();
-    await pending;
-    if (pending && io.epoch() === epoch) await readTailIfIdle(); // catch-up threw: look once more, never loop
-  };
-
-  const readTailIfIdle = async (): Promise<void> => {
-    await ensureOpen();
-    if (inTransaction) return;
-    const generation = commitGeneration;
-    const epoch = io.epoch();
-    const stale = (): boolean => inTransaction || generation !== commitGeneration || epoch !== io.epoch();
-    const read = await io.readTail();
-    if (read.kind === "unchanged" || stale()) return;
-    if (read.kind === "deltas") {
-      applyTail(read);
-      return;
-    }
-    const loaded = await io.load(yieldToEventLoop);
-    // A damaged journal is left for the next commit (under the lock) to set aside and rebuild.
-    if (stale() || loaded.corrupt) return;
-    adopt(loaded, false);
-  };
-
-  const serialized = <T,>(work: () => Promise<T>): Promise<T> => {
-    const run = tail.then(work);
-    tail = run.then(() => undefined, () => undefined);
-    return run;
-  };
-
-  /** Run `work` as the lock holder, with lock-free readers held off. */
-  const exclusive = async <T,>(work: () => Promise<T>): Promise<T> => {
-    await ensureOpen();
-    await fs.mkdir(directory, { recursive: true });
-    const lockStart = Date.now();
-    await lock.acquire();
-    onStageTiming({ stage: "commit.lock", ms: Date.now() - lockStart });
-    inTransaction = true;
-    commitGeneration += 1;
-    let caughtUp!: () => void;
-    catchingUp = new Promise<void>((resolve) => { caughtUp = resolve; });
-    try {
-      const refreshStart = Date.now();
-      try {
-        await refreshForCommit();
-      } finally {
-        catchingUp = undefined;
-        caughtUp();
-      }
-      // After EVERY refresh (a tail brings an older build's rows of a declared type as surely as a reload does).
-      const promoteStart = Date.now();
-      await promotion?.promoteAfterRefresh();
-      if (promotion) onStageTiming({ stage: "commit.promote", ms: Date.now() - promoteStart });
-      onStageTiming({ stage: "commit.refresh", ms: Date.now() - refreshStart });
-      return await work();
-    } finally {
-      inTransaction = false;
-      await lock.release();
-    }
-  };
-
-  partitioned?.bind({ memory, serialized, exclusive, commitOpenDelta, underOpenLock, refreshMain: () => (openDone ? refreshForRead() : Promise.resolve()) });
+  partitioned?.bind({
+    memory, serialized: lane.serialized, exclusive: lane.exclusive, commitOpenDelta, underOpenLock,
+    refreshMain: () => (open.isOpen() ? lane.refreshForRead() : Promise.resolve()),
+    journalStarted: () => io.frames() > 0,
+  });
 
   // WHEN the journal compacts (tail policy, a drained queue, a migration): `localFirstCompactionScheduler.ts`.
   // `flush()` waits for a queued compaction.
   const compaction = createCompactionScheduler({
-    io, view: () => memory.view(), exclusive, serialized, backoff: compactionBackoff, onBackgroundError,
+    io, view: () => memory.view(), exclusive: lane.exclusive, serialized: lane.serialized, backoff: compactionBackoff, onBackgroundError,
     ...(partitioned ? { partitions: partitioned.compactor() } : {}),
     ...(promotion ? { blocked: promotion.blocked, onBlocked: promotion.onBlocked } : {}),
     dropReceipts: (eventIds) => { memory.applyDelta({ prunedReceipts: [...eventIds] }); },
@@ -367,37 +222,59 @@ export function createDurableLocalFirstStore(
     ...(options.compactAfterAcknowledged !== undefined ? { compactAfterAcknowledged: options.compactAfterAcknowledged } : {}),
   });
 
+  // The open: v4 cut, load (or import / rebuild), promotion, merges, retirement (`localFirstStoreOpen.ts`).
+  const open = createStoreOpen({
+    directory, snapshotFile, io, partitioned, stages, recovery, adopt: sync.adopt,
+    promotion: () => promotion, mergeLegacyWrites, migrateBacklog, compaction: () => compaction, onBackgroundError,
+  });
+
   const store: DurableLocalFirstStore = {
     snapshotFile,
     journalFile: io.journalFile,
     async read(work) {
-      await refreshForRead();
+      await lane.refreshForRead();
+      return memory.read(work);
+    },
+    async readWhenLoaded(work) {
+      // A read that needs the journal's state in memory, not the open's housekeeping (promotion, merges, retirement,
+      // folds): the chat history list is one, and a 100 MB import must not hold it behind a migration it does not need.
+      await open.ensureLoaded();
+      // A SHORT open (the usual one) finishes within the grace, so the read sees its merges and moves exactly as `read` does;
+      // a long one (a first import of a huge journal) is not waited for.
+      let grace: ReturnType<typeof setTimeout> | undefined;
+      await Promise.race([open.whenSettled(), new Promise<void>((resolve) => { grace = setTimeout(resolve, OPEN_GRACE_MS); })]);
+      clearTimeout(grace);
+      if (open.isOpen()) await lane.refreshForRead();
       return memory.read(work);
     },
     transact(work) {
-      return serialized(() => { stages.begin(); const began = Date.now(); return exclusive(async () => {
-        await beforeWrite;
-        const started = Date.now();
-        lastFrameBytes = 0;
-        const result = await memory.transact(work);
-        if (lastFrameBytes > 0) dirty = true;
-        const elapsed = Date.now() - started;
-        // Slow = the whole commit: lock wait, refresh / reload, promotion, then the write (not only the write).
-        const wholeCommit = Date.now() - began;
-        if (wholeCommit > SLOW_COMMIT_MS) options.onSlowCommit?.(wholeCommit, lastFrameBytes, stages.summary());
-        const compactStart = Date.now();
-        compaction.schedule();
-        onStageTiming({ stage: "commit.compact-check", ms: Date.now() - compactStart });
-        onStageTiming({ stage: "commit.total", ms: elapsed, detail: `${lastFrameBytes} byte frame` });
-        return result;
-      }); });
+      return lane.serialized(async () => {
+        // The open is the open's cost (`import.open`), never this commit's: it runs BEFORE the stages start.
+        await open.ensureOpen();
+        stages.begin();
+        const began = Date.now();
+        return lane.exclusive(async () => {
+          await beforeWrite;
+          lastFrameBytes = 0;
+          // The transaction's OWN time (the callback and publishing it); serialize, write and fsync report themselves.
+          const result = await stages.timed("commit.total", () => memory.transact(work), () => `${lastFrameBytes} byte frame`);
+          if (lastFrameBytes > 0) dirty = true;
+          // Slow = the whole commit: lock wait, refresh / reload, promotion, then the write (not only the write).
+          const wholeCommit = Date.now() - began;
+          if (wholeCommit > SLOW_COMMIT_MS) options.onSlowCommit?.(wholeCommit, lastFrameBytes, stages.summary());
+          const compactStart = Date.now();
+          compaction.schedule();
+          stages.sink({ stage: "commit.compact-check", ms: Date.now() - compactStart });
+          return result;
+        });
+      });
     },
     async export() {
-      await refreshForRead();
+      await lane.refreshForRead();
       return memory.export();
     },
     async view() {
-      await refreshForRead();
+      await lane.refreshForRead();
       return memory.view();
     },
     /** Upload/log boundary. The rule is VSIX_LOCAL_FIRST_REDACTION_RULE. */
@@ -412,12 +289,13 @@ export function createDurableLocalFirstStore(
       partitioned?.release(entityType);
     },
     async flush() {
+      await open.whenSettled(); // the open's own housekeeping (and the folds it queues) is part of "everything settled" too
       // A compaction queued by the last commit is part of "everything settled".
       let settled: Promise<unknown>;
       do {
-        settled = tail;
+        settled = lane.settled();
         await settled;
-      } while (settled !== tail);
+      } while (settled !== lane.settled());
       if (!dirty) return;
       dirty = false;
       await writeSnapshotCache(snapshotFile, memory.view()).catch(onBackgroundError);

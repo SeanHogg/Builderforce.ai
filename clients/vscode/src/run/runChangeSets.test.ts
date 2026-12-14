@@ -25,6 +25,9 @@ vi.mock("../git/gitChanges", () => ({
 
 vi.mock("../git/gitApi", () => ({
   runGit: (cwd: string, args: string) => git.runGit(cwd, args),
+  // Imported through brain/brainRunHostPorts.ts: inert here (no git extension, nothing to watch).
+  getGitApi: async () => undefined,
+  watchGitRepositories: () => ({ dispose() {} }),
 }));
 
 // The change set's git reads go through agent-tools' array-arg runner: the same fake answers them.

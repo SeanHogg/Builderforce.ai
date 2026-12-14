@@ -37,10 +37,13 @@ type Parsed =
   | { readonly kind: 'snapshot'; readonly snapshot: LocalFirstSnapshot }
   | { readonly kind: 'delta'; readonly delta: LocalFirstDelta };
 
+/** One decoder for every frame: `decode` without `stream` keeps no state between calls. */
+const FRAME_DECODER = new TextDecoder();
+
 function parseFrame(bytes: Uint8Array, bound: JournalFrameBound): Parsed | undefined {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(new TextDecoder().decode(bytes.subarray(bound.start, bound.end))) as unknown;
+    parsed = JSON.parse(FRAME_DECODER.decode(bytes.subarray(bound.start, bound.end))) as unknown;
   } catch {
     return undefined;
   }

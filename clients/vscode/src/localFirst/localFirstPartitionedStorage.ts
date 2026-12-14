@@ -34,7 +34,7 @@ import {
   type PartitionLoader,
   type RecordPartition,
 } from "@builderforce/local-first";
-import type { LoadedJournal } from "./localFirstJournalIo";
+import type { LoadedJournal } from "./localFirstJournalTypes";
 import type { LocalFirstFileLock } from "./localFirstLock";
 import type { RowVersions } from "./localFirstLegacyMerge";
 import { createPartitionCommit, PointerTracker, type PartitionCommit } from "./localFirstPartitionCommit";
@@ -80,6 +80,8 @@ export interface PartitionHost {
   underOpenLock<T>(work: () => Promise<T>): Promise<T>;
   /** A lock-free catch-up with the main journal; a no-op while the store is still opening. */
   refreshMain(): Promise<void>;
+  /** Whether the main journal holds a frame yet. */
+  journalStarted(): boolean;
 }
 
 export interface PartitionedStorage {
@@ -97,6 +99,11 @@ export interface PartitionedStorage {
   ensureV4(): Promise<void>;
   /** An open-time delta of rows (a v2 merge) gets the stubs its partitioned rows need. */
   complete(delta: LocalFirstDelta): Promise<LocalFirstDelta>;
+  /**
+   * The FIRST commit of an empty journal also persists every active type's declaration (lazy: a store that never commits
+   * writes nothing at open). Returns the delta with `partitionDeclarations` completed; a later commit gets it back as it is.
+   */
+  declare(delta: LocalFirstDelta, first: boolean): LocalFirstDelta;
   /** The versions of these rows in the store, by lookup (`view().records` holds no partitioned row). */
   versionsOf(rows: LocalFirstSnapshot["records"]): Promise<RowVersions>;
   /** A snapshot an import or rebuild produced: its partitioned rows are written to partition files. */
@@ -197,7 +204,6 @@ export function createPartitionedStorage(config: PartitionedStorageConfig): Part
       compactor = createPartitionCompactor({
         directory,
         pointers,
-        partitions,
         retention: VSIX_JOURNAL_RETENTION,
         ...(config.compaction ? { policy: config.compaction } : {}),
         exclusive: host.exclusive,
@@ -214,6 +220,7 @@ export function createPartitionedStorage(config: PartitionedStorageConfig): Part
         underOpenLock: host.underOpenLock,
         report: config.onBackgroundError,
         declareAll: config.declareAll,
+        journalStarted: () => host.journalStarted(),
         continueLater() {
           if (continuing) return;
           // The next batch runs as an ordinary commit (its refresh promotes one batch), after the lock was released.
@@ -258,6 +265,16 @@ export function createPartitionedStorage(config: PartitionedStorageConfig): Part
         if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; // ENOENT: no v4 yet
       }
       await migrateV3ToV4({ directory, partitions, lock: config.lock, openWaitMs: config.openWaitMs, onBackgroundError: config.onBackgroundError });
+    },
+
+    declare(delta, first) {
+      if (!first || !config.declareAll) return delta;
+      const have = new Set(
+        [...(host.memory.view().partitionDeclarations ?? []), ...(delta.partitionDeclarations ?? [])].map((declaration) => declaration.entityType as string),
+      );
+      const missing = partitions.filter((partition) => !have.has(partition.index.entityType as string)).map(partitionDeclarationOf);
+      if (missing.length === 0) return delta;
+      return Object.assign(delta, { partitionDeclarations: [...(delta.partitionDeclarations ?? []), ...missing] });
     },
 
     async complete(delta) {

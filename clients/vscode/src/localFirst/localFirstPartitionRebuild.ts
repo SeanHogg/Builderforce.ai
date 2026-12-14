@@ -26,7 +26,7 @@ import {
   type RecordPartition,
   type RecordStub,
 } from "@builderforce/local-first";
-import { yieldToEventLoop } from "./localFirstJournalIo";
+import { yieldToEventLoop } from "./localFirstEventLoop";
 import { listPartitionFiles } from "./localFirstPartitionFiles";
 import { asVsixPointer, parsePartitionFileName, type VsixPartitionPointer } from "./localFirstPartitionNames";
 

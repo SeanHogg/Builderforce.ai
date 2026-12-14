@@ -41,6 +41,16 @@ describe('AgentWorldSurface', () => {
         expect(screen.getByLabelText('Commit')).toBeTruthy();
     });
 
+    it('regression: follows a new replay selection from the host without retaining old commit fields', () => {
+        const view = render(<AgentWorldSurface replay={{ mode: 'commit', commit: 'old' }} />);
+        expect(screen.getByLabelText('Commit')).toHaveProperty('value', 'old');
+        view.rerender(<AgentWorldSurface replay={{ mode: 'range', from: 'a', to: 'b' }} />);
+        expect(screen.getByLabelText('From')).toHaveProperty('value', 'a');
+        expect(screen.getByLabelText('To')).toHaveProperty('value', 'b');
+        view.rerender(<AgentWorldSurface replay={{ mode: 'commit', commit: 'new' }} />);
+        expect(screen.getByLabelText('Commit')).toHaveProperty('value', 'new');
+    });
+
     it('switches to Selected when an object is chosen, and to a place tab when that place opens', () => {
         const onPlace = vi.fn();
         render(<AgentWorldSurface selected={{ id: 'door', title: 'Door' }} places={[{ id: 'tests', title: 'Tests' }]} onPlace={onPlace} />);

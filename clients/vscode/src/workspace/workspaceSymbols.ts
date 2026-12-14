@@ -97,7 +97,8 @@ const GROUNDING_CHARS = 3_500;
 export async function symbolIndexGrounding(root: string): Promise<string> {
   if (!root) return "";
   try {
-    const files = await workspaceSymbolIndex(root).filesUnder();
+    // The snapshot only: opening the Brain or starting a run must never walk and parse the workspace (a scan is the person's action).
+    const files = await workspaceSymbolIndex(root).indexedFilesUnder();
     if (files.length === 0) return "";
     const ordered = [...files].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
     let symbolCount = 0;

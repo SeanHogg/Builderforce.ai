@@ -30,7 +30,8 @@ import {
   type LocalFirstSnapshot,
 } from "@builderforce/local-first";
 import { temporaryPathFor, writeFrameFile, writeWhole } from "./localFirstAtomicFile";
-import { sameFile, yieldToEventLoop, type FileIdentity, type NodeJournalIo } from "./localFirstJournalIo";
+import { yieldToEventLoop } from "./localFirstEventLoop";
+import { sameFile, type FileIdentity, type NodeJournalIo } from "./localFirstJournalTypes";
 
 const fs = nodeFs.promises;
 

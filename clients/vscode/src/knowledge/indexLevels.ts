@@ -178,7 +178,7 @@ function l3TargetOf(rootId: string): { requester: L3Requester; scope: string } |
  * this root (the knowledge view opened on it). The indexer of the root — of its workspace folder, for a sub-folder root
  * (`<folder root id>:<rel>`, whose analysis is scoped to that sub-folder) — runs the pass when it has work and the root
  * allows it, else keeps it requested (`l3Gate.ts`) until {@link withdrawL3Request}. Resolves false when no indexer runs the
- * root (`builderforce.knowledge.autoIndex` off): a review still runs its own analysis.
+ * root (no Visualizer is running it): a review still runs its own analysis.
  *
  * `explicit` (the retry command): the ask is not a view's — it is not counted among the askers, runs a pass even when the
  * analysis looks current, and no view closing drops it.
@@ -226,7 +226,7 @@ export async function liveWatcherIdle(rootId: string, maxMs: number): Promise<vo
   if (timer) clearTimeout(timer);
 }
 
-/** Hears the indexer start or stop watching the root (`builderforce.knowledge.autoIndex` toggled, a folder added or removed). */
+/** Hears the indexer start or stop watching the root (a Visualizer starts or stops running it, a folder added or removed). */
 export function onIndexerWatching(rootId: string, cb: Listener<boolean>): () => void {
   return watchingChanged.on(rootId, cb);
 }

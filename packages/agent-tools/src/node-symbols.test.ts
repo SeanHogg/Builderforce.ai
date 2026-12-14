@@ -99,3 +99,18 @@ describe("WorkspaceSymbolIndex", () => {
     expect(JSON.parse(await readFile(cachePath, "utf-8")).files.length).toBeGreaterThan(0);
   });
 });
+
+describe("indexedFilesUnder never scans", () => {
+  it("regression: a cold index answers [] without walking or parsing (the Brain's grounding must not index the workspace)", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "bf-symbols-cold-"));
+    try {
+      await writeFile(join(dir, "a.ts"), "export function alpha() {}\n");
+      const index = new WorkspaceSymbolIndex(dir);
+      expect(await index.indexedFilesUnder()).toEqual([]);
+      expect((await index.filesUnder()).map((f) => f.path)).toEqual(["a.ts"]);
+      expect((await index.indexedFilesUnder()).map((f) => f.path)).toEqual(["a.ts"]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});

@@ -27,6 +27,12 @@ import { sourcePathIn } from './rootId.js';
 import { factKey, fileKey, relationKey, type ReplicaQueue } from './replicaQueue.js';
 
 /** The server's copy, read-only (a client store satisfies the first two). */
+/** Whether two extract bodies serialise identically (same entries, same key order): a fast, conservative "unchanged" test. */
+export function sameBody(a: unknown, b: unknown): boolean {
+    return a === b || JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** The server's copy, read-only (a client store satisfies the first two). */
 export interface ReadThrough {
     preloadExtracted?(hashes: readonly string[]): Promise<void>;
     getExtracted?(hash: string): Promise<Extracted[] | undefined>;

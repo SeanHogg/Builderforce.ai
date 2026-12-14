@@ -10,7 +10,8 @@ import type { LocalFirstFileLock } from "./localFirstLock";
 import { LocalFirstStoreCorruptError, quarantineJournal } from "./localFirstCorruption";
 import { chooseRebuildSource, describeRebuild } from "./localFirstRebuild";
 import { baselineOf, statLegacyJournal, writeLegacyBaseline, type LegacyStat } from "./localFirstLegacyMerge";
-import { yieldToEventLoop, type LoadedJournal, type NodeJournalIo } from "./localFirstJournalIo";
+import { yieldToEventLoop } from "./localFirstEventLoop";
+import type { LoadedJournal, NodeJournalIo } from "./localFirstJournalTypes";
 import { PRE_V3_SUFFIX, readLegacyJournal, readSnapshotCache, retireSnapshotCache } from "./localFirstMigration";
 import { snapshotHasState } from "./localFirstSnapshotFile";
 

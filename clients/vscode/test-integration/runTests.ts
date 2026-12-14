@@ -144,7 +144,7 @@ async function runPerfScenario(opts: {
       extensionDevelopmentPath: opts.extensionDevelopmentPath,
       extensionTestsPath: opts.extensionTestsPath,
       launchArgs: [workspace, ...opts.launchArgs],
-      extensionTestsEnv: { BF_PERF_SCENARIO: '1', BF_PERF_BASELINE: path.resolve(__dirname, '../perf-baseline.json') },
+      extensionTestsEnv: { BF_PERF_SCENARIO: '1', BF_PERF_BASELINE: path.resolve(__dirname, '../perf-baseline.json'), BF_PERF_PROFILE: process.env.BF_PERF_PROFILE },
     });
   } finally {
     await fs.rm(workspace, { force: true, recursive: true, maxRetries: 6 });

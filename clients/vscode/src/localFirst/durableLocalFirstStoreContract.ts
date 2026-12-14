@@ -12,12 +12,18 @@ import {
 } from "@builderforce/local-first";
 import type { LocalFirstFileLockOptions } from "./localFirstLock";
 import type { CompactionBackoff } from "./localFirstCompactionBackoff";
-import type { JournalStageTiming } from "./localFirstJournalIo";
+import type { JournalStageTiming } from "./localFirstJournalTypes";
 import type { LocalFirstView } from "./localFirstView";
 
 /** Journal-backed store. `local-first-v1.json` is a cache written by `flush()`, not the commit. */
 export interface DurableLocalFirstStore extends LocalFirstStore {
   flush(): Promise<void>;
+  /**
+   * `read`, answered as soon as the journal's state is in memory — it does not wait for the open's promotion, merges,
+   * retirement or folds, and it skips the tail catch-up until the open is done. For a list a person is waiting on (the chat
+   * history), never for a read that must see the open's own writes.
+   */
+  readWhenLoaded: LocalFirstStore["read"];
   readonly snapshotFile: string;
   readonly journalFile: string;
   /**
