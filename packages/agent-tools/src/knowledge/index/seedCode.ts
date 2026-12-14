@@ -89,11 +89,7 @@ export function chunkByArea(extracted: readonly Extracted[], size: number = SEED
     return chunks;
 }
 
-/**
- * A host whose UI is a single event loop (the VS Code extension host, the browser) never
- * lets `seedCodeCards`'s synchronous `buildCodeGraph` run on it: {@link codeGraphSeam}
- * hands the graph to a worker, by default. Tests set the seam to the direct builder.
- */
+/** The direct builder can be replaced in tests. The editor injects its worker through the registry. */
 let codeGraphSeam: ((args: CodeGraphArgs) => KnowledgeGraph) | undefined;
 export interface CodeGraphArgs { rootId: string; extracted: Extracted[]; facts: StoredFact[]; relations: StoredRelation[]; packs: KnowledgePack[]; maxNodes: number }
 /** Replaces {@link seedCodeCards}'s graph builder (tests; a host that builds in a worker). Returns the restore. */
@@ -109,6 +105,20 @@ const buildGraph = (args: CodeGraphArgs): KnowledgeGraph =>
         { maxNodes: args.maxNodes },
     );
 
+/** Plain data for one area chunk; the receiving worker creates its own code pack functions. */
+export interface SeedGraphRequest {
+    rootId: string;
+    extracted: Extracted[];
+    partitions?: PartitionRegistry;
+}
+
+export type SeedGraphBuilder = (request: SeedGraphRequest, signal?: AbortSignal) => Promise<KnowledgeGraph>;
+
+export function buildSeedGraph({ rootId, extracted, partitions }: SeedGraphRequest): KnowledgeGraph {
+    const packs = knowledgePacks(partitions ? { partitions } : {});
+    return buildGraph({ rootId, extracted, facts: [], relations: [], packs, maxNodes: MAX_NODES_CAP });
+}
+
 /**
  * Upserts the code cards for `files` and removes the cards of files no longer present
  * (`previous` is the last seed's ids). Returns this seed's ids, for the next one.
@@ -116,16 +126,17 @@ const buildGraph = (args: CodeGraphArgs): KnowledgeGraph =>
 export async function seedCodeCards(
     index: HostKnowledgeIndexCore,
     files: readonly SymbolFile[],
-    opts: { partitions?: PartitionRegistry; previous?: ReadonlySet<string>; signal?: AbortSignal } = {},
+    opts: { partitions?: PartitionRegistry; previous?: ReadonlySet<string>; signal?: AbortSignal; build?: SeedGraphBuilder } = {},
 ): Promise<Set<string>> {
     const rootId = index.rootId;
     const extracted = await extractFromSymbolsYielding(rootId, files, opts.partitions, opts.signal);
     if (extracted === null) return new Set(opts.previous ?? []);
-    const packs = knowledgePacks(opts.partitions ? { partitions: opts.partitions } : {});
     const seen = new Set<string>();
     for (const chunk of chunkByArea(extracted)) {
         if (opts.signal?.aborted) return new Set(opts.previous ?? []);
-        const graph = buildGraph({ rootId, extracted: chunk, facts: [], relations: [], packs, maxNodes: MAX_NODES_CAP });
+        const request = { rootId, extracted: chunk, ...(opts.partitions ? { partitions: opts.partitions } : {}) };
+        const graph = opts.build ? await opts.build(request, opts.signal) : buildSeedGraph(request);
+        if (opts.signal?.aborted) return new Set(opts.previous ?? []);
         const keys = new Map<string, string[]>();
         for (const ex of chunk) {
             for (const { ref, key } of ex.keys) keys.set(ref, [...(keys.get(ref) ?? []), key]);

@@ -567,8 +567,27 @@ jobs:
         run: node esbuild.mjs --integration
 
       - name: Verify the extension activates in a real VS Code
+        id: packaged-host
         working-directory: clients/vscode
         run: xvfb-run -a node out-integration/runTests.cjs --vsix builderforce.vsix
+
+      - name: Profile the packaged host after a failed verification
+        if: ${{ failure() && steps.packaged-host.outcome == 'failure' }}
+        working-directory: clients/vscode
+        env:
+          BF_PERF_PROFILE: '1'
+          BF_PERF_PROFILE_DIR: ${{ runner.temp }}/bf-perf-profiles
+        run: xvfb-run -a node out-integration/runTests.cjs --vsix builderforce.vsix --perf-only
+
+      - name: Retain the diagnostic CPU profiles and matching VSIX
+        if: ${{ failure() && steps.packaged-host.outcome == 'failure' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: vsix-perf-profile
+          path: |
+            ${{ runner.temp }}/bf-perf-profiles/*.cpuprofile
+            clients/vscode/builderforce.vsix
+          retention-days: 3
 
       - name: Measure warmed journal commits at two store sizes
         if: ${{ !cancelled() && steps.integration-drivers.outcome == 'success' }}

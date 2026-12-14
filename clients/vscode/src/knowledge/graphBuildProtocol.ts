@@ -16,6 +16,7 @@
  * {@link GRAPH_RESULT_OVER_BUDGET} — the giant message is never built on either side.
  */
 
+import type { SeedGraphRequest } from "@builderforce/agent-tools/knowledge-index";
 import type { CodeGraphFindings, GraphCounts } from "@builderforce/agent-tools/knowledge";
 import type { Extracted, KnowledgeGraph, PartitionRegistry, SimilarPair } from "@seanhogg/builderforce-memory/knowledge";
 import { RESULT_OVER_BUDGET, type TransferPart } from "../workers/boundedTransfer";
@@ -75,7 +76,7 @@ export interface LastSeenReadRequest {
   key: string;
 }
 
-export type GraphBuildRequest = StoredGraphRequest | ExtractedGraphRequest | PackGraphRequest | LastSeenReadRequest;
+export type GraphBuildRequest = StoredGraphRequest | (SeedGraphRequest & { kind: "seed" }) | ExtractedGraphRequest | PackGraphRequest | LastSeenReadRequest;
 
 /** What each request answers (a last-seen read has its own answer, {@link ViewBuildAnswer}-shaped; it never goes through `runGraphBuild`). */
 export type GraphBuildResult<R extends GraphBuildRequest> = R extends ExtractedGraphRequest ? CodeGraphFindings : KnowledgeGraph | null;
