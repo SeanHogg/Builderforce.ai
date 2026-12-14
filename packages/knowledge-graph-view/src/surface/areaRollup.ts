@@ -11,7 +11,7 @@ import type { KNode } from '@seanhogg/builderforce-memory/knowledge';
 
 export const MAX_STATIONS = 400;
 
-export interface Group { id: string; name: string; kind: 'area' | 'folder' | 'community'; nodes: KNode[] }
+export interface Group { component?: { id: string; name: string }; id: string; name: string; kind: 'area' | 'folder' | 'community'; nodes: KNode[] }
 
 /** The ref one directory up (`src:r::a/b` -> `src:r::a`), or null at the top of the area path. */
 export function parentAreaRef(ref: string): string | null {

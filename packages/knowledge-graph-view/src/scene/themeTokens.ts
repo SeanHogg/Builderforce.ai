@@ -101,6 +101,14 @@ export const KG_TOKENS = {
     hall: ['--kg-s-hall', '--bf-border'],
     lit: ['--kg-s-lit', '--bf-accent'],
     sel: ['--kg-s-sel', '--bf-text'],
+    plaza: ['--stage-plaza', '--bf-surface-2'],
+    district: ['--stage-district', '--bf-surface-2'],
+    envelope: ['--stage-envelope', '--bf-surface'],
+    grid: ['--stage-grid', '--bf-border'],
+    road: ['--stage-road', '--bf-border'],
+    worldWall: ['--stage-wall', '--bf-border-strong'],
+    roomFloor: ['--stage-room-floor', '--bf-surface-2'],
+    worldAccent: ['--stage-accent', '--bf-accent'],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type ThemeTone = keyof typeof KG_TOKENS;

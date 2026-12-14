@@ -90,7 +90,8 @@ export function nestPlacement(raw: Placement, e: NestEntry): Placement {
         rig: raw.rig.view ? {
             ...raw.rig,
             home: { ...raw.rig.home, position: at(...raw.rig.home.position), target: at(...raw.rig.home.target) },
-            view: { ...raw.rig.view, distance: raw.rig.view.distance * s, ...(raw.rig.view.radius === undefined ? {} : { radius: raw.rig.view.radius * s }) },
+            view: { ...raw.rig.view, distance: raw.rig.view.distance * s, ...(raw.rig.view.radius === undefined ? {} : { radius: raw.rig.view.radius * s }),
+                ...(raw.rig.view.frameWidth ? { frameWidth: { ...raw.rig.view.frameWidth, span: raw.rig.view.frameWidth.span * s } } : {}) },
         } : raw.rig,
     };
 }

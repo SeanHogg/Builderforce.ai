@@ -28,7 +28,7 @@ export interface StageOptions {
     incident?: SlotIncident | null;
     /** Visible alternatives for each direct caller. Empty hides selection links for a card. */
     callerKeys?: readonly (readonly string[])[] | undefined;
-    /** The highlighted path's stops, by key, in order (the path strip). */
+    /** Ordered mark keys for the journey drawn on the ground. */
     path?: readonly string[] | null;
     /** A line was picked (a route): its batch, segment, polyline and slot. */
     onLink?: ((hit: Extract<StageHit, { kind: 'link' }>, at: { x: number; y: number }) => void) | null;
@@ -160,6 +160,12 @@ export class StageBus {
         if (this.tweening) return null;
         if (!this.index && this.projector && this.placement) this.settle();
         return this.index?.pick(sx, sy) ?? null;
+    }
+
+    /** The visible building for a route entry that shares it with other stops. */
+    displaySlotOf(key: string | null): number {
+        const slot = this.slotOf(key);
+        return this.placement?.worldEntries?.[slot] ?? slot;
     }
 
     slotOf(key: string | null): number {

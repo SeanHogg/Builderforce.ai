@@ -15,6 +15,8 @@ import { fileRefOf, stationOfRef, type StationModel } from '../stations';
 import { tailOf } from '../outlineGraph';
 import { buildDrillView, hasSymbols, type DrillFrame, type DrillLevel, type DrillView } from './drillView';
 import { folderFrameOf, folderOfKey, isStructuralLevel, LEVEL_RANK, parentFramesOf } from './levelFrames';
+import { groupWorldStations } from './worldBuilding';
+import { worldFloorFiles, worldLayerRef } from './worldFloor';
 import { anchorFilesOf, reanchorDrill } from './reanchorDrill';
 import { SYMBOL_FILES, isClassLike, membersOfClass, symbolSort, symbolsOf, symbolsOfFile, withSymbolRecords } from './symbols';
 
@@ -49,6 +51,7 @@ export interface DrillModel {
     /** Jump to a station from anywhere: its parent levels are stood on too, so "out" climbs through them. Anything else is `enter`ed. */
     enterPath(id: string): void;
     openFile?(ref: string): void;
+    selectFloor?(buildingId: string, layerId: string, name: string): void;
     hasMembers?(ref: string): boolean;
     /** Climb back to a depth. 0 is the system (the world map). A depth at or past the current one stays. */
     climb(depth: number): void;
@@ -66,9 +69,9 @@ export interface DrillModel {
 }
 
 /** The level a station (or a file, or a symbol) opens from `level`: world → system → app → package → class → function (system and app are entered through their folder marks). */
-const NEXT: Record<string, DrillLevel | undefined> = { world: 'package', system: 'package', app: 'package', package: 'class', class: 'function' };
+const NEXT: Record<string, DrillLevel | undefined> = { world: 'package', system: 'package', app: 'package', package: 'class', layer: 'class', class: 'function' };
 
-export function useDrill(graph: KnowledgeGraph | null, world: StationModel, load?: SymbolLoader): DrillModel {
+export function useDrill(graph: KnowledgeGraph | null, world: StationModel, load?: SymbolLoader, grouped = false): DrillModel {
     const [stack, setStack] = useState<readonly DrillFrame[]>([]);
     const [selected, setSelected] = useState<string | null>(null);
     const [records, setRecords] = useState<readonly SymbolRecord[]>([]);
@@ -117,7 +120,7 @@ export function useDrill(graph: KnowledgeGraph | null, world: StationModel, load
     // left, and said so.
     useEffect(() => {
         if (!full) return;
-        const fresh = reanchorDrill(stack, world, (ref) => full.nodes.some((n) => n.ref === ref));
+        const fresh = reanchorDrill(stack, world, (ref) => full.nodes.some((n) => n.ref === ref), full);
         if (fresh.stack === stack) return;
         if (fresh.moved.size > 0) {
             setReanchored((r) => ({ seq: r.seq + 1, moves: fresh.moved }));
@@ -129,8 +132,8 @@ export function useDrill(graph: KnowledgeGraph | null, world: StationModel, load
     const view = useMemo(() => {
         const top = stack[stack.length - 1];
         // A system or an app is drawn by the level scene over the world's stations: it has no view of its own.
-        return full && top && !isStructuralLevel(top.level) ? buildDrillView(full, world, top, records) : null;
-    }, [full, world, stack, records]);
+        return full && top && !isStructuralLevel(top.level) ? buildDrillView(full, world, top, records, grouped) : null;
+    }, [full, world, stack, records, grouped]);
 
     const hasMembers = useCallback((ref: string) => {
         if (!full) return false;
@@ -150,11 +153,14 @@ export function useDrill(graph: KnowledgeGraph | null, world: StationModel, load
             // A folder mark is a system or an app; a station is a package. Only a deeper level than the one on show is entered.
             const folder = folderOfKey(id);
             if (folder !== null) {
-                const frame = graph ? folderFrameOf(graph, folder) : null;
+                const frame = graph ? folderFrameOf(graph, folder, world) : null;
                 if (!frame) return { can: false, reason: 'unknown' };
                 return LEVEL_RANK[frame.level] > LEVEL_RANK[level] ? { can: true, level: frame.level, ref: frame.ref } : { can: false, reason: 'deepest' };
             }
             return world.byId.has(id) ? { can: true, level: 'package' } : { can: false, reason: 'unknown' };
+        }
+        if (level === 'layer') {
+            return view?.stations.byId.has(id) ? { can: true, level: 'class' } : { can: false, reason: 'unknown' };
         }
         if (!full || !hasSymbols(full)) return { can: false, reason: 'noSymbols' };
         if (level === 'package' && symbolsOfFile(symbolsOf(full), id).length === 0) return { can: false, reason: 'noSymbols' };
@@ -166,7 +172,7 @@ export function useDrill(graph: KnowledgeGraph | null, world: StationModel, load
     const frameOf = useCallback((id: string): DrillFrame | null => {
         const check = canEnter(id);
         if (!check.can) return null;
-        if (check.level === 'system' || check.level === 'app') return graph ? folderFrameOf(graph, check.ref ?? id) : null;
+        if (check.level === 'system' || check.level === 'app') return graph ? folderFrameOf(graph, check.ref ?? id, world) : null;
         const name = view?.stations.byId.get(id)?.name ?? world.byId.get(id)?.name ?? id;
         return check.level === 'package' ? { level: check.level, ref: id, name, files: anchorFilesOf(world, id) } : { level: check.level, ref: id, name };
     }, [canEnter, graph, view, world]);
@@ -201,14 +207,33 @@ export function useDrill(graph: KnowledgeGraph | null, world: StationModel, load
         const id = stationOfRef(world, ref);
         const station = id ? world.byId.get(id) : undefined;
         if (!station || !station.refs.includes(ref)) return;
-        setStack([
-            ...pathTo(station.id, station.name, [ref]),
-            { level: 'class', ref, name: tailOf(ref) },
-        ]);
+        setStack((current) => {
+            const floor = current.findIndex((frame) => frame.level === 'layer' && frame.files?.includes(ref));
+            const path = floor < 0 ? pathTo(station.id, station.name, [ref]) : current.slice(0, floor + 1);
+            return [...path, { level: 'class', ref, name: tailOf(ref) }];
+        });
         setSelected(null);
         setNotice(null);
         requestSymbols([ref]);
     }, [world, pathTo, requestSymbols]);
+
+    const selectFloor = useCallback((buildingId: string, layerId: string, name: string) => {
+        if (!graph) return;
+        const buildings = groupWorldStations(world).byStation;
+        const building = buildings.get(buildingId);
+        if (!building) return;
+        const files = worldFloorFiles(graph, world, building.id, layerId);
+        if (!files.length) return;
+        const floor: DrillFrame = { level: 'layer', ref: worldLayerRef(building.id, layerId), name, files };
+        setStack((current) => {
+            const index = current.findIndex((f) => f.level === 'package' && buildings.get(f.ref) === building);
+            if (index < 0 || current.at(-1)?.ref === floor.ref) return current;
+            return [...current.slice(0, index + 1), floor];
+        });
+        setSelected(null);
+        setNotice(null);
+        requestSymbols(files.slice(0, SYMBOL_FILES));
+    }, [graph, world, requestSymbols]);
 
     const climb = useCallback((depth: number) => {
         const n = Number.isFinite(depth) ? Math.max(0, Math.floor(depth)) : 0;
@@ -219,7 +244,7 @@ export function useDrill(graph: KnowledgeGraph | null, world: StationModel, load
     }, [stack.length]);
     const out = useCallback(() => { setStack((s) => s.slice(0, -1)); setSelected(null); setNotice(null); }, []);
     return {
-        stack, view, canOut: stack.length > 0, parent: stack[stack.length - 2] ?? null, selected, select: setSelected, canEnter, frameOf, enter, enterPath, openFile, hasMembers, climb, out,
+        stack, view, canOut: stack.length > 0, parent: stack[stack.length - 2] ?? null, selected, select: setSelected, canEnter, frameOf, enter, enterPath, openFile, selectFloor, hasMembers, climb, out,
         loading: pending > 0, notice, symbols: records, loadFileSymbols: (ref) => requestSymbols([ref]), reanchored,
     };
 }

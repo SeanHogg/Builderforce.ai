@@ -34,7 +34,10 @@ export function homeKeyOf(p: Pick<Placement, 'cacheKey' | 'bounds' | 'rig'>): st
     const camera = p.cacheKey.split('|')[1] ?? '';
     const { min, max } = p.bounds;
     const extent = p.rig.view ? `${min.join(',')}|${max.join(',')}` : `${min[0]},${min[2]}|${max[0]},${max[2]}`;
-    return `${camera}|${p.rig.frame}|${extent}`;
+    const view = p.rig.view;
+    // Two floors of an exploded building share bounds. Its authored target and distance identify the floor to frame.
+    const orbit = view ? `|${p.rig.home.target.join(',')}|${view.distance}` : '';
+    return `${camera}|${p.rig.frame}|${extent}${orbit}`;
 }
 
 /**

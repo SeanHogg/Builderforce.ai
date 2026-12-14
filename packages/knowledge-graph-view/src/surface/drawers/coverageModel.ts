@@ -6,6 +6,7 @@
 
 import type { KNode, KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import { cmp } from '../../order';
+import { numericBadge } from '../dataCoverage';
 import { isUntested } from '../coverageThreshold';
 
 export const MAX_GAPS = 12;
@@ -34,14 +35,8 @@ export interface CoverageModel {
     gapCount: number;
 }
 
-const num = (v: number | string | undefined): number | undefined => {
-    if (v === undefined || v === '') return undefined;
-    const n = Number(v);
-    return Number.isFinite(n) ? n : undefined;
-};
-
 export const measureOf = (n: KNode): FileMeasure => {
-    const complexity = num(n.badges?.complexity), coverage = num(n.badges?.coverage);
+    const complexity = numericBadge(n.badges?.complexity), coverage = numericBadge(n.badges?.coverage);
     return { ref: n.ref, name: n.label, ...(complexity !== undefined ? { complexity } : {}), ...(coverage !== undefined ? { coverage } : {}) };
 };
 

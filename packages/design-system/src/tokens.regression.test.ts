@@ -51,6 +51,14 @@ describe('regression: ONE --bf-* dialect', () => {
 });
 
 describe('regression: --stage-* is defined, in both themes', () => {
+  it('resolves the World district, road and building materials in both palettes', () => {
+    for (const selector of [':root', "html[data-theme='light']"]) {
+      const palette = ruleBody(TOKENS_CSS, selector);
+      for (const name of ['district', 'envelope', 'grid', 'ground', 'road', 'plaza', 'wall', 'fog', 'glass', 'shadow']) {
+        expect(palette, `${selector} --stage-${name}`).toContain(`--stage-${name}:`);
+      }
+    }
+  });
   it('defines --stage-focus in :root and in html[data-theme=light]', () => {
     expect(ruleBody(TOKENS_CSS, ':root')).toMatch(/--stage-focus:/);
     expect(ruleBody(TOKENS_CSS, "html[data-theme='light']")).toMatch(/--stage-focus:/);

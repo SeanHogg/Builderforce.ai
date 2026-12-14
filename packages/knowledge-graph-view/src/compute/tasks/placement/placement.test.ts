@@ -32,8 +32,8 @@ describe('placement (PRD 43 B1a rule 4: visibility is scale)', () => {
         expect([d.scale[0], d.scale[1], d.scale[4]]).toEqual([1, 1, 8]);
     });
 
-    it('Map: draws ONE level (a single-system root: its code stations); a file is a roof miniature on its station (at most 12) or sits at it at scale 0', () => {
-        const p = place('map');
+    it('3D: draws ONE level (a single-system root: its code stations); a file is a roof miniature on its station (at most 12) or sits at it at scale 0', () => {
+        const p = place('3d');
         const shown = p.a11y.map((a) => a.slot);
         expect(shown.length).toBeGreaterThan(0);
         for (const s of shown) { expect(marks.slotKind[s]).toBe(SLOT_STATION); expect(p.scale[s]).toBeGreaterThan(0); }
@@ -57,12 +57,12 @@ describe('placement (PRD 43 B1a rule 4: visibility is scale)', () => {
         expect(p.position.length).toBe(marks.keys.length * 3);
     });
 
-    it('Map tilt is extrude: depth 0 is flat, depth 1 raises every shown station', () => {
-        const f = PLACEMENTS.map(graph, model, { ...req('map'), depth: 0 }); while (!f.step());
+    it('3D tilt is extrude: depth 0 is flat, depth 1 raises every shown station', () => {
+        const f = PLACEMENTS['3d'](graph, model, { ...req('3d'), depth: 0 }); while (!f.step());
         const flat = f.result();
-        const t = PLACEMENTS.map(graph, model, { ...req('map'), depth: 1 }); while (!t.step());
+        const t = PLACEMENTS['3d'](graph, model, { ...req('3d'), depth: 1 }); while (!t.step());
         const tilted = t.result();
-        const resting = place('map');
+        const resting = place('3d');
         for (const { slot } of flat.a11y) {
             expect(flat.extrude[slot]).toBe(0);
             expect(tilted.extrude[slot]).toBeGreaterThan(0);

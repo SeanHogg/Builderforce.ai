@@ -21,16 +21,16 @@ import type { Placement } from '../../../stage/types';
 import type { StageModel } from '../stageModel';
 import { associationLinks } from './associations';
 import { drillLevel } from './drillLevel';
+import { placeWorld } from './world';
 import { placeLevel } from './level';
 import { stationIdsOfFrame } from './levelChildren';
 import { placeMap } from './map';
-import { drillFrameOf, type PlacementReq } from './request';
+import { drillFrameOf, isWorldCamera, type PlacementReq } from './request';
 
-/** The cameras that draw one level at a time (`level.ts`), drilled or not. */
-const isLevelCamera = (camera: PlacementReq['camera']): boolean => camera === 'map' || camera === '3d';
 
 export function placeDrill(g: KnowledgeGraph, model: StageModel, req: PlacementReq): Placement {
-    if (isLevelCamera(req.camera)) return placeLevel(g, model, req);
+    if (isWorldCamera(req.camera)) return placeWorld(g, model, req);
+    if (req.camera === '3d') return placeLevel(g, model, req);
     const frame = drillFrameOf(req.drill);
     if (!frame) return placeMap(model, { ...req, drill: null });
     // A system or an app has no view of its own: the world map with every station outside it hidden.

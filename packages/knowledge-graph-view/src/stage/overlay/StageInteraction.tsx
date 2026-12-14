@@ -71,7 +71,7 @@ export function StageInteraction({ bus, renderer, keys, placement, tweening, sel
     // without a React commit.
     const overlayOf = (): OverlayState => {
         const slot = bus.slotOf(selected);
-        const path = (options.path ?? []).map((k) => bus.slotOf(k)).filter((s) => s >= 0);
+        const path = (options.path ?? []).map(k => bus.displaySlotOf(k)).filter(s => s >= 0);
         const callers = options.callerKeys?.flatMap((keys) => {
             const incoming = keys.map((key) => bus.slotOf(key)).find((at) => at >= 0 && at !== slot && (placement?.scale[at] ?? 0) > 0);
             return incoming === undefined ? [] : [incoming];

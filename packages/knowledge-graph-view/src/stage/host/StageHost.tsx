@@ -1,23 +1,12 @@
 /**
- * The production stage host (PRD 43 P1 make-default, B1a): the ONE stage every placement camera draws on. `ViewSurface`
- * mounts it for each `CAMERAS` row that names a `placement`, at the same place in the tree, so a camera switch keeps the
- * renderer, the MarkSet and its meshes — a switch is a cached placement swap + tween, never a new mesh (rule 1, 6).
- *
- * Everything it draws comes from the surface (`useSurface`): the graph, the lens and overlay bindings (`markPaint`),
- * the question, its lit set and the anti-pattern roles of Show in towers, the selected line (the path highlight and the
- * Sequence's entry), the drill (`useStageWiring`) and the findings pins. The camera chrome is the surface's own (the
- * overlay's camera switcher and zoom buttons, the stage's depth control, the Sequence's band control); none is the
- * stage's own. Cards and `onOpenSource` go through `useStageWiring`.
- *
- * The code pane (`wiring.code`, PRD 43 Part C1) is docked on the left of a box wide enough to split (the outline of the
- * level; a file once one is read, and then the map sits under its zoom-path bar, `CodeTrail`); the stage, its cards and
- * its pins are laid out in the map's own box, so every projection into it starts at its origin. A box too narrow to
- * split shows ONE of the code and the picture of the same location, under a Code | Picture switch. A hidden pane leaves a
- * tab on the left edge to bring it back.
- *
- * No WebGL, or a context lost for good: the List (the registry's `fallback` row) instead (B8).
+ * Hosts the shared stage across camera changes. The worker places the same marks for each
+ * camera. The World placement also supplies the current building's elevator and rooms.
+ * The graph, paint, selection, and drills come from useSurface and useStageWiring.
+ * The left code dock shares the stage width on wide boxes and switches panes on narrow ones.
  */
 
+import { isWorldCamera } from '../../compute/tasks/placement/request';
+import { WorldElevator } from './WorldElevator';
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { fillTemplate } from '../../labels';
 import { useComputed } from '../../compute/useComputed';
@@ -238,7 +227,7 @@ function StageBody({ renderer, onLost, onRenderError, onComputeError, camera, sc
     // picture is on show (the 3D scene, or the Map tilted).
     const bindings = surface.overlay.bindings;
     const lit = useMemo(() => (!drilled && surface.lit ? [...surface.lit] : null), [drilled, surface.lit]);
-    const towers = showsTowers(camera === 'map' ? 'transit' : camera === '3d' ? '3d' : 'graph', surface.towers);
+    const towers = showsTowers(isWorldCamera(camera) ? 'transit' : camera === '3d' ? '3d' : 'graph', surface.towers);
     const highlight = towers ? surface.highlight : null;
     const roles = useMemo(() => (highlight ? [...highlight.roles] : null), [highlight]);
     // Compare: how each ref differs on the side shown (a diff tone over the slot's own); a station mark is painted by its id.
@@ -256,10 +245,10 @@ function StageBody({ renderer, onLost, onRenderError, onComputeError, camera, sc
         graph, generation, lensId: p.lens.id, questionId: surface.question, overlay: bindings, lit, roles, family: surface.family, diff,
     }, [graph, generation, p.lens.id, surface.question, bindings, lit, roles, surface.family, diff], null, { enabled: !!marks }).value;
 
-    // Placement: Map always (its drill and unfold wiring read it; the worker caches it), and the camera on show.
+    // The World placement supplies drill and unfold state, including while another camera is showing.
     const channels = useMemo(() => ({ size: bindings.size, width: bindings.width }), [bindings.size, bindings.width]);
-    const isMap = camera === 'map' || camera === '3d';
-    const mapCamera = camera === '3d' ? '3d' : 'map';
+    const isMap = isWorldCamera(camera) || camera === '3d';
+    const mapCamera = camera === '3d' ? '3d' : 'world';
     const lineId = surface.line?.id ?? null;
     // The Sequence's band is the semantic zoom's (its participants' size, or the band control that flies to it): one state, not two.
     const seqBand = wiring.zoom.sequenceLod;
@@ -339,13 +328,13 @@ function StageBody({ renderer, onLost, onRenderError, onComputeError, camera, sc
         : drill.notice ? fillTemplate(labels.surface.map.drillReset, { name: drill.notice }) : drill.view?.noSymbols ? labels.surface.map.noSymbolsNote : null;
     const sc = labels.surface.code;
     const caption = ready ? placement.caption : null;
-    // The level rail: the Sequence has its three bands, every other camera the Map's five levels; a click goes to that level.
+    // The rail uses the World drill stack or the Sequence detail band.
     const narrowStage = onePaneStage(boxWidth);
     const sequenceRail = camera === 'sequence';
     const picked = wiring.map.stationOfKey(selected);
     const crumbs = depthCrumbs(drill.stack, null, labels.surface.depth);
     const rail = useLevelRail({
-        zoom, sequence: sequenceRail, band: sequenceRail ? seqBand : MAP_BANDS.indexOf(wiring.zoom.band), linePicked: !!wiring.zoom.code && !!selected,
+        zoom, sequence: sequenceRail, architecture: !sequenceRail && !isWorldCamera(camera), band: sequenceRail ? seqBand : MAP_BANDS.indexOf(wiring.zoom.band), linePicked: !!wiring.zoom.code && !!selected,
         rung: sequenceRail ? undefined : wiring.zoom.rung,
         toBand: sequenceRail ? zoomToBand : wiring.toRung,
         into: picked && drill.canEnter(picked.id).can ? picked.name : selected ? drill.frameOf(selected)?.name ?? null : null,
@@ -406,8 +395,9 @@ function StageBody({ renderer, onLost, onRenderError, onComputeError, camera, sc
             {!!barPx && <div style={{ position: 'absolute', top: 0, insetInline: 0 }}>{code.bar}</div>}
             <div data-map-pane data-diagram-pane={diagramVisible ?? undefined} style={{ position: 'absolute', top: barPx, insetInlineStart: 0, width, height, ...(showCodeHalf ? { visibility: 'hidden', pointerEvents: 'none' } : null) }}>
                 {!diagramVisible && levelNote && <p data-level-note style={{ position: 'absolute', zIndex: 1, insetBlockEnd: 74, insetInlineStart: 10, maxWidth: 'calc(100% - 80px)', margin: 0, padding: '2px 8px', borderRadius: 6, background: cssVar('panel'), ...TYPE.bodyMuted }}>{levelNote}</p>}
-                {!diagramVisible && <LevelRail zoom={zoom} rail={rail} narrow={narrowStage} filters={isMap && !wiring.map.drill
-                    ? <SystemVisibility label={labels.surface.code.architecture} {...visibility} /> : undefined} />
+                {!diagramVisible && <LevelRail zoom={zoom} rail={rail} narrow={narrowStage} filters={frame?.placement.worldFloors && drill.selectFloor
+                    ? <WorldElevator elevator={frame.placement.worldFloors} zoom={zoom} narrow={narrowStage} onFloor={drill.selectFloor} />
+                    : isMap && !wiring.map.drill ? <SystemVisibility label={labels.surface.code.architecture} {...visibility} /> : undefined} />
                 }
                 {!diagramVisible && ready && <ColourLegend labels={labels} surface={surface} types={legendTypesOf(shownMarks?.type)} comparing={!!compare} narrow={narrowStage} scale={scale} />}
                 {stageMarks && (
@@ -434,12 +424,13 @@ function StageBody({ renderer, onLost, onRenderError, onComputeError, camera, sc
                 {!diagramVisible && drill.loading && isMap && <LayingOut labels={labels} corner />}
                 {!diagramVisible && <EdgesCapped caption={caption} labels={labels} text={isMap ? labels.surface.scene.stationsCapped : undefined} />}
                 {notice}
+                {!diagramVisible && renderer.kind === 'webgl' && <StageBusContext.Provider value={bus}>{journey}</StageBusContext.Provider>}
             </div>
             {showCodeHalf && (
                 <div data-code-narrow style={{ position: 'absolute', inset: 0, background: cssVar('bg') }}>{code.pane}</div>
             )}
             </div>
-            {journey}
+            {renderer.kind !== 'webgl' && journey}
             </div>
         </div>
     );

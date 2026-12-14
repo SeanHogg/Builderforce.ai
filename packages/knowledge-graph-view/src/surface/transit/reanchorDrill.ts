@@ -7,6 +7,8 @@
  * they are checked as before, after the package frame above them is re-anchored. Pure.
  */
 
+import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
+import { parseWorldLayerRef, worldFloorFiles, worldLayerRef } from './worldFloor';
 import { cmp } from '../../order';
 import type { StationModel } from '../stations';
 import type { DrillFrame } from './drillView';
@@ -47,7 +49,7 @@ function mostHeld(counts: ReadonlyMap<string, number>): string | null {
     return best;
 }
 
-export function reanchorDrill(stack: readonly DrillFrame[], world: StationModel, hasNode: (ref: string) => boolean): ReanchoredDrill {
+export function reanchorDrill(stack: readonly DrillFrame[], world: StationModel, hasNode: (ref: string) => boolean, graph?: KnowledgeGraph): ReanchoredDrill {
     const next: DrillFrame[] = [];
     const moved = new Map<string, string>();
     let changed = false;
@@ -65,6 +67,17 @@ export function reanchorDrill(stack: readonly DrillFrame[], world: StationModel,
             if (to !== null && to !== frame.ref && (!exists || (counts.get(to) ?? 0) > (counts.get(frame.ref) ?? 0))) {
                 kept = { ...frame, ref: to, name: world.byId.get(to)?.name ?? frame.name, files: anchorFilesOf(world, to) };
                 moved.set(frame.ref, to);
+                changed = true;
+            }
+        } else if (frame.level === 'layer') {
+            const floor = parseWorldLayerRef(frame.ref);
+            const building = next.at(-1);
+            if (!floor || building?.level !== 'package') return { stack: next, notice: frame.name, moved };
+            const files = graph ? worldFloorFiles(graph, world, building.ref, floor.layerId)
+                : frame.files?.filter((ref) => world.stationOf.get(ref) === building.ref) ?? [];
+            if (!files.length) return { stack: next, notice: frame.name, moved };
+            if (floor.buildingId !== building.ref || files.length !== frame.files?.length || files.some((ref, i) => ref !== frame.files?.[i])) {
+                kept = { ...frame, ref: worldLayerRef(building.ref, floor.layerId), files };
                 changed = true;
             }
         } else if (frame.level === 'system' || frame.level === 'app') {

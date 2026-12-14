@@ -55,7 +55,7 @@ in vec4 paint;       // tone, tone2, fill, flags
 uniform float uForm; uniform float uHoverInst;
 uniform float uT; uniform float uLin; uniform float uSpan; uniform float uDur; uniform float uFlip; uniform float uPxPerWorld; uniform float uDpr; uniform float uDepth; uniform vec2 uMinMarkPx; uniform vec2 uLiftDepth;
 uniform vec3 uPalette[${PALETTE_SIZE}];
-out vec2 vUv; out float vPart; out vec3 vColor; out vec3 vColor2; out float vFill; out float vFlags; out float vPx; out float vAsp;
+out vec2 vUv; out float vPart; out vec3 vColor; out vec3 vColor2; out float vFill; flat out float vFlags; out float vPx; out float vAsp;
 out float vLight; out float vY; out float vHover; out float vFade;
 ${FLAG_GLSL}
 ${LIGHT_GLSL}
@@ -127,7 +127,7 @@ uniform vec3 uText; uniform vec3 uViolation; uniform vec3 uChanged; uniform vec3
 uniform float uForm;
 in float vFade;
 in float vLight; in float vY; in float vHover;
-in vec2 vUv; in float vPart; in vec3 vColor; in vec3 vColor2; in float vFill; in float vFlags; in float vPx; in float vAsp;
+in vec2 vUv; in float vPart; in vec3 vColor; in vec3 vColor2; in float vFill; flat in float vFlags; in float vPx; in float vAsp;
 out vec4 fragColor;
 const float PI = 3.14159265;
 bool bit(float flags, float b) { return mod(floor(flags / b), 2.0) > 0.5; }

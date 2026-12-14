@@ -81,9 +81,17 @@
   --stage-muted: var(--bf-text-muted);
   --stage-border: var(--bf-border);
   --stage-accent: var(--bf-accent);
-  --stage-grid: var(--bf-border);
+  --stage-grid: #1a2029;
   --stage-grid-section: var(--bf-border-strong);
-  --stage-envelope: var(--bf-text-secondary);
+  --stage-envelope: #34404f;
+  --stage-ground: #10141a;
+  --stage-district: #1b222c;
+  --stage-road: #1c232d;
+  --stage-plaza: #1e2733;
+  --stage-wall: #3a4656;
+  --stage-fog: #0d1014;
+  --stage-glass: rgb(22 26 32 / 88%);
+  --stage-shadow: 0 8px 28px rgb(0 0 0 / 45%);
   /* The keyboard-focus ring on a stage control: the accent, lifted off the ground in each theme. */
   --stage-focus: color-mix(in srgb, var(--bf-accent) 80%, white);
   /* The Agent World's two tones with no `--bf-*` role: a recovering agent, and the desk it sits at. */
@@ -112,6 +120,16 @@
 }
 
 html[data-theme='light'] {
+  --stage-envelope: #fbfcfd;
+  --stage-grid: #c3ccd7;
+  --stage-ground: #e3e8ee;
+  --stage-district: #d4dbe4;
+  --stage-road: #cbd3dd;
+  --stage-plaza: #cfd8e3;
+  --stage-wall: #c9d1db;
+  --stage-fog: #eef1f5;
+  --stage-glass: rgb(255 255 255 / 88%);
+  --stage-shadow: 0 8px 24px rgb(20 30 50 / 16%);
   /* The input box (light): a white card on slate. */
   --bf-field: #ffffff;
 

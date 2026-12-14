@@ -1,4 +1,10 @@
 {
+  "World": "世界",
+  "District": "街区",
+  "Floor": "楼层",
+  "Room": "房间",
+  "Elevator": "电梯",
+  "Floor {number} · {name}": "第 {number} 层 · {name}",
   "Add an API key": "添加 API 密钥",
   "Use Kimi Code login": "使用 Kimi Code 登录",
   "Use a local model": "使用本地模型",

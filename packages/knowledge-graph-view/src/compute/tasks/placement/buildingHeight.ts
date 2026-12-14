@@ -7,7 +7,6 @@
  */
 
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
-import type { Level, LevelChild } from './levelChildren';
 
 export type BuildingHeight = 'loc' | 'parts' | 'changes';
 
@@ -38,13 +37,13 @@ function symbolsByFile(g: KnowledgeGraph): Map<string, number> {
  * The reading of every child under `metric`, in `kids` order (0 = no reading). `lines` and `churn` are summed over the
  * files a child holds; `parts` is 1 + the parts of every child of it + (for a child with none) the symbols of its files.
  */
-export function heightReadings(g: KnowledgeGraph, level: Pick<Level, 'below'>, kids: readonly LevelChild[], metric: BuildingHeight): number[] {
+export function heightReadings<T extends { refs: readonly string[] }>(g: KnowledgeGraph, level: { below(child: T): readonly T[] }, kids: readonly T[], metric: BuildingHeight): number[] {
     const byRef = new Map(g.nodes.map((n) => [n.ref as string, n] as const));
     const sum = (refs: readonly string[], badge: string): number => refs.reduce((n, r) => n + num(byRef.get(r)?.badges?.[badge]), 0);
     if (metric === 'loc') return kids.map((c) => sum(c.refs, 'lines'));
     if (metric === 'changes') return kids.map((c) => sum(c.refs, 'churn'));
     const symbols = symbolsByFile(g);
-    const parts = (c: LevelChild): number => {
+    const parts = (c: T): number => {
         const inside = level.below(c);
         return 1 + (inside.length ? inside.reduce((n, k) => n + parts(k), 0) : c.refs.reduce((n, r) => n + (symbols.get(r) ?? 0), 0));
     };

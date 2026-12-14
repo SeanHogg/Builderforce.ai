@@ -1,41 +1,37 @@
-/**
- * The level rail (the design's `#zoom`), top-right of the stage in every camera: a vertical rail of the five levels
- * (System, Component, Class, Method, Line) with an accent thumb on the current one — past levels normal, the current bold,
- * deeper ones faint — and under it a small hint chip about what the zoom does next. A click goes to that level. The chip
- * hides in a narrow stage (≤ 900px), the rail stays.
- *
- * The levels are where you are, the Map's bands are what it shows there: band i (0 system … 3 code) is drill depth i, so
- * System = the world, Component = inside a component (its classes), Class = inside a class (its methods), Method = inside
- * a method (its code), and Line = a line or call picked in that code. The Sequence has three bands: System, Class, Method.
- */
+/** The stage zoom rail. The World ladder follows the drill stack, while Sequence has three detail bands. */
 
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { fillTemplate } from '../../labels';
 import type { SceneLabels } from '../../labels/surface.scene';
 import { cssVar } from '../../scene/themeColors';
+import { RUNG_WORLD, RUNG_COMPONENT, RUNG_CLASS, RUNG_METHOD, RUNG_LINE } from '../drill/levelRung';
 import { TYPE } from '../../surface/ui/type';
 
-export type RailLevel = 'system' | 'component' | 'class' | 'method' | 'line';
-const MAP_LEVELS: readonly RailLevel[] = ['system', 'component', 'class', 'method', 'line'];
+export type RailLevel = 'world' | 'district' | 'building' | 'layer' | 'room' | 'system' | 'component' | 'class' | 'method' | 'line';
+const MAP_LEVELS: readonly RailLevel[] = ['world', 'district', 'building', 'layer', 'room', 'method', 'line'];
+const ARCH_LEVELS: readonly RailLevel[] = ['system', 'component', 'class', 'method', 'line'];
+const ARCH_RUNGS = [RUNG_WORLD, RUNG_COMPONENT, RUNG_CLASS, RUNG_METHOD, RUNG_LINE];
 const SEQUENCE_LEVELS: readonly RailLevel[] = ['system', 'class', 'method'];
 /** The Map's code band (drill depth 3). */
 const CODE_BAND = 3;
 const NAME: Record<RailLevel, keyof SceneLabels['zoom']> = {
+    world: 'levelWorld', district: 'levelDistrict', building: 'levelBuilding', layer: 'levelLayer', room: 'levelRoom',
     system: 'levelSystem', component: 'levelComponent', class: 'levelClass', method: 'levelMethod', line: 'levelLine',
 };
 
-const ROW_PX = 24;
+const ROW_HEIGHT = 'var(--bf-ctl-size, 32px)';
 const chip: CSSProperties = { maxWidth: 210, padding: '2px 8px', border: `1px solid ${cssVar('border')}`, borderRadius: 4, background: cssVar('panel'), ...TYPE.meta, textAlign: 'right' };
 
 export interface LevelRailInput {
     zoom: SceneLabels['zoom'];
     /** The Sequence camera: its own three bands. */
     sequence: boolean;
+    architecture?: boolean;
     /** The band on show: the Sequence's (0..2) or the Map's (0 system … 3 code). */
     band: number;
     /** At the code band, a line or call is picked: the Line level. */
     linePicked: boolean;
-    /** The Map's rung (0 System … 4 Line) from the drill; when given, `toBand` receives a rung and `band` / `linePicked` are not read. */
+    /** The Map's rung (World through Line) from the drill; when given, `toBand` receives a rung and `band` / `linePicked` are not read. */
     rung?: number | undefined;
     /** Go to band `i` (the Map's ladder, or the Sequence's band control). */
     toBand(i: number): void;
@@ -57,18 +53,20 @@ export interface LevelRailModel {
 }
 
 /** The rail's levels, the current one, where a click goes and the hint (going inside, back out, deepest, or how to zoom). */
-export function useLevelRail({ zoom, sequence, band, linePicked, rung, toBand, into, backTo, selected }: LevelRailInput): LevelRailModel {
-    const levels = sequence ? SEQUENCE_LEVELS : MAP_LEVELS;
-    // The Map reads the drill's own rung (`levelRung.ts`: world/system → System, app/package → Component, class, function → Method, code → Line).
-    const current = Math.max(0, Math.min(levels.length - 1, !sequence && rung !== undefined ? rung : !sequence && band >= CODE_BAND && linePicked ? CODE_BAND + 1 : band));
+export function useLevelRail({ zoom, sequence, architecture, band, linePicked, rung, toBand, into, backTo, selected }: LevelRailInput): LevelRailModel {
+    const levels = sequence ? SEQUENCE_LEVELS : architecture ? ARCH_LEVELS : MAP_LEVELS;
+    // World levels follow the actual drill frames, including the selected storey.
+    const active = architecture && rung !== undefined ? ARCH_RUNGS.filter((step) => step <= rung).length - 1 : rung;
+    const current = Math.max(0, Math.min(levels.length - 1, !sequence && active !== undefined ? active : !sequence && band >= CODE_BAND && linePicked ? CODE_BAND + 1 : band));
     // The last zoom went out: the hint says where the next one goes back to, until the person zooms in or picks again.
     const [out, setOut] = useState(false);
     useEffect(() => { setOut(false); }, [selected]);
     const noteStep = useCallback((dir: 1 | -1) => setOut(dir < 0), []);
     const go = useCallback((i: number) => {
         setOut(i < current);
-        toBand(Math.min(i, sequence || rung !== undefined ? levels.length - 1 : CODE_BAND));
-    }, [current, toBand, sequence, levels.length, rung]);
+        const index = Math.min(i, sequence || rung !== undefined ? levels.length - 1 : CODE_BAND);
+        toBand(architecture ? ARCH_RUNGS[index]! : index);
+    }, [current, toBand, sequence, architecture, levels.length, rung]);
     const deepest = sequence || rung !== undefined ? current >= levels.length - 1 : band >= CODE_BAND;
     const hint = out && backTo ? fillTemplate(zoom.hintBack, { name: backTo })
         : deepest ? zoom.hintDeepest : into ? fillTemplate(zoom.hintInto, { name: into }) : zoom.hintIn;
@@ -91,12 +89,12 @@ export function LevelRail({ zoom, rail, narrow, filters }: LevelRailProps) {
                 {levels.map((level, i) => (
                     <button
                         key={level} type="button" data-level={level} aria-pressed={i === current} onClick={() => go(i)}
-                        style={{ height: ROW_PX, border: 0, background: 'none', padding: '0 8px 0 6px', cursor: 'pointer', textAlign: 'left', font: 'inherit', fontSize: 11.5, color: cssVar(i > current ? 'muted' : 'text'), opacity: i > current ? 0.6 : 1, fontWeight: i === current ? 600 : 400 }}
+                        style={{ height: ROW_HEIGHT, border: 0, background: 'none', padding: '0 8px 0 6px', cursor: 'pointer', textAlign: 'left', font: 'inherit', fontSize: 11.5, color: cssVar(i > current ? 'muted' : 'text'), opacity: i > current ? 0.6 : 1, fontWeight: i === current ? 600 : 400 }}
                     >
                         {zoom[NAME[level]]}
                     </button>
                 ))}
-                <i aria-hidden="true" data-level-thumb style={{ position: 'absolute', insetInlineStart: 4, top: current * ROW_PX + (ROW_PX - 7) / 2, width: 7, height: 7, borderRadius: '50%', background: cssVar('accent') }} />
+                <i aria-hidden="true" data-level-thumb style={{ position: 'absolute', insetInlineStart: 4, top: `calc(${current + 0.5} * ${ROW_HEIGHT} - 3.5px)`, width: 7, height: 7, borderRadius: '50%', background: cssVar('accent') }} />
             </div>
             {filters}
             {!narrow && <div role="status" aria-live="polite" data-level-hint style={chip}>{hint}</div>}

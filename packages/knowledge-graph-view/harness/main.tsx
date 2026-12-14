@@ -10,6 +10,7 @@
 import { createRoot } from 'react-dom/client';
 import { KnowledgeGraphView, setWorkerFactory, type KnowledgeGraphSource } from '../src/index';
 import { buildPerfGraph } from '../src/perf/syntheticGraph';
+import '../../design-system/src/tokens.css';
 import '../src/tokens.css';
 // The compute worker as a BLOB worker, as the VS Code webview registers it (`KnowledgeView.tsx`): a single-file page has no
 // worker URL to load, and without the worker the view computes on the main thread.

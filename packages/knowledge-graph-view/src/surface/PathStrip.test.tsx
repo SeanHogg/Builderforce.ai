@@ -5,7 +5,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { DEFAULT_KNOWLEDGE_GRAPH_LABELS as L } from '../labels';
 import { pathOfLine } from './path';
 import { entryLabel, stationNote } from './pathNotes';
-import { PathStrip } from './PathStrip';
+import { WorldRoute as PathStrip } from './WorldRoute';
 import { hopText, pathMermaid } from './sequenceText';
 import { graph, lines, model } from './testFixtures';
 

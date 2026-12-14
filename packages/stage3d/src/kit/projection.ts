@@ -83,6 +83,13 @@ export function orbitFitDistance(radius: number, fov: number, width: number, hei
     return (Math.max(1e-6, radius) / Math.sin(Math.min(half, side))) * FIT_FILL;
 }
 
+/** A placement can frame a bounding sphere or keep a minimum width without losing its preferred vertical framing. */
+export function fittedOrbitDistance(view: { distance: number; fov: number; radius?: number; frameWidth?: { span: number; above: number } }, width: number, height: number): number {
+    if (view.radius !== undefined) return orbitFitDistance(view.radius, view.fov, width, height);
+    if (!view.frameWidth || width <= view.frameWidth.above) return view.distance;
+    return Math.max(view.distance, orbitDistanceFor(Math.max(1, width) / view.frameWidth.span, view.fov, Math.max(1, height)));
+}
+
 const EYE = [0, 0, 0], UP = [0, 0, 0], FWD = [0, 0, 0];
 
 /** World → CSS px under the orbit view; false when the point is behind the camera. */

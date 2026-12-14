@@ -1,4 +1,10 @@
 {
+  "World": "World",
+  "District": "District",
+  "Floor": "Floor",
+  "Room": "Room",
+  "Elevator": "Elevator",
+  "Floor {number} · {name}": "Floor {number} · {name}",
   "Add an API key": "Add an API key",
   "Use Kimi Code login": "Use Kimi Code login",
   "Use a local model": "Use a local model",

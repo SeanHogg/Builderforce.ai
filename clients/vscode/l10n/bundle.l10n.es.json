@@ -1,4 +1,10 @@
 {
+  "World": "Mundo",
+  "District": "Distrito",
+  "Floor": "Planta",
+  "Room": "Sala",
+  "Elevator": "Ascensor",
+  "Floor {number} · {name}": "Planta {number} · {name}",
   "Add an API key": "Añadir una clave de API",
   "Use Kimi Code login": "Usar el inicio de sesión de Kimi Code",
   "Use a local model": "Usar un modelo local",

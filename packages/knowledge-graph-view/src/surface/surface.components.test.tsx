@@ -18,7 +18,7 @@ import { makeOverlay, PRESETS } from './overlays';
 import { Drawer, drawerTabs } from './Drawer';
 import { useDrawer } from './useDrawer';
 import { pathOfLine } from './path';
-import { PathStrip } from './PathStrip';
+import { WorldRoute as PathStrip } from './WorldRoute';
 import { PANELS } from './panels';
 import type { PanelDef, SurfaceEnv } from './registry';
 import { buildStations } from './stations';

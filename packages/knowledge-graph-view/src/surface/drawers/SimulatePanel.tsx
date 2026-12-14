@@ -13,7 +13,8 @@ import { button, muted, primaryButton } from '../../styles';
 import type { PanelProps } from '../registry';
 import { stationNote } from '../pathNotes';
 import { hopRouteLabels } from '../sequenceText';
-import { LikelyWalk, StepControls } from '../StepControls';
+import { LikelyWalk } from '../StepControls';
+import { WorldRoute } from '../WorldRoute';
 import { transitionTableOf } from '../transitionTable';
 import { simulate, simStepAt } from '../simulate/simulateModel';
 import { runRequest, saveTestRequest, testFileName } from '../simulate/simulateRequests';
@@ -73,15 +74,8 @@ export function SimulatePanel({ graph, labels, surface, source, rootId, sourcesT
         <div data-testid="kg-simulate" style={{ display: 'grid', gap: 16 }}>
             <p data-testid="kg-sim-banner" style={{ ...muted, margin: 0 }}>{t.simulatedBanner}</p>
             <Section title={t.pathTitle}>
-                <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                    {stops.map((s, i) => (
-                        <li key={s.id}>
-                            <button type="button" aria-current={i === at ? 'step' : undefined} style={{ ...button, ...(i === at ? primaryButton : null) }} onClick={() => surface.setStep(i)}>{s.name}</button>
-                        </li>
-                    ))}
-                </ol>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                    <StepControls at={at} last={last} labels={labels} onStep={surface.setStep} />
+                <WorldRoute path={surface.path} step={at} labels={labels} onStep={surface.setStep} stations={surface.stations.byId} simulation />
+                <div>
                     <span aria-live="polite" style={muted}>{fillTemplate(labels.surface.pathStep, { n: at + 1, total: stops.length })}</span>
                 </div>
             </Section>

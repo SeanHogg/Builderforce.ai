@@ -25,6 +25,8 @@ export interface SurfaceEnv {
     reducedMotion: boolean;
     /** The graph has entry points, so the transit map has lines to draw. */
     hasLines: boolean;
+    /** The surveyed source has buildings even before any call path connects them. */
+    hasBuildings?: boolean;
     hasSymbolScope?: boolean;
     compact: boolean;
     /** The source records its reviews as runs, so the Run drawer has something to show. */

@@ -16,6 +16,12 @@ import { fileNodesOf, outlineView } from './outlineGraph';
 import { staticReach } from './staticReach';
 import { isCommunityKey, placementKeyOf } from '../placement';
 
+export const numericBadge = (v: number | string | undefined): number | undefined => {
+    if (v === undefined || v === '') return undefined;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : undefined;
+};
+
 /** The per-file badges the channels, questions and lines read. */
 export const COVERAGE_KEYS = ['complexity', 'coverage', 'churn', 'coChange', 'owner', 'patterns', 'routes', 'layerRule', 'externals'] as const;
 export type CoverageKey = (typeof COVERAGE_KEYS)[number];

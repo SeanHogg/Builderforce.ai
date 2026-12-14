@@ -5,7 +5,7 @@
  * parts, each its own module. Header (`surface/SurfaceHeader.tsx`: Out, the spine, search, the review
  * status and the review button); left, the lines and their stations; centre, the scene with its
  * toolbar (`surface/SceneOverlay.tsx`: views, 3D | Flat, questions, the compare bar) and the
- * journey row below; right, the Answer column (`surface/Drawer.tsx`: Act, then Coverage, Patterns, API,
+ * projected journey stops; right, the Answer column (`surface/Drawer.tsx`: Act, then Coverage, Patterns, API,
  * Simulate, Fix, Review... as tabs), always there. The columns and the pane switch are
  * `surface/ViewColumns.tsx` and `surface/usePane.ts`. The lines and the stage's code pane hide via
  * `surface/usePanelVisibility.ts`. The cameras and the panels are registries (`surface/cameras.tsx`,
@@ -64,7 +64,7 @@ import { TowerLegend } from './surface/TowerLegend';
 import { docStations } from './surface/transit/docs';
 import { typesPresent } from './shapes';
 import { groupTermini } from './surface/transit/termini';
-import { PathStrip } from './surface/PathStrip';
+import { WorldRoute } from './surface/WorldRoute';
 import { SurfaceHeader } from './surface/SurfaceHeader';
 import { TimeSlider, useHistory } from './surface/TimeSlider';
 import { FlatViewContext, useFlatView } from './surface/useFlatView';
@@ -221,7 +221,7 @@ function KnowledgeGraphSurface({
     } : undefined), [source, kg.rootId, renderTrace]);
     const readSource = useMemo(() => (source.readSource && kg.rootId ? (path: string, range: SourceRange) => source.readSource!(kg.rootId!, path, range) : undefined), [source, kg.rootId]);
     const readSourceAt = useMemo(() => (source.readSourceAt && kg.rootId ? (path: string, rev: string, range: SourceRange) => source.readSourceAt!(kg.rootId!, path, rev, range) : undefined), [source, kg.rootId]);
-    const surface = useSurface(graph, compare.showingBefore ? null : kg.baseline?.graph ?? null, { question: questionForLens(kg.requested.id), focus: kg.focus, changed, symbols, readSource, readSourceAt, editorView, repoConfigName: labels.surface.repoConfig, communityFallback: labels.communityFallback });
+    const surface = useSurface(graph, compare.showingBefore ? null : kg.baseline?.graph ?? null, { worldCamera: chosen === null || chosen === 'transit', question: questionForLens(kg.requested.id), focus: kg.focus, changed, symbols, readSource, readSourceAt, editorView, repoConfigName: labels.surface.repoConfig, communityFallback: labels.communityFallback });
     // The question follows the lens in effect: a requested lens the graph cannot show falls back, and the pills must say which one is on.
     const lensInEffect = lens.id, lensAsked = kg.requested.id, setQuestion = surface.setQuestion;
     useEffect(() => {
@@ -230,7 +230,7 @@ function KnowledgeGraphSurface({
     }, [lensInEffect, lensAsked, setQuestion]);
     const layout = useMemo(() => layoutOf(width), [width]);
     const compact = layout.compact;
-    const surfaceEnv: SurfaceEnv = { webgl: env.webgl, reducedMotion: env.reducedMotion, hasLines: surface.lines.lines.length > 0, hasSymbolScope: surface.drill.stack.some((frame) => frame.level === 'class'), compact, hasRun: !!source.runs || !!source.review || keepsBaseline, hasAgentRuns: !!source.agentRuns, hasDomains: !!source.domains && !!source.organizeDomains, hasChanges: !!changes };
+    const surfaceEnv: SurfaceEnv = { webgl: env.webgl, reducedMotion: env.reducedMotion, hasLines: surface.lines.lines.length > 0, hasBuildings: surface.stations.stations.length > 0, hasSymbolScope: surface.drill.stack.some((frame) => frame.level === 'class'), compact, hasRun: !!source.runs || !!source.review || keepsBaseline, hasAgentRuns: !!source.agentRuns, hasDomains: !!source.domains && !!source.organizeDomains, hasChanges: !!changes };
     const cameras = CAMERAS.filter((c) => c.available(graph, surfaceEnv));
     const mode: ViewMode = cameras.find((c) => c.id === chosen)?.id ?? cameras.find((c) => c.id === 'transit')?.id ?? 'graph';
     const stageCamera = !!real && !!cameras.find((c) => c.id === mode)?.placement;
@@ -309,7 +309,7 @@ function KnowledgeGraphSurface({
     );
     const leftDock = !stageCamera && hasLines && !layout.linesStacked;
     const stackLines = !stageCamera && hasLines && layout.linesStacked;
-    const journey = hasLines ? <PathStrip path={surface.path} step={surface.step} labels={labels}
+    const journey = hasLines && panel !== 'simulate' ? <WorldRoute path={surface.path} step={surface.step} labels={labels}
         onStep={(step) => { selectCode(null); kg.select(null); surface.drill.climb(0); surface.setStep(step); }} pathTitle={chrome.pathTitle} stations={surface.stations.byId} /> : null;
     const notice = <SceneStatus stale={kg.stale} refreshFailed={kg.refreshFailed} labels={labels} onRetry={kg.reload} onRun={real && !kg.running ? kg.run : undefined} />;
     // Code | Picture | Answer (PRD design `#main`): three columns when wide, the picture plus ONE side column to 1200px, one pane at a time at ≤900px. The switch, the code slot

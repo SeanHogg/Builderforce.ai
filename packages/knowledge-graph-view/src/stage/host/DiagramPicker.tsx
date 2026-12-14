@@ -1,3 +1,4 @@
+import { isWorldCamera } from '../../compute/tasks/placement/request';
 import { useContext, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import type { KnowledgeGraphLabels } from '../../labels';
@@ -57,7 +58,7 @@ function ProjectDiagramPicker({ active: requested, onPick, graph, records, scope
     const anchored = c4Anchor?.level === active && c4Anchor.scope === scope ? c4Anchor.ref : scope;
     const viewpoints = useMemo(() => FOUR_PLUS_ONE_ASPECTS.flatMap((key) => {
         const coverage = FOUR_PLUS_ONE_COVERAGE[key].coverage;
-        const names = [...new Set(coverage.map(({ camera }): ViewMode => camera === 'map' ? 'transit' : camera === 'mind' ? 'map' : camera))];
+        const names = [...new Set(coverage.map(({ camera }): ViewMode => isWorldCamera(camera) ? 'transit' : camera === 'mind' ? 'map' : camera))];
         const camera = names.find((name) => cameras?.includes(name));
         return camera ? [{ key, camera }] : [];
     }), [cameras]);

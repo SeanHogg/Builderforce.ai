@@ -9,6 +9,8 @@
  */
 
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
+import { worldDistrictId } from './worldFloor';
+import { weakMemo } from '../../memo';
 import { dirKey } from '../../compute/tasks/markSet';
 import { tailOf } from '../outlineGraph';
 import type { LevelDescriptor } from '../../stage/types';
@@ -19,7 +21,7 @@ import { modulesOfFiles, systemName, systemsOf } from '../systems';
 import type { DrillFrame, DrillLevel } from './drillView';
 
 /** How deep a level is: a frame may only be entered from a shallower one. */
-export const LEVEL_RANK: Readonly<Record<DrillLevel | 'world', number>> = { world: 0, system: 1, app: 2, package: 3, class: 4, function: 5 };
+export const LEVEL_RANK: Readonly<Record<DrillLevel | 'world', number>> = { world: 0, system: 1, app: 2, package: 3, layer: 4, class: 5, function: 6 };
 
 /** The levels whose marks are folders and stations, drawn by the level scene (no `DrillView` of their own). */
 export const isStructuralLevel = (level: DrillLevel | 'world'): level is 'world' | 'system' | 'app' => LEVEL_RANK[level] < LEVEL_RANK.package;
@@ -41,11 +43,17 @@ function appsOf(graph: KnowledgeGraph): ReadonlySet<string> {
     return out;
 }
 
+const districtPaths = weakMemo(
+    (world: StationModel) => new Set(world.stations.map(worldDistrictId).filter(Boolean)),
+    (world) => world,
+);
+
 /** The frame of the system or app at folder `path`; null when the folder is neither. A system wins over an app of the same path. */
-export function folderFrameOf(graph: KnowledgeGraph, path: string): DrillFrame | null {
+export function folderFrameOf(graph: KnowledgeGraph, path: string, world?: StationModel): DrillFrame | null {
     const systems = systemsOf(graph);
     if (systems.some((s) => s.path === path)) return { level: 'system', ref: path, name: systemName(systems, path) ?? tailOf(path) };
-    return appsOf(graph).has(path) ? { level: 'app', ref: path, name: tailOf(path) } : null;
+    if (appsOf(graph).has(path)) return { level: 'app', ref: path, name: tailOf(path) };
+    return world && districtPaths(world).has(path) ? { level: 'system', ref: path, name: tailOf(path) } : null;
 }
 
 /**
@@ -59,7 +67,7 @@ export function parentFramesOf(graph: KnowledgeGraph, world: StationModel, stati
     for (const [level, path] of [['system', station.system], ['app', station.app]] as const) {
         if (!path) continue;
         const children = new Set(world.stations.filter((s) => s[level] === path).map((s) => (level === 'system' ? s.app ?? s.id : s.id)));
-        const frame = children.size > 1 ? folderFrameOf(graph, path) : null;
+        const frame = children.size > 1 ? folderFrameOf(graph, path, world) : null;
         if (frame && LEVEL_RANK[frame.level] > LEVEL_RANK[frames.at(-1)?.level ?? 'world']) frames.push(frame);
     }
     return frames;

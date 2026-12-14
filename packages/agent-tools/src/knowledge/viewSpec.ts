@@ -4,8 +4,9 @@
  * and URL intents. Pure; Worker- and browser-safe.
  */
 
-export const VIEW_IDS = ['transit', 'system', 'graph', '3d', 'map', 'heat', 'style', 'features', 'sequence', 'flow', 'list'] as const;
-export type ViewId = (typeof VIEW_IDS)[number];
+export const VIEW_IDS = ['world', 'transit', 'system', 'graph', '3d', 'map', 'heat', 'style', 'features', 'sequence', 'flow', 'list'] as const;
+/** Stored intents and the stage use the historical transit id for the World camera. */
+export type ViewId = Exclude<(typeof VIEW_IDS)[number], 'world'>;
 
 export const VIEW_HEIGHTS = ['loc', 'parts', 'changes'] as const;
 const HEIGHTS = VIEW_HEIGHTS;
@@ -110,7 +111,7 @@ export function parseViewSpec(value: unknown): ViewSpec | undefined {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
     const v = value as Record<string, unknown>;
     if (!isText(v.title) || !v.title.trim() || !isOneOf(v.view, VIEW_IDS)) return undefined;
-    const spec: ViewSpec = { title: v.title, view: v.view, pieces: [] };
+    const spec: ViewSpec = { title: v.title, view: v.view === 'world' ? 'transit' : v.view, pieces: [] };
     for (const key of OPTIONAL_TEXTS) {
         const text = v[key];
         if (text === undefined) continue;

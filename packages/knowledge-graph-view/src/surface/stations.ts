@@ -14,7 +14,7 @@ import { COCHANGE_HIDDEN_BADGE, fileRefOf as memoryFileRefOf, type Finding, type
 import { nodeIndex, pathOf } from '../graphModel';
 import { cmp } from '../order';
 import { fileCategory } from '../fileCategory';
-import { dataCoverage, hasMeasuredCoverage } from './dataCoverage';
+import { dataCoverage, hasMeasuredCoverage, numericBadge } from './dataCoverage';
 import { LAYER_ORDER, layerRank, type Provenance } from './layers';
 import type { Group } from './areaRollup';
 import { communityNamer, foldGroups, REPO_CONFIG_STATION_ID, scopedCommunityKey, type CommunityName } from './communityGroups';
@@ -25,6 +25,8 @@ import { isRepoConfigFile, REPO_CONFIG_NAME, stationNames } from './stationName'
 import { appOfNode, copyMap, foldedSystem, modulesOfFiles, systemOfNode, systemsOf } from './systems';
 
 export interface Station {
+    /** A line-entry station keeps the surveyed component it belongs to. */
+    component?: Group['component'];
     id: string;
     /** The short name shown everywhere (`stationName`); the full path is {@link path}. */
     name: string;
@@ -111,12 +113,6 @@ export function systemWideFindings(model: Pick<StationModel, 'systemWide'>, find
     return wide && wide.size > 0 ? findings.filter((f) => wide.has(f.id)) : [];
 }
 
-const num = (v: number | string | undefined): number | undefined => {
-    if (v === undefined || v === '') return undefined;
-    const n = Number(v);
-    return Number.isFinite(n) ? n : undefined;
-};
-
 /** 0 → 1 … >7 → 5 over the weighted findings of a station. */
 export function antiLevel(score: number): number {
     return score <= 0 ? 1 : score <= 1 ? 2 : score <= 3 ? 3 : score <= 7 ? 4 : 5;
@@ -200,7 +196,7 @@ function splitEntry(groups: Map<string, Group>): Group[] {
         for (const node of entry) {
             const id = entry.length === 1 ? `${g.id}#entry` : `${g.id}#entry:${node.ref}`;
             parents.set(id, g.name);
-            out.push({ id, name: tail(node.ref), kind: g.kind, nodes: [node] });
+            out.push({ id, name: tail(node.ref), component: { id: g.id, name: g.name }, kind: g.kind, nodes: [node] });
         }
     }
     return distinctEntryNames(out, parents);
@@ -327,7 +323,7 @@ export function buildStations(graph: KnowledgeGraph, opts: StationOptions = {}):
         changedSet.has(n.ref)
         || n.badges?.added !== undefined || n.badges?.removed !== undefined || n.badges?.changed !== undefined;
 
-    const anyChurn = files.some((n) => num(n.badges?.churn) !== undefined);
+    const anyChurn = files.some((n) => numericBadge(n.badges?.churn) !== undefined);
     // The ONE rule for "history was collected" (the gap reason reads it too): some file carries memory's `coChange` list.
     const anyCoChange = dataCoverage(graph).channels.coChange.have > 0;
     // No file carries a coverage badge: fall back to the static reach of the test files (a heuristic, said so on the station).
@@ -336,17 +332,17 @@ export function buildStations(graph: KnowledgeGraph, opts: StationOptions = {}):
     const shorts = stationNames(groups.map((g) => g.name));
     const shortNames = new Map(groups.map((g, i) => [g.id, shorts[i]!] as const));
     const raw = groups.map((g) => {
-        const complexities = g.nodes.map((n) => num(n.badges?.complexity)).filter((v): v is number => v !== undefined);
-        const covs = g.nodes.map((n) => num(n.badges?.coverage)).filter((v): v is number => v !== undefined);
+        const complexities = g.nodes.map((n) => numericBadge(n.badges?.complexity)).filter((v): v is number => v !== undefined);
+        const covs = g.nodes.map((n) => numericBadge(n.badges?.coverage)).filter((v): v is number => v !== undefined);
         // ONE basis for every station: the sum of its own files' importance (an entry split never double-counts its area).
         const importance = g.nodes.reduce((a, n) => a + n.importance, 0);
         return {
             g, importance,
             cxRaw: complexities.length ? Math.max(...complexities) : undefined,
             cov: covs.length ? covs.reduce((a, b) => a + b, 0) / covs.length : reachOf(reach, g.nodes.map((n) => n.ref)),
-            churnRaw: anyChurn ? g.nodes.reduce((a, n) => a + (num(n.badges?.churn) ?? 0), 0) : undefined,
+            churnRaw: anyChurn ? g.nodes.reduce((a, n) => a + (numericBadge(n.badges?.churn) ?? 0), 0) : undefined,
             // Memory drops the hidden badge on a file whose partners are all explained, so an absent badge with history is 0.
-            couplingRaw: anyCoChange ? g.nodes.reduce((a, n) => a + (num(n.badges?.[COCHANGE_HIDDEN_BADGE]) ?? 0), 0) : undefined,
+            couplingRaw: anyCoChange ? g.nodes.reduce((a, n) => a + (numericBadge(n.badges?.[COCHANGE_HIDDEN_BADGE]) ?? 0), 0) : undefined,
         };
     });
     const maxUse = Math.max(0, ...raw.map((r) => r.importance));
@@ -363,10 +359,10 @@ export function buildStations(graph: KnowledgeGraph, opts: StationOptions = {}):
         for (const n of g.nodes) {
             if (n.badges?.cloneGroup !== undefined) cloneGroups.add(String(n.badges.cloneGroup));
             if (n.badges?.unused !== undefined) unused += 1;
-            unused += num(n.badges?.unusedExports) ?? 0;
+            unused += numericBadge(n.badges?.unusedExports) ?? 0;
         }
         const station: Station = {
-            id: g.id, name: shortNames.get(g.id) ?? g.name, path: g.name, kind: g.kind,
+            id: g.id, ...(g.component ? { component: g.component } : {}), name: shortNames.get(g.id) ?? g.name, path: g.name, kind: g.kind,
             entry: g.nodes.some((n) => n.partition === 'entry' && isArchitectureFile(n)),
             // Most important first: Show focuses the first 200 and selects the first.
             refs: [...g.nodes].sort((a, b) => b.importance - a.importance || cmp(a.ref, b.ref)).map((n) => n.ref), files: g.nodes.length,

@@ -10,6 +10,8 @@
  */
 
 import type { KEdge, KNode, KnowledgeGraph, NodeRef } from '@seanhogg/builderforce-memory/knowledge';
+import { groupWorldStations } from './worldBuilding';
+import { parseWorldLayerRef, worldFloorFiles } from './worldFloor';
 import { cmp } from '../../order';
 import { callIndex, isExternal } from '../../compute/tasks/placement/callIndex';
 import type { SymbolRecord } from '../../types';
@@ -20,7 +22,7 @@ import { buildStations, fileRefOf, stationOfRef, type Station, type StationModel
 import { isClassLike, isErrorish, membersOfClass, shortName, symbolSort, symbolsOf, symbolsOfFile } from './symbols';
 
 /** The outline's one hierarchy. `system` and `app` are folders drawn by the level scene (`placement/levelChildren.ts`): their view here is empty. */
-export type DrillLevel = 'system' | 'app' | 'package' | 'class' | 'function';
+export type DrillLevel = 'system' | 'app' | 'package' | 'layer' | 'class' | 'function';
 export interface DrillFrame {
     level: DrillLevel; ref: string; name: string;
     /** A package frame: the member files it was entered with, so a rebuilt map (new station ids) can re-anchor it (`reanchorDrill`). */
@@ -52,13 +54,18 @@ export function hasSymbols(graph: Pick<KnowledgeGraph, 'nodes'>): boolean {
 
 interface Member { node: KNode; role: string }
 
-function membersOf(graph: KnowledgeGraph, world: StationModel, frame: DrillFrame, edges: readonly KEdge[]): { members: Member[]; order: string[]; filesOnly: boolean; extra: KEdge[]; anchors: string[] } {
+function membersOf(graph: KnowledgeGraph, world: StationModel, frame: DrillFrame, edges: readonly KEdge[], grouped: boolean): { members: Member[]; order: string[]; filesOnly: boolean; extra: KEdge[]; anchors: string[] } {
     const files = new Map(fileNodesOf(graph).map((n) => [n.ref as string, n] as const));
     const asFiles = (refs: readonly string[]): Member[] => refs.flatMap((r) => files.get(r) ?? []).map((node) => ({ node, role: node.partition ?? 'other' }));
     const symbols = symbolsOf(graph);
     const byRef = new Map(graph.nodes.map((n) => [n.ref as string, n] as const));
-    if (frame.level === 'package') {
-        return { members: asFiles(world.byId.get(frame.ref)?.refs ?? []), order: [...LAYER_ORDER], filesOnly: false, extra: [], anchors: [] };
+    if (frame.level === 'package' || frame.level === 'layer') {
+        const floor = frame.level === 'layer' ? parseWorldLayerRef(frame.ref) : null;
+        const station = world.byId.get(floor?.buildingId ?? frame.ref);
+        const building = grouped && groupWorldStations(world).byStation.get(frame.ref);
+        const members = floor ? worldFloorFiles(graph, world, floor.buildingId, floor.layerId)
+            : building ? building.stations.flatMap((s) => s.refs) : station?.refs ?? [];
+        return { members: asFiles(members), order: [...LAYER_ORDER], filesOnly: false, extra: [], anchors: [] };
     }
     if (frame.level === 'class') {
         const own = symbolsOfFile(symbols, frame.ref);
@@ -105,11 +112,13 @@ function emptyView(graph: KnowledgeGraph, level: DrillLevel): DrillView {
     };
 }
 
-export function buildDrillView(graph: KnowledgeGraph, world: StationModel, frame: DrillFrame, records: readonly SymbolRecord[] = []): DrillView {
+export function buildDrillView(graph: KnowledgeGraph, world: StationModel, frame: DrillFrame, records: readonly SymbolRecord[] = [], grouped = false): DrillView {
     if (frame.level === 'system' || frame.level === 'app') return emptyView(graph, frame.level);
-    const edges = frame.level === 'package' ? mapEdges(graph) : drillEdges(graph, records);
-    const picked = membersOf(graph, world, frame, edges);
-    const members = [...picked.members].sort((a, b) => b.node.importance - a.node.importance || cmp(a.node.ref, b.node.ref)).slice(0, MAX_MEMBERS);
+    const filesLevel = frame.level === 'package' || frame.level === 'layer';
+    const edges = filesLevel ? mapEdges(graph) : drillEdges(graph, records);
+    const picked = membersOf(graph, world, frame, edges, grouped);
+    const ordered = [...picked.members].sort((a, b) => b.node.importance - a.node.importance || cmp(a.node.ref, b.node.ref));
+    const members = grouped && filesLevel ? ordered : ordered.slice(0, MAX_MEMBERS);
     const inside = new Set<string>(members.map((m) => m.node.ref));
     const top = members[0]?.node.ref;
     // An edge end at the file (not at a symbol) belongs to the level's most important member.
@@ -119,7 +128,9 @@ export function buildDrillView(graph: KnowledgeGraph, world: StationModel, frame
     const all = picked.extra.length ? [...edges, ...picked.extra] : edges;
     const memberEdges: KEdge[] = [];
     const touching = new Map<string, number>();
-    const own = new Set(frame.level === 'package' ? [frame.ref] : [stationOfRef(world, frame.ref) ?? '']);
+    const home = frame.level === 'layer' ? parseWorldLayerRef(frame.ref)?.buildingId : filesLevel ? frame.ref : stationOfRef(world, frame.ref);
+    const building = (grouped || frame.level === 'layer') && home ? groupWorldStations(world).byStation.get(home) : undefined;
+    const own = new Set(building?.stations.map((station) => station.id) ?? [home]);
     for (const e of all) {
         const a = endOf(e.from), b = endOf(e.to);
         if (a && b && a !== b) { memberEdges.push(e); continue; }
@@ -148,7 +159,7 @@ export function buildDrillView(graph: KnowledgeGraph, world: StationModel, frame
         stats: { ...graph.stats, truncated: false },
     };
     const built = buildStations(derived);
-    const rename = (s: Station): Station => ({ ...s, name: frame.level === 'package' || picked.filesOnly ? tailOf(s.name) : shortName({ label: s.name }) });
+    const rename = (s: Station): Station => ({ ...s, name: filesLevel || picked.filesOnly ? tailOf(s.name) : shortName({ label: s.name }) });
     const stations = built.stations.map(rename);
 
     // Neighbours stand in the leaves band; their refs resolve to them, so the line walk reaches them.

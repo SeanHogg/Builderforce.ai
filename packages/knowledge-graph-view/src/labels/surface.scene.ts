@@ -21,6 +21,7 @@ export interface SceneLabels {
      */
     zoom: Record<
         | 'group' | 'system' | 'class' | 'method' | 'code'
+        | 'levelWorld' | 'levelDistrict' | 'levelBuilding' | 'levelLayer' | 'levelRoom' | 'elevator' | 'floorNumber'
         | 'levelSystem' | 'levelComponent' | 'levelClass' | 'levelMethod' | 'levelLine'
         | 'hintIn' | 'hintInto' | 'hintBack' | 'hintDeepest',
         string
@@ -97,6 +98,13 @@ export const SCENE_DEFAULTS: SceneLabels = {
         class: 'Classes',
         method: 'Methods',
         code: 'Code',
+        levelWorld: 'World',
+        levelDistrict: 'District',
+        levelBuilding: 'Building',
+        levelLayer: 'Floor',
+        levelRoom: 'Room',
+        elevator: 'Elevator',
+        floorNumber: 'Floor {number} · {name}',
         levelSystem: 'System',
         levelComponent: 'Component',
         levelClass: 'Class',

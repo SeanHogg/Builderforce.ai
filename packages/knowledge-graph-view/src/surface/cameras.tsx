@@ -29,7 +29,7 @@ function ListCamera(p: SceneProps) {
  * without a button in the scene overlay's View group.
  */
 export const CAMERAS: readonly CameraDef[] = [
-    { id: 'transit', labelKey: 'viewTransit', placement: 'map', available: (_graph, env) => env.hasLines },
+    { id: 'transit', labelKey: 'viewTransit', placement: 'map', available: (_graph, env) => env.hasBuildings === true || env.hasLines },
     { id: 'system', labelKey: 'viewSystem', placement: 'system', available: () => true },
     { id: 'graph', labelKey: 'viewGraph', placement: 'graph', available: () => true },
     { id: 'map', labelKey: 'viewMap', placement: 'mind', available: () => true },
