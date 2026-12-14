@@ -35,38 +35,38 @@ x-i18n:
 
 - `APP_BUILD` 映射到 `CFBundleVersion`/`sparkle:version`；保持纯数字且单调递增（不含 `-beta`），否则 Sparkle 会将其视为相同版本。
 - 默认为当前架构（`$(uname -m)`）。对于发布/通用构建，设置 `BUILD_ARCHS="arm64 x86_64"`（或 `BUILD_ARCHS=all`）。
-- 使用 `scripts/package-mac-dist.sh` 生成发布产物（zip + DMG + 公证）。使用 `scripts/package-mac-app.sh` 进行本地/开发打包。
+- 使用 `agent-runtime/scripts/package-mac-dist.sh` 生成发布产物（zip + DMG + 公证）。使用 `agent-runtime/scripts/package-mac-app.sh` 进行本地/开发打包。
 
 ```bash
 # 从仓库根目录运行；设置发布 ID 以启用 Sparkle 订阅源。
 # APP_BUILD 必须为纯数字且单调递增，以便 Sparkle 正确比较。
-BUNDLE_ID=bot.molt.mac \
+BUNDLE_ID=ai.builderforce.mac \
 APP_VERSION=2026.1.27-beta.1 \
 APP_BUILD="$(git rev-list --count HEAD)" \
 BUILD_CONFIG=release \
 SIGN_IDENTITY="Developer ID Application: <Developer Name> (<TEAMID>)" \
-scripts/package-mac-app.sh
+agent-runtime/scripts/package-mac-app.sh
 
 # 打包用于分发的 zip（包含资源分支以支持 Sparkle 增量更新）
-ditto -c -k --sequesterRsrc --keepParent dist/Builderforce.app dist/Builderforce-2026.1.27-beta.1.zip
+ditto -c -k --sequesterRsrc --keepParent agent-runtime/dist/Builderforce.app agent-runtime/dist/Builderforce-2026.1.27-beta.1.zip
 
 # 可选：同时构建适合用户使用的样式化 DMG（拖拽到 /Applications）
-scripts/create-dmg.sh dist/Builderforce.app dist/Builderforce-2026.1.27-beta.1.dmg
+agent-runtime/scripts/create-dmg.sh agent-runtime/dist/Builderforce.app agent-runtime/dist/Builderforce-2026.1.27-beta.1.dmg
 
 # 推荐：构建 + 公证/装订 zip + DMG
 # 首先，创建一次钥匙串配置文件：
 #   xcrun notarytool store-credentials "builderforce-notary" \
 #     --apple-id "<apple-id>" --team-id "<team-id>" --password "<app-specific-password>"
 NOTARIZE=1 NOTARYTOOL_PROFILE=builderforce-notary \
-BUNDLE_ID=bot.molt.mac \
+BUNDLE_ID=ai.builderforce.mac \
 APP_VERSION=2026.1.27-beta.1 \
 APP_BUILD="$(git rev-list --count HEAD)" \
 BUILD_CONFIG=release \
 SIGN_IDENTITY="Developer ID Application: <Developer Name> (<TEAMID>)" \
-scripts/package-mac-dist.sh
+agent-runtime/scripts/package-mac-dist.sh
 
 # 可选：随发布一起提供 dSYM
-ditto -c -k --keepParent apps/macos/.build/release/Builderforce.app.dSYM dist/Builderforce-2026.1.27-beta.1.dSYM.zip
+ditto -c -k --keepParent apps/macos/.build/release/Builderforce.app.dSYM agent-runtime/dist/Builderforce-2026.1.27-beta.1.dSYM.zip
 ```
 
 ## Appcast 条目
@@ -74,18 +74,20 @@ ditto -c -k --keepParent apps/macos/.build/release/Builderforce.app.dSYM dist/Bu
 使用发布说明生成器，以便 Sparkle 渲染格式化的 HTML 说明：
 
 ```bash
-SPARKLE_PRIVATE_KEY_FILE=/path/to/ed25519-private-key scripts/make_appcast.sh dist/Builderforce-2026.1.27-beta.1.zip https://raw.githubusercontent.com/SeanHogg/Builderforce.ai/main/appcast.xml
+swift package --package-path apps/macos resolve
+SPARKLE_PRIVATE_KEY_FILE=/path/to/ed25519-private-key agent-runtime/scripts/make_appcast.sh agent-runtime/dist/Builderforce-2026.1.27-beta.1.zip https://raw.githubusercontent.com/SeanHogg/Builderforce.ai/main/agent-runtime/appcast.xml
 ```
 
-从 `CHANGELOG.md`（通过 [`scripts/changelog-to-html.sh`](https://github.com/SeanHogg/Builderforce.ai/blob/main/scripts/changelog-to-html.sh)）生成 HTML 发布说明，并将其嵌入 appcast 条目。
-发布时，将更新后的 `appcast.xml` 与发布资源（zip + dSYM）一起提交。
+从 `agent-runtime/CHANGELOG.md`（通过 `agent-runtime/scripts/changelog-to-html.sh`）生成 HTML 发布说明，并将其嵌入 appcast 条目。
+生成脚本会先验证 appcast 签名，并确认频道中存在 Sparkle 应用包标识符，再替换 `agent-runtime/appcast.xml`。
 
 ## 发布与验证
 
 - 将 `Builderforce-2026.1.27-beta.1.zip`（和 `Builderforce-2026.1.27-beta.1.dSYM.zip`）上传到标签 `v2026.1.27-beta.1` 对应的 GitHub 发布。
-- 确保原始 appcast URL 与内置的订阅源匹配：`https://raw.githubusercontent.com/SeanHogg/Builderforce.ai/main/appcast.xml`。
+- 确保原始 appcast URL 与内置的订阅源匹配：`https://raw.githubusercontent.com/SeanHogg/Builderforce.ai/main/agent-runtime/appcast.xml`。
+- 分发强制验证订阅源的构建前，先发布已签名的订阅源，并用打包后的应用测试其配置的 HTTPS 地址。频道中的应用包标识符必须与打包后的应用一致，且订阅源的签名必须能用应用内置的 Sparkle 公钥验证。
 - 完整性检查：
-  - `curl -I https://raw.githubusercontent.com/SeanHogg/Builderforce.ai/main/appcast.xml` 返回 200。
+  - `curl -I https://raw.githubusercontent.com/SeanHogg/Builderforce.ai/main/agent-runtime/appcast.xml` 返回 200。
   - `curl -I <enclosure url>` 在资源上传后返回 200。
   - 在之前的公开构建版本上，从 About 选项卡运行"Check for Updates…"，验证 Sparkle 能正常安装新构建。
 

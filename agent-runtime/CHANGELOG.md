@@ -10,6 +10,12 @@
 - Sessions: `sessions.patch { workspace: "worktree" }` gives a session its own git worktree; new `git.diff` and `git.commitPush` Gateway methods.
 - Approvals: `approvals.exec.push` sends exec approval requests as APNs alerts.
 
+### Security
+
+- Android upgrades Bouncy Castle to 1.87.
+- macOS upgrades Sparkle to 2.11.0 and requires signed, bundle-bound appcasts and archive verification before extraction for release updates.
+- The docs translation tool upgrades `golang.org/x/net` to v0.65.0 and requires Go 1.26 or newer.
+
 ## 2026.3.11
 
 ### Fixes

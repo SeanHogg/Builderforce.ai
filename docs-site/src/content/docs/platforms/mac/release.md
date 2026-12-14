@@ -28,38 +28,38 @@ Notes:
 
 - `APP_BUILD` maps to `CFBundleVersion`/`sparkle:version`; keep it numeric + monotonic (no `-beta`), or Sparkle compares it as equal.
 - Defaults to the current architecture (`$(uname -m)`). For release/universal builds, set `BUILD_ARCHS="arm64 x86_64"` (or `BUILD_ARCHS=all`).
-- Use `scripts/package-mac-dist.sh` for release artifacts (zip + DMG + notarization). Use `scripts/package-mac-app.sh` for local/dev packaging.
+- Use `agent-runtime/scripts/package-mac-dist.sh` for release artifacts (zip + DMG + notarization). Use `agent-runtime/scripts/package-mac-app.sh` for local/dev packaging.
 
 ```bash
 # From repo root; set release IDs so Sparkle feed is enabled.
 # APP_BUILD must be numeric + monotonic for Sparkle compare.
-BUNDLE_ID=bot.molt.mac \
+BUNDLE_ID=ai.builderforce.mac \
 APP_VERSION=2026.2.20 \
 APP_BUILD="$(git rev-list --count HEAD)" \
 BUILD_CONFIG=release \
 SIGN_IDENTITY="Developer ID Application: <Developer Name> (<TEAMID>)" \
-scripts/package-mac-app.sh
+agent-runtime/scripts/package-mac-app.sh
 
 # Zip for distribution (includes resource forks for Sparkle delta support)
-ditto -c -k --sequesterRsrc --keepParent dist/Builderforce.app dist/Builderforce-2026.2.20.zip
+ditto -c -k --sequesterRsrc --keepParent agent-runtime/dist/Builderforce.app agent-runtime/dist/Builderforce-2026.2.20.zip
 
 # Optional: also build a styled DMG for humans (drag to /Applications)
-scripts/create-dmg.sh dist/Builderforce.app dist/Builderforce-2026.2.20.dmg
+agent-runtime/scripts/create-dmg.sh agent-runtime/dist/Builderforce.app agent-runtime/dist/Builderforce-2026.2.20.dmg
 
 # Recommended: build + notarize/staple zip + DMG
 # First, create a keychain profile once:
 #   xcrun notarytool store-credentials "builderforce-notary" \
 #     --apple-id "<apple-id>" --team-id "<team-id>" --password "<app-specific-password>"
 NOTARIZE=1 NOTARYTOOL_PROFILE=builderforce-notary \
-BUNDLE_ID=bot.molt.mac \
+BUNDLE_ID=ai.builderforce.mac \
 APP_VERSION=2026.2.20 \
 APP_BUILD="$(git rev-list --count HEAD)" \
 BUILD_CONFIG=release \
 SIGN_IDENTITY="Developer ID Application: <Developer Name> (<TEAMID>)" \
-scripts/package-mac-dist.sh
+agent-runtime/scripts/package-mac-dist.sh
 
 # Optional: ship dSYM alongside the release
-ditto -c -k --keepParent apps/macos/.build/release/Builderforce.app.dSYM dist/Builderforce-2026.2.20.dSYM.zip
+ditto -c -k --keepParent apps/macos/.build/release/Builderforce.app.dSYM agent-runtime/dist/Builderforce-2026.2.20.dSYM.zip
 ```
 
 ## Appcast entry
@@ -67,18 +67,20 @@ ditto -c -k --keepParent apps/macos/.build/release/Builderforce.app.dSYM dist/Bu
 Use the release note generator so Sparkle renders formatted HTML notes:
 
 ```bash
-SPARKLE_PRIVATE_KEY_FILE=/path/to/ed25519-private-key scripts/make_appcast.sh dist/Builderforce-2026.2.20.zip https://raw.githubusercontent.com/SeanHogg/Builderforce.ai/main/appcast.xml
+swift package --package-path apps/macos resolve
+SPARKLE_PRIVATE_KEY_FILE=/path/to/ed25519-private-key agent-runtime/scripts/make_appcast.sh agent-runtime/dist/Builderforce-2026.2.20.zip https://raw.githubusercontent.com/SeanHogg/Builderforce.ai/main/agent-runtime/appcast.xml
 ```
 
-Generates HTML release notes from `CHANGELOG.md` (via [`scripts/changelog-to-html.sh`](https://github.com/SeanHogg/Builderforce.ai/blob/main/scripts/changelog-to-html.sh)) and embeds them in the appcast entry.
-Commit the updated `appcast.xml` alongside the release assets (zip + dSYM) when publishing.
+Generates HTML release notes from `agent-runtime/CHANGELOG.md` (via `agent-runtime/scripts/changelog-to-html.sh`) and embeds them in the appcast entry.
+The generator verifies the appcast signature and requires a Sparkle bundle identifier in the channel before replacing `agent-runtime/appcast.xml`.
 
 ## Publish & verify
 
 - Upload `Builderforce-2026.2.20.zip` (and `Builderforce-2026.2.20.dSYM.zip`) to the GitHub release for tag `v2026.2.20`.
-- Ensure the raw appcast URL matches the baked feed: `https://raw.githubusercontent.com/SeanHogg/Builderforce.ai/main/appcast.xml`.
+- Ensure the raw appcast URL matches the baked feed: `https://raw.githubusercontent.com/SeanHogg/Builderforce.ai/main/agent-runtime/appcast.xml`.
+- Before distributing the enforcing build, publish the signed feed and test the feed served by the configured HTTPS URL with the packaged app. The channel bundle identifier must match the packaged app, and the feed signature must validate with its embedded Sparkle public key.
 - Sanity checks:
-  - `curl -I https://raw.githubusercontent.com/SeanHogg/Builderforce.ai/main/appcast.xml` returns 200.
+  - `curl -I https://raw.githubusercontent.com/SeanHogg/Builderforce.ai/main/agent-runtime/appcast.xml` returns 200.
   - `curl -I <enclosure url>` returns 200 after assets upload.
   - On a previous public build, run “Check for Updates…” from the About tab and verify Sparkle installs the new build cleanly.
 
