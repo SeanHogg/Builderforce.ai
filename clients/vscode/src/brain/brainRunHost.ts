@@ -133,7 +133,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
         runWorkflowSink(key).workflow?.(metric);
         if (metric.status === "running") return;
         // A grandchild can settle after the root released its relay subscription and saved its history.
-        relay.sync(key);
+        if (!opening.has(key)) relay.sync(key);
         if (!metric.runId) return;
         const row = workflowMetricRow(metric.runId, [metric]);
         const chatId = savedChatOf(key, registry.lineageOf(key));
@@ -193,9 +193,6 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     try {
       await runTurn(p, runId);
     } finally {
-      // The setup ended without opening the run (a Stop during it, a step that threw): what it wrote (its spans, the
-      // stopped turn) reaches the panels once, before `run.settled` / `run.failed` and while the key is still watched.
-      if (opening.delete(key)) relay.sync(key);
       active.delete(key);
       settingUp.delete(key);
       // Settled: stop pinning its cell. Before `afterRun`, whose wake re-watches the key.
@@ -204,12 +201,13 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
       childHost.ownerEnded?.(key);
       // What the run held outside the loop (its background jobs) dies with it.
       ports.settleRun?.(key);
+      // Close a pending Stop before sending the single frame for setup that never opened the loop.
+      stopLatency.changed();
+      if (opening.delete(key)) relay.sync(key);
       // Settle the shared inbox for child reports and a person's direction before parked turns.
       // A Stop drops the inbox and any previously parked turns.
       steering.settled(key);
       turnQueue.settled(key);
-      // The key is no longer claimed: a Stop waiting on it (or on its owner's tree) may now be settled.
-      stopLatency.changed();
     }
   };
 
