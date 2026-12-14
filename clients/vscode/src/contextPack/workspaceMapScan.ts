@@ -166,7 +166,7 @@ async function compute(root: string): Promise<string> {
  */
 export function workspaceMapFor(root: string, read?: "last-scan"): Promise<string> {
   if (!root) return Promise.resolve("");
-  if (read === "last-scan") return Promise.resolve(lastScannedWorkspaceMap(root));
+  if (read === "last-scan") return Promise.resolve(lastScannedWorkspaceMap(root)?.text ?? "");
   const inFlight = pending.get(root);
   if (inFlight) return inFlight;
   const work = compute(root)
