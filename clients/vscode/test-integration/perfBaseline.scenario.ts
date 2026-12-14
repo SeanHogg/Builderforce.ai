@@ -9,6 +9,7 @@
  * It measures in-process (the suite IS the host): the event loop through `monitorEventLoopDelay` (the same seam as
  * `run/stallMonitor.ts`, `reviewHostLag.startHostLag`) and `process.memoryUsage().heapUsed` every 250 ms, drives the real commands the
  * extension registers, idles 30 s, then judges every number against `perf-baseline.json` (the path arrives in `BF_PERF_BASELINE`).
+ * One phase types while a run's checkpoints commit through the real durable store (`perfTypingDuringRun.ts`, `typingDuringRunP99Ms`).
  * The table of measured vs budget is ALWAYS printed; a failing run throws with it, so the release job fails before the VSIX is published.
  */
 
@@ -19,6 +20,7 @@ import { startHostLag } from '../src/knowledge/review/reviewHostLag';
 import { createStepLagMeter, formatStepLagTable } from './perfStepLag';
 import { idleGrowthBytes, startHeapPeakSampler } from '../src/diagnostics/heapPeakSampler';
 import { failedBudgets, formatBudgetTable, judgeBudgets, medianOfRepetitions, parsePerfBaseline, type BudgetName } from '../src/diagnostics/perfBaseline';
+import { CHECKPOINTS_DURING_RUN, TYPED_LINES_DURING_RUN, typeDuringRun } from './perfTypingDuringRun';
 
 const EXTENSION_ID = 'builderforce.builderforce-ai';
 const RUN_COMPOSER_COMMAND = 'builderforce.workspace.runComposerCommand';
@@ -82,6 +84,8 @@ export async function runPerfScenario(): Promise<void> {
   const lag = startHostLag();
   const typingLag = startHostLag();
   const typingP99Ms: number[] = [];
+  const typingRunLag = startHostLag();
+  const typingDuringRunP99Ms: number[] = [];
   const heap = startHeapPeakSampler(HEAP_SAMPLE_MS);
   const steps: StepResult[] = [];
   const idleSamples: number[] = [];
@@ -112,6 +116,18 @@ export async function runPerfScenario(): Promise<void> {
         typingLag.reset();
         await typeLines(TYPED_MESSAGES);
         typingP99Ms.push(typingLag.read()?.p99Ms ?? Number.NaN);
+      }
+    });
+    //    Typing while a run commits its ~11 KB checkpoints through the real store (`typingDuringRunP99Ms`, the 2026-12-13
+    //    slow-commit incident): the same lines, ~60 commits landing between them, judged on the median of the repetitions.
+    await step(steps, `${TYPED_LINES_DURING_RUN} composer input lines with ${CHECKPOINTS_DURING_RUN} run-checkpoint commits x${TYPING_REPETITIONS}`, async () => {
+      for (let repetition = 0; repetition < TYPING_REPETITIONS; repetition++) {
+        await typeDuringRun({
+          typeLine: async (i) => { await vscode.commands.executeCommand(RUN_COMPOSER_COMMAND, `typing during run ${i}`); },
+          gap: () => sleep(TYPING_GAP_MS),
+          startMeasuring: () => typingRunLag.reset(),
+          stopMeasuring: () => { typingDuringRunP99Ms.push(typingRunLag.read()?.p99Ms ?? Number.NaN); },
+        }, repetition);
       }
     });
     heap.sample();
@@ -148,11 +164,14 @@ export async function runPerfScenario(): Promise<void> {
     const read = lag.read();
     lag.stop();
     typingLag.stop();
+    typingRunLag.stop();
     const measured: Partial<Record<BudgetName, number>> = {
       hostHeapPeakMB: heap.peakBytes() / MB,
       hostHeapIdleGrowthMB: idleGrowthBytes(idleSamples) / MB,
       // Median of the per-repetition typing p99s; NaN (typing never ran to the end) fails, as missing evidence must.
       eventLoopP99Ms: medianOfRepetitions(typingP99Ms.length === TYPING_REPETITIONS ? typingP99Ms : []),
+      // The same median, for the typing that ran while checkpoints committed; NaN (a repetition did not finish) fails.
+      typingDuringRunP99Ms: medianOfRepetitions(typingDuringRunP99Ms.length === TYPING_REPETITIONS ? typingDuringRunP99Ms : []),
       eventLoopMaxStallMs: read?.maxMs ?? Number.NaN,
       activationMs,
     };

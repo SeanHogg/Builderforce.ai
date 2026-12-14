@@ -118,10 +118,13 @@ export async function runAgent(input: RunAgentInput): Promise<RunOutcome> {
   if (!resumed) {
     await emit(ports.events, { kind: "run.started", step: state.step });
     // A deterministic answer found before any model call (a PreFetch tool reply) settles the run: no model is asked.
-    if (pack.answer && !state.work?.length && !state.specValidation) {
-      appendRows(input, transcript, { role: "assistant", content: pack.answer });
+    const answer = pack.answer;
+    if (answer && !state.work?.length && !state.specValidation) {
+      appendRows(input, transcript, { role: "assistant", content: answer });
       state.messages = transcript;
-      return settle(input, hooks, state, transcript, "finished", { output: pack.answer });
+      // The path says who answered: an `outcome` span naming the context pack, never a kernel that did not run.
+      const answered = { ...workflowScope(input, state.step), operation: 'answered_context_pack' as const, executor: 'answered:context_pack' };
+      return measureWorkflow(ports.events, answered, 'outcome', () => settle(input, hooks, state, transcript, "finished", { output: answer }));
     }
     const preflight = await hooks.model.preflight?.(policyContext(input, state, currentView(transcript, offered), state.step, 0));
     if (preflight) await emit(ports.events, preflight);

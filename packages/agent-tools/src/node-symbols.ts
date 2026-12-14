@@ -26,6 +26,7 @@ import { gitIgnoredMatcher, gitIgnoredSubset } from "./node-git-ignore.js";
 import { readSnapshotText, reportIndexFailure, writeSnapshotText, type IndexFailureSink } from "./node-index-layout.js";
 import { extractSymbols, isSymbolIndexable, SYMBOL_KINDS, type CodeSymbol, type SymbolKind } from "@builderforce/code/parse";
 import type { WatchPort } from "./watch-port.js";
+import { createTimeBudgetedYield } from "./knowledge/timeBudgetedYield.js";
 
 // The per-export remover (the `unused-export` fix) parses with the tree-sitter grammars (`@builderforce/code/parse/node`).
 export { removeExportFromSource } from "./node-export-remover.js";
@@ -57,6 +58,12 @@ export interface SymbolIndexOptions {
   extractor?: SymbolExtractor;
   /** Receives a snapshot save failure (the index keeps working without it). Default: a process warning. */
   onFailure?: IndexFailureSink;
+  /**
+   * Gives the event loop a turn once a slice of work has used its time budget (the ONE `createTimeBudgetedYield`): awaited before
+   * each file's parse and every {@link SNAPSHOT_CHUNK} entries of the snapshot's load and save, so a workspace of thousands of
+   * files never holds the host's thread for a whole batch. Default: a fresh budgeted yield; a test passes a counting fake.
+   */
+  pause?: () => Promise<void>;
 }
 
 interface FileEntry {
@@ -75,6 +82,8 @@ interface Snapshot {
 }
 
 const PARSE_BATCH = 64;
+/** Snapshot entries decoded or encoded between two looks at the time budget. */
+export const SNAPSHOT_CHUNK = 256;
 
 /** How a query ranks a name: lower is better, null is no match. */
 function nameScore(name: string, query: string, queryLower: string): number | null {
@@ -122,6 +131,7 @@ export class WorkspaceSymbolIndex implements RepoSymbolsCapability {
   private readonly fullRefreshMs: number;
   private readonly extractor: SymbolExtractor;
   private readonly onFailure?: IndexFailureSink;
+  private readonly pause: () => Promise<void>;
   private lastSaveFailure?: string;
   private files = new Map<string, FileEntry>();
   private readonly dirty = new Set<string>();
@@ -143,6 +153,7 @@ export class WorkspaceSymbolIndex implements RepoSymbolsCapability {
     this.fullRefreshMs = options.fullRefreshMs ?? 60_000;
     this.extractor = options.extractor ?? REGEX_SYMBOL_EXTRACTOR;
     this.onFailure = options.onFailure;
+    this.pause = options.pause ?? createTimeBudgetedYield();
   }
 
   /** True when the walk would never visit `rel`: under a directory the shared index policy
@@ -326,6 +337,8 @@ export class WorkspaceSymbolIndex implements RepoSymbolsCapability {
     if (existing && existing.mtime === stat.mtimeMs && existing.size === stat.size) return false;
     const content = await fs.readFile(abs, "utf-8").catch(() => null);
     if (content == null) return this.files.delete(rel);
+    // A parse is synchronous (tree-sitter): a batch of them is a block of the host's thread unless each one asks for a turn first.
+    await this.pause();
     // An extractor that fails (a grammar that will not load, a parse that throws) costs
     // that file the better parse, never its symbols: the regex extractor reads it instead.
     const symbols = await Promise.resolve()
@@ -378,7 +391,9 @@ export class WorkspaceSymbolIndex implements RepoSymbolsCapability {
       if (snap?.v !== 1 || !Array.isArray(snap.files)) return;
       // Another extractor's symbols are not this one's: re-parse rather than serve them.
       if ((snap.extractor ?? REGEX_SYMBOL_EXTRACTOR.id) !== this.extractor.id) return;
+      let decoded = 0;
       for (const [rel, mtime, size, symbols] of snap.files) {
+        if (++decoded % SNAPSHOT_CHUNK === 0) await this.pause();
         if (typeof rel !== "string" || this.relative(rel) !== rel || this.skipped(rel) || !isSymbolIndexable(rel)) continue;
         this.files.set(rel, {
           mtime,

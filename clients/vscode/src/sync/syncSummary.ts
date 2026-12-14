@@ -11,7 +11,7 @@
  * takes its facts and its last-pull time from ports. No `vscode`, no network.
  */
 
-import { isRecordPayloadFence, type EntityDestination, type InferenceMode } from "@builderforce/local-first";
+import { isRecordPayloadFence, type EntityDestination, type InferenceMode, type LocalFirstChange } from "@builderforce/local-first";
 import type { LocalFirstView } from "../localFirst/localFirstView";
 
 export type SyncSummaryDestination =
@@ -49,12 +49,33 @@ export function summaryDestination(destination: EntityDestination | undefined): 
   return label ? { kind: "bound", label } : { kind: "unbound" };
 }
 
-function payloadBytes(payload: unknown): number {
+/**
+ * Each queued event's payload size, measured ONCE. A committed event is never mutated (a dead letter, a hold or a
+ * materialized payload is a NEW object), so the size keyed by the event object stays right, and an event that left the
+ * queue is collected with its entry. Before, every repaint (one per commit, 250 ms after it) re-encoded EVERY queued
+ * payload: during an agent run that was the whole queue's JSON on the host thread every few seconds.
+ */
+const measuredBytes = new WeakMap<object, number>();
+
+function payloadBytes(event: { payload: unknown }): number {
+  const known = measuredBytes.get(event);
+  if (known !== undefined) return known;
+  let bytes = 0;
   try {
-    return encoder.encode(JSON.stringify(payload) ?? "").length;
+    bytes = encoder.encode(JSON.stringify(event.payload) ?? "").length;
   } catch {
-    return 0;
+    bytes = 0; // a payload JSON cannot encode (a cycle, a BigInt) has no wire size: it is counted, as 0 bytes
   }
+  measuredBytes.set(event, bytes);
+  return bytes;
+}
+
+/**
+ * Whether a commit can change the summary at all: a pending event appended or acknowledged, or a receipt, conflict, mapping
+ * or cursor changed (or the change is unknown). A run's checkpoint, a message's rows alone, a usage row: no repaint.
+ */
+export function changesSyncSummary(change: LocalFirstChange | undefined): boolean {
+  return !change || change.events || change.syncState;
 }
 
 export function buildSyncSummary(facts: SyncSummaryFacts, context: SyncSummaryContext): SyncSummary {
@@ -72,7 +93,7 @@ export function buildSyncSummary(facts: SyncSummaryFacts, context: SyncSummaryCo
     // until a bind replaces it with a real import, which counts then.
     if (event.destination?.kind !== "bound") continue;
     items += 1;
-    bytes += payloadBytes(event.payload);
+    bytes += payloadBytes(event);
   }
   let lastPushAt: string | undefined;
   for (const receipt of facts.receipts) {

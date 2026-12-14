@@ -3,6 +3,7 @@
  * Types only — `brainDiagnosticsCompute.ts` derives them from a trace.
  */
 import type { WorkflowSummary } from '@builderforce/agent-run';
+import type { ExecutionPathReport } from './executionPath';
 import type { StreamFailureDetail } from './streamFailureDetail';
 import type { RunProgress } from './runProgress';
 import type { ModelScore, ModelTurn } from './modelScorecard';
@@ -28,6 +29,8 @@ import type { MemoryAnsweredTurn, MemoryUsageSummary } from './brainTraceReaders
  */
 export interface BrainDiagnostics {
   workflow?: WorkflowSummary;
+  /** Each run's executor and timed hops (`executionPath.ts`); absent when no workflow span was measured. */
+  executionPath?: ExecutionPathReport;
   turns: number;
   toolCalls: number;
   errors: number;

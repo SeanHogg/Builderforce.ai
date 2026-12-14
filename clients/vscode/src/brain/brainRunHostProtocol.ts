@@ -69,7 +69,7 @@ export interface WebviewRunStart {
 export interface RunSyncMessage {
   type: "run.sync";
   chatId: number;
-  snapshot: Omit<BrainRunSnapshot, "trace" | "streamingText" | "appended" | "pendingConfirm"> & {
+  snapshot: Omit<BrainRunSnapshot, "trace" | "workflow" | "streamingText" | "appended" | "pendingConfirm"> & {
     /** The store's pending confirm, with the host's reason when it still asks in Auto (`run/autoPauseReason.ts`). */
     pendingConfirm: PendingConfirmWithReason | null;
     /** A DELTA, like `trace`: the messages after `appendedFrom` (all of them when 0). */
@@ -83,6 +83,10 @@ export interface RunSyncMessage {
    *  full trace when the sink must resync. */
   traceFrom: number;
   trace: BrainTraceEvent[];
+  /** The run key's workflow stage spans (`runWorkflow.ts`), a DELTA exactly like `trace`: the panel's diagnostics copy reads them. */
+  workflowDrop: number;
+  workflowFrom: number;
+  workflow: BrainTraceEvent[];
   /** Offset the streamed text continues from; 0 with the whole text when the sink must resync. */
   textFrom: number;
   text: string;
@@ -137,7 +141,7 @@ export interface RunSink {
  *  {@link SentList} at the top level, the appended messages' beside it. */
 export interface SinkEntry {
   sink: RunSink;
-  sent: Map<number, SentList<BrainTraceEvent> & { text?: string; appended?: SentList<BrainMessage> }>;
+  sent: Map<number, SentList<BrainTraceEvent> & { text?: string; appended?: SentList<BrainMessage>; workflow?: SentList<BrainTraceEvent> }>;
 }
 
 /**
@@ -155,10 +159,13 @@ export function syncMessageFor(entry: SinkEntry, chatId: number, autoPauseOf?: A
   const last = entry.sent.get(chatId);
   const trace = listDelta(snapshot.trace, last);
   const appended = listDelta(snapshot.appended, last?.appended);
+  // The spans grow and trim like the trace (`pushWorkflowSpan`), so the same list delta carries them.
+  const spans = snapshot.workflow ?? [];
+  const workflow = listDelta(spans, last?.workflow);
   const text = snapshot.streamingText;
   const textFrom = last?.text !== undefined && text.startsWith(last.text) ? last.text.length : 0;
-  entry.sent.set(chatId, { ...sentOf(snapshot.trace), text, appended: sentOf(snapshot.appended) });
-  const { trace: _omit, streamingText: _text, ...rest } = snapshot;
+  entry.sent.set(chatId, { ...sentOf(snapshot.trace), text, appended: sentOf(snapshot.appended), workflow: sentOf(spans) });
+  const { trace: _omit, workflow: _spans, streamingText: _text, ...rest } = snapshot;
   return {
     type: "run.sync",
     chatId,
@@ -169,6 +176,9 @@ export function syncMessageFor(entry: SinkEntry, chatId: number, autoPauseOf?: A
     traceDrop: trace.drop,
     traceFrom: trace.from,
     trace: trace.items,
+    workflowDrop: workflow.drop,
+    workflowFrom: workflow.from,
+    workflow: workflow.items,
     textFrom,
     text: text.slice(textFrom),
   };

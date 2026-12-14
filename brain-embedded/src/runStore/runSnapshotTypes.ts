@@ -45,6 +45,12 @@ export interface BrainRunSnapshot {
    */
   trace: BrainTraceEvent[];
   /**
+   * The workflow stage spans measured for this key's runs (`runWorkflow.ts`) — MEASUREMENT kept beside
+   * the trace, never in it, and never persisted as steps. Absent until a span was measured. A host that
+   * runs the loop in another process relays them with the trace, so the panel's report reads them.
+   */
+  workflow?: BrainTraceEvent[];
+  /**
    * What the run is doing RIGHT NOW — the in-flight step, published as it is
    * ENTERED rather than when it settles. The `trace` records a step only once it
    * has completed, which is the wrong moment for a progress indicator: a search

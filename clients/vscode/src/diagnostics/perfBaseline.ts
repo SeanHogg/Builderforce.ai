@@ -11,7 +11,7 @@
 export const BUDGET_NAMES = [
   "hostHeapPeakMB", "hostHeapIdleGrowthMB", "eventLoopP99Ms", "eventLoopMaxStallMs", "activationMs",
   "walkExtraFilesVisited", "walkDependencyReads", "planMaxListedFiles", "planHeapAdmitMB",
-  "acpLogLinesPer1000", "journalBytesAfterRetention10k",
+  "acpLogLinesPer1000", "journalBytesAfterRetention10k", "typingDuringRunP99Ms",
 ] as const;
 
 export type BudgetName = typeof BUDGET_NAMES[number];

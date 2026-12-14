@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { resolveRunConfirm, startEngineRun, stopRun } from "@seanhogg/builderforce-brain-embedded";
+import { resolveRunConfirm, runWorkflowSink, startEngineRun, stopRun } from "@seanhogg/builderforce-brain-embedded";
 import type { BrainRunHost } from "../brain/brainRunHostContract";
 import { localBrainApplication } from "../localFirst/localFirstStore";
 import { localAgentServices } from "./localAgentServices";
@@ -23,6 +23,8 @@ export function createVsCodeLocalAgentRuns(ctx: vscode.ExtensionContext, runHost
     persistence: { sendMessages: (chatId, messages) => localBrainApplication(ctx).persistence.sendMessages(chatId, messages) },
     cwd: () => vscode.workspace.workspaceFolders?.[0]?.uri.fsPath,
     autoApprove: hostAutoApprove,
+    // The turn's hops land in the run key's cell, relayed to the panel with the trace (the execution path).
+    workflow: runWorkflowSink,
     onChatsChanged: hooks.onChatsChanged,
     ...(hooks.onUpdate ? { onUpdate: hooks.onUpdate } : {}),
     ...(hooks.onTurnEnd ? { onTurnEnd: hooks.onTurnEnd } : {}),

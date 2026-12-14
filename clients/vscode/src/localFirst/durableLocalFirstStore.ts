@@ -3,7 +3,8 @@
  *
  * Commit boundary for writes this store owns: a transaction is one journal frame — a
  * delta of just the rows (and sync events) the callback put/appended — fsynced to
- * `local-first-v3.journal` before the promise resolves. A commit costs O(rows it changed);
+ * `local-first-v3.journal` before the promise resolves. Transactions that queue up together share one lock hold
+ * and one fsync (`localFirstGroupCommit.ts`); none resolves before that fsync. A commit costs O(rows it changed);
  * it never exports, encodes or listens to the whole store. `local-first-v1.json` is a cache
  * written only by `flush()`: deleting it does not drop committed rows, and a corrupt one
  * is moved aside.
@@ -20,6 +21,7 @@
  * This file only WIRES the parts, each of which owns one concern:
  *
  *   the serial queue, the lock, lock-free reads   `localFirstCommitLane.ts`
+ *   batching transactions into one fsync          `localFirstGroupCommit.ts`
  *   memory following the journal file             `localFirstJournalSync.ts`
  *   the open and what it queues                   `localFirstStoreOpen.ts`
  *   import / rebuild                              `durableLocalFirstRecovery.ts`
@@ -57,6 +59,7 @@ import { V4_JOURNAL_FILE } from "./localFirstPartitionNames";
 import { hostLog } from "../host/hostLog";
 import { createCommitStages } from "./localFirstCommitStages";
 import { createCommitLane } from "./localFirstCommitLane";
+import { createGroupCommit } from "./localFirstGroupCommit";
 import { createJournalSync } from "./localFirstJournalSync";
 import { createStoreOpen } from "./localFirstStoreOpen";
 import { dropRetainedRows } from "./localFirstRetentionDrop";
@@ -134,7 +137,8 @@ export function createDurableLocalFirstStore(
       }, (built) => `${built.byteLength} bytes`);
       lastFrameBytes = frame.byteLength;
       compaction.noteCommit(delta);
-      await io.append(frame);
+      // UNSYNCED: the group commit's one fsync is this frame's commit point; the caller is told only after it.
+      await io.append(frame, { sync: false });
       partitioned?.commit.committed(delta);
     },
     ...(partitioned ? { partitions: partitioned.partitions, loader: partitioned.loader } : {}),
@@ -228,6 +232,53 @@ export function createDurableLocalFirstStore(
     promotion: () => promotion, mergeLegacyWrites, migrateBacklog, compaction: () => compaction, onBackgroundError,
   });
 
+  // Every transaction: queued, run in a batch under ONE lock hold, made durable by ONE fsync (`localFirstGroupCommit.ts`).
+  let batchStart = 0;
+  let batchFrameBytes = 0;
+  const groupCommit = createGroupCommit({
+    serialized: lane.serialized,
+    async hold(body) {
+      // The open is the open's cost (`import.open`), never this commit's: it runs BEFORE the stages start.
+      await open.ensureOpen();
+      stages.begin();
+      const began = Date.now();
+      await lane.exclusive(async () => {
+        await beforeWrite;
+        batchStart = io.committedBytes();
+        batchFrameBytes = 0;
+        await body();
+        // Slow = the whole batch: lock wait, refresh / reload, promotion, the transactions, then the one fsync.
+        const wholeCommit = Date.now() - began;
+        if (wholeCommit > SLOW_COMMIT_MS) options.onSlowCommit?.(wholeCommit, batchFrameBytes, stages.summary());
+        const compactStart = Date.now();
+        compaction.schedule();
+        stages.sink({ stage: "commit.compact-check", ms: Date.now() - compactStart });
+      });
+    },
+    async apply(run) {
+      lastFrameBytes = 0;
+      // The transaction's OWN time (the callback and publishing it); serialize, write and fsync report themselves.
+      const result = await stages.timed("commit.total", run, () => `${lastFrameBytes} byte frame`);
+      const wrote = lastFrameBytes > 0;
+      if (wrote) {
+        dirty = true;
+        batchFrameBytes += lastFrameBytes;
+      }
+      return { result, wrote };
+    },
+    barrier: () => io.sync(),
+    async rollback() {
+      // The frames are cut; the next refresh sees a file shorter than tracked and reloads what IS durable (and tells listeners).
+      try {
+        await io.truncate(batchStart);
+        await sync.refreshForCommit();
+      } catch (error) {
+        onBackgroundError(error);
+      }
+    },
+    report: onBackgroundError,
+  });
+
   const store: DurableLocalFirstStore = {
     snapshotFile,
     journalFile: io.journalFile,
@@ -248,26 +299,7 @@ export function createDurableLocalFirstStore(
       return memory.read(work);
     },
     transact(work) {
-      return lane.serialized(async () => {
-        // The open is the open's cost (`import.open`), never this commit's: it runs BEFORE the stages start.
-        await open.ensureOpen();
-        stages.begin();
-        const began = Date.now();
-        return lane.exclusive(async () => {
-          await beforeWrite;
-          lastFrameBytes = 0;
-          // The transaction's OWN time (the callback and publishing it); serialize, write and fsync report themselves.
-          const result = await stages.timed("commit.total", () => memory.transact(work), () => `${lastFrameBytes} byte frame`);
-          if (lastFrameBytes > 0) dirty = true;
-          // Slow = the whole commit: lock wait, refresh / reload, promotion, then the write (not only the write).
-          const wholeCommit = Date.now() - began;
-          if (wholeCommit > SLOW_COMMIT_MS) options.onSlowCommit?.(wholeCommit, lastFrameBytes, stages.summary());
-          const compactStart = Date.now();
-          compaction.schedule();
-          stages.sink({ stage: "commit.compact-check", ms: Date.now() - compactStart });
-          return result;
-        });
-      });
+      return groupCommit.submit(() => memory.transact(work));
     },
     async export() {
       await lane.refreshForRead();

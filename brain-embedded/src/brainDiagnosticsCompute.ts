@@ -4,6 +4,7 @@
  */
 import { classifyRequest, hasExplicitQuestionIntent } from '@builderforce/agent-stall';
 import { workflowDiagnostics } from './workflowDiagnostics';
+import { executionPathOf } from './executionPath';
 import { turnInterruption } from './finishReason';
 import type { StreamFailureDetail } from './streamFailureDetail';
 import type { BrainMessage } from './types';
@@ -339,9 +340,11 @@ export function computeBrainDiagnostics(
     }),
   });
 
+  const executionPath = executionPathOf(events);
   return {
     ...(outcome ? { outcome } : {}),
     workflow: workflowDiagnostics(events),
+    ...(executionPath ? { executionPath } : {}),
     findingKinds,
     turns: llm.length,
     toolCalls: toolEvents.length,

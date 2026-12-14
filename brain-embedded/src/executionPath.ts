@@ -1,0 +1,172 @@
+/**
+ * The EXECUTION PATH of a chat's runs, read off their workflow stage spans (`runWorkflow.ts`): which executor
+ * ran each run (the kernel, a local agent, or an answer that needed neither) and every operation it went
+ * through, in order, with its duration — so two captures of the same request (before / after a change)
+ * can be compared hop by hop. Repeated hops (a 100-turn run's model requests and tool dispatches) collapse
+ * into one hop with a count and the summed time, so the line stays readable at any run length.
+ *
+ * Pure: no clock, no I/O. The web report and the VS Code copy compute and render the identical block.
+ * Technical protocol ids (stages, operations, executors) stay verbatim, like `workflow.metrics`.
+ */
+
+import type { WorkflowMetric, WorkflowOperation, WorkflowStage, WorkflowStatus } from '@builderforce/agent-run';
+import type { BrainTraceEvent } from './brainTraceEvent';
+import { workflowMetricsIn } from './workflowDiagnostics';
+
+/** The executor a run without an explicit one ran on. */
+export const DEFAULT_EXECUTOR = 'kernel';
+/** How many earlier top-level runs the report lists (newest first kept). */
+const MAX_EARLIER_RUNS = 10;
+/** How many sub-agents one run lists. */
+const MAX_CHILDREN = 20;
+
+/** One hop of a run's path: every span of one `stage[.operation]`, ordered by the first. */
+export interface ExecutionPathHop {
+  stage: WorkflowStage;
+  operation?: WorkflowOperation;
+  /** How many spans the hop collapses. */
+  count: number;
+  /** Summed duration of the finished spans; null when none finished. */
+  totalMs: number | null;
+  /** The worst non-completed status among them (`failed` > `cancelled` > `blocked` > `running`), when any. */
+  status?: Exclude<WorkflowStatus, 'completed'>;
+}
+
+export interface ExecutionPathRun {
+  runId: string;
+  parentRunId?: string;
+  /** `kernel` | `local-agent:<id>` | `answered:<prefetch|memory|context_pack>`. */
+  executor: string;
+  entryPoint: string;
+  startedAt: number;
+  /** Wall time from the first span's start to the last span's end; null when nothing finished. */
+  totalMs: number | null;
+  hops: ExecutionPathHop[];
+  /** Its sub-agents, each with its own path. */
+  children: ExecutionPathRun[];
+}
+
+export interface ExecutionPathReport {
+  /** The newest top-level run. */
+  latest: ExecutionPathRun;
+  /** Earlier top-level runs, oldest first (the newest {@link MAX_EARLIER_RUNS}). */
+  earlier: ExecutionPathRun[];
+  /** Earlier runs not listed. */
+  omittedRuns: number;
+}
+
+const STATUS_RANK: Record<Exclude<WorkflowStatus, 'completed'>, number> = { failed: 4, cancelled: 3, blocked: 2, running: 1 };
+
+/** Each attempt once (a span's start and end are two metrics with one id): the finished copy wins. */
+function attemptsOf(metrics: readonly WorkflowMetric[]): WorkflowMetric[] {
+  const attempts = new Map<string, WorkflowMetric>();
+  for (const metric of metrics) {
+    const key = `${metric.runId ?? ''}:${metric.entryPoint}:${metric.id}`;
+    const prior = attempts.get(key);
+    if (!prior || prior.status === 'running') attempts.set(key, metric);
+  }
+  return [...attempts.values()];
+}
+
+function hopsOf(spans: readonly WorkflowMetric[]): ExecutionPathHop[] {
+  const hops = new Map<string, ExecutionPathHop>();
+  for (const span of spans) {
+    const key = span.operation ? `${span.stage}.${span.operation}` : span.stage;
+    const hop = hops.get(key) ?? { stage: span.stage, ...(span.operation ? { operation: span.operation } : {}), count: 0, totalMs: null };
+    hop.count += 1;
+    if (span.durationMs !== undefined) hop.totalMs = (hop.totalMs ?? 0) + span.durationMs;
+    if (span.status !== 'completed' && (!hop.status || STATUS_RANK[span.status] > STATUS_RANK[hop.status])) hop.status = span.status;
+    hops.set(key, hop);
+  }
+  return [...hops.values()];
+}
+
+function runOf(runId: string, spans: WorkflowMetric[]): ExecutionPathRun {
+  const ordered = [...spans].sort((a, b) => a.startedAt - b.startedAt);
+  const first = ordered[0]!;
+  const ends = ordered.flatMap((s) => (s.endedAt !== undefined ? [s.endedAt] : []));
+  const executor = ordered.find((s) => s.executor?.startsWith('answered:'))?.executor
+    ?? ordered.find((s) => s.executor)?.executor
+    ?? DEFAULT_EXECUTOR;
+  const parentRunId = ordered.find((s) => s.parentRunId)?.parentRunId;
+  return {
+    runId,
+    ...(parentRunId ? { parentRunId } : {}),
+    executor,
+    entryPoint: first.entryPoint,
+    startedAt: first.startedAt,
+    totalMs: ends.length ? Math.max(0, Math.max(...ends) - first.startedAt) : null,
+    hops: hopsOf(ordered),
+    children: [],
+  };
+}
+
+/** The execution path of every run the events measured, or null when they hold no span. */
+export function executionPathOf(events: readonly BrainTraceEvent[]): ExecutionPathReport | null {
+  const byRun = new Map<string, WorkflowMetric[]>();
+  for (const span of attemptsOf(workflowMetricsIn(events))) {
+    const runId = span.runId ?? '';
+    byRun.set(runId, [...(byRun.get(runId) ?? []), span]);
+  }
+  const runs = [...byRun].map(([runId, spans]) => runOf(runId, spans)).sort((a, b) => a.startedAt - b.startedAt);
+  const byId = new Map(runs.map((run) => [run.runId, run]));
+  const top: ExecutionPathRun[] = [];
+  for (const run of runs) {
+    const parent = run.parentRunId && run.parentRunId !== run.runId ? byId.get(run.parentRunId) : undefined;
+    if (parent) parent.children.push(run);
+    else top.push(run);
+  }
+  for (const run of runs) if (run.children.length > MAX_CHILDREN) run.children = run.children.slice(-MAX_CHILDREN);
+  const latest = top.at(-1);
+  if (!latest) return null;
+  const earlierAll = top.slice(0, -1);
+  return { latest, earlier: earlierAll.slice(-MAX_EARLIER_RUNS), omittedRuns: Math.max(0, earlierAll.length - MAX_EARLIER_RUNS) };
+}
+
+const grouped = (n: number): string => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+
+/** A hop's time: milliseconds up to a minute (`8,210ms`), whole seconds past it (`412s`). */
+export function formatHopMs(ms: number | null): string {
+  if (ms === null) return '?ms';
+  return ms < 60_000 ? `${grouped(ms)}ms` : `${grouped(ms / 1000)}s`;
+}
+
+/** A run's total: milliseconds under a second, else seconds with one decimal (`9.1s`). */
+export function formatTotalMs(ms: number | null): string {
+  if (ms === null) return '?';
+  return ms < 1000 ? `${grouped(ms)}ms` : `${(ms / 1000).toFixed(1)}s`;
+}
+
+function hopText(hop: ExecutionPathHop): string {
+  const name = hop.operation ? `${hop.stage}.${hop.operation}` : hop.stage;
+  const count = hop.count > 1 ? ` ×${hop.count}` : '';
+  const status = hop.status ? ` [${hop.status}]` : '';
+  return `${name}${count} ${formatHopMs(hop.totalMs)}${status}`;
+}
+
+/** One run's path as one line: `executor · hop → hop → … · total 9.1s`. */
+export function formatExecutionPathLine(run: ExecutionPathRun): string {
+  return `${run.executor} · ${run.hops.map(hopText).join(' → ')} · total ${formatTotalMs(run.totalMs)}`;
+}
+
+function runLines(run: ExecutionPathRun, indent: string): string[] {
+  return run.children.flatMap((child) => [
+    `${indent}- sub-agent \`${child.runId || '?'}\` · ${formatExecutionPathLine(child)}`,
+    ...runLines(child, `${indent}  `),
+  ]);
+}
+
+/** The "Execution path" report section: the latest run in full, then a line per earlier run; sub-agents under their parent. */
+export function formatExecutionPath(report: ExecutionPathReport): string[] {
+  const { latest } = report;
+  return [
+    '', '### Execution path', '',
+    `Latest run \`${latest.runId || '?'}\` (entry \`${latest.entryPoint}\`):`,
+    formatExecutionPathLine(latest),
+    ...runLines(latest, ''),
+    ...(report.earlier.length
+      ? ['', `Earlier runs (${report.earlier.length + report.omittedRuns}${report.omittedRuns ? `, oldest ${report.omittedRuns} not listed` : ''}):`,
+        ...report.earlier.flatMap((run) => [`- \`${run.runId || '?'}\` · ${formatExecutionPathLine(run)}`, ...runLines(run, '  ')])]
+      : []),
+  ];
+}

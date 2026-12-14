@@ -287,6 +287,10 @@ export {
   subscribeRun,
   getRunSnapshot,
   getRunTrace,
+  // The run's workflow stage spans (measurement beside the trace) — every report reads them with it.
+  getRunWorkflow,
+  // A host measuring work around a run (its setup, the gated start, a local agent's turn) into the run's cell.
+  runWorkflowSink,
   clearRunError,
   setPendingRunTurn,
   setRunServedBy,

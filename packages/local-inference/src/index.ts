@@ -31,6 +31,9 @@
  */
 
 export {
+  API_KEY_RUNTIMES,
+  isApiKeyRuntimeId,
+  type ApiKeyRuntimeId,
   BFI_ENGINE_BASE_URL,
   BROWSER_ENGINE_BASE_URL,
   WEBLLM_ENGINE_BASE_URL,
@@ -63,6 +66,7 @@ export {
   GATEWAY_COMPLETIONS_PATH,
   LOCAL_COMPLETIONS_PATH,
   fetchLocal,
+  localApiBase,
   localAuthHeaders,
   localChatCompletionsUrl,
   localModelsUrl,

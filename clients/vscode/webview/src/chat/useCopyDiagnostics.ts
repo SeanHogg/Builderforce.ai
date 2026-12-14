@@ -24,6 +24,7 @@ import type { AuthedFetch } from '../bridge/authedFetch';
 import type { ChatTicketsAdapter } from '@seanhogg/builderforce-brain-ui';
 import { fetchPlanSnapshot } from '../auth/planSnapshot';
 import { buildTranscript, hasTranscriptContent } from '../diagnostics/transcript';
+import { chatWorkflowEvents } from '../diagnostics/chatWorkflow';
 import { getToken, post, request, type InitData } from '../bridge/vscodeBridge';
 import { chatFailoverPolicy } from './chatFailoverPolicy';
 import { WEBVIEW_BUILD_ID, WEBVIEW_BUILT_AT } from '../diagnostics/webviewBuildInfo';
@@ -125,11 +126,14 @@ export function useCopyDiagnostics({
         // Which BUILD produced this capture (`/health` is public; session-cached, bounded).
         readApiVersion: () => fetchApiVersionVia(() => apiReq<{ version?: string }>('/health').catch(() => null)),
       });
+      // Every run's workflow spans (the chat's own and each sub-agent's), relayed by the host beside the trace: the
+      // report's `workflow.metrics` and execution path read them, and the merged trace never holds them.
+      const workflow = chatWorkflowEvents(chatId);
       // The SAME capture as one versioned JSON object, built from the MERGED trace (live
-      // steps plus those recovered from durable history).
+      // steps plus those recovered from durable history) and the spans.
       const report = buildChatDiagnosticsReport({
         diagnostics,
-        events: traceWithPersistedSteps(conv.messages, conv.trace),
+        events: [...traceWithPersistedSteps(conv.messages, conv.trace), ...workflow],
         messages: conv.messages,
         model: init.model,
         running: conv.sending,
@@ -147,6 +151,7 @@ export function useCopyDiagnostics({
         text: buildTranscript({
           messages: conv.messages,
           trace: conv.trace,
+          workflow,
           assistantName: 'BuilderForce',
           model: init.model,
           error: conv.error,

@@ -1,13 +1,18 @@
-import { summarizeWorkflow, workflowMetricOf, type WorkflowSummary } from '@builderforce/agent-run';
+import { WORKFLOW_EVENT_PREFIX, summarizeWorkflow, workflowMetricOf, type WorkflowMetric, type WorkflowSummary } from '@builderforce/agent-run';
 import type { BrainTraceEvent } from './brainTriage';
+
+/** The validated workflow spans among `events` (the label names a span; its args are checked). Gaps between trace timestamps are not spans. */
+export function workflowMetricsIn(events: readonly BrainTraceEvent[]): WorkflowMetric[] {
+  return events.flatMap((event) => {
+    if (event.label !== WORKFLOW_EVENT_PREFIX && !event.label.startsWith(`${WORKFLOW_EVENT_PREFIX}.`)) return [];
+    const metric = workflowMetricOf(event.args);
+    return metric ? [metric] : [];
+  });
+}
 
 /** Read measured spans only. Gaps between trace timestamps are not stage durations. */
 export function workflowDiagnostics(events: readonly BrainTraceEvent[]): WorkflowSummary {
-  return summarizeWorkflow(events.flatMap((event) => {
-    if (event.label !== 'workflow.stage' && !event.label.startsWith('workflow.stage.')) return [];
-    const metric = workflowMetricOf(event.args);
-    return metric ? [metric] : [];
-  }));
+  return summarizeWorkflow(workflowMetricsIn(events));
 }
 
 /** Technical protocol fields and enum values remain verbatim in exported diagnostics. */

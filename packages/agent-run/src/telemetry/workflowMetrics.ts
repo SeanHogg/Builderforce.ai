@@ -8,6 +8,17 @@ export const WORKFLOW_OPERATIONS = {
   model_request: 'kernel', model_synthesis: 'kernel', context_pack: 'opening', governance_check: 'dispatch',
   guard_check: 'dispatch', platform_preflight: 'dispatch', approval_wait: 'dispatch', human_wait: 'dispatch',
   store_save: 'settle', memory_consolidate: 'settle', memory_commit: 'settle', host_settle: 'settle', close_out: 'finish',
+  // The host's per-run setup, before the run opens (`brainRunHost.runTurn`): each step is timed so the path shows where a slow start went.
+  host_policy_gates: 'surface', host_directives: 'surface', host_grounding: 'surface', host_identity_bind: 'surface',
+  host_tool_catalog: 'surface', host_model_setup: 'surface',
+  // The gated start's journal + change-set capture (`brainRunHostPorts.gated`).
+  host_journal: 'start', host_change_set: 'start',
+  // A run answered WITHOUT the kernel says so: the outcome span's operation names who answered.
+  answered_prefetch: 'outcome', answered_memory: 'outcome', answered_context_pack: 'outcome',
+  // A local ACP agent's turn (`engineRun`/`localAgentWebviewRun`): the same stages, one executor.
+  acp_resolve: 'surface', acp_turn: 'work', acp_save_reply: 'settle', acp_outcome: 'outcome',
+  // The person's Stop: from the press until the run AND every sub-agent of its tree have settled (`failed` ⇒ something kept going).
+  user_stop: 'finish',
 } as const satisfies Record<string, WorkflowStage>;
 export type WorkflowOperation = keyof typeof WORKFLOW_OPERATIONS;
 
@@ -25,11 +36,33 @@ export interface WorkflowMetric {
   durationMs?: number;
   /** Numeric facts only: never prompts, credentials, paths or tool arguments. */
   counters?: Record<string, number>;
+  /** Who executes the run (`kernel`, `local-agent:<id>`): a short identifier, never free text. Absent ⇒ the kernel (the default executor). */
+  executor?: string;
+  /** The run that spawned this one (a sub-agent's owner), so a report lists the child under its parent. */
+  parentRunId?: string;
 }
 export interface WorkflowSink { workflow?(metric: WorkflowMetric): Promise<void> | void }
-export interface WorkflowScope { runId?: string; entryPoint: string; step: number; operation?: WorkflowOperation }
+export interface WorkflowScope { runId?: string; entryPoint: string; step: number; operation?: WorkflowOperation; executor?: string; parentRunId?: string }
+/**
+ * An executor label or a parent run id is an IDENTIFIER (an agent id, a run ref), so it is safe to keep verbatim in a report.
+ * Anything else (free text, a path, an over-long value) is dropped where the metric is made AND where an untrusted one is read.
+ */
+const IDENTIFIER = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,63}$/;
+const identifierOf = (value: unknown): string | undefined => typeof value === 'string' && IDENTIFIER.test(value) ? value : undefined;
+/** The identifier fields of a scope or metric, each kept only when it is one. */
+function identifiersOf(source: { executor?: unknown; parentRunId?: unknown }): Pick<WorkflowMetric, 'executor' | 'parentRunId'> {
+  const executor = identifierOf(source.executor);
+  const parentRunId = identifierOf(source.parentRunId);
+  return { ...(executor ? { executor } : {}), ...(parentRunId ? { parentRunId } : {}) };
+}
 export function workflowScope(input: Pick<RunAgentInput, 'task' | 'policy'>, step = 0): WorkflowScope {
-  return { runId: input.task.runId, entryPoint: input.policy?.entryPoint ?? 'unknown', step };
+  const parentRunId = input.task.dispatch?.parentRunId;
+  return { runId: input.task.runId, entryPoint: input.policy?.entryPoint ?? 'unknown', step, ...(parentRunId ? { parentRunId } : {}) };
+}
+/** The trace label a span is recorded under on every surface (`workflow.stage.<id>.<status>`): readers key on the prefix. */
+export const WORKFLOW_EVENT_PREFIX = 'workflow.stage';
+export function workflowEventLabel(metric: Pick<WorkflowMetric, 'id' | 'status'>): string {
+  return `${WORKFLOW_EVENT_PREFIX}.${metric.id}.${metric.status}`;
 }
 let sequence = 0;
 
@@ -41,7 +74,8 @@ function report(sink: WorkflowSink | undefined, metric: WorkflowMetric): void {
 export function beginWorkflowStage(sink: WorkflowSink | undefined, scope: WorkflowScope, stage: WorkflowStage, now = Date.now) {
   if (!sink?.workflow) return (_status?: Exclude<WorkflowStatus, 'running'>, _counters?: Record<string, number>): void => {};
   const startedAt = now();
-  const metric: WorkflowMetric = { schemaVersion: 1, id: `${startedAt}:${++sequence}`, ...scope, stage, status: 'running', startedAt };
+  const { executor: _executor, parentRunId: _parent, ...rest } = scope;
+  const metric: WorkflowMetric = { schemaVersion: 1, id: `${startedAt}:${++sequence}`, ...rest, ...identifiersOf(scope), stage, status: 'running', startedAt };
   report(sink, metric);
   let ended = false;
   return (status: Exclude<WorkflowStatus, 'running'> = 'completed', counters?: Record<string, number>): void => {
@@ -50,6 +84,19 @@ export function beginWorkflowStage(sink: WorkflowSink | undefined, scope: Workfl
     const endedAt = now();
     report(sink, { ...metric, status, endedAt, durationMs: Math.max(0, endedAt - startedAt), ...(counters ? { counters } : {}) });
   };
+}
+
+/**
+ * Record a span that already ran, from `startedAt` until now — a step known only once it is over (an answer found
+ * inside a wait shared with other work). The same metric pair a live measurement reports, so readers cannot tell them apart.
+ */
+export function recordWorkflowSpan(sink: WorkflowSink | undefined, scope: WorkflowScope, stage: WorkflowStage, startedAt: number, status: Exclude<WorkflowStatus, 'running'> = 'completed', now = Date.now): void {
+  let opened = false;
+  beginWorkflowStage(sink, scope, stage, () => {
+    if (opened) return now();
+    opened = true;
+    return startedAt;
+  })(status);
 }
 
 function finishMeasurement<T>(done: ReturnType<typeof beginWorkflowStage>, value: T, verdict?: (value: T) => Exclude<WorkflowStatus, 'running'>, counters?: (value: T) => Record<string, number>): void {
@@ -115,6 +162,7 @@ export function workflowMetricOf(value: unknown): WorkflowMetric | null {
   return { schemaVersion: 1, id: m.id, stage: m.stage, status: m.status, step: m.step, entryPoint: m.entryPoint, startedAt: m.startedAt,
     ...(m.runId !== undefined ? { runId: m.runId } : {}),
     ...(m.operation !== undefined ? { operation: m.operation } : {}),
+    ...identifiersOf(m),
     ...(m.status !== 'running' ? { endedAt: m.endedAt, durationMs: m.durationMs } : {}), ...(counters ? { counters } : {}) };
 }
 

@@ -11,6 +11,7 @@
 import { stopIntent } from "@builderforce/run-guards";
 import type { BrainRunHost } from "../brain/brainRunHostContract";
 import { messageOf } from "../shared/messageOf";
+import { kernelExecutor, resolveRunExecutor, type RunExecutor } from "./runExecutor";
 
 type Gated = Pick<BrainRunHost, "start" | "stop" | "steer" | "steerTurns">;
 type StartPayload = Parameters<BrainRunHost["start"]>[0];
@@ -24,9 +25,18 @@ export class HostStartSetupError extends Error {
 
 /**
  * `host` with its start routed through `around` (which must call `start` exactly once) and
- * a Stop asked meanwhile — the button or a typed stop — delivered once the host has the key.
+ * a Stop asked meanwhile — the button or a typed stop — delivered once the executor has the key.
+ *
+ * The ONE door every run opens through: `start` dispatches to the run's executor AFTER the gate
+ * (`runExecutor.ts`: the kernel, or the local agent the run names), so a local agent's turn gets the
+ * same run id, journal and change set as a kernel run. `around` is told the executor's label.
  */
-export function gateStarts(host: Gated, around: (payload: StartPayload, start: (runId?: string) => Promise<void>) => Promise<void>): Gated {
+export function gateStarts(
+  host: Gated,
+  around: (payload: StartPayload, start: (runId?: string) => Promise<void>, executor: string) => Promise<void>,
+  localAgent?: (agentId: string) => RunExecutor,
+): Gated {
+  const kernel = kernelExecutor(host);
   /** Chats whose start has not reached the host yet. */
   const starting = new Set<number>();
   /** Of those, the ones a Stop was asked for. */
@@ -39,15 +49,16 @@ export function gateStarts(host: Gated, around: (payload: StartPayload, start: (
       const key = payload.chatId;
       starting.add(key);
       let enteredHost = false;
+      const executor = resolveRunExecutor(payload, kernel, localAgent);
       try {
         await around(payload, (runId) => {
           enteredHost = true;
           starting.delete(key);
-          // `host.start` claims the key before its first await, so the Stop is heard now.
-          const started = runId ? host.start(payload, runId) : host.start(payload);
-          if (stopAsked.delete(key)) host.stop(key);
+          // Each executor claims the key before its first await, so the Stop is heard now.
+          const started = executor.start(payload, runId);
+          if (stopAsked.delete(key)) executor.stop(key);
           return started;
-        });
+        }, executor.label);
       } catch (error) {
         if (enteredHost) throw error;
         starting.delete(key);

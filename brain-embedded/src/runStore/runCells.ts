@@ -111,6 +111,8 @@ export function emit(c: RunCell): void {
     appended: c.appended,
     hasTrace: c.trace.length > 0,
     trace: c.trace,
+    // Only once a span was measured: a host that mirrors this run elsewhere relays them with the trace (`applyRemoteRun`).
+    ...(c.workflow.length ? { workflow: c.workflow } : {}),
     activity: c.activity,
     byoUnresolved: c.byoUnresolved,
     providerCap: c.providerCap,

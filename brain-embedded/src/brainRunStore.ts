@@ -49,6 +49,7 @@ export {
   isRunning,
   isLive,
   getRunTrace,
+  getRunWorkflow,
   stopRun,
   watchRunStop,
   stopBeforeStart,
@@ -60,6 +61,7 @@ export {
 } from './runStore/runControl';
 export { startRun } from './runStore/startRun';
 export { startEngineRun } from './runStore/engineRun';
+export { runWorkflowSink } from './runStore/runWorkflow';
 export type { BrainRunEngine, RunEngineControl } from './runStore/engineRun';
 export type { BrainStreamFn, BrainRunPersistence, BrainRunRequest, RunKey } from './runStore/runTypes';
 export type { BrainRunSnapshot, GlobalRunState, RunServedBy, RunTurn } from './runStore/runSnapshotTypes';

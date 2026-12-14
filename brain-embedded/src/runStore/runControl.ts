@@ -269,6 +269,8 @@ export function applyRemoteRun(chatId: RunKey, snapshot: BrainRunSnapshot): void
   c.trace = snapshot.trace;
   // A mirrored run's trace is replaced wholesale, so no local run index survives it.
   c.runTraceFrom = 0;
+  // Its workflow spans too, when the remote side sends them; a mirror that sends none keeps what the cell has.
+  if (snapshot.workflow) c.workflow = snapshot.workflow;
   c.activity = snapshot.activity;
   c.byoUnresolved = snapshot.byoUnresolved;
   c.providerCap = snapshot.providerCap;

@@ -65,6 +65,8 @@ import { setupRunModel } from "./runModelSetup";
 import { bindIdentityWithin, CHAT_IDENTITY_TIMEOUT_MS } from "./runIdentity";
 import { createRunNotes } from "./runNotes";
 import { specRequestFields } from "./runSpecFields";
+import { hostWorkflow } from "../run/hostWorkflow";
+import { KERNEL_EXECUTOR } from "../run/runExecutor";
 
 export { syncMessageFor } from "./brainRunHostProtocol";
 export type { RunHostMessage, RunSink, RunSyncMessage, RunToolMessage, SinkEntry, WebviewRunStart } from "./brainRunHostProtocol";
@@ -146,6 +148,8 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     }
     active.add(key);
     settingUp.add(key);
+    // A new run of the key: a previous Stop's hold on child-report wakes is lifted (`childRunHost.wake`).
+    childHost.runStarted?.(key);
     // What a child derives from and a wake restarts with; the turn's own seed, research and
     // message are never reused (a wake passes the next turn), so they are not kept.
     const { seed: _seed, priorResearch: _prior, userTurn: _turn, seedIds: _ids, injectedTurnIds: _injected, userTurnMessageId: _turnId, ...kept } = p;
@@ -186,28 +190,44 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     // E3: the run's default checkout, resolved ONCE and in parallel with the setup below;
     // a tool call waits for it (the port bounds itself), a failure means "none".
     const repo = startRunRepo(ports, { ...(projectId != null ? { projectId } : {}), ...(contextAsk ? { request: contextAsk } : {}) });
+    // Each setup step is timed into the run's own cell, so the execution path shows where a slow start went (`hostWorkflow.ts`).
+    const ownerRunId = p.child?.lineage.ownerRunId;
+    const measure = hostWorkflow(key, { ...(runId ? { runId } : {}), executor: KERNEL_EXECUTOR, ...(ownerRunId ? { parentRunId: String(ownerRunId) } : {}) });
+    // A Stop pressed DURING the setup ends it after the step in flight: no further setup step (a catalog build, a model probe)
+    // runs, and the loop never starts. Checked after EACH step, not once at the end (`settled` drops what waits).
+    const halted = async (): Promise<boolean> => {
+      if (!steering.stopped(key)) return false;
+      approvals.forget(key);
+      await stopBeforeStart(key, chatId, ports.persistence, undefined, runId);
+      return true;
+    };
     // Governance FIRST: an unreadable policy throws here and the run never starts.
-    const gates = (await ports.policyGates?.(projectId)) ?? [];
-    const directives = await ports.directives?.(p.child ? "subagent" : "run", p.chatMode);
+    const gates = (await measure("host_policy_gates", () => ports.policyGates?.(projectId))) ?? [];
+    if (await halted()) return;
+    const directives = await measure("host_directives", () => ports.directives?.(p.child ? "subagent" : "run", p.chatMode));
+    if (await halted()) return;
     // The workspace as it is NOW, handed to the run as data: `prepareBrainRun` puts it in the prompt.
-    const grounding = await ports.grounding?.();
+    const grounding = await measure("host_grounding", () => ports.grounding?.());
+    if (await halted()) return;
 
     // The run's chat OFF this machine (PRD 36) — bound now when signed in, bounded by
     // `CHAT_IDENTITY_TIMEOUT_MS`: a slow/unreachable identity endpoint degrades the run
     // to the UNBOUND identity (local path) instead of holding it. Without the port the
     // chat id is itself a server chat (and is what the server calls name).
-    const identity = await bindIdentityWithin(
+    const identity = await measure("host_identity_bind", () => bindIdentityWithin(
       ports.chatIdentity ? () => ports.chatIdentity!(chatId) : undefined,
       ports.chatIdentityTimeoutMs ?? CHAT_IDENTITY_TIMEOUT_MS,
-    );
+    ));
+    if (await halted()) return;
     const serverChatId = identity ? identity.serverChatId : chatId;
     // THIS run's sub-agents — and, for a sub-agent, its own (the pointer nests). Read at
     // call time: the run's abort controller is created by `startRun`, after this catalog.
     const children = childControls(childHost, ownerOfRun(p, OWNER_NAME));
     // The run's tool surface: its catalog, the gated runner and the confirm predicate (`hostRunTools.ts`).
-    const { defs, runTool, needsConfirm, onToolsRequested, onToolAbandoned, onToolDispatching, onToolsSettled } = await bindHostRunTools(ports, p, { key, chatId, projectId, root, gates, directives, repo, identity, children, autoOn, broadcast, approvals });
+    const { defs, runTool, needsConfirm, onToolsRequested, onToolAbandoned, onToolDispatching, onToolsSettled } = await measure("host_tool_catalog", () => bindHostRunTools(ports, p, { key, chatId, projectId, root, gates, directives, repo, identity, children, autoOn, broadcast, approvals }));
+    if (await halted()) return;
     // The run's model choice, transport and failover policy (`runModelSetup.ts`).
-    const { pick, usage, stream, settings, requestFields: modelFields } = await setupRunModel(ports, p, key, chatId, projectId, broadcast);
+    const { pick, usage, stream, settings, requestFields: modelFields } = await measure("host_model_setup", () => setupRunModel(ports, p, key, chatId, projectId, broadcast));
     const runSettings = runRequestFields(settings);
     // The workspace's hooks, then the citation check. Code health is NOT a stop hook: it rides `codeHealth` below, the finish
     // policy's one route.
@@ -217,8 +237,8 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     );
     const codeHealth = p.child ? undefined : ports.codeHealth?.(root || undefined, runId);
     try {
-      // Stopped during the setup above: the loop never starts (`settled` drops what waits).
-      if (steering.stopped(key)) return void (await stopBeforeStart(key, chatId, ports.persistence, undefined, runId));
+      // Stopped during the last setup step: the loop never starts (`settled` drops what waits).
+      if (await halted()) return;
       // Gates, the workspace's rules and the grounding map go to the run as DATA; the brain
       // assembles the one opening prompt (`openingSections.ts`). They are the host's: whatever
       // the panel posted under these keys is overwritten.

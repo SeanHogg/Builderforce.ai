@@ -56,6 +56,11 @@
       "max": 1048576,
       "unit": "bytes",
       "why": "2026-12-13: a 157 MB local-first journal made commits take 0.3-20 s. After 10,000 expired device-only appends and journal retention, the compacted base on disk must stay under 1 MiB."
+    },
+    "typingDuringRunP99Ms": {
+      "max": 50,
+      "unit": "ms",
+      "why": "2026-12-13 typing lag during an agent run: every local-first commit blocked the extension host for hundreds of ms ('slow commit: 1888 ms, 11305 byte frame', commit.total 806 ms, commit.fsync 1311 ms, commit.lock 443 ms, then a 15460 ms host stall) while ~11 KB run checkpoints committed every few seconds against a ~100 MB journal. Measured on the 'typing during a run' phase only: 200 composer lines typed while ~60 checkpoint-shaped commits land through the real durable store, 3 repetitions, the MEDIAN of their p99 event-loop delay is gated."
     }
   }
 }

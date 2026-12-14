@@ -11,6 +11,11 @@
  * from the developer's own machine is the personal client the subscription is licensed
  * for. Same mechanism, different reason — hence `onDevice`.
  *
+ * The `key-*` rows are a provider's own OpenAI-compatible API called with the person's
+ * API KEY (`apiKey: true`): stored only on this machine, sent only to that provider, and
+ * never to BuilderForce — so they work signed out. Like Kimi Code they leave the device
+ * (`onDevice: false`) and are explicit picks only (`automaticRank` +∞).
+ *
  * Kept as DATA so a host never branches on a runtime id: the picker, the probe, the
  * plan and the catalog binding all read the fields below.
  */
@@ -30,6 +35,8 @@ export type OnDeviceRuntimeId = Extract<RuntimeRow, { readonly onDevice: true }>
 export type PageRuntimeId = Extract<RuntimeRow, { readonly reach: 'page' }>['id'];
 /** Runtimes the server accepts as a client result's engine (`serverStamped: true`). */
 export type ServerStampedRuntimeId = Extract<RuntimeRow, { readonly serverStamped: true }>['id'];
+/** Runtimes called with the person's own API key, stored on this machine (`apiKey: true`). */
+export type ApiKeyRuntimeId = Extract<RuntimeRow, { readonly apiKey: true }>['id'];
 
 /**
  * Where a runtime's calls go, and what (if anything) authenticates them. An on-device
@@ -126,8 +133,9 @@ interface LocalRuntimeShape<Id extends string> {
   /**
    * A HOSTED runtime's model ids (the part after `local/<runtime>/`) → the priced catalog id they bill as.
    * Data, not a string rewrite: the device's price book knows `moonshotai/kimi-k3`, never `kimi-code/k3`.
-   * Required of every runtime that is not `onDevice` (a registry test holds that line); a hosted model
-   * with no entry here is UNPRICED, which the spend cap and ledger report as unknown, never as free.
+   * Required of every ACCOUNT-backed runtime that is not `onDevice` (a registry test holds that line); a hosted
+   * model with no entry here is UNPRICED, which the spend cap and ledger report as unknown, never as free. An
+   * `apiKey` runtime lists whatever its provider serves, so it has none: the provider bills the person's key.
    */
   catalogAliases?: Readonly<Record<string, string>>;
   /** The provider chooses sampling per model, so a client sends no `temperature` —
@@ -140,6 +148,14 @@ interface LocalRuntimeShape<Id extends string> {
    *  a result served by this runtime is stamped with its own id. A runtime the server does not
    *  list (Ollama, FreeToken) is stamped with the host's own provenance instead. */
   serverStamped?: true;
+  /**
+   * The provider's own OpenAI-compatible API, called with the person's API KEY. The key is
+   * stored only on this machine (a host's OS keychain) and sent only to `defaultBaseUrl` —
+   * never to BuilderForce — so a host offers the runtime only once a key is stored and
+   * attaches it itself, per request. Never `onDevice`, never automatic, never a
+   * `gatewayVendor` (a gateway ref is not diverted to someone's key).
+   */
+  apiKey?: true;
 }
 
 export type LocalRuntime = LocalRuntimeShape<LocalRuntimeId>;
@@ -238,6 +254,15 @@ const RUNTIME_DATA = [
     serverStamped: true,
   },
   { id: 'kimi-code', automaticRank: Number.POSITIVE_INFINITY, label: 'Kimi Code', onDevice: false, catalog: 'declared', tools: 'all', reach: 'http', gatewayVendor: 'kimi-code', catalogAliases: KIMI_CODE_CATALOG_ALIASES, providerSampling: true, accountProvider: 'kimi' },
+  // A provider's own API with the person's key, stored on this machine (`apiKey`). Brand names, not localized.
+  { id: 'key-openai', automaticRank: Number.POSITIVE_INFINITY, label: 'OpenAI (your key)', onDevice: false, defaultBaseUrl: 'https://api.openai.com/v1', catalog: 'probe', tools: 'all', reach: 'http', apiKey: true },
+  { id: 'key-anthropic', automaticRank: Number.POSITIVE_INFINITY, label: 'Anthropic (your key)', onDevice: false, defaultBaseUrl: 'https://api.anthropic.com/v1/', catalog: 'probe', tools: 'all', reach: 'http', apiKey: true },
+  { id: 'key-xai', automaticRank: Number.POSITIVE_INFINITY, label: 'xAI (your key)', onDevice: false, defaultBaseUrl: 'https://api.x.ai/v1', catalog: 'probe', tools: 'all', reach: 'http', apiKey: true },
+  { id: 'key-openrouter', automaticRank: Number.POSITIVE_INFINITY, label: 'OpenRouter (your key)', onDevice: false, defaultBaseUrl: 'https://openrouter.ai/api/v1', catalog: 'probe', tools: 'all', reach: 'http', apiKey: true },
+  { id: 'key-moonshot', automaticRank: Number.POSITIVE_INFINITY, label: 'Moonshot AI (your key)', onDevice: false, defaultBaseUrl: 'https://api.moonshot.ai/v1', catalog: 'probe', tools: 'all', reach: 'http', apiKey: true },
+  { id: 'key-gemini', automaticRank: Number.POSITIVE_INFINITY, label: 'Google Gemini (your key)', onDevice: false, defaultBaseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', catalog: 'probe', tools: 'all', reach: 'http', apiKey: true },
+  { id: 'key-deepseek', automaticRank: Number.POSITIVE_INFINITY, label: 'DeepSeek (your key)', onDevice: false, defaultBaseUrl: 'https://api.deepseek.com/v1', catalog: 'probe', tools: 'all', reach: 'http', apiKey: true },
+  { id: 'key-groq', automaticRank: Number.POSITIVE_INFINITY, label: 'Groq (your key)', onDevice: false, defaultBaseUrl: 'https://api.groq.com/openai/v1', catalog: 'probe', tools: 'all', reach: 'http', apiKey: true },
 ] as const satisfies readonly LocalRuntimeShape<string>[];
 
 /** Runtime metadata, in registry order. */
@@ -257,6 +282,13 @@ export function isLocalRuntimeId(value: unknown): value is LocalRuntimeId {
 export const ON_DEVICE_RUNTIME_IDS: readonly OnDeviceRuntimeId[] = LOCAL_RUNTIMES.filter((r) => r.onDevice).map(
   (r) => r.id as OnDeviceRuntimeId,
 );
+
+/** The runtimes called with the person's own API key (`apiKey`) — what a host's key store offers to hold. */
+export const API_KEY_RUNTIMES: readonly LocalRuntime[] = LOCAL_RUNTIMES.filter((r) => r.apiKey === true);
+
+export function isApiKeyRuntimeId(value: unknown): value is ApiKeyRuntimeId {
+  return typeof value === 'string' && API_KEY_RUNTIMES.some((r) => r.id === value);
+}
 
 /** The runtimes the server accepts as a client result's engine — read off `serverStamped`. */
 export const SERVER_STAMPED_RUNTIME_IDS: readonly ServerStampedRuntimeId[] = LOCAL_RUNTIMES.filter((r) => r.serverStamped).map(

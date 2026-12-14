@@ -62,6 +62,25 @@ describe("childRuns", () => {
     await expect(runs.wait(10, ["a1"], 10_000)).resolves.toEqual({ reports: [report("a1")], running: [] });
   });
 
+  it("regression (RC7): a wait begun after the run was STOPPED returns at once, never sitting out its timeout", async () => {
+    const runs = createChildRuns();
+    runs.register(child());
+    const stopped = new AbortController();
+    stopped.abort();
+    const startedAt = Date.now();
+    await expect(runs.wait(10, [], 60_000, stopped.signal)).resolves.toEqual({ reports: [], running: ["a1"] });
+    expect(Date.now() - startedAt).toBeLessThan(1_000);
+  });
+
+  it("regression (RC7): a Stop during the wait ends it immediately", async () => {
+    const runs = createChildRuns();
+    runs.register(child());
+    const stop = new AbortController();
+    const waiting = runs.wait(10, [], 60_000, stop.signal);
+    stop.abort();
+    await expect(waiting).resolves.toEqual({ reports: [], running: ["a1"] });
+  });
+
   it("gives up at the timeout and names who is still running", async () => {
     const runs = createChildRuns();
     runs.register(child());

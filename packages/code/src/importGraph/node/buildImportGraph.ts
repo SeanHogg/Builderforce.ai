@@ -8,7 +8,7 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import * as path from "node:path";
-import { WORKSPACE_SKIP_DIRS } from "../../walk/skipDirs.js";
+import { isMarkedSkipDir, WORKSPACE_SKIP_DIRS } from "../../walk/skipDirs.js";
 import { buildImportGraphReport, type ImportGraphConfig, type ImportGraphReport, type SourceFileImports } from "../importGraph.js";
 import { extractImports } from "./extract.js";
 import { createImportResolver, IMPORT_GRAPH_EXTENSIONS } from "./resolve.js";
@@ -24,12 +24,16 @@ export function listSourceFiles(root: string, scope: string, exclude?: RegExp): 
   const stack = [start];
   while (stack.length > 0) {
     const dir = stack.pop()!;
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const entries = readdirSync(dir, { withFileTypes: true });
+    // A marker-conditioned dependency folder (`bin`/`obj` beside a `.csproj`, `vendor` beside `composer.json`, …) is the ONE skip
+    // list's too: without this the graph read and parsed every file of a .NET build output.
+    const siblings = entries.map((entry) => entry.name);
+    for (const entry of entries) {
       const abs = path.join(dir, entry.name);
       const rel = toPosix(path.relative(root, abs));
       if (exclude?.test(rel)) continue;
       if (entry.isDirectory()) {
-        if (entry.name.startsWith(".") || WORKSPACE_SKIP_DIRS.has(entry.name.toLowerCase())) continue;
+        if (entry.name.startsWith(".") || WORKSPACE_SKIP_DIRS.has(entry.name.toLowerCase()) || isMarkedSkipDir(entry.name, siblings)) continue;
         stack.push(abs);
       } else if (entry.isFile() && SOURCE.has(path.extname(entry.name)) && !isDeclaration(entry.name)) {
         out.push(rel);

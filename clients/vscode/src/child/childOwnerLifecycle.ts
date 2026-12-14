@@ -65,6 +65,21 @@ export function createOwnerLifecycle(deps: OwnerLifecycleDeps) {
     if (deps.registry.liveOf(ownerKey).length || hasQueuedRunSteering(ownerKey)) return;
     release(ownerKey);
   };
+  /**
+   * Stop EVERY run below `owner`: the start waits it owns, each live child (marked stop-requested, so it reports "stopped" and its
+   * late report never wakes anyone) and, recursively, each child's own children. The ONE tree stop a person's Stop and a closed chat
+   * share; a local-agent child is a run key like any other, so `stopRun` aborts its engine turn and its ACP session is cancelled.
+   */
+  const stopTree = (owner: number, seen = new Set<number>()): void => {
+    if (seen.has(owner)) return;
+    seen.add(owner);
+    for (const entry of startAborts.values()) if (entry.ownerKey === owner) entry.abort.abort();
+    for (const child of deps.registry.liveOf(owner)) {
+      deps.registry.requestStop(child.key);
+      stopRun(child.key);
+      stopTree(child.key, seen);
+    }
+  };
   /** Every owner with flow state in the chat tree `rootChatId`. */
   const ownersOfChat = (rootChatId: number): Set<number> => {
     const owners = new Set([...ownerRoots].filter(([, root]) => root === rootChatId).map(([owner]) => owner));
@@ -125,8 +140,7 @@ export function createOwnerLifecycle(deps: OwnerLifecycleDeps) {
     chatClosed(rootChatId: number): void {
       // The chat is deleted or archived: nothing will wake its owners, so its runs stop and what the owners kept goes now, live children or not.
       for (const owner of ownersOfChat(rootChatId)) {
-        for (const entry of startAborts.values()) if (entry.ownerKey === owner) entry.abort.abort();
-        for (const child of deps.registry.liveOf(owner)) { deps.registry.requestStop(child.key); stopRun(child.key); }
+        stopTree(owner);
         stopRun(owner);
         release(owner);
       }
@@ -141,9 +155,13 @@ export function createOwnerLifecycle(deps: OwnerLifecycleDeps) {
       }
     },
 
-    /** A Stop of `key`: abort the start waits it owns or is, then retire its flow state when nothing else keeps it. */
+    /**
+     * A Stop of `key`: abort the start wait it is, and stop its whole tree — the sub-agents it started keep no work going after the
+     * person's Stop (they used to: only their pending starts were aborted, so a running child went on and its report woke the owner).
+     */
     stopped(key: number): void {
-      for (const [child, entry] of startAborts) if (child === key || entry.ownerKey === key) entry.abort.abort();
+      startAborts.get(key)?.abort.abort();
+      stopTree(key);
     },
     /** After the Stop: a Stop ends this owner's turn, so with no child alive and nothing queued its state is retired now. */
     retireStopped(key: number): void {

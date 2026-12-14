@@ -131,7 +131,8 @@ export function childControls(host: ChildRunHost, owner: ChildOwner): ChildContr
     if (stopped) return;
     // A running owner reads it before its next turn; an idle one is woken with it; one
     // whose run is just ending is woken once it has.
-    host.wake(owner.key);
+    // An owner the person stopped is not woken by a report (`childRunHost.wake`): it stays in the inbox for their next turn.
+    host.wake(owner.key, "child-report");
   };
 
   // The ONE decision whether this owner may spawn: the tool catalog, the claim and the spawn tool all read it.

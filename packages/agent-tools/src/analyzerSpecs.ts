@@ -1,4 +1,5 @@
 import type { PartitionRegistry } from '@seanhogg/builderforce-memory/knowledge';
+import { WORKSPACE_SKIP_DIRS } from '@builderforce/code/walk';
 import { toLayerRules } from './knowledge/layerRules.js';
 import { ANALYZER_VERSIONS, TYPESCRIPT_PIN } from './analyzerPins.js';
 import { ignoredRegex } from './delta/adapters/analyzer.js';
@@ -31,10 +32,17 @@ function inHouse(name: AnalyzerName, version: string, bin: string, args: string)
   return { name, version, packages: [], bin, args, command: undefined };
 }
 
+/**
+ * jscpd's `--ignore` globs: EVERY name of the ONE workspace skip list (`WORKSPACE_SKIP_DIRS`: every ecosystem's dependency, build and
+ * VCS folder) plus our own `.builderforce/`. A hand-written short list (node_modules, dist, …) let jscpd read and tokenize every file of
+ * `vendor/`, `target/`, `.venv/`, `Pods/`, `.gradle/`, `__pycache__/`: tens of thousands of dependency files per scan (2026-12-13).
+ */
+export const JSCPD_IGNORE_GLOBS: readonly string[] = [...new Set([...WORKSPACE_SKIP_DIRS, '.builderforce'])].sort().map((dir) => `**/${dir}/**`);
+
 export const ANALYZERS: readonly AnalyzerSpec[] = [
   // The import graph (oxc parser + resolver, no TypeScript compiler API): `@builderforce/code/importGraph/node`'s CLI.
   inHouse('import-graph', ANALYZER_VERSIONS['import-graph'], 'import-graph', '--config=.builderforce/code-analysis/dependencies.json {scope}'),
-  spec('jscpd', ANALYZER_VERSIONS.jscpd, 'jscpd', '--silent --reporters=json --min-lines=5 --min-tokens=50 --ignore=**/node_modules/**,**/.git/**,**/dist/**,**/out/**,**/build/**,**/.builderforce/** --output=.builderforce/code-analysis {scope}'),
+  spec('jscpd', ANALYZER_VERSIONS.jscpd, 'jscpd', `--silent --reporters=json --min-lines=5 --min-tokens=50 --ignore=${JSCPD_IGNORE_GLOBS.join(',')} --output=.builderforce/code-analysis {scope}`),
   spec('knip', ANALYZER_VERSIONS.knip, 'knip', '--reporter=json --no-progress'),
 ];
 

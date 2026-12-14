@@ -83,6 +83,13 @@ export function createNodeJournalIo(directory: string, options: NodeJournalIoOpt
   let opened = false;
   let version = 0;
 
+  /** The ONE fsync of a commit frame, timed as `commit.fsync` (a single append, or a group commit's barrier). */
+  const timedSync = async (handle: FileHandle): Promise<void> => {
+    const fsyncStarted = onStageTiming ? Date.now() : 0;
+    await handle.sync();
+    if (onStageTiming) onStageTiming({ stage: "commit.fsync", ms: Date.now() - fsyncStarted });
+  };
+
   const statOrUndefined = async (): Promise<nodeFs.BigIntStats | undefined> => {
     try {
       return await fs.stat(journalFile, { bigint: true });
@@ -214,7 +221,8 @@ export function createNodeJournalIo(directory: string, options: NodeJournalIoOpt
     committedBytes: () => committedBytes,
     identity: () => identity,
     epoch: () => version,
-    async append(frame: Uint8Array) {
+    async append(frame: Uint8Array, options?: { sync?: boolean }) {
+      const durable = options?.sync ?? true;
       if (!opened) await open();
       await fs.mkdir(directory, { recursive: true });
       // Read-write + create, NOT "a+": on Windows an append-mode handle has no
@@ -229,10 +237,8 @@ export function createNodeJournalIo(directory: string, options: NodeJournalIoOpt
           await writeWhole(handle, frame, committedBytes);
           if (onStageTiming) onStageTiming({ stage: "commit.write", ms: Date.now() - writeStarted, detail: `${frame.byteLength} bytes` });
           // The frame is durable only after fsync. Callers are not told the write
-          // was saved until this returns.
-          const fsyncStarted = onStageTiming ? Date.now() : 0;
-          await handle.sync();
-          if (onStageTiming) onStageTiming({ stage: "commit.fsync", ms: Date.now() - fsyncStarted });
+          // was saved until this returns (or, unsynced, until the group commit's `sync()` does).
+          if (durable) await timedSync(handle);
         } catch (error) {
           // A frame that may be complete on disk but was never acknowledged must not be
           // taken for a commit by another window's tail read.
@@ -251,6 +257,24 @@ export function createNodeJournalIo(directory: string, options: NodeJournalIoOpt
       tailBytes += frame.byteLength;
       opened = true;
       version += 1;
+    },
+    async sync() {
+      // fsync is per FILE, not per handle (FlushFileBuffers on Windows, the inode's pages on POSIX): a handle opened now
+      // makes every frame the batch wrote through its own handles durable.
+      const handle = await fs.open(journalFile, "r+");
+      try {
+        await timedSync(handle);
+      } finally {
+        await handle.close();
+      }
+    },
+    async truncate(bytes: number) {
+      const handle = await fs.open(journalFile, "r+");
+      try {
+        await handle.truncate(bytes);
+      } finally {
+        await handle.close();
+      }
     },
     async compact(snapshot, pause = yieldToEventLoop) {
       const generation = mintJournalGeneration();

@@ -28,6 +28,7 @@ import { nowIso, pushTrace } from './runCells';
 import { seedConfigLog } from './configLog';
 import { isFollowUpTurn, latestUserText } from './convoText';
 import { adoptMemoryAnswer, lookupMemoryAnswer, recallForRun } from './runMemory';
+import { recordAnsweredSpan } from './answeredSpan';
 import { budget, PREFLIGHT_PROBE_MS } from './deadline';
 import { answerDeterministically } from './prefetchGate';
 import { gatherHostRunContext, recordServedReads } from './hostRunContext';
@@ -159,11 +160,18 @@ export async function prepareBrainRun(chatId: number, c: RunCell, req: BrainRunR
   // PREFETCH output joins the volatile tail below. Computed from the workspace NOW, so it
   // is not held to the memory replay gate.
   const gate = await gatePending;
-  if (gate.answered) return null;
+  // Answered without the kernel: the execution path names who answered (`answeredSpan.ts`).
+  if (gate.answered) {
+    recordAnsweredSpan(c, req.entryPoint, 'prefetch', preflightStarted);
+    return null;
+  }
   // How the gate left the turn rides every model call it makes, so the device ledger's
   // rows (and the gateway's own) say whether the model started from prefetched facts.
   if (req.prefetch) metadata.gateRoute = gate.tail.length > 0 ? 'prefetch' : 'llm';
-  if (await adoptMemoryAnswer(chatId, c, req, memoryCandidate)) return null;
+  if (await adoptMemoryAnswer(chatId, c, req, memoryCandidate)) {
+    recordAnsweredSpan(c, req.entryPoint, 'memory', preflightStarted);
+    return null;
+  }
 
   // The host's task context (its context pack, E2) is ALWAYS volatile: it changes every
   // run, so it rides after the history whatever the stable-prefix lever says. The gate's

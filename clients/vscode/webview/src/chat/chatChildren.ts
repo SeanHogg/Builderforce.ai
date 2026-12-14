@@ -88,6 +88,11 @@ export function useChatSubagentRoster(chatId: number | null): readonly ChatSubag
   );
 }
 
+/** The run keys of every sub-agent announced for a chat this session, live or settled — each is a run of its own. */
+export function announcedChildKeys(chatId: number | null): number[] {
+  return chatId == null ? [] : [...(everByChat.get(chatId)?.keys() ?? [])];
+}
+
 /** Every sub-agent of a chat this session, each read from its own run, for a report. */
 export function subagentDiagnosticsOf(chatId: number | null): SubagentDiagnosticsInput[] {
   if (chatId == null) return [];

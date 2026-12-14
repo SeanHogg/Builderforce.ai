@@ -16,13 +16,12 @@ function targets(owns: boolean) {
 const inline = (text: string) => text;
 
 describe("runVerbRouter", () => {
-  it("start: a turn naming a local agent goes to the runner, any other to the Brain host", () => {
+  it("regression: start: EVERY turn — a local-agent one too — opens through the host's one gated door (the executor is chosen behind it)", () => {
     const t = targets(true);
     routeRunStart({ chatId: 1, localAgent: "claude-code" } as never, t);
-    expect(t.spies.localAgentRuns.start).toHaveBeenCalledOnce();
-    expect(t.spies.runHost.start).not.toHaveBeenCalled();
     routeRunStart({ chatId: 2 } as never, t);
-    expect(t.spies.runHost.start).toHaveBeenCalledOnce();
+    expect(t.spies.runHost.start).toHaveBeenCalledTimes(2);
+    expect(t.spies.localAgentRuns.start).not.toHaveBeenCalled();
   });
 
   it("start: a run without a numeric chat id goes nowhere", () => {
@@ -33,12 +32,19 @@ describe("runVerbRouter", () => {
     expect(t.spies.localAgentRuns.start).not.toHaveBeenCalled();
   });
 
-  it("stop / confirm: the runner answers for its chat and the Brain host is left alone", () => {
+  it("confirm: the runner answers for its chat and the Brain host is left alone", () => {
+    const t = targets(true);
+    routeRunConfirm(1, true, t);
+    expect(t.spies.runHost.confirm).not.toHaveBeenCalled();
+  });
+
+  it("regression (RC3): Stop in a chat a local agent is answering reaches BOTH runners — the Brain host's sub-agents stop too", () => {
     const t = targets(true);
     routeRunStop(1, t);
-    routeRunConfirm(1, true, t);
-    expect(t.spies.runHost.stop).not.toHaveBeenCalled();
-    expect(t.spies.runHost.confirm).not.toHaveBeenCalled();
+    expect(t.spies.localAgentRuns.stop).toHaveBeenCalledWith(1);
+    expect(t.spies.runHost.stop).toHaveBeenCalledWith(1);
+    routeRunStop("x", t);
+    expect(t.spies.runHost.stop).toHaveBeenCalledOnce();
   });
 
   it("regression: autoApprove for a chat the runner owns reaches BOTH runners, so Brain sub-agents in that tree get the flip", () => {

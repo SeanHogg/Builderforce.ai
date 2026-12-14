@@ -101,8 +101,18 @@ export interface NodeJournalIo {
   readTail(): Promise<TailRead>;
   /** Count a `deltas` tail as applied. Call synchronously with applying it. */
   advance(read: Extract<TailRead, { kind: "deltas" }>): void;
-  /** Append one frame (the lock holder only): cut a torn tail, write, fsync. */
-  append(frame: Uint8Array): Promise<void>;
+  /**
+   * Append one frame (the lock holder only): cut a torn tail, write, fsync. `{ sync: false }` (a GROUP commit,
+   * `localFirstGroupCommit.ts`) writes without the fsync: the frame is not durable until the batch's `sync()`.
+   */
+  append(frame: Uint8Array, options?: { sync?: boolean }): Promise<void>;
+  /** fsync the journal (the lock holder only): every frame appended unsynced before it is durable once this resolves. */
+  sync(): Promise<void>;
+  /**
+   * Cut the FILE back to `bytes` (the lock holder only) without touching what this process tracks: a batch whose fsync
+   * failed takes its frames back, and the next `readTail` sees a shorter file and reloads.
+   */
+  truncate(bytes: number): Promise<void>;
   /** Replace the journal with this snapshot as a new base (temp file, fsync, rename). The lock holder only. */
   compact(snapshot: LocalFirstSnapshot, pause?: () => Promise<void>): Promise<void>;
   /**

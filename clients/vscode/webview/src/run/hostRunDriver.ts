@@ -121,13 +121,16 @@ export function installHostRunDriver(): () => void {
     // token re-renders the streaming row, not the whole transcript.
     const trace = applyListDelta(prior.trace, { drop: m.traceDrop, from: m.traceFrom, items: m.trace });
     const appended = applyListDelta(prior.appended, { drop: m.appendedDrop, from: m.appendedFrom, items: m.snapshot.appended });
+    // The run's workflow spans, the same delta as the trace: what "Copy diagnostics" reads the execution path from. A frame
+    // without them (a hand-built one) carries none, i.e. an empty whole list.
+    const workflow = applyListDelta(prior.workflow ?? [], { drop: m.workflowDrop ?? 0, from: m.workflowFrom ?? 0, items: m.workflow ?? [] });
     // Out of step (this store evicted the cell between runs): the host resends it whole.
-    if (!trace || !appended || prior.streamingText.length < m.textFrom) {
+    if (!trace || !appended || !workflow || prior.streamingText.length < m.textFrom) {
       post('run.resync', { chatId: m.chatId });
       return;
     }
     const streamingText = m.textFrom > 0 ? prior.streamingText.slice(0, m.textFrom) + m.text : m.text;
-    applyRemoteRun(m.chatId, { ...m.snapshot, appended, streamingText, trace, hasTrace: trace.length > 0 });
+    applyRemoteRun(m.chatId, { ...m.snapshot, appended, streamingText, trace, hasTrace: trace.length > 0, ...(workflow.length ? { workflow } : {}) });
   });
   const offSettled = onHostMessage<{ chatId: number }>('run.settled', (m) => {
     pending.get(m.chatId)?.resolve();

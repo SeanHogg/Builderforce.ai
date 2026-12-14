@@ -42,6 +42,8 @@ import { editorChatSessionKey } from "../memory/sessionNotes";
 import { createBrainRunHost, type BrainRunHost } from "./brainRunHost";
 import { editorShipPorts } from "../verify/editorShipPorts";
 import { gateStarts } from "../run/hostStartGate";
+import { hostWorkflow } from "../run/hostWorkflow";
+import { localAgentExecutor } from "../run/runExecutor";
 import { changeSetIdentityForHostRun, recordChangeSetAroundRun } from "../run/runChangeSets";
 import { editorRunDelta } from "../runDelta/editorRunDelta";
 import { installRunOutcomes } from "../runOutcomes/installRunOutcomes";
@@ -135,7 +137,14 @@ export function createVsCodeRunHost(ctx: vscode.ExtensionContext, hooks: VsCodeR
     autoApprove: hostAutoApprove,
     // A sub-agent, a resumed child and an idle owner's wake open through the SAME gated start as a panel turn (below).
     startThrough: (spec) => gated.start(spec),
-    startLocalAgent: (spec) => hooks.localAgentRuns?.()?.start(spec) ?? Promise.resolve(vscode.l10n.t("Local agents are not ready yet.")),
+    // A sub-agent on a local ACP agent opens through the SAME gated door; the gate's executor keeps the failure it reports.
+    startLocalAgent: async (spec) => {
+      localFailures.delete(spec.chatId);
+      await gated.start(spec);
+      const failure = localFailures.get(spec.chatId);
+      localFailures.delete(spec.chatId);
+      return failure;
+    },
     sameModelReview: notifySameModelReview,
     stream: streamForRoute,
     modelChoice: (personaModel) => resolveRunModelChoice(secrets, personaModel),
@@ -278,17 +287,24 @@ export function createVsCodeRunHost(ctx: vscode.ExtensionContext, hooks: VsCodeR
   // finish. No upload, no apply to another checkout.
   // Every run opens through this wrapper, a sub-agent included (`startThrough`). A Stop during the
   // baseline capture is held until the host has claimed the chat (`hostStartGate.ts`).
-  const gated = gateStarts(host, async (payload, start) => {
+  // Every executor opens through the gate: a run naming a local ACP agent runs on it AFTER the gate (`runExecutor.ts`).
+  const localFailures = new Map<number, string>();
+  const localAgent = localAgentExecutor(() => hooks.localAgentRuns?.(), localFailures, vscode.l10n.t("Local agents are not ready yet."));
+  const gated = gateStarts(host, async (payload, start, executor) => {
     const { runId, author } = changeSetIdentityForHostRun(payload, () => crypto.randomUUID());
+    // The gate's own steps are timed on the run's execution path, beside the executor's (`hostWorkflow.ts`).
+    const ownerRunId = (payload as { child?: { lineage?: { ownerRunId?: string } } }).child?.lineage?.ownerRunId;
+    const measure = hostWorkflow(payload.chatId, { runId, executor, ...(ownerRunId ? { parentRunId: String(ownerRunId) } : {}) });
     // §12.5: an audit, or a turn started with Auto on (no human approves its writes), is autonomous; only a human-driven
     // turn with approvals is interactive. A sub-agent is autonomous when its owner ran with Auto on, as its start carries that.
     const mode = payload.audit || payload.autoApprove ? "autonomous" : "interactive";
     const asked = askedText(payload.userTurn);
     if (!isRunning(payload.chatId)) {
-      lifecycle.started(payload.chatId, runId, asked);
+      await measure("host_journal", () => lifecycle.started(payload.chatId, runId, asked));
       if (mode === "autonomous") delta.hold.expect(runId);
       runWrites.delete(payload.chatId); // this turn's evidence only
     }
+    const capture = await measure("host_change_set", () => delta.capture(runId, payload.chatMode));
     const recorded = recordChangeSetAroundRun(
       {
         store: local.store,
@@ -297,7 +313,7 @@ export function createVsCodeRunHost(ctx: vscode.ExtensionContext, hooks: VsCodeR
         author,
         stillRunning: () => isRunning(payload.chatId),
         onError: (error) => hostLog(`[change set] ${messageOf(error)}`),
-        capture: await delta.capture(runId, payload.chatMode),
+        capture,
         onFinalized: delta.onFinalized({
           chatId: payload.chatId,
           mode,
@@ -323,7 +339,7 @@ export function createVsCodeRunHost(ctx: vscode.ExtensionContext, hooks: VsCodeR
     // execution's hold and never reports a held run complete.
     await delta.hold.verdict(runId);
     await delta.hold.whenJournaled(runId, RELEASE_JOURNAL_WAIT_MS * 2);
-  });
+  }, localAgent);
   return {
     ...host,
     attach: (sink) => {

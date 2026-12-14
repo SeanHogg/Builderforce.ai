@@ -59,6 +59,26 @@ describe("regression: the checked-in perf-baseline.json is complete and names th
   });
 });
 
+describe("regression: typingDuringRunP99Ms guards the 2026-12-13 typing lag during an agent run", () => {
+  it("is a known budget of the loader, checked in at 50 ms or less, naming the slow-commit incident", () => {
+    expect(BUDGET_NAMES).toContain("typingDuringRunP99Ms");
+    const { typingDuringRunP99Ms } = perfBaselineForTests().budgets;
+    expect(typingDuringRunP99Ms.max).toBeLessThanOrEqual(50);
+    expect(typingDuringRunP99Ms.unit).toBe("ms");
+    expect(typingDuringRunP99Ms.why).toMatch(/slow commit/);
+  });
+
+  it("rejects a baseline without it", () => {
+    expect(() => parsePerfBaseline(textOf({}, ["typingDuringRunP99Ms"]))).toThrow(/missing the budget "typingDuringRunP99Ms"/);
+  });
+
+  it("is judged like any budget: 50 passes, 51 fails", () => {
+    const baseline = perfBaselineForTests();
+    expect(judgeBudgets(baseline, { typingDuringRunP99Ms: 50 })[0].pass).toBe(true);
+    expect(judgeBudgets(baseline, { typingDuringRunP99Ms: 51 })[0].pass).toBe(false);
+  });
+});
+
 describe("medianOfRepetitions", () => {
   it("takes the middle value of an odd count and the mean of the two middle values of an even count, whatever the order", () => {
     expect(medianOfRepetitions([3, 1, 2])).toBe(2);

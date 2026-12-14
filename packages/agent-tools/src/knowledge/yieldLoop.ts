@@ -9,7 +9,9 @@
  * Pure of host APIs (`setTimeout` exists on every surface). Worker-safe.
  */
 
-/** Items between two yields. */
+import { createTimeBudgetedYield } from './timeBudgetedYield.js';
+
+/** The size of one slice of the conversions' work (callers and tests size their inputs by it); the yield itself is time-budgeted. */
 export const YIELD_EVERY = 500;
 
 /** One macrotask: timers, I/O and input get a turn. */

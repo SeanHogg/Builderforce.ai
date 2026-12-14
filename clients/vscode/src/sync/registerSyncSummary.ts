@@ -9,7 +9,7 @@ import * as vscode from "vscode";
 import type { DurableLocalFirstStore } from "../localFirst/durableLocalFirstStore";
 import { platformPolicy } from "../platform/platformPolicy";
 import { hostSyncSummaryPorts } from "./hostSyncSummary";
-import { readSyncSummary, type SyncSummary } from "./syncSummary";
+import { changesSyncSummary, readSyncSummary, type SyncSummary } from "./syncSummary";
 
 export const SHOW_SYNC_SUMMARY_COMMAND = "builderforce.showSyncSummary";
 
@@ -77,7 +77,8 @@ export function registerSyncSummary(context: vscode.ExtensionContext, store: Dur
 
   context.subscriptions.push(
     item,
-    { dispose: store.subscribe(schedule) },
+    // Only a commit that can move the numbers repaints (a run's checkpoint every tool step cannot).
+    { dispose: store.subscribe((change) => { if (changesSyncSummary(change)) schedule(); }) },
     { dispose: platformPolicy().subscribe(schedule) },
     { dispose: () => { if (timer !== undefined) clearTimeout(timer); } },
     vscode.commands.registerCommand(SHOW_SYNC_SUMMARY_COMMAND, async () => {

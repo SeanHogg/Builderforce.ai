@@ -103,7 +103,14 @@ export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
     isBusy: (key) => deps.isBusy(key),
     ...(deps.sameModelReview ? { sameModelReview: deps.sameModelReview } : {}),
   });
-  const wake = (ownerKey: number): boolean => {
+  /**
+   * Owners the person STOPPED: a sub-agent's report that lands after the Stop (it finished, or it reported "stopped") is kept in the
+   * inbox but does not start a new run of the owner — the Stop was the person's decision, and a wake would be a run nobody asked for.
+   * Kept past the stopped run's settle; lifted when a run of the owner starts again (`runStarted`) or the person's words wake it.
+   */
+  const stoppedOwners = new Set<number>();
+  const wake = (ownerKey: number, cause?: "child-report"): boolean => {
+    if (cause === "child-report" && stoppedOwners.has(ownerKey)) return false;
     const spec = deps.specOf(ownerKey);
     if (!spec || spec.wakeable === false) return false;
     if (deps.isBusy(ownerKey)) {
@@ -256,6 +263,8 @@ export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
 
     stop(key) {
       if (deps.registry.lineageOf(key)) deps.registry.requestStop(key);
+      stoppedOwners.add(key);
+      // The whole tree below `key` stops with it (`stopTree`): no sub-agent keeps working after the person's Stop.
       lifecycle.stopped(key);
       stopRun(key);
       // A Stop ends this owner's turn: with no child alive and nothing queued for it, nothing will end it for us (an owner that never
@@ -264,9 +273,18 @@ export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
       lifecycle.retireStopped(key);
     },
 
-    dispose: () => lifecycle.dispose(),
+    dispose: () => {
+      stoppedOwners.clear();
+      lifecycle.dispose();
+    },
 
-    wake,
+    wake(ownerKey, cause) {
+      // The person's own words wake a stopped owner: that is the new ask the Stop was waiting for.
+      if (cause === undefined) stoppedOwners.delete(ownerKey);
+      return wake(ownerKey, cause);
+    },
+
+    runStarted: (key) => void stoppedOwners.delete(key),
 
     postDirection(rootChatId, from, fromName, to, text) {
       const meta = { [MID_TURN_META_KEY]: true };

@@ -66,8 +66,11 @@ export interface PartitionCompactionPorts {
 }
 
 export interface PartitionCompactor {
-  /** The partitions whose tail is past the policy, and those a busy pass deferred. */
-  due(): string[];
+  /**
+   * The partitions whose tail is past the policy, and those a busy pass deferred. `among`: judge only these (the ones a
+   * commit just moved), so the per-commit check costs the commit's partitions, never every partition of the store.
+   */
+  due(among?: Iterable<string>): string[];
   /** Compact one. Returns whether a new generation was published. */
   compact(partitionId: string): Promise<boolean>;
 }
@@ -170,9 +173,16 @@ export function createPartitionCompactor(ports: PartitionCompactionPorts): Parti
   };
 
   return {
-    due() {
+    due(among) {
       const ids = new Set<string>(deferred);
-      for (const [id, pointer] of ports.pointers.entries()) if (shouldCompactJournal(tailOf(pointer), policy)) ids.add(id);
+      if (among) {
+        for (const id of among) {
+          const pointer = ports.pointers.get(id);
+          if (pointer && shouldCompactJournal(tailOf(pointer), policy)) ids.add(id);
+        }
+      } else {
+        for (const [id, pointer] of ports.pointers.entries()) if (shouldCompactJournal(tailOf(pointer), policy)) ids.add(id);
+      }
       for (const id of ids) if (!ports.pointers.get(id)) ids.delete(id); // a deferred partition that is gone needs no fold
       return [...ids];
     },

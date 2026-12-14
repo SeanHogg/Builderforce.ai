@@ -8,7 +8,7 @@
 
 import { LIST_MAX_FILES, LIST_RETURN_MAX } from "@builderforce/tool-output-policy";
 import type { RepoListResult } from "./capabilities.js";
-import { dirMayContainGlobMatch, matchGlobInScope } from "@builderforce/code/walk";
+import { dirMayContainGlobMatch, isMarkedSkipDir, matchGlobInScope } from "@builderforce/code/walk";
 import type { WorkspaceEntry, WorkspaceFs } from "./workspace.js";
 
 export interface WalkOptions {
@@ -45,6 +45,17 @@ export interface WalkResult {
 }
 
 const depthOf = (p: string): number => (p === "" ? 0 : p.split("/").length);
+const baseName = (p: string): string => p.slice(p.lastIndexOf("/") + 1);
+
+/**
+ * A {@link WalkOptions.filterEntries} that drops the marker-conditioned dependency folders of the ONE skip list (`bin`/`obj` beside a
+ * `.csproj`, `vendor` beside `composer.json`, `target` beside `Cargo.toml`, …): a name rule alone cannot see them, so a listing walked
+ * every file of a .NET build output and the repo graph read them all.
+ */
+export function withoutMarkedSkipDirs(_dir: string, entries: WorkspaceEntry[]): WorkspaceEntry[] {
+  const siblings = entries.map((entry) => baseName(entry.path));
+  return entries.filter((entry) => entry.kind !== "dir" || !isMarkedSkipDir(baseName(entry.path), siblings));
+}
 const byPath = (a: WorkspaceEntry, b: WorkspaceEntry): number => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 
 /** Collect root-relative file paths from `start`, bounded and sorted. */
@@ -58,9 +69,10 @@ export async function walkWorkspace(fs: WorkspaceFs, o: WalkOptions): Promise<Wa
   let truncated = false;
   let listed = 0;
   let first = true;
-  while (queue.length > 0) {
+  // A read index, not `shift()`: shifting an array of thousands of queued folders is O(n) each, O(n²) over a large tree.
+  for (let head = 0; head < queue.length; head++) {
     if (out.length >= cap || listed >= maxDirs) { truncated = true; break; }
-    const dir = queue.shift() ?? "";
+    const dir = queue[head] ?? "";
     let entries: WorkspaceEntry[] = [];
     try {
       for await (const e of fs.list(dir, {})) entries.push(e);

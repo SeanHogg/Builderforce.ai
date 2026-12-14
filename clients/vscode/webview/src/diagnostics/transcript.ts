@@ -35,6 +35,8 @@ import type {
 export interface TranscriptInput {
   messages: BrainMessage[];
   trace: BrainTraceEvent[];
+  /** Every run's workflow stage spans (`chatWorkflow.ts`): read by the diagnostics block with the merged trace, never drawn as timeline steps. */
+  workflow?: BrainTraceEvent[];
   assistantName: string;
   model?: string;
   error?: string | null;
@@ -219,8 +221,9 @@ export function buildTranscript(input: TranscriptInput): string {
   // has none of the earlier run's steps in memory, only their durable `role:'tool'`
   // rows. The timeline already reconstructs those; the diagnostics block used the
   // bare trace and so reported `Tool calls: 0` under a transcript listing twenty of
-  // them. Both now read the same merged event list.
-  const events = traceWithPersistedSteps(input.messages, input.trace);
+  // them. Both now read the same merged event list — with the runs' workflow spans, which
+  // the trace never carries, so the stage metrics and the execution path are measured.
+  const events = [...traceWithPersistedSteps(input.messages, input.trace), ...(input.workflow ?? [])];
   // The FIXED sections (header, diagnostics, error, JSON) are assembled first and
   // measured: the timeline gets what is left of the whole-report ceiling, so the report
   // as a whole — not just its tool payloads — stays under the paste limit.

@@ -16,6 +16,8 @@ import { localAgentFailureMessage } from "./localAgentFailure";
 import type { LocalAgentSessions } from "./localAgentSessions";
 import { createAutoApproveState, type AutoApproveState } from "./autoApproveState";
 import { argsPauseEvenInAuto } from "../native/autoPausePredicate";
+import { measureWorkflow, recordWorkflowSpan, type WorkflowScope, type WorkflowSink } from "@builderforce/agent-run";
+import { HOST_ENTRY_POINT, localAgentExecutorLabel } from "../run/runExecutor";
 
 /** The run store, as a local-agent run uses it (`startEngineRun`, `stopRun`, `resolveRunConfirm` of brain-embedded). */
 export interface LocalAgentRunStore {
@@ -43,12 +45,16 @@ export interface LocalAgentRunPorts {
   onTurnEnd?(chatId: number): void;
   /** The Auto switch's host state; the editor passes `hostAutoApprove`, the same one the Brain run host reads. Omitted ⇒ a private one. */
   autoApprove?: AutoApproveState;
+  /** Where a run key's workflow spans go (`runWorkflowSink`): the turn's hops on the execution path. Omitted ⇒ not measured. */
+  workflow?(chatId: number): WorkflowSink;
 }
 
 /** A local-agent turn: the panel's start, plus the lineage when a sub-agent runs on the agent (`RunSpec.child`). */
 export type LocalAgentRunStart = WebviewRunStart & {
   /** `readOnly`: the slice's role does not change files, so the agent's file-changing permission requests are refused (host-set only). */
   child?: { lineage: RunLineage; readOnly?: boolean };
+  /** The id the gated start opened this run under (`hostStartGate.ts`): its spans, journal row and change set share it. */
+  runId?: string;
 };
 
 /** The webview's local-agent turns. Each verb answers whether the chat is one of ITS live runs, so the caller falls back to the Brain run host when not. */
@@ -139,8 +145,32 @@ export function createLocalAgentRuns(ports: LocalAgentRunPorts): LocalAgentRuns 
     relay: EngineRunRelay,
   ): Promise<string | undefined> => {
     const { chatId } = run;
-    const agent = await ports.agents.resolve(agentId);
-    const definition = await ports.agents.definition(agentId);
+    // The turn's hops on the execution path, under the gated start's run id (`hostWorkflow.ts` measures the gate's own).
+    const sink = ports.workflow?.(chatId);
+    const ownerRunId = run.child?.lineage.ownerRunId;
+    const scope: WorkflowScope = {
+      ...(run.runId ? { runId: run.runId } : {}), entryPoint: HOST_ENTRY_POINT, step: 0, executor: localAgentExecutorLabel(agentId),
+      ...(ownerRunId ? { parentRunId: String(ownerRunId) } : {}),
+    };
+    const turnStarted = Date.now();
+    const failure = await turnOn(run, agentId, control, relay, sink, scope);
+    recordWorkflowSpan(sink, { ...scope, operation: "acp_outcome" }, "outcome", turnStarted, control.signal.aborted ? "cancelled" : failure === undefined ? "completed" : "failed");
+    return failure;
+  };
+
+  const turnOn = async (
+    run: LocalAgentRunStart,
+    agentId: string,
+    control: RunEngineControl,
+    relay: EngineRunRelay,
+    sink: WorkflowSink | undefined,
+    scope: WorkflowScope,
+  ): Promise<string | undefined> => {
+    const { chatId } = run;
+    const { agent, definition } = await measureWorkflow(sink, { ...scope, operation: "acp_resolve" }, "surface", async () => ({
+      agent: await ports.agents.resolve(agentId),
+      definition: await ports.agents.definition(agentId),
+    }));
     const label = definition?.label ?? agentId;
     if (!agent) {
       const detail = await ports.agents.unavailableDetail(agentId);
@@ -178,13 +208,13 @@ export function createLocalAgentRuns(ports: LocalAgentRunPorts): LocalAgentRuns 
         mapper.write(update);
       };
       const input = { prompt, sessionId: ports.sessions.get(chatId, agentId), signal: control.signal, permissions };
-      const result = await ports.pool.runTurn(agentId, cwd, input, write);
+      const acpTurn = (turnInput: typeof input) =>
+        measureWorkflow(sink, { ...scope, operation: "acp_turn" }, "work", () => ports.pool.runTurn(agentId, cwd, turnInput, write), undefined, control.signal);
+      const result = await acpTurn(input);
       sessionId = result.sessionId;
       if (run.child && sessionId && result.stopReason === "end_turn" && !control.signal.aborted && !mapper.reply().trim()) {
         // Recover the report in the existing session without replaying the assigned work.
-        const report = await ports.pool.runTurn(agentId, cwd, {
-          ...input, sessionId, prompt: [{ type: "text", text: REPORT_NOW_STEER }],
-        }, write);
+        const report = await acpTurn({ ...input, sessionId, prompt: [{ type: "text", text: REPORT_NOW_STEER }] });
         sessionId = report.sessionId;
       }
     } catch (error) {
@@ -196,7 +226,7 @@ export function createLocalAgentRuns(ports: LocalAgentRunPorts): LocalAgentRuns 
     mapper.flush();
     ports.onTurnEnd?.(chatId);
     if (sessionId) await remember(chatId, agentId, sessionId);
-    if (failure === undefined) await saveReply(run, mapper.reply(), control);
+    if (failure === undefined) await measureWorkflow(sink, { ...scope, operation: "acp_save_reply" }, "settle", () => saveReply(run, mapper.reply(), control));
     return failure;
   };
 

@@ -80,8 +80,12 @@ export interface ChildRunHost {
   startChild(key: number, lineage: RunLineage, owner: ChildOwner, req: ChildRequest): Promise<void>;
   stop(key: number): void;
   /** Make sure an owner hears its inbox: start a turn for it if idle, or once its current
-   *  run settles. False when this host cannot start one (the native participant). */
-  wake(ownerKey: number): boolean;
+   *  run settles. False when this host cannot start one (the native participant).
+   *  `cause` "child-report": a sub-agent's report — an owner the person STOPPED is not woken by it (the report stays in
+   *  its inbox, read with the person's next turn), until a run of the owner starts again. */
+  wake(ownerKey: number, cause?: "child-report"): boolean;
+  /** A run of `key` started (the person's turn or a wake the host allowed): a Stop's hold on child-report wakes is lifted. */
+  runStarted?(key: number): void;
   /** Show a direction in the chat — who said what, to which child (or, with `to` null,
    *  the person steering the chat's own run). Best-effort. */
   postDirection(rootChatId: number, from: "owner" | "person", fromName: string, to: { ref: string; name: string } | null, text: string): void;

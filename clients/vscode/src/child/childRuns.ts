@@ -190,7 +190,9 @@ export function createChildRuns(): ChildRuns {
           });
         };
         waiters.add(waiter);
-        if (pending.size === 0) return finish();
+        // Nothing to wait for — or the run was STOPPED before the wait began: an already-aborted signal never fires `abort`
+        // again, so the wait used to sit out its whole timeout after the person's Stop.
+        if (pending.size === 0 || signal?.aborted) return finish();
         timer = setTimeout(finish, timeoutMs);
         signal?.addEventListener("abort", finish, { once: true });
       });

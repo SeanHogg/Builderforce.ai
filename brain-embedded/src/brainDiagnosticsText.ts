@@ -15,6 +15,7 @@ import { formatRoutingByRole } from './routingByRole';
 import { formatStaffingSummary, workFiledNotStaffedVerdict } from './staffingSummary';
 import { MAX_TOOL_RESULT_CHARS } from './toolResultBudget';
 import { formatWorkflowDiagnostics } from './workflowDiagnostics';
+import { formatExecutionPath } from './executionPath';
 import { formatBytes } from './runActivity';
 import { providerFailureVerdict } from './providerFailureCause';
 
@@ -240,6 +241,7 @@ export function formatBrainDiagnostics(d: BrainDiagnostics): string[] {
         .join(', '),
     );
   }
+  if (d.executionPath) lines.push(...formatExecutionPath(d.executionPath));
   if (d.workflow) lines.push(...formatWorkflowDiagnostics(d.workflow));
   return lines;
 }

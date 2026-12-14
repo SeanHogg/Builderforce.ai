@@ -155,10 +155,15 @@ export const JSON_ELISION_ORDER = [
 export function compactReportJson(report: ChatDiagnosticsReport, maxChars = REPORT_JSON_MAX_CHARS): string {
   const { schemaVersion, capturedAt, surface, likelyCause, running } = report;
   const workflow = report.run?.workflow;
+  const executionPath = report.run?.executionPath;
   return fitJson(report, {
     maxChars,
     elisionOrder: JSON_ELISION_ORDER,
     fallbacks: [
+      // The measured path is what a before/after comparison reads: kept with the stage metrics when the rest must go.
+      ...(workflow && executionPath
+        ? [() => ({ schemaVersion, capturedAt, surface, likelyCause, running, run: { workflow, executionPath }, _elided: ['except run.workflow, run.executionPath'] })]
+        : []),
       ...(workflow
         ? [() => ({ schemaVersion, capturedAt, surface, likelyCause, running, run: { workflow }, _elided: ['except run.workflow'] })]
         : []),

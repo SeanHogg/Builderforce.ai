@@ -64,6 +64,9 @@ export interface CompactionScheduler {
 export function createCompactionScheduler(ports: CompactionSchedulerPorts): CompactionScheduler {
   let pending = false;
   let acknowledged = 0;
+  /** Partitions this window's commits moved since the last `schedule` (`PartitionCompactor.due(among)`). */
+  let moved = new Set<string>();
+  let judgedAll = false;
   const threshold = ports.compactAfterAcknowledged ?? COMPACT_AFTER_ACKNOWLEDGED;
   const now = ports.now ?? ((): Date => new Date());
 
@@ -112,11 +115,19 @@ export function createCompactionScheduler(ports: CompactionSchedulerPorts): Comp
   return {
     noteCommit(delta) {
       acknowledged += delta.acknowledgedEvents?.length ?? 0;
+      for (const id of Object.keys(delta.partitionPointers ?? {})) moved.add(id);
     },
     schedule() {
       const drained = acknowledged >= threshold;
-      const due = drained || shouldCompactJournal(ports.io.tail(), ports.policy) || (ports.partitions?.due().length ?? 0) > 0;
+      // Only the partitions this window's commits moved since the last check are judged (a commit costs its own partitions,
+      // not every partition of the store); the queued job itself judges them all (`due()` in `queue`).
+      // The FIRST check judges every partition once (what the open adopted may already be past the policy).
+      const partitionsDue = ports.partitions?.due(judgedAll ? moved : undefined) ?? [];
+      judgedAll = true;
+      moved = new Set(partitionsDue); // a due partition that cannot be queued yet is judged again next time
+      const due = drained || shouldCompactJournal(ports.io.tail(), ports.policy) || partitionsDue.length > 0;
       if (pending || !due || !ports.backoff.allowed()) return;
+      moved.clear();
       // A drained queue folds whatever the tail measures: one frame is enough.
       queue(drained ? { maxFrames: 1 } : ports.policy);
     },

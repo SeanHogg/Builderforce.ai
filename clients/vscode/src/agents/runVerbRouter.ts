@@ -18,15 +18,23 @@ export interface RunVerbTargets {
 
 type Inline = (text: string, files: ChatInputAttachment[] | undefined) => string;
 
-/** A turn the composer routed to a local ACP agent runs through it; every other turn is the Brain loop's. */
+/**
+ * Every turn opens through the run host's ONE gated door; the run's executor (the kernel, or the local ACP agent the turn
+ * names) is chosen behind it (`run/runExecutor.ts`), so a local-agent turn gets the run id, journal and change set too.
+ */
 export function routeRunStart(run: WebviewRunStart | undefined, targets: RunVerbTargets): void {
   if (!run || typeof run.chatId !== "number") return;
-  if (run.localAgent && targets.localAgentRuns) void targets.localAgentRuns.start(run);
-  else void targets.runHost?.start(run);
+  void targets.runHost?.start(run);
 }
 
+/**
+ * Stop reaches EVERY runner live in the chat: a chat whose local agent is answering may still hold Brain sub-agents (and a
+ * Stop held by the gate for a start on its way). Telling only the local runner left the Brain host's work running.
+ */
 export function routeRunStop(chatId: unknown, targets: RunVerbTargets): void {
-  if (typeof chatId === "number" && !targets.localAgentRuns?.stop(chatId)) targets.runHost?.stop(chatId);
+  if (typeof chatId !== "number") return;
+  targets.localAgentRuns?.stop(chatId);
+  targets.runHost?.stop(chatId);
 }
 
 export function routeRunConfirm(chatId: unknown, ok: boolean, targets: RunVerbTargets): void {

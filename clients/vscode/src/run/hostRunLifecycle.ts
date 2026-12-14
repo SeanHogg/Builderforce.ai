@@ -28,6 +28,7 @@ import type { RunHostMessage, RunSink } from "../brain/brainRunHostProtocol";
 import type { InstalledRunRecovery } from "./installRunRecovery";
 import type { RunHold, RunTerminalStatus } from "./runRecovery";
 import { messageOf } from "../shared/messageOf";
+import { createLatestWinsWriter } from "../shared/latestWinsWriter";
 
 /** The slice of a run snapshot the terminal-status decision reads. */
 export interface RunOutcomeSnapshot {
@@ -117,6 +118,14 @@ export function createHostRunLifecycle(deps: HostRunLifecycleDeps): HostRunLifec
   const report = (what: string, runId: string) => (error: unknown): void => {
     deps.log(`[run journal] ${what} ${runId} failed: ${messageOf(error)}`);
   };
+  // A checkpoint re-saves the run's whole execution row (its resume state is ~10 KB), one per tool step. While one is
+  // still committing, the next REPLACES any other waiting for that run: a burst of steps is one write in flight plus one
+  // of the newest step, never a queue of stale rows. The resume state is built only for the write that lands.
+  type Checkpoint = Parameters<HostRunLifecycleDeps["recovery"]["recordCheckpoint"]>[0];
+  const checkpoints = createLatestWinsWriter<Checkpoint>(
+    (args) => deps.recovery.recordCheckpoint(args),
+    (runId, error) => report("checkpoint", runId)(error),
+  );
   /** The terminal write, after the gate (if any) has decided. A gate that throws holds nothing. */
   const finish = async (runId: string, chatId: number, status: RunTerminalStatus): Promise<void> => {
     const hold = deps.beforeTerminal
@@ -144,16 +153,20 @@ export function createHostRunLifecycle(deps: HostRunLifecycleDeps): HostRunLifec
         if (!run) return;
         if (message.type === "run.tool") {
           run.step += 1;
+          const step = run.step;
           const safeToResume = message.ok && !message.mutating && !message.remote;
-          // What a Resume continues from: the ask, the plan, the files changed and the last steps of THIS run (G22, chat #61651).
-          const state = journaledResume(run.ask, deps.snapshot(message.chatId).trace.filter((event) => event.ts >= run.startedAt));
-          void deps.recovery
-            .recordCheckpoint({ runId: run.runId, step: run.step, safeToResume, ...(state ? { state } : {}) })
-            .catch(report("checkpoint", run.runId));
+          const { chatId } = message;
+          checkpoints.write(run.runId, () => {
+            // What a Resume continues from: the ask, the plan, the files changed and the last steps of THIS run (G22, chat #61651).
+            const state = journaledResume(run.ask, deps.snapshot(chatId).trace.filter((event) => event.ts >= run.startedAt));
+            return { runId: run.runId, step, safeToResume, ...(state ? { state } : {}) };
+          });
           return;
         }
         live.delete(message.chatId);
-        void finish(run.runId, message.chatId, terminalStatusOf(message, deps.snapshot(message.chatId), run.startedAt));
+        const status = terminalStatusOf(message, deps.snapshot(message.chatId), run.startedAt);
+        // The run's last checkpoint lands BEFORE its terminal status (a checkpoint is refused once the run is not running).
+        void checkpoints.flush(run.runId).then(() => finish(run.runId, message.chatId, status));
       },
     },
   };
