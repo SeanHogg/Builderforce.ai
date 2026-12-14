@@ -347,7 +347,7 @@ domainsNote: 'Relative imports are rewritten. Docs, markdown and path aliases ar
 domainsDone: 'Done: {count} files changed.',
 viewGraph: 'Graph',
 viewMap: 'Mind map',
-viewTransit: 'Map',
+viewTransit: 'World',
 viewStyle: 'Style',
 viewFeatures: 'Features',
 viewModesLabel: 'View',

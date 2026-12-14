@@ -64,7 +64,7 @@ import { TowerLegend } from './surface/TowerLegend';
 import { docStations } from './surface/transit/docs';
 import { typesPresent } from './shapes';
 import { groupTermini } from './surface/transit/termini';
-import { PathStrip } from './surface/PathStrip';
+import { WorldRoute } from './surface/WorldRoute';
 import { SurfaceHeader } from './surface/SurfaceHeader';
 import { TimeSlider, useHistory } from './surface/TimeSlider';
 import { FlatViewContext, useFlatView } from './surface/useFlatView';
@@ -309,7 +309,7 @@ function KnowledgeGraphSurface({
     );
     const leftDock = !stageCamera && hasLines && !layout.linesStacked;
     const stackLines = !stageCamera && hasLines && layout.linesStacked;
-    const journey = hasLines ? <PathStrip path={surface.path} step={surface.step} labels={labels}
+    const journey = hasLines && panel !== 'simulate' ? <WorldRoute path={surface.path} step={surface.step} labels={labels}
         onStep={(step) => { selectCode(null); kg.select(null); surface.drill.climb(0); surface.setStep(step); }} pathTitle={chrome.pathTitle} stations={surface.stations.byId} /> : null;
     const notice = <SceneStatus stale={kg.stale} refreshFailed={kg.refreshFailed} labels={labels} onRetry={kg.reload} onRun={real && !kg.running ? kg.run : undefined} />;
     // Code | Picture | Answer (PRD design `#main`): three columns when wide, the picture plus ONE side column to 1200px, one pane at a time at ≤900px. The switch, the code slot

@@ -140,6 +140,8 @@ export interface OrbitView {
 
 /** All a camera supplies (rule 4): a position, scale and extrude for EVERY slot (hidden = scale 0 at its anchor). */
 export interface Placement {
+    /** Floors offered by the active building's elevator. Layer ids stay stable as files change. */
+    worldFloors?: { buildingId: string; floors: { layerId: string; label: string; number: number; selected: boolean }[] };
     generation: number;
     cacheKey: string;
     anchor: 'station' | 'folder';
@@ -183,7 +185,7 @@ export interface Placement {
 
 /** What one level of the Map / 3D scene shows: its children, their shapes and what the level leaves off the map. */
 export interface LevelDescriptor {
-    level: 'world' | 'system' | 'app' | 'package' | 'class' | 'function';
+    level: 'world' | 'system' | 'app' | 'package' | 'layer' | 'class' | 'function';
     ref: string | null;
     name: string;
     children: { slot: number; key: string; folder?: string; name: string; kind: string; form: string; w: number; d: number; h: number; files: number; minis: number }[];

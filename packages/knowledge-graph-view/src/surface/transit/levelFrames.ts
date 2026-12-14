@@ -19,7 +19,7 @@ import { modulesOfFiles, systemName, systemsOf } from '../systems';
 import type { DrillFrame, DrillLevel } from './drillView';
 
 /** How deep a level is: a frame may only be entered from a shallower one. */
-export const LEVEL_RANK: Readonly<Record<DrillLevel | 'world', number>> = { world: 0, system: 1, app: 2, package: 3, class: 4, function: 5 };
+export const LEVEL_RANK: Readonly<Record<DrillLevel | 'world', number>> = { world: 0, system: 1, app: 2, package: 3, layer: 4, class: 5, function: 6 };
 
 /** The levels whose marks are folders and stations, drawn by the level scene (no `DrillView` of their own). */
 export const isStructuralLevel = (level: DrillLevel | 'world'): level is 'world' | 'system' | 'app' => LEVEL_RANK[level] < LEVEL_RANK.package;

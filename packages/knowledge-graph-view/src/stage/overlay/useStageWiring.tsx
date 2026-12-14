@@ -146,7 +146,7 @@ export function useStageWiring(p: SceneProps, renderer: StageRenderer, marks: Ma
     // The ranked incident index, once per graph; the selected line is the path the overlay highlights.
     const generation = marks?.generation ?? 0;
     const incident = useComputed('stageIncident', { graph, generation }, [graph, generation], null, { enabled: !!marks }).value;
-    const stops = drill.view ? null : surface.line?.stops ?? null;
+    const stops = drill.view ? null : surface.path?.stops;
     // A route pick selects its line, as the SVG map's hop does (`TransitCamera`: on the world map only); the path
     // highlight then follows the selected line's stops.
     // A Sequence message pick (its batch names the call site) opens the call-site card instead.
@@ -294,7 +294,7 @@ export function useStageWiring(p: SceneProps, renderer: StageRenderer, marks: Ma
     }), [callersKey, callerRefs, surface.stations]);
     useEffect(() => {
         bus.setOptions({ ...bus.options, incident: incident && incident.generation === generation ? new SlotIncident(incident) : null,
-            path: stops ? stops.map((id) => `st:${id}`) : null, onLink, callerKeys });
+            path: stops ? stops.map((stop) => `st:${stop.id}`) : null, onLink, callerKeys });
     }, [bus, incident, generation, stops, onLink, callerKeys]);
     const callersDetail = callersActive && (
         <div style={{ padding: '0 12px 8px' }} data-callers-list>
@@ -373,7 +373,7 @@ export function useStageWiring(p: SceneProps, renderer: StageRenderer, marks: Ma
                     onSelect(key);
                     if (!key.startsWith('node:')) return;
                     const ref = key.slice(5);
-                    if (drill.stack.at(-1)?.level === 'package') openFile(ref);
+                    if (drill.stack.at(-1)?.level === 'package' || drill.stack.at(-1)?.level === 'layer') openFile(ref);
                     else if (fileRefOf(ref) !== ref && !drill.hasMembers?.(ref)) {
                         d.drillTo(ref);
                         d.openCode();

@@ -18,6 +18,7 @@
  * No WebGL, or a context lost for good: the List (the registry's `fallback` row) instead (B8).
  */
 
+import { WorldElevator } from './WorldElevator';
 import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { fillTemplate } from '../../labels';
 import { useComputed } from '../../compute/useComputed';
@@ -406,8 +407,9 @@ function StageBody({ renderer, onLost, onRenderError, onComputeError, camera, sc
             {!!barPx && <div style={{ position: 'absolute', top: 0, insetInline: 0 }}>{code.bar}</div>}
             <div data-map-pane data-diagram-pane={diagramVisible ?? undefined} style={{ position: 'absolute', top: barPx, insetInlineStart: 0, width, height, ...(showCodeHalf ? { visibility: 'hidden', pointerEvents: 'none' } : null) }}>
                 {!diagramVisible && levelNote && <p data-level-note style={{ position: 'absolute', zIndex: 1, insetBlockEnd: 74, insetInlineStart: 10, maxWidth: 'calc(100% - 80px)', margin: 0, padding: '2px 8px', borderRadius: 6, background: cssVar('panel'), ...TYPE.bodyMuted }}>{levelNote}</p>}
-                {!diagramVisible && <LevelRail zoom={zoom} rail={rail} narrow={narrowStage} filters={isMap && !wiring.map.drill
-                    ? <SystemVisibility label={labels.surface.code.architecture} {...visibility} /> : undefined} />
+                {!diagramVisible && <LevelRail zoom={zoom} rail={rail} narrow={narrowStage} filters={frame?.placement.worldFloors && drill.selectFloor
+                    ? <WorldElevator elevator={frame.placement.worldFloors} zoom={zoom} narrow={narrowStage} onFloor={drill.selectFloor} />
+                    : isMap && !wiring.map.drill ? <SystemVisibility label={labels.surface.code.architecture} {...visibility} /> : undefined} />
                 }
                 {!diagramVisible && ready && <ColourLegend labels={labels} surface={surface} types={legendTypesOf(shownMarks?.type)} comparing={!!compare} narrow={narrowStage} scale={scale} />}
                 {stageMarks && (
@@ -434,12 +436,13 @@ function StageBody({ renderer, onLost, onRenderError, onComputeError, camera, sc
                 {!diagramVisible && drill.loading && isMap && <LayingOut labels={labels} corner />}
                 {!diagramVisible && <EdgesCapped caption={caption} labels={labels} text={isMap ? labels.surface.scene.stationsCapped : undefined} />}
                 {notice}
+                {!diagramVisible && renderer.kind === 'webgl' && <StageBusContext.Provider value={bus}>{journey}</StageBusContext.Provider>}
             </div>
             {showCodeHalf && (
                 <div data-code-narrow style={{ position: 'absolute', inset: 0, background: cssVar('bg') }}>{code.pane}</div>
             )}
             </div>
-            {journey}
+            {renderer.kind !== 'webgl' && journey}
             </div>
         </div>
     );

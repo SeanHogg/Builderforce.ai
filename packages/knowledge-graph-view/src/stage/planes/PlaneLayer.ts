@@ -49,8 +49,16 @@ export class PlaneLayer {
         this.group.add(this.rooms.group);
     }
 
-    set(all: readonly PlaneSpec[]): void {
-        this.rooms?.set(all);
+    set(all: readonly PlaneSpec[], heightFactor = 1): void {
+        const boxes = all.filter((plane) => plane.kind === 'room');
+        if (this.rooms && boxes.length > this.rooms.capacity) {
+            const capacity = Math.max(boxes.length, this.rooms.capacity * 2);
+            this.group.remove(this.rooms.group);
+            this.rooms.dispose();
+            this.rooms = new RoomLayer(this.stats, this.palette, capacity);
+            this.group.add(this.rooms.group);
+        }
+        if (this.rooms) { this.rooms.heightFactor = heightFactor; this.rooms.set(boxes); }
         const planes = all.filter((p) => p.kind !== 'room');
         if (planes.length > this.capacity) this.create(Math.max(planes.length, this.capacity * 2));
         const r = this.rect.array as Float32Array, q = this.plane.array as Float32Array;
@@ -63,6 +71,8 @@ export class PlaneLayer {
         uploadRange(this.stats, this.plane, 0, planes.length);
         this.mesh.count = planes.length;
     }
+
+    set heightFactor(factor: number) { if (this.rooms) this.rooms.heightFactor = factor; }
 
     get count(): number { return this.mesh.count; }
     set visible(v: boolean) { this.group.visible = v; }

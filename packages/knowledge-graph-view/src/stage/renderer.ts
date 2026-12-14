@@ -150,7 +150,7 @@ export function createWebGLStage(options: WebGLStageOptions = {}): StageRenderer
         if (!placement) return;
         links.set(placement.links); links.visible = true;
         halls.set(placement.links); halls.visible = true;
-        planes.set(placement.planes); planes.visible = true;
+        planes.set(placement.planes, placement.liftWithDepth ? uniforms.uDepth.value : 1); planes.visible = true;
         overlay.follow(placement);
         if (animate) labels.landed(now);
     };
@@ -217,6 +217,7 @@ export function createWebGLStage(options: WebGLStageOptions = {}): StageRenderer
         get depth() { return uniforms.uDepth.value; },
         setDepth(depth, settled = true) {
             uniforms.uDepth.value = depth;
+            if (placement?.liftWithDepth) planes.heightFactor = depth;
             if (!settled) return;
             overlay.setDepth(depth);
             if (!tween.active) labels.place(labelView());

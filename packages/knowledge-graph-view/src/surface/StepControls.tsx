@@ -20,6 +20,7 @@ export function Action({ disabled, children, ...rest }: { disabled?: boolean; ch
 
 export interface StepControlsProps {
     /** The current step (clamped by the caller) and the last step's index. */
+    simulation?: boolean;
     at: number;
     last: number;
     labels: KnowledgeGraphLabels;
@@ -28,14 +29,14 @@ export interface StepControlsProps {
     onRunToEnd?: ((from: number) => void) | undefined;
 }
 
-export function StepControls({ at, last, labels, onStep, onRunToEnd }: StepControlsProps) {
+export function StepControls({ at, last, labels, onStep, onRunToEnd, simulation = true }: StepControlsProps) {
     const s = labels.surface;
     return (
         <>
-            <Action disabled={last <= 0} onClick={() => onStep(0)}>{s.path.reset}</Action>
+            {simulation && <Action disabled={last <= 0} onClick={() => onStep(0)}>{s.path.reset}</Action>}
             <Action disabled={at <= 0} aria-label={s.pathBack} title={s.pathBack} onClick={() => onStep(at - 1)}><span aria-hidden="true">◀ </span>{s.path.step}</Action>
             <Action disabled={at >= last} aria-label={s.pathNext} title={s.pathNext} onClick={() => onStep(at + 1)}>{s.path.step}<span aria-hidden="true"> ▶</span></Action>
-            <Action disabled={at >= last} onClick={() => { onRunToEnd?.(at); onStep(last); }}>{s.path.runToEnd}</Action>
+            {simulation && <Action disabled={at >= last} onClick={() => { onRunToEnd?.(at); onStep(last); }}>{s.path.runToEnd}</Action>}
         </>
     );
 }

@@ -14,6 +14,7 @@
  * band's threshold; the crossing does the rest). With no rig (no stage yet) it drills directly, as before.
  */
 
+import { enterWorldFloor } from './enterWorldFloor';
 import { entryFileOf } from '../../surface/stations';
 import { folderOfKey, markOfFolderId, structuralDepth } from '../../surface/transit/levelFrames';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -99,7 +100,7 @@ export function useSemanticZoom(bus: StageBus, drill: DrillModel, map: StageMap,
 
     // A system or an app is no band of its own: the system band spans the world, the systems and the apps (each is entered
     // by the same zoom, and left by the same zoom out), so the bands count the frames from the package down.
-    const depth = Math.min(drill.stack.length - structuralDepth(drill.stack), CODE - 1);
+    const depth = Math.min(drill.stack.length - structuralDepth(drill.stack) - Number(drill.stack.some((f) => f.level === 'layer')), CODE - 1);
     const band = codeKey ? CODE : depth;
     // What the zoom may go into at this band: stations it can enter (system, class bands), loaded methods (method band).
     const candidates = useMemo((): Candidate[] => {
@@ -141,12 +142,15 @@ export function useSemanticZoom(bus: StageBus, drill: DrillModel, map: StageMap,
         const px = proj.pxPerWorld;
         const entry = s.map.drill ? s.entries.get(s.map.drill) : undefined;
         const parentPx = s.band === CODE ? drawnPx(p, bus.slotOf(s.codeKey), px) : entry ? entry.diameter * px : Number.POSITIVE_INFINITY;
-        const cands = s.band < CODE - 1 ? [...s.candidates, ...folderCandidates(p, s.drill)] : s.candidates;
+        const cands = p.worldFloors && s.drill.stack.at(-1)?.level === 'package'
+            ? s.map.stations.stations.filter((room) => !s.drill.view?.leaves.has(room.id)).map((room) => ({ id: room.id, key: s.map.keyOfStation(room) }))
+            : s.band < CODE - 1 ? [...s.candidates, ...folderCandidates(p, s.drill)] : s.candidates;
         const slots = cands.map((c) => bus.slotOf(c.key));
         const focus = focusOf(p, proj, slots, at, REACH_PX);
         const next = stepBand(s.band, focus?.px ?? 0, parentPx);
         if (next > s.band && focus) {
             const c = cands[slots.indexOf(focus.slot)]!;
+            if (enterWorldFloor(p, bus, s.map, s.drill, c.key)) { pending.current = true; return; }
             if (s.band === CODE - 1 && !(s.drill.hasMembers?.(c.id) && s.drill.canEnter(c.id).can)) {
                 s.drill.select(c.id); s.codeKey = c.key; setTrail([c.key]); return;
             }
@@ -241,7 +245,8 @@ export function useSemanticZoom(bus: StageBus, drill: DrillModel, map: StageMap,
         }
         pending.current = true;
         // Bands count from the package down: the system and app frames stay under them.
-        s.drill.climb(structuralDepth(s.drill.stack) + target);
+        const hasFloor = target > 1 && s.drill.stack.some((f) => f.level === 'layer');
+        s.drill.climb(structuralDepth(s.drill.stack) + target + Number(hasFloor));
         // The camera is still zoomed in: fit it, or the crossing would go straight back in.
         rigOf(bus)?.fit(now(), ms);
     }, [bus, ms, leaveCode]);
@@ -268,6 +273,7 @@ export function useSemanticZoom(bus: StageBus, drill: DrillModel, map: StageMap,
     const stepIn = useCallback((prefer: string | null): boolean => {
         const s = state.current, p = bus.placement, proj = bus.projector;
         if (s.band >= CODE || pending.current || bus.tweening) return false;
+        if (p && enterWorldFloor(p, bus, s.map, s.drill, prefer)) { pending.current = true; return true; }
         const cands = s.band < CODE - 1 && p ? [...s.candidates, ...folderCandidates(p, s.drill)] : s.candidates;
         let c = cands.find((k) => k.key === prefer);
         // At the method band a loaded method that is not a station of this level still opens its code.

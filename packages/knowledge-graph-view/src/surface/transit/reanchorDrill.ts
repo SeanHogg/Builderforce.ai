@@ -7,6 +7,7 @@
  * they are checked as before, after the package frame above them is re-anchored. Pure.
  */
 
+import { parseWorldLayerRef, worldLayerRef } from './worldFloor';
 import { cmp } from '../../order';
 import type { StationModel } from '../stations';
 import type { DrillFrame } from './drillView';
@@ -65,6 +66,16 @@ export function reanchorDrill(stack: readonly DrillFrame[], world: StationModel,
             if (to !== null && to !== frame.ref && (!exists || (counts.get(to) ?? 0) > (counts.get(frame.ref) ?? 0))) {
                 kept = { ...frame, ref: to, name: world.byId.get(to)?.name ?? frame.name, files: anchorFilesOf(world, to) };
                 moved.set(frame.ref, to);
+                changed = true;
+            }
+        } else if (frame.level === 'layer') {
+            const floor = parseWorldLayerRef(frame.ref);
+            const building = next.at(-1);
+            if (!floor || building?.level !== 'package' || !frame.files?.some((ref) => world.stationOf.get(ref) === building.ref)) {
+                return { stack: next, notice: frame.name, moved };
+            }
+            if (floor.buildingId !== building.ref) {
+                kept = { ...frame, ref: worldLayerRef(building.ref, floor.layerId) };
                 changed = true;
             }
         } else if (frame.level === 'system' || frame.level === 'app') {

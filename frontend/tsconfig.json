@@ -90,6 +90,7 @@
       "@builderforce/design-system/tokens": ["../packages/design-system/src/tokens.ts"],
       "@builderforce/design-system/react": ["../packages/design-system/src/react/index.ts"],
       "@builderforce/stage3d/stage": ["../packages/stage3d/src/stage.ts"],
+      "@builderforce/agent-world/placement": ["../packages/agent-world/src/worldPlacement/index.ts"],
       "@builderforce/stage3d/kit": ["../packages/stage3d/src/kit/index.ts"],
       "@builderforce/stage3d/pure": ["../packages/stage3d/src/room/pure.ts"],
       "@builderforce/stage3d/palette": ["../packages/stage3d/src/room/useRoomPalette.ts"],

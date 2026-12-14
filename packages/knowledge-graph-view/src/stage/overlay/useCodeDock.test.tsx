@@ -25,6 +25,20 @@ function scene(readSource?: SceneProps['surface']['readSource']) {
 }
 
 describe('the docked pane is not the reading pane', () => {
+    it('regression: reopening the code dock keeps the same stage mounted', () => {
+        const { p } = scene();
+        const stage = createNoopStage();
+        const { result, rerender } = renderHook(
+            ({ shown }) => useStageWiring(p, stage, null, 1000, { shown }),
+            { initialProps: { shown: false } },
+        );
+        expect(result.current.code.visible).toBe(false);
+        rerender({ shown: true });
+        expect(result.current.code.split).toBe(true);
+        rerender({ shown: false });
+        expect(result.current.code.visible).toBe(false);
+    });
+
     it('docked at a wide box: the outline shows, nothing is read (no records walk, no bar, no status strip)', () => {
         vi.mocked(recordsForCode).mockClear();
         const { p } = scene(async () => null);

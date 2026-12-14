@@ -6,6 +6,7 @@
   "description": "The Agent World: a workforce's live state folded from its events, drawn as an isometric office with a dashboard, an inspector and approvals. Framework-free DOM, reusable by the launcher page and the Canvas. Source-only.",
   "exports": {
     ".": "./src/index.ts",
+    "./placement": "./src/worldPlacement/index.ts",
     "./run-state": "./src/runState.ts",
     "./stream": "./src/stream.ts"
   },

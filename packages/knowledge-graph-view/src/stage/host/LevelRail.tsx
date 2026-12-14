@@ -15,12 +15,13 @@ import type { SceneLabels } from '../../labels/surface.scene';
 import { cssVar } from '../../scene/themeColors';
 import { TYPE } from '../../surface/ui/type';
 
-export type RailLevel = 'system' | 'component' | 'class' | 'method' | 'line';
-const MAP_LEVELS: readonly RailLevel[] = ['system', 'component', 'class', 'method', 'line'];
+export type RailLevel = 'world' | 'district' | 'building' | 'layer' | 'room' | 'system' | 'component' | 'class' | 'method' | 'line';
+const MAP_LEVELS: readonly RailLevel[] = ['world', 'district', 'building', 'layer', 'room', 'method', 'line'];
 const SEQUENCE_LEVELS: readonly RailLevel[] = ['system', 'class', 'method'];
 /** The Map's code band (drill depth 3). */
 const CODE_BAND = 3;
 const NAME: Record<RailLevel, keyof SceneLabels['zoom']> = {
+    world: 'levelWorld', district: 'levelDistrict', building: 'levelBuilding', layer: 'levelLayer', room: 'levelRoom',
     system: 'levelSystem', component: 'levelComponent', class: 'levelClass', method: 'levelMethod', line: 'levelLine',
 };
 

@@ -23,11 +23,13 @@ in vec4 aRect;   // min x, min z, max x, max z
 in vec4 aRoom;   // underside y, top y, tone, edge tone
 uniform vec3 uPalette[${PALETTE_SIZE}];
 uniform float uEdges;
+uniform float uHeight;
 out vec3 vColor;
 ${LIGHT_GLSL}
 void main() {
     vec3 unit = uEdges > 0.5 ? position : position + 0.5;   // an edge vertex is already 0..1; a box vertex is -.5..+.5
     vec3 p = vec3(mix(aRect.x, aRect.z, unit.x), mix(aRoom.x, aRoom.y, unit.y), mix(aRect.y, aRect.w, unit.z));
+    p.y *= uHeight;
     vec3 n = uEdges > 0.5 ? vec3(0.0, 1.0, 0.0) : normal;
     vColor = uEdges > 0.5 ? uPalette[int(aRoom.w + 0.5)] : uPalette[int(aRoom.z + 0.5)] * clamp(stageLight(n), 0.0, 1.0);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
@@ -46,15 +48,16 @@ export class RoomLayer {
     private readonly box: InstancedMesh;
     private readonly edges: LineSegments;
     private readonly edgeGeometry: InstancedBufferGeometry;
+    private readonly height = { value: 1 };
     private readonly materials: ShaderMaterial[] = [];
 
-    constructor(private readonly stats: StageStats, palette: IUniform<Vector3[]>) {
-        this.rect = new InstancedBufferAttribute(new Float32Array(ROOM_CAPACITY * 4), 4).setUsage(DynamicDrawUsage);
-        this.room = new InstancedBufferAttribute(new Float32Array(ROOM_CAPACITY * 4), 4).setUsage(DynamicDrawUsage);
+    constructor(private readonly stats: StageStats, palette: IUniform<Vector3[]>, readonly capacity = ROOM_CAPACITY) {
+        this.rect = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(DynamicDrawUsage);
+        this.room = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(DynamicDrawUsage);
         const material = (edges: number): ShaderMaterial => {
             const m = new ShaderMaterial({
                 glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: DoubleSide,
-                uniforms: { uPalette: palette, uEdges: { value: edges } },
+                uniforms: { uHeight: this.height, uPalette: palette, uEdges: { value: edges } },
             });
             this.materials.push(m);
             return m;
@@ -66,7 +69,7 @@ export class RoomLayer {
         boxGeometry.setAttribute('normal', src.getAttribute('normal'));
         boxGeometry.setAttribute('aRect', this.rect);
         boxGeometry.setAttribute('aRoom', this.room);
-        this.box = new InstancedMesh(boxGeometry, material(0), ROOM_CAPACITY);
+        this.box = new InstancedMesh(boxGeometry, material(0), capacity);
         this.box.count = 0;
         this.box.frustumCulled = false;
         this.box.renderOrder = -1;
@@ -88,9 +91,7 @@ export class RoomLayer {
         this.group.add(this.box, this.edges);
     }
 
-    /** Draws the `room` specs of a placement (at most {@link ROOM_CAPACITY}); the rest of the planes are not this layer's. */
-    set(planes: readonly PlaneSpec[]): void {
-        const rooms = planes.filter((p) => p.kind === 'room').slice(0, ROOM_CAPACITY);
+    set(rooms: readonly PlaneSpec[]): void {
         const r = this.rect.array as Float32Array, q = this.room.array as Float32Array;
         rooms.forEach((p, i) => {
             r[i * 4] = Math.min(p.min[0], p.max[0]); r[i * 4 + 1] = Math.min(p.min[2], p.max[2]);
@@ -102,6 +103,8 @@ export class RoomLayer {
         this.box.count = rooms.length;
         this.edgeGeometry.instanceCount = rooms.length;
     }
+
+    set heightFactor(factor: number) { this.height.value = factor; }
 
     get count(): number { return this.box.count; }
 

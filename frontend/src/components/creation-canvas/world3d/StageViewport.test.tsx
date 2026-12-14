@@ -27,10 +27,10 @@ vi.mock('@react-three/fiber', async () => {
   };
 });
 
-vi.mock('@react-three/drei', async () => {
+vi.mock('../../../../../packages/stage3d/src/StageOrbitControls', async () => {
   const { useLayoutEffect } = await import('react');
   return {
-    OrbitControls: ({ camera, enabled }: { camera: PerspectiveCamera; enabled: boolean }) => {
+    default: ({ camera, enabled }: { camera: PerspectiveCamera; enabled: boolean }) => {
       useLayoutEffect(() => {
         stage.orbitCamera = camera;
         stage.enabled = enabled;
@@ -72,7 +72,7 @@ it('drives a room walker without losing its orbit and blends back on exit', asyn
     </StageViewport>
   );
   const screen = render(view('orbit'));
-  // The rig loads its orbit controls lazily (so the graph's ground mode never pulls drei): wait for them to mount.
+  // The rig loads the room orbit input lazily: wait for them to mount.
   await vi.waitFor(() => expect(stage.orbitCamera).toBeDefined());
   const room = screen.getByTestId('room-scene');
   const parked = new Vector3(2, 4, 8);

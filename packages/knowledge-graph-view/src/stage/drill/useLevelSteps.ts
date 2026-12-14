@@ -120,7 +120,7 @@ export function useLevelSteps(i: LevelStepsIn): LevelSteps {
     const outOne = useCallback(() => {
         const s = state.current;
         if (s.band === CODE) { if (s.trail.length > 1) codeBack(s.trail.length - 2); else leaveCode(); return; }
-        if (s.band > 0) { outToBand(s.band - 1); return; }
+        if (s.band > 0 && !s.drill.stack.some((frame) => frame.level === 'layer')) { outToBand(s.band - 1); return; }
         if (s.drill.stack.length === 0) return;
         pending.current = true;
         s.drill.out();

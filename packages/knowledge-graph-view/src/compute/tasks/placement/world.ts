@@ -1,0 +1,130 @@
+import { explodeWorldBuilding, interiorCameraTarget, WORLD_CAMERA, WORLD_COLOR_TOKENS, WORLD_GEOMETRY, worldElevator, worldPlacement,
+    type DesignToken, type WorldBox } from '@builderforce/agent-world/placement';
+import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
+import { MARK_TYPE_ORDER } from '../../../shapes';
+import { TYPE_FORM } from '../../../stage/marks/forms';
+import { toneIndex } from '../../../stage/tones';
+import type { Placement, Vec3 } from '../../../stage/types';
+import type { ThemeTone } from '../../../scene/themeTokens';
+import { fileNodesOf } from '../../../surface/outlineGraph';
+import { parseWorldLayerRef } from '../../../surface/transit/worldFloor';
+import type { StageModel } from '../stageModel';
+import { anchorHidden, draftFor, hide, show } from './anchor';
+import { chipLabel } from './chipLabel';
+import { placeLevel } from './level';
+import { OUTLINE_SPAN, U } from './levelGeometry';
+import { polylineBatch } from './links';
+import { placementKeyOf, drillFrameOf, VIEWPORT_BANDS, type PlacementReq } from './request';
+import { symbolSlots } from './symbolSlots';
+import { graphWorld } from './worldModel';
+
+const COLORS: Readonly<Partial<Record<DesignToken, ThemeTone>>> = {
+    [WORLD_COLOR_TOKENS.district]: 'district', [WORLD_COLOR_TOKENS.envelope]: 'envelope',
+    [WORLD_COLOR_TOKENS.grid]: 'grid', [WORLD_COLOR_TOKENS.road]: 'road', [WORLD_COLOR_TOKENS.wall]: 'worldWall',
+    [WORLD_COLOR_TOKENS.roomFloor]: 'roomFloor', [WORLD_COLOR_TOKENS.accent]: 'worldAccent',
+};
+const radToDeg = 180 / Math.PI;
+const unit = ([x, y, z]: Vec3): Vec3 => [x * U, (y - WORLD_GEOMETRY.districtHeight) * U, z * U];
+
+export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementReq): Placement {
+    const frame = drillFrameOf(req.drill);
+    if (frame?.level === 'class' || frame?.level === 'function') return placeLevel(g, model, req);
+    const layer = frame?.level === 'layer' ? parseWorldLayerRef(frame.ref) : null;
+    const buildingId = frame?.level === 'package' ? frame.ref : layer?.buildingId;
+    const width = VIEWPORT_BANDS[req.viewportBand] ?? 1600;
+    const viewport = { width, height: width * 9 / 16 };
+    const survey = graphWorld(g, model, new Set(req.hiddenStations), frame);
+    const city = worldPlacement(survey, { viewport });
+    const open = city.buildings.find(b => b.id === buildingId);
+    const interior = open && explodeWorldBuilding(open);
+    const selectedFloor = open?.storeys.find(s => s.layerId === layer?.layerId)?.index;
+    const extraIds = new Set(interior?.rooms.filter(r => !model.nodeSlot.has(r.id)).map(r => r.id));
+    const extra = extraIds.size ? fileNodesOf(g).filter(n => extraIds.has(n.ref)) : [];
+    const { marks, nodeSlot, append } = extra.length ? symbolSlots(model, { ...g, nodes: [...g.nodes, ...extra] }, g.nodes.length) : { ...model, append: null };
+    const draft = draftFor(marks.keys.length);
+    const aspect = new Float32Array(marks.keys.length).fill(1);
+    const labels: Placement['labels'] = [], a11y: Placement['a11y'] = [], captions: Placement['captions'] = [], planes: Placement['planes'] = [];
+    const links: Placement['links'] = [];
+    const children: NonNullable<Placement['level']>['children'] = [];
+    const depth = req.depth ?? 1;
+    let minX = Infinity, maxX = -Infinity, minY = 0, maxY = 0, minZ = Infinity, maxZ = -Infinity;
+    const box = (b: WorldBox) => {
+        const [x, y, z] = b.center, [w, h, d] = b.size;
+        const min = unit([x - w / 2, (y - h / 2) * depth, z - d / 2]);
+        const max = unit([x + w / 2, (y + h / 2) * depth, z + d / 2]);
+        minX = Math.min(minX, min[0]); maxX = Math.max(maxX, max[0]);
+        minY = Math.min(minY, min[1]); maxY = Math.max(maxY, max[1]);
+        minZ = Math.min(minZ, min[2]); maxZ = Math.max(maxZ, max[2]);
+        planes.push({ kind: 'room', min, max, tone: toneIndex(COLORS[b.tone] ?? 'room') });
+    };
+    const pick = (slot: number | undefined, name: string, at: Vec3, width: number, length: number, files: number,
+        kind: string, folder?: string) => {
+        if (slot === undefined) return;
+        const [x, y, z] = unit([at[0], at[1] * depth, at[2]]);
+        show(draft, slot, x, y, z, width * U / OUTLINE_SPAN, 0);
+        aspect[slot] = length / width;
+        labels.push(chipLabel(slot, name, 0, marks.importance[slot] ?? 0, false, marks.tooltip[slot]));
+        a11y.push({ slot, label: marks.tooltip[slot] || name });
+        const type = MARK_TYPE_ORDER[marks.type[slot]!] ?? 'source';
+        children.push({ slot, key: marks.keys[slot]!, ...(folder !== undefined ? { folder } : {}), name, kind, form: TYPE_FORM[type],
+            w: width, d: length, h: y / U, files, minis: 0 });
+    };
+    if (open && interior) {
+        for (const floor of interior.floors) {
+            if (selectedFloor !== undefined && selectedFloor !== floor.index) continue;
+            box(floor.plate);
+            captions.push({ text: floor.label, position: unit(floor.labelAt), anchor: 'start', tone: toneIndex('text'), project: true });
+            for (const room of floor.rooms) {
+                box(room.room); box(room.door); box(room.cap);
+                pick(nodeSlot.get(room.id), room.label, room.cap.center, room.cap.size[0], room.cap.size[2], 1, 'file');
+            }
+        }
+    } else if (buildingId === undefined && frame?.level !== 'layer') {
+        const dirs = new Map(marks.keys.flatMap((key, i) => key.startsWith('dir:') ? [[key.slice(4), i] as const] : []));
+        for (const district of city.districts) {
+            box(district.plate);
+            const slot = dirs.get(district.id);
+            if (slot !== undefined && !frame && district.id) pick(slot, district.label, district.labelAt, 1, 1, district.buildingIds.length, 'system', district.id);
+            else captions.push({ text: district.label, position: unit(district.labelAt), anchor: 'middle', tone: toneIndex('text'), project: true });
+        }
+        for (const building of city.buildings) {
+            for (const storey of building.storeys) {
+                box(storey.body); box(storey.seam);
+                for (const room of storey.rooms) {
+                    const slot = nodeSlot.get(room.id);
+                    if (slot !== undefined) hide(draft, slot, ...unit(room.position));
+                }
+            }
+            box(building.cap);
+            const [x, y, z] = building.cap.center;
+            pick(model.stationSlot.get(building.id), building.label, [x, y + building.cap.size[1] / 2, z], building.footprint,
+                building.footprint, model.stations.byId.get(building.id)?.files ?? 0, 'component');
+        }
+        links.push(polylineBatch('hall', city.districts.map(({ road }) => ({
+            pts: [unit([0, road.height, 0]), unit([road.center[0] * 2, road.height, road.center[2] * 2])],
+            width: road.width * U, tone: toneIndex('road'), dash: 0, flags: 0,
+        })), 'world'));
+    }
+    if (!Number.isFinite(minX)) minX = maxX = minZ = maxZ = 0;
+    const target = open && interior ? interiorCameraTarget(open.position[0], open.position[2], interior.floors.length, selectedFloor ?? null)
+        : { target: city.camera.target, distance: city.camera.distance };
+    const center = unit(target.target);
+    anchorHidden(marks, draft, 'station', center);
+    const fitRadius = Math.max(U, Math.hypot(maxX - minX, maxY - minY, maxZ - minZ) / 2);
+    const singleCity = city.districts.length <= 4 && maxZ - minZ < 64 * U && city.buildings.length > 0;
+    const floorOptions = open && worldElevator(open, { viewport, selectedFloor });
+    return {
+        generation: marks.generation, cacheKey: placementKeyOf(marks, req), anchor: 'station',
+        position: draft.position, scale: draft.scale, extrude: draft.extrude, labels, a11y, planes, captions, links, aspect, liftWithDepth: true,
+        bounds: { min: [minX, minY, minZ], max: [maxX, maxY, maxZ] },
+        caption: { shown: children.length, total: children.length, capped: false },
+        rig: { projection: 'perspective', frame: 'fill', home: { position: unit(city.camera.position), target: center, up: [0, 1, 0] },
+            depth: { orbit: true, tilt: [5, 89] }, view: { yaw: city.camera.theta * radToDeg, pitch: 90 - (open ? WORLD_CAMERA.interiorPhi : city.camera.phi) * radToDeg,
+                fov: city.camera.fov, distance: target.distance * U, flatDepth: 0.07,
+                ...(!singleCity && !open ? { radius: fitRadius } : {}) } },
+        ...(append ? { append } : {}),
+        ...(floorOptions ? { worldFloors: { buildingId: floorOptions.buildingId, floors: floorOptions.floors.map(({ layerId, label, number, selected }) => ({ layerId, label, number, selected })) } } : {}),
+        level: { level: frame?.level ?? 'world', ref: frame?.ref ?? null, name: open?.label ?? frame?.ref ?? model.strings.root ?? '',
+            children, total: children.length, notOnMap: { stations: 0, files: 0, examples: [] } },
+    };
+}

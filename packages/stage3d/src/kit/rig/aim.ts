@@ -5,19 +5,23 @@
  * switch to Map). Mutates the cameras; allocates nothing. Returns the camera to draw with.
  */
 
-import type { OrthographicCamera, PerspectiveCamera } from 'three';
+import type { Camera, OrthographicCamera, PerspectiveCamera } from 'three';
 import type { RigPose } from './rig';
 
 export interface AimSize { width: number; height: number }
+
+export function positionCamera(camera: Camera, pose: Readonly<RigPose>): void {
+    camera.up.set(pose.up[0], pose.up[1], pose.up[2]);
+    camera.position.set(pose.position[0], pose.position[1], pose.position[2]);
+    camera.lookAt(pose.target[0], pose.target[1], pose.target[2]);
+}
 
 export function aimCamera(
     pose: Readonly<RigPose>, orbitDistance: number, ortho: OrthographicCamera, persp: PerspectiveCamera, size: AimSize,
 ): OrthographicCamera | PerspectiveCamera {
     const perspective = pose.projection === 'perspective';
     const camera = perspective ? persp : ortho;
-    camera.up.set(pose.up[0], pose.up[1], pose.up[2]);
-    camera.position.set(pose.position[0], pose.position[1], pose.position[2]);
-    camera.lookAt(pose.target[0], pose.target[1], pose.target[2]);
+    positionCamera(camera, pose);
     if (perspective) {
         persp.fov = pose.fov;
         persp.aspect = size.width / Math.max(1, size.height);
