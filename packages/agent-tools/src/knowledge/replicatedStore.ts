@@ -29,7 +29,14 @@ import { factKey, fileKey, relationKey, type ReplicaQueue } from './replicaQueue
 /** The server's copy, read-only (a client store satisfies the first two). */
 /** Whether two extract bodies serialise identically (same entries, same key order): a fast, conservative "unchanged" test. */
 export function sameBody(a: unknown, b: unknown): boolean {
-    return a === b || JSON.stringify(a) === JSON.stringify(b);
+    if (a === b) return true;
+    if (Array.isArray(a) && Array.isArray(b)) {
+        if (a.length !== b.length) return false;
+        let i = 0;
+        while (i < a.length && a[i] === b[i]) i++;
+        if (i === a.length) return true;
+    }
+    return JSON.stringify(a) === JSON.stringify(b);
 }
 
 /** The server's copy, read-only (a client store satisfies the first two). */
@@ -199,23 +206,20 @@ export function replicatedKnowledgeStore(args: ReplicatedStoreArgs): KnowledgeSt
             // What this hash held before: a body that was `[]` (nothing extracted) now gets an entry, which replaces
             // the project's entry-less marker. The file's hash is unchanged, so nothing else would send it.
             const before = await local.getExtracted?.(hash);
-            if (before && sameBody(before, extracted)) {
-                // Unchanged body: the local store already holds it and the replica already has its keys, so neither is touched.
-                // A pump that was waiting for this output (staled file, re-check) is still answered.
-                const staledWaited = extracted.some((e) => staled.delete(fileKey(sourcePathIn(e.sourceRef, args.rootId ?? ''), hash)));
-                if (staledWaited || (await local.hasRecheck?.(hash)) === true) args.onQueued?.();
-                return;
+            if (!before || !sameBody(before, extracted)) {
+                await local.putExtracted!(hash, extracted);
+                if (replica) {
+                    const keys: string[] = [];
+                    for (const e of extracted) {
+                        keys.push(...(await fileChanged(e.sourceRef, args.rootId, hash)));
+                        if (before?.length === 0) keys.push(fileKey(sourcePathIn(e.sourceRef, args.rootId ?? ''), hash));
+                    }
+                    await mark(keys);
+                }
             }
-            await local.putExtracted!(hash, extracted);
-            const keys: string[] = [];
-            for (const e of extracted) {
-                keys.push(...(await fileChanged(e.sourceRef, args.rootId, hash)));
-                if (before && before.length === 0 && replica) keys.push(fileKey(sourcePathIn(e.sourceRef, args.rootId ?? ''), hash));
-            }
-            await mark(keys);
             // A file staled before its output was stored (a live edit) may already have been held back by a pump that ran in between: the same
             // hash is not a change, so nothing re-kicked it. Kick the pump when this output is one that was waited for. Debounced by the host.
-            const waited = extracted.some((e) => staled.delete(fileKey(sourcePathIn(e.sourceRef, args.rootId ?? ''), hash)))
+            const waited = staled.size > 0 && extracted.some((e) => staled.delete(fileKey(sourcePathIn(e.sourceRef, args.rootId ?? ''), hash)))
                 || (await local.hasRecheck?.(hash)) === true; // an answer of [] (nothing extracted) is as much an answer as a body
             if (waited) args.onQueued?.();
         };

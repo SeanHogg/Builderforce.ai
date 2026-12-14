@@ -1,6 +1,16 @@
 import { expect, it } from "vitest";
 import { localSnapshotStore, type Extracted } from "@seanhogg/builderforce-memory/knowledge";
 
+import { sameBody } from "./replicatedStore.js";
+
+it("regression: replica comparisons of growing hash buckets do not read prior bodies", () => {
+    let reads = 0;
+    const entry = { get nodes() { reads++; return []; } };
+    expect(sameBody([entry], [entry, {}])).toBe(false);
+    expect(sameBody([entry], [entry])).toBe(true);
+    expect(reads).toBe(0);
+});
+
 const extract = (sourceRef: Extracted["sourceRef"], sourceHash: string): Extracted => ({ sourceRef, sourceHash, nodes: [], edges: [], keys: [] });
 
 it("regression: batched scans of identical files preserve every source without repeatedly serializing the prior extracts", async () => {
