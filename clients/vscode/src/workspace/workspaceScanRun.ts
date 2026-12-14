@@ -123,7 +123,7 @@ async function scanOnce(root: string, ports: WorkspaceScanPorts, force: boolean)
         parts.push({ rel: scope.rel, grounding: scan.grounding });
         // The digest goes to the project's facts in the background, only when the `sync` capability is granted
         // — for the open folder only: a checkout's scan is written in place, not published separately.
-        if (scope.kind === "folder" && key && ports.syncAllowed()) void ports.afterScan(root, scan).catch((e) => ports.error("BuilderForce workspace digest failed:", e));
+        if (scope.kind === "folder" && key && ports.syncAllowed()) void symbols.then(() => ports.afterScan(root, scan)).catch((e) => ports.error("BuilderForce workspace digest failed:", e));
       } catch (e) {
         ports.error(scope.rel ? `BuilderForce codebase scan failed for ${scope.rel}:` : "BuilderForce codebase scan failed:", e);
       }
