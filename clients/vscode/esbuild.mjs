@@ -14,7 +14,7 @@ import { computeBuildId } from "./buildId.mjs";
 import { writeIdeLauncherAssets } from "./scripts/launcher-assets.mjs";
 import { manifestEditorSchema } from "./scripts/manifest-editor-schema.mjs";
 import { analyzerBindingSpecs, bindingMismatches } from "./scripts/analyzer-bindings.mjs";
-import { LAUNCHER_PLUGINS, TRACE_RECORDER_PLUGINS, nodeBundleResolution } from "./scripts/bundleResolution.mjs";
+import { bundleResolution } from "./scripts/bundleResolution.mjs";
 import { copyBfiAddons } from "../../scripts/lib/copyBfiAddons.mjs";
 
 const watch = process.argv.includes("--watch");
@@ -48,11 +48,9 @@ const repoRoot = path.resolve(here, "../..");
 
 // The shared contracts (`@builderforce/agent-tools`, `run-context`, the canvas contract) are consumed as SOURCE (no
 // dist — mirrors how `api` resolves them via tsconfig paths), so the editor surface runs the SAME tool definitions as
-// the cloud. The alias map, peer `nodePaths` and the resolve plugins live in `scripts/bundleResolution.mjs` and are
-// spread into EVERY build below (`...resolution`): a per-branch copy drifted once and broke the `--integration` bundle.
-const resolution = nodeBundleResolution({ here, repoRoot });
-const traceRecorderResolution = nodeBundleResolution({ here, repoRoot, only: TRACE_RECORDER_PLUGINS });
-const launcherResolution = nodeBundleResolution({ here, repoRoot, only: LAUNCHER_PLUGINS });
+// the cloud. The alias map, peer `nodePaths` and the resolve plugins are built ONCE in `scripts/bundleResolution.mjs`
+// and spread into EVERY build below: a per-branch copy drifted once and broke the `--integration` bundle.
+const resolution = bundleResolution({ here, repoRoot });
 
 /**
  * Post-build guard: a bundle containing an unbundled UMD factory (`define(["require","exports","./x"]`
@@ -122,7 +120,7 @@ const options = integration
       // The SAME resolution as the extension: the suite imports source-only packages (code-shield,
       // provider-connect) whose own bare imports resolve only through the source-package alias map.
       // Without it CI's `esbuild.mjs --integration` failed on "Could not resolve" (Release job 151393901146).
-      ...resolution,
+      ...resolution.node,
       // The suite imports source that does `createRequire(import.meta.url)` (`node-local-sqlite`): without the shim
       // it throws inside the CJS bundle and `node:sqlite` is reported "not available" in a host that has it.
       ...importMetaUrlShim,
@@ -140,7 +138,7 @@ const options = integration
       // The harness never runs inside the editor, so `vscode` must not even be
       // reachable — anything that reaches for it belongs on the extension side.
       external: ["vscode", "react", "react-dom", "oxc-parser"],
-      ...resolution,
+      ...resolution.node,
       ...importMetaUrlShim,
       define: { ...importMetaUrlShim.define, ...buildIdentity.define },
       sourcemap: true,
@@ -156,7 +154,7 @@ const options = integration
       // `oxc-parser` is a native addon (the duplicates parse port, `runDelta/analyzers/oxcParse.ts`): it is required at runtime
       // from `out/analyzers/node_modules`, and every worker bundle below inherits this list (`...options`).
       external: ["vscode", "oxc-parser"],
-      ...resolution,
+      ...resolution.node,
       ...importMetaUrlShim,
       define: { ...importMetaUrlShim.define, ...buildIdentity.define },
       sourcemap: !production,
@@ -226,7 +224,7 @@ function traceRecorderBuild(outdir = "out") {
     format: "esm",
     target: "node20",
     external: ["vitest", "vite", "vitest/*", "vite/*"],
-    ...traceRecorderResolution,
+    ...resolution.traceRecorder,
     banner: { js: `import { createRequire as __bfCreateRequire } from "node:module"; const require = __bfCreateRequire(import.meta.url);` },
     logLevel: "warning",
   };
@@ -246,7 +244,7 @@ const launcherAgentsPlugin = harness || integration ? null : {
   platform: "browser",
   format: "esm",
   target: "es2022",
-  ...launcherResolution,
+  ...resolution.launcher,
   sourcemap: !production,
   // Always minified, not only in a production build: the page downloads this module on every `/launch`, so it is held to a
   // size budget (`launcherAgents/pluginBundleBudget.test.ts`, target 600 KB) in the build a person runs too. A dev build
@@ -420,7 +418,7 @@ async function treeSitterManifest(codePackage) {
     format: "esm",
     platform: "node",
     target: "node20",
-    plugins: traceRecorderResolution.plugins,
+    plugins: resolution.traceRecorder.plugins,
     logLevel: "silent",
   });
   return import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`);

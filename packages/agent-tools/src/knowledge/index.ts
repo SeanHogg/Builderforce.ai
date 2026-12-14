@@ -91,8 +91,8 @@ export {
 } from './workspaceExtracted.js';
 export type { CodeAnalyzerProgress } from './analysisProgress.js';
 export { analyzerToolsOf, forgetAnalyzerTools, noteAnalyzerTools } from './analyzerTools.js';
-export { mapYielding, YIELD_EVERY, yieldToEventLoop } from './yieldLoop.js';
-export { createTimeBudgetedYield, YIELD_BUDGET_MS, type TimeBudgetedYieldOptions } from './timeBudgetedYield.js';
+export { mapYielding, YIELD_EVERY } from './yieldLoop.js';
+export { createTimeBudgetedYield, YIELD_BUDGET_MS, yieldToEventLoop, type TimeBudgetedYieldOptions } from './timeBudgetedYield.js';
 export {
     EDIT_DEBOUNCE_MS, currentFileHashes, editedManifestKey, knownKeysCache, markFileEdited, markFilesEdited, markFilesEditedDetailed, pruneEditedFiles, watchFileEdits,
     type FileEditPorts, type KnownKeysCache, type FileEditResult, type FileEditOutcome, type WatchFileEditsArgs,

@@ -10,7 +10,7 @@
  * No `vscode` import: the files are plain paths (the extension host reads them directly).
  */
 
-import type { PortableKnowledgePack } from "@builderforce/agent-tools/knowledge";
+import { yieldToEventLoop, type PortableKnowledgePack } from "@builderforce/agent-tools/knowledge";
 import { packRetrievalPort, withPacks, type PackRetrievalPort, type RecallingIndex } from "@builderforce/agent-tools/knowledge-index";
 import { buildOffThread } from "../graphWorker";
 import { hostKnowledgeIndexCore, ownsKnowledgeRoot } from "../index/hostKnowledgeIndex";
@@ -56,7 +56,7 @@ export async function reindexLoadedPacks(onError: PackError = reportError): Prom
     } catch (error) {
       onError(`pack reindex ${entry.name}`, error);
     }
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    await yieldToEventLoop();
   }
 }
 

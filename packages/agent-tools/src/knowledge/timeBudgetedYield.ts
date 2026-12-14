@@ -3,12 +3,14 @@
  * encoding): the loop calls the returned `pause()` as often as it likes (per frame, per file, per chunk) and it gives the
  * thread back to the event loop only when a SLICE of `budgetMs` of work has passed since the last time it did. A loop of
  * 1,400 frames therefore yields a handful of times, never blocking the host for more than about one budget, instead of
- * queueing behind every other task 1,400 times (each `setImmediate` is a full lap of the event loop, and a busy extension
- * host makes each lap long).
+ * queueing behind every other task 1,400 times (each lap is a full turn of the event loop, and a busy extension host makes
+ * each lap long).
  *
- * `packages/agent-tools/src/knowledge/timeBudgetedYield.ts` — reuse it, do not write a second one. The VS Code host
- * reaches it through `clients/vscode/src/shared/timeBudgetedYield.ts`, which only re-exports it. Pure of host APIs:
- * `setImmediate` where the runtime has it, a 0 ms timer elsewhere (a web host, a worker).
+ * `packages/agent-tools/src/knowledge/timeBudgetedYield.ts` — reuse it, do not write a second one. It also owns the ONE
+ * event-loop lap, {@link yieldToEventLoop}: every loop that hands the thread back (here, `mapYielding`, the legacy
+ * migration, the host's own loops through `@builderforce/agent-tools/knowledge`) uses it, never a hand-rolled
+ * `new Promise(...)`. Pure of host APIs and Worker-safe: the immediate is looked up on `globalThis` (a runtime without it,
+ * a web host or a Cloudflare Worker, declares no such global and gets a 0 ms timer instead).
  */
 
 /** Work done between two yields (about the longest the host may be blocked at a time). */
@@ -17,19 +19,25 @@ export const YIELD_BUDGET_MS = 40;
 export interface TimeBudgetedYieldOptions {
   budgetMs?: number;
   now?: () => number;
-  /** What a real yield does: default, one lap of the event loop. */
+  /** What a real yield does: default, one lap of the event loop ({@link yieldToEventLoop}). */
   yieldNow?: () => Promise<void>;
 }
 
-const lap = (): Promise<void> => new Promise((resolve) => {
-  if (typeof setImmediate === 'function') setImmediate(resolve);
+/** The runtime's immediate where it has one (Node); looked up per call so a test can stub or delete it. */
+const immediateOf = (): ((cb: () => void) => unknown) | undefined =>
+  (globalThis as { setImmediate?: (cb: () => void) => unknown }).setImmediate;
+
+/** ONE lap of the event loop: timers, I/O and input get a turn. The runtime's immediate, else a 0 ms timer. */
+export const yieldToEventLoop = (): Promise<void> => new Promise<void>((resolve) => {
+  const immediate = immediateOf();
+  if (typeof immediate === 'function') immediate(resolve);
   else setTimeout(resolve, 0);
 });
 
 export function createTimeBudgetedYield(options: TimeBudgetedYieldOptions = {}): () => Promise<void> {
   const budgetMs = options.budgetMs ?? YIELD_BUDGET_MS;
   const now = options.now ?? Date.now;
-  const yieldNow = options.yieldNow ?? lap;
+  const yieldNow = options.yieldNow ?? yieldToEventLoop;
   let sliceStart = now();
   return async () => {
     if (now() - sliceStart < budgetMs) return;

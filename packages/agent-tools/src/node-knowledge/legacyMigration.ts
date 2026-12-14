@@ -7,7 +7,7 @@
  * text), never by a copy of them.
  *
  * One transaction holds every row and `meta.format` plus the root's marker; the rows are built first (yielding to the
- * event loop with `setImmediate` while they are built, before the transaction opens) and then written in chunks of at most
+ * event loop with the shared `yieldToEventLoop` lap while they are built, before the transaction opens) and then written in chunks of at most
  * {@link CHUNK_ROWS} rows WITHOUT yielding, so the write lock is held only for the writes. After the commit the three files are renamed to
  * `*.migrated`; a later open that finds the marker and the files still there (a crash between commit and rename) renames
  * them again without importing. A snapshot that does not parse is kept as `.corrupt`, and the store starts empty for that
@@ -20,6 +20,7 @@ import { localSnapshotStore, type ScopeRecord } from '@seanhogg/builderforce-mem
 import type { RowChange } from '@seanhogg/builderforce-memory/knowledge';
 import type { ChunkFingerprint } from '@seanhogg/builderforce-memory/ingest';
 import { extractedLogFileName, manifestFileName, snapshotFileName, type KnowledgeFiles } from '../knowledge/fileManifest.js';
+import { yieldToEventLoop } from '../knowledge/timeBudgetedYield.js';
 import { isSqliteBusy } from '../node-local-sqlite.js';
 import { FORMAT_VERSION, type SqliteKnowledgeDb } from './sqliteRows.js';
 
@@ -42,7 +43,6 @@ export interface MigrationResult { imported: boolean; rows: number; corrupt: boo
 
 const markerOf = (rootId: string): string => `migrated:${rootId}`;
 const namesOf = (rootId: string): string[] => [snapshotFileName(rootId), manifestFileName(rootId), extractedLogFileName(rootId)];
-const yieldTurn = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 const emptyChange = (): RowChange => ({
@@ -72,7 +72,7 @@ async function readLegacy(snapshotText: string | undefined, logText: string | un
         room().upserts.scopes.push(s);
         for (const f of await legacy.facts({ rootId: s.rootId })) room().upserts.facts.push([s.rootId, f]);
         for (const r of await legacy.relations({ rootId: s.rootId })) room().upserts.relations.push([s.rootId, r]);
-        await yieldTurn(); // rows are built BEFORE the transaction opens, so the host breathes here and never while the write lock is held
+        await yieldToEventLoop(); // rows are built BEFORE the transaction opens, so the host breathes here and never while the write lock is held
     }
     for (const h of await legacy.recheckHashes()) room().upserts.recheck.push(h);
     for (const [h, e] of Object.entries(await legacy.extractedEntries())) room().upserts.extracted.push([h, e]);

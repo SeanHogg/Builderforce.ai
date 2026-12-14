@@ -47,6 +47,7 @@ import { runJudgePass } from './reviewJudgePass.js';
 import { directoryArgs } from './reviewDirectoryArgs.js';
 import { isLandingManifest, landingManifest } from './landingManifest.js';
 import { hostWorkOwed, saveIndexedIdentity } from './indexedRecord.js';
+import { yieldToEventLoop } from './timeBudgetedYield.js';
 
 /** Judged sections per review before the chip asks again (PRD 38 §8.2). */
 export const KNOWLEDGE_REVIEW_MODEL_CALLS = DEFAULT_REVIEW_MODEL_CALLS;
@@ -465,7 +466,7 @@ export async function buildStoredGraph(args: StoredGraphArgs): Promise<Knowledge
     // The yield seam hands the loop back to the event loop every N files so a UI host that DOES
     // build here keeps the bridge responsive; absent (library / non-UI hosts) it never yields.
     const yieldEvery = args.yieldEvery && args.yieldEvery > 0 ? Math.floor(args.yieldEvery) : 0;
-    const yieldDelay = args.yieldDelay ?? (() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+    const yieldDelay = args.yieldDelay ?? yieldToEventLoop;
     let sinceYield = 0;
     // One batched read (parallel chunks) instead of a round trip per file; the loop below then reads from memory.
     await store.preloadExtracted?.(wanted.flatMap((w) => (w.hash ? [w.hash] : [])));

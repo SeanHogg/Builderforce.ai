@@ -24,6 +24,7 @@ import type { ChunkFingerprint } from '@seanhogg/builderforce-memory/ingest';
 import type { LocalSqliteDb } from '../node-local-sqlite.js';
 import { writeManifestEntries, type ManifestBuffer, type ManifestSink, type PendingManifest } from './manifestBuffer.js';
 import { deleteStatOf } from './statRows.js';
+import { yieldToEventLoop } from '../knowledge/timeBudgetedYield.js';
 
 export const FORMAT_VERSION = '1';
 
@@ -54,6 +55,12 @@ export function readFormat(db: LocalSqliteDb): number {
 export function ensureSchema(db: LocalSqliteDb): void { db.exec(SCHEMA); }
 
 const rows = <T>(db: LocalSqliteDb, sql: string, ...params: unknown[]): T[] => db.prepare(sql).all(...params) as T[];
+
+/** The parsed `json` column of the one row `sql` selects by `key`, or undefined when there is none. The ONE keyed body reader. */
+const jsonRow = <T>(db: LocalSqliteDb, sql: string, key: string): T | undefined => {
+    const row = db.prepare(sql).get(key) as { json: string } | undefined;
+    return row ? JSON.parse(row.json) as T : undefined;
+};
 
 /** What a migration may do inside its one transaction. */
 export interface RowWriter {
@@ -230,8 +237,7 @@ export class SqliteKnowledgeDb implements RowPersistence, ManifestSink {
     }
 
     async loadExtracted(hash: string): Promise<Extracted[] | undefined> {
-        const row = this.db.prepare('SELECT json FROM extracted WHERE hash = ?').get(hash) as { json: string } | undefined;
-        return row ? JSON.parse(row.json) as Extracted[] : undefined;
+        return jsonRow<Extracted[]>(this.db, 'SELECT json FROM extracted WHERE hash = ?', hash);
     }
 
     async loadAllExtracted(): Promise<Record<string, Extracted[]>> {
@@ -260,8 +266,7 @@ export class SqliteKnowledgeDb implements RowPersistence, ManifestSink {
 
     async readCommitted(sourceId: string): Promise<ChunkFingerprint[] | undefined> {
         await this.settled(); // a legacy import in flight lands first
-        const row = this.db.prepare('SELECT json FROM manifest WHERE source_id = ?').get(sourceId) as { json: string } | undefined;
-        return row ? JSON.parse(row.json) as ChunkFingerprint[] : undefined;
+        return jsonRow<ChunkFingerprint[]>(this.db, 'SELECT json FROM manifest WHERE source_id = ?', sourceId);
     }
 
     /**
@@ -377,7 +382,7 @@ function manifestHashesOf(db: LocalSqliteDb): Set<string> {
 export interface ExtractedSweepOptions {
     /** Rows per write transaction; default {@link EXTRACTED_SWEEP_BATCH}. */
     batch?: number;
-    /** Hands the event loop back between batches; default a macrotask. */
+    /** Hands the event loop back between batches; default the shared `yieldToEventLoop` lap. */
     yieldTurn?: () => Promise<void>;
 }
 
@@ -396,7 +401,7 @@ export async function sweepExtracted(
     const kept = new Set<string>([...keep.listed, ...keep.retained]);
     const doomed = await persistence.readOwn((db) => rows<{ hash: string }>(db, 'SELECT hash FROM extracted').map((r) => r.hash).filter((h) => !kept.has(h)));
     const batch = Math.max(1, opts.batch ?? EXTRACTED_SWEEP_BATCH);
-    const yieldTurn = opts.yieldTurn ?? ((): Promise<void> => new Promise<void>((resolve) => { setTimeout(resolve, 0); }));
+    const yieldTurn = opts.yieldTurn ?? yieldToEventLoop;
     let deleted = 0;
     for (let i = 0; i < doomed.length; i += batch) {
         const chunk = doomed.slice(i, i + batch);
