@@ -90,5 +90,5 @@ export async function answerWhereDefined(
       ...(more > 0 ? [`- … and ${more} more`] : []),
     ].join("\n"));
   }
-  return `${sections.join("\n\n")}\n\n_Answered from the workspace symbol index — no model call._`;
+  return `${sections.join("\n\n")}\n\n_Answered from workspace definitions — no model call._`;
 }

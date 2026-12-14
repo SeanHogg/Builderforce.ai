@@ -24,7 +24,7 @@ import type { RepoSearchResult } from "./capabilities.js";
 import { isGzipPath, latin1Bytes, readGzipText } from "./gzipText.js";
 import { gitIgnoredMatcher } from "./node-git-ignore.js";
 import { resolveInsideRoot, toPosixRel, tryResolveInsideRootReal } from "./node-path.js";
-import { SEARCH_STOPPED, isGeneratedSearchPath, ripgrepSearch, type RgSemaphore } from "./node-text-search.js";
+import { SEARCH_STOPPED, isGeneratedSearchPath, nativeTextSearch, ripgrepSearch, type RgSemaphore } from "./node-text-search.js";
 import { scanFiles, type SearchMatch } from "@builderforce/code/scan";
 import { WorkspaceError, type SearchFound, type WorkspaceEntry, type WorkspaceFs, type WorkspaceRead } from "./workspace.js";
 
@@ -50,6 +50,8 @@ export interface WorkspaceSearchOptions {
   query: string;
   /** The ripgrep binary to run, or null to scan the tree in-process. */
   ripgrep: string | null;
+  /** Pre-turn queries use native search only; never recursively enumerate and read the tree in-process. */
+  nativeOnly?: true | "tracked";
   /** The run's Stop: kills ripgrep and ends the scan. */
   signal?: AbortSignal;
   /** The run's ripgrep concurrency gate (`rgGateFor`); absent = the shared default gate. */
@@ -65,15 +67,19 @@ export interface WorkspaceSearchOptions {
 export async function searchWorkspace(opts: WorkspaceSearchOptions): Promise<RepoSearchResult> {
   const { root, start, query } = opts;
   const t0 = Date.now();
-  const stamp = (r: RepoSearchResult, backend: "rg" | "walk"): RepoSearchResult => Object.assign(r, { backend, ms: Date.now() - t0 });
+  const stamp = (r: RepoSearchResult, backend: "rg" | "git" | "walk"): RepoSearchResult => Object.assign(r, { backend, ms: Date.now() - t0 });
   if (!query || !query.trim()) return stamp({ ok: false, query, error: "query is required", code: "invalid" }, "walk");
   const info = await stat(start).catch(() => null);
   const scope = toPosixRel(root, start);
   if (!info) return stamp({ ok: false, query, error: `path not found: ${scope || "."}` }, "walk");
   const run = { ...(opts.signal ? { signal: opts.signal } : {}), ...(opts.gate ? { gate: opts.gate } : {}) };
-  if (opts.ripgrep && !info.isFile()) {
+  if (opts.ripgrep && !info.isFile() && opts.nativeOnly !== "tracked") {
     const r = await ripgrepSearch(root, start, query, opts.ripgrep, run);
     if (r) return stamp(r, "rg");
+  }
+  if (opts.nativeOnly && !info.isFile()) {
+    const result = await nativeTextSearch(root, start, query, null, { ...run, trackedOnly: opts.nativeOnly === "tracked" });
+    return stamp(result ?? { ok: false, query, error: "native workspace search unavailable" }, "git");
   }
   // A file scope searches that file (the old directory walk threw on it and reported "not referenced").
   const fs = nodeWorkspaceFs(resolve(root));

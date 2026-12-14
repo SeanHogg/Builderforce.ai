@@ -20,21 +20,30 @@
  * Pure Node (no `vscode` import).
  */
 
-import { answerWhereDefined, preSearch, whereDefinedTargets, type PreSearchResult, type RepoSymbolsCapability } from "@builderforce/agent-tools";
+import { answerWhereDefined, definitionsInSearchHits, preSearch, whereDefinedTargets, type PreSearchResult, type RepoSymbolsCapability } from "@builderforce/agent-tools";
 import type { RunContextPack } from "../brain/brainRunHostContract";
 import { findRipgrep } from "../tools/ripgrep";
 import { searchWorkspace } from "@builderforce/agent-tools/node-workspace";
+import { escapeRegex } from "@builderforce/code/parse";
 import { workspaceSymbolIndex } from "../workspace/workspaceSymbols";
 import { REQUEST_SYMBOL_LIMIT } from "./requestSymbols";
 import { knowledgePart, knowledgeRecall, preSearchPaths } from "./knowledgeSource";
 import { withinMs } from "./withinMs";
 
 export interface PreSearchBlockOptions {
+  /** The ordinary pre-turn path searches Git-tracked filenames only. */
+  trackedOnly?: boolean;
   /** The run's shared symbol look-up (`requestSymbolLookup`), so the pack's areas and
    *  these hits ask the index once; absent ⇒ the workspace index directly. */
   symbols?: Pick<RepoSymbolsCapability, "find">;
   /** The run's Stop: ends the searches before the deadline does. */
   signal?: AbortSignal;
+}
+
+/** A targeted text query may use ripgrep or Git grep. Neither builds an index or starts a host directory walk. */
+async function searchIdentifier(root: string, query: string, signal: AbortSignal, trackedOnly = false) {
+  const ripgrep = trackedOnly ? null : await findRipgrep();
+  return searchWorkspace({ root, start: root, query, ripgrep, nativeOnly: trackedOnly ? "tracked" : true, signal });
 }
 
 /** The hits block for `request` in the workspace at `root`, '' when none or later than
@@ -51,12 +60,11 @@ export async function preSearchBlock(root: string, request: string, deadlineMs: 
   else opts.signal?.addEventListener("abort", onStop, { once: true });
   try {
     const symbols = opts.symbols ?? workspaceSymbolIndex(root, "snapshot");
-    const ripgrep = findRipgrep().catch(() => null);
     // The knowledge index's recall starts beside the searches, under the same deadline.
     const knowledge = knowledgeRecall(root, request, deadlineMs, { signal: stop.signal });
     const work = preSearch(request, {
       findSymbol: (name) => symbols.find(name, { limit: REQUEST_SYMBOL_LIMIT }),
-      searchText: async (query, signal) => searchWorkspace({ root, start: root, query, ripgrep: await ripgrep, ...(signal ? { signal } : {}) }),
+      searchText: query => searchIdentifier(root, query, stop.signal, opts.trackedOnly),
     }, { signal: stop.signal });
     const [hits, recalled] = await Promise.all([withinMs<PreSearchResult | undefined>(work, deadlineMs, undefined), knowledge]);
     return [hits?.block ?? "", knowledgePart(recalled, preSearchPaths(hits))].filter(Boolean).join("\n\n");
@@ -72,10 +80,17 @@ export async function preSearchBlock(root: string, request: string, deadlineMs: 
  * resolves every name the request asks about; undefined otherwise, or when the index
  * cannot answer within `deadlineMs` — the run then proceeds to the model as before.
  */
-export function whereDefinedAnswer(root: string, request: string, deadlineMs: number): Promise<string | undefined> {
+export function whereDefinedAnswer(root: string, request: string, deadlineMs: number, trackedOnly = false): Promise<string | undefined> {
   if (!root || !whereDefinedTargets(request)) return Promise.resolve(undefined);
-  const work = answerWhereDefined(request, (name) => workspaceSymbolIndex(root, "snapshot").find(name, { limit: 50 })).then((a) => a ?? undefined);
-  return withinMs<string | undefined>(work, deadlineMs, undefined);
+  const stop = new AbortController();
+  const symbols = workspaceSymbolIndex(root, "snapshot");
+  const work = answerWhereDefined(request, async name => {
+    const indexed = await symbols.find(name, { limit: 50 });
+    if (indexed.matches?.some(match => match.name === name && match.kind !== "heading")) return indexed;
+    const hits = await searchIdentifier(root, escapeRegex(name), stop.signal, trackedOnly);
+    return { ok: hits.ok, matches: definitionsInSearchHits(name, hits) };
+  }).then(answer => answer ?? undefined);
+  return withinMs<string | undefined>(work, deadlineMs, undefined).finally(() => stop.abort());
 }
 
 /**
@@ -98,10 +113,11 @@ function onceFor<A extends unknown[], T>(compute: (root: string, request: string
 }
 
 /** {@link preSearchBlock}, once per request. */
-export const preSearchOnce = onceFor(preSearchBlock);
+export const preSearchOnce = onceFor((root, request, deadlineMs: number, opts: PreSearchBlockOptions = {}) =>
+  preSearchBlock(root, request, deadlineMs, { ...opts, trackedOnly: true }));
 
 /** {@link whereDefinedAnswer}, once per request. */
-export const whereDefinedOnce = onceFor(whereDefinedAnswer);
+export const whereDefinedOnce = onceFor((root, request, deadlineMs: number) => whereDefinedAnswer(root, request, deadlineMs, true));
 
 /** The pack with the hits appended as their own section; a pack of only hits when the
  *  pack itself had nothing to build from. */

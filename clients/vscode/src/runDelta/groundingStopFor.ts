@@ -21,7 +21,7 @@ const isFile = (abs: string): Promise<boolean> => stat(abs).then((s) => s.isFile
 
 /** The workspace data one grounding check resolves against, built once per check. */
 async function groundingSources(root: string, touched: readonly string[]): Promise<GroundingSources> {
-  const files = await workspaceSymbolIndex(root).filesUnder();
+  const files = await workspaceSymbolIndex(root, "snapshot").filesUnder();
   const byName = new Map<string, string[]>();
   const declared = new Set<string>();
   for (const file of files) {

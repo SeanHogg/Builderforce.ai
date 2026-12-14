@@ -72,15 +72,18 @@ function snapshotLocation(root: string): ReturnType<typeof symbolSnapshotLocatio
 
 /** The process-wide definition index for the workspace folder at `root`. */
 export function workspaceSymbolIndex(root: string): WorkspaceSymbolIndex;
-export function workspaceSymbolIndex(root: string, access: "snapshot"): Pick<WorkspaceSymbolIndex, "find">;
-export function workspaceSymbolIndex(root: string, access?: "snapshot"): Pick<WorkspaceSymbolIndex, "find"> {
+export function workspaceSymbolIndex(root: string, access: "snapshot"): Pick<WorkspaceSymbolIndex, "find" | "filesUnder">;
+export function workspaceSymbolIndex(root: string, access?: "snapshot"): Pick<WorkspaceSymbolIndex, "find" | "filesUnder"> {
   const index = sharedSymbolIndex(root, {
     skipDirs,
     ...snapshotLocation(root),
     fullRefreshMs: FULL_REFRESH_MS,
     extractor: editorExtractor(),
   });
-  return access === "snapshot" ? { find: (name, opts) => index.find(name, { ...opts, snapshotOnly: true }) } : index;
+  return access === "snapshot" ? {
+    find: (name, opts) => index.find(name, { ...opts, snapshotOnly: true }),
+    filesUnder: scope => index.indexedFilesUnder(scope),
+  } : index;
 }
 
 /** How many files the grounding section will name before it stops listing. */

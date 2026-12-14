@@ -163,7 +163,7 @@ async function publish(secrets: vscode.SecretStorage): Promise<void> {
     : null;
   if (!project || !intent) return;
   const { root, digest } = intent;
-  const facts = buildWorkspaceFacts(digest, await workspaceSymbolIndex(root).filesUnder());
+  const facts = buildWorkspaceFacts(digest, await workspaceSymbolIndex(root, "snapshot").filesUnder());
   const state = await readState(root);
   const previous = state[String(project.id)] ?? {};
   const next: Record<string, string> = {};

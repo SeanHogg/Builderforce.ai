@@ -12,8 +12,8 @@
  * index (the editor, on-prem) shares the rule, and a test pins both.
  */
 
-import { escapeRegex } from "@builderforce/code/parse";
-import type { RepoSearchResult, SymbolFindResult } from "./capabilities.js";
+import { escapeRegex, extractSymbols } from "@builderforce/code/parse";
+import type { RepoSearchResult, SymbolFindResult, SymbolMatch } from "./capabilities.js";
 
 export interface PreSearchPorts {
   /** The definition index (`repo.symbols`). */
@@ -137,6 +137,18 @@ export function renderPreSearchBlock(r: Omit<PreSearchResult, "block">, maxChars
   return out;
 }
 
+/** A cold symbol snapshot can still resolve unambiguous declarations on the lines the text search already returned. */
+export function definitionsInSearchHits(name: string, hits: RepoSearchResult): SymbolMatch[] {
+  const matches: SymbolMatch[] = [];
+  for (const hit of hits.ok ? hits.matches ?? [] : []) {
+    if (typeof hit.line !== "number" || typeof hit.text !== "string") continue;
+    for (const symbol of extractSymbols(hit.path, hit.text)) {
+      if (symbol.name === name && symbol.kind !== "heading") matches.push({ ...symbol, path: hit.path, line: hit.line });
+    }
+  }
+  return matches;
+}
+
 /**
  * Pre-search the request: identifiers → definition index (exact names first) → text
  * search for where they are used. Every port failure is a missing part, never a throw.
@@ -155,7 +167,8 @@ export async function preSearch(request: string, ports: PreSearchPorts, options:
         : Promise.resolve<RepoSearchResult>({ ok: false }),
     ]);
     const exact = (defs.ok ? defs.matches ?? [] : []).filter((m) => m.name === identifier && m.kind !== "heading");
-    const definitions: PreSearchDefinition[] = exact.slice(0, o.definitionsPerIdentifier).map((m) => ({
+    const identified = exact.length ? exact : definitionsInSearchHits(identifier, refs);
+    const definitions: PreSearchDefinition[] = identified.slice(0, o.definitionsPerIdentifier).map((m) => ({
       identifier, path: m.path, line: m.line, kind: m.kind, exported: m.exported,
     }));
     const defined = new Set(definitions.map((d) => `${d.path}:${d.line}`));
