@@ -13,6 +13,7 @@ import { getSiteForTenant } from '../../application/replay/replaySites';
 import { readsOwnProofSite } from '../../application/replay/proofSiteRead';
 import type { ReplayScope } from '../../domain/replay/replayScope';
 import { ValidationError } from '../../domain/shared/errors';
+import { numOrNull } from '../../domain/shared/numeric';
 import { requireFeature } from '../middleware/featureGate';
 import { refuseInsightsDuringEmulation } from '../middleware/insightsEmulationGuard';
 import { optionalTenantId, requireTenantId } from '../middleware/tenantContext';
@@ -54,8 +55,4 @@ export async function replayScopeOf(c: Context<HonoEnv>): Promise<ReplayScope> {
 }
 
 /** A numeric query value, or undefined when absent or not a number. */
-export const optionalNumber = (raw: string | undefined): number | undefined => {
-  if (raw === undefined || raw === '') return undefined;
-  const n = Number(raw);
-  return Number.isFinite(n) ? n : undefined;
-};
+export const optionalNumber = (raw: string | undefined): number | undefined => numOrNull(raw) ?? undefined;

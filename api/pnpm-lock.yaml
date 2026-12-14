@@ -15,6 +15,11 @@ overrides:
   ws@<8.23.0: ^8.23.0
   node-forge@<1.4.4: ^1.4.4
 
+patchedDependencies:
+  '@seanhogg/builderforce-memory@2026.10.100':
+    hash: 8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743
+    path: ../packages/agent-tools/patches/builderforce-memory-2026.10.100.patch
+
 importers:
 
   .:
@@ -36,7 +41,7 @@ importers:
         version: 2026.11.31
       '@seanhogg/builderforce-memory':
         specifier: ^2026.10.100
-        version: 2026.10.100(@seanhogg/builderforce-memory-engine@2026.10.67)
+        version: 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine':
         specifier: ^2026.10.67
         version: 2026.10.67
@@ -2480,13 +2485,13 @@ snapshots:
 
   '@seanhogg/builderforce-local-inference@2026.11.4(@seanhogg/builderforce-memory-engine@2026.10.67)':
     dependencies:
-      '@seanhogg/builderforce-memory': 2026.10.100(@seanhogg/builderforce-memory-engine@2026.10.67)
+      '@seanhogg/builderforce-memory': 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
     transitivePeerDependencies:
       - '@seanhogg/builderforce-memory-engine'
 
   '@seanhogg/builderforce-memory-engine@2026.10.67': {}
 
-  '@seanhogg/builderforce-memory@2026.10.100(@seanhogg/builderforce-memory-engine@2026.10.67)':
+  '@seanhogg/builderforce-memory@2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)':
     dependencies:
       '@seanhogg/builderforce-memory-engine': 2026.10.67
 
@@ -2503,7 +2508,7 @@ snapshots:
   '@seanhogg/builderforce-webcontainers@2026.11.70(@cloudflare/workers-types@4.20260313.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@0.10.4)(@types/pg@8.11.6)(@typescript/typescript6@6.0.2)(gel@2.2.0)':
     dependencies:
       '@seanhogg/builderforce-local-inference': 2026.11.4(@seanhogg/builderforce-memory-engine@2026.10.67)
-      '@seanhogg/builderforce-memory': 2026.10.100(@seanhogg/builderforce-memory-engine@2026.10.67)
+      '@seanhogg/builderforce-memory': 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine': 2026.10.67
       '@seanhogg/builderforce-webcontainers-core': 2026.11.70(@typescript/typescript6@6.0.2)
       drizzle-orm: 0.45.4(@cloudflare/workers-types@4.20260313.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@0.10.4)(@types/pg@8.11.6)(gel@2.2.0)
