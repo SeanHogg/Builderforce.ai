@@ -15,7 +15,7 @@
     "eventLoopP99Ms": {
       "max": 150,
       "unit": "ms",
-      "why": "2026-12-13 typing stalls: the tokenizer recompiled its regexes on every call and the lexical index rebuilt eagerly, so the host's event loop was busy while the person typed. p99 delay above this is felt as lag."
+      "why": "2026-12-13 typing stalls: the tokenizer recompiled its regexes on every call and the lexical index rebuilt eagerly, so the host's event loop was busy while the person typed. p99 delay above this is felt as lag. Measured on the typing phase ONLY (not activation, the plan/scan walk or the idle settle, which have their own budgets): after a 20-line warmup, 200 composer lines are typed 3 times with a fresh 20 ms-resolution monitorEventLoopDelay histogram each, and the gated value is the MEDIAN of the 3 p99s, so one noisy shared-runner slice does not fail a release while a real regression (every repetition over) still does."
     },
     "eventLoopMaxStallMs": {
       "max": 1500,
