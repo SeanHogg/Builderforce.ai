@@ -1,7 +1,7 @@
 /** Which surface the board shows, and the per-viewer chrome preferences beside it — bar, prompt placement, phase. */
 import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { normalizeModelComparisonIds } from '@/lib/modelComparisonRequest';
-import { canvasSurfaceDefinition, type CanvasSurfaceId, writeCanvasSurface } from '@/lib/canvasSurfaces';
+import { canvasSurfaceDefinition, type CanvasSurfaceId, DEFAULT_CANVAS_SURFACE, writeCanvasSurface } from '@/lib/canvasSurfaces';
 import { readCanvasBarCollapsed, writeCanvasBarCollapsed } from '@/lib/canvasChrome';
 import { type CanvasPromptPlacement, DEFAULT_CANVAS_PROMPT_PLACEMENT, readCanvasPromptPlacement, writeCanvasPromptPlacement } from '@/lib/canvasPromptPlacement';
 import { type CanvasPhase, readChosenCanvasPhase, writeCanvasPhase } from '@/lib/canvasPhases';
@@ -9,6 +9,7 @@ import { viewForStage, workspaceViewDefinition } from '@/lib/workspaceViews';
 import { useReadingRequest } from '../canvasSurfaceActions';
 import { frontierPhase, readinessSignals, type ReadinessNode } from '@/lib/canvasPhaseReadiness';
 import { useCanvasPhaseReadiness } from './useCanvasPhaseReadiness';
+import { useLatestRef } from './useLatestRef';
 
 /**
  * The stored chrome preferences are READ, not mirrored into state by a mount effect: an
@@ -51,8 +52,9 @@ export function useCanvasSurfaceState({ initialModelComparisonIds, initialSurfac
    * models side by side is to read the results in depth.
    */
   const comparisonModelIds = useMemo(() => normalizeModelComparisonIds(initialModelComparisonIds), [initialModelComparisonIds]);
-  const initialBoardSurface = initialSurface && canvasSurfaceDefinition(initialSurface).scope === 'board' ? initialSurface : comparisonModelIds.length >= 2 ? 'room' : 'graph';
+  const initialBoardSurface = initialSurface && canvasSurfaceDefinition(initialSurface).scope === 'board' ? initialSurface : comparisonModelIds.length >= 2 ? 'room' : DEFAULT_CANVAS_SURFACE;
   const [surface, setSurfaceState] = useState<CanvasSurfaceId>(initialBoardSurface);
+  const latestSurface = useLatestRef(surface);
   /**
    * The object an object-scoped surface is about. Null for every board surface, and
    * the reason a surface can be `page` at all: a page is a page OF something.
@@ -85,24 +87,24 @@ export function useCanvasSurfaceState({ initialModelComparisonIds, initialSurfac
     setBarCollapsedState(next);
     writeCanvasBarCollapsed(next);
   }, []);
-  /**
-   * Where an object surface's way back goes. Null — the board — for every entry except
-   * one made FROM a surface that asked to be returned to: a creation opened from the
-   * room goes back into the room rather than dropping the reader on the board.
-   */
+  /** The return destination. Objects opened from the flat board infer it when the caller omits the origin. */
   const [surfaceOrigin, setSurfaceOrigin] = useState<CanvasSurfaceId | null>(null);
-  const setSurface = useCallback((next: CanvasSurfaceId, targetId: string | null = null, origin: CanvasSurfaceId | null = null) => {
+  const setSurface = useCallback((next: CanvasSurfaceId, targetId: string | null = null, origin?: CanvasSurfaceId | null) => {
     setSurfaceState(next);
     // Object editors address a board object.
     const objectScoped = canvasSurfaceDefinition(next).scope === 'object';
     setSurfaceTarget(objectScoped ? targetId : null);
-    setSurfaceOrigin(origin);
+    setSurfaceOrigin(
+      origin === undefined && objectScoped && latestSurface.current === DEFAULT_CANVAS_SURFACE
+        ? DEFAULT_CANVAS_SURFACE
+        : origin ?? null,
+    );
     // The registry decides what is worth remembering — a PLACE the user chose, never a
     // projection of the board they were already on, and never a surface that cannot be
     // restored without the object it was about.
     writeCanvasSurface(next);
-  }, []);
-  /** Leave an object surface: back to wherever it was opened from, else the board. */
+  }, [latestSurface]);
+  /** Return to the recorded origin, with the room as the default destination. */
   const exitSurface = useCallback(() => setSurface(surfaceOrigin ?? 'room'), [setSurface, surfaceOrigin]);
   /**
    * Which stage of ITS OWN methodology this canvas is in — see `lib/canvasPhases.ts`

@@ -7,10 +7,10 @@ vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')
   .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
 
 describe('WorkspaceViewBar — the ONE view bar', () => {
-  it('regression: draws one tablist with exactly the six view tabs', () => {
+  it('regression: draws one tablist with the seven workspace views in order', () => {
     render(<WorkspaceViewBar surface="graph" setSurface={vi.fn()} collapsed={false} />);
     const tabs = within(screen.getByRole('tablist', { name: 'Workspace view' })).getAllByRole('tab');
-    expect(tabs.map((tab) => tab.getAttribute('title'))).toEqual(['Board', 'Preview', 'Code', 'Data', 'Runs', 'Insights']);
+    expect(tabs.map((tab) => tab.getAttribute('title'))).toEqual(['World', 'Board', 'Preview', 'Code', 'Data', 'Runs', 'Insights']);
     expect(screen.getAllByRole('tablist')).toHaveLength(1);
   });
 
@@ -19,9 +19,9 @@ describe('WorkspaceViewBar — the ONE view bar', () => {
     render(<WorkspaceViewBar surface="operate" setSurface={setSurface} collapsed={false} />);
     expect(screen.getByRole('tab', { name: 'Runs' })).toHaveAttribute('aria-selected', 'true');
     fireEvent.click(screen.getByRole('tab', { name: 'Insights' }));
-    expect(setSurface).toHaveBeenCalledWith('insights');
+    expect(setSurface).toHaveBeenCalledWith('insights', null, undefined);
     fireEvent.click(screen.getByRole('tab', { name: 'Code' }));
-    expect(setSurface).toHaveBeenLastCalledWith('app');
+    expect(setSurface).toHaveBeenLastCalledWith('app', null, 'operate');
   });
 
   it('lights nothing while a surface that is not a view is open', () => {

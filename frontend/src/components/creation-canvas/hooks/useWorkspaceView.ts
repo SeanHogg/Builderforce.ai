@@ -15,7 +15,7 @@ import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
 import { viewForSurface, workspaceViewDefinition, type WorkspaceViewId } from '@/lib/workspaceViews';
 import { useContributedSurfaceActions, useReadingRequest } from '../canvasSurfaceActions';
 
-/** The lit tab for `surface`, or null when the open surface is not one of the six views. */
+/** The lit tab for `surface`, or null when no registered view matches. */
 export function useActiveWorkspaceView(surface: CanvasSurfaceId): WorkspaceViewId | null {
   const { readings } = useContributedSurfaceActions();
   const { requested } = useReadingRequest();

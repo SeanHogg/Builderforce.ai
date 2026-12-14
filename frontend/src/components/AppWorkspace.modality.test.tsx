@@ -26,6 +26,21 @@ vi.mock('./FinetuneStudioPanel', () => ({
 }));
 
 // --- Heavy collaborators, mocked to inert stubs ----------------------------
+const previewFixture = vi.hoisted(() => ({ url: undefined as string | undefined }));
+const LIVE_PREVIEW_URL = 'https://preview.example.test';
+
+vi.mock('./builder/useWorkspaceRun', async (importOriginal) => {
+  const original = await importOriginal<typeof import('./builder/useWorkspaceRun')>();
+  return {
+    ...original,
+    useWorkspaceRun(args: Parameters<typeof original.useWorkspaceRun>[0]): ReturnType<typeof original.useWorkspaceRun> {
+      const run = original.useWorkspaceRun(args);
+      const previewUrl = previewFixture.url;
+      return previewUrl ? { ...run, previewUrl, phase: 'live', previewPhase: 'live' } : run;
+    },
+  };
+});
+
 vi.mock('@/hooks/useProjectRuntime', () => ({
   useProjectRuntime: () => ({
     state: { status: 'idle' },
@@ -126,7 +141,10 @@ function makeProject(modality: string): Project {
 }
 
 describe('Canvas App workspace center-panel modality switch', () => {
-  beforeEach(() => cleanup());
+  beforeEach(() => {
+    cleanup();
+    previewFixture.url = undefined;
+  });
 
   it('evermind modality (no active file) mounts <EvermindStudioPanel>', () => {
     render(<AppWorkspace project={makeProject('evermind')} initialFiles={[]} />);
@@ -149,6 +167,7 @@ describe('Canvas App workspace center-panel modality switch', () => {
   });
 
   it('designer modality mounts the preview/code view, not a studio panel', () => {
+    previewFixture.url = LIVE_PREVIEW_URL;
     render(<AppWorkspace project={makeProject('designer')} initialFiles={[]} />);
     expect(screen.queryByTestId('center-evermind-panel')).toBeNull();
     expect(screen.queryByTestId('center-finetune-panel')).toBeNull();
@@ -161,6 +180,7 @@ describe('Canvas App workspace center-panel modality switch', () => {
   // Mobile shares Designer's Preview/Code chrome but frames the preview in a
   // device bezel, so the swap has to be the DevicePreview and not the plain one.
   it('mobile modality mounts the device preview instead of the plain frame', () => {
+    previewFixture.url = LIVE_PREVIEW_URL;
     render(<AppWorkspace project={makeProject('mobile')} initialFiles={[]} />);
     expect(screen.getByTestId('center-device-preview')).toBeTruthy();
     expect(screen.queryByTestId('center-preview-frame')).toBeNull();

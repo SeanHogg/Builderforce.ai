@@ -573,7 +573,7 @@ describe('the chat surface on the canvas', () => {
  * then the choice remembered for THIS canvas, then the board's frontier — never a global
  * default, and never another canvas's choice.
  */
-describe('useCanvasSurfaceState — which phase a canvas opens in', () => {
+describe('useCanvasSurfaceState', () => {
   beforeEach(() => { window.localStorage.clear(); });
 
   // Boards whose frontier is each phase used below — readiness is derived from the nodes.
@@ -590,6 +590,19 @@ describe('useCanvasSurfaceState — which phase a canvas opens in', () => {
     (props: { sessionId: string; nodes: readonly ReadinessNode[] }) => useCanvasSurfaceState({ initialModelComparisonIds: [], initialSurface: undefined, ...props }),
     { initialProps: { sessionId, nodes } },
   );
+
+  it('uses an explicit object origin from the board and clears the target and origin on exit', () => {
+    const { result } = mount('object-origin', BOARDS.idea);
+    const { setSurface } = result.current;
+    expect(result.current.surface).toBe('graph');
+
+    act(() => { setSurface('page', 'page-card', 'knowledge'); });
+    expect(result.current).toMatchObject({ surface: 'page', surfaceTarget: 'page-card', surfaceOrigin: 'knowledge' });
+    expect(result.current.setSurface).toBe(setSurface);
+
+    act(() => { result.current.exitSurface(); });
+    expect(result.current).toMatchObject({ surface: 'knowledge', surfaceTarget: null, surfaceOrigin: null });
+  });
 
   it('opens at the frontier when nothing is remembered for this canvas', () => {
     const { result } = mount('fresh', BOARDS.measure);
