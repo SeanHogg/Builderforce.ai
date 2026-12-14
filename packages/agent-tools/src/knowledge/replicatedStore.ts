@@ -21,22 +21,34 @@
  * reached the seed stops at the first failure and the review extracts as usual.
  */
 
-import type { Extracted, KnowledgeStore, NodeRef, Scope, StoredFact, StoredRelation } from '@seanhogg/builderforce-memory/knowledge';
+import { canonicalJson, type Extracted, type KnowledgeStore, type NodeRef, type Scope, type StoredFact, type StoredRelation } from '@seanhogg/builderforce-memory/knowledge';
 import { factDigest, relationDigest } from '@seanhogg/builderforce-memory/knowledge/pack';
 import { sourcePathIn } from './rootId.js';
 import { factKey, fileKey, relationKey, type ReplicaQueue } from './replicaQueue.js';
 
-/** The server's copy, read-only (a client store satisfies the first two). */
 /** Whether two extract bodies serialise identically (same entries, same key order): a fast, conservative "unchanged" test. */
 export function sameBody(a: unknown, b: unknown): boolean {
     if (a === b) return true;
     if (Array.isArray(a) && Array.isArray(b)) {
         if (a.length !== b.length) return false;
-        let i = 0;
-        while (i < a.length && a[i] === b[i]) i++;
-        if (i === a.length) return true;
+        for (let i = 0; i < a.length; i++) {
+            if (a[i] !== b[i] && JSON.stringify([a[i]]) !== JSON.stringify([b[i]])) return false;
+        }
+        return true;
     }
     return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** Only a new or changed source can become current at this hash. Old siblings may already belong to a newer hash. */
+function* changedExtracts(before: readonly Extracted[], after: readonly Extracted[]): Generator<Extracted> {
+    let priorByRef: Map<NodeRef, Extracted> | undefined;
+    for (let i = 0; i < after.length; i++) {
+        const entry = after[i]!;
+        if (entry === before[i]) continue;
+        priorByRef ??= new Map(before.map(previous => [previous.sourceRef, previous]));
+        const previous = priorByRef.get(entry.sourceRef);
+        if (!previous || (previous !== entry && canonicalJson(previous) !== canonicalJson(entry))) yield entry;
+    }
 }
 
 /** The server's copy, read-only (a client store satisfies the first two). */
@@ -210,7 +222,7 @@ export function replicatedKnowledgeStore(args: ReplicatedStoreArgs): KnowledgeSt
                 await local.putExtracted!(hash, extracted);
                 if (replica) {
                     const keys: string[] = [];
-                    for (const e of extracted) {
+                    for (const e of before?.length ? changedExtracts(before, extracted) : extracted) {
                         keys.push(...(await fileChanged(e.sourceRef, args.rootId, hash)));
                         if (before?.length === 0) keys.push(fileKey(sourcePathIn(e.sourceRef, args.rootId ?? ''), hash));
                     }
