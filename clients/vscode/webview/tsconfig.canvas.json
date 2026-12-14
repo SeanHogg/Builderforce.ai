@@ -132,6 +132,7 @@
       "@builderforce/code-editor/diff": ["../../../packages/code-editor/src/diff/index.ts"],
       "@builderforce/stage3d": ["../../../packages/stage3d/src/index.ts"],
       "@builderforce/scoped-registry": ["../../../packages/scoped-registry/src/index.ts"],
+      "@builderforce/design-system/avatar": ["../../../packages/design-system/src/avatar.ts"],
       "@builderforce/design-system/tokens": ["../../../packages/design-system/src/tokens.ts"],
       "@builderforce/design-system/react": ["../../../packages/design-system/src/react/index.ts"],
       "@builderforce/stage3d/stage": ["../../../packages/stage3d/src/stage.ts"],
