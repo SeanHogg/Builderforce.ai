@@ -20,7 +20,7 @@ import {
   type LocalFirstSnapshot,
   type PartitionPointer,
 } from "@builderforce/local-first";
-import { writeWhole } from "./localFirstAtomicFile";
+import { fsyncDirectory, writeWhole } from "./localFirstAtomicFile";
 import { readFileInChunks } from "./localFirstFileRead";
 import { yieldToEventLoop } from "./localFirstEventLoop";
 import { PARTITIONS_DIR, partitionRelativePath } from "./localFirstPartitionNames";
@@ -110,22 +110,6 @@ export async function loadPartition(
   return { records: [...rows.values()], deletedRecords: [...deleted.values()] };
 }
 
-/** Make a directory entry durable. Windows cannot open a directory: that is not a failure. */
-export async function fsyncDirectory(directory: string): Promise<void> {
-  try {
-    const handle = await fs.open(directory, "r");
-    try {
-      await handle.sync();
-    } finally {
-      await handle.close();
-    }
-  } catch (error) {
-    // A platform that cannot open a directory (Windows) is not a failure; anything else is.
-    if (!NO_DIRECTORY_HANDLE.has((error as NodeJS.ErrnoException).code ?? "")) throw error;
-  }
-}
-
-const NO_DIRECTORY_HANDLE = new Set(["EISDIR", "EPERM", "EACCES", "EINVAL", "ENOTSUP"]);
 
 /**
  * Append one frame at `from` (the caught-up POINTER, never a length this process tracked): anything past
@@ -239,3 +223,5 @@ export async function setAsideUnreferencedPartitions(directory: string, referenc
   }
   return aside;
 }
+
+export { fsyncDirectory } from "./localFirstAtomicFile";

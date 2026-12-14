@@ -90,9 +90,11 @@ export function scanExecutor(secrets: vscode.SecretStorage, port: ComposerWorksp
       if (linted.refused !== undefined) return { kind: "text", tone: "error", lines: [linted.refused] };
       lines.push(...linted.lines);
       const offerFix = linted.offerFix;
+      let graphFailed = false;
       try {
         if (!fix) lines.push(...await graphScan(secrets, root));
       } catch (err) {
+        graphFailed = true;
         lines.push(scanText().unavailable(`Visualizer · ${String(err)}`));
       }
       try {
@@ -100,7 +102,7 @@ export function scanExecutor(secrets: vscode.SecretStorage, port: ComposerWorksp
       } catch (err) {
         lines.push(scanText().unavailable(`coverage-summary.json · ${String(err)}`));
       }
-      return { kind: "text", tone: "info", lines,
+      return { kind: "text", tone: graphFailed ? "error" : "info", lines,
         ...(!fix && offerFix ? { actions: [{ label: scanText().fixAction, command: "/scan-fix" }] } : {}) };
     } finally {
       active.delete(root);

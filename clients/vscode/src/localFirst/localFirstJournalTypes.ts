@@ -34,6 +34,15 @@ export interface NodeJournalIoOptions {
   fileName?: string;
 }
 
+/** Storage could neither confirm durability nor restore the prior prefix. A caller must reconcile before retrying. */
+export class LocalFirstCommitIndeterminateError extends AggregateError {
+  readonly code = "local_first_commit_indeterminate";
+  constructor(readonly journalFile: string, readonly previousOffset: number, cause: unknown, rollbackError: unknown) {
+    super([cause, rollbackError], "Local-first commit outcome indeterminate: journal rollback failed; reopen and reconcile before retrying");
+    this.name = "LocalFirstCommitIndeterminateError";
+  }
+}
+
 /**
  * What identifies THIS file: a compaction replaces it, which changes every field. `ino` and
  * `birthtimeNs` come from BigInt stats (a number `ino` loses precision above 2^53). `generation`

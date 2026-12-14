@@ -125,7 +125,7 @@ describe("a transaction that fails after its frame landed", { timeout: 30_000 },
     expect(await idsOf(reader)).toEqual(["new1", "warm"]);
   });
 
-  it("regression: after fsync and rollback both fail, another batch cannot acknowledge the rejected bytes", async () => {
+  it("regression: double storage failure is indeterminate and requires reconciling the journal before retry", async () => {
     const root = await directory();
     const report = vi.fn();
     const store = createDurableLocalFirstStore(root, { onBackgroundError: report });
@@ -140,10 +140,15 @@ describe("a transaction that fails after its frame landed", { timeout: 30_000 },
       }
       return handle;
     }) as typeof nodeFs.promises.open);
-    await expect(store.transact(tx => tx.put(ticket("uncertain")))).rejects.toThrow("rollback failed");
+    await expect(store.transact(tx => tx.put(ticket("uncertain")))).rejects.toMatchObject({
+      code: "local_first_commit_indeterminate", journalFile: store.journalFile,
+      errors: [expect.objectContaining({ message: "EIO fsync" }), expect.objectContaining({ message: "EIO truncate" })],
+    });
     expect(report).toHaveBeenCalled();
     vi.restoreAllMocks();
     await expect(store.transact(tx => tx.put(ticket("blocked")))).rejects.toThrow("rollback failed");
     await expect(store.flush()).rejects.toThrow("rollback failed");
+    // In this injected failure the complete frame remained readable. A fresh window can reconcile that outcome.
+    expect(await idsOf(createDurableLocalFirstStore(root))).toEqual(["uncertain", "warm"]);
   });
 });

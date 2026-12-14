@@ -145,7 +145,8 @@ export async function runPerfScenario(): Promise<void> {
     // 3. The person's scan, through the commands the extension registers: the explicit actions that DO walk.
     const [rescanStep, scanCommandStep, graphStep] = SCAN_STEPS;
     await step(steps, rescanStep, () => vscode.commands.executeCommand('builderforce.rescanCodebase'));
-    assert.ok(await walkCount() > automaticWalks, 'explicit rescan did not start a knowledge walk');
+    const walksAfterRescan = await walkCount();
+    assert.ok(walksAfterRescan > automaticWalks, 'explicit rescan did not start a knowledge walk');
     await step(steps, scanCommandStep, async () => {
       const result = await vscode.commands.executeCommand<ComposerOutcome>(RUN_COMPOSER_COMMAND, '/scan');
       assert.ok(result?.handled && result.reply.kind === 'text', 'the composer did not handle /scan');
@@ -153,7 +154,7 @@ export async function runPerfScenario(): Promise<void> {
     });
     heap.sample();
     const walksAfterScan = await walkCount();
-    assert.ok(walksAfterScan > 0, 'the explicit scan commands ran no workspace walk: the walk counter or the scan wiring is broken');
+    assert.ok(walksAfterScan > walksAfterRescan, '/scan did not start a knowledge walk');
     await step(steps, graphStep, () => vscode.commands.executeCommand('builderforce.openKnowledgeGraph'));
     assert.equal(await walkCount(), walksAfterScan, 'opening the saved graph must not start a workspace walk');
 

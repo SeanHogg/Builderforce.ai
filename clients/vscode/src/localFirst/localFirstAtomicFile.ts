@@ -11,6 +11,24 @@ import { sleep } from "../shared/sleep";
 
 const fs = nodeFs.promises;
 
+/** Make a directory entry durable. Windows cannot open a directory: that is not a failure. */
+export async function fsyncDirectory(directory: string): Promise<void> {
+  try {
+    const handle = await fs.open(directory, "r");
+    try {
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+  } catch (error) {
+    // A platform that cannot open a directory (Windows) is not a failure; anything else is.
+    if (!NO_DIRECTORY_HANDLE.has((error as NodeJS.ErrnoException).code ?? "")) throw error;
+  }
+}
+
+const NO_DIRECTORY_HANDLE = new Set(["EISDIR", "EPERM", "EACCES", "EINVAL", "ENOTSUP"]);
+
+
 /** A unique sibling temp name for `target`: `<target>.<pid>.<ms>.<base36>.tmp` (what orphan cleanup matches). */
 export const temporaryPathFor = (target: string): string =>
   `${target}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`;
@@ -84,7 +102,7 @@ const RENAME_RETRY_DELAYS_MS: readonly number[] = [20, 40, 80, 160];
  * is thrown with `from` still in place for the caller to remove. The directory fsync is best
  * effort: Windows cannot open a directory and that is not a failure.
  */
-export async function renameDurably(from: string, to: string): Promise<void> {
+export async function renameDurably(from: string, to: string, requireDirectorySync = false): Promise<void> {
   for (let attempt = 0; ; attempt += 1) {
     try {
       await fs.rename(from, to);
@@ -95,11 +113,7 @@ export async function renameDurably(from: string, to: string): Promise<void> {
       await sleep(delay);
     }
   }
-  await fs.open(nodePath.dirname(to), "r").then(async (directory) => {
-    try {
-      await directory.sync();
-    } finally {
-      await directory.close();
-    }
-  }).catch(() => undefined);
+  const sync = fsyncDirectory(nodePath.dirname(to));
+  if (requireDirectorySync) await sync;
+  else await sync.catch(() => undefined);
 }

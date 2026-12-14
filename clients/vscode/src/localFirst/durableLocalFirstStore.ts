@@ -50,7 +50,7 @@ import { writeSnapshotCache } from "./localFirstSnapshotCacheWrite";
 import { createCompactionScheduler } from "./localFirstCompactionScheduler";
 import { createCompactionBackoff } from "./localFirstCompactionBackoff";
 import { createNodeJournalIo, JournalAppendRollbackError } from "./localFirstJournalIo";
-import type { JournalStageTiming, LoadedJournal } from "./localFirstJournalTypes";
+import { LocalFirstCommitIndeterminateError, type JournalStageTiming, type LoadedJournal } from "./localFirstJournalTypes";
 import { createPartitionedStorage } from "./localFirstPartitionedStorage";
 import { PARTITION_PROMOTION_ENABLED } from "./localFirstPartitionRegistry";
 import { createPromotionGuard, type PromotionGuard } from "./localFirstPromotionGuard";
@@ -64,6 +64,8 @@ import { createJournalSync } from "./localFirstJournalSync";
 import { createStoreOpen } from "./localFirstStoreOpen";
 import { dropRetainedRows } from "./localFirstRetentionDrop";
 import { VSIX_JOURNAL_RETENTION } from "./localFirstRetentionRules";
+
+export { LocalFirstCommitIndeterminateError } from "./localFirstJournalTypes";
 
 export const SNAPSHOT_FILE = "local-first-v1.json";
 export const LOCK_FILE = "local-first-v1.lock";
@@ -253,13 +255,13 @@ export function createDurableLocalFirstStore(
 
   // A failed rollback leaves the journal's end uncertain. Block writes/flush until a full batch rollback recovers it.
   let recoveryError: Error | undefined;
-  const cutBack = async (offset: number): Promise<void> => {
+  const cutBack = async (offset: number, cause: unknown): Promise<void> => {
     try {
       await io.truncate(offset);
       await sync.refreshForCommit();
       recoveryError = undefined;
     } catch (error) {
-      recoveryError = new Error("local-first journal rollback failed", { cause: error });
+      recoveryError = new LocalFirstCommitIndeterminateError(io.journalFile, offset, cause, error);
       onBackgroundError(recoveryError);
       throw recoveryError;
     }
@@ -301,7 +303,7 @@ export function createDurableLocalFirstStore(
         // Its frame LANDED but the transaction failed after it (publishing it threw). Its caller is told it failed, so
         // the frame must not ride the batch's fsync into the journal: cut it, and memory reloads what is on disk.
         const rollbackFrom = error instanceof JournalAppendRollbackError ? error.offset : appendedAt;
-        if (rollbackFrom !== undefined) await cutBack(rollbackFrom);
+        if (rollbackFrom !== undefined) await cutBack(rollbackFrom, error);
         throw error;
       }
       const wrote = lastFrameBytes > 0;
@@ -315,7 +317,7 @@ export function createDurableLocalFirstStore(
       if (recoveryError) throw recoveryError;
       await io.sync();
     },
-    rollback: () => cutBack(batchStart),
+    rollback: (cause) => cutBack(batchStart, cause),
     report: onBackgroundError,
   });
 

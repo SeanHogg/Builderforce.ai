@@ -43,7 +43,7 @@ export interface GroupCommitPorts {
   /** The batch's commit point: one fsync for every frame it appended. */
   barrier(): Promise<void>;
   /** The barrier failed: take the batch's frames back. A failed rollback rejects the batch. */
-  rollback(): Promise<void>;
+  rollback(cause: unknown): Promise<void>;
   /** A batch job failed outside every transaction (a bug, not a failed commit). */
   report(error: unknown): void;
 }
@@ -107,7 +107,7 @@ export function createGroupCommit(ports: GroupCommitPorts): GroupCommit {
           try {
             await ports.barrier();
           } catch (error) {
-            await ports.rollback();
+            await ports.rollback(error);
             throw error;
           }
         }

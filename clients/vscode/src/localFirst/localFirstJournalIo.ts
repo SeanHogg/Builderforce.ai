@@ -41,7 +41,7 @@ import {
   scanJournalStateAsync,
 } from "@builderforce/local-first";
 import { LocalFirstStoreCorruptError } from "./localFirstCorruption";
-import { renameDurably, temporaryPathFor, writeFrameFile, writeWhole } from "./localFirstAtomicFile";
+import { fsyncDirectory, renameDurably, temporaryPathFor, writeFrameFile, writeWhole } from "./localFirstAtomicFile";
 import { yieldToEventLoop } from "./localFirstEventLoop";
 import { readFileInChunks } from "./localFirstFileRead";
 import { readBaseGeneration } from "./localFirstJournalHeader";
@@ -91,11 +91,16 @@ export function createNodeJournalIo(directory: string, options: NodeJournalIoOpt
   let identity: FileIdentity | undefined;
   let opened = false;
   let version = 0;
+  let needsDirectorySync = false;
 
   /** The ONE fsync of a commit frame, timed as `commit.fsync` (a single append, or a group commit's barrier). */
   const timedSync = async (handle: FileHandle): Promise<void> => {
     const fsyncStarted = onStageTiming ? Date.now() : 0;
     await handle.sync();
+    if (needsDirectorySync) {
+      await fsyncDirectory(directory);
+      needsDirectorySync = false;
+    }
     if (onStageTiming) onStageTiming({ stage: "commit.fsync", ms: Date.now() - fsyncStarted });
   };
 
@@ -218,7 +223,7 @@ export function createNodeJournalIo(directory: string, options: NodeJournalIoOpt
       } finally {
         await handle.close();
       }
-      await renameDurably(temp, journalFile);
+      await renameDurably(temp, journalFile, true);
     } finally {
       await fs.rm(temp, { force: true }).catch(report);
     }
@@ -250,6 +255,7 @@ export function createNodeJournalIo(directory: string, options: NodeJournalIoOpt
       // FILE_WRITE_DATA right, so ftruncate fails EPERM, and on POSIX an append
       // handle ignores the positional write below.
       const handle = await fs.open(journalFile, nodeFs.constants.O_RDWR | nodeFs.constants.O_CREAT);
+      if (committedBytes === 0) needsDirectorySync = true;
       try {
         // A torn tail from a crashed append is not a commit: cut it before the next frame.
         const stat = await handle.stat({ bigint: true });
@@ -304,7 +310,7 @@ export function createNodeJournalIo(directory: string, options: NodeJournalIoOpt
       const temporary = temporaryPathFor(journalFile);
       const written = await writeFrameFile(temporary, frames);
       try {
-        await renameDurably(temporary, journalFile);
+        await renameDurably(temporary, journalFile, true);
       } catch (error) {
         await fs.rm(temporary, { force: true });
         throw error;
@@ -329,7 +335,7 @@ export function createNodeJournalIo(directory: string, options: NodeJournalIoOpt
         await handle.sync();
         await handle.close();
         handle = undefined;
-        await renameDurably(tempPath, journalFile);
+        await renameDurably(tempPath, journalFile, true);
         const stat = await statOrUndefined();
         committedBytes = stat ? Number(stat.size) : 0;
         frameCount = tempFrames + copied.frames;
