@@ -5,6 +5,7 @@ import { useContainerSize, prefersReducedMotion } from '../../environment';
 import { useThemeColors } from '../../scene/themeColors';
 import { buildStageModel } from '../../compute/tasks/stageModel';
 import { placeWorld } from '../../compute/tasks/placement/world';
+import { U } from '../../compute/tasks/placement/levelGeometry';
 import { StageFactoryContext } from '../host/StageFactoryContext';
 import { createNoopStage } from '../renderer';
 import { Stage } from '../Stage';
@@ -24,6 +25,8 @@ export function EmptyAgentLot({ labels = DEFAULT_KNOWLEDGE_GRAPH_LABELS }: { lab
         const model = buildStageModel(EMPTY_GRAPH);
         const placement = placeWorld(EMPTY_GRAPH, model, { graph: 0, generation: model.marks.generation, camera: 'world', drill: null,
             viewportBand: 0, pins: [], pathId: null, unfolded: null, lod: 0 });
+        // Frame the meeting area and its ring of destinations on a board with no code districts.
+        if (placement.rig.view) placement.rig.view.radius = 11 * U;
         return { model, placement };
     }, []);
     return <div className="aw-empty-lot" ref={box}><div ref={setElement}>

@@ -38,9 +38,9 @@ describe('CanvasObjectPanel — object mode', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Marketing site' });
     expect(screen.getByTestId('world')).toBeInTheDocument();
     expect(screen.getByTestId('site-marker')).toBeInTheDocument();
-    // The ONE left slide-out panel, wide and resizable.
+    // The drawer controls the width. The editor fills it after each resize.
     expect(dialog.style.left).toBe('0px');
-    expect(dialog.style.width).toBe('var(--panel-width-wide)');
+    expect(dialog.style.width).toBe('100%');
   });
 
   it('stays collapsed — nothing mounted, so nothing running — until it is first opened', () => {

@@ -43,6 +43,7 @@ export function AgentWorldSurface({
     worldState,
     replayHistory,
     listedAgentIds,
+    people,
     onAnswer,
     site = { status: 'ready' },
     onSiteAction,
@@ -77,6 +78,7 @@ export function AgentWorldSurface({
     const [tab, setTab] = useState<AgentWorldTab>(() => focusTab?.tab ?? readStoredTab(initialTab));
     const [pickedPlace, setPickedPlace] = useState<string>();
     const siteSelection = places.find(row => row.id === pickedPlace);
+    const person = people?.find(row => row.id === pickedPlace);
     const [hostPlace, setHostPlace] = useState(true);
     const [placeTab, setPlaceTab] = useState<PlaceTab>('room');
     const [replay, setReplay] = useState<ReplaySelection>(replayProp ?? { mode: 'live' });
@@ -143,6 +145,16 @@ export function AgentWorldSurface({
     const live = replay.mode === 'live';
     const activityState = useMemo(() => live ? worldState : graph && replayHistory ? replayHistory(replayCommits(graph.commits, replay)) : undefined, [live, worldState, graph?.commits, replayHistory, replay]);
     const workforce = useWorldActivity({ world: activityState, copy, tab, open, live, choose, onAnswer, chats, listed: live && tabPanels?.agents ? listedAgentIds : undefined });
+    const stageActivity = useMemo(() => {
+        const activity = workforce.activity;
+        if (!live || !people?.length || !activity) return activity;
+        return { ...activity, agents: [...activity.agents, ...people.map(row => ({ id: row.id, name: row.title, role: row.title }))],
+            selectAgent(id: string) {
+                if (!people.some(row => row.id === id)) return activity.selectAgent(id);
+                setPickedPlace(id);
+                choose('selected');
+            } };
+    }, [workforce.activity, people, live, choose]);
     const hostRoster = live ? tabPanels?.agents : undefined;
     const hostChats = live ? tabPanels?.chats : undefined;
     const openPlace = (id: string) => {
@@ -186,7 +198,7 @@ export function AgentWorldSurface({
                 {onMore ? <button type="button" className="aw-btn" onClick={onMore}>{copy.more}</button> : null}
             </header>
             <div className="aw-stage" data-site-status={effectiveSite.status}>
-                <WorkspaceSiteContext.Provider value={{ places, openPlace: pickSitePlace }}><WorldActivityContext.Provider value={workforce.activity}>
+                <WorkspaceSiteContext.Provider value={{ places, openPlace: pickSitePlace }}><WorldActivityContext.Provider value={stageActivity}>
                     <div className="aw-stage__content"><WorldGraphContext.Provider value={graphShell}>{stage}</WorldGraphContext.Provider></div>
                     {workforce.needsLot && (!stage || effectiveSite.status === 'empty' || effectiveSite.status === 'idle') ? <EmptyAgentLot labels={stageLabels} /> : null}
                 </WorldActivityContext.Provider></WorkspaceSiteContext.Provider>
@@ -202,7 +214,7 @@ export function AgentWorldSurface({
                     onToggle={() => setOpen((value) => !value)}
                     onClose={() => setOpen(false)}
                     onTab={choose}
-                    selected={siteSelection ?? selected}
+                    selected={siteSelection ?? person ?? selected}
                     panels={{ ...tabPanels, selected: tabPanels?.selected ?? (siteSelection && <button className="aw-btn" type="button" onClick={() => openPlace(siteSelection.id)}>{siteSelection.title} <Icon name="external-link" size={14} /></button>), ...workforce.panels, places: hostPlace ? tabPanels?.places : undefined,
                         chats: hostChats && workforce.panels.chats ? <>{hostChats}{workforce.panels.chats}</> : hostChats ?? workforce.panels.chats,
                         agents: hostRoster && workforce.panels.agents ? <>{hostRoster}{workforce.panels.agents}</> : hostRoster ?? workforce.panels.agents }}

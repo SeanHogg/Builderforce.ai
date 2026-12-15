@@ -368,7 +368,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     openBoardMenu();
     const controls = within(screen.getByRole('group', { name: 'Canvas view controls' }));
     for (const name of ['Zoom in', 'Zoom out', 'Reset view']) {
-      expect(controls.getAllByRole('button', { name, exact: true })).toHaveLength(1);
+      expect(controls.getAllByRole('button', { name })).toHaveLength(1);
     }
     const depth = namedButtons('Stack layers by object group');
     expect(depth).toHaveLength(1);

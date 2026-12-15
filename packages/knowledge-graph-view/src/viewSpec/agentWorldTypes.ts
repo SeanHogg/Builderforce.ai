@@ -159,6 +159,7 @@ export function focusFromViewSpec(spec: ViewSpecShellFocus | null | undefined): 
 }
 
 export interface AgentWorldSurfaceProps {
+    people?: readonly AgentWorldRow[];
     /** Agents already shown by a host-provided Agents panel. The shared list shows the remaining agents. */
     listedAgentIds?: readonly string[];
     worldState?: import('@builderforce/agent-world/stage').WorldActivityState & {

@@ -54,7 +54,7 @@ export function CanvasObjectPanel({ target, open, onClose, title, setSurface, ch
   }
   useEscapeLayer(open && fullscreen, exitFullscreen);
   const actions = <ObjectPanelActions status={status} runControl={runControl} publish={publish} liveUrl={liveUrl} fullscreen={fullscreen} onToggleFullscreen={toggleFullscreen} />;
-  const panel = (<section role="dialog" aria-label={title} style={{ position: 'relative', left: 0, width: 'var(--panel-width-wide)', maxWidth: '100%' }} className={`${shellStyles.canvasPortal} ${styles.body}`} data-testid="canvas-object-panel">
+  const panel = (<section role="dialog" aria-label={title} style={{ position: 'relative', left: 0, width: '100%' }} className={`${shellStyles.canvasPortal} ${styles.body}`} data-testid="canvas-object-panel">
         <header className={styles.objectHeader}>
           <strong title={title}>{title}</strong>{!fullscreen && actions}
           <PanelCloseButton onClose={onClose} />

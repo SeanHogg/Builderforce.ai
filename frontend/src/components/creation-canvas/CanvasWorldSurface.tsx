@@ -54,6 +54,9 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
   const { agentId } = roomRequest ?? {};
   const stationTab = useMemo(() => roomRequest ? { tab: 'agents' as const, nonce: roomRequest.nonce } : undefined, [roomRequest]);
   const workforce = useWorldWorkforce(workforceKey, sessionId, agentId, canRun);
+  const people = useMemo(() => occupants?.filter(seat => seat.kind !== 'agent').map(seat => ({
+    id: 'person:' + seat.userId, title: seat.displayName || seat.userId,
+  })), [occupants]);
   const roster = useMemo(() => {
     let state = workforce.world ?? initialWorld();
     for (const seat of occupants ?? []) {
@@ -79,6 +82,7 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
       siteName={siteName}
       replayHistory={replayWorldHistory}
       places={places}
+      people={people}
       onPlace={onPlace}
       prompt={prompt}
       {...activity}
