@@ -52,8 +52,8 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'clients/vscode/src/panels/visualizationPanel.test.ts',
-    blob: '5e157887cab5b1dede8e045466d51f56ba21a873',
-    changed: "Adds regressions for project labels and deep links, board authorization and historical audit source revisions.",
+    blob: '4e68de938de8888292949be7bd087becc43cb5f6',
+    changed: "Adds regressions for project labels and deep links, board authorization and historical audit source revisions; adds a regression that a failed gitContext import on Open on GitHub is surfaced (mocks gain workspace and surfaceError).",
     reason: "The shared panel owns these actions for all entry points.",
     approvedBy: APPROVED_BY,
   },
