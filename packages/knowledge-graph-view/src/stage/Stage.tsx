@@ -1,3 +1,4 @@
+import { WorkspaceSite } from './agents/WorkspaceSite';
 /**
  * The ONE stage (PRD 43 B3): one persistent R3F canvas (`StageViewport`, on-demand frames) holding the renderer's planes, links,
  * marks and labels, with the DOM layers over it — the caption layer (moved by ONE CSS transform) and the interaction layer
@@ -321,6 +322,7 @@ export function Stage(p: StageProps) {
                     ? (
                         <StageViewport orthographic view={{ mode: 'ground', controller: rig }} gl={{ antialias: false, alpha: true, failIfMajorPerformanceCaveat: true }} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
                             <StageScene {...scene} canvasLabel={p.description ?? ''} width={width} height={height} bus={bus} />
+                            {placement?.cacheKey.split('|')[1] === 'world' && placement.level?.level === 'world' && p.colors && <WorkspaceSite colors={p.colors} />}
                             {crowd && p.colors && <AgentMeshes layout={crowd} colors={p.colors} />}
                         </StageViewport>
                     )

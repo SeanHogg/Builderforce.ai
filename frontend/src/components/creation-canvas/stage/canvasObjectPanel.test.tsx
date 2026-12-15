@@ -189,4 +189,18 @@ describe('CanvasObjectPanel — object mode', () => {
     rerender(<Harness open={false} contribution={contribution} />);
     expect(screen.queryByTestId('object-panel-publish')).toBeNull();
   });
+  it('regression: the running preview mounts in the World drawer without a modal backdrop', async () => {
+    const slot = document.createElement('div');
+    document.body.append(slot);
+    try {
+      render(<CanvasSurfaceActionsProvider><CanvasObjectPanel target={slot} open title="Shop" setSurface={vi.fn()} onClose={vi.fn()}>
+        <iframe title="Shop preview" />
+      </CanvasObjectPanel></CanvasSurfaceActionsProvider>);
+      const panel = await within(slot).findByRole('dialog', { name: 'Shop' });
+      expect(panel).not.toHaveAttribute('aria-modal', 'true');
+      expect(screen.getByTitle('Shop preview')).toBeInTheDocument();
+      expect(document.querySelector('[data-testid="object-panel-fullscreen-layer"]')).toBeNull();
+    } finally { slot.remove(); }
+  });
+
 });

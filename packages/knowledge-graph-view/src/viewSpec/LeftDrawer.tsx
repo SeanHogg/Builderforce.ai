@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { Icon, type IconName } from '@builderforce/design-system/react';
+import { useRef, useState, type ReactNode } from 'react';
 import type { AgentWorldCopy, AgentWorldRow, AgentWorldTab, PlaceTab } from './agentWorldTypes';
 import { AGENT_WORLD_TABS, PLACE_TABS } from './agentWorldTypes';
 
@@ -10,6 +11,10 @@ const TAB_COPY: Record<AgentWorldTab, keyof AgentWorldCopy> = {
     reviews: 'tabReviews',
     changes: 'tabChanges',
     places: 'tabPlaces',
+};
+
+const TAB_ICONS: Record<AgentWorldTab, IconName> = {
+    needsYou: 'alert', chats: 'message', agents: 'people', selected: 'cursor', reviews: 'code', changes: 'activity', places: 'pin',
 };
 
 const EMPTY_COPY: Record<AgentWorldTab, keyof AgentWorldCopy> = {
@@ -67,12 +72,19 @@ export function LeftDrawer({
     wide?: boolean;
     graphMount?: ((element: HTMLDivElement | null) => void) | undefined;
 }) {
+    const drawer = useRef<HTMLDivElement>(null);
+    const [widths, setWidths] = useState<{ regular?: number; wide?: number }>({});
+    const widthKey = wide ? 'wide' : 'regular';
+    const resize = (width: number) => {
+        const available = drawer.current?.parentElement?.clientWidth ?? width;
+        setWidths(previous => ({ ...previous, [widthKey]: Math.min(Math.max(200, width), available - 28) }));
+    };
     const panel = panels?.[tab];
     const list = tab === 'selected' ? (selected ? [selected] : []) : rows[tab];
     const placeList = tab === 'places' && list.length > 0;
     return (
-        <div className="aw-drawer" data-open={open} data-wide={wide || undefined} data-testid="agent-world-drawer">
-            <button
+        <div ref={drawer} className="aw-drawer" style={open && widths[widthKey] ? { width: widths[widthKey] } : undefined} data-open={open} data-wide={wide || undefined} data-testid="agent-world-drawer">
+            {!open && <button
                 type="button"
                 className="aw-chevron"
                 aria-expanded={open}
@@ -81,7 +93,7 @@ export function LeftDrawer({
                 onClick={onToggle}
             >
                 {open ? '‹' : '›'}
-            </button>
+            </button>}
             {open ? (
                 <div className="aw-drawer__body">
                     <div className="aw-drawer__head">
@@ -94,15 +106,16 @@ export function LeftDrawer({
                                     role="tab"
                                     id={`aw-tab-${id}`}
                                     aria-selected={tab === id}
+                                    aria-label={copy[TAB_COPY[id]]} title={copy[TAB_COPY[id]]}
                                     data-testid={`agent-world-tab-${id}`}
                                     onClick={() => onTab(id)}
                                 >
-                                    {copy[TAB_COPY[id]]}
+                                    <Icon name={TAB_ICONS[id]} size={15} /><span>{copy[TAB_COPY[id]]}</span>
                                 </button>
                             ))}
                         </div>
-                        <button type="button" className="aw-btn aw-close" aria-label={copy.close} data-testid="agent-world-close" onClick={onClose}>
-                            {copy.close}
+                        <button type="button" className="aw-chevron aw-close" aria-expanded={open} aria-label={copy.closePanel} data-testid="agent-world-close" onClick={onClose}>
+                            <Icon name="chevron-left" size={14} />
                         </button>
                     </div>
                     <div className="aw-drawer__panel" role="tabpanel" aria-labelledby={`aw-tab-${tab}`}>
@@ -134,9 +147,17 @@ export function LeftDrawer({
                             </ul>
                         ) : null}
                         {panel ?? (tab === 'places' ? placePanel : null)}
+                        {tab === 'needsYou' && (['chats', 'agents', 'changes'] as const).map(section => rows[section].length > 0 && (
+                            <section className="aw-overview" key={section}><button type="button" onClick={() => onTab(section)}>{copy[TAB_COPY[section]]}</button><Rows rows={rows[section].slice(0, 5)} /></section>
+                        ))}
                         {graphMount ? <div ref={graphMount} data-world-graph-panel="" /> : !panel && !placePanel && !placeList
                             ? list.length ? <Rows rows={list} watchingLabel={copy.watch} /> : <p className="aw-empty">{copy[EMPTY_COPY[tab]]}</p> : null}
                     </div>
+                    <div role="separator" tabIndex={0} aria-label={copy.aria} aria-orientation="vertical" className="aw-resizer"
+                        aria-valuenow={widths[widthKey] ?? (wide ? 656 : 400)}
+                        onPointerDown={event => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); }}
+                        onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId) && drawer.current) resize(event.clientX - drawer.current.getBoundingClientRect().left); }}
+                        onKeyDown={event => { if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); resize((drawer.current?.offsetWidth ?? 400) + (event.key === 'ArrowLeft' ? -24 : 24)); } }} />
                 </div>
             ) : null}
         </div>

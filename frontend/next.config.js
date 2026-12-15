@@ -405,10 +405,12 @@ const nextConfig = {
     // package directory falls through to here.
     const frontendModules = path.join(__dirname, 'node_modules');
     const mcpSdk = path.join(__dirname, '../packages/builderforce-mcp/node_modules/@modelcontextprotocol/sdk');
-    // With symlinks disabled, SDK imports start at the linked path and miss
-    // pnpm's virtual directory containing the SDK's own dependencies.
-    const sdkModules = fs.existsSync(mcpSdk) ? [path.resolve(fs.realpathSync(mcpSdk), '../..')] : [];
-    config.resolve.modules = [...(config.resolve.modules ?? ['node_modules']), frontendModules, ...sdkModules];
+    // With symlinks disabled these packages start at their linked paths. Resolve their
+    // transitive dependencies (including drei's three-stdlib) from their own pnpm install.
+    const linkedModules = [mcpSdk, path.join(frontendModules, '@react-three/drei')]
+      .filter(location => fs.existsSync(location))
+      .map(location => path.resolve(fs.realpathSync(location), '../..'));
+    config.resolve.modules = [...(config.resolve.modules ?? ['node_modules']), frontendModules, ...linkedModules];
     // NodeNext source packages: `./x.js` on disk is `./x.ts`.
     //
     // The source-only packages under `packages/` are consumed as TypeScript (their

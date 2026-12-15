@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { BoardViewControls } from '../chrome/BoardViewControls';
 import { CanvasDrawingToolbar } from '../stage/CanvasDrawingToolbar';
 import { CanvasPresentBar } from '../stage/CanvasPresentBar';
@@ -21,6 +21,7 @@ import { CanvasObjectPanelRegion } from './CanvasObjectPanelRegion';
  * takes no props and reads none of it, so a streamed token re-renders the Brain Object and not the board.
  */
 export function CanvasStageRegion({ children }: { children?: ReactNode }) {
+  const [objectSlot, setObjectSlot] = useState<HTMLDivElement | null>(null);
   const { phoneViewport } = useCanvasViewSlice();
   const { surface } = useCanvasSurfaceSlice();
   const { brainSurface } = useCanvasActionGroup('brain');
@@ -35,8 +36,8 @@ export function CanvasStageRegion({ children }: { children?: ReactNode }) {
       <CanvasLoadingSkeleton />
       <CanvasLargeSessionNotice />
       <BrainSurfaceProvider value={brainSurface}><CanvasBoardFlow /></BrainSurfaceProvider>
-      <CanvasObjectPanelRegion />
-      <CanvasSurfaceStage />
+      <CanvasObjectPanelRegion target={objectSlot} />
+      <CanvasSurfaceStage objectSlot={setObjectSlot} />
       {children}
     </CanvasBoardStage>
   );

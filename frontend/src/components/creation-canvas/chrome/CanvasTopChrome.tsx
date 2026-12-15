@@ -20,6 +20,7 @@ import styles from '../styles/chrome.module.css';
 import headerStyles from '../styles/studioHeader.module.css';
 
 export interface CanvasTopChromeProps {
+  worldTools?: boolean;
   phoneViewport: boolean;
   /** Publishes `--canvas-top-chrome-space` — handed to whichever of the two chromes is drawn. */
   topChromeRef: (node: HTMLElement | null) => void;
@@ -51,7 +52,7 @@ export interface CanvasTopChromeProps {
 }
 
 /** Desktop and phone each mount their own controls and measure the space they occupy. */
-export function CanvasTopChrome({ phoneViewport, topChromeRef, title, surface, setSurface, collapsed, roster, share, inviteMenu, boardMenu, onExitToLibrary, notice, health, actions, workspaceSwitcher, commands, secondaryActions, showProjectActions, prove, sessionId, promptControl }: CanvasTopChromeProps) {
+export function CanvasTopChrome({ worldTools, phoneViewport, topChromeRef, title, surface, setSurface, collapsed, roster, share, inviteMenu, boardMenu, onExitToLibrary, notice, health, actions, workspaceSwitcher, commands, secondaryActions, showProjectActions, prove, sessionId, promptControl }: CanvasTopChromeProps) {
   const phaseValue = useCanvasPhase();
   // The Room says it in its scene (its sign station); everywhere else the chrome does.
   const pathInChrome = !useCanvasSurfaceDefinition().phasePathInScene;
@@ -89,7 +90,7 @@ export function CanvasTopChrome({ phoneViewport, topChromeRef, title, surface, s
           <div className={headerStyles.phoneWorkspaceSwitcher}>{workspaceSwitcher}</div>
         )}
         <CanvasSurfaceStrip surface={surface} onChange={setSurface} />
-        {phoneViewport && <WorkspaceViewBar surface={surface} setSurface={setSurface} collapsed={collapsed} />}
+        {phoneViewport && !worldTools && <WorkspaceViewBar surface={surface} setSurface={setSurface} collapsed={collapsed} />}
         {phoneViewport && health}
         {phoneViewport && pathInChrome && <CanvasPhasePath />}
       </div>
@@ -111,7 +112,7 @@ export function CanvasTopChrome({ phoneViewport, topChromeRef, title, surface, s
           />}
           actions={actions}
           tools={<>
-            <StageToolbar phase={phase} surface={surface} setSurface={setSurface} collapsed={collapsed} promptControl={promptControl} prove={prove} />
+            {!worldTools && <StageToolbar phase={phase} surface={surface} setSurface={setSurface} collapsed={collapsed} promptControl={promptControl} prove={prove} />}
             {secondaryActions}
             {commands}
           </>}

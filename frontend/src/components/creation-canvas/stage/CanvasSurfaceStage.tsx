@@ -1,3 +1,4 @@
+import { canvasWorldReading } from '@/lib/canvasSurfaces';
 import type { ComponentType } from 'react';
 import { useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
 import { CanvasSurfaceRouter } from '../CanvasSurfaceRouter';
@@ -37,13 +38,13 @@ interface ObjectScopedProps { data: CreationNodeData; onExit: () => void; onEdit
  * handed are decided here, from the board, the actions and the chat. (The App surface is NOT in this map: it opens in the object
  * panel, `CanvasObjectPanelRegion`, over the still-visible world.)
  */
-export function CanvasSurfaceStage() {
+export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (node: HTMLDivElement | null) => void } = {}) {
   const onScreen = useBoardOnScreen();
   const { sessionId } = useCanvasSessionFacts();
   const { hostSurfaces } = useCanvasHost();
   const { connectedAccountGate } = useCanvasSessionControls();
   const { nodes } = useCanvasGraph();
-  const { surface, setSurface, exitSurface, setPromptPlacement, surfaceDef } = useCanvasSurfaceSlice();
+  const { surface, surfaceOrigin, setSurface, exitSurface, setPromptPlacement, surfaceDef } = useCanvasSurfaceSlice();
   const { setShareOpen } = useCanvasMenusSlice();
   const { setPrompt } = useCanvasPromptSlice();
   const { tSocial } = useCanvasI18nSlice();
@@ -93,20 +94,7 @@ export function CanvasSurfaceStage() {
   };
   /** The runtimes that also name the object they publish from. */
   const withObjectId = (id: string) => ({ objectId: id });
-  const worldReading = surface === 'knowledge' ? 'knowledge' : surface === 'room' || surface === 'app' ? 'room' : null;
-  return <>
-    {onScreen && worldReading && !hostSurfaces?.[surface] && <BoardAgentWorld
-      reading={worldReading}
-      background={surface === 'app'}
-      stage={worldReading === 'room' ? <CanvasRoomStage background={surface === 'app'} /> : undefined}
-      prompt={surface === 'knowledge' && !promptInBrainPanel ? composer : undefined}
-      sessionId={sessionId}
-      projectId={projectId}
-      workforceKey={roomSessionApp?.id}
-      agentsRequest={brain.worldAgentsRequest}
-      onExit={exitToBoard}
-      composeDraft={composeDraft}
-    />}
+  const routed = (
     <CanvasSurfaceRouter
           surface={surface}
           hostSurfaces={hostSurfaces}
@@ -206,6 +194,21 @@ export function CanvasSurfaceStage() {
               ...(editable ? { onEditObject: updateNodeData } : {}),
             })),
           }}
-        />
-  </>;
+        />);
+  const worldReading = canvasWorldReading(surface, surfaceOrigin);
+  if (!onScreen || !worldReading || hostSurfaces?.[surface]) return routed;
+  return <BoardAgentWorld
+      reading={worldReading}
+      objectSlot={surface === 'app' ? objectSlot : undefined}
+      objectContent={surfaceDef.scope === 'object' ? routed : undefined}
+      roomDesigner={<CanvasRoomStage />}
+      prompt={surface === 'knowledge' && !promptInBrainPanel ? composer : undefined}
+      sessionId={sessionId}
+      projectId={projectId}
+      workforceKey={roomSessionApp?.id}
+      agentsRequest={brain.worldAgentsRequest}
+      occupants={brain.roomOccupants}
+      onExit={exitToBoard}
+      composeDraft={composeDraft}
+    />;
 }

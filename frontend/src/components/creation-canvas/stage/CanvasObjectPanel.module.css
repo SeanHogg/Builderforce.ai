@@ -43,3 +43,9 @@
 .runBadgeDot { width:6px; height:6px; border-radius:50%; background:var(--tone-success-mark); }
 @media (prefers-reduced-motion: no-preference) { .runBadgeDot { animation:runBadgePulse 2s ease-in-out infinite; } }
 @keyframes runBadgePulse { 0%,100% { opacity:1; } 50% { opacity:.35; } }
+
+.objectHeader { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:8px 10px; border-bottom:1px solid var(--canvas-line); }
+.objectHeader > strong { flex:1 1 9rem; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.objectHeader .actions { max-width:100%; flex-wrap:wrap; }
+.objectToolbar { display:flex; align-items:center; gap:6px; overflow-x:auto; flex:none; padding:6px 10px; border-bottom:1px solid var(--canvas-line); }
+.objectToolbar button { color:inherit; background:var(--canvas-panel); border:1px solid var(--canvas-line); border-radius:5px; padding:5px 8px; cursor:pointer; }

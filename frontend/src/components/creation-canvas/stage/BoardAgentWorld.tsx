@@ -15,11 +15,12 @@ import type { CanvasDockPanel } from '../CanvasBoardMenuBody';
 interface Destination {
   id: string;
   title: string;
+  landmark?: 'site' | 'model' | 'card';
   open(): void;
 }
 
 /** Resolve doors against the currently open board and the same action handlers as its menus. */
-export function BoardAgentWorld({ background, ...props }: CanvasWorldSurfaceProps & { reading: 'room' | 'knowledge'; background: boolean }) {
+export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'room' | 'knowledge'; background?: boolean }) {
   const t = useTranslations('creationCanvas');
   const ads = useTranslations('canvas.ads');
   const environments = useTranslations('environments');
@@ -57,10 +58,9 @@ export function BoardAgentWorld({ background, ...props }: CanvasWorldSurfaceProp
     return destinations;
   }, [ads, connectedAccountGate, environments, handlers.present, nodes, props.reading, setDockPanel, setSurface, t]);
   return (
-    <div className={styles.worldHost} inert={background || undefined}>
+    <div className={styles.worldHost}>
       <CanvasWorldSurface
         {...props}
-        interactive={!background}
         canRun={canRun}
         siteName={title}
         places={destinations}

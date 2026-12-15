@@ -299,6 +299,13 @@ const BY_ID = new Map<CanvasSurfaceId, CanvasSurfaceDef>(CANVAS_SURFACES.map((de
 
 /** The surface's rules. Falls back to the default rather than throwing, so a stale
  *  stored id or a stray query param degrades to the board instead of a blank page. */
+/** The World stays mounted while a creation opened from its drawer is inspected. */
+export function canvasWorldReading(surface: CanvasSurfaceId, origin?: CanvasSurfaceId | null): 'room' | 'knowledge' | null {
+  if (surface === 'knowledge') return 'knowledge';
+  if (surface === 'room' || surface === 'app') return 'room';
+  return canvasSurfaceDefinition(surface).scope === 'object' && (origin === 'room' || origin === 'knowledge') ? origin : null;
+}
+
 export function canvasSurfaceDefinition(id: CanvasSurfaceId): CanvasSurfaceDef {
   return BY_ID.get(id) ?? BY_ID.get(DEFAULT_CANVAS_SURFACE)!;
 }

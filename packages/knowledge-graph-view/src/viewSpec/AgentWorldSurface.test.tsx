@@ -90,4 +90,14 @@ describe('focusFromViewSpec', () => {
         const out = focusFromViewSpec({ agents: { focus: 'a', ids: ['a'] } });
         expect(out.agents).toEqual([{ id: 'a', title: 'a' }]);
     });
+    it('regression: the empty workspace has a 3D stage before any agent arrives and Flat reuses that stage', async () => {
+        const { container } = render(<AgentWorldSurface />);
+        const toggle = await screen.findByRole('button', { name: 'Flat' });
+        const stage = container.querySelector('[data-stage]');
+        expect(stage).toBeTruthy();
+        fireEvent.click(toggle);
+        expect(toggle.getAttribute('aria-pressed')).toBe('true');
+        expect(container.querySelector('[data-stage]')).toBe(stage);
+    });
+
 });

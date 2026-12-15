@@ -1,3 +1,4 @@
+import { canvasWorldReading } from '@/lib/canvasSurfaces';
 import { AppHealthPill } from '../chrome/AppHealthPill';
 import { PromptPlacementControl } from '../chrome/PromptPlacementControl';
 import { StudioHeaderActions, StudioPrimaryActions } from '../chrome/StudioHeaderActions';
@@ -23,7 +24,7 @@ export function CanvasHeaderRegion() {
   const { hostSurfaces, onExitToLibrary, workspaceSwitcher } = useCanvasHost();
   const { sessionId, persistence } = useCanvasSessionFacts();
   const { notice } = useCanvasNoticeText();
-  const { surface, setSurface, barCollapsed } = useCanvasSurfaceSlice();
+  const { surface, surfaceOrigin, setSurface, barCollapsed } = useCanvasSurfaceSlice();
   const { title, phoneViewport } = useCanvasViewSlice();
   const { topChromeSpaceRef } = useCanvasRefsSlice();
   const { presentMode } = useCanvasLiveSlice();
@@ -32,7 +33,7 @@ export function CanvasHeaderRegion() {
   const handlers = useCanvasHandlers();
   const { promptControlProps } = useCanvasChatPlacement();
   if (!lensDef.chrome.topChrome) return null;
-  return <CanvasTopChrome
+  return <CanvasTopChrome worldTools={Boolean(canvasWorldReading(surface, surfaceOrigin) && !hostSurfaces?.[surface])}
     phoneViewport={phoneViewport} topChromeRef={topChromeSpaceRef} title={title} surface={surface} setSurface={setSurface}
     collapsed={barCollapsed} roster={rosterMembers} share={handlers.share} inviteMenu={<CanvasInviteSheet />} boardMenu={<CanvasBoardMenu />} onExitToLibrary={onExitToLibrary} notice={notice} sessionId={hostSurfaces ? null : sessionId}
     workspaceSwitcher={workspaceSwitcher}

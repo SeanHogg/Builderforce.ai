@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { replayWorldHistory } from '@builderforce/agent-world';
+import { foldProtocol, initialWorld, replayWorldHistory } from '@builderforce/agent-world';
 import { useTranslations } from 'next-intl';
 import { AgentWorldSurface, focusFromViewSpec, KnowledgeGraphView, type AgentWorldSurfaceProps, type KnowledgePanelRenderProps } from '@builderforce/knowledge-graph-view';
 import { SlideOutPanel } from '@/components/SlideOutPanel';
@@ -33,33 +33,49 @@ export interface CanvasWorldSurfaceProps {
   reading?: 'room' | 'knowledge';
   interactive?: boolean;
   canRun?: boolean;
-  stage?: ReactNode;
+  roomDesigner?: ReactNode;
+  objectContent?: ReactNode;
+  objectSlot?: ((node: HTMLDivElement | null) => void) | undefined;
   agentsRequest?: { agentId?: string; nonce: number };
   workforceKey?: string;
+  occupants?: readonly { userId: string; displayName?: string | null; kind?: 'agent' | 'human' }[];
   places?: AgentWorldSurfaceProps['places'];
   onPlace?: AgentWorldSurfaceProps['onPlace'];
   prompt?: ReactNode;
   placeContent?: ReactNode;
 }
 
+const OBJECT_TAB = { tab: 'selected' as const, nonce: 0 };
 const LIVE_REPLAY = { mode: 'live' } as const;
 
 /** The board and preview supply project ports to the same World used by the editor. */
-export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, reading = 'knowledge', interactive, canRun, stage, agentsRequest, workforceKey, places, onPlace, prompt, placeContent }: CanvasWorldSurfaceProps) {
+export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, reading = 'knowledge', interactive, canRun, roomDesigner, objectContent, objectSlot, agentsRequest, workforceKey, occupants, places, onPlace, prompt, placeContent }: CanvasWorldSurfaceProps) {
   const roomRequest = reading === 'room' ? agentsRequest : undefined;
   const { agentId } = roomRequest ?? {};
   const stationTab = useMemo(() => roomRequest ? { tab: 'agents' as const, nonce: roomRequest.nonce } : undefined, [roomRequest]);
   const workforce = useWorldWorkforce(workforceKey, sessionId, agentId, canRun);
-  const runs = useWorldRun(sessionId ? canvasRunKey(sessionId) : null, workforce.world, workforce.onAnswer);
+  const roster = useMemo(() => {
+    let state = workforce.world ?? initialWorld();
+    for (const seat of occupants ?? []) {
+      if (seat.kind !== 'agent') continue;
+      const ref = seat.userId.replace(/^agent:/, '');
+      if (state.agents.some(agent => agent.id === ref || agent.id === seat.userId)) continue;
+      state = foldProtocol(state, { type: 'agent.joined', agentId: ref, role: seat.displayName || ref, source: 'workforce' }, { seq: 0, ts: 0 });
+    }
+    return state;
+  }, [workforce.world, occupants]);
+  const runs = useWorldRun(sessionId ? canvasRunKey(sessionId) : null, roster, workforce.onAnswer);
   const activity = useWorldApprovalInbox(runs);
   const copy = useAgentWorldCopy();
+  const stageLabels = useKnowledgeGraphLabels();
   const params = useSearchParams();
   const search = reading === 'knowledge' ? params?.toString() ?? '' : '';
   const knowledgeView = useMemo(() => knowledgeViewFromQuery(search), [search]);
   const focus = focusFromViewSpec(agentId ? { ...knowledgeView, agents: { focus: agentId } } : knowledgeView);
   return (
     <AgentWorldSurface
-      stage={reading === 'knowledge' ? <CanvasKnowledgeStage search={search} viewSpec={knowledgeView} projectId={projectId} onExit={onExit} composeDraft={composeDraft} /> : stage}
+      stage={projectId !== null || reading === 'knowledge' ? <CanvasKnowledgeStage search={search} viewSpec={knowledgeView} projectId={projectId} onExit={onExit} composeDraft={composeDraft} /> : null}
+      placePanels={{ room: roomDesigner }}
       siteName={siteName}
       replayHistory={replayWorldHistory}
       places={places}
@@ -67,13 +83,15 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
       prompt={prompt}
       {...activity}
       copy={copy}
+      stageLabels={stageLabels}
       listedAgentIds={workforce.world?.agents.map(agent => agent.id)}
-      tabPanels={{ agents: workforce.controls, places: placeContent }}
+      widePanel={Boolean(objectSlot || objectContent)}
+      tabPanels={{ selected: objectSlot || objectContent ? <div className="aw-object-slot" ref={objectSlot}>{objectContent}</div> : undefined, agents: workforce.controls, places: placeContent }}
       chats={focus.chats}
       agents={focus.agents}
       replay={focus.replay ?? LIVE_REPLAY}
       initialTab={focus.initialTab}
-      focusTab={stationTab}
+      focusTab={objectSlot || objectContent ? OBJECT_TAB : stationTab}
       interactive={interactive}
     />
   );

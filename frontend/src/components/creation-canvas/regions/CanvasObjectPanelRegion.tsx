@@ -12,7 +12,7 @@ import { useExitToBoard } from './useExitToBoard';
  * artifact, and there is no card to enter it from. The panel keeps its own full-screen and open-in-new-tab controls; the app
  * stays mounted behind it so a site keeps running when closed. No props: it reads the board, the session app and the actions.
  */
-export function CanvasObjectPanelRegion() {
+export function CanvasObjectPanelRegion({ target }: { target?: HTMLDivElement | null } = {}) {
   const { persistence } = useCanvasSessionFacts();
   const { nodes } = useCanvasGraph();
   const { surface, setSurface } = useCanvasSurfaceSlice();
@@ -22,7 +22,7 @@ export function CanvasObjectPanelRegion() {
   const intake = useCanvasActionGroup('intake');
   const exitToBoard = useExitToBoard();
   return (
-    <CanvasObjectPanel open={surface === 'app'} onClose={exitToBoard} title={sessionApp.app?.title ?? title} setSurface={setSurface}>
+    <CanvasObjectPanel {...(target !== undefined && { target })} open={surface === 'app'} onClose={exitToBoard} title={sessionApp.app?.title ?? title} setSurface={setSurface}>
       <CanvasAppSurface
         nodes={nodes}
         session={sessionApp}

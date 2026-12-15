@@ -1,5 +1,7 @@
 /** The shared World shell owns the left drawer and timeline. An embedded knowledge view publishes its root, review and history through WorldGraphContext. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Icon } from '@builderforce/design-system/react';
+import { WorkspaceSiteContext } from '../stage/agents/WorkspaceSite';
 import { WorldActivityContext } from './worldActivity';
 import { useWorldActivity } from './useWorldActivity';
 import { EmptyAgentLot } from '../stage/agents/EmptyAgentLot';
@@ -48,6 +50,8 @@ export function AgentWorldSurface({
     onReplay,
     initialTab = 'needsYou',
     initiallyOpen = true,
+    widePanel,
+    stageLabels,
     onTab,
     focusTab,
     interactive = true,
@@ -71,6 +75,8 @@ export function AgentWorldSurface({
     const copy = useMemo(() => ({ ...AGENT_WORLD_COPY_EN, ...copyProp }), [copyProp]);
     const [open, setOpen] = useState(initiallyOpen);
     const [tab, setTab] = useState<AgentWorldTab>(() => focusTab?.tab ?? readStoredTab(initialTab));
+    const [pickedPlace, setPickedPlace] = useState<string>();
+    const siteSelection = places.find(row => row.id === pickedPlace);
     const [hostPlace, setHostPlace] = useState(true);
     const [placeTab, setPlaceTab] = useState<PlaceTab>('room');
     const [replay, setReplay] = useState<ReplaySelection>(replayProp ?? { mode: 'live' });
@@ -88,6 +94,7 @@ export function AgentWorldSurface({
 
     useEffect(() => {
         if (!focusTab) return;
+        setPickedPlace(undefined);
         setTab(focusTab.tab);
         if (focusTab.tab === 'places') setHostPlace(true);
         setOpen(true);
@@ -97,6 +104,7 @@ export function AgentWorldSurface({
 
     useEffect(() => {
         if (!selectedId) return;
+        setPickedPlace(undefined);
         setTab('selected');
         setOpen(true);
         rememberTab('selected');
@@ -124,6 +132,7 @@ export function AgentWorldSurface({
         rememberTab(next);
         onTab?.(next);
     }, [onTab]);
+    const [destinationsOpen, setDestinationsOpen] = useState(false);
     const [query, setQuery] = useState('');
     const [graph, publish] = useState<GraphChrome | null>(null);
     const [views, setViews] = useState<HTMLDivElement | null>(null);
@@ -142,6 +151,10 @@ export function AgentWorldSurface({
         choose('places');
         onPlace?.(id);
     };
+    const pickSitePlace = (id: string) => {
+        setPickedPlace(id);
+        choose('selected');
+    };
     const search = (value: string) => { setQuery(value); graph?.search(value); onSearch?.(value); };
     const changeReplay = (next: ReplaySelection) => {
         setReplay(next);
@@ -152,26 +165,31 @@ export function AgentWorldSurface({
     return (
         <section className="aw-shell" data-testid="agent-world-surface" aria-label={copy.aria} data-open={open || undefined}>
             <header className="aw-header" data-testid="agent-world-header">
+                <Icon name="apps" size={19} />
                 {graph && graph.sites.length > 1 ? <select className="aw-header__site" aria-label={graph.sitesLabel} value={graph.root ?? ''} onChange={event => graph.selectRoot(event.target.value)}>
                     {graph.sites.map(s => <option key={s.rootId} value={s.rootId}>{s.title}</option>)}
                 </select> : <p className="aw-header__site">{siteName ?? graph?.sites[0]?.title ?? copy.signTitle}</p>}
-                {places.some(row => row.id.startsWith('canvas:')) && <nav className="aw-stage-strip" aria-label={copy.tabPlaces}>
-                    {places.filter(row => row.id.startsWith('canvas:')).map(row => <button type="button" key={row.id} className="aw-btn" onClick={() => openPlace(row.id)}>{row.title}</button>)}
-                </nav>}
+                <details className="aw-destinations" onToggle={event => setDestinationsOpen(event.currentTarget.open)}><summary className="aw-btn"><Icon name="pin" size={14} />{copy.tabPlaces}</summary>
+                    <div className="aw-views__body">{destinationsOpen && places.map(row => <button type="button" key={row.id} onClick={event => {
+                        event.currentTarget.closest('details')?.removeAttribute('open'); openPlace(row.id);
+                    }}>{row.title}</button>)}</div>
+                </details>
                 {graph && <details className="aw-views"><summary className="aw-btn">{graph.viewsLabel}</summary><div ref={setViews} className="aw-views__body" /></details>}
-                <label className="aw-field aw-header__search">
+                <div className="aw-field aw-header__search">
                     <span className="aw-sr">{copy.search}</span>
-                    <input type="search" aria-label={copy.search} value={query} onChange={event => search(event.target.value)} onKeyDown={event => {
+                    <input type="search" placeholder={copy.search} aria-label={copy.search} value={query} onChange={event => search(event.target.value)} onKeyDown={event => {
                         if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); search(''); }
                     }} />
-                </label>
+                    {query.trim() && <span className="aw-search-results">{places.filter(row => row.title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())).map(row =>
+                        <button key={row.id} type="button" onClick={() => { search(''); openPlace(row.id); }}>{row.title}</button>)}</span>}
+                </div>
                 {onMore ? <button type="button" className="aw-btn" onClick={onMore}>{copy.more}</button> : null}
             </header>
             <div className="aw-stage" data-site-status={effectiveSite.status}>
-                <WorldActivityContext.Provider value={workforce.activity}>
+                <WorkspaceSiteContext.Provider value={{ places, openPlace: pickSitePlace }}><WorldActivityContext.Provider value={workforce.activity}>
                     <div className="aw-stage__content"><WorldGraphContext.Provider value={graphShell}>{stage}</WorldGraphContext.Provider></div>
-                    {activityState?.agents.length && workforce.needsLot && (!stage || effectiveSite.status === 'empty' || effectiveSite.status === 'idle') ? <EmptyAgentLot /> : null}
-                </WorldActivityContext.Provider>
+                    {workforce.needsLot && (!stage || effectiveSite.status === 'empty' || effectiveSite.status === 'idle') ? <EmptyAgentLot labels={stageLabels} /> : null}
+                </WorldActivityContext.Provider></WorkspaceSiteContext.Provider>
                 {workforce.overlay}
                 <SiteSign site={effectiveSite} plan={graph?.plan} diagnostics={graph?.diagnostics} copy={copy} onAction={graph ? graph.act : onSiteAction} />
                 {hudLine ? <p className="aw-hud aw-hud--top">{hudLine}</p> : null}
@@ -180,23 +198,23 @@ export function AgentWorldSurface({
                     copy={copy}
                     open={open}
                     tab={tab}
-                    wide={tab === 'selected' && selected != null}
+                    wide={tab === 'selected' && (widePanel || selected != null)}
                     onToggle={() => setOpen((value) => !value)}
                     onClose={() => setOpen(false)}
                     onTab={choose}
-                    selected={selected}
-                    panels={{ ...tabPanels, ...workforce.panels, places: hostPlace ? tabPanels?.places : undefined,
+                    selected={siteSelection ?? selected}
+                    panels={{ ...tabPanels, selected: tabPanels?.selected ?? (siteSelection && <button className="aw-btn" type="button" onClick={() => openPlace(siteSelection.id)}>{siteSelection.title} <Icon name="external-link" size={14} /></button>), ...workforce.panels, places: hostPlace ? tabPanels?.places : undefined,
                         chats: hostChats && workforce.panels.chats ? <>{hostChats}{workforce.panels.chats}</> : hostChats ?? workforce.panels.chats,
                         agents: hostRoster && workforce.panels.agents ? <>{hostRoster}{workforce.panels.agents}</> : hostRoster ?? workforce.panels.agents }}
                     placeTab={placeTab}
                     onPlaceTab={pickPlaceTab}
                     onPlace={openPlace}
-                    placePanel={placePanels?.[placeTab]}
-                    graphMount={graph && (tab === 'selected' && !selected || tab === 'reviews' || tab === 'changes' && graph.hasChanges || tab === 'places' && placeTab !== 'app' && !placePanels?.[placeTab] && !(hostPlace && tabPanels?.places)) ? setPanel : undefined}
-                    rows={{ needsYou: worldState ? [] : asks, chats, agents: worldState ? [] : agents, selected: [], reviews, changes, places }}
+                    placePanel={tab === 'places' && !hostPlace ? placePanels?.[placeTab] : undefined}
+                    graphMount={graph && (tab === 'selected' && !selected && !siteSelection && !tabPanels?.selected || tab === 'reviews' || tab === 'changes' && graph.hasChanges || tab === 'places' && placeTab !== 'app' && !placePanels?.[placeTab] && !(hostPlace && tabPanels?.places)) ? setPanel : undefined}
+                    rows={{ needsYou: worldState ? [] : asks, chats, agents: activityState?.agents.map(agent => ({ id: agent.id, title: agent.name ?? agent.role, ...(agent.task && { detail: agent.task }) })) ?? agents, selected: [], reviews, changes, places }}
                 />
             </div>
-            <WorldTimeline copy={copy} value={replay} commits={graph?.commits} historyMessage={graph?.historyMessage} onChange={changeReplay} />
+            <WorldTimeline activity={worldState?.files} openChanges={() => choose('changes')} copy={copy} value={replay} commits={graph?.commits} historyMessage={graph?.historyMessage} onChange={changeReplay} />
             {prompt ? <div className="aw-prompt">{prompt}</div> : null}
         </section>
     );

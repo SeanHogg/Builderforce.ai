@@ -1,7 +1,7 @@
 // No 'use client' directive: rendered only inside the `CreationCanvas` client boundary.
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { SlideOutPanel } from '@/components/SlideOutPanel';
+import { PanelCloseButton } from '@/components/PanelCloseButton';
 import { useEscapeLayer } from '@/lib/escapeLayers';
 import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
 import { useContributedSurfaceActions } from '../canvasSurfaceActions';
@@ -15,6 +15,7 @@ import styles from './CanvasObjectPanel.module.css';
 export interface CanvasObjectPanelProps {
   /** The object surface is the one on screen. */
   open: boolean;
+  target?: HTMLDivElement | null;
   /** The panel's X (and Esc) — closes the panel back to the world; the object keeps running. */
   onClose: () => void;
   /** The open site's name. */
@@ -36,7 +37,7 @@ export interface CanvasObjectPanelProps {
  * that the surface stays mounted (`useKeepAliveSlot`), so closing the panel returns to the
  * world with the site still running.
  */
-export function CanvasObjectPanel({ open, onClose, title, setSurface, children }: CanvasObjectPanelProps) {
+export function CanvasObjectPanel({ target, open, onClose, title, setSurface, children }: CanvasObjectPanelProps) {
   const [opened, setOpened] = useState(open);
   useEffect(() => { if (open) setOpened(true); }, [open]);
   const { host, parkRef, slotRef } = useKeepAliveSlot(`${shellStyles.canvasPortal} ${styles.host}`);
@@ -49,6 +50,17 @@ export function CanvasObjectPanel({ open, onClose, title, setSurface, children }
   useEffect(() => { if (!open) setFullscreen(false); }, [open]);
   useEscapeLayer(open && fullscreen, exitFullscreen);
   const actions = <ObjectPanelActions status={status} runControl={runControl} publish={publish} liveUrl={liveUrl} fullscreen={fullscreen} onToggleFullscreen={toggleFullscreen} />;
+  const panel = (<section role="dialog" aria-label={title} style={{ position: 'relative', left: 0, width: 'var(--panel-width-wide)', maxWidth: '100%' }} className={`${shellStyles.canvasPortal} ${styles.body}`} data-testid="canvas-object-panel">
+        <header className={styles.objectHeader}>
+          <strong title={title}>{title}</strong>{!fullscreen && actions}
+          <PanelCloseButton onClose={onClose} />
+        </header>
+        {!fullscreen && previewToolbar && <div className={styles.objectToolbar}>{previewToolbar}</div>}
+        {tabs.tabs && <nav className={styles.objectToolbar}>{tabs.tabs.map(tab => <button type="button" key={tab.id} aria-pressed={tab.id === tabs.activeTabId} onClick={() => tabs.onTabChange(tab.id)}>{tab.label}</button>)}</nav>}
+        {fullscreen ? <div className={styles.slot} /> : <div ref={slotRef} className={styles.slot} />}
+        {controls && <footer className={styles.foot} data-testid="object-panel-foot">{controls}</footer>}
+      </section>);
+  useEscapeLayer(open && !fullscreen && (Boolean(target) || target === undefined), onClose);
   return (
     <>
       <div ref={parkRef} className={styles.park} data-testid="object-panel-park" />
@@ -64,22 +76,7 @@ export function CanvasObjectPanel({ open, onClose, title, setSurface, children }
         </div>,
         document.body,
       ) : null}
-      <SlideOutPanel
-        open={open}
-        onClose={onClose}
-        side="left"
-        width="wide"
-        widthStorageKey="canvas-object-panel"
-        title={title}
-        {...(tabs.tabs ? { tabs: tabs.tabs, activeTabId: tabs.activeTabId, onTabChange: tabs.onTabChange } : {})}
-        headerCenter={fullscreen ? undefined : previewToolbar}
-        headerActions={fullscreen ? undefined : actions}
-      >
-        <div className={`${shellStyles.canvasPortal} ${styles.body}`} data-testid="canvas-object-panel">
-          {fullscreen ? <div className={styles.slot} /> : <div ref={slotRef} className={styles.slot} />}
-          {controls ? <footer className={styles.foot} data-testid="object-panel-foot">{controls}</footer> : null}
-        </div>
-      </SlideOutPanel>
+      {open && (target ? createPortal(panel, target) : target === undefined ? panel : null)}
     </>
   );
 }

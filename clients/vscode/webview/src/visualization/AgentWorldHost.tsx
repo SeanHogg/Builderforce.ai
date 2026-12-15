@@ -40,6 +40,7 @@ function useHostPendingChanges(hostValue: PendingChangeSet | null | undefined): 
 
 
 interface Props {
+  stageLabels?: import('@builderforce/knowledge-graph-view').KnowledgeGraphLabels;
   init: InitData;
   ports: WorldPlacePorts;
   copy: AgentWorldCopy;
@@ -49,7 +50,7 @@ interface Props {
   knowledgeRequests?: number;
   spec?: ViewSpec | null;
 }
-export function AgentWorldHost({init, ports, copy, stage, spec, diffText, reviewing, knowledgeRequests}: Props) {
+export function AgentWorldHost({init, ports, copy, stageLabels, stage, spec, diffText, reviewing, knowledgeRequests}: Props) {
   const labels = init.labels;
   const t = makeT(labels);
   const pendingChanges = init.pendingChanges;
@@ -138,7 +139,7 @@ export function AgentWorldHost({init, ports, copy, stage, spec, diffText, review
   }, [chatId, running]);
 
   return <section className="bf-agent-world" aria-label={t('viz.ariaLabel', 'Agent World')} data-view="world">
-    <AgentWorldSurface copy={copy} worldState={activity} onAnswer={onAnswer} stage={stage(destinations.audit)}
+    <AgentWorldSurface {...(stageLabels && { stageLabels })} copy={copy} worldState={activity} onAnswer={onAnswer} stage={stage(destinations.audit)}
       replayHistory={replayWorldHistory} replay={requested.replay} agents={requested.agents}
       chats={chatRecord ? [{ id: String(chatRecord.runKey ?? chatRecord.id), title: chatRecord.chat.title, watching: true }] : requested.chats.length ? requested.chats : chats} focusTab={focusTab} onTab={pinTab}
       selected={destinations.work?.kind === 'local' ? { id: destinations.work.node.key, title: destinations.work.node.label } :

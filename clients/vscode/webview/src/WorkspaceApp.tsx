@@ -184,7 +184,8 @@ function WorldBody({ init, diff }: { init: InitData; diff: string }) {
   const knowledge = useKnowledgeHost(applyLiveOverlay);
   const view = useViewRequest();
   const copy = useAgentWorldCopy();
-  return <AgentWorldHost ports={worldPlacePorts} init={init} copy={copy} diffText={diff} spec={view.spec}
+  const stageLabels = useKnowledgeGraphLabels();
+  return <AgentWorldHost stageLabels={stageLabels} ports={worldPlacePorts} init={init} copy={copy} diffText={diff} spec={view.spec}
     knowledgeRequests={knowledge.focusRequests} reviewing={knowledge.reviewing}
     stage={audit => <WorldStage init={init} knowledge={knowledge} view={view} audit={audit} />} />;
 }

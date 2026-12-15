@@ -93,7 +93,7 @@ export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementR
         }
     } else if (buildingId === undefined && frame?.level !== 'layer') {
         const dirs = new Map(marks.keys.flatMap((key, i) => key.startsWith('dir:') ? [[key.slice(4), i] as const] : []));
-        if (city.districts.length) {
+        {
             const r = WORLD_GEOMETRY.plazaRadius;
             minX = minZ = -r * U; maxX = maxZ = r * U;
             planes.push({ kind: 'disc', min: unit([-r, 0.1, -r]), max: unit([r, 0.1, r]), tone: toneIndex('plaza') });

@@ -115,6 +115,7 @@ export interface AgentWorldCopy {
 }
 
 export interface AgentWorldRow {
+    landmark?: 'site' | 'model' | 'card';
     id: string;
     title: string;
     detail?: string;
@@ -160,7 +161,9 @@ export function focusFromViewSpec(spec: ViewSpecShellFocus | null | undefined): 
 export interface AgentWorldSurfaceProps {
     /** Agents already shown by a host-provided Agents panel. The shared list shows the remaining agents. */
     listedAgentIds?: readonly string[];
-    worldState?: import('@builderforce/agent-world/stage').WorldActivityState;
+    worldState?: import('@builderforce/agent-world/stage').WorldActivityState & {
+        files?: readonly { ts: number; seq: number; agentId: string; path: string }[];
+    };
     replayHistory?: (commits: readonly import('../sourceTypes').Commit[]) => import('@builderforce/agent-world/stage').WorldActivityState;
     onAnswer?: (decision: import('@builderforce/agent-world/stage').AskDecision) => Promise<void>;
     copy?: Partial<AgentWorldCopy>;
@@ -176,6 +179,8 @@ export interface AgentWorldSurfaceProps {
     onReplay?: (next: ReplaySelection) => void;
     initialTab?: AgentWorldTab;
     initiallyOpen?: boolean;
+    widePanel?: boolean;
+    stageLabels?: import('../labels').KnowledgeGraphLabels;
     onTab?: (tab: AgentWorldTab) => void;
     /**
      * Host ask to show a tab (a run's changes, an opened place). Identity must change
