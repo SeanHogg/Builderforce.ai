@@ -32,7 +32,7 @@ export function StageVeil({ site, copy: copyProp, diagnostics, onAction, actionS
     const kind = VEIL_KIND[site.status];
     if (!kind) return null;
     const copy = { ...AGENT_WORLD_COPY_EN, ...copyProp };
-    const action = signAction(site);
+    const action = actionShown ? null : signAction(site);
     const known = site.filesTotal !== undefined && site.filesTotal > 0;
     const percent = known ? Math.min(100, Math.round(((site.filesDone ?? 0) / site.filesTotal!) * 100)) : undefined;
     return (
@@ -47,7 +47,7 @@ export function StageVeil({ site, copy: copyProp, diagnostics, onAction, actionS
                     </div>
                 ) : null}
                 {kind === 'failed' && diagnostics ? <details><summary>{copy.veilDetails}</summary>{diagnostics}</details> : null}
-                {action && onAction && !actionShown ? (
+                {action && onAction ? (
                     <button type="button" className="aw-btn" data-testid={`agent-world-veil-${action.id}`} onClick={() => onAction(action.id)}>{copy[action.label]}</button>
                 ) : null}
             </div>

@@ -79,12 +79,13 @@ vi.mock("vscode", () => ({
   ViewColumn: { Active: -1 },
   Uri: { joinPath: (...parts: unknown[]) => parts.join("/") },
   l10n: { t: (message: string) => message },
+  workspace: { workspaceFolders: [] },
 }));
 vi.mock("./worldBoard", () => ({ projectBoard: vi.fn() }));
 vi.mock("./worldPlaceActions", () => ({ projectPlaceAction: vi.fn() }));
 vi.mock("../audit/openAuditSource", () => ({ openAuditSource: vi.fn() }));
 vi.mock("../gateway/gateway", () => ({ getBaseUrl: () => "https://api.example" }));
-vi.mock("../diagnostics/errorReporter", () => ({ logLine: vi.fn(), reportExtensionError: vi.fn(async () => undefined) }));
+vi.mock("../diagnostics/errorReporter", () => ({ logLine: vi.fn(), reportExtensionError: vi.fn(async () => undefined), surfaceError: vi.fn() }));
 vi.mock("./webviewBundleShell", () => ({ makeNonce: () => "n", renderBundleShell: () => "<html></html>" }));
 vi.mock("./webviewHostBridge", () => ({
   handleSharedHostMessage: async () => false,
@@ -122,6 +123,8 @@ vi.mock("../knowledge/knowledgeBridge", () => ({
 
 import * as path from "node:path";
 import { openAuditSource } from "../audit/openAuditSource";
+import { surfaceError } from "../diagnostics/errorReporter";
+import { AGENT_WORLD_OPEN_COMMIT } from "./agentWorldFrames";
 import { projectBoard } from "./worldBoard";
 import { EDITOR_FEED_MS, VisualizationPanel } from "./visualizationPanel";
 import { KNOWLEDGE_CALL, KNOWLEDGE_EDITOR } from "../knowledge/knowledgeProtocol";
@@ -173,6 +176,25 @@ describe("VisualizationPanel after its panel is disposed", () => {
 
 describe("World command and message destinations", () => {
   afterEach(() => host.panel.dispose());
+
+  it("surfaces a Git context import failure from Open on GitHub", async () => {
+    host.state.disposed = false;
+    const failure = new Error("Git context failed to load");
+    vi.doMock("../git/gitContext", () => { throw failure; });
+    try {
+      await VisualizationPanel.open(ctx);
+      host.state.onMessage?.({ type: AGENT_WORLD_OPEN_COMMIT, sha: "a".repeat(40) });
+      await vi.waitFor(() => expect(surfaceError).toHaveBeenCalledWith(
+        expect.any(Error),
+        "webview:agentWorld",
+        "The Agent World could not complete that action.",
+      ));
+      const [reported] = vi.mocked(surfaceError).mock.lastCall ?? [];
+      expect(reported instanceof Error ? reported.cause ?? reported : reported).toBe(failure);
+    } finally {
+      vi.doUnmock("../git/gitContext");
+    }
+  });
 
   it("replays a native Changes file or work record and preserves its explicit editor action", async () => {
     host.state.disposed = false;

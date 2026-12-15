@@ -1,4 +1,6 @@
+import type { ReactNode } from 'react';
 import type { AgentWorldCopy, SiteSignState, SiteStatus } from './agentWorldTypes';
+import type { GraphChrome } from './worldGraph';
 import { fillTemplate } from '../template';
 
 const STATUS_COPY: Record<SiteStatus, keyof AgentWorldCopy> = {
@@ -28,13 +30,13 @@ export function signAction(site: SiteSignState): { id: string; label: keyof Agen
     return null;
 }
 
-/** The sign's own action button shows only when it has no plan or diagnostics in its place. */
-export function signShowsAction(site: SiteSignState, plan: unknown, diagnostics: unknown): boolean {
-    return !plan && !diagnostics && signAction(site) !== null;
+/** The plan and diagnostics take the place of the sign's own action. */
+export function visibleSignAction(site: SiteSignState, plan: GraphChrome['plan'], diagnostics: ReactNode) {
+    return plan || diagnostics ? null : signAction(site);
 }
 
-export function SiteSign({ site, copy, onAction, plan, diagnostics }: { diagnostics?: import('react').ReactNode; plan?: { summary: string; changeLabel: string } | undefined; site: SiteSignState; copy: AgentWorldCopy; onAction?: (action: string) => void }) {
-    const action = signAction(site);
+export function SiteSign({ site, copy, onAction, plan, diagnostics }: { diagnostics?: ReactNode; plan?: GraphChrome['plan']; site: SiteSignState; copy: AgentWorldCopy; onAction?: (action: string) => void }) {
+    const action = visibleSignAction(site, plan, diagnostics);
     const files = site.filesTotal !== undefined
         ? fillTemplate(copy.files, { done: site.filesDone ?? 0, total: site.filesTotal })
         : null;
@@ -51,7 +53,7 @@ export function SiteSign({ site, copy, onAction, plan, diagnostics }: { diagnost
                 <button className="aw-btn" type="button" onClick={() => onAction('start')}>{copy.acceptStart}</button>
                 <button className="aw-btn" type="button" onClick={() => onAction('change')}>{plan.changeLabel}</button></div>}
             {diagnostics}
-            {signShowsAction(site, plan, diagnostics) && action && onAction ? (
+            {action && onAction ? (
                 <button type="button" className="aw-btn" data-testid={`agent-world-site-${action.id}`} onClick={() => onAction(action.id)}>
                     {copy[action.label]}
                 </button>

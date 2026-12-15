@@ -17,7 +17,7 @@ import { LeftDrawer } from './LeftDrawer';
 import { ObjectPanel } from './ObjectPanel';
 import { SelectedPane } from './SelectedPane';
 import { readRaw, remember, SHELL_KEYS } from './shellStorage';
-import { SiteSign, signAction, signShowsAction } from './SiteSign';
+import { SiteSign, visibleSignAction } from './SiteSign';
 import { StageVeil } from './StageVeil';
 import { useShellState } from './useShellState';
 import { useStageWatchdog } from './useStageWatchdog';
@@ -99,6 +99,7 @@ export function AgentWorldSurface({
     const effectiveSite: SiteSignState = graph?.site ?? site ?? watchdog;
     // A published stage that is loading keeps the world visible (a run is live); only an unpublished stage is veiled while loading.
     const veilSite: SiteSignState = graph && effectiveSite.status === 'loading' ? { status: 'ready' } : effectiveSite;
+    const actOnSite = graph ? graph.act : onSiteAction;
     const replaying = replay.mode !== 'live';
     // A new replay source starts from its own head.
     useEffect(() => { setScrubAt(undefined); }, [replay]);
@@ -230,12 +231,12 @@ export function AgentWorldSurface({
             <div className="aw-stage" data-site-status={effectiveSite.status} data-mode={shell.mode}>
                 <WorkspaceSiteContext.Provider value={{ places, openPlace: pickSitePlace }}><WorldActivityContext.Provider value={stageActivity}>
                     <div className="aw-stage__content"><WorldGraphContext.Provider value={graphShell}>{stage}</WorldGraphContext.Provider></div>
-                    {veilSite.status !== 'ready' ? <StageVeil site={veilSite} copy={copy} diagnostics={graph?.diagnostics} onAction={graph ? graph.act : onSiteAction}
-                        actionShown={signShowsAction(effectiveSite, graph?.plan, graph?.diagnostics) && signAction(effectiveSite)?.id === signAction(veilSite)?.id} /> : null}
+                    {veilSite.status !== 'ready' ? <StageVeil site={veilSite} copy={copy} diagnostics={graph?.diagnostics} onAction={actOnSite}
+                        actionShown={Boolean(actOnSite && visibleSignAction(veilSite, graph?.plan, graph?.diagnostics))} /> : null}
                     {workforce.needsLot && (!stage || effectiveSite.status === 'empty' || effectiveSite.status === 'idle') ? <EmptyAgentLot labels={stageLabels} /> : null}
                 </WorldActivityContext.Provider></WorkspaceSiteContext.Provider>
                 {workforce.overlay}
-                <SiteSign site={effectiveSite} plan={graph?.plan} diagnostics={graph?.diagnostics} copy={copy} onAction={graph ? graph.act : onSiteAction} />
+                <SiteSign site={effectiveSite} plan={graph?.plan} diagnostics={graph?.diagnostics} copy={copy} onAction={actOnSite} />
                 <WorldHud copy={copy} scene={graph ? scene : null} breadcrumb={hostLine || undefined} setHudSlot={setHudSlot} needsCount={needsCount} onNeeds={() => choose('needsYou')}
                     notInView={notInView} onNotInView={graph ? () => { if (!graph.showView('list')) notWired(copy.tabPlaces); } : undefined}
                     live={live} onBackToLive={backToLive} onOpenOnGithub={replaying && onOpenOnGithub ? () => onOpenOnGithub(replay) : undefined} focus={workforce.focus} />

@@ -18,6 +18,7 @@ import { buildProjectPageLabels } from "./projectPageLabels";
 import { projectPlaceAction, type ProjectPlaceAction } from "./worldPlaceActions";
 import { projectBoard } from "./worldBoard";
 import { openAuditSource } from "../audit/openAuditSource";
+import { surfaceError } from "../diagnostics/errorReporter";
 import { WORLD_BOARD_REQUEST, WORLD_PLACE_FRAME, type BoardAction, type WorldPlace } from "./worldPlaceProtocol";
 import {
   AGENT_WORLD_CONNECT, AGENT_WORLD_CONNECT_IDS, AGENT_WORLD_GO, AGENT_WORLD_LIBRARY, AGENT_WORLD_OPEN_COMMIT, AGENT_WORLD_PROJECTS,
@@ -207,20 +208,10 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
       if (this.place) this.showPlace(this.place);
       return;
     }
-    // Replay bar → Open on GitHub: the sha is checked and the URL built here, from this workspace's own remote.
-    if ((msg.type as string) === AGENT_WORLD_OPEN_COMMIT) {
-      const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? "";
-      // Loaded here, not at module load: gitContext builds its change emitter on import, which the panel needs only for this action.
-      const { detectGitContext } = await import("../git/gitContext");
-      const url = commitUrlOnGithub(await detectGitContext(folder), (msg as { sha?: unknown }).sha);
-      if (url) await vscode.env.openExternal(vscode.Uri.parse(url));
-      else void vscode.window.showInformationMessage(vscode.l10n.t("This commit has no GitHub page for this workspace."));
-      return;
-    }
     try {
       if (await this.onShellMessage(msg as unknown as { type: string } & Record<string, unknown>)) return;
-    } catch {
-      void vscode.window.showErrorMessage(vscode.l10n.t("The Agent World could not complete that action."));
+    } catch (error) {
+      surfaceError(error, "webview:agentWorld", vscode.l10n.t("The Agent World could not complete that action."));
       return;
     }
     if (msg.type === "audit.source" && this.place?.kind === "audit") return openAuditSource(msg.location, msg.commit);
@@ -328,6 +319,18 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
       case AGENT_WORLD_GO: {
         const place = worldGoPlace(msg.target);
         if (place) await this.openProjectPlace(place);
+        return true;
+      }
+      case AGENT_WORLD_OPEN_COMMIT: {
+        const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? "";
+        // gitContext initializes its change emitter on import, and the panel only needs it here.
+        const { detectGitContext } = await import("../git/gitContext");
+        const url = commitUrlOnGithub(await detectGitContext(folder), msg.sha);
+        if (!url) {
+          void vscode.window.showInformationMessage(vscode.l10n.t("This commit has no GitHub page for this workspace."));
+        } else if (!(await vscode.env.openExternal(vscode.Uri.parse(url)))) {
+          throw new Error("VS Code could not open the GitHub commit page.");
+        }
         return true;
       }
       default:
