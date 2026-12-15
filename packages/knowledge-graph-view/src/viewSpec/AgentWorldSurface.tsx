@@ -78,7 +78,7 @@ export function AgentWorldSurface({
     const [tab, setTab] = useState<AgentWorldTab>(() => focusTab?.tab ?? readStoredTab(initialTab));
     const [pickedPlace, setPickedPlace] = useState<string>();
     const siteSelection = places.find(row => row.id === pickedPlace);
-    const person = people?.find(row => row.id === pickedPlace);
+    const drawerSelection = siteSelection ?? people?.find(row => row.id === pickedPlace) ?? selected;
     const [hostPlace, setHostPlace] = useState(true);
     const [placeTab, setPlaceTab] = useState<PlaceTab>('room');
     const [replay, setReplay] = useState<ReplaySelection>(replayProp ?? { mode: 'live' });
@@ -214,7 +214,7 @@ export function AgentWorldSurface({
                     onToggle={() => setOpen((value) => !value)}
                     onClose={() => setOpen(false)}
                     onTab={choose}
-                    selected={siteSelection ?? person ?? selected}
+                    selected={drawerSelection}
                     panels={{ ...tabPanels, selected: tabPanels?.selected ?? (siteSelection && <button className="aw-btn" type="button" onClick={() => openPlace(siteSelection.id)}>{siteSelection.title} <Icon name="external-link" size={14} /></button>), ...workforce.panels, places: hostPlace ? tabPanels?.places : undefined,
                         chats: hostChats && workforce.panels.chats ? <>{hostChats}{workforce.panels.chats}</> : hostChats ?? workforce.panels.chats,
                         agents: hostRoster && workforce.panels.agents ? <>{hostRoster}{workforce.panels.agents}</> : hostRoster ?? workforce.panels.agents }}
@@ -222,7 +222,7 @@ export function AgentWorldSurface({
                     onPlaceTab={pickPlaceTab}
                     onPlace={openPlace}
                     placePanel={tab === 'places' && !hostPlace ? placePanels?.[placeTab] : undefined}
-                    graphMount={graph && (tab === 'selected' && !selected && !siteSelection && !tabPanels?.selected || tab === 'reviews' || tab === 'changes' && graph.hasChanges || tab === 'places' && placeTab !== 'app' && !placePanels?.[placeTab] && !(hostPlace && tabPanels?.places)) ? setPanel : undefined}
+                    graphMount={graph && (tab === 'selected' && !drawerSelection && !tabPanels?.selected || tab === 'reviews' || tab === 'changes' && graph.hasChanges || tab === 'places' && placeTab !== 'app' && !placePanels?.[placeTab] && !(hostPlace && tabPanels?.places)) ? setPanel : undefined}
                     rows={{ needsYou: worldState ? [] : asks, chats, agents: activityState?.agents.map(agent => ({ id: agent.id, title: agent.name ?? agent.role, ...(agent.task && { detail: agent.task }) })) ?? agents, selected: [], reviews, changes, places }}
                 />
             </div>
