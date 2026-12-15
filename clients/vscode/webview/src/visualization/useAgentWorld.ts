@@ -11,6 +11,7 @@
 import { useEffect, useReducer, useState } from 'react';
 import { initialWorld, isProtocolEvent, reduceWorld, type ProtocolEvent, type WorldState } from '@builderforce/agent-world';
 
+import { AGENT_WORLD_EVENT_FRAME, AGENT_WORLD_LOG_LIMIT, AGENT_WORLD_REPLAY_REQUEST } from '../../../src/panels/agentWorldFrames';
 import { onHostMessage, post } from '../bridge/bridgeTransport';
 
 /** One mutating call, in the shape `buildChangeGraph`'s third argument takes (the "Written by" line). */
@@ -67,11 +68,11 @@ export function liveFiles(view: AgentWorldView, seen: number, chatId: number | n
 export function useAgentWorld(): AgentWorldView {
   const [view, fold] = useReducer(agentWorldViewReducer, INITIAL_AGENT_WORLD_VIEW);
   useEffect(() => {
-    const off = onHostMessage<{ event?: { type: string; v?: unknown }; replayed?: boolean }>('agentWorld.event', (frame) => {
+    const off = onHostMessage<{ event?: { type: string; v?: unknown }; replayed?: boolean }>(AGENT_WORLD_EVENT_FRAME, (frame) => {
       if (frame.event && isProtocolEvent(frame.event)) fold({ event: frame.event, replayed: frame.replayed === true });
       else console.error('[agent world] a frame carried no Protocol v1 event', frame);
     });
-    post('agentWorld.replay');
+    post(AGENT_WORLD_REPLAY_REQUEST);
     return off;
   }, []);
   return view;
@@ -80,11 +81,22 @@ export function useAgentWorld(): AgentWorldView {
 /** How many hub events Selected → Events keeps (the newest). */
 const HUB_LOG_LINES = 200;
 
-/** The hub's events as received, one JSON object per line (Selected → Events). Paths and ranges only: the hub sends no file contents. */
-export function useHubLog(): readonly string[] {
-  const [lines, setLines] = useState<readonly string[]>([]);
-  useEffect(() => onHostMessage<{ event?: unknown }>('agentWorld.event', (frame) => {
-    if (frame.event) setLines((current) => [...current.slice(1 - HUB_LOG_LINES), JSON.stringify(frame.event)]);
+/** Retain the hub's replay window separately from the shorter, formatted Events list. */
+export function useHubLog() {
+  const [log, setLog] = useState<{ history: ProtocolEvent[]; lines: string[]; base: WorldState; baseAt: number }>({ history: [], lines: [], base: initialWorld(), baseAt: -Infinity });
+  useEffect(() => onHostMessage<{ event?: ProtocolEvent }>(AGENT_WORLD_EVENT_FRAME, ({ event }) => {
+    if (!event || !isProtocolEvent(event)) return;
+    setLog(current => {
+      if (event.seq <= (current.history.at(-1)?.seq ?? 0)) return current;
+      // Fold evictions so a long run keeps its earlier joins and outstanding asks.
+      const oldest = current.history.length >= AGENT_WORLD_LOG_LIMIT ? current.history[0] : undefined;
+      return {
+        base: oldest ? reduceWorld(current.base, oldest) : current.base,
+        baseAt: oldest?.ts ?? current.baseAt,
+        history: [...current.history.slice(1 - AGENT_WORLD_LOG_LIMIT), event],
+        lines: [...current.lines.slice(1 - HUB_LOG_LINES), JSON.stringify(event)],
+      };
+    });
   }), []);
-  return lines;
+  return log;
 }

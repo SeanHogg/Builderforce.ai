@@ -110,6 +110,8 @@ function canvasMessages(): Plugin {
         ...collectCanvasNamespaces(path.join(frontendSrc, 'lib/knowledge/labels.ts'), frontendSrc),
         // The chat's run delta card and panel read `runDelta.*` (PRD 41 §C11).
         ...collectCanvasNamespaces(path.join(HERE, 'src/chat/runDelta/useRunDeltaLabels.ts'), frontendSrc),
+        // The Agent World shell's texts (`agentWorldShell.*`), read key by key.
+        ...collectCanvasNamespaces(path.join(frontendSrc, 'lib/knowledge/useAgentWorldCopy.ts'), frontendSrc),
         // The Voice marketplace view (`voice.marketplace.*`) — the SAME component the web mounts.
         ...collectCanvasNamespaces(path.join(frontendSrc, 'components/voice/VoiceMarketplace.tsx'), frontendSrc)])];
       const bundle: Record<string, Record<string, unknown>> = {};

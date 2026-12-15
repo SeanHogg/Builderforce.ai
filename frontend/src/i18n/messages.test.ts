@@ -14,6 +14,8 @@ import { DIAGRAM_IDS } from '../../../packages/knowledge-graph-view/src/surface/
 import { VIEWPOINT_LABELS } from '../../../packages/knowledge-graph-view/src/stage/host/DiagramPicker';
 import { DEFAULT_RUN_DELTA_HISTORY_LABELS, RUN_DELTA_HISTORY_NAMESPACE } from '../../../packages/knowledge-graph-view/src/delta/history/historyLabels';
 import { DEFAULT_WORLD_LABELS } from '@builderforce/agent-world';
+import { CONNECT_HOSTS } from '../../../packages/knowledge-graph-view/src/viewSpec/connectHosts';
+import { AGENT_WORLD_COPY_EN } from '../../../packages/knowledge-graph-view/src/viewSpec/agentWorldCopy';
 import { LOCALES, DEFAULT_LOCALE, type Locale } from './config';
 
 import {
@@ -126,6 +128,21 @@ it.each(LOCALES)('resolves every Agent World label in %s, with its placeholders'
     expect(translated.get(path), `agentWorld.${path}`).toBeTruthy();
     expect(names(translated.get(path) ?? ''), `agentWorld.${path}`).toEqual(names(message));
   }
+});
+
+// The Agent World shell (`useAgentWorldCopy`) reads `agentWorldShell` key by key: every shell text in every locale, with
+// exactly the English placeholders, and no key the shell no longer has.
+it.each(LOCALES)('resolves every Agent World shell text in %s, with its placeholders, and nothing extra', (locale) => {
+  const catalog = (CATALOGS[locale] as unknown as { agentWorldShell: Record<string, string> }).agentWorldShell;
+  const names = (message: string) => [...message.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
+  for (const [key, message] of Object.entries(AGENT_WORLD_COPY_EN)) {
+    expect(catalog[key], `agentWorldShell.${key}`).toBeTruthy();
+    expect(names(catalog[key] ?? ''), `agentWorldShell.${key}`).toEqual(names(message));
+  }
+  for (const host of CONNECT_HOSTS) {
+    for (const key of [host.titleKey, host.tagKey, host.detailKey]) expect(catalog[key], key).toBeTruthy();
+  }
+  expect(Object.keys(catalog).filter((key) => !(key in AGENT_WORLD_COPY_EN))).toEqual([]);
 });
 
 it.each(LOCALES)('resolves canvas project starters in %s', (locale) => {

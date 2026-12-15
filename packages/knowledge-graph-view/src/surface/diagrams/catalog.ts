@@ -18,6 +18,17 @@ export const DIAGRAM_IDS: readonly DiagramId[] = [
     ...UML_STRUCTURE, ...UML_BEHAVIOR, ...UML_INTERACTION, ...STANDARD_VIEWS,
 ];
 
+/** The mockup's short diagram names (What's where's `diagram:` targets). */
+export const DIAGRAM_ALIASES: Readonly<Record<string, DiagramId>> = {
+    class: 'classDiagram', sequence: 'sequenceDiagram', state: 'stateDiagram', activity: 'activityDiagram', component: 'componentDiagram', erd: 'erd',
+};
+
+/** A catalog id, or a mockup alias for one; undefined when neither. */
+export const diagramIdOf = (id: string): DiagramId | undefined => {
+    const diagram = DIAGRAM_ALIASES[id] ?? id;
+    return (DIAGRAM_IDS as readonly string[]).includes(diagram) ? diagram as DiagramId : undefined;
+};
+
 /**
  * Diagrams the 3D stage already draws better than a DOM board: picking one switches the camera instead of opening a board.
  * Sequence is the stage's `sequence` camera (call-site order, depth, activation bars); the code city is the Tower, which `towerCameraOf` resolves among the available cameras.

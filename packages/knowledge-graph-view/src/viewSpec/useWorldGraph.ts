@@ -9,6 +9,10 @@ import { extractProgress } from '../surface/run/runPace';
 import { placePanelIds, rangeCommit, replayCommits, WorldGraphContext } from './worldGraph';
 import type { PlaceTab, SiteSignState } from './agentWorldTypes';
 import { STAGE_SLOW_MS } from './stageTimings';
+import { heightOf, presetOf, questionOf } from './worldAliases';
+import type { PresetId } from '../surface/overlays';
+import type { QuestionId } from '../surface/questions';
+import { setBuildingHeight } from '../surface/useBuildingHeight';
 
 interface Input {
     kg: KnowledgeGraphState;
@@ -25,7 +29,11 @@ interface Input {
     hasChanges: boolean;
     panel: string | null;
     setPanel(id: string | null): void;
-    question(id: 'changed' | 'where'): void;
+    question(id: QuestionId): void;
+    setPreset(id: PresetId): void;
+    /** When each review run started (ms since epoch). */
+    reviewStarts: readonly number[];
+    pinpoint: ((file: Blob) => void) | undefined;
     flat: boolean;
     setFlat(flat: boolean): void;
     showView(id: string): boolean;
@@ -35,7 +43,7 @@ export function useWorldGraph(input: Input) {
     const shell = useContext(WorldGraphContext);
     const current = useRef(input);
     current.current = input;
-    const { kg, compare, history, historyLoading, labels, phase, run, fallen, pending, hasChanges, panel, flat, noWebgl } = input;
+    const { kg, compare, history, historyLoading, labels, phase, run, fallen, pending, hasChanges, panel, flat, noWebgl, reviewStarts, pinpoint } = input;
     const { state } = kg.review;
     const running = ['planning', 'running', 'stopping'].includes(state.status);
     const liveRun = run && run.endedAt === undefined ? run : null;
@@ -84,8 +92,12 @@ export function useWorldGraph(input: Input) {
             diagnostics: site.slow ? createElement(CopyDiagnostics, { labels, text: () => current.current.diagnostics() }) : undefined,
             sites: kg.scopes, root: kg.rootId, sitesLabel: labels.surface.header.rootsLabel, viewsLabel: labels.viewModesLabel,
             selectRoot: id => current.current.kg.selectRoot(id), plan, flat, noWebgl,
-            setFlat: next => current.current.setFlat(next), showView: id => current.current.showView(id), historyMessage: history.length ? undefined : historyLoading ? labels.surface.sync.deltaLoading : labels.surface.sync.deltaEmpty });
-    }, [publish, site, flat, noWebgl, history, hasChanges, choose, kg.notHere?.canSeed, kg.review.available, running, kg.scopes, kg.rootId, labels, state, historyLoading]);
+            setFlat: next => current.current.setFlat(next), showView: id => current.current.showView(id), reviewMarks: reviewStarts, pinpoint,
+            colourBy: id => { const preset = presetOf(id); if (preset) current.current.setPreset(preset); return !!preset; },
+            heightBy: id => { const height = heightOf(id); if (height) setBuildingHeight(height); return !!height; },
+            ask: id => { const question = questionOf(id); if (question) current.current.question(question); return !!question; },
+            historyMessage: history.length ? undefined : historyLoading ? labels.surface.sync.deltaLoading : labels.surface.sync.deltaEmpty });
+    }, [publish, site, flat, noWebgl, history, hasChanges, choose, kg.notHere?.canSeed, kg.review.available, running, kg.scopes, kg.rootId, labels, state, historyLoading, reviewStarts, pinpoint]);
     useEffect(() => () => publish?.(null), [publish]);
     const selection = shell?.replay;
     const replaying = useRef(false);

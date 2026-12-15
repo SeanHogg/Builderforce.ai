@@ -13,6 +13,7 @@ import { WorldGraphContext, type GraphChrome, type RigChrome } from './worldGrap
 import { MORE_ITEMS } from './worldMenus';
 import { WorldNavRail } from './WorldNavRail';
 import { WorldTimeline } from './WorldTimeline';
+import { laneColour } from './agentColours';
 
 const openMenu = (testId: string) => {
     const details = screen.getByTestId(testId) as HTMLDetailsElement;
@@ -32,7 +33,8 @@ afterEach(() => { sessionStorage.clear(); vi.unstubAllGlobals(); });
 const graphChrome = (extra: Partial<GraphChrome> = {}): GraphChrome => ({
     site: { status: 'ready' }, act: vi.fn(), search: vi.fn(), commits: [], sites: [{ rootId: 'r1', title: 'shop' }], root: 'r1', sitesLabel: 'Sites in this project',
     viewsLabel: 'Views', diagnostics: null, historyMessage: undefined, plan: undefined, selectRoot: vi.fn(), hasChanges: false,
-    flat: false, setFlat: vi.fn(), showView: vi.fn(() => true), noWebgl: false, ...extra,
+    flat: false, setFlat: vi.fn(), showView: vi.fn(() => true), noWebgl: false,
+    colourBy: vi.fn(() => true), heightBy: vi.fn(() => true), ask: vi.fn(() => true), reviewMarks: [], pinpoint: undefined, ...extra,
 });
 
 /** A stage that publishes like the knowledge view does. */
@@ -100,7 +102,7 @@ describe('HUD', () => {
     it('hides navigation when only the scene is published', () => {
         function SceneOnly() {
             const publish = useContext(WorldGraphContext)?.publishScene;
-            useEffect(() => publish?.({ crumbs: [{ depth: 0, name: 'City' }, { depth: 1, name: 'api' }], climb: vi.fn(), diagram: null }), [publish]);
+            useEffect(() => publish?.({ crumbs: [{ depth: 0, name: 'City' }, { depth: 1, name: 'api' }], climb: vi.fn(), diagram: null, showDiagram: vi.fn(() => false), code: false }), [publish]);
             return null;
         }
         render(<AgentWorldSurface stage={<SceneOnly />} hud={{ breadcrumb: 'Previous site' }} />);
@@ -325,5 +327,66 @@ describe('timeline', () => {
     it('shows the workforce budget', () => {
         render(<WorldTimeline copy={copy} value={{ mode: 'live' }} onChange={vi.fn()} budget={{ spent: 1.5, cap: 5, period: 'day' }} />);
         expect(screen.getByTestId('agent-world-budget').textContent).toContain('$1.50 / $5.00 today');
+    });
+});
+
+describe('timeline marks and scrub', () => {
+    const drawn = () => {
+        const fillRect = vi.fn();
+        const styles: string[] = [];
+        const context = { clearRect: vi.fn(), setTransform: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(), closePath: vi.fn(), fill: vi.fn(),
+            fillRect: (...args: number[]) => { fillRect(...args); styles.push(String(context.fillStyle)); }, fillStyle: '', globalAlpha: 1 };
+        return { context: context as unknown as CanvasRenderingContext2D, fillRect, styles };
+    };
+    const files = [{ agentId: 'a', path: 'a.ts', seq: 1, ts: 0 }, { agentId: 'b', path: 'b.ts', seq: 2, ts: 100 }];
+
+    it('draws each lane in its agent\'s colour, the same on every render', () => {
+        const { context, styles } = drawn();
+        const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context);
+        try {
+            render(<WorldTimeline copy={copy} value={{ mode: 'live' }} onChange={vi.fn()} activity={files} />);
+            expect(styles).toContain(laneColour('a'));
+            expect(styles).toContain(laneColour('b'));
+            expect(laneColour('a')).toBe(laneColour('a'));
+        } finally { getContext.mockRestore(); }
+    });
+
+    it('coalesces pointer and keyboard jumps and cancels pending scrubs on replay change and unmount', () => {
+        let flush!: FrameRequestCallback;
+        vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { flush = cb; return 1; });
+        const cancel = vi.fn();
+        vi.stubGlobal('cancelAnimationFrame', cancel);
+        const onScrub = vi.fn();
+        const props = { copy, onChange: vi.fn(), onScrub };
+        const live = { mode: 'live' } as const;
+        const { rerender, unmount } = render(<WorldTimeline {...props} value={live} />);
+        const down = () => fireEvent.pointerDown(screen.getByTestId('agent-world-lanes'), { clientX: 5, pointerId: 1 });
+        down();
+        expect(flush).toBeUndefined();
+        rerender(<WorldTimeline {...props} value={live} activity={files} waits={[{ agentId: 'c', ts: 40 }]} reviews={[60]} />);
+        down();
+        fireEvent.click(screen.getByRole('button', { name: 'c waited for you' }));
+        fireEvent.click(screen.getByRole('button', { name: copy.timelineReview }));
+        expect(onScrub).not.toHaveBeenCalled();
+        act(() => flush(0));
+        expect(onScrub).toHaveBeenCalledExactlyOnceWith(60);
+        down();
+        rerender(<WorldTimeline {...props} value={{ mode: 'live' }} activity={files} />);
+        expect(cancel).toHaveBeenCalledTimes(1);
+        down();
+        unmount();
+        expect(cancel).toHaveBeenCalledTimes(2);
+    });
+
+    it('the shell rewinds the live world while scrubbed and Back to live returns', () => {
+        vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { cb(0); return 1; });
+        vi.stubGlobal('cancelAnimationFrame', vi.fn());
+        const then: WorldActivityState = { agents: [], asks: [] };
+        const rewind = vi.fn(() => then);
+        render(<AgentWorldSurface worldState={{ ...world, files }} rewind={rewind} />);
+        fireEvent.pointerDown(screen.getByTestId('agent-world-lanes'), { clientX: 5, pointerId: 1 });
+        expect(rewind).toHaveBeenCalledWith(0);
+        fireEvent.click(within(screen.getByTestId('agent-world-replaybar')).getByText(copy.backToLive));
+        expect(screen.queryByTestId('agent-world-replaybar')).toBeNull();
     });
 });

@@ -105,6 +105,7 @@ import { registerStallDiagnostics } from "./diagnostics/stallDiagnosticsHost";
 import { renderWebviewHtml } from "./panels/webviewShared";
 import { VisualizationPanel } from "./panels/visualizationPanel";
 import { installAgentWorld } from "./agentWorld/agentWorldSources";
+import { watchAgentWorldInbox } from "./agentWorld/agentWorldConnectHost";
 import { registerKnowledgeCommands } from "./knowledge/knowledgeCommands";
 import { registerHeapDiagnostics } from "./diagnostics/heapDiagnosticsHost";
 import { shutdownKnowledge } from "./knowledge/folderKnowledge";
@@ -270,7 +271,9 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
   const chatSync = installChatSync(context);
   context.subscriptions.push(chatSync);
   initProjectState(context.workspaceState);
-  registerWorkspaceMcp(context, chatSync.synchronizeMemory);
+  // The `world_report` tool reports into the Agent World hub, which is installed later in activation (assigned there).
+  let reportToWorld: (raw: unknown) => void = () => { throw new Error("The Agent World is not ready yet."); };
+  registerWorkspaceMcp(context, chatSync.synchronizeMemory, (raw) => reportToWorld(raw));
   wireCapabilities(context);
   // Gate the sidebar on auth before anything else registers: until this resolves the
   // key is falsy, so the login (Welcome) panel shows and the feature views stay hidden.
@@ -429,6 +432,15 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
   const agentWorld = installAgentWorld();
   context.subscriptions.push({ dispose: runHost.attach(agentWorld.runSink) }, { dispose: () => agentWorld.dispose() });
   VisualizationPanel.useAgentWorld(agentWorld.hub);
+  // An outside agent's own reports: the workspace MCP `world_report` tool and the Claude Code hook's inbox.
+  reportToWorld = agentWorld.report;
+  context.subscriptions.push(watchAgentWorldInbox(agentWorld.report, logLine));
+  // The shell's project switcher lists the workspace's projects and selects one the same way the canvas does.
+  VisualizationPanel.useProjects({
+    list: async () => [...(await getProjectNames(context.secrets))].map(([id, name]) => ({ id, name })),
+    current: () => getSelectedProject()?.id,
+    select: (projectId) => selectProjectById(context, projects, projectId),
+  });
   // A launched workforce (in the launcher page) reports its events through the launch's report channel into the same hub.
   setLauncherReportSink(agentWorld.workforce);
   // A change in which local agents exist or are installed re-pushes init (the composer's agent picker) to every surface.

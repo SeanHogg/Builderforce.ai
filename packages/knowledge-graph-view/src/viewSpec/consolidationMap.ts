@@ -116,13 +116,13 @@ export const CONSOLIDATION_MAP: readonly ConsolidationSection[] = [
     ['Budget meter, kickoff', 'Header meter and the Agents tab', 'ptab:agents'],
     ['Assign a task', 'Selected tab of an agent: Give it a task', 'tab:agent'],
     ['Messages / envelopes', 'Envelopes flying between agents, and the Agents tab list', 'ptab:agents'],
-    ['Isometric DOM office', 'The 3D world replaces it', null, 'Retired'],
+    ['Isometric DOM office', 'The 3D world replaces it', 'zoom:3d', 'Retired'],
   ] },
   { id: 'F', was: 'Duplicates', rows: [
-    ['Five hosts\' Visualizer chrome', 'One shell; hosts keep only their source ports', null, 'Removed'],
+    ['Five hosts\' Visualizer chrome', 'One shell; hosts keep only their source ports', 'pop:more', 'Removed'],
     ['Four diffs', 'One diff, in the one Editor', 'ptab:editor', 'Removed'],
-    ['Five drawings of agents, six Publish flows, two builder chromes, three 3D stages', 'One of each', null, 'Removed'],
-    ['A chat surface inside the world', 'Chat stays in the BuilderForce chat (VS Code) or the prompt (web)', null, 'Retired'],
+    ['Five drawings of agents, six Publish flows, two builder chromes, three 3D stages', 'One of each', 'ptab:agents', 'Removed'],
+    ['A chat surface inside the world', 'Chat stays in the BuilderForce chat (VS Code) or the prompt (web)', 'ptab:chats', 'Retired'],
     ['A right-hand inspector and a separate rail', 'ONE left panel that slides over the world', 'ptab:selected', 'Removed'],
   ] },
 ];

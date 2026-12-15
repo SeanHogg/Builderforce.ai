@@ -1,5 +1,5 @@
 import { PROTOCOL_VERSION, type ProtocolBody, type ProtocolEvent } from "@builderforce/agent-world";
-import { AGENT_WORLD_EVENT_FRAME, type AgentWorldEventFrame, type AgentWorldWireEvent } from "../panels/agentWorldFrames";
+import { AGENT_WORLD_LOG_LIMIT, AGENT_WORLD_EVENT_FRAME, type AgentWorldEventFrame, type AgentWorldWireEvent } from "../panels/agentWorldFrames";
 import { messageOf } from "../shared/messageOf";
 
 /**
@@ -9,7 +9,7 @@ import { messageOf } from "../shared/messageOf";
  * Paths and ranges only: a source never puts file contents or a secret on an event.
  */
 
-export const AGENT_WORLD_LOG_LIMIT = 1000;
+export { AGENT_WORLD_LOG_LIMIT };
 /** The stream every hub event is numbered in. */
 export const AGENT_WORLD_STREAM = "host";
 

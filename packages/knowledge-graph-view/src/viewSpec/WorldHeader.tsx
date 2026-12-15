@@ -42,7 +42,7 @@ export function WorldHeader({ copy, graph, siteName, stages, onStage, places, qu
         : DEFAULT_STAGES.map(s => ({ id: s.id, title: copy[s.labelKey], desc: copy[s.descKey] }));
     return (
         <header className="aw-header" data-testid="agent-world-header">
-            <span className="aw-brand"><Icon name="three-d" size={20} /><span>{copy.brand}</span></span>
+            <span className="aw-brand"><Icon name="three-d" size={20} /><span className="hx-1700">{copy.brand}</span></span>
             <PopMenu className="aw-project" testId="agent-world-project" label={copy.projectMenu} title={copy.projectMenu + ': ' + title}
                 summary={<><Icon name="folder" size={16} /><span className="lbl">{title} <span aria-hidden="true">▾</span></span></>}>
                 {close => <>
@@ -63,7 +63,7 @@ export function WorldHeader({ copy, graph, siteName, stages, onStage, places, qu
                     aria-current={row.current ? 'step' : undefined} onClick={() => onStage(row.id)}>{row.title}</button>)}</nav>
             <span className="aw-spacer" />
             {graph ? <PopMenu className="aw-views hx-760" testId="agent-world-views" label={copy.views} keepMounted
-                summary={<><Icon name="layer-guides" size={16} /><span className="lbl">{copy.views}</span> <span aria-hidden="true">▾</span></>}>
+                summary={<><Icon name="layer-guides" size={16} /><span className="lbl hx-1500">{copy.views}</span> <span aria-hidden="true">▾</span></>}>
                 {() => <div ref={setViews} className="aw-views__body" />}
             </PopMenu> : null}
             <label className="aw-field aw-header__search hsearch hx-760">

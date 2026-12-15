@@ -24,7 +24,7 @@ export function WorldNavRail({ copy, rig, flat, onFlat, onHelp }: WorldNavRailPr
             <button className="ds-btn icon" type="button" data-nav="out" disabled={!rig} title={copy.navOut} aria-label={copy.navOut} onClick={() => act('out')}><Icon name="minus" size={16} /></button>
             <div className="aw-zoomrail__track" title={copy.navTrack} aria-hidden="true"><div className="aw-zoomrail__knob" style={{ top: `${depth * 100}%` }} /></div>
             <button className="ds-btn icon" type="button" data-nav="in" disabled={!rig} title={copy.navIn} aria-label={copy.navIn} onClick={() => act('in')}><Icon name="plus" size={16} /></button>
-            <button className="ds-btn icon" type="button" data-nav="reset" disabled={!rig} title={copy.navReset} aria-label={copy.navReset} onClick={() => act('reset')}><Icon name="fit-view" size={16} /></button>
+            <button className="ds-btn icon aw-fitbtn" type="button" data-nav="reset" disabled={!rig} title={copy.navReset} aria-label={copy.navReset} onClick={() => act('reset')}><Icon name="fit-view" size={16} /></button>
             <button className="ds-btn icon" type="button" data-nav="flat" disabled={!onFlat} aria-pressed={!!flat} title={flat ? copy.nav3d : copy.navFlat} onClick={() => onFlat?.(!flat)}>{flat ? copy.nav3d : copy.navFlat}</button>
             <button className="ds-btn icon" type="button" data-nav="help" title={copy.navHelp} aria-label={copy.navHelp} onClick={onHelp}>?</button>
         </div>

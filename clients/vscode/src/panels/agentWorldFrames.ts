@@ -11,6 +11,48 @@ export const AGENT_WORLD_REPLAY_REQUEST = 'agentWorld.replay' as const;
 /** WEBVIEW → HOST: open a replayed commit on GitHub. Carries `{ sha }` only; the host builds the URL from the workspace remote. */
 export const AGENT_WORLD_OPEN_COMMIT = 'agentWorld.openCommit' as const;
 
+/** WEBVIEW → HOST (request): the projects the shell's project switcher lists. Answered with {@link AgentWorldProjectsReply}. */
+export const AGENT_WORLD_PROJECTS = 'agentWorld.projects' as const;
+
+/** WEBVIEW → HOST: select a project from the switcher. Carries `{ id }`; the host checks it is one it listed. */
+export const AGENT_WORLD_SELECT_PROJECT = 'agentWorld.selectProject' as const;
+
+/** WEBVIEW → HOST: a library action. Carries `{ action }`, one of {@link AGENT_WORLD_LIBRARY_ACTIONS}; the host maps it to its own command. */
+export const AGENT_WORLD_LIBRARY = 'agentWorld.library' as const;
+
+/** WEBVIEW → HOST: connect an outside agent to the world. Carries `{ id }`, one of {@link AGENT_WORLD_CONNECT_IDS}; the host confirms first. */
+export const AGENT_WORLD_CONNECT = 'agentWorld.connect' as const;
+
+/** WEBVIEW → HOST: a "go" target the host owns. Carries `{ target }`; the host acts only on its own allow-list. */
+export const AGENT_WORLD_GO = 'agentWorld.go' as const;
+
+export const AGENT_WORLD_LIBRARY_ACTIONS = ['open', 'new', 'share'] as const;
+export type AgentWorldLibraryAction = (typeof AGENT_WORLD_LIBRARY_ACTIONS)[number];
+
+export const AGENT_WORLD_CONNECT_IDS = ['claude-code', 'mcp'] as const;
+export type AgentWorldConnectId = (typeof AGENT_WORLD_CONNECT_IDS)[number];
+
+/** Only these exact destinations may cross the bridge. */
+export const AGENT_WORLD_HOST_GO_TARGETS = {
+  'insights:health': 'health', 'place:card:prd': 'board', 'place:card:idea': 'board', 'panel:board': 'board',
+} as const;
+export function worldGoPlace(target: unknown) {
+  return typeof target === 'string' && Object.hasOwn(AGENT_WORLD_HOST_GO_TARGETS, target)
+    ? AGENT_WORLD_HOST_GO_TARGETS[target as keyof typeof AGENT_WORLD_HOST_GO_TARGETS] : undefined;
+}
+
+export const AGENT_WORLD_LOG_LIMIT = 1000;
+
+export interface AgentWorldProject {
+  id: string;
+  title: string;
+  current: boolean;
+}
+
+export interface AgentWorldProjectsReply {
+  projects: AgentWorldProject[];
+}
+
 /**
  * The envelope every event carries. The full union (`ProtocolEvent`) lives in `@builderforce/agent-world`; this file is
  * compiled by the webview too, where that source-only package is not part of this graph, so the frame names the shape

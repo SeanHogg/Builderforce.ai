@@ -173,6 +173,24 @@ export interface AgentWorldCopy {
     whatsWhereNow: string;
     connectAgent: string;
     connectLead: string;
+    timelineWaiting: string;
+    timelineReview: string;
+    pinpointTooLarge: string;
+    connectBuilderforceTitle: string;
+    connectBuilderforceTag: string;
+    connectBuilderforceDetail: string;
+    connectClaudeTitle: string;
+    connectClaudeTag: string;
+    connectClaudeDetail: string;
+    connectMcpTitle: string;
+    connectMcpTag: string;
+    connectMcpDetail: string;
+    connectExtensionsTitle: string;
+    connectExtensionsTag: string;
+    connectExtensionsDetail: string;
+    connectWorkforcesTitle: string;
+    connectWorkforcesTag: string;
+    connectWorkforcesDetail: string;
     connect: string;
     board: string;
     designDoc: string;
@@ -317,6 +335,8 @@ export interface AgentWorldSurfaceProps {
         files?: readonly { ts: number; seq: number; agentId: string; path: string }[];
     };
     replayHistory?: (commits: readonly import('../sourceTypes').Commit[]) => import('@builderforce/agent-world/stage').WorldActivityState;
+    /** The live world as it was at `at` (ms): scrubbing the timeline rebuilds it. Absent ⇒ a scrub only moves the cursor. */
+    rewind?: (at: number) => import('@builderforce/agent-world/stage').WorldActivityState & { files?: readonly { ts: number; seq: number; agentId: string; path: string }[] };
     onAnswer?: (decision: import('@builderforce/agent-world/stage').AskDecision) => Promise<void>;
     copy?: Partial<AgentWorldCopy>;
     /** The world. Opening a tab never unmounts this. */
@@ -370,8 +390,10 @@ export interface AgentWorldSurfaceProps {
     projects?: readonly { id: string; title: string; current?: boolean }[];
     onProject?: (id: string) => void;
     onLibrary?: (action: LibraryAction) => void;
-    /** Pinpoint: a screenshot finds its code. Absent ⇒ a toast explains it. */
+    /** Pinpoint: a screenshot finds its code. Absent ⇒ the stage's pinpoint, else a toast explains it. */
     onPinpoint?: () => void;
+    /** Host-owned What's where targets (`open:APP`, `insights:health`, `host:web`); true when the host took it. */
+    onGo?: (target: string) => boolean;
     onOpenOnGithub?: (selection: ReplaySelection) => void;
     /** The workforce budget meter in the timeline. Absent ⇒ no meter. */
     budget?: WorldBudget;
@@ -394,7 +416,8 @@ export type LibraryAction = 'open' | 'new' | 'share';
 
 export interface WorldBudget { spent: number; cap: number; period: 'day' | 'month' }
 
-export interface ConnectHost { id: string; title: string; tag: string; detail: string; /** Absent ⇒ built in, nothing to connect. */ connectable?: boolean }
+/** A tool agents can come from; its words are copy keys, so every locale names it. */
+export interface ConnectHost { id: string; titleKey: keyof AgentWorldCopy; tagKey: keyof AgentWorldCopy; detailKey: keyof AgentWorldCopy; /** Absent ⇒ built in, nothing to connect. */ connectable?: boolean }
 
 export const DEVICES = ['desktop', 'tablet', 'phone'] as const;
 export type Device = (typeof DEVICES)[number];

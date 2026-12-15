@@ -17,6 +17,7 @@ import { hostEmbedder } from "@builderforce/agent-tools/knowledge-index";
 import { startWorkspaceMcpListener } from "./workspaceMcpListener";
 import { vscodeWatchPort } from "./workspaceSymbolWatch";
 import { symbolGrammarOptions } from "./workspaceSymbols";
+import { createWorldReportMcpTool } from "../agentWorld/worldReportMcpTool";
 
 function trustedWorkspaceRoots(): string[] {
   if (!vscode.workspace.isTrusted) return [];
@@ -25,7 +26,15 @@ function trustedWorkspaceRoots(): string[] {
     .map(({ uri }) => resolve(uri.fsPath));
 }
 
-export function registerWorkspaceMcp(context: vscode.ExtensionContext, synchronizeMemory?: (destination: EntityDestination) => Promise<boolean>): void {
+/**
+ * `reportToWorld`: the Agent World hub's `report` (`installAgentWorld`), for the `world_report` tool. Called at CALL time, so the
+ * hub may be installed after the server is registered.
+ */
+export function registerWorkspaceMcp(
+  context: vscode.ExtensionContext,
+  synchronizeMemory?: (destination: EntityDestination) => Promise<boolean>,
+  reportToWorld?: (raw: unknown) => void,
+): void {
   if (typeof vscode.lm?.registerMcpServerDefinitionProvider !== "function") return;
   const changed = new vscode.EventEmitter<void>();
   const sessionDeltaOf = editorSessionDelta(context.secrets);
@@ -65,7 +74,7 @@ export function registerWorkspaceMcp(context: vscode.ExtensionContext, synchroni
     synchronize: synchronizeMemory,
     mayWrite: () => canManageActiveWorkspace(context.secrets),
   });
-  const tools = [...workspaceTools, ...projectMemoryTools];
+  const tools = [...workspaceTools, ...projectMemoryTools, ...(reportToWorld ? [createWorldReportMcpTool(reportToWorld, () => trustedWorkspaceRoots().length > 0)] : [])];
 
   let listener: ReturnType<typeof startWorkspaceMcpListener> | undefined;
   let disposed = false;

@@ -60,12 +60,17 @@ export function useWorldPlaces(init: InitData, focus: (tab: AgentWorldTab) => vo
     setSelected(kind ?? id);
     if (kind) post('agentWorld.place', { kind });
   }, []);
+  // Object mode's Close: the selected canvas object is put down.
+  const closeObject = useCallback(() => setSelected(null), []);
   const labels = { ...init.labels, ...frame?.labels };
   const object = objects.find(item => item.id === selected);
-  let body = object ? <article><h3>{object.title}</h3><p>{object.kind}</p>{object.detail && <p>{object.detail}</p>}</article> : null;
+  const objectBody = object ? <article><h3>{object.title}</h3><p>{object.kind}</p>{object.detail && <p>{object.detail}</p>}</article> : null;
+  let body = objectBody;
+  // The project's board, for the places panel and the shell's Board view alike.
+  const board = place?.kind === 'board' ? <ProjectBoardPlace key={place.project.id} projectId={place.project.id} labels={labels} /> : undefined;
   if (selected === place?.kind && place && 'project' in place) {
     const context = { ...init, project: place.project, labels };
-    if (place.kind === 'board') body = <ProjectBoardPlace key={place.project.id} projectId={place.project.id} labels={labels} />;
+    if (place.kind === 'board') body = board ?? null;
     else if (place.kind === 'health') body = <Project360Screen init={context} />;
     else body = <ProjectPageScreen init={context} view={place.kind} />;
   }
@@ -75,7 +80,8 @@ export function useWorldPlaces(init: InitData, focus: (tab: AgentWorldTab) => vo
   </article>;
   const audit = place?.kind === 'audit' ? place.codeAnalysis : null;
   return { work, details, change: place?.kind === 'changes' ? place : null, places: [{ id: 'canvas:board', title: labels['world.board'] ?? 'Board' }, { id: 'canvas:health', title: labels['world.health'] ?? 'Project health' }, ...objects],
-    onPlace, placesBody: <>{work?.kind === 'session' && selected === 'work' && details}{body}{error && <p role="status">{error}</p>}</>, audit };
+    onPlace, placesBody: <>{work?.kind === 'session' && selected === 'work' && details}{body}{error && <p role="status">{error}</p>}</>, audit,
+    board, object: object ? { title: object.title, body: objectBody } : null, closeObject };
 }
 
 function recordDetails(record: WorldWorkRecord) {

@@ -20,10 +20,10 @@ function Connect({ ctx }: { ctx: FullViewContext }) {
             <p className="lead">{ctx.copy.connectLead}</p>
             <div className="aw-hosts">{ctx.connectHosts.map(host => (
                 <div key={host.id} className="aw-host">
-                    <div className="aw-host__head"><b>{host.title}</b><span className="ds-chip">{host.tag}</span>
+                    <div className="aw-host__head"><b>{ctx.copy[host.titleKey]}</b><span className="ds-chip">{ctx.copy[host.tagKey]}</span>
                         {host.connectable ? <button type="button" className="ds-btn sm" data-testid={`agent-world-connect-${host.id}`} disabled={!ctx.onConnect}
                             onClick={() => ctx.onConnect?.(host.id)}>{ctx.copy.connect}</button> : null}</div>
-                    <p>{host.detail}</p>
+                    <p>{ctx.copy[host.detailKey]}</p>
                 </div>
             ))}</div>
         </div>

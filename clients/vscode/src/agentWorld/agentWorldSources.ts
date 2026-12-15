@@ -31,7 +31,7 @@ function wire<In>(hub: AgentWorldHub, log: (line: string) => void, source: Sourc
     try {
       hub.emit(source.map(input));
     } catch (error) {
-      const kind = (input as { type?: unknown } | null)?.type;
+      const kind = source.map === mapWorldReport ? undefined : (input as { type?: unknown } | null)?.type;
       log(`[agent world] a ${source.label}${typeof kind === "string" ? ` (${kind})` : ""} could not be mapped: ${messageOf(error)}`);
     }
   };
@@ -276,6 +276,90 @@ export function mapWorkforceReport(report: LauncherReport): ProtocolBody[] {
   return bodies as ProtocolBody[];
 }
 
+// ── An outside agent's own report (the `world_report` MCP tool, the Claude Code hook's inbox) ─────────────────────────────────
+
+/** The longest string an outside report may put in a field; longer strings are cut, never rejected. */
+export const WORLD_REPORT_MAX_TEXT = 500;
+/** The most events one report may carry. */
+export const WORLD_REPORT_MAX_EVENTS = 100;
+/** An outside agent's id is namespaced, so a report can never speak as a chat run, a sub-agent or the native turn. */
+export const reportedAgentId = (id: string): string => `report:${id}`;
+
+/**
+ * The ONLY event types an outside agent may report: presence, tools, status, words and files. Asks and their answers
+ * (`agent.waiting`, `agent.approved`, `agent.answered`) are the host's alone: a report must never open or settle an approval.
+ */
+export const WORLD_REPORT_TYPES = new Set(["agent.joined", "agent.tool", "agent.status", "agent.said", "file.changed", "agent.left"]);
+/** `waiting` is left out: an agent is waiting only on an ask the host opened. */
+export const WORLD_REPORT_STATES = new Set(["idle", "thinking", "executing", "failed", "recovering"]);
+const FILE_CHANGES = new Set(["edit", "delete", "move"]);
+
+const cap = (value: string): string => value.slice(0, WORLD_REPORT_MAX_TEXT);
+function requiredText(body: Record<string, unknown>, field: string): string {
+  const value = body[field];
+  if (typeof value !== "string" || value.trim() === "") throw new Error(`${String(body.type)} needs a string ${field}`);
+  return cap(value);
+}
+/** An optional string field: a capped string, or undefined (anything else is dropped). */
+const optionalText = (value: unknown): string | undefined => (typeof value === "string" && value !== "" ? cap(value) : undefined);
+function optional<K extends string>(key: K, value: unknown): Partial<Record<K, string>> {
+  const text = optionalText(value);
+  return text === undefined ? {} : ({ [key]: text } as Record<K, string>);
+}
+const optionalBool = <K extends string>(key: K, value: unknown): Partial<Record<K, boolean>> => (typeof value === "boolean" ? ({ [key]: value } as Record<K, boolean>) : {});
+const optionalTrue = <K extends string>(key: K, value: unknown): Partial<Record<K, true>> => (value === true ? ({ [key]: true } as Record<K, true>) : {});
+
+function mapWorldReportBody(raw: unknown): ProtocolBody {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("a reported event must be an object");
+  const body = raw as Record<string, unknown>;
+  if (typeof body.type !== "string" || !WORLD_REPORT_TYPES.has(body.type)) {
+    throw new Error("unsupported world report event type");
+  }
+  const agentId = reportedAgentId(requiredText(body, "agentId"));
+  switch (body.type) {
+    case "agent.joined": {
+      const parent = optionalText(body.parentId);
+      return {
+        type: "agent.joined", agentId, role: optionalText(body.role) ?? "agent", source: "acp",
+        ...optional("name", body.name),
+        ...(parent ? { parentId: reportedAgentId(parent) } : {}),
+      };
+    }
+    case "agent.tool": {
+      if (body.phase !== "start" && body.phase !== "end") throw new Error("agent.tool needs phase \"start\" or \"end\"");
+      return {
+        type: "agent.tool", agentId, tool: requiredText(body, "tool"), phase: body.phase,
+        ...optional("label", body.label), ...optional("path", body.path), ...optionalBool("ok", body.ok), ...optionalBool("mutating", body.mutating),
+      };
+    }
+    case "agent.status": {
+      const state = typeof body.state === "string" && WORLD_REPORT_STATES.has(body.state) ? { state: body.state as Extract<ProtocolBody, { type: "agent.status" }>["state"] } : {};
+      return {
+        type: "agent.status", agentId, ...state, ...optional("task", body.task), ...optional("output", body.output),
+        ...optionalTrue("newRun", body.newRun), ...optionalTrue("settled", body.settled),
+      };
+    }
+    case "agent.said":
+      return { type: "agent.said", agentId, text: requiredText(body, "text") };
+    case "file.changed": {
+      const change = typeof body.change === "string" && FILE_CHANGES.has(body.change) ? { change: body.change as Extract<ProtocolBody, { type: "file.changed" }>["change"] } : {};
+      return { type: "file.changed", agentId, path: requiredText(body, "path"), ...optional("tool", body.tool), ...change };
+    }
+    default:
+      return { type: "agent.left", agentId, ...optional("reason", body.reason) };
+  }
+}
+
+/**
+ * Pure: what an outside agent reported, as protocol bodies. One event or a list of at most {@link WORLD_REPORT_MAX_EVENTS};
+ * every field is checked and every string capped. Anything malformed throws, so `wire` logs it and nothing is emitted.
+ */
+export function mapWorldReport(raw: unknown): ProtocolBody[] {
+  const list = Array.isArray(raw) ? raw : [raw];
+  if (list.length > WORLD_REPORT_MAX_EVENTS) throw new Error(`a report carries at most ${WORLD_REPORT_MAX_EVENTS} events`);
+  return list.map(mapWorldReportBody);
+}
+
 // ── Install ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export interface InstalledAgentWorld {
@@ -286,6 +370,8 @@ export interface InstalledAgentWorld {
   acp: { update(chatId: number, localAgent: string, update: SessionUpdate): void; end(chatId: number): void };
   /** The launcher's `onReport`: a launched workforce reports into the hub. */
   workforce(report: LauncherReport): void;
+  /** An outside agent's own report (the `world_report` MCP tool, the Claude Code hook's inbox), checked by `mapWorldReport`. */
+  report(raw: unknown): void;
   dispose(): void;
 }
 
@@ -297,12 +383,14 @@ export function installAgentWorld(log: (line: string) => void = hostLog): Instal
   const acp = wire(hub, log, { label: "ACP update", map: acpMap(hub, acpTracks) });
   const approvals = wire(hub, log, { label: "approval prompt", map: mapToolCallPrompt, subscribe: observeToolCallPrompts });
   const workforce = wire(hub, log, { label: "workforce report", map: mapWorkforceReport });
+  const report = wire(hub, log, { label: "world report", map: mapWorldReport });
   return {
     hub,
     runSink: { post: run.push },
     // The turn ended: forget what was open (the run host's settle releases the claim).
     acp: { update: (chatId, localAgent, update) => acp.push({ chatId, localAgent, update }), end: (chatId) => void acpTracks.delete(chatId) },
     workforce: workforce.push,
+    report: report.push,
     dispose() {
       approvals.off();
       hub.dispose();

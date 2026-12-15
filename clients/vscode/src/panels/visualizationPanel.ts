@@ -19,12 +19,29 @@ import { projectPlaceAction, type ProjectPlaceAction } from "./worldPlaceActions
 import { projectBoard } from "./worldBoard";
 import { openAuditSource } from "../audit/openAuditSource";
 import { WORLD_BOARD_REQUEST, WORLD_PLACE_FRAME, type BoardAction, type WorldPlace } from "./worldPlaceProtocol";
-import { AGENT_WORLD_OPEN_COMMIT, AGENT_WORLD_REPLAY_REQUEST } from "./agentWorldFrames";
+import {
+  AGENT_WORLD_CONNECT, AGENT_WORLD_CONNECT_IDS, AGENT_WORLD_GO, AGENT_WORLD_LIBRARY, AGENT_WORLD_OPEN_COMMIT, AGENT_WORLD_PROJECTS,
+  AGENT_WORLD_REPLAY_REQUEST, AGENT_WORLD_SELECT_PROJECT, AGENT_WORLD_LIBRARY_ACTIONS, worldGoPlace, type AgentWorldLibraryAction, type AgentWorldProjectsReply,
+} from "./agentWorldFrames";
+import { connectAgentSourceInEditor } from "../agentWorld/agentWorldConnectHost";
 import { commitUrlOnGithub } from "../agentWorld/commitOnGithub";
 import { detectGitContext } from "../git/gitContext";
 
 /** At most one `knowledge.editor` post per this window (ms): the LAST editor state in it, posted when it ends. */
 export const EDITOR_FEED_MS = 100;
+
+/** The workspace's projects, as the extension holds them (`extension.ts`): the shell's project switcher reads and selects through it. */
+export interface WorldProjectsPort {
+  list(): Promise<{ id: number; name: string }[]>;
+  current(): number | undefined;
+  select(projectId: number): Promise<void>;
+}
+
+/** The shell's library actions the editor has a command for; `share` has none here. */
+const LIBRARY_COMMANDS: Partial<Record<AgentWorldLibraryAction, string>> = {
+  open: "builderforce.selectProject",
+  new: "builderforce.createProject",
+};
 
 /** The singleton Agent World, backed by the workspace and the Agent World hub. */
 export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
@@ -48,6 +65,13 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
   /** Give panels the hub whose events they show. Called at activation, before any panel opens. */
   static useAgentWorld(hub: AgentWorldHub): void {
     VisualizationPanel.world = hub;
+  }
+
+  /** The workspace's projects, set once at activation (`extension.ts`). */
+  private static projects: WorldProjectsPort | undefined;
+
+  static useProjects(port: WorldProjectsPort): void {
+    VisualizationPanel.projects = port;
   }
 
   private constructor(ctx: vscode.ExtensionContext, session: WorkspaceCanvasSession) {
@@ -192,6 +216,12 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
       else void vscode.window.showInformationMessage(vscode.l10n.t("This commit has no GitHub page for this workspace."));
       return;
     }
+    try {
+      if (await this.onShellMessage(msg as unknown as { type: string } & Record<string, unknown>)) return;
+    } catch {
+      void vscode.window.showErrorMessage(vscode.l10n.t("The Agent World could not complete that action."));
+      return;
+    }
     if (msg.type === "audit.source" && this.place?.kind === "audit") return openAuditSource(msg.location, msg.commit);
     if (msg.type === "agentWorld.openRecord" && this.place?.kind === "work") {
       const { record } = this.place;
@@ -202,10 +232,7 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
       return;
     }
     if (msg.type === WORLD_PLACE_FRAME) {
-      if (msg.kind === "board" || msg.kind === "health") {
-        if (this.place && "project" in this.place) this.showPlace({ kind: msg.kind, project: this.place.project });
-        else await vscode.commands.executeCommand(msg.kind === "board" ? "builderforce.openBoard" : "builderforce.openProject360");
-      }
+      if (msg.kind === "board" || msg.kind === "health") await this.openProjectPlace(msg.kind);
       return;
     }
     if (msg.type === WORLD_BOARD_REQUEST) {
@@ -240,6 +267,70 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
       this.respond(id, true, await this.knowledge.handle(call as KnowledgeCall));
     } catch (error) {
       this.respond(id, false, undefined, messageOf(error));
+    }
+  }
+
+  /** The selected project's board or health: in this panel when it shows a project, else through the command that picks one. */
+  private async openProjectPlace(kind: "board" | "health"): Promise<void> {
+    if (this.place && "project" in this.place) this.showPlace({ kind, project: this.place.project });
+    else await vscode.commands.executeCommand(kind === "board" ? "builderforce.openBoard" : "builderforce.openProject360");
+  }
+
+  /** The projects the switcher may show, ids as the shell's strings. */
+  private async worldProjects(): Promise<AgentWorldProjectsReply["projects"]> {
+    const port = VisualizationPanel.projects;
+    if (!port) return [];
+    const current = port.current();
+    return (await port.list()).map(({ id, name }) => ({ id: String(id), title: name, current: id === current }));
+  }
+
+  /**
+   * The Agent World shell's own messages (`agentWorldFrames.ts`): projects, library, connect and "go". Every field is checked
+   * here and every action is the host's own (an allow-listed command), never a path, URL or command named by the webview.
+   * True when the message was one of them.
+   */
+  private async onShellMessage(msg: { type: string } & Record<string, unknown>): Promise<boolean> {
+    switch (msg.type) {
+      case AGENT_WORLD_PROJECTS:
+        if (typeof msg.id !== "string") return true;
+        try {
+          this.respond(msg.id, true, { projects: await this.worldProjects() } satisfies AgentWorldProjectsReply);
+        } catch {
+          this.respond(msg.id, false, undefined, vscode.l10n.t("Could not list projects."));
+        }
+        return true;
+      case AGENT_WORLD_SELECT_PROJECT: {
+        const port = VisualizationPanel.projects;
+        if (!port || typeof msg.id !== "string") return true;
+        const project = (await port.list()).find(({ id }) => String(id) === msg.id);
+        if (!project) {
+          void vscode.window.showWarningMessage(vscode.l10n.t("That project is not in this workspace."));
+          return true;
+        }
+        await port.select(project.id);
+        return true;
+      }
+      case AGENT_WORLD_LIBRARY: {
+        const action = typeof msg.action === "string" && AGENT_WORLD_LIBRARY_ACTIONS.find(known => known === msg.action);
+        if (!action) return true;
+        const command = LIBRARY_COMMANDS[action];
+        if (command) await vscode.commands.executeCommand(command);
+        else void vscode.window.showInformationMessage(vscode.l10n.t("Sharing is not available here. Share from the BuilderForce web app."));
+        return true;
+      }
+      case AGENT_WORLD_CONNECT: {
+        const id = typeof msg.id === "string" && AGENT_WORLD_CONNECT_IDS.find((known) => known === msg.id);
+        // Refused in an untrusted workspace, confirmed (modal) before any file is written.
+        if (id) await connectAgentSourceInEditor(this.ctx, id);
+        return true;
+      }
+      case AGENT_WORLD_GO: {
+        const place = worldGoPlace(msg.target);
+        if (place) await this.openProjectPlace(place);
+        return true;
+      }
+      default:
+        return false;
     }
   }
 

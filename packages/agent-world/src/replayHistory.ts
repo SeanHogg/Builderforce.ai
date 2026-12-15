@@ -1,6 +1,7 @@
 import { initialWorld } from './worldModel.js';
 import { reduceWorld } from './state.js';
-import { PROTOCOL_VERSION, type ProtocolBody } from './protocol.js';
+import { PROTOCOL_VERSION, type ProtocolBody, type ProtocolEvent } from './protocol.js';
+import type { WorldState } from './worldModel.js';
 
 export interface AttributedCommit {
   sha: string;
@@ -27,5 +28,12 @@ export function replayWorldHistory(commits: readonly AttributedCommit[]) {
       for (const path of commit.refs) apply({ type: 'file.changed', agentId, path });
     }
   }
+  return state;
+}
+
+/** The world as it was at `at` (ms): the log's events stamped at or before it, folded in the log's (stream, seq) order. */
+export function worldAt(events: readonly ProtocolEvent[], at: number, base = initialWorld()): WorldState {
+  let state = base;
+  for (const event of events) if (event.ts <= at) state = reduceWorld(state, event);
   return state;
 }

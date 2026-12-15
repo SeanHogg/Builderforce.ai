@@ -204,6 +204,12 @@ const graphWorker = harness || integration ? null : { ...options, entryPoints: [
  */
 const vacuumWorker = harness || integration ? null : { ...options, entryPoints: ["src/knowledge/vacuumWorkerEntry.ts"], outfile: "out/knowledgeVacuumWorker.js" };
 /**
+ * The Agent World hook (`src/agentWorld/agentWorldHook.ts`): a tiny Node script Claude Code runs per hook event
+ * (`node "<extension>/out/agentWorldHook.js"`, written into `.claude/settings.local.json` by `connectAgentSource.ts`). It runs in
+ * the AGENT's process, never the extension host: it appends one JSON line to the workspace's Agent World inbox and exits.
+ */
+const agentWorldHook = harness || integration ? null : { ...options, entryPoints: ["src/agentWorld/agentWorldHook.ts"], outfile: "out/agentWorldHook.js" };
+/**
  * The trace recorder (`src/knowledge/traceRecorder/`): four ESM entries that run in the USER's process or vitest,
  * never in the extension host — the `--import` preload, its `module.register` fallback hooks, the Vite plugin and
  * the vitest worker setup file. ESM (`.mjs`) because Node's `--import` and vite's config loader take them natively;
@@ -483,6 +489,7 @@ if (traceOnlyDir !== undefined) {
   if (l3Worker) await (await esbuild.context(l3Worker)).watch();
   if (graphWorker) await (await esbuild.context(graphWorker)).watch();
   if (vacuumWorker) await (await esbuild.context(vacuumWorker)).watch();
+  if (agentWorldHook) await (await esbuild.context(agentWorldHook)).watch();
   if (traceRecorder) await (await esbuild.context(traceRecorder)).watch();
   console.log("[esbuild] watching…");
 } else {
@@ -498,12 +505,13 @@ if (traceOnlyDir !== undefined) {
     l3Worker ? esbuild.build(l3Worker) : null,
     graphWorker ? esbuild.build(graphWorker) : null,
     vacuumWorker ? esbuild.build(vacuumWorker) : null,
+    agentWorldHook ? esbuild.build(agentWorldHook) : null,
     traceRecorder ? esbuild.build(traceRecorder) : null,
   ]);
   if (!harness && !integration) {
     assertBundledRuntimePaths([
       ...hostChunkFiles("out"),
-      ...["bfiHostWorker", "knowledgeExtractWorker", "runDeltaWorker", "runOutcomeWorker", "knowledgeL3Worker", "knowledgeGraphWorker", "knowledgeVacuumWorker"].map((n) => `out/${n}.js`),
+      ...["bfiHostWorker", "knowledgeExtractWorker", "runDeltaWorker", "runOutcomeWorker", "knowledgeL3Worker", "knowledgeGraphWorker", "knowledgeVacuumWorker", "agentWorldHook"].map((n) => `out/${n}.js`),
     ]);
   }
 }

@@ -18,6 +18,8 @@ export interface WorldGraph {
     panel: HTMLDivElement | null;
     /** The world's elevator mount (mockup `#elevator`): the stage portals its floor list here instead of drawing its own rail. */
     elevator: HTMLDivElement | null;
+    /** The Editor tab's mount: the stage portals its code pane here while the tab is open (one pane, never two). */
+    editor: HTMLDivElement | null;
     choose(tab: AgentWorldTab): void;
     place(tab: PlaceTab): void;
     publish(data: GraphChrome | null): void;
@@ -39,6 +41,10 @@ export interface SceneChrome {
     /** Climb to a crumb's depth (0 is the city). */
     climb(depth: number): void;
     diagram: { name: string; mermaid(): string; close(): void } | null;
+    /** Opens a diagram by catalog id or a mockup alias (`class`); false when there is no such diagram. */
+    showDiagram(id: string): boolean;
+    /** The stage has a code pane, which the Editor tab shows. */
+    code: boolean;
 }
 
 export interface RigChrome {
@@ -69,6 +75,16 @@ export interface GraphChrome {
     showView(id: string): boolean;
     /** WebGL is missing: the 3D world cannot draw (the List view still can); the HUD says so. */
     noWebgl: boolean;
+    /** Colour by a mockup preset (changes | tests | risk | agent); false when the id is unknown. */
+    colourBy(id: string): boolean;
+    /** Building height by a mockup metric (lines | parts | changes); false when the id is unknown. */
+    heightBy(id: string): boolean;
+    /** Ask a question (a question id or a mockup alias: cleanup, missing); false when the id is unknown. */
+    ask(id: string): boolean;
+    /** When each review run started (ms since epoch): the timeline's flags. */
+    reviewMarks: readonly number[];
+    /** Pinpoint a screenshot; absent when the source cannot. */
+    pinpoint: ((file: Blob) => void) | undefined;
 }
 export const WorldGraphContext = createContext<WorldGraph | null>(null);
 

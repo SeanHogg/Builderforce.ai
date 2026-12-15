@@ -11,13 +11,16 @@ import { buildChangeGraph, type ChangeGraph } from './changeGraph';
 import { inPanelScope, liveFiles, runningKeys, useAgentWorld, useHubLog, writtenCalls } from './useAgentWorld';
 import { post, request } from '../bridge/bridgeTransport';
 import { millicentsToUsd } from '@builderforce/spend-contract';
-import { AGENT_WORLD_OPEN_COMMIT } from '../../../src/panels/agentWorldFrames';
+import {
+  AGENT_WORLD_CONNECT, AGENT_WORLD_GO, worldGoPlace, AGENT_WORLD_LIBRARY, AGENT_WORLD_OPEN_COMMIT, AGENT_WORLD_PROJECTS,
+  AGENT_WORLD_SELECT_PROJECT, type AgentWorldLibraryAction, type AgentWorldProject, type AgentWorldProjectsReply,
+} from '../../../src/panels/agentWorldFrames';
 import { authedFetch } from '../bridge/authedFetch';
 import { getToken, refreshToken } from '../bridge/vscodeBridge';
 import { useChatChangedFiles } from '../changes/useChatChangedFiles';
 import type { ChatRef, RailSnapshot } from '../../../src/chatRail/railProtocol';
 
-import { replayWorldHistory, type AskDecision } from '@builderforce/agent-world';
+import { replayWorldHistory, worldAt, type AskDecision, type WorldState } from '@builderforce/agent-world';
 import { AgentWorldSurface, focusFromViewSpec, type AgentWorldTab, type AgentWorldCopy, type ReplaySelection, type WorldBudget } from '@builderforce/knowledge-graph-view';
 import './visualization.css';
 import { shouldFocusChanges } from './worldChangeFocus';
@@ -27,6 +30,41 @@ const chatFileReader = {
   async chatChangedFiles(chatId: ChatRef) {
     return (await request<RailSnapshot>('local.chatRail', { action: 'read', chatId })).chatChangedFiles ?? null;
   },
+};
+
+/** The workspace's projects for the shell's switcher, refreshed on project change (`agentWorld.projects`). */
+function useWorldProjects(projectId: number | undefined): readonly AgentWorldProject[] | undefined {
+  const [projects, setProjects] = useState<readonly AgentWorldProject[]>();
+  useEffect(() => {
+    let live = true;
+    request<AgentWorldProjectsReply>(AGENT_WORLD_PROJECTS)
+      .then((reply) => { if (live) setProjects(reply.projects); })
+      .catch(() => {
+        if (live) setProjects([]);
+        console.warn('[agent world] the projects could not be listed');
+      });
+    return () => { live = false; };
+  }, [projectId]);
+  return projects;
+}
+
+function scopedActivity(world: WorldState, chatId: number | null) {
+  if (chatId === null) return world;
+  const inScope = ({ agentId }: { agentId: string }) => inPanelScope(agentId, chatId);
+  return {
+    asks: world.asks.filter(inScope),
+    agents: world.agents.filter(agent => inPanelScope(agent.id, chatId)),
+    files: world.files.filter(inScope),
+  };
+}
+
+const onProject = (id: string) => post(AGENT_WORLD_SELECT_PROJECT, { id });
+const onLibrary = (action: AgentWorldLibraryAction) => post(AGENT_WORLD_LIBRARY, { action });
+const onConnect = (id: string) => post(AGENT_WORLD_CONNECT, { id });
+const onGo = (target: string): boolean => {
+  if (!worldGoPlace(target)) return false;
+  post(AGENT_WORLD_GO, { target });
+  return true;
 };
 
 function useHostPendingChanges(hostValue: PendingChangeSet | null | undefined): PendingChangeSet | null {
@@ -64,7 +102,12 @@ export function AgentWorldHost({init, ports, copy, stageLabels, stage, spec, dif
   useEffect(() => { if (spec?.chat || spec?.agents || spec?.replay) focus(requested.initialTab); }, [requested, spec, focus]);
   const view = useAgentWorld();
   const world = view.world;
-  const events = useHubLog();
+  const { lines: events, history, base, baseAt } = useHubLog();
+  const projects = useWorldProjects(init.project?.id);
+  // A selected canvas object opens in object mode; Close puts it down.
+  const objectView = destinations.object
+    ? { title: destinations.object.title, running: false, body: destinations.object.body, onClose: destinations.closeObject }
+    : undefined;
   // The workforce meter: the day's running total against its cap (`budget.updated`); no cap ⇒ no meter.
   const budget: WorldBudget | undefined = useMemo(() => world.capMc === undefined ? undefined
     : { spent: millicentsToUsd(world.spentMc), cap: millicentsToUsd(world.capMc), period: world.budgetCap === 'month' ? 'month' : 'day' }, [world.spentMc, world.capMc, world.budgetCap]);
@@ -80,12 +123,8 @@ export function AgentWorldHost({init, ports, copy, stageLabels, stage, spec, dif
   const api = useMemo(() => authedFetch(init.baseUrl, getToken, refreshToken), [init.baseUrl]);
   const chatFiles = useChatChangedFiles(api, chatFileReader, chatRecord?.id ?? chatId ?? key ?? null, chatRecord ? false : chatId === null || chatId < 0,
     world.files.at(-1)?.seq ?? 0);
-  const files = useMemo(() => chatId === null ? world.files : world.files.filter(file => inPanelScope(file.agentId, chatId)), [world.files, chatId]);
-  const activity = useMemo(() => chatId === null ? world : {
-    asks: world.asks.filter((ask) => inPanelScope(ask.agentId, chatId)),
-    agents: world.agents.filter((agent) => inPanelScope(agent.id, chatId)),
-    files,
-  }, [world, chatId, files]);
+  const activity = useMemo(() => scopedActivity(world, chatId), [world, chatId]);
+  const rewind = useCallback((at: number) => scopedActivity(worldAt(history, at, at >= baseAt ? base : undefined), chatId), [history, chatId, base, baseAt]);
   const onAnswer = async (decision: AskDecision) => {
     const pending = activity.asks.find(ask => ask.id === decision.askId);
     if (!pending) return;
@@ -158,6 +197,8 @@ export function AgentWorldHost({init, ports, copy, stageLabels, stage, spec, dif
       selected={destinations.work?.kind === 'local' ? { id: destinations.work.node.key, title: destinations.work.node.label } :
         destinations.work?.kind === 'task' ? { id: String(destinations.work.task.id), title: destinations.work.task.title } : undefined}
       places={destinations.places} onPlace={destinations.onPlace}
+      {...(projects && { projects })} onProject={onProject} onLibrary={onLibrary} onConnect={onConnect} onGo={onGo} rewind={rewind}
+      {...(destinations.board && { board: destinations.board })} {...(objectView && { objectView })}
       events={events} onOpenOnGithub={openOnGithub} {...(budget && { budget })} {...(changes?.repos[0]?.branch && { branch: changes.repos[0].branch })}
       tabPanels={{ ...(chatRecord ? { chats: destinations.details } : {}),
         ...(destinations.work?.kind === 'task' || destinations.work?.kind === 'local' ? { selected: destinations.details } : {}),

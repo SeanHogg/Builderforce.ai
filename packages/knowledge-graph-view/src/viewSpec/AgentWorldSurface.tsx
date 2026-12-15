@@ -30,12 +30,19 @@ import { DEFAULT_STAGES, type MenuContext } from './worldMenus';
 import { WorldModeContext } from './worldMode';
 import { WorldNavRail } from './WorldNavRail';
 import { WorldTimeline } from './WorldTimeline';
+import { MAX_IMAGE_BYTES } from '../surface/usePinpoint';
 import './agentWorldSurface.css';
 
 /** Where each default stage flies (mockup §13): the Board, the code city, then the yards and kiosks the host draws. */
 const DEFAULT_STAGE_TARGETS: Readonly<Record<(typeof DEFAULT_STAGES)[number]['id'], string>> = {
     idea: 'panel:board', make: 'ptab:places', run: 'place:OPS', measure: 'place:INSIGHTS', reach: 'place:LAUNCH',
 };
+
+/** The header and HUD menus What's where's `pop:` targets open (mockup ids). */
+const POP_MENUS: Readonly<Record<string, string>> = {
+    proj: '[data-testid="agent-world-project"]', views: '[data-testid="agent-world-views"]', more: '[data-testid="agent-world-more"]', q: '.aw-hud-slot button[aria-haspopup="menu"]',
+};
+const PINPOINT_TYPES = 'image/png,image/jpeg,image/webp';
 
 const isTyping = (target: EventTarget | null) => target instanceof HTMLElement && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
 
@@ -44,7 +51,7 @@ export function AgentWorldSurface({
     initialTab = 'needsYou', initiallyOpen = true, widePanel, stageLabels, onTab, focusTab, interactive = true,
     asks = [], chats = [], agents = [], selected = null, reviews = [], changes = [], places = [], tabPanels, placePanels, onPlace,
     siteName, onSearch, onMore, hud, prompt, notInView, stages, onStage, projects, onProject, onLibrary, onPinpoint, onOpenOnGithub,
-    budget, branch, events, editorTree, objectView, board, connectHosts = CONNECT_HOSTS, onConnect, consolidation = CONSOLIDATION_ROWS,
+    budget, branch, events, editorTree, objectView, board, connectHosts = CONNECT_HOSTS, onConnect, consolidation = CONSOLIDATION_ROWS, onGo, rewind,
 }: AgentWorldSurfaceProps) {
     const copy = useMemo(() => ({ ...AGENT_WORLD_COPY_EN, ...copyProp }), [copyProp]);
     const shell = useShellState({ initialTab, initiallyOpen, focusTab, selectedId: selected?.id, onTab });
@@ -57,10 +64,15 @@ export function AgentWorldSurface({
     const closeCoach = () => { setCoachOpen(false); remember(SHELL_KEYS.coachSeen, '1', 'local'); };
     const searchRef = useRef<HTMLInputElement>(null);
     const surface = useRef<HTMLElement>(null);
+    const pinpointInput = useRef<HTMLInputElement>(null);
+    // The timeline's scrub cursor (ms); undefined at the live head.
+    const [scrubAt, setScrubAt] = useState<number>();
 
     useEffect(() => { if (replayProp) setReplay(replayProp); }, [replayProp]);
-    // A stored or requested Editor tab has nothing to show until a host passes its panel or tree.
-    const hasEditor = Boolean(tabPanels?.editor || editorTree);
+    const [scene, publishScene] = useState<SceneChrome | null>(null);
+    // A stored or requested Editor tab has nothing to show until a host passes its panel or tree, or the stage has a code pane.
+    const stageCode = !!scene?.code && !tabPanels?.editor;
+    const hasEditor = Boolean(tabPanels?.editor || editorTree || stageCode);
     useEffect(() => { if (tab === 'editor' && !hasEditor) setTab('needsYou'); }, [tab, hasEditor, setTab]);
     // An object opened while the drawer is shut opens it (object mode lives in the drawer).
     const hasObject = objectView != null;
@@ -68,12 +80,12 @@ export function AgentWorldSurface({
 
     const [query, setQuery] = useState('');
     const [graph, publish] = useState<GraphChrome | null>(null);
-    const [scene, publishScene] = useState<SceneChrome | null>(null);
     const [rig, publishRig] = useState<RigChrome | null>(null);
     const [views, setViews] = useState<HTMLDivElement | null>(null);
     const [hudSlot, setHudSlot] = useState<HTMLDivElement | null>(null);
     const [panel, setPanel] = useState<HTMLDivElement | null>(null);
     const [elevator, setElevator] = useState<HTMLDivElement | null>(null);
+    const [editorMount, setEditorMount] = useState<HTMLDivElement | null>(null);
     // The coach shows once per person, when the 3D world first draws (mockup: `if (glOk && !coachSeen())`).
     const worldDraws = !!rig && !!graph && !graph.noWebgl;
     useEffect(() => {
@@ -81,14 +93,25 @@ export function AgentWorldSurface({
         else if (interactive && !readRaw(SHELL_KEYS.coachSeen, 'local')) setCoachOpen(true);
     }, [interactive, worldDraws]);
     const tabVisible = open && !fullView && !hasObject;
-    const graphShell = useMemo(() => ({ copy, tab, open: tabVisible, placeTab, panel, views, hud: hudSlot, elevator, choose, place: pickPlaceTab, replay, publish, publishScene, publishRig }),
-        [copy, tab, tabVisible, placeTab, panel, views, hudSlot, elevator, choose, pickPlaceTab, replay]);
+    const graphShell = useMemo(() => ({ copy, tab, open: tabVisible, placeTab, panel, views, hud: hudSlot, elevator, editor: editorMount, choose, place: pickPlaceTab, replay, publish, publishScene, publishRig }),
+        [copy, tab, tabVisible, placeTab, panel, views, hudSlot, elevator, editorMount, choose, pickPlaceTab, replay]);
     const watchdog = useStageWatchdog({ hasStage: stage != null, published: graph != null });
     const effectiveSite: SiteSignState = graph?.site ?? site ?? watchdog;
     // A published stage that is loading keeps the world visible (a run is live); only an unpublished stage is veiled while loading.
     const veilSite: SiteSignState = graph && effectiveSite.status === 'loading' ? { status: 'ready' } : effectiveSite;
-    const live = replay.mode === 'live';
-    const activityState = useMemo(() => live ? worldState : graph && replayHistory ? replayHistory(replayCommits(graph.commits, replay)) : undefined, [live, worldState, graph?.commits, replayHistory, replay]);
+    const replaying = replay.mode !== 'live';
+    // A new replay source starts from its own head.
+    useEffect(() => { setScrubAt(undefined); }, [replay]);
+    // Scrubbed back in the live session (with a host that can rewind): the world as it was then, under the replay bar.
+    const rewound = scrubAt !== undefined && !replaying && !!rewind;
+    const live = !replaying && !rewound;
+    const activityState = useMemo(() => {
+        if (rewound) return rewind!(scrubAt!);
+        if (!replaying) return worldState;
+        if (!graph || !replayHistory) return undefined;
+        const commits = replayCommits(graph.commits, replay);
+        return replayHistory(scrubAt === undefined ? commits : commits.filter(c => Date.parse(c.at) <= scrubAt));
+    }, [rewound, rewind, scrubAt, replaying, worldState, graph?.commits, replayHistory, replay]);
     const workforce = useWorldActivity({ world: activityState, copy, tab, open: tabVisible, live, choose, onAnswer, chats, listed: live && tabPanels?.agents ? listedAgentIds : undefined });
     const stageActivity = useMemo(() => {
         const activity = workforce.activity;
@@ -147,8 +170,32 @@ export function AgentWorldSurface({
     }, [onReplay]);
     const notWired = (label: string) => toast.api.say(fillTemplate(copy.notWired, { name: label }));
     const focusSearch = () => searchRef.current?.focus();
+    const backToLive = () => { setScrubAt(undefined); changeReplay({ mode: 'live' }); };
     const menu: MenuContext = { openFull, focusSearch, act: graph?.act, setFlat: graph?.setFlat, nav: rig?.nav, host: onMore, notWired };
-    const go: GoContext = { choose, openPlace, openFull, focusSearch, graph, rig, hasHostPlaces: !!onPlace };
+    const openMenu = (id: string) => {
+        const selector = POP_MENUS[id];
+        const menuEl = selector ? surface.current?.querySelector<HTMLElement>(selector) : null;
+        if (!menuEl) return false;
+        if (menuEl instanceof HTMLDetailsElement) menuEl.open = true;
+        else if (menuEl.getAttribute('aria-expanded') !== 'true') menuEl.click();
+        return true;
+    };
+    const openSource = () => {
+        const pop = surface.current?.querySelector<HTMLElement>('.aw-srcpop');
+        if (pop?.hidden) surface.current?.querySelector<HTMLButtonElement>('.aw-source__more')?.click();
+    };
+    const go: GoContext = { choose, openPlace, openFull, focusSearch, graph, rig, scene, openSource, openMenu, pickStage: id => pickStage(id), more: onMore, host: onGo, hasPlace: id => !!onPlace && places.some(p => p.id === id), hasEditor, hasBoard: board != null };
+    // Pinpoint without a host picker: the stage reads the screenshot; too large a file is refused here, with a reason.
+    const pinpoint = () => {
+        if (onPinpoint) return onPinpoint();
+        if (graph?.pinpoint) return pinpointInput.current?.click();
+        toast.api.say(copy.pinpointToast);
+    };
+    const pinpointFile = (file: File | undefined) => {
+        if (!file) return;
+        if (file.size > MAX_IMAGE_BYTES) { toast.api.say(copy.pinpointTooLarge); return; }
+        graph?.pinpoint?.(file);
+    };
     const pickStage = (id: string) => {
         if (onStage) return onStage(id);
         const target = DEFAULT_STAGE_TARGETS[id as keyof typeof DEFAULT_STAGE_TARGETS];
@@ -166,8 +213,9 @@ export function AgentWorldSurface({
             object={siteSelection ? <button className="aw-btn" type="button" onClick={() => openPlace(siteSelection.id)}>{siteSelection.title} <Icon name="external-link" size={14} /></button>
                 : stageCard ? <div ref={setPanel} data-world-graph-panel="" /> : undefined} />
     );
+    // The stage's code pane is portalled into the Editor's pane while the tab is open.
     const editor = hasEditor ? <div className="aw-edwrap">{editorTree ? <div className="aw-edtree" aria-label={copy.editorFiles}>{editorTree}</div> : null}
-        <div className="aw-edpane">{tabPanels?.editor ?? <p className="aw-empty">{copy.emptyEditor}</p>}</div></div> : undefined;
+        <div className="aw-edpane">{tabPanels?.editor ?? (stageCode ? <div ref={setEditorMount} data-world-editor="" /> : <p className="aw-empty">{copy.emptyEditor}</p>)}</div></div> : undefined;
 
     return (
         <ToastContext.Provider value={toast.api}>
@@ -175,7 +223,9 @@ export function AgentWorldSurface({
             <WorldHeader copy={copy} graph={graph} siteName={siteName} stages={stages} onStage={pickStage} places={places} query={query} onQuery={search} onPickPlace={openPlace}
                 setViews={setViews} menu={menu} projects={projects} onProject={onProject} searchRef={searchRef}
                 onLibrary={(action, label) => (onLibrary ? onLibrary(action) : notWired(label))}
-                onPinpoint={() => (onPinpoint ? onPinpoint() : toast.api.say(copy.pinpointToast))} />
+                onPinpoint={pinpoint} />
+            <input ref={pinpointInput} type="file" accept={PINPOINT_TYPES} hidden data-testid="agent-world-pinpoint-file"
+                onChange={event => { pinpointFile(event.target.files?.[0]); event.target.value = ''; }} />
             <WorldModeContext.Provider value={shell.modeValue}>
             <div className="aw-stage" data-site-status={effectiveSite.status} data-mode={shell.mode}>
                 <WorkspaceSiteContext.Provider value={{ places, openPlace: pickSitePlace }}><WorldActivityContext.Provider value={stageActivity}>
@@ -187,7 +237,7 @@ export function AgentWorldSurface({
                 <SiteSign site={effectiveSite} plan={graph?.plan} diagnostics={graph?.diagnostics} copy={copy} onAction={graph ? graph.act : onSiteAction} />
                 <WorldHud copy={copy} scene={graph ? scene : null} breadcrumb={hostLine || undefined} setHudSlot={setHudSlot} needsCount={needsCount} onNeeds={() => choose('needsYou')}
                     notInView={notInView} onNotInView={graph ? () => { if (!graph.showView('list')) notWired(copy.tabPlaces); } : undefined}
-                    live={live} onBackToLive={() => changeReplay({ mode: 'live' })} onOpenOnGithub={onOpenOnGithub ? () => onOpenOnGithub(replay) : undefined} focus={workforce.focus} />
+                    live={live} onBackToLive={backToLive} onOpenOnGithub={replaying && onOpenOnGithub ? () => onOpenOnGithub(replay) : undefined} focus={workforce.focus} />
                 {graph?.noWebgl ? <p className="hud aw-nogl" role="status" data-testid="agent-world-nogl">{copy.noWebgl}</p> : null}
                 {graph ? <WorldNavRail copy={copy} rig={rig} flat={graph.flat} onFlat={graph.setFlat} onHelp={() => setCoachOpen(true)} /> : null}
                 {graph ? <div ref={setElevator} className="hud aw-elevator" data-testid="agent-world-elevator" /> : null}
@@ -217,7 +267,7 @@ export function AgentWorldSurface({
                 />
             </div>
             </WorldModeContext.Provider>
-            <WorldTimeline activity={worldState?.files} openChanges={() => choose('changes')} copy={copy} value={replay} commits={graph?.commits} historyMessage={graph?.historyMessage}
+            <WorldTimeline activity={worldState?.files} waits={worldState?.asks} reviews={graph?.reviewMarks} onScrub={setScrubAt} openChanges={() => choose('changes')} copy={copy} value={replay} commits={graph?.commits} historyMessage={graph?.historyMessage}
                 onChange={changeReplay} branch={branch} budget={budget} />
             {prompt ? <div className="aw-prompt">{prompt}</div> : null}
         </section>

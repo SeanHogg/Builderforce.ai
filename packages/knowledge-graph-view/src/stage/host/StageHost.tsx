@@ -26,7 +26,7 @@ import { showsTowers } from '../../surface/useShowInTower';
 import { TYPE } from '../../surface/ui/type';
 import { onePaneStage } from '../../layout';
 import { codePaneWidth, maxCodePaneWidth, MIN_CODE_PANE_WIDTH, recordsForCode, targetForMark } from '../overlay/CodeDock';
-import type { DiagramId } from '../../surface/diagrams/catalog';
+import { diagramIdOf, type DiagramId } from '../../surface/diagrams/catalog';
 import { fileRefOf } from '../../surface/stations';
 import { C4_NEXT, DiagramPicker } from './DiagramPicker';
 import { DiagramInspector } from './DiagramView';
@@ -222,8 +222,10 @@ function StageBody({ renderer, onLost, onRenderError, onComputeError, camera, sc
     const drilled = !!surface.drill.view;
     // The map's own box is measured below the toolbar and above the journey.
     const code = wiring.code;
-    const codeWidth = code.split ? codePaneWidth(boxWidth, preferredCodeWidth) : 0;
-    const showCodeHalf = code.visible && !code.split;
+    const world = useContext(WorldGraphContext);
+    const split = code.split && !world?.editor;
+    const codeWidth = split ? codePaneWidth(boxWidth, preferredCodeWidth) : 0;
+    const showCodeHalf = code.visible && !split && !world?.editor;
     const barPx = code.reading && !showCodeHalf ? CODE_BAR_PX : 0;
     const width = Math.max(1, boxWidth - codeWidth), height = Math.max(1, (pictureSize.height || boxHeight) - barPx);
 
@@ -287,7 +289,6 @@ function StageBody({ renderer, onLost, onRenderError, onComputeError, camera, sc
     // Before / After: the same placement with the slots the side lacks shrunk onto their anchor (the tween moves them).
     const placement = useSideMask(isMap ? wiring.patchMap(map) : otherPlacement, marks, compare);
     // A zoom-entered level whose entry went stale with the rebuilt world waits for the placements it re-nests from (not when they failed: nothing is coming).
-    const world = useContext(WorldGraphContext);
     const choose = world?.choose;
     useEffect(() => { if (wiring.cardSelection) choose?.('selected'); }, [wiring.cardSelection, choose]);
     const nesting = isMap && !!map && holdsForNestBasis(nestBasis.pending, nestBasis.basis, wiring.zoom.awaitsBasis(map));
@@ -355,10 +356,14 @@ function StageBody({ renderer, onLost, onRenderError, onComputeError, camera, sc
     const publishScene = world?.publishScene;
     const crumbKey = crumbs.map((c) => c.depth + ':' + c.name).join('|');
     const diagramName = diagramVisible ? sc[diagramVisible] : null;
+    const pickDiagram = useRef<(id: DiagramId) => void>(() => undefined);
+    pickDiagram.current = (id) => { setDiagramSelection(null); setDiagramPick({ root: graph.scope.rootId, camera, id }); };
+    const hasCode = !!code.show || code.visible;
     useEffect(() => {
         const model = notation?.model;
-        publishScene?.({ crumbs, climb: (depth) => drill.climb(depth), diagram: diagramName ? { name: diagramName, mermaid: () => (model ? diagramToMermaid(model) : ''), close: () => setDiagramPick(null) } : null });
-    }, [publishScene, crumbKey, diagramName, notation]); // eslint-disable-line react-hooks/exhaustive-deps
+        publishScene?.({ crumbs, climb: (depth) => drill.climb(depth), diagram: diagramName ? { name: diagramName, mermaid: () => (model ? diagramToMermaid(model) : ''), close: () => setDiagramPick(null) } : null,
+            showDiagram: (id) => { const diagram = diagramIdOf(id); if (diagram) pickDiagram.current(diagram); return !!diagram; }, code: hasCode });
+    }, [publishScene, crumbKey, diagramName, notation, hasCode]); // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => () => publishScene?.(null), [publishScene]);
     const { wheelStep } = wiring, noteStep = rail.noteStep;
     const onWheelStep = useCallback((dir: 1 | -1) => { noteStep(dir); wheelStep(dir); }, [noteStep, wheelStep]);
@@ -385,8 +390,8 @@ function StageBody({ renderer, onLost, onRenderError, onComputeError, camera, sc
     }, [onEscape]);
 
     return (
-        <div ref={box} style={{ ...BOX, display: 'grid', gridTemplateColumns: code.split ? `${codeWidth}px minmax(0, 1fr)` : 'minmax(0, 1fr)', gridTemplateRows: 'minmax(0, 1fr)' }} data-stage-host data-stage-camera={camera}>
-            {code.split && (
+        <div ref={box} style={{ ...BOX, display: 'grid', gridTemplateColumns: split ? `${codeWidth}px minmax(0, 1fr)` : 'minmax(0, 1fr)', gridTemplateRows: 'minmax(0, 1fr)' }} data-stage-host data-stage-camera={camera}>
+            {split && (
                 <div id={codePaneId} data-code-split style={{ position: 'relative', minHeight: 0, minWidth: 0 }}>
                     {code.pane}
                     <CodePaneSplitter controls={codePaneId} label={labels.surface.code.dockAria}
@@ -447,6 +452,7 @@ function StageBody({ renderer, onLost, onRenderError, onComputeError, camera, sc
                 {notice}
                 {!diagramVisible && renderer.kind === 'webgl' && <StageBusContext.Provider value={bus}>{journey}</StageBusContext.Provider>}
             </div>
+            {world?.editor && code.pane != null && createPortal(code.pane, world.editor)}
             {showCodeHalf && (
                 <div data-code-narrow style={{ position: 'absolute', inset: 0, background: cssVar('bg') }}>{code.pane}</div>
             )}

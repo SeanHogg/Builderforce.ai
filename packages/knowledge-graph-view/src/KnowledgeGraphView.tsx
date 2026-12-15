@@ -19,6 +19,7 @@
 
 import { createPortal } from 'react-dom';
 import { WorldGraphContext } from './viewSpec/worldGraph';
+import { usePinpoint } from './surface/usePinpoint';
 import { useWorldGraph } from './viewSpec/useWorldGraph';
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Finding } from '@seanhogg/builderforce-memory/knowledge';
@@ -273,11 +274,17 @@ function KnowledgeGraphSurface({
     });
 
     const [stageAttempt, setStageAttempt] = useState(0);
-    const [worldCode, setWorldCode] = useState(false);
     const [layoutPending, setLayoutPending] = useState(false);
+    // The shell's Pinpoint button reads through the same hook as the toolbar's screenshot picker.
+    const shellPinpoint = usePinpoint(source, kg.rootId, (refs) => pinpointed(refs)).run;
+    const reviewStarts = useMemo(() => {
+        const starts = runRead.history.runs.map((r) => r.startedAt);
+        return runRead.live && !starts.includes(runRead.live.startedAt) ? [...starts, runRead.live.startedAt] : starts;
+    }, [runRead.history.runs, runRead.live]);
     const world = useWorldGraph({ kg, history: history.commits, historyLoading: history.loading, compare, labels, run: runRead.live,
         phase: currentLoadPhase(hostTrace.trace, kg.rootId), fallen: stageFallen, pending: layoutPending,
         back: () => { setStageFallen(false); setMode('transit'); surface.drill.climb(0); setStageAttempt(n => n + 1); }, diagnostics: () => diagnostics().text, hasChanges: !!changes, panel, setPanel, question: pickQuestion,
+        setPreset: surface.setPreset, reviewStarts, pinpoint: source.pinpoint ? shellPinpoint : undefined,
         flat: flatView.flat, setFlat: (next: boolean) => onFlat(next), showView: (id: string) => {
             const camera = cameras.find((c) => c.id === id);
             if (camera) setMode(camera.id);
@@ -376,7 +383,7 @@ function KnowledgeGraphSurface({
                                             mode={mode} graph={graph} drawn={drawn} lens={lens} labels={labels} rootTitle={titleOf(graph.scope.rootId)} agentRuns={source.agentRuns}
                                             selected={selected} focus={kg.focus} reducedMotion={env.reducedMotion} surface={surface} onSelect={select} onShow={show} onCamera={setMode} cameras={cameras.map((c) => c.id)}
                                             onCompose={onCompose} evidence={evidenceOf} onOpenSource={onOpenSource}
-                                            codeShown={world ? worldCode : codeShown} onToggleCode={world ? () => setWorldCode(v => !v) : toggleCode} onSimulate={actions.onSimulate} onRestructure={actions.onRestructure} restructureLoading={actions.restructureStatus === 'loading'} compare={compare.view} changesPaint={changesWiring.surface?.paint} onStageFallen={setStageFallen} onLayoutPending={world ? setLayoutPending : undefined} flat={flatView.flat}
+                                            codeShown={world ? !!world.editor : codeShown} onToggleCode={world ? () => world.choose(world.editor ? 'selected' : 'editor') : toggleCode} onSimulate={actions.onSimulate} onRestructure={actions.onRestructure} restructureLoading={actions.restructureStatus === 'loading'} compare={compare.view} changesPaint={changesWiring.surface?.paint} onStageFallen={setStageFallen} onLayoutPending={world ? setLayoutPending : undefined} flat={flatView.flat}
                                             lines={!world && stageCamera && hasLines ? linesPanel(false) : undefined} hierarchy={hierarchy} onHierarchy={setHierarchy}
                                             codeFiles={codeFiles} codeRef={codeRef} onCodeRef={selectCode}
                                             tools={stageCamera ? overlay : undefined} journey={stageCamera ? journey : undefined} notice={stageCamera ? notice : undefined}
