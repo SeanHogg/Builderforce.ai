@@ -287,7 +287,7 @@ export function AgentWorldSurface({
     );
 }
 
-export type { AgentWorldSurfaceProps, WorldStage, SiteSignState, AgentWorldCopy, AgentWorldTab, PlaceTab, ReplaySelection, ObjectViewModel, ConnectHost, WorldBudget, LibraryAction } from './agentWorldTypes';
+export type { AgentWorldSurfaceProps, WorldStage, SiteSignState, AgentWorldCopy, AgentWorldTab, PlaceTab, ReplaySelection, ObjectViewModel, ConnectHost, WorldBudget, LibraryAction, WorldHeaderHost } from './agentWorldTypes';
 export { focusFromViewSpec } from './agentWorldTypes';
 export { AGENT_WORLD_COPY_EN } from './agentWorldCopy';
 export { StageVeil } from './StageVeil';
