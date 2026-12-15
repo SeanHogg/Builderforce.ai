@@ -67,7 +67,7 @@ function renderStage(surface: string, options: { editable?: boolean; node?: type
       sites={{ publishSite: noop as never }}
       chat={{ composer: null, conversation: {}, promptInBrainPanel: false, effectivePromptPlacement: 'float' } as never}
     >
-      <CanvasSurfaceStage />
+      <CanvasSurfaceStage objectSlot={noop} />
     </CanvasTestValues>,
   );
   return { exitSurface, updateNodeData, revealObject, setShareOpen, openGamePanel };
@@ -137,7 +137,8 @@ describe('workspace World stage', () => {
     renderStage(surface);
     const props = probe.seen.knowledge;
     expect(props?.reading).toBe(surface === 'knowledge' ? 'knowledge' : 'room');
-    expect(props?.interactive).toBe(surface !== 'app');
-    expect(Boolean(props?.stage)).toBe(surface !== 'knowledge');
+    expect(props?.objectSlot).toBe(surface === 'app' ? noop : undefined);
+    expect(props?.roomDesigner).toBeDefined();
+    expect(props?.stage).toBeUndefined();
   });
 });

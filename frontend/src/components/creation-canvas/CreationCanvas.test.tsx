@@ -321,6 +321,8 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
    */
   const enterThreeD = async () => {
     fireEvent.click(namedButtons('Room')[0]!);
+    fireEvent.click(await screen.findByTestId('agent-world-tab-places'));
+    fireEvent.click(screen.getByTestId('agent-world-place-room'));
     const room = await screen.findByTestId('canvas-room-surface');
     fireEvent.click(within(room).getByRole('button', { name: 'Open the session' }));
     return screen.findByTestId('canvas-3d-view');
@@ -364,9 +366,10 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     // The scene's own commands ride the ONE board sheet — the corner rail that used to
     // carry a second copy of every one of them is gone, so each is offered exactly once.
     openBoardMenu();
-    expect(namedButtons('Zoom in')).toHaveLength(1);
-    expect(namedButtons('Zoom out')).toHaveLength(1);
-    expect(namedButtons('Reset view')).toHaveLength(1);
+    const controls = within(screen.getByRole('group', { name: 'Canvas view controls' }));
+    for (const name of ['Zoom in', 'Zoom out', 'Reset view']) {
+      expect(controls.getAllByRole('button', { name, exact: true })).toHaveLength(1);
+    }
     const depth = namedButtons('Stack layers by object group');
     expect(depth).toHaveLength(1);
     expect(depth[0]).toHaveAttribute('aria-pressed', 'false');
