@@ -28,6 +28,11 @@ export function signAction(site: SiteSignState): { id: string; label: keyof Agen
     return null;
 }
 
+/** The sign's own action button shows only when it has no plan or diagnostics in its place. */
+export function signShowsAction(site: SiteSignState, plan: unknown, diagnostics: unknown): boolean {
+    return !plan && !diagnostics && signAction(site) !== null;
+}
+
 export function SiteSign({ site, copy, onAction, plan, diagnostics }: { diagnostics?: import('react').ReactNode; plan?: { summary: string; changeLabel: string } | undefined; site: SiteSignState; copy: AgentWorldCopy; onAction?: (action: string) => void }) {
     const action = signAction(site);
     const files = site.filesTotal !== undefined
@@ -46,7 +51,7 @@ export function SiteSign({ site, copy, onAction, plan, diagnostics }: { diagnost
                 <button className="aw-btn" type="button" onClick={() => onAction('start')}>{copy.acceptStart}</button>
                 <button className="aw-btn" type="button" onClick={() => onAction('change')}>{plan.changeLabel}</button></div>}
             {diagnostics}
-            {!plan && !diagnostics && action && onAction ? (
+            {signShowsAction(site, plan, diagnostics) && action && onAction ? (
                 <button type="button" className="aw-btn" data-testid={`agent-world-site-${action.id}`} onClick={() => onAction(action.id)}>
                     {copy[action.label]}
                 </button>

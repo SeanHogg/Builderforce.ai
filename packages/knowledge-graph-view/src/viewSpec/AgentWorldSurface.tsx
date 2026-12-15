@@ -17,7 +17,7 @@ import { LeftDrawer } from './LeftDrawer';
 import { ObjectPanel } from './ObjectPanel';
 import { SelectedPane } from './SelectedPane';
 import { readRaw, remember, SHELL_KEYS } from './shellStorage';
-import { SiteSign } from './SiteSign';
+import { SiteSign, signAction, signShowsAction } from './SiteSign';
 import { StageVeil } from './StageVeil';
 import { useShellState } from './useShellState';
 import { useStageWatchdog } from './useStageWatchdog';
@@ -230,7 +230,8 @@ export function AgentWorldSurface({
             <div className="aw-stage" data-site-status={effectiveSite.status} data-mode={shell.mode}>
                 <WorkspaceSiteContext.Provider value={{ places, openPlace: pickSitePlace }}><WorldActivityContext.Provider value={stageActivity}>
                     <div className="aw-stage__content"><WorldGraphContext.Provider value={graphShell}>{stage}</WorldGraphContext.Provider></div>
-                    {veilSite.status !== 'ready' ? <StageVeil site={veilSite} copy={copy} diagnostics={graph?.diagnostics} onAction={graph ? graph.act : onSiteAction} /> : null}
+                    {veilSite.status !== 'ready' ? <StageVeil site={veilSite} copy={copy} diagnostics={graph?.diagnostics} onAction={graph ? graph.act : onSiteAction}
+                        actionShown={signShowsAction(effectiveSite, graph?.plan, graph?.diagnostics) && signAction(effectiveSite)?.id === signAction(veilSite)?.id} /> : null}
                     {workforce.needsLot && (!stage || effectiveSite.status === 'empty' || effectiveSite.status === 'idle') ? <EmptyAgentLot labels={stageLabels} /> : null}
                 </WorldActivityContext.Provider></WorkspaceSiteContext.Provider>
                 {workforce.overlay}

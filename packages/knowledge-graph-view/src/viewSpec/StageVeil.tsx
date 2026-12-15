@@ -21,8 +21,10 @@ const VEIL_COPY: Record<Kind, { title: keyof AgentWorldCopy; body: keyof AgentWo
 };
 
 /** A card over the stage so it is never plain grey (loading, empty or failed). Text only, no HTML injection. */
-export function StageVeil({ site, copy: copyProp, diagnostics, onAction }: {
+export function StageVeil({ site, copy: copyProp, diagnostics, onAction, actionShown }: {
     site: SiteSignState;
+    /** The same action is already on the site sign, so the card does not offer it twice. */
+    actionShown?: boolean | undefined;
     copy?: Partial<AgentWorldCopy> | undefined;
     diagnostics?: ReactNode;
     onAction?: ((action: string) => void) | undefined;
@@ -45,7 +47,7 @@ export function StageVeil({ site, copy: copyProp, diagnostics, onAction }: {
                     </div>
                 ) : null}
                 {kind === 'failed' && diagnostics ? <details><summary>{copy.veilDetails}</summary>{diagnostics}</details> : null}
-                {action && onAction ? (
+                {action && onAction && !actionShown ? (
                     <button type="button" className="aw-btn" data-testid={`agent-world-veil-${action.id}`} onClick={() => onAction(action.id)}>{copy[action.label]}</button>
                 ) : null}
             </div>

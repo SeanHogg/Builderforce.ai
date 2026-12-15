@@ -25,7 +25,6 @@ import {
 } from "./agentWorldFrames";
 import { connectAgentSourceInEditor } from "../agentWorld/agentWorldConnectHost";
 import { commitUrlOnGithub } from "../agentWorld/commitOnGithub";
-import { detectGitContext } from "../git/gitContext";
 
 /** At most one `knowledge.editor` post per this window (ms): the LAST editor state in it, posted when it ends. */
 export const EDITOR_FEED_MS = 100;
@@ -211,6 +210,8 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
     // Replay bar → Open on GitHub: the sha is checked and the URL built here, from this workspace's own remote.
     if ((msg.type as string) === AGENT_WORLD_OPEN_COMMIT) {
       const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? "";
+      // Loaded here, not at module load: gitContext builds its change emitter on import, which the panel needs only for this action.
+      const { detectGitContext } = await import("../git/gitContext");
       const url = commitUrlOnGithub(await detectGitContext(folder), (msg as { sha?: unknown }).sha);
       if (url) await vscode.env.openExternal(vscode.Uri.parse(url));
       else void vscode.window.showInformationMessage(vscode.l10n.t("This commit has no GitHub page for this workspace."));

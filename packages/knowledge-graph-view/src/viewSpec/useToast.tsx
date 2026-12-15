@@ -16,5 +16,5 @@ export function useToast(): { api: ToastApi; node: ReactNode } {
         return () => clearTimeout(timer);
     }, [text]);
     const api = useMemo(() => ({ say }), [say]);
-    return { api, node: <p className="aw-toast" role="status" data-testid="agent-world-toast" data-shown={text ? '' : undefined}>{text?.text ?? ''}</p> };
+    return { api, node: <p className="aw-toast" aria-live="polite" aria-atomic="true" data-testid="agent-world-toast" data-shown={text ? '' : undefined}>{text?.text ?? ''}</p> };
 }
