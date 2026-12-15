@@ -1,5 +1,6 @@
-/** The shared World shell owns the header, the HUD, the left drawer and the timeline. An embedded knowledge view publishes its root, review and history through WorldGraphContext. */
+/** The shared World shell owns the header (or, under a host's page header, just its tools), the HUD, the left drawer and the timeline. An embedded knowledge view publishes its root, review and history through WorldGraphContext. */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from '@builderforce/design-system/react';
 import { WorkspaceSiteContext } from '../stage/agents/WorkspaceSite';
 import { fillTemplate } from '../template';
@@ -25,6 +26,7 @@ import { ToastContext, useToast } from './useToast';
 import { WorldCoach } from './WorldCoach';
 import { goTo, type GoContext } from './worldGo';
 import { WorldHeader } from './WorldHeader';
+import { WorldHeaderTools, type WorldHeaderToolsProps } from './WorldHeaderTools';
 import { WorldHud } from './WorldHud';
 import { DEFAULT_STAGES, type MenuContext } from './worldMenus';
 import { WorldModeContext } from './worldMode';
@@ -51,8 +53,11 @@ export function AgentWorldSurface({
     initialTab = 'needsYou', initiallyOpen = true, widePanel, stageLabels, onTab, focusTab, interactive = true,
     asks = [], chats = [], agents = [], selected = null, reviews = [], changes = [], places = [], tabPanels, placePanels, onPlace,
     siteName, onSearch, onMore, hud, prompt, notInView, stages, onStage, projects, onProject, onLibrary, onPinpoint, onOpenOnGithub,
-    budget, branch, events, editorTree, objectView, board, connectHosts = CONNECT_HOSTS, onConnect, consolidation = CONSOLIDATION_ROWS, onGo, rewind,
+    budget, branch, events, editorTree, objectView, objectPanel, board, connectHosts = CONNECT_HOSTS, onConnect, consolidation = CONSOLIDATION_ROWS, onGo, rewind,
+    header = 'shell',
 }: AgentWorldSurfaceProps) {
+    // A host with its own page header: no header row here, and the tools go into the host's mount.
+    const hostTools = header === 'shell' ? undefined : header.tools;
     const copy = useMemo(() => ({ ...AGENT_WORLD_COPY_EN, ...copyProp }), [copyProp]);
     const shell = useShellState({ initialTab, initiallyOpen, focusTab, selectedId: selected?.id, onTab });
     const { open, setOpen, tab, setTab, choose, pickedPlace, setPickedPlace, hostPlace, setHostPlace, placeTab, setPlaceTab, pickPlaceTab, fullView, openFull, closeFull } = shell;
@@ -125,11 +130,14 @@ export function AgentWorldSurface({
             } };
     }, [workforce.activity, people, live, choose, setPickedPlace]);
 
+    // The shell's DOM: its own section, plus the host header's mount its tools are portalled into.
+    const find = <T extends HTMLElement = HTMLElement>(selector: string): T | null =>
+        surface.current?.querySelector<T>(selector) ?? hostTools?.querySelector<T>(selector) ?? null;
     // Esc, in order: the coach, a full view, Walk, the chat focus; anything else is the stage's. `[` toggles the drawer.
     const escape = useRef<() => boolean>(() => false);
     escape.current = () => {
         // Let the active dialog or popup's own listener take this key before the shell.
-        if (surface.current?.querySelector('.aw-objfull, .aw-pop[open], .aw-srcpop:not([hidden])')) return false;
+        if (find('.aw-objfull, .aw-pop[open], .aw-srcpop:not([hidden])')) return false;
         if (graph && coachOpen) { closeCoach(); return true; }
         if (fullView) { closeFull(); return true; }
         if (shell.modeRef.current === 'walk') { shell.setMode('look'); return true; }
@@ -175,7 +183,7 @@ export function AgentWorldSurface({
     const menu: MenuContext = { openFull, focusSearch, act: graph?.act, setFlat: graph?.setFlat, nav: rig?.nav, host: onMore, notWired };
     const openMenu = (id: string) => {
         const selector = POP_MENUS[id];
-        const menuEl = selector ? surface.current?.querySelector<HTMLElement>(selector) : null;
+        const menuEl = selector ? find(selector) : null;
         if (!menuEl) return false;
         if (menuEl instanceof HTMLDetailsElement) menuEl.open = true;
         else if (menuEl.getAttribute('aria-expanded') !== 'true') menuEl.click();
@@ -207,8 +215,9 @@ export function AgentWorldSurface({
     const fullCtx: FullViewContext = { copy, board, connectHosts, onConnect, consolidation, onGo: target => { if (goTo(target, go)) closeFull(); else notWired(target); } };
     const override = objectView ? <ObjectPanel copy={copy} view={objectView} /> : fullView ? <FullViews view={fullView} ctx={fullCtx} onBack={closeFull} /> : undefined;
     const placeGroup = placeGroupOf(placeTab);
-    const stageCard = graph && !drawerSelection && !tabPanels?.selected;
-    const selectedPane = (
+    const stageCard = graph && !drawerSelection && !tabPanels?.selected && !objectPanel;
+    // A host's opened object is object mode: it fills the tab on its own, one flex column down to its page (no sub-tab strip).
+    const selectedPane = objectPanel ? <div className="aw-selected aw-selected--host" data-testid="agent-world-object-host">{objectPanel}</div> : (
         <SelectedPane key={drawerSelection?.id ?? 'none'} copy={copy} events={events} initial={tabPanels?.selected || (drawerSelection && !siteSelection) ? 'agent' : 'object'}
             agent={tabPanels?.selected ?? (drawerSelection && !siteSelection ? <p className="aw-rows"><span>{drawerSelection.title}</span>{drawerSelection.detail ? <small> {drawerSelection.detail}</small> : null}</p> : undefined)}
             object={siteSelection ? <button className="aw-btn" type="button" onClick={() => openPlace(siteSelection.id)}>{siteSelection.title} <Icon name="external-link" size={14} /></button>
@@ -217,14 +226,15 @@ export function AgentWorldSurface({
     // The stage's code pane is portalled into the Editor's pane while the tab is open.
     const editor = hasEditor ? <div className="aw-edwrap">{editorTree ? <div className="aw-edtree" aria-label={copy.editorFiles}>{editorTree}</div> : null}
         <div className="aw-edpane">{tabPanels?.editor ?? (stageCode ? <div ref={setEditorMount} data-world-editor="" /> : <p className="aw-empty">{copy.emptyEditor}</p>)}</div></div> : undefined;
+    const headerTools: WorldHeaderToolsProps = { copy, graph, stages, onStage: pickStage, places, query, onQuery: search, onPickPlace: openPlace, setViews, menu, onPinpoint: pinpoint, searchRef };
 
     return (
         <ToastContext.Provider value={toast.api}>
         <section ref={surface} className="aw-shell" data-testid="agent-world-surface" aria-label={copy.aria} data-open={open || undefined}>
-            <WorldHeader copy={copy} graph={graph} siteName={siteName} stages={stages} onStage={pickStage} places={places} query={query} onQuery={search} onPickPlace={openPlace}
-                setViews={setViews} menu={menu} projects={projects} onProject={onProject} searchRef={searchRef}
-                onLibrary={(action, label) => (onLibrary ? onLibrary(action) : notWired(label))}
-                onPinpoint={pinpoint} />
+            {header === 'shell' ? <WorldHeader {...headerTools} siteName={siteName} projects={projects} onProject={onProject}
+                onLibrary={(action, label) => (onLibrary ? onLibrary(action) : notWired(label))} />
+                : hostTools ? createPortal(<div className="aw-header-tools" role="group" aria-label={copy.headerTools} data-testid="agent-world-header-tools">
+                    <WorldHeaderTools {...headerTools} /></div>, hostTools) : null}
             <input ref={pinpointInput} type="file" accept={PINPOINT_TYPES} hidden data-testid="agent-world-pinpoint-file"
                 onChange={event => { pinpointFile(event.target.files?.[0]); event.target.value = ''; }} />
             <WorldModeContext.Provider value={shell.modeValue}>

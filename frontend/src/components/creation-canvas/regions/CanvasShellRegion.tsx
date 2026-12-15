@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { CanvasProviders } from '../CanvasProviders';
 import { CanvasTours } from '../chrome/CanvasTours';
+import { WorldHeaderToolsProvider } from '../chrome/worldHeaderTools';
 import { CanvasShell } from '../stage/CanvasShell';
 import { useCanvasSurfaceSlice } from '../canvasBoardSlices';
 import { useCanvasLensScope } from '../canvasRuntimeContext';
@@ -21,7 +22,7 @@ export function CanvasShellRegion({ children }: { children: ReactNode }) {
   return (
     <CanvasProviders surface={surface} runner={files.runCardActOnObject} boardBridge={brain.boardBridge} spacePresence={brain.spacePresence} diagnostics={diagnostics.buildDiagnostics} openBrainDock={interaction.openBrainDock} startCanvasTurn={turns.startCanvasTurn}>
       <CanvasShell>
-        {children}
+        <WorldHeaderToolsProvider>{children}</WorldHeaderToolsProvider>
         {lensDef.tours && <CanvasTours />}
       </CanvasShell>
     </CanvasProviders>

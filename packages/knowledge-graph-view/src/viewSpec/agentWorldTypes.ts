@@ -157,6 +157,8 @@ export interface AgentWorldCopy {
     pinpoint: string;
     pinpointToast: string;
     views: string;
+    /** The label of the header tools (Views, Search, More) when they sit in a host's page header. */
+    headerTools: string;
     diagrams: string;
     projectHeading: string;
     sitesHeading: string;
@@ -405,6 +407,17 @@ export interface AgentWorldSurfaceProps {
     editorTree?: ReactNode;
     /** An opened website, app, game or document (object mode). */
     objectView?: ObjectViewModel;
+    /**
+     * The host's own opened object (its header, toolbar and body, e.g. the web Canvas's app panel). It fills the Selected tab
+     * on its own, with no Agent / Object / Events strip, the way the mockup's object mode does. Absent ⇒ the Selected sub-tabs.
+     */
+    objectPanel?: ReactNode;
+    /**
+     * Who draws the header row. 'shell' (the default): the shell's own WorldHeader (brand, project, stages, tools). A host whose
+     * page already has a header passes `{ tools }`: the shell draws no header row and portals its tools (Views, Search with
+     * Pinpoint, More) into that element. `tools: null` while the host's mount is not attached ⇒ no tools yet.
+     */
+    header?: WorldHeaderHost;
     /** Full views' content. */
     board?: ReactNode;
     connectHosts?: readonly ConnectHost[];
@@ -413,6 +426,9 @@ export interface AgentWorldSurfaceProps {
 }
 
 export type LibraryAction = 'open' | 'new' | 'share';
+
+/** See `AgentWorldSurfaceProps.header`. */
+export type WorldHeaderHost = 'shell' | { tools: HTMLElement | null };
 
 export interface WorldBudget { spent: number; cap: number; period: 'day' | 'month' }
 

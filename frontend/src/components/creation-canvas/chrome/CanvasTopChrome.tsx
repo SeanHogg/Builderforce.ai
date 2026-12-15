@@ -13,6 +13,7 @@ import { StageToolbar } from './StageToolbar';
 import { WorkspaceViewBar } from './WorkspaceViewBar';
 import { useCanvasSurfaceDefinition } from '../canvasSurfaceContext';
 import { useCanvasPhase } from '../phase/CanvasPhaseContext';
+import { useWorldHeaderToolsMount } from './worldHeaderTools';
 import { CanvasPhasePath } from '../phase/CanvasPhasePath';
 import type { CanvasSessionActionHandler } from '../CanvasSessionActions';
 import type { useCanvasBrainSurface } from '../hooks/useCanvasBrainSurface';
@@ -56,7 +57,10 @@ export function CanvasTopChrome({ worldTools, phoneViewport, topChromeRef, title
   const phaseValue = useCanvasPhase();
   // The Room says it in its scene (its sign station); everywhere else the chrome does.
   const pathInChrome = !useCanvasSurfaceDefinition().phasePathInScene;
+  const worldToolsMount = useWorldHeaderToolsMount();
   if (!phaseValue) return null;
+  // ONE header: while the World is on screen its tools (Views, Search, More) sit in this bar, at its end as in the mockup.
+  const worldToolsSlot = worldTools && worldToolsMount ? <div ref={worldToolsMount} className={headerStyles.worldTools} data-testid="canvas-world-tools" /> : null;
   const { phase, setPhase } = phaseValue;
   return <>
       {/* THE PHONE'S APP CHROME — a 52px canvas app bar over a worded surface strip,
@@ -85,6 +89,7 @@ export function CanvasTopChrome({ worldTools, phoneViewport, topChromeRef, title
           // one would put two copies of each in the document.
           {...(phoneViewport ? { inviteMenu, boardMenu } : {})}
           {...(onExitToLibrary ? { onBack: onExitToLibrary } : {})}
+          {...(phoneViewport && worldToolsSlot ? { tools: worldToolsSlot } : {})}
         />
         {phoneViewport && workspaceSwitcher && (
           <div className={headerStyles.phoneWorkspaceSwitcher}>{workspaceSwitcher}</div>
@@ -110,7 +115,7 @@ export function CanvasTopChrome({ worldTools, phoneViewport, topChromeRef, title
               onExitToLibrary={workspaceSwitcher ? onExitToLibrary : undefined}
             /> : undefined}
           />}
-          actions={actions}
+          actions={<>{worldToolsSlot}{actions}</>}
           tools={<>
             {!worldTools && <StageToolbar phase={phase} surface={surface} setSurface={setSurface} collapsed={collapsed} promptControl={promptControl} prove={prove} />}
             {secondaryActions}

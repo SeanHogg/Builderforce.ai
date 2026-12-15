@@ -22,6 +22,7 @@ import { useWorldApprovalInbox } from './useWorldApprovalInbox';
 import { useWorldRun } from '@/lib/brain/useWorldRun';
 import { useWorldWorkforce } from '../workforce/useWorldWorkforce';
 import { canvasRunKey } from './brainTurn/canvasRunKey';
+import { useWorldHeaderHost } from './chrome/worldHeaderTools';
 
 export interface CanvasWorldSurfaceProps {
   /** The project this board belongs to; knowledge is stored per project. Null ⇒ explained empty state. */
@@ -78,6 +79,9 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
   const search = reading === 'knowledge' ? params?.toString() ?? '' : '';
   const knowledgeView = useMemo(() => knowledgeViewFromQuery(search), [search]);
   const focus = focusFromViewSpec(agentId ? { ...knowledgeView, agents: { focus: agentId } } : knowledgeView);
+  // ONE header: the page's top bar is it, so the shell's own row stands down and its tools go into the bar.
+  const header = useWorldHeaderHost();
+  const hasObject = objectSlot !== undefined || objectContent != null;
   return (
     <AgentWorldSurface
       stage={projectId !== null || reading === 'knowledge' ? <CanvasKnowledgeStage search={search} viewSpec={knowledgeView} projectId={projectId} onExit={onExit} composeDraft={composeDraft} /> : null}
@@ -93,13 +97,15 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
       copy={copy}
       stageLabels={stageLabels}
       listedAgentIds={workforce.world?.agents.map(agent => agent.id)}
-      widePanel={objectSlot !== undefined || objectContent != null}
-      tabPanels={{ selected: objectSlot || objectContent ? <div className="aw-object-slot" ref={objectSlot}>{objectContent}</div> : undefined, agents: workforce.controls, places: placeContent }}
+      header={header}
+      widePanel={hasObject}
+      objectPanel={hasObject ? <div className="aw-object-slot" data-testid="canvas-world-object-slot" ref={objectSlot}>{objectContent}</div> : undefined}
+      tabPanels={{ agents: workforce.controls, places: placeContent }}
       chats={focus.chats}
       agents={focus.agents}
       replay={focus.replay ?? LIVE_REPLAY}
       initialTab={focus.initialTab}
-      focusTab={objectSlot || objectContent ? OBJECT_TAB : stationTab}
+      focusTab={hasObject ? OBJECT_TAB : stationTab}
       interactive={interactive}
     />
   );

@@ -72,6 +72,8 @@ export interface CanvasPhoneAppBarProps {
   boardMenu?: ReactNode;
   /** Back to the canvas library. Absent in an embedding host that has no library. */
   onBack?: () => void;
+  /** The World's own header tools (its More menu), while the World is on screen: the phone's one header carries them. */
+  tools?: ReactNode;
   /** Publishes `--canvas-top-chrome-space`; the band everything below must clear. */
   hostRef?: (node: HTMLElement | null) => void;
 }
@@ -90,6 +92,7 @@ export function CanvasPhoneAppBar({
   inviteMenu,
   boardMenu,
   onBack,
+  tools,
   hostRef,
 }: CanvasPhoneAppBarProps) {
   const t = useTranslations('creationCanvas');
@@ -147,6 +150,7 @@ export function CanvasPhoneAppBar({
         {inviteMenu}
       </span>}
 
+      {tools}
       {boardMenu}
 
       {/* The phase stepper, in a sheet, because a phone has nowhere to float the card

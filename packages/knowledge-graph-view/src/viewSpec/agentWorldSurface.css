@@ -312,6 +312,16 @@
 .aw-drawer__panel { box-sizing:border-box; }
 .aw-drawer__panel:has(.aw-object-slot) { display:flex; flex-direction:column; padding:0; }
 .aw-object-slot { position:relative; overflow:auto; display:flex; flex:1; min-width:0; min-height:0; flex-direction:column; }
+/* A host's opened object (the web's app panel): ONE flex column from the drawer panel down to the page, so its body (and the
+   iframe the host lays over it) gets the panel's height. A block wrapper anywhere in this chain collapses the body to 0px. */
+.aw-drawer__panel:has(> .aw-selected--host) { display:flex; flex-direction:column; padding:0; }
+.aw-selected--host { display:flex; flex:1 1 auto; flex-direction:column; min-width:0; min-height:0; }
+.aw-selected--host > *, .aw-object-slot > * { flex:1 1 auto; min-width:0; min-height:0; }
+/* The header tools under a host's own page header (Views, Search with Pinpoint, More), at its end as in the mockup. */
+.aw-header-tools { position:relative; display:flex; align-items:center; gap:6px; min-width:0; color:var(--bf-text); font-size:13px; }
+.aw-header-tools summary { list-style:none; cursor:pointer; }
+.aw-header-tools summary::-webkit-details-marker { display:none; }
+.aw-header-tools .aw-header__search { flex:0 1 12rem; }
 .aw-drawer[data-wide=true] { width:min(41rem,70%); }
 .aw-drawer[data-open=true] { overflow:hidden; min-width:min(18rem,90%); }
 .aw-flat { position:absolute; right:8px; top:8px; z-index:5; }
@@ -415,6 +425,12 @@
 .aw-toast[data-shown] { opacity:1; }
 .aw-muted, .aw-lognote { color:var(--bf-text-muted); font-size:12px; }
 .aw-subseg { display:flex; gap:2px; margin-bottom:8px; }
+/* The Selected sub-tabs read as a tab strip, never as a bare line of words (mockup .ds-tabs / .subseg). */
+.aw-subseg.ds-tabs { display:inline-flex; gap:0; align-self:flex-start; border:1px solid var(--bf-border); border-radius:8px; background:var(--bf-surface-2); }
+.aw-subseg .ds-tab { display:inline-flex; align-items:center; min-height:var(--bf-ctl-size,28px); padding:0 9px; border:0; background:transparent; font:inherit; font-size:12px; color:var(--bf-text-muted); white-space:nowrap; cursor:pointer; }
+.aw-subseg .ds-tab + .ds-tab { border-inline-start:1px solid var(--bf-border); }
+.aw-subseg .ds-tab:hover { color:var(--bf-text); }
+.aw-subseg .ds-tab[aria-selected=true] { color:var(--bf-text); background:color-mix(in srgb, var(--bf-accent) 18%, transparent); }
 .aw-log { margin:0; padding:8px; max-height:50vh; overflow:auto; font:12px var(--bf-font-mono,monospace); white-space:pre-wrap; background:var(--bf-surface-2); border-radius:6px; }
 .aw-edwrap { display:grid; grid-template-columns:minmax(8rem,30%) minmax(0,1fr); gap:8px; min-height:0; }
 .aw-edwrap:has([data-world-editor]), [data-world-editor] { height:100%; }

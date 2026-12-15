@@ -31,6 +31,9 @@
 .phase > [role='tablist'] { padding:0; }
 .status { display:flex; flex:0 1 auto; align-items:center; justify-content:flex-end; gap:8px; min-width:0; }
 .actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:4px; margin-left:auto; }
+/* The World's own tools (Views, Search with Pinpoint, More), portalled in while the World is on screen: one header, not two. */
+.worldTools { display:flex; align-items:center; gap:6px; min-width:0; }
+.worldTools:empty { display:none; }
 .workspaceSwitcher, .phoneWorkspaceSwitcher { max-width:min(320px, 100%); min-width:0; font-size:12px; }
 .phoneWorkspaceSwitcher { align-self:flex-start; padding:4px 8px; }
 .workspaceSwitcher { flex:0 1 auto; }
