@@ -13199,7 +13199,10 @@
       "heading": "我们的建议",
       "intro": "根据今日条目提出的实验、架构改进与路线图机会。",
       "rank": "#{rank}",
-      "basedOn": "依据："
+      "basedOn": "依据：",
+      "copyAria": "将这些建议复制为改进 BuilderForce 的提示词",
+      "promptIntro": "请根据 {date} 每日 AI 简报中的建议改进 BuilderForce。针对每条建议，先检查当前代码库如何处理，再规划并实施改动，并注明其所依据的来源条目。",
+      "promptWhyItMatters": "为何重要："
     },
     "archive": {
       "heading": "往期简报",

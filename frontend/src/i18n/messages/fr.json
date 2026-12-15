@@ -13213,7 +13213,10 @@
       "heading": "Ce que nous en ferions",
       "intro": "Expériences, améliorations d’architecture et opportunités de feuille de route tirées des éléments du jour.",
       "rank": "#{rank}",
-      "basedOn": "Basé sur :"
+      "basedOn": "Basé sur :",
+      "copyAria": "Copier ces recommandations sous forme de prompt pour améliorer BuilderForce",
+      "promptIntro": "Améliore BuilderForce à partir des recommandations du Brief IA quotidien du {date}. Pour chaque recommandation, vérifie comment le code actuel la traite, puis planifie et implémente le changement en citant les sources sur lesquelles il repose.",
+      "promptWhyItMatters": "Pourquoi c’est important :"
     },
     "archive": {
       "heading": "Éditions récentes",

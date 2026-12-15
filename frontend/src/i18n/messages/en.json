@@ -13184,7 +13184,10 @@
       "heading": "What we would do about it",
       "intro": "Experiments, architecture improvements and roadmap opportunities drawn from today's items.",
       "rank": "#{rank}",
-      "basedOn": "Based on:"
+      "basedOn": "Based on:",
+      "copyAria": "Copy these recommendations as a prompt for improving BuilderForce",
+      "promptIntro": "Improve BuilderForce using the recommendations from the Daily AI Brief of {date}. For each recommendation, check how the current codebase handles it, then plan and implement the change, citing the source items it rests on.",
+      "promptWhyItMatters": "Why it matters:"
     },
     "archive": {
       "heading": "Recent issues",

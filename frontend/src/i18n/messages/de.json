@@ -13213,7 +13213,10 @@
       "heading": "Was wir daraus machen würden",
       "intro": "Experimente, Architekturverbesserungen und Roadmap-Chancen, abgeleitet aus den heutigen Einträgen.",
       "rank": "#{rank}",
-      "basedOn": "Basierend auf:"
+      "basedOn": "Basierend auf:",
+      "copyAria": "Diese Empfehlungen als Prompt zur Verbesserung von BuilderForce kopieren",
+      "promptIntro": "Verbessere BuilderForce anhand der Empfehlungen aus dem Täglichen KI-Briefing vom {date}. Prüfe für jede Empfehlung, wie die aktuelle Codebasis damit umgeht, plane und implementiere dann die Änderung und nenne die Quellen, auf denen sie beruht.",
+      "promptWhyItMatters": "Warum es wichtig ist:"
     },
     "archive": {
       "heading": "Aktuelle Ausgaben",

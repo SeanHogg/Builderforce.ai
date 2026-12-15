@@ -43,7 +43,7 @@ export default function BriefIssueView({ issue, section }: { issue: BriefIssueDt
             </div>
           </section>
 
-          <BriefRecommendations recommendations={issue.recommendations} items={issue.items} />
+          <BriefRecommendations recommendations={issue.recommendations} items={issue.items} date={issue.date} />
         </>
       ) : (
         <>

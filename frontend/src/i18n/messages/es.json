@@ -13213,7 +13213,10 @@
       "heading": "Qué haríamos al respecto",
       "intro": "Experimentos, mejoras de arquitectura y oportunidades de hoja de ruta basados en los elementos de hoy.",
       "rank": "#{rank}",
-      "basedOn": "Basado en:"
+      "basedOn": "Basado en:",
+      "copyAria": "Copiar estas recomendaciones como un prompt para mejorar BuilderForce",
+      "promptIntro": "Mejora BuilderForce con las recomendaciones del Resumen diario de IA del {date}. Para cada recomendación, revisa cómo la gestiona el código actual y, después, planifica e implementa el cambio, citando las fuentes en las que se basa.",
+      "promptWhyItMatters": "Por qué importa:"
     },
     "archive": {
       "heading": "Ediciones recientes",
