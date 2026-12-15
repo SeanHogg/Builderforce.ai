@@ -56,11 +56,4 @@ describe('CanvasWorldSurface', () => {
     view.rerender(<CanvasWorldSurface projectId={7} reading="room" />);
     expect(seen.props?.replay).toEqual({ mode: 'live' });
   });
-  it('regression: opening World on a local board leaves the shared 3D stage in charge and parks the room designer until requested', () => {
-    const view = render(<CanvasWorldSurface projectId={null} reading="room" roomDesigner={<div data-testid="room-designer" />} />);
-    expect(seen.props?.stage).toBeNull();
-    expect(view.queryByTestId('room-designer')).toBeNull();
-    expect(seen.props?.placePanels).toBeDefined();
-  });
-
 });

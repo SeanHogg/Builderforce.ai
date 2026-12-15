@@ -43,6 +43,7 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
       if (surface) destinations.push({
         id: 'object:' + node.id,
         title: node.data.title || t(`surface.${surface}.label` as 'surface.page.label'),
+        landmark: surface === 'site' ? 'site' : surface === 'model3d' ? 'model' : 'card',
         open: () => setSurface(surface, node.id, props.reading),
       });
     }
