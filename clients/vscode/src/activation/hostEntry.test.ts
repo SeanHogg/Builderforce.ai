@@ -1,3 +1,4 @@
+import { setImmediate } from "node:timers";
 import { describe, expect, it } from "vitest";
 import { loadActivationHost } from "./hostEntry";
 
@@ -10,6 +11,26 @@ describe("loadActivationHost", () => {
       return file === "runtime.js" ? runtime : {};
     }, async () => { events.push("pause"); });
     expect(events).toEqual(["store.js", "pause", "commands.js", "pause", "runtime.js"]);
+    expect(loaded).toBe(runtime);
+  });
+
+  it("lets a queued immediate run before loading the next group by default", async () => {
+    const events: string[] = [];
+    await loadActivationHost(["store.js", "commands.js", "runtime.js"], file => {
+      events.push(file);
+      if (file === "store.js") setImmediate(() => { events.push("immediate"); });
+    });
+    expect(events).toEqual(["store.js", "immediate", "commands.js", "runtime.js"]);
+  });
+
+  it("loads a runtime-only manifest without pausing", async () => {
+    const runtime = { activate() {}, deactivate() {} };
+    const events: string[] = [];
+    const loaded = await loadActivationHost(["runtime.js"], file => {
+      events.push(file);
+      return runtime;
+    }, async () => { events.push("pause"); });
+    expect(events).toEqual(["runtime.js"]);
     expect(loaded).toBe(runtime);
   });
 

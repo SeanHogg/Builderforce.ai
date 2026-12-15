@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import type { ExtensionContext } from "vscode";
-import { createTimeBudgetedYield } from "@builderforce/agent-tools/time-budgeted-yield";
+import { yieldToEventLoop } from "@builderforce/agent-tools/time-budgeted-yield";
 import type { BuilderforceApi } from "../api/builderforceApiTypes";
 
 type Host = Pick<typeof import("../extension"), "activate" | "deactivate">;
@@ -10,7 +10,7 @@ type Host = Pick<typeof import("../extension"), "activate" | "deactivate">;
 export async function loadActivationHost(
   chunks: readonly string[],
   load: (file: string) => unknown,
-  pause = createTimeBudgetedYield(),
+  pause = yieldToEventLoop,
 ): Promise<Host> {
   const entry = chunks.at(-1);
   if (!entry) throw new Error("BuilderForce activation manifest is empty");

@@ -2,6 +2,10 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.292]
+
+- Cold startup gives VS Code's extension host a turn between groups of modules so it can service editor input during activation.
+
 ## [2026.11.263] — Agents tab, Auto Flow, and diagrams in chat
 
 - **One Agents tab.** Mode, model and your installed agents are now one tab. With **Auto Flow** on, the coordinator decides which of your active agents builds and which one reviews, and a reviewer never checks its own work. Switch to **Manual** to choose them yourself.
