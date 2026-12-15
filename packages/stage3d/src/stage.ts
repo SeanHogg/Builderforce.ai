@@ -15,6 +15,7 @@ export type { LabelText, TextPort } from './labels/textPort';
 export { useStageTokens } from './tokens/useStageTokens';
 export { ChipLayer, type ChipBus, type ChipLayerProps, type ChipTheme } from './labels/ChipLayer';
 export { homeKeyOf, isZoomStep, panZoomOf, useStageRig, type PanZoom, type StageRigOptions } from './rig/useStageRig';
+export { useRigWalk, type RigWalkOptions } from './rig/useRigWalk';
 export { NavControl, ZOOM_STEP, type NavControlProps, type NavLabels, type NavTheme } from './rig/NavControl';
 export { Glyph } from './ui/Glyph';
 

@@ -29,7 +29,7 @@ export const WHEEL_LOCK_MS = 550;
 export function bindOrbitKeys(canvas: HTMLElement, rig: RigController, onSettle: () => void): () => void {
     const STEP = ORBIT_KEY_DEG / ORBIT_DEG_PER_PX;
     const keydown = (e: KeyboardEvent) => {
-        if (e.target !== canvas || !rig.orbiting) return;
+        if (e.target !== canvas || !rig.orbiting || e.defaultPrevented) return;
         const d = ({ ArrowLeft: [-STEP, 0], ArrowRight: [STEP, 0], ArrowUp: [0, -STEP], ArrowDown: [0, STEP] } as Record<string, [number, number]>)[e.key];
         if (!d) return;
         e.preventDefault();

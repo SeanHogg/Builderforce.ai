@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { StageVeil } from './StageVeil';
+import { STAGE_SLOW_MS, STAGE_TIMEOUT_MS } from './stageTimings';
 import { AgentWorldSurface, focusFromViewSpec } from './AgentWorldSurface';
 
 afterEach(() => {
+    vi.useRealTimers();
     sessionStorage.clear();
 });
 
@@ -18,7 +22,9 @@ describe('AgentWorldSurface', () => {
         fireEvent.click(screen.getByTestId('agent-world-tab-places'));
         expect(screen.getByTestId('stage')).toBeTruthy();
         expect(screen.getByTestId('agent-world-place-room').textContent).toBe('Room design');
-        expect(screen.getByTestId('agent-world-place-app').textContent).toBe('App');
+        fireEvent.click(screen.getByTestId('agent-world-place-group-app'));
+        expect(screen.getByTestId('agent-world-place-preview').textContent).toBe('Preview');
+        expect(screen.queryByTestId('agent-world-place-room')).toBeNull();
     });
 
     it('toggles the drawer with [ and remembers the tab', () => {
@@ -36,19 +42,38 @@ describe('AgentWorldSurface', () => {
         const onReplay = vi.fn();
         render(<AgentWorldSurface site={{ status: 'idle' }} onSiteAction={vi.fn()} onReplay={onReplay} />);
         expect(screen.getByTestId('agent-world-site-sign').getAttribute('data-status')).toBe('idle');
-        fireEvent.click(screen.getByTestId('agent-world-replay-commit'));
-        expect(onReplay).toHaveBeenCalledWith({ mode: 'commit', commit: '' });
-        expect(screen.getByLabelText('Commit')).toBeTruthy();
+        fireEvent.click(screen.getByTestId('agent-world-replay-live'));
+        expect(onReplay).toHaveBeenCalledWith({ mode: 'live' });
+        expect(screen.getByTestId('agent-world-replay-source').textContent).toBe('Live');
     });
 
-    it('regression: follows a new replay selection from the host without retaining old commit fields', () => {
+    it('regression: the source button follows a new replay selection from the host', () => {
         const view = render(<AgentWorldSurface replay={{ mode: 'commit', commit: 'old' }} />);
-        expect(screen.getByLabelText('Commit')).toHaveProperty('value', 'old');
+        expect(screen.getByTestId('agent-world-replay-source').textContent).toBe('Commit');
         view.rerender(<AgentWorldSurface replay={{ mode: 'range', from: 'a', to: 'b' }} />);
-        expect(screen.getByLabelText('From')).toHaveProperty('value', 'a');
-        expect(screen.getByLabelText('To')).toHaveProperty('value', 'b');
-        view.rerender(<AgentWorldSurface replay={{ mode: 'commit', commit: 'new' }} />);
-        expect(screen.getByLabelText('Commit')).toHaveProperty('value', 'new');
+        expect(screen.getByTestId('agent-world-replay-source').textContent).toBe('Range');
+        expect((screen.getByTestId('agent-world-replay-range') as HTMLInputElement).checked).toBe(true);
+    });
+
+    it('lists the tabs in the mockup order', () => {
+        render(<AgentWorldSurface tabPanels={{ editor: <div /> }} />);
+        const ids = screen.getAllByRole('tab').map(tab => tab.getAttribute('data-testid'));
+        expect(ids).toEqual(['needsYou', 'chats', 'agents', 'selected', 'editor', 'reviews', 'changes', 'places'].map(id => `agent-world-tab-${id}`));
+    });
+
+    it('puts the HUD slot and the needs chip in the stage top bar', () => {
+        render(<AgentWorldSurface worldState={{ asks: [{ id: 'a', agentId: 'x', kind: 'approval' as const, question: 'Approve?', ts: 1, options: [] }], agents: [] }} />);
+        const bar = screen.getByTestId('agent-world-topbar');
+        expect(bar.closest('.aw-stage')).toBeTruthy();
+        expect(bar.contains(screen.getByTestId('agent-world-hud'))).toBe(true);
+        expect(bar.contains(screen.getByTestId('agent-world-needs'))).toBe(true);
+    });
+
+    it('disables play and speed without commits', () => {
+        render(<AgentWorldSurface />);
+        const timeline = within(screen.getByTestId('agent-world-timeline'));
+        expect((timeline.getByRole('button', { name: 'Run' }) as HTMLButtonElement).disabled).toBe(true);
+        expect((timeline.getByRole('button', { name: '1×' }) as HTMLButtonElement).disabled).toBe(true);
     });
 
     it('switches to Selected when an object is chosen, and to a place tab when that place opens', () => {
@@ -100,4 +125,100 @@ describe('focusFromViewSpec', () => {
         expect(container.querySelector('[data-stage]')).toBe(stage);
     });
 
+});
+
+describe('AgentWorldSurface stage never blank', () => {
+    it('veils a stage that never publishes, then slows and fails', () => {
+        vi.useFakeTimers();
+        render(<AgentWorldSurface stage={<div />} />);
+        expect(screen.getByTestId('agent-world-veil').getAttribute('data-status')).toBe('loading');
+        act(() => { vi.advanceTimersByTime(STAGE_SLOW_MS); });
+        expect(screen.getByTestId('agent-world-site-sign').getAttribute('data-status')).toBe('loading');
+        act(() => { vi.advanceTimersByTime(STAGE_TIMEOUT_MS - STAGE_SLOW_MS); });
+        expect(screen.getByTestId('agent-world-veil').getAttribute('data-status')).toBe('load-failed');
+        expect(screen.getByRole('alert')).toBeTruthy();
+    });
+
+    it('lets an explicit host site win over the watchdog', () => {
+        render(<AgentWorldSurface stage={<div />} site={{ status: 'ready' }} />);
+        expect(screen.queryByTestId('agent-world-veil')).toBeNull();
+    });
+
+    it('shows no veil without a stage', () => {
+        render(<AgentWorldSurface />);
+        expect(screen.queryByTestId('agent-world-veil')).toBeNull();
+    });
+
+    it('renders nothing for a ready StageVeil', () => {
+        const { container } = render(<StageVeil site={{ status: 'ready' }} />);
+        expect(container.firstChild).toBeNull();
+    });
+});
+
+describe('AgentWorldSurface shell parity', () => {
+    it('counts asks in a Needs you chip that opens the tab', () => {
+        render(<AgentWorldSurface asks={[{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }]} />);
+        const chip = screen.getByTestId('agent-world-needs');
+        expect(chip.textContent).toBe('2 need you');
+        fireEvent.click(screen.getByTestId('agent-world-tab-agents'));
+        fireEvent.click(chip);
+        expect(screen.getByTestId('agent-world-tab-needsYou').getAttribute('aria-selected')).toBe('true');
+    });
+
+    it('hides the chip at zero asks', () => {
+        render(<AgentWorldSurface />);
+        expect(screen.queryByTestId('agent-world-needs')).toBeNull();
+    });
+
+    it('offers Back to live while replaying', () => {
+        const onReplay = vi.fn();
+        render(<AgentWorldSurface replay={{ mode: 'commit', commit: 'abc' }} onReplay={onReplay} />);
+        fireEvent.click(screen.getByText('Back to live'));
+        expect(onReplay).toHaveBeenCalledWith({ mode: 'live' });
+    });
+
+    it('hides the Editor tab until a host passes its panel', () => {
+        const view = render(<AgentWorldSurface />);
+        expect(screen.queryByTestId('agent-world-tab-editor')).toBeNull();
+        view.unmount();
+        render(<AgentWorldSurface tabPanels={{ editor: <div /> }} />);
+        expect(screen.getByTestId('agent-world-tab-editor')).toBeTruthy();
+    });
+
+    it('renders the methodology strip only when stages are passed', () => {
+        const onStage = vi.fn();
+        render(<AgentWorldSurface stages={[{ id: 's1', title: 'Plan', current: true }]} onStage={onStage} />);
+        const button = screen.getByText('Plan');
+        expect(button.getAttribute('aria-current')).toBe('step');
+        fireEvent.click(button);
+        expect(onStage).toHaveBeenCalledWith('s1');
+    });
+});
+
+describe('AgentWorldSurface world mode', () => {
+    const modes = () => screen.getByTestId('agent-world-modes');
+
+    it('starts in Look and presses the clicked mode', () => {
+        render(<AgentWorldSurface />);
+        expect(within(modes()).getByText('Look').closest('button')?.getAttribute('aria-pressed')).toBe('true');
+        fireEvent.click(within(modes()).getByText('Walk'));
+        expect(within(modes()).getByText('Walk').closest('button')?.getAttribute('aria-pressed')).toBe('true');
+        expect(screen.getByTestId('agent-world-surface').querySelector('.aw-stage')?.getAttribute('data-mode')).toBe('walk');
+        expect(sessionStorage.getItem('bf.agentWorld.mode')).toBe('walk');
+    });
+
+    it('Esc in Walk returns to Look; Esc in a field does not', () => {
+        render(<AgentWorldSurface />);
+        fireEvent.click(within(modes()).getByText('Walk'));
+        fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' });
+        expect(within(modes()).getByText('Walk').closest('button')?.getAttribute('aria-pressed')).toBe('true');
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(within(modes()).getByText('Look').closest('button')?.getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('Design opens Places > Room design', () => {
+        render(<AgentWorldSurface />);
+        fireEvent.click(within(modes()).getByText('Design'));
+        expect(screen.getByTestId('agent-world-tab-places').getAttribute('aria-selected')).toBe('true');
+    });
 });

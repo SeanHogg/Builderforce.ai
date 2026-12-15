@@ -24,6 +24,7 @@ import { usePendingDiff } from './visualization/usePendingDiff';
 import { applyLiveOverlay } from '@builderforce/knowledge-browser';
 import { useAgentWorldCopy } from '@/lib/knowledge/useAgentWorldCopy';
 import { useKnowledgeGraphLabels } from '@/lib/knowledge/labels';
+import { StageVeil } from '@builderforce/knowledge-graph-view';
 import { KnowledgeView } from './knowledgeGraph/KnowledgeView';
 import { useKnowledgeHost, useViewRequest } from './knowledgeGraph/knowledgeHost';
 
@@ -193,12 +194,13 @@ function WorldBody({ init, diff }: { init: InitData; diff: string }) {
 function WorldStage({ init, knowledge, view, audit }: { init: InitData; knowledge: ReturnType<typeof useKnowledgeHost>;
   view: ReturnType<typeof useViewRequest>; audit: CodeAnalysisComparison | null }) {
   const labels = useKnowledgeGraphLabels();
+  const copy = useAgentWorldCopy();
   const source = useMemo(() => audit && codeAnalysisSource(audit), [audit]);
   const spec = useMemo<ViewSpec | undefined>(() => audit ? {
     title: audit.current.source.scope ?? '.', view: 'transit', pieces: [],
     lens: audit.current.issues.some(issue => issue.kind === 'duplicate') ? 'duplication' : 'security',
   } : undefined, [audit]);
-  return <CanvasBoundary fallback={null} notice={init.labels['viz.knowledgeFailed']} retryLabel={init.labels['canvas.retry']} report={false}>
+  return <CanvasBoundary fallback={<StageVeil site={{ status: 'view-crashed' }} copy={copy} />} notice={init.labels['viz.knowledgeFailed']} retryLabel={init.labels['canvas.retry']} report={false}>
     <KnowledgeView key={source ? 'audit' : 'workspace'} source={source ?? knowledge.source} lenses={audit ? ['structure', 'security', 'duplication', 'unused', 'compare'] : undefined} labels={labels} focus={audit ? null : knowledge.focus?.focus}
       focusKey={knowledge.focusRequests} onCompose={knowledge.compose} editorView={audit ? null : knowledge.editor}
       onOpenSource={audit ? ({ path, startLine, endLine, revision }) => post('audit.source', { location: { path, startLine, endLine }, commit: revision }) : knowledge.openSource}

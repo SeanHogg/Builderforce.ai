@@ -338,3 +338,15 @@ export function sourceDiagram(id: DiagramId, graph: KnowledgeGraph, records: rea
         default: return EMPTY_DIAGRAM;
     }
 }
+
+/** A diagram as a Mermaid flowchart (the world's "Copy as Mermaid"): one box per node, one arrow per edge, labels quoted. */
+export function diagramToMermaid(diagram: Diagram): string {
+    const ids = new Map(diagram.nodes.map((node, i) => [node.id, 'n' + i]));
+    const quote = (text: string) => '"' + text.replace(/"/g, '#quot;') + '"';
+    const lines = ['flowchart LR', ...diagram.nodes.map(node => `    ${ids.get(node.id)}[${quote(node.label)}]`)];
+    for (const edge of diagram.edges) {
+        const from = ids.get(edge.from), to = ids.get(edge.to);
+        if (from && to) lines.push(`    ${from} -->${edge.label ? '|' + quote(edge.label) + '|' : ''} ${to}`);
+    }
+    return lines.join('\n');
+}

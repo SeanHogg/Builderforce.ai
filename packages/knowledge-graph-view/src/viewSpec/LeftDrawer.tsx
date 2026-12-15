@@ -1,7 +1,7 @@
 import { Icon, type IconName } from '@builderforce/design-system/react';
 import { useRef, useState, type ReactNode } from 'react';
-import type { AgentWorldCopy, AgentWorldRow, AgentWorldTab, PlaceTab } from './agentWorldTypes';
-import { AGENT_WORLD_TABS, PLACE_TABS } from './agentWorldTypes';
+import type { AgentWorldCopy, AgentWorldRow, AgentWorldTab, PlaceGroupId, PlaceTab } from './agentWorldTypes';
+import { AGENT_WORLD_TABS, PLACE_GROUPS } from './agentWorldTypes';
 
 const TAB_COPY: Record<AgentWorldTab, keyof AgentWorldCopy> = {
     needsYou: 'tabNeedsYou',
@@ -11,10 +11,11 @@ const TAB_COPY: Record<AgentWorldTab, keyof AgentWorldCopy> = {
     reviews: 'tabReviews',
     changes: 'tabChanges',
     places: 'tabPlaces',
+    editor: 'tabEditor',
 };
 
 const TAB_ICONS: Record<AgentWorldTab, IconName> = {
-    needsYou: 'alert', chats: 'message', agents: 'people', selected: 'cursor', reviews: 'code', changes: 'activity', places: 'pin',
+    needsYou: 'alert', chats: 'message', agents: 'people', selected: 'cursor', reviews: 'code', changes: 'activity', places: 'pin', editor: 'code',
 };
 
 const EMPTY_COPY: Record<AgentWorldTab, keyof AgentWorldCopy> = {
@@ -25,6 +26,7 @@ const EMPTY_COPY: Record<AgentWorldTab, keyof AgentWorldCopy> = {
     reviews: 'emptyReviews',
     changes: 'emptyChanges',
     places: 'emptyPlaces',
+    editor: 'emptyEditor',
 };
 
 const PLACE_COPY: Record<PlaceTab, keyof AgentWorldCopy> = {
@@ -35,7 +37,13 @@ const PLACE_COPY: Record<PlaceTab, keyof AgentWorldCopy> = {
     domains: 'placeDomains',
     fix: 'placeFix',
     simulate: 'placeSimulate',
-    app: 'placeApp',
+    preview: 'appPreview',
+    files: 'appFiles',
+    media: 'appMedia',
+    versions: 'appVersions',
+    agent: 'appAgent',
+    train: 'appTrain',
+    state: 'appState',
 };
 
 function Rows({ rows, watchingLabel }: { rows: readonly AgentWorldRow[]; watchingLabel?: string }) {
@@ -54,7 +62,7 @@ function Rows({ rows, watchingLabel }: { rows: readonly AgentWorldRow[]; watchin
 }
 
 export function LeftDrawer({
-    copy, open, tab, onToggle, onClose, onTab, rows, selected, panels, placeTab, onPlaceTab, onPlace, placePanel, wide, graphMount,
+    copy, open, tab, onToggle, onClose, onTab, rows, selected, panels, placeTab, onPlaceTab, onPlace, placePanel, wide, graphMount, needsCount, placeGroup, override,
 }: {
     copy: AgentWorldCopy;
     open: boolean;
@@ -71,6 +79,12 @@ export function LeftDrawer({
     placePanel?: ReactNode;
     wide?: boolean;
     graphMount?: ((element: HTMLDivElement | null) => void) | undefined;
+    /** The count chip on Needs you (mockup: `.ds-chip.count`). */
+    needsCount?: number;
+    /** The group of the place you are at: the place bar shows only its tabs. */
+    placeGroup: PlaceGroupId;
+    /** A full view or an open object: shown instead of the tab's body, with the place bar hidden. */
+    override?: ReactNode;
 }) {
     const drawer = useRef<HTMLDivElement>(null);
     const [widths, setWidths] = useState<{ regular?: number; wide?: number }>({});
@@ -92,13 +106,13 @@ export function LeftDrawer({
                 data-testid="agent-world-chevron"
                 onClick={onToggle}
             >
-                {open ? '‹' : '›'}
+                <Icon name="chevron-right" size={14} />
             </button>}
             {open ? (
                 <div className="aw-drawer__body">
                     <div className="aw-drawer__head">
                         <div className="aw-tabs" role="tablist" aria-label={copy.aria}>
-                            {AGENT_WORLD_TABS.map((id) => (
+                            {AGENT_WORLD_TABS.filter(id => id !== 'editor' || panels?.editor).map((id) => (
                                 <button
                                     key={id}
                                     type="button"
@@ -111,6 +125,7 @@ export function LeftDrawer({
                                     onClick={() => onTab(id)}
                                 >
                                     <Icon name={TAB_ICONS[id]} size={15} /><span>{copy[TAB_COPY[id]]}</span>
+                                    {id === 'needsYou' && needsCount ? <span className="ds-chip count" data-testid="agent-world-needs-count">{needsCount}</span> : null}
                                 </button>
                             ))}
                         </div>
@@ -118,24 +133,26 @@ export function LeftDrawer({
                             <Icon name="chevron-left" size={14} />
                         </button>
                     </div>
-                    <div className="aw-drawer__panel" role="tabpanel" aria-labelledby={`aw-tab-${tab}`}>
-                        {tab === 'places' ? (
-                            <div className="aw-tabs aw-place-tabs" role="tablist" aria-label={copy.tabPlaces}>
-                                {PLACE_TABS.map((id) => (
-                                    <button
-                                        key={id}
-                                        type="button"
-                                        className="aw-tab"
-                                        role="tab"
-                                        aria-selected={placeTab === id}
-                                        data-testid={`agent-world-place-${id}`}
-                                        onClick={() => onPlaceTab(id)}
-                                    >
-                                        {copy[PLACE_COPY[id]]}
-                                    </button>
-                                ))}
-                            </div>
-                        ) : null}
+                    {tab === 'places' && !override ? (
+                        <div className="aw-tabs aw-placebar" role="tablist" aria-label={copy.tabPlaces}>
+                            {PLACE_GROUPS.map(group => <button key={group.id} type="button" className="aw-placebar__group" aria-pressed={group.id === placeGroup}
+                                data-testid={`agent-world-place-group-${group.id}`} onClick={() => onPlaceTab(group.tabs[0]!)}>{copy[group.labelKey]}</button>)}
+                            {(PLACE_GROUPS.find(group => group.id === placeGroup)?.tabs ?? []).map((id) => (
+                                <button
+                                    key={id}
+                                    type="button"
+                                    className="aw-tab"
+                                    role="tab"
+                                    aria-selected={placeTab === id}
+                                    data-testid={`agent-world-place-${id}`}
+                                    onClick={() => onPlaceTab(id)}
+                                >
+                                    {copy[PLACE_COPY[id]]}
+                                </button>
+                            ))}
+                        </div>
+                    ) : null}
+                    {override ? <div className="aw-drawer__panel">{override}</div> : <div className="aw-drawer__panel" role="tabpanel" aria-labelledby={`aw-tab-${tab}`}>
                         {placeList ? (
                             <ul className="aw-rows">
                                 {list.map((row) => (
@@ -152,8 +169,8 @@ export function LeftDrawer({
                         ))}
                         {graphMount ? <div ref={graphMount} data-world-graph-panel="" /> : !panel && !placePanel && !placeList
                             ? list.length ? <Rows rows={list} watchingLabel={copy.watch} /> : <p className="aw-empty">{copy[EMPTY_COPY[tab]]}</p> : null}
-                    </div>
-                    <div role="separator" tabIndex={0} aria-label={copy.aria} aria-orientation="vertical" className="aw-resizer"
+                    </div>}
+                    <div role="separator" tabIndex={0} aria-label={copy.resize} aria-orientation="vertical" className="aw-resizer"
                         aria-valuenow={widths[widthKey] ?? (wide ? 656 : 400)}
                         onPointerDown={event => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); }}
                         onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId) && drawer.current) resize(event.clientX - drawer.current.getBoundingClientRect().left); }}

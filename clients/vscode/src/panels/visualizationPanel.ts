@@ -19,7 +19,9 @@ import { projectPlaceAction, type ProjectPlaceAction } from "./worldPlaceActions
 import { projectBoard } from "./worldBoard";
 import { openAuditSource } from "../audit/openAuditSource";
 import { WORLD_BOARD_REQUEST, WORLD_PLACE_FRAME, type BoardAction, type WorldPlace } from "./worldPlaceProtocol";
-import { AGENT_WORLD_REPLAY_REQUEST } from "./agentWorldFrames";
+import { AGENT_WORLD_OPEN_COMMIT, AGENT_WORLD_REPLAY_REQUEST } from "./agentWorldFrames";
+import { commitUrlOnGithub } from "../agentWorld/commitOnGithub";
+import { detectGitContext } from "../git/gitContext";
 
 /** At most one `knowledge.editor` post per this window (ms): the LAST editor state in it, posted when it ends. */
 export const EDITOR_FEED_MS = 100;
@@ -180,6 +182,14 @@ export class VisualizationPanel extends WebviewPanelBase<BrainInbound> {
     if ((msg.type as string) === AGENT_WORLD_REPLAY_REQUEST) {
       this.worldLink.replay();
       if (this.place) this.showPlace(this.place);
+      return;
+    }
+    // Replay bar → Open on GitHub: the sha is checked and the URL built here, from this workspace's own remote.
+    if ((msg.type as string) === AGENT_WORLD_OPEN_COMMIT) {
+      const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath ?? "";
+      const url = commitUrlOnGithub(await detectGitContext(folder), (msg as { sha?: unknown }).sha);
+      if (url) await vscode.env.openExternal(vscode.Uri.parse(url));
+      else void vscode.window.showInformationMessage(vscode.l10n.t("This commit has no GitHub page for this workspace."));
       return;
     }
     if (msg.type === "audit.source" && this.place?.kind === "audit") return openAuditSource(msg.location, msg.commit);

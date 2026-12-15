@@ -27,12 +27,14 @@ export function prefersReducedMotion(): boolean {
 export interface RenderEnvironment {
     webgl: boolean;
     reducedMotion: boolean;
+    /** False until the after-mount read: `webgl: false` before it means "not known yet", not "missing". */
+    checked?: boolean;
 }
 
 /** What the host can draw, read once after mount (never during SSR). Reduced motion only stills the camera; it never hides 3D. */
 export function useRenderEnvironment(): RenderEnvironment {
     const [env, setEnv] = useState<RenderEnvironment>({ webgl: false, reducedMotion: false });
-    useEffect(() => { setEnv({ webgl: hasWebGL(), reducedMotion: prefersReducedMotion() }); }, []);
+    useEffect(() => { setEnv({ webgl: hasWebGL(), reducedMotion: prefersReducedMotion(), checked: true }); }, []);
     return env;
 }
 

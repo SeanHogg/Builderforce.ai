@@ -20,6 +20,10 @@ export const ORBIT_KEY_DEG = 5;
 export const FLAT_PITCH = 90;
 /** Dolly limits relative to the home distance. */
 export const DOLLY_MIN = 0.1, DOLLY_MAX = 6;
+/** Walk mode's default camera distance (world units): about nine storeys back; a host with its own unit passes its own. */
+export const WALK_DISTANCE = 360;
+/** Degrees above the placement's lowest tilt that Walk pitches to (a low, eye-level-ish view). */
+export const WALK_PITCH_ABOVE_LOW = 6;
 
 export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 /** Shortest-way yaw interpolation (degrees). */

@@ -32,9 +32,9 @@ it('regression: the drawer and overlay share one actionable ask and replay is re
     await waitFor(() => expect(onAnswer).toHaveBeenCalledExactlyOnceWith({ askId: 'Approve the edit?', approved: true }));
     fireEvent.click(screen.getByTestId('agent-world-close'));
     expect(screen.getByRole('article').dataset.presentation).toBe('overlay');
-    fireEvent.click(screen.getByTestId('agent-world-replay-commit'));
+    view.rerender(<AgentWorldSurface worldState={state} onAnswer={onAnswer} stage={<div />} replay={{ mode: 'commit', commit: 'abc' }} />);
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
-    view.rerender(<AgentWorldSurface worldState={{ ...state, asks: [] }} onAnswer={onAnswer} stage={<div />} />);
+    view.rerender(<AgentWorldSurface replay={{ mode: 'commit', commit: 'abc' }} worldState={{ ...state, asks: [] }} onAnswer={onAnswer} stage={<div />} />);
     expect(screen.queryByRole('article')).toBeNull();
 });
 

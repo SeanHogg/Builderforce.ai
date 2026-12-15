@@ -8,9 +8,12 @@ interface ElevatorProps {
     zoom: SceneLabels['zoom'];
     narrow: boolean;
     onFloor(buildingId: string, layerId: string, label: string): void;
+    /** The world shell's "Leave the building" row (mockup `#elevator`); absent ⇒ no row. */
+    onLeave?: () => void;
+    leaveLabel?: string;
 }
 
-export function WorldElevator({ elevator, zoom, narrow, onFloor }: ElevatorProps) {
+export function WorldElevator({ elevator, zoom, narrow, onFloor, onLeave, leaveLabel }: ElevatorProps) {
     const choose = (id: string) => {
         const floor = elevator.floors.find((f) => f.layerId === id);
         if (floor) onFloor(elevator.buildingId, id, floor.label);
@@ -34,6 +37,7 @@ export function WorldElevator({ elevator, zoom, narrow, onFloor }: ElevatorProps
                 <button className="ds-btn" key={floor.layerId} type="button" aria-pressed={floor.selected}
                     onClick={() => choose(floor.layerId)}>{title(floor)}</button>
             ))}
+            {onLeave && leaveLabel ? <button className="ds-btn" type="button" data-world-elevator-leave onClick={onLeave}>{leaveLabel}</button> : null}
         </div>
     );
 }

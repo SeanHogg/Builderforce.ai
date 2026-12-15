@@ -28,7 +28,7 @@
 
 import type { BrainPersistenceAdapter } from '@seanhogg/builderforce-brain-embedded';
 import type { ComposerJobReply } from '@seanhogg/builderforce-brain-embedded/composerCommands';
-import { AGENT_WORLD_REPLAY_REQUEST } from './agentWorldFrames';
+import { AGENT_WORLD_OPEN_COMMIT, AGENT_WORLD_REPLAY_REQUEST } from './agentWorldFrames';
 
 /** Answered by every surface — see `webviewHostBridge.handleSharedHostMessage`. */
 export const SHARED_HOST_MESSAGES = [
@@ -295,7 +295,7 @@ export const KNOWLEDGE_HOST_MESSAGES = ['knowledge.call', 'knowledge.viewApplied
  * The Agent World protocol's own webview → host messages. `agentWorld.replay`: the Agent World hook (`useAgentWorld`) asks, on mount,
  * for the hub's whole event log (answered with `agentWorld.event` frames).
  */
-export const AGENT_WORLD_HOST_MESSAGES = [AGENT_WORLD_REPLAY_REQUEST] as const;
+export const AGENT_WORLD_HOST_MESSAGES = [AGENT_WORLD_REPLAY_REQUEST, AGENT_WORLD_OPEN_COMMIT] as const;
 
 /** Every message the webview may send to a host. */
 export const HOST_MESSAGES = [

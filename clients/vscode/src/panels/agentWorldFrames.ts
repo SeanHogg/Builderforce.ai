@@ -8,6 +8,9 @@ export const AGENT_WORLD_EVENT_FRAME = 'agentWorld.event' as const;
 /** WEBVIEW → HOST: the Agent World hook mounted and asks for the hub's log (then live events). Listed in `AGENT_WORLD_HOST_MESSAGES`. */
 export const AGENT_WORLD_REPLAY_REQUEST = 'agentWorld.replay' as const;
 
+/** WEBVIEW → HOST: open a replayed commit on GitHub. Carries `{ sha }` only; the host builds the URL from the workspace remote. */
+export const AGENT_WORLD_OPEN_COMMIT = 'agentWorld.openCommit' as const;
+
 /**
  * The envelope every event carries. The full union (`ProtocolEvent`) lives in `@builderforce/agent-world`; this file is
  * compiled by the webview too, where that source-only package is not part of this graph, so the frame names the shape

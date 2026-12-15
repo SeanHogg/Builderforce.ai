@@ -17,11 +17,13 @@ import { WorkspaceSite } from './agents/WorkspaceSite';
 
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { WorldActivityContext } from '../viewSpec/worldActivity';
+import { WorldModeContext } from '../viewSpec/worldMode';
+import { WorldGraphContext, type NavAction } from '../viewSpec/worldGraph';
 import { AgentMeshes, AgentPlates, agentLayout } from './agents/AgentLayer';
 import { useFrame, useThree, type RootState } from '@react-three/fiber';
-import { StageViewport, useFlatTilt, useRigFrame } from '@builderforce/stage3d/stage';
+import { StageViewport, useFlatTilt, useRigFrame, useRigWalk, ZOOM_STEP } from '@builderforce/stage3d/stage';
 import type { ThemeColors } from '../scene/themeColors';
-import { CameraProjector, stageHeight, bindOrbitKeys, touchActionFor, now, TWEEN_MS, type PlacedChip, type RigController, bindRig } from '@builderforce/stage3d/kit';
+import { CameraProjector, stageHeight, bindOrbitKeys, touchActionFor, now, TWEEN_MS, ORBIT_DEG_PER_PX, type PlacedChip, type RigController, bindRig } from '@builderforce/stage3d/kit';
 import { StageBusContext, stageBus, type StageBus } from './anchor/stageBus';
 import { CaptionLayer } from './captions/CaptionLayer';
 import { ProjectedCaptions } from './captions/ProjectedCaptions';
@@ -34,6 +36,7 @@ import { NavControl, type NavLabels } from './rig/NavControl';
 import { StageCorner } from './rig/StageCorner';
 import { useStageLegend, type StageLegendValue } from './rig/stageLegend';
 import { panZoomOf, useRig } from './rig/useRig';
+import { WALK_DISTANCE, WALK_SPEED } from './rig/walk';
 import { useDepth, useLiveKeys, useStageMotion, useTweening } from './stageHooks';
 import type { Caption, MarkPaint, MarkSet, Placement } from './types';
 import { useRenderTrace } from '../renderTrace';
@@ -263,7 +266,28 @@ export function Stage(p: StageProps) {
     // The semantic zoom (outside this component) flies and reads the same rig through the bus.
     useEffect(() => bindRig(bus, rig), [bus, rig]);
     const { setDepth, depth } = useDepth(renderer, rig, bus);
+    // The world shell's zoom rail drives this rig; its heading and depth are published when the view settles, never per frame.
+    const publishRig = useContext(WorldGraphContext)?.publishRig;
+    useEffect(() => {
+        if (!publishRig) return undefined;
+        const actions: Record<NavAction, () => void> = {
+            north: () => rig.orbitBy(rig.yaw / ORBIT_DEG_PER_PX, 0),
+            in: () => rig.zoomBy(ZOOM_STEP),
+            out: () => rig.zoomBy(1 / ZOOM_STEP),
+            reset: () => panZoom.reset(),
+        };
+        const send = () => publishRig({ nav: (action) => { actions[action](); settle(); }, heading: rig.yaw, depth: rig.flat ? 0 : rig.depth });
+        send();
+        const off = bus.onSettle(send);
+        return () => { off?.(); publishRig(null); };
+    }, [publishRig, rig, panZoom, settle, bus]);
     const activity = useContext(WorldActivityContext);
+    const { mode, setMode } = useContext(WorldModeContext);
+    const isWorld = placement?.cacheKey.split('|')[1] === 'world' && placement.level?.level === 'world';
+    const walking = mode === 'walk';
+    useRigWalk(rig, { active: walking && !!isWorld, speed: WALK_SPEED, distance: WALK_DISTANCE, reducedMotion: !!p.reducedMotion, onExit: () => setMode('look'), invalidate: () => bus.invalidate() });
+    // Walking is the world's: a drill into a building (or a flat view) is not walkable, so the mode returns to Look.
+    useEffect(() => { if (walking && placement && !isWorld) setMode('look'); }, [walking, placement, isWorld, setMode]);
     const register = activity?.registerStage;
     useLayoutEffect(() => p.emptyLot ? undefined : register?.(), [p.emptyLot, register]);
     const crowd = useMemo(() => activity && placement && activity.agents.length ? agentLayout(activity, keys, placement, bus) : null,
@@ -322,7 +346,7 @@ export function Stage(p: StageProps) {
                     ? (
                         <StageViewport orthographic view={{ mode: 'ground', controller: rig }} gl={{ antialias: false, alpha: true, failIfMajorPerformanceCaveat: true }} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
                             <StageScene {...scene} canvasLabel={p.description ?? ''} width={width} height={height} bus={bus} />
-                            {placement?.cacheKey.split('|')[1] === 'world' && placement.level?.level === 'world' && p.colors && <WorkspaceSite colors={p.colors} />}
+                            {isWorld && p.colors && <WorkspaceSite colors={p.colors} />}
                             {crowd && p.colors && <AgentMeshes layout={crowd} colors={p.colors} />}
                         </StageViewport>
                     )

@@ -1,12 +1,32 @@
 /** World shell inputs for the web and editor, including destinations, activity, review status and replay. */
 import type { ReactNode } from 'react';
 
-export const AGENT_WORLD_TABS = ['needsYou', 'chats', 'agents', 'selected', 'reviews', 'changes', 'places'] as const;
+export const AGENT_WORLD_TABS = ['needsYou', 'chats', 'agents', 'selected', 'editor', 'reviews', 'changes', 'places'] as const;
 export type AgentWorldTab = (typeof AGENT_WORLD_TABS)[number];
 
+/** The App kiosk's tabs (mockup: Preview, Files, Voice and media, Versions, Agent, Train, State). */
+export const APP_TABS = ['preview', 'files', 'media', 'versions', 'agent', 'train', 'state'] as const;
+export type AppTab = (typeof APP_TABS)[number];
+
 /** Per-place tabs inside Places (§4.7). Opening a place switches to one of these. */
-export const PLACE_TABS = ['room', 'tests', 'patterns', 'api', 'domains', 'fix', 'simulate', 'app'] as const;
+export const PLACE_TABS = ['room', 'tests', 'patterns', 'api', 'domains', 'fix', 'simulate', ...APP_TABS] as const;
 export type PlaceTab = (typeof PLACE_TABS)[number];
+
+export type PlaceGroupId = 'city' | 'hq' | 'app';
+/** The place bar shows only the group of the place you are at (mockup line 652). */
+export const PLACE_GROUPS: readonly { id: PlaceGroupId; labelKey: keyof AgentWorldCopy; tabs: readonly PlaceTab[] }[] = [
+    { id: 'city', labelKey: 'groupCity', tabs: ['tests', 'patterns', 'api', 'domains', 'fix', 'simulate'] },
+    { id: 'hq', labelKey: 'groupHq', tabs: ['room'] },
+    { id: 'app', labelKey: 'groupApp', tabs: APP_TABS },
+];
+
+export function placeGroupOf(tab: PlaceTab): PlaceGroupId {
+    return PLACE_GROUPS.find(group => group.tabs.includes(tab))?.id ?? 'city';
+}
+
+/** Full views: opened in the drawer, wide, from More and the header. */
+export const FULL_VIEWS = ['board', 'connect', 'whatsWhere', 'designDoc'] as const;
+export type FullView = (typeof FULL_VIEWS)[number];
 
 export function isPlaceTab(value: string): value is PlaceTab {
     return (PLACE_TABS as readonly string[]).includes(value);
@@ -55,6 +75,7 @@ export interface AgentWorldCopy {
     tabReviews: string;
     tabChanges: string;
     tabPlaces: string;
+    tabEditor: string;
     placeRoom: string;
     placeTests: string;
     placePatterns: string;
@@ -62,9 +83,16 @@ export interface AgentWorldCopy {
     placeDomains: string;
     placeFix: string;
     placeSimulate: string;
-    placeApp: string;
     search: string;
     more: string;
+    modeGroup: string;
+    modeLook: string;
+    modeWalk: string;
+    modeDesign: string;
+    modeLookHint: string;
+    modeWalkHint: string;
+    modeDesignHint: string;
+    projectMenu: string;
     live: string;
     commit: string;
     range: string;
@@ -101,6 +129,7 @@ export interface AgentWorldCopy {
     emptyReviews: string;
     emptyChanges: string;
     emptyPlaces: string;
+    emptyEditor: string;
     watch: string;
     notInView: string;
     approve: string;
@@ -112,6 +141,128 @@ export interface AgentWorldCopy {
     hideChat: string;
     backToAllChats: string;
     acceptStart: string;
+    veilLoadingTitle: string;
+    veilLoadingBody: string;
+    veilEmptyTitle: string;
+    veilEmptyBody: string;
+    veilFailedTitle: string;
+    veilFailedBody: string;
+    veilDetails: string;
+    needsYouCount: string;
+    replayingCommit: string;
+    backToLive: string;
+    replaySource: string;
+    compareCommits: string;
+    brand: string;
+    pinpoint: string;
+    pinpointToast: string;
+    views: string;
+    diagrams: string;
+    projectHeading: string;
+    sitesHeading: string;
+    library: string;
+    openLibrary: string;
+    newProject: string;
+    share: string;
+    saved: string;
+    stagesHeading: string;
+    whatsWhere: string;
+    whatsWhereLead: string;
+    whatsWhereSearch: string;
+    whatsWhereWas: string;
+    whatsWhereNow: string;
+    connectAgent: string;
+    connectLead: string;
+    connect: string;
+    board: string;
+    designDoc: string;
+    theme: string;
+    review: string;
+    reviewAll: string;
+    flatMap: string;
+    threeD: string;
+    fit: string;
+    colourBy: string;
+    height: string;
+    openOnGithub: string;
+    backToCity: string;
+    insideSite: string;
+    diagramOn: string;
+    copyMermaid: string;
+    copiedMermaid: string;
+    focusedOn: string;
+    clearFocus: string;
+    home: string;
+    navGroup: string;
+    navNorth: string;
+    navOut: string;
+    navIn: string;
+    navTrack: string;
+    navReset: string;
+    navFlat: string;
+    nav3d: string;
+    navHelp: string;
+    coachTitle: string;
+    coachStep1Title: string;
+    coachStep1: string;
+    coachStep2Title: string;
+    coachStep2: string;
+    coachStep3Title: string;
+    coachStep3: string;
+    coachProgress: string;
+    coachNext: string;
+    coachDone: string;
+    coachSkip: string;
+    noWebgl: string;
+    notWired: string;
+    object: string;
+    play: string;
+    publish: string;
+    address: string;
+    openNewTab: string;
+    fullScreen: string;
+    exitFullScreen: string;
+    device: string;
+    deviceDesktop: string;
+    deviceTablet: string;
+    devicePhone: string;
+    selectToEdit: string;
+    problems: string;
+    terminal: string;
+    resize: string;
+    back: string;
+    subAgent: string;
+    subObject: string;
+    subEvents: string;
+    eventsNote: string;
+    editorFiles: string;
+    fromGithub: string;
+    srcHint: string;
+    budget: string;
+    budgetOf: string;
+    budgetToday: string;
+    budgetMonth: string;
+    groupCity: string;
+    groupHq: string;
+    groupApp: string;
+    appPreview: string;
+    appFiles: string;
+    appMedia: string;
+    appVersions: string;
+    appAgent: string;
+    appTrain: string;
+    appState: string;
+    hiddenInWorld: string;
+    stageIdea: string;
+    stageIdeaDesc: string;
+    stageMake: string;
+    stageMakeDesc: string;
+    stageRun: string;
+    stageRunDesc: string;
+    stageMeasure: string;
+    stageMeasureDesc: string;
+    stageReach: string;
+    stageReachDesc: string;
 }
 
 export interface AgentWorldRow {
@@ -205,11 +356,69 @@ export interface AgentWorldSurfaceProps {
     /** Header site name. Not a status chip. */
     siteName?: string;
     onSearch?: (query: string) => void;
-    /** More is omitted until a host has a menu — a button that opens nothing is not a control. */
-    onMore?: () => void;
+    /** A More item the shell cannot run itself (review, theme); absent ⇒ the item says it is not wired here. */
+    onMore?: (id: string) => void;
     /** World HUD bits the host already knows. The shell does not invent them. */
     hud?: { breadcrumb?: string; question?: string; colourBy?: string; height?: string };
     /** Web only: the prompt at the bottom centre. */
     prompt?: ReactNode;
     notInView?: number;
+    /** The host can replace the default five methodology stages (§13). */
+    stages?: readonly WorldStage[];
+    onStage?: (id: string) => void;
+    /** Projects the person owns; the header's project menu lists them. */
+    projects?: readonly { id: string; title: string; current?: boolean }[];
+    onProject?: (id: string) => void;
+    onLibrary?: (action: LibraryAction) => void;
+    /** Pinpoint: a screenshot finds its code. Absent ⇒ a toast explains it. */
+    onPinpoint?: () => void;
+    onOpenOnGithub?: (selection: ReplaySelection) => void;
+    /** The workforce budget meter in the timeline. Absent ⇒ no meter. */
+    budget?: WorldBudget;
+    /** The branch replayed commits come from ("From GitHub · {branch}"). */
+    branch?: string;
+    /** The hub's events, one JSON object per line (Selected → Events). */
+    events?: readonly string[];
+    /** The Editor's file tree (host-rendered). */
+    editorTree?: ReactNode;
+    /** An opened website, app, game or document (object mode). */
+    objectView?: ObjectViewModel;
+    /** Full views' content. */
+    board?: ReactNode;
+    connectHosts?: readonly ConnectHost[];
+    onConnect?: (id: string) => void;
+    consolidation?: readonly import('./consolidationMap').ConsolidationRow[];
+}
+
+export type LibraryAction = 'open' | 'new' | 'share';
+
+export interface WorldBudget { spent: number; cap: number; period: 'day' | 'month' }
+
+export interface ConnectHost { id: string; title: string; tag: string; detail: string; /** Absent ⇒ built in, nothing to connect. */ connectable?: boolean }
+
+export const DEVICES = ['desktop', 'tablet', 'phone'] as const;
+export type Device = (typeof DEVICES)[number];
+
+/** Object mode: what is open and the host's actions on it. The panel only calls these; the host authorizes. */
+export interface ObjectViewModel {
+    title: string;
+    url?: string;
+    updated?: string;
+    running: boolean;
+    body: ReactNode;
+    problems?: ReactNode;
+    problemCount?: number;
+    terminal?: ReactNode;
+    onRun?: () => void;
+    onStop?: () => void;
+    onPublish?: () => void;
+    onSelectToEdit?: (on: boolean) => void;
+    onClose: () => void;
+}
+
+export interface WorldStage {
+    id: string;
+    title: string;
+    current?: boolean;
+    ready?: boolean;
 }

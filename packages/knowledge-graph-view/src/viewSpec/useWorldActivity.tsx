@@ -3,6 +3,20 @@ import { askCards, chatEyes, setChatVisible, type AskDecision, type WorldActivit
 import { activityAgents, type WorldActivity } from './worldActivity';
 import type { AgentWorldCopy, AgentWorldRow, AgentWorldTab } from './agentWorldTypes';
 import { WorldAskCard } from './WorldAskCard';
+import { readRaw, remember, SHELL_KEYS } from './shellStorage';
+
+/** Hidden chats, remembered for the tab's session. */
+function readHidden(): ReadonlySet<string> {
+    const raw = readRaw(SHELL_KEYS.hiddenChats);
+    if (!raw) return new Set();
+    try {
+        const ids: unknown = JSON.parse(raw);
+        return new Set(Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : []);
+    } catch {
+        // error-logging: a corrupt stored value only loses the remembered hidden chats; every chat shows again
+        return new Set();
+    }
+}
 
 interface Inputs {
     world: WorldActivityState | undefined; copy: AgentWorldCopy; tab: AgentWorldTab; open: boolean;
@@ -12,7 +26,8 @@ interface Inputs {
 }
 
 export function useWorldActivity({ world, copy, tab, open, live, choose, onAnswer, chats, listed }: Inputs) {
-    const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
+    const [hidden, setHidden] = useState<ReadonlySet<string>>(readHidden);
+    useEffect(() => remember(SHELL_KEYS.hiddenChats, JSON.stringify([...hidden])), [hidden]);
     const [focus, setFocus] = useState<string>();
     const [selected, setSelected] = useState<string>();
     const [askId, setAskId] = useState<string>();
@@ -26,14 +41,15 @@ export function useWorldActivity({ world, copy, tab, open, live, choose, onAnswe
         return () => setStageCount(count => count - 1);
     }, []);
     const agents = useMemo(() => world ? activityAgents(world) : [], [world]);
-    const shownAsks = useMemo(() => {
-        const omitted = new Set(agents.filter(agent => agent.chatId && hidden.has(agent.chatId)).map(agent => agent.id));
-        return world?.asks.filter(ask => !omitted.has(ask.agentId)) ?? [];
-    }, [world, agents, hidden]);
+    // A hidden chat's agents leave the stage, but their asks stay in Needs you, marked "hidden in the world".
+    const omitted = useMemo(() => new Set(agents.filter(agent => agent.chatId && hidden.has(agent.chatId)).map(agent => agent.id)), [agents, hidden]);
+    const allAsks = useMemo(() => world?.asks ?? [], [world]);
+    const hiddenAsks = useMemo(() => new Set(allAsks.filter(ask => omitted.has(ask.agentId)).map(ask => ask.id)), [allAsks, omitted]);
     const panelOpen = open && tab === 'needsYou';
-    const active = shownAsks.some(ask => ask.id === askId) ? askId : panelOpen ? shownAsks[0]?.id : undefined;
+    const active = allAsks.some(ask => ask.id === askId) ? askId : panelOpen ? allAsks[0]?.id : undefined;
     useEffect(() => { if (panelOpen && active) setAskId(active); }, [panelOpen, active]);
-    const cards = useMemo(() => askCards(shownAsks, active, panelOpen), [shownAsks, active, panelOpen]);
+    const listCards = useMemo(() => askCards(allAsks, active, panelOpen), [allAsks, active, panelOpen]);
+    const cards = useMemo(() => listCards.filter(card => !hiddenAsks.has(card.id)), [listCards, hiddenAsks]);
     const answer = useCallback((decision: AskDecision) => {
         const previous = pending.current.get(decision.askId);
         if (previous) return previous;
@@ -58,16 +74,21 @@ export function useWorldActivity({ world, copy, tab, open, live, choose, onAnswe
     const listedIds = new Set(listed);
     const roster = world?.agents.filter(agent => !listedIds.has(agent.id)) ?? [];
     const panels = activity ? {
-        ...(shownAsks.length ? { needsYou: <div className="aw-ask-list">{cards.map(card => card.presentation === 'panel'
-            ? <WorldAskCard key={card.id} card={card} activity={activity} />
-            : <button className="aw-btn" type="button" key={card.id} onClick={() => setAskId(card.id)}>{card.question}</button>)}</div> } : {}),
+        ...(allAsks.length ? { needsYou: <div className="aw-ask-list">{listCards.map(card => <div key={card.id} data-hidden-in-world={hiddenAsks.has(card.id) || undefined}>
+            {card.presentation === 'panel' ? <WorldAskCard card={card} activity={activity} />
+                : <button className="aw-btn" type="button" onClick={() => setAskId(card.id)}>{card.question}</button>}
+            {hiddenAsks.has(card.id) ? <small className="aw-muted">{copy.hiddenInWorld}</small> : null}
+        </div>)}</div> } : {}),
         ...(chatRows.size ? { chats: <div className="aw-activity-list">{chatEyes([...chatRows.keys()], hidden).map(eye => {
             const label = chatRows.get(eye.chatId)!;
             return <div key={eye.chatId}>
                 <button type="button" className="aw-btn" aria-pressed={focus === eye.chatId} aria-label={copy.focusChat + ' ' + label}
                     onClick={() => setFocus(value => value === eye.chatId ? undefined : eye.chatId)}>{label}</button>
                 <button type="button" className="aw-btn" aria-pressed={eye.visible} aria-label={(eye.visible ? copy.hideChat : copy.showChat) + ' ' + label}
-                    onClick={() => setHidden(current => setChatVisible(current, eye.chatId, !eye.visible))}>{eye.visible ? copy.hideChat : copy.showChat}</button>
+                    onClick={() => {
+                        setHidden(current => setChatVisible(current, eye.chatId, !eye.visible));
+                        if (eye.visible) setFocus(value => value === eye.chatId ? undefined : value);
+                    }}>{eye.visible ? copy.hideChat : copy.showChat}</button>
             </div>;
         })}{focus && <button type="button" className="aw-btn" onClick={() => setFocus(undefined)}>{copy.backToAllChats}</button>}</div> } : {}),
         ...(roster.length ? { agents: <ul className="aw-rows">{roster.map(agent => <li key={agent.id}>
@@ -76,6 +97,8 @@ export function useWorldActivity({ world, copy, tab, open, live, choose, onAnswe
         </li>)}</ul> } : {}),
     } : {};
     const overlay = cards.find(card => card.presentation === 'overlay');
-    return { activity, panels, needsLot: stageChecked && stageCount === 0, overlay: activity && overlay
+    const clearFocus = useCallback(() => setFocus(undefined), []);
+    const focused = focus ? { name: chatRows.get(focus) ?? focus, clear: clearFocus } : null;
+    return { activity, panels, focus: focused, needsLot: stageChecked && stageCount === 0, overlay: activity && overlay
         ? <div className="aw-ask-overlay"><WorldAskCard key={overlay.id} card={overlay} activity={activity} /></div> : null };
 }

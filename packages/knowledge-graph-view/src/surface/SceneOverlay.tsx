@@ -12,6 +12,7 @@
 import { useContext, useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { WorldGraphContext } from '../viewSpec/worldGraph';
+import { MenuItem, PopMenu } from '../viewSpec/PopMenu';
 import type { KnowledgeGraphLabels } from '../labels';
 import type { LensDef } from '../lenses';
 import { cssVar } from '../scene/themeColors';
@@ -85,7 +86,42 @@ export function SceneOverlay(p: SceneOverlayProps) {
         ? { position: 'relative', display: 'grid', gap: 0 }
         : { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 2, display: 'flex', flexDirection: 'column', pointerEvents: 'none', minHeight: 0 };
 
-    const tools = (
+    const camera = <CameraBar labels={labels} cameras={p.cameras} mode={p.mode} onMode={p.onMode} flat={p.flat} onFlat={p.onFlat} />;
+    const height = <HeightPicker labels={labels} mode={p.mode} flat={p.flat ?? false} />;
+    const questions = (
+        <QuestionBar
+            labels={labels} stations={p.stations} question={p.question} onQuestion={p.onQuestion} lenses={p.lenses} lens={p.lens} onLens={p.onLens}
+            family={p.family} onClearFamily={p.onClearFamily}
+        />
+    );
+
+    if (world) {
+        // The mockup splits the tools: the View group lives in the header's Views menu; Height and the questions sit in the world HUD.
+        const cameraRow = (
+            <div role="group" aria-label={t.controls} data-testid="kg-scene-overlay" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '6px 10px', minWidth: 0 }}>
+                {camera}
+            </div>
+        );
+        // Colour by (mockup 599): the same lens list the questions' More menu reads, as its own ▾ button.
+        const lenses = p.lenses ?? [];
+        const colour = lenses.length > 0 && p.onLens ? (
+            <PopMenu className="aw-colour" testId="kg-colour-by" label={world.copy.colourBy} summaryClassName="ds-btn sm"
+                summary={<>{world.copy.colourBy}: {p.lens ? labels.lenses[p.lens] : '—'} <span aria-hidden="true">▾</span></>}>
+                {close => lenses.map((l) => <MenuItem key={l.id} current={p.lens === l.id} onClick={() => { p.onLens?.(l.id); close(); }}>{labels.lenses[l.id]}</MenuItem>)}
+            </PopMenu>
+        ) : null;
+        const hudRow = (
+            <div className="aw-hud-group" data-testid="kg-camera-row">{questions}{colour}{height}{p.time ? <div style={{ minWidth: 0 }}>{p.time}</div> : null}</div>
+        );
+        return (
+            <>
+                {world.views && createPortal(cameraRow, world.views)}
+                {world.hud && createPortal(hudRow, world.hud)}
+            </>
+        );
+    }
+
+    return (
         <div ref={rootRef} role="group" aria-label={t.controls} data-testid="kg-scene-overlay" style={root}>
             {/* The controls block: what the scene must sit below. Its height is measured, never assumed. */}
             <div ref={controls} data-testid="kg-scene-controls" style={{ display: 'grid', gap: 0, minWidth: 0 }}>
@@ -93,17 +129,13 @@ export function SceneOverlay(p: SceneOverlayProps) {
                 data-testid="kg-camera-row"
                 style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '6px 10px', minWidth: 0, pointerEvents: 'auto', borderBottom: `1px solid ${cssVar('border')}`, background: cssVar('panel') }}
             >
-                <CameraBar labels={labels} cameras={p.cameras} mode={p.mode} onMode={p.onMode} flat={p.flat} onFlat={p.onFlat} />
-                <HeightPicker labels={labels} mode={p.mode} flat={p.flat ?? false} />
+                {camera}
+                {height}
                 <span aria-hidden="true" style={{ flex: 1 }} />
-                <QuestionBar
-                    labels={labels} stations={p.stations} question={p.question} onQuestion={p.onQuestion} lenses={p.lenses} lens={p.lens} onLens={p.onLens}
-                    family={p.family} onClearFamily={p.onClearFamily}
-                />
+                {questions}
             </div>
             {p.time && <div style={{ pointerEvents: 'auto', minWidth: 0 }}>{p.time}</div>}
             </div>
         </div>
     );
-    return world ? world.views && createPortal(tools, world.views) : tools;
 }

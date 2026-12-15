@@ -37,6 +37,7 @@ import { ColourLegend } from './ColourLegend';
 import { SystemVisibility, useSystemVisibility } from './SystemVisibility';
 import { LevelRail, useLevelRail } from './LevelRail';
 import { depthCrumbs } from '../../surface/DepthTrail';
+import { diagramToMermaid } from '../../surface/diagrams/model';
 import { levelSceneTrace, levelTag } from '../../surface/levelDiagnostics';
 import { useBuildingHeight } from '../../surface/useBuildingHeight';
 import { PanelChevron } from '../../surface/ui/PanelChevron';
@@ -350,6 +351,15 @@ function StageBody({ renderer, onLost, onRenderError, onComputeError, camera, sc
         // The next zoom out lands in the drilled level (from the code), else in the level above it.
         backTo: sequenceRail ? null : (wiring.zoom.code ? crumbs.at(-1) : crumbs.at(-2))?.name ?? null, selected,
     });
+    // In the world shell the breadcrumbs, the diagram chip and the elevator are the shell's (one floor UI, not two).
+    const publishScene = world?.publishScene;
+    const crumbKey = crumbs.map((c) => c.depth + ':' + c.name).join('|');
+    const diagramName = diagramVisible ? sc[diagramVisible] : null;
+    useEffect(() => {
+        const model = notation?.model;
+        publishScene?.({ crumbs, climb: (depth) => drill.climb(depth), diagram: diagramName ? { name: diagramName, mermaid: () => (model ? diagramToMermaid(model) : ''), close: () => setDiagramPick(null) } : null });
+    }, [publishScene, crumbKey, diagramName, notation]); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => () => publishScene?.(null), [publishScene]);
     const { wheelStep } = wiring, noteStep = rail.noteStep;
     const onWheelStep = useCallback((dir: 1 | -1) => { noteStep(dir); wheelStep(dir); }, [noteStep, wheelStep]);
 
@@ -404,10 +414,12 @@ function StageBody({ renderer, onLost, onRenderError, onComputeError, camera, sc
             {!!barPx && <div style={{ position: 'absolute', top: 0, insetInline: 0 }}>{code.bar}</div>}
             <div data-map-pane data-diagram-pane={diagramVisible ?? undefined} style={{ position: 'absolute', top: barPx, insetInlineStart: 0, width, height, ...(showCodeHalf ? { visibility: 'hidden', pointerEvents: 'none' } : null) }}>
                 {!diagramVisible && levelNote && <p data-level-note style={{ position: 'absolute', zIndex: 1, insetBlockEnd: 74, insetInlineStart: 10, maxWidth: 'calc(100% - 80px)', margin: 0, padding: '2px 8px', borderRadius: 6, background: cssVar('panel'), ...TYPE.bodyMuted }}>{levelNote}</p>}
-                {!diagramVisible && <LevelRail zoom={zoom} rail={rail} narrow={narrowStage} filters={frame?.placement.worldFloors && drill.selectFloor
+                {!diagramVisible && !world && <LevelRail zoom={zoom} rail={rail} narrow={narrowStage} filters={frame?.placement.worldFloors && drill.selectFloor
                     ? <WorldElevator elevator={frame.placement.worldFloors} zoom={zoom} narrow={narrowStage} onFloor={drill.selectFloor} />
                     : isMap && !wiring.map.drill ? <SystemVisibility label={labels.surface.code.architecture} {...visibility} /> : undefined} />
                 }
+                {!diagramVisible && world?.elevator && frame?.placement.worldFloors && drill.selectFloor && createPortal(
+                    <WorldElevator elevator={frame.placement.worldFloors} zoom={zoom} narrow={narrowStage} onFloor={drill.selectFloor} onLeave={() => drill.climb(0)} leaveLabel={world.copy.backToCity} />, world.elevator)}
                 {!diagramVisible && ready && <ColourLegend labels={labels} surface={surface} types={legendTypesOf(shownMarks?.type)} comparing={!!compare} narrow={narrowStage} scale={scale} />}
                 {stageMarks && (
                     <Stage

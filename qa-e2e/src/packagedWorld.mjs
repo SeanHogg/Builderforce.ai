@@ -30,6 +30,8 @@ try {
   }
   const shell = await visible('[data-testid="agent-world-surface"]');
   assert.equal(await shell.locator('xpath=ancestor::*[contains(@class, "bf-viz")]').count(), 0, 'legacy Visualizer wrapper is still mounted');
+  // The stage must never be plain grey: a canvas, the veil card, or a non-ready site sign has to appear.
+  await visible('.aw-stage canvas, .aw-veil, [data-testid="agent-world-site-sign"]:not([data-status="ready"])');
   const collapse = world.locator('button.aw-chevron');
   await collapse.click();
   assert.equal(await world.getAttribute('data-open'), 'false');

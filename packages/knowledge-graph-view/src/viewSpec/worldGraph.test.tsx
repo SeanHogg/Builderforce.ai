@@ -20,7 +20,7 @@ it('regression: an embedded graph uses one drawer and real history, keeping host
     const source = { ...fixtureSource([surfaceFixture()]), baseline: async () => null, history: async () => ({ commits }) };
     render(<StageFactoryContext.Provider value={() => createNoopStage()}>
         <AgentWorldSurface stage={<KnowledgeGraphView source={source} />} replayHistory={replayHistory}
-            places={[{ id: 'canvas:board', title: 'Canvas board' }]} onPlace={onPlace} placePanels={{ app: <p>Deployment</p> }} />
+            places={[{ id: 'canvas:board', title: 'Canvas board' }]} onPlace={onPlace} placePanels={{ preview: <p>Deployment</p> }} />
     </StageFactoryContext.Provider>);
     // The stage is a lazy chunk. Wait for its import before timing the visible host assertion.
     await import('../stage/host/StageHost');
@@ -30,17 +30,26 @@ it('regression: an embedded graph uses one drawer and real history, keeping host
     fireEvent.click(screen.getByTestId('agent-world-tab-reviews'));
     await waitFor(() => expect(document.querySelector('[data-world-graph-panel] #kg-drawer-body')).toBeTruthy());
     fireEvent.click(screen.getByTestId('agent-world-tab-places'));
-    fireEvent.click(screen.getByTestId('agent-world-place-app'));
+    fireEvent.click(screen.getByTestId('agent-world-place-group-app'));
+    fireEvent.click(screen.getByTestId('agent-world-place-preview'));
     expect(screen.getByText('Deployment')).toBeTruthy();
     fireEvent.click(within(screen.getByTestId('agent-world-drawer')).getByRole('button', { name: 'Canvas board' }));
     expect(onPlace).toHaveBeenLastCalledWith('canvas:board');
+    // The question bar renders into the HUD slot over the stage; the camera bar stays in the header's Views menu.
+    const hud = screen.getByTestId('agent-world-hud');
+    await waitFor(() => expect(hud.querySelector('[data-testid="kg-camera-row"]')).toBeTruthy());
+    expect(document.querySelector('.aw-views__body [data-testid="kg-scene-overlay"]')).toBeTruthy();
     fireEvent.click(await screen.findByRole('button', { name: 'Route request · abc1234' }));
-    expect(screen.getByLabelText('Commit')).toHaveProperty('value', commits[0]!.sha);
+    expect(screen.getByTestId('agent-world-replay-source').textContent).toBe('Commit');
     await waitFor(() => expect(replayHistory).toHaveBeenLastCalledWith([commits[0]]));
+    // Comparing: the first pick anchors, the second completes the range.
     fireEvent.click(screen.getByTestId('agent-world-replay-range'));
+    const rows = screen.getAllByTestId('agent-world-replay-commit');
+    fireEvent.click(rows[0]!);
+    fireEvent.click(rows[rows.length - 1]!);
     await waitFor(() => expect(replayHistory).toHaveBeenLastCalledWith(commits));
     fireEvent.click(screen.getByTestId('agent-world-replay-live'));
-    expect(screen.getByTestId('agent-world-replay-live').getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByTestId('agent-world-replay-source').textContent).toBe('Live');
     expect(screen.queryByTestId('kg-time')).toBeNull();
 });
 it('regression: the site sign retries the actual failed graph read and reports unavailable history', async () => {
@@ -62,8 +71,7 @@ it('regression: the site sign retries the actual failed graph read and reports u
     await waitFor(() => expect(screen.getByTestId('agent-world-site-sign').dataset.status).toBe('ready'));
     expect(load.mock.calls.length).toBeGreaterThan(before);
     expect(within(screen.getByTestId('agent-world-timeline')).getByText('No commits to show.')).toBeTruthy();
-    fireEvent.click(screen.getByTestId('agent-world-replay-range'));
-    expect(screen.queryByLabelText('From')).toBeNull();
+    expect(screen.queryAllByTestId('agent-world-replay-commit')).toHaveLength(0);
 });
 it('regression: range comparison covers each touched file and the earliest parent, including reverse scrubs', () => {
     const range = replayCommits(commits, { mode: 'range', from: 'def5678', to: 'abc1234' });

@@ -277,7 +277,12 @@ function KnowledgeGraphSurface({
     const [layoutPending, setLayoutPending] = useState(false);
     const world = useWorldGraph({ kg, history: history.commits, historyLoading: history.loading, compare, labels, run: runRead.live,
         phase: currentLoadPhase(hostTrace.trace, kg.rootId), fallen: stageFallen, pending: layoutPending,
-        back: () => { setStageFallen(false); setMode('transit'); surface.drill.climb(0); setStageAttempt(n => n + 1); }, diagnostics: () => diagnostics().text, hasChanges: !!changes, panel, setPanel, question: pickQuestion });
+        back: () => { setStageFallen(false); setMode('transit'); surface.drill.climb(0); setStageAttempt(n => n + 1); }, diagnostics: () => diagnostics().text, hasChanges: !!changes, panel, setPanel, question: pickQuestion,
+        flat: flatView.flat, setFlat: (next: boolean) => onFlat(next), showView: (id: string) => {
+            const camera = cameras.find((c) => c.id === id);
+            if (camera) setMode(camera.id);
+            return !!camera;
+        }, noWebgl: !!env.checked && !env.webgl });
 
     const hasLines = surface.lines.lines.length > 0;
     // The marks the map draws beyond the channels, so the legend can explain them.

@@ -12,7 +12,7 @@ import type { CameraRig, OrbitView } from '../types';
 import { fillPose, type OrbitState, type RigPose, type RigView } from './rigPose';
 import {
     clamp, DEFAULT_FOV, DOLLY_MAX, DOLLY_MIN, FLAT_PITCH, groundProjector, lerp, lerpAngle, MAX_ZOOM_FACTOR, MIN_ZOOM_FACTOR,
-    ORBIT_DEG_PER_PX, orbitDepthAt, orbitProjector,
+    ORBIT_DEG_PER_PX, orbitDepthAt, orbitProjector, WALK_DISTANCE, WALK_PITCH_ABOVE_LOW,
 } from './rigMath';
 
 export { CAMERA_DISTANCE, DEFAULT_FOV, FLAT_PITCH, MAX_ZOOM_FACTOR, MIN_ZOOM_FACTOR, ORBIT_DEG_PER_PX, ORBIT_KEY_DEG } from './rigMath';
@@ -85,6 +85,8 @@ export class RigController {
     get userMoved(): boolean { return this.moved; }
     /** True for an orbit placement: drags rotate, the wheel dollies. */
     get orbiting(): boolean { return this.kind === 'orbit'; }
+    /** The orbit's heading in degrees (0 faces north); a ground view never turns. */
+    get yaw(): number { return this.kind === 'orbit' ? this.orbit.yaw : 0; }
     /** The projection to draw with NOW: perspective for orbit and for any orbit-space tween. */
     get projection(): RigPose['projection'] { return this.kind === 'orbit' || this.blend ? 'perspective' : 'orthographic'; }
     /** The marks' extrude multiplier: the depth control on the ground, full in orbit (the 3D scene stands up). */
@@ -269,6 +271,15 @@ export class RigController {
         this.stop();
         const from = this.liveOrbit(), [, hi] = this.tiltRange;
         this.goOrbit(from, { ...from, yaw: 0, pitch: Math.min(hi, 83) }, now, ms);
+        this.moved = true;
+    }
+
+    /** Walk mode's pose: a low pitch (the tilt range's low end plus a few degrees), a close distance, the current yaw and target; tweened. */
+    walkView(now: number, ms: number = TWEEN_MS, distance: number = WALK_DISTANCE): void {
+        if (this.kind !== 'orbit') return;
+        this.stop();
+        const from = this.liveOrbit(), [lo, hi] = this.tiltRange;
+        this.goOrbit(from, { ...from, pitch: clamp(lo + WALK_PITCH_ABOVE_LOW, lo, hi), distance }, now, ms);
         this.moved = true;
     }
 

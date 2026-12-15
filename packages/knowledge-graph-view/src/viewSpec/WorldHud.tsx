@@ -1,0 +1,68 @@
+/** The world HUD, to the mockup (596-614): breadcrumb, the knowledge view's question / Colour by / Height slot, the Look / Walk / Design switch, and the chips. */
+import { useContext, useEffect } from 'react';
+import { Icon } from '@builderforce/design-system/react';
+import { useCopyText } from '../copyText';
+import { fillTemplate } from '../template';
+import type { AgentWorldCopy } from './agentWorldTypes';
+import { ToastContext } from './useToast';
+import { WorldCrumbs } from './WorldCrumbs';
+import type { SceneChrome } from './worldGraph';
+import { MODE_BUTTONS, WorldModeContext } from './worldMode';
+
+export interface WorldHudProps {
+    copy: AgentWorldCopy;
+    /** The stage's breadcrumbs and diagram; absent while no stage is published. */
+    scene: SceneChrome | null;
+    /** The host's breadcrumb text, used when no stage publishes crumbs. */
+    breadcrumb?: string | undefined;
+    /** The mount point the knowledge view portals its question / Colour by / Height controls into. */
+    setHudSlot: (node: HTMLDivElement | null) => void;
+    needsCount: number;
+    onNeeds: () => void;
+    notInView?: number | undefined;
+    onNotInView: (() => void) | undefined;
+    live: boolean;
+    onBackToLive: () => void;
+    onOpenOnGithub: (() => void) | undefined;
+    focus: { name: string; clear(): void } | null;
+}
+
+export function WorldHud({ copy, scene, breadcrumb, setHudSlot, needsCount, onNeeds, notInView, onNotInView, live, onBackToLive, onOpenOnGithub, focus }: WorldHudProps) {
+    const { mode, setMode } = useContext(WorldModeContext);
+    const toast = useContext(ToastContext);
+    const copier = useCopyText();
+    const crumbs = scene?.crumbs ?? [];
+    const diagram = scene?.diagram ?? null;
+    useEffect(() => { if (copier.status === 'copied') toast.say(copy.copiedMermaid); }, [copier.status, toast, copy.copiedMermaid]);
+    return (
+        <div className="aw-topbar" data-testid="agent-world-topbar">
+            {crumbs.length > 1 ? <WorldCrumbs copy={copy} crumbs={crumbs} onCrumb={depth => scene?.climb(depth)} />
+                : breadcrumb && !scene ? <p className="hud aw-hud">{breadcrumb}</p> : null}
+            <div ref={setHudSlot} className="hud aw-hud-slot" data-testid="agent-world-hud" />
+            <div className="hud ds-tabs aw-modes" role="group" aria-label={copy.modeGroup} data-testid="agent-world-modes">
+                {MODE_BUTTONS.map(b => (
+                    <button key={b.id} type="button" className="ds-tab" aria-pressed={mode === b.id} title={copy[b.hintKey]} onClick={() => setMode(b.id)}>
+                        <Icon name={b.icon} size={14} /><span className="lbl">{copy[b.labelKey]}</span>
+                    </button>
+                ))}
+            </div>
+            {needsCount > 0 ? <button type="button" className="ds-chip aw-needs" data-testid="agent-world-needs" onClick={onNeeds}>{fillTemplate(copy.needsYouCount, { n: needsCount })}</button> : null}
+            {notInView ? <button type="button" className="hud aw-hidden-chip" data-testid="agent-world-not-in-view" disabled={!onNotInView} onClick={onNotInView}>{fillTemplate(copy.notInView, { n: notInView })}</button> : null}
+            <div className="aw-notes">
+                {live ? null : <div className="hud aw-replaybar" role="status" data-testid="agent-world-replaybar"><span>{copy.replayingCommit}</span>
+                    <button type="button" className="ds-btn sm" onClick={onBackToLive}>{copy.backToLive}</button>
+                    {onOpenOnGithub ? <button type="button" className="ds-btn sm" data-testid="agent-world-open-github" onClick={onOpenOnGithub}>{copy.openOnGithub}</button> : null}</div>}
+                {crumbs.length > 1 ? <div className="hud aw-sitenote" role="status" data-testid="agent-world-sitenote">
+                    <span>{fillTemplate(copy.insideSite, { name: crumbs.at(-1)!.name })}</span>
+                    <button type="button" className="ds-btn sm" onClick={() => scene?.climb(0)}>{copy.backToCity}</button></div> : null}
+                {diagram ? <div className="hud aw-diagramchip" data-testid="agent-world-diagram">
+                    <span>{fillTemplate(copy.diagramOn, { name: diagram.name })}</span>
+                    <button type="button" className="ds-btn sm" onClick={() => void copier.copy(diagram.mermaid())}>{copy.copyMermaid}</button>
+                    <button type="button" className="ds-btn sm" onClick={diagram.close}>{copy.close}</button></div> : null}
+                {focus ? <div className="hud aw-focuschip" data-testid="agent-world-focus">
+                    <span>{fillTemplate(copy.focusedOn, { name: focus.name })}</span>
+                    <button type="button" aria-label={copy.clearFocus} title={copy.clearFocus} onClick={focus.clear}>×</button></div> : null}
+            </div>
+        </div>
+    );
+}

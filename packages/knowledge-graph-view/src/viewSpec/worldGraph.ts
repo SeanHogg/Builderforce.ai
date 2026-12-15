@@ -14,10 +14,39 @@ export interface WorldGraph {
     placeTab: PlaceTab;
     open: boolean;
     views: HTMLDivElement | null;
+    hud: HTMLDivElement | null;
     panel: HTMLDivElement | null;
+    /** The world's elevator mount (mockup `#elevator`): the stage portals its floor list here instead of drawing its own rail. */
+    elevator: HTMLDivElement | null;
     choose(tab: AgentWorldTab): void;
     place(tab: PlaceTab): void;
     publish(data: GraphChrome | null): void;
+    /** The stage host's part: breadcrumbs, the diagram on show, the site you are inside. */
+    publishScene(data: SceneChrome | null): void;
+    /** The camera's part: the zoom rail's actions and the compass heading, published when the view settles. */
+    publishRig(data: RigChrome | null): void;
+}
+
+/** The zoom rail's camera actions (mockup 618-624). Flat / 3D and help are the shell's and the knowledge view's. */
+export type NavAction = 'north' | 'in' | 'out' | 'reset';
+
+/** A drilled level (`depthCrumbs`): 0 is the city. */
+export interface WorldCrumb { depth: number; name: string }
+
+export interface SceneChrome {
+    /** The city first, then each drilled level; one crumb (the city alone) hides the trail. */
+    crumbs: readonly WorldCrumb[];
+    /** Climb to a crumb's depth (0 is the city). */
+    climb(depth: number): void;
+    diagram: { name: string; mermaid(): string; close(): void } | null;
+}
+
+export interface RigChrome {
+    nav(action: NavAction): void;
+    /** Compass rotation in degrees (0 faces north). */
+    heading: number;
+    /** 0 is the flat map, 1 is full 3D (the rail's knob). */
+    depth: number;
 }
 export interface GraphChrome {
     site: SiteSignState;
@@ -33,6 +62,13 @@ export interface GraphChrome {
     plan: { summary: string; changeLabel: string } | undefined;
     selectRoot(id: string): void;
     hasChanges: boolean;
+    /** The ONE Flat / 3D switch (the knowledge view's). */
+    flat: boolean;
+    setFlat(flat: boolean): void;
+    /** Switches the view (a camera id: 'list', 'system', 'graph'…); false when that view is not available here. */
+    showView(id: string): boolean;
+    /** WebGL is missing: the 3D world cannot draw (the List view still can); the HUD says so. */
+    noWebgl: boolean;
 }
 export const WorldGraphContext = createContext<WorldGraph | null>(null);
 

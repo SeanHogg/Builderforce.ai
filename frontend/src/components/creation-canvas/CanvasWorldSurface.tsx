@@ -48,6 +48,9 @@ export interface CanvasWorldSurfaceProps {
 const OBJECT_TAB = { tab: 'selected' as const, nonce: 0 };
 const LIVE_REPLAY = { mode: 'live' } as const;
 
+// With no project the stage shows its own "no project" note and never publishes a graph, so the shell must not wait for one.
+const NO_PROJECT_SITE = { status: 'ready' } as const;
+
 /** The board and preview supply project ports to the same World used by the editor. */
 export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, reading = 'knowledge', interactive, canRun, roomDesigner, objectContent, objectSlot, agentsRequest, workforceKey, occupants, places, onPlace, prompt, placeContent }: CanvasWorldSurfaceProps) {
   const roomRequest = reading === 'room' ? agentsRequest : undefined;
@@ -78,6 +81,7 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
   return (
     <AgentWorldSurface
       stage={projectId !== null || reading === 'knowledge' ? <CanvasKnowledgeStage search={search} viewSpec={knowledgeView} projectId={projectId} onExit={onExit} composeDraft={composeDraft} /> : null}
+      {...(projectId === null && { site: NO_PROJECT_SITE })}
       placePanels={{ room: roomDesigner }}
       siteName={siteName}
       replayHistory={replayWorldHistory}

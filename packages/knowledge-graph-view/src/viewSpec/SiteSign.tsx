@@ -16,7 +16,7 @@ const STATUS_COPY: Record<SiteStatus, keyof AgentWorldCopy> = {
 };
 
 /** One action per site state (§4.6). Stale and ready have none. */
-function signAction(site: SiteSignState): { id: string; label: keyof AgentWorldCopy } | null {
+export function signAction(site: SiteSignState): { id: string; label: keyof AgentWorldCopy } | null {
     if (site.status === 'loading' && site.slow) return { id: 'copy-diagnostics', label: 'copyDiagnostics' };
     if (site.status === 'loading') return { id: 'stop', label: 'stop' };
     if (site.status === 'idle') return { id: 'run', label: 'run' };

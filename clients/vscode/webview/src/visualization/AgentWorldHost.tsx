@@ -8,15 +8,17 @@ import type { InitData } from '../bridge/vscodeBridge';
 import type { PendingChange, PendingChangeSet } from '../../../src/git/gitChangeModel';
 import { parseUnifiedDiff, type FileDiff } from './diffModel';
 import { buildChangeGraph, type ChangeGraph } from './changeGraph';
-import { inPanelScope, liveFiles, runningKeys, useAgentWorld, writtenCalls } from './useAgentWorld';
-import { request } from '../bridge/bridgeTransport';
+import { inPanelScope, liveFiles, runningKeys, useAgentWorld, useHubLog, writtenCalls } from './useAgentWorld';
+import { post, request } from '../bridge/bridgeTransport';
+import { millicentsToUsd } from '@builderforce/spend-contract';
+import { AGENT_WORLD_OPEN_COMMIT } from '../../../src/panels/agentWorldFrames';
 import { authedFetch } from '../bridge/authedFetch';
 import { getToken, refreshToken } from '../bridge/vscodeBridge';
 import { useChatChangedFiles } from '../changes/useChatChangedFiles';
 import type { ChatRef, RailSnapshot } from '../../../src/chatRail/railProtocol';
 
 import { replayWorldHistory, type AskDecision } from '@builderforce/agent-world';
-import { AgentWorldSurface, focusFromViewSpec, type AgentWorldTab, type AgentWorldCopy } from '@builderforce/knowledge-graph-view';
+import { AgentWorldSurface, focusFromViewSpec, type AgentWorldTab, type AgentWorldCopy, type ReplaySelection, type WorldBudget } from '@builderforce/knowledge-graph-view';
 import './visualization.css';
 import { shouldFocusChanges } from './worldChangeFocus';
 import { ChangeTree } from './ChangeTree';
@@ -62,6 +64,15 @@ export function AgentWorldHost({init, ports, copy, stageLabels, stage, spec, dif
   useEffect(() => { if (spec?.chat || spec?.agents || spec?.replay) focus(requested.initialTab); }, [requested, spec, focus]);
   const view = useAgentWorld();
   const world = view.world;
+  const events = useHubLog();
+  // The workforce meter: the day's running total against its cap (`budget.updated`); no cap ⇒ no meter.
+  const budget: WorldBudget | undefined = useMemo(() => world.capMc === undefined ? undefined
+    : { spent: millicentsToUsd(world.spentMc), cap: millicentsToUsd(world.capMc), period: world.budgetCap === 'month' ? 'month' : 'day' }, [world.spentMc, world.capMc, world.budgetCap]);
+  // The host checks the sha and builds the GitHub URL from the workspace remote (`visualizationPanel.ts`).
+  const openOnGithub = useCallback((selection: ReplaySelection) => {
+    const sha = selection.mode === 'range' ? selection.to : selection.commit;
+    if (sha) post(AGENT_WORLD_OPEN_COMMIT, { sha });
+  }, []);
   const watched = requested.chats.find(chat => chat.watching)?.id;
   const key = watched?.replace(/^(?:chat|child):/, '');
   const chatRecord = destinations.work?.kind === 'chat' ? destinations.work : null;
@@ -69,10 +80,12 @@ export function AgentWorldHost({init, ports, copy, stageLabels, stage, spec, dif
   const api = useMemo(() => authedFetch(init.baseUrl, getToken, refreshToken), [init.baseUrl]);
   const chatFiles = useChatChangedFiles(api, chatFileReader, chatRecord?.id ?? chatId ?? key ?? null, chatRecord ? false : chatId === null || chatId < 0,
     world.files.at(-1)?.seq ?? 0);
+  const files = useMemo(() => chatId === null ? world.files : world.files.filter(file => inPanelScope(file.agentId, chatId)), [world.files, chatId]);
   const activity = useMemo(() => chatId === null ? world : {
     asks: world.asks.filter((ask) => inPanelScope(ask.agentId, chatId)),
     agents: world.agents.filter((agent) => inPanelScope(agent.id, chatId)),
-  }, [world, chatId]);
+    files,
+  }, [world, chatId, files]);
   const onAnswer = async (decision: AskDecision) => {
     const pending = activity.asks.find(ask => ask.id === decision.askId);
     if (!pending) return;
@@ -145,6 +158,7 @@ export function AgentWorldHost({init, ports, copy, stageLabels, stage, spec, dif
       selected={destinations.work?.kind === 'local' ? { id: destinations.work.node.key, title: destinations.work.node.label } :
         destinations.work?.kind === 'task' ? { id: String(destinations.work.task.id), title: destinations.work.task.title } : undefined}
       places={destinations.places} onPlace={destinations.onPlace}
+      events={events} onOpenOnGithub={openOnGithub} {...(budget && { budget })} {...(changes?.repos[0]?.branch && { branch: changes.repos[0].branch })}
       tabPanels={{ ...(chatRecord ? { chats: destinations.details } : {}),
         ...(destinations.work?.kind === 'task' || destinations.work?.kind === 'local' ? { selected: destinations.details } : {}),
         places: destinations.placesBody, reviews: destinations.audit && <article><h3>{destinations.audit.current.source.scope}</h3><p>{destinations.audit.current.source.commit}</p>{destinations.audit.current.tools.map(tool => <p key={tool.name}>{tool.name} {tool.version} · {tool.status}{tool.error && <span> · {tool.error}</span>}</p>)}</article>,

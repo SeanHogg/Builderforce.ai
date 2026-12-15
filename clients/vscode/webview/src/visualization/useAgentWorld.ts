@@ -8,7 +8,7 @@
  *
  * The selectors are pure so they are tested without a DOM.
  */
-import { useEffect, useReducer } from 'react';
+import { useEffect, useReducer, useState } from 'react';
 import { initialWorld, isProtocolEvent, reduceWorld, type ProtocolEvent, type WorldState } from '@builderforce/agent-world';
 
 import { onHostMessage, post } from '../bridge/bridgeTransport';
@@ -75,4 +75,16 @@ export function useAgentWorld(): AgentWorldView {
     return off;
   }, []);
   return view;
+}
+
+/** How many hub events Selected → Events keeps (the newest). */
+const HUB_LOG_LINES = 200;
+
+/** The hub's events as received, one JSON object per line (Selected → Events). Paths and ranges only: the hub sends no file contents. */
+export function useHubLog(): readonly string[] {
+  const [lines, setLines] = useState<readonly string[]>([]);
+  useEffect(() => onHostMessage<{ event?: unknown }>('agentWorld.event', (frame) => {
+    if (frame.event) setLines((current) => [...current.slice(1 - HUB_LOG_LINES), JSON.stringify(frame.event)]);
+  }), []);
+  return lines;
 }

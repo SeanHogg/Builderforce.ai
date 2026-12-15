@@ -8,6 +8,7 @@ export function useAgentWorldCopy(): AgentWorldCopy {
   return useMemo(() => {
     const copy = { ...AGENT_WORLD_COPY_EN };
     for (const key of Object.keys(copy) as (keyof AgentWorldCopy)[]) {
+      if (!t.has(key)) continue;
       const value: unknown = t.raw(key);
       if (typeof value === 'string') copy[key] = value;
     }

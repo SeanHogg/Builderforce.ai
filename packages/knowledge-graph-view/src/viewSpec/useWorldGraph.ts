@@ -8,6 +8,7 @@ import { activePhase, rateText, spanText } from '../surface/run/runModel';
 import { extractProgress } from '../surface/run/runPace';
 import { placePanelIds, rangeCommit, replayCommits, WorldGraphContext } from './worldGraph';
 import type { PlaceTab, SiteSignState } from './agentWorldTypes';
+import { STAGE_SLOW_MS } from './stageTimings';
 
 interface Input {
     kg: KnowledgeGraphState;
@@ -25,12 +26,16 @@ interface Input {
     panel: string | null;
     setPanel(id: string | null): void;
     question(id: 'changed' | 'where'): void;
+    flat: boolean;
+    setFlat(flat: boolean): void;
+    showView(id: string): boolean;
+    noWebgl: boolean;
 }
 export function useWorldGraph(input: Input) {
     const shell = useContext(WorldGraphContext);
     const current = useRef(input);
     current.current = input;
-    const { kg, compare, history, historyLoading, labels, phase, run, fallen, pending, hasChanges, panel } = input;
+    const { kg, compare, history, historyLoading, labels, phase, run, fallen, pending, hasChanges, panel, flat, noWebgl } = input;
     const { state } = kg.review;
     const running = ['planning', 'running', 'stopping'].includes(state.status);
     const liveRun = run && run.endedAt === undefined ? run : null;
@@ -39,7 +44,7 @@ export function useWorldGraph(input: Input) {
     useEffect(() => {
         setSlow(false);
         if (!shell || !loading) return;
-        const id = setTimeout(() => setSlow(true), 10000);
+        const id = setTimeout(() => setSlow(true), STAGE_SLOW_MS);
         return () => clearTimeout(id);
     }, [!!shell, loading, kg.rootId]);
     const site = useMemo<SiteSignState>(() => {
@@ -78,8 +83,9 @@ export function useWorldGraph(input: Input) {
         }, commits: history, hasChanges,
             diagnostics: site.slow ? createElement(CopyDiagnostics, { labels, text: () => current.current.diagnostics() }) : undefined,
             sites: kg.scopes, root: kg.rootId, sitesLabel: labels.surface.header.rootsLabel, viewsLabel: labels.viewModesLabel,
-            selectRoot: id => current.current.kg.selectRoot(id), plan, historyMessage: history.length ? undefined : historyLoading ? labels.surface.sync.deltaLoading : labels.surface.sync.deltaEmpty });
-    }, [publish, site, history, hasChanges, choose, kg.notHere?.canSeed, kg.review.available, running, kg.scopes, kg.rootId, labels, state, historyLoading]);
+            selectRoot: id => current.current.kg.selectRoot(id), plan, flat, noWebgl,
+            setFlat: next => current.current.setFlat(next), showView: id => current.current.showView(id), historyMessage: history.length ? undefined : historyLoading ? labels.surface.sync.deltaLoading : labels.surface.sync.deltaEmpty });
+    }, [publish, site, flat, noWebgl, history, hasChanges, choose, kg.notHere?.canSeed, kg.review.available, running, kg.scopes, kg.rootId, labels, state, historyLoading]);
     useEffect(() => () => publish?.(null), [publish]);
     const selection = shell?.replay;
     const replaying = useRef(false);
