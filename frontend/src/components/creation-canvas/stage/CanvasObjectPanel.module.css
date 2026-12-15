@@ -48,4 +48,4 @@
 .objectHeader > strong { flex:1 1 9rem; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .objectHeader .actions { max-width:100%; flex-wrap:wrap; }
 .objectToolbar { display:flex; align-items:center; gap:6px; overflow-x:auto; flex:none; padding:6px 10px; border-bottom:1px solid var(--canvas-line); }
-.objectToolbar button { color:inherit; background:var(--canvas-panel); border:1px solid var(--canvas-line); border-radius:5px; padding:5px 8px; cursor:pointer; }
+.objectToolbar button { color:inherit; background:var(--canvas-panel); border:1px solid var(--canvas-line); border-radius:var(--radius-sm); padding:5px 8px; cursor:pointer; }

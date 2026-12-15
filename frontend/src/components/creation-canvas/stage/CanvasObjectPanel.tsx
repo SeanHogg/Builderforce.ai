@@ -1,5 +1,5 @@
 // No 'use client' directive: rendered only inside the `CreationCanvas` client boundary.
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { PanelCloseButton } from '@/components/PanelCloseButton';
 import { useEscapeLayer } from '@/lib/escapeLayers';
@@ -39,7 +39,7 @@ export interface CanvasObjectPanelProps {
  */
 export function CanvasObjectPanel({ target, open, onClose, title, setSurface, children }: CanvasObjectPanelProps) {
   const [opened, setOpened] = useState(open);
-  useEffect(() => { if (open) setOpened(true); }, [open]);
+  const [previousOpen, setPreviousOpen] = useState(open);
   const { host, parkRef, slotRef } = useKeepAliveSlot(`${shellStyles.canvasPortal} ${styles.host}`);
   const { controls, status, runControl, publish, previewToolbar, liveUrl } = useContributedSurfaceActions();
   const tabs = useObjectPanelTabs(setSurface);
@@ -47,7 +47,11 @@ export function CanvasObjectPanel({ target, open, onClose, title, setSurface, ch
   const [fullscreen, setFullscreen] = useState(false);
   const exitFullscreen = useCallback(() => setFullscreen(false), []);
   const toggleFullscreen = useCallback(() => setFullscreen((current) => !current), []);
-  useEffect(() => { if (!open) setFullscreen(false); }, [open]);
+  if (open !== previousOpen) {
+    setPreviousOpen(open);
+    if (open) setOpened(true);
+    else setFullscreen(false);
+  }
   useEscapeLayer(open && fullscreen, exitFullscreen);
   const actions = <ObjectPanelActions status={status} runControl={runControl} publish={publish} liveUrl={liveUrl} fullscreen={fullscreen} onToggleFullscreen={toggleFullscreen} />;
   const panel = (<section role="dialog" aria-label={title} style={{ position: 'relative', left: 0, width: 'var(--panel-width-wide)', maxWidth: '100%' }} className={`${shellStyles.canvasPortal} ${styles.body}`} data-testid="canvas-object-panel">

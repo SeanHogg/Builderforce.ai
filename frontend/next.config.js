@@ -410,7 +410,10 @@ const nextConfig = {
     const linkedModules = [mcpSdk, path.join(frontendModules, '@react-three/drei')]
       .filter(location => fs.existsSync(location))
       .map(location => path.resolve(fs.realpathSync(location), '../..'));
-    config.resolve.modules = [...(config.resolve.modules ?? ['node_modules']), frontendModules, ...linkedModules];
+    config.resolve.modules = [...(config.resolve.modules ?? ['node_modules']), frontendModules, ...linkedModules,
+      // Webpack keeps symlink paths for React identity. pnpm's transitive runtime
+      // packages (for example fiber's its-fine) live at this fallback location.
+      path.join(frontendModules, '.pnpm', 'node_modules')];
     // NodeNext source packages: `./x.js` on disk is `./x.ts`.
     //
     // The source-only packages under `packages/` are consumed as TypeScript (their

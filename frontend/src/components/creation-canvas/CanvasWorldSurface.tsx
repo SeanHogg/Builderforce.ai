@@ -85,7 +85,7 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
       copy={copy}
       stageLabels={stageLabels}
       listedAgentIds={workforce.world?.agents.map(agent => agent.id)}
-      widePanel={Boolean(objectSlot || objectContent)}
+      widePanel={objectSlot !== undefined || objectContent != null}
       tabPanels={{ selected: objectSlot || objectContent ? <div className="aw-object-slot" ref={objectSlot}>{objectContent}</div> : undefined, agents: workforce.controls, places: placeContent }}
       chats={focus.chats}
       agents={focus.agents}
