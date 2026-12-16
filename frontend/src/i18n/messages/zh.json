@@ -43893,6 +43893,27 @@
     "stageMeasure": "衡量",
     "stageMeasureDesc": "衡量：分析亭，查看运行状况和访客",
     "stageReach": "推广",
-    "stageReachDesc": "推广：发布台，在同一个发布流程中完成验证、上线、销售和宣传"
+    "stageReachDesc": "推广：发布台，在同一个发布流程中完成验证、上线、销售和宣传",
+    "actEnter": "进入",
+    "actOpen": "打开",
+    "actCode": "代码",
+    "actWho": "谁改过",
+    "actReview": "审查",
+    "actRun": "运行",
+    "actStop": "停止",
+    "actPublish": "发布",
+    "actChat": "聊天",
+    "actAnswer": "回答",
+    "actFollow": "跟随",
+    "actFollowing": "正在跟随",
+    "actPause": "暂停",
+    "actResume": "继续",
+    "actTurnLeft": "向左转",
+    "actTurnRight": "向右转",
+    "actRemove": "移除",
+    "handleLabel": "{name}：{verb}",
+    "handleHint": "点击查看操作",
+    "actionBar": "所选对象的操作",
+    "gripLabel": "拖动以移动：{name}"
   }
 }

@@ -43893,6 +43893,27 @@
     "stageMeasure": "Mesurer",
     "stageMeasureDesc": "Mesurer : le kiosque d’analyse, avec l’état du système et les visites",
     "stageReach": "Diffuser",
-    "stageReachDesc": "Diffuser : la plateforme de lancement. Un seul parcours de publication pour valider, publier, vendre et faire connaître"
+    "stageReachDesc": "Diffuser : la plateforme de lancement. Un seul parcours de publication pour valider, publier, vendre et faire connaître",
+    "actEnter": "Entrer",
+    "actOpen": "Ouvrir",
+    "actCode": "Code",
+    "actWho": "Qui a modifié",
+    "actReview": "Relire",
+    "actRun": "Lancer",
+    "actStop": "Arrêter",
+    "actPublish": "Publier",
+    "actChat": "Discuter",
+    "actAnswer": "Répondre",
+    "actFollow": "Suivre",
+    "actFollowing": "Suivi en cours",
+    "actPause": "Mettre en pause",
+    "actResume": "Reprendre",
+    "actTurnLeft": "Tourner à gauche",
+    "actTurnRight": "Tourner à droite",
+    "actRemove": "Retirer",
+    "handleLabel": "{name} : {verb}",
+    "handleHint": "cliquez pour voir ses actions",
+    "actionBar": "Actions de l'objet sélectionné",
+    "gripLabel": "Faites glisser pour déplacer : {name}"
   }
 }

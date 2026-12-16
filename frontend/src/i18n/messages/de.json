@@ -43893,6 +43893,27 @@
     "stageMeasure": "Messen",
     "stageMeasureDesc": "Messen: Analyse-Kiosk mit Systemzustand und Besucherzahlen",
     "stageReach": "Reichweite",
-    "stageReachDesc": "Reichweite: Auf der Startrampe führt der Veröffentlichungsprozess vom Nachweis über die Veröffentlichung bis zum Verkauf und zur Bekanntmachung"
+    "stageReachDesc": "Reichweite: Auf der Startrampe führt der Veröffentlichungsprozess vom Nachweis über die Veröffentlichung bis zum Verkauf und zur Bekanntmachung",
+    "actEnter": "Betreten",
+    "actOpen": "Öffnen",
+    "actCode": "Code",
+    "actWho": "Wer hat geändert",
+    "actReview": "Prüfen",
+    "actRun": "Ausführen",
+    "actStop": "Stoppen",
+    "actPublish": "Veröffentlichen",
+    "actChat": "Chat",
+    "actAnswer": "Antworten",
+    "actFollow": "Folgen",
+    "actFollowing": "Folgt",
+    "actPause": "Pausieren",
+    "actResume": "Fortsetzen",
+    "actTurnLeft": "Nach links drehen",
+    "actTurnRight": "Nach rechts drehen",
+    "actRemove": "Entfernen",
+    "handleLabel": "{name}: {verb}",
+    "handleHint": "für die Aktionen klicken",
+    "actionBar": "Aktionen für das ausgewählte Objekt",
+    "gripLabel": "Zum Verschieben ziehen: {name}"
   }
 }

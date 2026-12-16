@@ -1,0 +1,98 @@
+/**
+ * The interactive objects on the stage this frame, from the three places they already live — never a second scene model:
+ *
+ * - the stage's marks (`Placement.level.children`): buildings at the world level, rooms inside one;
+ * - the crowd (`ActivityLayout`): every shown agent, an `ask` when it waits on a person;
+ * - the scene's tagged groups (`handleTag` on `userData`): landmarks, lots, kiosks, board cards, furniture, the elevator.
+ *   A tag whose key is a shell place row's id is that place (its select and Open go through `openPlace`).
+ */
+
+import { Box3, type Object3D } from 'three';
+import type { LayerAgent } from '@builderforce/agent-world/stage';
+import type { AgentWorldRow } from '../../viewSpec/agentWorldTypes';
+import type { ActivityLayout } from '../agents/AgentLayer';
+import type { Placement } from '../types';
+import { agentKey, kindOfPlace, readHandleTag, type Target } from './affordances';
+
+/** A figure's box: this many crowd units wide and tall. */
+const AGENT_HALF = 0.6, AGENT_TALL = 2.2;
+/** A ring sits this much wider than its object. */
+const RING_GROW = 1.08;
+
+/** A mark's footprint is never drawn smaller than this (world units). */
+const MARK_MIN = 1;
+
+export function markTargets(placement: Placement | null, extrude: number): Target[] {
+    const level = placement?.level;
+    if (!placement || !level) return [];
+    const kind = level.level === 'world' ? 'building' : 'room';
+    const out: Target[] = [];
+    for (const child of level.children) {
+        const s = child.slot;
+        if (s < 0 || s >= placement.scale.length || !(placement.scale[s]! > 0)) continue;
+        const x = placement.position[s * 3]!, y = placement.position[s * 3 + 1]!, z = placement.position[s * 3 + 2]!;
+        const hw = Math.max(MARK_MIN, child.w / 2), hd = Math.max(MARK_MIN, child.d / 2);
+        const top = y + Math.max(child.h, placement.extrude[s] ?? 0) * extrude;
+        out.push({ key: child.key, kind, name: child.name, source: 'mark', ref: child.key, slot: s,
+            min: [x - hw, y, z - hd], max: [x + hw, top, z + hd], radius: Math.max(hw, hd) * RING_GROW });
+    }
+    return out;
+}
+
+export interface AgentSource {
+    agents: readonly LayerAgent[];
+    cards: readonly { id: string; agentId: string }[];
+}
+
+/** `slotOf` maps an agent's focus (a mark key) to its stage slot, -1 when it has none on show. */
+export function agentTargets(crowd: ActivityLayout | null, activity: AgentSource | null, slotOf: (key: string) => number): Target[] {
+    if (!crowd || !activity) return [];
+    const byId = new Map(crowd.shown.map((agent) => [agent.id, agent]));
+    const half = AGENT_HALF * crowd.unit, tall = AGENT_TALL * crowd.unit;
+    const out: Target[] = [];
+    for (const pose of crowd.frame.poses) {
+        const agent = byId.get(pose.agentId);
+        if (!agent) continue;
+        const ask = activity.cards.find((card) => card.agentId === agent.id);
+        out.push({ key: agentKey(agent.id), kind: ask ? 'ask' : 'agent', name: agent.name ?? agent.role, source: 'agent', ref: agent.id,
+            slot: agent.focus ? slotOf(agent.focus) : -1, ...(ask ? { askId: ask.id } : {}),
+            min: [pose.x - half, pose.y, pose.z - half], max: [pose.x + half, pose.y + tall, pose.z + half], radius: half * 2 });
+    }
+    return out;
+}
+
+const box = new Box3();
+
+/** Every tagged group under `root` (a tagged group's own children are its body, not more objects). */
+export function tagTargets(root: Object3D, places: readonly AgentWorldRow[]): Target[] {
+    const out: Target[] = [];
+    const rows = new Map(places.map((row) => [row.id, row]));
+    const visit = (o: Object3D): void => {
+        if (!o.visible) return;
+        const tag = readHandleTag(o.userData);
+        if (!tag) { for (const child of o.children) visit(child); return; }
+        box.setFromObject(o);
+        if (box.isEmpty()) return;
+        const row = rows.get(tag.key);
+        const kind = row ? kindOfPlace(row) ?? tag.kind : tag.kind;
+        out.push({ key: tag.key, kind, name: tag.name || row?.title || tag.key, source: row ? 'place' : 'tag', ref: tag.key, slot: -1, tag,
+            min: [box.min.x, box.min.y, box.min.z], max: [box.max.x, box.max.y, box.max.z],
+            radius: Math.max(box.max.x - box.min.x, box.max.z - box.min.z) / 2 * RING_GROW });
+    };
+    visit(root);
+    return out;
+}
+
+/** Where a target's badge and action bar anchor: over the middle of its top. */
+export function anchorOf(t: Target): [number, number, number] {
+    return [(t.min[0] + t.max[0]) / 2, t.max[1], (t.min[2] + t.max[2]) / 2];
+}
+
+export function centreOf(t: Target): [number, number] {
+    return [(t.min[0] + t.max[0]) / 2, (t.min[2] + t.max[2]) / 2];
+}
+
+/** The roster's identity (React re-renders the DOM handles only when it changes). */
+export function rosterKey(targets: readonly Target[]): string {
+    return targets.map((t) => `${t.key}|${t.kind}|${t.name}|${t.tag?.running ? 1 : 0}|${t.askId ?? ''}|${t.tag?.move ? 1 : 0}`).join('\n');
+}

@@ -318,6 +318,32 @@ export interface AgentWorldCopy {
     stageMeasureDesc: string;
     stageReach: string;
     stageReachDesc: string;
+    /** The interaction grammar's action chips and badge verbs (`stage/interaction/affordances.ts`). */
+    actEnter: string;
+    actOpen: string;
+    actCode: string;
+    actWho: string;
+    actReview: string;
+    actRun: string;
+    actStop: string;
+    actPublish: string;
+    actChat: string;
+    actAnswer: string;
+    actFollow: string;
+    actFollowing: string;
+    actPause: string;
+    actResume: string;
+    actTurnLeft: string;
+    actTurnRight: string;
+    actRemove: string;
+    /** A handle badge's accessible name; {name} is the object, {verb} its primary action. */
+    handleLabel: string;
+    /** The tooltip's line after the verb. */
+    handleHint: string;
+    /** The floating action bar's accessible name. */
+    actionBar: string;
+    /** A Design-mode drag grip's accessible name; {name} is the piece. */
+    gripLabel: string;
 }
 
 /**

@@ -6,7 +6,7 @@
  * the theme flips) and the theme's tones.
  */
 
-import { useRef } from 'react';
+import { useContext, useRef } from 'react';
 import { useThree } from '@react-three/fiber';
 import { worldThemeOf } from '@builderforce/agent-world/placement';
 import { useWorldColors, type ThemeColors } from '../../scene/themeColors';
@@ -15,6 +15,8 @@ import { WorldFog, WorldLighting } from './WorldLighting';
 import { WorldGround } from './WorldGround';
 import { layersFor, type WorldLayerProps } from './worldLayers';
 import type { WorldQuality } from './worldQuality';
+import { StageBusContext } from '../anchor/stageBus';
+import { useWorldSelected } from '../interaction/worldSelection';
 
 export interface WorldSceneProps {
     /** The placement is the world level (the city top, not a drill or another view). */
@@ -31,7 +33,9 @@ export function WorldScene({ world, colors, crowd, reducedMotion, quality }: Wor
     // The fog lifts once, the first time the world shows; a drill and back keeps it clear.
     const lift = useRef(reducedMotion ? 1 : 0);
     const shadows = world && quality.shadows;
-    const layer: WorldLayerProps = { colors, world: tones, crowd, reducedMotion, shadows };
+    // The interaction layer's pick, for every layer (the figures ring the selected agent).
+    const selected = useWorldSelected(useContext(StageBusContext));
+    const layer: WorldLayerProps = { colors, world: tones, crowd, reducedMotion, shadows, selected };
     return <>
         {tones && <WorldLighting colors={{ sky: tones.lightSky, skyGround: tones.lightGround, sun: tones.lightSky }}
             theme={worldThemeOf(tones.worldBg)} shadowMapSize={shadows ? quality.shadowMapSize : 0} />}

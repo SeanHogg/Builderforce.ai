@@ -43893,6 +43893,27 @@
     "stageMeasure": "Medir",
     "stageMeasureDesc": "Medir: el quiosco de análisis, con estado del sistema y visitas",
     "stageReach": "Difundir",
-    "stageReachDesc": "Difundir: la plataforma de lanzamiento. Un solo flujo para validar, publicar, vender y dar a conocer"
+    "stageReachDesc": "Difundir: la plataforma de lanzamiento. Un solo flujo para validar, publicar, vender y dar a conocer",
+    "actEnter": "Entrar",
+    "actOpen": "Abrir",
+    "actCode": "Código",
+    "actWho": "Quién cambió",
+    "actReview": "Revisar",
+    "actRun": "Ejecutar",
+    "actStop": "Detener",
+    "actPublish": "Publicar",
+    "actChat": "Chat",
+    "actAnswer": "Responder",
+    "actFollow": "Seguir",
+    "actFollowing": "Siguiendo",
+    "actPause": "Pausar",
+    "actResume": "Reanudar",
+    "actTurnLeft": "Girar a la izquierda",
+    "actTurnRight": "Girar a la derecha",
+    "actRemove": "Quitar",
+    "handleLabel": "{name}: {verb}",
+    "handleHint": "haz clic para ver sus acciones",
+    "actionBar": "Acciones del objeto seleccionado",
+    "gripLabel": "Arrastra para mover: {name}"
   }
 }

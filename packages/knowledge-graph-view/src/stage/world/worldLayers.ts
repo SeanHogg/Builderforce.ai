@@ -17,6 +17,7 @@ import { WorkspaceSite } from '../agents/WorkspaceSite';
 import { WorldLandmarks } from './landmarks';
 import { AgentFigures } from '../agents/AgentFigures';
 import { AgentEffects } from '../agents/AgentEffects';
+import { InteractionLayer } from '../interaction/InteractionLayer';
 import { WorldSigns } from './signs/WorldSigns';
 
 export interface WorldLayerProps {
@@ -29,6 +30,8 @@ export interface WorldLayerProps {
     reducedMotion: boolean;
     /** The sun casts shadows this frame (the world level on a capable device). */
     shadows: boolean;
+    /** The world's picked object (`stage/interaction`: a mark key, a place id, `agentKey(id)`); null or absent: none. */
+    selected?: string | null;
 }
 
 export type WorldLayerScope = 'world' | 'stage';
@@ -47,6 +50,7 @@ export const WORLD_LAYERS: readonly WorldLayer[] = [
     { id: 'agent-figures', scope: 'stage', Component: AgentFigures },
     { id: 'agent-effects', scope: 'stage', Component: AgentEffects },
     { id: 'signs', scope: 'world', Component: WorldSigns },
+    { id: 'interaction', scope: 'stage', Component: InteractionLayer },
 ];
 
 /** The layers to mount: every `stage` layer, and the `world` ones at the world level. Order kept. */

@@ -23,6 +23,7 @@ import type { WorldLayerProps } from '../world/worldLayers';
 import type { ActivityLayout } from './AgentLayer';
 import { figureColour, figurePartColours } from './figureColours';
 import { WalkerFigure } from './WalkerFigure';
+import { agentKey } from '../interaction/affordances';
 import { figureWalkers } from './figureMotion';
 import { StageBusContext } from '../anchor/stageBus';
 
@@ -37,15 +38,15 @@ const UP = new Vector3(0, 1, 0);
 const scratch = { root: new Matrix4(), ring: new Matrix4(), q: new Quaternion(), flat: new Quaternion(), v: new Vector3(), s: new Vector3(), c: new Color() };
 
 /** A registry entry for `worldLayers.ts`: the agents' figures and, while walking, yours; nothing until the world tones are known. */
-export function AgentFigures({ crowd, colors, world, reducedMotion, shadows }: WorldLayerProps) {
+export function AgentFigures({ crowd, colors, world, reducedMotion, shadows, selected }: WorldLayerProps) {
     if (!world) return null;
     return <>
-        {crowd && <Figures layout={crowd} colors={colors} world={world} reducedMotion={reducedMotion} shadows={shadows} />}
+        {crowd && <Figures layout={crowd} colors={colors} world={world} reducedMotion={reducedMotion} shadows={shadows} selected={selected ?? null} />}
         <WalkerFigure world={world} reducedMotion={reducedMotion} shadows={shadows} />
     </>;
 }
 
-interface FiguresProps { layout: ActivityLayout; colors: ThemeColors; world: WorldColors; reducedMotion: boolean; shadows: boolean }
+interface FiguresProps { layout: ActivityLayout; colors: ThemeColors; world: WorldColors; reducedMotion: boolean; shadows: boolean; selected: string | null }
 
 function useFigureMeshes(capacity: number) {
     const meshes = useMemo(() => {
@@ -78,7 +79,7 @@ function useFigureMeshes(capacity: number) {
 const targetOf = (pose: { x: number; y: number; z: number; yaw: number; seated?: boolean }): WalkTarget =>
     ({ x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw, ...(pose.seated ? { seated: true } : {}) });
 
-function Figures({ layout, colors, world, reducedMotion, shadows }: FiguresProps) {
+function Figures({ layout, colors, world, reducedMotion, shadows, selected }: FiguresProps) {
     const invalidate = useThree((state) => state.invalidate);
     const capacity = 2 ** Math.ceil(Math.log2(Math.max(1, layout.shown.length)));
     const { body, rings, tethers } = useFigureMeshes(capacity);
@@ -89,6 +90,8 @@ function Figures({ layout, colors, world, reducedMotion, shadows }: FiguresProps
     const tones = useRef<{ base: Color; ring: Color }[]>([]);
 
     useEffect(() => { body.castShadow = shadows; body.receiveShadow = shadows; invalidate(); }, [body, shadows, invalidate]);
+    // A new pick re-rings at once (the stage draws on demand).
+    useEffect(() => { invalidate(); }, [selected, invalidate]);
 
     // Colours change with the layout (who is shown, dimmed, waiting) and the theme, not every frame.
     useLayoutEffect(() => {
@@ -127,7 +130,7 @@ function Figures({ layout, colors, world, reducedMotion, shadows }: FiguresProps
             const scale = agent.parentId ? SUB_FIGURE_SCALE : FIGURE_SCALE;
             root.compose(v.set(walker.x, walker.y, walker.z), q.setFromAxisAngle(UP, walker.yaw), s.setScalar(unit));
             composeAvatarParts(root, { limbs, drop: limbs.drop, scale }, (part, matrix) => body.setMatrixAt(i * AVATAR_PART_COUNT + part, matrix));
-            const look = ringLook(live, false, now, reducedMotion);
+            const look = ringLook(live, selected === agentKey(agent.id), now, reducedMotion);
             ring.compose(v.set(walker.x, walker.y + RING.lift * unit, walker.z), flat, s.setScalar(unit * scale * look.scale));
             rings.setMatrixAt(i, ring);
             const tone = tones.current[i];

@@ -900,5 +900,11 @@ export const APPROVED_THIS_PUSH = [
     reason: 'WP-F: agentGeometry (stage3d avatarBody.ts) was the retired crowd mesh\'s body and is deleted with it; the jointed figures compose AVATAR_BODY parts instead (covered by avatarBody.test.ts). Approved by the planning model (coordinator) in the WP-F follow-up.',
     approvedBy: APPROVED_BY,
   },
+  {
+    file: 'packages/knowledge-graph-view/src/stage/world/worldLayers.test.ts',
+    changed: "'the workspace landmarks stay world-only and the crowd keeps its anchors in every view' expects both ordered layer-id lists (world level and stage-wide) to end with 'interaction'; every other assertion is unchanged.",
+    reason: 'WP-H (agent-world fidelity inventory §6): the interaction grammar is a new stage-scope layer registered with one entry at the end of WORLD_LAYERS (drawn on top), so the exact registry order the regression pins gains it. Approved by the planning model in the WP-H brief.',
+    approvedBy: APPROVED_BY,
+  },
 ];
 export const APPROVED = [...APPROVED_PERMANENT, ...APPROVED_THIS_PUSH];

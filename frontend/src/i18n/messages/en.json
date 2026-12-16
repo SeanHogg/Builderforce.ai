@@ -42948,6 +42948,27 @@
     "stageMeasure": "Measure",
     "stageMeasureDesc": "Measure: the Insights kiosk, with Health and Visitors",
     "stageReach": "Reach",
-    "stageReachDesc": "Reach: the Launch pad. One Publish flow: prove, publish, sell, tell"
+    "stageReachDesc": "Reach: the Launch pad. One Publish flow: prove, publish, sell, tell",
+    "actEnter": "Enter",
+    "actOpen": "Open",
+    "actCode": "Code",
+    "actWho": "Who changed",
+    "actReview": "Review",
+    "actRun": "Run",
+    "actStop": "Stop",
+    "actPublish": "Publish",
+    "actChat": "Chat",
+    "actAnswer": "Answer",
+    "actFollow": "Follow",
+    "actFollowing": "Following",
+    "actPause": "Pause",
+    "actResume": "Resume",
+    "actTurnLeft": "Turn left",
+    "actTurnRight": "Turn right",
+    "actRemove": "Remove",
+    "handleLabel": "{name}: {verb}",
+    "handleHint": "click for its actions",
+    "actionBar": "Actions for the selected object",
+    "gripLabel": "Drag to move: {name}"
   }
 }
