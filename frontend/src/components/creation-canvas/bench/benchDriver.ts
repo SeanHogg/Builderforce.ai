@@ -4,7 +4,9 @@
  * (`BenchModel.decorateStream`, through the request's `stream` seam; every product caller leaves it unset). The board is a guest
  * (local) board, empty, and its tools are the canvas's PRODUCTION inline vocabulary (`canvasInlineActions` over the board's real
  * proposal stage, `createBoardStage`, narrowed as a guest board narrows it: no account-only tool), through the canvas's own
- * catalog loader. The spans are read from the run's own cell (`getRunWorkflow`) by the ONE reader (D6). Measurement only.
+ * catalog loader. A prompt that seeds `memory` reaches the turn through the canvas's own project-memory port (`evermind`), as
+ * the kit's in-memory recall of those facts (`benchMemoryRecall`). A Stop ends the turn as stopped, never as a failure. The spans are read from the run's own cell (`getRunWorkflow`) by the ONE reader (D6), and the calls from the run's own event
+ * stream (`decorateEvents`, the request's seam; every product caller leaves it unset). Measurement only.
  *
  * Still the bench's, and why: the canvas's server-bound lists (builds, founder ops, equity, hiring, data room, documents, legal,
  * signatures, sell motion, prompt library, app actions) are left out, as they are bound to a signed-in project's API; the board's
@@ -16,7 +18,8 @@ import { getRunWorkflow, stopRun, type BrainAction, type BrainStreamFn } from '@
 import { canvasToolRequiresAccount } from '@builderforce/creation-canvas-contract';
 import type { Edge } from '@xyflow/react';
 import type { BenchDriver } from '@builderforce/pipeline-bench/contract';
-import { runBenchDriver } from '@builderforce/pipeline-bench/driver-kit';
+import { benchMemoryRecall, nextBenchKey, runBenchDriver } from '@builderforce/pipeline-bench/driver-kit';
+import { CanvasRunAbortedError } from '@/lib/canvasAiErrors';
 import { canvasInlineActions } from '@/components/creation-canvas/actions';
 import { createCanvasActionContext, type CanvasActionLive, type CanvasActionStable } from '@/components/creation-canvas/actions/context';
 import type { CreationFlowNode } from '@/components/creation-canvas/CreationNode';
@@ -73,34 +76,41 @@ function guestBoardActions(sessionId: string): BrainAction[] {
   return canvasInlineActions(createCanvasActionContext(stable, liveRef)).filter((action) => !canvasToolRequiresAccount(action.name));
 }
 
-let nextSession = 0;
-
 export const canvasBenchDriver: BenchDriver = {
   surface: 'canvas',
-  start: (prompt, model, signal) => runBenchDriver('canvas', prompt, signal, ({ recorder }) => {
-    nextSession += 1;
-    const runKey = `canvas:bench:${nextSession}`;
-    const canvasActions: BrainAction[] = guestBoardActions(`bench-${nextSession}`).map((action) => ({
-      ...action,
-      run: (args: unknown, ctx?: unknown) => { recorder.tool(action.name); return (action.run as (a: unknown, c?: unknown) => unknown)(args, ctx); },
-    }));
+  start: (prompt, model, signal) => runBenchDriver<ReturnType<typeof benchMemoryRecall>>('canvas', prompt, signal, ({ recorder, prepared: memory }) => {
+    const key = nextBenchKey();
+    const runKey = `canvas:bench:${-key}`;
+    const canvasActions: BrainAction[] = guestBoardActions(`bench${key}`);
     return {
       stop: () => stopRun(runKey),
-      run: async () => ({
-        outcomeText: await runCreationCanvasAi({
-          prompt: prompt.prompt,
-          runKey,
-          canvasSnapshot: '',
-          persistence: 'local',
-          canvasActions,
-          notices: NOTICE_KEYS,
-          effort: 'balanced',
-          thinking: false,
-          autoApprove: () => true,
-          stream: recorder.stream(model.decorateStream() as unknown as BrainStreamFn),
-        }),
-      }),
+      async run() {
+        try {
+          return {
+            outcomeText: await runCreationCanvasAi({
+              prompt: prompt.prompt,
+              runKey,
+              canvasSnapshot: '',
+              persistence: 'local',
+              canvasActions,
+              notices: NOTICE_KEYS,
+              effort: 'balanced',
+              thinking: false,
+              autoApprove: () => true,
+              stream: recorder.brainStream<BrainStreamFn>(model),
+              // The calls are recorded off the run's own event stream, each blocked from its own result.
+              decorateEvents: (events) => recorder.events(events),
+              // The prompt's memory, through the canvas turn's own project-memory port (seeded off the clock, in `prepare`).
+              ...(memory ? { evermind: memory } : {}),
+            }),
+          };
+        } catch (error) {
+          // A stopped turn rejects as stopped (`CanvasRunAbortedError`): the run was cancelled, not failed.
+          if (error instanceof CanvasRunAbortedError) return { outcomeText: '' };
+          throw error;
+        }
+      },
       readSpans: () => { recorder.reader.readTrace(getRunWorkflow(runKey)); },
     };
-  }),
+  }, { prepare: ({ prompt: seeded }) => benchMemoryRecall(seeded) }),
 };
