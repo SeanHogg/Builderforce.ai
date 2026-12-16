@@ -651,7 +651,7 @@ git clone https://github.com/SeanHogg/Builderforce.ai
 cd Builderforce.ai
 
 # Install deps
-pnpm install          # or npm install in each sub-directory
+pnpm install          # once, at the root: the repo is one pnpm workspace (pnpm-workspace.yaml)
 
 # Configure
 echo "NEXT_PUBLIC_WORKER_URL=http://localhost:8787" > frontend/.env.local

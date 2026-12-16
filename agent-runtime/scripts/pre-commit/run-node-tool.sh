@@ -11,7 +11,8 @@ fi
 tool="$1"
 shift
 
-if [[ -f "$ROOT_DIR/pnpm-lock.yaml" ]] && command -v pnpm >/dev/null 2>&1; then
+# agent-runtime is a project of the repo's ONE pnpm workspace: the lockfile is at the repo root.
+if [[ -f "$ROOT_DIR/../pnpm-lock.yaml" ]] && command -v pnpm >/dev/null 2>&1; then
   exec pnpm exec "$tool" "$@"
 fi
 

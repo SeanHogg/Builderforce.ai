@@ -16,7 +16,8 @@ cleanup() {
 trap cleanup EXIT
 
 echo "Building Docker image..."
-docker build -t "$IMAGE_NAME" -f "$ROOT_DIR/scripts/e2e/Dockerfile" "$ROOT_DIR"
+# The repo is ONE pnpm workspace: the image builds from the repo root (its one lockfile).
+docker build -t "$IMAGE_NAME" -f "$ROOT_DIR/scripts/e2e/Dockerfile" "$ROOT_DIR/.."
 
 echo "Creating Docker network..."
 docker network create "$NET_NAME" >/dev/null

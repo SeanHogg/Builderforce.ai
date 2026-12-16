@@ -100,7 +100,7 @@ const knowledgeWorkerFactoryServerAlias = {
  *
  * `@seanhogg/builderforce-memory` and `-memory-engine` are dependencies of the
  * frontend AND of the linked packages it bundles (`brain-embedded` above all), and
- * each linked package carries its own install (`ensure-linked-deps`). With
+ * each workspace package has its own `node_modules` (one root `pnpm install`). With
  * `symlinks:false` webpack resolves a bare import from the importer's own
  * `node_modules`, so the same version shipped twice: once from
  * `frontend/node_modules`, once from `packages/brain-embedded/node_modules` — two copies of

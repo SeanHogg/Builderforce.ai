@@ -49,7 +49,7 @@ fi
 
 INPUT_PATHS=(
   "$ROOT_DIR/package.json"
-  "$ROOT_DIR/pnpm-lock.yaml"
+  "$ROOT_DIR/../pnpm-lock.yaml" # the repo's ONE lockfile (single root pnpm workspace)
   "$ROOT_DIR/scripts/a2ui-renderer.tsconfig.json"
   "$A2UI_RENDERER_DIR"
   "$A2UI_APP_DIR"

@@ -105,7 +105,7 @@ async function loadWebLlm() {
   try {
     entry = createRequire(manifest).resolve('@mlc-ai/web-llm');
   } catch {
-    fail('@mlc-ai/web-llm is not installed under brain-embedded — run `pnpm install` there (the frontend install does it via ensure-linked-deps).');
+    fail('@mlc-ai/web-llm is not installed under brain-embedded — run `pnpm install` at the repo root.');
   }
   const pkgFile = join(dirname(dirname(entry)), 'package.json');
   const version = existsSync(pkgFile) ? JSON.parse(readFileSync(pkgFile, 'utf8')).version : 'unknown';

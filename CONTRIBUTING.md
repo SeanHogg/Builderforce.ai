@@ -68,7 +68,9 @@ Before opening a pull request make sure:
 
 Pull requests run the verification jobs selected by the affected-build planner. A change to `agent-runtime/` selects its own type check, tests, and CLI package smoke test. A shared package change also checks its consumers. The release workflow publishes from pushes and supports a full manual run.
 
-CI uses Node 24 and pnpm 10.23.0 with frozen lockfiles. The frontend and VS Code jobs install the Brain packages together in a temporary workspace, using the existing package lockfiles. They rebuild artifacts when source or build inputs change. To reproduce this setup in a clean checkout, run `node scripts/install-brain-workspace.mjs` and `node scripts/ensure-linked-builds.mjs --include-roots packages/brain-ui` from the repository root, then install and build the consumer from its directory.
+The repository is one pnpm workspace (`pnpm-workspace.yaml`) with one lockfile (`pnpm-lock.yaml`), both at the root. Install once from the root with `pnpm install`. A project depends on another local package with `"workspace:*"`. Overrides, patches and build permissions live only in the root `pnpm-workspace.yaml`, never in a project's `package.json`. `node scripts/check-single-workspace.mjs` enforces this.
+
+CI uses Node 24 and pnpm 10.23.0. Every job installs through `.github/actions/pnpm-install`, which runs `pnpm install --frozen-lockfile` at the root, filtered to the projects the job needs and the workspace packages they depend on. Jobs that use the Brain packages restore or rebuild their `dist/` with `.github/actions/prepare-brain` when source or build inputs change. To reproduce this in a clean checkout, run `pnpm install` from the repository root, then `node scripts/ensure-linked-builds.mjs <consumer>` (for example `frontend` or `clients/vscode`) to build any stale local package. Then build the consumer from its directory.
 - [ ] You have run the migration script locally if you changed schema.
 - [ ] Wrangler is logged in (`wrangler whoami`).
 

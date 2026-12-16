@@ -46,9 +46,13 @@ test('regression: Dockerfile.api installs without scripts and generates the cont
   const dockerfile = readFileSync(join(API_ROOT, '..', 'Dockerfile.api'), 'utf8');
   assert.match(dockerfile, /pnpm install[^\n]*--ignore-scripts/);
   assert.match(dockerfile, /RUN npm run gen:container/);
-  assert.ok(dockerfile.indexOf('COPY api/ ./') < dockerfile.indexOf('RUN npm run gen:container'));
-  assert.match(dockerfile, /COPY packages\/code\/src /);
-  assert.match(dockerfile, /COPY packages\/tool-output-policy\/src /);
+  // regression: single root pnpm workspace (2026-12-16) — the image installs the ONE workspace from the repo root, so
+  // the whole repo (api, packages/code/src, packages/tool-output-policy/src, …) is copied before the filtered install,
+  // which is before the container bundles are generated.
+  assert.ok(dockerfile.indexOf('COPY . .') !== -1);
+  assert.ok(dockerfile.indexOf('COPY . .') < dockerfile.indexOf('RUN npm run gen:container'));
+  assert.match(dockerfile, /pnpm install --offline --frozen-lockfile --ignore-scripts --filter "\{\.\/api\}\.\.\."/);
+  assert.doesNotMatch(dockerfile, /api\/pnpm-lock\.yaml/);
 });
 
 test('regression: no --check drift guard remains for generated outputs', () => {

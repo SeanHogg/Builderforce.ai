@@ -110,7 +110,8 @@ merge_framework_machos() {
 }
 
 echo "📦 Ensuring deps (pnpm install)"
-(cd "$ROOT_DIR" && pnpm install --no-frozen-lockfile --config.node-linker=hoisted)
+# agent-runtime is a project of the repo's ONE pnpm workspace: install from the repo root, filtered to it.
+(cd "$ROOT_DIR/.." && pnpm install --frozen-lockfile --filter "{./agent-runtime}..." --config.node-linker=hoisted)
 if [[ "${SKIP_TSC:-0}" != "1" ]]; then
   echo "📦 Building JS (pnpm build)"
   (cd "$ROOT_DIR" && pnpm build)

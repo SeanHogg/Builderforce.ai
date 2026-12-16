@@ -87,8 +87,27 @@ test('every npm package whose publishConfig rewrites the manifest is packed with
     const manifest = readManifest(path.resolve(repoRoot, job.dir));
     assert.ok(manifest, `${job.dir} has a readable package.json`);
     const rewrites = PUBLISH_REWRITE_KEYS.some((key) => manifest.publishConfig?.[key] !== undefined);
-    assert.equal(job['pack-with-pnpm'] === true, rewrites, `${job.package} pack-with-pnpm matches its publishConfig`);
+    // regression: single root pnpm workspace (2026-12-16) — a `workspace:` specifier also needs pnpm pack (it alone
+    // replaces it with the real version), so a package is packed with pnpm when either holds.
+    const workspaceSpecs = Object.values({ ...manifest.dependencies, ...manifest.devDependencies, ...manifest.optionalDependencies, ...manifest.peerDependencies })
+      .some((spec) => spec.startsWith('workspace:'));
+    assert.equal(job['pack-with-pnpm'] === true, rewrites || workspaceSpecs, `${job.package} pack-with-pnpm matches its publishConfig`);
   }
+});
+
+test('needsPnpmPack is true when any dependency field names a workspace: package', () => {
+  for (const field of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
+    assert.equal(needsPnpmPack({ [field]: { '@x/y': 'workspace:*' } }), true, field);
+    assert.equal(needsPnpmPack({ [field]: { '@x/y': 'workspace:^' } }), true, field);
+    assert.equal(needsPnpmPack({ [field]: { '@x/y': '^1.0.0' } }), false, field);
+  }
+  assert.equal(needsPnpmPack({ dependencies: { a: 'link:../a', b: 'file:../b' } }), false);
+});
+
+test('regression: studio (workspace: devDependencies) is packed with pnpm so no workspace: specifier is published', () => {
+  const job = affectedBuilds(['packages/studio/package.json']).npm.include.find(({ package: name }) => name === '@seanhogg/builderforce-studio');
+  assert.ok(job, 'studio job is selected');
+  assert.equal(job['pack-with-pnpm'], true);
 });
 
 test('regression: insights stages its publish when OIDC grants only stage publish', () => {

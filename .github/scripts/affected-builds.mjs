@@ -35,9 +35,14 @@ export const PUBLISH_REWRITE_KEYS = [
   'bin', 'engines', 'type', 'imports', 'main', 'module', 'typings', 'types', 'exports', 'browser',
   'esnext', 'es2015', 'unpkg', 'umd:main', 'os', 'cpu', 'libc', 'typesVersions',
 ];
+/** The manifest fields whose `workspace:` specifiers only pnpm pack replaces with the real version. */
+export const WORKSPACE_SPEC_FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'];
 export function needsPnpmPack(manifest) {
   const config = manifest?.publishConfig;
-  return Boolean(config) && PUBLISH_REWRITE_KEYS.some((key) => config[key] !== undefined);
+  if (Boolean(config) && PUBLISH_REWRITE_KEYS.some((key) => config[key] !== undefined)) return true;
+  // npm publishes a `workspace:*` specifier verbatim, which no registry install can resolve.
+  return WORKSPACE_SPEC_FIELDS.some((field) =>
+    Object.values(manifest?.[field] ?? {}).some((spec) => typeof spec === 'string' && spec.startsWith('workspace:')));
 }
 
 function withDerivedPack(entry) {

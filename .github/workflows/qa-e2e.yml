@@ -87,10 +87,13 @@ jobs:
           fi
 
       - name: Install qa-e2e
+        uses: ./.github/actions/pnpm-install
+        with:
+          filters: qa-e2e
+
+      - name: Install the Playwright browser
         working-directory: qa-e2e
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps chromium
+        run: pnpm exec playwright install --with-deps chromium
 
       - name: Authenticate and load QA specs
         working-directory: qa-e2e

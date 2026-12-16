@@ -79,34 +79,24 @@ jobs:
         with:
           node-version: 24
 
-      - uses: ./.github/actions/pnpm-store-cache
+      # Each surface runs its suite under its OWN vitest, so each surface is installed. The source-only packages they
+      # compile are in the install too: their npm imports resolve from their own node_modules (the verify-kernel job's
+      # set). packages/code also carries tsx, which bin/bench.mjs loads the bench's TypeScript with.
+      - name: Install the surfaces and the source-linked siblings
+        uses: ./.github/actions/pnpm-install
         with:
-          scope: pipeline-bench
+          cache-scope: pipeline-bench
+          filters: >-
+            packages/code packages/agent-tools packages/agent-run packages/tool-output-policy
+            api agent-runtime frontend clients/chrome clients/vscode
 
-      # The Brain packages the VS Code, Rovr and canvas drivers link (restore-only: this job never saves the Brain cache).
+      # The Brain packages the VS Code, Rovr and canvas drivers link (restore-only: this job never saves the Brain cache),
+      # then every other stale local dist the surfaces use: vitest's globalSetup in clients/vscode fails on a linked dist
+      # with no `.build-inputs` stamp.
       - uses: ./.github/actions/prepare-brain
         with:
           mode: restore
-
-      # Each surface runs its suite under its OWN vitest, so each surface's install is needed. The source-only packages
-      # they compile install nothing of their own; their npm imports resolve from these sibling installs (the verify-kernel
-      # job's set). packages/code also carries tsx, which bin/bench.mjs loads the bench's TypeScript with.
-      - name: Install the surfaces and the source-linked siblings
-        run: |
-          pnpm --dir packages/code install --frozen-lockfile
-          pnpm --dir packages/agent-tools install --frozen-lockfile
-          pnpm --dir packages/agent-run install --frozen-lockfile
-          pnpm --dir packages/tool-output-policy install --frozen-lockfile
-          pnpm --dir api install --frozen-lockfile
-          pnpm --dir agent-runtime install --frozen-lockfile
-          pnpm --dir frontend install --frozen-lockfile
-          pnpm --dir clients/chrome install --frozen-lockfile
-          pnpm --dir clients/vscode install --frozen-lockfile
-
-      # vitest's globalSetup in clients/vscode fails on a linked dist with no `.build-inputs` stamp; build + stamp first.
-      - name: Build and stamp linked packages
-        working-directory: clients/vscode
-        run: node ../../scripts/ensure-linked-builds.mjs
+          consumers: clients/vscode frontend clients/chrome
 
       # Record/live call the gateway: sign in as the QA account (qa-e2e's one sign-in path) and export its 1 h workspace
       # token as BF_EDITOR_KEY. The install runs with no secrets in its environment; the sign-in runs immediately before the
@@ -114,7 +104,10 @@ jobs:
       # bench:token reports.
       - name: Install qa-e2e (record/live only)
         if: ${{ inputs.mode == 'record' || inputs.mode == 'live' }}
-        run: pnpm --dir qa-e2e install --frozen-lockfile
+        uses: ./.github/actions/pnpm-install
+        with:
+          cache-scope: ''
+          filters: qa-e2e
 
       - name: Sign in as the QA account (record/live only)
         if: ${{ inputs.mode == 'record' || inputs.mode == 'live' }}

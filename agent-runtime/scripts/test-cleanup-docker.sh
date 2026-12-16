@@ -8,7 +8,7 @@ echo "==> Build image: $IMAGE_NAME"
 docker build \
   -t "$IMAGE_NAME" \
   -f "$ROOT_DIR/scripts/docker/cleanup-smoke/Dockerfile" \
-  "$ROOT_DIR"
+  "$ROOT_DIR/.."
 
 echo "==> Run cleanup smoke test"
 docker run --rm -t "$IMAGE_NAME"

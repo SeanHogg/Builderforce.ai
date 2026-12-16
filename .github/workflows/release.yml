@@ -98,6 +98,8 @@ jobs:
         with:
           node-version: 24
       - run: node --test .github/scripts/affected-builds.test.mjs .github/scripts/release-workflow.test.mjs .github/scripts/github-env.test.mjs
+      # Before any job installs: ONE root workspace, one lockfile, every project a member, settings at the root.
+      - run: node scripts/check-single-workspace.mjs
       - name: Select comparison base and affected jobs
         id: plan
         env:
@@ -137,9 +139,12 @@ jobs:
         with:
           node-version: 24
 
-      - uses: ./.github/actions/pnpm-store-cache
+      # --ignore-scripts: the Brain packages' own `prepare` would build what prepare-brain restores or builds.
+      - uses: ./.github/actions/pnpm-install
         with:
-          scope: prepare-brain
+          cache-scope: prepare-brain
+          ignore-scripts: 'true'
+          filters: packages/brain-embedded packages/brain-ui packages/builderforce-mcp
 
       - uses: ./.github/actions/prepare-brain
         with:
@@ -173,44 +178,20 @@ jobs:
         with:
           node-version: 24
 
-      - uses: ./.github/actions/pnpm-store-cache
-        with:
-          scope: package-npm-${{ matrix.dir }}
-
       - uses: ./.github/actions/npm-publish-auth
         if: github.event_name != 'pull_request'
         with:
           npm-token: ${{ secrets.NPM_TOKEN }}
 
-      - name: Build the linked ${{ matrix.builds-first }} package
-        if: matrix.builds-first
-        working-directory: ${{ matrix.builds-first }}
-        run: pnpm install --frozen-lockfile
-
-      # The source-only packages this one compiles in (`sources` in .github/scripts/affected-builds.mjs) are
-      # never installed on a clean checkout, so the npm imports in their src resolve from nowhere:
-      # packages/tool-output-policy's `@seanhogg/builderforce-memory/tokens` failed builderforce-mcp's
-      # type-check with TS2307. Install each one that keeps a lockfile, as verify-kernel and the agent
-      # runtime install their source-linked siblings; esbuild then inlines what it imports.
-      - name: Install the compiled-in source packages' dependencies
-        if: matrix.sources
-        env:
-          SOURCES: ${{ join(matrix.sources, ' ') }}
-        run: |
-          for dir in $SOURCES; do
-            if [ -f "$GITHUB_WORKSPACE/$dir/pnpm-lock.yaml" ]; then
-              pnpm --dir "$GITHUB_WORKSPACE/$dir" install --frozen-lockfile
-            fi
-          done
-
+      # The package, plus the source-only packages it compiles in (`sources` in .github/scripts/affected-builds.mjs):
+      # the npm imports in their src resolve from their own node_modules (packages/tool-output-policy's
+      # `@seanhogg/builderforce-memory/tokens` failed builderforce-mcp's type-check with TS2307 when it was not
+      # installed); esbuild then inlines what it imports.
       - name: Install
-        working-directory: ${{ matrix.dir }}
-        run: |
-          if [ -f pnpm-lock.yaml ]; then
-            pnpm install --frozen-lockfile
-          else
-            npm install --no-audit --no-fund
-          fi
+        uses: ./.github/actions/pnpm-install
+        with:
+          cache-scope: package-npm-${{ matrix.dir }}
+          filters: ${{ matrix.dir }} ${{ join(matrix.sources, ' ') }}
 
       - name: Check publishable dependencies
         working-directory: ${{ matrix.dir }}
@@ -274,14 +255,14 @@ jobs:
         with:
           node-version: 24
 
-      - uses: ./.github/actions/pnpm-store-cache
+      - uses: ./.github/actions/pnpm-install
         with:
-          scope: publish-cdn
+          cache-scope: publish-cdn
+          filters: packages/insights-sdk
 
       - name: Verify and build insights-sdk
         working-directory: packages/insights-sdk
         run: |
-          pnpm install --frozen-lockfile
           npm run type-check
           npm test
           npm run build
@@ -427,24 +408,20 @@ jobs:
         with:
           node-version: 24
 
-      - uses: ./.github/actions/pnpm-store-cache
+      # The webview compiles frontend source, and the extension packages/code's: both are installed with it.
+      - name: Install extension dependencies
+        uses: ./.github/actions/pnpm-install
         with:
-          scope: publish-extension
+          cache-scope: publish-extension
+          ignore-scripts: 'true'
+          filters: clients/vscode packages/code frontend packages/builderforce-mcp
 
+      # `.build-inputs` stamps are gitignored, so the linked dists (studio, …) have no stamp here: vitest's globalSetup
+      # (`--check`) would report them stale. The Brain dist comes from the cache; the rest are built and stamped.
       - uses: ./.github/actions/prepare-brain
         with:
           mode: restore
-
-      - name: Install extension dependencies
-        working-directory: clients/vscode
-        run: pnpm install --frozen-lockfile
-
-      # `.build-inputs` stamps are gitignored and prepare-brain builds only brain-ui, so the other linked dists
-      # (studio, …) have no stamp here: vitest's globalSetup (`--check`) would report them stale. Build + stamp them.
-      - name: Build and stamp linked packages
-        if: ${{ matrix.script == 'test' }}
-        working-directory: clients/vscode
-        run: node ../../scripts/ensure-linked-builds.mjs
+          consumers: clients/vscode frontend
 
       - name: ${{ matrix.script }}
         working-directory: clients/vscode
@@ -484,18 +461,21 @@ jobs:
         with:
           node-version: 24
 
-      - uses: ./.github/actions/pnpm-store-cache
+      - uses: ./.github/actions/pnpm-install
         with:
-          scope: publish-extension
+          cache-scope: publish-extension
+          ignore-scripts: 'true'
+          filters: clients/vscode packages/code frontend packages/builderforce-mcp
 
       - uses: ./.github/actions/prepare-brain
         with:
           mode: restore
+          consumers: clients/vscode frontend
 
       - uses: ./.github/actions/preview-dotnet-bundle
         id: ide-dotnet
         with:
-          lockfile: clients/vscode/pnpm-lock.yaml
+          importer: clients/vscode
       - name: Stage the offline .NET launcher bundle
         run: cp -R "${{ steps.ide-dotnet.outputs.dir }}" clients/vscode/preview-dotnet
 
@@ -509,7 +489,6 @@ jobs:
           # used to share a heap setting with.
           NODE_OPTIONS: --max-old-space-size=6144
         run: |
-          pnpm install --frozen-lockfile
           node ../../packages/bf-teach-helper/fetch.mjs
           npx --yes @vscode/vsce package --no-dependencies --out builderforce.vsix
 
@@ -614,14 +593,17 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
+      - uses: ./.github/actions/pnpm-install
+        with:
+          ignore-scripts: 'true'
+          filters: clients/chrome packages/builderforce-mcp
       - uses: ./.github/actions/prepare-brain
         with:
           mode: restore
+          consumers: clients/chrome
       - name: Package Chrome extension
         working-directory: clients/chrome
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm run package
+        run: pnpm run package
       - uses: actions/upload-artifact@v4
         with:
           name: rovr-zip
@@ -674,13 +656,13 @@ jobs:
         with:
           # The VSIX driver is clients/vscode's own runTests, not Playwright.
           playwright: 'false'
+          filters: clients/vscode packages/code
       - uses: actions/download-artifact@v4
         with:
           name: builderforce-vsix
           path: acceptance/vsix
       - name: Run packaged VSIX denial, restart, and sync replay in a network namespace
         run: |
-          pnpm --dir clients/vscode install --frozen-lockfile
           (cd clients/vscode && node esbuild.mjs --integration)
           bash .github/scripts/run-isolated-offline-vsix.sh acceptance/vsix/builderforce.vsix
 
@@ -694,6 +676,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/offline-acceptance-setup
+        with:
+          filters: frontend
       - uses: actions/download-artifact@v4
         with:
           name: frontend-output
@@ -702,7 +686,6 @@ jobs:
         env:
           BF_OFFLINE_WEB_URL: http://127.0.0.1:8788
         run: |
-          pnpm --dir frontend install --frozen-lockfile
           smoke_sha="offline-smoke-${GITHUB_SHA}"
           (cd frontend && pnpm exec wrangler dev --local --port 8788 --var "GIT_SHA:${smoke_sha}") > "$RUNNER_TEMP/offline-wrangler.log" 2>&1 &
           worker=$!
@@ -1160,9 +1143,13 @@ jobs:
         with:
           node-version: 24
 
-      - uses: ./.github/actions/pnpm-store-cache
+      # packages/agent-tools is compiled from source (tsconfig paths), and its imports of npm
+      # packages (@seanhogg/builderforce-memory/working) resolve from ITS node_modules.
+      # Likewise packages/agent-run (its imports of @seanhogg/builderforce-memory/handoff).
+      - uses: ./.github/actions/pnpm-install
         with:
-          scope: deploy-api
+          cache-scope: deploy-api
+          filters: api packages/agent-tools packages/code packages/agent-run packages/builderforce-mcp
 
       - name: ${{ matrix.name }}
         working-directory: api
@@ -1176,14 +1163,6 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=6144
           AGENT_RUN_BASE: ${{ needs.plan.outputs.base }}
         run: |
-          pnpm install --frozen-lockfile
-          # packages/agent-tools is compiled from source (tsconfig paths), and its imports of npm
-          # packages (@seanhogg/builderforce-memory/working) resolve from ITS node_modules.
-          # Likewise packages/agent-run (its imports of @seanhogg/builderforce-memory/handoff).
-          pnpm --dir ../packages/agent-tools install --frozen-lockfile
-          pnpm --dir ../packages/code install --frozen-lockfile
-          pnpm --dir ../packages/agent-run install --frozen-lockfile
-          pnpm --dir ../packages/builderforce-mcp install --frozen-lockfile
           ${{ matrix.run }}
 
   # The documents Worker (documents/, REL-G015) and the package it hosts. The api's suite excludes packages/documents (its
@@ -1205,14 +1184,10 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - uses: ./.github/actions/pnpm-store-cache
+      - uses: ./.github/actions/pnpm-install
         with:
-          scope: verify-documents
-      - run: |
-          pnpm install --frozen-lockfile
-          pnpm --dir ../packages/documents install --frozen-lockfile
-          pnpm --dir ../packages/agent-tools install --frozen-lockfile
-          pnpm --dir ../packages/code install --frozen-lockfile
+          cache-scope: verify-documents
+          filters: documents packages/documents packages/agent-tools packages/code
       - run: pnpm run type-check
       - run: pnpm run test
 
@@ -1244,28 +1219,22 @@ jobs:
         with:
           node-version: 24
 
-      - uses: ./.github/actions/pnpm-store-cache
-        with:
-          scope: verify-kernel
-
-      - run: pnpm install --frozen-lockfile
-
-      # These packages are separately installed and source-linked to each other (tsconfig
-      # paths / sourcePackageAliases), so a leg's own install covers only ITS dependencies.
+      # These packages are source-linked to each other (tsconfig paths / sourcePackageAliases), not declared
+      # dependencies, so a filter on the leg's own package covers only ITS dependencies.
       # packages/run-guards imports `@builderforce/agent-tools` by source, and the npm
       # packages that source imports (@seanhogg/builderforce-memory/knowledge, ...) resolve
-      # from packages/agent-tools/node_modules - absent on a clean checkout, which failed
+      # from packages/agent-tools/node_modules - absent when it is not installed, which failed
       # the run-guards leg with `Cannot find package '@seanhogg/builderforce-memory/knowledge'`.
-      # Same two sibling installs as `Verify API`; every leg does them (one rule, not a
-      # special case per package), and the leg's own package is already installed above.
+      # Same siblings as `Verify API`; every leg installs them (one rule, not a special case per package).
       # packages/tool-output-policy (compiled by run-guards, agent-tools and code) imports
       # `@seanhogg/builderforce-memory/tokens`, which resolves from ITS node_modules the same way.
-      - name: Install the source-linked siblings' dependencies
-        run: |
-          pnpm --dir ../agent-tools install --frozen-lockfile
-          pnpm --dir ../code install --frozen-lockfile
-          pnpm --dir ../agent-run install --frozen-lockfile
-          pnpm --dir ../tool-output-policy install --frozen-lockfile
+      - name: Install the package and its source-linked siblings
+        uses: ./.github/actions/pnpm-install
+        with:
+          cache-scope: verify-kernel
+          filters: >-
+            packages/${{ matrix.package }} packages/agent-tools packages/code packages/agent-run
+            packages/tool-output-policy
 
       - run: pnpm run test
 
@@ -1305,11 +1274,10 @@ jobs:
 
       - run: pnpm run gen:python --check
 
-      - uses: ./.github/actions/pnpm-store-cache
+      - uses: ./.github/actions/pnpm-install
         with:
-          scope: verify-webdit-torch
-
-      - run: pnpm install --frozen-lockfile
+          cache-scope: verify-webdit-torch
+          filters: webdit/torch
 
       - run: pnpm run typecheck
 
@@ -1369,9 +1337,14 @@ jobs:
         with:
           node-version: 24
 
-      - uses: ./.github/actions/pnpm-store-cache
+      # ONE install for both Workers below: the documents Worker's set and the API's (the source-linked siblings each
+      # bundles: their npm imports resolve from their own node_modules).
+      - uses: ./.github/actions/pnpm-install
         with:
-          scope: deploy-api
+          cache-scope: deploy-api
+          filters: >-
+            documents packages/documents packages/agent-tools packages/code
+            api packages/agent-run packages/builderforce-mcp
 
       # Container image layer cache for `wrangler deploy` — see
       # .github/scripts/docker-with-layer-cache.sh. setup-buildx gives a builder that can
@@ -1399,10 +1372,6 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
         run: |
-          pnpm install --frozen-lockfile
-          pnpm --dir ../packages/documents install --frozen-lockfile
-          pnpm --dir ../packages/agent-tools install --frozen-lockfile
-          pnpm --dir ../packages/code install --frozen-lockfile
           for attempt in 1 2 3; do
             npm run deploy -- --var "GIT_SHA:${{ github.sha }}" && break
             if [ "$attempt" -eq 3 ]; then exit 1; fi
@@ -1421,11 +1390,6 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
         run: |
-          pnpm install --frozen-lockfile
-          pnpm --dir ../packages/agent-tools install --frozen-lockfile
-          pnpm --dir ../packages/code install --frozen-lockfile
-          pnpm --dir ../packages/agent-run install --frozen-lockfile
-          pnpm --dir ../packages/builderforce-mcp install --frozen-lockfile
           npm run db:migrate
 
           # GIT_SHA stamps the deployed commit: GET /health `commit` and the
@@ -1591,16 +1555,15 @@ jobs:
               "node ../packages/brain-embedded/src/run/parity/runOracle.mjs packages/brain-embedded"
               "pnpm --dir ../packages/brain-embedded exec vitest run src/run/parity --reporter=default --reporter=hanging-process"
           - name: oracle (clients/chrome)
-            run: >-
-              pnpm --dir ../clients/chrome install --frozen-lockfile &&
-              node ../packages/brain-embedded/src/run/parity/runOracle.mjs clients/chrome
+            also-install: clients/chrome
+            run: node ../packages/brain-embedded/src/run/parity/runOracle.mjs clients/chrome
           # Two light gates, run concurrently by run-parallel.sh:
           #
           # brain-ui's own suite. The package is BUILT (exports → dist, its own
-          # lockfile and vitest config), so it is not one of the source-only packages
+          # vitest config), so it is not one of the source-only packages
           # the API suite runs, and it ran there only by a glob accident that failed
-          # on a missing `react`. Its devDependencies are installed by
-          # ensure-linked-deps from the frontend install, so it runs here.
+          # on a missing `react`. It is a workspace dependency of the frontend, so the
+          # frontend's install filter installs its devDependencies too, and it runs here.
           #
           # THE WHOLE GUARD CHAIN, not a hand-picked three. `pnpm run check` is the
           # SAME manifest `npm test` runs (scripts/checks.manifest.mjs), so there is one
@@ -1639,13 +1602,17 @@ jobs:
         with:
           node-version: 24
 
-      - uses: ./.github/actions/pnpm-store-cache
+      # A leg's `also-install` (the Rovr oracle's clients/chrome) joins the frontend in the one install.
+      - uses: ./.github/actions/pnpm-install
         with:
-          scope: deploy-frontend
+          cache-scope: deploy-frontend
+          ignore-scripts: 'true'
+          filters: frontend ${{ matrix.also-install }}
 
       - uses: ./.github/actions/prepare-brain
         with:
           mode: restore
+          consumers: frontend ${{ matrix.also-install }}
 
       - name: Run frontend unit shard
         if: ${{ matrix.unit-shard != '' }}
@@ -1653,7 +1620,6 @@ jobs:
         env:
           UNIT_SHARD: ${{ matrix.unit-shard }}
         run: |
-          pnpm install --frozen-lockfile
           node --max-old-space-size=8192 ./node_modules/vitest/vitest.mjs run --shard="$UNIT_SHARD"
 
       - name: ${{ matrix.name }}
@@ -1665,7 +1631,6 @@ jobs:
           # job limit kills it; this ends it first and the log shows which file was still running.
           RUN_PARALLEL_TIMEOUT: 20m
         run: |
-          pnpm install --frozen-lockfile
           ${{ matrix.run }}
 
   build-frontend:
@@ -1684,14 +1649,21 @@ jobs:
         with:
           node-version: 24
 
-      - uses: ./.github/actions/pnpm-store-cache
+      # Every local package the frontend depends on is a workspace package, so the filter installs it with the frontend
+      # (`{./frontend}...`); --ignore-scripts because prepare-brain builds their dist below. This step used to be a
+      # per-package install chain, which only some jobs had — the VS Code job did not, so brain-ui's shipped `.d.ts`
+      # type-checked against an unresolved brain-embedded and the publish failed on members that plainly exist.
+      - uses: ./.github/actions/pnpm-install
         with:
-          scope: deploy-frontend
+          cache-scope: deploy-frontend
+          ignore-scripts: 'true'
+          filters: frontend
 
       # Restores a cache an earlier run saved (see `prepare-brain`), else builds its own; never waits, never saves.
       - uses: ./.github/actions/prepare-brain
         with:
           mode: restore
+          consumers: frontend
 
       # Next's persistent build cache (webpack module cache + SWC output). The build is
       # the longest step in the release; with the previous run's cache restored, only
@@ -1702,16 +1674,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: frontend/.next/cache
-          key: next-cache-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}-${{ github.sha }}
-          restore-keys: next-cache-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}-
+          key: next-cache-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
+          restore-keys: next-cache-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
 
-      # The linked local packages (`link:../packages/studio`, …) install themselves: each
-      # consumer's `postinstall` runs scripts/ensure-linked-deps.mjs, which walks
-      # its link targets and installs any whose dependencies are missing. This
-      # step used to be a hand-maintained list here, which only this job had —
-      # the VS Code job did not, so brain-ui's shipped `.d.ts` type-checked
-      # against an unresolved brain-embedded and the publish failed on members
-      # that plainly exist.
       - name: Build frontend
         working-directory: frontend
         env:
@@ -1725,7 +1690,6 @@ jobs:
           # verify-frontend lints and type-checks; see next.config.js.
           NEXT_SKIP_BUILD_CHECKS: '1'
         run: |
-          pnpm install --frozen-lockfile
           # `opennextjs-cloudflare build` (next build + OpenNext bundling), then the asset prune, the service-worker
           # stamp, a wrangler dry-run bundle and the worker-size budget (frontend/package.json cf-build).
           pnpm run cf-build
@@ -1834,13 +1798,12 @@ jobs:
         # GIT_SHA → the frontend's GET /health `commit` (see deploy-api).
         # Uploads the pre-bundled worker (`--no-bundle`, entry given explicitly because wrangler.toml's `main` is the
         # unbundled `.open-next/worker.js`; wrangler finds the bundle's sibling modules next to the entry). Wrangler is
-        # PINNED to the version in frontend/pnpm-lock.yaml, so deploy uses the same wrangler that built and measured the
-        # bundle. No `opennextjs-cloudflare deploy` — that only adds the incremental-cache upload, and
-        # open-next.config.ts configures no cache.
+        # PINNED to the version the frontend importer locks in the root pnpm-lock.yaml, so deploy uses the same wrangler
+        # that built and measured the bundle. No `opennextjs-cloudflare deploy` — that only adds the incremental-cache
+        # upload, and open-next.config.ts configures no cache.
         run: |
           test -f .wrangler/bundle/worker.js || { echo "::error::frontend-worker-bundle has no worker.js entry"; ls -la .wrangler/bundle; exit 1; }
-          WRANGLER_VERSION="$(grep -m1 -oE '^  wrangler@[0-9]+\.[0-9]+\.[0-9]+:' pnpm-lock.yaml | sed -E 's/^  wrangler@//; s/:$//')"
-          test -n "$WRANGLER_VERSION" || { echo "::error::no wrangler version in frontend/pnpm-lock.yaml"; exit 1; }
+          WRANGLER_VERSION="$(node ../scripts/locked-version.mjs frontend wrangler)" || { echo "::error::the frontend importer in pnpm-lock.yaml locks no exact wrangler version"; exit 1; }
           npx --yes "wrangler@${WRANGLER_VERSION}" deploy --no-bundle .wrangler/bundle/worker.js --var "GIT_SHA:${{ github.sha }}"
 
   # The advisory post-deploy Playwright suite (REL-03) is its own workflow, qa-e2e.yml, started by this
@@ -1881,20 +1844,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/head-of-main-gate.sh --assert
 
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.23.0
+
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-          # docs-site is the one npm package here, so setup-node's own npm cache fits.
-          cache: npm
-          cache-dependency-path: docs-site/package-lock.json
 
       - name: Install Wrangler
         if: github.event_name != 'pull_request'
         run: npm install --global wrangler
 
+      # docs-site is a workspace project like every other: the root lockfile, the shared pnpm store cache.
+      - uses: ./.github/actions/pnpm-install
+        with:
+          filters: docs-site
+
       - name: Build docs
-        working-directory: docs-site
-        run: npm ci --no-audit --no-fund && npm run build
+        run: pnpm --dir docs-site run build
 
       - name: Deploy docs
         if: github.event_name != 'pull_request'

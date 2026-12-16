@@ -39,8 +39,8 @@ export default [
   ['check:compare-vendor-facts', 'check-compare-vendor-facts.mjs'],
   // Repo-level: the WebLLM rows of the page engines' catalog are GENERATED from the
   // installed `@mlc-ai/web-llm` (packages/local-inference/src/webllmCatalog.generated.ts).
-  // Here rather than in api's manifest because this install is the one that installs
-  // brain-embedded's dependencies (ensure-linked-deps), so the library is on disk.
+  // Here rather than in api's manifest because the frontend's install filter takes in
+  // brain-embedded (a workspace dependency) and its dependencies, so the library is on disk.
   ['check:webllm-catalog', '../../scripts/gen-webllm-catalog.mjs', '--check'],
   // `--changed`, not a full sweep: four of the six rules run the React Compiler,
   // so all 2,071 files cost ~10 minutes and a single component costs ~17s. The

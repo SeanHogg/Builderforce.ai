@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-cd /repo
+cd /repo/agent-runtime
 
 export BUILDERFORCE_AGENTS_STATE_DIR="/tmp/builderforce-test"
 export BUILDERFORCE_AGENTS_CONFIG_PATH="${BUILDERFORCE_AGENTS_STATE_DIR}/builderforce.json"

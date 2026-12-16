@@ -188,8 +188,9 @@ services:
 
   # ---------------------------------------------------------------------------
   # Frontend (Next.js dev)
-  # link: protocol means sdk + studio are symlinks; bind-mount + named volume
-  # together let watcher rebuilds flow into the running Next dev server.
+  # sdk + studio are workspace packages, so frontend/node_modules symlinks them;
+  # bind-mount + named volume together let watcher rebuilds flow into the
+  # running Next dev server.
   # ---------------------------------------------------------------------------
   frontend:
     build:
@@ -217,11 +218,11 @@ services:
       - ./packages/studio:/repo/packages/studio
       - sdk-dist:/repo/packages/sdk/dist
       - studio-dist:/repo/packages/studio/dist
-      # The other `link:` targets frontend/package.json declares. They have
+      # The other workspace packages frontend/package.json declares. They have
       # no watcher — the frontend consumes the dist/ already built on the host —
-      # but they MUST be mounted: without them the image's stub package.json is
-      # what resolves, and every import of @seanhogg/builderforce-brain-embedded
-      # (28 files), -brain-ui and -embedded fails at runtime.
+      # but they MUST be mounted: the image does not build their dist/, so without
+      # them every import of @seanhogg/builderforce-brain-embedded (28 files),
+      # -brain-ui and -embedded fails at runtime.
       - ./packages/brain-embedded:/repo/packages/brain-embedded:ro
       - ./packages/brain-ui:/repo/packages/brain-ui:ro
       - ./packages/builderforce-embedded:/repo/packages/builderforce-embedded:ro

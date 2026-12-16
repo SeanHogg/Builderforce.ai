@@ -8,8 +8,7 @@ on:
       - '.github/workflows/webcontainer-manifest.yml'
       - '.github/actions/preview-dotnet-bundle/**'
       - 'scripts/lib/dotnetBundleRepair.json'
-      - 'frontend/pnpm-lock.yaml'
-      - 'clients/vscode/pnpm-lock.yaml'
+      - 'pnpm-lock.yaml'
       - 'clients/vscode/scripts/launcher-*'
       - 'qa-e2e/tests/webcontainer-*.spec.ts'
       - 'packages/local-inference/**'
@@ -40,14 +39,12 @@ jobs:
           node-version: 24
       - uses: ./.github/actions/preview-dotnet-bundle
         id: dotnet
-      - name: Install preview hosts and Chromium
-        run: |
-          pnpm --dir frontend install --frozen-lockfile
-          pnpm --dir clients/vscode install --frozen-lockfile
-          pnpm --dir packages/builderforce-mcp install --frozen-lockfile
-          pnpm --dir packages/local-inference install --frozen-lockfile
-          pnpm --dir qa-e2e install --frozen-lockfile
-          pnpm --dir qa-e2e exec playwright install --with-deps chromium
+      - name: Install preview hosts
+        uses: ./.github/actions/pnpm-install
+        with:
+          filters: frontend clients/vscode packages/builderforce-mcp packages/local-inference qa-e2e
+      - name: Install Chromium
+        run: pnpm --dir qa-e2e exec playwright install --with-deps chromium
       - name: Run browser and IDE manifest scenarios
         working-directory: qa-e2e
         env:

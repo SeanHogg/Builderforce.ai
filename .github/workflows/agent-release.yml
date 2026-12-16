@@ -41,22 +41,19 @@ jobs:
         with:
           node-version: 24
 
-      - uses: ./.github/actions/pnpm-store-cache
+      # packages/agent-tools, code and builderforce-mcp are compiled from source (tsconfig paths); their npm imports
+      # (@seanhogg/builderforce-memory/working) resolve from THEIR node_modules, so they join the install.
+      - uses: ./.github/actions/pnpm-install
         with:
-          scope: package-agents
-
-      - run: pnpm install --frozen-lockfile
-      # packages/agent-tools is compiled from source (tsconfig paths); its npm imports
-      # (@seanhogg/builderforce-memory/working) resolve from ITS node_modules.
-      - run: pnpm --dir ../packages/agent-tools install --frozen-lockfile
-      - run: pnpm --dir ../packages/code install --frozen-lockfile
-      - run: pnpm --dir ../packages/builderforce-mcp install --frozen-lockfile
+          cache-scope: package-agents
+          filters: agent-runtime packages/agent-tools packages/code packages/builderforce-mcp
       - run: pnpm run ${{ matrix.script }}
 
   # The on-prem agent CLI every installer (install.sh / install.ps1 / install-cli.sh,
   # the macOS app) fetches from npm. Its own job, not another package-npm leg: it is a
-  # pnpm workspace with its own script names and a control-UI build, and a failure here
+  # project with its own script names and a control-UI build, and a failure here
   # must not hold back the SDK packages above (or the reverse).
+  # The packed CLI links the job's node_modules: agent-runtime's own (pnpm gives every workspace project one).
   package-agents:
     name: Package @seanhogg/builderforce-agents
     runs-on: ubuntu-latest
@@ -75,14 +72,10 @@ jobs:
         with:
           node-version: 24
 
-      - uses: ./.github/actions/pnpm-store-cache
+      - uses: ./.github/actions/pnpm-install
         with:
-          scope: package-agents
-
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --dir ../packages/agent-tools install --frozen-lockfile
-      - run: pnpm --dir ../packages/code install --frozen-lockfile
-      - run: pnpm --dir ../packages/builderforce-mcp install --frozen-lockfile
+          cache-scope: package-agents
+          filters: agent-runtime packages/agent-tools packages/code packages/builderforce-mcp
 
       # agent-runtime/vendor/ is gitignored (Docker builds exclude it too), so a
       # fresh checkout here has neither the A2UI renderer sources nor a prebuilt

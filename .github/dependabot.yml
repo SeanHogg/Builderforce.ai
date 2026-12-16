@@ -1,27 +1,22 @@
 # Dependabot — automated dependency and action updates.
 #
-# This repo is NOT a pnpm workspace: each package under api/, frontend/,
-# agent-runtime/, packages/*, etc. carries its own manifest + lockfile, so every
-# directory has to be listed explicitly (Dependabot resolves one lockfile per
-# entry). The `directories:` plural form keeps that to one ecosystem block
-# instead of one block per package.
+# The repo is ONE pnpm workspace (root pnpm-workspace.yaml, ONE pnpm-lock.yaml at
+# the root), so a single npm entry at `/` covers every project in it — api,
+# frontend, agent-runtime, every packages/* module, the clients, docs-site,
+# qa-e2e. Dependabot updates the root lockfile for whichever project declares the
+# dependency. The one npm project outside the workspace is
+# clients/vscode/analyzers (an npm-installed tree the VSIX ships), so it keeps
+# its own entry.
 #
 # Noise control is deliberate and matters more than freshness here: without
-# grouping, ~60 npm directories x weekly minor/patch churn would open dozens of
+# grouping, weekly minor/patch churn across every project would open dozens of
 # PRs a week and train everyone to ignore them. So:
-#   - patch + minor are batched into ONE grouped PR per directory
+#   - patch + minor are batched into ONE grouped PR
 #   - major bumps stay ungrouped (they need a human to read the changelog)
 #   - open-pull-requests-limit caps the blast radius per ecosystem
 #
 # Security advisories are exempt from the schedule and from the PR limit —
 # GitHub raises those immediately regardless of what is configured here.
-#
-# 2026-11-14: the packages/* list was expanded from 3 entries (agent-tools,
-# brain-ui, tui) to all of packages/*. Those lockfiles were already scanned for
-# the GitHub dependency graph (hence the 776 Dependabot alerts), but with no
-# `updates` entry pointing at them there was no PR path to ever fix them —
-# vulnerabilities in the uncovered packages could only age. Full coverage is
-# the point of the alerts.
 
 version: 2
 
@@ -48,77 +43,10 @@ updates:
       prefix: 'ci(deps)'
 
   # ---------------------------------------------------------------------------
-  # npm — the shipped packages. Deliberately NOT every package.json in the tree:
-  # frontend/.next is build output, and webdit/* + packages/brain-embedded are not on a
-  # release path, so bumping them buys risk without buying anything. Everything
-  # else that ships — every packages/* module, the worker, the chrome client —
-  # is listed so its lockfile actually gets fix PRs.
+  # npm — the root workspace: every project in pnpm-workspace.yaml, one lockfile.
   # ---------------------------------------------------------------------------
   - package-ecosystem: npm
-    directories:
-      - /api
-      - /frontend
-      - /agent-runtime
-      - /worker
-      - /clients/vscode
-      - /clients/chrome
-      - /packages/sdk
-      - /packages/studio
-      - /packages/insights-sdk
-      - /qa-e2e
-      - /docs-site
-      - /packages/agent-loop
-      - /packages/agent-run
-      - /packages/agent-skills
-      - /packages/agent-stall
-      - /packages/agent-tools
-      - /packages/bfi-node
-      - /packages/bfi-web
-      - /packages/brain-ui
-      - /packages/canvas-widget-protocol
-      - /packages/code
-      - /packages/cost-levers
-      - /packages/creation-canvas-contract
-      - /packages/device-auth
-      - /packages/difficulty-router
-      - /packages/hono-wildcard-path
-      - /packages/hs256-jwt
-      - /packages/ide-file-contract
-      - /packages/ide-templates
-      - /packages/interaction-contract
-      - /packages/json-schema
-      - /packages/kimi-oauth
-      - /packages/knowledge-browser
-      - /packages/knowledge-client
-      - /packages/knowledge-graph-view
-      - /packages/learned-routing
-      - /packages/local-first
-      - /packages/local-inference
-      - /packages/model-catalog
-      - /packages/model-router
-      - /packages/pipeline-route
-      - /packages/prefetch
-      - /packages/provider-connect
-      - /packages/read-through-cache
-      - /packages/resume-ai
-      - /packages/run-context
-      - /packages/run-delta
-      - /packages/run-guards
-      - /packages/run-policy
-      - /packages/sarif
-      - /packages/operations-contract
-      - /packages/compare-pricing
-      - /packages/diagnostics-report
-      - /packages/score-math
-      - /packages/secret-redaction
-      - /packages/session-introspection
-      - /packages/spend-contract
-      - /packages/tool-output-policy
-      - /packages/tui
-      - /packages/voice-provenance
-      - /packages/workload
-      - /packages/workspace-path
-      - /packages/write-outbox
+    directory: /
     schedule:
       interval: weekly
       day: monday
@@ -127,7 +55,7 @@ updates:
     # Dependabot PR. Rebase one on demand with an "@dependabot rebase" comment.
     rebase-strategy: disabled
     groups:
-      # One PR per directory for the low-risk churn.
+      # One PR for the low-risk churn.
       safe-updates:
         patterns: ['*']
         update-types: [minor, patch]
@@ -153,10 +81,29 @@ updates:
       # `@types/vscode` must not exceed `engines.vscode` (vsce refuses to package):
       # it moves only together with the engines floor, by hand.
       - dependency-name: '@types/vscode'
-      # docs-site is on Astro 5; Starlight 0.35+ requires a newer Astro (peer
-      # ERESOLVE breaks `npm ci`). Move Starlight only together with Astro, by hand.
+      # Starlight versions require matching Astro majors (a peer mismatch breaks
+      # docs-site's install). Move Starlight only together with Astro, by hand.
       - dependency-name: '@astrojs/starlight'
         update-types: [version-update:semver-minor, version-update:semver-major]
+    commit-message:
+      prefix: 'chore(deps)'
+      prefix-development: 'chore(dev-deps)'
+
+  # ---------------------------------------------------------------------------
+  # npm — clients/vscode/analyzers, the one npm project outside the workspace:
+  # its own package-lock.json, installed with npm and shipped inside the VSIX.
+  # ---------------------------------------------------------------------------
+  - package-ecosystem: npm
+    directory: /clients/vscode/analyzers
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    rebase-strategy: disabled
+    groups:
+      safe-updates:
+        patterns: ['*']
+        update-types: [minor, patch]
     commit-message:
       prefix: 'chore(deps)'
       prefix-development: 'chore(dev-deps)'

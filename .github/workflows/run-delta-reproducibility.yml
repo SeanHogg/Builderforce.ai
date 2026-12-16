@@ -5,7 +5,7 @@ on:
     paths:
       - '.github/workflows/run-delta-reproducibility.yml'
       - 'clients/vscode/src/knowledge/**'
-      - 'clients/vscode/pnpm-lock.yaml'
+      - 'pnpm-lock.yaml'
       - 'packages/agent-tools/**'
       - 'packages/code/**'
       - 'packages/run-delta/**'
@@ -15,7 +15,7 @@ on:
     paths:
       - '.github/workflows/run-delta-reproducibility.yml'
       - 'clients/vscode/src/knowledge/**'
-      - 'clients/vscode/pnpm-lock.yaml'
+      - 'pnpm-lock.yaml'
       - 'packages/agent-tools/**'
       - 'packages/code/**'
       - 'packages/run-delta/**'
@@ -42,20 +42,17 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
+      - name: Install the VS Code and run-delta test dependencies
+        uses: ./.github/actions/pnpm-install
+        with:
+          ignore-scripts: 'true'
+          filters: clients/vscode packages/code packages/run-delta packages/builderforce-mcp
+      # vitest's globalSetup (`--check`) fails on a linked dist with no `.build-inputs` stamp (gitignored, absent on a
+      # fresh checkout). The Brain dist comes from the cache; every other stale local dist is built and stamped.
       - uses: ./.github/actions/prepare-brain
         with:
           mode: restore
-      - name: Install VS Code test dependencies
-        working-directory: clients/vscode
-        run: pnpm install --frozen-lockfile
-      # vitest's globalSetup (`--check`) fails on a linked dist with no `.build-inputs` stamp (gitignored, absent on a
-      # fresh checkout; prepare-brain builds only brain-ui). Build + stamp every linked package first.
-      - name: Build and stamp linked packages
-        working-directory: clients/vscode
-        run: node ../../scripts/ensure-linked-builds.mjs
-      - name: Install run-delta test dependencies
-        working-directory: packages/run-delta
-        run: pnpm install --frozen-lockfile
+          consumers: clients/vscode
       - name: Compare cold and incremental knowledge projections over 500 seeds
         working-directory: clients/vscode
         env:

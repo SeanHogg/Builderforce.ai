@@ -134,3 +134,70 @@ test('regression: each offline acceptance job gates on its own artifact result',
   assert.deepEqual(needsOf('offline-vsix-acceptance'), ['plan', 'package-extension']);
   assert.deepEqual(needsOf('offline-web-acceptance'), ['plan', 'build-frontend']);
 });
+
+// ── The single root pnpm workspace (2026-12-16): every job installs through ONE composite. ──
+
+const githubDir = path.join(here, '..');
+const INSTALLING_FILES = [
+  'workflows/release.yml', 'workflows/agent-release.yml', 'workflows/pipeline-bench.yml', 'workflows/qa-e2e.yml',
+  'workflows/run-delta-reproducibility.yml', 'workflows/webcontainer-manifest.yml',
+  'actions/prepare-brain/action.yml', 'actions/offline-acceptance-setup/action.yml',
+];
+const readGithub = (file) => readFileSync(path.join(githubDir, file), 'utf8');
+/** The file's lines that are not YAML comments. */
+const codeLines = (text) => text.split(/\r?\n/).filter((line) => !/^\s*#/.test(line));
+
+test('regression: no workflow or composite installs outside .github/actions/pnpm-install', () => {
+  for (const file of INSTALLING_FILES) {
+    for (const line of codeLines(readGithub(file))) {
+      assert.doesNotMatch(line, /pnpm (?:--dir \S+ )?install\b|pnpm i\b/, `${file}: ${line.trim()}`);
+      assert.doesNotMatch(line, /\bnpm ci\b/, `${file}: ${line.trim()}`);
+      assert.doesNotMatch(line, /\bnpm install\b(?! --global)/, `${file}: ${line.trim()}`);
+    }
+  }
+});
+
+test('regression: the install composite runs ONE frozen root install with a {dir}... filter per project', () => {
+  const action = readGithub('actions/pnpm-install/action.yml');
+  assert.match(action, /args=\(install --frozen-lockfile\)/);
+  assert.match(action, /--filter "\{\.\/\$\{dir#\.\/\}\}\.\.\."/);
+  assert.match(action, /working-directory: \$\{\{ github\.workspace \}\}/);
+  assert.match(action, /uses: \.\/\.github\/actions\/pnpm-store-cache/);
+});
+
+test('regression: no workflow names a per-project lockfile', () => {
+  for (const file of [...INSTALLING_FILES, 'actions/pnpm-store-cache/action.yml', 'actions/preview-dotnet-bundle/action.yml']) {
+    for (const line of codeLines(readGithub(file))) {
+      assert.doesNotMatch(line, /[\w-]+\/(?:[\w-]+\/)*pnpm-lock\.yaml/, `${file}: ${line.trim()}`);
+      assert.doesNotMatch(line, /package-lock\.json/, `${file}: ${line.trim()}`);
+    }
+  }
+  assert.match(readGithub('actions/pnpm-store-cache/action.yml'), /hashFiles\('pnpm-lock\.yaml'\)/);
+  assert.match(jobBlock('build-frontend'), /next-cache-\$\{\{ runner\.os \}\}-\$\{\{ hashFiles\('pnpm-lock\.yaml'\) \}\}/);
+});
+
+test('regression: the docs build installs docs-site through the workspace, with no npm cache', () => {
+  const help = jobBlock('deploy-help');
+  assert.match(help, /uses: \.\/\.github\/actions\/pnpm-install\n\s+with:\n\s+filters: docs-site/);
+  assert.match(help, /run: pnpm --dir docs-site run build/);
+  assert.doesNotMatch(help, /cache: npm|cache-dependency-path/);
+});
+
+test('regression: the VSIX is still packaged without dependencies', () => {
+  assert.match(jobBlock('package-extension'), /vsce package --no-dependencies/);
+  assert.match(jobBlock('package-extension'), /importer: clients\/vscode/);
+});
+
+test('regression: the plan job runs the single-workspace guard', () => {
+  assert.match(jobBlock('plan'), /run: node scripts\/check-single-workspace\.mjs/);
+});
+
+test('regression: jobs whose Brain dist comes from prepare-brain install with --ignore-scripts first', () => {
+  for (const id of ['prepare-brain', 'verify-extension', 'package-extension', 'package-rovr', 'verify-frontend', 'build-frontend']) {
+    const block = jobBlock(id);
+    const install = block.indexOf('uses: ./.github/actions/pnpm-install');
+    const brain = block.indexOf('uses: ./.github/actions/prepare-brain');
+    assert.ok(install !== -1 && brain !== -1 && install < brain, `${id}: install, then prepare-brain`);
+    assert.match(block.slice(install, brain), /ignore-scripts: 'true'/, id);
+  }
+});

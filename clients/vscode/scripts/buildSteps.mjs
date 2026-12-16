@@ -13,7 +13,6 @@ const node = (name, ...args) => ({ name, command: process.execPath, args });
 export const STEPS = {
   ranges: node('check-installed-ranges', '../../scripts/check-installed-ranges.mjs', '.'),
   priceSnapshot: node('gen-price-snapshot', '../../scripts/gen-price-snapshot.mjs'),
-  linkedDeps: node('ensure-linked-deps', '../../scripts/ensure-linked-deps.mjs', FRONTEND),
   linkedBuilds: node('ensure-linked-builds', '../../scripts/ensure-linked-builds.mjs', '.', FRONTEND),
   /** The webview alone consumes the frontend's links, never the extension's own. */
   linkedBuildsFrontend: node('ensure-linked-builds', '../../scripts/ensure-linked-builds.mjs', FRONTEND),
@@ -27,7 +26,7 @@ export const STEPS = {
 
 /** Preset name -> ordered step names. `prepublish` is the default. */
 export const PRESETS = {
-  prepublish: ['ranges', 'priceSnapshot', 'linkedDeps', 'linkedBuilds', 'esbuildProduction', 'bundleDynamicImports', 'webview'],
-  compile: ['linkedDeps', 'linkedBuilds', 'esbuildDev', 'bundleDynamicImports', 'webview'],
-  webview: ['linkedDeps', 'linkedBuildsFrontend', 'webview'],
+  prepublish: ['ranges', 'priceSnapshot', 'linkedBuilds', 'esbuildProduction', 'bundleDynamicImports', 'webview'],
+  compile: ['linkedBuilds', 'esbuildDev', 'bundleDynamicImports', 'webview'],
+  webview: ['linkedBuildsFrontend', 'webview'],
 };

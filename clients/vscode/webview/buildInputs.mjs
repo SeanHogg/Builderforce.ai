@@ -121,14 +121,15 @@ function fixedInputFiles() {
     ...['vite.config.ts', 'postcss.config.js', 'tailwind.config.js', 'tsconfig.json', 'tsconfig.canvas.json', 'index.html',
       'buildInputs.mjs', 'buildInputs.d.mts', 'buildInputsStamp.ts', 'moduleNeighbours.mjs', '.env', '.env.local', '.env.production', '.env.production.local'].map((name) => path.join(WEBVIEW_DIR, name)),
     path.join(VSCODE_DIR, 'buildId.mjs'),
-    ...['hashTree.mjs', 'collectSourceFiles.mjs', 'tsconfigPaths.mjs'].map((name) => path.join(REPO_ROOT, 'scripts/lib', name)),
+    ...['hashTree.mjs', 'collectSourceFiles.mjs', 'tsconfigPaths.mjs', 'workspacePackages.mjs'].map((name) => path.join(REPO_ROOT, 'scripts/lib', name)),
     ...['sourcePackages.mjs', 'linkedPackages.mjs'].map((name) => path.join(REPO_ROOT, 'scripts', name)),
     ...['tsconfig.json', 'tailwind.config.js', 'postcss.config.js'].map((name) => path.join(FRONTEND_DIR, name)),
     ...Object.values(inlinedVersionFiles()).flat(),
   ];
   for (const dir of [REPO_ROOT, VSCODE_DIR, WEBVIEW_DIR, FRONTEND_DIR]) for (const name of MANIFEST_NAMES) files.push(path.join(dir, name));
-  // The installed state, not only the lockfiles: what `pnpm install` actually put in node_modules.
-  for (const dir of [VSCODE_DIR, FRONTEND_DIR]) for (const name of INSTALL_STATE) files.push(path.join(dir, name));
+  // The installed state, not only the lockfile: what `pnpm install` actually put in node_modules. One workspace install
+  // keeps it at the repo root only.
+  for (const name of INSTALL_STATE) files.push(path.join(REPO_ROOT, name));
   // Source-only packages are aliased from their manifests (`sourcePackageAliases`).
   const packageDirs = [...readDirNames(path.join(REPO_ROOT, 'packages')).map((name) => `packages/${name}`), ...EXTRA_SOURCE_PACKAGE_DIRS];
   for (const dir of packageDirs) files.push(path.join(REPO_ROOT, ...dir.split('/'), 'package.json'));

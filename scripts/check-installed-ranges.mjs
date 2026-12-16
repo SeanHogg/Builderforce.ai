@@ -124,7 +124,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     for (const m of mismatches) {
       console.error(`[check-installed-ranges] ${m.name}: declared ${m.declared}, installed ${m.installed ?? '(none)'} — ${m.reason}.`);
     }
-    console.error(`[check-installed-ranges] run \`pnpm install\` in ${consumerDir} before packaging.`);
+    console.error(`[check-installed-ranges] run \`pnpm install\` at the repo root before packaging ${consumerDir}.`);
     process.exit(1);
   }
   console.log('[check-installed-ranges] every pinned dependency satisfies its declared range.');

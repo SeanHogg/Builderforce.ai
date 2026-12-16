@@ -2,66 +2,42 @@
 #
 # Builderforce.ai frontend — Next.js dev/build container.
 #
-# Studio + SDK are NOT baked into this image. docker-compose mounts them via
-# bind-mounts on the host source + named volumes for the watcher-produced
-# dist/ output. That gives true hot-reload: edit packages/studio/src on the host →
-# tsup-watch rebuilds → Next.js HMR picks up.
+# Build context: the REPO ROOT (docker-compose `context: .`). The repo is ONE pnpm
+# workspace with ONE lockfile: the install runs at /repo, filtered to the frontend and
+# the workspace packages it depends on (studio, sdk, brain-embedded, brain-ui, …), whose
+# real sources are in the context — no stub manifests.
+#
+# Studio + SDK dist/ are NOT baked into this image. docker-compose bind-mounts the host
+# source plus named volumes for the watcher-produced dist/ output. That gives true
+# hot-reload: edit packages/studio/src on the host → tsup-watch rebuilds → Next.js HMR
+# picks up.
 #
 # Two targets:
 #   - dev         (default) Next.js dev server with HMR
 #   - production  `next build` + `next start`
-#
-# The pnpm install at deps stage installs frontend's regular deps plus
-# the `link:../packages/studio` and `link:../packages/sdk` placeholders. Actual content is
-# bind-mounted at runtime by docker-compose.
 
 FROM node:24-bookworm-slim AS deps
 WORKDIR /repo
-# Stub package.json for EVERY `link:` target in frontend/package.json so pnpm
-# install succeeds before the real source is bind-mounted. Stubs are replaced at
-# runtime by the host bind mounts docker-compose provides. Keep this list in sync
-# with the `link:` specifiers in frontend/package.json — a target with no stub
-# fails the install outright. Package names are not derivable from the directory
-# (builderforce-embedded publishes as @seanhogg/builderforce-embedded), so each
-# entry is an explicit dir=name pair.
-RUN set -eu; \
-    for pair in \
-      "packages/sdk=@seanhogg/builderforce-sdk" \
-      "packages/studio=@seanhogg/builderforce-studio" \
-      "packages/brain-embedded=@seanhogg/builderforce-brain-embedded" \
-      "packages/brain-ui=@seanhogg/builderforce-brain-ui" \
-      "packages/builderforce-embedded=@seanhogg/builderforce-embedded" \
-    ; do \
-      dir="/repo/${pair%%=*}"; name="${pair#*=}"; \
-      mkdir -p "$dir"; \
-      printf '{"name":"%s","version":"0.0.0","main":"dist/index.cjs","module":"dist/index.mjs","types":"dist/index.d.ts"}' "$name" > "$dir/package.json"; \
-    done
-# frontend's postinstall is `node ../scripts/ensure-linked-deps.mjs`; without the
-# script on disk the install dies with MODULE_NOT_FOUND before it can finish.
-COPY scripts/ /repo/scripts/
-# frontend/tsconfig.json maps @builderforce/creation-canvas-contract to
-# ../packages/creation-canvas-contract/src — a path alias, not an npm dependency,
-# so nothing installs it. CreationCanvas.tsx imports it, and without the source
-# every route reaching that component fails to compile with "Module not found".
-# In the deps stage so both the dev and production targets inherit it.
-COPY packages/creation-canvas-contract /repo/packages/creation-canvas-contract
-COPY packages/interaction-contract /repo/packages/interaction-contract
-COPY packages/canvas-widget-protocol /repo/packages/canvas-widget-protocol
-COPY packages/ide-templates /repo/packages/ide-templates
-COPY packages/ide-file-contract /repo/packages/ide-file-contract
-# The vendored WebGPU engine (`link:../packages/bfi-web`, PRD 34) — a committed build
-# artifact rather than a watched source, so it is copied whole instead of stubbed above.
-COPY packages/bfi-web /repo/packages/bfi-web
-WORKDIR /repo/frontend
-COPY frontend/patches /repo/frontend/patches
-COPY frontend/package.json frontend/pnpm-lock.yaml* ./
 RUN corepack enable && corepack prepare pnpm@10.23.0 --activate
+# `pnpm fetch` needs only the lockfile and the workspace settings (and the patches they
+# name), so this layer — the download — is cached until the lockfile changes.
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY packages/agent-tools/patches packages/agent-tools/patches
+COPY agent-runtime/patches agent-runtime/patches
+COPY frontend/patches frontend/patches
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
-    pnpm install --frozen-lockfile || pnpm install
+    pnpm fetch --frozen-lockfile
+# The rest of the repo: the frontend, its workspace packages and the `@builderforce/*`
+# sources frontend/tsconfig.json maps by path (creation-canvas-contract, …; not npm
+# dependencies). .dockerignore keeps node_modules/dist out.
+COPY . .
+# --ignore-scripts: the workspace packages' `prepare` would build dist/, which
+# docker-compose provides (watchers and host bind mounts).
+RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
+    pnpm install --offline --frozen-lockfile --ignore-scripts --filter "{./frontend}..."
 
 FROM deps AS dev
 WORKDIR /repo/frontend
-COPY frontend/ ./
 ENV NODE_ENV=development
 ENV NEXT_TELEMETRY_DISABLED=1
 EXPOSE 3000
@@ -72,7 +48,6 @@ CMD ["pnpm", "dev", "--hostname", "0.0.0.0"]
 
 FROM deps AS production
 WORKDIR /repo/frontend
-COPY frontend/ ./
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 # Not `pnpm build`: `prebuild` also renders OG cards and copies the ONNX runtime,

@@ -2,10 +2,12 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+# The repo is ONE pnpm workspace: the image builds from the repo root (its one lockfile).
+REPO_ROOT="$(cd "$ROOT_DIR/.." && pwd)"
 IMAGE_NAME="builderforce-doctor-install-switch-e2e"
 
 echo "Building Docker image..."
-docker build -t "$IMAGE_NAME" -f "$ROOT_DIR/scripts/e2e/Dockerfile" "$ROOT_DIR"
+docker build -t "$IMAGE_NAME" -f "$ROOT_DIR/scripts/e2e/Dockerfile" "$REPO_ROOT"
 
 echo "Running doctor install switch E2E..."
 docker run --rm -t "$IMAGE_NAME" bash -lc '
@@ -71,14 +73,14 @@ exit 0
 LOGINCTL
   chmod +x /tmp/builderforce-bin/loginctl
 
-  # Install the npm-global variant from the local /app source.
+  # Install the npm-global variant from the local /repo/agent-runtime source.
   # `npm pack` can emit script output; keep only the tarball name.
-  pkg_tgz="$(npm pack --silent /app | tail -n 1 | tr -d '\r')"
-  if [ ! -f "/app/$pkg_tgz" ]; then
-    echo "npm pack failed (expected /app/$pkg_tgz)"
+  pkg_tgz="$(npm pack --silent /repo/agent-runtime | tail -n 1 | tr -d '\r')"
+  if [ ! -f "/repo/agent-runtime/$pkg_tgz" ]; then
+    echo "npm pack failed (expected /repo/agent-runtime/$pkg_tgz)"
     exit 1
   fi
-  npm install -g --prefix /tmp/npm-prefix "/app/$pkg_tgz"
+  npm install -g --prefix /tmp/npm-prefix "/repo/agent-runtime/$pkg_tgz"
 
 	  npm_bin="/tmp/npm-prefix/bin/builderforce"
 	  npm_root="/tmp/npm-prefix/lib/node_modules/builderforce"
@@ -88,12 +90,12 @@ LOGINCTL
 	    npm_entry="$npm_root/dist/index.js"
 	  fi
 
-	  if [ -f "/app/dist/index.mjs" ]; then
-	    git_entry="/app/dist/index.mjs"
+	  if [ -f "/repo/agent-runtime/dist/index.mjs" ]; then
+	    git_entry="/repo/agent-runtime/dist/index.mjs"
 	  else
-	    git_entry="/app/dist/index.js"
+	    git_entry="/repo/agent-runtime/dist/index.js"
 	  fi
-	  git_cli="/app/builderforce.mjs"
+	  git_cli="/repo/agent-runtime/builderforce.mjs"
 
   assert_entrypoint() {
     local unit_path="$1"

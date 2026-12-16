@@ -13,9 +13,8 @@
  *
  * Adding the edge to `package.json` would state it, and would state it TWICE —
  * the import is already the statement, and a second copy is a second thing to
- * drift. It would also change install behaviour for packages that are currently
- * never installed (`scripts/ensure-linked-deps.mjs` runs `pnpm install` inside
- * any linked package whose declared deps are not on disk). So the edge stays
+ * drift. It would also change install behaviour: a declared workspace dependency
+ * joins every CI install filter that reaches its consumer. So the edge stays
  * where it is written, and this module reads it: one derived graph, closed over
  * by every guard that has to decide what a toolchain must resolve.
  *
