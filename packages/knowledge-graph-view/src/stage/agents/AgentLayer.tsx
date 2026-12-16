@@ -1,9 +1,10 @@
-import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { ANCHOR_OFFSET, CROWD_COLUMNS, CROWD_SPACING, PLATE_LIMIT, agentColourIndex, agentLayerFrame, firstWord, packPlates, visibleAgents,
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ANCHOR_OFFSET, CROWD_COLUMNS, CROWD_SPACING, PLATE_LIMIT, agentLayerFrame, firstWord, packPlates, visibleAgents,
     type AskCard, type LayerAgent, type PackItem, type PackMemory, type ScreenBox, type SlotPosition, type WorldAgent } from '@builderforce/agent-world/stage';
 import type { WorldActivity } from '../../viewSpec/worldActivity';
 import type { AgentWorldCopy } from '../../viewSpec/agentWorldTypes';
 import { WorldAskCard } from '../../viewSpec/WorldAskCard';
+import { agentSwatch } from '../../viewSpec/agentColours';
 import { pathOf } from '../../graphModel';
 import type { Placement } from '../types';
 import type { StageBus } from '../anchor/stageBus';
@@ -83,7 +84,7 @@ export function AgentPlate({ agent, copy, ask, selected, focusedChat, onSelect }
 }) {
     const lines = plateLines(agent, copy, ask, focusedChat);
     const described = useId();
-    const colour = { '--c': `var(--aw-agent-${agentColourIndex(agent.id)})` } as CSSProperties;
+    const colour = agentSwatch(agent.id);
     return <button type="button" className="aw-plate" data-state={lines.state} data-sub={agent.parentId ? '' : undefined} data-waiting={agent.waiting ? '' : undefined}
         data-person={agent.person ? '' : undefined} aria-pressed={selected ?? false} style={colour} aria-label={lines.name} aria-describedby={lines.lead || lines.action ? described : undefined} onClick={onSelect}>
         <span className="aw-plate__t"><span className="aw-plate__st" aria-hidden="true" /><b>{lines.name}</b>{lines.chip ? <span className="aw-plate__tag">{lines.chip}</span> : null}</span>

@@ -1,7 +1,7 @@
-import { useRef, useState, type CSSProperties } from 'react';
+import { useRef, useState } from 'react';
 import type { AskCard, AskDecision } from '@builderforce/agent-world/stage';
 import type { WorldActivity } from './worldActivity';
-import { agentColourIndex } from './agentColours';
+import { agentSwatch } from './agentColours';
 import { fillTemplate } from '../template';
 import '../stage/world/worldOverlays.css';
 
@@ -16,7 +16,7 @@ export type AskVariant = 'full' | 'compact' | 'pill';
 /** The asking agent's name, whether it works in a chat, and its colour swatch (`--c`), for the card's header. */
 export function asker(card: AskCard, activity: WorldActivity) {
     const agent = activity.agents.find(a => a.id === card.agentId);
-    return { name: agent?.name ?? agent?.role ?? card.agentId, inChat: !!agent?.chatId, swatch: { '--c': `var(--aw-agent-${agentColourIndex(card.agentId)})` } as CSSProperties };
+    return { name: agent?.name ?? agent?.role ?? card.agentId, inChat: !!agent?.chatId, swatch: agentSwatch(card.agentId) };
 }
 
 export function WorldAskCard({ card, activity, variant }: { card: AskCard; activity: WorldActivity; variant?: AskVariant }) {

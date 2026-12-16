@@ -31,6 +31,17 @@
 .aw-plate[data-person] { border-left-style:dotted; }
 .aw-ask__chat { justify-self:start; margin:0; padding:0; border:0; background:none; font:inherit; font-size:11px; color:var(--bf-accent); text-decoration:underline; cursor:pointer; }
 .aw-ask__chat:focus-visible { outline:2px solid var(--stage-focus,var(--bf-accent)); outline-offset:2px; }
+/* ---- agent colour swatches (needs-you rows, chat rows): the agent's colour, ringed by its run state ---- */
+.aw-swatch { display:inline-block; flex:none; width:10px; height:10px; border-radius:3px; background:var(--c,var(--bf-text-muted)); vertical-align:middle; }
+.aw-swatch[data-state="executing"] { box-shadow:0 0 0 2px var(--bf-success); }
+.aw-swatch[data-state="waiting"], .aw-swatch[data-state="failed"] { box-shadow:0 0 0 2px var(--bf-danger); }
+.aw-swatch[data-state="recovering"] { box-shadow:0 0 0 2px var(--bf-warning); }
+.aw-activity-list > div:has(> .aw-swatch) { align-items:center; }
+.aw-needs-row { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.aw-needs-row > :not(.aw-needs-row__mark) { flex:1 1 auto; min-width:0; }
+.aw-needs-row__mark { display:inline-flex; align-items:center; gap:4px; flex:none; }
+.aw-needs-row__mark b { display:inline-grid; place-items:center; width:16px; height:16px; border-radius:50%; font-size:11px; color:var(--bf-surface); background:var(--bf-danger); }
+.aw-needs-row__mark b[data-tone="question"] { background:var(--bf-warning); }
 /* far away: name and LEAD only; pushed far from its figure: the name, then a dot with the first word beside it */
 .aw-plate[data-far] .aw-plate__act, .aw-plate[data-far] .aw-plate__tag { display:none; }
 .aw-plate[data-cpt] .aw-plate__more, .aw-plate[data-cpt] .aw-plate__tag { display:none; }
