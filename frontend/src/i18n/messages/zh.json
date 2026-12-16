@@ -43790,6 +43790,8 @@
     "navOut": "缩小至平面地图",
     "navIn": "放大至 3D 视图并进入建筑",
     "navTrack": "缩放：顶部为平面地图，底部为 3D",
+    "navZoomLevel": "缩放 {n}%",
+    "navPending": "世界绘制完成后即可使用这些控件",
     "navReset": "重置视图",
     "navFlat": "平面",
     "nav3d": "3D",

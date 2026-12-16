@@ -43790,6 +43790,8 @@
     "navOut": "Dézoomer vers la carte à plat",
     "navIn": "Zoomer vers la 3D et entrer dans un bâtiment",
     "navTrack": "Zoom : carte à plat en haut, 3D en bas",
+    "navZoomLevel": "Zoom {n} %",
+    "navPending": "Les commandes s’activent une fois le monde affiché",
     "navReset": "Réinitialiser la vue",
     "navFlat": "À plat",
     "nav3d": "3D",

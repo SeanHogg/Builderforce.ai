@@ -1,0 +1,89 @@
+/* The world HUD, to the mockup (243-290, 596-625): the top bar, Look / Walk / Design, the needs-you pill, the control column,
+   the elevator, the coach and the toast. Colours are design-system tokens only (dark and light). */
+.aw-topbar { position:absolute; z-index:3; left:40px; top:12px; right:calc(var(--bf-ctl-size,32px) + 38px); display:flex; flex-wrap:wrap; align-items:flex-start; gap:6px; pointer-events:none; }
+.aw-topbar > * { pointer-events:auto; position:static; margin:0; }
+.aw-hud-slot:empty { display:none; }
+.aw-hud, .aw-hud-slot { padding:4px 8px; background:var(--stage-glass,var(--bf-surface)); border:1px solid var(--bf-border); border-radius:8px; box-shadow:var(--stage-shadow,none); }
+.aw-hud-slot:not(:empty) { padding:4px; }
+.aw-hud-group { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.aw-replaybar { display:flex; align-items:center; gap:8px; margin:0; padding:4px 8px; color:var(--bf-text); background:var(--bf-surface); border:1px solid var(--bf-border); border-radius:var(--bf-radius-sm,4px); }
+
+/* Look / Walk / Design: one segmented control; only the pressed tab shows its label (mockup 76-82). */
+.aw-modes { display:inline-flex; gap:0; padding:0; overflow:hidden; background:var(--bf-surface-2); border:1px solid var(--bf-border); border-radius:8px; box-shadow:var(--stage-shadow,none); }
+.aw-modes .ds-tab { display:inline-flex; align-items:center; gap:6px; min-height:var(--bf-ctl-size,32px); padding:0 9px; border:0; color:var(--bf-text-muted); background:transparent; font:inherit; font-size:12px; white-space:nowrap; cursor:pointer; }
+.aw-modes .ds-tab + .ds-tab { border-inline-start:1px solid var(--bf-border); }
+.aw-modes .ds-tab:hover { color:var(--bf-text); background:color-mix(in srgb,var(--bf-text) 6%,transparent); }
+.aw-modes .ds-tab[aria-pressed=true] { color:var(--bf-text); background:color-mix(in srgb,var(--bf-accent) 18%,transparent); }
+.aw-modes .ds-tab:focus-visible { outline:2px solid var(--stage-focus,var(--bf-accent)); outline-offset:-2px; }
+.aw-modes .ds-tab .lbl { display:none; }
+.aw-modes .ds-tab[aria-pressed=true] .lbl { display:inline; }
+.aw-stage[data-mode=walk] { cursor:grab; }
+.aw-iconbtn { display:inline-flex; align-items:center; justify-content:center; }
+
+/* The needs-you pill: red-tinted, full control height, shadowed, pulsing (mockup 89-91, 267). */
+.aw-needs { display:inline-flex; align-items:center; gap:6px; box-sizing:border-box; height:var(--bf-ctl-size,32px); padding:0 10px; border:0; border-radius:999px; color:var(--bf-danger); background:color-mix(in srgb,var(--bf-danger) 16%,var(--bf-surface)); box-shadow:var(--stage-shadow,none); font:inherit; font-size:12px; font-weight:600; white-space:nowrap; cursor:pointer; animation:aw-needs-pulse 1.4s ease-in-out infinite; }
+.aw-needs:hover { background:color-mix(in srgb,var(--bf-danger) 24%,var(--bf-surface)); }
+.aw-needs:focus-visible { outline:2px solid var(--bf-danger); outline-offset:2px; animation:none; }
+@keyframes aw-needs-pulse { 50% { opacity:.55; } }
+
+.aw-crumbs { display:flex; align-items:center; gap:6px; font-size:12px; }
+.aw-crumb { display:inline-flex; align-items:center; padding:0; border:0; color:var(--bf-text-muted); background:transparent; font:inherit; cursor:pointer; }
+.aw-crumb:hover { color:var(--bf-text); text-decoration:underline; }
+.aw-crumbs [aria-current=location] { font-weight:600; }
+.aw-hud-group .aw-colour > summary { min-height:var(--bf-ctl-size); }
+.aw-hidden-chip { font:inherit; font-size:12px; color:var(--bf-text-muted); cursor:pointer; }
+.aw-notes { display:flex; flex-direction:column; gap:6px; flex-basis:100%; }
+.aw-notes:empty { display:none; }
+.aw-notes > .hud { display:flex; align-items:center; gap:8px; align-self:flex-start; padding:4px 8px; font-size:12px; background:var(--bf-surface); border:1px solid var(--bf-border); border-radius:8px; }
+.aw-focuschip button { padding:0 4px; border:0; color:inherit; background:transparent; font-size:16px; cursor:pointer; }
+
+/* The control column, pinned top-right (mockup 252-257): compass, −, the zoom track, +, fit, Flat / 3D, ?. */
+.aw-zoomrail { position:absolute; z-index:3; right:12px; top:12px; box-sizing:border-box; width:calc(var(--bf-ctl-size,32px) + 14px); display:flex; flex-direction:column; align-items:center; gap:5px; padding:6px; font-size:11px; color:var(--bf-text-muted); background:var(--stage-glass,var(--bf-surface)); border:1px solid var(--bf-border); border-radius:8px; box-shadow:var(--stage-shadow,none); }
+.aw-zoomrail .ds-btn { box-sizing:border-box; width:var(--bf-ctl-size,32px); height:var(--bf-ctl-size,32px); min-width:0; flex:none; display:inline-flex; align-items:center; justify-content:center; padding:0; border:1px solid var(--bf-border); border-radius:8px; color:var(--bf-text); background:var(--bf-surface-2); font:600 11px var(--bf-font-sans,system-ui,sans-serif); cursor:pointer; }
+.aw-zoomrail .ds-btn:hover:not(:disabled) { border-color:var(--stage-focus,var(--bf-accent)); }
+.aw-zoomrail .ds-btn:focus-visible { outline:2px solid var(--stage-focus,var(--bf-accent)); outline-offset:1px; }
+.aw-zoomrail .ds-btn:disabled { opacity:.5; cursor:default; }
+.aw-zoomrail__compass { transition:transform .1s linear; }
+.aw-zoomrail__track { position:relative; flex:none; box-sizing:border-box; width:6px; height:120px; margin:4px 0; border-radius:3px; background:var(--bf-surface-2); border:1px solid var(--bf-border); cursor:pointer; touch-action:none; }
+.aw-zoomrail__track:focus-visible { outline:2px solid var(--stage-focus,var(--bf-accent)); outline-offset:4px; }
+.aw-zoomrail__track[aria-disabled=true] { opacity:.5; cursor:default; }
+.aw-zoomrail__knob { position:absolute; left:50%; box-sizing:border-box; width:16px; height:16px; border-radius:50%; transform:translate(-50%,-50%); background:var(--bf-accent); border:2px solid var(--bf-surface); pointer-events:none; transition:top .2s; }
+/* Before the stage publishes: the column stands, its knob a placeholder. */
+.aw-zoomrail[data-pending] .aw-zoomrail__knob { background:var(--bf-border); }
+
+.aw-elevator { position:absolute; z-index:3; right:calc(var(--bf-ctl-size,32px) + 38px); top:12px; box-sizing:border-box; width:min(210px,calc(100% - 140px)); padding:8px; background:var(--stage-glass,var(--bf-surface)); border:1px solid var(--bf-border); border-radius:8px; box-shadow:var(--stage-shadow,none); }
+.aw-elevator:empty, .aw-elevator[hidden] { display:none; }
+.aw-nogl { position:absolute; z-index:3; left:50%; top:50%; transform:translate(-50%,-50%); margin:0; color:var(--bf-text-muted); }
+
+/* WP-F's gate-anchored site sign: the stage positions the anchor; the sign flows inside it. */
+.aw-sign-anchor > .aw-sign { position:static; max-width:min(16rem,60vw); box-shadow:var(--stage-shadow,none); }
+
+.aw-coach { position:absolute; inset:0; z-index:40; display:flex; align-items:center; justify-content:center; padding:12px; background:color-mix(in srgb,var(--stage-bg,var(--bf-surface)) 55%,transparent); }
+.aw-coach__card { width:min(600px,100%); box-sizing:border-box; padding:16px; color:var(--bf-text); background:var(--bf-surface); border:1px solid var(--bf-border); border-radius:12px; box-shadow:var(--stage-shadow,none); }
+.aw-coach__card h4 { margin:0 0 10px; font-size:14px; }
+.aw-coach__steps { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:0 0 12px; padding:0; list-style:none; }
+.aw-coach__steps li { display:grid; gap:4px; padding:10px; border:1px solid var(--bf-border); border-radius:8px; opacity:.6; }
+.aw-coach__steps li[aria-current=step] { opacity:1; border-color:var(--stage-focus,var(--bf-accent)); }
+.aw-coach__steps p { margin:0; font-size:12px; color:var(--bf-text-muted); }
+.aw-coach__actions { display:flex; align-items:center; gap:8px; font-size:12px; }
+.aw-toast { position:absolute; z-index:45; left:50%; bottom:16px; transform:translateX(-50%); margin:0; padding:6px 12px; font-size:12px; color:var(--bf-text); background:var(--bf-surface); border:1px solid var(--bf-border); border-radius:8px; opacity:0; pointer-events:none; transition:opacity .2s; }
+.aw-toast[data-shown] { opacity:1; }
+
+/* Responsive (mockup 561-577): widest first. 1600 and 1220 keep the desktop layout. */
+@media (max-width:760px) {
+  .aw-zoomrail__track { display:none; }
+  .aw-modes .lbl, .aw-modes .ds-tab[aria-pressed=true] .lbl { display:none; }
+}
+@media (max-width:420px) {
+  .aw-topbar { left:36px; right:calc(var(--bf-ctl-size,32px) + 26px); gap:4px; }
+  .aw-zoomrail { right:6px; top:8px; padding:4px; gap:4px; width:calc(var(--bf-ctl-size,32px) + 10px); }
+  .aw-needs { padding:0 8px; }
+}
+@media (max-width:760px), (pointer:coarse) {
+  .aw-coach__steps { grid-template-columns:1fr; }
+  .aw-coach__steps > :not([aria-selected=true]):not([aria-pressed=true]):not([aria-current=step]) { display:none; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .aw-needs { animation:none; }
+  .aw-zoomrail__compass, .aw-zoomrail__knob, .aw-toast { transition:none; }
+}

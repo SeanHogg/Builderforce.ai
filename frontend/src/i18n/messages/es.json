@@ -43790,6 +43790,8 @@
     "navOut": "Alejar hacia el mapa plano",
     "navIn": "Acercar hacia la vista 3D y entrar en un edificio",
     "navTrack": "Zoom: mapa plano arriba, 3D abajo",
+    "navZoomLevel": "Zoom {n} %",
+    "navPending": "Los controles se activan cuando el mundo termina de dibujarse",
     "navReset": "Restablecer la vista",
     "navFlat": "Plano",
     "nav3d": "3D",

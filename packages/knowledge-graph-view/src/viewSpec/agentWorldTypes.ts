@@ -218,6 +218,10 @@ export interface AgentWorldCopy {
     navOut: string;
     navIn: string;
     navTrack: string;
+    /** The zoom track's spoken value; {n} is 0 (the flat map) to 100 (nearest). */
+    navZoomLevel: string;
+    /** The control column before the stage publishes its camera. */
+    navPending: string;
     navReset: string;
     navFlat: string;
     nav3d: string;

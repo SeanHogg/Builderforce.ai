@@ -42845,6 +42845,8 @@
     "navOut": "Zoom out, towards the flat map",
     "navIn": "Zoom in, towards 3D and into a building",
     "navTrack": "Zoom: flat map at the top, 3D at the bottom",
+    "navZoomLevel": "Zoom {n}%",
+    "navPending": "The controls wake up when the world has drawn",
     "navReset": "Reset the view",
     "navFlat": "Flat",
     "nav3d": "3D",

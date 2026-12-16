@@ -340,6 +340,13 @@ export const APPROVED_PERMANENT = [
     reason: "useKeepAliveSlot positions the kept-alive host over the slot (so a live iframe never reloads) instead of reparenting it into the dialog; the surface lookup moves from within(dialog) to screen, and the case still asserts the X closes it.",
     approvedBy: APPROVED_BY,
   },
+  {
+    file: 'packages/knowledge-graph-view/src/viewSpec/agentWorldGaps.test.tsx',
+    blob: 'a5582930caab188b293c71bf2f079144923387e3',
+    changed: "In \"hides navigation when only the scene is published\", the zoom rail leaves the must-be-absent list and is asserted present with its Zoom in disabled. The crumbs and elevator stay absent; every other assertion is unchanged.",
+    reason: "WP-G (agent-world fidelity inventory §8): the control column renders, disabled, before the stage publishes, so it never vanishes.",
+    approvedBy: APPROVED_BY,
+  },
 ];
 /**
  * Approvals that matter only while a push's range still spans the change they cover. They carry no `blob`. EMPTY: the PRD 35 ship-gate

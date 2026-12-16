@@ -107,7 +107,9 @@ describe('HUD', () => {
         }
         render(<AgentWorldSurface stage={<SceneOnly />} hud={{ breadcrumb: 'Previous site' }} />);
         expect(screen.queryByText('Previous site')).toBeNull();
-        for (const id of ['zoomrail', 'crumbs', 'elevator']) expect(screen.queryByTestId('agent-world-' + id)).toBeNull();
+        for (const id of ['crumbs', 'elevator']) expect(screen.queryByTestId('agent-world-' + id)).toBeNull();
+        // WP-G: the control column stands before the rig publishes, its camera controls disabled (it never vanishes).
+        expect(screen.getByTestId('agent-world-zoomrail').querySelector<HTMLButtonElement>('[data-nav="in"]')!.disabled).toBe(true);
     });
 
     it('crumbs: home and each level climb; the last is current; one crumb hides the trail', () => {

@@ -27,6 +27,11 @@ export interface WorldGraph {
     publishScene(data: SceneChrome | null): void;
     /** The camera's part: the zoom rail's actions and the compass heading, published when the view settles. */
     publishRig(data: RigChrome | null): void;
+    /**
+     * The site sign's mount (WP-F): the stage publishes the gate-anchored element it positions each frame (give it the
+     * `aw-sign-anchor` class), and the shell portals its ONE site sign into it. Null puts the sign back in the stage's corner.
+     */
+    publishSiteSign(anchor: HTMLElement | null): void;
 }
 
 /** The zoom rail's camera actions (mockup 618-624). Flat / 3D and help are the shell's and the knowledge view's. */
@@ -51,8 +56,13 @@ export interface RigChrome {
     nav(action: NavAction): void;
     /** Compass rotation in degrees (0 faces north). */
     heading: number;
-    /** 0 is the flat map, 1 is full 3D (the rail's knob). */
+    /** 0 is the flat map, 1 is full 3D. */
     depth: number;
+    /**
+     * The zoom, 0 (farthest: the flat map, the track's top) to 1 (nearest: 3D, the track's bottom): the rail's knob
+     * (mockup 3727). Until the stage publishes it, the knob reads `depth`.
+     */
+    zoom?: number;
 }
 export interface GraphChrome {
     site: SiteSignState;

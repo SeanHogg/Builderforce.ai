@@ -43790,6 +43790,8 @@
     "navOut": "Herauszoomen zur flachen Karte",
     "navIn": "Hineinzoomen in die 3D-Ansicht und ins Gebäude",
     "navTrack": "Zoom: oben flache Karte, unten 3D",
+    "navZoomLevel": "Zoom {n} %",
+    "navPending": "Die Steuerung wird aktiv, sobald die Welt gezeichnet ist",
     "navReset": "Ansicht zurücksetzen",
     "navFlat": "Flach",
     "nav3d": "3D",
