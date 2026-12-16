@@ -53,7 +53,7 @@ export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementR
     if (frame?.level === 'class' || frame?.level === 'function') return placeLevel(g, model, req);
     const layer = frame?.level === 'layer' ? parseWorldLayerRef(frame.ref) : null;
     const buildingId = frame?.level === 'package' ? frame.ref : layer?.buildingId;
-    const survey = graphWorld(g, model, new Set(req.hiddenStations), frame, req.height);
+    const survey = graphWorld(g, model, new Set(req.hiddenStations), frame, req.height, req.changes);
     const city = worldPlacement(survey);
     const groups = groupWorldStations(model.stations);
     const canonicalId = buildingId === undefined ? undefined : groups.byStation.get(buildingId)?.id;

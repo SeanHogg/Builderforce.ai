@@ -18,8 +18,6 @@ export interface WorldGraph {
     panel: HTMLDivElement | null;
     /** The world's elevator mount (mockup `#elevator`): the stage portals its floor list here instead of drawing its own rail. */
     elevator: HTMLDivElement | null;
-    /** The elevator's live part (mockup M:4150): each floor's `±N` and the agents on it, by file ref. Absent ⇒ neither shows. */
-    elevatorActivity?: import('../stage/host/WorldElevator').ElevatorActivity;
     /** The Editor tab's mount: the stage portals its code pane here while the tab is open (one pane, never two). */
     editor: HTMLDivElement | null;
     choose(tab: AgentWorldTab): void;

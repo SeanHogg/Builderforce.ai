@@ -107,12 +107,24 @@ export function interiorRoom(interior: ExplodedInteriorPlacement, roomId: string
   return interior.rooms.find((room) => room.id === roomId);
 }
 
+/**
+ * Lines added and removed over `files` (a floor's, a whole building's: the caption's `+12 −3`); negative counts read as
+ * none. The ONE sum the caption and the elevator both read.
+ */
+export function sumChanges(files: readonly string[], changes?: ReadonlyMap<string, WorldChanges>): WorldChanges {
+  let add = 0, del = 0;
+  for (const file of files) {
+    const change = changes?.get(file);
+    add += Math.max(0, change?.add ?? 0);
+    del += Math.max(0, change?.del ?? 0);
+  }
+  return { add, del };
+}
+
 /** A floor's `±N` (mockup M:4150): lines added plus removed over its files; negative counts read as none. */
 export function floorChanges(files: readonly string[], changes?: ReadonlyMap<string, WorldChanges>): number {
-  return files.reduce((sum, file) => {
-    const change = changes?.get(file);
-    return sum + Math.max(0, change?.add ?? 0) + Math.max(0, change?.del ?? 0);
-  }, 0);
+  const { add, del } = sumChanges(files, changes);
+  return add + del;
 }
 
 /** Who is on a floor (the elevator's coloured dots): everyone at one of its files, in file order, each once. */

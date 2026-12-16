@@ -33,6 +33,7 @@ export {
   interiorFloorOpacity,
   interiorRoom,
   interiorSpread,
+  sumChanges,
   worldElevator,
   worldElevatorFloors,
 } from "./interior.js";

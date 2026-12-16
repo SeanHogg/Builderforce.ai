@@ -1,5 +1,5 @@
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
-import { WORLD_GEOMETRY, type WorldBuildingInput, type WorldDistrictInput, type WorldModel, type WorldRoomInput } from '@builderforce/agent-world/placement';
+import { WORLD_GEOMETRY, sumChanges, type WorldBuildingInput, type WorldChanges, type WorldDistrictInput, type WorldModel, type WorldRoomInput } from '@builderforce/agent-world/placement';
 import { pathOf } from '../../../graphModel';
 import { bandTitleIn } from '../../../surface/bands';
 import { layerRank } from '../../../surface/layers';
@@ -9,17 +9,21 @@ import { worldDistrictId, worldPartitions } from '../../../surface/transit/world
 import type { DrillFrame } from '../../../surface/transit/drillView';
 import { heightReadings, type BuildingHeight } from './buildingHeight';
 import type { StageModel } from '../stageModel';
+import type { WorldFileChange } from './request';
 
 interface District { id: string; label: string; buildings: WorldBuildingInput[] }
 
 /** The survey groups real file refs by their station and architectural partition.
  * Districts occupy paired lots around the plaza. Rows grow to fit their largest district.
+ * A building carries its files' working changes summed (`sumChanges`): its caption reads `orders +12 −3`.
  */
-export function graphWorld(g: KnowledgeGraph, model: StageModel, hidden: ReadonlySet<string>, frame: Pick<DrillFrame, 'ref' | 'level'> | null, metric?: BuildingHeight): WorldModel {
+export function graphWorld(g: KnowledgeGraph, model: StageModel, hidden: ReadonlySet<string>, frame: Pick<DrillFrame, 'ref' | 'level'> | null, metric?: BuildingHeight,
+    changes?: readonly WorldFileChange[]): WorldModel {
     const files = new Map(fileNodesOf(g).map((node, order) => [String(node.ref), { node, order }]));
     const partitions = worldPartitions(g);
     const districts = new Map<string, District>();
     const seen = new Set<string>();
+    const counts: ReadonlyMap<string, WorldChanges> | undefined = changes?.length ? new Map(changes.map(([ref, add, del]) => [ref, { add, del }])) : undefined;
     for (const building of groupWorldStations(model.stations).buildings) {
         const visible = building.stations.filter(s => !hidden.has(s.id));
         if (!visible.length) continue;
@@ -41,8 +45,9 @@ export function graphWorld(g: KnowledgeGraph, model: StageModel, hidden: Readonl
         }
         if (!layers.size) continue;
         const district = districts.get(districtId) ?? { id: districtId, label: districtId || model.strings.root || '', buildings: [] };
+        const change = counts && sumChanges([...layers.values()].flatMap(rooms => rooms.map(room => room.id)), counts);
         district.buildings.push({
-            id: building.id, label: building.name,
+            id: building.id, label: building.name, ...(change && change.add + change.del ? { changes: change } : {}),
             layers: [...layers].sort(([a], [b]) => (layerRank(a) ?? Infinity) - (layerRank(b) ?? Infinity)).map(([id, rooms]) => ({
                 id, label: bandTitleIn(model.strings, id), rooms,
             })),

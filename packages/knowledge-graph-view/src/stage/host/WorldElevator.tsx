@@ -2,12 +2,16 @@ import { floorChanges, floorOccupants, type WorldChanges } from '@builderforce/a
 import { prefersReducedMotion } from '../../environment';
 import { fillTemplate } from '../../labels';
 import type { SceneLabels } from '../../labels/surface.scene';
-import { cssVar } from '../../scene/themeColors';
-import type { ThemeTone } from '../../scene/themeTokens';
+import { cssVar, worldCssVar } from '../../scene/themeColors';
+import { AGENT_TONES, type AgentTone, type ThemeTone } from '../../scene/themeTokens';
 import type { Placement } from '../types';
 
-/** Somebody on a floor: one coloured dot in the elevator (mockup `#elevator .dots`). */
-export interface ElevatorAgent { id: string; label: string; tone: ThemeTone }
+/** Somebody on a floor: one coloured dot in the elevator (mockup `#elevator .dots`), in the agent's own colour (`agentTone`). */
+export interface ElevatorAgent { id: string; label: string; tone: AgentTone | ThemeTone }
+
+/** A dot's colour: an agent tone from the World palette (`--stage-agent-N`), any other tone from the view's. */
+const dotColour = (tone: ElevatorAgent['tone']): string =>
+    ((AGENT_TONES as readonly string[]).includes(tone) ? worldCssVar(tone as AgentTone) : cssVar(tone as ThemeTone));
 
 /** What the host knows about the building's files right now: change counts and who is at each, by file ref. */
 export interface ElevatorActivity {
@@ -71,7 +75,7 @@ export function WorldElevator({ elevator, zoom, narrow, onFloor, onLeave, leaveL
                     {floor.changes ? <span data-floor-changes style={{ color: cssVar('diffAdded') }}>±{floor.changes}</span> : <span />}
                     <span data-floor-agents style={{ display: 'flex', gap: 3 }}>
                         {floor.agents.map((agent) => (
-                            <i key={agent.id} title={agent.label} style={{ width: 8, height: 8, borderRadius: 2, background: cssVar(agent.tone) }} />
+                            <i key={agent.id} title={agent.label} style={{ width: 8, height: 8, borderRadius: 2, background: dotColour(agent.tone) }} />
                         ))}
                     </span>
                 </button>

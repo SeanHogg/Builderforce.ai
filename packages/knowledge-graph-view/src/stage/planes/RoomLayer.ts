@@ -7,7 +7,10 @@
  * shadows land on its top), drawn first, under the world fog (`lighting.ts`).
  *
  * A box may carry a TINT (who changed a storey, a finding, the blueprint state: the mockup's emissive, M:3736-3743), which
- * pulses while it lasts, and a DIM (a floor that is not the selected one, mockup .12). A new scene RISES: its boxes grow
+ * pulses while it lasts, and a DIM (a floor that is not the selected one, mockup .12): a dimmed box is drawn see-through by a
+ * second instanced mesh over the same buffers (blended, no depth write, so it never hides what stands behind it), each box
+ * mesh collapsing the other's boxes. The edges are drawn at {@link ROOM_EDGE_OPACITY} (mockup `EdgesGeometry` .55), times
+ * a dimmed box's opacity. A new scene RISES: its boxes grow
  * from the ground (the exploded interior's floors stack apart, `interiorSpread`). Reduced motion holds pulses still and
  * lands the rise at once. While anything moves, {@link roomsAnimating} asks the renderer for frames.
  */
@@ -21,7 +24,7 @@ import { prefersReducedMotion } from '../../environment';
 import { readWorldColors, type WorldColors } from '../../scene/themeColors';
 import { FOG_FRAGMENT_GLSL, FOG_VERTEX_GLSL, LIGHT_GLSL, fogUniforms } from '../lighting';
 import { writeShaderTones } from '../shaderTones';
-import { BG_TONE, PALETTE_SIZE, WORLD_TONE_ORDER } from '../tones';
+import { PALETTE_SIZE, WORLD_TONE_ORDER } from '../tones';
 import { uploadRange, type StageStats } from '../stats';
 import type { PlaneSpec } from '../types';
 
@@ -31,6 +34,9 @@ export const ROOM_CAPACITY = 8;
 /** The name of a RoomLayer's group, so the renderer can find it under the plane layer ({@link roomsAnimating}). */
 export const ROOM_LAYER_NAME = 'rooms:layer';
 
+/** The opacity of a box's edge lines (the mockup's storey `EdgesGeometry`, M:3582: `opacity: .55`). */
+export const ROOM_EDGE_OPACITY = 0.55;
+
 const VERTEX = /* glsl */ `
 in vec4 aRect;   // min x, min z, max x, max z
 in vec4 aRoom;   // underside y, top y, tone, edge tone
@@ -38,11 +44,13 @@ in vec4 aLook;   // tint tone (-1 none), tint strength, tint pulses (0/1), dim (
 uniform vec3 uPalette[${PALETTE_SIZE}];
 uniform vec3 uWorld[${WORLD_TONE_ORDER.length}];
 uniform float uEdges;
+uniform float uDim;      // box meshes: 0 draws the solid boxes, 1 the dimmed ones (each collapses the other's)
 uniform float uHeight;
 uniform float uRise;
 uniform float uTime;
 uniform float uMotion;
 out vec3 vColor;
+out float vAlpha;
 ${LIGHT_GLSL}
 ${FOG_VERTEX_GLSL}
 // A tone past the mark palette is a World tone (a site's roof, an agent's colour: stage/tones.ts worldToneIndex).
@@ -52,6 +60,8 @@ vec3 tone(float t) {
 void main() {
     vec3 unit = uEdges > 0.5 ? position : position + 0.5;   // an edge vertex is already 0..1; a box vertex is -.5..+.5
     if (aRoom.z < 0.0 && uEdges < 0.5) unit = vec3(0.0); // wireframe storeys draw only their edges
+    float opacity = clamp(aLook.w, 0.0, 1.0);
+    if (uEdges < 0.5 && (opacity < 0.999) != (uDim > 0.5)) unit = vec3(0.0); // the other box mesh draws this one
     vec3 p = vec3(mix(aRect.x, aRect.z, unit.x), mix(aRoom.x, aRoom.y, unit.y), mix(aRect.y, aRect.w, unit.z));
     p.y *= uHeight * uRise;
     vec3 n = uEdges > 0.5 ? vec3(0.0, 1.0, 0.0) : normal;
@@ -60,7 +70,8 @@ void main() {
         float s = aLook.y * (1.0 + 0.4 * sin(uTime * 6.0) * aLook.z * uMotion);
         c = mix(c, tone(aLook.x), clamp(s, 0.0, 1.0));
     }
-    vColor = mix(uPalette[${BG_TONE}], c, clamp(aLook.w, 0.0, 1.0));
+    vColor = c;
+    vAlpha = uEdges > 0.5 ? ${ROOM_EDGE_OPACITY.toFixed(2)} * opacity : opacity;
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mv;
     stageFogDepth(mv);
@@ -69,9 +80,10 @@ void main() {
 const FRAGMENT = /* glsl */ `
 precision highp float;
 in vec3 vColor;
+in float vAlpha;
 ${FOG_FRAGMENT_GLSL}
 out vec4 fragColor;
-void main() { fragColor = vec4(stageFog(vColor), 1.0); }`;
+void main() { fragColor = vec4(stageFog(vColor), vAlpha); }`;
 
 const now = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
@@ -93,6 +105,8 @@ export class RoomLayer {
     private readonly room: InstancedBufferAttribute;
     private readonly look: InstancedBufferAttribute;
     private readonly box: InstancedMesh;
+    /** The dimmed boxes: the same buffers, drawn blended after the solid ones. */
+    private readonly dimBox: InstancedMesh;
     private readonly edges: LineSegments;
     private readonly edgeGeometry: InstancedBufferGeometry;
     private readonly height = { value: 1 };
@@ -111,12 +125,15 @@ export class RoomLayer {
         this.rect = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(DynamicDrawUsage);
         this.room = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(DynamicDrawUsage);
         this.look = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(DynamicDrawUsage);
-        const material = (edges: number): ShaderMaterial => {
+        // A solid box writes depth (shapes stand ON it); a dimmed box and every edge blend over what is drawn, writing none.
+        const material = (edges: number, dim = 0): ShaderMaterial => {
+            const blended = edges > 0 || dim > 0;
             const m = new ShaderMaterial({
                 glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: DoubleSide, fog: true,
+                transparent: blended, depthWrite: !blended,
                 uniforms: {
                     uHeight: this.height, uRise: this.rise, uTime: this.time, uMotion: this.motion, uPalette: palette, uWorld: this.world,
-                    uEdges: { value: edges }, ...fogUniforms(),
+                    uEdges: { value: edges }, uDim: { value: dim }, ...fogUniforms(),
                 },
             });
             this.materials.push(m);
@@ -138,6 +155,12 @@ export class RoomLayer {
         // The clock advances only on frames the renderer draws: it asks for them while `animating` (roomsAnimating).
         this.box.onBeforeRender = (renderer) => { this.refreshWorldTones(renderer); this.advance(now()); };
         stats.meshesCreated++;
+        this.dimBox = new InstancedMesh(boxGeometry, material(0, 1), capacity);
+        this.dimBox.count = 0;
+        this.dimBox.frustumCulled = false;
+        this.dimBox.renderOrder = -1;
+        this.dimBox.name = 'rooms:dim';
+        stats.meshesCreated++;
         // The 12 edges of the unit box (0..1), drawn once per room.
         const unit = new EdgesGeometry(new BoxGeometry(1, 1, 1)).translate(0.5, 0.5, 0.5);
         this.edgeGeometry = new InstancedBufferGeometry();
@@ -154,7 +177,7 @@ export class RoomLayer {
         stats.meshesCreated++;
         this.group.name = ROOM_LAYER_NAME;
         this.group.userData.animating = () => this.animating;
-        this.group.add(this.box, this.edges);
+        this.group.add(this.box, this.edges, this.dimBox);
     }
 
     set(rooms: readonly PlaneSpec[], at = now()): void {
@@ -172,6 +195,7 @@ export class RoomLayer {
         uploadRange(this.stats, this.room, 0, rooms.length);
         uploadRange(this.stats, this.look, 0, rooms.length);
         this.box.count = rooms.length;
+        this.dimBox.count = rooms.length;
         this.edgeGeometry.instanceCount = rooms.length;
         this.pulses = pulses;
         const key = sceneKey(rooms);
@@ -219,8 +243,9 @@ export class RoomLayer {
     get count(): number { return this.box.count; }
 
     dispose(): void {
-        this.group.remove(this.box, this.edges);
+        this.group.remove(this.box, this.edges, this.dimBox);
         this.box.dispose();
+        this.dimBox.dispose();
         this.box.geometry.dispose();
         this.edgeGeometry.dispose();
         for (const m of this.materials) m.dispose();
