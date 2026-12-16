@@ -19,6 +19,7 @@ import type { RunClaim } from './runClaim';
 import type { PublishHold } from './publishHold';
 import type { RequestContext } from '@builderforce/agent-stall';
 import { DEFAULT_SHIP_POLICY, type ReviewVerdict, type ShipPolicy } from '@builderforce/run-guards';
+import { createPauseGate, type PauseGate } from '@builderforce/agent-loop';
 
 /** The completion streaming right now — and, once the gateway names it, the model serving it. */
 export interface LiveTurn {
@@ -89,6 +90,16 @@ export interface RunCell {
    * means a stale aborted one never bleeds into the next run.
    */
   abort: AbortController | null;
+  /**
+   * The run's Pause / Resume (`runPause.ts`): the kernel waits on it at each step boundary. One per cell, kept across runs;
+   * every run's settle and every Stop open it, so a pause never outlives its run.
+   */
+  pause: PauseGate;
+  /**
+   * A kernel run holds this cell (`startRun`), or the run a mirror shows does: only such a run waits on {@link pause}. False
+   * while idle and for an engine-hosted run (a local ACP agent), which no step boundary of ours can hold.
+   */
+  pausable: boolean;
   /** The in-flight step (see BrainRunSnapshot.activity). Null while idle. */
   activity: BrainRunActivity | null;
   /** Connected-but-unresolved BYO providers accumulated across this run's turns. */
@@ -325,6 +336,8 @@ export function makeCell(): RunCell {
     listeners: new Set(),
     emitTimer: null,
     abort: null,
+    pause: createPauseGate(),
+    pausable: false,
     activity: null,
     byoUnresolved: [],
     providerCap: [],

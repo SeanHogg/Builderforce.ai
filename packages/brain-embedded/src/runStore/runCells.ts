@@ -123,6 +123,10 @@ export function emit(c: RunCell): void {
     ...(c.pendingTurn ? { pendingTurn: c.pendingTurn } : {}),
     // Only once the run delegated a child (`runChildren.ts`).
     ...(c.children.length ? { children: c.children } : {}),
+    // Only while the kernel runs the cell in this process (`beginRun`): a Pause control is offered off it (`canHoldRun`).
+    ...(c.pausable ? { pausable: true as const } : {}),
+    // Only while the run is held at a step boundary (`runPause.ts`): every surface shows "Paused" off it.
+    ...(c.pause.paused ? { paused: true as const, ...(c.pause.pausedAt !== undefined ? { pausedAt: c.pause.pausedAt } : {}) } : {}),
   };
   for (const l of c.listeners) l();
   // Cross-chat subscribers (the dropdown / session-list indicators) see every

@@ -293,6 +293,18 @@ export {
   stopRun,
   watchRunStop,
   stopBeforeStart,
+  // Stop's sibling: hold a run (and its delegated children) at its next step boundary, and let it go on from there.
+  pauseRun,
+  resumeRun,
+  setRunPaused,
+  isRunPaused,
+  // Whether a Pause control for a run would do something (every host's chip and the composer read it).
+  canHoldRun,
+  // A host whose sub-agents live outside the store's child lists: a child started under a paused owner starts held, and the
+  // owner's pause reaches the descendants the host knows.
+  holdIfOwnerPaused,
+  releaseChildPause,
+  registerRunDescendants,
   isRunning,
   isLive,
   subscribeRun,
@@ -335,6 +347,7 @@ export { readChatRunHistory, readChatTicketLinks, type ChatStateGet } from './ch
 // PRD 35 E8: a host's note on a settled run's trace (e.g. "Memory is off — no facts written").
 export { noteRunStep, type RunNoteStep } from './runStore/runNote';
 export { useRunSnapshot } from './useRunSnapshot';
+export { useRunPause, type RunPauseControl } from './useRunPause';
 // A sub-agent is an ordinary run with an OWNER pointer (`runLineage.ts`), redirected
 // mid-run through the same inbox any run has (`runSteering.ts`).
 export { workflowHistoryRow, workflowMetricRow, workflowWithHistory } from './workflowHistory';

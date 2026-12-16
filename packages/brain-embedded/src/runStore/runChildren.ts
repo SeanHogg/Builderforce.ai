@@ -5,6 +5,7 @@
  * run begins (`beginRun`).
  */
 import { emit, getCell } from './runCells';
+import { holdIfOwnerPaused, releaseChildPause } from './runPause';
 import type { RunChild, RunChildState } from './runSnapshotTypes';
 import type { RunKey } from './runTypes';
 
@@ -22,13 +23,18 @@ function write(ownerKey: RunKey, next: (children: readonly RunChild[]) => RunChi
   emit(c);
 }
 
-/** A child of `ownerKey` started: listed as running (a child started again under the same key replaces its entry). */
+/**
+ * A child of `ownerKey` started: listed as running (a child started again under the same key replaces its entry). A child that
+ * starts while its owner is paused starts held, and is released with the owner (`runPause.ts`).
+ */
 export function beginRunChild(ownerKey: RunKey, child: RunChildStart): void {
+  holdIfOwnerPaused(child.key, ownerKey);
   write(ownerKey, (children) => [...children.filter((known) => known.key !== child.key), { ...child, ownerKey, state: 'running' }]);
 }
 
 /** A child of `ownerKey` ended, done or failed. A child never listed is not added. */
 export function endRunChild(ownerKey: RunKey, key: RunKey, state: Exclude<RunChildState, 'running'>): void {
+  releaseChildPause(key);
   if (!getCell(ownerKey).children.some((known) => known.key === key)) return;
   write(ownerKey, (children) => children.map((known) => (known.key === key ? { ...known, state } : known)));
 }

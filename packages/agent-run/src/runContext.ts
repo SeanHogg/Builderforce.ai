@@ -6,7 +6,7 @@
 
 import type { RetryFacts } from "./runRetry.js";
 import type { ToolSchema } from "@builderforce/agent-tools";
-import type { ParsedToolCall } from "@builderforce/agent-loop";
+import type { ParsedToolCall, PauseGate } from "@builderforce/agent-loop";
 import type { EventSink, RunEvent, RunMessage, RunPolicy, RunPorts, RunState, RunTask } from "./contract.js";
 import type { PolicyContext, PolicyModules, PolicyToolCall } from "./policy/index.js";
 import type { CacheServedStreak } from "./policy/tools/cacheServedStreak.js";
@@ -32,6 +32,8 @@ export interface RunAgentInput {
   cacheStreak?: CacheServedStreak;
   /** The cancellation signal. A fired signal settles the run `failed` with reason `cancelled`. */
   signal?: AbortSignal;
+  /** The run's Pause / Resume (`createPauseGate`): the kernel holds at its next step boundary while it is paused. */
+  pause?: PauseGate;
   /**
    * Replace a policy module WHOLE. A test drives one module this way, and an adapter
    * binds a module's ENGINE ports this way (`createFinishHook(ports)`,

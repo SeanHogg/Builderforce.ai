@@ -35,6 +35,7 @@ import { holdClaim, releaseClaim, type RunClaim } from './runClaim';
 import { budget, continuationLimits, within } from './deadline';
 import { handTurnToLiveRun, type StartOutcome } from './refusedStart';
 import { personMarkedRunTurns } from './chatAsks';
+import { releaseRunPause } from './runPause';
 import type { BrainRunRequest, RunKey } from './runTypes';
 import type { RunCell } from './runCell';
 
@@ -161,6 +162,9 @@ export async function startRun(runKey: RunKey, request: BrainRunRequest, claim?:
     try {
       c.streamingText = '';
       c.abort = null;
+      // The run is over: a Pause pressed after its last step boundary does not outlive it.
+      c.pausable = false;
+      releaseRunPause(c);
       // A Stop keeps what it cut off — the partial reply and the model that was writing it.
       // Bounded: every await made while the claim is held is, so the chat can never stick.
       if (aborted) await within(left(), async () => { await keepStoppedTurn(chatId, c, req.persistence, () => c.runId === runId); }, () => undefined);

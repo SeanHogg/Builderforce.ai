@@ -9,7 +9,7 @@
  * into this store with {@link applyRemoteRun}, so every consumer (`useBrainConversation`,
  * the timeline, the cross-chat indicator) keeps reading the same store it always did.
  *
- * The seam is deliberately five verbs: the store's own public API for a run (plus the words a person says to it), minus
+ * The seam is deliberately the run verbs (start, stop, pause/resume, confirm, clear the error, steer): the store's own public API for a run (plus the words a person says to it), minus
  * reads. Reads stay local, fed by the mirror.
  */
 import type { BrainRunRequest } from './brainRunStore';
@@ -26,6 +26,12 @@ export interface BrainRunDriver {
   /** Execute a run elsewhere. Resolves when that run has settled, like `startRun`. */
   start(chatId: number, req: BrainRunRequest): Promise<void>;
   stop(chatId: number): void;
+  /**
+   * Hold / release the run at its next step boundary in the process that executes it (`pauseRun` / `resumeRun`). Optional: a
+   * driver without them offers no Pause (the store's verbs report false), never a control that does nothing.
+   */
+  pause?(chatId: number): void;
+  resume?(chatId: number): void;
   confirm(chatId: number, ok: boolean): void;
   clearError(chatId: number): void;
   /**

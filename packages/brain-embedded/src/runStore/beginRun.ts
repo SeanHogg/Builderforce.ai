@@ -45,6 +45,8 @@ export function beginRun(c: RunCell, outcomeKey?: RunKey, runId?: string): void 
   // Fresh abort handle for this run, so Stop can cancel the LLM stream and unwind
   // the loop (a stale, already-aborted controller never bleeds into a new run).
   c.abort = new AbortController();
+  // A kernel run can be held at its step boundaries (`runPause.ts`); an engine-hosted run turns this off after `beginRun`.
+  c.pausable = true;
   // Show something the instant the run is accepted. Between here and the first
   // token the surface would otherwise have nothing at all to render.
   c.activity = { phase: 'starting', startedAt: Date.now(), step: 0 };

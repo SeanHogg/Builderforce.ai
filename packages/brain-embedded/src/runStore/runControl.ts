@@ -19,6 +19,7 @@ import type { BrainRunSnapshot, GlobalRunState } from './runSnapshotTypes';
 import type { PendingTurn } from '../usePendingTurns';
 
 export { stopBeforeStart, onRunStopped, watchRunStop, stopRun } from './runStop';
+export { pauseRun, resumeRun, setRunPaused, isRunPaused, canHoldRun, holdIfOwnerPaused, releaseChildPause, registerRunDescendants } from './runPause';
 
 /**
  * Drop all run state. For tests/teardown only — there's no per-chat eviction in
@@ -278,5 +279,10 @@ export function applyRemoteRun(chatId: RunKey, snapshot: BrainRunSnapshot): void
   c.servedBy = snapshot.servedBy ?? null;
   // A mirror's children are the remote run's, replaced wholesale like its trace.
   c.children = snapshot.children ?? [];
+  // A mirror's pause is the remote run's: no local loop waits on this gate, it only says what the snapshot shows.
+  c.pausable = snapshot.pausable === true;
+  // A resume-and-pause between two coalesced syncs is a NEW pause: it takes the remote start, not the one held before.
+  if (!snapshot.paused || (c.pause.paused && snapshot.pausedAt !== undefined && c.pause.pausedAt !== snapshot.pausedAt)) c.pause.resume();
+  if (snapshot.paused) c.pause.pause(snapshot.pausedAt);
   emit(c);
 }

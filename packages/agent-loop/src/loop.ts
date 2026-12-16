@@ -96,8 +96,11 @@ export async function runAgentLoop<M>(args: LoopRunArgs<M>): Promise<LoopResult>
 
   const isCancelled = async (): Promise<boolean> =>
     Boolean(signal?.aborted) || Boolean(await hooks.isCancelled?.(ctx));
+  // A paused run is held HERE, at a step boundary: nothing is in flight. A Stop releases the hold and is then a cancel.
+  const holdIfPaused = (): Promise<void> => args.pause?.wait(signal) ?? Promise.resolve();
 
   for (; ctx.step < stepCap() && !finished && ctx.stepInCall < maxThisCall; ctx.step++, ctx.stepInCall++) {
+    await holdIfPaused();
     if (await isCancelled()) {
       cancelled = true;
       break;
@@ -202,7 +205,23 @@ export async function runAgentLoop<M>(args: LoopRunArgs<M>): Promise<LoopResult>
       return true;
     };
 
+    // The assistant turn is already in the transcript: every call from `from` on gets a stopped
+    // row, so the history never carries a tool_call without its answer, and the run ends cancelled.
+    const stopFrom = (from: number): void => {
+      const stopped: LoopDispatchResult = { data: { ok: false, aborted: true, error: "stopped" }, isError: true };
+      for (const rest of calls.slice(from)) ctx.messages.push(codec.tool(rest, stopped));
+      cancelled = true;
+    };
+
     for (let i = 0; i < calls.length; ) {
+      // Between two dispatches is a step boundary too: a Pause pressed while the last call ran holds the next one here. A run
+      // stopped by then (while held, or before this batch) dispatches nothing and runs no `beforeDispatch` hook: every call left
+      // gets its stopped row, the same transcript the CANCELLED path writes.
+      await holdIfPaused();
+      if (signal?.aborted) {
+        stopFrom(i);
+        break;
+      }
       // D8: a run of consecutive read-only calls is dispatched together. `beforeDispatch`
       // still runs once per call, in order, BEFORE any of them dispatches; results are
       // settled in call order, so the transcript and every later hook see exactly the
@@ -233,11 +252,7 @@ export async function runAgentLoop<M>(args: LoopRunArgs<M>): Promise<LoopResult>
       const results = await Promise.all(batch.map(dispatchOne));
       if (tail && !results.includes(CANCELLED)) results.push(await start(tail.call));
       if (results.includes(CANCELLED)) {
-        // The assistant turn is already in the transcript: every call from here on gets a
-        // stopped row, so the history never carries a tool_call without its answer.
-        const stopped: LoopDispatchResult = { data: { ok: false, aborted: true, error: "stopped" }, isError: true };
-        for (const rest of calls.slice(i)) ctx.messages.push(codec.tool(rest, stopped));
-        cancelled = true;
+        stopFrom(i);
         break;
       }
 

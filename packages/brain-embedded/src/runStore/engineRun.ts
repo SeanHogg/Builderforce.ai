@@ -67,6 +67,10 @@ export async function startEngineRun(key: RunKey, engine: BrainRunEngine): Promi
   // session's earlier turns the way a chat cell does for triage.
   c.trace = [];
   beginRun(c);
+  // No step boundary of the kernel holds an engine's turn: it offers no Pause, and a hold taken before it began (a child listed
+  // under a paused owner) is let go rather than reading "Paused" over a turn that runs anyway.
+  c.pausable = false;
+  c.pause.resume();
   c.turn = { id: null, startedAt: Date.now() };
   emit(c);
   const signal = c.abort!.signal;

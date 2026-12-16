@@ -103,6 +103,14 @@ export interface BrainRunSnapshot {
    * failed (`runChildren.ts`). Absent until the run started one; reset when its next run begins. Session memory, never persisted.
    */
   children?: readonly RunChild[];
+  /**
+   * The run is HELD at a step boundary by a Pause (`runPause.ts`): nothing new starts until Resume, and it goes on from exactly
+   * there. Absent while not paused. `pausedAt` is when the pause began (ms), so a surface can draw the paused span.
+   */
+  paused?: true;
+  pausedAt?: number;
+  /** The run can be paused: a kernel run is live (an engine-hosted turn, a local ACP agent, cannot be held). Absent otherwise. */
+  pausable?: true;
 }
 
 /** Whether a delegated child is still working, or how it ended. */

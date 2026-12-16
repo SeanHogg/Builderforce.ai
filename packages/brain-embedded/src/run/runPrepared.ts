@@ -115,6 +115,8 @@ export async function runPrepared(run: BrainRunContext): Promise<void> {
     // across the step yield it is steered into — not a kernel-built twin the Brain never feeds.
     cacheStreak: run.cacheStreak,
     ...(signal ? { signal } : {}),
+    // The cell's Pause (`runStore/runPause.ts`): the kernel holds at its next step boundary while it is paused.
+    pause: c.pause,
   });
   await measureWorkflow(binding.events, { runId: c.runId, entryPoint: req.entryPoint, step: outcome.state.step, operation: 'host_settle' }, 'settle', () => settleThenPort(run, outcome, () => settleBrainRun(run, outcome, last)));
 }

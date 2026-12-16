@@ -180,6 +180,7 @@ export async function runAgent(input: RunAgentInput): Promise<RunOutcome> {
       hooks: kernelHooks(run),
       budget: { startStep: state.step, ...(input.maxSteps !== undefined ? { maxSteps: input.maxSteps } : {}), ...(policy.budgets.steps !== undefined ? { stepCap: policy.budgets.steps } : {}) },
       ...(signal ? { signal } : {}),
+      ...(input.pause ? { pause: input.pause } : {}),
     });
     kernelDone(loopResult.cancelled || signal?.aborted ? 'cancelled' : loopResult.finished && !loopResult.ok ? 'failed' : 'completed', { steps: loopResult.step - state.step, toolCalls: tally.toolCalls, toolErrors: tally.toolErrors, tokens: tally.tokens });
     // A Stop mid-batch ends the loop without `afterToolCalls`: what the step's calls claimed is settled here.

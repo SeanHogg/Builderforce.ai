@@ -1,4 +1,6 @@
 export { runAgentLoop } from "./loop.js";
+// A run's Pause / Resume: the kernel waits on it at each safe step boundary; a host's run store holds one per run.
+export { createPauseGate, type PauseGate } from "./pauseGate.js";
 export { DEFAULT_TOOL_FAILURE_STREAK } from "./types.js";
 export {
   MAX_SUBAGENT_DEPTH,

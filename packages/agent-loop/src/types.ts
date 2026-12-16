@@ -15,6 +15,8 @@
  * asks the codec to build them and pushes them onto the transcript it was handed.
  */
 
+import type { PauseGate } from "./pauseGate.js";
+
 /** A tool call as the model emitted it: arguments are the RAW JSON string. */
 export interface LoopToolCall {
   id: string;
@@ -226,6 +228,11 @@ export interface LoopRunArgs<M> {
   hooks?: LoopHooks<M>;
   budget: LoopBudget;
   signal?: AbortSignal;
+  /**
+   * The run's Pause (`pauseGate.ts`): awaited before each model turn and before each tool dispatch, never while one is in
+   * flight. A Stop (`signal`) releases a held run, which then ends cancelled.
+   */
+  pause?: PauseGate;
   /** Output to start from when resuming (the run's last recorded output). */
   initialOutput?: string;
 }

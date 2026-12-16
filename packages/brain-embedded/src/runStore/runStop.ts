@@ -14,6 +14,7 @@ import { STOPPED_TURN_STEP, stoppedBeforeStartRow } from '../stoppedTurn';
 import { errorMessage } from '../pageEngines/types';
 import { cells, emit, getCell, nowIso, pushTrace, recordAppended } from './runCells';
 import { driverFor } from './runDriverFor';
+import { releaseRunPause } from './runPause';
 import { stoppedTurnOf } from './turnPersistence';
 import type { BrainRunPersistence, RunKey } from './runTypes';
 
@@ -119,6 +120,9 @@ export function stopRun(chatId: RunKey): void {
     // A claim is released ONLY by its holder (and every await the holder makes is bounded): a Stop
     // does not take the chat from it. The holder sees the epoch at its next boundary and exits.
     if (c.claim) emit(c);
+    // A paused run that is stopped ends cleanly: the gate opens, the kernel sees the abort and unwinds as a cancel. Before the
+    // running check, so a child held before its run began (`holdIfOwnerPaused`) is released by its tree's Stop too.
+    releaseRunPause(c);
   }
   // Already stopped and unwinding: a second press must not record a second Stop.
   if (!c || !c.running || c.abort?.signal.aborted) return;
