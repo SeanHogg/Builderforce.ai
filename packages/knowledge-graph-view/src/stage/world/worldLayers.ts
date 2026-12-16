@@ -14,6 +14,8 @@ import { createElement, type ComponentType } from 'react';
 import type { ThemeColors, WorldColors } from '../../scene/themeColors';
 import { AgentMeshes, type ActivityLayout } from '../agents/AgentLayer';
 import { WorkspaceSite } from '../agents/WorkspaceSite';
+import { AgentFigures } from '../agents/AgentFigures';
+import { AgentEffects } from '../agents/AgentEffects';
 
 export interface WorldLayerProps {
     /** The resolved theme tones (`ThemeColors`): every colour a layer paints comes from here. */
@@ -45,6 +47,8 @@ function Crowd({ crowd, colors }: WorldLayerProps) {
 export const WORLD_LAYERS: readonly WorldLayer[] = [
     { id: 'workspace-site', scope: 'world', Component: WorkspaceSite },
     { id: 'agent-crowd', scope: 'stage', Component: Crowd },
+    { id: 'agent-figures', scope: 'stage', Component: AgentFigures },
+    { id: 'agent-effects', scope: 'stage', Component: AgentEffects },
 ];
 
 /** The layers to mount: every `stage` layer, and the `world` ones at the world level. Order kept. */

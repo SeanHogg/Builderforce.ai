@@ -22,7 +22,14 @@ describe('the world layer registry', () => {
     });
 
     it('regression: the workspace landmarks stay world-only and the crowd keeps its anchors in every view', () => {
-        expect(layersFor(true).map((layer) => layer.id)).toEqual(['workspace-site', 'agent-crowd']);
-        expect(layersFor(false).map((layer) => layer.id)).toEqual(['agent-crowd']);
+        expect(layersFor(true).map((layer) => layer.id)).toEqual(['workspace-site', 'agent-crowd', 'agent-figures', 'agent-effects']);
+        expect(layersFor(false).map((layer) => layer.id)).toEqual(['agent-crowd', 'agent-figures', 'agent-effects']);
+    });
+
+    it('regression: the jointed figures and their effects are registered once, on every placement (WP-E)', () => {
+        for (const id of ['agent-figures', 'agent-effects']) {
+            expect(WORLD_LAYERS.filter((layer) => layer.id === id)).toHaveLength(1);
+            expect(layersFor(false).some((layer) => layer.id === id)).toBe(true);
+        }
     });
 });

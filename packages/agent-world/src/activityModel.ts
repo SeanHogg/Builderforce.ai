@@ -2,6 +2,53 @@ import type { AgentSource, AskKind } from './protocol.js';
 
 export type AgentRunState = "idle" | "thinking" | "executing" | "waiting" | "failed" | "recovering";
 
+/** What a working agent is doing with its hands, from the tool it called last (the mockup's `stateFor`, M:1322). */
+export type AgentWork = "reading" | "editing" | "running" | "thinking";
+
+/** The state a figure shows: the run state, with a working run's work in place of `thinking` / `executing`. */
+export type AgentLiveState = "idle" | "waiting" | "failed" | AgentWork;
+
+/** Slots in the agent palette (`--stage-agent-1` … `--stage-agent-7`, the mockup's PALETTE). */
+export const AGENT_PALETTE_SIZE = 7;
+
+const READING = /read|grep|glob|search|find|list|fetch|view|open/i;
+const EDITING = /edit|write|patch|create|replace|insert|delete|rename|move/i;
+const RUNNING = /bash|shell|exec|run|terminal|command|test|build|install/i;
+
+/** The work a tool is: reading, editing or running; anything else is thinking. Editing wins over reading (`write_file` after `read_file`). */
+export function workForTool(tool: string | undefined): AgentWork {
+  if (!tool) return "thinking";
+  if (EDITING.test(tool)) return "editing";
+  if (RUNNING.test(tool)) return "running";
+  if (READING.test(tool)) return "reading";
+  return "thinking";
+}
+
+/** The state a figure shows for an agent. */
+export function liveStateOf(agent: { state?: AgentRunState; work?: AgentWork }): AgentLiveState {
+  switch (agent.state) {
+    case "waiting":
+    case "failed":
+      return agent.state;
+    case "thinking":
+    case "executing":
+    case "recovering":
+      return agent.work ?? "thinking";
+    default:
+      return "idle";
+  }
+}
+
+/**
+ * An agent's palette slot: a hash of its id, so the same agent is the same colour on every render, in every host and
+ * in every surface (its figure, its timeline lane, its plate). The ONE colour rule: the timeline imports it too.
+ */
+export function agentColourIndex(agentId: string): number {
+  let hash = 0;
+  for (let i = 0; i < agentId.length; i++) hash = (hash * 31 + agentId.charCodeAt(i)) | 0;
+  return Math.abs(hash) % AGENT_PALETTE_SIZE;
+}
+
 export interface WorldAgent {
   id: string;
   role: string;
@@ -23,6 +70,17 @@ export interface WorldAgent {
   focus?: string;
   /** What it said last (clipped). */
   said?: string;
+  /** When it said it (the event's `ts`), so a speech bubble can age out. */
+  saidAt?: number;
+  /** Its slot in the agent palette (`agentColourIndex` of its id): the same agent is the same colour everywhere. */
+  colorIndex?: number;
+  /** What its working run is doing, from its last tool; cleared when the run settles. */
+  work?: AgentWork;
+  /** Files it has changed: each one is a burst of sparks on the stage. */
+  edits?: number;
+  /** Messages it has sent, and to whom the last went: each one is an envelope in flight. */
+  sent?: number;
+  sentTo?: readonly string[];
   /** What its last finished run answered. */
   output?: string;
   runs: number;

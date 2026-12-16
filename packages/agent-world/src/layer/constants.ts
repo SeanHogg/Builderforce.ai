@@ -12,6 +12,12 @@ export const CROWD_COLUMNS = 8;
 /** Stand beside the room, not inside its mark. */
 export const ANCHOR_OFFSET = { x: 0.6, y: 0, z: 0.6 } as const;
 
+/** A follower (a sub-agent) stands this many crowd spacings behind the agent that started it… */
+export const FOLLOW_BEHIND = 0.9;
+
+/** …and its followers this many spacings apart, side by side. */
+export const FOLLOW_SPREAD = 0.7;
+
 /** DOM plates drawn at once. The rest collapse; the stage only projects the top N. */
 export const PLATE_LIMIT = 8;
 
