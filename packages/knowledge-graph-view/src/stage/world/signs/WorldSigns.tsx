@@ -25,8 +25,7 @@ import type { AgentWorldCopy, AgentWorldRow } from '../../../viewSpec/agentWorld
 import type { WorldLayerProps } from '../worldLayers';
 import { keepOnStage, nearness, PHONE_STAGE_PX, ZOOM_BANDS, type PlacedSign } from './keepOnStage';
 import { agentsOnLot, lotAnchors, lotFiles, type LotState, type WorldPoint } from './lotAnchors';
-import { LANDMARK_SITES, busyAnchorIds, landmarkAnchors, type LandmarkAnchor } from '../landmarks';
-import { U } from '../../../compute/tasks/placement/levelGeometry';
+import { busyAnchorIds, gateAnchor, landmarkAnchors, type LandmarkAnchor } from '../landmarks';
 import { PlacePlate } from './PlacePlate';
 import { LotSign, StoreyLabel } from './LotSign';
 import { RunningBadge } from './RunningBadge';
@@ -55,12 +54,7 @@ const byData = (root: HTMLElement, key: 'lotSign' | 'badge' | 'storey' | 'place'
     new Map(Array.from(root.querySelectorAll<HTMLElement>(`[${attr}]`), el => [el.dataset[key], el]));
 const pointOf = ([x, y, z]: readonly [number, number, number]): WorldPoint => ({ x, y, z });
 /** The site sign's spot: the city gate's plate anchor, or (no gate place) where the gate stands in the design. */
-function gatePoint(anchors: readonly LandmarkAnchor[]): WorldPoint {
-    const gate = anchors.find(anchor => anchor.kind === 'gate');
-    if (gate) return pointOf(gate.label);
-    const { home: [x, z], labelY } = LANDMARK_SITES.gate;
-    return { x: x * U, y: labelY * U, z: z * U };
-}
+const gatePoint = (anchors: readonly LandmarkAnchor[]): WorldPoint => pointOf(gateAnchor(anchors).label);
 /** Storey labels show from this near (mockup rig.r < 62), in `nearness` px. */
 const STOREY_NEAR = 18;
 

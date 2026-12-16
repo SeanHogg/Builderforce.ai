@@ -26,6 +26,7 @@ import { WalkerFigure } from './WalkerFigure';
 import { agentKey } from '../interaction/affordances';
 import { figureWalkers } from './figureMotion';
 import { StageBusContext } from '../anchor/stageBus';
+import { gateAnchor, useLandmarkAnchors } from '../world/landmarks';
 
 /** The ring's inner and outer radius and its height above the ground (M:1735-1736), body units. */
 const RING = { inner: 0.62, outer: 0.8, segments: 40, lift: 0.16, opacity: 0.6 } as const;
@@ -75,6 +76,15 @@ function useFigureMeshes(capacity: number) {
     return meshes;
 }
 
+/**
+ * Where a new figure first stands: a sub-agent at its parent (M:3658); one of a review's crew at the city gate, at the
+ * world level, so it walks in (M:2558, M:3658); anyone else on its target.
+ */
+export function spawnPoint(agent: Pick<LayerAgent, 'parentId' | 'crew'>, walkers: ReadonlyMap<string, Point3>, gate: Point3 | null): Point3 | undefined {
+    if (agent.parentId) return walkers.get(agent.parentId);
+    return agent.crew && gate ? gate : undefined;
+}
+
 /** The target a crowd pose gives a walker. */
 const targetOf = (pose: { x: number; y: number; z: number; yaw: number; seated?: boolean }): WalkTarget =>
     ({ x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw, ...(pose.seated ? { seated: true } : {}) });
@@ -88,6 +98,13 @@ function Figures({ layout, colors, world, reducedMotion, shadows, selected }: Fi
     const walkers = useMemo(() => figureWalkers(stage), [stage]);
     /** Each shown agent's base colour and ring colour, in `layout.shown` order. */
     const tones = useRef<{ base: Color; ring: Color }[]>([]);
+    // The city gate a crew walks in through (world level only).
+    const anchors = useLandmarkAnchors();
+    const gate = useMemo<Point3 | null>(() => {
+        if (!layout.world) return null;
+        const [x, y, z] = gateAnchor(anchors).position;
+        return { x, y, z };
+    }, [anchors, layout.world]);
 
     useEffect(() => { body.castShadow = shadows; body.receiveShadow = shadows; invalidate(); }, [body, shadows, invalidate]);
     // A new pick re-rings at once (the stage draws on demand).
@@ -119,8 +136,8 @@ function Figures({ layout, colors, world, reducedMotion, shadows, selected }: Fi
             const pose = layout.frame.poses[i];
             if (!pose) return;
             const target = targetOf(pose);
-            // A new sub-agent appears at its parent and walks out (M:3658).
-            const previous = walkers.get(agent.id) ?? spawnWalker(target, agent.parentId ? walkers.get(agent.parentId) : undefined);
+            // A new sub-agent appears at its parent and walks out; a crew walks in from the gate (M:3658).
+            const previous = walkers.get(agent.id) ?? spawnWalker(target, spawnPoint(agent, walkers, gate));
             const walker = stepWalker(previous, target, dt, { speed: (agent.parentId ? SUB_AGENT_SPEED : WALK_SPEED) * unit, reducedMotion });
             walkers.set(agent.id, walker);
             at.set(agent.id, walker);
