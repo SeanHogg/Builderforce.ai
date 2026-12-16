@@ -23,8 +23,8 @@ describe('the world layer registry', () => {
     });
 
     it('regression: the workspace landmarks stay world-only and the crowd keeps its anchors in every view', () => {
-        expect(layersFor(true).map((layer) => layer.id)).toEqual(['workspace-site', 'landmarks', 'agent-crowd', 'agent-figures', 'agent-effects']);
-        expect(layersFor(false).map((layer) => layer.id)).toEqual(['agent-crowd', 'agent-figures', 'agent-effects']);
+        expect(layersFor(true).map((layer) => layer.id)).toEqual(['workspace-site', 'landmarks', 'agent-figures', 'agent-effects', 'signs']);
+        expect(layersFor(false).map((layer) => layer.id)).toEqual(['agent-figures', 'agent-effects']);
     });
 
     it('regression: the place landmarks are registered once, at world scope only (WP-C1)', () => {

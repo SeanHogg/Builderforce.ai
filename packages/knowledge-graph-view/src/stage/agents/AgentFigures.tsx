@@ -6,7 +6,7 @@
  * parent are one draw each. Motion is the pure `motion.ts`: a walker per agent steps toward where the crowd puts it.
  * The stage renders on demand, so this asks for the next frame only while someone walks or works.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import {
     BoxGeometry, BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, InstancedMesh, LineBasicMaterial,
@@ -14,7 +14,7 @@ import {
 } from 'three';
 import {
     FIGURE_SCALE, SUB_AGENT_SPEED, SUB_FIGURE_SCALE, WALK_SPEED, liveStateOf, limbsFor, parentTethers, poseAnimates, poseFor,
-    ringLook, spawnWalker, stepWalker, type LayerAgent, type Point3, type WalkTarget, type Walker,
+    ringLook, spawnWalker, stepWalker, type LayerAgent, type Point3, type WalkTarget,
 } from '@builderforce/agent-world/stage';
 import { AVATAR_PART_COUNT, composeAvatarParts } from '@builderforce/stage3d/stage';
 import type { ThemeColors, WorldColors } from '../../scene/themeColors';
@@ -23,6 +23,8 @@ import type { WorldLayerProps } from '../world/worldLayers';
 import type { ActivityLayout } from './AgentLayer';
 import { figureColour, figurePartColours } from './figureColours';
 import { WalkerFigure } from './WalkerFigure';
+import { figureWalkers } from './figureMotion';
+import { StageBusContext } from '../anchor/stageBus';
 
 /** The ring's inner and outer radius and its height above the ground (M:1735-1736), body units. */
 const RING = { inner: 0.62, outer: 0.8, segments: 40, lift: 0.16, opacity: 0.6 } as const;
@@ -80,7 +82,9 @@ function Figures({ layout, colors, world, reducedMotion, shadows }: FiguresProps
     const invalidate = useThree((state) => state.invalidate);
     const capacity = 2 ** Math.ceil(Math.log2(Math.max(1, layout.shown.length)));
     const { body, rings, tethers } = useFigureMeshes(capacity);
-    const walkers = useRef(new Map<string, Walker>());
+    // The stage's ONE walker map: the plates and the effects read where each figure is from it (`figureMotion.ts`).
+    const stage = useContext(StageBusContext);
+    const walkers = useMemo(() => figureWalkers(stage), [stage]);
     /** Each shown agent's base colour and ring colour, in `layout.shown` order. */
     const tones = useRef<{ base: Color; ring: Color }[]>([]);
 
@@ -99,7 +103,7 @@ function Figures({ layout, colors, world, reducedMotion, shadows }: FiguresProps
         if (body.instanceColor) body.instanceColor.needsUpdate = true;
         // Agents that left stop walking; their figures go with them.
         const shown = new Set(layout.shown.map((agent) => agent.id));
-        for (const id of walkers.current.keys()) if (!shown.has(id)) walkers.current.delete(id);
+        for (const id of walkers.keys()) if (!shown.has(id)) walkers.delete(id);
         invalidate();
     }, [layout, colors, world, body, invalidate]);
 
@@ -113,9 +117,9 @@ function Figures({ layout, colors, world, reducedMotion, shadows }: FiguresProps
             if (!pose) return;
             const target = targetOf(pose);
             // A new sub-agent appears at its parent and walks out (M:3658).
-            const previous = walkers.current.get(agent.id) ?? spawnWalker(target, agent.parentId ? walkers.current.get(agent.parentId) : undefined);
+            const previous = walkers.get(agent.id) ?? spawnWalker(target, agent.parentId ? walkers.get(agent.parentId) : undefined);
             const walker = stepWalker(previous, target, dt, { speed: (agent.parentId ? SUB_AGENT_SPEED : WALK_SPEED) * unit, reducedMotion });
-            walkers.current.set(agent.id, walker);
+            walkers.set(agent.id, walker);
             at.set(agent.id, walker);
             const live = liveStateOf(agent);
             const figurePose = poseFor(live, walker, target);

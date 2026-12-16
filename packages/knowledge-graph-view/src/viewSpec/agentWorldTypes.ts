@@ -136,6 +136,25 @@ export interface AgentWorldCopy {
     deny: string;
     answer: string;
     answerFailed: string;
+    plateLead: string;
+    plateHostChat: string;
+    plateHostAcp: string;
+    plateHostWorkforce: string;
+    askPillQuestion: string;
+    askPillApproval: string;
+    askVerbQuestion: string;
+    askVerbApproval: string;
+    askCompactLabel: string;
+    signWebsite: string;
+    signRunning: string;
+    signStopped: string;
+    signFiles: string;
+    signAgentHere: string;
+    signAgentsHere: string;
+    signExpandRun: string;
+    signExpand: string;
+    siteLod: string;
+    siteLodLevel: string;
     focusChat: string;
     showChat: string;
     hideChat: string;
@@ -311,6 +330,8 @@ export type AgentWorldLandmark = 'site' | 'model' | 'card' | 'hq' | 'board' | 'a
     | 'scene' | 'world3d' | 'game';
 
 export interface AgentWorldRow {
+    /** A website's address: its lot sign says "Running · {url}" while it runs. */
+    url?: string;
     landmark?: AgentWorldLandmark;
     id: string;
     title: string;

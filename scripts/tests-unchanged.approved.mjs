@@ -888,5 +888,17 @@ export const APPROVED_THIS_PUSH = [
     reason: 'WP-C1 (agent-world fidelity inventory §3): the place landmarks are a new world-scope layer registered with one entry in WORLD_LAYERS, so the exact registry order the regression pins gains it. Approved by the planning model in the WP-C1 brief.',
     approvedBy: APPROVED_BY,
   },
+  {
+    file: 'packages/knowledge-graph-view/src/stage/world/worldLayers.test.ts',
+    changed: "'the workspace landmarks stay world-only and the crowd keeps its anchors in every view' drops 'agent-crowd' from both ordered id lists and adds 'signs' last at the world level; every other assertion is unchanged.",
+    reason: 'WP-F (agent-world fidelity inventory §5): the old merged crowd (AgentMeshes) is retired now that WP-E\'s agent-figures layer draws the agents, and the in-world signs are a new world-scope layer. Approved by the planning model (coordinator) in the WP-F brief and its follow-up.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/knowledge-graph-view/src/viewSpec/worldActivity.test.tsx',
+    changed: "'file paths and graph refs stand at the active building or room door and tether to it' loses its last three lines (the agentGeometry vertex count) and the agentGeometry import; the tether, matrix and yaw assertions are unchanged.",
+    reason: 'WP-F: agentGeometry (stage3d avatarBody.ts) was the retired crowd mesh\'s body and is deleted with it; the jointed figures compose AVATAR_BODY parts instead (covered by avatarBody.test.ts). Approved by the planning model (coordinator) in the WP-F follow-up.',
+    approvedBy: APPROVED_BY,
+  },
 ];
 export const APPROVED = [...APPROVED_PERMANENT, ...APPROVED_THIS_PUSH];

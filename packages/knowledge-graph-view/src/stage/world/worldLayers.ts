@@ -10,13 +10,14 @@
  * `worldMaterial` / `useWorldMaterial` (`./worldMaterial`) and cast and receive the sun's shadow (`SHADOWED`).
  */
 
-import { createElement, type ComponentType } from 'react';
+import type { ComponentType } from 'react';
 import type { ThemeColors, WorldColors } from '../../scene/themeColors';
-import { AgentMeshes, type ActivityLayout } from '../agents/AgentLayer';
+import type { ActivityLayout } from '../agents/AgentLayer';
 import { WorkspaceSite } from '../agents/WorkspaceSite';
 import { WorldLandmarks } from './landmarks';
 import { AgentFigures } from '../agents/AgentFigures';
 import { AgentEffects } from '../agents/AgentEffects';
+import { WorldSigns } from './signs/WorldSigns';
 
 export interface WorldLayerProps {
     /** The resolved theme tones (`ThemeColors`): every colour a layer paints comes from here. */
@@ -39,18 +40,13 @@ export interface WorldLayer {
     readonly Component: ComponentType<WorldLayerProps>;
 }
 
-/** The agents' instanced bodies, wherever the crowd stands. */
-function Crowd({ crowd, colors }: WorldLayerProps) {
-    return crowd ? createElement(AgentMeshes, { layout: crowd, colors }) : null;
-}
-
 /** Bottom first. Add a package's layer with one entry, in drawing order. */
 export const WORLD_LAYERS: readonly WorldLayer[] = [
     { id: 'workspace-site', scope: 'world', Component: WorkspaceSite },
     { id: 'landmarks', scope: 'world', Component: WorldLandmarks },
-    { id: 'agent-crowd', scope: 'stage', Component: Crowd },
     { id: 'agent-figures', scope: 'stage', Component: AgentFigures },
     { id: 'agent-effects', scope: 'stage', Component: AgentEffects },
+    { id: 'signs', scope: 'world', Component: WorldSigns },
 ];
 
 /** The layers to mount: every `stage` layer, and the `world` ones at the world level. Order kept. */

@@ -3,7 +3,7 @@
  * flies in an arc to each agent it messages. Triggered by the agents' `edits` / `sent` counters growing (the pure
  * `effectTriggers`), stepped by the pure `effects.ts`, drawn as two instanced meshes. Reduced motion draws none.
  */
-import { useEffect, useMemo, useRef } from 'react';
+import { useContext, useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { BoxGeometry, Color, DynamicDrawUsage, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Vector3 } from 'three';
 import {
@@ -15,6 +15,8 @@ import { agentColour } from '../../scene/themeTokens';
 import { worldMaterial } from '../world/worldMaterial';
 import type { WorldLayerProps } from '../world/worldLayers';
 import type { ActivityLayout } from './AgentLayer';
+import { figureAt, figureWalkers, type FigureWalkers } from './figureMotion';
+import { StageBusContext } from '../anchor/stageBus';
 
 /** Live effects at once; the oldest give way. */
 const SPARK_CAP = 64;
@@ -49,10 +51,10 @@ function useEffectMeshes() {
     return meshes;
 }
 
-/** Where an agent's work is: the slot its focus tether ends on, else where it stands. */
-function workPoint(layout: ActivityLayout, agentId: string): Point3 | undefined {
+/** Where an agent's work is: the slot its focus tether ends on, else where its figure stands. */
+function workPoint(layout: ActivityLayout, walkers: FigureWalkers, agentId: string): Point3 | undefined {
     const tether = layout.frame.tethers.find((view) => view.tether.agentId === agentId)?.tether.to;
-    return tether ?? layout.frame.poses.find((pose) => pose.agentId === agentId);
+    return tether ?? figureAt(walkers, agentId, layout.frame.poses.find((pose) => pose.agentId === agentId));
 }
 
 function Effects({ layout, world }: { layout: ActivityLayout; world: WorldColors }) {
@@ -60,12 +62,15 @@ function Effects({ layout, world }: { layout: ActivityLayout; world: WorldColors
     const { sparks, envelopes } = useEffectMeshes();
     const live = useRef<{ sparks: Spark[]; flights: Flight[]; seed: number }>({ sparks: [], flights: [], seed: 1 });
     const seen = useRef(new Map<string, { edits: number; sent: number }>());
+    // Envelopes fly between where the figures ARE (the walkers `AgentFigures` steps), not where the crowd sends them.
+    const stage = useContext(StageBusContext);
+    const walkers = useMemo(() => figureWalkers(stage), [stage]);
 
     useEffect(() => {
         const state = live.current, unit = layout.unit;
         const { wrote, sent } = effectTriggers(layout.shown, seen.current);
         for (const id of wrote) {
-            const at = workPoint(layout, id);
+            const at = workPoint(layout, walkers, id);
             if (at) state.sparks.push(...sparkBurst({ x: at.x, y: at.y + SPARK_LIFT * unit, z: at.z }, agentColourIndex(id), state.seed++));
         }
         const shown = new Set(layout.shown.map((agent) => agent.id));
@@ -75,7 +80,7 @@ function Effects({ layout, world }: { layout: ActivityLayout; world: WorldColors
         state.sparks = state.sparks.slice(-SPARK_CAP);
         state.flights = state.flights.slice(-FLIGHT_CAP);
         if (wrote.length || sent.length) invalidate();
-    }, [layout, invalidate]);
+    }, [layout, walkers, invalidate]);
 
     useFrame((_, delta) => {
         const state = live.current;
@@ -93,7 +98,7 @@ function Effects({ layout, world }: { layout: ActivityLayout; world: WorldColors
         const at = new Map(layout.frame.poses.map((pose) => [pose.agentId, pose]));
         let shown = 0;
         for (const flight of state.flights) {
-            const from = at.get(flight.from), to = at.get(flight.to);
+            const from = figureAt(walkers, flight.from, at.get(flight.from)), to = figureAt(walkers, flight.to, at.get(flight.to));
             if (!from || !to) continue;
             const p = envelopePoint(from, to, flight.t, unit);
             m.compose(v.set(p.x, p.y, p.z), q.setFromAxisAngle(UP, flight.t * ENVELOPE_SECONDS * 4), s.set(ENVELOPE_SIZE[0] * unit, ENVELOPE_SIZE[1] * unit, ENVELOPE_SIZE[2] * unit));

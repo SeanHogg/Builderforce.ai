@@ -4,7 +4,7 @@
  */
 export { ANCHOR_OFFSET, CROWD_COLUMNS, CROWD_SPACING, FOCUS_DIM_OPACITY, FOLLOW_BEHIND, FOLLOW_SPREAD, PLATE_LIMIT, TETHER_EPSILON } from "./constants.js";
 export { crowdPositions, packInstanceMatrices, slotMap, yawToward, type CrowdOptions, type CrowdOrigin } from "./crowd.js";
-export { declutterPlates, namePlateRects, type DeclutterOptions } from "./declutter.js";
+export { clampTo, declutterPlates, firstWord, namePlateRects, nextCompact, packPlates, type DeclutterOptions, type PackItem, type PackMemory, type PackOptions, type PackStage, type PackedPlate, type PlateCompact, type ScreenBox } from "./declutter.js";
 export { agentLayerFrame, projectedAgentPlates, type AgentLayerFrame, type AgentLayerInput, type NamePlateView, type TetherView } from "./frame.js";
 export { parentTethers, tethers } from "./tethers.js";
 export * from "./motion.js";

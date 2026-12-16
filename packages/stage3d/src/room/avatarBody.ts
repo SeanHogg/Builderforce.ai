@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, Euler, Matrix4, Quaternion, Vector3 } from 'three';
+import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 
 type Vector = [number, number, number];
 /** The joint a part turns with. `root` parts (the torso) never turn on their own. */
@@ -78,26 +78,4 @@ export function composeAvatarParts(root: Matrix4, pose: AvatarPose, write: (part
         out.multiplyMatrices(fig, joint).multiply(part).multiply(size);
         write(index, out);
     });
-}
-
-/** One body geometry for every avatar instance. Vertex luminance separates its head, eyes and limbs. */
-export function agentGeometry(unit: number) {
-    const box = new BoxGeometry(1, 1, 1);
-    const corners = box.index!, position = box.getAttribute('position'), normal = box.getAttribute('normal');
-    const positions = new Float32Array(AVATAR_BODY.length * corners.count * 3), colors = new Float32Array(positions.length);
-    AVATAR_BODY.forEach(({ at: [x, y, z], size: [width, height, depth], light }, part) => {
-        for (let i = 0; i < corners.count; i++) {
-            const vertex = corners.getX(i), offset = (part * corners.count + i) * 3;
-            positions[offset] = (x + width * position.getX(vertex)) * unit;
-            positions[offset + 1] = (y + AVATAR_FOOT_OFFSET + height * position.getY(vertex)) * unit;
-            positions[offset + 2] = (z + depth * position.getZ(vertex)) * unit;
-            const tone = light * (.8 + .18 * normal.getY(vertex) - .08 * normal.getX(vertex));
-            colors.fill(tone, offset, offset + 3);
-        }
-    });
-    box.dispose();
-    const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new BufferAttribute(positions, 3));
-    geometry.setAttribute('color', new BufferAttribute(colors, 3));
-    return geometry;
 }
