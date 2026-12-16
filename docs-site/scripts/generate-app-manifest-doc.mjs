@@ -1,7 +1,8 @@
 /**
  * Generates src/content/docs/reference/app-manifest.md from the runtime's published JSON Schema
  * (`APP_MANIFEST_SCHEMA_V1`), so the page can never drift from what the parser accepts.
- * Run: node scripts/generate-app-manifest-doc.mjs   (after `pnpm install` in the repo root's api/).
+ * Run: node scripts/generate-app-manifest-doc.mjs   (after a root `pnpm install` that includes api/, which links the
+ * runtime package into api/node_modules).
  */
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

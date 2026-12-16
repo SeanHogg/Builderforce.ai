@@ -21,7 +21,8 @@ In the [BuilderForce publisher's Trusted Publishing settings](https://marketplac
 ## Local publish
 
 ```bash
-npm install
+# Install from the repo root (one pnpm workspace), then work in clients/vscode:
+(cd ../.. && pnpm install --filter "{./clients/vscode}...")
 npm run compile
 npm run package                 # → builderforce-ai-<version>.vsix
 code --install-extension builderforce-ai-*.vsix   # smoke-test the .vsix

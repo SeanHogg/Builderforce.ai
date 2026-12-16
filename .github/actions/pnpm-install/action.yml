@@ -1,17 +1,24 @@
 name: Install the pnpm workspace
 description: >
   THE install step of every job: restore the pnpm store, then `pnpm install --frozen-lockfile` at the REPO ROOT (one
-  workspace, one lockfile), filtered to the projects the job needs. Each entry selects every workspace project under
-  that directory (so `agent-runtime` brings its `ui` and `extensions/*`) together with every workspace package they
-  depend on (`--filter "{./<dir>}..."`), so a consumer's local packages are installed with it.
+  workspace, one lockfile), filtered to the projects the job needs. Each entry selects the workspace project in that
+  ONE directory (pnpm 10 matches `{./<dir>}` exactly; write `<dir>/**` for the whole subtree, e.g. `agent-runtime/**`
+  for agent-runtime, its `ui` and `extensions/*`) together with every workspace package it depends on
+  (`--filter "{./<dir>}..."`), so a consumer's local packages are installed with it.
   Run it AFTER pnpm/action-setup and actions/setup-node.
 inputs:
   filters:
     description: >
-      Repo-relative project directories (or directory globs), separated by newlines or spaces. Empty: the whole
-      workspace.
+      Repo-relative project directories (or directory globs), separated by newlines or spaces. Required unless
+      `all: 'true'`.
     required: false
     default: ''
+  all:
+    description: >
+      'true' to install the WHOLE workspace (no filter). Must be asked for: an empty `filters` is an error, never a
+      silent install of every project.
+    required: false
+    default: 'false'
   ignore-scripts:
     description: >
       'true' to install with --ignore-scripts (no lifecycle or dependency build scripts). Only the jobs whose Brain
@@ -36,6 +43,7 @@ runs:
       env:
         FILTERS: ${{ inputs.filters }}
         IGNORE_SCRIPTS: ${{ inputs.ignore-scripts }}
+        ALL: ${{ inputs.all }}
       run: |
         set -euo pipefail
         set -f # a glob in FILTERS is pnpm's to expand, never the shell's
@@ -43,6 +51,10 @@ runs:
         for dir in $FILTERS; do
           args+=(--filter "{./${dir#./}}...")
         done
+        if [ "${#args[@]}" -eq 2 ] && [ "$ALL" != "true" ]; then
+          echo "::error::pnpm-install: neither \`filters\` nor \`all: 'true'\` was given; name the projects this job needs."
+          exit 1
+        fi
         if [ "$IGNORE_SCRIPTS" = "true" ]; then args+=(--ignore-scripts); fi
         echo "pnpm ${args[*]}"
         pnpm "${args[@]}"

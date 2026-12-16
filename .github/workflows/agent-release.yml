@@ -14,6 +14,10 @@ env:
   NPM_CONFIG_FETCH_RETRIES: "5"
   NPM_CONFIG_FETCH_RETRY_MINTIMEOUT: "20000"
   NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT: "120000"
+  # THE install set of every job here: agent-runtime, its ui and every extensions/* project (typecheck and the
+  # package cover the extensions). pnpm 10 matches a `{./dir}` filter against that ONE directory; the `/**` glob
+  # takes the whole subtree (agent-runtime itself included), and pnpm-install's `...` adds what they depend on.
+  AGENT_RUNTIME_FILTERS: agent-runtime/**
 
 permissions:
   contents: read
@@ -42,11 +46,12 @@ jobs:
           node-version: 24
 
       # packages/agent-tools, code and builderforce-mcp are compiled from source (tsconfig paths); their npm imports
-      # (@seanhogg/builderforce-memory/working) resolve from THEIR node_modules, so they join the install.
+      # (@seanhogg/builderforce-memory/working) resolve from THEIR node_modules. agent-runtime declares them as
+      # `workspace:*` devDependencies, so the install set's `...` brings them in.
       - uses: ./.github/actions/pnpm-install
         with:
           cache-scope: package-agents
-          filters: agent-runtime packages/agent-tools packages/code packages/builderforce-mcp
+          filters: ${{ env.AGENT_RUNTIME_FILTERS }}
       - run: pnpm run ${{ matrix.script }}
 
   # The on-prem agent CLI every installer (install.sh / install.ps1 / install-cli.sh,
@@ -75,7 +80,7 @@ jobs:
       - uses: ./.github/actions/pnpm-install
         with:
           cache-scope: package-agents
-          filters: agent-runtime packages/agent-tools packages/code packages/builderforce-mcp
+          filters: ${{ env.AGENT_RUNTIME_FILTERS }}
 
       # agent-runtime/vendor/ is gitignored (Docker builds exclude it too), so a
       # fresh checkout here has neither the A2UI renderer sources nor a prebuilt
@@ -88,11 +93,13 @@ jobs:
           BUILDERFORCE_AGENTS_A2UI_SKIP_MISSING: "1"
 
       # The tarball's entry point must actually start before it reaches every installer.
+      # `pnpm pack`, not `npm pack`: only pnpm replaces the manifest's `workspace:*` specifiers with real versions.
       - name: Pack and smoke-test the CLI
         id: package
         run: |
           scratch=$(mktemp -d)
-          archive="$scratch/$(npm pack --ignore-scripts --silent --pack-destination "$scratch")"
+          pnpm --config.ignore-scripts=true pack --pack-destination "$scratch" >/dev/null
+          archive="$(ls "$scratch"/*.tgz)"
           tar -xf "$archive" -C "$scratch"
           ln -s "$PWD/node_modules" "$scratch/package/node_modules"
           node "$scratch/package/builderforce.mjs" --version

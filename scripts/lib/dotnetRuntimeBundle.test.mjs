@@ -10,8 +10,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import {
-  DOTNET_BUNDLE_CACHE_CONTROL, DOTNET_BUNDLE_R2_PREFIX, bundleObjectKey, bundleProblems, lockedVersion, uploadOrder,
+  DOTNET_BUNDLE_CACHE_CONTROL, DOTNET_BUNDLE_R2_PREFIX, WEBCONTAINERS_PACKAGE, bundleObjectKey, bundleProblems, uploadOrder,
 } from './dotnetRuntimeBundle.mjs';
+import { lockedImporterVersion } from './pnpmLockfile.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const sha = (text) => createHash('sha256').update(text).digest('hex');
@@ -34,15 +35,17 @@ test('reads the exact version the frontend lockfile resolved, peer suffix droppe
     "      '@seanhogg/builderforce-webcontainers':", '        specifier: ^2026.11.4', '        version: 2026.11.5(@typescript/typescript6@6.0.2)',
     "      '@seanhogg/builderforce-webcontainers-core':", '        specifier: ^2026.11.4', '        version: 2026.11.9',
   ].join('\n');
-  assert.equal(lockedVersion(lock), '2026.11.5');
-  assert.equal(lockedVersion(lock.replace(/\n/g, '\r\n')), '2026.11.5');
-  assert.equal(lockedVersion('importers: {}'), null);
-  assert.equal(lockedVersion(lock.replace('2026.11.5(', 'link:../x(')), null);
+  // The dead `lockedVersion(lock, name = WEBCONTAINERS_PACKAGE, importer = '.')` pass-through was deleted; these four
+  // assertions are the same cases through the one reader, lockedImporterVersion.
+  assert.equal(lockedImporterVersion(lock, WEBCONTAINERS_PACKAGE), '2026.11.5'); // regression: single root pnpm workspace (2026-12-16)
+  assert.equal(lockedImporterVersion(lock.replace(/\n/g, '\r\n'), WEBCONTAINERS_PACKAGE), '2026.11.5'); // regression: single root pnpm workspace (2026-12-16)
+  assert.equal(lockedImporterVersion('importers: {}', WEBCONTAINERS_PACKAGE), null); // regression: single root pnpm workspace (2026-12-16)
+  assert.equal(lockedImporterVersion(lock.replace('2026.11.5(', 'link:../x('), WEBCONTAINERS_PACKAGE), null); // regression: single root pnpm workspace (2026-12-16)
 });
 
 test('reads the real frontend lockfile', () => {
   // regression: single root pnpm workspace (2026-12-16) — the frontend is the `frontend` importer of the root lockfile.
-  const version = lockedVersion(readFileSync(join(root, 'pnpm-lock.yaml'), 'utf8'), undefined, 'frontend');
+  const version = lockedImporterVersion(readFileSync(join(root, 'pnpm-lock.yaml'), 'utf8'), WEBCONTAINERS_PACKAGE, 'frontend');
   assert.match(version ?? '', /^\d+\.\d+\.\d+/);
 });
 
@@ -58,12 +61,13 @@ test('regression: single root pnpm workspace (2026-12-16) — reads the named im
     "      '@seanhogg/builderforce-webcontainers':", '        specifier: ^2026.11.4', '        version: 2026.11.5',
     '', 'packages:', '', "  '@seanhogg/builderforce-webcontainers@2026.11.9':", '    resolution: {integrity: sha512-x}',
   ].join('\n');
-  assert.equal(lockedVersion(lock, undefined, 'frontend'), '2026.11.5');
-  assert.equal(lockedVersion(lock, undefined, 'clients/vscode'), '2026.11.7');
-  assert.equal(lockedVersion(lock, 'wrangler', 'clients/vscode'), '4.73.0');
-  assert.equal(lockedVersion(lock, 'wrangler', 'frontend'), null);
-  assert.equal(lockedVersion(lock, undefined, 'worker'), null);
-  assert.equal(lockedVersion(lock), null, 'the root importer declares nothing');
+  // regression: single root pnpm workspace (2026-12-16) — lockedImporterVersion directly (no wrapper defaults).
+  assert.equal(lockedImporterVersion(lock, WEBCONTAINERS_PACKAGE, 'frontend'), '2026.11.5');
+  assert.equal(lockedImporterVersion(lock, WEBCONTAINERS_PACKAGE, 'clients/vscode'), '2026.11.7');
+  assert.equal(lockedImporterVersion(lock, 'wrangler', 'clients/vscode'), '4.73.0');
+  assert.equal(lockedImporterVersion(lock, 'wrangler', 'frontend'), null);
+  assert.equal(lockedImporterVersion(lock, WEBCONTAINERS_PACKAGE, 'worker'), null);
+  assert.equal(lockedImporterVersion(lock, WEBCONTAINERS_PACKAGE), null, 'the root importer declares nothing');
 });
 
 test('keys every file under webcontainers/dotnet/<version>/ and uploads the manifest last', () => {

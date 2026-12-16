@@ -127,8 +127,9 @@ with a local model picked and no account signed in.
 ## Development
 
 ```bash
-npm install
-npm run compile      # or: npm run watch
+# From the repo root (one pnpm workspace, one lockfile):
+pnpm install --filter "{./clients/vscode}..."
+pnpm --dir clients/vscode run compile      # or: pnpm --dir clients/vscode run watch
 # Press F5 in VS Code to launch the Extension Development Host
 ```
 

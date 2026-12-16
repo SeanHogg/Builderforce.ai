@@ -14,5 +14,6 @@ RUN pnpm fetch --frozen-lockfile
 
 COPY . .
 
-RUN pnpm install --offline --frozen-lockfile --filter "{./agent-runtime}..."
+# `/**`: pnpm 10 matches `{./agent-runtime}` against that one directory; the glob adds its ui and extensions/*.
+RUN pnpm install --offline --frozen-lockfile --filter "{./agent-runtime/**}..."
 WORKDIR /repo/agent-runtime

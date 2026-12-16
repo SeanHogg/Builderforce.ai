@@ -27,29 +27,29 @@
 volumes:
   sdk-dist:
   studio-dist:
-  sdk-node-modules:
-  studio-node-modules:
   pg-data:
 
 services:
   # ---------------------------------------------------------------------------
   # Workspace watchers — produce dist/ to named volumes that frontend consumes.
-  # Each runs `npm install` once then `tsup --watch` for the stack's lifetime.
+  # The repo is ONE pnpm workspace, so a package cannot be installed on its own
+  # (its `workspace:*` dependencies resolve only from the root). The watchers run
+  # in the frontend image's `deps` stage, whose root install (`{./frontend}...`)
+  # already covers sdk and studio with their devDependencies (tsup), and run
+  # `tsup --watch` for the stack's lifetime. Only the sources are bind-mounted,
+  # so the image's node_modules stay visible and nothing installs into the host.
   # ---------------------------------------------------------------------------
   sdk-watch:
-    image: node:24-bookworm-slim
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      target: deps
     working_dir: /repo/packages/sdk
-    command:
-      - sh
-      - -c
-      - "npm install --no-audit --no-fund && npx tsup --config tsup.config.ts --watch"
+    command: ["pnpm", "exec", "tsup", "--config", "tsup.config.ts", "--watch"]
     volumes:
-      # The relative layout the package's tsup config and tsconfig expect: `packages/<name>` beside its
-      # sibling packages (tsconfig `paths`) and `scripts/` (`../../scripts/tsup.base.mjs`). node_modules and
-      # dist live in named volumes so the install never writes into the host checkout.
-      - ./packages:/repo/packages
+      - ./packages/sdk/src:/repo/packages/sdk/src:ro
+      - ./packages/sdk/tsup.config.ts:/repo/packages/sdk/tsup.config.ts:ro
       - ./scripts:/repo/scripts:ro
-      - sdk-node-modules:/repo/packages/sdk/node_modules
       - sdk-dist:/repo/packages/sdk/dist
     healthcheck:
       test: ["CMD-SHELL", "test -f /repo/packages/sdk/dist/index.mjs"]
@@ -61,18 +61,22 @@ services:
   # One watcher owns the studio package: engine, /voice, /react and styles.css
   # all come out of the one tsup build (styles.css is copied in its onSuccess).
   studio-watch:
-    image: node:24-bookworm-slim
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+      target: deps
     working_dir: /repo/packages/studio
-    command:
-      - sh
-      - -c
-      - "cd /repo/packages/studio && npm install --no-audit --no-fund && npx tsup --config tsup.config.ts --watch"
+    command: ["pnpm", "exec", "tsup", "--config", "tsup.config.ts", "--watch"]
     volumes:
-      # Same layout as sdk-watch, plus `webdit/` (studio's `file:../../webdit/*` dependencies).
-      - ./packages:/repo/packages
+      # Same layout as sdk-watch, plus the `@webdit/*` workspace sources studio bundles
+      # (source-only packages: their `main` is src/index.ts).
+      - ./packages/studio/src:/repo/packages/studio/src:ro
+      - ./packages/studio/tsup.config.ts:/repo/packages/studio/tsup.config.ts:ro
       - ./scripts:/repo/scripts:ro
-      - ./webdit:/repo/webdit
-      - studio-node-modules:/repo/packages/studio/node_modules
+      - ./webdit/shared/src:/repo/webdit/shared/src:ro
+      - ./webdit/runtime/src:/repo/webdit/runtime/src:ro
+      - ./webdit/torch/src:/repo/webdit/torch/src:ro
+      - ./webdit/converter/src:/repo/webdit/converter/src:ro
       - studio-dist:/repo/packages/studio/dist
     healthcheck:
       test: ["CMD-SHELL", "test -f /repo/packages/studio/dist/index.mjs && test -f /repo/packages/studio/dist/react.mjs && test -f /repo/packages/studio/dist/voice.mjs && test -f /repo/packages/studio/dist/styles.css"]
@@ -214,18 +218,20 @@ services:
       # public/i18n/ (gitignored) before next dev boots.
       - ./frontend/public:/repo/frontend/public
       - ./frontend/next.config.js:/repo/frontend/next.config.js:ro
-      - ./packages/sdk:/repo/packages/sdk
-      - ./packages/studio:/repo/packages/studio
+      # Only the watcher-built dist/ volumes and sources: mounting a whole package
+      # dir would hide the image's per-project node_modules (one pnpm workspace).
+      - ./packages/sdk/src:/repo/packages/sdk/src:ro
+      - ./packages/studio/src:/repo/packages/studio/src:ro
       - sdk-dist:/repo/packages/sdk/dist
       - studio-dist:/repo/packages/studio/dist
       # The other workspace packages frontend/package.json declares. They have
       # no watcher — the frontend consumes the dist/ already built on the host —
-      # but they MUST be mounted: the image does not build their dist/, so without
-      # them every import of @seanhogg/builderforce-brain-embedded (28 files),
+      # but their dist/ MUST be mounted: the image does not build it, so without
+      # it every import of @seanhogg/builderforce-brain-embedded (28 files),
       # -brain-ui and -embedded fails at runtime.
-      - ./packages/brain-embedded:/repo/packages/brain-embedded:ro
-      - ./packages/brain-ui:/repo/packages/brain-ui:ro
-      - ./packages/builderforce-embedded:/repo/packages/builderforce-embedded:ro
+      - ./packages/brain-embedded/dist:/repo/packages/brain-embedded/dist:ro
+      - ./packages/brain-ui/dist:/repo/packages/brain-ui/dist:ro
+      - ./packages/builderforce-embedded/dist:/repo/packages/builderforce-embedded/dist:ro
       # tsconfig path aliases (not npm deps) that frontend/src imports.
       - ./packages/resume-ai/src:/repo/packages/resume-ai/src:ro
       - ./packages/score-math/src:/repo/packages/score-math/src:ro

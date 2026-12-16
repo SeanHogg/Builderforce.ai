@@ -165,7 +165,9 @@ run_quiet_logged() {
 
 bootstrap_deps_if_needed() {
   if [ ! -x node_modules/.bin/vitest ]; then
-    run_quiet_logged "pnpm install --frozen-lockfile" ".local/bootstrap-install.log" pnpm install --frozen-lockfile
+    # The cwd is the PR worktree's root, which is the pnpm workspace root (one workspace, one lockfile): install
+    # agent-runtime, its ui and extensions/* from here.
+    run_quiet_logged "pnpm install (agent-runtime/**)" ".local/bootstrap-install.log" pnpm install --frozen-lockfile --filter "{./agent-runtime/**}..."
   fi
 }
 

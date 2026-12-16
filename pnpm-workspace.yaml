@@ -77,7 +77,9 @@ overrides:
   'vite@>=6 <6.4.4': ^6.4.4
   'vite@>=7 <7.3.7': ^7.3.7
   'vite@>=8 <8.3.3': ^8.3.3
-  # protobufjs: clients/vscode, studio, frontend and webdit/runtime resolve 7; agent-runtime pinned 8.8.0.
+  # protobufjs: clients/vscode, studio, frontend and webdit/runtime resolve 7; agent-runtime pinned 8.8.0. Each floor is
+  # the first patched release of its major for GHSA-vr58-973w-rrxh and GHSA-85hq-9rm8-3w8q (7.6.6 / 8.8.0; 8.8.0 also
+  # GHSA-v773-3wx6-qc35). Dependabot shows no open protobufjs alert (checked 2026-12-16).
   'protobufjs@<7.6.6': ^7.6.6
   'protobufjs@>=8 <8.8.0': ^8.8.0
   # form-data: agent-runtime floored 2, clients/vscode 4; 3 gets its own advisory floor (fixed in 2.5.4 / 3.0.4 / 4.0.4).
@@ -97,7 +99,8 @@ overrides:
 
   # ── Floors ──────────────────────────────────────────────────────────────────
   # Were bare `x: ^N` in one project; as floors they no longer drag other projects' newer majors down:
-  # uuid (agent-runtime ^11; chrome, frontend, brain-ui and vscode resolve 14), undici (knowledge-graph-view resolves 8),
+  # uuid (agent-runtime's ^11; no project declares uuid, and every transitive range — the older ones lifted by this
+  # floor — resolves to the one uuid in the lockfile, 11.1.1), undici (knowledge-graph-view resolves 8),
   # cookie (frontend ^0.7; api, documents and worker resolve 1), tough-cookie (agent-runtime 4.1.3; others resolve 6).
   'uuid@<11.1.1': ^11.1.1
   'undici@<7.30.1': ^7.30.1

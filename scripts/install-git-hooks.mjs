@@ -2,7 +2,7 @@
 /**
  * Point this checkout's git at the repo's ONE hooks dir (`.githooks/`).
  *
- * Run by api's `prepare` script, so any `pnpm install` in api/ wires it. A relative
+ * Run by api's `prepare` script, so any root `pnpm install` that includes api/ wires it. A relative
  * `core.hooksPath` resolves against the working-tree root, where `.githooks/` lives.
  *
  * A no-op in CI, outside a git checkout (Docker build contexts, tarball installs) and

@@ -741,7 +741,6 @@ Source: [unified-platform-gap-review.md](../specs/tasks/unified-platform-gap-rev
 - `UP-G016` **Consistency debt across the repos.**
   - Package scope stays `@seanhogg/*` (user, 2026-11-26), so no rename is planned.
   - The WebContainer launcher's progress text (`factMegabytes`, `filesReadSummary`, `launchLogPlan`, `launchLogRead` in `clients/vscode/src/composerCommands/launcherLabels.ts`) still shows megabytes computed by `megabytesOf` in the sibling `builderforce-webcontainers` repo (`packages/browser/src/launcher/page/launchLog.ts:66,74`, `view/filesSection.ts:46`, `view/loadingPanel.ts:90`), not the one byte format. Fixing it is a change and release in that repo, then a version bump here.
-  - There is no root workspace, so the repo carries 59 lockfiles, and a dependency bump has to refresh each one. A single pnpm workspace would replace them. Blocker: an explicit operator decision. One root lockfile re-resolves every transitive dependency of about 55 packages at once. `agent-runtime` is already its own nested pnpm workspace and would have to stay outside. The only full check is CI on main, which deploys.
 - `UP-G015` **Synapse Code-OSS rollout is open.** The Tauri Synapse app was removed on 2026-11-27. The build recipe is in `builderforce-inference/app`. The replacement targets these capabilities.
   - runs the unchanged Builderforce VSIX (agent runtime and code visualizer), with the proposed API `chatSessionsProvider` enabled for it;
   - ships the Spawn extension (`UP-G017`);

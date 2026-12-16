@@ -43,7 +43,8 @@ builderforce plugins install @builderforce/zalouser
 
 ```bash
 builderforce plugins install ./extensions/zalouser
-cd ./extensions/zalouser && pnpm install
+# 源码检出是一个 pnpm 工作区：请在仓库根目录安装插件的依赖。
+pnpm -C .. install --filter "{./agent-runtime/extensions/zalouser}..."
 ```
 
 之后重启 Gateway 网关。

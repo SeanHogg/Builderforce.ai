@@ -47,7 +47,7 @@ depends on `BF_PROJECT_ID`:
 
 ```bash
 cp .env.example .env   # fill in BF_QA_EMAIL / BF_QA_PASSWORD (+ BF_PROJECT_ID for project mode)
-npm install
+(cd .. && pnpm install --filter "{./qa-e2e}...")   # one pnpm workspace: install from the repo root
 npx playwright install chromium
 npm run ci             # pull → test → report
 ```

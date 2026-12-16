@@ -9,8 +9,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { after, test } from 'node:test';
 import {
-  findWorkspaceRoot, globToRegExp, listWorkspacePackages, matchesWorkspace, parseWorkspaceYaml, readWorkspaceConfig,
-  resolveWorkspaceSpec, workspacePackageDirs,
+  findWorkspaceRoot, listWorkspacePackages, matchesWorkspace, parseWorkspaceYaml, readWorkspaceConfig,
+  resolveWorkspaceSpec, workspaceGlobRegExp, workspacePackageDirs,
 } from './workspacePackages.mjs';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -56,6 +56,9 @@ test('rejects YAML it does not understand rather than guessing', () => {
 });
 
 test('globs: * is one segment, ** any number (zero included), x/** also matches x', () => {
+  // regression: single root pnpm workspace (2026-12-16) — the local compiler is gone; workspaceGlobRegExp reads the
+  // workspace glob through the ONE compiler (packages/code/src/walk/glob.ts). Same assertions.
+  const globToRegExp = workspaceGlobRegExp;
   assert.ok(globToRegExp('packages/*').test('packages/sdk'));
   assert.ok(!globToRegExp('packages/*').test('packages/sdk/inner'));
   assert.ok(!globToRegExp('packages/*').test('packages'));
@@ -66,6 +69,11 @@ test('globs: * is one segment, ** any number (zero included), x/** also matches 
   assert.ok(!globToRegExp('agent-runtime/vendor/**').test('agent-runtime/vendorx'));
   assert.ok(globToRegExp('./api').test('api'));
   assert.ok(!globToRegExp('api').test('api-old'));
+});
+
+test('regression: workspace globs are case-sensitive and ignore a trailing slash', () => {
+  assert.ok(!workspaceGlobRegExp('packages/*').test('Packages/sdk'));
+  assert.ok(workspaceGlobRegExp('clients/vscode/').test('clients/vscode'));
 });
 
 test('a directory is a project when a positive glob selects it and no negative glob excludes it', () => {

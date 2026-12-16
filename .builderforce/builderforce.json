@@ -2,19 +2,19 @@
   "version": 1,
   "name": "builderforce",
   "resources": { "db": { "type": "postgres", "persistent": true, "extensions": ["vector"] } },
+  "setup": [
+    "pnpm install --frozen-lockfile --ignore-scripts --filter \"{./frontend}...\" --filter \"{./api}...\" --filter \"{./documents}...\" --filter \"{./packages/agent-tools}...\" --filter \"{./packages/code}...\" --filter \"{./packages/agent-run}...\" --filter \"{./packages/builderforce-mcp}...\" --filter \"{./packages/documents}...\"",
+    "pnpm --dir api run gen:container"
+  ],
   "services": {
-    "install-web": { "runtime": "node", "root": "/frontend", "command": "pnpm install", "readiness": { "exitZero": true, "timeout": "8m" }, "restart": "never" },
-    "install-api": { "runtime": "node", "root": "/api", "command": "pnpm install", "readiness": { "exitZero": true, "timeout": "8m" }, "restart": "never" },
-    "install-documents": { "runtime": "node", "root": "/documents", "command": "pnpm install", "readiness": { "exitZero": true, "timeout": "8m" }, "restart": "never" },
     "documents": {
       "runtime": "workers", "root": "/documents", "command": "wrangler dev",
       "port": 8788, "role": "backend", "readiness": { "http": "/health", "timeout": "8m" }, "restart": "on-failure",
-      "dependsOn": ["install-documents"],
       "env": { "ENVIRONMENT": "development" }
     },
     "migrate": {
       "runtime": "node", "root": "/api", "role": "backend", "command": "pnpm run db:setup",
-      "readiness": { "exitZero": true, "timeout": "8m" }, "restart": "never", "uses": ["db"], "dependsOn": ["install-api"],
+      "readiness": { "exitZero": true, "timeout": "8m" }, "restart": "never", "uses": ["db"],
       "env": { "NEON_DATABASE_URL": "${DATABASE_URL}", "NEON_TRANSACTIONAL_DATABASE_URL": "${DATABASE_URL}", "NEON_APPS_DATABASE_URL": "", "NEON_FETCH_ENDPOINT": "${DATABASE_HTTP_URL}" }
     },
     "api": {
@@ -25,7 +25,7 @@
     },
     "web": {
       "runtime": "node", "root": "/frontend", "command": "pnpm run dev:webcontainer",
-      "port": 3000, "role": "frontend", "readiness": { "http": "/", "timeout": "8m" }, "restart": "on-failure", "dependsOn": ["install-web", "api"], "reads": ["/scripts/lib"],
+      "port": 3000, "role": "frontend", "readiness": { "http": "/", "timeout": "8m" }, "restart": "on-failure", "dependsOn": ["api"], "reads": ["/scripts/lib"],
       "env": { "NEXT_PUBLIC_WORKER_URL": "/gateway", "NEXT_PUBLIC_AUTH_API_URL": "/gateway", "BF_GATEWAY_PROXY": "${API_URL}", "BFWC_ASYNC_CONTEXT_LOWERING": "@babel/standalone" }
     }
   },

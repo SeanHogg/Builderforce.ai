@@ -9,6 +9,7 @@ on:
       - '.github/actions/preview-dotnet-bundle/**'
       - 'scripts/lib/dotnetBundleRepair.json'
       - 'pnpm-lock.yaml'
+      - '.builderforce/builderforce.json'
       - 'clients/vscode/scripts/launcher-*'
       - 'qa-e2e/tests/webcontainer-*.spec.ts'
       - 'packages/local-inference/**'
@@ -39,10 +40,11 @@ jobs:
           node-version: 24
       - uses: ./.github/actions/preview-dotnet-bundle
         id: dotnet
+      # packages/code: the IDE host compiles it from source (the old clients/vscode postinstall installed it too).
       - name: Install preview hosts
         uses: ./.github/actions/pnpm-install
         with:
-          filters: frontend clients/vscode packages/builderforce-mcp packages/local-inference qa-e2e
+          filters: frontend clients/vscode packages/code packages/builderforce-mcp packages/local-inference qa-e2e
       - name: Install Chromium
         run: pnpm --dir qa-e2e exec playwright install --with-deps chromium
       - name: Run browser and IDE manifest scenarios

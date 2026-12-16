@@ -37,15 +37,35 @@ import { fileURLToPath } from 'node:url';
 import { sha256File, walkFiles } from './lib/hashTree.mjs';
 import { linkedTargets, readManifest } from './linkedPackages.mjs';
 import { checkVerdict, isBuildInputName, isDistCurrent } from './lib/linkedBuildStamp.mjs';
+import { importerBlocks, lockSection, reachableSnapshots } from './lib/pnpmLockfile.mjs';
+import { readWorkspaceConfig } from './lib/workspacePackages.mjs';
 import { readSourcePackages } from './sourcePackages.mjs';
 
 const repo = fileURLToPath(new URL('..', import.meta.url));
 const SKIP_DIRS = new Set(['node_modules', 'dist', '.git', '.turbo', 'coverage', '.vitest-cache', '.vite']);
 const PACKAGE_INPUTS = ['tsup.config.ts', 'tsup.config.mjs', 'tsup.config.js', 'tsconfig.json', 'package.json'];
-// The root workspace's lockfile and config resolve every package's dependencies (there is no per-package lockfile).
+// The root workspace config (overrides, patches) resolves every package's dependencies, and every patch file it names
+// changes what is installed. The ONE lockfile is not hashed whole (`lockInputs`): only what the package and the packages
+// it links install — their importer blocks, every `snapshots:` entry those reach, and `patchedDependencies` — so a
+// dependency change in an unrelated project does not mark every dist stale, and a transitive bump in this one does.
 const REPO_INPUTS = ['scripts/ensure-linked-builds.mjs', 'scripts/linkedPackages.mjs', 'scripts/lib/workspacePackages.mjs',
-  'scripts/tsup.base.mjs', 'scripts/sourcePackages.mjs', 'scripts/lib/tsconfigPaths.mjs', 'scripts/check-browser-dist.mjs',
-  'pnpm-lock.yaml', 'pnpm-workspace.yaml'];
+  'scripts/lib/pnpmLockfile.mjs', 'scripts/tsup.base.mjs', 'scripts/sourcePackages.mjs', 'scripts/lib/tsconfigPaths.mjs',
+  'scripts/check-browser-dist.mjs', 'pnpm-workspace.yaml',
+  ...Object.values(readWorkspaceConfig(repo).patchedDependencies ?? {})];
+const LOCKFILE = join(repo, 'pnpm-lock.yaml');
+let lockText;
+
+/** What the lockfile resolves for every package directory in `seen` (realpaths). */
+function lockInputs(seen) {
+  lockText ??= existsSync(LOCKFILE) ? readFileSync(LOCKFILE, 'utf8') : '';
+  const root = realpathSync(repo);
+  const importers = [...seen].map((dir) => relative(root, dir).split(sep).join('/') || '.');
+  return {
+    importers: importerBlocks(lockText, importers),
+    snapshots: reachableSnapshots(lockText, importers),
+    patchedDependencies: lockSection(lockText, 'patchedDependencies'),
+  };
+}
 const STAMP = '.build-inputs';
 
 function* packageInputs(dir, manifest, seen = new Set()) {
@@ -78,6 +98,7 @@ function inputDigest(dir, manifest) {
     if (!fileDigests.has(file)) fileDigests.set(file, sha256File(file));
     hash.update(JSON.stringify([relative(repo, file).split(sep).join('/'), fileDigests.get(file)]));
   }
+  hash.update(JSON.stringify(lockInputs(seen)));
   return hash.digest('hex');
 }
 

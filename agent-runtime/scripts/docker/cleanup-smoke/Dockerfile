@@ -18,7 +18,8 @@ COPY frontend/patches frontend/patches
 RUN pnpm fetch --frozen-lockfile
 
 COPY . .
-RUN pnpm install --offline --frozen-lockfile --filter "{./agent-runtime}..."
+# `/**`: pnpm 10 matches `{./agent-runtime}` against that one directory; the glob adds its ui and extensions/*.
+RUN pnpm install --offline --frozen-lockfile --filter "{./agent-runtime/**}..."
 COPY agent-runtime/scripts/docker/cleanup-smoke/run.sh /usr/local/bin/openagentNode-cleanup-smoke
 RUN chmod +x /usr/local/bin/openagentNode-cleanup-smoke
 WORKDIR /repo/agent-runtime

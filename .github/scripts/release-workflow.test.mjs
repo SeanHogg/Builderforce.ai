@@ -200,4 +200,51 @@ test('regression: jobs whose Brain dist comes from prepare-brain install with --
     assert.ok(install !== -1 && brain !== -1 && install < brain, `${id}: install, then prepare-brain`);
     assert.match(block.slice(install, brain), /ignore-scripts: 'true'/, id);
   }
+  for (const file of ['workflows/pipeline-bench.yml', 'workflows/run-delta-reproducibility.yml']) {
+    const text = readGithub(file);
+    const install = text.indexOf('uses: ./.github/actions/pnpm-install');
+    const brain = text.indexOf('uses: ./.github/actions/prepare-brain');
+    assert.ok(install !== -1 && brain !== -1 && install < brain, `${file}: install, then prepare-brain`);
+    assert.match(text.slice(install, brain), /ignore-scripts: 'true'/, file);
+  }
+});
+
+test('regression: an unfiltered whole-workspace install must be asked for explicitly', () => {
+  const action = readGithub('actions/pnpm-install/action.yml');
+  assert.match(action, /\n  all:\n/);
+  assert.match(action, /neither `filters` nor `all: 'true'`/);
+  for (const file of INSTALLING_FILES) {
+    const text = readGithub(file);
+    for (const [at] of [...text.matchAll(/uses: \.\/\.github\/actions\/pnpm-install/g)].map((m) => [m.index])) {
+      const step = text.slice(at, at + 600).split(/\n\s*- (?:uses|name|run|if|id):/)[0];
+      assert.match(step, /filters:|all: 'true'/, `${file}: a pnpm-install step names its filters or asks for all`);
+    }
+  }
+});
+
+test('regression: store-cache scopes are per filter set', () => {
+  assert.match(jobBlock('verify-kernel'), /cache-scope: verify-kernel-\$\{\{ matrix\.package \}\}/);
+  assert.match(jobBlock('verify-frontend'), /cache-scope: verify-frontend/);
+  assert.match(jobBlock('build-frontend'), /cache-scope: build-frontend/);
+});
+
+test('regression: pipeline-bench rebuilds the allowed native dependencies its scriptless install skipped, by name', () => {
+  const text = readGithub('workflows/pipeline-bench.yml');
+  const brain = text.indexOf('uses: ./.github/actions/prepare-brain');
+  const rebuild = text.indexOf(' rebuild "${built[@]}"');
+  assert.ok(brain !== -1 && rebuild > brain, 'the native rebuild runs after prepare-brain');
+  assert.match(text, /readWorkspaceConfig\('\.'\)\.onlyBuiltDependencies/, 'the names come from pnpm-workspace.yaml');
+  assert.match(text, /--filter "\{\.\/agent-runtime\}\.\.\." --filter "\{\.\/api\}\.\.\." rebuild/);
+});
+
+test('regression: the agent-runtime jobs install its ui and extensions from ONE filter set', () => {
+  const text = readGithub('workflows/agent-release.yml');
+  // pnpm 10 matches `{./agent-runtime}` against that one directory; only the `/**` glob takes ui and extensions/*.
+  assert.match(text, /^ {2}AGENT_RUNTIME_FILTERS: agent-runtime\/\*\*$/m);
+  const installs = [...text.matchAll(/uses: \.\/\.github\/actions\/pnpm-install/g)];
+  assert.ok(installs.length >= 2, 'both agent-runtime jobs install');
+  for (const { index } of installs) {
+    assert.match(text.slice(index, index + 300), /filters: \$\{\{ env\.AGENT_RUNTIME_FILTERS \}\}/);
+  }
+  assert.match(text, /pnpm --config\.ignore-scripts=true pack/, 'pnpm pack rewrites workspace:* specifiers');
 });

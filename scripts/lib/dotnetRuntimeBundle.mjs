@@ -12,7 +12,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { lockedImporterVersion } from './pnpmLockfile.mjs';
+import { EXACT_VERSION } from './pnpmLockfile.mjs';
 
 /** The npm package each webcontainers release publishes the bundle as (its `DOTNET_BUNDLE.npmPackage`). */
 export const DOTNET_BUNDLE_PACKAGE = '@seanhogg/builderforce-webcontainers-dotnet';
@@ -29,19 +29,9 @@ export const DOTNET_BUNDLE_CACHE_CONTROL = 'public, max-age=31536000, immutable'
 /** The manifest format the runtime reads (webcontainers' `DOTNET_BUNDLE.format`). */
 export const DOTNET_BUNDLE_FORMAT = 2;
 
-const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
-
-/**
- * The exact version a pnpm lockfile resolved for `name` in one importer (default `.`), or null. The host is a
- * workspace project, so CI passes its importer — `frontend`, `clients/vscode` — and the root `pnpm-lock.yaml`.
- */
-export function lockedVersion(lockText, name = WEBCONTAINERS_PACKAGE, importer = '.') {
-  return lockedImporterVersion(lockText, name, importer);
-}
-
 /** The bucket key of a bundle file. */
 export function bundleObjectKey(version, relativePath) {
-  if (!VERSION.test(version)) throw new Error(`Not an exact version: ${version}`);
+  if (!EXACT_VERSION.test(version)) throw new Error(`Not an exact version: ${version}`);
   return `${DOTNET_BUNDLE_R2_PREFIX}${version}/${relativePath.split('\\').join('/')}`;
 }
 

@@ -13,6 +13,8 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
+// Plain source, no install needed: Node 24 strips its types (as check-duplicate-implementations loads packages/*/src).
+import { globToRegExp } from '../../packages/code/src/walk/glob.ts';
 
 export const WORKSPACE_FILE = 'pnpm-workspace.yaml';
 
@@ -114,37 +116,12 @@ export function readWorkspaceConfig(root) {
 
 /**
  * A workspace glob as a RegExp over repo-relative POSIX directory paths: `*` is one path segment's worth, `**` any
- * number of segments (zero included), `?` one character.
+ * number of segments (zero included; `x/**` matches `x` itself), `?` one character, case-sensitive. The ONE glob
+ * compiler (`packages/code/src/walk/glob.ts`), read as pnpm reads `packages:`; a leading `./` and trailing `/` are
+ * dropped first.
  */
-export function globToRegExp(glob) {
-  const pattern = glob.replace(/^\.\//, '').replace(/\/+$/, '');
-  let out = '';
-  for (let i = 0; i < pattern.length; i++) {
-    const c = pattern[i];
-    if (c === '*' && pattern[i + 1] === '*') {
-      const before = i === 0 || pattern[i - 1] === '/';
-      const after = pattern[i + 2];
-      if (before && after === '/') {
-        out += '(?:.*/)?';
-        i += 2;
-      } else if (before && after === undefined) {
-        // `x/**` also matches `x` itself.
-        if (out.endsWith('/')) out = `${out.slice(0, -1)}(?:/.*)?`;
-        else out += '.*';
-        i += 1;
-      } else {
-        out += '.*';
-        i += 1;
-      }
-    } else if (c === '*') {
-      out += '[^/]*';
-    } else if (c === '?') {
-      out += '[^/]';
-    } else {
-      out += c.replace(/[.+^${}()|[\]\\]/g, '\\$&');
-    }
-  }
-  return new RegExp(`^${out}$`);
+export function workspaceGlobRegExp(glob) {
+  return globToRegExp(glob.replace(/^\.\//, '').replace(/\/+$/, ''), { caseSensitive: true, trailingGlobstarMatchesDir: true });
 }
 
 /** Split `packages:` into compiled positive and negative (`!`-prefixed) globs. */
@@ -152,8 +129,8 @@ function compile(patterns) {
   const positive = [];
   const negative = [];
   for (const pattern of patterns ?? []) {
-    if (pattern.startsWith('!')) negative.push(globToRegExp(pattern.slice(1)));
-    else positive.push({ glob: pattern.replace(/^\.\//, ''), re: globToRegExp(pattern) });
+    if (pattern.startsWith('!')) negative.push(workspaceGlobRegExp(pattern.slice(1)));
+    else positive.push({ glob: pattern.replace(/^\.\//, ''), re: workspaceGlobRegExp(pattern) });
   }
   return { positive, negative };
 }
@@ -185,8 +162,10 @@ function* walkDirs(root, base, depth) {
     let entries;
     try {
       entries = readdirSync(join(root, rel), { withFileTypes: true });
-    } catch {
-      continue; // unreadable directory: no project can be read from it either
+    } catch (error) {
+      // An unreadable directory inside a `packages:` glob could hold a project: listing the workspace without it would
+      // be a wrong answer, so say which directory and why instead of skipping it.
+      throw new Error(`workspace glob directory ${rel || '.'} cannot be read: ${error.message}`, { cause: error });
     }
     for (const entry of entries) {
       if (!entry.isDirectory() || NEVER_WALK.has(entry.name)) continue;

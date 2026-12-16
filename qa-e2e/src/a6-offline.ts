@@ -25,7 +25,7 @@ const config = path.resolve(HERE, '..', 'playwright.offline.config.ts');
 const bin = process.platform === 'win32' ? 'playwright.cmd' : 'playwright';
 const cli = path.resolve(HERE, '..', 'node_modules', '.bin', bin);
 if (!fs.existsSync(cli)) {
-  console.error(`[a6:offline] Playwright bin not found at ${cli} — run pnpm install in qa-e2e first.`);
+  console.error(`[a6:offline] Playwright bin not found at ${cli} — run \`pnpm install --filter "{./qa-e2e}..."\` at the repo root first.`);
   process.exit(1);
 }
 

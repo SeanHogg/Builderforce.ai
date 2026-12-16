@@ -31,30 +31,30 @@ Clone the repo and install dependencies:
 git clone https://github.com/SeanHogg/Builderforce.ai
 cd Builderforce.ai
 
-# frontend
-cd frontend && npm install
-
-# worker
-cd ../worker && npm install
+# The repo is ONE pnpm workspace with ONE lockfile: install at the root, filtered to the
+# projects the dev flow below runs (and the workspace packages they use).
+pnpm install --filter "{./frontend}..." --filter "{./worker}..."
 ```
+
+A bare `pnpm install` at the root installs every project in the workspace.
 
 Local development involves two processes (run them in separate terminals):
 
 ```bash
 # 1. Worker (http://localhost:8787)
-cd worker && npm run dev          # invokes `wrangler dev`
+pnpm --dir worker run dev         # invokes `wrangler dev`
 
 # 2. Frontend (http://localhost:3000)
-cd frontend && npm run dev
+pnpm --dir frontend run dev
 ```
 
 You can also deploy the worker at any time with:
 
 ```bash
-cd worker && npm run deploy      # this runs migrations then wrangler deploy
+pnpm --dir worker run deploy     # this runs migrations then wrangler deploy
 ```
 
-and build the frontend for production with `cd frontend && npm run build`.
+and build the frontend for production with `pnpm --dir frontend run build`.
 
 
 ### Wizard checklist for markdown releases / PRs

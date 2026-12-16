@@ -26,3 +26,21 @@ Thumbs.db
 docs-site/dist
 webdit/dist
 migrations/migrate-state
+
+# Large machine-local state. The images build from the REPO ROOT (one pnpm workspace, `COPY . .`), so anything big and
+# gitignored here would land in every build context.
+**/.vitest-cache
+**/.turbo
+**/out
+**/out-integration
+clients/vscode/.vscode-test
+.claude
+.builderforce/cache
+.builderforce/code-analysis
+.builderforce/diagnostics
+.builderforce/index
+.builderforce/knowledge
+.builderforce/logs
+.builderforce/sessions
+.builderforce/traces
+.builderforce/worktrees

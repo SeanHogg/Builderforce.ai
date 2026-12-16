@@ -36,7 +36,8 @@ Restart the Gateway afterwards.
 
 ```bash
 builderforce plugins install ./extensions/zalouser
-cd ./extensions/zalouser && pnpm install
+# The checkout is one pnpm workspace: install the plugin's dependencies from the repo root.
+pnpm -C .. install --filter "{./agent-runtime/extensions/zalouser}..."
 ```
 
 Restart the Gateway afterwards.

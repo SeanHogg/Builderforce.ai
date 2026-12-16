@@ -82,10 +82,13 @@ jobs:
       # Each surface runs its suite under its OWN vitest, so each surface is installed. The source-only packages they
       # compile are in the install too: their npm imports resolve from their own node_modules (the verify-kernel job's
       # set). packages/code also carries tsx, which bin/bench.mjs loads the bench's TypeScript with.
+      # --ignore-scripts: the local packages' `prepare` would run full tsup builds here, without the heap ceiling
+      # prepare-brain gives them; prepare-brain below builds exactly the stale ones.
       - name: Install the surfaces and the source-linked siblings
         uses: ./.github/actions/pnpm-install
         with:
           cache-scope: pipeline-bench
+          ignore-scripts: 'true'
           filters: >-
             packages/code packages/agent-tools packages/agent-run packages/tool-output-policy
             api agent-runtime frontend clients/chrome clients/vscode
@@ -97,6 +100,21 @@ jobs:
         with:
           mode: restore
           consumers: clients/vscode frontend clients/chrome
+
+      # --ignore-scripts above also skipped the native builds pnpm-workspace.yaml allows (onlyBuiltDependencies: node-pty,
+      # koffi, sharp, workerd, node-llama-cpp, …) that agent-runtime and api load. Rebuild exactly those, BY NAME, read
+      # from the workspace's own list: a named rebuild runs only those dependencies' install scripts, never a local
+      # package's `prepare` (which would redo the Brain builds prepare-brain just restored).
+      - name: Build the allowed native dependencies of agent-runtime and api
+        run: |
+          set -euo pipefail
+          mapfile -t built < <(node --input-type=module -e "import { readWorkspaceConfig } from './scripts/lib/workspacePackages.mjs'; for (const name of readWorkspaceConfig('.').onlyBuiltDependencies ?? []) console.log(name);")
+          [ "${#built[@]}" -gt 0 ] || { echo "::error::pnpm-workspace.yaml lists no onlyBuiltDependencies"; exit 1; }
+          pnpm --filter "{./agent-runtime}..." --filter "{./api}..." rebuild "${built[@]}"
+
+      # api's `prepare` (skipped above) generates the gitignored container bundles its sources import.
+      - name: Generate the api container bundles
+        run: pnpm --dir api run gen:container
 
       # Record/live call the gateway: sign in as the QA account (qa-e2e's one sign-in path) and export its 1 h workspace
       # token as BF_EDITOR_KEY. The install runs with no secrets in its environment; the sign-in runs immediately before the

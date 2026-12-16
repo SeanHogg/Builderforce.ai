@@ -499,7 +499,17 @@ install_builderforce_from_git() {
     fail "No agent-runtime package in checkout: ${repo_dir}"
   fi
 
-  SHARP_IGNORE_GLOBAL_LIBVIPS="$SHARP_IGNORE_GLOBAL_LIBVIPS" pnpm -C "$runtime_dir" install
+  # The checkout is ONE pnpm workspace whose root is the parent of agent-runtime: install from that root, filtered to
+  # the CLI (with its ui and extensions/*: `/**`, since pnpm 10 matches `{./agent-runtime}` against that one directory)
+  # and the workspace packages it uses, never the whole monorepo. An older checkout without the root workspace file
+  # installs agent-runtime on its own, as before.
+  local workspace_root
+  workspace_root="$(cd "${runtime_dir}/.." && pwd)"
+  if [[ -f "${workspace_root}/pnpm-workspace.yaml" ]]; then
+    SHARP_IGNORE_GLOBAL_LIBVIPS="$SHARP_IGNORE_GLOBAL_LIBVIPS" pnpm -C "$workspace_root" install --filter "{./agent-runtime/**}..."
+  else
+    SHARP_IGNORE_GLOBAL_LIBVIPS="$SHARP_IGNORE_GLOBAL_LIBVIPS" pnpm -C "$runtime_dir" install
+  fi
 
   if ! pnpm -C "$runtime_dir" ui:build; then
     log "UI build failed; continuing (CLI may still work)"

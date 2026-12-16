@@ -4,6 +4,7 @@ import {
   emptyGlobListingNote,
   filterByGlob,
   filterByGlobInScope,
+  globToRegExp,
   isUnderScopeDir,
   matchGlob,
   matchGlobInScope,
@@ -250,5 +251,31 @@ describe("globToRegExp cannot backtrack catastrophically (regression: run-delta 
     expect(matchGlob("src/a/b/c.ts", "src/**/**/c.ts")).toBe(true);
     expect(matchGlob("src/c.ts", "src/**/**/c.ts")).toBe(true);
     expect(matchGlob("src/a/c.ts", "src/*.ts")).toBe(false);
+  });
+});
+
+describe("globToRegExp options", () => {
+  it("defaults are unchanged: case-insensitive, and a trailing /** needs something below the dir", () => {
+    expect(globToRegExp("SRC/*.ts").test("src/a.ts")).toBe(true);
+    expect(globToRegExp("vendor/**").test("vendor")).toBe(false);
+    expect(globToRegExp("vendor/**").test("vendor/a/b")).toBe(true);
+  });
+
+  it("caseSensitive matches case exactly", () => {
+    expect(globToRegExp("SRC/*.ts", { caseSensitive: true }).test("src/a.ts")).toBe(false);
+    expect(globToRegExp("src/*.ts", { caseSensitive: true }).test("src/a.ts")).toBe(true);
+  });
+
+  it("trailingGlobstarMatchesDir lets dir/** match the dir itself, and never a sibling sharing its prefix", () => {
+    const re = globToRegExp("agent-runtime/vendor/**", { trailingGlobstarMatchesDir: true });
+    expect(re.test("agent-runtime/vendor")).toBe(true);
+    expect(re.test("agent-runtime/vendor/a2ui/lit")).toBe(true);
+    expect(re.test("agent-runtime/vendorx")).toBe(false);
+    const nested = globToRegExp("**/node_modules/**", { trailingGlobstarMatchesDir: true });
+    expect(nested.test("node_modules")).toBe(true);
+    expect(nested.test("packages/x/node_modules/y")).toBe(true);
+    expect(nested.test("packages/x/node_modulesx")).toBe(false);
+    // Only a trailing `/**` changes: a mid-pattern or bare `**` reads as before.
+    expect(globToRegExp("a**", { trailingGlobstarMatchesDir: true }).test("abc/d")).toBe(true);
   });
 });

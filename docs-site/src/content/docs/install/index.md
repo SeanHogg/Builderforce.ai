@@ -109,10 +109,10 @@ The **installer script** is the recommended way to install BuilderForce Agents. 
 
         ```bash
         git clone https://github.com/SeanHogg/Builderforce.ai.git
-        cd BuilderForce Agents
-        pnpm install
-        pnpm ui:build
-        pnpm build
+        cd Builderforce.ai
+        pnpm install --filter "{./agent-runtime/**}..."
+        pnpm --dir agent-runtime ui:build
+        pnpm --dir agent-runtime build
         ```
       </Step>
       <Step title="Link the CLI">

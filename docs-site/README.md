@@ -8,9 +8,9 @@ Part of BuilderForce's **Idea → Make → Run → Measure → Reach** method ([
 ## Local dev
 
 ```sh
-cd docs-site
-npm install
-npm run dev   # → http://localhost:4321/docs
+# From the repo root (one pnpm workspace, one lockfile):
+pnpm install --filter "{./docs-site}..."
+pnpm --dir docs-site run dev   # → http://localhost:4321/docs
 ```
 
 ## Deploy

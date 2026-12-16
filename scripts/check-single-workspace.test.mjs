@@ -4,9 +4,11 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { singleWorkspaceProblems } from './check-single-workspace.mjs';
+import { ignoredSubtrees, singleWorkspaceProblems } from './check-single-workspace.mjs';
 
-const PATTERNS = ['api', 'agent-runtime', 'clients/vscode', 'packages/*', '!**/node_modules/**', '!agent-runtime/vendor/**', '!clients/vscode/analyzers'];
+// regression: single root pnpm workspace (2026-12-16) — the skipped subtrees come from these `!<dir>/**` globs (as in the
+// real pnpm-workspace.yaml), so the fixture carries clients/vscode/out's.
+const PATTERNS = ['api', 'agent-runtime', 'clients/vscode', 'packages/*', '!**/node_modules/**', '!agent-runtime/vendor/**', '!clients/vscode/out/**', '!clients/vscode/analyzers'];
 
 function run(files, manifests = {}) {
   return singleWorkspaceProblems({
@@ -69,4 +71,15 @@ test('node_modules, agent-runtime/vendor and the VSIX build output are never ins
     'packages/a/node_modules/x/package.json', 'packages/a/node_modules/x/pnpm-lock.yaml',
     'agent-runtime/vendor/a2ui/specification/0.8/eval/pnpm-lock.yaml', 'clients/vscode/out/analyzers/package.json',
   ]), []);
+});
+
+test('regression: the skipped subtrees are the workspace\'s own `!<dir>/**` exclusions, not a second list', () => {
+  const skipped = ignoredSubtrees(PATTERNS);
+  assert.equal(skipped.length, 3);
+  assert.ok(skipped.some((re) => re.test('agent-runtime/vendor/a2ui')));
+  assert.ok(skipped.some((re) => re.test('packages/a/node_modules/x')));
+  // A bare `!<dir>` excludes one project; its files are still checked.
+  assert.ok(!skipped.some((re) => re.test('clients/vscode/analyzers')));
+  // A tree the workspace does not exclude is inspected.
+  assert.deepEqual(run(['agent-runtime/vendorx/pnpm-lock.yaml']), ['one lockfile: agent-runtime/vendorx/pnpm-lock.yaml']);
 });

@@ -21,7 +21,8 @@ COPY . .
 # bundle exactly like the release job does.
 ENV BUILDERFORCE_AGENTS_A2UI_SKIP_MISSING=1
 
-RUN pnpm install --offline --frozen-lockfile --filter "{./agent-runtime}..."
+# `/**`: pnpm 10 matches `{./agent-runtime}` against that one directory; the glob adds its ui and extensions/*.
+RUN pnpm install --offline --frozen-lockfile --filter "{./agent-runtime/**}..."
 WORKDIR /repo/agent-runtime
 RUN pnpm build
 RUN pnpm ui:build

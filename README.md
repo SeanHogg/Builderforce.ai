@@ -677,7 +677,7 @@ Builderforce runs inside its own WebContainer runtime, with nothing hosted: no N
 | Service | What it is |
 |---|---|
 | `db` | A local Postgres (PGlite, with the `vector` extension), kept in the browser's IndexedDB between launches. |
-| `install-web`, `install-api` | `pnpm install` for `frontend/` and `api/`. |
+| `setup` (not a service) | Runs once, before every service, unscoped at the repo root (services cannot write the root `node_modules`, `package.json` or lockfile): one `pnpm install --ignore-scripts` (one pnpm workspace) filtered to `frontend/`, `api/`, `documents/` and the packages they compile, then `pnpm --dir api run gen:container` (the container bundles api's skipped `prepare` would have generated). |
 | `migrate` | `pnpm run db:migrate`: every migration in `api/migrations`, applied to `db`. |
 | `api` | The Hono API, as a Cloudflare Worker on the WebContainer `workers` runtime (no workerd), reaching `db` through the runtime's Neon-compatible SQL-over-HTTP gateway. Port 8787. |
 | `web` | The Next.js frontend (`pnpm run dev:webcontainer`, webpack, port 3000). It calls the API on its own origin at `/gateway`. |

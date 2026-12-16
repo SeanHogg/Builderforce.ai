@@ -1148,7 +1148,7 @@ jobs:
       # Likewise packages/agent-run (its imports of @seanhogg/builderforce-memory/handoff).
       - uses: ./.github/actions/pnpm-install
         with:
-          cache-scope: deploy-api
+          cache-scope: verify-api
           filters: api packages/agent-tools packages/code packages/agent-run packages/builderforce-mcp
 
       - name: ${{ matrix.name }}
@@ -1231,7 +1231,7 @@ jobs:
       - name: Install the package and its source-linked siblings
         uses: ./.github/actions/pnpm-install
         with:
-          cache-scope: verify-kernel
+          cache-scope: verify-kernel-${{ matrix.package }}
           filters: >-
             packages/${{ matrix.package }} packages/agent-tools packages/code packages/agent-run
             packages/tool-output-policy
@@ -1605,7 +1605,8 @@ jobs:
       # A leg's `also-install` (the Rovr oracle's clients/chrome) joins the frontend in the one install.
       - uses: ./.github/actions/pnpm-install
         with:
-          cache-scope: deploy-frontend
+          # One scope per filter set: the frontend alone, or with the leg's also-install.
+          cache-scope: verify-frontend${{ matrix.also-install && '-with-also-install' || '' }}
           ignore-scripts: 'true'
           filters: frontend ${{ matrix.also-install }}
 
@@ -1655,7 +1656,7 @@ jobs:
       # type-checked against an unresolved brain-embedded and the publish failed on members that plainly exist.
       - uses: ./.github/actions/pnpm-install
         with:
-          cache-scope: deploy-frontend
+          cache-scope: build-frontend
           ignore-scripts: 'true'
           filters: frontend
 

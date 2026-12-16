@@ -1,3 +1,23 @@
+## ✅ RESOLVED 2026-12-16 — UP-G016 one root pnpm workspace
+
+Operator decision: "pnpm as a single workspace … yes". The repo carried 59 lockfiles joined by `link:` specifiers. A dependency bump had to refresh each one, and `scripts/ensure-linked-deps.mjs` patched over pnpm not installing a linked package's own dependencies.
+
+- **One workspace, one lockfile.** The root `package.json` and `pnpm-workspace.yaml` list every project (126 importers). There is one root `pnpm-lock.yaml`. The 54 sub-lockfiles, the four nested `pnpm-workspace.yaml` files, `agent-runtime/.npmrc`, `docs-site/package-lock.json`, `ensure-linked-deps.mjs` and `install-brain-workspace.mjs` are gone. Local packages are `workspace:*`.
+- **Overrides merged with no drift.** Each per-project override became a per-major floor (`vite@>=8 <8.3.3`, `protobufjs@<7.6.6`, and so on), so one project's floor no longer drags another project's newer major down. `patchedDependencies` and `onlyBuiltDependencies` are root-relative. `minimumReleaseAge` stays, with `@seanhogg/*` excluded.
+- **Filtered installs everywhere.**
+  - CI installs through one composite action, `.github/actions/pnpm-install`. It takes a `filters` input; empty filters is an error unless `all: 'true'`. It has one cache scope per filter set.
+  - The agent runtime installs `{./agent-runtime/**}...`, so its extensions' dependencies come with it.
+  - The Dockerfiles use `pnpm fetch`, then an offline filtered install. docker-compose watchers build from the frontend image's `deps` stage and mount only `src` and `dist`.
+  - The WebContainer manifest installs in its unscoped `setup` (with `--ignore-scripts`, plus the api `gen:container`). Services cannot write the root `node_modules`.
+  - pipeline-bench installs with ignore-scripts and rebuilds only `onlyBuiltDependencies`.
+- **Guards.**
+  - `scripts/check-single-workspace.mjs` fails on a stray lockfile, a nested workspace file, a `link:` local dependency or a project missing from the workspace.
+  - `scripts/lib/workspacePackages.mjs` lists workspace packages through the shared `globToRegExp` in `@builderforce/code`.
+  - `scripts/lib/pnpmLockfile.mjs` reads importer blocks, reachable snapshots and `patchedDependencies`. `ensure-linked-builds` uses it, so a transitive bump rebuilds a linked dist and another project's change does not.
+- **Docs.** CONTRIBUTING, the READMEs (root, vscode, docs-site, qa-e2e), PUBLISHING, and the docs-site install and plugin pages (en and zh-cn) describe a filtered root install.
+- **Tests.** Each new helper has unit tests. Changed assertions carry `regression: single root pnpm workspace (2026-12-16)`.
+- **After syncing:** run `pnpm install` at the repo root, or a filtered install such as `pnpm install --filter "{./frontend}..."`. Old per-directory `node_modules` folders are stale; delete them.
+
 ## ✅ RESOLVED 2026-12-16 — AE-G107 the web Agent World draws again
 
 On builderforce.ai/create the World's world level showed a dark background with HQ, App and Insights labels, a Flat button and a zoom rail. That screen was the World's **empty lot** (`EmptyAgentLot`, opaque over the stage). The code city underneath it was drawing; the lot covered it.

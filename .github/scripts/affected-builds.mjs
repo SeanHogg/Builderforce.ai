@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { appendFileSync, existsSync, readdirSync } from 'node:fs';
+import { appendFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { linkedTargets, readManifest } from '../../scripts/linkedPackages.mjs';
+import { listWorkspacePackages } from '../../scripts/lib/workspacePackages.mjs';
 import { readSourcePackages } from '../../scripts/sourcePackages.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -82,16 +83,14 @@ export function isSharedSourcePath(file, builtDirs) {
   return !builtDirs.has(dir);
 }
 
-/** The directories under `packages/` that are BUILT: they have a manifest and are not source-only. */
+/** The workspace projects under `packages/` that are BUILT: not source-only. */
 function builtPackageDirs() {
   const sourceDirs = new Set(readSourcePackages(root).map(({ relative }) => relative.split('/src/')[0]));
-  const builtDirs = new Set(
-    readdirSync(path.join(root, 'packages'), { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && existsSync(path.join(root, 'packages', entry.name, 'package.json')))
-      .map((entry) => `packages/${entry.name}`)
-      .filter((dir) => !sourceDirs.has(dir)),
+  return new Set(
+    listWorkspacePackages(root)
+      .map(({ dir }) => dir)
+      .filter((dir) => /^packages\/[^/]+$/.test(dir) && !sourceDirs.has(dir)),
   );
-  return builtDirs;
 }
 
 /**

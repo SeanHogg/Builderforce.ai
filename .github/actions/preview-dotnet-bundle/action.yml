@@ -21,9 +21,10 @@ runs:
       run: |
         node --input-type=module >> "$GITHUB_OUTPUT" <<'JS'
         import { readFileSync } from 'node:fs';
-        import { WEBCONTAINERS_PACKAGE, lockedVersion } from './scripts/lib/dotnetRuntimeBundle.mjs';
+        import { WEBCONTAINERS_PACKAGE } from './scripts/lib/dotnetRuntimeBundle.mjs';
+        import { lockedImporterVersion } from './scripts/lib/pnpmLockfile.mjs';
         const repair = JSON.parse(readFileSync('scripts/lib/dotnetBundleRepair.json', 'utf8'));
-        const version = lockedVersion(readFileSync('pnpm-lock.yaml', 'utf8'), WEBCONTAINERS_PACKAGE, process.env.HOST_IMPORTER);
+        const version = lockedImporterVersion(readFileSync('pnpm-lock.yaml', 'utf8'), WEBCONTAINERS_PACKAGE, process.env.HOST_IMPORTER);
         if (!version) throw new Error(`pnpm-lock.yaml's ${process.env.HOST_IMPORTER} importer has no exact WebContainers version.`);
         console.log('matched=' + (version === repair.runtimeVersion));
         console.log('commit=' + repair.commit);

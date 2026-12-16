@@ -22,10 +22,19 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listRepoFiles } from './lib/repoFiles.mjs';
-import { matchesWorkspace, readWorkspaceConfig } from './lib/workspacePackages.mjs';
+import { matchesWorkspace, readWorkspaceConfig, workspaceGlobRegExp } from './lib/workspacePackages.mjs';
 
-/** Directories never inspected (besides every `node_modules`): vendored third-party code, build output. */
-export const IGNORED_DIRS = ['agent-runtime/vendor', 'clients/vscode/out'];
+/**
+ * The subtrees never inspected, read from the workspace's own `!<dir>/**` exclusions (every `node_modules`, vendored
+ * third-party code, build output): what pnpm skips, this guard skips. A bare `!<dir>` (clients/vscode/analyzers)
+ * excludes only that project, whose files are still checked.
+ *
+ * @param {string[]} patterns The `packages:` globs.
+ * @returns {RegExp[]} Over a file's repo-relative POSIX directory.
+ */
+export function ignoredSubtrees(patterns) {
+  return patterns.filter((p) => p.startsWith('!') && p.endsWith('/**')).map((p) => workspaceGlobRegExp(p.slice(1)));
+}
 
 /** Projects that are deliberately NOT workspace members, with why. */
 export const OUTSIDE_WORKSPACE = new Map([
@@ -47,8 +56,6 @@ export const PATH_DEPENDENCY_ALLOWED = new Set(['agent-runtime\0jest']);
 const PATH_SPEC = /^(?:link|file):/;
 const DEP_FIELDS = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'];
 
-const ignored = (file) => file.split('/').includes('node_modules') || IGNORED_DIRS.some((dir) => file.startsWith(`${dir}/`));
-
 /**
  * Every rule's findings over a file list. Pure: the caller supplies the listing and the reader.
  *
@@ -58,11 +65,12 @@ const ignored = (file) => file.split('/').includes('node_modules') || IGNORED_DI
  */
 export function singleWorkspaceProblems({ files, patterns, readManifest }) {
   const problems = [];
+  const skipped = ignoredSubtrees(patterns);
   for (const file of files) {
-    if (ignored(file)) continue;
     const parts = file.split('/');
     const base = parts.pop();
     const dir = parts.join('/');
+    if (skipped.some((re) => re.test(dir))) continue;
     if ((base === 'pnpm-lock.yaml' || base === 'pnpm-workspace.yaml') && dir !== '') {
       problems.push({ rule: 'one lockfile', file, detail: `${base} below the repo root; the root workspace owns the only one. Delete it and install from the root.` });
       continue;

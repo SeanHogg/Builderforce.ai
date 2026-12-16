@@ -1,5 +1,6 @@
 /**
- * Reading ONE project's entries out of the root `pnpm-lock.yaml` (lockfile v9), as text.
+ * Reading ONE project's entries out of the root `pnpm-lock.yaml` (lockfile v9), as text — its importer block, the
+ * `snapshots:` entries its dependencies reach, and the top-level sections (`patchedDependencies`).
  *
  * The workspace has one lockfile; each project is an `importers` entry keyed by its repo-relative directory
  * (`frontend`, `clients/vscode`, `.` for the root). A question like "which wrangler did the frontend lock" is answered
@@ -11,8 +12,8 @@
 
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
-/** Exact `x.y.z[-pre]`: a registry version, not a `link:` path or a range. */
-const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+/** Exact `x.y.z[-pre]`: a registry version, not a `link:` path or a range. THE one rule for "an exact version". */
+export const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 
 /**
  * The text of `importers.<importer>` (its lines, LF-normalised), or null when the lockfile has no such importer.
@@ -56,4 +57,124 @@ export function lockedImporterVersion(lockText, name, importer = '.') {
   const entry = new RegExp(`^ {6}'?${escape(name)}'?:\\n {8}specifier: [^\\n]*\\n {8}version: ([^\\s(]+)`, 'm').exec(block);
   const version = entry?.[1];
   return version && EXACT_VERSION.test(version) ? version : null;
+}
+
+/**
+ * `[importer, block]` for each of `importers` (deduplicated, sorted; block null when the lockfile has no such
+ * importer): the part of the ONE lockfile that resolves those projects' dependencies, so a digest over a package and
+ * its linked packages changes when THEIR locked dependencies change, not when any other project's do.
+ *
+ * @param {string} lockText
+ * @param {Iterable<string>} importers Repo-relative project directories.
+ * @returns {Array<[string, string | null]>}
+ */
+export function importerBlocks(lockText, importers) {
+  return [...new Set(importers)].sort().map((importer) => [importer, importerBlock(lockText, importer)]);
+}
+
+const unquote = (text) => {
+  const value = text.trim();
+  return value.length >= 2 && (value[0] === "'" || value[0] === '"') && value.at(-1) === value[0] ? value.slice(1, -1) : value;
+};
+
+/**
+ * The text of the top-level section `name` (`patchedDependencies`, `snapshots`, …): its lines up to the next top-level
+ * key, LF-normalised, trailing blank lines dropped. Null when the lockfile has no such section.
+ *
+ * @param {string} lockText
+ * @param {string} name
+ */
+export function lockSection(lockText, name) {
+  const lines = lockText.replace(/\r\n/g, '\n').split('\n');
+  const start = lines.indexOf(`${name}:`);
+  if (start === -1) return null;
+  let end = lines.length;
+  for (let i = start + 1; i < lines.length; i++) {
+    if (/^\S/.test(lines[i])) { end = i; break; }
+  }
+  return lines.slice(start + 1, end).join('\n').replace(/\n+$/, '');
+}
+
+/** `snapshots:` as key → entry text (the key's own `{}` included, so an empty entry still has text). */
+function snapshotEntries(lockText) {
+  const entries = new Map();
+  const section = lockSection(lockText, 'snapshots');
+  if (section === null) return entries;
+  let key = null;
+  let body = [];
+  const flush = () => { if (key !== null) entries.set(key, body.join('\n').replace(/\n+$/, '')); };
+  for (const line of section.split('\n')) {
+    const header = /^ {2}(\S.*?):(?: (\{\}))?$/.exec(line);
+    if (header) {
+      flush();
+      key = unquote(header[1]);
+      body = header[2] ? [header[2]] : [];
+    } else if (key !== null) {
+      body.push(line);
+    }
+  }
+  flush();
+  return entries;
+}
+
+/**
+ * The `snapshots:` key a dependency entry resolves to: `name@version` (peer and patch suffixes kept, as pnpm keys them),
+ * or the version itself when it is an alias (`'@typescript/typescript6@6.0.2'`). Null for a workspace `link:`.
+ */
+function snapshotKey(name, version) {
+  if (version.startsWith('link:')) return null;
+  const base = version.split('(')[0];
+  return /^(?:@[^/]+\/)?[^@]+@/.test(base) ? version : `${name}@${version}`;
+}
+
+/** The `snapshots:` keys an importer block's dependencies (every field) resolve to. */
+function importerSnapshotKeys(block) {
+  const keys = [];
+  for (const [, name, version] of block.matchAll(/^ {6}(\S.*?):\n {8}specifier: [^\n]*\n {8}version: ([^\n]+)$/gm)) {
+    const key = snapshotKey(unquote(name), unquote(version));
+    if (key) keys.push(key);
+  }
+  return keys;
+}
+
+/** The `snapshots:` keys a snapshot entry depends on (`dependencies` and `optionalDependencies`). */
+function snapshotDependencyKeys(entry) {
+  const keys = [];
+  let inDeps = false;
+  for (const line of entry.split('\n')) {
+    if (/^ {4}\S/.test(line)) inDeps = /^ {4}(?:dependencies|optionalDependencies):$/.test(line);
+    else if (inDeps) {
+      const dep = /^ {6}(\S.*?): (.+)$/.exec(line);
+      const key = dep && snapshotKey(unquote(dep[1]), unquote(dep[2]));
+      if (key) keys.push(key);
+    }
+  }
+  return keys;
+}
+
+/**
+ * Every `snapshots:` entry reachable from `importers`' dependencies, following each entry's dependencies transitively:
+ * `[key, entry]` sorted by key (entry null for a key the lockfile does not hold). This is what those projects install,
+ * so a transitive version bump changes it while another project's change does not.
+ *
+ * @param {string} lockText
+ * @param {Iterable<string>} importers Repo-relative project directories.
+ * @returns {Array<[string, string | null]>}
+ */
+export function reachableSnapshots(lockText, importers) {
+  const entries = snapshotEntries(lockText);
+  const seen = new Set();
+  const queue = [];
+  for (const importer of new Set(importers)) {
+    const block = importerBlock(lockText, importer);
+    if (block !== null) queue.push(...importerSnapshotKeys(block));
+  }
+  while (queue.length) {
+    const key = queue.pop();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const entry = entries.get(key);
+    if (entry !== undefined) queue.push(...snapshotDependencyKeys(entry));
+  }
+  return [...seen].sort().map((key) => [key, entries.get(key) ?? null]);
 }

@@ -24,13 +24,25 @@
  *  escaped when a literal glob character is spliced into the compiled RegExp. */
 const REGEX_SPECIALS = new Set([".", "+", "^", "$", "{", "}", "(", ")", "|", "[", "]", "\\", "/"]);
 
+/** How {@link globToRegExp} compiles; every option defaults to the file-discovery semantics above. */
+export interface GlobToRegExpOptions {
+  /** Match case exactly (default false: case-insensitive). Directory globs such as pnpm's `packages:` want true. */
+  caseSensitive?: boolean;
+  /**
+   * A trailing `/**` also matches the directory itself, as pnpm/minimatch read it (`vendor/**` ⊇ `vendor`). Default
+   * false: `src/**` needs something under `src/`.
+   */
+  trailingGlobstarMatchesDir?: boolean;
+}
+
 /**
- * Compile a glob to an anchored, case-insensitive RegExp that cannot backtrack catastrophically: a run of three or
- * more stars is the same as `**`, repeated `**\/` segments are one, and adjacent wildcard tokens collapse into the
- * widest of them (`.*.*` → `.*`, `[^/]*[^/]*` → `[^/]*`, `.*[^/]*` → `.*`). A pattern of N adjacent stars therefore
- * compiles to ONE `.*`, never N nested ones (which backtrack exponentially on a non-matching path).
+ * Compile a glob to an anchored RegExp (case-insensitive unless `options.caseSensitive`) that cannot backtrack
+ * catastrophically: a run of three or more stars is the same as `**`, repeated `**\/` segments are one, and adjacent
+ * wildcard tokens collapse into the widest of them (`.*.*` → `.*`, `[^/]*[^/]*` → `[^/]*`, `.*[^/]*` → `.*`). A
+ * pattern of N adjacent stars therefore compiles to ONE `.*`, never N nested ones (which backtrack exponentially on a
+ * non-matching path).
  */
-export function globToRegExp(pattern: string): RegExp {
+export function globToRegExp(pattern: string, options: GlobToRegExpOptions = {}): RegExp {
   pattern = pattern.replace(/\*{3,}/g, "**").replace(/(?:\*\*\/){2,}/g, "**/");
   let re = "";
   for (let i = 0; i < pattern.length; i++) {
@@ -42,6 +54,10 @@ export function globToRegExp(pattern: string): RegExp {
         if (pattern[i + 2] === "/") {
           re += "(?:.*/)?";
           i += 2;
+        } else if (options.trailingGlobstarMatchesDir && i + 2 === pattern.length && re.endsWith("\\/")) {
+          // `dir/**` → `dir` itself or anything below it.
+          re = re.slice(0, -2) + "(?:/.*)?";
+          i++;
         } else {
           re += ".*"; // trailing/mid-segment double star -- cross directory boundaries
           i++;
@@ -55,7 +71,7 @@ export function globToRegExp(pattern: string): RegExp {
       re += REGEX_SPECIALS.has(c) ? "\\" + c : c; // escape regex specials
     }
   }
-  return new RegExp("^" + collapseWildcards(re) + "$", "i");
+  return new RegExp("^" + collapseWildcards(re) + "$", options.caseSensitive ? "" : "i");
 }
 
 /** Adjacent compiled wildcards → the widest one, repeatedly (`[^/]*` ⊂ `.*`); see {@link globToRegExp}. */

@@ -74,7 +74,7 @@ if (detected.size === 0) {
 
 if (!existsSync(vitestBin)) {
   process.stderr.write(
-    'test:brain: vitest not found at node_modules/vitest/vitest.mjs — run `pnpm install` in frontend/.\n',
+    'test:brain: vitest not found at node_modules/vitest/vitest.mjs — run `pnpm install` at the repo root (one pnpm workspace).\n',
   );
   process.exit(1);
 }

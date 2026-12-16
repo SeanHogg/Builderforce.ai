@@ -19,8 +19,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  DOTNET_BUNDLE_CACHE_CONTROL, DOTNET_BUNDLE_PACKAGE, WEBCONTAINERS_PACKAGE, bundleObjectKey, bundleProblems, lockedVersion, uploadOrder,
+  DOTNET_BUNDLE_CACHE_CONTROL, DOTNET_BUNDLE_PACKAGE, WEBCONTAINERS_PACKAGE, bundleObjectKey, bundleProblems, uploadOrder,
 } from '../../scripts/lib/dotnetRuntimeBundle.mjs';
+import { lockedImporterVersion } from '../../scripts/lib/pnpmLockfile.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DRY = process.argv.includes('--dry-run') || process.env.DRY_RUN === '1';
@@ -31,7 +32,7 @@ const WRANGLER = process.platform === 'win32' ? 'wrangler.cmd' : 'wrangler';
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
 const at = process.argv.indexOf('--version');
-const runtimeVersion = at >= 0 ? process.argv[at + 1] : lockedVersion(readFileSync(join(ROOT, 'pnpm-lock.yaml'), 'utf8'), WEBCONTAINERS_PACKAGE, 'frontend');
+const runtimeVersion = at >= 0 ? process.argv[at + 1] : lockedImporterVersion(readFileSync(join(ROOT, 'pnpm-lock.yaml'), 'utf8'), WEBCONTAINERS_PACKAGE, 'frontend');
 if (!runtimeVersion) throw new Error('publish-dotnet-runtime: pnpm-lock.yaml\'s frontend importer resolves no exact @seanhogg/builderforce-webcontainers version.');
 const repair = JSON.parse(readFileSync(join(ROOT, 'scripts/lib/dotnetBundleRepair.json'), 'utf8'));
 const repaired = runtimeVersion === repair.runtimeVersion;

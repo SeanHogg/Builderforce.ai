@@ -45,7 +45,8 @@ Restart the Gateway afterwards.
 
 ```bash
 builderforce plugins install ./extensions/voice-call
-cd ./extensions/voice-call && pnpm install
+# The checkout is one pnpm workspace: install the plugin's dependencies from the repo root.
+pnpm -C .. install --filter "{./agent-runtime/extensions/voice-call}..."
 ```
 
 Restart the Gateway afterwards.
