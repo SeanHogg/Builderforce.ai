@@ -93,7 +93,7 @@
 .aw-sign__kind, .aw-sign__hd .aw-sign__title { font:600 11px/1 system-ui,sans-serif; text-transform:uppercase; letter-spacing:.06em; color:var(--bf-text-muted); }
 .aw-lod { display:inline-flex; gap:2px; flex:none; margin-left:auto; }
 .aw-lod i { width:18px; height:14px; border-radius:3px; border:1px solid var(--bf-border); font:600 11px/12px ui-monospace,Consolas,monospace; text-align:center; font-style:normal; color:var(--bf-text-muted); }
-.aw-lod i[aria-current="true"] { background:color-mix(in srgb,var(--bf-success) 25%,transparent); color:var(--bf-text); border-color:var(--bf-success); }
+.aw-lod i[data-on] { background:color-mix(in srgb,var(--bf-success) 25%,transparent); color:var(--bf-text); border-color:var(--bf-success); }
 .aw-sign__bar { height:4px; margin:5px 0; border-radius:2px; overflow:hidden; background:var(--bf-surface-2); }
 .aw-sign__bar > i { display:block; height:100%; background:var(--bf-warning); }
 .aw-lot-sign { position:absolute; z-index:2; transform:translate(-50%,-100%); pointer-events:auto; box-sizing:border-box; width:min(216px,calc(100vw - 24px)); padding:8px 10px; color:var(--bf-text); background:var(--bf-surface); border:1px solid var(--bf-border); border-top:3px solid var(--bf-accent); border-radius:8px; box-shadow:var(--stage-shadow,none); font-size:12px; white-space:normal; }

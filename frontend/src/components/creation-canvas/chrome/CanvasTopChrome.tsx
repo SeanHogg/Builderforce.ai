@@ -62,6 +62,16 @@ export function CanvasTopChrome({ worldTools, phoneViewport, topChromeRef, title
   // ONE header: while the World is on screen its tools (Views, Search, More) sit in this bar, at its end as in the mockup.
   const worldToolsSlot = worldTools && worldToolsMount ? <div ref={worldToolsMount} className={headerStyles.worldTools} data-testid="canvas-world-tools" /> : null;
   const { phase, setPhase } = phaseValue;
+  const shareRun = share.available !== false && !share.disabled ? share.run : undefined;
+  // The World's project menu on a phone: the desktop header (and its picker) is not mounted there, so this is still the ONE picker.
+  const phoneProjectMenu = phoneViewport && worldTools && sessionId ? <ProjectSwitcher
+    compact
+    title={title}
+    currentId={sessionId}
+    showProjectActions={showProjectActions}
+    onExitToLibrary={onExitToLibrary}
+    onShare={shareRun}
+  /> : null;
   return <>
       {/* THE PHONE'S APP CHROME — a 52px canvas app bar over a worded surface strip,
           drawn in place of the shell's header on a stage route (`AppShell`,
@@ -82,14 +92,13 @@ export function CanvasTopChrome({ worldTools, phoneViewport, topChromeRef, title
           surface={surface}
           onSurfaceChange={setSurface}
           roster={roster}
-          {...(share.available === false || share.disabled
-            ? {}
-            : { onOpenRoster: share.run })}
+          {...(shareRun ? { onOpenRoster: shareRun } : {})}
           // ONE host at a time for each sheet: handing them to both chromes and hiding
           // one would put two copies of each in the document.
           {...(phoneViewport ? { inviteMenu, boardMenu } : {})}
           {...(onExitToLibrary ? { onBack: onExitToLibrary } : {})}
           {...(phoneViewport && worldToolsSlot ? { tools: worldToolsSlot } : {})}
+          {...(phoneProjectMenu ? { projectMenu: phoneProjectMenu } : {})}
         />
         {phoneViewport && workspaceSwitcher && (
           <div className={headerStyles.phoneWorkspaceSwitcher}>{workspaceSwitcher}</div>
@@ -114,7 +123,7 @@ export function CanvasTopChrome({ worldTools, phoneViewport, topChromeRef, title
               showProjectActions={showProjectActions}
               // While the World is on screen this IS its project menu: the Library actions (open the library, share) are here too.
               onExitToLibrary={workspaceSwitcher || worldTools ? onExitToLibrary : undefined}
-              onShare={worldTools && share.available !== false && !share.disabled ? share.run : undefined}
+              onShare={worldTools ? shareRun : undefined}
             /> : undefined}
           />}
           actions={<>{worldToolsSlot}{actions}</>}

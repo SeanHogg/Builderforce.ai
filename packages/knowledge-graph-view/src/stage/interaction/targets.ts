@@ -39,6 +39,27 @@ export function markTargets(placement: Placement | null, extrude: number): Targe
     return out;
 }
 
+/**
+ * Inside a building: one elevator stop per floor you are not on (kind `elevator`), boxed round that floor's rooms (the room
+ * marks `rooms`, matched through `slotOf`); its Enter takes the elevator there. None outside a building.
+ */
+export function floorTargets(placement: Pick<Placement, 'worldFloors' | 'level'> | null, rooms: readonly Target[], slotOf: (key: string) => number): Target[] {
+    const elevator = placement?.worldFloors;
+    if (!elevator || !placement?.level || placement.level.level === 'world') return [];
+    const out: Target[] = [];
+    for (const floor of elevator.floors) {
+        if (floor.selected) continue;
+        const slots = new Set((floor.files ?? []).map(slotOf));
+        const on = rooms.filter((room) => room.slot >= 0 && slots.has(room.slot));
+        if (!on.length) continue;
+        const min: [number, number, number] = [Infinity, Infinity, Infinity], max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+        for (const room of on) for (let k = 0; k < 3; k += 1) { min[k] = Math.min(min[k]!, room.min[k]!); max[k] = Math.max(max[k]!, room.max[k]!); }
+        out.push({ key: `floor:${floor.layerId}`, kind: 'elevator', name: floor.label, source: 'floor', ref: floor.layerId, slot: -1, min, max,
+            radius: Math.max(max[0] - min[0], max[2] - min[2]) / 2 * RING_GROW });
+    }
+    return out;
+}
+
 export interface AgentSource {
     agents: readonly LayerAgent[];
     cards: readonly { id: string; agentId: string }[];

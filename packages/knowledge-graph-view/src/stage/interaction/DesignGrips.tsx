@@ -8,7 +8,7 @@ import { useEffect, useMemo, useRef, type PointerEvent as ReactPointerEvent } fr
 import { useFrame } from '@react-three/fiber';
 import { BoxGeometry, ConeGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, TorusGeometry } from 'three';
 import { Icon } from '@builderforce/design-system/react';
-import { defaultIsTypingTarget as typing } from '@builderforce/stage3d/kit';
+import { defaultIsTypingTarget as typing, designKeyAction } from '@builderforce/stage3d/kit';
 import type { AgentWorldCopy } from '../../viewSpec/agentWorldTypes';
 import { fillTemplate } from '../../template';
 import type { StageBus } from '../anchor/stageBus';
@@ -23,11 +23,8 @@ export function gripTargets(targets: readonly Target[], designing: boolean): Tar
     return designing ? targets.filter((t) => !!t.tag?.move) : [];
 }
 
-/** The picked piece's key: R turns it right (Shift+R left), Delete or Backspace removes it. Null ⇒ not a design key. */
-export function designKeyAction(key: string, shift: boolean): 'turnLeft' | 'turnRight' | 'remove' | null {
-    if (key === 'r' || key === 'R') return shift ? 'turnLeft' : 'turnRight';
-    return key === 'Delete' || key === 'Backspace' ? 'remove' : null;
-}
+/** The picked piece's key: the ONE designer key rule (R turns, Delete removes), shared with the web's Room designer. */
+export { designKeyAction };
 
 export interface DesignGripsProps {
     bus: StageBus;
@@ -63,7 +60,7 @@ export function DesignGrips({ bus, copy, ports, targets, live, designing, picked
         if (!designing || !picked) return undefined;
         const onKey = (e: KeyboardEvent) => {
             if (typing(e.target)) return;
-            const id = designKeyAction(e.key, e.shiftKey);
+            const id = designKeyAction(e.key, e.shiftKey, e.code);
             const run = id ? routeOf(id, picked, ports) : null;
             if (!run) return;
             e.preventDefault();

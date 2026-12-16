@@ -55,10 +55,13 @@ export function visibleSignAction(site: SiteSignState, plan: GraphChrome['plan']
     return plan || diagnostics ? null : signAction(site);
 }
 
-/** The LOD pips, L0-L3, the ones on show lit. */
+/** The LOD pips, L0-L3, the ones on show lit: one meter for assistive tech, the pips themselves are decoration. */
 function LodPips({ level, copy }: { level: number; copy: AgentWorldCopy }) {
-    return <span className="aw-lod" title={copy.siteLod} aria-label={copy.siteLod}>{[0, 1, 2, 3].map(n =>
-        <i key={n} aria-current={n <= level}>{fillTemplate(copy.siteLodLevel, { n })}</i>)}</span>;
+    return <span className="aw-lod" role="meter" title={copy.siteLod} aria-label={copy.siteLod}
+        aria-valuemin={0} aria-valuemax={3} aria-valuenow={level} aria-valuetext={fillTemplate(copy.siteLodNow, { n: level })}>
+        {[0, 1, 2, 3].map(n =>
+            <i key={n} aria-hidden="true" data-on={n <= level ? '' : undefined}>{fillTemplate(copy.siteLodLevel, { n })}</i>)}
+    </span>;
 }
 
 /**

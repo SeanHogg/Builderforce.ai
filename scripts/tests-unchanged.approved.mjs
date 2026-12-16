@@ -1064,5 +1064,11 @@ export const APPROVED_THIS_PUSH = [
     reason: "CI fix (2026-12-16): vi.mock factories are hoisted above the consts they closed over, so the file failed to load ('Cannot access before initialization') and ran 0 tests in the brain-embedded oracle job; hoisting the spies with the factories is the vitest-documented form and restores the unchanged cases.",
     approvedBy: APPROVED_BY,
   },
+  {
+    file: "packages/knowledge-graph-view/src/stage/world/landmarks/placeBuilders.test.ts",
+    changed: "'outlines the ops yard as four closed sides' reads the yard's outline from OpsYard's YARD_SEGMENTS (xyz pairs from the shared rectSegments) instead of the deleted private rectangleSegments(4, 2, 0.6) Vector3 list: still eight end points, the last equal to the first, every one at the outline's height. The import line follows; a regression case pins YARD_SEGMENTS to rectSegments. Every other case and assertion is unchanged.",
+    reason: "Agent World perf/DRY pass (2026-12-16): OpsYard drew its dashed outline with its own private segment builder and LineSegments; it now uses the construction scenery's ONE dashed implementation (construction/dashed.ts rectSegments + useLineSet) and the private copy is deleted, so the case reads the shared builder's output.",
+    approvedBy: APPROVED_BY,
+  },
 ];
 export const APPROVED = [...APPROVED_PERMANENT, ...APPROVED_THIS_PUSH];

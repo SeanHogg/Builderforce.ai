@@ -1,5 +1,5 @@
 import type { SessionUpdate, ToolKind } from "@agentclientprotocol/sdk";
-import type { ProtocolBody } from "@builderforce/agent-world";
+import { isReviewCrewRole, type ProtocolBody } from "@builderforce/agent-world";
 import { clipText } from "@builderforce/spend-contract";
 import type { LauncherReport } from "@seanhogg/builderforce-webcontainers/launcher/server";
 import { FINISHED } from "../acp/acpTurnMapping";
@@ -130,7 +130,8 @@ export function mapChildList(children: readonly ChildView[], known: ReadonlySet<
     const agentId = runAgentId(child.key);
     ids.add(agentId);
     if (known.has(agentId)) continue;
-    bodies.push({ type: "agent.joined", agentId, role: "child", name: child.name, parentId: runAgentId(child.ownerKey), source: "child" });
+    // A review or verify slice is one of the review's crew: its figure walks in through the city gate.
+    bodies.push({ type: "agent.joined", agentId, role: "child", name: child.name, parentId: runAgentId(child.ownerKey), source: "child", ...(isReviewCrewRole(child.role) ? { crew: true as const } : {}) });
     if (child.label) bodies.push({ type: "agent.status", agentId, task: clipText(child.label) });
   }
   for (const agentId of known) if (!ids.has(agentId)) bodies.push({ type: "agent.left", agentId, reason: "finished" });

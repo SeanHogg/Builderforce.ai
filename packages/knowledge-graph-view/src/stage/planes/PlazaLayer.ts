@@ -4,8 +4,9 @@
  * mount. It replaces the unlit, depth-less backdrop disc the plane quads used to discard into a circle.
  */
 
-import { Color, CylinderGeometry, Matrix4, InstancedMesh, SRGBColorSpace, type IUniform, type Vector3 } from 'three';
+import { Color, CylinderGeometry, InstancedMesh, SRGBColorSpace, type IUniform, type Vector3 } from 'three';
 import { worldMaterial } from '../world/worldMaterial';
+import { finishInstances, writeInstance } from '../world/instanceMatrix';
 import type { StageStats } from '../stats';
 import type { PlaneSpec } from '../types';
 
@@ -17,7 +18,7 @@ export class PlazaLayer {
     readonly mesh: InstancedMesh;
     private readonly tones = new Float32Array(PLAZA_CAPACITY).fill(-1);
     private readonly tinted = Array.from({ length: PLAZA_CAPACITY }, () => new Color(Number.NaN, Number.NaN, Number.NaN));
-    private readonly scratch = { matrix: new Matrix4(), color: new Color() };
+    private readonly scratch = { color: new Color() };
 
     constructor(stats: StageStats, private readonly palette: IUniform<Vector3[]>) {
         this.mesh = new InstancedMesh(new CylinderGeometry(0.5, 0.5, 1, SEGMENTS), worldMaterial(), PLAZA_CAPACITY);
@@ -38,14 +39,12 @@ export class PlazaLayer {
         const shown = discs.slice(0, PLAZA_CAPACITY);
         shown.forEach((disc, i) => {
             const top = Math.max(disc.min[1], disc.max[1], 1e-3);
-            this.scratch.matrix.makeScale(Math.abs(disc.max[0] - disc.min[0]), top, Math.abs(disc.max[2] - disc.min[2]))
-                .setPosition((disc.min[0] + disc.max[0]) / 2, top / 2, (disc.min[2] + disc.max[2]) / 2);
-            this.mesh.setMatrixAt(i, this.scratch.matrix);
+            writeInstance(this.mesh, i, (disc.min[0] + disc.max[0]) / 2, top / 2, (disc.min[2] + disc.max[2]) / 2, 0,
+                Math.abs(disc.max[0] - disc.min[0]), top, Math.abs(disc.max[2] - disc.min[2]));
             this.tones[i] = disc.tone;
             this.tinted[i]!.setRGB(Number.NaN, Number.NaN, Number.NaN);
         });
-        this.mesh.count = shown.length;
-        this.mesh.instanceMatrix.needsUpdate = true;
+        finishInstances(this.mesh, shown.length);
     }
 
     /** Copies each disc's palette tone (sRGB) into its instance colour; true when anything changed. */

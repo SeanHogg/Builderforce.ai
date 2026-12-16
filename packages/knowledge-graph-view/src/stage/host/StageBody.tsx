@@ -211,6 +211,12 @@ export function StageBody({ renderer, onLost, onRenderError, onComputeError, cam
     const zoom = labels.surface.zoom;
     const nav = useMemo(() => ({ nav: labels.surface.nav, zoomIn: labels.zoomIn, zoomOut: labels.zoomOut, zoomReset: labels.zoomReset }), [labels]);
     const drill = surface.drill;
+    // The world's elevator stops (the interaction layer's floor targets) take the same drill path as the elevator panel.
+    const selectFloor = drill.selectFloor;
+    useEffect(() => {
+        bus.selectFloor = selectFloor ?? null;
+        return () => { bus.selectFloor = null; };
+    }, [bus, selectFloor]);
     const levelNote = !isMap ? null
         : drill.notice ? fillTemplate(labels.surface.map.drillReset, { name: drill.notice }) : drill.view?.noSymbols ? labels.surface.map.noSymbolsNote : null;
     const sc = labels.surface.code;

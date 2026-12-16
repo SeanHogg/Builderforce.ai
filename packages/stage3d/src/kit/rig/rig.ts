@@ -346,7 +346,7 @@ export class RigController extends RigState {
         const t = this.model ? flyEase(this.tween.linear, this.spanMs / 1000) : eased;
         this.depthT = t;
         if (this.blend) {
-            this.orbit = blendOrbit(this.blend.from, this.blend.to, t);
+            this.orbit = blendOrbit(this.blend.from, this.blend.to, t, this.blend.out); // one object per flight, not per frame
             if (!this.tween.active) this.blend = null; // landed: a ground destination is orthographic again
             return this.tween.active || following;
         }

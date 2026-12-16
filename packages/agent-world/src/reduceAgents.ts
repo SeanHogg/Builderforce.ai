@@ -71,13 +71,14 @@ export function foldProtocol(state: WorldState, event: ProtocolBody, stamp: Fold
       const known = state.agents.find((agent) => agent.id === event.agentId);
       if (known) {
         // Another source may have named the agent first (a run's sync before its owner's child list): fill what is still blank, change nothing else.
-        const fill = { ...(event.name && !known.name ? { name: event.name } : {}), ...(event.parentId && !known.parentId ? { parentId: event.parentId } : {}) };
+        const fill = { ...(event.name && !known.name ? { name: event.name } : {}), ...(event.parentId && !known.parentId ? { parentId: event.parentId } : {}), ...(event.crew && !known.crew ? { crew: true } : {}) };
         return Object.keys(fill).length === 0 ? state : withAgent(state, known.id, (agent) => ({ ...agent, ...fill }));
       }
       const agent = {
         ...newAgent(event.agentId, event.role, event.department),
         ...(event.name ? { name: event.name } : {}),
         ...(event.parentId ? { parentId: event.parentId } : {}),
+        ...(event.crew ? { crew: true } : {}),
         source: event.source,
         colorIndex: agentColourIndex(event.agentId),
       };

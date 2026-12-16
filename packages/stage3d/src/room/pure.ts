@@ -8,4 +8,6 @@ export * from './roomSeating';
 export { defaultIsTypingTarget } from '../dom/isTypingTarget';
 // The ONE Escape stack, DOM-only: the web app's hook and the shared packages it hosts push onto the same stack.
 export { pushEscapeLayer } from '../dom/escapeLayers';
+// The ONE picked-piece key rule (R turns, Delete removes): the Room designer and the Agent World's Design mode share it.
+export { designKeyAction, type DesignKeyAction } from '../dom/designKeys';
 export { ROOM_SPEECH_MAX_CHARS, speechExcerpt, type RoomSpeech } from './speechExcerpt';

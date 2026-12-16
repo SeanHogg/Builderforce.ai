@@ -160,7 +160,7 @@ The master reference is the standalone mockup `.builderforce/design/agent-world.
 | Fade: done → .6, departed sub-agent fades over 3 s, hidden chat 0, other chats dimmed .18 | M:3683-3684, M:1410 | KGV/stage/agents/AgentLayer.tsx:70-74 (colour lerp to bg by dim) | PARTIAL | True opacity on lit materials; leave-fade timing. |
 | Ground ring under each figure: agent colour; pulses red when waiting; ×1.3 when selected or active Lead | M:1736-1737, M:3686-3688 | none | MISSING | Ring mesh per figure. |
 | Sub-agent tether to its parent (agent colour, opacity .85) | M:1744, M:3689 | KGV/stage/agents/AgentLayer.tsx:58-83 (agent→target, accent colour) | PARTIAL | Add parent tethers in the agent colour; decide whether the target tether stays. |
-| Spawn: sub-agent appears at its parent; review crew walks in from the gate | M:3658 | none | MISSING | Initial position from parent or place. |
+| Spawn: sub-agent appears at its parent; review crew walks in from the gate | M:3658 | KGV/stage/agents/AgentFigures.tsx (`spawnPoint`, `crewGate`); crew flag from `isReviewCrewRole` (AW/protocol.ts) on the VS Code child source | PRESENT | The web world shows no sub-agents yet (AE-G106). |
 | Sparks: 4 cubes rise and fade when a line is written | M:1953-1961, M:3635, M:3639 | none | MISSING | Effect pool driven by line events. |
 | Envelopes fly in an arc between agents on `agent.message` | M:1962-1966, M:3636, M:3640 | none | MISSING | Effect pool driven by messages. |
 | Drone hovers and rotates; globe rotates; knowledge brain spins with orbiting orbs | M:3627, M:2851, M:3179 | none | MISSING | Landmark idle loops (§3). |
@@ -209,7 +209,7 @@ The master reference is the standalone mockup `.builderforce/design/agent-world.
 | Selection ground ring (pulsing) | M:2976, M:3068-3077 | KGV/stage/overlay/OverlayLayer.ts:142 (mark torus) | PARTIAL | Rings for landmarks and agents. |
 | Stage halos (pulsing ring around highlighted places) | M:3168-3176, M:3185 | none for places | MISSING | — |
 | Follow an agent (camera tracks it) | M:2886, M:3028 | none | MISSING | — |
-| Pause / Resume an agent | M:2887-2888 | none | MISSING | Needs a host pause port. |
+| Pause / Resume an agent | M:2887-2888 | none (the action is not offered until a host can pause) | MISSING | Needs a host pause port (AE-G103). |
 | Design mode: drag grip on every piece and card; move/rotate gizmo; picked piece glows; R rotates; Delete removes | M:275, M:2960-2968, M:3097-3129, M:3628-3633, M:4509-4510 | Design switches to Places › Room tab (KGV/viewSpec/useShellState.ts); no in-world grips | PARTIAL | In-world editing on top of the room design. |
 | Touch: long press opens the action bar | M:4542 | none | MISSING | — |
 | Click picking (agents, buildings, objects, districts, floors) | M:4521-4531, M:4565-4582 | marks picking + plate buttons + site label buttons | PARTIAL | Pick landmarks and figures in 3D. |
@@ -226,7 +226,7 @@ The master reference is the standalone mockup `.builderforce/design/agent-world.
 | Fit / reset / face north | M:1983, M:3131-3137 | KGV/viewSpec/WorldNavRail.tsx:19-29 via `rig.nav` | PRESENT | — |
 | Walk mode: WASD/arrows, drag turns, third-person camera behind your figure | M:3719-3726, M:4508, M:4548 | S3D/rig/useRigWalk.ts (camera only, no figure) | PARTIAL | Your figure, walking animation, behind-camera. |
 | Methodology stage flies the camera to its places | M:2053-2059 | targets in KGV/viewSpec/AgentWorldSurface.tsx (header) | IN PROGRESS ELSEWHERE | Header row. |
-| Opening an object frames its kiosk/lot beside the panel | M:3377 (`frameBeside`) | none found | MISSING | — |
+| Opening an object frames its kiosk/lot beside the panel | M:3377 (`frameBeside`) | KGV/stage/interaction/frameBeside.ts, InteractionLayer (`frameOpened`) | PRESENT | — |
 | Inside a building: rooms per file with door + cap in last editor's colour; hover glow | M:1920-1928, M:3608-3611 | AW/worldPlacement/interior.ts:14-60 (accent cap) | PARTIAL | Cap colour by editor; hover glow. |
 | Agents stand at their room's door inside | M:1874-1881 | `agentDoors` (KGV/compute/tasks/placement/world.ts:158) | PRESENT | — |
 | Elevator: floors top-down, number, ±changes, coloured dots for who is there, "Leave the building" | M:258-265, M:4145-4155 | KGV/stage/host/WorldElevator.tsx:16-43 (floor buttons + leave) | PARTIAL | ±changes and agent dots. |

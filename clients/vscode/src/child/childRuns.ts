@@ -55,12 +55,15 @@ export interface ChildView {
   ownerKey: number;
   depth: number;
   ticket?: string;
+  /** The delegated role of its slice (`spawn_agent`'s role: code, review, verify…); a review crew walks in at the world's gate. */
+  role?: string;
 }
 
 interface ChildRecord {
   key: number;
   lineage: RunLineage;
   ticket?: string;
+  role?: string;
   state: ChildState;
   report?: ChildReport;
   /** Its owner (or the person) stopped it — it settles as `stopped`, not `failed`. */
@@ -79,7 +82,7 @@ interface Waiter {
 
 export interface ChildRuns {
   /** A key and handle for a new child of `ownerKey`, or why it may not start. */
-  register(input: Omit<RunLineage, "handle"> & { ticket?: string }): { key: number; lineage: RunLineage } | { error: string };
+  register(input: Omit<RunLineage, "handle"> & { ticket?: string; role?: string }): { key: number; lineage: RunLineage } | { error: string };
   /** The child settled. Returns the report when NO waiter took it — the caller delivers it. */
   settle(key: number, report: ChildReport): ChildReport | null;
   /** A child of `ownerKey` addressed by handle (only an owner commands its own children). */
@@ -120,10 +123,10 @@ export function createChildRuns(): ChildRuns {
       }
       const n = (counters.get(input.rootChatId) ?? 0) + 1;
       counters.set(input.rootChatId, n);
-      const { ticket, ...rest } = input;
+      const { ticket, role, ...rest } = input;
       const lineage: RunLineage = { ...rest, handle: subAgentHandle(n) };
       const key = nextKey--;
-      records.set(key, { key, lineage, ...(ticket ? { ticket } : {}), state: "running" });
+      records.set(key, { key, lineage, ...(ticket ? { ticket } : {}), ...(role ? { role } : {}), state: "running" });
       return { key, lineage };
     },
 
@@ -181,6 +184,7 @@ export function createChildRuns(): ChildRuns {
         ownerKey: r.lineage.ownerKey,
         depth: r.lineage.depth,
         ...(r.ticket ? { ticket: r.ticket } : {}),
+        ...(r.role ? { role: r.role } : {}),
       })),
 
     wait(ownerKey, handles, timeoutMs, signal) {

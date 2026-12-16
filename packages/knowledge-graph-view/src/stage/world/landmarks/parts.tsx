@@ -7,11 +7,12 @@
 
 import { useEffect, useLayoutEffect, useMemo, type Ref } from 'react';
 import {
-    BoxGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, IcosahedronGeometry, InstancedMesh, Matrix4, Quaternion,
-    SphereGeometry, TorusGeometry, TorusKnotGeometry, Vector3, type BufferGeometry, type Material, type Mesh,
+    BoxGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, IcosahedronGeometry, InstancedMesh,
+    SphereGeometry, TorusGeometry, TorusKnotGeometry, type BufferGeometry, type Material, type Mesh,
     type MeshStandardMaterialParameters,
 } from 'three';
 import { SHADOWED, useWorldMaterial } from '../worldMaterial';
+import { finishInstances, writeInstance } from '../instanceMatrix';
 import type { Triple } from './landmarkSites';
 
 const SHAPES = {
@@ -74,8 +75,6 @@ export function Part({ shape, color, at, rotation, surface, shadow = 'both', mes
     return <mesh ref={meshRef} geometry={geometry} material={material} position={at} rotation={rotation} {...SHADOW_PROPS[shadow]} />;
 }
 
-const UP = new Vector3(0, 1, 0);
-
 /** An instanced mesh of `count` copies, rebuilt when its geometry, material or count changes and freed with the part. */
 export function useInstances(geometry: BufferGeometry, material: Material, count: number): InstancedMesh {
     const mesh = useMemo(() => new InstancedMesh(geometry, material, count), [geometry, material, count]);
@@ -85,9 +84,8 @@ export function useInstances(geometry: BufferGeometry, material: Material, count
 
 /** Writes each copy's place and turn (about the vertical) into the instance matrices. */
 export function placeInstances(mesh: InstancedMesh, at: readonly Triple[], yaw?: readonly number[]): void {
-    const matrix = new Matrix4(), turn = new Quaternion(), one = new Vector3(1, 1, 1), point = new Vector3();
-    at.forEach(([x, y, z], i) => mesh.setMatrixAt(i, matrix.compose(point.set(x, y, z), turn.setFromAxisAngle(UP, yaw?.[i] ?? 0), one)));
-    mesh.instanceMatrix.needsUpdate = true;
+    at.forEach(([x, y, z], i) => writeInstance(mesh, i, x, y, z, yaw?.[i] ?? 0));
+    finishInstances(mesh, at.length);
     mesh.computeBoundingSphere();
 }
 

@@ -5,6 +5,7 @@
  */
 
 import type { StageBus } from '../anchor/stageBus';
+import { takeElevator } from '../drill/enterWorldFloor';
 
 function proxyOf(bus: StageBus, key: string): HTMLElement | null {
     return [...(bus.proxyRoot?.querySelectorAll<HTMLElement>('[data-id]') ?? [])].find((el) => el.getAttribute('data-id') === key) ?? null;
@@ -23,6 +24,15 @@ export function enterMark(bus: StageBus, key: string): boolean {
     if (!el) return false;
     el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     return true;
+}
+
+/**
+ * Takes the elevator to floor `layerId` of the building on show: the stage's drill (`bus.selectFloor`, the elevator panel's own
+ * path). False when there is no such floor or no drill to take it.
+ */
+export function enterFloor(bus: StageBus, layerId: string): boolean {
+    const elevator = bus.placement?.worldFloors;
+    return !!elevator && !!bus.selectFloor && takeElevator(elevator, layerId, bus.selectFloor);
 }
 
 /** The stage's selected mark key, or null. */

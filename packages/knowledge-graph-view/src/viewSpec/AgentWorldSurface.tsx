@@ -9,6 +9,7 @@ import { fillTemplate } from '../template';
 import { personAgent, WorldActivityContext } from './worldActivity';
 import { useWorldActivity } from './useWorldActivity';
 import { EmptyAgentLot } from '../stage/agents/EmptyAgentLot';
+import { panelShareOf } from '../stage/interaction/frameBeside';
 import { replayCommits, WorldGraphContext, type GraphChrome, type RigChrome, type SceneChrome } from './worldGraph';
 import type { AgentWorldSurfaceProps, ReplaySelection, SiteSignState } from './agentWorldTypes';
 import { isPlaceTab, placeGroupOf } from './agentWorldTypes';
@@ -102,8 +103,13 @@ export function AgentWorldSurface({
         else if (interactive && !readRaw(SHELL_KEYS.coachSeen, 'local')) setCoachOpen(true);
     }, [interactive, worldDraws]);
     const tabVisible = open && !fullView && !hasObject;
-    const graphShell = useMemo(() => ({ copy, tab, open: tabVisible, placeTab, panel, views, hud: hudSlot, elevator, editor: editorMount, choose, place: pickPlaceTab, replay, publish, publishScene, publishRig, publishSiteSign }),
-        [copy, tab, tabVisible, placeTab, panel, views, hudSlot, elevator, editorMount, choose, pickPlaceTab, replay]);
+    // The drawer's share of the stage, read when the stage frames an opened object beside it.
+    const panelShare = useCallback(() => {
+        const root = surface.current;
+        return panelShareOf(root?.querySelector<HTMLElement>('.aw-drawer')?.offsetWidth ?? 0, root?.querySelector<HTMLElement>('.aw-stage')?.clientWidth ?? 0);
+    }, []);
+    const graphShell = useMemo(() => ({ copy, tab, open: tabVisible, placeTab, panel, views, hud: hudSlot, elevator, editor: editorMount, choose, place: pickPlaceTab, replay, publish, publishScene, publishRig, publishSiteSign, panelShare }),
+        [copy, tab, tabVisible, placeTab, panel, views, hudSlot, elevator, editorMount, choose, pickPlaceTab, replay, panelShare]);
     const watchdog = useStageWatchdog({ hasStage: stage != null, published: graph != null });
     const effectiveSite: SiteSignState = graph?.site ?? site ?? watchdog;
     // A published stage that is loading keeps the world visible (a run is live); only an unpublished stage is veiled while loading.

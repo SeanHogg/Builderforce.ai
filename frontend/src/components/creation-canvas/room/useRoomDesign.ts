@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { createContext, createElement, useCallback, useContext, useMemo, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import {
   defaultCanvasRoomDesign, isRoomLayoutId, roomLayoutDesign,
@@ -9,6 +9,7 @@ import { useCanvasBoardBridge } from '../canvasBoardBridge';
 
 /** The standup room, built once: every session with no `room` object meets in it. */
 const STANDUP_DESIGN = defaultCanvasRoomDesign();
+const NO_ROOMS: readonly RoomDesignObject[] = [];
 
 export interface RoomDesignState {
   /** What the room draws — the active room object's design, or the standup room. */
@@ -25,6 +26,17 @@ export interface RoomDesignState {
   choose: (roomId: string) => void;
 }
 
+/** The room design an ancestor already read (`RoomDesignProvider`), so a surface rendered inside it does not read it again. */
+const SharedRoomDesign = createContext<RoomDesignState | null>(null);
+
+/**
+ * Hands the room design one host read to everything it renders (the World hands it to the Room designer it hosts), so
+ * the board's room objects are parsed ONCE per render for both.
+ */
+export function RoomDesignProvider({ value, children }: { value: RoomDesignState; children?: ReactNode }) {
+  return createElement(SharedRoomDesign.Provider, { value }, children);
+}
+
 /**
  * THE ROOM'S DESIGN, as the room surface reads and writes it.
  *
@@ -34,13 +46,22 @@ export interface RoomDesignState {
  * locks and Brain's view of the object all come for free. A viewer who cannot edit
  * the board gets `editable: false` and no-op writers, so the designer can hide itself
  * without anyone passing it a `canEdit`.
+ *
+ * Inside a {@link RoomDesignProvider} it is the provider's reading: one parse, one state, shared.
  */
 export function useRoomDesign(): RoomDesignState {
+  const shared = useContext(SharedRoomDesign);
+  const own = useRoomDesignRead(shared === null);
+  return shared ?? own;
+}
+
+/** The reading itself. `reads` false (an ancestor already read it): the board's objects are not parsed here at all. */
+function useRoomDesignRead(reads: boolean): RoomDesignState {
   const t = useTranslations('creationCanvas.surface.room.design');
   const board = useCanvasBoardBridge();
-  const objects = board?.objects;
-  const edits = board?.edits ?? null;
-  const rooms = useMemo(() => (objects ? roomDesignObjectsOf(objects) : []), [objects]);
+  const objects = reads ? board?.objects : undefined;
+  const edits = reads ? board?.edits ?? null : null;
+  const rooms = useMemo(() => (objects ? roomDesignObjectsOf(objects) : NO_ROOMS), [objects]);
   const active = useMemo(() => activeRoomDesign(rooms), [rooms]);
 
   const write = useCallback((next: CanvasRoomDesign, layout: string) => {
@@ -64,13 +85,10 @@ export function useRoomDesign(): RoomDesignState {
     edits?.patch(roomId, { activatedAt: new Date().toISOString() });
   }, [edits]);
 
-  return {
-    design: active?.design ?? STANDUP_DESIGN,
-    rooms,
-    active,
-    editable: !!edits,
-    change,
-    applyPreset,
-    choose,
-  };
+  const design = active?.design ?? STANDUP_DESIGN, editable = !!edits;
+  // One stable state per reading, so a provider's consumers re-render only when the room changes.
+  return useMemo(
+    () => ({ design, rooms, active, editable, change, applyPreset, choose }),
+    [design, rooms, active, editable, change, applyPreset, choose],
+  );
 }

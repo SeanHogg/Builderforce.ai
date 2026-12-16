@@ -5,7 +5,7 @@
  */
 import { useContext, useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { BoxGeometry, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
+import { BoxGeometry, InstancedMesh } from 'three';
 import { FIGURE_SCALE, IDLE_PHASE_RATE, WALK_PHASE_RATE, limbsFor } from '@builderforce/agent-world/stage';
 import { rigOf } from '@builderforce/stage3d/kit';
 import { AVATAR_PART_COUNT, composeAvatarParts } from '@builderforce/stage3d/stage';
@@ -13,11 +13,10 @@ import { U } from '../../compute/tasks/placement/levelGeometry';
 import type { WorldColors } from '../../scene/themeColors';
 import { StageBusContext } from '../anchor/stageBus';
 import { worldMaterial } from '../world/worldMaterial';
+import { composeInstance, finishInstances } from '../world/instanceMatrix';
 import { figurePartColours } from './figureColours';
 
-const UP = new Vector3(0, 1, 0);
 const MAX_STEP_S = 0.1;
-const scratch = { root: new Matrix4(), q: new Quaternion(), v: new Vector3(), s: new Vector3() };
 
 /** The figure's yaw for the rig's heading: the camera looks along its heading, and the walker faces the same way. */
 export const walkerYaw = (headingDeg: number): number => (headingDeg * Math.PI) / 180;
@@ -49,10 +48,10 @@ export function WalkerFigure({ world, reducedMotion, shadows }: { world: WorldCo
         const dt = Math.min(delta, MAX_STEP_S);
         phase.current += dt * (walker.moving ? WALK_PHASE_RATE : IDLE_PHASE_RATE);
         const limbs = limbsFor(walker.moving ? 'walking' : 'idle', phase.current, state.clock.elapsedTime, reducedMotion);
-        const { root, q, v, s } = scratch;
-        root.compose(v.set(walker.x, 0, walker.z), q.setFromAxisAngle(UP, walkerYaw(walker.heading)), s.setScalar(U));
+        // The figure's root is the shared writer's scratch matrix: the parts are composed from it before anything recomposes it.
+        const root = composeInstance(walker.x, 0, walker.z, walkerYaw(walker.heading), U);
         composeAvatarParts(root, { limbs, drop: limbs.drop, scale: FIGURE_SCALE }, (part, matrix) => mesh.setMatrixAt(part, matrix));
-        mesh.instanceMatrix.needsUpdate = true;
+        finishInstances(mesh, AVATAR_PART_COUNT);
         if (walker.moving && !reducedMotion) invalidate();
     });
 

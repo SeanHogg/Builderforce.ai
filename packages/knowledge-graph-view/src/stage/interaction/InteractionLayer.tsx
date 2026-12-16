@@ -29,12 +29,13 @@ import { DesignGizmo } from './DesignGrips';
 import type { PickHow } from './Handles';
 import { HoverRim, rimTarget } from './HoverRim';
 import { InteractionDom } from './InteractionDom';
-import { enterMark, selectMark, watchMarkSelection } from './markPort';
+import { enterFloor, enterMark, selectMark, watchMarkSelection } from './markPort';
 import { useOverlayRoot } from './overlayRoot';
 import { screenOf } from './project';
 import { SelectionRing } from './SelectionRing';
 import { StageHalos } from './StageHalos';
-import { agentTargets, anchorOf, markTargets, rosterKey, tagTargets } from './targets';
+import { agentTargets, anchorOf, centreOf, floorTargets, markTargets, rosterKey, tagTargets } from './targets';
+import { frameBeside } from './frameBeside';
 import { setWorldSelected } from './worldSelection';
 import { followTargetOf } from './followTarget';
 import { figureWalkers } from '../agents/figureMotion';
@@ -71,21 +72,30 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
     const [following, setFollowing] = useState<string | null>(null);
     const pointer = useRef<{ x: number; y: number } | null>(null);
     const scan = useRef({ at: -Infinity, tags: [] as Target[] });
-    const marks = useRef({ placement: null as unknown, extrude: -1, list: [] as Target[] });
+    const marks = useRef({ placement: null as unknown, extrude: -1, floors: false, list: [] as Target[] });
     const signature = useRef('');
     const walkers = useMemo(() => figureWalkers(bus), [bus]);
     const crowdRef = useRef(crowd);
     crowdRef.current = crowd;
+    // The opened object still to frame beside the panel, and the panel's share of the stage (the shell's, read when framing).
+    const framing = useRef<string | null>(null);
+    const shareOf = useRef(graph?.panelShare);
+    shareOf.current = graph?.panelShare;
 
     // The targets, every frame: marks when the placement or the depth changes, tags every SCAN_S, agents as they walk.
     useFrame(({ clock }) => {
         const now = clock.elapsedTime, extrude = bus.extrudeScale();
-        if (marks.current.placement !== bus.placement || marks.current.extrude !== extrude) {
-            marks.current = { placement: bus.placement, extrude, list: markTargets(bus.placement, extrude) };
+        const floors = !!bus.selectFloor;
+        if (marks.current.placement !== bus.placement || marks.current.extrude !== extrude || marks.current.floors !== floors) {
+            const rooms = markTargets(bus.placement, extrude);
+            // Inside a building, each other floor is an elevator stop (only while the drill can take you there).
+            const stops = floors ? floorTargets(bus.placement, rooms, (key) => bus.slotOf(key)) : [];
+            marks.current = { placement: bus.placement, extrude, floors, list: [...rooms, ...stops] };
         }
         if (now - scan.current.at >= SCAN_S) scan.current = { at: now, tags: tagTargets(scene, places) };
         const next = [...marks.current.list, ...scan.current.tags, ...agentTargets(crowd, activity, (key) => bus.slotOf(key), (id) => walkers.get(id))];
         live.current = next;
+        if (framing.current && frameOpened(bus, next, framing.current, shareOf.current?.() ?? 0)) framing.current = null;
         const sig = rosterKey(next);
         if (sig !== signature.current) { signature.current = sig; setRoster(next); }
         // The rig lets go of a follow on a pan, Fit or flight, or when the figure is gone: the chip reads Follow again.
@@ -101,6 +111,14 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
         bus.invalidate();
         return () => { if (rig.following) rig.follow(null); };
     }, [bus, following]);
+
+    // An object opened in the panel over the world is framed beside the panel (mockup `openObjectMode` → `frameBeside`), once per
+    // open: on the next frame whose targets hold it (a tagged object can take a scan to appear).
+    const openId = site?.openId ?? null;
+    useEffect(() => {
+        framing.current = openId;
+        if (openId) bus.invalidate();
+    }, [bus, openId]);
 
     // The stage's own hover (its picker's slot) and selection (the proxies' pressed state).
     useEffect(() => bus.onHover((slot) => setMarkHover(slot >= 0 ? bus.keys[slot] ?? null : null)), [bus]);
@@ -118,6 +136,7 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
         ...(site ? { openPlace: (id: string) => site.openPlace(id) } : {}),
         selectMark: (key) => { selectMark(bus, key); },
         enterMark: (key) => { enterMark(bus, key); },
+        enterFloor: (layerId) => { enterFloor(bus, layerId); },
         ...(graph ? { choose: (tab: 'editor' | 'changes' | 'reviews') => graph.choose(tab) } : {}),
         ...(activity ? { selectAgent: (id: string) => activity.selectAgent(id), focusAsk: (id: string) => activity.focusAsk(id) } : {}),
         follow: { following, toggle: (id) => setFollowing((cur) => (cur === id ? null : id)) },
@@ -181,6 +200,16 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
         <StageHalos targets={() => live.current} accent={colors.worldAccent} warn={colors.warnTop} reducedMotion={reducedMotion} />
         <DesignGizmo target={() => { const t = mode === 'design' ? byKey(picked?.key ?? null) : null; return t?.tag?.move ? t : null; }} color={focusColour} />
     </>;
+}
+
+/** Frames the opened object's target beside the panel taking `share` of the stage; false when it is not on show or there is no rig. */
+export function frameOpened(bus: StageBus, targets: readonly Target[], openId: string, share: number): boolean {
+    const rig = rigOf(bus), projector = bus.projector;
+    const target = targets.find((t) => t.ref === openId || t.key === openId);
+    if (!rig || !projector || !target) return false;
+    const [x, z] = centreOf(target);
+    frameBeside(rig, x, z, share, projector.width / Math.max(1, projector.height));
+    return true;
 }
 
 /** The target whose object top is nearest a screen point, within PRESS_PX. */

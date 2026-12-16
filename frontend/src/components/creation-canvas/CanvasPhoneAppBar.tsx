@@ -74,6 +74,8 @@ export interface CanvasPhoneAppBarProps {
   onBack?: () => void;
   /** The World's own header tools (its More menu), while the World is on screen: the phone's one header carries them. */
   tools?: ReactNode;
+  /** The World's project picker (its sites, Share, Back to library), while the World is on screen — drawn right after the title. */
+  projectMenu?: ReactNode;
   /** Publishes `--canvas-top-chrome-space`; the band everything below must clear. */
   hostRef?: (node: HTMLElement | null) => void;
 }
@@ -93,6 +95,7 @@ export function CanvasPhoneAppBar({
   boardMenu,
   onBack,
   tools,
+  projectMenu,
   hostRef,
 }: CanvasPhoneAppBarProps) {
   const t = useTranslations('creationCanvas');
@@ -129,6 +132,8 @@ export function CanvasPhoneAppBar({
           {tn(`stage.${phase}` as 'stage.idea')}
         </span>
       </button>
+
+      {projectMenu}
 
       {!!roster.length && <span className={commandBarStyles.canvasAppBarRoster}>
         <button

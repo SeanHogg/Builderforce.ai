@@ -56,12 +56,14 @@ export function orbitDepthAt(pitch: number, resting: number, flatDepth: number |
     return lerp(1, flatDepth, clamp((pitch - resting) / Math.max(1, FLAT_PITCH - resting), 0, 1));
 }
 
-/** The orbit between `a` and `b` at eased `t`: linear target, pitch and fov, shortest-way yaw, geometric distance. */
-export function blendOrbit(a: OrbitState, b: OrbitState, t: number): OrbitState {
-    return {
-        tx: lerp(a.tx, b.tx, t), ty: lerp(a.ty, b.ty, t), tz: lerp(a.tz, b.tz, t), yaw: lerpAngle(a.yaw, b.yaw, t),
-        pitch: lerp(a.pitch, b.pitch, t), distance: a.distance * Math.pow(b.distance / a.distance, t), fov: lerp(a.fov, b.fov, t),
-    };
+/**
+ * The orbit between `a` and `b` at eased `t`: linear target, pitch and fov, shortest-way yaw, geometric distance. Written
+ * into `out` when given (a running flight reuses one object per frame instead of allocating one); `out` is never `a` or `b`.
+ */
+export function blendOrbit(a: OrbitState, b: OrbitState, t: number, out: OrbitState = { ...a }): OrbitState {
+    out.tx = lerp(a.tx, b.tx, t); out.ty = lerp(a.ty, b.ty, t); out.tz = lerp(a.tz, b.tz, t); out.yaw = lerpAngle(a.yaw, b.yaw, t);
+    out.pitch = lerp(a.pitch, b.pitch, t); out.distance = a.distance * Math.pow(b.distance / a.distance, t); out.fov = lerp(a.fov, b.fov, t);
+    return out;
 }
 
 /**

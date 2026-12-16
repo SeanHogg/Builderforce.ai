@@ -46,7 +46,7 @@ export function scaffoldSegments(cx: number, cz: number, r: number, y0: number, 
  * ONE line set: dashed (`dash` > 0, the design's dash and 0.7 gap) or solid. Null when there are no points. The geometry
  * and material are disposed when the set is rebuilt or the layer unmounts.
  */
-export function useLineSet(points: Pts, color: string, dash = 0, name = 'construction-lines'): LineSegments | null {
+export function useLineSet(points: readonly number[], color: string, dash = 0, name = 'construction-lines'): LineSegments | null {
     const invalidate = useThree((state) => state.invalidate);
     const lines = useMemo(() => {
         if (!points.length) return null;

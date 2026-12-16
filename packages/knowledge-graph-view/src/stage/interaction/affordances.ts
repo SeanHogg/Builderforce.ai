@@ -19,7 +19,7 @@ export const INTERACT_KINDS = [
 export type InteractKind = (typeof INTERACT_KINDS)[number];
 
 export const ACTION_IDS = [
-    'enter', 'open', 'code', 'who', 'review', 'run', 'publish', 'chat', 'answer', 'follow', 'pause', 'turnLeft', 'turnRight', 'remove',
+    'enter', 'open', 'code', 'who', 'review', 'run', 'publish', 'chat', 'answer', 'follow', 'turnLeft', 'turnRight', 'remove',
 ] as const;
 export type ActionId = (typeof ACTION_IDS)[number];
 
@@ -71,9 +71,9 @@ export interface Target {
     key: string;
     kind: InteractKind;
     name: string;
-    /** Where its select and default routes go: a stage mark, an agent of the crowd, a shell place, or its own tag. */
-    source: 'mark' | 'agent' | 'place' | 'tag';
-    /** The mark key, agent id or place id. */
+    /** Where its select and default routes go: a stage mark, an agent of the crowd, a shell place, its own tag, or a floor of the building you are in (the elevator). */
+    source: 'mark' | 'agent' | 'place' | 'tag' | 'floor';
+    /** The mark key, agent id, place id or floor's layer id. */
     ref: string;
     /** Its box in world units (the hover rim) and the radius of its ground ring. */
     min: Vec3;
@@ -91,13 +91,14 @@ export interface ActionPorts {
     openPlace?(id: string): void;
     selectMark?(key: string): void;
     enterMark?(key: string): void;
+    /** Takes the elevator to a floor of the building you are in (the stage's drill, the same path the elevator panel uses). */
+    enterFloor?(layerId: string): void;
     choose?(tab: 'editor' | 'changes' | 'reviews'): void;
     selectAgent?(id: string): void;
     focusAsk?(id: string): void;
     /** The camera follows an agent's figure (the stage rig's `follow`); toggling the followed agent stops. */
     follow?: { following: string | null; toggle(agentId: string): void };
-    /** The host's pause port (a run's step boundary); absent until a host passes one. */
-    pause?: { paused(agentId: string): boolean; toggle(agentId: string): void };
+    // No Pause / Resume: no host can pause a run at a step boundary yet (AE-G103), and a chip that does nothing is never shown.
 }
 
 type CopyKey = keyof AgentWorldCopy;
@@ -120,7 +121,8 @@ const isAgent = (t: Target) => t.source === 'agent';
 /** ONE table of actions: every chip of every action bar is a row here. */
 export const ACTIONS: Readonly<Record<ActionId, ActionRow>> = {
     enter: { label: 'actEnter', icon: 'enter', route: (t, p) => (t.source === 'mark' && p.enterMark ? () => p.enterMark!(t.ref)
-        : t.source === 'place' && p.openPlace ? () => p.openPlace!(t.ref) : null) },
+        : t.source === 'place' && p.openPlace ? () => p.openPlace!(t.ref)
+        : t.source === 'floor' && p.enterFloor ? () => p.enterFloor!(t.ref) : null) },
     open: { label: 'actOpen', icon: 'external-link', route: (t, p) => (t.source === 'place' && p.openPlace ? () => p.openPlace!(t.ref) : null) },
     code: { label: 'actCode', icon: 'code', route: tab('editor') },
     who: { label: 'actWho', icon: 'who-changed', route: tab('changes') },
@@ -131,8 +133,6 @@ export const ACTIONS: Readonly<Record<ActionId, ActionRow>> = {
     answer: { label: 'actAnswer', icon: 'alert', route: (t, p) => (t.askId && p.focusAsk ? () => p.focusAsk!(t.askId!) : null) },
     follow: { label: 'actFollow', onLabel: 'actFollowing', icon: 'follow', on: (t, p) => p.follow?.following === t.ref,
         route: (t, p) => (isAgent(t) && p.follow ? () => p.follow!.toggle(t.ref) : null) },
-    pause: { label: 'actPause', onLabel: 'actResume', icon: 'pause', onIcon: 'play', on: (t, p) => !!p.pause?.paused(t.ref),
-        route: (t, p) => (isAgent(t) && p.pause ? () => p.pause!.toggle(t.ref) : null) },
     turnLeft: { label: 'actTurnLeft', icon: 'rotate', route: none },
     turnRight: { label: 'actTurnRight', icon: 'rotate', route: none },
     remove: { label: 'actRemove', icon: 'trash', route: none },
@@ -156,7 +156,7 @@ export const AFFORD: Readonly<Record<InteractKind, Affordance>> = {
     kiosk: { icon: 'monitor', verb: 'open', bar: ['open'] },
     door: { icon: 'enter', verb: 'enter', bar: ['enter'] },
     elevator: { icon: 'arrow-up', verb: 'enter', bar: ['enter'] },
-    agent: { icon: 'bot', verb: 'chat', bar: ['chat', 'follow', 'pause'] },
+    agent: { icon: 'bot', verb: 'chat', bar: ['chat', 'follow'] },
     ask: { icon: 'alert', verb: 'answer', bar: ['answer', 'chat', 'follow'] },
     furniture: { icon: 'move', verb: 'turnRight', bar: ['turnLeft', 'turnRight', 'remove'] },
 };

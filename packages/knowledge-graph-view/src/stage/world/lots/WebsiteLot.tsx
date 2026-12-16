@@ -8,10 +8,11 @@
  */
 
 import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
-import { BoxGeometry, Matrix4, Quaternion, Vector3, type InstancedMesh, type MeshStandardMaterial } from 'three';
+import { BoxGeometry, type InstancedMesh, type MeshStandardMaterial } from 'three';
 import type { ThemeColors, WorldColors } from '../../../scene/themeTokens';
 import type { AgentWorldRow } from '../../../viewSpec/agentWorldTypes';
 import { SHADOWED, useWorldMaterial } from '../worldMaterial';
+import { finishInstances, writeInstance } from '../instanceMatrix';
 import { useIdleLoop } from '../landmarks/idleLoop';
 import { placeActions, type LotFolder, type PlaceRun, type WorkspaceSiteValue } from '../hq/siteContext';
 import { placeHandle } from '../hq/hqLayout';
@@ -31,17 +32,13 @@ export interface WebsiteLotsProps {
     placeAction?: WorkspaceSiteValue['placeAction'];
 }
 
-const ROTATION = new Quaternion();
-
 /** Writes each box's transform (a unit box scaled to its size) into the instanced mesh. */
 function useBoxes(mesh: RefObject<InstancedMesh | null>, boxes: readonly LotBox[]): void {
     useLayoutEffect(() => {
         const target = mesh.current;
         if (!target) return;
-        const matrix = new Matrix4();
-        boxes.forEach((box, i) => target.setMatrixAt(i, matrix.compose(new Vector3(...box.at), ROTATION, new Vector3(...box.size))));
-        target.count = boxes.length;
-        target.instanceMatrix.needsUpdate = true;
+        boxes.forEach(({ at: [x, y, z], size: [w, h, d] }, i) => writeInstance(target, i, x, y, z, 0, w, h, d));
+        finishInstances(target, boxes.length);
         target.computeBoundingSphere();
     }, [mesh, boxes]);
 }

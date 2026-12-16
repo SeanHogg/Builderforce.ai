@@ -12,7 +12,7 @@ import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import { useCanvasHandlers } from '../chrome/useCanvasSessionActionHandlers';
 import type { CanvasDockPanel } from '../CanvasBoardMenuBody';
 import { SURFACE_LANDMARKS, TOUR_LANDMARK, type AgentWorldLandmark, type WorldRoom } from '@builderforce/knowledge-graph-view';
-import { useRoomDesign } from '../room/useRoomDesign';
+import { RoomDesignProvider, useRoomDesign } from '../room/useRoomDesign';
 
 interface Destination {
   id: string;
@@ -33,7 +33,8 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
   const { dockPanel, setDockPanel } = useSessionDockSlice();
   const { connectedAccountGate, canRun } = useCanvasSessionControls();
   const handlers = useCanvasHandlers();
-  // The HQ room in the world is the board's room: the Room designer's design, written through the same one writer.
+  // The HQ room in the world is the board's room: the Room designer's design, written through the same one writer. Read
+  // ONCE here and provided below, so the Room designer the World hosts (`roomDesigner`) shares this reading.
   const roomDesign = useRoomDesign();
   const tRoom = useTranslations('creationCanvas.surface.room.design');
   const room = useMemo<WorldRoom>(() => ({
@@ -71,16 +72,18 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
     return destinations;
   }, [ads, connectedAccountGate, environments, handlers.present, nodes, props.reading, setDockPanel, setSurface, t]);
   return (
-    <div className={styles.worldHost}>
-      <CanvasWorldSurface
-        {...props}
-        canRun={canRun}
-        room={room}
-        siteName={title}
-        places={destinations}
-        onPlace={id => destinations.find(place => place.id === id)?.open()}
-        placeContent={dockPanel ? <div className={styles.worldDock}><CanvasDockContent /></div> : undefined}
-      />
-    </div>
+    <RoomDesignProvider value={roomDesign}>
+      <div className={styles.worldHost}>
+        <CanvasWorldSurface
+          {...props}
+          canRun={canRun}
+          room={room}
+          siteName={title}
+          places={destinations}
+          onPlace={id => destinations.find(place => place.id === id)?.open()}
+          placeContent={dockPanel ? <div className={styles.worldDock}><CanvasDockContent /></div> : undefined}
+        />
+      </div>
+    </RoomDesignProvider>
   );
 }

@@ -19,6 +19,8 @@ export interface ProjectSwitcherProps {
   onExitToLibrary?: () => void;
   /** Share this session — the World's project menu has it in its Library section, so it is offered here while the World is on screen. */
   onShare?: () => void;
+  /** The phone's app bar already shows the title, so its trigger is just a chevron (same accessible name, ≥32px tap target). */
+  compact?: boolean;
 }
 
 /** How many boards the menu lists; the library holds the rest. */
@@ -66,17 +68,19 @@ function WorldSites({ close }: { close: () => void }) {
 }
 
 /** The session's name, as the way to another of your apps — and, while the World is on screen, its project menu (`pop:proj`). */
-export function ProjectSwitcher({ title, currentId, showProjectActions, onExitToLibrary, onShare }: ProjectSwitcherProps) {
+export function ProjectSwitcher({ title, currentId, showProjectActions, onExitToLibrary, onShare, compact }: ProjectSwitcherProps) {
   const t = useTranslations('creationCanvas.studioHeader');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [open, setOpen] = useState(false);
   useRegisterWorldProjectMenu(useCallback(() => setOpen(true), []));
-  return <StudioPopover dismissible={!drawerOpen}
+  const popover = <StudioPopover dismissible={!drawerOpen}
     open={open}
     onOpenChange={setOpen}
     label={t('projectSwitcher', { title })}
     align="start"
-    trigger={<><strong className={styles.title} aria-current="page">{title}</strong><Icon name="chevron-down" size={13} /></>}
+    trigger={compact
+      ? <Icon name="chevron-down" size={16} />
+      : <><strong className={styles.title} aria-current="page">{title}</strong><Icon name="chevron-down" size={13} /></>}
   >
     {(close) => <>
       <SwitcherList currentId={currentId} close={close} onExitToLibrary={onExitToLibrary} onShare={onShare} />
@@ -85,4 +89,5 @@ export function ProjectSwitcher({ title, currentId, showProjectActions, onExitTo
       )}
     </>}
   </StudioPopover>;
+  return compact ? <span className={styles.compactSwitcher} data-testid="project-switcher-compact">{popover}</span> : popover;
 }

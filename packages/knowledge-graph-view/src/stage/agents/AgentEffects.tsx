@@ -5,7 +5,7 @@
  */
 import { useContext, useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { BoxGeometry, Color, DynamicDrawUsage, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Vector3 } from 'three';
+import { BoxGeometry, Color, DynamicDrawUsage, InstancedMesh, MeshBasicMaterial } from 'three';
 import {
     agentColourIndex, effectTriggers, envelopePoint, sparkBurst, stepFlights, stepSparks, ENVELOPE_SECONDS,
     type Flight, type Point3, type Spark,
@@ -13,6 +13,7 @@ import {
 import type { WorldColors } from '../../scene/themeColors';
 import { agentColour } from '../../scene/themeTokens';
 import { worldMaterial } from '../world/worldMaterial';
+import { finishInstances, writeInstance } from '../world/instanceMatrix';
 import type { WorldLayerProps } from '../world/worldLayers';
 import type { ActivityLayout } from './AgentLayer';
 import { figureAt, figureWalkers, type FigureWalkers } from './figureMotion';
@@ -28,8 +29,7 @@ const ENVELOPE_SIZE = [0.6, 0.38, 0.05] as const;
 const SPARK_LIFT = 0.3;
 const MAX_STEP_S = 0.1;
 
-const UP = new Vector3(0, 1, 0);
-const scratch = { m: new Matrix4(), q: new Quaternion(), v: new Vector3(), s: new Vector3(), c: new Color() };
+const scratch = { c: new Color() };
 
 /** A registry entry for `worldLayers.ts`. */
 export function AgentEffects({ crowd, world, reducedMotion }: WorldLayerProps) {
@@ -88,13 +88,12 @@ function Effects({ layout, world }: { layout: ActivityLayout; world: WorldColors
         const state = live.current;
         if (!state.sparks.length && !state.flights.length && !sparks.count && !envelopes.count) return;
         const dt = Math.min(delta, MAX_STEP_S), unit = layout.unit;
-        const { m, q, v, s, c } = scratch;
+        const { c } = scratch;
         state.sparks = stepSparks(state.sparks, dt, unit);
         state.flights = stepFlights(state.flights, dt);
         state.sparks.forEach((spark, i) => {
             // A spark fades by shrinking: one opaque draw for every burst.
-            m.compose(v.set(spark.x, spark.y, spark.z), q.setFromAxisAngle(UP, spark.spin), s.setScalar(SPARK_SIZE * unit * spark.life));
-            sparks.setMatrixAt(i, m);
+            writeInstance(sparks, i, spark.x, spark.y, spark.z, spark.spin, SPARK_SIZE * unit * spark.life);
             sparks.setColorAt(i, c.set(agentColour(spark.colorIndex, world)));
         });
         const at = posesById;
@@ -103,17 +102,13 @@ function Effects({ layout, world }: { layout: ActivityLayout; world: WorldColors
             const from = figureAt(walkers, flight.from, at.get(flight.from)), to = figureAt(walkers, flight.to, at.get(flight.to));
             if (!from || !to) continue;
             const p = envelopePoint(from, to, flight.t, unit);
-            m.compose(v.set(p.x, p.y, p.z), q.setFromAxisAngle(UP, flight.t * ENVELOPE_SECONDS * 4), s.set(ENVELOPE_SIZE[0] * unit, ENVELOPE_SIZE[1] * unit, ENVELOPE_SIZE[2] * unit));
-            envelopes.setMatrixAt(shown, m);
+            writeInstance(envelopes, shown, p.x, p.y, p.z, flight.t * ENVELOPE_SECONDS * 4, ENVELOPE_SIZE[0] * unit, ENVELOPE_SIZE[1] * unit, ENVELOPE_SIZE[2] * unit);
             envelopes.setColorAt(shown, c.set(agentColour(flight.colorIndex, world)));
             shown += 1;
         }
-        sparks.count = state.sparks.length;
-        envelopes.count = shown;
-        for (const mesh of [sparks, envelopes]) {
-            mesh.instanceMatrix.needsUpdate = true;
-            if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-        }
+        finishInstances(sparks, state.sparks.length);
+        finishInstances(envelopes, shown);
+        for (const mesh of [sparks, envelopes]) if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
         invalidate();
     });
 

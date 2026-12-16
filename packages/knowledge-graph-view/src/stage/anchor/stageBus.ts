@@ -102,6 +102,8 @@ export class StageBus {
     }
     /** The a11y proxies' container (focus return reads it). */
     proxyRoot: HTMLElement | null = null;
+    /** The drill's floor change (the elevator's path), set by the stage host while it is mounted; null before and after. */
+    selectFloor: ((buildingId: string, layerId: string, name: string) => void) | null = null;
     /** Asks the canvas for a frame (R3F's `invalidate`); a no-op without one. */
     invalidate: () => void = () => {};
 

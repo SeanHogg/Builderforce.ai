@@ -29,6 +29,8 @@ import { busyAnchorIds, gateAnchor, landmarkAnchors, type LandmarkAnchor } from 
 import { PlacePlate } from './PlacePlate';
 import { LotSign, StoreyLabel } from './LotSign';
 import { RunningBadge } from './RunningBadge';
+import { applySignWrites, signElements, SignSizes, type SignElements, type SignWrite } from './signFrame';
+import { sizeWatch } from '../../sizeWatch';
 import '../worldOverlays.css';
 
 export interface SignsOverlayProps {
@@ -47,11 +49,6 @@ export interface SignsOverlayProps {
     publishSiteSign?: (anchor: HTMLElement | null) => void;
 }
 
-const flag = (el: HTMLElement, name: string, on: boolean) => { if (on) el.dataset[name] = ''; else delete el.dataset[name]; };
-const place = (el: HTMLElement, at: { x: number; y: number }) => { el.style.left = Math.round(at.x) + 'px'; el.style.top = Math.round(at.y) + 'px'; };
-const sizeOf = (el: HTMLElement) => ({ width: el.offsetWidth, height: el.offsetHeight });
-const byData = (root: HTMLElement, key: 'lotSign' | 'badge' | 'storey' | 'place', attr: string) =>
-    new Map(Array.from(root.querySelectorAll<HTMLElement>(`[${attr}]`), el => [el.dataset[key], el]));
 const pointOf = ([x, y, z]: readonly [number, number, number]): WorldPoint => ({ x, y, z });
 /** The site sign's spot: the city gate's plate anchor, or (no gate place) where the gate stands in the design. */
 const gatePoint = (anchors: readonly LandmarkAnchor[]): WorldPoint => pointOf(gateAnchor(anchors).label);
@@ -71,54 +68,59 @@ export function SignsOverlay({ bus, places, lots: state, copy, agents, openPlace
     const lots = useMemo(() => lotAnchors(places, state), [places, state]);
     const landmarks = useMemo(() => landmarkAnchors(places), [places]);
     const busy = useMemo(() => busyAnchorIds(landmarks, agents), [landmarks, agents]);
+    // The signs' sizes, measured only when they can have changed (see `signFrame`), and their DOM, found once per commit.
+    const [sizes] = useState(() => new SignSizes());
+    // A sign that changed size is re-measured on a frame it asks for (the stage draws on demand).
+    const [watch] = useState(() => sizeWatch((changed) => { for (const el of changed) sizes.invalidate(el); bus.invalidate(); }));
+    useEffect(() => () => watch.stop(), [watch]);
+    const els = useRef<SignElements | null>(null);
+    // Every commit (declared before the placement, so it runs first): the signs' content or set may have changed.
+    useLayoutEffect(() => {
+        const el = root.current;
+        els.current = el ? signElements(el) : null;
+        sizes.clear();
+        if (el) watch.watch([...(anchor ? [anchor] : []), ...els.current!.plates.values(), ...els.current!.signs.values()]);
+    });
     const move = useCallback(() => {
-        const projector = bus.projector, el = root.current;
-        if (!projector || !el) return;
+        const projector = bus.projector, found = els.current;
+        if (!projector || !found) return;
         const xy = new Float64Array(2);
         const project = (p: WorldPoint) => { const ok = projector.project(p.x, p.y, p.z, xy); return { ok, x: xy[0]!, y: xy[1]! }; };
-        const near = nearness(projector.pxPerWorld), placed: PlacedSign[] = [];
+        const near = nearness(projector.pxPerWorld), placed: PlacedSign[] = [], writes: SignWrite[] = [];
+        // The read pass: every placement reads its sign's size from the cache (a measure only when stale), writing nothing.
         if (anchor) {
-            flag(anchor, 'far', near < ZOOM_BANDS.far);
-            const at = keepOnStage(project(gatePoint(landmarks)), sizeOf(anchor), projector.width, placed, { bottom: projector.height });
-            anchor.hidden = !at;
-            if (at) place(anchor, at);
+            const at = keepOnStage(project(gatePoint(landmarks)), sizes.get(anchor), projector.width, placed, { bottom: projector.height });
+            writes.push({ el: anchor, hidden: !at, at, flag: { name: 'far', on: near < ZOOM_BANDS.far } });
         }
-        const plates = byData(el, 'place', 'data-place');
         for (const landmark of landmarks) {
-            const plate = plates.get(landmark.id);
+            const plate = found.plates.get(landmark.id);
             if (!plate) continue;
-            plate.hidden = false;
-            const at = keepOnStage(project(pointOf(landmark.label)), sizeOf(plate), projector.width, placed);
-            plate.hidden = !at;
-            if (at) place(plate, at);
+            const at = keepOnStage(project(pointOf(landmark.label)), sizes.get(plate), projector.width, placed);
+            writes.push({ el: plate, hidden: !at, at });
         }
-        const signs = byData(el, 'lotSign', 'data-lot-sign'), badges = byData(el, 'badge', 'data-badge'), storeys = byData(el, 'storey', 'data-storey');
         const readable = near >= (projector.width < PHONE_STAGE_PX ? ZOOM_BANDS.lotSignPhone : ZOOM_BANDS.lotSign);
         for (const lot of lots) {
-            const sign = signs.get(lot.row.id), badge = badges.get(lot.row.id);
+            const sign = found.signs.get(lot.row.id), badge = found.badges.get(lot.row.id);
             let shown = false;
             if (sign) {
-                flag(sign, 'near', near >= ZOOM_BANDS.lotDetail);
-                sign.hidden = !readable;
-                const at = readable ? keepOnStage(project(lot.sign), sizeOf(sign), projector.width, placed) : null;
-                if (at) place(sign, at);
+                const at = readable ? keepOnStage(project(lot.sign), sizes.get(sign), projector.width, placed) : null;
                 shown = !!at;
-                sign.hidden = !shown;
+                writes.push({ el: sign, hidden: !shown, at, flag: { name: 'near', on: near >= ZOOM_BANDS.lotDetail } });
             }
             if (badge) {
                 const at = shown ? null : project(lot.badge);
-                badge.hidden = !at?.ok;
-                if (at?.ok) place(badge, at);
+                writes.push({ el: badge, hidden: !at?.ok, at: at?.ok ? at : null });
             }
             for (const folder of lot.folders) {
-                const label = storeys.get(`${lot.row.id}|${folder.name}`);
+                const label = found.storeys.get(`${lot.row.id}|${folder.name}`);
                 if (!label) continue;
                 const at = near >= STOREY_NEAR ? project(folder.at) : null;
-                label.hidden = !at?.ok;
-                if (at?.ok) place(label, at);
+                writes.push({ el: label, hidden: !at?.ok, at: at?.ok ? at : null });
             }
         }
-    }, [bus, anchor, lots, landmarks]);
+        // The write pass: after every read of the frame. A sign it resized (shown again, a flag flipped) is re-placed next frame.
+        if (applySignWrites(writes, sizes)) bus.invalidate();
+    }, [bus, anchor, lots, landmarks, sizes]);
     useLayoutEffect(() => { move(); return bus.onFrame(move); }, [move, bus]);
     return <div ref={root} className="aw-world-signs">
         <div ref={setAnchor} className="aw-sign-anchor" data-testid="agent-world-sign-anchor" />

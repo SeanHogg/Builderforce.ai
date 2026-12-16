@@ -19,9 +19,21 @@ export interface LineRange {
   end: number;
 }
 
+/**
+ * The delegated roles whose agents are a review's crew (`DELEGATION_DELIVERY_ROLES` review / verify, `@builderforce/agent-tools`):
+ * they walk in through the city gate (the design's `crew`, M:2558, M:3658). ONE rule every host reads when it reports a join.
+ */
+export const REVIEW_CREW_ROLES: ReadonlySet<string> = new Set(["review", "verify"]);
+
+/** Whether an agent delegated a slice of `role` is one of a review's crew. An unknown or absent role is not. */
+export function isReviewCrewRole(role: string | undefined): boolean {
+  return role !== undefined && REVIEW_CREW_ROLES.has(role);
+}
+
 /** The events themselves, without the envelope a stream adds. */
 export type ProtocolBody =
-  | { type: "agent.joined"; agentId: string; role: string; name?: string; parentId?: string; department?: string; source: AgentSource }
+  /** `crew`: one of a review's crew (`isReviewCrewRole`), which walks in through the city gate (M:2558). */
+  | { type: "agent.joined"; agentId: string; role: string; name?: string; parentId?: string; department?: string; source: AgentSource; crew?: true }
   /** A tool call. `phase: "start"` while it runs, `"end"` when it finished (`ok`). `path` names the file it read or wrote. */
   | { type: "agent.tool"; agentId: string; tool: string; phase: "start" | "end"; label?: string; ok?: boolean; mutating?: boolean; path?: string }
   /**

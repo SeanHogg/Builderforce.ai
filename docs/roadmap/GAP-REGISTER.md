@@ -614,13 +614,16 @@ Last measured 2026-07-26: 6 of 767 tickets fully autonomous; 69% of 6,195 runs f
   - Blocker: `check-api-transport.mjs` has another session's uncommitted edit in flight. Merging now would collide with it.
   - Fix: one `collect` in a shared `frontend/scripts` helper, imported by all nine, once that edit lands.
   - Fixing this brings the touched-scope duplicate count to 0.
+- `AE-G106` **Agent World (web): a run's sub-agents never join the world, so a review crew cannot walk in at the gate there** (2026-12-16).
+  - The VS Code host marks a review or verify child as crew (`isReviewCrewRole`, `mapChildList`) and its figure spawns at the CityGate. The web canvas folds only the chat run itself (`frontend/src/lib/brain/useWorldRun.ts`): the run snapshot carries no child list.
+  - Blocker: the web run store (`@seanhogg/builderforce-brain-embedded` `useRunSnapshot`) exposes no children with their delegated role. Then join each child under its owner with `crew` from `isReviewCrewRole(role)`, as the VS Code child source does.
 - `AE-G088` **Workforce events reach the Agent World hub through the launcher's diagnostic report channel** (P1, 2026-12-12).
   - The launcher agents plugin runs in the launcher page and can only reach the extension host through `context.report`. So `plugin.ts` reports each `mapWorkforceEvent(event)` under `AGENT_WORLD_REPORT_SUBJECT`, and `workforceReportSink` feeds the hub.
   - Side effect: every workforce event is also written to the launcher's diagnostics folder.
   - Fix: add a typed message channel to `LauncherPluginContext` in the `builderforce-webcontainers` package (release it), have the plugin post world events on it, and drop the report-subject path.
   - Fixing this unblocks clean diagnostics, and lets the launcher be one more hub source like the others.
 - `AE-G103` **Agent World: an agent's Pause / Resume has no host port to call** (integration pass, 2026-12-16).
-  - WP-H's action bar already shows Pause / Resume for an agent once `ActionPorts.pause` is given (`stage/interaction/affordances.ts`), and the shell would pass it through the world activity.
+  - The world offers no Pause / Resume until a host can do it: the `pause` action, its chip and `ActionPorts.pause` were taken out of `stage/interaction/affordances.ts` (2026-12-16), so no control that does nothing is shown. Re-add the row and the agent bar chip with the port.
   - No host can pause a run at a step boundary and resume it: the web and the VSIX expose only Stop (`stopRun(runKey)` in brain-embedded, `workforce.cancelAgent`), which ends the run.
   - Blocker: a pause/resume verb on the shared run store (`@seanhogg/builderforce-brain-embedded` `stopRun`'s sibling) and the workforce. Then pass `pause: { paused, toggle }` from both hosts.
 - `AE-G073` **The knowledge view's perf baseline gate still fails with 12 regressions** (2026-11-29).

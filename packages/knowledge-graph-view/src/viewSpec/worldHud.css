@@ -75,8 +75,13 @@
   .aw-modes .lbl, .aw-modes .ds-tab[aria-pressed=true] .lbl { display:none; }
 }
 @media (max-width:420px) {
-  .aw-topbar { left:36px; right:calc(var(--bf-ctl-size,32px) + 26px); gap:4px; }
-  .aw-zoomrail { right:6px; top:8px; padding:4px; gap:4px; width:calc(var(--bf-ctl-size,32px) + 10px); }
+  /* The compact rail (mockup 567, `#zoomrail { width:58px }`): a coarse pointer's 44px controls would run the 6-control column
+     off a short phone stage, so they cap at 36px while the tap target stays >= 32px; the column scrolls before it overruns. */
+  .aw-topbar, .aw-zoomrail { --aw-rail-ctl:max(32px, min(var(--bf-ctl-size,32px), 36px)); }
+  .aw-topbar { left:36px; right:calc(var(--aw-rail-ctl) + 18px); gap:4px; }
+  .aw-zoomrail { right:6px; top:8px; padding:3px; gap:3px; width:calc(var(--aw-rail-ctl) + 8px); max-height:calc(100% - 16px); overflow-y:auto; overflow-x:hidden; overscroll-behavior:contain; scrollbar-width:none; }
+  .aw-zoomrail .ds-btn { width:var(--aw-rail-ctl); height:var(--aw-rail-ctl); min-width:32px; min-height:32px; border-radius:7px; }
+  .aw-zoomrail .ds-btn[data-nav=flat] { font-size:10px; letter-spacing:-.01em; white-space:nowrap; overflow:hidden; }
   .aw-needs { padding:0 8px; }
 }
 @media (max-width:760px), (pointer:coarse) {

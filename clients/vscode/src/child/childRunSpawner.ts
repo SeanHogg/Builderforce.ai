@@ -161,6 +161,7 @@ export function childControls(host: ChildRunHost, owner: ChildOwner): ChildContr
         agent: req.asAgent ?? { ref: `subagent:${req.label}`, name },
         depth,
         ...(req.ticket ? { ticket: req.ticket } : {}),
+        role: req.role,
       });
       if ("error" in registered) return { ok: false, error: registered.error };
       const { key, lineage } = registered;

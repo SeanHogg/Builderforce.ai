@@ -4,6 +4,20 @@ import type { StageMap } from './useStageMap';
 import type { DrillModel } from '../../surface/transit/useDrill';
 import { focusOf, rigOf } from '@builderforce/stage3d/kit';
 
+type Elevator = NonNullable<Placement['worldFloors']>;
+
+/**
+ * THE elevator ride: the drill's `selectFloor` to floor `layerId` of the building on show (with `orTop`, its top floor when
+ * no floor is named). The elevator panel, the semantic zoom and the world's elevator stops all take it. False when there is
+ * no such floor.
+ */
+export function takeElevator(elevator: Elevator, layerId: string | undefined, select: NonNullable<DrillModel['selectFloor']>, orTop = false): boolean {
+    const floor = elevator.floors.find((candidate) => candidate.layerId === layerId) ?? (orTop ? elevator.floors.at(-1) : undefined);
+    if (!floor) return false;
+    select(elevator.buildingId, floor.layerId, floor.label);
+    return true;
+}
+
 /** The elevator and semantic zoom enter the same floor frame. Aim at a room to select its floor. */
 export function enterWorldFloor(p: Placement, bus: StageBus, map: StageMap, drill: DrillModel, preferred: string | null): boolean {
     const elevator = p.worldFloors;
@@ -18,9 +32,5 @@ export function enterWorldFloor(p: Placement, bus: StageBus, map: StageMap, dril
         const nearest = focusOf(p, projector, slots, point, Number.POSITIVE_INFINITY);
         if (nearest) room = candidates[slots.indexOf(nearest.slot)];
     }
-    const floor = elevator.floors.find((candidate) => candidate.layerId === room?.layer)
-        ?? elevator.floors.at(-1);
-    if (!floor) return false;
-    drill.selectFloor(elevator.buildingId, floor.layerId, floor.label);
-    return true;
+    return takeElevator(elevator, room?.layer, drill.selectFloor, true);
 }

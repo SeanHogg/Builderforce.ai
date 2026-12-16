@@ -32,6 +32,11 @@ export interface WorldGraph {
      * `aw-sign-anchor` class), and the shell portals its ONE site sign into it. Null puts the sign back in the stage's corner.
      */
     publishSiteSign(anchor: HTMLElement | null): void;
+    /**
+     * The object panel's share of the stage's width now (0..1; 0 at phone width, where it covers the world): the stage frames
+     * an opened object beside it (mockup `frameBeside`). Absent ⇒ 0.
+     */
+    panelShare?(): number;
 }
 
 /** The zoom rail's camera actions (mockup 618-624). Flat / 3D and help are the shell's and the knowledge view's. */

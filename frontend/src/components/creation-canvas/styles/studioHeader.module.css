@@ -54,6 +54,10 @@
 .switcherList > p { margin:0; padding:4px 8px; color:var(--canvas-muted); }
 .switcherRow { display:flex; align-items:center; gap:6px; padding:6px 8px; border:0; border-radius:var(--radius-md); background:transparent; color:var(--canvas-ink); font:600 12px var(--font-sans); text-align:left; text-decoration:none; cursor:pointer; }
 .switcherRow:hover, .switcherRow[aria-current='page'] { background:var(--canvas-hover); }
+/* The phone app bar's project picker: a chevron only (the bar already shows the title), with a ≥32px tap target. */
+.compactSwitcher { display:inline-flex; flex:none; align-items:center; }
+.compactSwitcher > .pill { min-width:32px; min-height:32px; padding:0; border-color:transparent; background:transparent; }
+.compactSwitcher > .pill:hover { background:var(--canvas-hover); }
 .floatingNote { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin:0; padding:8px 12px; border-top:1px solid var(--canvas-line); color:var(--canvas-muted); font-size:12px; }
 
 .pill {

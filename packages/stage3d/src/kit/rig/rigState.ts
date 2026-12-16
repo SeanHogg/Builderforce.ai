@@ -56,8 +56,8 @@ export abstract class RigState {
     protected kind: 'ground' | 'orbit' = 'ground';
     protected orbit: OrbitState = { tx: 0, ty: 0, tz: 0, yaw: 0, pitch: 45, distance: 1000, fov: DEFAULT_FOV };
     protected orbitHome: OrbitState = this.orbit;
-    /** A tween in orbit space (orbit → orbit, or across the kinds): from, to. */
-    protected blend: { from: OrbitState; to: OrbitState } | null = null;
+    /** A tween in orbit space (orbit → orbit, or across the kinds): from, to, and the one orbit each frame is written into. */
+    protected blend: { from: OrbitState; to: OrbitState; out: OrbitState } | null = null;
     /** Fit-to-content (`OrbitView.radius`): the radius the orbit must keep in frame; the distance follows the box's aspect. */
     protected fitView: OrbitView | undefined;
     /** The extrude multiplier Flat collapses an orbit to (`OrbitView.flatDepth`); undefined = heights stay full. */
@@ -183,7 +183,7 @@ export abstract class RigState {
 
     protected goOrbit(from: OrbitState, to: OrbitState, now: number, ms: number): void {
         if (ms <= 0) { this.tween.finish(); this.blend = null; this.orbit = to; }
-        else { this.orbit = from; this.blend = { from, to }; this.spanMs = ms; this.tween.begin(now, ms); }
+        else { this.orbit = from; this.blend = { from, to, out: { ...from } }; this.spanMs = ms; this.tween.begin(now, ms); }
         this.changed();
     }
 

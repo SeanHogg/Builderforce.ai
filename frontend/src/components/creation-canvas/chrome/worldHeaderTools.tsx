@@ -59,7 +59,7 @@ export function useWorldProjectSites(): WorldProjectSites | null {
   return useContext(WorldHeaderToolsContext)?.sites ?? null;
 }
 
-/** Opens the top bar's project picker (the World's `pop:proj`); false when no picker is drawn (a phone, or no session). */
+/** Opens the top bar's project picker (the World's `pop:proj`); false when no picker is drawn (no session, or a phone without the World on screen). */
 export function useOpenWorldProjectMenu(): () => boolean {
   const open = useContext(WorldHeaderToolsContext)?.openProjectMenu;
   return useCallback(() => open?.() ?? false, [open]);

@@ -100,6 +100,8 @@ export interface AgentWorldCopy {
     signInPanel: string;
     siteLod: string;
     siteLodLevel: string;
+    /** The LOD meter's spoken value; `{n}` is the level on show (0-3). */
+    siteLodNow: string;
     focusChat: string;
     showChat: string;
     hideChat: string;
@@ -279,8 +281,6 @@ export interface AgentWorldCopy {
     actAnswer: string;
     actFollow: string;
     actFollowing: string;
-    actPause: string;
-    actResume: string;
     actTurnLeft: string;
     actTurnRight: string;
     actRemove: string;

@@ -26,3 +26,5 @@ export * from './rig/rigOfBus';
 // The DOM gates every host shares: the ONE typing gate and the ONE Escape stack (also on `@builderforce/stage3d/pure`).
 export { defaultIsTypingTarget } from '../dom/isTypingTarget';
 export { pushEscapeLayer } from '../dom/escapeLayers';
+// The ONE picked-piece key rule of every designer (also on `@builderforce/stage3d/pure`).
+export { designKeyAction, type DesignKeyAction } from '../dom/designKeys';

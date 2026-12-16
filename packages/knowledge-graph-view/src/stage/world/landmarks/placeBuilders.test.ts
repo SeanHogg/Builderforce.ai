@@ -4,7 +4,8 @@ import { KG_TOKENS, WORLD_TOKENS, type ThemeColors, type WorldColors } from '../
 import { IDLE, droneHeight, orbAt, sourcesLit } from './idleLoop';
 import { LANDMARK_KINDS, LANDMARK_SITES } from './landmarkSites';
 import { landmarkTones } from './landmarkTones';
-import { rectangleSegments } from './OpsYard';
+import { YARD_OUTLINE, YARD_SEGMENTS } from './OpsYard';
+import { rectSegments } from '../construction/dashed';
 import { placeInstances, shapeGeometry } from './parts';
 import { PLACE_BUILDERS } from './placeBuilders';
 
@@ -84,9 +85,14 @@ describe('the landmark parts', () => {
     });
 
     it('outlines the ops yard as four closed sides', () => {
-        const points = rectangleSegments(4, 2, 0.6);
+        // Eight end points (xyz each): the last side ends where the first began, every point at the outline's height.
+        const points = Array.from({ length: YARD_SEGMENTS.length / 3 }, (_, i) => YARD_SEGMENTS.slice(i * 3, i * 3 + 3));
         expect(points).toHaveLength(8);
-        expect(points[7]!.toArray()).toEqual(points[0]!.toArray());
-        expect(points.every((p) => p.y === 0.6)).toBe(true);
+        expect(points[7]).toEqual(points[0]);
+        expect(points.every((p) => p[1] === YARD_OUTLINE.y)).toBe(true);
+    });
+
+    it('regression: the ops yard outline is the construction scenery\'s shared rectSegments, not a private builder', () => {
+        expect([...YARD_SEGMENTS]).toEqual(rectSegments(0, 0, YARD_OUTLINE.width, YARD_OUTLINE.depth, YARD_OUTLINE.y));
     });
 });

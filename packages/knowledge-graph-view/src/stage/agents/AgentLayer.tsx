@@ -1,4 +1,4 @@
-import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ANCHOR_OFFSET, CROWD_COLUMNS, CROWD_SPACING, PLATE_LIMIT, agentLayerFrame, firstWord, packPlates, visibleAgents,
     type AskCard, type LayerAgent, type PackItem, type PackMemory, type ScreenBox, type SlotPosition, type WorldAgent } from '@builderforce/agent-world/stage';
 import type { WorldActivity } from '../../viewSpec/worldActivity';
@@ -16,6 +16,7 @@ import { SpeechBubble, useSpeechBubbles } from './SpeechBubbles';
 import { figureAt, figureWalkers } from './figureMotion';
 import { agentKey } from '../interaction/affordances';
 import { useWorldSelected } from '../interaction/worldSelection';
+import { ChromeRectCache } from './chromeRects';
 import '../world/worldOverlays.css';
 
 const noProjection = new Map<string, { x: number; y: number }>();
@@ -46,7 +47,8 @@ export function agentLayout(activity: WorldActivity, keys: readonly string[], pl
         spacing: CROWD_SPACING * unit, anchorOffset: { x: ANCHOR_OFFSET.x * unit, y: ANCHOR_OFFSET.y * unit, z: ANCHOR_OFFSET.z * unit } };
     const frame = agentLayerFrame({ agents: activity.agents, slots, projected: noProjection, hiddenChats: activity.hiddenChats,
         ...(activity.focusedChat ? { focusedChatId: activity.focusedChat } : {}), crowd });
-    return { shown, frame, unit, world };
+    // `worldLevel`: the city itself, not a building's interior under the world camera (a review crew walks in at the gate only there).
+    return { shown, frame, unit, world, worldLevel: world && placement.level?.level === 'world' };
 }
 export type ActivityLayout = ReturnType<typeof agentLayout>;
 
@@ -96,22 +98,8 @@ export function AgentPlate({ agent, copy, ask, selected, focusedChat, onSelect }
     </button>;
 }
 
-/** The stage's own chrome: plates and bubbles pack around it (mockup OCCUPIED, M:1753). */
-const CHROME = '.hud, .aw-zoomrail, .aw-sign, .aw-lot-sign, .aw-topbar > *';
 /** A stage narrower than this shows every ask in the world as a pill (mockup askMode: max-width 760px). */
 const ASK_PILL_STAGE_PX = 760;
-
-function chromeRects(container: HTMLElement): ScreenBox[] {
-    const root = container.closest('.aw-stage') ?? container.parentElement;
-    if (!root) return [];
-    const at = container.getBoundingClientRect(), out: ScreenBox[] = [];
-    for (const el of root.querySelectorAll<HTMLElement>(CHROME)) {
-        if (container.contains(el) || el.closest('[hidden]')) continue;
-        const r = el.getBoundingClientRect();
-        if (r.width >= 1 && r.height >= 1) out.push({ x0: r.left - at.left, x1: r.right - at.left, y0: r.top - at.top, y1: r.bottom - at.top });
-    }
-    return out;
-}
 
 const place = (el: HTMLElement, x: number, y: number) => { el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px'; };
 
@@ -123,6 +111,10 @@ export function AgentPlates({ activity, layout, bus }: { activity: WorldActivity
     const container = useRef<HTMLDivElement>(null);
     const memory = useRef(new Map<string, PackMemory>());
     const last = useRef(0);
+    // The chrome's boxes: measured when the projection changes (or the chrome resizes, or the plates re-render), not every frame.
+    const [chrome] = useState(() => new ChromeRectCache());
+    useEffect(() => () => chrome.dispose(), [chrome]);
+    useLayoutEffect(() => chrome.invalidate());
     const [narrow, setNarrow] = useState(false);
     const speaking = useSpeechBubbles(layout.shown as readonly PlateAgent[]);
     const selected = useWorldSelected(bus);
@@ -137,7 +129,7 @@ export function AgentPlates({ activity, layout, bus }: { activity: WorldActivity
         const now = performance.now(), dt = Math.min(.1, last.current ? (now - last.current) / 1000 : 1);
         last.current = now;
         const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const occupied = chromeRects(root), items: PackItem[] = [], parts = new Map<string, { plate: HTMLElement; extra: HTMLElement | null }>();
+        const occupied: ScreenBox[] = [...chrome.get(root, projector.key)], items: PackItem[] = [], parts = new Map<string, { plate: HTMLElement; extra: HTMLElement | null }>();
         const head = new Float64Array(2), foot = new Float64Array(2), walkers = figureWalkers(bus);
         const slots = new Map(Array.from(root.children as HTMLCollectionOf<HTMLElement>, el => [el.dataset.agent, el]));
         const index = new Map(layout.shown.map((agent, i) => [agent.id, i]));
@@ -193,7 +185,7 @@ export function AgentPlates({ activity, layout, bus }: { activity: WorldActivity
             }
         }
         if (settling) bus.invalidate();
-    }, [activity.focusedChat, layout, bus, narrow]);
+    }, [activity.focusedChat, layout, bus, narrow, chrome]);
     useLayoutEffect(() => { move(); return bus.onFrame(move); }, [move, bus, speaking, asks]);
     return <div ref={container} className="aw-agent-plates">{layout.shown.map((agent, i) => {
         const ask = asks.get(agent.id), said = speaking.get(agent.id);

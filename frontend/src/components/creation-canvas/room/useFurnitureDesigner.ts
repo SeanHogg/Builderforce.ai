@@ -4,6 +4,7 @@ import {
   type CanvasRoomDesign, type RoomFurniture, type RoomFurnitureKind, type RoomFurnitureModel,
 } from '@builderforce/creation-canvas-contract';
 import { useRoomDragPreview } from '@builderforce/stage3d';
+import { designKeyAction } from '@builderforce/stage3d/pure';
 import { isTypingTarget } from '@/lib/keyboardTarget';
 import type { RoomSpot } from '@/lib/canvas/roomSpots';
 import type { FurnitureDragPort } from './FurnitureGrip';
@@ -85,14 +86,15 @@ export function useFurnitureDesigner(design: CanvasRoomDesign, commit: (next: Ca
     setSelectedId(null);
   }, [activeId, commit, latest]);
 
-  // Delete removes and R turns the selected piece — the board's own Delete, and the
-  // rotate key every layout tool has. Never while somebody is typing into a field.
+  // Delete removes and R turns the selected piece — the ONE designer key rule the Agent
+  // World's Design mode uses too (`designKeyAction`). Never while somebody is typing into a field.
   useEffect(() => {
     if (!activeId) return undefined;
     const onKey = (event: KeyboardEvent) => {
       if (isTypingTarget(event.target)) return;
-      if (event.code === 'Delete' || event.code === 'Backspace') { event.preventDefault(); removeSelected(); }
-      else if (event.code === 'KeyR') rotateSelected(event.shiftKey ? -ROOM_ROTATE_STEP : ROOM_ROTATE_STEP);
+      const action = designKeyAction(event.key, event.shiftKey, event.code);
+      if (action === 'remove') { event.preventDefault(); removeSelected(); }
+      else if (action) rotateSelected(action === 'turnLeft' ? -ROOM_ROTATE_STEP : ROOM_ROTATE_STEP);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
