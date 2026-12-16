@@ -4,7 +4,7 @@
  *
  * Content (the templates) is English by design: it is brief CONTENT, like the feed text it sits beside.
  */
-import type { RadarCategory } from '@builderforce/ai-brief-contract';
+import { GENERAL_CATEGORY, type RadarCategory, type TopicalCategory } from '@builderforce/ai-brief-contract';
 
 export interface WeightedTerm {
   /** Matched case-insensitively on word boundaries, over the title and the summary. */
@@ -26,7 +26,10 @@ export const RADAR_KEYWORDS: Readonly<Record<RadarCategory, readonly WeightedTer
   ],
   'agentic-ai': [
     ...terms(3, 'autonomous agent', 'autonomous agents', 'agent factory', 'recursive agents', 'multi-agent', 'MCP', 'A2A'),
+    ...terms(3, 'LLM agents', 'LLM agent', 'coding agents', 'coding agent'),
+    ...terms(3, 'tool retrieval', 'tool discovery', 'tool selection', 'tool calling', 'function calling'),
     ...terms(2, 'orchestration', 'tool use'),
+    ...terms(2, 'prompt optimization', 'prompt optimizer', 'prompt optimizers'),
   ],
   'ai-memory': [
     ...terms(3, 'persistent memory', 'knowledge pack', 'context compression'),
@@ -34,6 +37,7 @@ export const RADAR_KEYWORDS: Readonly<Record<RadarCategory, readonly WeightedTer
   ],
   'ai-training': [
     ...terms(3, 'LoRA', 'QLoRA', 'RLHF', 'continual learning', 'reinforcement learning'),
+    ...terms(3, 'model merging', 'task vectors', 'task vector', 'weight space', 'weight-space', 'model editing'),
     ...terms(2, 'fine-tuning', 'post-training'),
   ],
   'runtime-innovation': [
@@ -58,10 +62,22 @@ export const RADAR_KEYWORDS: Readonly<Record<RadarCategory, readonly WeightedTer
     ...terms(2, 'benchmark', 'latency'),
     ...terms(1, 'eval', 'accuracy'),
   ],
+  // Never won by keywords: it is where an item lands when no radar area claims it (`FALLBACK_CATEGORY`).
+  general: [],
 };
 
-/** Category used when nothing matches at all (the first radar category). */
-export const FALLBACK_CATEGORY: RadarCategory = 'llm-innovation';
+/**
+ * Category for an item no radar area claims with at least `MIN_CATEGORY_SCORE`. It is neutral on purpose: a real
+ * category here would stamp that category's why-it-matters claim and recommendation on an unrelated item.
+ */
+export const FALLBACK_CATEGORY = GENERAL_CATEGORY;
+
+/**
+ * The least keyword score that assigns a radar category. A single summary-only hit of a weight-2 generic word
+ * (e.g. "retrieval" = 2) is too weak to decide the category; a weight-3 term anywhere (3) or a weight-2 term in
+ * the title (2 x TITLE_WEIGHT = 4) is enough.
+ */
+export const MIN_CATEGORY_SCORE = 3;
 
 /** A title match outweighs a summary match by this factor. */
 export const TITLE_WEIGHT = 2;
@@ -90,6 +106,7 @@ export const WHY_IT_MATTERS: Readonly<Record<RadarCategory, string>> = {
   'cost-optimization': 'A way to cut tokens or inference spend, which BuilderForce can apply to routing and caching.',
   'ai-security': 'Touches sandboxing and attack resistance for agents that execute code and call tools on a user\'s behalf.',
   benchmarks: 'New evidence on model quality or speed that informs which models BuilderForce routes each task to.',
+  general: 'Matched none of the radar areas; listed for awareness, with no specific angle on BuilderForce yet.',
 };
 
 export interface RecommendationTemplate {
@@ -99,7 +116,7 @@ export interface RecommendationTemplate {
 }
 
 /** Rule-based recommendation per category (experiment, architecture improvement or roadmap opportunity). */
-export const RECOMMENDATION_TEMPLATES: Readonly<Record<RadarCategory, RecommendationTemplate>> = {
+export const RECOMMENDATION_TEMPLATES: Readonly<Record<TopicalCategory, RecommendationTemplate>> = {
   'llm-innovation': { prefix: 'Evaluate for model routing', rationale: 'Benchmark it against the models in the routing policy and add it if it wins on cost per task.' },
   'local-inference': { prefix: 'Prototype local execution', rationale: 'Run it behind the local-inference path and measure latency and memory against the hosted default.' },
   'agentic-ai': { prefix: 'Experiment in the agent loop', rationale: 'Try the pattern in the agent runner on one workflow and compare completion rate and turns.' },

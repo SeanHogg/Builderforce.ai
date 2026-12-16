@@ -4,7 +4,8 @@
  * sees is generated text.
  *
  *   category   weighted keyword classifier over title (x TITLE_WEIGHT) + summary, `radarKeywords.ts`;
- *              ties go to radar order, no hit at all falls back to `FALLBACK_CATEGORY`
+ *              a category needs at least `MIN_CATEGORY_SCORE`; ties go to radar order; an item no category
+ *              claims that strongly falls back to the neutral `FALLBACK_CATEGORY` ('general')
  *   summary    extractive: the first one or two sentences of the source's own description, HTML stripped
  *   whyItMatters  a fixed per-category sentence (`WHY_IT_MATTERS`)
  *   evidence   `verified` on a benchmark score / results table / "reproduc"; `claim` for paper sources; else `unknown`
@@ -20,6 +21,7 @@ import { EMPTY_FREQUENCIES, noveltyScore, type DocumentFrequencies } from './nov
 import {
   BENCHMARK_NAMES,
   FALLBACK_CATEGORY,
+  MIN_CATEGORY_SCORE,
   RADAR_KEYWORDS,
   RELEVANCE_KEYWORDS,
   TITLE_WEIGHT,
@@ -95,13 +97,16 @@ export function keywordScore(list: readonly WeightedTerm[], title: string, summa
   return total;
 }
 
-/** The best-scoring radar category; ties go to radar order, and no hit falls back to `FALLBACK_CATEGORY`. */
+/**
+ * The best-scoring radar category with a score of at least `MIN_CATEGORY_SCORE`; ties go to radar order, and an
+ * item no category claims that strongly falls back to `FALLBACK_CATEGORY`.
+ */
 export function classifyCategory(title: string, summary: string): RadarCategory {
   let best: RadarCategory = FALLBACK_CATEGORY;
   let bestScore = 0;
   for (const category of RADAR_CATEGORIES) {
     const score = keywordScore(RADAR_KEYWORDS[category], title, summary);
-    if (score > bestScore) {
+    if (score >= MIN_CATEGORY_SCORE && score > bestScore) {
       best = category;
       bestScore = score;
     }

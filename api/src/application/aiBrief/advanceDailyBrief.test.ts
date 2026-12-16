@@ -233,6 +233,31 @@ describe('advanceDailyBrief', () => {
     expect(last.summary).toContain('only 2 qualifying items');
   });
 
+  it('regression: general items are selected but do not qualify, and the no-issue summary reports the qualifying count', async () => {
+    const unmatched = (n: number, title: string): RawCandidate => ({
+      url: `https://g.test/post-${n}`,
+      title,
+      publishedAt: '2026-12-05T05:00:00.000Z',
+      summary: 'Quarterly notes from the team.',
+    });
+    feeds = {
+      a: [
+        post('a', 1),
+        post('a', 2, 'Another topic entirely different'),
+        unmatched(3, 'Harbour lighthouse restoration'),
+        unmatched(4, 'Mountain bakery opening hours'),
+        unmatched(5, 'Violin concert season schedule'),
+      ],
+    };
+    sources = [source('a')];
+    const stages = await runDay();
+    expect(stages).toEqual(['collect', 'assess', 'no-issue']);
+    expect(repo.items.filter((item) => item.category === 'general')).toHaveLength(3);
+    expect(repo.publishCalls).toBe(0);
+    const last = await advanceDailyBrief(deps(), NOW);
+    expect(last.summary).toContain('only 2 qualifying items (need 3)');
+  });
+
   it('email stage: done only when the audience is exhausted or the cap is reached', async () => {
     await runDayThrough('publish');
     emailBatch.mockResolvedValueOnce({ status: 'sent', complete: false, capReached: false, summary: 'part' });

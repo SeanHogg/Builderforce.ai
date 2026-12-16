@@ -9,7 +9,7 @@
  *   issue published, email unfinished -> email: one batch (<= 8 sends, under the daily cap, rotating audience)
  *   a source is due (never read today, or failed >= 30 min ago with attempts left) -> collect: <= 4 sources
  *   candidates pending                -> assess: <= 10 candidates with `assessByRules`, stored as library items
- *   issue not published               -> publish: rank + compose + one transaction (or "no issue", < 3 items); idle
+ *   issue not published               -> publish: rank + compose + one transaction (or "no issue", < 3 topical items); idle
  *                                        instead while a failed source's retry is still owed, so the retry runs first
  *   issue published and emailed       -> complete (or idle until a failed source's retry falls due)
  *
@@ -22,6 +22,7 @@ import { stageCost, BRIEF_EMAIL_SENDS_PER_BATCH } from './briefStageCosts';
 import { assessStage, ASSESS_PER_STAGE } from './assessStage';
 import { collectStage, planSourceReads } from './collectStage';
 import { publishStage } from './publishStage';
+import { MIN_ISSUE_ITEMS } from './rankItems';
 
 /** What the email stage reports (a subset of `BriefEmailResult`). */
 export interface BriefEmailProgress {
@@ -151,7 +152,7 @@ export async function runBriefStage(deps: AdvanceDeps, decision: RunnableDecisio
       const published = await publishStage({ repo: deps.repo, onPublished: deps.onPublished }, date, now);
       return published.published
         ? result('publish', false, `publish: issue ${date} (${published.items} items, ${published.recommendations} recommendations)`, stageCost('publish', 0))
-        : result('no-issue', true, `no issue ${date}: only ${published.items} qualifying items (need 3)`, stageCost('publish', 0));
+        : result('no-issue', true, `no issue ${date}: only ${published.qualifying} qualifying items (need ${MIN_ISSUE_ITEMS})`, stageCost('publish', 0));
     }
   }
 }

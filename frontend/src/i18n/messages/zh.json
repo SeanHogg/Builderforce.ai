@@ -13179,7 +13179,8 @@
       "agi-si": "AGI 与超级智能",
       "cost-optimization": "成本优化",
       "ai-security": "AI 安全",
-      "benchmarks": "基准测试"
+      "benchmarks": "基准测试",
+      "general": "其他"
     },
     "evidence": {
       "verified": "已验证",

@@ -1,3 +1,15 @@
+## ✅ RESOLVED 2026-12-15 — Daily AI Brief misfiled items and invented recommendations
+
+The brief's rule classifier gave every item that matched no radar keyword the `llm-innovation` category, with that category's fixed "why it matters" and recommendation. A single weak summary hit, such as "retrieval", was enough to decide a category. A prompt-optimizer paper was published as "Evaluate for model routing… a compression advance". A tool-retrieval paper was published as "Test in the memory layer".
+
+- **Fallback category.** Items that match no area, or score below `MIN_CATEGORY_SCORE` (3), now get the new `general` category, labelled "Other". They get a neutral "why it matters" sentence and no recommendation. `GENERAL_CATEGORY`, `TopicalCategory` and `isTopicalCategory` are defined once, in `@builderforce/ai-brief-contract`.
+- **Issue selection.** `general` items never lead an issue and don't count toward `MIN_ISSUE_ITEMS`. They are left out of the headline areas, the summary's "most active areas", the archive's `topCategories` and the daily card badges. A day with nothing topical publishes with no recommendations.
+- **New keywords.** Agentic AI gains LLM/coding agents, tool retrieval/discovery/selection/calling and prompt optimization. AI training gains model merging, task vectors, weight-space and model editing.
+- **Regression tests** use the three real misfiled titles.
+- **Stored history.** Items and issues are snapshots, so nothing is backfilled.
+- **No-issue log.** When there are too few items, the sweep log reports the qualifying (topical) count against `MIN_ISSUE_ITEMS`.
+- **Duplicate check:** measured 217 → 217 on the first review (touched files 0 → 0). On the final re-review it measured 489 → 489 repo-wide. The one failing group there, `clients/vscode/harness/fakeGateway.ts` with `packages/brain-embedded/src/localSuccess/turnFeatures.ts`, comes from another session and touches no file in this fix.
+
 ## ✅ RESOLVED 2026-12-15 — UP-G016 stray root files
 
 Removed the unreferenced files `_probe_sqlite.cjs`, `_verify_files.txt` and `clients/_au.json` (an npm audit dump). Removed `.ci-logs/`, whose script pointed at the old `/c/code/other` checkout. Removed twelve unreferenced screenshot PNGs and a one-off smoke script from the `qa-e2e` root. Deleted the untracked `_tsc_*.log`, `_verify_ws17.log` and `tsgo-*.log`, which `*.log` already ignores. The file named `-p` no longer exists. Every remaining package in `packages/` has at least three consumers.

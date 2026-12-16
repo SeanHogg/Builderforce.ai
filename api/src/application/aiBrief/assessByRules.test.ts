@@ -1,3 +1,4 @@
+import { GENERAL_CATEGORY, isTopicalCategory } from '@builderforce/ai-brief-contract';
 import { describe, expect, it } from 'vitest';
 import type { Candidate } from './briefPorts';
 import {
@@ -13,7 +14,7 @@ import {
   plainText,
   relevanceScore,
 } from './assessByRules';
-import { WHY_IT_MATTERS } from './radarKeywords';
+import { FALLBACK_CATEGORY, MIN_CATEGORY_SCORE, RADAR_KEYWORDS, WHY_IT_MATTERS } from './radarKeywords';
 
 const NOW = new Date('2026-12-05T10:00:00Z');
 
@@ -51,15 +52,62 @@ describe('classifyCategory', () => {
   });
 
   it('matches whole words only', () => {
-    // "moe" inside "homoerotic" or "ragged" must not hit MoE / RAG.
-    expect(classifyCategory('A ragged edge', 'nothing relevant')).toBe('llm-innovation');
+    // "moe" inside "homoerotic" or "ragged" must not hit MoE / RAG. The no-match expectation was 'llm-innovation',
+    // which pinned the old defect (an unmatched item got a real category); it is now the neutral 'general'.
+    expect(classifyCategory('A ragged edge', 'nothing relevant')).toBe('general');
+    // A title hit of a weight-3 term (3 x 2 = 6) clears MIN_CATEGORY_SCORE.
     expect(classifyCategory('MoE routing', '')).toBe('llm-innovation');
   });
 
-  it('breaks ties by radar order and falls back to llm-innovation when nothing matches', () => {
+  it('breaks ties by radar order and falls back to general when nothing matches', () => {
     // 'MoE' (llm-innovation, 3) vs 'MCP' (agentic-ai, 3) in the title: radar order puts llm-innovation first.
     expect(classifyCategory('MoE MCP', '')).toBe('llm-innovation');
-    expect(classifyCategory('Quarterly update', 'nothing here')).toBe('llm-innovation');
+    // Was 'llm-innovation' (the old fallback, which pinned the defect).
+    expect(classifyCategory('Quarterly update', 'nothing here')).toBe('general');
+  });
+
+  // The next three use real titles from a published issue. Each outcome is decided by the title alone; the
+  // summaries are illustrative one-liners that contain no radar term.
+  it('regression: a prompt-optimizer paper about coding agents is agentic-ai, not the llm-innovation fallback', () => {
+    expect(
+      classifyCategory(
+        'Do We Need Specialized Prompt Optimizers Anymore? A Prompt Harness for Turning Coding Agents into Prompt Scientists',
+        'We study whether a general harness can replace purpose-built tools for improving prompts.',
+      ),
+    ).toBe('agentic-ai');
+  });
+
+  it('regression: a weight-space programming paper is ai-training, not the llm-innovation fallback', () => {
+    expect(
+      classifyCategory(
+        'Weight-Space Programming Needs a Standard Library',
+        'We argue that editing and composing network parameters directly needs shared, reusable primitives.',
+      ),
+    ).toBe('ai-training');
+  });
+
+  it('regression: tool discovery for LLM agents is agentic-ai, not won by the generic word "retrieval"', () => {
+    expect(
+      classifyCategory(
+        'ActiveTool Discovery and Retrieval for LLM Agents: From Relevance to Execution',
+        'We present a method that finds the right tool for a task and runs it end to end.',
+      ),
+    ).toBe('agentic-ai');
+  });
+
+  it('regression: a single summary-only weight-2 hit is below MIN_CATEGORY_SCORE and falls back to general', () => {
+    expect(MIN_CATEGORY_SCORE).toBe(3);
+    expect(classifyCategory('Quarterly update', 'Notes on retrieval.')).toBe('general');
+    // The same weight-2 word in the title (2 x 2 = 4) is enough.
+    expect(classifyCategory('Retrieval notes', '')).toBe('ai-memory');
+  });
+});
+
+describe('FALLBACK_CATEGORY', () => {
+  it('is the contract\'s non-topical general category, which has no keywords', () => {
+    expect(FALLBACK_CATEGORY).toBe(GENERAL_CATEGORY);
+    expect(isTopicalCategory(FALLBACK_CATEGORY)).toBe(false);
+    expect(RADAR_KEYWORDS[FALLBACK_CATEGORY]).toEqual([]);
   });
 });
 
@@ -174,8 +222,15 @@ describe('assessByRules', () => {
     expect(assessByRules(c, { now: NOW })).toEqual(assessByRules(c, { now: NOW }));
   });
 
-  it('falls back to llm-innovation for text that matches nothing', () => {
-    expect(assessByRules(candidate({ title: 'Hello', summary: 'World.' }), { now: NOW }).category).toBe('llm-innovation');
+  it('falls back to general for text that matches nothing', () => {
+    // Was 'llm-innovation' (the old fallback, which pinned the defect).
+    expect(assessByRules(candidate({ title: 'Hello', summary: 'World.' }), { now: NOW }).category).toBe('general');
+  });
+
+  it('regression: an unmatched item carries the neutral general why-it-matters, not a real category claim', () => {
+    const item = assessByRules(candidate({ title: 'Hello', summary: 'World.' }), { now: NOW });
+    expect(item.whyItMatters).toBe(WHY_IT_MATTERS.general);
+    expect(item.whyItMatters).not.toBe(WHY_IT_MATTERS['llm-innovation']);
   });
 
   it('raises novelty with corroboration and carries the count', () => {
