@@ -91,6 +91,7 @@ export const AGENT_WORLD_COPY_EN: AgentWorldCopy = {
     signAgentsHere: '{n} agents here',
     signExpandRun: 'Expand and run',
     signExpand: 'Expand',
+    signInPanel: 'Open in the panel',
     siteLod: 'Street level of detail: L0 outlines, L1 rooms, L2 roads, L3 analysis',
     siteLodLevel: 'L{n}',
     focusChat: 'Focus chat',

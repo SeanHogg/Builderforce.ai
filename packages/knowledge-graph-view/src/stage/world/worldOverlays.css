@@ -95,6 +95,8 @@
 .aw-place-plate[data-busy] { box-shadow:0 0 0 1px var(--bf-accent); }
 .aw-place-plate__row { padding:2px 6px; font:600 11px/1.2 system-ui,sans-serif; color:var(--bf-text); background:var(--stage-glass,var(--bf-surface)); border:1px solid var(--bf-border); border-radius:4px; white-space:nowrap; cursor:pointer; }
 .aw-place-plate__row:focus-visible { outline:2px solid var(--stage-focus,var(--bf-accent)); outline-offset:1px; }
+.aw-place-plate__row[data-open] { border-color:var(--stage-focus,var(--bf-accent)); }
+.aw-place-plate__open, .aw-lot-sign__open { display:block; font-weight:500; color:var(--bf-text-muted); }
 .aw-storey-label { position:absolute; transform:translate(-50%,-100%); pointer-events:none; font:11px/1.2 ui-monospace,Consolas,monospace; color:var(--bf-text); white-space:nowrap; background:var(--stage-glass,var(--bf-surface)); border:1px solid var(--bf-border); border-radius:4px; padding:1px 5px; }
 .aw-running-badge { position:absolute; transform:translate(-50%,-100%); pointer-events:none; font:600 11px/1 ui-monospace,Consolas,monospace; color:var(--bf-text); white-space:nowrap; background:color-mix(in srgb,var(--stage-bg,var(--bf-surface)) 72%,transparent); padding:3px 6px; border-radius:4px; }
 

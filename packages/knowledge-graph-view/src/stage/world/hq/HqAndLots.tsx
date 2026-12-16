@@ -39,8 +39,8 @@ export function HqAndLots({ colors, world, reducedMotion }: WorldLayerProps) {
         </group>
         <BoardCards rows={places.cards} colors={colors} world={world} copy={copy} />
         <Kiosks rows={places.kiosks} colors={colors} agents={activity?.agents ?? []} run={site.run} copy={copy}
-            reducedMotion={reducedMotion} />
+            reducedMotion={reducedMotion} placeAction={site.placeAction} />
         <WebsiteLots rows={places.lots} colors={colors} world={world} folders={site.folders} run={site.run}
-            reducedMotion={reducedMotion} />
+            reducedMotion={reducedMotion} placeAction={site.placeAction} />
     </group>;
 }

@@ -925,5 +925,12 @@ export const APPROVED_THIS_PUSH = [
     reason: "Agent World integration item 2: Follow no longer reveals the agent's stop slot through the nav; it hands the stage rig (WP-I rig.follow) the figure's walker position (figureMotion), so it needs no slot and works for an agent standing in the crowd. Approved by the planning model in the integration brief (existing assertions unchanged, or an approval entry).",
     approvedBy: APPROVED_BY,
   },
+  {
+    file: "packages/knowledge-graph-view/src/stage/world/construction/constructionPlan.test.ts",
+    changed: "Drops the case 'reads the published site status, ignoring an unknown one' (siteStatusOf) and its import; every other case and assertion is unchanged.",
+    reason: "Agent World integration (coordinator follow-up): the construction layer now reads the shell's effectiveSite through ConstructionSiteContext, which AgentWorldSurface provides round the stage, so the MutationObserver / data-site-status fallback and its parser siteStatusOf are deleted (it could never carry filesDone / filesTotal). The new regression in viewSpec/worldSiteWiring.test.tsx covers the provided state. Approved by the coordinator's instruction to delete the fallback.",
+    approvedBy: APPROVED_BY,
+    cases: 1,
+  },
 ];
 export const APPROVED = [...APPROVED_PERMANENT, ...APPROVED_THIS_PUSH];

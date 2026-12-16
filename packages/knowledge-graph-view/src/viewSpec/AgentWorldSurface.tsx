@@ -2,7 +2,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@builderforce/design-system/react';
-import { WorkspaceSiteContext, placeRunOf } from '../stage/world/hq/siteContext';
+import { WorkspaceSiteContext } from '../stage/world/hq/siteContext';
+import { ConstructionSiteContext } from '../stage/world/construction/constructionSite';
+import { useWorldSite } from './useWorldSite';
 import { fillTemplate } from '../template';
 import { WorldActivityContext } from './worldActivity';
 import { useWorldActivity } from './useWorldActivity';
@@ -142,7 +144,7 @@ export function AgentWorldSurface({
 
     const hostRoster = live ? tabPanels?.agents : undefined;
     const hostChats = live ? tabPanels?.chats : undefined;
-    const openPlace = (id: string) => {
+    const openShellPlace = (id: string) => {
         setHostPlace(!isPlaceTab(id));
         if (isPlaceTab(id)) setPlaceTab(id);
         choose('places');
@@ -152,6 +154,10 @@ export function AgentWorldSurface({
         setPickedPlace(id);
         choose('selected');
     };
+    const focusPanel = useCallback(() => { setOpen(true); choose('selected'); }, [setOpen, choose]);
+    // The world's places, their run state and the host's ONE place-action source (the object panel's Play / Publish).
+    const { site: worldSite, openPlace } = useWorldSite({ places, openPlace: openShellPlace, pickPlace: pickSitePlace, picked: pickedPlace,
+        objectView, hostObject: objectPanel != null, canOpen: !!onPlace, focusPanel });
     const search = (value: string) => { setQuery(value); graph?.search(value); onSearch?.(value); };
     const changeReplay = useCallback((next: ReplaySelection) => {
         setReplay(next);
@@ -222,12 +228,12 @@ export function AgentWorldSurface({
                 onChange={event => { pinpointFile(event.target.files?.[0]); event.target.value = ''; }} />
             <WorldModeContext.Provider value={shell.modeValue}>
             <div className="aw-stage" data-site-status={effectiveSite.status} data-mode={shell.mode}>
-                <WorkspaceSiteContext.Provider value={{ places, openPlace: pickSitePlace, run: placeRunOf(pickedPlace, objectView) }}><WorldActivityContext.Provider value={stageActivity}>
+                <WorkspaceSiteContext.Provider value={worldSite}><ConstructionSiteContext.Provider value={effectiveSite}><WorldActivityContext.Provider value={stageActivity}>
                     <div className="aw-stage__content"><WorldGraphContext.Provider value={graphShell}>{stage}</WorldGraphContext.Provider></div>
                     {veilSite.status !== 'ready' ? <StageVeil site={veilSite} copy={copy} diagnostics={graph?.diagnostics} onAction={actOnSite}
                         actionShown={Boolean(actOnSite && visibleSignAction(veilSite, graph?.plan, graph?.diagnostics))} /> : null}
                     {lotShown ? <EmptyAgentLot labels={stageLabels} /> : null}
-                </WorldActivityContext.Provider></WorkspaceSiteContext.Provider>
+                </WorldActivityContext.Provider></ConstructionSiteContext.Provider></WorkspaceSiteContext.Provider>
                 {workforce.overlay}
                 {signAnchor ? createPortal(siteSign, signAnchor) : siteSign}
                 <WorldHud copy={copy} scene={graph ? scene : null} breadcrumb={hostLine || undefined} setHudSlot={setHudSlot} needsCount={needsCount} onNeeds={() => choose('needsYou')}

@@ -15,7 +15,7 @@ import type { AgentWorldCopy, AgentWorldRow } from '../../../viewSpec/agentWorld
 import { SHADOWED, useWorldMaterial } from '../worldMaterial';
 import { useCanvasTexture } from '../board/canvasTexture';
 import { KIOSK, kioskSlots, placeHandle, screenKind, type KioskSlot } from '../hq/hqLayout';
-import type { PlaceRun } from '../hq/siteContext';
+import { placeActions, type PlaceRun, type WorkspaceSiteValue } from '../hq/siteContext';
 import { SCREEN_TEXTURE, drawApp, drawDoor, drawInsights, drawTerminal, insightBars, screenTones, terminalLines, type ScreenTones } from './screens';
 
 export interface KiosksProps {
@@ -25,6 +25,8 @@ export interface KiosksProps {
     run: Readonly<Record<string, PlaceRun>> | undefined;
     copy: AgentWorldCopy;
     reducedMotion: boolean;
+    /** The site's place-action port: the object's Run / Publish chips run through it (`placeActions`). */
+    placeAction?: WorkspaceSiteValue['placeAction'];
 }
 
 interface Shared {
@@ -65,7 +67,7 @@ function Kiosk({ row, slot, shared, tones, props }: { row: AgentWorldRow; slot: 
     const texture = useScreen(row, props, tones);
     const screen = useMemo(() => new MeshBasicMaterial({ map: texture, toneMapped: false }), [texture]);
     useEffect(() => () => screen.dispose(), [screen]);
-    return <group position={[slot.x, 0, slot.z]} rotation-y={slot.yaw} userData={placeHandle(row, screenKind(row) === 'app' ? props.run?.[row.id] === 'running' : undefined)}>
+    return <group position={[slot.x, 0, slot.z]} rotation-y={slot.yaw} userData={placeHandle(row, screenKind(row) === 'app' ? props.run?.[row.id] === 'running' : undefined, { actions: placeActions(props, row.id) })}>
         <mesh geometry={shared.box} material={shared.body} position-y={KIOSK.bodyY} scale={[KIOSK.width, KIOSK.height, KIOSK.depth]} {...SHADOWED} />
         <mesh geometry={shared.box} material={shared.post} position-y={KIOSK.postHeight / 2} scale={[KIOSK.post, KIOSK.postHeight, KIOSK.post]} {...SHADOWED} />
         {[1, -1].map((side) => <mesh key={side} geometry={shared.screen} material={screen}

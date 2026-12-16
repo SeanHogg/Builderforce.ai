@@ -153,6 +153,7 @@ export interface AgentWorldCopy {
     signAgentsHere: string;
     signExpandRun: string;
     signExpand: string;
+    signInPanel: string;
     siteLod: string;
     siteLodLevel: string;
     focusChat: string;

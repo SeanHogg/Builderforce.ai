@@ -3,7 +3,6 @@ import type { SiteSignState } from '../../../viewSpec/agentWorldTypes';
 import { SLOT_FOLDER, SLOT_NODE, SLOT_STATION } from '../../types';
 import { planConstruction, type ConstructionInputs } from './constructionPlan';
 import { courierAt, courierRoute, crateSpots, DEPOT_DOCK, DEPOT_DOOR, JIB_REST, jibAngle, sceneryFor } from './constructionModel';
-import { siteStatusOf } from './constructionSite';
 
 const U = 40;
 /** The depot and site office landmarks' anchors (WP-C1 `landmarkAnchors`), world units. */
@@ -119,11 +118,5 @@ describe('construction scenery', () => {
 
     it('lays a far district for a top-level folder the map does not show', () => {
         expect(plan({ status: 'ready' }).far).toEqual([{ slot: 5, name: 'docs/', files: 1, x: 22, z: -10 + 8.2 }]);
-    });
-
-    it('reads the published site status, ignoring an unknown one', () => {
-        expect(siteStatusOf('loading')).toBe('loading');
-        expect(siteStatusOf('nonsense')).toBeNull();
-        expect(siteStatusOf(null)).toBeNull();
     });
 });
