@@ -31,6 +31,8 @@ import { ProjectedCaptions } from './captions/ProjectedCaptions';
 import { ChipLayer } from './labels/ChipLayer';
 import { applyCaptionTransform, groundAffine, type Affine2 } from './captions/transform';
 import { bindContextLoss } from './contextLoss';
+import { frameFailures, onFrameDrawn, onFrameFailure } from './frameFailure';
+import { coverProbe, fogProbe } from './frameProbe';
 import { StageInteraction } from './overlay/StageInteraction';
 import type { StageRenderer, StageView } from './renderer';
 import { NavControl, type NavLabels } from './rig/NavControl';
@@ -186,11 +188,11 @@ function StageScene({ renderer, rig, inputs, captions, canvasLabel, onContextLos
         if (delay === 0) { invalidate(); return; }
         if (delay !== null && !motionTimer.current) motionTimer.current = setTimeout(() => { motionTimer.current = null; invalidate(); }, delay);
     };
-    const failed = useRef(false);
+    const failures = useMemo(frameFailures, []);
     const painted = useRef<Placement | null>(null);
     const warmed = useRef(false);
     useFrame((state) => {
-        if (failed.current || gl.getContext().isContextLost()) return;
+        if (failures.failed || gl.getContext().isContextLost()) return;
         try {
             if (inputs.placement && !warmed.current) {
                 warmed.current = true;
@@ -199,14 +201,15 @@ function StageScene({ renderer, rig, inputs, captions, canvasLabel, onContextLos
                 });
             }
             draw(state);
+            onFrameDrawn(failures);
             if (inputs.placement && painted.current !== inputs.placement) {
                 painted.current = inputs.placement;
                 gl.domElement.dataset.stagePaintedAt = String(performance.now());
-                trace('frame drawn', `generation=${inputs.marks.generation} size=${width}x${height} dpr=${gl.getPixelRatio()} calls=${gl.info.render.calls} scale=${rig.pxPerWorld.toPrecision(4)}`);
+                trace('frame drawn', `generation=${inputs.marks.generation} size=${width}x${height} dpr=${gl.getPixelRatio()} calls=${gl.info.render.calls} scale=${rig.pxPerWorld.toPrecision(4)} ${fogProbe(state.scene.fog as { near: number; far: number } | null)} ${coverProbe(gl.domElement, (x, y) => document.elementFromPoint?.(x, y) ?? null)}`);
             }
         } catch (error) {
-            failed.current = true;
-            onRenderError?.(error instanceof Error ? error : new Error(String(error)));
+            // Reported in every host; a host with a fallback takes it, a stage with none draws again on the next frame.
+            onFrameFailure(failures, error, (e) => trace('frame failed', undefined, e), onRenderError);
         }
     }, 1);
     return inputs.placement && renderer.object ? <primitive object={renderer.object} dispose={null} /> : null;

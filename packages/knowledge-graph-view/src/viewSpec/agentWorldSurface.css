@@ -195,33 +195,6 @@
   font-size: 13px;
 }
 
-/* ONE row: the magnifier inside the input's start and Pinpoint inside its end (never the field's stacked label column),
-   in the shell's own header and in a host's top bar alike. */
-.aw-header__search {
-  position: relative;
-  flex: 0 1 14rem;
-  flex-direction: row;
-  align-items: center;
-  gap: 0;
-}
-
-.aw-header__search input {
-  width: 100%;
-  min-height: 30px;
-  padding-inline: 28px;
-}
-
-.aw-header__search > svg {
-  position: absolute;
-  inset-inline-start: 8px;
-  pointer-events: none;
-}
-
-.aw-header__search > .aw-pinpoint {
-  position: absolute;
-  inset-inline-end: 4px;
-}
-
 .aw-sr {
   position: absolute;
   width: 1px;
@@ -296,10 +269,6 @@
 .aw-selected--host { display:flex; flex:1 1 auto; flex-direction:column; min-width:0; min-height:0; }
 .aw-selected--host > *, .aw-object-slot > * { flex:1 1 auto; min-width:0; min-height:0; }
 /* The header tools under a host's own page header (Views, Search with Pinpoint, More), at its end as in the mockup. */
-.aw-header-tools { position:relative; display:flex; align-items:center; gap:6px; min-width:0; color:var(--bf-text); font-size:13px; }
-.aw-header-tools summary { list-style:none; cursor:pointer; }
-.aw-header-tools summary::-webkit-details-marker { display:none; }
-.aw-header-tools .aw-header__search { flex:0 1 12rem; }
 .aw-drawer[data-wide=true] { width:min(41rem,70%); }
 .aw-drawer[data-open=true] { overflow:hidden; min-width:min(18rem,90%); }
 .aw-flat { position:absolute; right:8px; top:8px; z-index:5; }
@@ -343,8 +312,6 @@
 .aw-pop__note { display:block; margin:0; padding:6px 10px; font-size:12px; color:var(--bf-text-muted); }
 .aw-brand { display:inline-flex; align-items:center; gap:6px; color:var(--bf-text); }
 .aw-brand svg { color:var(--stage-focus,var(--bf-accent)); }
-.aw-pinpoint { display:inline-flex; align-items:center; padding:0 2px; border:0; color:var(--bf-text-muted); background:transparent; cursor:pointer; }
-.aw-pinpoint:hover { color:var(--bf-text); }
 .aw-muted, .aw-lognote { color:var(--bf-text-muted); font-size:12px; }
 .aw-subseg { display:flex; gap:2px; margin-bottom:8px; }
 /* The Selected sub-tabs read as a tab strip, never as a bare line of words (mockup .ds-tabs / .subseg). */

@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'agentWorldSurface.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'worldHeader.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
 /** The declarations of the LAST top-level rule with exactly this selector (the one that wins at equal specificity). */
 function lastRule(selector: string): Map<string, string> {
@@ -21,24 +21,22 @@ function lastRule(selector: string): Map<string, string> {
     return out;
 }
 
-/** True when `selector`'s rule comes after the `.aw-field` column rule (so it wins over it). */
-const after = (selector: string): boolean => css.lastIndexOf(`${selector} {`) > css.indexOf('.aw-field {');
-
 describe('the World header search', () => {
-    it('regression: lays the field out as one row, overriding the stacked .aw-field column', () => {
-        const search = lastRule('.aw-header__search');
+    it('regression: lays the field out as one row, outranking the stacked .aw-field column whatever the load order', () => {
+        const search = lastRule('.aw-header__search.aw-field');
         expect(search.get('flex-direction')).toBe('row');
         expect(search.get('align-items')).toBe('center');
         expect(search.get('position')).toBe('relative');
-        expect(after('.aw-header__search')).toBe(true);
+        // Two classes (0,2,0) outrank `.aw-field` (0,1,0) and `.aw-field input` (0,1,1) in either stylesheet order.
+        expect(css).not.toMatch(/(^|\})\s*\.aw-header__search\s*(>|\{|input)/);
     });
 
     it('regression: puts the magnifier inside the input\'s start and Pinpoint inside its end, never above or below it', () => {
-        expect(lastRule('.aw-header__search > svg').get('position')).toBe('absolute');
-        expect(lastRule('.aw-header__search > svg').get('inset-inline-start')).toBeDefined();
-        expect(lastRule('.aw-header__search > .aw-pinpoint').get('position')).toBe('absolute');
-        expect(lastRule('.aw-header__search > .aw-pinpoint').get('inset-inline-end')).toBeDefined();
+        expect(lastRule('.aw-header__search.aw-field > svg').get('position')).toBe('absolute');
+        expect(lastRule('.aw-header__search.aw-field > svg').get('inset-inline-start')).toBeDefined();
+        expect(lastRule('.aw-header__search.aw-field > .aw-pinpoint').get('position')).toBe('absolute');
+        expect(lastRule('.aw-header__search.aw-field > .aw-pinpoint').get('inset-inline-end')).toBeDefined();
         // The input leaves room for both on its own line of the bar.
-        expect(lastRule('.aw-header__search input').get('padding-inline')).toBeDefined();
+        expect(lastRule('.aw-header__search.aw-field input').get('padding-inline')).toBeDefined();
     });
 });

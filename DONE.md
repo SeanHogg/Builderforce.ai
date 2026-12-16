@@ -1,3 +1,12 @@
+## ✅ RESOLVED 2026-12-16 — the web Agent World header is one row, search inline
+
+The World's tools portalled into the web Canvas top bar wore `.aw-field`, a stacked label column: the search magnifier sat above the input and the Pinpoint camera below it, the tall field wrapped the bar, and the stage toolbar added a further row under it.
+
+- **Search.** `viewSpec/worldHeader.css` (split out of `agentWorldSurface.css`, back under 400 lines) lays the field out as one row in both hosts, magnifier inside the input's start and Pinpoint inside its end; the double class outranks `.aw-field` whatever the stylesheet order.
+- **One row.** While the World is on screen the commands join the header's actions beside the World's tools (`CanvasTopChrome`); `StudioHeader`'s second row is drawn only when it has tools. Off the World nothing changes.
+- **Tests.** `regression:` `worldHeaderSearch.test.ts`, `canvasTopChromeOneRow.test.tsx`.
+- **Blank world level (AE-G107) is still open**: the fog fix, frame-failure reporting and a first-frame probe shipped, the cause is not yet proven (see the register).
+
 ## ✅ RESOLVED 2026-12-16 — AE-G103 agent Pause / Resume
 
 Before this change, Stop was the only control on a running agent, and Stop ends the run. Pause now holds a run at its next safe step boundary and Resume continues it from exactly there, on every surface. The Agent World's Pause chip, removed while no host could act on it, is back.

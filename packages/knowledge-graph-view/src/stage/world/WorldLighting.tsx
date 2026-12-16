@@ -95,11 +95,13 @@ export function WorldFog({ color, lift, reducedMotion }: { color: string; lift: 
         invalidate();
         return () => { scene.fog = previous; invalidate(); };
     }, [scene, fog, invalidate]);
-    // Between the rig's pose and the stage's draw. Under the rig, no pose yet keeps the fog open (never the canvas's
-    // default camera); without a rig, the camera's own distance from the origin.
+    // Between the rig's pose and the stage's draw (a priority above 0 also keeps r3f from drawing on its own: the stage
+    // draws). Under the rig, no pose yet keeps the fog open (never the canvas's default camera); without a rig, the
+    // camera's own distance from the origin.
     useFrame((state, delta) => {
         const distance = rig ? poseDistance(rig.current.pose) : state.camera.position.length();
-        if (stepWorldFog(fog, lift, distance, delta, reducedMotion, U)) state.invalidate();
+        // A failing rig is reported by the stage's draw; the fog never spins frames on it.
+        if (stepWorldFog(fog, lift, distance, delta, reducedMotion, U) && !rig?.current.error) state.invalidate();
     }, FOG_FRAME_PRIORITY);
     return null;
 }

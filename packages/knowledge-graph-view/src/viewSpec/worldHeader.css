@@ -1,0 +1,17 @@
+/* The World header's tools (Views, Search with Pinpoint, More), in the shell's own header and in a host's top bar alike.
+   Colours are design-system tokens only (dark and light). */
+
+/* The search is ONE row: the magnifier inside the input's start and Pinpoint inside its end. It also wears `.aw-field` (a
+   stacked label column); the double class outranks that rule whatever order the stylesheets load in. */
+.aw-header__search.aw-field { position:relative; flex:0 1 14rem; flex-direction:row; align-items:center; gap:0; }
+.aw-header__search.aw-field input { width:100%; min-height:30px; padding-inline:28px; }
+.aw-header__search.aw-field > svg { position:absolute; inset-inline-start:8px; pointer-events:none; }
+.aw-header__search.aw-field > .aw-pinpoint { position:absolute; inset-inline-end:4px; }
+.aw-pinpoint { display:inline-flex; align-items:center; padding:0 2px; border:0; color:var(--bf-text-muted); background:transparent; cursor:pointer; }
+.aw-pinpoint:hover { color:var(--bf-text); }
+
+/* The header tools under a host's own page header, at its end as in the mockup. */
+.aw-header-tools { position:relative; display:flex; align-items:center; gap:6px; min-width:0; color:var(--bf-text); font-size:13px; }
+.aw-header-tools summary { list-style:none; cursor:pointer; }
+.aw-header-tools summary::-webkit-details-marker { display:none; }
+.aw-header-tools .aw-header__search.aw-field { flex:0 1 12rem; }

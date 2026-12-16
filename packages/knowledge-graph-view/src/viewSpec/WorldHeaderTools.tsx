@@ -6,6 +6,7 @@ import type { GraphChrome } from './worldGraph';
 import { MenuItem, PopMenu } from './PopMenu';
 import { DEFAULT_STAGES, MORE_ITEMS, type MenuContext } from './worldMenus';
 import { usePublishProjectSites } from './worldProjectSites';
+import './worldHeader.css';
 
 export interface WorldHeaderPlace { id: string; title: string }
 
