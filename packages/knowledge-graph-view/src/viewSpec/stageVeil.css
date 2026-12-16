@@ -1,0 +1,12 @@
+/* The stage veil: loading, failed and crashed cards over the stage. Colours are design-system tokens only (dark and light). */
+.aw-veil { position:absolute; inset:0 0 0 28px; z-index:2; display:grid; place-items:center; padding:16px; pointer-events:none; background:color-mix(in srgb,var(--stage-bg,var(--bf-surface)) 80%,transparent); }
+.aw-stage__content .aw-veil { z-index:3; } /* a crashed stage's own card sits above the shell's loading veil */
+.aw-veil__card { pointer-events:auto; display:grid; gap:10px; width:min(26rem,100%); box-sizing:border-box; padding:16px; color:var(--bf-text); background:var(--bf-surface); border:1px solid var(--bf-border); border-radius:var(--bf-radius-md,8px); overflow-wrap:anywhere; }
+.aw-veil__card p, .aw-veil__title { margin:0; }
+.aw-veil__title { font-size:15px; }
+.aw-veil__bar { height:6px; overflow:hidden; border-radius:3px; background:var(--bf-border); }
+.aw-veil__bar > span { display:block; height:100%; background:var(--stage-focus,var(--bf-accent)); transition:width .2s; }
+.aw-veil__bar[data-indeterminate] > span { width:35%; animation:aw-veil-slide 1.2s ease-in-out infinite alternate; }
+.aw-veil[data-kind=failed] .aw-veil__title { color:var(--bf-danger); }
+@keyframes aw-veil-slide { from { transform:translateX(0); } to { transform:translateX(185%); } }
+@media (prefers-reduced-motion:reduce) { .aw-veil__bar[data-indeterminate] > span { animation:none; width:100%; } }

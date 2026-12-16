@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { AgentWorldCopy, SiteSignState, SiteStatus } from './agentWorldTypes';
 import { AGENT_WORLD_COPY_EN } from './agentWorldCopy';
 import { signAction } from './SiteSign';
+import './stageVeil.css';
 
 type Kind = 'loading' | 'empty' | 'failed';
 

@@ -122,47 +122,6 @@
   font-size: 12px;
 }
 
-.aw-sign {
-  position: absolute;
-  z-index: var(--bf-z-overlay, 20);
-  top: 8px;
-  left: 40px;
-  display: grid;
-  gap: 2px;
-  max-width: min(16rem, calc(100% - 48px));
-  padding: 8px;
-  color: var(--bf-text);
-  background: var(--bf-surface);
-  border: 1px solid color-mix(in srgb, var(--bf-text) 18%, transparent);
-  border-radius: 8px;
-}
-
-.aw-sign[data-status='error'],
-.aw-sign[data-status='load-failed'],
-.aw-sign[data-status='refreshFailed'] {
-  border-color: var(--bf-danger);
-}
-
-.aw-sign[data-status='loading'],
-.aw-sign[data-status='stale'],
-.aw-sign[data-status='layout-pending'] {
-  border-color: var(--bf-warning);
-}
-
-.aw-sign[data-status='ready'] {
-  border-color: var(--bf-success);
-}
-
-.aw-sign__title,
-.aw-sign__status {
-  margin: 0;
-  font-size: 12px;
-}
-
-.aw-sign__status {
-  font-weight: 650;
-}
-
 .aw-sign__meta,
 .aw-empty,
 .aw-hud {
@@ -343,7 +302,6 @@
 .aw-placebar { flex-wrap:wrap; gap:4px; padding:5px 8px; border-bottom:1px solid var(--bf-border); font-size:12px; }
 .aw-placebar .aw-tab { flex:none; min-height:26px; }
 .aw-source { display:flex; align-items:center; gap:2px; }
-.aw-source__live::before { content:''; display:inline-block; width:6px; height:6px; margin-inline-end:6px; border-radius:50%; background:var(--bf-danger); }
 .aw-srcpop { position:absolute; bottom:calc(100% + 4px); left:12px; z-index:30; width:min(22rem,calc(100% - 24px)); max-height:60vh; overflow:auto; background:var(--bf-surface); border:1px solid var(--bf-border); border-radius:8px; }
 .aw-srcpop[hidden] { display:none; }
 .aw-srcpop__compare { display:flex; align-items:center; gap:6px; padding:8px 12px; font-size:12px; border-bottom:1px solid var(--bf-border); }
@@ -353,19 +311,6 @@
 .aw-brand { font-weight:700; white-space:nowrap; }
 .aw-stage-strip button[aria-current=step] { color:var(--bf-text); background:var(--bf-accent-soft,var(--bf-surface-2)); }
 .aw-clock { font-variant-numeric:tabular-nums; color:var(--bf-text-muted); font-size:11px; }
-
-.aw-veil { position:absolute; inset:0 0 0 28px; z-index:2; display:grid; place-items:center; padding:16px; pointer-events:none; background:color-mix(in srgb,var(--stage-bg,var(--bf-surface)) 80%,transparent); }
-.aw-stage__content .aw-veil { z-index:3; } /* a crashed stage's own card sits above the shell's loading veil */
-.aw-veil__card { pointer-events:auto; display:grid; gap:10px; width:min(26rem,100%); box-sizing:border-box; padding:16px; color:var(--bf-text); background:var(--bf-surface); border:1px solid var(--bf-border); border-radius:var(--bf-radius-md,8px); overflow-wrap:anywhere; }
-.aw-veil__card p, .aw-veil__title { margin:0; }
-.aw-veil__title { font-size:15px; }
-.aw-veil__bar { height:6px; overflow:hidden; border-radius:3px; background:var(--bf-border); }
-.aw-veil__bar > span { display:block; height:100%; background:var(--stage-focus,var(--bf-accent)); transition:width .2s; }
-.aw-veil__bar[data-indeterminate] > span { width:35%; animation:aw-veil-slide 1.2s ease-in-out infinite alternate; }
-.aw-veil[data-kind=failed] .aw-veil__title { color:var(--bf-danger); }
-@keyframes aw-veil-slide { from { transform:translateX(0); } to { transform:translateX(185%); } }
-@media (prefers-reduced-motion:reduce) { .aw-veil__bar[data-indeterminate] > span { animation:none; width:100%; } }
-
 
 /* Close the gaps to the mockup: menus, object mode, full views, timeline lanes and budget. The HUD, control column and coach are in worldHud.css. */
 .aw-pop { position:relative; flex:none; }
