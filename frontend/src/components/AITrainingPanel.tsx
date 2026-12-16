@@ -851,9 +851,7 @@ export function AITrainingPanel({ projectId, onLog, onJobCompleted, initialDataM
 
             {completedArtifact && (
               <div className="rounded border border-emerald-800 bg-emerald-950/30 p-2 space-y-2">
-                <div className="text-xs text-emerald-300">
-                  {t('runnablePackageReady', { size: formatBytes(completedArtifact.evermindPackage.byteLength), params: fmt.number(completedArtifact.trainableParams) })}
-                </div>
+                <div className="text-xs text-emerald-300">{t('runnablePackageReady', { size: formatBytes(completedArtifact.evermindPackage.byteLength), params: fmt.number(completedArtifact.trainableParams) })}</div>
                 <input
                   value={publishName}
                   onChange={(event) => setPublishName(event.target.value)}

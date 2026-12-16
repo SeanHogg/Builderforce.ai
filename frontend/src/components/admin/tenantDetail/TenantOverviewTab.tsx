@@ -84,9 +84,8 @@ export default function TenantOverviewTab({ overview }: { overview: TenantOvervi
           </Fact>
         ))}
         <Fact label={t('storageLabel')}>
-          {!storage ? t('storageUnmeasured')
-            : storage.capBytes < 0 ? t('storageUnlimited', { used: formatBytes(storage.usedBytes) })
-              : t('storageUsage', { used: formatBytes(storage.usedBytes), cap: formatBytes(storage.capBytes), pct: fmt.percent(storage.capBytes > 0 ? storage.usedBytes / storage.capBytes : 0, 0) })}
+          {!storage ? t('storageUnmeasured') : storage.capBytes < 0 ? t('storageUnlimited', { used: formatBytes(storage.usedBytes) })
+            : t('storageUsage', { used: formatBytes(storage.usedBytes), cap: formatBytes(storage.capBytes), pct: fmt.percent(storage.capBytes > 0 ? storage.usedBytes / storage.capBytes : 0, 0) })}
         </Fact>
       </section>
 
