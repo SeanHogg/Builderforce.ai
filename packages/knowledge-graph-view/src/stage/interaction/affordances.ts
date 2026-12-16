@@ -185,8 +185,9 @@ export function verbLabel(t: Target, ports: ActionPorts, copy: AgentWorldCopy): 
 export function kindOfPlace(row: AgentWorldRow): InteractKind | null {
     if (row.id.startsWith('dock:')) return null;
     if (row.landmark === 'site') return 'site';
-    if (row.landmark === 'model') return 'creation';
+    if (row.landmark === 'game') return 'game';
+    if (row.landmark === 'model' || row.landmark === 'scene' || row.landmark === 'world3d') return 'creation';
     if (row.landmark === 'card') return 'card';
-    if (row.id === 'APP') return 'app';
+    if (row.id === 'APP' || row.landmark === 'app') return 'app';
     return row.id.startsWith('object:') ? 'kiosk' : 'door';
 }
