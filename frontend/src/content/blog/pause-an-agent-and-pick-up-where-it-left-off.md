@@ -1,7 +1,7 @@
 ---
 title: Pause an agent, then pick up exactly where it left off
 date: 2026-12-16
-description: Until today the only way to stop an agent run was Stop, which ends it. Pause now holds a run, and every sub-agent it started, at its next safe step, and Resume carries on from there. It works in the chat composer, the Canvas and the Agent World, on the web and in VS Code.
+description: Until today the only control on a running agent was Stop, which ends the run. Pause now holds a run and the sub-agents it started at their next safe step, and Resume carries on from there. It works in the chat composer, the Canvas and the Agent World, on the web and in VS Code.
 tags: [agents, agent-world, canvas, vscode, product]
 author: Sean Hogg
 ---

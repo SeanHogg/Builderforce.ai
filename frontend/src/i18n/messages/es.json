@@ -13311,6 +13311,10 @@
       "tags": "Etiquetas"
     },
     "posts": {
+      "pause-an-agent-and-pick-up-where-it-left-off": {
+        "title": "Pausa un agente y retómalo exactamente donde lo dejó",
+        "description": "Hasta hoy, el único control sobre un agente en marcha era Detener, que termina la ejecución. Ahora Pausar retiene la ejecución y los subagentes que inició en su siguiente paso seguro, y Reanudar continúa desde ahí. Funciona en el cuadro de chat, el Canvas y el Agent World, en la web y en VS Code."
+      },
       "your-board-works-while-you-sleep": {
         "title": "Tu tablero trabaja mientras duermes: agentes que se ejecutan con programación, en la nube",
         "description": "Hasta ahora los agentes de un tablero solo trabajaban mientras alguien lo tenía abierto. Fija una cadencia en los ajustes de Programación del tablero y Builderforce lo despierta en la nube y ejecuta sus agentes, sin navegador ni portátil abiertos. Tú apruebas lo que pueden hacer, y retoman donde terminó la última ejecución."

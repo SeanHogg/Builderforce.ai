@@ -13311,6 +13311,10 @@
       "tags": "Étiquettes"
     },
     "posts": {
+      "pause-an-agent-and-pick-up-where-it-left-off": {
+        "title": "Mettez un agent en pause, puis reprenez exactement là où il s'était arrêté",
+        "description": "Jusqu'à aujourd'hui, le seul contrôle sur un agent en cours était Arrêter, qui met fin à l'exécution. Désormais, Pause retient l'exécution et les sous-agents qu'elle a lancés à leur prochaine étape sûre, et Reprendre continue à partir de là. Cela fonctionne dans la zone de saisie du chat, le Canvas et l'Agent World, sur le web et dans VS Code."
+      },
       "your-board-works-while-you-sleep": {
         "title": "Votre tableau travaille pendant que vous dormez : des agents planifiés, dans le cloud",
         "description": "Jusqu'ici, les agents d'un tableau ne travaillaient que tant que quelqu'un l'avait ouvert. Fixez une cadence dans les paramètres de Planification du tableau et Builderforce le réveille dans le cloud et exécute ses agents, sans navigateur ni ordinateur ouvert. Vous approuvez ce qu'ils peuvent faire, et ils reprennent là où la dernière exécution s'est arrêtée."
