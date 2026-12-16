@@ -57,7 +57,7 @@ function renderStage(surface: string, options: { editable?: boolean; node?: type
       boardState={{ surface, exitSurface, setSurface: noop, setPromptPlacement: noop, surfaceDef: { brainIsSurface: false }, setShareOpen, setPrompt: noop, tSocial: (key: string) => key } as never}
       host={{ hostSurfaces: undefined }}
       sessionState={{ setDockPanel: noop }}
-      runtime={{ surfaceNode: node, cardsEditable: options.editable ?? true, updateNodeData, evermindProjectId: null } as never}
+      runtime={{ surfaceNode: node, cardsEditable: options.editable ?? true, updateNodeData, evermindProjectId: null, sessionApp: { apps: [], selectApp: noop, startNewApp: noop } } as never}
       actions={{
         intake: { appendAtCenter: noop }, files: { revealObject }, publishing: { openGamePanel, openPublishPanel: noop, openReleasesPanel: noop },
         resume: { tailorResumeFromNode: noop, detachResumeFromNode: noop, createResumeShare: noop, listResumeShares: noop, revokeResumeShare: noop },

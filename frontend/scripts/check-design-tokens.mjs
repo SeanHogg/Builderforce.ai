@@ -68,9 +68,11 @@ const REFERENCE = /var\(\s*(--[a-zA-Z0-9_-]+)\s*(?:,([^;}\n]*))?\)/g;
 const JSDOC_LINE = /^\s*(\/\/|\*)\s.*$/gm;
 
 const files = collectSourceFiles(srcDir, { match: /\.(tsx?|css)$/, skipDirs: ['node_modules', '.next'] });
+// globals.css imports the shared token declarations from outside frontend/src.
+const sharedTokens = resolve(here, '../../packages/design-system/src/tokens.css');
 const declared = new Set();
 
-for (const file of files) {
+for (const file of [...files, sharedTokens]) {
   const text = readFileSync(file, 'utf8');
   for (const match of text.matchAll(DECLARATION)) declared.add(match[1]);
 }

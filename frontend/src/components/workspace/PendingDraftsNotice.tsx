@@ -1,5 +1,4 @@
 import { useTranslations } from 'next-intl';
-import { ViewToggle } from '@/components/ViewToggle';
 import { CanvasCardList } from '@/components/creation-canvas/library/CanvasCardList';
 import { useDeviceBoards } from '@/components/creation-canvas/library/useDeviceBoardCards';
 import { useCreationLibraryView } from '@/components/creation-sessions/libraryViewPreference';
@@ -19,7 +18,7 @@ import styles from '@/components/creation-canvas/library/CanvasLibraryHome.modul
 export function PendingDraftsNotice() {
   const t = useTranslations('canvasLibrary');
   const { cards, pending, refresh, failed } = useDeviceBoards('pending');
-  const [view, setView] = useCreationLibraryView();
+  const [view] = useCreationLibraryView();
   const actionsFor = useLocalDraftActions(pending, refresh);
   if (failed) return <p role="alert" className={styles.error}>{t('boardsFailed')}</p>;
   if (cards.length === 0) return null;
@@ -34,7 +33,6 @@ export function PendingDraftsNotice() {
         cards={cards}
         view={view}
         renderActions={(card) => actionsFor(card.key)}
-        action={<ViewToggle value={view} onChange={setView} />}
       />
     </>
   );

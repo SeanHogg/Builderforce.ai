@@ -328,8 +328,10 @@ const BASELINE = {
    * Slack had turned the Release run red.
    *
    * 3209 → 3186 (2026-11-28): slack, not a raise — the same descriptor splits continued, net 23 fewer.
+   *
+   * 3104 → 3101 (2026-12-16): slack, not a raise — three fewer literal font sizes; slack had turned the check red.
    */
-  offScaleFontSizes: 3104,
+  offScaleFontSizes: 3101,
   /**
    * Page-column literals on the PUBLIC surface — a `max-width` (or `width`)
    * typed as a number between 900px and 1500px on a marketing file.
