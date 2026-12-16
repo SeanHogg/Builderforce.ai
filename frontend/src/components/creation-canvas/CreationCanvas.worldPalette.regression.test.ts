@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /*
@@ -9,8 +10,8 @@ import { describe, expect, it } from 'vitest';
  */
 
 const strip = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '');
-const CANVAS_CSS = strip(readFileSync(new URL('./CreationCanvas.module.css', import.meta.url), 'utf8'));
-const TOKENS_CSS = strip(readFileSync(new URL('../../../../packages/design-system/src/tokens.css', import.meta.url), 'utf8'));
+const CANVAS_CSS = strip(readFileSync(resolve(__dirname, 'CreationCanvas.module.css'), 'utf8'));
+const TOKENS_CSS = strip(readFileSync(resolve(__dirname, '../../../../packages/design-system/src/tokens.css'), 'utf8'));
 
 /** The body of the first rule whose selector text starts with `selector`. */
 function ruleBody(css: string, selector: string): string {

@@ -161,6 +161,9 @@ html[data-theme='light'] {
   --stage-world-bg: #eef1f5;
   --stage-world-envelope: #fbfcfd;
   --stage-world-grid: #c3ccd7;
+  /* Restated so each theme block names its envelope and grid roles; both still come from the world source. */
+  --stage-envelope: var(--stage-world-envelope);
+  --stage-grid: var(--stage-world-grid);
   --stage-ground: #e3e8ee;
   --stage-ground-ring: #d9e0e8;
   --stage-district: #d4dbe4;
