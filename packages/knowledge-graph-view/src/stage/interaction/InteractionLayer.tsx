@@ -8,14 +8,15 @@
  * It builds no picker and no selection of its own kind: marks are picked by the stage's own picker (`bus.pick`, the hover
  * slot) and selected through their a11y proxies (`markPort`); places through the shell's `openPlace`; agents through the
  * activity's `selectAgent`. The picked key is shared with the other layers (`worldSelection`). A touch long press (the
- * rig's `STAGE_LONG_PRESS`) picks what is under the finger and opens its bar. Camera: the existing nav (`bus.reveal`, the
- * rig's `centreOn`) centres a followed agent's stop.
+ * rig's `STAGE_LONG_PRESS`) picks what is under the finger and opens its bar. Camera: Follow hands the stage's rig
+ * (`rigOf(bus)`) the agent's figure as a moving target (`rig.follow`), read each frame from the ONE walker-position source
+ * (`figureMotion`), so the camera tracks the figure as it walks, not the stop it walks to.
  */
 
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Plane, Raycaster, Vector2, Vector3 } from 'three';
-import { STAGE_LONG_PRESS, type StageLongPressDetail } from '@builderforce/stage3d/kit';
+import { STAGE_LONG_PRESS, rigOf, type StageLongPressDetail } from '@builderforce/stage3d/kit';
 import { AGENT_WORLD_COPY_EN } from '../../viewSpec/agentWorldCopy';
 import { WorldActivityContext } from '../../viewSpec/worldActivity';
 import { WorldGraphContext } from '../../viewSpec/worldGraph';
@@ -35,6 +36,7 @@ import { SelectionRing } from './SelectionRing';
 import { StageHalos } from './StageHalos';
 import { agentTargets, anchorOf, markTargets, rosterKey, tagTargets } from './targets';
 import { setWorldSelected } from './worldSelection';
+import { followTargetOf } from './followTarget';
 
 /** Tagged groups are re-read this often (s): they move rarely, and a scene walk each frame would cost. */
 const SCAN_S = 0.25;
@@ -70,7 +72,8 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
     const scan = useRef({ at: -Infinity, tags: [] as Target[] });
     const marks = useRef({ placement: null as unknown, extrude: -1, list: [] as Target[] });
     const signature = useRef('');
-    const revealed = useRef(-1);
+    const crowdRef = useRef(crowd);
+    crowdRef.current = crowd;
 
     // The targets, every frame: marks when the placement or the depth changes, tags every SCAN_S, agents as they walk.
     useFrame(({ clock }) => {
@@ -83,12 +86,19 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
         live.current = next;
         const sig = rosterKey(next);
         if (sig !== signature.current) { signature.current = sig; setRoster(next); }
-        if (following) {
-            const t = next.find((x) => x.source === 'agent' && x.ref === following);
-            if (!t || t.slot < 0) setFollowing(null);
-            else if (t.slot !== revealed.current) { revealed.current = t.slot; bus.reveal(t.slot); }
-        }
+        // The rig lets go of a follow on a pan, Fit or flight, or when the figure is gone: the chip reads Follow again.
+        if (following && !rigOf(bus)?.following) setFollowing(null);
     });
+
+    // Follow: the rig tracks the figure; a new follow or none releases the last. Before the next frame, so the frame's
+    // check above never sees a follow that is not handed to the rig yet.
+    useLayoutEffect(() => {
+        const rig = rigOf(bus);
+        if (!rig || !following) return undefined;
+        rig.follow(followTargetOf(bus, following, () => crowdRef.current));
+        bus.invalidate();
+        return () => { if (rig.following) rig.follow(null); };
+    }, [bus, following]);
 
     // The stage's own hover (its picker's slot) and selection (the proxies' pressed state).
     useEffect(() => bus.onHover((slot) => setMarkHover(slot >= 0 ? bus.keys[slot] ?? null : null)), [bus]);
@@ -108,14 +118,7 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
         enterMark: (key) => { enterMark(bus, key); },
         ...(graph ? { choose: (tab: 'editor' | 'changes' | 'reviews') => graph.choose(tab) } : {}),
         ...(activity ? { selectAgent: (id: string) => activity.selectAgent(id), focusAsk: (id: string) => activity.focusAsk(id) } : {}),
-        follow: {
-            following,
-            toggle: (id, slot) => {
-                setFollowing((cur) => (cur === id ? null : id));
-                revealed.current = slot;
-                bus.reveal(slot);
-            },
-        },
+        follow: { following, toggle: (id) => setFollowing((cur) => (cur === id ? null : id)) },
     }), [site, bus, graph, activity, following]);
 
     const select = useCallback((t: Target) => {
@@ -132,7 +135,7 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
     }, [picked, ports, select]);
 
     // The pointer over the stage (the tooltip follows it) and the touch long press (pick what is under the finger).
-    useEffect(() => {
+
         const box = gl.domElement.closest<HTMLElement>('[data-stage]') ?? host;
         if (!box) return undefined;
         const move = (e: PointerEvent) => { const r = box.getBoundingClientRect(); pointer.current = { x: e.clientX - r.left, y: e.clientY - r.top }; };

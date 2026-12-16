@@ -912,5 +912,11 @@ export const APPROVED_THIS_PUSH = [
     reason: 'WP-J (agent-world fidelity inventory §14): the construction scenery is a new world-scope layer registered with one entry in WORLD_LAYERS, so the exact registry order the regression pins gains it. Approved by the planning model in the WP-J brief ("existing assertions stay unchanged, or get an approval entry").',
     approvedBy: APPROVED_BY,
   },
+  {
+    file: "packages/knowledge-graph-view/src/stage/interaction/affordances.test.ts",
+    changed: "'an agent's Follow toggles through the nav…' expects toggle('a1') instead of toggle('a1', 4), and an agent with no stage slot to keep its Follow chip (['chat', 'follow'] instead of ['chat']); every other assertion is unchanged.",
+    reason: "Agent World integration item 2: Follow no longer reveals the agent's stop slot through the nav; it hands the stage rig (WP-I rig.follow) the figure's walker position (figureMotion), so it needs no slot and works for an agent standing in the crowd. Approved by the planning model in the integration brief (existing assertions unchanged, or an approval entry).",
+    approvedBy: APPROVED_BY,
+  },
 ];
 export const APPROVED = [...APPROVED_PERMANENT, ...APPROVED_THIS_PUSH];

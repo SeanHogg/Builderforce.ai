@@ -86,7 +86,8 @@ export interface ActionPorts {
     choose?(tab: 'editor' | 'changes' | 'reviews'): void;
     selectAgent?(id: string): void;
     focusAsk?(id: string): void;
-    follow?: { following: string | null; toggle(agentId: string, slot: number): void };
+    /** The camera follows an agent's figure (the stage rig's `follow`); toggling the followed agent stops. */
+    follow?: { following: string | null; toggle(agentId: string): void };
     /** The host's pause port (a run's step boundary); absent until a host passes one. */
     pause?: { paused(agentId: string): boolean; toggle(agentId: string): void };
 }
@@ -121,7 +122,7 @@ export const ACTIONS: Readonly<Record<ActionId, ActionRow>> = {
     chat: { label: 'actChat', icon: 'message', route: (t, p) => (isAgent(t) && p.selectAgent ? () => p.selectAgent!(t.ref) : null) },
     answer: { label: 'actAnswer', icon: 'alert', route: (t, p) => (t.askId && p.focusAsk ? () => p.focusAsk!(t.askId!) : null) },
     follow: { label: 'actFollow', onLabel: 'actFollowing', icon: 'follow', on: (t, p) => p.follow?.following === t.ref,
-        route: (t, p) => (isAgent(t) && p.follow && t.slot >= 0 ? () => p.follow!.toggle(t.ref, t.slot) : null) },
+        route: (t, p) => (isAgent(t) && p.follow ? () => p.follow!.toggle(t.ref) : null) },
     pause: { label: 'actPause', onLabel: 'actResume', icon: 'pause', onIcon: 'play', on: (t, p) => !!p.pause?.paused(t.ref),
         route: (t, p) => (isAgent(t) && p.pause ? () => p.pause!.toggle(t.ref) : null) },
     turnLeft: { label: 'actTurnLeft', icon: 'rotate', route: none },
