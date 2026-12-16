@@ -97,9 +97,3 @@ describe("elevator rows", () => {
     expect(elevator.floors.find((floor) => floor.layerId === "routes")!.changes).toBe(0);
   });
 });
-
-describe("interiorSpread's clock", () => {
-  it("regression: a negative clock (a host clock just behind the open stamp) lands open at once, as its contract says", () => {
-    expect(interiorSpread(-5)).toBe(1);
-  });
-});

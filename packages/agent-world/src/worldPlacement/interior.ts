@@ -20,10 +20,10 @@ export const WORLD_INTERIOR_STACK_MS = 600;
 
 /**
  * How far an opening building's floors have stacked apart `elapsedMs` after it opened: 0 … 1, eased out (cubic) so the
- * floors fly apart and settle. Reduced motion lands at once, as does any non-finite or negative clock.
+ * floors fly apart and settle. Reduced motion lands at once, as does a non-finite clock; a negative clock clamps to closed.
  */
 export function interiorSpread(elapsedMs: number, reducedMotion = false): number {
-  if (reducedMotion || !Number.isFinite(elapsedMs) || elapsedMs < 0) return 1;
+  if (reducedMotion || !Number.isFinite(elapsedMs)) return 1;
   const t = Math.min(1, Math.max(0, elapsedMs / WORLD_INTERIOR_STACK_MS));
   return 1 - (1 - t) ** 3;
 }

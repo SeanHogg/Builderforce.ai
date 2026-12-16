@@ -14,6 +14,9 @@ import type { CanvasWorldSurfaceProps } from '../CanvasWorldSurface';
 import { BoardAgentWorld } from './BoardAgentWorld';
 
 const seen = vi.hoisted(() => ({ room: undefined as WorldRoom | undefined }));
+// pieceName reads the real catalog: the assertion is the copy a person reads ("Desk"), not the key.
+vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))
+  .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
 vi.mock('./CanvasDockContent', () => ({ CanvasDockContent: () => null }));
 vi.mock('../canvasLazyPanels', () => ({
   CanvasWorldSurface: ({ room }: CanvasWorldSurfaceProps) => { seen.room = room; return null; },
