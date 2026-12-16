@@ -317,8 +317,10 @@ export {
   // ONE run store for every agent turn: a non-chat loop (a canvas turn) hosted in the
   // same cell — single-flight, Stop, the confirm gate, the live snapshot.
   startEngineRun,
+  // A run's delegated children on the owner's snapshot (`BrainRunSnapshot.children`): a host lists each child it starts.
+  trackRunChild,
 } from './brainRunStore';
-export type { BrainRunRequest, BrainRunSnapshot, BrainRunPersistence, BrainStreamFn, BrainRunEngine, RunEngineControl, RunKey, RunServedBy, RunTurn } from './brainRunStore';
+export type { BrainRunRequest, BrainRunSnapshot, BrainRunPersistence, BrainStreamFn, BrainRunEngine, RunEngineControl, RunKey, RunServedBy, RunTurn, RunChild, RunChildState, RunChildStart } from './brainRunStore';
 export { numericChatId } from './runStore/numericChatId';
 // The models that actually served a run's turns (a reviewer sub-agent avoids them).
 export { servedModelsOf } from './runStore/servedModels';

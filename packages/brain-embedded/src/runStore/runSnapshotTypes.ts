@@ -9,6 +9,7 @@ import type { BrainTraceEvent } from '../brainTriage';
 import type { ChatErrorAction } from '../chatError';
 import type { BrainRunActivity } from '../runActivity';
 import type { PendingTurn } from '../usePendingTurns';
+import type { RunKey } from './runTypes';
 
 /** Live, observable snapshot of a chat's run (what the hook renders). */
 export interface BrainRunSnapshot {
@@ -97,6 +98,27 @@ export interface BrainRunSnapshot {
    * when nothing is pending.
    */
   pendingTurn?: PendingTurn;
+  /**
+   * The children this run delegated (`spawn_agent`'s clones, each on its own cell), in the order they started: running, done or
+   * failed (`runChildren.ts`). Absent until the run started one; reset when its next run begins. Session memory, never persisted.
+   */
+  children?: readonly RunChild[];
+}
+
+/** Whether a delegated child is still working, or how it ended. */
+export type RunChildState = 'running' | 'done' | 'failed';
+
+/** One delegated child of a run, as its owner's snapshot lists it. */
+export interface RunChild {
+  /** The child's own run key (its cell). */
+  key: RunKey;
+  /** The run that delegated it. */
+  ownerKey: RunKey;
+  /** The delegated role of its slice (`spawn_agent`'s role: code, review, verify...). */
+  role: string;
+  /** What it was asked to do. */
+  label: string;
+  state: RunChildState;
 }
 
 /** The model a run's turn was served by, as the stream named it (`StreamHandlers.onModel`). */

@@ -1,6 +1,7 @@
 /** `@builderforce/agent-world` — the Agent World: a workforce's live state and its reusable view. */
 export * from "./runState.js";
 export * from "./protocol.js";
+export * from "./childAgents.js";
 export * from "./worldModel.js";
 export * from "./state.js";
 export * from "./replayHistory.js";

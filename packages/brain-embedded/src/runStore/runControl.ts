@@ -276,5 +276,7 @@ export function applyRemoteRun(chatId: RunKey, snapshot: BrainRunSnapshot): void
   c.providerCap = snapshot.providerCap;
   c.turn = snapshot.turn ?? null;
   c.servedBy = snapshot.servedBy ?? null;
+  // A mirror's children are the remote run's, replaced wholesale like its trace.
+  c.children = snapshot.children ?? [];
   emit(c);
 }

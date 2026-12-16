@@ -20,6 +20,7 @@ import {
   runSpawnAgent,
   SPAWN_AGENT_MUTATES,
   spawnWriterClaims,
+  trackRunChild,
   type AgentFlowRun,
   type BrainAction,
   type ChildBasePick,
@@ -54,6 +55,8 @@ export interface WebSpawnDeps {
   runClone(child: WebCloneChild): Promise<string>;
   /** This owner run's flow state: its writers, the models a reviewer avoids, the notices told. */
   flow: OwnerFlowState<string>;
+  /** The owner run's key: each clone child is listed on its snapshot while it works (`trackRunChild`). */
+  ownerKey: string;
   /** The key of the next clone child of this owner run, and its ordinal. */
   nextChild(): { key: string; n: number };
   /** The owner's own model pick: a child keeps it unless its role's plan replaces it. */
@@ -107,11 +110,14 @@ export function webSpawnAction(deps: WebSpawnDeps): BrainAction<Record<string, u
           const writer = claimed ?? (isWriterChild(request.role, false) ? deps.flow.beginWriter() : undefined);
           writer?.bind(key);
           try {
-            const pick = await deps.flow.pickFor(request.role, request.as.model as ChildFlowModel | undefined, deps.ownerPick, deps.signal, order);
-            // A Stop ended the reviewer's wait for the writers: it is not started.
-            if (deps.signal?.aborted) throw new CanvasRunAbortedError();
-            const report = await deps.runClone({ key, n, label: request.label, task: request.task, role: request.role, ...(request.context ? { context: request.context } : {}), pick });
-            return { ok: true, role: request.role, report };
+            // Listed on the owner's snapshot from now until it settles (a reviewer waiting for the writers included): the world shows it.
+            return await trackRunChild(deps.ownerKey, { key, role: request.role, label: request.label }, async (): Promise<FlowHandOffResult> => {
+              const pick = await deps.flow.pickFor(request.role, request.as.model as ChildFlowModel | undefined, deps.ownerPick, deps.signal, order);
+              // A Stop ended the reviewer's wait for the writers: it is not started.
+              if (deps.signal?.aborted) throw new CanvasRunAbortedError();
+              const report = await deps.runClone({ key, n, label: request.label, task: request.task, role: request.role, ...(request.context ? { context: request.context } : {}), pick });
+              return { ok: true, role: request.role, report };
+            });
           } catch (error) {
             // A Stop is the person's, not a failed child: it ends the owner's turn too. Anything else is the child's failure: reported, and
             // the owner reads it as the tool result.

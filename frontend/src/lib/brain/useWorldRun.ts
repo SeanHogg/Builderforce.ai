@@ -3,6 +3,7 @@ import { agentStateFromSnapshot } from '../canvas/agentRunState';
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { createAskPort, foldProtocol, initialWorld, type AskDecision, type WorldState } from '@builderforce/agent-world';
 import { getRunSnapshot, resolveRunConfirm, useRunSnapshot, type RunKey } from '@seanhogg/builderforce-brain-embedded';
+import { runChildBodies, useRunChildTick } from './worldRunChildren';
 
 const empty = initialWorld();
 const requests = new WeakMap<object, { id: number; ts: number }>();
@@ -24,11 +25,15 @@ export function useWorldRun(runKey: RunKey | null, workforce: WorldState = empty
   const agentId = `chat:${runKey}`;
   const ticket = pending && ticketOf(pending);
   const askId = ticket && `${agentId}:confirm:${ticket.id}`;
+  // A running child's own run moving (its state) re-folds the world.
+  const childTick = useRunChildTick(snapshot.children ?? []);
   const worldState = useMemo(() => {
     if (runKey === null || (!snapshot.running && !pending)) return workforce;
     const stamp = { seq: 0, ts: ticket?.ts ?? 0 };
     let state = foldProtocol(workforce, { type: 'agent.joined', source: 'chat', role: 'chat', agentId }, stamp);
     state = foldProtocol(state, { type: 'agent.status', agentId, state: agentStateFromSnapshot(snapshot) }, stamp);
+    // The run's delegated children join under it (a review's crew at the gate); a finished one has left.
+    for (const body of runChildBodies(agentId, snapshot.children ?? [])) state = foldProtocol(state, body, stamp);
     for (const step of snapshot.trace) {
       if (step.category !== 'tool' || step.isError) continue;
       const kind = fileToolKind(step.label);
@@ -42,7 +47,7 @@ export function useWorldRun(runKey: RunKey | null, workforce: WorldState = empty
     if (tool) state = foldProtocol(state, { type: 'agent.tool', agentId, tool, phase: 'start' }, stamp);
     if (!pending || !askId) return state;
     return foldProtocol(state, { type: 'agent.waiting', kind: 'approval', agentId, askId, question: pending.name, tool: pending.name, options: [] }, stamp);
-  }, [workforce, runKey, snapshot, ticket, agentId, pending, askId]);
+  }, [workforce, runKey, snapshot, ticket, agentId, pending, askId, childTick]);
   const context = { worldState, runKey, askId, pending, workforce, onWorkforceAnswer };
   const live = useRef(context);
   useLayoutEffect(() => { live.current = context; });

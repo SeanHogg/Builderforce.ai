@@ -1,5 +1,5 @@
 import type { SessionUpdate, ToolKind } from "@agentclientprotocol/sdk";
-import { isReviewCrewRole, type ProtocolBody } from "@builderforce/agent-world";
+import { mapChildAgents, type ProtocolBody } from "@builderforce/agent-world";
 import { clipText } from "@builderforce/spend-contract";
 import type { LauncherReport } from "@seanhogg/builderforce-webcontainers/launcher/server";
 import { FINISHED } from "../acp/acpTurnMapping";
@@ -124,18 +124,8 @@ export function mapRunHostMessage(message: RunHostMessage, previous: RunTrack | 
 
 /** Pure: the events for a chat's new child list (the whole list each time), given the child agents already known in that chat. */
 export function mapChildList(children: readonly ChildView[], known: ReadonlySet<string>): { bodies: ProtocolBody[]; ids: Set<string> } {
-  const bodies: ProtocolBody[] = [];
-  const ids = new Set<string>();
-  for (const child of children) {
-    const agentId = runAgentId(child.key);
-    ids.add(agentId);
-    if (known.has(agentId)) continue;
-    // A review or verify slice is one of the review's crew: its figure walks in through the city gate.
-    bodies.push({ type: "agent.joined", agentId, role: "child", name: child.name, parentId: runAgentId(child.ownerKey), source: "child", ...(isReviewCrewRole(child.role) ? { crew: true as const } : {}) });
-    if (child.label) bodies.push({ type: "agent.status", agentId, task: clipText(child.label) });
-  }
-  for (const agentId of known) if (!ids.has(agentId)) bodies.push({ type: "agent.left", agentId, reason: "finished" });
-  return { bodies, ids };
+  // The ONE child mapping (agent-world's `mapChildAgents`, the web's too), keyed by this host's run keys.
+  return mapChildAgents(children.map((child) => ({ agentId: runAgentId(child.key), parentId: runAgentId(child.ownerKey), name: child.name, label: child.label, ...(child.role ? { role: child.role } : {}) })), known);
 }
 
 /** The run source's map, holding each run's track and each chat's known children. A message that names no run says nothing. */

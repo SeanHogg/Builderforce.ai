@@ -64,7 +64,10 @@ export { startEngineRun } from './runStore/engineRun';
 export { runWorkflowSink } from './runStore/runWorkflow';
 export type { BrainRunEngine, RunEngineControl } from './runStore/engineRun';
 export type { BrainStreamFn, BrainRunPersistence, BrainRunRequest, RunKey } from './runStore/runTypes';
-export type { BrainRunSnapshot, GlobalRunState, RunServedBy, RunTurn } from './runStore/runSnapshotTypes';
+export type { BrainRunSnapshot, GlobalRunState, RunChild, RunChildState, RunServedBy, RunTurn } from './runStore/runSnapshotTypes';
+// A run's delegated children, listed on the owner's snapshot while they work (the web's Agent World shows them).
+export { trackRunChild } from './runStore/runChildren';
+export type { RunChildStart } from './runStore/runChildren';
 
 /**
  * Framework-free entry point for the Brain agent loop — a documented alias of

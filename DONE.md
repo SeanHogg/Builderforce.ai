@@ -1,3 +1,13 @@
+## ✅ RESOLVED 2026-12-16 — AE-G106 a run's sub-agents join the web Agent World
+
+- **AE-G106 — the web world shows a run's delegated children.** On the web Canvas a `spawn_agent` clone now joins the Agent World under its owner run, a review or verify slice walks in at the CityGate as crew, and a finished child leaves, as in VS Code.
+  - **Run store** (`@seanhogg/builderforce-brain-embedded`): `BrainRunSnapshot.children` (`RunChild { key, ownerKey, role, label, state }`, state `running` / `done` / `failed`) lists the children a run delegated. `runStore/runChildren.ts` `trackRunChild` lists a child for as long as its work is in flight. The list is reset by the owner's next run (`beginRun`), replaced wholesale by a mirror (`applyRemoteRun`), and absent until a run starts a child. It is session memory only: no persisted shape changed.
+  - **Web spawn** (`frontend/src/lib/agentFlow/webSpawnAction.ts`): each clone child runs inside `trackRunChild(ownerKey, …)`, from the moment its key is allocated (a reviewer waiting for the writers included). Stop and failure paths are unchanged.
+  - **ONE child mapping**: VS Code's `mapChildList` logic moved to `@builderforce/agent-world` `mapChildAgents` (`childAgents.ts`, `crew` from `isReviewCrewRole`). VS Code's `mapChildList` is now a thin adapter over it (keyed by run), and the web's `frontend/src/lib/brain/worldRunChildren.ts` uses the same mapper. `useWorldRun` folds the children, and a running child shows its own run's state (`useRunChildTick` subscribes to the running children's cells).
+  - VS Code extension bumped to 2026.11.301.
+- **Tests.** New `regression:` tests: web children join under their owner with their task; a review child is crew (spawns at the gate) and a code child is not; a finished child leaves; a running child follows its own run's state (`useWorldRun.children.test.tsx`); a clone child is listed on the owner's snapshot while it runs, then done or failed (`webSpawnAction.test.ts`); the run store lists, ends, resets and mirrors children (`runChildren.test.ts`); `mapChildAgents` unit tests (`childAgents.test.ts`). Existing assertions are unchanged.
+- **Duplicate check.** `check-duplicate-implementations.mjs --base 3803505ca`: 489 → 473 (touched files 24 → 12); no group touches a file this change made, and no duplicate fails the gate.
+
 ## ✅ RESOLVED 2026-12-16 — AE-G105 one object panel, AE-G104 furniture moves in the Agent World
 
 - **AE-G105 — ONE object panel.** The web Canvas's own panel (`CanvasObjectPanel`, `ObjectPanelActions`, `SiteRunControl`, `CanvasObjectPanel.module.css`) was consolidated into the World's shared `viewSpec/ObjectPanel.tsx` by extract + port + delete.

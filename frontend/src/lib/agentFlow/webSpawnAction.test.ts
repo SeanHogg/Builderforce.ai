@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createAgentFlowRun, createOwnerFlowState, SPAWN_AGENT_MUTATES } from '@seanhogg/builderforce-brain-embedded';
+import { createAgentFlowRun, createOwnerFlowState, getRunSnapshot, SPAWN_AGENT_MUTATES } from '@seanhogg/builderforce-brain-embedded';
 import { orderSpawnCalls } from '@builderforce/agent-run';
 import { CanvasRunAbortedError } from '@/lib/canvasAiErrors';
 import { webSpawnAction, type WebCloneChild, type WebSpawnDeps } from './webSpawnAction';
@@ -26,6 +26,7 @@ function deps(over: Partial<WebSpawnDeps> = {}, served: Record<string, string[]>
       maxWaitMs: 50,
     }),
     nextChild: () => { n += 1; return { key: `w:${n}`, n }; },
+    ownerKey: 'canvas:spawn-test',
     ownerPick: {},
     notified,
     ...over,
@@ -334,6 +335,23 @@ describe('webSpawnAction', () => {
       const started = Date.now();
       await action.run({ task: TASK, role: 'review' });
       expect(Date.now() - started).toBeLessThan(40);
+    });
+  });
+
+  describe('the owner run lists its clone children (AE-G106: the web world shows them)', () => {
+    it('regression: a clone child is listed on the owner\'s snapshot with its role while it runs, then done; a failed one is failed', async () => {
+      const ownerKey = 'canvas:ae-g106';
+      let finish!: (report: string) => void;
+      const d = deps({ ownerKey });
+      d.runClone.mockImplementationOnce(() => new Promise<string>((resolve) => { finish = resolve; }));
+      d.runClone.mockImplementationOnce(async () => { throw new Error('model refused'); });
+      const action = webSpawnAction(d);
+      const writing = action.run({ task: TASK, role: 'code', label: 'parser' });
+      await vi.waitFor(() => expect(getRunSnapshot(ownerKey).children).toEqual([{ key: 'w:1', ownerKey, role: 'code', label: 'parser', state: 'running' }]));
+      finish('written');
+      await writing;
+      await action.run({ task: TASK, role: 'review', label: 'review the parser' });
+      expect(getRunSnapshot(ownerKey).children?.map((child) => [child.key, child.role, child.state])).toEqual([['w:1', 'code', 'done'], ['w:2', 'review', 'failed']]);
     });
   });
 });

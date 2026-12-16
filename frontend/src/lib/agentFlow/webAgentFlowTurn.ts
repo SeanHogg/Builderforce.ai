@@ -73,6 +73,7 @@ export async function webFlowTurn(input: WebFlowTurnInput, ports: AgentFlowPorts
       ...(workforce ? { workforce } : {}),
       runClone: input.runClone,
       flow,
+      ownerKey: input.runKey,
       nextChild: () => { children += 1; return { key: input.childKey(children), n: children }; },
       ownerPick: input.ownerPick,
       ...(input.ownerPick.model ? { ownerModel: input.ownerPick.model } : {}),

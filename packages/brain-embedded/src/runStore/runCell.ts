@@ -12,7 +12,7 @@ import type { BrainRunActivity } from '../runActivity';
 import type { CompactMemo } from '@seanhogg/builderforce-memory/working';
 import { emptyRunUsage, type RunUsageTally } from '../memorySavings';
 import type { BrainRunRequest } from './runTypes';
-import type { BrainRunSnapshot, RunServedBy, RunTurn } from './runSnapshotTypes';
+import type { BrainRunSnapshot, RunChild, RunServedBy, RunTurn } from './runSnapshotTypes';
 import type { PendingTurn } from '../usePendingTurns';
 import type { PendingGateOutcome } from './prefetchGate';
 import type { RunClaim } from './runClaim';
@@ -285,6 +285,8 @@ export interface RunCell {
    * outgoing diff is empty, so "was the shipped change reviewed" is read against THESE, never the outgoing diff.
    */
   shippedDiffHashes: string[];
+  /** The children this run delegated (see BrainRunSnapshot.children); a new array on every change. */
+  children: readonly RunChild[];
   /** Cached immutable snapshot; identity changes only when something changed. */
   snapshot: BrainRunSnapshot;
 }
@@ -360,6 +362,7 @@ export function makeCell(): RunCell {
     gatedPublishDiffHash: null,
     shippedDiffHashes: [],
     closeOutFinished: false,
+    children: [],
     snapshot: EMPTY_SNAPSHOT,
   };
 }
