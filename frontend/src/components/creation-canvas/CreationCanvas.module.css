@@ -25,9 +25,10 @@
      competing with white objects. Restrained blue/violet light gives the large
      empty surface depth without reading as a colored sheet. */
   --canvas-board: #F1F5F9;
-  /* TRUE overrides of tokens.css's `--stage-*`: on the board the 3D stage must sit on the
-     board's own colours (a plain colour, since three.js cannot parse a gradient), not the
-     shell's surface. Every other `--stage-*` role is inherited from tokens.css. */
+  /* TRUE overrides of tokens.css's `--stage-*`: on the board the 3D model and room viewports
+     sit on the board's own colours (a plain colour, since three.js cannot parse a gradient),
+     not the shell's surface. Every other `--stage-*` role is inherited from tokens.css. The
+     Agent World is NOT a board viewport: the rule below hands it back its own palette. */
   --stage-bg: var(--canvas-board); /* the board, not the shell surface */
   --stage-grid: var(--canvas-line); /* the board's hairline */
   --stage-grid-section: var(--canvas-muted); /* the board's muted ink, not the strong border */
@@ -135,6 +136,20 @@
      the author's colour, not a themed surface. */
   --canvas-ink-on-light: #10203a;
   --canvas-ink-on-dark: #f7faff;
+}
+
+/* The Agent World keeps the WORLD's palette on the board: the five `--stage-*` roles the
+   board repaints above are handed back from tokens.css's never-overridden `--stage-world-*`
+   source, so a building body is the envelope and a roof is the site colour, not board ink
+   and the board's blue. (`.aw-shell` is the shared world shell's root, both hosts.) Each
+   fallback is the SHELL's `--bf-*` role, never a board colour. */
+.canvasShell :global(.aw-shell),
+.canvasPortal :global(.aw-shell) {
+  --stage-bg: var(--stage-world-bg, var(--bf-surface));
+  --stage-grid: var(--stage-world-grid, var(--bf-border));
+  --stage-grid-section: var(--stage-world-grid-section, var(--bf-border));
+  --stage-envelope: var(--stage-world-envelope, var(--bf-border));
+  --stage-accent: var(--stage-world-accent, var(--bf-accent));
 }
 
 /* ── TOKENS ABOVE, THE SHELL ITSELF HERE ──────────────────────────────────────────

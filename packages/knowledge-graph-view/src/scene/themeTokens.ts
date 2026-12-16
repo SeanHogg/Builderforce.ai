@@ -109,7 +109,67 @@ export const KG_TOKENS = {
     worldWall: ['--stage-wall', '--bf-border-strong'],
     roomFloor: ['--stage-room-floor', '--bf-surface-2'],
     worldAccent: ['--stage-accent', '--bf-accent'],
+    // The World's palette (the mockup's, dark and light, in `@builderforce/design-system/tokens.css`): the scene
+    // background and fog, the ground and the navy ring round the plaza, the hemisphere light, a building and its roof.
+    worldBg: ['--stage-bg', '--bf-surface'],
+    sky: ['--stage-sky', '--bf-surface'],
+    fog: ['--stage-fog', '--bf-surface'],
+    ground: ['--stage-ground', '--bf-surface'],
+    groundRing: ['--stage-ground-ring', '--bf-surface-2'],
+    lightSky: ['--stage-light-sky', '--bf-on-accent'],
+    lightGround: ['--stage-light-ground', '--bf-text-muted'],
+    buildingBody: ['--stage-building-body', '--bf-surface'],
+    roof: ['--stage-roof', '--bf-accent'],
+    worldFocus: ['--stage-focus', '--bf-accent'],
+    // The ORDERED per-site and per-agent sets. Index them with `siteColour` / `agentColour` below, never by name.
+    site1: ['--stage-site-1', '--bf-accent'],
+    site2: ['--stage-site-2', '--bf-accent'],
+    site3: ['--stage-site-3', '--bf-accent'],
+    site4: ['--stage-site-4', '--bf-accent'],
+    site5: ['--stage-site-5', '--bf-accent'],
+    site6: ['--stage-site-6', '--bf-accent'],
+    agent1: ['--stage-agent-1', '--bf-accent'],
+    agent2: ['--stage-agent-2', '--bf-accent'],
+    agent3: ['--stage-agent-3', '--bf-accent'],
+    agent4: ['--stage-agent-4', '--bf-accent'],
+    agent5: ['--stage-agent-5', '--bf-accent'],
+    agent6: ['--stage-agent-6', '--bf-accent'],
+    agent7: ['--stage-agent-7', '--bf-accent'],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type ThemeTone = keyof typeof KG_TOKENS;
 export type ThemeColors = Record<ThemeTone, string>;
+
+/** The per-site set, in token order (`--stage-site-1..6`). */
+export const SITE_TONES = ['site1', 'site2', 'site3', 'site4', 'site5', 'site6'] as const satisfies readonly ThemeTone[];
+/** The agent palette, in token order (`--stage-agent-1..7`). */
+export const AGENT_TONES = ['agent1', 'agent2', 'agent3', 'agent4', 'agent5', 'agent6', 'agent7'] as const satisfies readonly ThemeTone[];
+
+export type SiteTone = (typeof SITE_TONES)[number];
+export type AgentTone = (typeof AGENT_TONES)[number];
+
+/** A deterministic slot in an ordered set: any index (negative, fractional, huge) wraps into `0..length-1`. */
+function slot(index: number, length: number): number {
+    const whole = Number.isFinite(index) ? Math.trunc(index) : 0;
+    return ((whole % length) + length) % length;
+}
+
+/** The tone of the `index`th site (0-based, wrapping). DOM chrome passes it to `cssVar`. */
+export function siteTone(index: number): SiteTone {
+    return SITE_TONES[slot(index, SITE_TONES.length)]!;
+}
+
+/** The tone of the `index`th agent (0-based, wrapping). DOM chrome passes it to `cssVar`. */
+export function agentTone(index: number): AgentTone {
+    return AGENT_TONES[slot(index, AGENT_TONES.length)]!;
+}
+
+/** The `index`th site's resolved colour from a theme reading (`readThemeColors` / `useThemeColors`). */
+export function siteColour(index: number, colors: Pick<ThemeColors, SiteTone>): string {
+    return colors[siteTone(index)];
+}
+
+/** The `index`th agent's resolved colour from a theme reading (`readThemeColors` / `useThemeColors`). */
+export function agentColour(index: number, colors: Pick<ThemeColors, AgentTone>): string {
+    return colors[agentTone(index)];
+}
