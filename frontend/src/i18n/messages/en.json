@@ -23810,7 +23810,9 @@
       "starting": "Starting…",
       "publish": "Publish",
       "publishTitle": "Publish this site",
-      "running": "Running"
+      "running": "Running",
+      "worldNote": "The world stays live behind this panel. Drag its edge to resize.",
+      "readingsLabel": "View"
     },
     "brainHistory": "Session history",
     "promptPlacement": {
@@ -30786,7 +30788,8 @@
       "noApps": "No other apps yet.",
       "loadFailed": "Your apps could not be loaded.",
       "breadcrumb": "Where you are",
-      "back": "Back to your library"
+      "back": "Back to your library",
+      "share": "Share"
     },
     "workspaceViews": {
       "terminalShortcut": "Ctrl `",
@@ -42881,6 +42884,15 @@
     "problems": "Problems ({n})",
     "terminal": "Terminal",
     "resize": "Resize the panel",
+    "addressStarting": "Starting",
+    "addressStopped": "Stopped",
+    "addressSaved": "Saved",
+    "notRunning": "Not running",
+    "notRunningHint": "Press Play in the header to run it.",
+    "startingVeil": "Starting…",
+    "selectChip": "click an element, then say what to change",
+    "openInEditor": "Open in the Editor",
+    "objectNote": "The world stays live behind this panel. Drag its edge to resize.",
     "back": "Back",
     "subAgent": "Agent",
     "subObject": "Object",

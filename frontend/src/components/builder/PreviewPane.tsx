@@ -63,7 +63,7 @@ export function PreviewPane({ projectId, projectName, url, phase, step, runnable
           {t('previewPick.unresolved')}
         </p>
       )}
-      <div className={styles.previewStage}>
+      <div className={styles.previewStage} data-hosted={hostedToolbar || undefined}>
         {url && (bezel ? (
           <DevicePreview url={url} onOpenDevicePanel={onOpenDevicePanel ?? (() => {})} />
         ) : (

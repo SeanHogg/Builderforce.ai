@@ -23835,7 +23835,9 @@
       "starting": "Iniciando…",
       "publish": "Publicar",
       "publishTitle": "Publicar este sitio",
-      "running": "En ejecución"
+      "running": "En ejecución",
+      "worldNote": "El mundo sigue activo detrás de este panel. Arrastra su borde para cambiar el tamaño.",
+      "readingsLabel": "Vista"
     },
     "brainHistory": "Historial de la sesión",
     "promptPlacement": {
@@ -31524,7 +31526,8 @@
       "noApps": "Aún no hay otras apps.",
       "loadFailed": "No se pudieron cargar tus apps.",
       "breadcrumb": "Dónde estás",
-      "back": "Volver a tu biblioteca"
+      "back": "Volver a tu biblioteca",
+      "share": "Compartir"
     },
     "workspaceViews": {
       "terminalShortcut": "Ctrl `",
@@ -43826,6 +43829,15 @@
     "problems": "Problemas ({n})",
     "terminal": "Terminal",
     "resize": "Cambiar el tamaño del panel",
+    "addressStarting": "Iniciando",
+    "addressStopped": "Detenido",
+    "addressSaved": "Guardado",
+    "notRunning": "No se está ejecutando",
+    "notRunningHint": "Pulsa Reproducir en la cabecera para ejecutarlo.",
+    "startingVeil": "Iniciando…",
+    "selectChip": "haz clic en un elemento y di qué cambiar",
+    "openInEditor": "Abrir en el editor",
+    "objectNote": "El mundo sigue activo detrás de este panel. Arrastra su borde para cambiar el tamaño.",
     "back": "Atrás",
     "subAgent": "Agente",
     "subObject": "Objeto",

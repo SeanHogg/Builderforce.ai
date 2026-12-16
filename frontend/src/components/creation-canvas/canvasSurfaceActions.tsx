@@ -50,6 +50,13 @@ export interface CanvasSurfaceContribution {
   controls?: ReactNode;
   /** The site's ONE Play/Stop — drawn in the object panel's header, never in the global one. */
   runControl?: ReactNode;
+  /** What the open object is (Website, App, Game…): the tag beside the object panel's title. */
+  kind?: string;
+  /**
+   * The object panel's foot (Problems (n), Terminal): drawn instead of `controls` there, which stay the view bar's. Absent ⇒ the
+   * panel's foot carries `controls`.
+   */
+  foot?: ReactNode;
   /** The preview's toolbar (address, device size, Select to edit…) — drawn in the object panel's header, the one place it lives. */
   previewToolbar?: ReactNode;
   /** What the runtime is doing — survives a collapse, because that is the point. */

@@ -13,10 +13,62 @@ import styles from './workspaceChrome.module.css';
  * The preview's toolbar: back, forward, restart, the live address and when it last changed, Select to edit, the
  * device size, Agents, open in a tab. Presentational over `usePreviewChrome`; the host decides where it is drawn —
  * above the preview (`PreviewPane`) or in the object panel's header — and there is exactly one.
+ *
+ * `compact` is the object panel's address row (the Agent World mockup): the address with Open in a new tab beside it, then the
+ * device size and Select to edit on the same line — no back, forward or restart, which the panel's Play/Stop and the page cover.
  */
-export function PreviewToolbar({ chrome, onOpenAgents }: { chrome: PreviewChrome; onOpenAgents?: () => void }) {
+export function PreviewToolbar({ chrome, onOpenAgents, compact = false }: { chrome: PreviewChrome; onOpenAgents?: () => void; compact?: boolean }) {
   const t = useTranslations('ide');
   const { bezel, url, framing } = chrome;
+  const openTab = !bezel && (
+    <ToolbarIcon icon="external-link" label={t('workspace.openInTab')} disabled={!url} onClick={() => { if (url) openPreviewInTab(url); }} />
+  );
+  const selectToEdit = !bezel && (
+    <button
+      type="button"
+      className={styles.toolbarButton}
+      onClick={() => chrome.arm(!chrome.armed)}
+      aria-pressed={chrome.armed}
+      disabled={!url}
+      title={t('visualEditHint')}
+    >
+      <Icon name="cursor" size={15} />
+      <span className={styles.toolbarButtonLabel}>{chrome.armed ? t('visualEditOn') : t('visualEdit')}</span>
+    </button>
+  );
+  const sizes = framing !== 'bezel' && (
+    <div role="group" aria-label={t('workspace.previewSize')} className={styles.segmented}>
+      {PREVIEW_SIZES.map((s) => (
+        <button
+          key={s.id}
+          type="button"
+          aria-pressed={chrome.size === s.id}
+          onClick={() => chrome.setSize(s.id)}
+          aria-label={t(`workspace.size.${s.id}`)}
+          title={t(`workspace.size.${s.id}`)}
+          className={`${styles.segment} ${styles.segmentIcon}`}
+        >
+          <Icon name={s.icon} size={15} />
+        </button>
+      ))}
+    </div>
+  );
+  const agents = chrome.hasAgents && onOpenAgents && url && (
+    <button type="button" className={styles.toolbarButton} onClick={() => onOpenAgents()}>
+      <span className={styles.toolbarButtonLabel}>{t('workspace.openWorldAgents')}</span>
+    </button>
+  );
+  if (compact) {
+    return (
+      <div className={styles.previewToolbar} data-compact="" data-testid="preview-toolbar">
+        <AddressPill chrome={chrome} />
+        {openTab}
+        {sizes}
+        {selectToEdit}
+        {agents}
+      </div>
+    );
+  }
   return (
     <div className={styles.previewToolbar} data-testid="preview-toolbar">
       {!bezel && (
@@ -27,44 +79,10 @@ export function PreviewToolbar({ chrome, onOpenAgents }: { chrome: PreviewChrome
       )}
       <ToolbarIcon icon="refresh" label={t('workspace.restart')} disabled={chrome.starting || !chrome.runnable} onClick={chrome.restart} />
       <AddressPill chrome={chrome} />
-      {!bezel && (
-        <button
-          type="button"
-          className={styles.toolbarButton}
-          onClick={() => chrome.arm(!chrome.armed)}
-          aria-pressed={chrome.armed}
-          disabled={!url}
-          title={t('visualEditHint')}
-        >
-          <Icon name="cursor" size={15} />
-          <span className={styles.toolbarButtonLabel}>{chrome.armed ? t('visualEditOn') : t('visualEdit')}</span>
-        </button>
-      )}
-      {framing !== 'bezel' && (
-        <div role="group" aria-label={t('workspace.previewSize')} className={styles.segmented}>
-          {PREVIEW_SIZES.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              aria-pressed={chrome.size === s.id}
-              onClick={() => chrome.setSize(s.id)}
-              aria-label={t(`workspace.size.${s.id}`)}
-              title={t(`workspace.size.${s.id}`)}
-              className={`${styles.segment} ${styles.segmentIcon}`}
-            >
-              <Icon name={s.icon} size={15} />
-            </button>
-          ))}
-        </div>
-      )}
-      {chrome.hasAgents && onOpenAgents && url && (
-        <button type="button" className={styles.toolbarButton} onClick={() => onOpenAgents()}>
-          <span className={styles.toolbarButtonLabel}>{t('workspace.openWorldAgents')}</span>
-        </button>
-      )}
-      {!bezel && (
-        <ToolbarIcon icon="external-link" label={t('workspace.openInTab')} disabled={!url} onClick={() => { if (url) openPreviewInTab(url); }} />
-      )}
+      {selectToEdit}
+      {sizes}
+      {agents}
+      {openTab}
     </div>
   );
 }

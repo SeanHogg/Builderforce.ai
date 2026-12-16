@@ -254,6 +254,15 @@ export interface AgentWorldCopy {
     problems: string;
     terminal: string;
     resize: string;
+    addressStarting: string;
+    addressStopped: string;
+    addressSaved: string;
+    notRunning: string;
+    notRunningHint: string;
+    startingVeil: string;
+    selectChip: string;
+    openInEditor: string;
+    objectNote: string;
     back: string;
     subAgent: string;
     subObject: string;
@@ -448,9 +457,19 @@ export type Device = (typeof DEVICES)[number];
 /** Object mode: what is open and the host's actions on it. The panel only calls these; the host authorizes. */
 export interface ObjectViewModel {
     title: string;
+    /** What it is (Website, App, Game, Document): the tag beside the title. */
+    kind?: string;
     url?: string;
     updated?: string;
     running: boolean;
+    /** Coming up: the run control waits and the address says Starting. */
+    starting?: boolean;
+    /** Whether it runs at all. Absent ⇒ it runs when the host can play or stop it; one that does not is Saved, with no veil. */
+    runnable?: boolean;
+    /** The element picked under Select to edit (`h1`), shown before the chip's hint. */
+    selection?: string;
+    /** Opens the picked element's file in the ONE Editor. Absent ⇒ the chip's button is disabled. */
+    onOpenInEditor?: () => void;
     body: ReactNode;
     problems?: ReactNode;
     problemCount?: number;

@@ -23835,7 +23835,9 @@
       "starting": "Démarrage…",
       "publish": "Publier",
       "publishTitle": "Publier ce site",
-      "running": "En cours"
+      "running": "En cours",
+      "worldNote": "Le monde reste actif derrière ce panneau. Faites glisser son bord pour le redimensionner.",
+      "readingsLabel": "Vue"
     },
     "brainHistory": "Historique de la session",
     "promptPlacement": {
@@ -31524,7 +31526,8 @@
       "noApps": "Aucune autre application pour l’instant.",
       "loadFailed": "Impossible de charger vos applications.",
       "breadcrumb": "Où vous êtes",
-      "back": "Retour à votre bibliothèque"
+      "back": "Retour à votre bibliothèque",
+      "share": "Partager"
     },
     "workspaceViews": {
       "terminalShortcut": "Ctrl `",
@@ -43826,6 +43829,15 @@
     "problems": "Problèmes ({n})",
     "terminal": "Terminal",
     "resize": "Redimensionner le panneau",
+    "addressStarting": "Démarrage",
+    "addressStopped": "Arrêté",
+    "addressSaved": "Enregistré",
+    "notRunning": "Pas lancé",
+    "notRunningHint": "Appuyez sur Lire dans l’en-tête pour le lancer.",
+    "startingVeil": "Démarrage…",
+    "selectChip": "cliquez sur un élément, puis dites ce qu’il faut changer",
+    "openInEditor": "Ouvrir dans l’éditeur",
+    "objectNote": "Le monde reste actif derrière ce panneau. Faites glisser son bord pour le redimensionner.",
     "back": "Retour",
     "subAgent": "Agent",
     "subObject": "Objet",

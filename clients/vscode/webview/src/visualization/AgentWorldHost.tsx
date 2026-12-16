@@ -10,7 +10,6 @@ import { parseUnifiedDiff, type FileDiff } from './diffModel';
 import { buildChangeGraph, type ChangeGraph } from './changeGraph';
 import { inPanelScope, liveFiles, runningKeys, useAgentWorld, useHubLog, writtenCalls } from './useAgentWorld';
 import { post, request } from '../bridge/bridgeTransport';
-import { millicentsToUsd } from '@builderforce/spend-contract';
 import {
   AGENT_WORLD_CONNECT, AGENT_WORLD_GO, worldGoPlace, AGENT_WORLD_LIBRARY, AGENT_WORLD_OPEN_COMMIT, AGENT_WORLD_PROJECTS,
   AGENT_WORLD_SELECT_PROJECT, type AgentWorldLibraryAction, type AgentWorldProject, type AgentWorldProjectsReply,
@@ -20,7 +19,7 @@ import { getToken, refreshToken } from '../bridge/vscodeBridge';
 import { useChatChangedFiles } from '../changes/useChatChangedFiles';
 import type { ChatRef, RailSnapshot } from '../../../src/chatRail/railProtocol';
 
-import { replayWorldHistory, worldAt, type AskDecision, type WorldState } from '@builderforce/agent-world';
+import { replayWorldHistory, worldAt, worldBudgetMeter, type AskDecision, type WorldState } from '@builderforce/agent-world';
 import { AgentWorldSurface, focusFromViewSpec, type AgentWorldTab, type AgentWorldCopy, type ReplaySelection, type WorldBudget } from '@builderforce/knowledge-graph-view';
 import './visualization.css';
 import { shouldFocusChanges } from './worldChangeFocus';
@@ -109,8 +108,7 @@ export function AgentWorldHost({init, ports, copy, stageLabels, stage, spec, dif
     ? { title: destinations.object.title, running: false, body: destinations.object.body, onClose: destinations.closeObject }
     : undefined;
   // The workforce meter: the day's running total against its cap (`budget.updated`); no cap ⇒ no meter.
-  const budget: WorldBudget | undefined = useMemo(() => world.capMc === undefined ? undefined
-    : { spent: millicentsToUsd(world.spentMc), cap: millicentsToUsd(world.capMc), period: world.budgetCap === 'month' ? 'month' : 'day' }, [world.spentMc, world.capMc, world.budgetCap]);
+  const budget: WorldBudget | undefined = useMemo(() => worldBudgetMeter({ spentMc: world.spentMc, capMc: world.capMc, budgetCap: world.budgetCap }), [world.spentMc, world.capMc, world.budgetCap]);
   // The host checks the sha and builds the GitHub URL from the workspace remote (`visualizationPanel.ts`).
   const openOnGithub = useCallback((selection: ReplaySelection) => {
     const sha = selection.mode === 'range' ? selection.to : selection.commit;

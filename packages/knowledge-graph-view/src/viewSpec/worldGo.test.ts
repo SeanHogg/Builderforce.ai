@@ -44,6 +44,18 @@ describe('goTo', () => {
         expect(ctx.pickStage).toHaveBeenCalledWith('run');
     });
 
+    it('regression: a pop: menu the shell does not draw goes to the host (the web top bar\'s project picker), and says so when neither has it', () => {
+        const host = vi.fn((target: string) => target === 'pop:proj');
+        const ctx = context({ openMenu: vi.fn(() => false), host });
+        expect(goTo('pop:proj', ctx)).toBe(true);
+        expect(host).toHaveBeenCalledWith('pop:proj');
+        expect(goTo('pop:views', ctx)).toBe(false);
+        expect(goTo('pop:proj', context({ openMenu: vi.fn(() => false), host: undefined }))).toBe(false);
+        const shell = context();
+        expect(goTo('pop:proj', shell)).toBe(true);
+        expect(shell.host).not.toHaveBeenCalled();
+    });
+
     it('site:, review: and plan: reach the review; keep: runs the host\'s Keep current', () => {
         const ctx = context();
         expect(goTo('site:idle', ctx)).toBe(true);

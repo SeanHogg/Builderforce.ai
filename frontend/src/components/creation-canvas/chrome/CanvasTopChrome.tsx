@@ -112,7 +112,9 @@ export function CanvasTopChrome({ worldTools, phoneViewport, topChromeRef, title
               title={title}
               currentId={sessionId}
               showProjectActions={showProjectActions}
-              onExitToLibrary={workspaceSwitcher ? onExitToLibrary : undefined}
+              // While the World is on screen this IS its project menu: the Library actions (open the library, share) are here too.
+              onExitToLibrary={workspaceSwitcher || worldTools ? onExitToLibrary : undefined}
+              onShare={worldTools && share.available !== false && !share.disabled ? share.run : undefined}
             /> : undefined}
           />}
           actions={<>{worldToolsSlot}{actions}</>}

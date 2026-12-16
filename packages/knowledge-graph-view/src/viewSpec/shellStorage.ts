@@ -40,4 +40,6 @@ export const SHELL_KEYS = {
     mode: 'bf.agentWorld.mode',
     hiddenChats: 'bf.agentWorld.hiddenChats',
     coachSeen: 'bf.agentWorld.coachSeen',
+    /** The drawer's dragged widths ({ regular, wide }), per person. */
+    drawerWidths: 'bf.agentWorld.drawerWidths',
 } as const;

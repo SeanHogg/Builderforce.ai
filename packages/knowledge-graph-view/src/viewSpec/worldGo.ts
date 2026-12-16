@@ -18,7 +18,7 @@ export interface GoContext {
     pickStage(id: string): void;
     /** Runs a More item the host owns (`keepNow`). */
     more: ((id: string) => void) | undefined;
-    /** Host-owned targets (`open:APP`, `insights:health`, `host:web`); true when the host took it. */
+    /** Host-owned targets (`open:APP`, `insights:health`, `host:web`, a `pop:` menu the host draws); true when the host took it. */
     host: ((target: string) => boolean) | undefined;
     /** The host takes world places (HQ, the Terminal kiosk, a website); absent ⇒ they are not reachable here. */
     hasPlace(id: string): boolean;
@@ -77,7 +77,8 @@ const GO: Readonly<Record<string, (arg: string, ctx: GoContext, target: string) 
     height: (arg, ctx) => !!ctx.graph?.heightBy(arg),
     question: (arg, ctx) => !!ctx.graph?.ask(arg),
     source: (arg, ctx) => { if (arg !== 'open') return false; ctx.openSource(); return true; },
-    pop: (arg, ctx) => ctx.openMenu(arg),
+    // The shell's own menu, else the host's (the web Canvas's top bar holds the project picker: `pop:proj`).
+    pop: (arg, ctx, target) => ctx.openMenu(arg) || hostTarget(arg, ctx, target),
     stage: (arg, ctx) => { if (!DEFAULT_STAGES.some(s => s.id === arg)) return false; ctx.pickStage(arg); return true; },
     // The review's states and steps live on the site sign and in the Reviews tab.
     site: (arg, ctx) => { if (!['idle', 'empty', 'not-here'].includes(arg)) return false; ctx.choose('reviews'); return true; },

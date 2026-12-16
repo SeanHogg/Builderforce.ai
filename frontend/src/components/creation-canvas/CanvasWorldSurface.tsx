@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { foldProtocol, initialWorld, replayWorldHistory } from '@builderforce/agent-world';
+import { foldProtocol, initialWorld, replayWorldHistory, worldBudgetMeter } from '@builderforce/agent-world';
 import { useTranslations } from 'next-intl';
-import { AgentWorldSurface, focusFromViewSpec, KnowledgeGraphView, type AgentWorldSurfaceProps, type KnowledgePanelRenderProps } from '@builderforce/knowledge-graph-view';
+import { AgentWorldSurface, focusFromViewSpec, KnowledgeGraphView, WorldProjectSitesContext, type AgentWorldSurfaceProps, type KnowledgePanelRenderProps } from '@builderforce/knowledge-graph-view';
 import { SlideOutPanel } from '@/components/SlideOutPanel';
 import { useConfirm } from '@/components/ConfirmProvider';
 import { claimLastSeenMemory, createKnowledgeSource, lastSeenIdentity } from '@builderforce/knowledge-browser';
@@ -22,7 +22,7 @@ import { useWorldApprovalInbox } from './useWorldApprovalInbox';
 import { useWorldRun } from '@/lib/brain/useWorldRun';
 import { useWorldWorkforce } from '../workforce/useWorldWorkforce';
 import { canvasRunKey } from './brainTurn/canvasRunKey';
-import { useWorldHeaderHost } from './chrome/worldHeaderTools';
+import { useOpenWorldProjectMenu, useWorldHeaderHost, useWorldProjectSitesSink } from './chrome/worldHeaderTools';
 
 export interface CanvasWorldSurfaceProps {
   /** The project this board belongs to; knowledge is stored per project. Null ⇒ explained empty state. */
@@ -82,7 +82,14 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
   // ONE header: the page's top bar is it, so the shell's own row stands down and its tools go into the bar.
   const header = useWorldHeaderHost();
   const hasObject = objectSlot !== undefined || objectContent != null;
+  // The shell draws no project menu under the top bar: its Sites go to the bar's ONE picker, which also answers `pop:proj`.
+  const sitesSink = useWorldProjectSitesSink();
+  const openProjectMenu = useOpenWorldProjectMenu();
+  const onGo = useCallback((target: string) => target === 'pop:proj' && openProjectMenu(), [openProjectMenu]);
+  // The timeline's workforce meter: the same reading of the folded world as the editor's (`worldBudgetMeter`); no cap ⇒ no meter.
+  const budget = useMemo(() => (workforce.world ? worldBudgetMeter(workforce.world) : undefined), [workforce.world]);
   return (
+    <WorldProjectSitesContext.Provider value={header === 'shell' ? null : sitesSink}>
     <AgentWorldSurface
       stage={projectId !== null || reading === 'knowledge' ? <CanvasKnowledgeStage search={search} viewSpec={knowledgeView} projectId={projectId} onExit={onExit} composeDraft={composeDraft} /> : null}
       {...(projectId === null && { site: NO_PROJECT_SITE })}
@@ -107,7 +114,10 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
       initialTab={focus.initialTab}
       focusTab={hasObject ? OBJECT_TAB : stationTab}
       interactive={interactive}
+      onGo={onGo}
+      {...(budget && { budget })}
     />
+    </WorldProjectSitesContext.Provider>
   );
 }
 

@@ -23835,7 +23835,9 @@
       "starting": "正在启动…",
       "publish": "发布",
       "publishTitle": "发布此站点",
-      "running": "运行中"
+      "running": "运行中",
+      "worldNote": "这个面板后面的世界仍在运行。拖动它的边缘可调整大小。",
+      "readingsLabel": "视图"
     },
     "brainHistory": "会话历史",
     "promptPlacement": {
@@ -31522,7 +31524,8 @@
       "noApps": "还没有其他应用。",
       "loadFailed": "无法加载你的应用。",
       "breadcrumb": "当前位置",
-      "back": "返回你的资料库"
+      "back": "返回你的资料库",
+      "share": "分享"
     },
     "workspaceViews": {
       "terminalShortcut": "Ctrl `",
@@ -43826,6 +43829,15 @@
     "problems": "问题 ({n})",
     "terminal": "终端",
     "resize": "调整面板大小",
+    "addressStarting": "启动中",
+    "addressStopped": "已停止",
+    "addressSaved": "已保存",
+    "notRunning": "未运行",
+    "notRunningHint": "点击顶部的播放来运行它。",
+    "startingVeil": "启动中…",
+    "selectChip": "点击一个元素，然后说出要改什么",
+    "openInEditor": "在编辑器中打开",
+    "objectNote": "这个面板后面的世界仍在运行。拖动它的边缘可调整大小。",
     "back": "返回",
     "subAgent": "智能体",
     "subObject": "对象",

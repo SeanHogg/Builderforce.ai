@@ -16,16 +16,21 @@ export interface StudioPopoverProps {
   /** Which edge of the trigger the panel lines up with. */
   align?: 'start' | 'end';
   dismissible?: boolean;
+  /** Controlled: the caller opens it too (the project picker answers the World's `pop:proj`). Absent ⇒ the popover keeps its own state. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 /**
  * A header control that opens a panel. Positioning and dismissal are `AnchoredPopover`'s;
  * this adds the trigger and carries the canvas palette (and the phase hue) across the portal.
  */
-export function StudioPopover({ label, trigger, tone, children, align = 'end', dismissible = true }: StudioPopoverProps) {
+export function StudioPopover({ label, trigger, tone, children, align = 'end', dismissible = true, open: openProp, onOpenChange }: StudioPopoverProps) {
   const anchorRef = useRef<HTMLButtonElement | null>(null);
-  const [open, setOpen] = useState(false);
-  const close = useCallback(() => setOpen(false), []);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = openProp ?? ownOpen;
+  const setOpen = useCallback((next: boolean) => (onOpenChange ?? setOwnOpen)(next), [onOpenChange]);
+  const close = useCallback(() => setOpen(false), [setOpen]);
   const phase = useCanvasPhase()?.phase;
   return <>
     <button
@@ -37,7 +42,7 @@ export function StudioPopover({ label, trigger, tone, children, align = 'end', d
       aria-expanded={open}
       aria-label={label}
       title={label}
-      onClick={() => setOpen((value) => !value)}
+      onClick={() => setOpen(!open)}
     >
       {trigger}
     </button>

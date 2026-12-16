@@ -16,7 +16,6 @@ import { WorkspaceSidePanels } from '@/components/builder/WorkspaceSidePanels';
 import { useArtifactReviews } from '@/components/builder/useArtifactReviews';
 import { useWorkspaceBrainActions } from '@/components/builder/useWorkspaceBrainActions';
 import { useBuilderWorkspace } from '@/components/builder/useBuilderWorkspace';
-import { BrainModelStatus } from './chrome/BrainModelStatus';
 import { useApplyRequestedReading } from './useApplyRequestedReading';
 import { useLatestRef } from './hooks/useLatestRef';
 import { PreviewToolbar } from '@/components/builder/PreviewToolbar';
@@ -138,11 +137,39 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp, activ
   }, [active, publishTarget, store.id]);
   useApplyRequestedReading(ws.centerViews, ws.selectView, shown);
 
-  useCanvasSurfaceActions(() => ({
+  useCanvasSurfaceActions(() => {
+    // The app's panels (Files, Terminal, Download) and its Problems count: in the view bar's App group AND, without the
+    // caption row, in the object panel's foot, where Problems (n) and Terminal lead as the mockup has them.
+    const terminal = (labelled: boolean) => livePreview && (
+      <button type="button" data-labelled={labelled || undefined} aria-label={t('terminal')} title={`${t('terminal')} · ${tViews('terminalShortcut')}`} onClick={() => sendWorkspaceCommand(store.id, { type: 'togglePanel', panel: 'terminal' })}>
+        <Icon name="console-reading" size={labelled ? 15 : null} />{labelled && <span>{t('terminal')}</span>}
+      </button>
+    );
+    const panels = (labelledTerminal: boolean) => (
+      <div className={styles.segmentedGroup} role="group" aria-label={t('panels')}>
+        {labelledTerminal && terminal(true)}
+        <button type="button" aria-pressed={filesOpen} aria-label={t('files')} title={t('files')} onClick={() => (filesOpen ? ws.setRailOpen(false) : ws.openRail('files'))}>
+          <Icon name="folder" size={15} />
+        </button>
+        {!labelledTerminal && terminal(false)}
+        <DownloadProjectButton store={store} name={app.title} variant="icon" />
+      </div>
+    );
+    const problems = livePreview && <ProblemsFootItem projectId={store.id} />;
+    const switcher = apps.length > 1 && (
+      <label className={styles.appSwitcher}>
+        <span className="sr-only">{t('switchApp')}</span>
+        <select value={app.nodeId} onChange={(event) => onSelectApp(event.target.value)} title={t('switchApp')}>
+          {apps.map((candidate) => <option key={candidate.nodeId} value={candidate.nodeId}>{candidate.title}</option>)}
+        </select>
+      </label>
+    );
+    return {
     appActions,
     // ONE Publish door: the object panel's own Publish ships this site (`SitePublishPanel`),
     // the same flow the Launch place opens (`useSitePublish`) — there is no Publish in the global header.
     publish: publishes ? { run: () => ws.openRail('publish'), active: publishOpen } : undefined,
+    kind: modalityCopy.label,
     readings: ws.centerViews.length > 0 ? { available: ws.centerViews, active: ws.centerView } : undefined,
     // The preview address bar already reports the runtime state.
     status: (!livePreview || ws.centerView !== 'preview') && (
@@ -152,47 +179,36 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp, activ
     ),
     runControl: livePreview && canRun && <SiteRunControl run={siteRun} />,
     liveUrl: livePreview ? ws.previewChrome.url ?? null : null,
-    previewToolbar: livePreview && ws.centerView === 'preview' ? <PreviewToolbar chrome={ws.previewChrome} onOpenAgents={onOpenAgents} /> : undefined,
+    previewToolbar: livePreview && ws.centerView === 'preview' ? <PreviewToolbar chrome={ws.previewChrome} onOpenAgents={onOpenAgents} compact /> : undefined,
+    foot: (
+      <div className={styles.appBarControls}>
+        {problems}
+        {panels(true)}
+        {switcher}
+      </div>
+    ),
     controls: (
       <CanvasBarGroup caption={t('label')} label={t('regionLabel')}>
         <div className={styles.appBarControls}>
           {/* A type with no live preview (Voice) keeps an explicit button for its one action. */}
           {modalityDef.showRunButton && !livePreview && <VoiceGenerateButton voice={ws.voice} label={modalityCopy.runLabel} />}
-
-          <div className={styles.segmentedGroup} role="group" aria-label={t('panels')}>
-            <button type="button" aria-pressed={filesOpen} aria-label={t('files')} title={t('files')} onClick={() => (filesOpen ? ws.setRailOpen(false) : ws.openRail('files'))}>
-              <Icon name="folder" size={15} />
-            </button>
-            {livePreview && (
-              <button type="button" aria-label={t('terminal')} title={`${t('terminal')} · ${tViews('terminalShortcut')}`} onClick={() => sendWorkspaceCommand(store.id, { type: 'togglePanel', panel: 'terminal' })}>
-                <Icon name="console-reading" size={null} />
-              </button>
-            )}
-            <DownloadProjectButton store={store} name={app.title} variant="icon" />
-          </div>
-          {livePreview && <ProblemsFootItem projectId={store.id} />}
+          {panels(false)}
+          {problems}
 
           {chatHref && <Link className={chromeStyles.appStudioLink} href={chatHref}>{t('linkedChat')}</Link>}
 
-          {apps.length > 1 && (
-            <label className={styles.appSwitcher}>
-              <span className="sr-only">{t('switchApp')}</span>
-              <select value={app.nodeId} onChange={(event) => onSelectApp(event.target.value)} title={t('switchApp')}>
-                {apps.map((candidate) => <option key={candidate.nodeId} value={candidate.nodeId}>{candidate.title}</option>)}
-              </select>
-            </label>
-          )}
+          {switcher}
           {!ws.durable && <span data-shares-persistence={persistence === 'local' || undefined} className={styles.appLocalBadge} title={t('localHint')}>{t('localBadge')}</span>}
         </div>
       </CanvasBarGroup>
     ),
-  }), [appActions, canRun, chatHref, runner.phase, siteRun, ws.previewChrome, ws.centerView, ws.centerViews, filesOpen, publishes, publishOpen, appChoices, app.nodeId, app.title, onOpenAgents, store.id, ws.durable, persistence, livePreview, modalityDef.showRunButton, voiceState, ws.selectView, ws.openRail, ws.setRailOpen, onSelectApp, t, tViews], shown);
+  }; }, [appActions, modalityCopy.label, canRun, chatHref, runner.phase, siteRun, ws.previewChrome, ws.centerView, ws.centerViews, filesOpen, publishes, publishOpen, appChoices, app.nodeId, app.title, onOpenAgents, store.id, ws.durable, persistence, livePreview, modalityDef.showRunButton, voiceState, ws.selectView, ws.openRail, ws.setRailOpen, onSelectApp, t, tViews], shown);
 
   return (
     <div className={shellStyles.appWorkspace} data-testid="canvas-app-workspace">
       {reviews.modals}
       <WorkspaceOverlays ws={ws} />
-      <WorkspaceCenter ws={ws} hidden={ws.narrow && ws.railOpen} statusExtra={<BrainModelStatus />} onOpenAgents={onOpenAgents} hosted />
+      <WorkspaceCenter ws={ws} hidden={ws.narrow && ws.railOpen} onOpenAgents={onOpenAgents} hosted />
       <WorkspaceSidePanels ws={ws} visible />
     </div>
   );
