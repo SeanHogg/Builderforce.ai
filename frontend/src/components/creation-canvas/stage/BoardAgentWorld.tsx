@@ -11,13 +11,13 @@ import { useCanvasSessionControls } from '../chrome/canvasSessionContext';
 import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import { useCanvasHandlers } from '../chrome/useCanvasSessionActionHandlers';
 import type { CanvasDockPanel } from '../CanvasBoardMenuBody';
-import { SURFACE_LANDMARKS, TOUR_LANDMARK, type PlaceLandmark } from './placeLandmarks';
+import { SURFACE_LANDMARKS, TOUR_LANDMARK, type AgentWorldLandmark } from '@builderforce/knowledge-graph-view';
 
 interface Destination {
   id: string;
   title: string;
   /** Absent for a connector dock: a panel, never a world object. */
-  landmark?: PlaceLandmark;
+  landmark?: AgentWorldLandmark;
   open(): void;
 }
 

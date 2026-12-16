@@ -3,6 +3,10 @@ import { webviewLabels } from "../shared/webviewLabels";
 export const worldPlaceLabels = webviewLabels({
   "world.board": "Open board",
   "world.health": "Project 360",
+  "world.gate": "City gate",
+  "world.office": "Site office",
+  "world.sources": "Sources kiosk",
+  "world.depot": "Server depot",
   "world.showClosed": "Show closed",
   "world.hideClosed": "Hide closed",
   "world.runTask": "Run",

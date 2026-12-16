@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CANVAS_SURFACES, boardCanvasSurfaces } from '@/lib/canvasSurfaces';
 import { creationObjectSurface } from '../creationObjectSurfaces';
 import type { CreationObjectKind } from '../types';
-import { SURFACE_LANDMARKS, TOUR_LANDMARK } from './placeLandmarks';
+import { SURFACE_LANDMARKS, TOUR_LANDMARK } from '@builderforce/knowledge-graph-view';
 
 describe('canvas place landmarks', () => {
   it('regression: every canvas surface, board and object alike, maps to a landmark', () => {

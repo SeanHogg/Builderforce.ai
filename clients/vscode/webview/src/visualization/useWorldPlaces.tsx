@@ -6,8 +6,9 @@ import { ProjectPageScreen } from '../screens/ProjectPageScreen';
 import type { AgentWorldTab } from '@builderforce/knowledge-graph-view';
 import type { WorldPlaceFrame, WorldWorkRecord } from '../../../src/panels/worldPlaceProtocol';
 import { ProjectBoardPlace } from './ProjectBoardPlace';
+import { reviewSiteLandmark, worldPlaceRows, type ObjectPlace } from './worldPlaceRows';
 
-export interface ObjectPlace { id: string; title: string; kind: string; detail?: string }
+export type { ObjectPlace } from './worldPlaceRows';
 export interface WorldPlacePorts {
   loadObjects(init: InitData, session: { id: string; durable?: boolean }): Promise<ObjectPlace[]>;
 }
@@ -56,10 +57,11 @@ export function useWorldPlaces(init: InitData, focus: (tab: AgentWorldTab) => vo
     }
   }), [focus]);
   const onPlace = useCallback((id: string) => {
+    if (reviewSiteLandmark(id)) { focus('reviews'); return; }
     const kind = id === 'canvas:board' ? 'board' : id === 'canvas:health' ? 'health' : null;
     setSelected(kind ?? id);
     if (kind) post('agentWorld.place', { kind });
-  }, []);
+  }, [focus]);
   // Object mode's Close: the selected canvas object is put down.
   const closeObject = useCallback(() => setSelected(null), []);
   const labels = { ...init.labels, ...frame?.labels };
@@ -79,7 +81,7 @@ export function useWorldPlaces(init: InitData, focus: (tab: AgentWorldTab) => vo
     {record.action && <button type="button" className="ds-btn" onClick={() => post('agentWorld.openRecord')}>{labels[record.action]}</button>}
   </article>;
   const audit = place?.kind === 'audit' ? place.codeAnalysis : null;
-  return { work, details, change: place?.kind === 'changes' ? place : null, places: [{ id: 'canvas:board', title: labels['world.board'] ?? 'Board' }, { id: 'canvas:health', title: labels['world.health'] ?? 'Project health' }, ...objects],
+  return { work, details, change: place?.kind === 'changes' ? place : null, places: worldPlaceRows(labels, objects),
     onPlace, placesBody: <>{work?.kind === 'session' && selected === 'work' && details}{body}{error && <p role="status">{error}</p>}</>, audit,
     board, object: object ? { title: object.title, body: objectBody } : null, closeObject };
 }
