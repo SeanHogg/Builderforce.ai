@@ -243,7 +243,8 @@ export function jibAngle(now: number, index: number, reducedMotion: boolean): nu
 export function courierAt(now: number, reducedMotion: boolean, route: CourierRoute): { x: number; z: number; heading: number } {
     const { from: [ax, az], to: [bx, bz] } = route;
     const u = reducedMotion ? 1 : (now * 0.45) % 1;
-    return { x: ax + (bx - ax) * u, z: az + (bz - az) * u, heading: Math.atan2(-(bz - az), bx - ax) };
+    // a·(1−u) + b·u, not a + (b−a)·u: parked (u = 1) lands exactly on the depot door, with no rounding residue.
+    return { x: ax * (1 - u) + bx * u, z: az * (1 - u) + bz * u, heading: Math.atan2(-(bz - az), bx - ax) };
 }
 
 /** The upload queue as crates on the depot's dock: three while a retry sends, two left over when it failed (M:2847). */
