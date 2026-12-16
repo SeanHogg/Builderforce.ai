@@ -4,7 +4,7 @@
  * Worker-safe: no DOM, no three.
  */
 
-import { KG_TOKENS, type ThemeTone } from '../scene/themeTokens';
+import { KG_TOKENS, WORLD_TOKENS, type ThemeTone, type WorldTone } from '../scene/themeTokens';
 
 export const TONE_ORDER: readonly ThemeTone[] = Object.keys(KG_TOKENS) as ThemeTone[];
 
@@ -20,3 +20,17 @@ export function toneIndex(tone: ThemeTone): number {
 }
 
 export const BG_TONE = toneIndex('bg');
+
+/**
+ * The World's own tones (`WORLD_TOKENS`: a site's roof, an agent's colour) never spend a mark-palette slot. A layer that
+ * draws them (the floor plates, `planes/RoomLayer`) keeps a second, small uniform in this order, and a plane names one
+ * as `PALETTE_SIZE + its index` so one `tone` number still crosses the worker boundary.
+ */
+export const WORLD_TONE_ORDER: readonly WorldTone[] = Object.keys(WORLD_TOKENS) as WorldTone[];
+
+const WORLD_INDEX = new Map<WorldTone, number>(WORLD_TONE_ORDER.map((t, i) => [t, i]));
+
+/** A World tone as a plane tone: past the mark palette. */
+export function worldToneIndex(tone: WorldTone): number {
+    return PALETTE_SIZE + WORLD_INDEX.get(tone)!;
+}

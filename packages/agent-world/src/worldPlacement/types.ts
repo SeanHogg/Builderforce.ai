@@ -3,15 +3,29 @@ export type Vec3 = readonly [number, number, number];
 export type DesignToken = `--${string}`;
 export type WorldThemeName = "dark" | "light";
 
+/** Lines added and removed (the mockup's `+12 −3`). */
+export interface WorldChanges {
+  add: number;
+  del: number;
+}
+
 export interface WorldRoomInput {
   id: string;
   label: string;
+  /** The colour token of whoever changed this file last: its room cap takes it. Absent = the site colour. */
+  editedBy?: DesignToken;
 }
 
 export interface WorldLayerInput {
   id: string;
   label: string;
   rooms: readonly WorldRoomInput[];
+  /** The colour token of whoever changed this storey last: the storey glows in it (mockup `paintFloor`). */
+  editedBy?: DesignToken;
+  /** An agent is editing a file on this storey now: the glow pulses. */
+  editing?: boolean;
+  /** A review finding sits on this storey: it glows in the danger tone and pulses. */
+  finding?: boolean;
 }
 
 export interface WorldBuildingInput {
@@ -20,6 +34,14 @@ export interface WorldBuildingInput {
   id: string;
   label: string;
   layers: readonly WorldLayerInput[];
+  /** The colour token of whoever changed the building last: its roof cap takes it over the site colour. */
+  editedBy?: DesignToken;
+  /** Lines added and removed across the building; the caption shows them (`orders +12 −3`). */
+  changes?: WorldChanges;
+  /** Stale or not yet read (the site's blueprint and ghost states): every storey takes the blueprint tint. */
+  blueprint?: boolean;
+  /** The per-site colour index (`--stage-site-N`, from 0, wrapping). Absent = the district's index. */
+  site?: number;
 }
 
 export interface WorldDistrictInput {
@@ -60,6 +82,25 @@ export interface WorldRoomSlot {
   floor: number;
   position: Vec3;
   scale: number;
+  /** Who changed the file last (its `WorldRoomInput.editedBy`); absent = never edited. */
+  editedBy?: DesignToken;
+}
+
+/** A storey's tint: who changed it, a finding, or the blueprint state. `strength` mixes `tone` into the lit body. */
+export interface StoreyTint {
+  tone: DesignToken;
+  strength: number;
+  /** Pulses while it lasts (an edit in progress, a finding); reduced motion holds it still. */
+  pulse: boolean;
+}
+
+/** A building's caption: its name and, when it has any, its change counts. */
+export interface WorldCaption {
+  label: string;
+  add: number;
+  del: number;
+  /** `orders`, or `orders +12 −3` when it has changes. */
+  text: string;
 }
 
 export interface WorldStoreyPlacement {
@@ -70,6 +111,9 @@ export interface WorldStoreyPlacement {
   index: number;
   body: WorldBox;
   seam: WorldBox;
+  /** The body's edge outline (mockup `EdgesGeometry`, `--stage-border`). */
+  outline: DesignToken;
+  tint?: StoreyTint;
   rooms: readonly WorldRoomSlot[];
 }
 
@@ -84,6 +128,7 @@ export interface WorldBuildingPlacement {
   storeys: readonly WorldStoreyPlacement[];
   top: number;
   cap: WorldBox;
+  caption: WorldCaption;
   labelAt: Vec3;
 }
 
@@ -185,6 +230,8 @@ export interface ExplodedRoomPlacement {
   room: WorldBox;
   door: WorldBox;
   cap: WorldBox;
+  /** 1, or the dim of a floor that is not the selected one (mockup .12). */
+  opacity: number;
   labelAt: Vec3;
   agentAnchor: Vec3;
 }
@@ -198,8 +245,17 @@ export interface ExplodedFloorPlacement {
   depth: number;
   plate: WorldBox;
   glass: WorldBox;
+  /** 1, or the dim of a floor that is not the selected one (mockup .12). */
+  opacity: number;
   labelAt: Vec3;
   rooms: readonly ExplodedRoomPlacement[];
+}
+
+export interface ExplodeOptions {
+  /** The selected floor: every other floor dims. Absent or null = none selected, every floor at full opacity. */
+  selectedFloor?: number | null;
+  /** How far the floors have stacked apart: 0 = the building's own storeys, 1 = fully apart (the default). */
+  spread?: number;
 }
 
 export interface ExplodedInteriorPlacement {
@@ -224,6 +280,10 @@ export interface ElevatorFloor {
   label: string;
   selected: boolean;
   occupants: readonly ElevatorOccupant[];
+  /** The room ids (files) on this floor. */
+  files: readonly string[];
+  /** Lines added plus removed on this floor (the mockup's `±N`); 0 = none. */
+  changes: number;
 }
 
 export interface ElevatorPlacement {
@@ -240,4 +300,6 @@ export interface ElevatorOptions {
   viewport: WorldViewportInput;
   selectedFloor?: number | null;
   occupants?: ReadonlyMap<string, readonly ElevatorOccupant[]>;
+  /** Change counts by room id. */
+  changes?: ReadonlyMap<string, WorldChanges>;
 }

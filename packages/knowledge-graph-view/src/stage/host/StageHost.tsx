@@ -424,7 +424,8 @@ function StageBody({ renderer, onLost, onRenderError, onComputeError, camera, sc
                     : isMap && !wiring.map.drill ? <SystemVisibility label={labels.surface.code.architecture} {...visibility} /> : undefined} />
                 }
                 {!diagramVisible && world?.elevator && frame?.placement.worldFloors && drill.selectFloor && createPortal(
-                    <WorldElevator elevator={frame.placement.worldFloors} zoom={zoom} narrow={narrowStage} onFloor={drill.selectFloor} onLeave={() => drill.climb(0)} leaveLabel={world.copy.backToCity} />, world.elevator)}
+                    <WorldElevator elevator={frame.placement.worldFloors} zoom={zoom} narrow={narrowStage} onFloor={drill.selectFloor} onLeave={() => drill.climb(0)} leaveLabel={world.copy.backToCity}
+                        {...(world.elevatorActivity ? { activity: world.elevatorActivity } : {})} />, world.elevator)}
                 {!diagramVisible && ready && <ColourLegend labels={labels} surface={surface} types={legendTypesOf(shownMarks?.type)} comparing={!!compare} narrow={narrowStage} scale={scale} />}
                 {stageMarks && (
                     <Stage

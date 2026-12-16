@@ -870,5 +870,17 @@ export const APPROVED_THIS_PUSH = [
     reason: "The shorthand `flex: none` is serialised as `0 0 auto` by the frontend's jsdom (CSS-equivalent); a longhand keeps the same pass-through intent without depending on the DOM implementation's serialisation.",
     approvedBy: APPROVED_BY,
   },
+  {
+    file: 'packages/agent-world/src/worldPlacement/worldPlacement.test.ts',
+    changed: "'places skyscraper storeys, caps, doors and room marks at the mockup coordinates' expects the orders storey-1 body centre at y 2.19 instead of 2.15; size, tone, seam, cap and room assertions are unchanged.",
+    reason: 'WP-D (agent-world fidelity inventory §3): the mockup centres each storey body in its 1.3 storey (M:3582), so the seams above and below meet it; the old centre left a 0.04 slit under every seam. Approved by the planning model in the WP-D brief.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/knowledge-graph-view/src/compute/tasks/placement/world.test.ts',
+    changed: "A selected floor's placement now has exactly one wireframe box per floor (the glass) and dimmed boxes, instead of more wireframes than floors.",
+    reason: 'WP-D (agent-world fidelity inventory §4 Interior): floors other than the selected one dim to .12 like the mockup (M:3600-3609) instead of dropping to wireframe. Approved by the planning model in the WP-D brief.',
+    approvedBy: APPROVED_BY,
+  },
 ];
 export const APPROVED = [...APPROVED_PERMANENT, ...APPROVED_THIS_PUSH];

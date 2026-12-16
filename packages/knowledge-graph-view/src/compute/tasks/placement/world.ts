@@ -1,11 +1,11 @@
-import { explodeWorldBuilding, interiorCameraTarget, WORLD_CAMERA, WORLD_COMPACT_BREAKPOINT, WORLD_COLOR_TOKENS, WORLD_GEOMETRY, worldElevatorFloors, worldPlacement,
-    type DesignToken, type WorldBox } from '@builderforce/agent-world/placement';
+import { explodeWorldBuilding, interiorCameraTarget, WORLD_CAMERA, WORLD_COMPACT_BREAKPOINT, WORLD_GEOMETRY, worldElevatorFloors, worldPlacement,
+    type DesignToken, type StoreyTint, type WorldBox } from '@builderforce/agent-world/placement';
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
 import { MARK_TYPE_ORDER } from '../../../shapes';
 import { TYPE_FORM } from '../../../stage/marks/forms';
-import { toneIndex } from '../../../stage/tones';
+import { toneIndex, worldToneIndex } from '../../../stage/tones';
 import type { Placement, Vec3 } from '../../../stage/types';
-import type { ThemeTone } from '../../../scene/themeTokens';
+import { KG_TOKENS, WORLD_TOKENS, type ThemeTone, type WorldTone } from '../../../scene/themeTokens';
 import { fileNodesOf } from '../../../surface/outlineGraph';
 import { groupWorldStations } from '../../../surface/transit/worldBuilding';
 import { parseWorldLayerRef } from '../../../surface/transit/worldFloor';
@@ -19,12 +19,32 @@ import { placementKeyOf, drillFrameOf, type PlacementReq } from './request';
 import { symbolSlots } from './symbolSlots';
 import { graphWorld } from './worldModel';
 
-const COLORS: Readonly<Partial<Record<DesignToken, ThemeTone>>> = {
-    [WORLD_COLOR_TOKENS.district]: 'district', [WORLD_COLOR_TOKENS.envelope]: 'envelope',
-    [WORLD_COLOR_TOKENS.grid]: 'grid', [WORLD_COLOR_TOKENS.road]: 'road', [WORLD_COLOR_TOKENS.wall]: 'worldWall',
-    [WORLD_COLOR_TOKENS.border]: 'border',
-    [WORLD_COLOR_TOKENS.roomFloor]: 'roomFloor', [WORLD_COLOR_TOKENS.accent]: 'worldAccent',
+/** Design tokens the layout names that the stage reads under another tone (its own token is not a palette slot). */
+const TONE_ALIASES: Readonly<Partial<Record<DesignToken, ThemeTone>>> = {
+    '--stage-border': 'border', '--bf-danger': 'errorText',
 };
+/** Each tone by the CSS variable it reads first, so a layout token resolves to its stage tone by name. */
+const byToken = <T extends string>(table: Readonly<Record<T, readonly [string, string]>>): Map<string, T> => {
+    const map = new Map<string, T>();
+    for (const [tone, [token]] of Object.entries(table) as [T, readonly [string, string]][]) if (!map.has(token)) map.set(token, tone);
+    return map;
+};
+const MARK_BY_TOKEN = byToken<ThemeTone>(KG_TOKENS);
+const WORLD_BY_TOKEN = byToken<WorldTone>(WORLD_TOKENS);
+
+/**
+ * A layout token as a plane tone: a mark-palette tone by name (`--stage-envelope`), else a World tone by name
+ * (`--stage-site-3`: a site's roof, `--stage-agent-2`: an editor; `worldToneIndex`), else an alias. Unknown paints as a room.
+ */
+export function worldPlaneTone(token: DesignToken): number {
+    const mark = MARK_BY_TOKEN.get(token);
+    if (mark) return toneIndex(mark);
+    const world = WORLD_BY_TOKEN.get(token);
+    if (world) return worldToneIndex(world);
+    return toneIndex(TONE_ALIASES[token] ?? 'room');
+}
+
+interface BoxStyle { wireframe?: boolean; dim?: number; edge?: DesignToken; tint?: StoreyTint | undefined }
 const radToDeg = 180 / Math.PI;
 const unit = ([x, y, z]: Vec3): Vec3 => [x * U, (y - WORLD_GEOMETRY.districtHeight) * U, z * U];
 
@@ -38,8 +58,8 @@ export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementR
     const groups = groupWorldStations(model.stations);
     const canonicalId = buildingId === undefined ? undefined : groups.byStation.get(buildingId)?.id;
     const open = city.buildings.find(b => b.id === canonicalId);
-    const interior = open && explodeWorldBuilding(open);
     const selectedFloor = open?.storeys.find(s => s.layerId === layer?.layerId)?.index;
+    const interior = open && explodeWorldBuilding(open, { selectedFloor });
     const extraIds = new Set(interior?.rooms.filter(r => !model.nodeSlot.has(r.id)).map(r => r.id));
     const extra = extraIds.size ? fileNodesOf(g).filter(n => extraIds.has(n.ref)) : [];
     const { marks, nodeSlot, append } = extra.length ? symbolSlots(model, { ...g, nodes: [...g.nodes, ...extra] }, g.nodes.length) : { ...model, append: null };
@@ -52,14 +72,18 @@ export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementR
     const children: NonNullable<Placement['level']>['children'] = [];
     const depth = req.depth ?? 1;
     let minX = Infinity, maxX = -Infinity, minY = 0, maxY = 0, minZ = Infinity, maxZ = -Infinity;
-    const box = (b: WorldBox, wireframe = false, context = false) => {
+    const box = (b: WorldBox, style: BoxStyle = {}) => {
         const [x, y, z] = b.center, [w, h, d] = b.size;
         const min = unit([x - w / 2, (y - h / 2) * depth, z - d / 2]);
         const max = unit([x + w / 2, (y + h / 2) * depth, z + d / 2]);
         minX = Math.min(minX, min[0]); maxX = Math.max(maxX, max[0]);
         minY = Math.min(minY, min[1]); maxY = Math.max(maxY, max[1]);
         minZ = Math.min(minZ, min[2]); maxZ = Math.max(maxZ, max[2]);
-        planes.push({ kind: 'room', min, max, tone: toneIndex(context ? 'grid' : COLORS[b.tone] ?? 'room'), ...(wireframe || context ? { wireframe: true } : {}) });
+        planes.push({ kind: 'room', min, max, tone: worldPlaneTone(b.tone),
+            ...(style.wireframe ? { wireframe: true } : {}),
+            ...(style.edge ? { edge: worldPlaneTone(style.edge) } : {}),
+            ...(style.tint ? { tint: { tone: worldPlaneTone(style.tint.tone), strength: style.tint.strength, pulse: style.tint.pulse } } : {}),
+            ...(style.dim !== undefined && style.dim < 1 ? { dim: style.dim } : {}) });
     };
     const pick = (slot: number | undefined, name: string, at: Vec3, width: number, length: number, files: number,
         kind: string, folder?: string) => {
@@ -75,19 +99,19 @@ export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementR
     };
     if (open && interior) {
         for (const floor of interior.floors) {
-            const context = selectedFloor !== undefined && selectedFloor !== floor.index;
-            box(floor.plate, false, context); box(floor.glass, true, context);
+            // A floor other than the selected one dims (mockup .12) rather than collapsing to a wireframe.
+            const context = floor.opacity < 1;
+            const dim = floor.opacity;
+            box(floor.plate, { dim }); box(floor.glass, { wireframe: true, dim });
             captions.push({ text: floor.label, position: unit(floor.labelAt), anchor: 'start', tone: toneIndex('text'), project: true });
             for (const room of floor.rooms) {
-                box(room.room, false, context);
+                box(room.room, { dim: room.opacity }); box(room.door, { dim: room.opacity }); box(room.cap, { dim: room.opacity });
                 const roomSlot = nodeSlot.get(room.id);
                 if (roomSlot !== undefined) doors[roomSlot] = unit(room.agentAnchor);
                 if (context) {
-                    const slot = nodeSlot.get(room.id);
-                    if (slot !== undefined) hide(draft, slot, ...unit(room.agentAnchor));
+                    if (roomSlot !== undefined) hide(draft, roomSlot, ...unit(room.agentAnchor));
                     continue;
                 }
-                box(room.door); box(room.cap);
                 pick(nodeSlot.get(room.id), room.label, [room.cap.center[0], room.cap.center[1] + room.cap.size[1] / 2, room.cap.center[2]], room.cap.size[0], room.cap.size[2], 1, 'file');
             }
         }
@@ -106,7 +130,7 @@ export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementR
         }
         for (const building of city.buildings) {
             for (const storey of building.storeys) {
-                box(storey.body); box(storey.seam);
+                box(storey.body, { edge: storey.outline, tint: storey.tint }); box(storey.seam);
                 for (const room of storey.rooms) {
                     const slot = nodeSlot.get(room.id);
                     if (slot !== undefined) {
@@ -126,7 +150,7 @@ export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementR
                     hide(draft, slot, ...unit(building.door));
                 }
             }
-            pick(model.stationSlot.get(building.id), building.label, [x, y + building.cap.size[1] / 2, z], building.footprint,
+            pick(model.stationSlot.get(building.id), building.caption.text, [x, y + building.cap.size[1] / 2, z], building.footprint,
                 building.footprint, building.storeys.reduce((sum, floor) => sum + floor.rooms.length, 0), 'component');
         }
         links.push(polylineBatch('hall', city.districts.map(({ road }) => ({
@@ -156,7 +180,7 @@ export function placeWorld(g: KnowledgeGraph, model: StageModel, req: PlacementR
                 ...framing } },
         ...(append ? { append } : {}), ...(Object.keys(entries).length ? { worldEntries: entries } : {}),
         ...(Object.keys(doors).length ? { agentDoors: doors } : {}),
-        ...(floors && open ? { worldFloors: { buildingId: open.id, floors: floors.map(({ layerId, label, number, selected }) => ({ layerId, label, number, selected })) } } : {}),
+        ...(floors && open ? { worldFloors: { buildingId: open.id, floors: floors.map(({ layerId, label, number, selected, files }) => ({ layerId, label, number, selected, files })) } } : {}),
         level: { level: frame?.level ?? 'world', ref: frame?.ref ?? null, name: open?.label ?? frame?.ref ?? model.strings.root ?? '',
             children, total: children.length, notOnMap: { stations: 0, files: 0, examples: [] } },
     };

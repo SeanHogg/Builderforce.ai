@@ -66,7 +66,8 @@ describe('regression: the World camera places the graph on the shared stage', ()
         expect(one.rig.view!.distance).toBeLessThan(building.rig.view!.distance);
         const files = graph.nodes.filter(n => station.refs.includes(n.ref) && n.partition === floor.layerId);
         expect(one.a11y.map(a => a.slot).sort()).toEqual(files.map(n => model.nodeSlot.get(n.ref)!).sort());
-        expect(one.planes.filter(p => p.wireframe).length).toBeGreaterThan(floors.length);
+        expect(one.planes.filter(p => p.wireframe)).toHaveLength(floors.length);
+        expect(one.planes.filter(p => p.dim !== undefined).length).toBeGreaterThan(0);
         const file = model.nodeSlot.get(files[0]!.ref)!;
         expect(world.scale[file]).toBe(0);
         const doorOffset = Math.hypot(world.position[file * 3]! - world.position[slot * 3]!, world.position[file * 3 + 2]! - world.position[slot * 3 + 2]!);
