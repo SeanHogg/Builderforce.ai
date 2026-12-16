@@ -10,7 +10,8 @@ export interface StudioHeaderProps {
   status: ReactNode;
   /** What you do from the header: people, Run, the save chip and the doors out. */
   actions?: ReactNode;
-  tools: ReactNode;
+  /** The second row (the stage toolbar and the commands); absent: the header is one row. */
+  tools?: ReactNode;
   persistence?: ReactNode;
 }
 
@@ -26,7 +27,7 @@ export function StudioHeader({ breadcrumb, phase, status, actions, tools, persis
           {actions}
         </div>
       </div>
-      <div className={styles.tools}>{tools}</div>
+      {tools != null && <div className={styles.tools} data-testid="studio-header-tools">{tools}</div>}
     </header>
   );
 }

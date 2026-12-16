@@ -195,12 +195,31 @@
   font-size: 13px;
 }
 
+/* ONE row: the magnifier inside the input's start and Pinpoint inside its end (never the field's stacked label column),
+   in the shell's own header and in a host's top bar alike. */
 .aw-header__search {
+  position: relative;
   flex: 0 1 14rem;
+  flex-direction: row;
+  align-items: center;
+  gap: 0;
 }
 
 .aw-header__search input {
   width: 100%;
+  min-height: 30px;
+  padding-inline: 28px;
+}
+
+.aw-header__search > svg {
+  position: absolute;
+  inset-inline-start: 8px;
+  pointer-events: none;
+}
+
+.aw-header__search > .aw-pinpoint {
+  position: absolute;
+  inset-inline-end: 4px;
 }
 
 .aw-sr {

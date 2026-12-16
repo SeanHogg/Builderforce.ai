@@ -62,6 +62,9 @@ export function CanvasTopChrome({ worldTools, phoneViewport, topChromeRef, title
   // ONE header: while the World is on screen its tools (Views, Search, More) sit in this bar, at its end as in the mockup.
   const worldToolsSlot = worldTools && worldToolsMount ? <div ref={worldToolsMount} className={headerStyles.worldTools} data-testid="canvas-world-tools" /> : null;
   const { phase, setPhase } = phaseValue;
+  // The commands (people, undo / redo, views, full screen): their own row under the header, but while the World is on screen
+  // they join the header's actions so the World gets ONE header row, as in the mockup (its own tools sit there too).
+  const commandRow = <>{secondaryActions}{commands}</>;
   const shareRun = share.available !== false && !share.disabled ? share.run : undefined;
   // The World's project menu on a phone: the desktop header (and its picker) is not mounted there, so this is still the ONE picker.
   const phoneProjectMenu = phoneViewport && worldTools && sessionId ? <ProjectSwitcher
@@ -126,11 +129,10 @@ export function CanvasTopChrome({ worldTools, phoneViewport, topChromeRef, title
               onShare={worldTools ? shareRun : undefined}
             /> : undefined}
           />}
-          actions={<>{worldToolsSlot}{actions}</>}
-          tools={<>
-            {!worldTools && <StageToolbar phase={phase} surface={surface} setSurface={setSurface} collapsed={collapsed} promptControl={promptControl} prove={prove} />}
-            {secondaryActions}
-            {commands}
+          actions={<>{worldToolsSlot}{worldTools ? commandRow : null}{actions}</>}
+          tools={worldTools ? undefined : <>
+            <StageToolbar phase={phase} surface={surface} setSurface={setSurface} collapsed={collapsed} promptControl={promptControl} prove={prove} />
+            {commandRow}
           </>}
           phase={<>
             <PhaseStepper phase={phase} onPhaseChange={setPhase} />
