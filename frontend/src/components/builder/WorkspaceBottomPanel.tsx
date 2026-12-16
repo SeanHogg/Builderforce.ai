@@ -37,9 +37,9 @@ export function WorkspaceBottomPanel({ projectId, onTerminalReady, onTerminalInp
    */
   barHosted?: boolean;
   projectId: WorkspaceId;
-  onTerminalReady: (write: (data: string) => void) => void;
+  onTerminalReady: (write: (data: string) => void) => void | (() => void);
   onTerminalInput: (data: string) => void;
-  onOutputReady: (write: (data: string) => void) => void;
+  onOutputReady: (write: (data: string) => void) => void | (() => void);
   /** The closed bar's standing facts, at its start (the run status). */
   summary?: ReactNode;
   /** The closed bar's host-specific facts, before the Terminal toggle (the canvas: the Brain's model line). */

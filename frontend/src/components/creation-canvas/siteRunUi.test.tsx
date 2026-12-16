@@ -7,7 +7,8 @@ vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations')
 
 import { reportSiteRun, resetSiteRuns, type SiteRunPhase } from '@/lib/workspace/siteRunRegistry';
 import { SiteRunBadge } from './SiteRunBadge';
-import { AGENT_WORLD_COPY_EN as copy, ObjectPanel } from '@builderforce/knowledge-graph-view';
+import { AGENT_WORLD_COPY_EN as copy } from '@builderforce/knowledge-graph-view';
+import { ObjectPanel } from '@builderforce/knowledge-graph-view/testing';
 import { objectViewOf } from './stage/useObjectView';
 
 /** The site's ONE Play/Stop is the World object panel's run button, drawn from the site's contributed run state. */

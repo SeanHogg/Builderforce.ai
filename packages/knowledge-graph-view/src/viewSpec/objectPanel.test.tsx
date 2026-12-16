@@ -40,10 +40,10 @@ describe('regression: the object panel matches the mockup', () => {
         expect(address().getAttribute('data-state')).toBe('live');
         expect(within(address()).getByText(copy.live)).toBeTruthy();
         expect(within(address()).getByText('updated 2 min ago')).toBeTruthy();
-        expect(address().querySelector('.aw-rdot')?.hasAttribute('data-hollow')).toBe(false);
+        expect(address().querySelector('.aw-addr-dot')?.hasAttribute('data-hollow')).toBe(false);
         rerender(<ObjectPanel copy={copy} view={view({ running: false, starting: true })} />);
         expect(within(address()).getByText(copy.addressStarting)).toBeTruthy();
-        expect(address().querySelector('.aw-rdot')?.hasAttribute('data-hollow')).toBe(true);
+        expect(address().querySelector('.aw-addr-dot')?.hasAttribute('data-hollow')).toBe(true);
         rerender(<ObjectPanel copy={copy} view={view({ running: false })} />);
         expect(within(address()).getByText(copy.addressStopped)).toBeTruthy();
         expect(objectRunState({ running: false })).toBe('saved');

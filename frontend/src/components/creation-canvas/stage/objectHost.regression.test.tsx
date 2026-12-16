@@ -7,7 +7,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useContext, useState, type ReactNode } from 'react';
-import { AgentWorldSurface, WorkspaceSiteContext, type WorkspaceSiteValue } from '@builderforce/knowledge-graph-view';
+import { AgentWorldSurface } from '@builderforce/knowledge-graph-view';
+import { WorkspaceSiteContext, type WorkspaceSiteValue } from '@builderforce/knowledge-graph-view/testing';
 import { installMatchMedia, type PhoneViewportHandle } from '@/test/phoneViewport';
 
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))
@@ -32,10 +33,11 @@ function App({ contribution }: { contribution: CanvasSurfaceContribution }) {
   return <iframe title="Preview" data-testid="preview" />;
 }
 
-let site: WorkspaceSiteValue | null = null;
+/** What the stage last read of the shell's site port. */
+const probe = vi.hoisted(() => ({ site: null as WorkspaceSiteValue | null }));
 /** A stage that reads the shell's site port, as the world's lots and kiosks do. */
 function SiteProbe() {
-  site = useContext(WorkspaceSiteContext);
+  probe.site = useContext(WorkspaceSiteContext);
   return null;
 }
 
@@ -101,7 +103,7 @@ describe('regression: Run from a lot runs on the web', () => {
     let opened = false;
     const onPlace = vi.fn(() => { opened = true; });
     const { rerender } = render(canvas(false, contribution, onPlace));
-    act(() => site!.placeAction!('canvas:app', 'run'));
+    act(() => probe.site!.placeAction!('canvas:app', 'run'));
     expect(onPlace).toHaveBeenCalledWith('canvas:app');
     expect(toggle).not.toHaveBeenCalled();
     // The host opens the app surface (`setSurface('app')`); the app mounts, contributes its Play, and the ask runs it once.
@@ -109,7 +111,7 @@ describe('regression: Run from a lot runs on the web', () => {
     await screen.findByTestId('agent-world-object');
     await waitFor(() => expect(toggle).toHaveBeenCalledTimes(1));
     // On the open app, Run runs at once.
-    act(() => site!.placeAction!('canvas:app', 'run'));
+    act(() => probe.site!.placeAction!('canvas:app', 'run'));
     expect(toggle).toHaveBeenCalledTimes(2);
     expect(onPlace).toHaveBeenCalledTimes(1);
   });

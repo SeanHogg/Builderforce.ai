@@ -3,15 +3,11 @@ import { GATE_ARM_DOWN, GATE_ARM_RAISED, gateArmAngle, stepArm } from '../world/
 import { LANDMARK_SITES, gateAnchor, landmarkAnchors } from '../world/landmarks/landmarkSites';
 import { spawnPoint } from './AgentFigures';
 
-describe('the gate crew', () => {
-    it('regression: a crew figure first stands at the city gate; a sub-agent at its parent; anyone else on its target', () => {
-        const gate = { x: 4, y: 0, z: 21 };
+describe('the city gate and where a figure first stands', () => {
+    it('regression: a sub-agent first stands at its parent; anyone else on its target', () => {
         const walkers = new Map([['lead', { x: 1, y: 0, z: 1 }]]);
-        expect(spawnPoint({ crew: true }, walkers, gate)).toEqual(gate);
-        expect(spawnPoint({ parentId: 'lead', crew: true }, walkers, gate)).toEqual({ x: 1, y: 0, z: 1 });
-        expect(spawnPoint({}, walkers, gate)).toBeUndefined();
-        // Outside the world level there is no gate: the crew stands on its target.
-        expect(spawnPoint({ crew: true }, walkers, null)).toBeUndefined();
+        expect(spawnPoint({ parentId: 'lead' }, walkers)).toEqual({ x: 1, y: 0, z: 1 });
+        expect(spawnPoint({}, walkers)).toBeUndefined();
     });
 
     it('regression: the gate is the gate place\'s anchor, else where the gate stands in the design', () => {

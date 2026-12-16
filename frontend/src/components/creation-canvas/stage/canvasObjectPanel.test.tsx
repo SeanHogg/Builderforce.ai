@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
-import { AGENT_WORLD_COPY_EN as copy, ObjectPanel } from '@builderforce/knowledge-graph-view';
+import { AGENT_WORLD_COPY_EN as copy } from '@builderforce/knowledge-graph-view';
+import { ObjectPanel } from '@builderforce/knowledge-graph-view/testing';
 import { installMatchMedia, type PhoneViewportHandle } from '@/test/phoneViewport';
 
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))

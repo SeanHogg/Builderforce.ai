@@ -26,7 +26,7 @@ const roomObject = { id: 'room-1', data: { kind: 'room', title: 'Boardroom', roo
 
 function renderWorld(edits: unknown) {
   render(
-    <CanvasTestValues boardState={{ setSurface: vi.fn() }} sessionState={{ setDockPanel: vi.fn() }} controls={{ connectedAccountGate: vi.fn() }}>
+    <CanvasTestValues boardState={{ setSurface: vi.fn() }} sessionState={{ setDockPanel: vi.fn() }} controls={{ connectedAccountGate: vi.fn() }} actions={{ handlers: {} as never }}>
       <CanvasBoardBridgeProvider value={{ objects: [roomObject], edits } as never}>
         <BoardAgentWorld reading="room" projectId={35} />
       </CanvasBoardBridgeProvider>

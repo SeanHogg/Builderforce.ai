@@ -126,8 +126,11 @@ export const MAX_HELD_OUTPUT_CHARS = 200_000;
 /** A writer that is stable for the workspace's life: it holds output until a terminal attaches, then forwards to it. */
 export interface HeldWriter {
   write(data: string): void;
-  /** A terminal mounted (or remounted): what was held goes to it first, then everything after. */
-  attach(write: (data: string) => void): void;
+  /**
+   * A terminal mounted (or remounted): what was held goes to it first, then everything after. Returns the detach its
+   * unmount calls: output is held again until the next terminal attaches, never written to a disposed one.
+   */
+  attach(write: (data: string) => void): () => void;
 }
 
 /**
@@ -153,6 +156,7 @@ export function createHeldWriter(limit: number = MAX_HELD_OUTPUT_CHARS): HeldWri
       held = [];
       heldChars = 0;
       for (const data of pending) write(data);
+      return () => { if (target === write) target = undefined; };
     },
   };
 }

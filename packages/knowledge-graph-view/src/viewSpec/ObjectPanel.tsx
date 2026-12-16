@@ -5,11 +5,12 @@
  * Problems (n), Terminal and the note that the world stays live. The page is a node, or a host slot the host lays its kept-alive
  * element over (`ObjectViewModel.bodySlot`). The panel only calls the host's handlers — the host authorizes and runs them.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Icon, type IconName } from '@builderforce/design-system/react';
 import { fillTemplate } from '../template';
 import type { AgentWorldCopy } from './agentWorldTypes';
 import { DEVICES, type Device, type ObjectReadings, type ObjectViewModel } from './objectViewModel';
+import { useObjectFullScreen } from './useObjectFullScreen';
 import './objectPanel.css';
 
 const DEVICE_UI: Record<Device, { icon: IconName; labelKey: keyof AgentWorldCopy }> = {
@@ -55,7 +56,7 @@ function RunButton({ copy, view, state }: { copy: AgentWorldCopy; view: ObjectVi
 
 function Address({ copy, view, state }: { copy: AgentWorldCopy; view: ObjectViewModel; state: ObjectRunState }) {
     return <span className="aw-address" title={copy.address} data-state={state} data-testid="agent-world-object-address">
-        <span className="aw-rdot" data-hollow={state === 'starting' || state === 'stopped' || undefined} aria-hidden="true" />
+        <span className="aw-addr-dot" data-hollow={state === 'starting' || state === 'stopped' || undefined} aria-hidden="true" />
         <b>{copy[STATE_LABEL[state]]}</b>
         {view.url ? <span className="mono">{view.url}</span> : null}
         {view.updated ? <small>{view.updated}</small> : null}
@@ -93,17 +94,10 @@ function Body({ copy, view, state, device, editing }: { copy: AgentWorldCopy; vi
 export function ObjectPanel({ copy, view }: { copy: AgentWorldCopy; view: ObjectViewModel }) {
     const [device, setDevice] = useState<Device>('desktop');
     const [editing, setEditing] = useState(false);
-    const [full, setFull] = useState(false);
+    const { full, open: openFull, close: closeFull, dialog, trigger } = useObjectFullScreen();
     const [foot, setFoot] = useState<Foot>(null);
     const href = safeHttpUrl(view.url);
     const state = objectRunState(view);
-    // Esc leaves full screen first (before the shell's Walk / focus handling, and before a host's own Esc layers).
-    useEffect(() => {
-        if (!full) return undefined;
-        const key = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.stopPropagation(); event.preventDefault(); setFull(false); } };
-        window.addEventListener('keydown', key, true);
-        return () => window.removeEventListener('keydown', key, true);
-    }, [full]);
     const run = <RunButton copy={copy} view={view} state={state} />;
     // Only what this object can do is drawn (mockup 3404-3424): no Publish, Select to edit or foot tab the host cannot run.
     const publish = view.onPublish && <button type="button" className="ds-btn sm" data-testid="agent-world-object-publish" aria-pressed={view.publishActive}
@@ -120,9 +114,9 @@ export function ObjectPanel({ copy, view }: { copy: AgentWorldCopy; view: Object
     const bar = <>{view.toolbar ?? <><Address copy={copy} view={view} state={state} />{newTab}{view.bodySlot ? null : devices}</>}{status}</>;
     const body = <Body copy={copy} view={view} state={state} device={device} editing={editing} />;
     if (full) return (
-        <div className="aw-objfull" role="dialog" aria-label={view.title} data-testid="agent-world-object-full">
+        <div className="aw-objfull" role="dialog" aria-modal="true" aria-label={view.title} tabIndex={-1} ref={dialog} data-testid="agent-world-object-full">
             <div className="aw-obar">{bar}{run}{publish}
-                <button type="button" className="ds-btn sm icon" aria-label={copy.exitFullScreen} title={copy.exitFullScreen} onClick={() => setFull(false)}><Icon name="close" size={14} /></button></div>
+                <button type="button" className="ds-btn sm icon" aria-label={copy.exitFullScreen} title={copy.exitFullScreen} onClick={closeFull}><Icon name="close" size={14} /></button></div>
             {body}
         </div>
     );
@@ -132,7 +126,7 @@ export function ObjectPanel({ copy, view }: { copy: AgentWorldCopy; view: Object
                 <span className="aw-otitle"><b title={view.title}>{view.title}</b>{view.kind ? <span className="ds-chip tag" data-testid="agent-world-object-kind">{view.kind}</span> : null}</span>
                 {view.readings ? <Readings copy={copy} readings={view.readings} /> : null}
                 {run}{publish}
-                <button type="button" className="ds-btn sm icon" data-testid="agent-world-object-fullscreen" aria-label={copy.fullScreen} title={copy.fullScreen} onClick={() => setFull(true)}><Icon name="fullscreen" size={14} /></button>
+                <button type="button" className="ds-btn sm icon" data-testid="agent-world-object-fullscreen" ref={trigger} aria-label={copy.fullScreen} title={copy.fullScreen} onClick={openFull}><Icon name="fullscreen" size={14} /></button>
                 <button type="button" className="ds-btn sm icon" data-testid="agent-world-object-close" aria-label={copy.close} title={copy.close} onClick={view.onClose}><Icon name="close" size={14} /></button>
             </div>
             <div className="aw-obar" data-testid="agent-world-object-bar">

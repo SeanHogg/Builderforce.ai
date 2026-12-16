@@ -6,7 +6,7 @@
  * the theme flips) and the theme's tones.
  */
 
-import { useContext, useRef } from 'react';
+import { useContext, useMemo, useRef } from 'react';
 import { useThree } from '@react-three/fiber';
 import { worldThemeOf } from '@builderforce/agent-world/placement';
 import { useWorldColors, type ThemeColors } from '../../scene/themeColors';
@@ -36,8 +36,11 @@ export function WorldScene({ world, colors, crowd, reducedMotion, quality }: Wor
     // The interaction layer's pick, for every layer (the figures ring the selected agent).
     const selected = useWorldSelected(useContext(StageBusContext));
     const layer: WorldLayerProps = { colors, world: tones, crowd, reducedMotion, shadows, selected };
+    // One object per tone change: the lights re-apply (and ask for a frame) only when a tone does, not on every render.
+    const sky = tones?.lightSky, skyGround = tones?.lightGround;
+    const lights = useMemo(() => (sky && skyGround ? { sky, skyGround, sun: sky } : null), [sky, skyGround]);
     return <>
-        {tones && <WorldLighting colors={{ sky: tones.lightSky, skyGround: tones.lightGround, sun: tones.lightSky }}
+        {tones && lights && <WorldLighting colors={lights}
             theme={worldThemeOf(tones.worldBg)} shadowMapSize={shadows ? quality.shadowMapSize : 0} />}
         {tones && world && <WorldFog color={tones.fog} lift={lift} reducedMotion={reducedMotion} />}
         {tones && world && <WorldGround color={tones.ground} />}

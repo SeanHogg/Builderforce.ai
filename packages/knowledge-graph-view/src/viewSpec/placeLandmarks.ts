@@ -15,7 +15,7 @@ export const CANVAS_SURFACE_IDS = [
     'chat', 'graph', 'ideas', 'knowledge', 'scene3d', 'app', 'operate', 'insights', 'sessions', 'launch', 'room', 'calendar',
     'form', 'page', 'play', 'site', 'timeline', 'world', 'facilitate', 'model3d',
 ] as const;
-export type CanvasSurfaceKey = (typeof CANVAS_SURFACE_IDS)[number];
+type CanvasSurfaceKey = (typeof CANVAS_SURFACE_IDS)[number];
 
 export const SURFACE_LANDMARKS: Readonly<Record<CanvasSurfaceKey, AgentWorldLandmark>> = {
     chat: 'hq', graph: 'board', ideas: 'board', knowledge: 'knowledge', room: 'hq', app: 'app', operate: 'ops',

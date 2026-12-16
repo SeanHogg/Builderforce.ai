@@ -25,6 +25,8 @@ export interface RoomDragPreview {
     show(next: CanvasRoomDesign): void;
     /** Puts the piece down: hands the drag to `commit`, once, when one is in flight. */
     end(commit: (next: CanvasRoomDesign) => void): void;
+    /** Calls the drag off (a cancelled pointer): the preview is dropped and nothing is committed. */
+    cancel(): void;
 }
 
 export function useRoomDragPreview(design: CanvasRoomDesign, enabled = true): RoomDragPreview {
@@ -40,6 +42,7 @@ export function useRoomDragPreview(design: CanvasRoomDesign, enabled = true): Ro
         current: () => previewRef.current ?? designRef.current,
         latest: () => designRef.current,
         begin: clear,
+        cancel: clear,
         show: (next: CanvasRoomDesign) => { previewRef.current = next; setPreview(next); },
         end: (commit: (next: CanvasRoomDesign) => void) => {
             const moved = previewRef.current;

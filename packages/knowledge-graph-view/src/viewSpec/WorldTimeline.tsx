@@ -198,9 +198,9 @@ export function WorldTimeline({ copy, value, onChange, commits, historyMessage, 
     const canPlay = liveSession || !!commits?.length;
     return (
         <footer className="aw-timeline" data-testid="agent-world-timeline" aria-label={copy.live}>
-            <button className="aw-btn" type="button" disabled={!canPlay} aria-label={playing ? copy.stop : copy.run} aria-pressed={playing} data-testid="agent-world-play" onClick={togglePlay}>
+            <button className="aw-btn" type="button" disabled={!canPlay} aria-label={playing ? copy.stop : copy.run} data-testid="agent-world-play" onClick={togglePlay}>
                 <Icon name={playing ? 'pause' : 'play'} size={14} /></button>
-            <button className="aw-btn aw-speed" type="button" disabled={!canPlay} title={fillTemplate(copy.replaySpeed, { speed: speed + '×' })}
+            <button className="aw-btn aw-speed" type="button" disabled={!canPlay} title={fillTemplate(copy.replaySpeed, { speed: speed + '×' })} aria-label={fillTemplate(copy.replaySpeed, { speed: speed + '×' })}
                 onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed as (typeof SPEEDS)[number]) + 1) % SPEEDS.length]!)}>{speed}×</button>
             <div ref={group} className="aw-source">
                 <button className={'aw-btn aw-srcbtn' + (mode === 'live' ? ' live-on' : '')} type="button" data-testid="agent-world-replay-source"

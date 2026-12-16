@@ -82,6 +82,8 @@ function Effects({ layout, world }: { layout: ActivityLayout; world: WorldColors
         if (wrote.length || sent.length) invalidate();
     }, [layout, walkers, invalidate]);
 
+    // Each agent's pose, once per layout, not rebuilt every frame.
+    const posesById = useMemo(() => new Map(layout.frame.poses.map((pose) => [pose.agentId, pose])), [layout.frame.poses]);
     useFrame((_, delta) => {
         const state = live.current;
         if (!state.sparks.length && !state.flights.length && !sparks.count && !envelopes.count) return;
@@ -95,7 +97,7 @@ function Effects({ layout, world }: { layout: ActivityLayout; world: WorldColors
             sparks.setMatrixAt(i, m);
             sparks.setColorAt(i, c.set(agentColour(spark.colorIndex, world)));
         });
-        const at = new Map(layout.frame.poses.map((pose) => [pose.agentId, pose]));
+        const at = posesById;
         let shown = 0;
         for (const flight of state.flights) {
             const from = figureAt(walkers, flight.from, at.get(flight.from)), to = figureAt(walkers, flight.to, at.get(flight.to));

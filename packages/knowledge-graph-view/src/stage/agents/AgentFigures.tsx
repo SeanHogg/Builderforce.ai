@@ -26,7 +26,6 @@ import { WalkerFigure } from './WalkerFigure';
 import { agentKey } from '../interaction/affordances';
 import { figureWalkers } from './figureMotion';
 import { StageBusContext } from '../anchor/stageBus';
-import { gateAnchor, useLandmarkAnchors } from '../world/landmarks';
 
 /** The ring's inner and outer radius and its height above the ground (M:1735-1736), body units. */
 const RING = { inner: 0.62, outer: 0.8, segments: 40, lift: 0.16, opacity: 0.6 } as const;
@@ -76,13 +75,9 @@ function useFigureMeshes(capacity: number) {
     return meshes;
 }
 
-/**
- * Where a new figure first stands: a sub-agent at its parent (M:3658); one of a review's crew at the city gate, at the
- * world level, so it walks in (M:2558, M:3658); anyone else on its target.
- */
-export function spawnPoint(agent: Pick<LayerAgent, 'parentId' | 'crew'>, walkers: ReadonlyMap<string, Point3>, gate: Point3 | null): Point3 | undefined {
-    if (agent.parentId) return walkers.get(agent.parentId);
-    return agent.crew && gate ? gate : undefined;
+/** Where a new figure first stands: a sub-agent at its parent (M:3658), so it walks out; anyone else on its target. */
+export function spawnPoint(agent: Pick<LayerAgent, 'parentId'>, walkers: ReadonlyMap<string, Point3>): Point3 | undefined {
+    return agent.parentId ? walkers.get(agent.parentId) : undefined;
 }
 
 /** The target a crowd pose gives a walker. */
@@ -98,13 +93,6 @@ function Figures({ layout, colors, world, reducedMotion, shadows, selected }: Fi
     const walkers = useMemo(() => figureWalkers(stage), [stage]);
     /** Each shown agent's base colour and ring colour, in `layout.shown` order. */
     const tones = useRef<{ base: Color; ring: Color }[]>([]);
-    // The city gate a crew walks in through (world level only).
-    const anchors = useLandmarkAnchors();
-    const gate = useMemo<Point3 | null>(() => {
-        if (!layout.world) return null;
-        const [x, y, z] = gateAnchor(anchors).position;
-        return { x, y, z };
-    }, [anchors, layout.world]);
 
     useEffect(() => { body.castShadow = shadows; body.receiveShadow = shadows; invalidate(); }, [body, shadows, invalidate]);
     // A new pick re-rings at once (the stage draws on demand).
@@ -127,17 +115,22 @@ function Figures({ layout, colors, world, reducedMotion, shadows, selected }: Fi
         invalidate();
     }, [layout, colors, world, body, invalidate]);
 
+    const figuresAt = useMemo(() => new Map<string, Point3>(), []);
+    // Each shown agent's draw index, once per layout (the tethers colour by it).
+    const indexOf = useMemo(() => new Map(layout.shown.map((agent, i) => [agent.id, i])), [layout.shown]);
     useFrame((state, delta) => {
         const dt = Math.min(delta, MAX_STEP_S), now = state.clock.elapsedTime, unit = layout.unit;
         const { root, ring, q, flat, v, s, c } = scratch;
-        const at = new Map<string, Point3>();
+        // Where each figure is this frame: one map for the stage, cleared and refilled, not a new one per frame.
+        const at = figuresAt;
+        at.clear();
         let animating = false;
         layout.shown.forEach((agent, i) => {
             const pose = layout.frame.poses[i];
             if (!pose) return;
             const target = targetOf(pose);
-            // A new sub-agent appears at its parent and walks out; a crew walks in from the gate (M:3658).
-            const previous = walkers.get(agent.id) ?? spawnWalker(target, spawnPoint(agent, walkers, gate));
+            // A new sub-agent appears at its parent and walks out (M:3658).
+            const previous = walkers.get(agent.id) ?? spawnWalker(target, spawnPoint(agent, walkers));
             const walker = stepWalker(previous, target, dt, { speed: (agent.parentId ? SUB_AGENT_SPEED : WALK_SPEED) * unit, reducedMotion });
             walkers.set(agent.id, walker);
             at.set(agent.id, walker);
@@ -159,7 +152,7 @@ function Figures({ layout, colors, world, reducedMotion, shadows, selected }: Fi
         body.instanceMatrix.needsUpdate = true;
         rings.instanceMatrix.needsUpdate = true;
         if (rings.instanceColor) rings.instanceColor.needsUpdate = true;
-        writeTethers(tethers, parentTethers(layout.shown, at), layout, tones.current, TETHER.lift * layout.unit);
+        writeTethers(tethers, parentTethers(layout.shown, at), indexOf, tones.current, TETHER.lift * layout.unit);
         if (animating) invalidate();
     });
 
@@ -167,10 +160,9 @@ function Figures({ layout, colors, world, reducedMotion, shadows, selected }: Fi
 }
 
 /** Each sub-agent's line to its parent, in the sub-agent's colour (M:1744). */
-function writeTethers(lines: LineSegments, list: ReturnType<typeof parentTethers>, layout: ActivityLayout, tones: readonly { base: Color }[], lift: number): void {
+function writeTethers(lines: LineSegments, list: ReturnType<typeof parentTethers>, indexOf: ReadonlyMap<string, number>, tones: readonly { base: Color }[], lift: number): void {
     const positions = lines.geometry.getAttribute('position') as BufferAttribute;
     const colours = lines.geometry.getAttribute('color') as BufferAttribute;
-    const indexOf = new Map(layout.shown.map((agent, i) => [agent.id, i]));
     const count = Math.min(list.length, positions.count / 2);
     for (let i = 0; i < count; i += 1) {
         const { agentId, from, to } = list[i]!;

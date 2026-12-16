@@ -13,8 +13,9 @@ export interface WorkspaceLogs {
   publishLog: RunLog;
   /** Raw writer into the terminal, for the lazy shell's output. */
   writeTerminal: Writer;
-  onTerminalReady: (write: Writer) => void;
-  onOutputReady: (write: Writer) => void;
+  /** Returns the detach the terminal runs when it is disposed. */
+  onTerminalReady: (write: Writer) => () => void;
+  onOutputReady: (write: Writer) => () => void;
 }
 
 /**

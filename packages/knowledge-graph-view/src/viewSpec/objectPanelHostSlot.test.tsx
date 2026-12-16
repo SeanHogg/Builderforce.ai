@@ -26,7 +26,8 @@ describe('regression: the shared object panel carries a host\'s kept-alive page'
         fireEvent.click(screen.getByTestId('agent-world-object-fullscreen'));
         const full = screen.getByTestId('agent-world-object-full');
         const fullFrame = within(full).getByTestId('agent-world-object-slot');
-        expect(bodySlot).toHaveBeenCalledWith(null);
+        // The panel's frame was let go (React detaches a callback ref with null; it may pass more arguments).
+        expect(bodySlot.mock.calls.some(([frame]) => frame == null)).toBe(true);
         expect(bodySlot).toHaveBeenLastCalledWith(fullFrame);
         fireEvent.keyDown(window, { key: 'Escape' });
         expect(screen.queryByTestId('agent-world-object-full')).toBeNull();

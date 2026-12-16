@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, type PointerEvent as ReactPointerEvent } fr
 import { useFrame } from '@react-three/fiber';
 import { BoxGeometry, ConeGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, TorusGeometry } from 'three';
 import { Icon } from '@builderforce/design-system/react';
+import { defaultIsTypingTarget as typing } from '@builderforce/stage3d/kit';
 import type { AgentWorldCopy } from '../../viewSpec/agentWorldTypes';
 import { fillTemplate } from '../../template';
 import type { StageBus } from '../anchor/stageBus';
@@ -28,8 +29,6 @@ export function designKeyAction(key: string, shift: boolean): 'turnLeft' | 'turn
     return key === 'Delete' || key === 'Backspace' ? 'remove' : null;
 }
 
-const typing = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
-
 export interface DesignGripsProps {
     bus: StageBus;
     copy: AgentWorldCopy;
@@ -39,7 +38,7 @@ export interface DesignGripsProps {
     designing: boolean;
     picked: Target | null;
     /** The ground point under a screen point (client px), or null. */
-    groundAt(clientX: number, clientY: number): [number, number] | null;
+    groundAt(clientX: number, clientY: number, height?: number): [number, number] | null;
     onPick(t: Target, how: PickHow): void;
 }
 
@@ -78,14 +77,18 @@ export function DesignGrips({ bus, copy, ports, targets, live, designing, picked
         const el = e.currentTarget;
         el.setPointerCapture?.(e.pointerId);
         t.tag?.moveStart?.();
-        const move = (m: PointerEvent) => { const p = groundAt(m.clientX, m.clientY); if (p) t.tag?.move?.(p[0], p[1]); };
-        const up = () => {
-            el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
-            t.tag?.moveEnd?.();
+        // The drag picks its ground point on the floor the piece stands on (the HQ floor is raised), not on y = 0.
+        const height = t.tag?.moveHeight?.() ?? 0;
+        const move = (m: PointerEvent) => { const p = groundAt(m.clientX, m.clientY, height); if (p) t.tag?.move?.(p[0], p[1]); };
+        const off = () => {
+            el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', cancel);
         };
+        // Put down: the drag is written. Called off (the browser took the pointer): the preview is dropped, nothing is written.
+        const up = () => { off(); t.tag?.moveEnd?.(); };
+        const cancel = () => { off(); t.tag?.moveCancel?.(); };
         el.addEventListener('pointermove', move);
         el.addEventListener('pointerup', up);
-        el.addEventListener('pointercancel', up);
+        el.addEventListener('pointercancel', cancel);
     };
 
     return <div className="aw-grips" data-testid="aw-grips">{grips.map((t) => {

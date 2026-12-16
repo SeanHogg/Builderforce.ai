@@ -47,3 +47,28 @@ describe('createHeldWriter', () => {
     expect(text).toContain('serviceFailed {"service":"web","message":"Cannot find module vite"}');
   });
 });
+
+describe('createHeldWriter detach', () => {
+  it('regression: a terminal that unmounts is detached — output is held for the next one, never written to the disposed one', () => {
+    const writer = createHeldWriter();
+    const first: string[] = [];
+    const detach = writer.attach((data) => first.push(data));
+    writer.write('a');
+    detach();
+    writer.write('b');
+    expect(first).toEqual(['a']);
+    const second: string[] = [];
+    writer.attach((data) => second.push(data));
+    expect(second).toEqual(['b']);
+  });
+
+  it('regression: a stale detach (an older terminal unmounting after a newer one attached) leaves the newer one attached', () => {
+    const writer = createHeldWriter();
+    const detachOld = writer.attach(() => undefined);
+    const fresh: string[] = [];
+    writer.attach((data) => fresh.push(data));
+    detachOld();
+    writer.write('c');
+    expect(fresh).toEqual(['c']);
+  });
+});

@@ -1,5 +1,5 @@
 /** The VS Code host's world places, pure (`useWorldPlaces` lists them and routes their opens). */
-import { REVIEW_SITE_LANDMARKS, type AgentWorldLandmark } from '@builderforce/knowledge-graph-view';
+import { REVIEW_SITE_LANDMARKS, SURFACE_LANDMARKS, type AgentWorldLandmark } from '@builderforce/knowledge-graph-view';
 
 export interface ObjectPlace { id: string; title: string; kind: string; detail?: string; landmark?: AgentWorldLandmark }
 
@@ -15,8 +15,8 @@ export const reviewSiteLandmark = (id: string): AgentWorldLandmark | undefined =
  */
 export function worldPlaceRows(labels: Record<string, string>, objects: readonly ObjectPlace[]) {
   return [
-    { id: 'canvas:board', title: labels['world.board'] ?? 'Board', landmark: 'board' as const },
-    { id: 'canvas:health', title: labels['world.health'] ?? 'Project health', landmark: 'insights' as const },
+    { id: 'canvas:board', title: labels['world.board'] ?? 'Board', landmark: SURFACE_LANDMARKS.graph },
+    { id: 'canvas:health', title: labels['world.health'] ?? 'Project health', landmark: SURFACE_LANDMARKS.insights },
     ...REVIEW_SITE_LANDMARKS.map(kind => ({ id: REVIEW_SITE_PREFIX + kind, title: labels[`world.${kind}`] ?? kind, landmark: kind })),
     ...objects,
   ];

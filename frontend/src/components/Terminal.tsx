@@ -4,7 +4,8 @@ import { useTranslations } from 'next-intl';
 import { observeResizeOnAnimationFrame } from '../lib/observeResize';
 
 interface TerminalProps {
-  onReady?: (write: (data: string) => void) => void;
+  /** The terminal is ready to write to; what it returns (a detach) runs when the terminal is disposed. */
+  onReady?: (write: (data: string) => void) => void | (() => void);
   onInput?: (data: string) => void;
   /** An output pane (build and publish logs): no banner, no prompt, no typing. */
   readOnly?: boolean;
@@ -83,7 +84,7 @@ export function Terminal({ onReady, onInput, readOnly = false }: TerminalProps) 
         });
       }
 
-      onReady?.((data: string) => {
+      const detach = onReady?.((data: string) => {
         term!.write(data);
       });
 
@@ -106,13 +107,17 @@ export function Terminal({ onReady, onInput, readOnly = false }: TerminalProps) 
         window.removeEventListener('resize', onWindowResize);
         if (resizeTimer) clearTimeout(resizeTimer);
         fitCleanup?.();
+        if (typeof detach === 'function') detach();
       };
     };
 
     let cleanupFn: (() => void) | undefined;
-    init().then(fn => { cleanupFn = fn; });
+    let disposed = false;
+    // Unmounted before xterm loaded: the late cleanup (and the writer's detach) runs as soon as it exists.
+    init().then(fn => { if (disposed) fn(); else cleanupFn = fn; });
 
     return () => {
+      disposed = true;
       cleanupFn?.();
       term?.dispose();
       terminalRef.current = null;

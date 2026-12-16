@@ -23,7 +23,7 @@ export const WORLD_INTERIOR_STACK_MS = 600;
  * floors fly apart and settle. Reduced motion lands at once, as does any non-finite or negative clock.
  */
 export function interiorSpread(elapsedMs: number, reducedMotion = false): number {
-  if (reducedMotion || !Number.isFinite(elapsedMs)) return 1;
+  if (reducedMotion || !Number.isFinite(elapsedMs) || elapsedMs < 0) return 1;
   const t = Math.min(1, Math.max(0, elapsedMs / WORLD_INTERIOR_STACK_MS));
   return 1 - (1 - t) ** 3;
 }

@@ -44,15 +44,21 @@ export interface AgentSource {
     cards: readonly { id: string; agentId: string }[];
 }
 
-/** `slotOf` maps an agent's focus (a mark key) to its stage slot, -1 when it has none on show. */
-export function agentTargets(crowd: ActivityLayout | null, activity: AgentSource | null, slotOf: (key: string) => number): Target[] {
+/**
+ * `slotOf` maps an agent's focus (a mark key) to its stage slot, -1 when it has none on show. `figureOf` is where the agent's
+ * figure IS (the stage's ONE walker map, `figureMotion`): the badge, rim, ring and bar sit on the walking figure, not on the
+ * stop it walks to. A figure not drawn yet stands on its pose.
+ */
+export function agentTargets(crowd: ActivityLayout | null, activity: AgentSource | null, slotOf: (key: string) => number,
+    figureOf: (agentId: string) => { x: number; y: number; z: number } | undefined = () => undefined): Target[] {
     if (!crowd || !activity) return [];
     const byId = new Map(crowd.shown.map((agent) => [agent.id, agent]));
     const half = AGENT_HALF * crowd.unit, tall = AGENT_TALL * crowd.unit;
     const out: Target[] = [];
-    for (const pose of crowd.frame.poses) {
-        const agent = byId.get(pose.agentId);
+    for (const goal of crowd.frame.poses) {
+        const agent = byId.get(goal.agentId);
         if (!agent) continue;
+        const pose = figureOf(agent.id) ?? goal;
         const ask = activity.cards.find((card) => card.agentId === agent.id);
         out.push({ key: agentKey(agent.id), kind: ask ? 'ask' : 'agent', name: agent.name ?? agent.role, source: 'agent', ref: agent.id,
             slot: agent.focus ? slotOf(agent.focus) : -1, ...(ask ? { askId: ask.id } : {}),

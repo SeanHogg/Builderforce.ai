@@ -14,11 +14,11 @@ export interface RoomSeat {
 }
 
 /** The text of the latest message the viewer sent in the board's chat, if any. */
-export function lastUserSaid(messages: readonly { messageRole: string; body: string }[] | undefined): string | undefined {
+export function lastUserSaid(messages: readonly { role: string; content: string }[] | undefined): string | undefined {
   if (!messages) return undefined;
   for (let i = messages.length - 1; i >= 0; i--) {
     const message = messages[i]!;
-    if (message.messageRole === 'user') return message.body.trim() || undefined;
+    if (message.role === 'user') return message.content.trim() || undefined;
   }
   return undefined;
 }

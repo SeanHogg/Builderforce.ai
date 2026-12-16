@@ -20,14 +20,15 @@ describe('the room\'s people in the world', () => {
     expect(worldPeople(undefined, 'u1')).toBeUndefined();
   });
 
+  // The Brain conversation's messages (`BrainMessage`: role, content) — the shape CanvasSurfaceStage hands it.
   it('regression: what the viewer last sent is their latest user message', () => {
     expect(lastUserSaid([
-      { messageRole: 'user', body: 'First' },
-      { messageRole: 'assistant', body: 'Done' },
-      { messageRole: 'user', body: ' Make it blue ' },
-      { messageRole: 'assistant', body: 'On it' },
+      { role: 'user', content: 'First' },
+      { role: 'assistant', content: 'Done' },
+      { role: 'user', content: ' Make it blue ' },
+      { role: 'assistant', content: 'On it' },
     ])).toBe('Make it blue');
-    expect(lastUserSaid([{ messageRole: 'assistant', body: 'Hi' }])).toBeUndefined();
+    expect(lastUserSaid([{ role: 'assistant', content: 'Hi' }])).toBeUndefined();
     expect(lastUserSaid(undefined)).toBeUndefined();
   });
 });

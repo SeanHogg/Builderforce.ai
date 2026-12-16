@@ -27,7 +27,7 @@ export interface InteractionDomProps {
     focus: string | null;
     mode: 'look' | 'walk' | 'design';
     pointer(): { x: number; y: number } | null;
-    groundAt(clientX: number, clientY: number): [number, number] | null;
+    groundAt(clientX: number, clientY: number, height?: number): [number, number] | null;
     onPick(t: Target, how: PickHow): void;
     onOver(key: string | null): void;
     onFocusKey(key: string | null): void;

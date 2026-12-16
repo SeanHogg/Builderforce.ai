@@ -1,8 +1,8 @@
 /**
  * `@builderforce/knowledge-graph-view/testing` — the WS3 fixture graphs (code, docs and
  * mixed) and a scripted `KnowledgeGraphSource`. Every host renders these fixtures (Rovr's
- * WS6 acceptance is "renders the WS3 fixtures identically"). Type-only imports from
- * memory, so this module runs anywhere.
+ * WS6 acceptance is "renders the WS3 fixtures identically"). The fixtures make type-only imports from
+ * memory; the host-test exports at the end are the shell's own panel and site port.
  */
 
 import type { Finding, KEdge, KNode, KnowledgeGraph, ReviewPlan, ReviewReport } from '@seanhogg/builderforce-memory/knowledge';
@@ -199,3 +199,11 @@ export async function openList({ screen, fireEvent }: ListOpener, name = 'List')
 export function expandAllFindings({ fireEvent }: Pick<ListOpener, 'fireEvent'>, root: ParentNode): void {
     for (const toggle of root.querySelectorAll('button[aria-expanded="false"]')) fireEvent.click(toggle);
 }
+
+/**
+ * For HOST tests only: the shell renders the object panel and provides the site port itself, so no host renders or reads
+ * either in production. A host's tests render the shared panel from its own object view, and read the site port the shell
+ * hands the stage, to check the host's half of the contract.
+ */
+export { ObjectPanel } from './viewSpec/ObjectPanel';
+export { WorkspaceSiteContext, type WorkspaceSiteValue } from './stage/world/hq/siteContext';

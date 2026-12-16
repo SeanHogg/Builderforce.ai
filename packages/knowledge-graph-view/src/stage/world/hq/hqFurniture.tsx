@@ -9,7 +9,7 @@
  * A room with no writer is read-only: no tag in any mode, so Design mode draws no grip on it.
  */
 
-import { createContext, useCallback, useContext, useMemo, useRef } from 'react';
+import { createContext, useContext, useMemo, useRef } from 'react';
 import { Vector3, type Group } from 'three';
 import {
     ROOM_FURNITURE_SPECS, ROOM_ROTATE_STEP, moveRoomFurniture, removeRoomFurniture, turnRoomFurniture,
@@ -19,26 +19,41 @@ import { useRoomDragPreview, type RoomFurnitureDesigning, type RoomPieceGripProp
 import { handleTag, type HandleTag } from '../../interaction/affordances';
 import type { WorldRoom } from '../../../viewSpec/agentWorldTypes';
 
-/** A ground point (world x, z) in the piece's room frame; null before the piece is drawn. */
-type ToRoom = (x: number, z: number) => readonly [number, number] | null;
-type PieceTag = (id: string, toRoom: ToRoom) => HandleTag | null;
+/** Where a piece is drawn: a ground point (world x, z) in its room frame, and the world height of the floor it stands on. */
+interface PieceFrame {
+    /** Null before the piece is drawn. */
+    toRoom(x: number, z: number): readonly [number, number] | null;
+    /** The floor's world y (the HQ stands raised on the plaza); 0 before the piece is drawn. */
+    floorY(): number;
+}
+type PieceTag = (id: string, frame: PieceFrame) => HandleTag | null;
 
 const PieceTagContext = createContext<PieceTag | null>(null);
 const ground = new Vector3();
+const floor = new Vector3();
 
 /** One piece in its tagged group. A stable component, as `RoomFurnitureLayer` asks of a grip; the tag comes from context. */
 function FurniturePiece({ itemId, children }: RoomPieceGripProps) {
     const tagOf = useContext(PieceTagContext);
     const group = useRef<Group>(null);
-    // The wrapper stands at the layer's origin, so its local frame is the room's: the HQ's scale and floor height drop out.
-    const toRoom = useCallback<ToRoom>((x, z) => {
-        const node = group.current;
-        if (!node) return null;
-        node.updateWorldMatrix(true, false);
-        const at = node.worldToLocal(ground.set(x, 0, z));
-        return [at.x, at.z];
-    }, []);
-    const tag = tagOf?.(itemId, toRoom);
+    // The wrapper stands at the layer's origin, so its local frame is the room's and its world y is the floor's top: the HQ's
+    // scale and floor height drop out of a move, and a drag picks its ground point on that floor.
+    const frame = useMemo<PieceFrame>(() => ({
+        toRoom: (x, z) => {
+            const node = group.current;
+            if (!node) return null;
+            node.updateWorldMatrix(true, false);
+            const at = node.worldToLocal(ground.set(x, node.getWorldPosition(floor).y, z));
+            return [at.x, at.z];
+        },
+        floorY: () => {
+            const node = group.current;
+            if (!node) return 0;
+            node.updateWorldMatrix(true, false);
+            return node.getWorldPosition(floor).y;
+        },
+    }), []);
+    const tag = tagOf?.(itemId, frame);
     return <group ref={group} userData={tag ? handleTag(tag) : {}}>{children}</group>;
 }
 
@@ -67,7 +82,7 @@ export function useRoomFurnitureTags(design: CanvasRoomDesign, room: WorldRoom |
         if (!writable) return null;
         const write = (next: CanvasRoomDesign) => { if (next !== live.current.drag.latest()) live.current.room?.onChange?.(next); };
         const nameOf = (piece: RoomFurniture) => live.current.room?.pieceName?.(piece) ?? live.current.fallbackName;
-        return (id, toRoom) => {
+        return (id, frame) => {
             const { drag: d } = live.current;
             const piece = d.current().furniture.find((item) => item.id === id);
             if (!piece) return null;
@@ -75,11 +90,13 @@ export function useRoomFurnitureTags(design: CanvasRoomDesign, room: WorldRoom |
             return {
                 key: `furniture:${id}`, kind: 'furniture', name: nameOf(piece),
                 move: (x, z) => {
-                    const at = toRoom(x, z);
+                    const at = frame.toRoom(x, z);
                     if (at) d.show(moveRoomFurniture(d.current(), id, at[0], at[1]));
                 },
                 moveStart: () => d.begin(),
                 moveEnd: () => d.end(write),
+                moveCancel: () => d.cancel(),
+                moveHeight: () => frame.floorY(),
                 actions: {
                     ...(turns ? {
                         turnLeft: () => write(turnRoomFurniture(d.latest(), id, -ROOM_ROTATE_STEP)),

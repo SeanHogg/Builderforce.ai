@@ -15,9 +15,9 @@
   background: var(--bf-surface-2); white-space: nowrap;
 }
 .aw-address small { color: var(--bf-text-muted); overflow: hidden; text-overflow: ellipsis; }
-.aw-rdot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--bf-success); }
-.aw-address[data-state='saved'] .aw-rdot { background: var(--bf-text-muted); }
-.aw-rdot[data-hollow] { background: transparent; box-shadow: inset 0 0 0 1.5px var(--bf-text-muted); }
+.aw-addr-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--bf-success); }
+.aw-address[data-state='saved'] .aw-addr-dot { background: var(--bf-text-muted); }
+.aw-addr-dot[data-hollow] { background: transparent; box-shadow: inset 0 0 0 1.5px var(--bf-text-muted); }
 
 /* The page in its device frame (100% / 620 / 340; the phone rounded), with the not-running veil over it. */
 :is(.aw-object, .aw-objfull) > .aw-obody { position: relative; }

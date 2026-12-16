@@ -37,6 +37,7 @@ import { StageHalos } from './StageHalos';
 import { agentTargets, anchorOf, markTargets, rosterKey, tagTargets } from './targets';
 import { setWorldSelected } from './worldSelection';
 import { followTargetOf } from './followTarget';
+import { figureWalkers } from '../agents/figureMotion';
 
 /** Tagged groups are re-read this often (s): they move rarely, and a scene walk each frame would cost. */
 const SCAN_S = 0.25;
@@ -72,6 +73,7 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
     const scan = useRef({ at: -Infinity, tags: [] as Target[] });
     const marks = useRef({ placement: null as unknown, extrude: -1, list: [] as Target[] });
     const signature = useRef('');
+    const walkers = useMemo(() => figureWalkers(bus), [bus]);
     const crowdRef = useRef(crowd);
     crowdRef.current = crowd;
 
@@ -82,7 +84,7 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
             marks.current = { placement: bus.placement, extrude, list: markTargets(bus.placement, extrude) };
         }
         if (now - scan.current.at >= SCAN_S) scan.current = { at: now, tags: tagTargets(scene, places) };
-        const next = [...marks.current.list, ...scan.current.tags, ...agentTargets(crowd, activity, (key) => bus.slotOf(key))];
+        const next = [...marks.current.list, ...scan.current.tags, ...agentTargets(crowd, activity, (key) => bus.slotOf(key), (id) => walkers.get(id))];
         live.current = next;
         const sig = rosterKey(next);
         if (sig !== signature.current) { signature.current = sig; setRoster(next); }
@@ -155,11 +157,13 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
 
     const groundAt = useMemo(() => {
         const ray = new Raycaster(), ndc = new Vector2(), ground = new Plane(new Vector3(0, 1, 0), 0), hit = new Vector3();
-        return (clientX: number, clientY: number): [number, number] | null => {
+        // The ground point under a screen point, on the horizontal plane at `height` (a raised floor's top, else y = 0).
+        return (clientX: number, clientY: number, height = 0): [number, number] | null => {
             const r = gl.domElement.getBoundingClientRect();
             if (r.width === 0 || r.height === 0) return null;
             ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
             ray.setFromCamera(ndc, camera);
+            ground.constant = -height;
             return ray.ray.intersectPlane(ground, hit) ? [hit.x, hit.z] : null;
         };
     }, [gl, camera]);

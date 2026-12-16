@@ -50,3 +50,15 @@ describe('useRoomDragPreview', () => {
         expect(result.current.shown).toBe(design);
     });
 });
+
+describe('useRoomDragPreview cancel', () => {
+    it('regression: a cancelled drag drops the preview and commits nothing, even on a later put-down', () => {
+        const commit = vi.fn();
+        const { result } = renderHook(() => useRoomDragPreview(design));
+        act(() => { result.current.begin(); result.current.show(moveRoomFurniture(result.current.current(), furniture.id, 2, 1)); });
+        act(() => { result.current.cancel(); });
+        expect(result.current.shown).toBe(design);
+        act(() => { result.current.end(commit); });
+        expect(commit).not.toHaveBeenCalled();
+    });
+});

@@ -6,6 +6,7 @@
  */
 
 import { useEffect, useMemo } from 'react';
+import { useThree } from '@react-three/fiber';
 import { CanvasTexture, SRGBColorSpace } from 'three';
 
 /** The subset of a 2D context the painters use: a real `CanvasRenderingContext2D`, or a test's recorder. */
@@ -40,6 +41,8 @@ export function useCanvasTexture(width: number, height: number, paint: Painter, 
         tex.anisotropy = TEXTURE_ANISOTROPY;
         return tex;
     }, [width, height]);
+    // The stage draws on demand: a repaint asks for a frame, or the old picture stays until something else draws.
+    const invalidate = useThree((state) => state.invalidate);
     useEffect(() => () => texture?.dispose(), [texture]);
     useEffect(() => {
         const canvas = texture?.image as HTMLCanvasElement | undefined;
@@ -48,6 +51,7 @@ export function useCanvasTexture(width: number, height: number, paint: Painter, 
         try {
             paint(ctx, width, height);
             texture.needsUpdate = true;
+            invalidate();
         } catch (error) {
             console.error('[agent-world] painting a world texture failed', error);
         }

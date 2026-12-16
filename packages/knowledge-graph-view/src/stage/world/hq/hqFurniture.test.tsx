@@ -18,8 +18,9 @@ import { useRoomFurnitureTags } from './hqFurniture';
 
 const projector = { width: 800, height: 600, key: 'k', pxPerWorld: 10, project(_x: number, _y: number, _z: number, out: number[]) { out[0] = 400; out[1] = 300; return true; } } as unknown as Projector;
 const bus = { projector, proxyRoot: null, onFrame: () => () => true, onSettle: () => () => true } as unknown as StageBus;
-/** The piece's room frame is the ground's, one to one, in these tests. */
-const sameFrame = (x: number, z: number) => [x, z] as const;
+/** The piece's room frame is the ground's, one to one, in these tests; its floor stands raised, as the HQ's does. */
+const FLOOR_Y = 0.17;
+const sameFrame = { toRoom: (x: number, z: number) => [x, z] as const, floorY: () => FLOOR_Y };
 
 function roomWith(): { design: CanvasRoomDesign; desk: string; screen: string } {
     const withDesk = addRoomFurniture(defaultCanvasRoomDesign(), { kind: 'desk' });
@@ -107,5 +108,28 @@ describe('regression: furniture moves through the room writer', () => {
         expect(result.current.shown).toBe(design);
         rerender({ designing: true });
         expect(result.current.shown).toBe(design);
+    });
+
+    it('regression: a cancelled pointer drops the drag — nothing is written — and a drag picks its ground on the raised floor', () => {
+        const { design, desk } = roomWith();
+        const onChange = vi.fn();
+        const { result } = renderHook(() => useRoomFurnitureTags(design, { design, onChange }, copy.furniture, true));
+        const tag = result.current.tagOf!(desk, sameFrame)!;
+        expect(tag.moveHeight!()).toBe(FLOOR_Y);
+        const piece = target('furniture', { key: tag.key, name: tag.name, tag });
+        const groundAt = vi.fn((_x: number, _y: number, _height?: number) => [1, 1.5] as [number, number]);
+        const { container } = render(<DesignGrips bus={bus} copy={copy} ports={{}} targets={[piece]} live={() => [piece]} picked={null}
+            designing groundAt={groundAt} onPick={vi.fn()} />);
+        const grip = container.querySelector<HTMLButtonElement>(`[data-grip="${tag.key}"]`)!;
+        fireEvent.pointerDown(grip, { pointerId: 1 });
+        act(() => { grip.dispatchEvent(new MouseEvent('pointermove', { clientX: 5, clientY: 5 })); });
+        expect(groundAt).toHaveBeenLastCalledWith(5, 5, FLOOR_Y);
+        expect(result.current.shown).not.toBe(design);
+        act(() => { grip.dispatchEvent(new MouseEvent('pointercancel')); });
+        expect(onChange).not.toHaveBeenCalled();
+        expect(result.current.shown).toBe(design);
+        // The cancelled drag's listeners are gone: a later pointerup writes nothing either.
+        act(() => { grip.dispatchEvent(new MouseEvent('pointerup')); });
+        expect(onChange).not.toHaveBeenCalled();
     });
 });

@@ -7,12 +7,12 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Html } from '@react-three/drei';
-import { useFrame } from '@react-three/fiber';
 import { BoxGeometry, MeshBasicMaterial, PlaneGeometry, type Texture } from 'three';
 import type { LayerAgent } from '@builderforce/agent-world/stage';
 import type { ThemeColors } from '../../../scene/themeTokens';
 import type { AgentWorldCopy, AgentWorldRow } from '../../../viewSpec/agentWorldTypes';
 import { SHADOWED, useWorldMaterial } from '../worldMaterial';
+import { useIdleLoop } from '../landmarks/idleLoop';
 import { useCanvasTexture } from '../board/canvasTexture';
 import { KIOSK, kioskSlots, placeHandle, screenKind, type KioskSlot } from '../hq/hqLayout';
 import { placeActions, type PlaceRun, type WorkspaceSiteValue } from '../hq/siteContext';
@@ -36,14 +36,16 @@ interface Shared {
     post: ReturnType<typeof useWorldMaterial>;
 }
 
+/** The cursor is lit in the first half of each half second. */
+export function blinkLit(now: number): boolean {
+    return Math.floor(now * 2) % 2 === 0;
+}
+
 /** The terminal cursor blinks twice a second while an agent runs something (M:3624-3625); still under reduced motion. */
 function useBlink(on: boolean, reducedMotion: boolean): boolean {
     const [lit, setLit] = useState(true);
-    useFrame(({ clock }) => {
-        if (!on || reducedMotion) return;
-        const next = Math.floor(clock.elapsedTime * 2) % 2 === 0;
-        if (next !== lit) setLit(next);
-    });
+    // The stage draws on demand: the blink asks for its own frames (the decorative idle loop) while it runs.
+    useIdleLoop(on && !reducedMotion ? (now) => { const next = blinkLit(now); if (next !== lit) setLit(next); } : null);
     return on && (reducedMotion || lit);
 }
 

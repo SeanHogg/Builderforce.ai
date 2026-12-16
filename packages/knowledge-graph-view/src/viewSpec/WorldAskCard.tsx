@@ -41,8 +41,11 @@ export function WorldAskCard({ card, activity, variant }: { card: AskCard; activ
             sending.current = false;
         }
     };
-    if (shape === 'pill') return <button className="aw-askpill" type="button" data-tone={card.kind} aria-label={card.question} onClick={() => activity.focusAsk(card.id)}>
-        {card.kind === 'approval' ? copy.askPillApproval : copy.askPillQuestion}</button>;
+    if (shape === 'pill') {
+        // The name starts with what the pill shows (label in name), then says what is asked.
+        const pill = card.kind === 'approval' ? copy.askPillApproval : copy.askPillQuestion;
+        return <button className="aw-askpill" type="button" data-tone={card.kind} aria-label={`${pill} ${card.question}`} onClick={() => activity.focusAsk(card.id)}>{pill}</button>;
+    }
     const who = asker(card, activity);
     if (shape === 'compact') return <button className="aw-askcard" type="button" data-tone={card.kind} style={who.swatch} data-ask={card.id}
         aria-label={fillTemplate(copy.askCompactLabel, { name: who.name, verb, question: card.question })} onClick={() => activity.focusAsk(card.id)}>

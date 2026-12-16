@@ -36,6 +36,10 @@ export interface HandleTag {
     moveStart?: () => void;
     /** Design mode: the drag that `move` followed is put down (pointer up). A layer that previews a drag commits it here. */
     moveEnd?: () => void;
+    /** Design mode: the drag is called off (pointer cancel, a lost capture): nothing is written. A previewing layer drops its preview. */
+    moveCancel?: () => void;
+    /** Design mode: the world height (y) of the floor the object moves on; a drag picks its ground point on that plane. Absent ⇒ 0. */
+    moveHeight?: () => number;
     /** A run-able object that is running (the Run chip reads Stop). */
     running?: boolean;
     /** The place is highlighted (a stage halo pulses round it). */

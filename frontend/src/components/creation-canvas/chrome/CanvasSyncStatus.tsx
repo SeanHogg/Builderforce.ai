@@ -67,6 +67,6 @@ export function CanvasSyncStatus({ state, pending }: CanvasSyncStatusProps) {
 
 /** The live one: reads the shared local-first sync driver. Renders nothing where the device cannot hold the store. */
 export function CanvasSyncIndicator() {
-  const status = useCanvasSyncStatus();
+  const status = useStudioSyncStatus();
   return status ? <CanvasSyncStatus state={status.state} pending={status.pending} /> : null;
 }

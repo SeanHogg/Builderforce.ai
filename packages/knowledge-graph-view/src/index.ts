@@ -41,11 +41,8 @@ export type { ViewSpec } from './types';
 export { planViewSpec, type ViewSpecContext, type ViewSpecPlan, type ViewSpecReport } from './viewSpec/applyViewSpec';
 export { AgentWorldSurface, focusFromViewSpec, StageVeil } from './viewSpec/AgentWorldSurface';
 export { AGENT_WORLD_COPY_EN } from './viewSpec/agentWorldCopy';
-export { ObjectPanel } from './viewSpec/ObjectPanel';
 export type { ObjectReadings, WorldRoom } from './viewSpec/agentWorldTypes';
-/** The site port the shell provides round any stage (its places, run state and the ONE place-action source). */
-export { WorkspaceSiteContext, type WorkspaceSiteValue } from './stage/world/hq/siteContext';
-export { CANVAS_SURFACE_IDS, REVIEW_SITE_LANDMARKS, SURFACE_LANDMARKS, TOUR_LANDMARK, landmarkOfSurface, type CanvasSurfaceKey } from './viewSpec/placeLandmarks';
+export { REVIEW_SITE_LANDMARKS, SURFACE_LANDMARKS, TOUR_LANDMARK, landmarkOfSurface } from './viewSpec/placeLandmarks';
 export type { AgentWorldLandmark } from './viewSpec/agentWorldTypes';
 export { WorldProjectSitesContext, type WorldProjectSites, type WorldProjectSitesSink } from './viewSpec/worldProjectSites';
 export type { AgentWorldCopy, AgentWorldSurfaceProps, AgentWorldTab, PlaceTab, ReplaySelection, SiteSignState, WorldStage, ObjectViewModel, ConnectHost, WorldBudget, LibraryAction, WorldHeaderHost } from './viewSpec/AgentWorldSurface';

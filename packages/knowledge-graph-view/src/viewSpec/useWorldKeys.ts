@@ -4,8 +4,7 @@
  * (the ask, the pick, the floor, the building) is the stage's Esc, which runs after the shell's.
  */
 import { useEffect, useRef } from 'react';
-
-const isTyping = (target: EventTarget | null) => target instanceof HTMLElement && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+import { defaultIsTypingTarget as isTyping } from '@builderforce/stage3d/kit';
 
 /** The dialogs and popups that take their own Esc first. */
 const OWN_ESC = '.aw-objfull, .aw-pop[open], .aw-srcpop:not([hidden])';

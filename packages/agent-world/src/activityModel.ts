@@ -59,8 +59,6 @@ export interface WorldAgent {
   source?: AgentSource;
   /** The agent that started it (a sub-agent's owner). */
   parentId?: string;
-  /** One of a review's crew: it walks in through the city gate (the design's `crew`, M:3658). */
-  crew?: boolean;
   lead: boolean;
   executive: boolean;
   state: AgentRunState;

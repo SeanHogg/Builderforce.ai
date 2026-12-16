@@ -8,17 +8,17 @@
  */
 
 import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from 'react';
-import { useFrame } from '@react-three/fiber';
 import { BoxGeometry, Matrix4, Quaternion, Vector3, type InstancedMesh, type MeshStandardMaterial } from 'three';
 import type { ThemeColors, WorldColors } from '../../../scene/themeTokens';
 import type { AgentWorldRow } from '../../../viewSpec/agentWorldTypes';
 import { SHADOWED, useWorldMaterial } from '../worldMaterial';
+import { useIdleLoop } from '../landmarks/idleLoop';
 import { placeActions, type LotFolder, type PlaceRun, type WorkspaceSiteValue } from '../hq/siteContext';
 import { placeHandle } from '../hq/hqLayout';
 import { LOT, LOT_BEACON, lotLook, lotRoofColour, lotShape, type LotBox } from './lotLayout';
 
 const STOREY_SURFACE = { roughness: 0.6 } as const;
-const BEACON_GLOW = 1.2;
+export const BEACON_GLOW = 1.2;
 
 export interface WebsiteLotsProps {
     rows: readonly AgentWorldRow[];
@@ -46,11 +46,17 @@ function useBoxes(mesh: RefObject<InstancedMesh | null>, boxes: readonly LotBox[
     }, [mesh, boxes]);
 }
 
+/** The beacon's glow at `now` seconds: pulsing while the site runs, steady otherwise and under reduced motion. */
+export function beaconGlow(now: number, pulse: boolean, reducedMotion: boolean): number {
+    return pulse && !reducedMotion ? BEACON_GLOW * (0.35 + 0.65 * Math.abs(Math.sin(now * 3))) : BEACON_GLOW;
+}
+
 function Beacon({ colour, pulse, reducedMotion }: { colour: string; pulse: boolean; reducedMotion: boolean }) {
     const material = useWorldMaterial(colour, { emissive: colour, emissiveIntensity: BEACON_GLOW });
-    useFrame(({ clock }) => {
-        material.emissiveIntensity = pulse && !reducedMotion ? BEACON_GLOW * (0.35 + 0.65 * Math.abs(Math.sin(clock.elapsedTime * 3))) : BEACON_GLOW;
-    });
+    // The stage draws on demand: the pulse asks for its own frames (the decorative idle loop), and rests steady when it stops.
+    const pulsing = pulse && !reducedMotion;
+    useIdleLoop(pulsing ? (now) => { material.emissiveIntensity = beaconGlow(now, true, false); } : null);
+    useEffect(() => { if (!pulsing) material.emissiveIntensity = BEACON_GLOW; }, [pulsing, material]);
     return <mesh material={material} position={[...LOT_BEACON.at]} castShadow>
         <sphereGeometry args={[LOT_BEACON.radius, 16, 12]} />
     </mesh>;
