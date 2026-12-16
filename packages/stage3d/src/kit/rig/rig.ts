@@ -1,27 +1,41 @@
 /**
  * Owns the stage camera's ground and orbit views. Gestures, the R3F frame loop and picking all read this pose.
  * Placement transitions tween in perspective orbit space and land in the requested projection.
- * Reduced motion skips the tween. The caller supplies the frame clock.
+ * Reduced motion skips the tween. The caller supplies the frame clock. The state and its read side are `RigState`
+ * (`rigState.ts`); this class is the moves: home, fit, zoom, fly, pan, orbit, Flat, walk and follow.
  */
 
 import { RESTING_DEPTH } from '../depth';
-import { now as clock, Tween, TWEEN_MS } from '../tween';
-import type { Projector, ScreenFrame } from '../pick';
-import { orbitDistanceFor, fittedOrbitDistance, orbitPxPerWorld, projectGround, projectOrbit, type GroundView, type OrbitPose } from '../projection';
-import type { CameraRig, OrbitView } from '../types';
-import { fillPose, type OrbitState, type RigPose, type RigView } from './rigPose';
+import { now as clock, TWEEN_MS } from '../tween';
+import { orbitDistanceFor, fittedOrbitDistance } from '../projection';
+import type { CameraRig } from '../types';
+import type { OrbitState, RigView } from './rigPose';
 import {
-    clamp, DEFAULT_FOV, DOLLY_MAX, DOLLY_MIN, FLAT_PITCH, groundProjector, lerp, lerpAngle, MAX_ZOOM_FACTOR, MIN_ZOOM_FACTOR,
-    ORBIT_DEG_PER_PX, orbitDepthAt, orbitProjector, WALK_DISTANCE, WALK_PITCH_ABOVE_LOW,
+    approach, blendOrbit, clamp, coupledPitch, DOLLY_MAX, DOLLY_MIN, FLAT_PITCH, flyEase, followSettled, followStep, lerp,
+    MAX_ZOOM_FACTOR, MIN_ZOOM_FACTOR, ORBIT_DEG_PER_PX, WALK_DISTANCE, WALK_PITCH, type CameraModel, type FollowOptions,
 } from './rigMath';
+import { RigState, type FollowTarget } from './rigState';
 
 export { CAMERA_DISTANCE, DEFAULT_FOV, FLAT_PITCH, MAX_ZOOM_FACTOR, MIN_ZOOM_FACTOR, ORBIT_DEG_PER_PX, ORBIT_KEY_DEG } from './rigMath';
-
+export { approach, coupledPitch, flyEase, followSettled, followStep, WALK_PITCH, WHEEL_ZOOM, type CameraModel, type FollowOptions, type FollowPose } from './rigMath';
+export type { FollowTarget, WalkerPose } from './rigState';
 export type { OrbitState, RigPose, RigView } from './rigPose';
 
-export class RigController {
-    private distanceBounds?: readonly [number, number];
-    private orbitTiltBounds?: [number, number];
+export class RigController extends RigState {
+    /**
+     * Adopts a placement's camera behaviour (null drops it): the pitch now follows the distance, and the drag, wheel and
+     * dolly use the model's rates and limits. Applied at once, without a tween.
+     */
+    setCameraModel(model: CameraModel | null): void {
+        this.model = model;
+        this.lean = 0;
+        if (model && this.kind === 'orbit') {
+            const fix = (o: OrbitState) => { const distance = clamp(o.distance, ...model.distance); return { ...o, distance, pitch: coupledPitch(model, distance, 0) }; };
+            this.orbitHome = fix(this.orbitHome);
+            if (!this.walking) this.orbit = fix(this.orbit);
+        }
+        this.changed();
+    }
 
     /** A room's dimensions may change independently of the orbit's panned target. */
     setOrbitLimits(distance: readonly [number, number], tilt: [number, number]): void {
@@ -38,73 +52,6 @@ export class RigController {
         this.changed();
     }
 
-    private view: RigView = { cx: 0, cz: 0, zoom: 1 };
-    private home: RigView = { cx: 0, cz: 0, zoom: 1 };
-    private from: RigView = this.view;
-    /** Where the running ground tween lands: the home (a fit) or a {@link flyTo} target. */
-    private target: RigView = this.view;
-    /** The screen point the last zoom was about (the semantic zoom's focus); null = the box centre. */
-    focusPoint: readonly [number, number] | null = null;
-    /** Only a zoom gesture or explicit zoom flight may change semantic levels. */
-    private zoomRequested = false;
-    get canChangeZoomLevel(): boolean { return this.zoomRequested; }
-    private readonly tween = new Tween();
-    /** Ground views rest tilted on first paint (no tween from flat); the depth control still spans 0..1. */
-    private depthNow = RESTING_DEPTH;
-    private tiltRange: readonly [number, number] = [0, 0];
-    /** The orbit's flat state, and the pitch 3D returns to (the placement's, within its tilt range). */
-    private flatNow = false;
-    private restingPitch = 45;
-    private moved = false;
-    /** The person zoomed or panned (a dolly, slide, ground pan or centring; a turn does not): a resize keeps their framing. */
-    private reframed = false;
-    private listeners = new Set<() => void>();
-    /** Which kind of view is current (or being tweened TO). */
-    private kind: 'ground' | 'orbit' = 'ground';
-    private orbit: OrbitState = { tx: 0, ty: 0, tz: 0, yaw: 0, pitch: 45, distance: 1000, fov: DEFAULT_FOV };
-    private orbitHome: OrbitState = this.orbit;
-    /** A tween in orbit space (orbit → orbit, or across the kinds): from, to. */
-    private blend: { from: OrbitState; to: OrbitState } | null = null;
-    /** Fit-to-content (`OrbitView.radius`): the radius the orbit must keep in frame; the distance follows the box's aspect. */
-    private fitView: OrbitView | undefined;
-    /** The extrude multiplier Flat collapses an orbit to (`OrbitView.flatDepth`); undefined = heights stay full. */
-    private flatDepth: number | undefined;
-    /** How long a resize re-fit and a view change take (the stage sets 0 under reduced motion). */
-    motionMs = TWEEN_MS;
-    width = 0;
-    height = 0;
-
-    /** Called on every change (a frame is needed). */
-    subscribe(fn: () => void): () => void { this.listeners.add(fn); return () => this.listeners.delete(fn); }
-    private changed(): void { for (const fn of this.listeners) fn(); }
-
-    get current(): Readonly<RigView> { return this.view; }
-    get currentOrbit(): Readonly<OrbitState> { return this.orbit; }
-    get depth(): number { return this.depthNow; }
-    get tweening(): boolean { return this.tween.active; }
-    get userMoved(): boolean { return this.moved; }
-    /** True for an orbit placement: drags rotate, the wheel dollies. */
-    get orbiting(): boolean { return this.kind === 'orbit'; }
-    /** The orbit's heading in degrees (0 faces north); a ground view never turns. */
-    get yaw(): number { return this.kind === 'orbit' ? this.orbit.yaw : 0; }
-    /** The projection to draw with NOW: perspective for orbit and for any orbit-space tween. */
-    get projection(): RigPose['projection'] { return this.kind === 'orbit' || this.blend ? 'perspective' : 'orthographic'; }
-    /** The marks' extrude multiplier: the depth control on the ground, full in orbit (the 3D scene stands up). */
-    get depthUniform(): number {
-        const target = this.kind === 'orbit' ? this.orbitDepth() : this.depthNow;
-        // Across a re-home (Map ↔ 3D) the extrude follows the camera tween instead of snapping.
-        return this.tween.active && this.depthT < 1 ? lerp(this.depthFrom, target, this.depthT) : target;
-    }
-    /** An orbit's extrude: full, or — when the placement names a `flatDepth` — collapsing toward it as the pitch comes down to Flat. */
-    private orbitDepth(): number { return orbitDepthAt(this.orbit.pitch, this.restingPitch, this.flatDepth); }
-    /** The extrude multiplier a re-home tween starts from, and the tween's eased progress. */
-    private depthFrom = 0;
-    private depthT = 1;
-    /** The tilt in degrees at the current depth (ground view). */
-    get tilt(): number { return this.kind === 'orbit' ? 0 : lerp(this.tiltRange[0], this.tiltRange[1], this.depthNow); }
-    /** CSS px per world unit at the view's centre. */
-    get pxPerWorld(): number { return this.projection === 'perspective' ? orbitPxPerWorld(this.orbitPose()) : this.view.zoom; }
-
     /**
      * A new placement's home: tween to it (`ms` 0 jumps), forgetting the person's pan, zoom and orbit. `rig.view`
      * present ⇒ an orbit home looking at `rig.home.target`.
@@ -113,6 +60,7 @@ export class RigController {
         this.zoomRequested = false;
         this.width = width; this.height = height;
         this.moved = false; this.reframed = false;
+        this.followTarget = null; this.lean = 0;
         this.depthFrom = this.depthUniform;
         const wasOrbit = this.kind === 'orbit';
         // The FIRST ground home is already at the resting depth: no extrude tween from flat on first paint.
@@ -125,9 +73,12 @@ export class RigController {
             this.restingPitch = clamp(rig.view.pitch, ...this.tiltRange);
             this.fitView = rig.view;
             this.flatDepth = rig.view.flatDepth;
-            const fitted = fittedOrbitDistance(rig.view, width, height);
-            const distance = this.distanceBounds ? clamp(fitted, ...this.distanceBounds) : fitted;
-            this.orbitHome = { tx: t[0], ty: t[1], tz: t[2], yaw: rig.view.yaw, pitch: this.flatNow ? FLAT_PITCH : this.restingPitch, distance, fov: rig.view.fov };
+            const fitted = fittedOrbitDistance(rig.view, width, height), m = this.model;
+            const bounds = m?.distance ?? this.distanceBounds;
+            // A camera model's Flat is a distance (far = top-down), not a pitch: the pitch follows the distance.
+            const distance = m && this.flatNow ? m.flat : bounds ? clamp(fitted, ...bounds) : fitted;
+            const pitch = m ? coupledPitch(m, distance, 0) : this.flatNow ? FLAT_PITCH : this.restingPitch;
+            this.orbitHome = { tx: t[0], ty: t[1], tz: t[2], yaw: rig.view.yaw, pitch, distance, fov: rig.view.fov };
             this.kind = 'orbit';
             this.goOrbit(fromOrbit, this.orbitHome, now, ms);
             return;
@@ -162,21 +113,29 @@ export class RigController {
         this.changed();
     }
 
+    /** Back to the placement's home (the nav's Reset): a follow and a drag's lean are let go. */
     fit(now: number, ms: number = TWEEN_MS): void {
         this.zoomRequested = false;
         this.moved = false; this.reframed = false;
+        this.followTarget = null; this.lean = 0;
         if (this.kind === 'orbit') { this.goOrbit(this.orbit, this.orbitHome, now, ms); return; }
         this.go(this.home, now, ms);
     }
 
-    /** Zoom by `factor` about the screen point (`sx`, `sy`) (default: the centre); in orbit, a dolly toward the target. */
+    /**
+     * Zoom by `factor` about the screen point (`sx`, `sy`) (default: the centre); in orbit, a dolly toward the target, inside
+     * the camera model's distance limits when there is one (the pitch follows the distance). Walking holds its distance.
+     */
     zoomBy(factor: number, sx = this.width / 2, sy = this.height / 2): void {
         this.zoomRequested = true;
         this.stop();
         if (this.kind === 'orbit') {
+            if (this.walking) return; // the mockup's wheel rests while walking
             const h = this.orbitHome.distance;
             const minimum = Math.min(this.orbit.distance, h * (this.flatDepth === undefined ? DOLLY_MIN : 1 / MAX_ZOOM_FACTOR));
-            this.orbit = { ...this.orbit, distance: clamp(this.orbit.distance / factor, this.distanceBounds?.[0] ?? minimum, this.distanceBounds?.[1] ?? h * DOLLY_MAX) };
+            const [lo, hi] = this.model?.distance ?? [this.distanceBounds?.[0] ?? minimum, this.distanceBounds?.[1] ?? h * DOLLY_MAX];
+            const distance = clamp(this.orbit.distance / factor, lo, hi);
+            this.orbit = { ...this.orbit, distance, ...(this.model ? { pitch: coupledPitch(this.model, distance, this.lean) } : {}) };
             this.moved = true; this.reframed = true;
             this.changed();
             return;
@@ -194,29 +153,52 @@ export class RigController {
 
     /**
      * Flies the ground view to centre (x, z) at `zoom` px per world unit (clamped like {@link zoomBy}), tweened like a
-     * re-home (`ms` 0 jumps). The focus returns to the centre. In orbit, dolly to the requested scale.
+     * re-home (`ms` 0 jumps). The focus returns to the centre. In orbit, dolly to the requested scale (a camera model also
+     * pitches it to the distance's rest). A follow is let go.
      */
     flyTo(x: number, z: number, zoom: number, now: number, ms: number = TWEEN_MS, y = 0): void {
         this.zoomRequested = true;
-        this.stop();
+        this.release();
         const h = this.home;
         this.moved = true;
         this.focusPoint = null;
         if (this.kind === 'orbit') {
-            const from = this.liveOrbit();
             const home = this.orbitHome.distance;
-            const distance = clamp(orbitDistanceFor(zoom, from.fov, this.height), this.distanceBounds?.[0] ?? home / MAX_ZOOM_FACTOR, this.distanceBounds?.[1] ?? home * DOLLY_MAX);
+            const [lo, hi] = this.model?.distance ?? [this.distanceBounds?.[0] ?? home / MAX_ZOOM_FACTOR, this.distanceBounds?.[1] ?? home * DOLLY_MAX];
             this.reframed = true;
-            this.goOrbit(from, { ...from, tx: x, ty: y, tz: z, distance }, now, ms);
+            this.flyOrbit(clamp(orbitDistanceFor(zoom, this.orbit.fov, this.height), lo, hi), [x, y, z], now, ms);
             return;
         }
         this.go({ cx: x, cz: z, zoom: clamp(zoom, h.zoom * MIN_ZOOM_FACTOR, h.zoom * MAX_ZOOM_FACTOR) }, now, ms);
     }
 
-    /** Pan by a screen delta in CSS px (ground view). */
+    /**
+     * The mockup's `zoomTo`: flies the orbit to `distance` (world units, inside the limits), and to the target `at` when
+     * given (the "frame beside the panel" target); the lean returns to the model's resting pitch. `ms` 0 jumps (reduced
+     * motion). Without `at` a follow keeps running. A ground view, and a walk, ignore it.
+     */
+    dollyTo(distance: number, now: number, ms: number = TWEEN_MS, at?: readonly [number, number, number]): void {
+        if (this.kind !== 'orbit' || this.walking) return;
+        if (at) this.release(); else this.stop();
+        this.zoomRequested = true;
+        this.moved = true; this.reframed = true;
+        const [lo, hi] = this.model?.distance ?? this.distanceBounds ?? [this.orbitHome.distance / MAX_ZOOM_FACTOR, this.orbitHome.distance * DOLLY_MAX];
+        this.flyOrbit(clamp(distance, lo, hi), at, now, ms);
+    }
+
+    /** An orbit flight to `distance` (and target `at`), pitched by the model at rest when there is one. */
+    private flyOrbit(distance: number, at: readonly [number, number, number] | undefined, now: number, ms: number): void {
+        const from = this.liveOrbit();
+        this.lean = 0;
+        const to = { ...from, distance, ...(at ? { tx: at[0], ty: at[1], tz: at[2] } : {}) };
+        if (this.model) to.pitch = coupledPitch(this.model, distance, 0);
+        this.goOrbit(from, to, now, ms);
+    }
+
+    /** Pan by a screen delta in CSS px (ground view); in orbit a drag turns ({@link orbitBy}). */
     panBy(dx: number, dy: number): void {
         if (this.kind === 'orbit') { this.orbitBy(dx, dy); return; }
-        this.stop();
+        this.release();
         const cos = Math.cos((this.tilt * Math.PI) / 180) || 1;
         this.view = { ...this.view, cx: this.view.cx - dx / this.view.zoom, cz: this.view.cz - dy / (this.view.zoom * cos) };
         this.moved = true;
@@ -230,7 +212,7 @@ export class RigController {
      */
     slideBy(dx: number, dy: number): void {
         if (this.kind !== 'orbit') { this.panBy(dx, dy); return; }
-        this.stop();
+        this.release();
         const k = 1 / Math.max(1e-6, this.pxPerWorld), yaw = (this.orbit.yaw * Math.PI) / 180;
         const o = this.orbit;
         this.orbit = { ...o, tx: o.tx - dx * k * Math.cos(yaw), tz: o.tz + dx * k * Math.sin(yaw), ty: o.ty + dy * k };
@@ -238,14 +220,20 @@ export class RigController {
         this.changed();
     }
 
-    /** Orbit by a screen delta in CSS px: yaw with x, pitch with y, pitch clamped to the placement's tilt range. */
+    /**
+     * Orbit by a screen delta in CSS px: yaw with x, pitch with y, pitch clamped to the placement's tilt range. With a camera
+     * model the y drag leans off the distance's resting pitch (the mockup's tilt), at the model's rates. Walking (and a
+     * plain Flat) only turns.
+     */
     orbitBy(dx: number, dy: number): void {
         if (this.kind !== 'orbit') return;
         this.stop();
-        const [lo, hi] = this.tiltRange;
-        // Flat: pitched straight down, so a drag turns the view and never tilts it.
-        const pitch = this.flatNow ? FLAT_PITCH : clamp(this.orbit.pitch + dy * ORBIT_DEG_PER_PX, lo, hi);
-        this.orbit = { ...this.orbit, yaw: this.orbit.yaw - dx * ORBIT_DEG_PER_PX, pitch };
+        const m = this.model, [lo, hi] = this.tiltRange;
+        if (m && !this.walking) this.lean = clamp(this.lean + dy * m.leanDegPerPx, m.lean[0], m.lean[1]);
+        const pitch = this.walking ? this.orbit.pitch
+            : m ? coupledPitch(m, this.orbit.distance, this.lean)
+            : this.flatNow ? FLAT_PITCH : clamp(this.orbit.pitch + dy * ORBIT_DEG_PER_PX, lo, hi); // plain Flat: straight down
+        this.orbit = { ...this.orbit, yaw: this.orbit.yaw - dx * (m?.turnDegPerPx ?? ORBIT_DEG_PER_PX), pitch };
         this.moved = true;
         this.changed();
     }
@@ -256,7 +244,7 @@ export class RigController {
      */
     groundPanBy(dx: number, dy: number): void {
         if (this.kind !== 'orbit') { this.panBy(dx, dy); return; }
-        this.stop();
+        this.release();
         const o = this.orbit, k = 1 / Math.max(1e-6, this.pxPerWorld), yaw = (o.yaw * Math.PI) / 180;
         const c = Math.cos(yaw), s = Math.sin(yaw);
         const limit = (this.fitView?.radius ?? Infinity) * 1.1, h = this.orbitHome;
@@ -274,32 +262,67 @@ export class RigController {
         this.moved = true;
     }
 
-    /** Walk mode's pose: a low pitch (the tilt range's low end plus a few degrees), a close distance, the current yaw and target; tweened. */
+    /**
+     * Walk mode's third-person pose: the mockup's walking pitch ({@link WALK_PITCH}, inside the tilt range), a close distance,
+     * the current yaw and target; tweened. The walker stands at the target from now until {@link endWalk}: the camera is
+     * behind it, and a drag turns it (and the camera) without tilting.
+     */
     walkView(now: number, ms: number = TWEEN_MS, distance: number = WALK_DISTANCE): void {
         if (this.kind !== 'orbit') return;
-        this.stop();
+        this.release();
         const from = this.liveOrbit(), [lo, hi] = this.tiltRange;
-        this.goOrbit(from, { ...from, pitch: clamp(lo + WALK_PITCH_ABOVE_LOW, lo, hi), distance }, now, ms);
+        this.walking = true;
+        this.goOrbit(from, { ...from, pitch: clamp(WALK_PITCH, lo, hi), distance }, now, ms);
         this.moved = true;
+    }
+
+    /** Leaves the third-person walk: the walker is gone, the drag and wheel work as before. */
+    endWalk(): void {
+        if (!this.walking) return;
+        this.walking = false; this.walkerMoving = false;
+        this.changed();
+    }
+
+    /**
+     * Keeps the camera on a moving target (an agent, a figure): every frame the orbit closes the mockup's share of the gap
+     * (`1 − 0.0015^dt`) to the target's point — and its heading, and the options' distance / pitch, when given. The target
+     * is read each {@link tick}; null there ends the follow. Reduced motion (`motionMs` 0) snaps. A pan, slide, Fit, flight
+     * or new placement lets go; a turn and a zoom do not. `follow(null)` stops.
+     */
+    follow(target: FollowTarget | null, options: FollowOptions = {}): void {
+        this.followTarget = target;
+        this.followOpts = options;
+        this.lastFollowAt = 0;
+        if (target) { this.stop(); this.moved = true; this.reframed = true; }
+        this.changed();
     }
 
     /** Centres the view on ground point (x, z) at the current zoom / distance (a focused off-screen proxy, B5). */
     centreOn(x: number, z: number): void {
         this.zoomRequested = false;
-        this.stop();
+        this.release();
         if (this.kind === 'orbit') this.orbit = { ...this.orbit, tx: x, tz: z };
         else this.view = { ...this.view, cx: x, cz: z };
         this.moved = true; this.reframed = true;
         this.changed();
     }
 
-    /** The 3D / Flat switch on an orbit view (PRD 43 C4): flat pitches straight down (tweened), 3D returns to the placement's pitch. */
-    get flat(): boolean { return this.flatNow; }
+    /**
+     * The 3D / Flat switch on an orbit view (PRD 43 C4): flat pitches straight down (tweened), 3D returns to the placement's
+     * pitch. With a camera model Flat is the mockup's: fly out to the model's `flat` distance (the pitch follows to top-down),
+     * and 3D flies back in to `solid`.
+     */
     setFlat(flat: boolean, now: number, ms: number = TWEEN_MS): void {
         if (flat === this.flatNow) return;
         this.flatNow = flat;
         if (this.kind !== 'orbit') return;
         this.stop();
+        if (this.model && !this.walking) {
+            const distance = flat ? this.model.flat : this.model.solid;
+            this.orbitHome = { ...this.orbitHome, distance, pitch: coupledPitch(this.model, distance, 0) };
+            this.flyOrbit(distance, undefined, now, ms);
+            return;
+        }
         const from = this.liveOrbit();
         this.orbitHome = { ...this.orbitHome, pitch: flat ? FLAT_PITCH : this.restingPitch };
         this.goOrbit(from, { ...from, pitch: this.orbitHome.pitch }, now, ms);
@@ -312,98 +335,40 @@ export class RigController {
         this.changed();
     }
 
-    /** Advances the camera tween; true while another frame is needed. */
+    /**
+     * Advances the camera tween and the follow; true while another frame is needed. With a camera model every tween eases
+     * the mockup's way (fast off the mark, settling: {@link flyEase}); otherwise the shared cubic.
+     */
     tick(now: number): boolean {
-        if (!this.tween.active) return false;
-        const t = this.tween.at(now);
+        const following = this.followTick(now);
+        if (!this.tween.active) return following;
+        const eased = this.tween.at(now);
+        const t = this.model ? flyEase(this.tween.linear, this.spanMs / 1000) : eased;
         this.depthT = t;
         if (this.blend) {
-            const { from: a, to: b } = this.blend;
-            this.orbit = {
-                tx: lerp(a.tx, b.tx, t), ty: lerp(a.ty, b.ty, t), tz: lerp(a.tz, b.tz, t), yaw: lerpAngle(a.yaw, b.yaw, t),
-                pitch: lerp(a.pitch, b.pitch, t), distance: a.distance * Math.pow(b.distance / a.distance, t), fov: lerp(a.fov, b.fov, t),
-            };
+            this.orbit = blendOrbit(this.blend.from, this.blend.to, t);
             if (!this.tween.active) this.blend = null; // landed: a ground destination is orthographic again
-            return this.tween.active;
+            return this.tween.active || following;
         }
         const a = this.from, b = this.target;
         this.view = { cx: lerp(a.cx, b.cx, t), cz: lerp(a.cz, b.cz, t), zoom: a.zoom * Math.pow(b.zoom / a.zoom, t) };
-        return this.tween.active;
+        return this.tween.active || following;
     }
 
-    /** The settled frame picking and the proxies use (top-down; tilt is applied by `project`). */
-    frame(): ScreenFrame { return { zoom: this.view.zoom, cx: this.view.cx, cz: this.view.cz, width: this.width, height: this.height }; }
-
-    /** The current ground view as the shared projection's input (`projection.ts`); ONE scratch object, rewritten per call. */
-    groundView(): Readonly<GroundView> {
-        const g = this.scratchView, v = this.view;
-        g.cx = v.cx; g.cz = v.cz; g.zoom = v.zoom; g.tilt = this.tilt; g.width = this.width; g.height = this.height;
-        return g;
-    }
-
-    /** The current orbit view with the box size; ONE scratch object. */
-    orbitPose(): Readonly<OrbitPose> { return Object.assign(this.scratchOrbit, this.orbit, { width: this.width, height: this.height }); }
-
-    /** World → CSS px in the stage box, into `out` (no allocation): exactly the camera {@link pose} sets up. */
-    projectInto = (x: number, y: number, z: number, out: { 0: number; 1: number }): void => {
-        if (this.projection === 'perspective') { if (!projectOrbit(this.orbitPose(), x, y, z, out)) { out[0] = NaN; out[1] = NaN; } return; }
-        projectGround(this.groundView(), x, y, z, out);
-    };
-
-    /** {@link projectInto} returning a fresh pair (tests, one-off reads; not for a frame loop). */
-    project = (x: number, y: number, z: number): readonly [number, number] => {
-        const out: [number, number] = [0, 0];
-        this.projectInto(x, y, z, out);
-        return out;
-    };
-
-    /** The rig's projection as the stage bus's {@link Projector} (the no-canvas path; the canvas taps the real camera). */
-    projector(): Projector { return this.projection === 'perspective' ? orbitProjector(this.orbitPose()) : groundProjector(this.groundView()); }
-
-    /**
-     * The camera pose for the current view: projection, position, look-at target, up, zoom and fov. ONE scratch object,
-     * rewritten per call (the frame loop reads it every frame).
-     */
-    pose(): Readonly<RigPose> {
-        return fillPose(this.scratchPose, this.scratchFwd, this.projection === 'perspective' ? this.orbitPose() : null, this.view, this.tilt);
-    }
-
-    private readonly scratchView: GroundView = { cx: 0, cz: 0, zoom: 1, tilt: 0, width: 0, height: 0 };
-    private readonly scratchOrbit: OrbitPose = { tx: 0, ty: 0, tz: 0, yaw: 0, pitch: 0, distance: 1, fov: DEFAULT_FOV, width: 0, height: 0 };
-    private readonly scratchPose: RigPose = { projection: 'orthographic', position: [0, 0, 0], target: [0, 0, 0], up: [0, 0, -1], zoom: 1, fov: DEFAULT_FOV };
-    private readonly scratchFwd = [0, 0, 0];
-
-    /** A ground view's perspective twin: the same target and on-screen scale, looking down at 90° − tilt. */
-    private groundTwin(v: RigView, fov = DEFAULT_FOV): OrbitState {
-        return { tx: v.cx, ty: 0, tz: v.cz, yaw: 0, pitch: 90 - this.tilt, distance: orbitDistanceFor(v.zoom, fov, Math.max(1, this.height)), fov };
-    }
-
-    /** Where the camera is now, as an orbit state (a ground view becomes its twin). */
-    private liveOrbit(fov?: number): OrbitState {
-        return this.projection === 'perspective' ? { ...this.orbit } : this.groundTwin(this.view, fov ?? this.orbit.fov);
-    }
-
-    private stop(): void {
-        if (!this.tween.active) return;
-        this.tween.finish();
-        if (this.blend) { this.orbit = this.blend.to; this.blend = null; } else this.view = this.target;
-    }
-
-    private goOrbit(from: OrbitState, to: OrbitState, now: number, ms: number): void {
-        if (ms <= 0) { this.tween.finish(); this.blend = null; this.orbit = to; }
-        else { this.orbit = from; this.blend = { from, to }; this.tween.begin(now, ms); }
-        this.changed();
-    }
-
-    private go(to: RigView, now: number, ms: number): void {
-        this.target = to;
-        if (ms <= 0 || (this.view.zoom === to.zoom && this.view.cx === to.cx && this.view.cz === to.cz)) {
-            this.tween.finish();
-            this.view = to;
-        } else {
-            this.from = this.view;
-            this.tween.begin(now, ms);
+    /** One frame of {@link follow}: true while the camera has not yet caught the target. */
+    private followTick(now: number): boolean {
+        const get = this.followTarget;
+        if (!get) return false;
+        const pose = get();
+        if (!pose) { this.followTarget = null; return false; }
+        const dt = this.lastFollowAt ? (now - this.lastFollowAt) / 1000 : 1 / 60;
+        this.lastFollowAt = now;
+        const k = this.motionMs <= 0 ? 1 : approach(dt);
+        if (this.kind !== 'orbit') {
+            this.view = { ...this.view, cx: lerp(this.view.cx, pose.x, k), cz: lerp(this.view.cz, pose.z, k) };
+            return Math.hypot(this.view.cx - pose.x, this.view.cz - pose.z) * this.view.zoom > 0.5;
         }
-        this.changed();
+        this.orbit = followStep(this.orbit, pose, this.followOpts, k);
+        return !followSettled(this.orbit, pose, this.followOpts);
     }
 }

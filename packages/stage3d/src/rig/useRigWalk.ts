@@ -1,7 +1,12 @@
 /**
- * Walk mode on the stage's ONE rig: the camera drops to a low pose and WASD / the arrows slide its target along the ground in
- * the camera's heading (`groundPanBy`, which clamps to the fitted content). No second renderer and no physics: this is the
- * same key set the Room's walker reads (`walkerInput`), moving the rig instead of an avatar. Turning is the rig's own drag.
+ * Walk mode on the stage's ONE rig, third person (the mockup's): the camera drops behind "you" — the walker stands at the
+ * orbit target, faces the camera's heading, and the camera follows it at the walking pitch and distance — and WASD / the
+ * arrows walk it along the ground in that heading (`groundPanBy`, which clamps to the fitted content). No second renderer
+ * and no physics: this is the same key set the Room's walker reads (`walkerInput`). Turning is the rig's own drag, which
+ * only turns while walking.
+ *
+ * The figure is attached through the rig, not this hook: `rig.walker` is the pose to draw (`x`, `z`, `heading`, and
+ * `moving` while a key is held, for the stride), null when not walking. Reduced motion drops into the pose without a tween.
  */
 import { useEffect, useRef } from 'react';
 import { now, TWEEN_MS } from '../kit/tween';
@@ -44,7 +49,9 @@ export function useRigWalk(rig: RigController, o: RigWalkOptions): void {
             const dt = Math.min(MAX_STEP_S, Math.max(0, (t - last) / 1000));
             last = t;
             const { x, z } = movementIntent();
-            if (x === 0 && z === 0) { frame = 0; return; }
+            const moving = x !== 0 || z !== 0;
+            if (rig.walkerMoving !== moving) { rig.walkerMoving = moving; opts.current.invalidate(); }
+            if (!moving) { frame = 0; return; }
             const px = opts.current.speed * dt * rig.pxPerWorld;
             // The pad's z is −1 forward; the ground pan's dy is +1 forward, and its dx is +1 to the left.
             rig.groundPanBy(-x * px, -z * px);
@@ -78,6 +85,7 @@ export function useRigWalk(rig: RigController, o: RigWalkOptions): void {
             document.removeEventListener('visibilitychange', onHidden);
             if (frame) cancelAnimationFrame(frame);
             clearKeys();
+            rig.endWalk();
             rig.fit(now(), ms());
             opts.current.invalidate();
         };

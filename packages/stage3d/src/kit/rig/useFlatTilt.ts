@@ -2,7 +2,9 @@
  * The 3D / Flat switch on the stage (PRD 43 C4), the controlled `flat` prop applied to the rig. Switching animates:
  *
  * - an ORBIT placement (the 3D camera): the rig tweens its pitch to straight down (Flat) or back to the placement's
- *   (3D); in Flat a drag turns the view only (`RigController.orbitBy`);
+ *   (3D); in Flat a drag turns the view only (`RigController.orbitBy`). Under a camera model (the Agent World) the
+ *   switch is the mockup's instead: the rig flies out to the model's far distance, where zoom-driven tilt is top-down and
+ *   the heights sink, or back in to its 3D distance (`RigController.setFlat`);
  * - a GROUND placement: the depth (tilt = extrude, B1a rule 7) eases to 0 (Flat, drag stays pan) or up to the tilt the host
  *   asked for (`tilt`, the Map's towers) / `RESTING_DEPTH` (3D). This is the ONE driver of the depth on a switch: the
  *   stage has no second tilt effect when `flat` is controlled.

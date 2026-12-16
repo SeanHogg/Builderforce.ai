@@ -6,6 +6,13 @@ export {
   worldFitDistance,
   worldFlatness,
   worldHeightFactor,
+  WORLD_CAMERA_MOTION,
+  worldCameraModel,
+  worldFrameBeside,
+  worldPitchAt,
+  worldTrackDistance,
+  worldZoomKnob,
+  type WorldCameraModel,
   type WorldCameraOptions,
 } from "./camera.js";
 export {
@@ -23,9 +30,13 @@ export {
   WORLD_ZOOM_BANDS,
   WORLD_ZOOM_LEVELS,
   stepWorldZoom,
+  WORLD_DOOR_ZOOM,
+  worldDoorStep,
   worldZoomFor,
   worldZoomIndex,
   worldZoomLevel,
+  type WorldDoorStep,
+  type WorldDoorway,
   type WorldZoomBand,
   type WorldZoomLevel,
 } from "./semanticZoom.js";
