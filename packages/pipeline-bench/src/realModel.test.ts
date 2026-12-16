@@ -14,13 +14,20 @@ describe("realModelTransport", () => {
   it("builds the ONE gateway transport from BF_EDITOR_KEY, defaulting the base to the platform gateway", () => {
     const { seen, make } = capture();
     realModelTransport({ BF_EDITOR_KEY: " bfk_secret " }, make);
-    expect(seen[0]).toEqual({ baseUrl: EDITOR_GATEWAY_BASE, apiKey: "bfk_secret", surface: BENCH_GATEWAY_SURFACE });
+    expect(seen[0]).toEqual({ baseUrl: `${EDITOR_GATEWAY_BASE}/llm`, apiKey: "bfk_secret", surface: BENCH_GATEWAY_SURFACE });
   });
 
   it("takes BF_BASE_URL when set", () => {
     const { seen, make } = capture();
     realModelTransport({ BF_EDITOR_KEY: "k", BF_BASE_URL: "http://localhost:8787/gateway/" }, make);
-    expect(seen[0]!.baseUrl).toBe("http://localhost:8787/gateway");
+    expect(seen[0]!.baseUrl).toBe("http://localhost:8787/gateway/llm");
+  });
+
+  it("regression: the transport base is the gateway's /llm route, so calls reach /llm/v1/chat/completions", () => {
+    const { seen, make } = capture();
+    realModelTransport({ BF_EDITOR_KEY: "k" }, make);
+    realModelTransport({ BF_EDITOR_KEY: "k", BF_BASE_URL: "https://api.example.test/" }, make);
+    expect(seen.map((options) => options.baseUrl)).toEqual([`${EDITOR_GATEWAY_BASE}/llm`, "https://api.example.test/llm"]);
   });
 
   it("regression: a missing key throws naming the variable, and nothing is built", () => {

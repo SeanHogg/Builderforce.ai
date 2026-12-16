@@ -432,6 +432,13 @@ export const APPROVED_PERMANENT = [
     reason: "The test failed on CI (Release run 49778194913, `expected 0 to be greater than 0`) and passed on rerun: the shared yield is time-budgeted (40 ms), so 6,000 files extracted inside one budget never yield and the timer gets no turn. Counting the injected pause proves the yield is offered between slices without depending on runner speed; production still passes no pause and keeps the time-budgeted yield.",
     approvedBy: APPROVED_BY,
   },
+  {
+    file: 'packages/pipeline-bench/src/realModel.test.ts',
+    blob: '9d1e5a027669b3ab927394fa170e8a01645356ae',
+    changed: "The default-base case expects `baseUrl: `${EDITOR_GATEWAY_BASE}/llm`` instead of `EDITOR_GATEWAY_BASE`, and the BF_BASE_URL case expects 'http://localhost:8787/gateway/llm' instead of 'http://localhost:8787/gateway'; one regression case is appended (the default and a trailing-slash override 'https://api.example.test/' both resolve to their root's /llm). Every other case and assertion is unchanged.",
+    reason: "baseUrl expectation encoded the 404 bug: the transport base is <gateway>/llm",
+    approvedBy: APPROVED_BY,
+  },
 ];
 /**
  * Approvals that matter only while a push's range still spans the change they cover. They carry no `blob`. EMPTY: the PRD 35 ship-gate

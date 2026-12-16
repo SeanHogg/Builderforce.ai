@@ -1,7 +1,9 @@
 /**
  * The real model a record/live run answers from when the driver hands the BenchModel no inner (spec §4 Modes). It is the ONE
  * gateway transport (`@builderforce/agent-run/gateway-transport`) over the shared wire client, configured from the environment:
- * `BF_EDITOR_KEY` (a gateway bearer: an editor key, or in CI the QA account's workspace token) and `BF_BASE_URL` (defaulting to the platform's `EDITOR_GATEWAY_BASE`). Replay never builds it.
+ * `BF_EDITOR_KEY` (a gateway bearer: an editor key, or in CI the QA account's workspace token) and `BF_BASE_URL`, the gateway ROOT (defaulting to the platform's `EDITOR_GATEWAY_BASE`, the same meaning as the VSIX
+ * `builderforce.baseUrl` setting). The transport base is that root's `/llm` route, so calls reach `<root>/llm/v1/chat/completions`.
+ * Replay never builds it.
  * The key is never logged and never appears in an error message.
  */
 
@@ -31,7 +33,8 @@ export function realModelTransport(
         "(a gateway bearer: an editor key, or in CI the QA account's workspace token) in the environment",
     );
   }
-  return make({ baseUrl: resolvePlatformBaseUrl(env[REAL_MODEL_ENV.baseUrl], EDITOR_GATEWAY_BASE), apiKey, surface: BENCH_GATEWAY_SURFACE });
+  const baseUrl = `${resolvePlatformBaseUrl(env[REAL_MODEL_ENV.baseUrl], EDITOR_GATEWAY_BASE)}/llm`;
+  return make({ baseUrl, apiKey, surface: BENCH_GATEWAY_SURFACE });
 }
 
 /** An OpenAI chat row (the Brain's transcript shape) as the agent-run row the transport speaks. */

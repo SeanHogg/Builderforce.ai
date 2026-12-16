@@ -1,3 +1,10 @@
+## ✅ RESOLVED 2026-12-16 — Pipeline-bench record runs posted to a gateway route that does not exist (HTTP 404)
+
+The first QA-account record probe (run 49794730912) signed in but every surface failed with `chat completion failed with HTTP 404`. `packages/pipeline-bench/src/realModel.ts` handed the gateway ROOT (`EDITOR_GATEWAY_BASE`, `https://builderforce.ai/gateway`) to `gatewayModelTransport`, which appends `/v1/chat/completions` and expects the `/llm` base that the agent runtime builds (`onPremEngine.ts`, `builderforce-relay.ts`). Calls went to `/gateway/v1/chat/completions`; the live route is `/gateway/llm/v1/chat/completions`.
+
+- **Fix.** The bench transport base is `<root>/llm`; `BF_BASE_URL` keeps meaning the gateway root, the same as the VSIX `builderforce.baseUrl` setting. The spec says so.
+- **Tests.** `realModel.test.ts` expected the old base in two cases (approved change) and gains `regression: the transport base is the gateway's /llm route`, covering the default and a trailing-slash override.
+
 ## ✅ RESOLVED 2026-12-16 — DEFER-G024 `seedCode.yield.test.ts` failed on a loaded CI runner
 
 `packages/agent-tools/src/knowledge/index/seedCode.yield.test.ts` proved `extractFromSymbolsYielding` yields by counting a 0 ms `setInterval`'s ticks. The shared yield is time-budgeted (40 ms), so 6,000 files extracted inside one budget never yield and the timer got no turn: the Release run on `cf115c7de` failed with `expected 0 to be greater than 0` and passed on rerun.
