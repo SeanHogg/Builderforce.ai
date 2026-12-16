@@ -83,10 +83,12 @@ describe('the signs layer frame', () => {
         spyLayout(log);
         const bus = new StageBus();
         bus.frame(projector());
-        const view = render(<SignsOverlay bus={bus} places={[shop, tour]} lots={lots} copy={copy} agents={[]} />);
+        // The same places and agents across renders: a re-render commits without re-placing, so the next frame measures.
+        const places = [shop, tour], agents: never[] = [];
+        const view = render(<SignsOverlay bus={bus} places={places} lots={lots} copy={copy} agents={agents} />);
         bus.frame(projector());
         // A commit re-measures every sign; zooming out hides the lot sign and shows its badge (writes).
-        view.rerender(<SignsOverlay bus={bus} places={[shop, tour]} lots={lots} copy={copy} agents={[]} />);
+        view.rerender(<SignsOverlay bus={bus} places={places} lots={lots} copy={copy} agents={agents} />);
         log.length = 0;
         bus.frame(projector(0.1));
         expect(log).toContain('read');
