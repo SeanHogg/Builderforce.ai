@@ -10,9 +10,11 @@
  * `packages/agent-tools/src/a2a.ts`. (The old stdio bridge to the `claude` CLI
  * was removed; talking to Claude Code is the `a2a-send` tool's job.)
  */
-import { createA2AHttpHandler } from "@builderforce/agent-tools/a2a.js";
-import type { A2ARequest } from "@builderforce/agent-tools/a2a.js";
-import type { BuilderForceAgentsPluginApi } from "@seanhogg/builderforce-agents/plugin-sdk";
+import {
+  createA2AHttpHandler,
+  type A2ARequest,
+  type BuilderForceAgentsPluginApi,
+} from "@seanhogg/builderforce-agents/plugin-sdk";
 import { randomUUID } from "node:crypto";
 import { getA2aRuntime } from "./runtime.js";
 

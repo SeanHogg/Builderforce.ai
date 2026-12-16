@@ -19,6 +19,7 @@ import {
 } from '@/lib/api';
 import { evaluateDatasetUse, normalizeClassifications, normalizeUsePolicy } from '@builderforce/creation-canvas-contract';
 import { downloadBlob } from '@/lib/download';
+import { formatBytes } from '@builderforce/format-bytes';
 import { hasWebGpu } from '@seanhogg/builderforce-memory-engine/device';
 import { useBrowserLoRARun } from '@/components/ai-training/useBrowserLoRARun';
 import { PythonTrainingImport } from '@/components/ai-training/PythonTrainingImport';
@@ -851,7 +852,7 @@ export function AITrainingPanel({ projectId, onLog, onJobCompleted, initialDataM
             {completedArtifact && (
               <div className="rounded border border-emerald-800 bg-emerald-950/30 p-2 space-y-2">
                 <div className="text-xs text-emerald-300">
-                  {t('runnablePackageReady', { size: (completedArtifact.evermindPackage.byteLength / 1024).toFixed(1), params: fmt.number(completedArtifact.trainableParams) })}
+                  {t('runnablePackageReady', { size: formatBytes(completedArtifact.evermindPackage.byteLength), params: fmt.number(completedArtifact.trainableParams) })}
                 </div>
                 <input
                   value={publishName}

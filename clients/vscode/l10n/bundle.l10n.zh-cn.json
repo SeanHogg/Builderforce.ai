@@ -51,7 +51,7 @@
   "A name is required": "名称为必填项",
   "A teacher model is available on paid plans.": "教师模型在付费套餐中可用。",
   "AI Manager — last managed {0}. Click to open the Manager.": "AI Manager — 上次管理于 {0}。点击打开 Manager。",
-  "Absorbed {absorbed} memory(ies) into v{version}; compacted {compacted} to stubs (~{savedKb} KB recovered).": "已将 {absorbed} 条记忆吸收到 v{version}；已把 {compacted} 条压缩为存根（约释放 {savedKb} KB）。",
+  "Absorbed {absorbed} memory(ies) into v{version}; compacted {compacted} to stubs (~{saved} recovered).": "已将 {absorbed} 条记忆吸收到 v{version}；已把 {compacted} 条压缩为存根（约释放 {saved}）。",
   "Account": "账户",
   "Account settings": "账户设置",
   "Active": "活动中",

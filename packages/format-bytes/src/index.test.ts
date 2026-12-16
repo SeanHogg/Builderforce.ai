@@ -1,6 +1,6 @@
 /** THE byte-count formatter: the one rule, and every size that is not a real one. */
 import { describe, expect, it } from 'vitest';
-import { byteSize, formatBytes } from './index';
+import { byteSize, byteSizeIn, formatBytes } from './index';
 
 describe('formatBytes — default rule', () => {
   it('keeps whole bytes below a kilobyte and one decimal from KB on', () => {
@@ -55,5 +55,59 @@ describe('byteSize — the same rule as number and unit', () => {
       const { value, unit } = byteSize(n);
       expect(formatBytes(n)).toBe(`${value} ${unit}`);
     }
+  });
+});
+
+describe('byteSize — the unit boundary', () => {
+  // regression: one byte format everywhere (2026-12-16). A value that shows as 1024 of a unit steps up.
+  it('regression: never shows 1024 of a unit', () => {
+    expect(formatBytes(1023)).toBe('1023 B');
+    expect(formatBytes(1023.6)).toBe('1.0 KB');
+    expect(formatBytes(1024 * 1024 - 1)).toBe('1.0 MB');
+    expect(formatBytes(1024 ** 3 - 1)).toBe('1.0 GB');
+    expect(byteSize(1024 * 1024 - 1)).toEqual({ value: '1.0', unit: 'MB' });
+    expect(formatBytes(1023.9 * 1024)).toBe('1023.9 KB');
+  });
+});
+
+describe('byteSizeIn — the rule worded by the caller', () => {
+  it('hands the caller the unit and the value of the one rule', () => {
+    const french = { B: 'o', KB: 'Ko', MB: 'Mo', GB: 'Go', TB: 'To' } as const;
+    expect(byteSizeIn(2048, (unit, value) => `${value} ${french[unit]}`)).toBe('2.0 Ko');
+    expect(byteSizeIn(312, (unit, value) => `${value} ${french[unit]}`)).toBe('312 o');
+    expect(byteSizeIn(-1, (unit, value) => `${value}|${unit}`)).toBe('0|B');
+  });
+
+  it('formatBytes is byteSizeIn with the plain unit', () => {
+    for (const n of [0, 300, 1536, 12_698, 1024 * 1024 - 1, 3 * 1024 ** 3]) expect(formatBytes(n)).toBe(byteSizeIn(n, (unit, value) => `${value} ${unit}`));
+  });
+});
+
+// Cases moved here from the consumer copies (frontend/src/lib/formatBytes.shared.test.ts and
+// packages/knowledge-graph-view/src/formatBytes{,.shared}.test.ts) that only tested this package.
+describe('formatBytes — cases from the former consumer tests', () => {
+  it('keeps one decimal for sizes of 10 or more in their unit', () => {
+    expect(formatBytes(150 * 1024 * 1024)).toBe('150.0 MB');
+    expect(formatBytes(3.2 * 1024)).toBe('3.2 KB');
+    expect(formatBytes(1.4 * 1024 * 1024)).toBe('1.4 MB');
+    expect(formatBytes(1536)).toBe('1.5 KB');
+  });
+
+  it('reads the consumer boundaries the agent runtime and the Brain relied on', () => {
+    expect(formatBytes(1023 * 1024)).toBe('1023.0 KB');
+    expect(formatBytes(1024)).toBe('1.0 KB');
+    expect(formatBytes(15 * 1024 ** 3)).toBe('15.0 GB');
+    expect(formatBytes(5 * 1024 ** 2)).toBe('5.0 MB');
+    expect(formatBytes(21_600)).toBe('21.1 KB');
+    expect(formatBytes(900 * 1024 ** 2)).toBe('900.0 MB');
+    expect(formatBytes(1024 ** 3)).toBe('1.0 GB');
+  });
+
+  it('keeps small whole byte counts', () => {
+    expect(formatBytes(12)).toBe('12 B');
+    expect(formatBytes(900)).toBe('900 B');
+    expect(formatBytes(512)).toBe('512 B');
+    expect(formatBytes(2048)).toBe('2.0 KB');
+    expect(formatBytes(-1)).toBe('0 B');
   });
 });

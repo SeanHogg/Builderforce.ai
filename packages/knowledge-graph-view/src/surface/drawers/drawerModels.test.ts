@@ -4,7 +4,6 @@ import { buildStations } from '../stations';
 import { curlOf, endpointsOf, groupByFile, openApiSkeleton, parseRoutes, postmanCollection, toOpenApiPath } from './apiModel';
 import { coverageModel, MAX_GAPS } from './coverageModel';
 import { patternMatrix } from './patternsModel';
-import { formatBytes } from '@builderforce/format-bytes';
 
 const graph = surfaceFixture();
 const model = buildStations(graph);
@@ -81,9 +80,4 @@ describe('apiModel', () => {
         expect(pm.item.map((i) => i.request.url.raw)).toEqual(['{{baseUrl}}/users/:id', '{{baseUrl}}/users']);
     });
 });
-
-describe('formatBytes', () => {
-    it('formats sizes in words', () => {
-        expect([formatBytes(12), formatBytes(2048), formatBytes(3 * 1024 * 1024)]).toEqual(['12 B', '2.0 KB', '3.0 MB']);
-    });
-});
+// The pure formatBytes cases live in packages/format-bytes/src/index.test.ts.

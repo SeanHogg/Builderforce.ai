@@ -20540,7 +20540,7 @@
     "rollBack": "回滚",
     "rollbackBenchmarkNotice": "模型版本已变更。请在批准前重新运行留出基准测试。",
     "rollbackVersionAria": "回滚模型版本",
-    "runnablePackageReady": "可运行包已就绪 · {size} KB · {params} 个适配器参数",
+    "runnablePackageReady": "可运行包已就绪 · {size} · {params} 个适配器参数",
     "selectBothFiles": "两个文件都要选择；训练前会校验它们的词表和张量形状。",
     "testPromptAria": "已发布模型的测试提示词",
     "testPromptDefault": "说说你学到了什么。",
@@ -24353,7 +24353,7 @@
       "statusImported": "已导入",
       "statusImporting": "正在读取",
       "statusTooLarge": "文件过大无法读取",
-      "tooLargeShape": "已附加 — 超过 {limit} MB 的文件不会在画布上读取",
+      "tooLargeShape": "已附加 — 超过 {limit} 的文件不会在画布上读取",
       "statusAttached": "已附加",
       "statusUnreadable": "无法读取",
       "statusTextUnavailable": "无法提取文本",
@@ -24396,7 +24396,7 @@
       "noticeDiagramConverted": "{name} 原为 {source} 图纸——已读取为可编辑的 {notation} 图表",
       "promptDiagram": "{name} 需要我做哪些改动？",
       "diagramShape": "{notation} · {shapes} 个图形 · {connections} 条连接",
-      "fileMeta": "{type} · {kb, number} KB"
+      "fileMeta": "{type} · {size}"
     },
     "datasetImportBeforeVisualizing": "请先导入数据再进行可视化",
     "datasetImportBeforeProfiling": "请先导入数据再分析列结构",
@@ -29511,7 +29511,7 @@
       "upload": "上传文件",
       "replaceFile": "上传新版本",
       "uploading": "上传中…",
-      "currentFile": "当前文件:{kb} KB",
+      "currentFile": "当前文件:{size}",
       "tooLarge": "该文件超过了 25MB 的法律文件上限。",
       "uploadFailed": "上传失败,请重试。",
       "statusDraft": "草稿"
@@ -39920,8 +39920,8 @@
           "description": "内容出现后又移动（{device, select, phone {手机} other {桌面端}}上超过 {max}），会让访客点错地方。"
         },
         "perf_heavy_hero_image": {
-          "title": "{route} 的第一张图片有 {kb} KB",
-          "description": "首屏图片超过 {maxKb} KB 会拖慢首屏；请压缩它或提供更小的尺寸。"
+          "title": "{route} 的第一张图片有 {size}",
+          "description": "首屏图片超过 {maxSize} 会拖慢首屏；请压缩它或提供更小的尺寸。"
         },
         "a11y_contrast": {
           "title": "{route} 上有 {count} 个元素颜色对比度不足",
@@ -40211,7 +40211,7 @@
         "trustSignals": "信任信号：{value}",
         "lcp": "最大内容（实验室）：{value} 毫秒",
         "cls": "布局偏移（实验室）：{value}",
-        "pageWeight": "页面大小：{value} KB",
+        "pageWeight": "页面大小：{value}",
         "contrastFailures": "对比度问题：{value}",
         "smallTapTargets": "过小的点按目标：{value}",
         "missingLabels": "没有标签的字段：{value}"
@@ -41234,7 +41234,7 @@
       "resolveFindingAria": "解决：{title}",
       "kindsLegend": "发现类型",
       "noDirectReference": "无直接引用",
-      "imageTooLarge": "该图片超过 {size} MB。",
+      "imageTooLarge": "该图片超过 {size}。",
       "skipReasons": {
         "tooLarge": "太大，无法存储",
         "unreadable": "无法读取",

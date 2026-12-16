@@ -21,10 +21,14 @@ function plan(
   };
 }
 
+const MiB = 1024 * 1024;
+const GiB = 1024 * MiB;
+
+// regression: one byte format everywhere (2026-12-16). Storage is binary, as the plan table stores it.
 export const FIXTURE_NUMBERS = {
-  free: { credits: 0, containers: 0, storageBytes: 12_000_000, retentionDays: 11, cloudRuns: 7, autoPer5h: 31 },
-  pro: { credits: 777, containers: 123, storageBytes: 3_000_000_000, retentionDays: 222, cloudRuns: 4444, autoPer5h: 91 },
-  teams: { credits: 333, containers: 66, storageBytes: 5_000_000_000, retentionDays: 999, cloudRuns: -1, autoPer5h: 191 },
+  free: { credits: 0, containers: 0, storageBytes: 12 * MiB, retentionDays: 11, cloudRuns: 7, autoPer5h: 31 },
+  pro: { credits: 777, containers: 123, storageBytes: 3 * GiB, retentionDays: 222, cloudRuns: 4444, autoPer5h: 91 },
+  teams: { credits: 333, containers: 66, storageBytes: 5 * GiB, retentionDays: 999, cloudRuns: -1, autoPer5h: 191 },
 } as const;
 
 export const FIXTURE_CREDIT_EXAMPLES = { imageCredits: 9, videoSecondCredits: 11, typicalChatTurnCredits: 2 } as const;

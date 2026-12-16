@@ -4,14 +4,13 @@
  * Run panel's, so they can never disagree. Pure.
  */
 
-import { byteSize } from '@builderforce/format-bytes';
+import { byteSizeIn } from '@builderforce/format-bytes';
 import { fillTemplate, type KnowledgeGraphLabels } from '../../labels';
 import type { ReplicaState } from '../../types';
 
 /** "12.4 MB", "830.0 KB", "312 B": the shared byte rule, with the unit from the labels (so each language writes its own). */
 export function packBytes(labels: KnowledgeGraphLabels, bytes: number): string {
-    const { value, unit } = byteSize(bytes);
-    return fillTemplate(labels.surface.sync[`replicaUnit${unit}`], { value });
+    return byteSizeIn(bytes, (unit, value) => fillTemplate(labels.surface.sync[`replicaUnit${unit}`], { value }));
 }
 
 /** The last pack's line; null when nothing has been sent yet. */

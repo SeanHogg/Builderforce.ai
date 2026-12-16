@@ -29,7 +29,7 @@
  * a broken feature.
  */
 
-import { asJsonRecord } from '../../domain/shared/json';
+import { asJsonRecord, asJsonRows as rows } from '../../domain/shared/json';
 import { executeCloudNode } from '../workflow/cloudExecutor';
 import type { NodeInput, OutboundPort } from '../workflow/nodes/types';
 import type { Env } from '../../env';
@@ -54,12 +54,6 @@ const EXECUTABLE_KINDS: ReadonlySet<string> = new Set([
   'router', 'switch', 'iterator', 'assert', 'regex-match', 'html-to-text', 'html-table', 'html-elements',
   'match-elements', 'match-pattern-advanced', 'replace', 'chunk-text', 'compose-string', 'convert-encoding',
 ]);
-
-function rows(value: unknown): ReadonlyArray<Record<string, unknown>> {
-  return Array.isArray(value)
-    ? value.filter((row): row is Record<string, unknown> => !!row && typeof row === 'object')
-    : [];
-}
 
 function stepConfig(step: Record<string, unknown>): Record<string, unknown> {
   const cfg = step.config;

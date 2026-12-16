@@ -3,9 +3,12 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { isPathInside } from "@builderforce/agent-tools/node-path";
-import { formatBytes } from "@builderforce/format-bytes";
-import { resolveChannelMediaMaxBytes, type BuilderForceAgentsConfig } from "@seanhogg/builderforce-agents/plugin-sdk";
+import {
+  formatBytes,
+  isPathInside,
+  resolveChannelMediaMaxBytes,
+  type BuilderForceAgentsConfig,
+} from "@seanhogg/builderforce-agents/plugin-sdk";
 import { resolveBlueBubblesAccount } from "./accounts.js";
 import { sendBlueBubblesAttachment } from "./attachments.js";
 import { resolveBlueBubblesMessageId } from "./monitor.js";

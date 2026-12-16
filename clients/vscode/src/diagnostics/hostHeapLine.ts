@@ -8,8 +8,7 @@ import { getHeapStatistics } from "node:v8";
 import { heapCostLine, largestHeapCosts, type HeapCost } from "./heapCost";
 import { newestSnapshot, snapshotFolders } from "./heapSnapshots";
 import { recentStallsLine } from "./stallHistory";
-
-const mb = (bytes: number): string => `${(bytes / 1048576).toFixed(1)}MB`;
+import { telemetryMb as mb } from "./telemetryMb";
 
 export interface HostHeapLineDeps {
   stats?: () => { used_heap_size: number; heap_size_limit: number };

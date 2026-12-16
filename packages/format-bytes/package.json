@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "THE byte-count formatter for the agent runtime, its control UI, the Brain and the knowledge view: B, KB, MB, GB and TB in 1024 steps, whole bytes and one decimal above them, with the smallest unit and the first one-decimal unit as options. Pure and dependency-free: Node, the browser and the Worker run the same code. Source-only: every consumer aliases the bare specifier straight at src/index.ts.",
+  "description": "THE byte-count formatter for the agent runtime, its control UI, the Brain and the knowledge view: B, KB, MB, GB and TB in 1024 steps, whole bytes and one decimal above them, one rule with no options. Pure and dependency-free: Node, the browser and the Worker run the same code. Source-only: every consumer aliases the bare specifier straight at src/index.ts.",
   "exports": {
     ".": "./src/index.ts"
   },

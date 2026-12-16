@@ -165,7 +165,8 @@ describe('performance rules', () => {
 
   it('perf_heavy_hero_image: an above-the-fold image over 300 KB', () => {
     const heavy = lab({ largestImages: [{ url: 'https://shop.example/hero.png', bytes: 900_000, selector: 'getByTestId("hero")', aboveFold: true }] });
-    expect(run('perf_heavy_hero_image', withDesktop({ labPerf: heavy }))[0]).toMatchObject({ selector: 'getByTestId("hero")', params: { kb: 879 } });
+    // regression: one byte format everywhere (2026-12-16)
+    expect(run('perf_heavy_hero_image', withDesktop({ labPerf: heavy }))[0]).toMatchObject({ selector: 'getByTestId("hero")', params: { size: '878.9 KB', maxSize: '300.0 KB' } });
     const below = lab({ largestImages: [{ url: 'https://shop.example/footer.png', bytes: 900_000, selector: null, aboveFold: false }] });
     expect(run('perf_heavy_hero_image', withDesktop({ labPerf: below }))).toEqual([]);
   });

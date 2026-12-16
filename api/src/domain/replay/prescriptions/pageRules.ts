@@ -17,6 +17,7 @@
  * effort and acceptance those rows are offered with.
  */
 
+import { formatBytes } from '@builderforce/format-bytes';
 import type { ReplayPrescriptionActionKind } from '@builderforce/interaction-contract';
 import { primaryCapture, type PageCaptureFacts, type PageFacts } from './pageFacts';
 import type { Finding, ImpactCohorts, PrescriptionRule, SiteAggregates } from './types';
@@ -250,11 +251,12 @@ const perfClsPoor = pageRule({
 
 const perfHeavyHeroImage = pageRule({
   id: 'perf_heavy_hero_image', area: 'performance', effort: 1, actions: PAGE_ACTIONS, model: 'conversion',
-  thresholds: { maxBytes: 300_000 }, acceptance: { metric: 'lcp_p75', direction: 'down', minVisits: 300 },
+  // 300 KB in the binary unit the sizes are shown in, so the description reads "300.0 KB".
+  thresholds: { maxBytes: 300 * 1024 }, acceptance: { metric: 'lcp_p75', direction: 'down', minVisits: 300 },
   check(_page, c, t) {
     const hero = c.labPerf?.largestImages.find((img) => img.aboveFold && img.bytes > t.maxBytes!);
     if (!hero) return null;
-    return { subject: `image:${hero.url.slice(0, 200)}`, params: { kb: Math.round(hero.bytes / 1024), maxKb: Math.round(t.maxBytes! / 1024) }, selector: hero.selector };
+    return { subject: `image:${hero.url.slice(0, 200)}`, params: { size: formatBytes(hero.bytes), maxSize: formatBytes(t.maxBytes!) }, selector: hero.selector };
   },
 });
 

@@ -43,6 +43,13 @@ describe('TenantDetailDrawer', () => {
     expect(hrefs).toContain('https://dashboard.stripe.com/customers/cus_1');
   });
 
+  it('regression: one byte format everywhere (2026-12-16) — storage reads by the shared byte rule', async () => {
+    atUrl('tenant=7');
+    render(<TenantDetailDrawer />);
+    expect(await screen.findByText(/95\.4 MB/)).toBeInTheDocument();
+    expect(screen.getByText(/953\.7 MB/)).toBeInTheDocument();
+  });
+
   it('opens on the tab the URL names, and switching tabs keeps the workspace', async () => {
     vi.spyOn(adminTenantDetailApi, 'margin').mockResolvedValue({
       tenantId: 7, month: '2026-12', plan: 'pro', billingStatus: 'active', targetPct: 70, costOnly: false, stripeAvailable: true,

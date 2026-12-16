@@ -5,7 +5,7 @@
  * optional props; the web app passes none.
  */
 import type React from 'react';
-import { byteSize, type ByteSizeUnit } from '@builderforce/format-bytes';
+import { byteSizeIn, type ByteSizeUnit } from '@builderforce/format-bytes';
 import { fill } from '../../spend/format';
 import { V } from '../tokens';
 import type { LocalRailLabels } from './labels';
@@ -84,8 +84,7 @@ const SIZE_LABEL: Record<ByteSizeUnit, keyof LocalRailLabels> = {
 
 /** A byte count by the shared byte rule, in the host's unit words. */
 export function sizeText(bytes: number, labels: LocalRailLabels): string {
-  const { value, unit } = byteSize(bytes);
-  return fill(labels[SIZE_LABEL[unit]], { n: value });
+  return byteSizeIn(bytes, (unit, value) => fill(labels[SIZE_LABEL[unit]], { n: value }));
 }
 
 function modeWord(mode: RailSyncSummaryVM['mode'], labels: LocalRailLabels): string {

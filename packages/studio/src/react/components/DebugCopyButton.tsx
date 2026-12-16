@@ -11,6 +11,7 @@
  */
 
 import { useCallback, useState } from 'react';
+import { formatBytes } from '@builderforce/format-bytes';
 import type {
   CoherenceMode,
   DiffusionModelId,
@@ -127,7 +128,7 @@ async function buildMarkdownSnapshot(p: DebugSnapshotProps): Promise<string> {
       ? `- Device: ${p.device.kind.toUpperCase()} (${p.device.label})`
       : '- Device: (not probed yet)',
     p.device?.approxMemoryMb != null
-      ? `- Approx memory: ${(p.device.approxMemoryMb / 1024).toFixed(1)} GB`
+      ? `- Approx memory: ${formatBytes(p.device.approxMemoryMb * 1024 * 1024)}`
       : '- Approx memory: unknown',
     '',
     '### Configuration',

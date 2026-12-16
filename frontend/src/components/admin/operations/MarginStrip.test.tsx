@@ -44,6 +44,14 @@ describe('MarginStrip', () => {
     expect(hrefs).toEqual(expect.arrayContaining(['https://dash.cloudflare.com', 'https://console.neon.tech']));
   });
 
+  it('regression: one byte format everywhere (2026-12-16) — database sizes read by the shared byte rule', async () => {
+    vi.spyOn(operationsApi, 'margin').mockResolvedValue(overview());
+    render(<MarginStrip />);
+    const core = await screen.findByTestId('db-core');
+    expect(core.textContent).toContain('858.3 MB');
+    expect(core.textContent).toContain('953.7 MB');
+  });
+
   it('opens the workspace drawer on its Costs tab from a tenant under target', async () => {
     vi.spyOn(operationsApi, 'margin').mockResolvedValue(overview());
     render(<MarginStrip />);

@@ -18,6 +18,8 @@
  * finding renders in five languages. Same convention as `canvasDataQuality`.
  */
 
+import { formatBytes } from '@builderforce/format-bytes';
+
 export type AuditCategory = 'accessibility' | 'performance';
 /** Ordered weakest → strongest; the index is the weight in the score. */
 export const AUDIT_SEVERITIES = ['minor', 'moderate', 'serious', 'critical'] as const;
@@ -173,7 +175,7 @@ export function auditPageHtml(html: string, target: string): PageAudit {
   // ── Performance / mobile readiness ───────────────────────────────────────
   const bytes = html.length;
   findings.push(finding('htmlWeight', 'performance', 'moderate', bytes > 150_000 ? 1 : 0, {
-    detail: { kb: Math.round(bytes / 1024) },
+    detail: { size: formatBytes(bytes) },
   }));
 
   const head = /<head\b[^>]*>([\s\S]*?)<\/head>/i.exec(html)?.[1] ?? '';
@@ -192,7 +194,7 @@ export function auditPageHtml(html: string, target: string): PageAudit {
   findings.push(finding('lazyLoading', 'performance', 'minor', eager.length, { detail: { images: images.length } }));
 
   const inlineStyleBytes = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].reduce((total, match) => total + (match[1]?.length ?? 0), 0);
-  findings.push(finding('inlineStyleWeight', 'performance', 'minor', inlineStyleBytes > 40_000 ? 1 : 0, { detail: { kb: Math.round(inlineStyleBytes / 1024) } }));
+  findings.push(finding('inlineStyleWeight', 'performance', 'minor', inlineStyleBytes > 40_000 ? 1 : 0, { detail: { size: formatBytes(inlineStyleBytes) } }));
 
   findings.push(finding('viewportMeta', 'performance', 'serious', viewportMeta ? 0 : 1));
 

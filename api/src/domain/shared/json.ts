@@ -139,6 +139,16 @@ export function asJsonRecord(value: unknown): Record<string, unknown> {
   return asJsonObject(value) ?? {};
 }
 
+/**
+ * The object rows of an untyped list: `[]` for anything that is not an array, and every non-object entry dropped.
+ * The marketplace Stage checks and the system dry-run each declared a private `rows` for exactly this.
+ */
+export function asJsonRows(value: unknown): ReadonlyArray<Record<string, unknown>> {
+  return Array.isArray(value)
+    ? value.filter((row): row is Record<string, unknown> => !!row && typeof row === 'object')
+    : [];
+}
+
 /** {@link extractJsonPayload} narrowed to a plain object — what most prompts ask for. */
 export function extractJsonObject(text: string): Record<string, unknown> | null {
   return asJsonObject(extractJsonPayload(text));

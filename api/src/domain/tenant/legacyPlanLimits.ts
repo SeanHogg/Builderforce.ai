@@ -8,6 +8,10 @@ import type { PlanLimits } from './planLimitTable';
  * grandfathered subscriber. Only a deliberate change to the grandfathering policy
  * touches this file.
  *
+ * Changed once since the freeze, 2026-12-16 (operator decision): the byte allowances moved from decimal to binary
+ * bytes (1 GB = 1024^3) so every size renders through the one formatter (@builderforce/format-bytes). Grandfathered
+ * allowances grow by about 5–7% and never shrink.
+ *
  * Free is not here: it has no subscription, so there is nothing to grandfather.
  * The axes retired by the credit model (monthly token, image and video allowances,
  * sandbox runs) have no field in {@link PlanLimits}; their replacement is the AI-credit

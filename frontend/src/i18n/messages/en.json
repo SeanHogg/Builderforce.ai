@@ -20515,7 +20515,7 @@
     "rollBack": "Roll back",
     "rollbackBenchmarkNotice": "Model version changed. Run the held-out benchmark again before approval.",
     "rollbackVersionAria": "Rollback model version",
-    "runnablePackageReady": "Runnable package ready · {size} KB · {params} adapter parameters",
+    "runnablePackageReady": "Runnable package ready · {size} · {params} adapter parameters",
     "selectBothFiles": "Select both files; their vocabulary and tensor shapes are verified before training.",
     "testPromptAria": "Published model test prompt",
     "testPromptDefault": "Explain what you learned.",
@@ -24328,7 +24328,7 @@
       "statusImported": "Imported",
       "statusImporting": "Reading",
       "statusTooLarge": "Too large to read",
-      "tooLargeShape": "Attached — files over {limit} MB are not read on the canvas",
+      "tooLargeShape": "Attached — files over {limit} are not read on the canvas",
       "statusAttached": "Attached",
       "statusUnreadable": "Could not be read",
       "statusTextUnavailable": "Text not extractable",
@@ -24371,7 +24371,7 @@
       "noticeDiagramConverted": "{name} was a {source} drawing — read as an editable {notation} diagram",
       "promptDiagram": "What should I change about {name}?",
       "diagramShape": "{notation} · {shapes} shapes · {connections} connections",
-      "fileMeta": "{type} · {kb, number} KB"
+      "fileMeta": "{type} · {size}"
     },
     "datasetImportBeforeVisualizing": "Import data before visualizing it",
     "datasetImportBeforeProfiling": "Import data before profiling it",
@@ -28769,7 +28769,7 @@
       "upload": "Upload file",
       "replaceFile": "Upload new version",
       "uploading": "Uploading…",
-      "currentFile": "Current file: {kb} KB",
+      "currentFile": "Current file: {size}",
       "tooLarge": "That file is larger than the 25MB legal-file limit.",
       "uploadFailed": "The upload failed. Try again.",
       "statusDraft": "Draft"
@@ -39178,8 +39178,8 @@
           "description": "Content that moves after it appears (above {max} on {device, select, phone {phones} other {desktops}}) makes visitors click the wrong thing."
         },
         "perf_heavy_hero_image": {
-          "title": "The first image on {route} weighs {kb} KB",
-          "description": "An above-the-fold image over {maxKb} KB delays the first screen; compress it or serve a smaller size."
+          "title": "The first image on {route} weighs {size}",
+          "description": "An above-the-fold image over {maxSize} delays the first screen; compress it or serve a smaller size."
         },
         "a11y_contrast": {
           "title": "{count, plural, one {# element on {route} fails} other {# elements on {route} fail}} colour contrast",
@@ -39469,7 +39469,7 @@
         "trustSignals": "Trust signals: {value}",
         "lcp": "Largest content (lab): {value} ms",
         "cls": "Layout shift (lab): {value}",
-        "pageWeight": "Page weight: {value} KB",
+        "pageWeight": "Page weight: {value}",
         "contrastFailures": "Contrast failures: {value}",
         "smallTapTargets": "Small tap targets: {value}",
         "missingLabels": "Fields without labels: {value}"
@@ -40439,7 +40439,7 @@
         "heuristic": "Heuristic",
         "runtime": "Runtime"
       },
-      "resolveFinding": "Resolve", "resolveFindingAria": "Resolve: {title}", "kindsLegend": "Finding kinds", "noDirectReference": "no direct reference", "imageTooLarge": "That image is larger than {size} MB.", "skipReasons": {"tooLarge": "Too large to store", "unreadable": "Could not be read", "rateLimited": "Server was busy", "unsupported": "Not a supported file", "other": "Other reason"},
+      "resolveFinding": "Resolve", "resolveFindingAria": "Resolve: {title}", "kindsLegend": "Finding kinds", "noDirectReference": "no direct reference", "imageTooLarge": "That image is larger than {size}.", "skipReasons": {"tooLarge": "Too large to store", "unreadable": "Could not be read", "rateLimited": "Server was busy", "unsupported": "Not a supported file", "other": "Other reason"},
       "system": {
         "componentAria": "{name}, {files}, {findings}",
         "antiBar": "Findings by kind",

@@ -9,6 +9,7 @@
 
 import { useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type ReactNode } from 'react';
 import type { KnowledgeGraph } from '@seanhogg/builderforce-memory/knowledge';
+import { formatBytes } from '@builderforce/format-bytes';
 import { findingRequest } from '../findingText';
 import { labelFor, nodeIndex } from '../graphModel';
 import { fillTemplate, type KnowledgeGraphLabels } from '../labels';
@@ -117,7 +118,7 @@ export function PinpointInput({ source, rootId, graph, stations, labels, onMatch
                         <div style={{ flex: 1, minWidth: 0, display: 'grid', gap: 4 }}>
                             {state.status === 'reading' && <p style={{ ...muted, margin: 0 }}>{t.reading}</p>}
                             {state.status === 'failed' && <p role="alert" style={{ margin: 0 }}>{t.failed}</p>}
-                            {state.status === 'invalid' && <p role="alert" style={{ margin: 0 }}>{state.reason === 'size' ? fillTemplate(labels.surface.imageTooLarge, { size: MAX_IMAGE_BYTES / (1024 * 1024) }) : t.notImage}</p>}
+                            {state.status === 'invalid' && <p role="alert" style={{ margin: 0 }}>{state.reason === 'size' ? fillTemplate(labels.surface.imageTooLarge, { size: formatBytes(MAX_IMAGE_BYTES) }) : t.notImage}</p>}
                             {state.status === 'done' && (
                                 <>
                                     <h3 style={TYPE.sectionHeading}>{t.descriptionTitle}</h3>

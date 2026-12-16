@@ -50,6 +50,14 @@ describe('PlanComparisonTable', () => {
     expect(storage).toHaveTextContent(/GB|gigabyte/i);
   });
 
+  it('regression: one byte format everywhere (2026-12-16) — storage cells follow the shared byte rule', () => {
+    render(<PlanComparisonTable plans={contract.plans} columns={columns} />);
+    const storage = rowOf('Data storage');
+    // The fixture stores 12 MiB and 3 GiB: clean plan figures, one decimal.
+    expect(storage).toHaveTextContent(/12\.0\s?MB/);
+    expect(storage).toHaveTextContent(/3\.0\s?GB/);
+  });
+
   it('shows no number the contract did not supply: a different contract renders different numbers', () => {
     const changed = pricingContractFixture();
     const credits = changed.plans[1]!.limits.find((limit) => limit.key === 'aiCreditsMonthlyPerSeat')!;

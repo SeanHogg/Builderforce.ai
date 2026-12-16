@@ -102,7 +102,8 @@ describe('PinpointInput limits and cleanup', () => {
         const pinpoint = vi.fn().mockResolvedValue(result);
         mount(pinpoint);
         fireEvent.change(screen.getByTestId('kg-pinpoint-file'), { target: { files: [big()] } });
-        expect((await screen.findByRole('alert')).textContent).toBe(fillTemplate(L.surface.imageTooLarge, { size: 8 }));
+        // regression: one byte format everywhere (2026-12-16)
+        expect((await screen.findByRole('alert')).textContent).toBe('That image is larger than 8.0 MB.');
         expect(pinpoint).not.toHaveBeenCalled();
     });
 

@@ -8,6 +8,7 @@
  */
 
 import * as ort from 'onnxruntime-web';
+import { formatBytes } from '@builderforce/format-bytes';
 import { deviceMemoryFit } from '@seanhogg/builderforce-local-inference';
 import type { ActiveDevice, DiffusionModelId, OrtInputSpec, OrtTensorDtype } from '../types';
 import { MODEL_REGISTRY } from './diffusion-models';
@@ -100,8 +101,8 @@ export function checkMemoryForModel(
   if (fit.fits || approxMemoryMb === null) return null;
   return (
     `Insufficient memory for ${modelId}: device reports ` +
-    `~${(approxMemoryMb / 1024).toFixed(1)} GB available, ` +
-    `model needs at least ~${(minVramMb / 1024).toFixed(1)} GB. ` +
+    `~${formatBytes(approxMemoryMb * BYTES_PER_MB)} available, ` +
+    `model needs at least ~${formatBytes(minVramMb * BYTES_PER_MB)}. ` +
     `${lighterModelHint(modelId, approxMemoryMb)}`
   );
 }
@@ -156,7 +157,7 @@ export function explainOrtError(
   if (/bad_alloc|out of memory|memory access out of bounds/i.test(message)) {
     return new Error(
       `Out of memory during ${label} for ${modelId} ` +
-        `(needs ~${(minVramMb / 1024).toFixed(1)} GB). ` +
+        `(needs ~${formatBytes(minVramMb * BYTES_PER_MB)}). ` +
         `${lighterModelHint(modelId, availableMemoryMb)} ` +
         `Original error: ${message}`,
     );

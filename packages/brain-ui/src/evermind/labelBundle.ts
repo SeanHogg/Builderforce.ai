@@ -5,14 +5,13 @@
  * same catalogs at build time — hands its bundle here, so the two cannot map the same
  * bundle onto different labels.
  */
-import { byteSize } from '@builderforce/format-bytes';
+import { byteSizeIn } from '@builderforce/format-bytes';
 import { fill } from '../spend/format';
 import type { EvermindConsoleLabels } from './types';
 
-/** A byte count by the shared byte rule, in the console's unit words ("1.2 KB", "1,2 Ko"). */
+/** A byte count by the shared byte rule, in the console's unit words ("1.2 KB", "1.2 Ko"). */
 export function sizeWords(labels: Pick<EvermindConsoleLabels, 'sizeB' | 'sizeKB' | 'sizeMB' | 'sizeGB' | 'sizeTB'>, bytes: number): string {
-  const { value, unit } = byteSize(bytes);
-  return fill(labels[`size${unit}`], { n: value });
+  return byteSizeIn(bytes, (unit, value) => fill(labels[`size${unit}`], { n: value }));
 }
 
 /** The static strings a bundle may carry. Parametric ones are mapped below. */

@@ -96,7 +96,7 @@ export const ACT_DEFAULTS: ActLabels = {
     resolveFindingAria: 'Resolve: {title}',
     kindsLegend: 'Finding kinds',
     noDirectReference: 'no direct reference',
-    imageTooLarge: 'That image is larger than {size} MB.',
+    imageTooLarge: 'That image is larger than {size}.',
     act: {
         titlePath: 'On this path · {count} to act on',
         emptyTitle: 'Nothing to act on here',

@@ -1,3 +1,4 @@
+import { formatBytes } from '@builderforce/format-bytes';
 import { MODEL_REGISTRY, type DiffusionModelId } from '../../index';
 
 interface ModelPickerProps {
@@ -46,7 +47,7 @@ export function ModelPicker({ value, onChange, disabled }: ModelPickerProps) {
       </select>
       <p className="bfs-hint">
         {MODEL_REGISTRY[value].defaultSteps} step{MODEL_REGISTRY[value].defaultSteps > 1 ? 's' : ''}{' '}
-        · ~{Math.round(MODEL_REGISTRY[value].minVramMb / 1024)} GB VRAM minimum
+        · ~{formatBytes(MODEL_REGISTRY[value].minVramMb * 1024 * 1024)} VRAM minimum
       </p>
     </div>
   );

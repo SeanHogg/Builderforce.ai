@@ -5,7 +5,7 @@
  */
 
 import * as vscode from "vscode";
-import { byteSize, type ByteSizeUnit } from "@builderforce/format-bytes";
+import { byteSizeIn, type ByteSizeUnit } from "@builderforce/format-bytes";
 
 const UNIT_TEXT: Record<ByteSizeUnit, (value: string) => string> = {
   B: (value) => vscode.l10n.t("{0} B", value),
@@ -16,6 +16,5 @@ const UNIT_TEXT: Record<ByteSizeUnit, (value: string) => string> = {
 };
 
 export function byteSizeText(bytes: number): string {
-  const { value, unit } = byteSize(bytes);
-  return UNIT_TEXT[unit](value);
+  return byteSizeIn(bytes, (unit, value) => UNIT_TEXT[unit](value));
 }

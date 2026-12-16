@@ -6,6 +6,7 @@
  * shown as zero.
  */
 
+import { formatBytes } from '@builderforce/format-bytes';
 import { useTranslations } from 'next-intl';
 import type { ReplayPageCaptureDto } from '@builderforce/interaction-contract';
 import { useFormat } from '@/i18n/useFormat';
@@ -18,6 +19,8 @@ export interface PageFact {
   id: string;
   group: FactGroup;
   read(capture: ReplayPageCaptureDto): { value: number; ok: boolean } | null;
+  /** The value is a byte count: it reads through the one byte formatter, not as a plain number. */
+  bytes?: true;
 }
 
 const ok = (value: number, pass: boolean) => ({ value, ok: pass });
@@ -34,7 +37,7 @@ export const PAGE_FACTS: readonly PageFact[] = [
   { id: 'trustSignals', group: 'content', read: (c) => (c.content ? ok(c.content.trustSignals.length, c.content.trustSignals.length > 0) : null) },
   { id: 'lcp', group: 'performance', read: (c) => (c.labPerf?.lcpMs != null ? ok(Math.round(c.labPerf.lcpMs), c.labPerf.lcpMs <= 2_500) : null) },
   { id: 'cls', group: 'performance', read: (c) => (c.labPerf?.cls != null ? ok(c.labPerf.cls / 1000, c.labPerf.cls <= 100) : null) },
-  { id: 'pageWeight', group: 'performance', read: (c) => (c.labPerf ? ok(Math.round(c.labPerf.pageWeightBytes / 1024), c.labPerf.pageWeightBytes <= 2 * 1024 * 1024) : null) },
+  { id: 'pageWeight', group: 'performance', bytes: true, read: (c) => (c.labPerf ? ok(c.labPerf.pageWeightBytes, c.labPerf.pageWeightBytes <= 2 * 1024 * 1024) : null) },
   { id: 'contrastFailures', group: 'accessibility', read: (c) => (c.a11y ? ok(c.a11y.contrastFailures.length, c.a11y.contrastFailures.length === 0) : null) },
   { id: 'smallTapTargets', group: 'accessibility', read: (c) => (c.a11y && c.deviceClass === 'phone' ? ok(c.a11y.smallTapTargets.length, c.a11y.smallTapTargets.length < 3) : null) },
   { id: 'missingLabels', group: 'accessibility', read: (c) => (c.a11y ? ok(c.a11y.missingLabels.length, c.a11y.missingLabels.length === 0) : null) },
@@ -59,7 +62,7 @@ export function FactMeters({ capture }: { capture: ReplayPageCaptureDto }) {
             <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
               {facts.map(({ fact, value, ok: pass }) => (
                 <li key={fact.id} data-fact={fact.id} data-ok={pass} style={{ display: 'flex', justifyContent: 'space-between', gap: 'var(--space-2)', fontSize: 'var(--font-size-small)' }}>
-                  <span style={{ color: 'var(--text-secondary)', overflowWrap: 'anywhere' }}>{t(`${fact.id}`, { value: fmt.number(value) })}</span>
+                  <span style={{ color: 'var(--text-secondary)', overflowWrap: 'anywhere' }}>{t(`${fact.id}`, { value: fact.bytes ? formatBytes(value) : fmt.number(value) })}</span>
                   <span style={{ color: pass ? 'var(--success)' : 'var(--warning)', fontWeight: 600, whiteSpace: 'nowrap' }}>{pass ? t('pass') : t('fail')}</span>
                 </li>
               ))}

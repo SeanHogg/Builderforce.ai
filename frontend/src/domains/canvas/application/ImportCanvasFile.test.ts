@@ -24,6 +24,13 @@ function makeZip(entries: Record<string, string>): Uint8Array {
 }
 
 describe('importCanvasFile', () => {
+  it('regression: one byte format everywhere (2026-12-16) — an oversized file names the limit through formatBytes', async () => {
+    const big = file('report.pdf', 'x', 'application/pdf');
+    Object.defineProperty(big, 'size', { value: 60 * 1024 * 1024 });
+    const imported = await importCanvasFile(big, t);
+    expect(imported.objects[0]).toMatchObject({ kind: 'file', data: { status: 'statusTooLarge()', subtitle: 'tooLargeShape(limit=48.0 MB)' } });
+  });
+
   it('opens a draw.io file as an editable Diagram object', async () => {
     const xml = '<mxfile><diagram><mxGraphModel><root><mxCell id="0"/></root></mxGraphModel></diagram></mxfile>';
     const imported = await importCanvasFile(file('system.drawio', xml, 'application/vnd.jgraph.mxfile'), t);

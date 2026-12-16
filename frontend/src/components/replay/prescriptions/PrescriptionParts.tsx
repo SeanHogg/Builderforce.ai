@@ -11,7 +11,7 @@ import type { ReplayPrescriptionDto } from '@builderforce/interaction-contract';
 import { useFormat } from '@/i18n/useFormat';
 import type { InsightPanelLevel } from '@/components/insights/panelKinds';
 import { fmtClock } from '../replayMarks';
-import { draftedChange, impactView } from './prescriptionModel';
+import { draftedChange, findingParams, impactView } from './prescriptionModel';
 import type { InsightsLevelOpener } from './useInsightsLevel';
 
 const small = { fontSize: 'var(--font-size-small)' } as const;
@@ -53,7 +53,7 @@ export function useFindingTitle(): (p: Pick<ReplayPrescriptionDto, 'ruleId' | 'f
   const t = useTranslations('replay.prescription');
   return (p, part = 'title') => {
     const key = `rule.${p.ruleId}.${part}`;
-    if (t.has(key)) return t(key, p.finding.params);
+    if (t.has(key)) return t(key, findingParams(p.finding));
     return part === 'title' ? t('rule.fallback', { ruleId: p.ruleId }) : '';
   };
 }

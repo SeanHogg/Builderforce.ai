@@ -120,3 +120,10 @@ describe('StudioPanel two-pass preview invariant', () => {
     expect(finalFrames.every((f) => f.closed === false)).toBe(true);
   });
 });
+
+describe('StudioPanel header', () => {
+  it('regression: one byte format everywhere (2026-12-16) — device memory reads by the shared byte rule', () => {
+    render(<StudioPanel authToken="tok" />);
+    expect(screen.getByText(/~8\.0 GB available/).textContent).toContain('~8.0 GB available');
+  });
+});

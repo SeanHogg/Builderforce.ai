@@ -26,6 +26,7 @@ import {
   resumeTemplateFromDescriptor,
   type CanvasResumeDocument,
 } from '@/lib/canvasResume';
+import { formatBytes } from '@builderforce/format-bytes';
 import {
   MAX_PARSEABLE_BYTES, PAGE_BREAK_MARKER, readDocx, readPdf, readPptx, readXlsx, rtfToText,
   type DocxMediaUploader, type OfficeSlide, type WorkbookSheet,
@@ -392,7 +393,7 @@ function attachmentObject(
     data: {
       title: file.name,
       fileName: file.name,
-      subtitle: t('fileMeta', { type: file.type || t('fileGeneric'), kb: Math.max(1, Math.round(file.size / 1024)) }),
+      subtitle: t('fileMeta', { type: file.type || t('fileGeneric'), size: formatBytes(file.size) }),
       status: t('statusAttached'),
       mimeType: file.type || 'application/octet-stream',
       fileSize: file.size,
@@ -480,7 +481,7 @@ async function deriveObjects(
   if (oversized) {
     return [attachmentObject(file, t, {
       status: t('statusTooLarge'),
-      subtitle: t('tooLargeShape', { limit: Math.round(MAX_PARSEABLE_BYTES / (1024 * 1024)) }),
+      subtitle: t('tooLargeShape', { limit: formatBytes(MAX_PARSEABLE_BYTES) }),
     })];
   }
 
@@ -500,7 +501,7 @@ async function deriveObjects(
       data: {
         title: file.name,
         fileName: file.name,
-        subtitle: t('fileMeta', { type: file.type || t('fileGeneric'), kb: Math.max(1, Math.round(file.size / 1024)) }),
+        subtitle: t('fileMeta', { type: file.type || t('fileGeneric'), size: formatBytes(file.size) }),
         status: t('statusAttached'),
         mimeType: file.type || 'image/png',
         fileSize: file.size,

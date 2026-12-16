@@ -11,6 +11,7 @@ import type {
   ReplayPrescriptionDto,
   ReplayPrescriptionStatus,
 } from '@builderforce/interaction-contract';
+import { formatBytes } from '@builderforce/format-bytes';
 import type { InsightGoal } from '@/components/insights/insightGoals';
 
 /** What a surface narrows the site's fixes to. Every given field must match. */
@@ -96,6 +97,22 @@ export function prescriptionHistory(p: ReplayPrescriptionDto): PrescriptionHisto
   if (p.actionKind) out.push({ key: 'applied', at: p.measured ? null : p.updatedAt, values: { action: p.actionKind.replace('_', '-') } });
   if (p.measured) out.push({ key: 'measured', at: p.measured.measuredAt, values: { verdict: p.measured.verdict, release: p.measured.releaseKey ?? '' } });
   return out;
+}
+
+/**
+ * The finding's params as the rule catalog reads them. Rows stored before 2026-12-16 carry sizes
+ * as `{kb, maxKb}`; the catalog now reads `{size, maxSize}` (one byte format), so a legacy row
+ * gets them derived (KB × 1024 → formatBytes) when they are absent.
+ */
+export function findingParams(finding: Pick<ReplayPrescriptionDto['finding'], 'params'>): Record<string, string | number> {
+  const params: Record<string, string | number> = { ...finding.params };
+  const legacy = (from: string, to: string) => {
+    const kb = params[from];
+    if (params[to] == null && typeof kb === 'number' && Number.isFinite(kb)) params[to] = formatBytes(kb * 1024);
+  };
+  legacy('kb', 'size');
+  legacy('maxKb', 'maxSize');
+  return params;
 }
 
 /** The drafted change, when the AI wrote one in the `{ kind, target, description }` shape. */

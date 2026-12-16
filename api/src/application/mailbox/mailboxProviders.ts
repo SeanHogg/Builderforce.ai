@@ -27,6 +27,7 @@ import { formatBytes } from '@builderforce/format-bytes';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { GOOGLE_OAUTH_ENDPOINTS, MICROSOFT_OAUTH_ENDPOINTS, isProviderOAuthConfigured } from '../shared/providerOAuthConnect';
 import { base64UrlDecode, bytesToBase64, base64UrlEncode, base64UrlToBytes } from '../../domain/shared/bytes';
+import { parseJsonFrame } from '../../domain/shared/json';
 
 // ---------------------------------------------------------------------------
 // The shared shape
@@ -456,12 +457,7 @@ interface ProviderErrorEnvelope {
 /** `null` for a non-JSON body — an HTML error page is a normal thing for a
  *  gateway to return, so the caller falls back to the raw text. */
 function parseErrorEnvelope(body: string): ProviderErrorEnvelope | null {
-  try {
-    const parsed: unknown = JSON.parse(body);
-    return parsed && typeof parsed === 'object' ? (parsed as ProviderErrorEnvelope) : null;
-  } catch {
-    return null;
-  }
+  return parseJsonFrame(body) as ProviderErrorEnvelope | null;
 }
 
 /**

@@ -2,7 +2,6 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { formatBytes } from "@builderforce/format-bytes";
 import {
   isModelCached,
   checkLocalBrainRequirements,
@@ -10,32 +9,7 @@ import {
   MIN_RAM_BYTES,
 } from "./builderforcellm-syscheck.js";
 
-// ── formatBytes ───────────────────────────────────────────────────────────────
-
-describe("formatBytes", () => {
-  it("formats bytes below 1 MB as KB", () => {
-    // regression: one byte format everywhere (2026-12-16)
-    expect(formatBytes(512 * 1024)).toBe("512.0 KB");
-  });
-
-  it("formats bytes in the MB range", () => {
-    // regression: one byte format everywhere (2026-12-16)
-    expect(formatBytes(900 * 1024 ** 2)).toBe("900.0 MB");
-  });
-
-  it("formats bytes in the GB range", () => {
-    expect(formatBytes(1.5 * 1024 ** 3)).toBe("1.5 GB");
-  });
-
-  it("formats 0 bytes as B", () => {
-    // regression: one byte format everywhere (2026-12-16)
-    expect(formatBytes(0)).toBe("0 B");
-  });
-
-  it("formats exactly 1 GB", () => {
-    expect(formatBytes(1024 ** 3)).toBe("1.0 GB");
-  });
-});
+// The pure formatBytes cases live in packages/format-bytes/src/index.test.ts.
 
 // ── isModelCached ─────────────────────────────────────────────────────────────
 

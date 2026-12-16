@@ -20540,7 +20540,7 @@
     "rollBack": "Revenir en arrière",
     "rollbackBenchmarkNotice": "La version du modèle a changé. Relancez l’évaluation réservée avant approbation.",
     "rollbackVersionAria": "Version du modèle à restaurer",
-    "runnablePackageReady": "Paquet exécutable prêt · {size} Ko · {params} paramètres d’adaptateur",
+    "runnablePackageReady": "Paquet exécutable prêt · {size} · {params} paramètres d’adaptateur",
     "selectBothFiles": "Sélectionnez les deux fichiers ; leur vocabulaire et la forme de leurs tenseurs sont vérifiés avant l’entraînement.",
     "testPromptAria": "Prompt de test du modèle publié",
     "testPromptDefault": "Explique ce que tu as appris.",
@@ -24353,7 +24353,7 @@
       "statusImported": "Importé",
       "statusImporting": "Lecture",
       "statusTooLarge": "Trop volumineux à lire",
-      "tooLargeShape": "Joint — les fichiers de plus de {limit} Mo ne sont pas lus sur le canevas",
+      "tooLargeShape": "Joint — les fichiers de plus de {limit} ne sont pas lus sur le canevas",
       "statusAttached": "Joint",
       "statusUnreadable": "Lecture impossible",
       "statusTextUnavailable": "Texte non extractible",
@@ -24396,7 +24396,7 @@
       "noticeDiagramConverted": "{name} était un dessin {source} — lu comme un diagramme {notation} modifiable",
       "promptDiagram": "Que dois-je modifier dans {name} ?",
       "diagramShape": "{notation} · {shapes} formes · {connections} connexions",
-      "fileMeta": "{type} · {kb, number} Ko"
+      "fileMeta": "{type} · {size}"
     },
     "datasetImportBeforeVisualizing": "Importez des données avant de les visualiser",
     "datasetImportBeforeProfiling": "Importez des données avant d’analyser leurs colonnes",
@@ -29511,7 +29511,7 @@
       "upload": "Téléverser un fichier",
       "replaceFile": "Téléverser une nouvelle version",
       "uploading": "Téléversement…",
-      "currentFile": "Fichier actuel : {kb} Ko",
+      "currentFile": "Fichier actuel : {size}",
       "tooLarge": "Ce fichier dépasse la limite de 25 Mo pour les documents juridiques.",
       "uploadFailed": "Le téléversement a échoué. Réessayez.",
       "statusDraft": "Brouillon"
@@ -39920,8 +39920,8 @@
           "description": "Un contenu qui se déplace après son affichage (au-delà de {max} sur {device, select, phone {mobile} other {ordinateur}}) fait cliquer les visiteurs au mauvais endroit."
         },
         "perf_heavy_hero_image": {
-          "title": "La première image de {route} pèse {kb} Ko",
-          "description": "Une image au-dessus de la ligne de flottaison de plus de {maxKb} Ko retarde le premier écran ; compressez-la ou servez une taille plus petite."
+          "title": "La première image de {route} pèse {size}",
+          "description": "Une image au-dessus de la ligne de flottaison de plus de {maxSize} retarde le premier écran ; compressez-la ou servez une taille plus petite."
         },
         "a11y_contrast": {
           "title": "{count, plural, one {# élément de {route} manque} other {# éléments de {route} manquent}} de contraste",
@@ -40211,7 +40211,7 @@
         "trustSignals": "Signaux de confiance : {value}",
         "lcp": "Plus grand contenu (labo) : {value} ms",
         "cls": "Décalage de mise en page (labo) : {value}",
-        "pageWeight": "Poids de la page : {value} Ko",
+        "pageWeight": "Poids de la page : {value}",
         "contrastFailures": "Défauts de contraste : {value}",
         "smallTapTargets": "Petites zones tactiles : {value}",
         "missingLabels": "Champs sans libellé : {value}"
@@ -41234,7 +41234,7 @@
       "resolveFindingAria": "Résoudre : {title}",
       "kindsLegend": "Types de constat",
       "noDirectReference": "aucune référence directe",
-      "imageTooLarge": "Cette image dépasse {size} Mo.",
+      "imageTooLarge": "Cette image dépasse {size}.",
       "skipReasons": {
         "tooLarge": "Trop volumineux pour être enregistré",
         "unreadable": "Illisible",

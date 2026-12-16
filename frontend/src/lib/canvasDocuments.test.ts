@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { canvasDiagram, canvasDocument, canvasFiles, canvasObjectMarkdown, canvasSlides, paginateDocument, plainText } from './canvasDocuments';
-import { formatBytes } from '@builderforce/format-bytes';
 import { PAGE_BREAK_MARKER } from './officeFormats';
 import type { CanvasObjectData as CreationNodeData } from '@/domains/canvas/domain/canvasObject';
 
@@ -132,9 +131,5 @@ describe('canvasFiles', () => {
   it('skips objects that have produced nothing', () => {
     expect(canvasFiles([{ id: 'n1', data: object({ kind: 'document', status: 'Draft' }) }])).toEqual([]);
   });
-
-  it('rounds sizes the same way for every surface', () => {
-    expect(formatBytes(900)).toBe('900 B');
-    expect(formatBytes(2048)).toBe('2.0 KB');
-  });
+  // The pure formatBytes cases live in packages/format-bytes/src/index.test.ts.
 });

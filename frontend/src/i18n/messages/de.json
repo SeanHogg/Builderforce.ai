@@ -20540,7 +20540,7 @@
     "rollBack": "Zurücksetzen",
     "rollbackBenchmarkNotice": "Die Modellversion hat sich geändert. Führe den zurückgehaltenen Benchmark vor der Freigabe erneut aus.",
     "rollbackVersionAria": "Modellversion für das Zurücksetzen",
-    "runnablePackageReady": "Lauffähiges Paket bereit · {size} KB · {params} Adapterparameter",
+    "runnablePackageReady": "Lauffähiges Paket bereit · {size} · {params} Adapterparameter",
     "selectBothFiles": "Wähle beide Dateien; ihr Vokabular und ihre Tensorformen werden vor dem Training geprüft.",
     "testPromptAria": "Test-Prompt für das veröffentlichte Modell",
     "testPromptDefault": "Erkläre, was du gelernt hast.",
@@ -24353,7 +24353,7 @@
       "statusImported": "Importiert",
       "statusImporting": "Wird gelesen",
       "statusTooLarge": "Zu groß zum Lesen",
-      "tooLargeShape": "Angehängt – Dateien über {limit} MB werden auf dem Canvas nicht gelesen",
+      "tooLargeShape": "Angehängt – Dateien über {limit} werden auf dem Canvas nicht gelesen",
       "statusAttached": "Angehängt",
       "statusUnreadable": "Konnte nicht gelesen werden",
       "statusTextUnavailable": "Text nicht extrahierbar",
@@ -24396,7 +24396,7 @@
       "noticeDiagramConverted": "{name} war eine {source}-Zeichnung – als bearbeitbares {notation}-Diagramm eingelesen",
       "promptDiagram": "Was soll ich an {name} ändern?",
       "diagramShape": "{notation} · {shapes} Formen · {connections} Verbindungen",
-      "fileMeta": "{type} · {kb, number} KB"
+      "fileMeta": "{type} · {size}"
     },
     "datasetImportBeforeVisualizing": "Importiere Daten, bevor du sie visualisierst",
     "datasetImportBeforeProfiling": "Importiere Daten, bevor du die Spalten analysierst",
@@ -29511,7 +29511,7 @@
       "upload": "Datei hochladen",
       "replaceFile": "Neue Version hochladen",
       "uploading": "Wird hochgeladen…",
-      "currentFile": "Aktuelle Datei: {kb} KB",
+      "currentFile": "Aktuelle Datei: {size}",
       "tooLarge": "Diese Datei überschreitet das 25-MB-Limit für Rechtsdokumente.",
       "uploadFailed": "Der Upload ist fehlgeschlagen. Bitte erneut versuchen.",
       "statusDraft": "Entwurf"
@@ -39920,8 +39920,8 @@
           "description": "Inhalte, die sich nach dem Erscheinen bewegen (über {max} auf {device, select, phone {Smartphones} other {Desktops}}), lassen Besucher das Falsche anklicken."
         },
         "perf_heavy_hero_image": {
-          "title": "Das erste Bild auf {route} wiegt {kb} KB",
-          "description": "Ein Bild im sichtbaren Bereich über {maxKb} KB verzögert den ersten Bildschirm; komprimieren Sie es oder liefern Sie eine kleinere Größe aus."
+          "title": "Das erste Bild auf {route} wiegt {size}",
+          "description": "Ein Bild im sichtbaren Bereich über {maxSize} verzögert den ersten Bildschirm; komprimieren Sie es oder liefern Sie eine kleinere Größe aus."
         },
         "a11y_contrast": {
           "title": "{count, plural, one {# Element auf {route} hat} other {# Elemente auf {route} haben}} zu wenig Farbkontrast",
@@ -40211,7 +40211,7 @@
         "trustSignals": "Vertrauenssignale: {value}",
         "lcp": "Größter Inhalt (Labor): {value} ms",
         "cls": "Layoutverschiebung (Labor): {value}",
-        "pageWeight": "Seitengewicht: {value} KB",
+        "pageWeight": "Seitengewicht: {value}",
         "contrastFailures": "Kontrastfehler: {value}",
         "smallTapTargets": "Kleine Tippziele: {value}",
         "missingLabels": "Felder ohne Beschriftung: {value}"
@@ -41234,7 +41234,7 @@
       "resolveFindingAria": "Beheben: {title}",
       "kindsLegend": "Befundarten",
       "noDirectReference": "keine direkte Referenz",
-      "imageTooLarge": "Dieses Bild ist größer als {size} MB.",
+      "imageTooLarge": "Dieses Bild ist größer als {size}.",
       "skipReasons": {
         "tooLarge": "Zu groß zum Speichern",
         "unreadable": "Konnte nicht gelesen werden",

@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { INVALID_JSON_ERROR, parseJsonFrame, parseTypedFrame, readJsonBody } from './json';
+import { INVALID_JSON_ERROR, asJsonRows, parseJsonFrame, parseTypedFrame, readJsonBody } from './json';
+
+describe('asJsonRows — the object rows of an untyped list', () => {
+  it('keeps the object entries and drops the rest', () => {
+    expect(asJsonRows([{ a: 1 }, null, 'x', 3, { b: 2 }])).toEqual([{ a: 1 }, { b: 2 }]);
+  });
+
+  it('is empty for anything that is not an array', () => {
+    for (const value of [null, undefined, 'rows', 7, { a: 1 }]) expect(asJsonRows(value)).toEqual([]);
+  });
+});
 
 const body = (raw: string) => new Request('https://x/y', { method: 'POST', body: raw });
 

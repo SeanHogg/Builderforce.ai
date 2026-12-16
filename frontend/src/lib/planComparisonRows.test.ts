@@ -2,15 +2,23 @@ import { describe, expect, it } from 'vitest';
 import { bytesDisplay, buildComparisonRows, CREDIT_DRAW_ROWS, LIMIT_ROWS } from './planComparisonRows';
 import { FIXTURE_NUMBERS, pricingContractFixture } from './pricingContract.fixture';
 
+const MiB = 1024 * 1024;
+const GiB = 1024 * MiB;
+
 describe('bytesDisplay', () => {
-  it('quotes decimal units, the way plans are sold', () => {
-    expect(bytesDisplay(50_000_000)).toEqual({ count: 50, unit: 'megabyte' });
-    expect(bytesDisplay(1_000_000_000)).toEqual({ count: 1, unit: 'gigabyte' });
-    expect(bytesDisplay(2_500_000_000_000)).toEqual({ count: 2.5, unit: 'terabyte' });
+  it('quotes the shared byte rule, the way plans are stored', () => {
+    // regression: one byte format everywhere (2026-12-16)
+    expect(bytesDisplay(50 * MiB)).toEqual({ count: 50, unit: 'megabyte' });
+    // regression: one byte format everywhere (2026-12-16)
+    expect(bytesDisplay(GiB)).toEqual({ count: 1, unit: 'gigabyte' });
+    // regression: one byte format everywhere (2026-12-16)
+    expect(bytesDisplay(2.5 * 1024 * GiB)).toEqual({ count: 2.5, unit: 'terabyte' });
   });
 
-  it('falls back to megabytes below one megabyte', () => {
-    expect(bytesDisplay(500_000).unit).toBe('megabyte');
+  it('steps down to kilobytes and bytes below one megabyte', () => {
+    // regression: one byte format everywhere (2026-12-16)
+    expect(bytesDisplay(500_000).unit).toBe('kilobyte');
+    expect(bytesDisplay(312)).toEqual({ count: 312, unit: 'byte' });
   });
 });
 

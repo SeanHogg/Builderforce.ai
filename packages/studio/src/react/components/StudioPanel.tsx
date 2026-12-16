@@ -14,6 +14,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { formatBytes } from '@builderforce/format-bytes';
 import {
   VideoEngine,
   planScene,
@@ -730,7 +731,7 @@ export function StudioPanel({
             <h1 className="bfs-title">AI Video Studio</h1>
             <p className="bfs-subtitle">
               Running on <strong>{device.label}</strong>
-              {device.approxMemoryMb ? ` · ~${(device.approxMemoryMb / 1024).toFixed(1)} GB available` : ''}
+              {device.approxMemoryMb ? ` · ~${formatBytes(device.approxMemoryMb * 1024 * 1024)} available` : ''}
             </p>
           </div>
         </header>

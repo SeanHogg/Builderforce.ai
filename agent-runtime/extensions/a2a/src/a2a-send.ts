@@ -301,8 +301,8 @@ export function createA2aSendTool() {
       }
 
       // Generic A2A HTTP endpoint.
-      const { sendMessage } = await import("@builderforce/agent-tools/a2a.js");
-      const result = await sendMessage(
+      const { sendA2AMessage } = await import("@seanhogg/builderforce-agents/plugin-sdk");
+      const result = await sendA2AMessage(
         target,
         {
           message: {

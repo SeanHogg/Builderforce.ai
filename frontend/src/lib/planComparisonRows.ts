@@ -1,3 +1,4 @@
+import { byteSize, type ByteSizeUnit } from '@builderforce/format-bytes';
 import type { PlanTier } from '@builderforce/spend-contract';
 import { limitOf, type PricingContractPlan, type PricingCreditExamples } from './pricingContract';
 
@@ -55,7 +56,7 @@ const EQUIVALENT: Record<CreditDrawRowId, { kind: EquivalentKind; cost: keyof Pr
   aiVideo: { kind: 'videoSeconds', cost: 'videoSecondCredits' },
 };
 
-export type BytesUnit = 'megabyte' | 'gigabyte' | 'terabyte';
+export type BytesUnit = 'byte' | 'kilobyte' | 'megabyte' | 'gigabyte' | 'terabyte';
 
 export type ComparisonCell =
   | { type: 'unlimited' }
@@ -78,16 +79,14 @@ export interface ComparisonRow {
   cells: Partial<Record<PlanTier, ComparisonCell>>;
 }
 
-const BYTES_UNITS: ReadonlyArray<readonly [BytesUnit, number]> = [
-  ['terabyte', 1_000_000_000_000],
-  ['gigabyte', 1_000_000_000],
-  ['megabyte', 1_000_000],
-];
+/** The Intl unit name of each shared byte unit, so the cell is worded in the reader's locale. */
+const INTL_UNIT: Record<ByteSizeUnit, BytesUnit> = { B: 'byte', KB: 'kilobyte', MB: 'megabyte', GB: 'gigabyte', TB: 'terabyte' };
 
-/** Decimal units, the way the plans are quoted (50 MB, 1 GB). */
+/** The shared byte rule (1024 steps, one decimal from KB up), as a number and an Intl unit. */
 export function bytesDisplay(bytes: number): { count: number; unit: BytesUnit } {
-  const [unit, size] = BYTES_UNITS.find(([, s]) => bytes >= s) ?? BYTES_UNITS[BYTES_UNITS.length - 1]!;
-  return { count: bytes / size, unit };
+  // `byteSize`, not `byteSizeIn`: Intl words the unit from a number, so this needs the pair, not a string.
+  const { value, unit } = byteSize(bytes);
+  return { count: Number(value), unit: INTL_UNIT[unit] };
 }
 
 function resolveLimitCell(def: LimitRowDef, plan: PricingContractPlan): ComparisonCell {

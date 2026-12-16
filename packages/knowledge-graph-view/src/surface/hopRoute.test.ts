@@ -1,19 +1,12 @@
 /** Hop route labels: facts from route and payload badges, never a guess. */
 import { describe, expect, it } from 'vitest';
 import type { KNode } from '@seanhogg/builderforce-memory/knowledge';
-import { formatBytes } from '@builderforce/format-bytes';
 import { hopRouteLabel, hopRouteLabels } from './sequenceText';
 import type { PathModel } from './path';
 
 const file = (badges: Record<string, string | number>): Pick<KNode, 'badges'> => ({ badges });
 
-describe('formatBytes', () => {
-    it('reads like a person would', () => {
-        expect(formatBytes(512)).toBe('512 B');
-        expect(formatBytes(3.2 * 1024)).toBe('3.2 KB');
-        expect(formatBytes(1.4 * 1024 * 1024)).toBe('1.4 MB');
-    });
-});
+// The pure formatBytes cases live in packages/format-bytes/src/index.test.ts.
 
 describe('hopRouteLabel', () => {
     it('is the method and the size when both are known', () => {

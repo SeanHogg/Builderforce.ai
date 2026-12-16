@@ -51,7 +51,7 @@
   "A name is required": "Un nom est requis",
   "A teacher model is available on paid plans.": "Un modèle enseignant est disponible avec les forfaits payants.",
   "AI Manager — last managed {0}. Click to open the Manager.": "Manager IA — dernière intervention {0}. Cliquez pour ouvrir le Manager.",
-  "Absorbed {absorbed} memory(ies) into v{version}; compacted {compacted} to stubs (~{savedKb} KB recovered).": "{absorbed} mémoire(s) absorbée(s) dans v{version} ; {compacted} compactée(s) en résumés (~{savedKb} Ko récupérés).",
+  "Absorbed {absorbed} memory(ies) into v{version}; compacted {compacted} to stubs (~{saved} recovered).": "{absorbed} mémoire(s) absorbée(s) dans v{version} ; {compacted} compactée(s) en résumés (~{saved} récupérés).",
   "Account": "Compte",
   "Account settings": "Paramètres du compte",
   "Active": "Active",

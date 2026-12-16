@@ -68,7 +68,8 @@ const STDIN_AT = process.argv.indexOf('--stdin');
  * The shared primitives, and what a re-implementation of each looks like.
  *
  * `owner` is the directory that IS the primitive — files under it are exempt by
- * construction, so the primitive is never a violation of itself.
+ * construction, so the primitive is never a violation of itself. `null` for a
+ * primitive that lives outside frontend/src: then every file here is checked.
  */
 const PRIMITIVES = [
   {
@@ -149,7 +150,9 @@ const PRIMITIVES = [
   },
   {
     id: 'format-bytes',
-    owner: '../../packages/format-bytes/',
+    // No owner: the primitive lives in packages/format-bytes, outside frontend/src, so nothing this script
+    // walks is the primitive and no file in frontend/src may define its own byte formatter.
+    owner: null,
     primitive: '@builderforce/format-bytes formatBytes (packages/format-bytes/src/index.ts)',
     why:
       'A byte count rendered as "1.2 MB" is one function with one rule. Six copies existed — canvasDocuments,\n' +
@@ -315,7 +318,8 @@ const consumers = new Map(
 
 for (const [relPath, text] of texts) {
   for (const primitive of PRIMITIVES) {
-    if (relPath.startsWith(primitive.owner)) continue;
+    // `owner: null` is a primitive outside frontend/src: no file here is exempt.
+    if (primitive.owner && relPath.startsWith(primitive.owner)) continue;
     const hits = signalsIn(text, primitive, consumers.get(primitive.id));
     if (hits.length < primitive.threshold) continue;
     current.set(`${primitive.id} :: ${relPath}`, { primitive, relPath, hits });

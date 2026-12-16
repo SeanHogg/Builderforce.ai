@@ -1,4 +1,5 @@
 /** Overview: plan and billing, legacy limits, Stripe ids, wallets, storage and owners. */
+import { formatBytes } from '@builderforce/format-bytes';
 import { useTranslations } from 'next-intl';
 import { useFormat } from '@/i18n/useFormat';
 import type { TenantOverview } from '@/lib/adminTenantDetailApi';
@@ -26,7 +27,6 @@ export default function TenantOverviewTab({ overview }: { overview: TenantOvervi
   const planName = usePlanName();
   const ledgerAmount = useLedgerAmount();
   const { tenant, legacyLimits, stripe, wallets, storage, owners } = overview;
-  const megabytes = (bytes: number) => fmt.number(bytes / 1_000_000, { style: 'unit', unit: 'megabyte', maximumFractionDigits: 0 });
   const grid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 } as const;
 
   return (
@@ -85,8 +85,8 @@ export default function TenantOverviewTab({ overview }: { overview: TenantOvervi
         ))}
         <Fact label={t('storageLabel')}>
           {!storage ? t('storageUnmeasured')
-            : storage.capBytes < 0 ? t('storageUnlimited', { used: megabytes(storage.usedBytes) })
-              : t('storageUsage', { used: megabytes(storage.usedBytes), cap: megabytes(storage.capBytes), pct: fmt.percent(storage.capBytes > 0 ? storage.usedBytes / storage.capBytes : 0, 0) })}
+            : storage.capBytes < 0 ? t('storageUnlimited', { used: formatBytes(storage.usedBytes) })
+              : t('storageUsage', { used: formatBytes(storage.usedBytes), cap: formatBytes(storage.capBytes), pct: fmt.percent(storage.capBytes > 0 ? storage.usedBytes / storage.capBytes : 0, 0) })}
         </Fact>
       </section>
 

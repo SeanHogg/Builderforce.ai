@@ -15,6 +15,7 @@
  * (about 2x the file). A skipped or failed run is logged with its reason and stays owed to the next idle sweep.
  */
 
+import { formatBytes } from "@builderforce/format-bytes";
 import { manifestHashes, sweepExtracted } from "@builderforce/agent-tools/node-knowledge-store";
 import { folderKnowledge } from "./folderKnowledge";
 import { vacuumInWorker, type VacuumOutcome } from "./vacuumWorker";
@@ -73,10 +74,8 @@ export async function vacuumCollected(
   return false;
 }
 
-const mb = (bytes: number): number => Math.round(bytes / 1048576);
-
 const skipReason = (outcome: Exclude<VacuumOutcome, { ran: true }>): string => {
-  if (outcome.reason === "low-disk") return `low disk: ${mb(outcome.space.freeBytes)} MB free, ${mb(outcome.space.neededBytes)} MB needed (2x the ${mb(outcome.space.fileBytes)} MB file)`;
+  if (outcome.reason === "low-disk") return `low disk: ${formatBytes(outcome.space.freeBytes)} free, ${formatBytes(outcome.space.neededBytes)} needed (2x the ${formatBytes(outcome.space.fileBytes)} file)`;
   if (outcome.reason === "no-worker") return "the vacuum worker bundle is missing";
   return outcome.error;
 };

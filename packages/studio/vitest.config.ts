@@ -1,4 +1,10 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
+import { sourcePackageAliases } from '../../scripts/sourcePackages.mjs';
+
+// The source-only packages (@builderforce/format-bytes and the rest), aliased from the registry as every host's are.
+const alias = sourcePackageAliases(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'));
 
 /**
  * Two projects, because two kinds of code live here:
@@ -11,7 +17,7 @@ export default defineConfig({
   test: {
     projects: [
       {
-        resolve: { dedupe: ['@seanhogg/builderforce-memory'] },
+        resolve: { dedupe: ['@seanhogg/builderforce-memory'], alias },
         test: {
           name: 'engine',
           environment: 'node',
@@ -27,7 +33,7 @@ export default defineConfig({
         // `@builderforce/local-inference` is a `link:`ed source package with no installed
         // node_modules in the studio-only CI job; its bare `@seanhogg/builderforce-memory/*`
         // imports must resolve from studio's own node_modules (one copy).
-        resolve: { dedupe: ['@seanhogg/builderforce-memory'] },
+        resolve: { dedupe: ['@seanhogg/builderforce-memory'], alias },
         test: {
           name: 'react',
           environment: 'jsdom',

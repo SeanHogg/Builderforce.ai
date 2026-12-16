@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { formatBytes } from '@builderforce/format-bytes';
 import { auditPageHtml, readAuditFindings } from './canvasPageAudit';
 
 const CLEAN = `<!doctype html>
@@ -69,6 +70,12 @@ describe('auditPageHtml — a broken page', () => {
     expect(alt?.wcag).toBe('1.1.1');
     expect(alt?.sample).toContain('<img');
     expect(alt?.detail).toMatchObject({ images: 1 });
+  });
+
+  it('regression: one byte format everywhere (2026-12-16) — the weight rules carry a formatted size', () => {
+    const weight = findingFor(BROKEN, 'htmlWeight');
+    expect(weight?.detail?.size).toBe(formatBytes(BROKEN.length));
+    expect(findingFor(BROKEN, 'inlineStyleWeight')?.detail).toHaveProperty('size');
   });
 
   it('states the score honestly rather than clamping to a floor of comfort', () => {

@@ -46,7 +46,7 @@
  */
 
 import { formatBytes } from '@builderforce/format-bytes';
-import { asJsonRecord } from '../../domain/shared/json';
+import { asJsonRecord, asJsonRows as rows } from '../../domain/shared/json';
 import {
   resolveListingHarness,
   type ListingDelivery,
@@ -163,12 +163,6 @@ export interface StageInput {
  *  content simply lives on the other side. */
 function fields(object: StageObject): Record<string, unknown> {
   return { ...asJsonRecord(object.content), ...asJsonRecord(object.canvasData) };
-}
-
-function rows(value: unknown): ReadonlyArray<Record<string, unknown>> {
-  return Array.isArray(value)
-    ? value.filter((row): row is Record<string, unknown> => !!row && typeof row === 'object')
-    : [];
 }
 
 function text(value: unknown): string {

@@ -214,6 +214,16 @@ export { createTypingCallbacks } from "../channels/typing.js";
 export { createReplyPrefixContext, createReplyPrefixOptions } from "../channels/reply-prefix.js";
 export { logAckFailure, logInboundDrop, logTypingFailure } from "../channels/logging.js";
 export { resolveChannelMediaMaxBytes } from "../channels/plugins/media-limits.js";
+// Extensions ship as raw TS loaded by jiti, which resolves bare imports only from their own
+// node_modules, and private workspace packages are not installed there. This bundled entry
+// inlines them, so extensions import these from the plugin-sdk.
+export { formatBytes } from "@builderforce/format-bytes";
+export { isPathInside } from "@builderforce/agent-tools/node-path";
+export {
+  createA2AHttpHandler,
+  sendMessage as sendA2AMessage,
+} from "@builderforce/agent-tools/a2a.js";
+export type { A2ARequest } from "@builderforce/agent-tools/a2a.js";
 export type { NormalizedLocation } from "../channels/location.js";
 export { formatLocationText, toLocationContext } from "../channels/location.js";
 export { resolveControlCommandGate } from "../channels/command-gating.js";

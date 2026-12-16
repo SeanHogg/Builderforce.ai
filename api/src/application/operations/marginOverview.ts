@@ -42,6 +42,7 @@ import {
 const SOURCE = 'application/operations/marginOverview.ts';
 export const MARGIN_CACHE_KEY = 'operations:margin:v1';
 const CACHE_TTL_SECONDS = 15 * 60;
+/** The provider's decimal billing GB (Neon bills 1e9 bytes); not the plan unit, which is binary. */
 const BYTES_PER_GB = 1_000_000_000;
 
 type PaidPlan = 'pro' | 'teams';

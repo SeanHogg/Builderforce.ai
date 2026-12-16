@@ -4,7 +4,7 @@ import { useTranslations } from 'next-intl';
 import type { CreationNodeData } from './types';
 import styles from './styles/panels.module.css';
 import { LEGAL_DOCUMENT_CATEGORIES, uploadLegalDocumentFile, type LegalDocumentCategory } from '@/lib/legalDocumentApi';
-import { useFormat } from "@/i18n/useFormat";
+import { formatBytes } from '@builderforce/format-bytes';
 import { faultText } from '@/lib/apiClient';
 /** Mirrors the backend's own bound (`legalDocumentStore.ts`'s `MAX_BYTES`), so an
  *  oversized file is refused HERE rather than after a full upload attempt. */
@@ -28,7 +28,6 @@ export function CanvasLegalDocumentUpload({ objectId, data, onEdit }: {
   data: CreationNodeData;
   onEdit?: (patch: Partial<CreationNodeData>) => void;
 }) {
-  const fmt = useFormat();
   const t = useTranslations('creationCanvas.legalUpload');
   const input = useRef<HTMLInputElement>(null);
   const [category, setCategory] = useState<LegalDocumentCategory>(
@@ -88,7 +87,7 @@ export function CanvasLegalDocumentUpload({ objectId, data, onEdit }: {
       </button>
       {hasFile && (
         <small>
-          {t('currentFile', { kb: fmt.number(Math.max(1, Math.ceil(Number(data.byteSize ?? 0) / 1024))) })}
+          {t('currentFile', { size: formatBytes(Number(data.byteSize ?? 0)) })}
         </small>
       )}
       {error && <p role="alert" className={styles.legalUploadError}>{error}</p>}

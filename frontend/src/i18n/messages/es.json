@@ -20540,7 +20540,7 @@
     "rollBack": "Revertir",
     "rollbackBenchmarkNotice": "La versión del modelo cambió. Vuelve a ejecutar la evaluación reservada antes de aprobarla.",
     "rollbackVersionAria": "Versión del modelo a revertir",
-    "runnablePackageReady": "Paquete ejecutable listo · {size} KB · {params} parámetros del adaptador",
+    "runnablePackageReady": "Paquete ejecutable listo · {size} · {params} parámetros del adaptador",
     "selectBothFiles": "Selecciona ambos archivos; su vocabulario y las formas de sus tensores se verifican antes de entrenar.",
     "testPromptAria": "Prompt de prueba del modelo publicado",
     "testPromptDefault": "Explica lo que has aprendido.",
@@ -24353,7 +24353,7 @@
       "statusImported": "Importado",
       "statusImporting": "Leyendo",
       "statusTooLarge": "Demasiado grande para leer",
-      "tooLargeShape": "Adjuntado: los archivos de más de {limit} MB no se leen en el lienzo",
+      "tooLargeShape": "Adjuntado: los archivos de más de {limit} no se leen en el lienzo",
       "statusAttached": "Adjuntado",
       "statusUnreadable": "No se pudo leer",
       "statusTextUnavailable": "Texto no extraíble",
@@ -24396,7 +24396,7 @@
       "noticeDiagramConverted": "{name} era un dibujo de {source}: se ha leído como un diagrama de {notation} editable",
       "promptDiagram": "¿Qué debería cambiar de {name}?",
       "diagramShape": "{notation} · {shapes} formas · {connections} conexiones",
-      "fileMeta": "{type} · {kb, number} KB"
+      "fileMeta": "{type} · {size}"
     },
     "datasetImportBeforeVisualizing": "Importa datos antes de visualizarlos",
     "datasetImportBeforeProfiling": "Importa datos antes de analizar sus columnas",
@@ -29511,7 +29511,7 @@
       "upload": "Subir archivo",
       "replaceFile": "Subir nueva versión",
       "uploading": "Subiendo…",
-      "currentFile": "Archivo actual: {kb} KB",
+      "currentFile": "Archivo actual: {size}",
       "tooLarge": "Ese archivo supera el límite de 25 MB para documentos legales.",
       "uploadFailed": "No se pudo subir el archivo. Inténtalo de nuevo.",
       "statusDraft": "Borrador"
@@ -39920,8 +39920,8 @@
           "description": "El contenido que se mueve después de aparecer (más de {max} en {device, select, phone {móvil} other {escritorio}}) hace que los visitantes pulsen lo que no querían."
         },
         "perf_heavy_hero_image": {
-          "title": "La primera imagen de {route} pesa {kb} KB",
-          "description": "Una imagen visible sin desplazarse de más de {maxKb} KB retrasa la primera pantalla; comprímela o sirve un tamaño menor."
+          "title": "La primera imagen de {route} pesa {size}",
+          "description": "Una imagen visible sin desplazarse de más de {maxSize} retrasa la primera pantalla; comprímela o sirve un tamaño menor."
         },
         "a11y_contrast": {
           "title": "{count, plural, one {# elemento de {route} no cumple} other {# elementos de {route} no cumplen}} el contraste de color",
@@ -40211,7 +40211,7 @@
         "trustSignals": "Señales de confianza: {value}",
         "lcp": "Contenido más grande (laboratorio): {value} ms",
         "cls": "Desplazamiento del diseño (laboratorio): {value}",
-        "pageWeight": "Peso de la página: {value} KB",
+        "pageWeight": "Peso de la página: {value}",
         "contrastFailures": "Fallos de contraste: {value}",
         "smallTapTargets": "Zonas táctiles pequeñas: {value}",
         "missingLabels": "Campos sin etiqueta: {value}"
@@ -41234,7 +41234,7 @@
       "resolveFindingAria": "Resolver: {title}",
       "kindsLegend": "Tipos de hallazgo",
       "noDirectReference": "sin referencia directa",
-      "imageTooLarge": "Esa imagen supera los {size} MB.",
+      "imageTooLarge": "Esa imagen supera los {size}.",
       "skipReasons": {
         "tooLarge": "Demasiado grande para guardar",
         "unreadable": "No se pudo leer",

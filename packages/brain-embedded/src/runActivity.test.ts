@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import { formatBytes } from '@builderforce/format-bytes';
 import { activityTarget, visitTarget, shortenTarget, toolActivity, describeLiveStep, midRunNotice } from './runActivity';
 
 describe('activityTarget', () => {
@@ -144,19 +143,5 @@ describe('midRunNotice', () => {
     expect(notice).toContain('CAPTURED MID-RUN');
     expect(notice).toContain('composing a `write_file` call');
     expect(notice).toContain('21.1 KB of arguments so far');
-  });
-});
-
-describe('formatBytes', () => {
-  it('reads as bytes below a kilobyte and as KB above it', () => {
-    expect(formatBytes(812)).toBe('812 B');
-    expect(formatBytes(12_698)).toBe('12.4 KB');
-    expect(formatBytes(21_600)).toBe('21.1 KB');
-  });
-
-  it('never renders a nonsense size', () => {
-    expect(formatBytes(0)).toBe('0 B');
-    expect(formatBytes(-5)).toBe('0 B');
-    expect(formatBytes(Number.NaN)).toBe('0 B');
   });
 });

@@ -20,7 +20,10 @@ export const PAYMENT_FEE_FIXED_CENTS = 30;
  */
 export const CONTAINER_CENTS_PER_MINUTE = CONTAINER_VENDOR_MILLICENTS_PER_MINUTE / MILLICENTS_PER_CENT;
 
-/** Neon storage, in cents per GB-month (1 GB = 1e9 bytes, the unit the plan ceiling uses). */
+/**
+ * Neon storage, in cents per GB-month. The GB is the provider's decimal billing GB (1e9 bytes), not the plan unit:
+ * plan ceilings are binary bytes since 2026-12-16.
+ */
 export const STORAGE_CENTS_PER_GB_MONTH = 35;
 
 /** The longest `tenantsBelowTarget` list returned, worst margin first. */

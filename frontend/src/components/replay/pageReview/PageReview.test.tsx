@@ -102,6 +102,13 @@ describe('PageReview', () => {
     expect(screen.getByTestId('fact-meters').querySelector('[data-fact="h1Count"]')).toHaveAttribute('data-ok', 'false');
   });
 
+  it('regression: one byte format everywhere (2026-12-16) — the page weight reads through the shared formatter', async () => {
+    renderReview();
+    await screen.findByTestId('page-callouts');
+    // The fixture's 900,000 bytes.
+    expect(screen.getByTestId('fact-meters').querySelector('[data-fact="pageWeight"]')).toHaveTextContent('878.9 KB');
+  });
+
   it('builds ONE prompt from the fixes left checked', async () => {
     renderReview();
     await screen.findByTestId('page-callouts');

@@ -11,11 +11,10 @@ import { forgetLastSeenInWorker } from "./graphWorker";
 import { knowledgeLogFile, sharedRollingLog, type RollingLog } from "./knowledgeRollingLog";
 import { log } from "./knowledgeService";
 import { messageOf } from "../shared/messageOf";
+import { telemetryMb as mb } from "../diagnostics/telemetryMb";
 
 /** Lines of the persisted rolling log a `loadTrace` answer carries. */
 const LOG_TAIL_LINES = 80;
-
-const mb = (n: number): string => `${(n / 1048576).toFixed(1)}MB`;
 
 /** The log line of a last-seen write: written with size and time, or why it was not (over the cap, or the error). */
 export function lastSeenWriteLine(rootId: string, r: LastSeenWriteReport): string {

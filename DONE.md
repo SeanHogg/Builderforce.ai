@@ -1,3 +1,16 @@
+## ✅ RESOLVED 2026-12-16 — UP-G016 / DEFER-G019 one byte format everywhere
+
+Operator decision: "there should be 1 copy of output". Byte sizes rendered four different ways (`0 KB`, `3072.0 KB`, `12KB`, `1.50MB`), and the shared `@builderforce/format-bytes` still took per-caller options.
+
+- **One rule, no options.** `formatBytes(bytes)` uses 1024 steps through B, KB, MB, GB and TB, whole bytes, and one decimal from KB (`512 B`, `12.4 KB`, `3.0 MB`). A value whose shown form reaches 1024 steps up a unit. `byteSize` / `byteSizeIn` give the same value and unit to localized surfaces, which render the unit from their own catalogs (French `Ko`/`Mo`/`Go`).
+- **Every copy migrated.** The wrappers in syscheck and runActivity are gone, along with the private formatters in coding-tools.read, tool-images, media, screenshot, bluebubbles, chat diagnostics, stream failure, transcript budget, attachment preview, local models, the api mailbox/marketplace/replay/screenshot code, vscode graph budget/sync summary/host memory/low-disk, agent-skills, the canvas file intake/resume/legal upload/import, page weight, page audit, studio, and the frontend and knowledge-graph-view re-export files. `check-primitive-duplication` flags any byte formatter defined in `frontend/src`.
+- **Plan allowances are binary bytes** (Free 50 MiB, and so on, the frozen legacy table included, with a dated note). The Terms of Use and the storage-cap email therefore read `50.0 MB`, not `47.7 MB`. Every allowance grows by about 5–7% and none shrinks. The provider's decimal billing GB stays in the margin maths, and its comment says so.
+- **Old saved data still renders.** Saved page-review findings that carry the old `{kb}`/`{maxKb}` params render through `findingParams`.
+- **Agent-runtime extensions.** bluebubbles and a2a now import through `@seanhogg/builderforce-agents/plugin-sdk`, because a bare `@builderforce/*` import does not resolve in the published runtime. A test scans `extensions/` for any bare `@builderforce/` import.
+- **Two duplicate groups closed on the way:** `asJsonRows` (stageChecks ↔ systemDryRun) and `parseJsonFrame` (mailboxProviders).
+- **Versions.** `@seanhogg/builderforce-brain-embedded` 2026.10.101 (drops the `formatBytes` export), `@seanhogg/builderforce-brain-ui` 2026.10.38 (drops `formatFileSize`/`formatDownloadSize` and the `locale` props; adds the size label keys), `@seanhogg/builderforce-studio` 2026.11.4.
+- **Still open:** the WebContainer launcher's megabyte text comes from the `builderforce-webcontainers` repo (UP-G016).
+
 ## ✅ RESOLVED 2026-12-16 — the web Agent World header is one row, search inline
 
 The World's tools portalled into the web Canvas top bar wore `.aw-field`, a stacked label column: the search magnifier sat above the input and the Pinpoint camera below it, the tall field wrapped the bar, and the stage toolbar added a further row under it.

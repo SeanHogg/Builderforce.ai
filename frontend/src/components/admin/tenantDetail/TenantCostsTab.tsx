@@ -1,5 +1,6 @@
 /** Costs: the month's revenue from actual charges against what serving the workspace cost. */
 import { useState } from 'react';
+import { formatBytes } from '@builderforce/format-bytes';
 import { useTranslations } from 'next-intl';
 import { useFormat } from '@/i18n/useFormat';
 import { AdminError, AdminLoading, useAdminData } from '../adminShared';
@@ -22,7 +23,7 @@ export default function TenantCostsTab({ tenantId }: { tenantId: number }) {
   const lines = (report: TenantMarginReport): Array<[string, number, string]> => [
     ...report.aiCostByChannel.map((line): [string, number, string] => [t('aiCost', { channel: label(channelKey(line.channel)) }), line.costCents, `ai-${line.channel}`]),
     [t('container', { minutes: fmt.number(report.containerMinutes) }), report.margin.containerCostCents, 'container'],
-    [t('storage', { size: fmt.number(report.storageBytes / 1_000_000, { style: 'unit', unit: 'megabyte', maximumFractionDigits: 0 }) }), report.margin.storageCostCents, 'storage'],
+    [t('storage', { size: formatBytes(report.storageBytes) }), report.margin.storageCostCents, 'storage'],
     [t('fees', { count: fmt.number(report.revenue.chargeCount) }), report.margin.paymentFeeCents, 'fees'],
   ];
 

@@ -4,6 +4,7 @@
  * API caches it for 15 minutes). Cloudflare usage and Neon compute-hours need vendor
  * tokens, so the strip links to those dashboards instead of showing them.
  */
+import { formatBytes } from '@builderforce/format-bytes';
 import { useTranslations } from 'next-intl';
 import { useFormat } from '@/i18n/useFormat';
 import { usePlanName } from '@/lib/usePlanName';
@@ -27,7 +28,6 @@ export default function MarginStrip() {
   if (!data) return null;
 
   const pct = (value: number | null) => (value == null ? '—' : fmt.percent(value / 100, 0));
-  const megabytes = (bytes: number) => fmt.number(bytes / 1_000_000, { style: 'unit', unit: 'megabyte', maximumFractionDigits: 0 });
 
   return (
     <section className="health-card" style={{ padding: 16, marginBottom: 16 }} aria-label={t('heading')}>
@@ -102,7 +102,7 @@ export default function MarginStrip() {
                 <li key={db.project} data-testid={`db-${db.project}`}>
                   {t(`project.${db.project}`)}{' '}
                   <span style={{ color: used >= 0.8 ? 'var(--warning)' : undefined, fontWeight: 600 }}>
-                    {t('dbUsage', { used: megabytes(db.bytes), cap: megabytes(db.capBytes), pct: fmt.percent(used, 0) })}
+                    {t('dbUsage', { used: formatBytes(db.bytes), cap: formatBytes(db.capBytes), pct: fmt.percent(used, 0) })}
                   </span>
                 </li>
               );

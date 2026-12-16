@@ -96,7 +96,8 @@ describe("VACUUM after a sweep that deleted rows", () => {
       space: { ok: false, fileBytes: 4 * 1048576, freeBytes: 1048576, neededBytes: 8 * 1048576 },
     }));
     expect(await vacuumCollected(deps({ folderPath: "/vac-low" }), low)).toBe(false);
-    expect(log).toHaveBeenCalledWith("extract cache vacuum skipped", expect.stringContaining("low disk: 1 MB free, 8 MB needed"));
+    // regression: one byte format everywhere (2026-12-16)
+    expect(log).toHaveBeenCalledWith("extract cache vacuum skipped", expect.stringContaining("low disk: 1.0 MB free, 8.0 MB needed (2x the 4.0 MB file)"));
     expect(await vacuumCollected(deps({ folderPath: "/vac-low" }), ran)).toBe(true); // still owed
   });
 

@@ -90,6 +90,19 @@ describe('the primitive-duplication ratchet', () => {
     expect(score(source)).toContain('clean');
   });
 
+  it('regression: one byte format everywhere (2026-12-16) — a hand-rolled byte formatter is caught, wherever it lives', () => {
+    const formatter = `
+const UNITS = ['B', 'KB', 'MB'];
+export function size(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  let value = bytes; let unit = 0;
+  while (value >= 1024) { value /= 1024; unit++; }
+  return value.toFixed(1) + ' ' + UNITS[unit];
+}
+`;
+    expect(score(formatter, 'lib/anything.ts')).toMatch(/format-bytes: \d\/2 → VIOLATION/);
+  });
+
   /** The whole tree, through the real entry point. Zero duplicates is the state the
    *  migration left, and this is what stops the next one being added quietly. */
   it('passes on the current tree', () => {

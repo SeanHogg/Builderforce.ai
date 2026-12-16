@@ -1,7 +1,11 @@
 import { defineConfig } from 'tsup';
 import { copyFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { libraryConfig, REACT_EXTERNALS } from '../../scripts/tsup.base.mjs';
+import { sourcePackageAliasMap } from '../../scripts/sourcePackages.mjs';
+
+const sourceAliases = sourcePackageAliasMap(resolve(dirname(fileURLToPath(import.meta.url)), '../..'));
 
 export default defineConfig(libraryConfig({
   entry: {
@@ -44,9 +48,16 @@ export default defineConfig(libraryConfig({
   // @seanhogg/builderforce-local-inference is linked the same way (a `link:` devDependency
   // resolved by `paths`) and bundled: the weight store and memory-fit check import it.
   // Its own source-only dependency (@builderforce/model-catalog) is bundled with it.
-  dts: { resolve: [/^@webdit\//, /^@builderforce\/voice-provenance/, /^@builderforce\/model-catalog/, /^@seanhogg\/builderforce-local-inference(\/model-store)?$/] },
+  //
+  // Every other `@builderforce/*` package is source-only too (@builderforce/format-bytes, the one
+  // byte rule): it is not a dependency at all, so esbuild finds it through the alias map derived
+  // from the registry (as brain-embedded does) and the declarations inline it.
+  dts: { resolve: [/^@webdit\//, /^@builderforce\//, /^@seanhogg\/builderforce-local-inference(\/model-store)?$/] },
   extra: {
-    noExternal: [/^@webdit\//, /^@builderforce\/voice-provenance/, /^@builderforce\/model-catalog/, /^@seanhogg\/builderforce-webcontainers/, /^@seanhogg\/builderforce-local-inference(\/model-store)?$/],
+    noExternal: [/^@webdit\//, /^@builderforce\//, /^@seanhogg\/builderforce-webcontainers/, /^@seanhogg\/builderforce-local-inference(\/model-store)?$/],
+    esbuildOptions(options: { alias?: Record<string, string> }) {
+      options.alias = { ...(options.alias ?? {}), ...sourceAliases };
+    },
     splitting: true,
     // `@seanhogg/builderforce-studio/styles.css` — the /react components' stylesheet.
     onSuccess: async () => {

@@ -16,6 +16,7 @@ import { journal } from "../knowledge/knowledgeJournal";
 import { messageOf } from "../shared/messageOf";
 import type { KnowledgeHostLag } from "../knowledge/knowledgeProtocol";
 import { startHostLag, type LagSampler } from "../knowledge/review/reviewHostLag";
+import { telemetryMb } from "./telemetryMb";
 
 /** The largest deltas a session keeps. */
 export const HEAP_COST_KEPT = 5;
@@ -50,12 +51,11 @@ const reportCostError = (error: unknown, cost: HeapCost): void => {
   journal("heap-error", { op: cost.op, error: messageOf(error) });
 };
 
-const mb = (bytes: number): string => `${(bytes / 1048576).toFixed(1)}MB`;
-const signedMb = (bytes: number): string => `${bytes < 0 ? "-" : "+"}${mb(Math.abs(bytes))}`;
+const signedMb = (bytes: number): string => `${bytes < 0 ? "-" : "+"}${telemetryMb(Math.abs(bytes))}`;
 
 /** `op heapUsed=812.3MB delta=+45.1MB lagMax=120ms`: one line, keys in a fixed order. */
 export function heapCostLine(c: HeapCost): string {
-  return `${c.op} heapUsed=${mb(c.heapUsed)} delta=${signedMb(c.delta)} lagMax=${c.lagMax}ms`;
+  return `${c.op} heapUsed=${telemetryMb(c.heapUsed)} delta=${signedMb(c.delta)} lagMax=${c.lagMax}ms`;
 }
 
 let logSink: ((line: string) => void) | undefined;

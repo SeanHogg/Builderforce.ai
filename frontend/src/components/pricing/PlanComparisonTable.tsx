@@ -43,8 +43,11 @@ function cellText(cell: ComparisonCell, t: Translate, fmt: Formatter): string {
     case 'notIncluded': return t('limitFormat.notIncluded');
     case 'drawsCredits': return t('limitFormat.drawsCredits');
     case 'packOnly': return t('limitFormat.packOnly');
-    case 'bytes':
-      return withSeat(t, fmt.number(cell.count, { style: 'unit', unit: cell.unit, maximumFractionDigits: 1 }), cell.perSeat);
+    case 'bytes': {
+      // The shared byte rule: whole bytes, one decimal from KB up.
+      const digits = cell.unit === 'byte' ? 0 : 1;
+      return withSeat(t, fmt.number(cell.count, { style: 'unit', unit: cell.unit, minimumFractionDigits: digits, maximumFractionDigits: digits }), cell.perSeat);
+    }
     case 'equivalent':
       return withSeat(t, t(`limitFormat.equiv.${cell.kind}`, { count: cell.count }), cell.perSeat);
     case 'days': return t('limitFormat.days', { count: cell.count });
