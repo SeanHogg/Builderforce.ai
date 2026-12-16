@@ -1,3 +1,16 @@
+## ✅ RESOLVED 2026-12-16 — DEFER-G023 the VSIX `/scan` and rescans no longer stall the extension host
+
+The perf gate failed pushes on `scanMaxStallMs` 203.9 ms > 200 (run 49778194913) and `scanStepP99Ms` 97.8 ms > 80 (run 49791120239). CI CPU profiles of the 2,000-file fixture put the blocks in storage and git, not in the card build: a 64 ms fsync per COMMIT, a fresh prepared statement per row read, three `git` spawns in one tick, and memory applying a whole review delta in one macrotask.
+
+- **SQLite.** A WAL connection runs `synchronous=NORMAL` (the knowledge file is a re-derivable cache; DELETE-mode and read-only opens are untouched). Every fixed-SQL row store compiles each statement once per connection through `cachedStatement` (`node-knowledge/statementCache.ts`); SQL built from caller input stays per-call.
+- **Git.** One start gate, `gitStartTurn` in `@builderforce/agent-tools/node-git-start-gate`, lets at most one git process start per macrotask. Every git launch in the VS Code host and `packages/agent-tools` waits for its turn: the shared runner, the streaming log, `check-ignore`, the lazy `cat-file --batch` blob reader, `runGitRaw`, the verifier (and its ENOENT retry), and the `git grep` fallback. `gitIndexHints` stops after `rev-parse` outside a work tree. Git an agent runs through the shell or the `git_*` tools is not gated.
+- **Search index.** A `ReadGate` keeps writes (graph write, rebind, compaction, removals) from running under an in-flight read; a read from inside the running write runs at once, a nested write fails loudly, and a 10 s drain timeout is reported. Cards are upserted in budgeted slices of 256; the graph bookkeeping moved to `hostIndexGraph.ts`.
+- **Memory 2026.10.105** (`^2026.10.105` across the workspace, patch re-keyed): row applies capped at 512, `storeAnalysed` and the row preload yield cooperatively, and the store `onError` reaches the extension log and the runtime knowledge logger instead of being swallowed. `reloadEveryMs` bounds cross-window reloads.
+- **Reporting.** The extract-cache sweep reports an unreadable manifest row once per sweep.
+- **Measured** (Release run 49816011652 on `7ff7acd87`, VSIX perf gate): `scanMaxStallMs` 56.6 ms (< 200, was 203.9), `scanStepP99Ms` 37 ms (< 80, was 97.8), `activationMaxStallMs` 76.9 ms, `eventLoopP99Ms` 21.5 ms, `eventLoopMaxStallMs` 67.8 ms, `typingDuringRunP99Ms` 21.1 ms, `hostHeapPeakMB` 136.8. Every row PASS; the VS Code tests, type-check and kernel packages pass.
+- **Duplicate check** `--base 91b28e358`: 199 → 199 (touched files 0 → 0). Copy-paste clones, unused exports and unused files: 0 → 0. `check:tests-unchanged` PASS.
+- Follow-ups logged: DEFER-G027 (two time-budget helpers, waits on a memory export), DEFER-G028 (`openFactStoreNode` unwired).
+
 ## ✅ RESOLVED 2026-12-16 — UP-G016 one root pnpm workspace
 
 Operator decision: "pnpm as a single workspace … yes". The repo carried 59 lockfiles joined by `link:` specifiers. A dependency bump had to refresh each one, and `scripts/ensure-linked-deps.mjs` patched over pnpm not installing a linked package's own dependencies.
