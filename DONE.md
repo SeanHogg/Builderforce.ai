@@ -1,3 +1,16 @@
+## ✅ RESOLVED 2026-12-16 — Agent World matches the mockup (fidelity program WP-A…L, inventory `docs/specs/agent-world-fidelity-inventory.md`)
+
+The web Canvas world had drifted from the master mockup: a duplicate header row, an app slot that rendered at 0 px, a flat unlit scene, no in-world cards or handles, no animation. The mockup is the reference; a 197-row inventory drove 13 work packages, an integration pass, one whole-diff review and its follow-ups (base 3803505ca → 7d97953f0).
+
+- **Shell.** One header row (web portals Views / Search / More into the top bar); the opened object is a resizable left drawer (min 380 px, remembered per person, double-click resets, full width on phones). ONE object panel for both hosts (AE-G105) with a host-slot mode so the web preview is never remounted. Service start-up failures now reach the terminal and Problems (`serviceFailures.ts`, held run-log writer).
+- **World (WP-A/B).** Lit, shadowed, fogged scene through a layer registry (`stage/world/worldLayers.ts`); world colours are their own token family (`--stage-world-*`, `--stage-site-1..6`, `--stage-agent-1..7`) in both themes, kept out of the 96-tone mark palette.
+- **Places (WP-C1/C2/D/J).** Landmarks per surface from ONE surface→landmark table used by both hosts; HQ room, board cards, live kiosks, website lots (glow and beacon while running); code-city storeys with change captions and an elevator with per-floor ± and agent dots; construction scenery while scanning (ghosts, plots, cranes, courier).
+- **Agents (WP-E/F).** Jointed, lit, animated figures in their timeline colour (one `agentColourIndex`), sub-agent tethers, sparks and envelopes; tags, bubbles, ask cards (pill / compact / full, "in VS Code chat"), lot signs and place plates following one position source. A run's sub-agents join the world on both hosts, review crews walking in at the gate (AE-G106, below).
+- **Camera & interaction (WP-I/G/H).** The mockup camera model (eased fly-to, follow, third-person walk, Flat, door steps in and out of buildings, frame-beside-the-panel), HUD and keys, zoom rail that fits at 360 px; badges on every interactive object, hover outline, selection toolbar, halos, Design-mode grips (furniture moves through the one room writer, AE-G104), touch long-press; phone project picker.
+- **Timeline (WP-L)** with agent-coloured lanes.
+- **Quality.** Every behaviour has a `regression:` test; changed assertions carry approval entries. Duplicate check `--base 3803505ca`: 489 → 473 groups, copy-paste clones / unused exports / unused files 0 → 0, no group touches a file this program changed (the 12 touched-file groups that remain come from other work since 3803505ca). Release CI green on 7d97953f0 and 012313e7c. VSIX 2026.11.301.
+- **Still open, with blockers in the register:** AE-G103 (agent Pause/Resume — no host pause verb).
+
 ## ✅ RESOLVED 2026-12-16 — AE-G106 a run's sub-agents join the web Agent World
 
 - **AE-G106 — the web world shows a run's delegated children.** On the web Canvas a `spawn_agent` clone now joins the Agent World under its owner run, a review or verify slice walks in at the CityGate as crew, and a finished child leaves, as in VS Code.
