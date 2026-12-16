@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, InstancedMesh, LineBasicMaterial, LineSegments, MeshBasicMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, InstancedMesh, LineBasicMaterial, LineSegments } from 'three';
 import { useThree } from '@react-three/fiber';
 import { ANCHOR_OFFSET, CROWD_COLUMNS, CROWD_SPACING, agentLayerFrame, projectedAgentPlates, visibleAgents, type SlotPosition } from '@builderforce/agent-world/stage';
 import type { WorldActivity } from '../../viewSpec/worldActivity';
@@ -11,6 +11,7 @@ import type { StageBus } from '../anchor/stageBus';
 import { slotTopY } from '../anchor/useSlotAnchor';
 import { U } from '../../compute/tasks/placement/levelGeometry';
 import { agentGeometry } from '@builderforce/stage3d/stage';
+import { worldMaterial } from '../world/worldMaterial';
 
 const noProjection = new Map<string, { x: number; y: number }>();
 
@@ -49,7 +50,9 @@ export function AgentMeshes({ layout, colors }: { layout: ActivityLayout; colors
     const invalidate = useThree(s => s.invalidate);
     const capacity = 2 ** Math.ceil(Math.log2(Math.max(1, layout.shown.length)));
     const mesh = useMemo(() => {
-        const crowd = new InstancedMesh(agentGeometry(layout.unit), new MeshBasicMaterial({ vertexColors: true }), capacity);
+        const crowd = new InstancedMesh(agentGeometry(layout.unit), worldMaterial(undefined, { vertexColors: true }), capacity);
+        // Lit by the world rig; the figures cast the sun's shadow on the ground and the plaza.
+        crowd.castShadow = true;
         crowd.name = 'world-agent-instances';
         crowd.frustumCulled = false;
         crowd.instanceMatrix.setUsage(DynamicDrawUsage);

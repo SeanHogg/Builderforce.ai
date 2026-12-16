@@ -1,4 +1,3 @@
-import { WorkspaceSite } from './agents/WorkspaceSite';
 /**
  * The ONE stage (PRD 43 B3): one persistent R3F canvas (`StageViewport`, on-demand frames) holding the renderer's planes, links,
  * marks and labels, with the DOM layers over it — the caption layer (moved by ONE CSS transform) and the interaction layer
@@ -19,7 +18,10 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, u
 import { WorldActivityContext } from '../viewSpec/worldActivity';
 import { WorldModeContext } from '../viewSpec/worldMode';
 import { WorldGraphContext, type NavAction } from '../viewSpec/worldGraph';
-import { AgentMeshes, AgentPlates, agentLayout } from './agents/AgentLayer';
+import { AgentPlates, agentLayout } from './agents/AgentLayer';
+import { WorldScene } from './world/WorldScene';
+import { rigZoom } from './world/rigZoom';
+import { STAGE_GL, readWorldDevice, worldCanvasProps, worldQuality } from './world/worldQuality';
 import { useFrame, useThree, type RootState } from '@react-three/fiber';
 import { StageViewport, useFlatTilt, useRigFrame, useRigWalk, ZOOM_STEP } from '@builderforce/stage3d/stage';
 import type { ThemeColors } from '../scene/themeColors';
@@ -276,7 +278,10 @@ export function Stage(p: StageProps) {
             out: () => rig.zoomBy(1 / ZOOM_STEP),
             reset: () => panZoom.reset(),
         };
-        const send = () => publishRig({ nav: (action) => { actions[action](); settle(); }, heading: rig.yaw, depth: rig.flat ? 0 : rig.depth });
+        const send = () => {
+            const zoom = rigZoom(rig.distance, rig.cameraModel?.distance);
+            publishRig({ nav: (action) => { actions[action](); settle(); }, heading: rig.yaw, depth: rig.flat ? 0 : rig.depth, ...(zoom === undefined ? {} : { zoom }) });
+        };
         send();
         const off = bus.onSettle(send);
         return () => { off?.(); publishRig(null); };
@@ -285,6 +290,8 @@ export function Stage(p: StageProps) {
     const { mode, setMode } = useContext(WorldModeContext);
     const isWorld = placement?.cacheKey.split('|')[1] === 'world' && placement.level?.level === 'world';
     const walking = mode === 'walk';
+    // What the device affords the lit world (shadows, their map size), decided once per motion preference.
+    const quality = useMemo(() => worldQuality(readWorldDevice(p.reducedMotion)), [p.reducedMotion]);
     useRigWalk(rig, { active: walking && !!isWorld, speed: WALK_SPEED, distance: WALK_DISTANCE, reducedMotion: !!p.reducedMotion, onExit: () => setMode('look'), invalidate: () => bus.invalidate() });
     // Walking is the world's: a drill into a building (or a flat view) is not walkable, so the mode returns to Look.
     useEffect(() => { if (walking && placement && !isWorld) setMode('look'); }, [walking, placement, isWorld, setMode]);
@@ -344,10 +351,9 @@ export function Stage(p: StageProps) {
             <div ref={box} style={{ position: 'relative', display: 'flow-root', width, height, overflow: 'clip', touchAction: touchActionFor(frame) }} data-stage={renderer.kind} data-stage-frame={frame} data-stage-ready={placement ? 'true' : 'false'}>
                 {renderer.kind === 'webgl'
                     ? (
-                        <StageViewport orthographic view={{ mode: 'ground', controller: rig }} gl={{ antialias: false, alpha: true, failIfMajorPerformanceCaveat: true }} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
+                        <StageViewport orthographic view={{ mode: 'ground', controller: rig }} gl={STAGE_GL} {...worldCanvasProps(!!isWorld, quality)} style={{ position: 'absolute', inset: 0, touchAction: 'none' }}>
                             <StageScene {...scene} canvasLabel={p.description ?? ''} width={width} height={height} bus={bus} />
-                            {isWorld && p.colors && <WorkspaceSite colors={p.colors} />}
-                            {crowd && p.colors && <AgentMeshes layout={crowd} colors={p.colors} />}
+                            {p.colors && <WorldScene world={!!isWorld} colors={p.colors} crowd={crowd} reducedMotion={p.reducedMotion} quality={quality} />}
                         </StageViewport>
                     )
                     : <NoCanvas {...scene} bus={bus} />}

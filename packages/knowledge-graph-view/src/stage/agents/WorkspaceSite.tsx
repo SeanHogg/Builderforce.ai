@@ -3,6 +3,7 @@ import { Html } from '@react-three/drei';
 import type { AgentWorldRow } from '../../viewSpec/agentWorldTypes';
 import type { ThemeColors } from '../../scene/themeTokens';
 import { U } from '../../compute/tasks/placement/levelGeometry';
+import { SHADOWED, useWorldMaterial } from '../world/worldMaterial';
 
 export const WorkspaceSiteContext = createContext<{
     places: readonly AgentWorldRow[];
@@ -11,8 +12,19 @@ export const WorkspaceSiteContext = createContext<{
 
 type Triple = [number, number, number];
 
+/** A lit, shadowed box (the world's shared material). */
 function Block({ at, size, color }: { at: Triple; size: Triple; color: string }) {
-    return <mesh position={at}><boxGeometry args={size} /><meshBasicMaterial color={color} /></mesh>;
+    return <mesh position={at} material={useWorldMaterial(color)} {...SHADOWED}><boxGeometry args={size} /></mesh>;
+}
+
+/** A lit, shadowed icosahedron (the model plinth's drone, the gateway beacons). */
+function Gem({ at, radius, color }: { at: Triple; radius: number; color: string }) {
+    return <mesh position={at} material={useWorldMaterial(color)} {...SHADOWED}><icosahedronGeometry args={[radius, 0]} /></mesh>;
+}
+
+/** A lit pad a door stands on: it takes shadows, it casts none. */
+function Pad({ color }: { color: string }) {
+    return <mesh material={useWorldMaterial(color)} receiveShadow><cylinderGeometry args={[1.7, 1.9, .24, 16]} /></mesh>;
 }
 
 /** Physical landmarks share the camera, units and floor used by the crowd and the code districts. */
@@ -35,7 +47,7 @@ export function WorkspaceSite({ colors: c }: { colors: ThemeColors }) {
         </group>)}
         {[-1, 1].map(side => <group key={side} position={[side * 5.2, 0, 2.5]}>
             <Block at={[0, .55, 0]} size={[.23, 1.1, .23]} color={c.worldWall} />
-            <mesh position={[0, 1.4, 0]}><icosahedronGeometry args={[.83, 0]} /><meshBasicMaterial color={c.nodeEntity} /></mesh>
+            <Gem at={[0, 1.4, 0]} radius={.83} color={c.nodeEntity} />
         </group>)}
         {objects.length > 0 && <Block at={[0, .04, -7]} size={[columns * 2.1 + 1, .18, Math.ceil(objects.length / columns) * 1.6 + 1]} color={c.district} />}
         {objects.map((row, i) => <group key={row.id} position={[(i % columns - (columns - 1) / 2) * 2.1, .2, -7 + (Math.floor(i / columns) - (Math.ceil(objects.length / columns) - 1) / 2) * 1.6]}>
@@ -43,7 +55,7 @@ export function WorkspaceSite({ colors: c }: { colors: ThemeColors }) {
                 <Block at={[0, .65, 0]} size={[1.75, 1.3, 1.25]} color={c.envelope} />
                 <Block at={[0, .72, 0]} size={[1.78, .04, 1.28]} color={c.worldWall} />
                 <Block at={[0, 1.33, 0]} size={[1.9, .14, 1.4]} color={c.catStyle} />
-            </> : row.landmark === 'model' ? <mesh position={[0, .55, 0]}><icosahedronGeometry args={[.62, 0]} /><meshBasicMaterial color={c.worldAccent} /></mesh> : <>
+            </> : row.landmark === 'model' ? <Gem at={[0, .55, 0]} radius={.62} color={c.worldAccent} /> : <>
                 <Block at={[0, 0, 0]} size={[1.8, .11, 1.1]} color={c.nodeTop} />
                 <Block at={[0, .07, -.46]} size={[1.8, .05, .14]} color={c.worldAccent} />
             </>}
@@ -52,7 +64,7 @@ export function WorkspaceSite({ colors: c }: { colors: ThemeColors }) {
         {doors.map((row, i) => {
             const angle = (i / doors.length) * Math.PI * 2;
             return <group key={row.id} position={[Math.cos(angle) * 9, 0, Math.sin(angle) * 9]}>
-                <mesh><cylinderGeometry args={[1.7, 1.9, .24, 16]} /><meshBasicMaterial color={c.district} /></mesh>
+                <Pad color={c.district} />
                 <Block at={[0, .57, 0]} size={[1.45, .9, .9]} color={c.worldWall} />
                 <Block at={[0, 1.08, 0]} size={[1.55, .12, 1]} color={c.worldAccent} />
                 <Html center position={[0, 1.5, 0]} zIndexRange={[4, 1]}><button className="aw-site-label" onClick={() => site.openPlace(row.id)}>{row.title}</button></Html>

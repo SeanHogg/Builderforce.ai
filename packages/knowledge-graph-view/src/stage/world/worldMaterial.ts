@@ -1,0 +1,32 @@
+/**
+ * The ONE lit material of the world (the design's `mat(color, o)`, M:1510): a `MeshStandardMaterial` at roughness .75 and
+ * metalness .04, so every landmark, figure, ground and plaza takes the hemisphere + sun of `WorldLighting`, the sun's
+ * shadow and the scene fog the same way. Colours are token colours the caller resolved (`ThemeColors`, the world tokens);
+ * no literal colour lives here.
+ */
+
+import { useEffect, useMemo } from 'react';
+import { MeshStandardMaterial, type ColorRepresentation, type MeshStandardMaterialParameters } from 'three';
+
+/** The design's surface: matte, a hint of metal. */
+export const WORLD_SURFACE = { roughness: 0.75, metalness: 0.04 } as const;
+
+/** A lit world material; `options` override the defaults (the ground's roughness 1, a translucent wall). */
+export function worldMaterial(color?: ColorRepresentation, options: MeshStandardMaterialParameters = {}): MeshStandardMaterial {
+    return new MeshStandardMaterial({ ...WORLD_SURFACE, ...(color === undefined ? {} : { color }), ...options });
+}
+
+/**
+ * One lit material for a React mesh, rebuilt when its colour or options change and disposed with the mesh. `options` is
+ * compared by value, so an inline object does not rebuild it every render.
+ */
+export function useWorldMaterial(color?: ColorRepresentation, options?: MeshStandardMaterialParameters): MeshStandardMaterial {
+    const key = options ? JSON.stringify(options) : '';
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const material = useMemo(() => worldMaterial(color, options), [color, key]);
+    useEffect(() => () => material.dispose(), [material]);
+    return material;
+}
+
+/** Cast and receive the sun's shadow: every lit box and cylinder of the world (the design's `box()` / `cyl()`, M:1511-1512). */
+export const SHADOWED = { castShadow: true, receiveShadow: true } as const;

@@ -25,6 +25,23 @@ export const WORLD_COLOR_TOKENS: Readonly<WorldColorTokens> = {
   control: "--bf-ctl-size",
 };
 
+/**
+ * Dark or light, read from the world's resolved background colour (`rgb(r, g, b)` / `#rrggbb`) rather than a host
+ * attribute: the VS Code webview maps its editor theme onto the tokens without `data-theme`. Unreadable ⇒ dark.
+ */
+export function worldThemeOf(background: string): WorldThemeName {
+  const rgb = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(background.trim());
+  const hex = /^#([0-9a-f]{6})$/i.exec(background.trim());
+  const channels = rgb
+    ? [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])]
+    : hex
+      ? [0, 2, 4].map((at) => parseInt(hex[1]!.slice(at, at + 2), 16))
+      : null;
+  if (!channels || channels.some((value) => !Number.isFinite(value))) return "dark";
+  const [r, g, b] = channels.map((value) => value / 255) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.5 ? "light" : "dark";
+}
+
 export function worldPalette(theme: WorldThemeName): WorldPalette {
   return {
     theme,

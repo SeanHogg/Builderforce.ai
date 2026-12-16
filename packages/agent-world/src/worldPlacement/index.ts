@@ -29,7 +29,7 @@ export {
   type WorldZoomBand,
   type WorldZoomLevel,
 } from "./semanticZoom.js";
-export { WORLD_COLOR_TOKENS, worldPalette, worldViewport } from "./theme.js";
+export { WORLD_COLOR_TOKENS, worldPalette, worldThemeOf, worldViewport } from "./theme.js";
 export type {
   DesignToken,
   ElevatorFloor,
