@@ -21,7 +21,7 @@ Operator decision: "pnpm as a single workspace … yes". The repo carried 59 loc
   - CI installs through one composite action, `.github/actions/pnpm-install`. It takes a `filters` input; empty filters is an error unless `all: 'true'`. It has one cache scope per filter set.
   - The agent runtime installs `{./agent-runtime/**}...`, so its extensions' dependencies come with it.
   - The Dockerfiles use `pnpm fetch`, then an offline filtered install. docker-compose watchers build from the frontend image's `deps` stage and mount only `src` and `dist`.
-  - The WebContainer manifest installs in its unscoped `setup` (with `--ignore-scripts`, plus the api `gen:container`). Services cannot write the root `node_modules`.
+  - The WebContainer manifest installs the eight launched projects from the root lockfile in its `setup` (`--frozen-lockfile --ignore-scripts`, filtered, then the api `gen:container`). The in-browser runtime gained pnpm workspace support for this in `builderforce-webcontainers` 2026.11.71: `--dir`/`--filter`, a frozen drift check, `workspace:` links and patched dependencies. The `web` service still needs its linked packages to resolve without a built `dist` there (WC-G025).
   - pipeline-bench installs with ignore-scripts and rebuilds only `onlyBuiltDependencies`.
 - **Guards.**
   - `scripts/check-single-workspace.mjs` fails on a stray lockfile, a nested workspace file, a `link:` local dependency or a project missing from the workspace.
@@ -58,7 +58,7 @@ Operator decision: "there should be 1 copy of output". Byte sizes rendered four 
 - **Agent-runtime extensions.** bluebubbles and a2a now import through `@seanhogg/builderforce-agents/plugin-sdk`, because a bare `@builderforce/*` import does not resolve in the published runtime. A test scans `extensions/` for any bare `@builderforce/` import.
 - **Two duplicate groups closed on the way:** `asJsonRows` (stageChecks ↔ systemDryRun) and `parseJsonFrame` (mailboxProviders).
 - **Versions.** `@seanhogg/builderforce-brain-embedded` 2026.10.101 (drops the `formatBytes` export), `@seanhogg/builderforce-brain-ui` 2026.10.38 (drops `formatFileSize`/`formatDownloadSize` and the `locale` props; adds the size label keys), `@seanhogg/builderforce-studio` 2026.11.4.
-- **Still open:** the WebContainer launcher's megabyte text comes from the `builderforce-webcontainers` repo (UP-G016).
+- **The WebContainer launcher too.** `builderforce-webcontainers` 2026.11.71 ships `formatBytes` in its core and deletes `megabytesOf`. The VSIX launcher labels take a formatted `{size}` (`factSize`, `filesReadSummary`, `launchLogPlan`, `launchLogRead`, `projectCapped` `{maxSize}`) in all five bundles; VSIX 2026.11.304. Every consumer pins 2026.11.71. UP-G016 is closed; the package scope stays `@seanhogg/*` (user, 2026-11-26).
 
 ## ✅ RESOLVED 2026-12-16 — the web Agent World header is one row, search inline
 

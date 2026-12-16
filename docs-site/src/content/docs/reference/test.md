@@ -15,21 +15,6 @@ title: "Tests"
 - `pnpm --dir agent-runtime test:e2e`: Runs gateway end-to-end smoke tests (multi-instance WS/HTTP/node pairing). Defaults to `vmForks` + adaptive workers in `vitest.e2e.config.ts`; tune with `BUILDERFORCE_AGENTS_E2E_WORKERS=<n>` and set `BUILDERFORCE_AGENTS_E2E_VERBOSE=1` for verbose logs.
 - `pnpm --dir agent-runtime test:live`: Runs provider live tests (minimax/zai). Requires API keys and `LIVE=1` (or provider-specific `*_LIVE_TEST=1`) to unskip.
 
-## Model latency bench (local keys)
-
-Script: [`scripts/bench-model.ts`](https://github.com/SeanHogg/Builderforce.ai/blob/main/scripts/bench-model.ts)
-
-Usage:
-
-- `source ~/.profile && pnpm tsx scripts/bench-model.ts --runs 10`
-- Optional env: `MINIMAX_API_KEY`, `MINIMAX_BASE_URL`, `MINIMAX_MODEL`, `ANTHROPIC_API_KEY`
-- Default prompt: “Reply with a single word: ok. No punctuation or extra text.”
-
-Last run (2025-12-31, 20 runs):
-
-- minimax median 1279ms (min 1114, max 2431)
-- opus median 2454ms (min 1224, max 3170)
-
 ## Onboarding E2E (Docker)
 
 Docker is optional; this is only needed for containerized onboarding smoke tests.

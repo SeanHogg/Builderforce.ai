@@ -677,10 +677,11 @@ Builderforce runs inside its own WebContainer runtime, with nothing hosted: no N
 | Service | What it is |
 |---|---|
 | `db` | A local Postgres (PGlite, with the `vector` extension), kept in the browser's IndexedDB between launches. |
-| `setup` (not a service) | Runs once, before every service, unscoped at the repo root (services cannot write the root `node_modules`, `package.json` or lockfile): one `pnpm install --ignore-scripts` (one pnpm workspace) filtered to `frontend/`, `api/`, `documents/` and the packages they compile, then `pnpm --dir api run gen:container` (the container bundles api's skipped `prepare` would have generated). |
-| `migrate` | `pnpm run db:migrate`: every migration in `api/migrations`, applied to `db`. |
-| `api` | The Hono API, as a Cloudflare Worker on the WebContainer `workers` runtime (no workerd), reaching `db` through the runtime's Neon-compatible SQL-over-HTTP gateway. Port 8787. |
-| `web` | The Next.js frontend (`pnpm run dev:webcontainer`, webpack, port 3000). It calls the API on its own origin at `/gateway`. |
+| `setup` (not a service) | Runs once, before every service, unscoped at the repo root (services cannot write the root `node_modules`, `package.json` or lockfile). First one `pnpm install --frozen-lockfile --ignore-scripts`, with one `--filter "{./<dir>}..."` each for `frontend`, `api`, `documents`, `packages/agent-tools`, `packages/code`, `packages/agent-run`, `packages/builderforce-mcp` and `packages/documents`: each project with its workspace dependencies, installed from its block of the root `pnpm-lock.yaml` into its own `node_modules`. `--frozen-lockfile` fails the launch, naming the dependency, when a `package.json` and the lockfile disagree. Then `pnpm --dir api run gen:container`, which generates the container bundles that api's skipped `prepare` would have generated. |
+| `documents` | The documents Worker (`wrangler dev` in `documents/`), on the WebContainer `workers` runtime. Port 8788. |
+| `migrate` | `pnpm run db:setup` in `api/`: bootstraps an empty `db`, then applies every migration in `api/migrations`. It exits when done. |
+| `api` | The Hono API, as a Cloudflare Worker on the WebContainer `workers` runtime (no workerd), reaching `db` through the runtime's Neon-compatible SQL-over-HTTP gateway. Starts after `migrate` and `documents`. Port 8787. |
+| `web` | The Next.js frontend (`pnpm run dev:webcontainer`, webpack, port 3000). It calls the API on its own origin at `/gateway`. `next.config.js` reads the `workspace:` projects the frontend links (`../packages/<x>`), which a scoped service can read, and `../scripts/lib`, which the manifest grants with `reads`. |
 
 KV, R2 and Durable Objects (rooms, relays, the Evermind coordinator) run locally. The Durable Objects that are Cloudflare
 Containers (the agent, QA and stage sandboxes, and media rendering) answer `503` here, so those features are off.
@@ -689,8 +690,8 @@ Containers (the agent, QA and stage sandboxes, and media rendering) answer `503`
 
 1. Open the repo in VS Code with the BuilderForce extension, version 2026.11.245 or later.
 2. In the composer, run `/launch local`. 
-3. Wait for `install-* → migrate → api → web` to turn ready. The first launch installs both projects and applies all
-   migrations, so it takes a while; later launches reuse the data.
+3. Wait for `setup → documents, migrate → api → web` to turn ready. The first launch installs the filtered projects and
+   applies all migrations, so it takes a while; later launches reuse the data.
 4. The preview opens at `/`; the API answers at `/gateway/health`.
 
 `/launch stop` stops it. `/launch local` is the only command: the manifest names every service, so there is nothing else to start.

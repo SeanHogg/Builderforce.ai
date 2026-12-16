@@ -21,21 +21,6 @@ x-i18n:
 - `pnpm --dir agent-runtime test:e2e`：运行 Gateway 网关端到端冒烟测试（多实例 WS/HTTP/节点配对）。
 - `pnpm --dir agent-runtime test:live`：运行提供商实时测试（minimax/zai）。需要 API 密钥和 `LIVE=1`（或提供商特定的 `*_LIVE_TEST=1`）才能取消跳过。
 
-## 模型延迟基准测试（本地密钥）
-
-脚本：[`scripts/bench-model.ts`](https://github.com/SeanHogg/Builderforce.ai/blob/main/scripts/bench-model.ts)
-
-用法：
-
-- `source ~/.profile && pnpm tsx scripts/bench-model.ts --runs 10`
-- 可选环境变量：`MINIMAX_API_KEY`、`MINIMAX_BASE_URL`、`MINIMAX_MODEL`、`ANTHROPIC_API_KEY`
-- 默认提示词："Reply with a single word: ok. No punctuation or extra text."
-
-上次运行（2025-12-31，20 次）：
-
-- minimax 中位数 1279ms（最小 1114，最大 2431）
-- opus 中位数 2454ms（最小 1224，最大 3170）
-
 ## 新手引导 E2E（Docker）
 
 Docker 是可选的；这仅用于容器化的新手引导冒烟测试。

@@ -2,6 +2,11 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.304]
+
+- **Launch sizes read naturally.** The app launcher shows file sizes in the right unit (KB, MB or GB) instead of always in megabytes, in every language.
+- **Monorepos launch in the browser runtime.** The in-browser runtime now installs a pnpm workspace from its one root lockfile, links `workspace:` packages and applies patched dependencies.
+
 ## [2026.11.292]
 
 - Cold startup gives VS Code's extension host a turn between groups of modules so it can service editor input during activation.

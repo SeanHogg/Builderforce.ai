@@ -15,26 +15,21 @@ This guide summarizes a sane workflow for working on the pi integration in Build
 
 ## Running Pi Tests
 
-Use the dedicated script for the pi integration test set:
+There is no dedicated pi test script. The pi integration lives in `agent-runtime/src/agents/embedded-*` (the embedded runner and `subscribeEmbeddedSession`), and its tests run through `agent-runtime`'s own test scripts, filtered to those files:
 
 ```bash
-scripts/pi/run-tests.sh
+# Unit tests
+pnpm --dir agent-runtime test:fast src/agents/embedded-
+
+# End-to-end tests (embedded-runner.*.e2e.test.ts, embedded-subscribe.*.e2e.test.ts)
+pnpm --dir agent-runtime test:e2e src/agents/embedded-
 ```
 
-To include the live test that exercises real provider behavior:
+To include the live tests that exercise real provider behavior (`test:live` sets `BUILDERFORCE_AGENTS_LIVE_TEST=1`):
 
 ```bash
-scripts/pi/run-tests.sh --live
+pnpm --dir agent-runtime test:live src/agents/embedded-runner
 ```
-
-The script runs all pi related unit tests via these globs:
-
-- `src/agents/pi-*.test.ts`
-- `src/agents/pi-embedded-*.test.ts`
-- `src/agents/pi-tools*.test.ts`
-- `src/agents/pi-settings.test.ts`
-- `src/agents/pi-tool-definition-adapter.test.ts`
-- `src/agents/pi-extensions/*.test.ts`
 
 ## Manual Testing
 

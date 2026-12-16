@@ -24,6 +24,10 @@ Schema: `https://builderforce.ai/schema/app.v1.json`. This page is generated fro
 | `paths` | [paths](#paths) | no |  |
 | `capabilities` | object | no |  |
 | `agents` | map of [agent](#agent) | no |  |
+| `setup` | array of string | no | Command lines run once, in order, before the services start; the first non-zero exit stops the launch. |
+| `startPage` | string (`^/[^/\\]+\.html?$`) | no | An HTML file directly in the project, shown at "/" instead of index.html. |
+| `egress` | array of string (`^(https|wss)://`) | no | Origins previews may reach beyond their own and the package CDN. https/wss origins, no path; a wildcard needs two labels after "*.". |
+| `cdnPins` | array of string (`^.+@.+$`) | no | Package versions pinned on the CDN, "name@range". |
 
 ## duration
 
@@ -81,10 +85,13 @@ _No fixed fields._
 | `role` | `frontend` | `backend` | no |  |
 | `uses` | array of string | no |  |
 | `dependsOn` | array of string | no |  |
+| `reads` | array of string | no |  |
+| `preview` | boolean | no |  |
 | `readiness` | [readiness](#readiness) | no |  |
 | `restart` | `never` | `on-failure` | `always` | no |  |
 | `env` | map of string | no |  |
 | `availability` | `session` | `always-on` | no |  |
+| `enabled` | boolean | no |  |
 | `scale` | object | no |  |
 
 ## job
@@ -106,7 +113,8 @@ _No fixed fields._
 
 | Field | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `routes` | array of object | yes |  |
+| `routes` | array of object | no |  |
+| `proxies` | array of object | no | Same-origin proxies to a host-side service (the local launcher). Loopback targets only. |
 
 ## overrides
 

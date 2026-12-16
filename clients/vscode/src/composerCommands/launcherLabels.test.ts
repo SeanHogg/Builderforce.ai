@@ -29,6 +29,28 @@ describe("the launcher page's labels", () => {
     expect(launcherPageLabels()).toMatchObject({ copyDiagnostics: "Copy diagnostics", copyDiagnosticsDone: "Copied", copyDiagnosticsFailed: "Copy failed" });
   });
 
+  it("regression: 2026.11.71 size labels take a formatted size with its unit, never a bare MB number", () => {
+    const labels = launcherPageLabels() as unknown as Record<string, string>;
+    expect(labels).not.toHaveProperty("factMegabytes");
+    expect(labels).toMatchObject({
+      factSize: "{done} of {total}",
+      filesReadSummary: "{files} files · {size} read",
+      launchLogPlan: "plan: {files} files, {size} in {folders} folders",
+      launchLogRead: "read {pct}% · {done} / {total} files · {size} · now {folder}",
+    });
+    expect(labels.projectCapped).toContain("{maxFiles} files or {maxSize}.");
+    for (const text of Object.values(labels)) expect(text, text).not.toMatch(/\{mb\}|\{maxMegabytes\}/);
+  });
+
+  it.each(["", ".de", ".es", ".fr", ".zh-cn"])("regression: bundle.l10n%s.json drops the old MB-number launcher keys", (locale) => {
+    const bundle = JSON.parse(readFileSync(new URL(`../../l10n/bundle.l10n${locale}.json`, import.meta.url), "utf8")) as Record<string, string>;
+    for (const [key, value] of Object.entries(bundle)) {
+      expect(key, key).not.toMatch(/\{mb\}|\{maxMegabytes\}/);
+      expect(value, key).not.toMatch(/\{mb\}|\{maxMegabytes\}/);
+    }
+    expect(bundle).not.toHaveProperty(["{done} of {total} MB"]);
+  });
+
   it.each(["", ".de", ".es", ".fr", ".zh-cn"])("is translated in bundle.l10n%s.json, with the same placeholders", (locale) => {
     const bundle = JSON.parse(readFileSync(new URL(`../../l10n/bundle.l10n${locale}.json`, import.meta.url), "utf8")) as Record<string, string>;
     for (const english of new Set(Object.values(launcherPageLabels()))) {

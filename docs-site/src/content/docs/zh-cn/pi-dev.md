@@ -22,26 +22,21 @@ x-i18n:
 
 ## 运行 Pi 测试
 
-使用专用脚本运行 Pi 集成测试集：
+Pi 集成没有专用的测试脚本。Pi 集成位于 `agent-runtime/src/agents/embedded-*`（嵌入式运行器和 `subscribeEmbeddedSession`），其测试通过 `agent-runtime` 自身的测试脚本运行，并筛选到这些文件：
 
 ```bash
-scripts/pi/run-tests.sh
+# 单元测试
+pnpm --dir agent-runtime test:fast src/agents/embedded-
+
+# 端到端测试（embedded-runner.*.e2e.test.ts、embedded-subscribe.*.e2e.test.ts）
+pnpm --dir agent-runtime test:e2e src/agents/embedded-
 ```
 
-要包含执行真实提供商行为的实时测试：
+要包含执行真实提供商行为的实时测试（`test:live` 会设置 `BUILDERFORCE_AGENTS_LIVE_TEST=1`）：
 
 ```bash
-scripts/pi/run-tests.sh --live
+pnpm --dir agent-runtime test:live src/agents/embedded-runner
 ```
-
-该脚本通过以下 glob 模式运行所有 Pi 相关的单元测试：
-
-- `src/agents/pi-*.test.ts`
-- `src/agents/pi-embedded-*.test.ts`
-- `src/agents/pi-tools*.test.ts`
-- `src/agents/pi-settings.test.ts`
-- `src/agents/pi-tool-definition-adapter.test.ts`
-- `src/agents/pi-extensions/*.test.ts`
 
 ## 手动测试
 

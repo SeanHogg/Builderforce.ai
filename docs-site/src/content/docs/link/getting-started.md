@@ -136,13 +136,13 @@ cp api/.env.example api/.env
 Migrations are tracked in a `_migrations` table and applied automatically on deploy. To run them manually:
 
 ```bash
-DATABASE_URL=postgresql://... pnpm db:migrate
+DATABASE_URL=postgresql://... pnpm --dir api db:migrate
 ```
 
 Or, if you have `DATABASE_URL` set in `api/.env`:
 
 ```bash
-pnpm db:migrate
+pnpm --dir api db:migrate
 ```
 
 ---
@@ -153,18 +153,18 @@ Run each of these in a separate terminal:
 
 ```bash
 # Terminal 1 — API Worker (http://localhost:8787)
-pnpm dev:api
+pnpm --dir api dev
 
-# Terminal 2 — App Worker (http://localhost:8788)
-pnpm dev:app
+# Terminal 2 — Documents Worker, behind the API's DOCUMENTS binding (http://localhost:8788)
+pnpm --dir documents dev
 
-# Terminal 3 — Vite dev server with hot-reload (http://localhost:5173)
-pnpm --filter app dev:ui
+# Terminal 3 — Next.js frontend with hot reload (http://localhost:3000)
+pnpm --dir frontend dev
 ```
 
-> For most UI work you only need terminals 1 and 3. The Vite dev server proxies `/api` requests to port 8787.
+> The root `package.json` has no scripts: each project runs its own, through `pnpm --dir <project>`. The frontend calls the API at `NEXT_PUBLIC_WORKER_URL`, so put `NEXT_PUBLIC_WORKER_URL=http://localhost:8787` in `frontend/.env.local`. For most UI work you only need terminals 1 and 3; terminal 2 is needed only for document rendering and extraction.
 
-Open **http://localhost:5173** in your browser to see the portal.
+Open **http://localhost:3000** in your browser to see the portal.
 
 ---
 
