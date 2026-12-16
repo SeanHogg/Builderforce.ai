@@ -29764,7 +29764,6 @@
           "open": "打开会话",
           "openButton": "打开",
           "back": "返回会议室",
-          "share": "分享",
           "hint": "{count, plural, =0 {空 · 拖动移动} other {# 个对象 · 拖动移动}}"
         },
         "open": "打开房间",

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetBrainRunStore } from '@seanhogg/builderforce-brain-embedded';
 import { CONFORMANCE_ANSWER } from '@builderforce/agent-run';

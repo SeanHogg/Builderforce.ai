@@ -79,7 +79,7 @@ export interface CanvasBrainRequestInput {
   afterSettle: (settled: BrainRunSettled) => void | Promise<void>;
   onToolDone?: CanvasToolPortDeps['onToolDone'];
   /**
-   * The model port, replaced ONLY by the pipeline bench's driver (`lib/brain/benchDriver.ts`) with the bench's cassette model.
+   * The model port, replaced ONLY by the pipeline bench's driver (`components/creation-canvas/bench/benchDriver.ts`) with the bench's cassette model.
    * Absent (every product caller) ⇒ the config's own stream, exactly as before.
    */
   stream?: BrainStreamFn;

@@ -1,5 +1,3 @@
-'use client';
-
 import { CANVAS_APPS_LIBRARY_PATH } from '@/lib/canvas/canvasHost';
 import { useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';

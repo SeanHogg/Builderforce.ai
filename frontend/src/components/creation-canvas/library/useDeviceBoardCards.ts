@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useBrowserOnline } from '@/hooks/useBrowserOnline';
-import { useAuth } from '@/lib/AuthContext';
+import { useViewerSession } from '@/lib/viewerSession';
 import { listLocalCreationSessions, listWorkspaceBoards, readHeldBoardNodes, type LocalCreationEntry } from '@/lib/pendingWork';
 import type { ReadinessNode } from '@/lib/canvasPhaseReadiness';
 import { reportBackgroundFailure } from '@/lib/reportError';
@@ -44,7 +44,8 @@ async function readDeviceBoardCards(): Promise<CanvasCard[]> {
  * the server.
  */
 export function useDeviceBoardCards(): CanvasCard[] {
-  const { authReady } = useAuth();
+  // The canvas tree has no AuthProvider in every host: the viewer session answers either way.
+  const { ready: authReady } = useViewerSession();
   const [cards, setCards] = useState<CanvasCard[]>([]);
   const online = useBrowserOnline();
 

@@ -89,7 +89,8 @@ describe('canvas addressing', () => {
 
   // The canvas's boards must reach middleware for their isolation headers.
   it('matches the canvas route in the middleware matcher', () => {
-    const matcher = read('../../middleware.ts').match(/matcher:\s*\[([\s\S]*?)\]/)?.[1];
+    // Up to the list's own closing `],` on its own line: a row's regex (`[A-Za-z0-9]`) holds a `]` too.
+    const matcher = read('../../middleware.ts').match(/matcher:\s*\[([\s\S]*?)\n\s*\],?\s*\n/)?.[1];
     expect(matcher).toContain(`'${CANVAS_ROUTE}/:path*'`);
   });
 

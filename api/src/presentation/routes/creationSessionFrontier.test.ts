@@ -22,7 +22,7 @@ vi.mock('../middleware/authMiddleware', () => ({
 
 vi.mock('../../application/creation/sessionAccess', async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
-  resolveSessionAccess: async () => ({
+  requireSessionRole: async () => ({
     role: 'owner',
     session: {
       id: SESSION, tenantId: TENANT, segmentId: null, title: 'Roadmap', status: 'active', description: null,
@@ -64,7 +64,7 @@ function makeDb() {
   return { db: db as any, sets };
 }
 
-const executionCtx = { waitUntil: (p: Promise<unknown>) => { void p.then(undefined, () => undefined); }, passThroughOnException: () => undefined };
+const executionCtx = { waitUntil: (p: Promise<unknown>) => { void p.then(undefined, () => undefined); }, passThroughOnException: () => undefined, props: {} };
 
 beforeEach(() => {
   seen.inputs.length = 0;

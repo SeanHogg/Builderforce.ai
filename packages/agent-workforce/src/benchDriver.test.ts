@@ -47,7 +47,10 @@ describe("the workforce bench driver", () => {
       { content: "done" },
     ]), asked);
     const run = await workforceBenchDriver.start(prompt, model, new AbortController().signal);
-    const toolRows = asked.flatMap((request) => request.messages).filter((message) => message.role === "tool").map((message) => message.content);
+    // Each request carries the whole conversation so far, so the tool rows are read from the last one: both calls' results, in order.
+    const last = asked[asked.length - 1];
+    const toolRows = (last?.messages ?? []).filter((message) => message.role === "tool").map((message) => message.content);
+    expect(toolRows).toHaveLength(2);
     expect(toolRows[0]).toContain("126");
     expect(toolRows[1]).not.toContain("may not run here");
     expect(typeof run.verified).toBe("boolean");

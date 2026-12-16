@@ -6,13 +6,14 @@ const idea: ReadinessNode = { id: 'idea-1', data: { kind: 'idea', title: 'Dog wa
 const app: ReadinessNode = { id: 'build-1', data: { kind: 'build', title: 'Local app', localAppKey: 'key-1', modality: 'designer' } };
 
 function ports(overrides: Partial<BoardFrontierPorts> = {}) {
-  const value = {
-    post: vi.fn(async () => ({})),
+  // `post` is always a spy (an override is wrapped), so every test can read its calls.
+  const post = vi.fn<BoardFrontierPorts['post']>(overrides.post ?? (async () => ({})));
+  return {
     isOnline: vi.fn(() => true),
     report: vi.fn(),
     ...overrides,
+    post,
   };
-  return value;
 }
 
 const flush = () => new Promise((done) => setTimeout(done, 0));
@@ -26,7 +27,7 @@ describe('boardFrontierReporter', () => {
     reporter.report('b1', [idea], editor);
     reporter.report('b1', [idea, app], editor);
     await flush();
-    expect(p.post.mock.calls).toEqual([['b1', 'idea'], ['b1', 'run']]);
+    expect(p.post.mock.calls).toEqual([['b1', 'make'], ['b1', 'run']]);
   });
 
   it('regression: a viewer never posts', async () => {
@@ -45,7 +46,7 @@ describe('boardFrontierReporter', () => {
     canEdit = false;
     reporter.report('b1', [idea, app], () => canEdit);
     await flush();
-    expect(p.post.mock.calls).toEqual([['b1', 'idea']]);
+    expect(p.post.mock.calls).toEqual([['b1', 'make']]);
   });
 
   it('regression: offline skips the post and reports nothing; the next report online sends it', async () => {

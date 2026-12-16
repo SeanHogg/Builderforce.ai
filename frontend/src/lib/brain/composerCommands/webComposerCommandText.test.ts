@@ -93,7 +93,7 @@ describe('webComposerCommandText', () => {
   });
 
   it('gives the disabled reasons and the disabled choices their labels', () => {
-    expect(webComposerReasons(t).starterKit).toBe('Open the canvas or an app in Studio to add a starter kit');
+    expect(webComposerReasons(t).starterKit).toBe('Open a canvas or an app on it to add a starter kit');
     expect(webComposerReasons(t).desktop).toBe('Available in the desktop app for now');
     expect(webComposerChoiceLabels(t).launchStop).toBe('Stop the running app');
   });

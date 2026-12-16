@@ -14,11 +14,6 @@ const API_NON_SYNC_UUID_SWEEP = 'platform.md typed entity ids §7: api non-sync 
 export const ALLOWLIST = [
   // ── Not an entity id ────────────────────────────────────────────────────────────────────────────────────────────────
   {
-    file: 'packages/brain-embedded/src/run/parity/normalise.ts',
-    kind: 'uuid',
-    reason: 'Parity snapshot normaliser: REPLACES every UUID in recorded text with a placeholder (a global scan, not an id check). Oracle code (PRD 35 §5.1).',
-  },
-  {
     file: 'clients/vscode/src/auth/kimiCodeInstall.ts',
     kind: 'integer',
     reason: "TOML scalar reader for Kimi's config.toml: `/^-?\\d+$/` reads an integer config value, not an id.",

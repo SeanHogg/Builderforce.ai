@@ -45,8 +45,7 @@ import {
   type AgentHost,
 } from '@/lib/builderforceApi';
 import { buildManagerDeliveryGraph } from '@/lib/managerDeliveryCanvas';
-import type { CloudAgentTarget, TeamMember } from '@/lib/taskAssignee';
-import { assigneeName, parseAssigneeSelectValue } from '@/lib/taskAssignee';
+import { assigneeName, parseAssigneeSelectValue, type CloudAgentTarget, type TeamMember } from '@/lib/taskAssignee';
 import { TASK_PRIORITIES_DESC, taskPriorityBadgeClass } from '@/lib/taskPriority';
 import {
   tableWrapStyle,

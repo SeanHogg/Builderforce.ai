@@ -233,9 +233,23 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'packages/brain-embedded/src/run/parity/recorder.ts',
-    blob: 'f69fdaac4cd6fce4e61b415ac37af27d4ecf4a0a',
-    changed: 'The recording persistence fake takes `chatId: RunKey`: the persisted row records `savedChatOf(chatId)` (a string key records chat 0) and getMessages compares the stored RunKey. Every recorded field and expectation is unchanged for numeric chats.',
-    reason: 'Intended change (6c00eec96, 2026-12-08): BrainRunPersistence.sendMessages/getMessages widen chatId to RunKey so canvas session runs type-check; the fake must implement the widened port or the brain-embedded dts build (and VSIX packaging) fails.',
+    blob: '57032731635024d84c226ee7a79d26a2333afd4c',
+    changed: 'The recording persistence fake takes `chatId: RunKey`: the persisted row records `savedChatOf(chatId)` (a string key records chat 0) and getMessages compares the stored RunKey. Every recorded field and expectation is unchanged for numeric chats. Re-approved 2026-12-16 (a1d94c521): `copyWire` is deleted here; its body moved verbatim to `@builderforce/pipeline-bench/wire-mask` (`copyWire<T>`), which harness.ts now imports.',
+    reason: 'Intended change (6c00eec96, 2026-12-08): BrainRunPersistence.sendMessages/getMessages widen chatId to RunKey so canvas session runs type-check; the fake must implement the widened port or the brain-embedded dts build (and VSIX packaging) fails. 2026-12-16: the bench stores masked request hashes in its cassettes, so the wire copy moved to one shared home (extract, not duplicate); the same signal/transport-stripping deep copy runs for every recorded call.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/brain-embedded/src/run/parity/harness.ts',
+    blob: 'b9f0ddbd7d2fd54e23618aacd1531fbed2970624',
+    changed: 'Imports `copyWire` and `normalise` from `@builderforce/pipeline-bench/wire-mask` instead of `./recorder` / `./normalise`, and the one wire-push line calls `copyWire<WireCall>(...)` (the shared function is generic). The recorded wire entry and the summary flag are unchanged.',
+    reason: 'Intended change (a1d94c521, 2026-12-16): copyWire and the volatile-field masker (normalise.ts rules 1-5) moved verbatim to pipeline-bench/wire-mask so the bench can hash requests with the same masking; the parity harness imports the single copy.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/brain-embedded/src/run/parity/normalise.ts',
+    blob: '33e5ebf99c1466a9dddbfd1fc805cf68faf733be',
+    changed: 'Rules 1-5 (UUID / fallback-id numbering, instant keys, duration keys, ISO instants in text, epoch run clocks) and `normaliser`/`normalise` are removed here; the header points at `@builderforce/pipeline-bench/wire-mask`, which holds the same regexes, key sets and walk byte-for-byte (covered by wireMask.test.ts). Rule 6 (`wireEquivalent`) and `withoutUniformTelemetry` stay unchanged.',
+    reason: 'Intended change (a1d94c521, 2026-12-16): extract, not duplicate. The bench needs the identical masking outside tests to hash cassette requests; the parity harness imports normalise from the shared module, so every snapshot is masked exactly as before.',
     approvedBy: APPROVED_BY,
   },
   {
@@ -1042,6 +1056,12 @@ export const APPROVED_THIS_PUSH = [
     file: "frontend/src/components/creation-canvas/CanvasRoomSurface.modes.test.tsx",
     changed: "The stand-in for @builderforce/stage3d also hands through the real useRoomDragPreview hook (plain React, no renderer); every assertion is unchanged.",
     reason: "AE-G104 (2026-12-16): the Room designer's furniture drag preview was extracted into ONE shared hook (useRoomDragPreview in @builderforce/stage3d) that the Agent World's HQ room uses too, so the module mock must carry the new export the designer now imports.",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: "packages/brain-embedded/src/launchConversationRun.test.ts",
+    changed: "The three spies the vi.mock factories hand out (startRun, stopBeforeStart, continueOnSettle) are created in vi.hoisted instead of top-level consts; their implementations, the mocks and every case and assertion are unchanged.",
+    reason: "CI fix (2026-12-16): vi.mock factories are hoisted above the consts they closed over, so the file failed to load ('Cannot access before initialization') and ran 0 tests in the brain-embedded oracle job; hoisting the spies with the factories is the vitest-documented form and restores the unchanged cases.",
     approvedBy: APPROVED_BY,
   },
 ];

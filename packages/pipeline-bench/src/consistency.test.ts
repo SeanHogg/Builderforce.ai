@@ -125,7 +125,7 @@ describe("tool naming", () => {
 
   it("ships the workforce env.* names as its renamings", () => {
     const rules = consistencyRules(shippedProfile, shippedOwners);
-    expect(rules.surfaces.workforce?.toolNames?.list_files).toBe("env.fs.list");
+    expect(rules.surfaces.workforce?.toolNames?.list_files).toBe("env_fs_list");
     expect(ownerOf("toolNaming", rules)).toBe("packages/agent-run/src/runCatalog.ts");
   });
 });

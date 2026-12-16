@@ -60,7 +60,7 @@ describe('useReportBoardFrontier', () => {
 
   it('regression: rapid moves are coalesced by the debounce into one send of the latest nodes', () => {
     const { reporter, sent } = fakeReporter();
-    const { rerender } = renderHook((props: { nodes: readonly ReadinessNode[] }) => useReportBoardFrontier(input({ nodes: props.nodes, reporter })), { initialProps: { nodes: [idea] } });
+    const { rerender } = renderHook((props: { nodes: readonly ReadinessNode[] }) => useReportBoardFrontier(input({ nodes: props.nodes, reporter })), { initialProps: { nodes: [idea] as readonly ReadinessNode[] } });
     const last: readonly ReadinessNode[] = [idea, { id: 'idea-2', data: { kind: 'idea', title: 'Cat sitting', stage: 'captured' } }];
     vi.advanceTimersByTime(100);
     rerender({ nodes: [{ ...idea }] });

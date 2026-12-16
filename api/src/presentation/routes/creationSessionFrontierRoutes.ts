@@ -12,12 +12,19 @@
  * Mounted ahead of the broad canvas router so its `/:id` catch-alls cannot shadow it.
  */
 import { Hono } from 'hono';
-import { isArcStage } from '@builderforce/workload';
+import { isArcStage, type ArcStage } from '@builderforce/workload';
 import { authMiddleware } from '../middleware/authMiddleware';
+import { failResponse } from '../middleware/errorResponse';
+import { parseBody, z } from './requestBody';
 import type { Db } from '../../infrastructure/database/connection';
 import type { HonoEnv } from '../../env';
+import { RequestValidationError } from '../../domain/shared/errors';
 import { requireRouteSession, SESSION_NOT_EDITABLE } from './sessionRouteAccess';
 import { writeBoardFrontier } from '../../application/creation/boardFrontier';
+
+const FrontierBody = z.object({
+  frontier: z.custom<ArcStage>(isArcStage, 'frontier must be an arc stage'),
+});
 
 export function createCreationSessionFrontierRoutes(db: Db): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
@@ -26,10 +33,17 @@ export function createCreationSessionFrontierRoutes(db: Db): Hono<HonoEnv> {
   router.put('/:id/frontier', async (c) => {
     const access = await requireRouteSession(db, c, 'editor');
     if (!access || access.session.status === 'deleted') return c.json(SESSION_NOT_EDITABLE, 404);
-    // A body that is not JSON is answered as a bad request (the 400 below), not dropped.
-    const body = await c.req.json<unknown>().catch(() => null);
-    const frontier = (body as { frontier?: unknown } | null)?.frontier;
-    if (!isArcStage(frontier)) return c.json({ error: 'frontier must be an arc stage' }, 400);
+    // Answered here, not left to the app's global handler: a body that is not JSON, or whose frontier is not an arc stage,
+    // is the caller's error (400) wherever this router is mounted.
+    let frontier: ArcStage;
+    try {
+      ({ frontier } = await parseBody(c, FrontierBody));
+    } catch (error) {
+      if (error instanceof RequestValidationError) {
+        return failResponse(c, error, { source: 'presentation/routes/creationSessionFrontierRoutes.ts', operation: 'board-frontier' });
+      }
+      throw error;
+    }
     const written = await writeBoardFrontier(db, { id: access.session.id, tenantId: access.session.tenantId }, frontier);
     return written ? c.json({ frontier }) : c.json(SESSION_NOT_EDITABLE, 404);
   });

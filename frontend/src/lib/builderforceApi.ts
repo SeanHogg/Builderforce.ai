@@ -23,6 +23,7 @@ import { lazyBrowserClientFirst } from './brain/webClientFirst';
 import { AMBIENT_REQUEST_ERRORS } from './errors/transportFailure';
 import type { SessionApp } from './embeddedApps';
 import type { CanvasPhase } from './canvasPhases';
+import type { CreationSessionConnection, CreationSessionObject, CreationSessionSummary } from './creationSessionTypes';
 import type { OutcomeMetric, OutcomeMetricFamilyRef } from './outcomeMetrics';
 import type { UsageCostSourceRow } from './usageCostSource';
 import { defaultModelFor, type ListingTier, type LlmProvider } from '@builderforce/model-catalog';
@@ -30,6 +31,7 @@ import type { ShipMode, ShipPolicy } from '@builderforce/run-guards';
 
 export type { ShipMode, ShipPolicy };
 export type * from './ticketLifecycleTypes';
+export type * from './creationSessionTypes';
 
 /**
  * `request` / `webRequest` are the two credential flavours this module's ~250
@@ -8004,51 +8006,6 @@ export const innovationApi = {
 // ---------------------------------------------------------------------------
 // Create — durable collaborative canvas sessions.
 // ---------------------------------------------------------------------------
-
-export interface CreationSessionSummary {
-  id: string;
-  title: string;
-  description: string | null;
-  folderId?: string | null;
-  folderName?: string | null;
-  /** The tied folder's own Project tie, if any — distinct from `projectIds`,
-   *  which is the session's own direct ties. */
-  folderProjectId?: number | null;
-  status: 'active' | 'archived' | 'deleted';
-  /** `frontier`: the arc stage a client last reported for the board (`PUT /:id/frontier`); absent on a board saved before frontiers were reported. */
-  preview: { frontier?: CanvasPhase; objectCount?: number; kinds?: string[]; objects?: Array<{ id: string; kind: string; x: number; y: number; title: string; status?: string; resourceType?: string; resourceId?: string }> } | null;
-  revision: number;
-  lastActivityAt: string;
-  createdAt: string;
-  role: 'viewer' | 'commenter' | 'editor' | 'runner' | 'owner';
-  pinned?: boolean;
-  unread?: boolean;
-  collaboratorCount?: number;
-  projectIds?: number[];
-  /** Conversation ('chat') or execution ('work') — the same vocabulary as
-   *  `BrainChat.mode`. See lib/brain/chatModes.ts. */
-  mode?: string | null;
-}
-
-export interface CreationSessionObject {
-  id: string;
-  kind: string;
-  resourceType: string | null;
-  resourceId: string | null;
-  canvasData: { x?: number; y?: number; [key: string]: unknown };
-  content: Record<string, unknown> | null;
-  lockedBy?: string | null;
-  lockExpiresAt?: string | null;
-}
-
-export interface CreationSessionConnection {
-  id: string;
-  sourceObjectId: string;
-  targetObjectId: string;
-  kind: string;
-  label: string | null;
-  metadata: Record<string, unknown> | null;
-}
 
 export interface CreationSessionDetail {
   session: CreationSessionSummary & { viewport?: Record<string, unknown> | null; canvasRevision: number; branchParentSessionId?: string | null; branchBaseRevision?: number | null };

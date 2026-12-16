@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAuth } from '@/lib/AuthContext';
+import { useOptionalAuth } from '@/lib/AuthContext';
+import { useViewerSession } from '@/lib/viewerSession';
 import { faultMessage } from '@/lib/apiClient';
 import { startCreationSession } from '@/lib/canvas/startCreationSession';
 import { usePlanLimitWall } from '@/components/usePlanLimitWall';
@@ -12,7 +13,10 @@ import { isBrowserOnline } from '@/hooks/useBrowserOnline';
 /** Start a session from the canvas library's composer and open the App panel on its board. */
 export function useStartCanvasSession(failedMessage: string) {
   const router = useRouter();
-  const { authReady, isAuthenticated, hasTenant } = useAuth();
+  // The canvas tree has no AuthProvider in every host: the viewer session answers either way, and a
+  // person-level web session (`isAuthenticated`) exists only where the provider does.
+  const { ready: authReady, hasTenant } = useViewerSession();
+  const isAuthenticated = useOptionalAuth()?.isAuthenticated ?? false;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { report: reportPlanLimit } = usePlanLimitWall();

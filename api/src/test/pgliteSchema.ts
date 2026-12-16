@@ -25,7 +25,7 @@ import type { Db } from '../infrastructure/database/connection';
 import { pgliteCompatibleSql } from './pgliteCompatibleSql';
 
 /** The api package root: the directory `drizzle.config.ts`'s relative schema paths are read against. */
-const API_ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const API_ROOT = fileURLToPath(new URL('../../', import.meta.url).href);
 
 /** The schema files `drizzle.config.ts` lists (one path or several), as drizzle-kit reads them: relative to the api root. */
 export function configuredSchemaFiles(config: { schema?: string | string[] } = drizzleConfig): string[] {

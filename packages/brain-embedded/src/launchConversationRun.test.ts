@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const startRun = vi.fn(async () => undefined);
-const stopBeforeStart = vi.fn(async () => ({ id: 9, role: 'assistant', content: 'Stopped.' }));
+// `vi.mock` factories are hoisted above every import, so the spies they hand out are hoisted with them.
+const { startRun, stopBeforeStart, continueOnSettle } = vi.hoisted(() => ({
+  startRun: vi.fn(async () => undefined),
+  stopBeforeStart: vi.fn(async () => ({ id: 9, role: 'assistant', content: 'Stopped.' })),
+  continueOnSettle: vi.fn(),
+}));
 vi.mock('./brainRunStore', () => ({ startRun, stopBeforeStart }));
-const continueOnSettle = vi.fn();
 vi.mock('./runStore/continueChat', () => ({ continueOnSettle }));
 let driver: unknown = null;
 vi.mock('./runDriver', () => ({ getRunDriver: () => driver }));

@@ -3,7 +3,7 @@
   "surfaces": {
     "vscode": { "dir": "clients/vscode", "suite": "src/brain/bench.suite.test.ts" },
     "rovr": { "dir": "clients/chrome", "suite": "src/host/bench.suite.test.ts" },
-    "canvas": { "dir": "frontend", "suite": "src/lib/brain/bench.suite.test.ts" },
+    "canvas": { "dir": "frontend", "suite": "src/components/creation-canvas/bench/bench.suite.test.ts" },
     "browser-worker": { "dir": "frontend", "suite": "src/lib/browserRuntime/bench.suite.test.ts", "parity": false },
     "cloud": { "dir": "api", "suite": "src/application/runtime/bench.suite.test.ts" },
     "on-prem": { "dir": "agent-runtime", "suite": "src/run/bench.suite.test.ts" },

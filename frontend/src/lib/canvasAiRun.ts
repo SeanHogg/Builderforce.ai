@@ -73,7 +73,7 @@ export type CanvasAiOptions = {
   onToolDone?: CanvasToolPortDeps['onToolDone'];
   /** The canvas's own tail, after the shared settle: what the turn did to the board (`settleCanvasTurn.ts`). */
   afterSettle?: (settled: BrainRunSettled, state: CanvasTurnState) => void | Promise<void>;
-  /** The model port, replaced ONLY by the pipeline bench's driver (`lib/brain/benchDriver.ts`). Absent ⇒ the config's stream. */
+  /** The model port, replaced ONLY by the pipeline bench's driver (`components/creation-canvas/bench/benchDriver.ts`). Absent ⇒ the config's stream. */
   stream?: BrainStreamFn;
 };
 

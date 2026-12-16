@@ -28,7 +28,7 @@ vi.mock('../middleware/authMiddleware', () => ({
 
 vi.mock('../../application/creation/sessionAccess', async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
-  resolveSessionAccess: async () => ({ session: { id: SESSION, tenantId: TENANT, segmentId: null }, role: 'editor' }),
+  requireSessionRole: async () => ({ session: { id: SESSION, tenantId: TENANT, segmentId: null }, role: 'editor' }),
 }));
 
 const recordOutcomeEvent = vi.fn();

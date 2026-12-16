@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { fetchProjects } from '@/lib/api';
-import { useAuth } from '@/lib/AuthContext';
+import { useViewerSession } from '@/lib/viewerSession';
 import { canvasAppPath } from '@/lib/canvas/canvasHost';
 import { reportBackgroundFailure } from '@/lib/reportError';
 import { CanvasCardList, type CanvasCard } from './CanvasCardList';
@@ -20,7 +20,8 @@ import { CanvasCardList, type CanvasCard } from './CanvasCardList';
  */
 export function CanvasRecentProjects() {
   const t = useTranslations('canvasLibrary.home');
-  const { hasTenant } = useAuth();
+  // The canvas tree has no AuthProvider in every host: the viewer session answers either way.
+  const { hasTenant } = useViewerSession();
   const [cards, setCards] = useState<CanvasCard[]>([]);
   const [failed, setFailed] = useState(false);
 

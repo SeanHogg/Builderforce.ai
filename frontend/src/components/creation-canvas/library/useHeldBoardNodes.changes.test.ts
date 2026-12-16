@@ -1,7 +1,8 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LocalFirstChange } from '@builderforce/local-first';
-import type { ReadinessNode } from '@/lib/canvasPhaseReadiness';
+// The fixtures are the replica's own object shape (`BoardObjectsRead`), which the stage reads as `ReadinessNode`s.
+import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import { readHeldBoardNodes } from '@/lib/pendingWork';
 import { heldAppStageOf } from './canvasAppFilter';
 import { useHeldBoardNodes } from './useHeldBoardNodes';
@@ -16,8 +17,8 @@ vi.mock('@/lib/localFirst/studioRuntime', () => ({
   }),
 }));
 
-const idea: ReadinessNode = { id: 'idea-1', data: { kind: 'idea', title: 'Dog walking for towers', stage: 'captured' } };
-const app: ReadinessNode = { id: 'build-1', data: { kind: 'build', title: 'Local app', localAppKey: 'key-1', modality: 'designer' } };
+const idea: CanvasObject = { id: 'idea-1', type: 'creation', position: { x: 0, y: 0 }, data: { kind: 'idea', title: 'Dog walking for towers', stage: 'captured' } };
+const app: CanvasObject = { id: 'build-1', type: 'creation', position: { x: 0, y: 0 }, data: { kind: 'build', title: 'Local app', localAppKey: 'key-1', modality: 'designer' } };
 
 const objectsChanged = (ids: string[]): LocalFirstChange => ({
   records: new Map([['canvas-object', new Set(ids)]]) as LocalFirstChange['records'],

@@ -1,6 +1,7 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ReadinessNode } from '@/lib/canvasPhaseReadiness';
+// The fixtures are the replica's own object shape (`BoardObjectsRead`), which the stage reads as `ReadinessNode`s.
+import type { CanvasObject } from '@/domains/canvas/domain/canvasObject';
 import { readHeldBoardNodes } from '@/lib/pendingWork';
 import { reportBackgroundFailure } from '@/lib/reportError';
 import { heldAppStageOf } from './canvasAppFilter';
@@ -9,8 +10,8 @@ import { useHeldBoardNodes, useRowsAtAppStage } from './useHeldBoardNodes';
 vi.mock('@/lib/pendingWork', () => ({ readHeldBoardNodes: vi.fn() }));
 vi.mock('@/lib/reportError', () => ({ reportBackgroundFailure: vi.fn(async () => true) }));
 
-const idea: ReadinessNode = { id: 'idea-1', data: { kind: 'idea', title: 'Dog walking for towers', stage: 'captured' } };
-const app: ReadinessNode = { id: 'build-1', data: { kind: 'build', title: 'Local app', localAppKey: 'key-1', modality: 'designer' } };
+const idea: CanvasObject = { id: 'idea-1', type: 'creation', position: { x: 0, y: 0 }, data: { kind: 'idea', title: 'Dog walking for towers', stage: 'captured' } };
+const app: CanvasObject = { id: 'build-1', type: 'creation', position: { x: 0, y: 0 }, data: { kind: 'build', title: 'Local app', localAppKey: 'key-1', modality: 'designer' } };
 
 describe('useHeldBoardNodes', () => {
   beforeEach(() => {

@@ -36,8 +36,8 @@ export const DEFAULT_RUNS = 5;
 /** One run may take this long before the test fails (a live turn is slow; a hung run must still end). */
 const RUN_TIMEOUT_MS = 300_000;
 
-export const SUITE_DIR = fileURLToPath(new URL("./suite", import.meta.url));
-export const CASSETTE_DIR = fileURLToPath(new URL("../cassettes", import.meta.url));
+export const SUITE_DIR = fileURLToPath(new URL("./suite", import.meta.url).href);
+export const CASSETTE_DIR = fileURLToPath(new URL("../cassettes", import.meta.url).href);
 
 export interface BenchSuiteEnv {
   out?: string;

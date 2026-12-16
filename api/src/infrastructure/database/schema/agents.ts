@@ -1514,7 +1514,10 @@ export const agentMemory = pgTable('agent_memory', {
   embedding1024Model: varchar('embedding_1024_model', { length: 64 }),
   createdAt:  timestamp('created_at').notNull().defaultNow(),
   updatedAt:  timestamp('updated_at').notNull().defaultNow(),
-});
+}, (t) => ({
+  /** The memory upsert target (1406): a database built from this schema must carry it, or every remember fails its ON CONFLICT. */
+  scopeAgentKey: uniqueIndex('agent_memory_scope_agent_key_uq').on(t.tenantId, t.scopeKind, t.scopeId, t.agentRef, t.key),
+}));
 
 
 export const qaRuns = pgTable('qa_runs', {

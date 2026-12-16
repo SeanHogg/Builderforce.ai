@@ -1,6 +1,6 @@
 import { Suspense } from 'react';
 import { SignInDialogProvider } from '@/components/auth/signIn/SignInDialogProvider';
-import { CanvasBuildRoute } from '@/components/creation-canvas/CanvasBuildRoute';
+import { CanvasBuildRoute } from './CanvasBuildRoute';
 
 /**
  * Canvas-native deep link for opening an existing Builder workspace. It carries its own sign-in

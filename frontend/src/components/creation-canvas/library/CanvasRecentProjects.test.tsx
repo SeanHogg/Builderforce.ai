@@ -4,7 +4,7 @@ import { fetchProjects } from '@/lib/api';
 import { reportBackgroundFailure } from '@/lib/reportError';
 
 vi.mock('@/lib/api', () => ({ fetchProjects: vi.fn() }));
-vi.mock('@/lib/AuthContext', () => ({ useAuth: () => ({ hasTenant: true }) }));
+vi.mock('@/lib/viewerSession', () => ({ useViewerSession: () => ({ hasTenant: true }) }));
 vi.mock('@/lib/reportError', () => ({ reportBackgroundFailure: vi.fn(async () => true) }));
 
 import { CanvasRecentProjects } from './CanvasRecentProjects';

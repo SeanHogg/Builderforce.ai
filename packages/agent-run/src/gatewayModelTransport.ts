@@ -137,7 +137,7 @@ export function gatewayModelTransport(options: GatewayTransportOptions): ModelTr
         baseUrl,
         apiKey: options.apiKey,
         timeoutMs,
-        headers: { ...declared, "Idempotency-Key": globalThis.crypto.randomUUID() },
+        headers: { ...declared, "Idempotency-Key": crypto.randomUUID() },
       };
       const chatRequest = {
         messages: request.messages.map(wireMessage),

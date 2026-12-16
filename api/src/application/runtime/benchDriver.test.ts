@@ -16,7 +16,7 @@ import { scriptedBenchModel } from '@builderforce/pipeline-bench/scripted-model'
 import { eq } from 'drizzle-orm';
 import { agentMemory } from '../../infrastructure/database/schema';
 import { benchDatabase } from './__fixtures__/benchDatabase';
-import { cloudBenchDriver } from './benchDriver';
+import { benchToolCalls, cloudBenchDriver, type BenchTimelineRow } from './benchDriver';
 
 const READ_ONLY = BENCH_READ_ONLY_PROMPT;
 
@@ -82,5 +82,31 @@ describe('the cloud bench driver', () => {
     expect(run.error).toBeUndefined();
     const rows = await database.db.select({ content: agentMemory.content }).from(agentMemory).where(eq(agentMemory.key, key));
     expect(rows.map((row) => row.content)).toEqual(['The release branch is named release/next.']);
+  });
+});
+
+describe('benchToolCalls (the cloud run\'s calls, read back from its timeline rows)', () => {
+  const row = (over: Partial<BenchTimelineRow>): BenchTimelineRow => ({ category: 'tool', toolName: 'read_file', toolCallId: 'c1', args: null, result: null, ...over });
+
+  it('regression: every dispatched tool row is a call, in order, and no other row is', () => {
+    expect(benchToolCalls([
+      row({ category: 'workflow', toolName: 'workflow.stage', toolCallId: null }),
+      row({ toolName: 'list_files', toolCallId: 'c1', result: '{"ok":true}' }),
+      row({ toolName: 'policy.blocked', toolCallId: null }),
+      row({ category: 'llm', toolName: 'model.cascade', toolCallId: null }),
+      row({ toolName: 'read_file', toolCallId: 'c2', result: '"text"' }),
+    ])).toEqual([{ name: 'list_files', blocked: false }, { name: 'read_file', blocked: false }]);
+  });
+
+  it('regression: a refused call reads blocked, even when its stored result was cut at the cap', () => {
+    expect(benchToolCalls([
+      row({ toolName: 'write_file', result: '{"ok":false,"error":"Blocked by governance policy"}' }),
+      row({ toolName: 'run_command', result: '{"ok":false,"error":"Blocked by gov' }),
+      row({ toolName: 'read_file', result: 'not json' }),
+    ])).toEqual([
+      { name: 'write_file', blocked: true },
+      { name: 'run_command', blocked: true },
+      { name: 'read_file', blocked: false },
+    ]);
   });
 });
