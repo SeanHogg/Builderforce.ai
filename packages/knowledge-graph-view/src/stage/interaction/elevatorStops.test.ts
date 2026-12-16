@@ -52,8 +52,8 @@ describe('the elevator stops inside a building', () => {
         expect(enterFloor({ ...bus, selectFloor: null } as unknown as StageBus, 'L2')).toBe(false);
     });
 
-    it('regression: no agent offers Pause (no host can pause a run, AE-G103), so the action does not exist', () => {
-        expect(ACTION_IDS).not.toContain('pause');
-        expect(AFFORD.agent.bar).toEqual(['chat', 'follow']);
+    it('regression: an agent offers Pause beside Follow now that both hosts can pause a run (AE-G103)', () => {
+        expect(ACTION_IDS).toContain('pause');
+        expect(AFFORD.agent.bar).toEqual(['chat', 'follow', 'pause']);
     });
 });

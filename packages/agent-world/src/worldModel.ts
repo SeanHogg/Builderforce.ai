@@ -10,6 +10,7 @@ import { usdToMillicents } from "@builderforce/spend-contract";
 import { agentColourIndex, type WorldAgent, type WorldAsk } from "./activityModel.js";
 export type { WorldAgent, WorldAsk } from "./activityModel.js";
 import type { LineRange } from "./protocol.js";
+import type { WorldPause } from "./agentPause.js";
 
 export interface WorldDepartment {
   id: string;
@@ -82,6 +83,8 @@ export interface WorldState {
   said: WorldSaid[];
   /** The files agents changed, newest last. */
   files: WorldFileChange[];
+  /** The spans agents were held by a Pause, newest last (`agentPause.ts`). Absent until one was. */
+  pauses?: WorldPause[];
   sources: WorldSource[];
   knowledge: number;
   actions: number;

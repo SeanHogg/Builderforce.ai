@@ -84,6 +84,8 @@ export interface AgentWorldCopy {
     plateHostWorkforce: string;
     plateYou: string;
     plateHere: string;
+    /** A plate's action line while its agent is held by a Pause. */
+    platePaused: string;
     askPillQuestion: string;
     askPillApproval: string;
     askVerbQuestion: string;
@@ -281,6 +283,9 @@ export interface AgentWorldCopy {
     actAnswer: string;
     actFollow: string;
     actFollowing: string;
+    /** An agent's Pause chip, and the label it reads while the agent is held. */
+    actPause: string;
+    actResume: string;
     actTurnLeft: string;
     actTurnRight: string;
     actRemove: string;

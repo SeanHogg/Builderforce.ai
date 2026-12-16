@@ -25,6 +25,7 @@
 .aw-plate[data-state="recovering"] .aw-plate__st { background:var(--bf-warning); }
 .aw-plate[data-state="failed"] .aw-plate__st { background:var(--bf-danger); }
 .aw-plate[data-state="waiting"] .aw-plate__st { background:var(--bf-danger); animation:aw-st-pulse 1s ease-in-out infinite; }
+.aw-plate[data-state="paused"] .aw-plate__st { background:var(--bf-warning); }
 .aw-plate[data-sub] { font-size:11px; padding:2px 7px 3px; }
 .aw-plate[data-waiting] { border-color:var(--bf-danger); }
 .aw-plate[aria-pressed="true"] { box-shadow:0 0 0 2px var(--c), var(--stage-shadow,none); }
@@ -35,7 +36,7 @@
 .aw-swatch { display:inline-block; flex:none; width:10px; height:10px; border-radius:3px; background:var(--c,var(--bf-text-muted)); vertical-align:middle; }
 .aw-swatch[data-state="executing"] { box-shadow:0 0 0 2px var(--bf-success); }
 .aw-swatch[data-state="waiting"], .aw-swatch[data-state="failed"] { box-shadow:0 0 0 2px var(--bf-danger); }
-.aw-swatch[data-state="recovering"] { box-shadow:0 0 0 2px var(--bf-warning); }
+.aw-swatch[data-state="recovering"], .aw-swatch[data-state="paused"] { box-shadow:0 0 0 2px var(--bf-warning); }
 .aw-activity-list > div:has(> .aw-swatch) { align-items:center; }
 .aw-needs-row { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
 .aw-needs-row > :not(.aw-needs-row__mark) { flex:1 1 auto; min-width:0; }

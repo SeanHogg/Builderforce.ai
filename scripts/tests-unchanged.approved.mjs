@@ -1101,5 +1101,11 @@ export const APPROVED_THIS_PUSH = [
     reason: "Agent World perf/DRY pass (2026-12-16): OpsYard drew its dashed outline with its own private segment builder and LineSegments; it now uses the construction scenery's ONE dashed implementation (construction/dashed.ts rectSegments + useLineSet) and the private copy is deleted, so the case reads the shared builder's output.",
     approvedBy: APPROVED_BY,
   },
+  {
+    file: "packages/knowledge-graph-view/src/stage/interaction/elevatorStops.test.ts",
+    changed: "The case 'no agent offers Pause (no host can pause a run, AE-G103), so the action does not exist' becomes 'an agent offers Pause beside Follow now that both hosts can pause a run (AE-G103)': ACTION_IDS contains 'pause' and AFFORD.agent.bar is ['chat', 'follow', 'pause']. Every other case and assertion is unchanged.",
+    reason: "AE-G103 (2026-12-16, user-approved: \"yes stop and resume\"): the case pinned the ABSENCE of Pause only until a host could pause a run. The shared run store now holds a run at its next step boundary (agent-loop PauseGate, brain-embedded pauseRun / resumeRun) for both hosts, so the chip returns with its port; it still shows only where a host passes ActionPorts.pause (affordances.test.ts's no-port case is unchanged).",
+    approvedBy: APPROVED_BY,
+  },
 ];
 export const APPROVED = [...APPROVED_PERMANENT, ...APPROVED_THIS_PUSH];

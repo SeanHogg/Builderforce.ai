@@ -12,6 +12,34 @@ export interface WorldActivity {
     selectAgent(id: string): void;
     onAnswer: ((decision: AskDecision) => Promise<void>) | undefined;
     registerStage(): () => void;
+    /** Pause / Resume of an agent's run (`agentPausePort`); absent when the host cannot pause one. */
+    pause?: AgentPausePort;
+}
+
+/** An agent's Pause chip as the world calls it: held or not, whether its run can be paused now, and the ONE toggle. */
+export interface AgentPausePort {
+    paused(agentId: string): boolean;
+    can(agentId: string): boolean;
+    toggle(agentId: string): void;
+}
+
+/**
+ * The world's pause port over a host's `onPause` (the run store's `setRunPaused`, through the host's run key for the agent): an agent
+ * can be paused while it works (not idle, not ended) and resumed while held; a person is never paused, nor an agent the host has no
+ * run behind (`canPause` false: a launcher-workforce agent), so no chip does nothing.
+ */
+export function agentPausePort(agents: readonly LayerAgent[], onPause: (agentId: string, paused: boolean) => void, canPause?: (agentId: string) => boolean): AgentPausePort {
+    const byId = new Map(agents.map(agent => [agent.id, agent]));
+    const paused = (id: string) => byId.get(id)?.paused === true;
+    return {
+        paused,
+        can: (id) => {
+            const agent = byId.get(id) as (LayerAgent & { person?: boolean }) | undefined;
+            if (!agent || agent.person || canPause?.(id) === false) return false;
+            return paused(id) || (agent.state !== undefined && agent.state !== 'idle' && agent.state !== 'failed');
+        },
+        toggle: (id) => onPause(id, !paused(id)),
+    };
 }
 
 export const WorldActivityContext = createContext<WorldActivity | null>(null);

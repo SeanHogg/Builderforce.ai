@@ -73,8 +73,10 @@ export function plateLines(agent: PlateAgent, copy: AgentWorldCopy, ask: AskCard
     const active = !!focusedChat && agent.chatId === focusedChat;
     const lead = agent.lead && !agent.parentId ? [active ? copy.plateActiveChat : copy.plateLead, agent.task].filter(Boolean).join(' · ') : undefined;
     // An agent whose ask is on show says nothing more on its plate: the question is not repeated.
-    const action = ask ? undefined : agent.waiting ? copy.tabNeedsYou : [agent.tool, agent.focus].filter(Boolean).join(' ') || undefined;
-    return { name, chip, lead, action, state: agent.waiting ? 'waiting' : agent.state ?? 'idle' };
+    // Held by a Pause: the plate says so (a waiting ask still comes first: a person is needed before anything resumes).
+    const paused = agent.paused === true && !agent.waiting;
+    const action = ask ? undefined : agent.waiting ? copy.tabNeedsYou : paused ? copy.platePaused : [agent.tool, agent.focus].filter(Boolean).join(' ') || undefined;
+    return { name, chip, lead, action, state: agent.waiting ? 'waiting' : paused ? 'paused' : agent.state ?? 'idle' };
 }
 
 /**

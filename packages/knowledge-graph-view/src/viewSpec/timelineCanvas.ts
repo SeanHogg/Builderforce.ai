@@ -1,4 +1,4 @@
-/** Draws the timeline's activity strip (mockup drawLanes): one lane per agent in its colour, change and wait ticks, review flags, commit diamonds and the cursor. */
+/** Draws the timeline's activity strip (mockup drawLanes): one lane per agent in its colour, its paused spans, change and wait ticks, review flags, commit diamonds and the cursor. */
 import { agentLaneColour, DIAMOND_PX, laneRows, plotWidth, plotX, tokenColour, type TimelineModel } from './timelineLanes';
 
 /** Lane opacity before and after the cursor (mockup drawLanes). */
@@ -33,6 +33,15 @@ export function drawTimeline(el: HTMLCanvasElement, model: TimelineModel, cursor
         ctx.fillStyle = agentLaneColour(lane.agentId, style);
         ctx.fillRect(x(lane.from), y, Math.max(2, x(lane.to) - x(lane.from)), rows.bar);
     });
+    // A paused span is drawn over its agent's lane in the warning tone; one still open runs to the live head.
+    ctx.globalAlpha = LANE_PAST_ALPHA;
+    ctx.fillStyle = token('--bf-warning');
+    for (const pause of model.pauses) {
+        const y = laneY.get(pause.agentId);
+        if (y === undefined) continue;
+        const from = x(pause.from), to = x(pause.to ?? model.start + model.span);
+        ctx.fillRect(from, y, Math.max(2, to - from), rows.bar);
+    }
     ctx.globalAlpha = 1;
     // A file change is a tick in the agent's lane; a wait for a person, a red one.
     const ticks = (events: readonly { agentId: string; ts: number }[], colour: string) => {

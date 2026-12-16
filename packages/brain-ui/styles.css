@@ -2303,6 +2303,9 @@
   color: var(--bf-on-accent, #fff);
 }
 .bf-cmp-iconbtn--voice { background: var(--bf-surface-2, rgba(128, 128, 128, 0.16)); }
+/* Pause / Resume beside Stop: a 36px tap target at least; pressed (the run is held) it reads in the accent. */
+.bf-cmp-iconbtn--pause { min-width: 36px; min-height: 36px; }
+.bf-cmp-iconbtn--pause.is-active { color: var(--bf-accent, currentColor); border-color: var(--bf-accent, currentColor); }
 .bf-cmp-iconbtn.is-listening {
   color: var(--bf-danger, #e5534b);
   border-color: var(--bf-danger, #e5534b);

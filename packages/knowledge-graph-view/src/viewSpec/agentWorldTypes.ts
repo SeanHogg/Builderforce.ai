@@ -138,6 +138,13 @@ export interface AgentWorldSurfaceProps {
     /** The live world as it was at `at` (ms): scrubbing the timeline rebuilds it. Absent ⇒ a scrub only moves the cursor. */
     rewind?: (at: number) => import('@builderforce/agent-world/stage').WorldActivityState & { files?: readonly { ts: number; seq: number; agentId: string; path: string }[] };
     onAnswer?: (decision: import('@builderforce/agent-world/stage').AskDecision) => Promise<void>;
+    /**
+     * Pause (`paused: true`) or resume an agent's run at its next step boundary: the host maps the agent to its run key and calls the
+     * run store's `setRunPaused`. Absent ⇒ the world offers no Pause chip.
+     */
+    onPause?: (agentId: string, paused: boolean) => void;
+    /** Whether the host has a run to hold behind this agent (a launcher-workforce agent has none). Absent ⇒ every working agent. */
+    canPause?: (agentId: string) => boolean;
     copy?: Partial<AgentWorldCopy>;
     /** The world. Opening a tab never unmounts this. */
     stage?: ReactNode;

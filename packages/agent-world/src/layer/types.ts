@@ -28,6 +28,8 @@ export interface LayerAgent {
   /** Run state and the work in hand: the figure's pose (`liveStateOf`). */
   state?: AgentRunState;
   work?: AgentWork;
+  /** Held by a Pause: the figure stands still (`liveStateOf` → `paused`). */
+  paused?: boolean;
   /** Palette slot (`agentColourIndex` of its id). */
   colorIndex?: number;
   /** Counters the effects layer watches: a file changed (sparks), a message sent (envelopes) and to whom. */

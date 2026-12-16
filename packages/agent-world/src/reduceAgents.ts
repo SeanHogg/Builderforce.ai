@@ -11,6 +11,7 @@
 import type { ProtocolBody } from "./protocol.js";
 import { newAgent, tail, withAgent, WORLD_LIMITS, type WorldApproval, type WorldAsk, type WorldState } from "./worldModel.js";
 import { agentColourIndex, workForTool } from "./activityModel.js";
+import { foldPause } from "./agentPause.js";
 import { clipText } from "@builderforce/spend-contract";
 import { isDependencyOrBuildPath } from "@builderforce/code/walk";
 
@@ -84,11 +85,19 @@ export function foldProtocol(state: WorldState, event: ProtocolBody, stamp: Fold
       };
       return { ...state, agents: [...state.agents, agent] };
     }
-    case "agent.left":
-      return { ...state, agents: state.agents.filter((agent) => agent.id !== event.agentId) };
-    case "agent.status":
+    case "agent.left": {
+      // An agent that leaves while held ends its paused span there (an open span would run to the head forever).
+      const pauses = state.pauses && foldPause(state.pauses, event.agentId, false, stamp.ts);
+      return { ...state, agents: state.agents.filter((agent) => agent.id !== event.agentId), ...(pauses && pauses !== state.pauses ? { pauses } : {}) };
+    }
+    case "agent.status": {
       // A new run starts that agent's authorship afresh; a finished run's files stay until then (what the person reads next).
-      return withAgent(event.newRun ? { ...state, files: state.files.filter((file) => file.agentId !== event.agentId) } : state, event.agentId, (agent) => {
+      let base = event.newRun ? { ...state, files: state.files.filter((file) => file.agentId !== event.agentId) } : state;
+      // A Pause holds the agent until Resume; a run that settles or a new one is never held. Each held span is kept for the timeline.
+      const known = state.agents.find((agent) => agent.id === event.agentId);
+      const paused = event.settled || event.newRun ? false : event.paused ?? known?.paused === true;
+      if (known && paused !== (known.paused === true)) base = { ...base, pauses: foldPause(base.pauses, event.agentId, paused, stamp.ts) };
+      return withAgent(base, event.agentId, (agent) => {
         const next = event.state ?? agent.state;
         // A run waiting on a person stays waiting until the person answers, whatever its stream says meanwhile (a run's end and a new task are not that stream).
         const held = !event.settled && !event.newRun && isAsked(state, agent.id);
@@ -102,8 +111,11 @@ export function foldProtocol(state: WorldState, event: ProtocolBody, stamp: Fold
           ...(event.output ? { output: event.output } : {}),
           tokens: agent.tokens + (event.tokens ?? 0),
           spentMc: agent.spentMc + (event.pricedMc ?? 0),
+          // Only an agent that was ever held carries the flag (an existing agent record is unchanged by this field otherwise).
+          ...(paused ? { paused: true } : agent.paused !== undefined ? { paused: false } : {}),
         };
       });
+    }
     case "agent.tool":
       return withAgent(state, event.agentId, (agent) => ({ ...agent, tool: event.tool, work: workForTool(event.tool), ...(event.path && !isDependencyOrBuildPath(event.path) ? { focus: event.path } : {}) }));
     case "agent.said":

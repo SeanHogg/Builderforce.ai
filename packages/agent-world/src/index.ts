@@ -2,6 +2,7 @@
 export * from "./runState.js";
 export * from "./protocol.js";
 export * from "./childAgents.js";
+export * from "./agentPause.js";
 export * from "./worldModel.js";
 export * from "./state.js";
 export * from "./replayHistory.js";

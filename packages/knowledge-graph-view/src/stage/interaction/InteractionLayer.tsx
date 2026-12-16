@@ -139,6 +139,8 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
         enterFloor: (layerId) => { enterFloor(bus, layerId); },
         ...(graph ? { choose: (tab: 'editor' | 'changes' | 'reviews') => graph.choose(tab) } : {}),
         ...(activity ? { selectAgent: (id: string) => activity.selectAgent(id), focusAsk: (id: string) => activity.focusAsk(id) } : {}),
+        // The host's Pause / Resume (an agent's run held at its next step boundary): the agent bar's chip, only where it is passed.
+        ...(activity?.pause ? { pause: activity.pause } : {}),
         follow: { following, toggle: (id) => setFollowing((cur) => (cur === id ? null : id)) },
     }), [site, bus, graph, activity, following]);
 

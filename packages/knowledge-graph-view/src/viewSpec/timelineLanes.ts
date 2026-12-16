@@ -8,6 +8,8 @@ import { AGENT_TONES, agentTone } from '../scene/themeTokens';
 export interface TimelineFile { agentId: string; ts: number }
 /** An agent waited for a person at `ts` (an ask): a red tick in its lane. */
 export interface TimelineWait { agentId: string; ts: number }
+/** An agent held by a Pause from `from` to `to` (absent while it still is): a span over its lane. */
+export interface TimelinePause { agentId: string; from: number; to?: number | undefined }
 /** One agent's span, first to last event. */
 export interface TimelineLane { agentId: string; from: number; to: number }
 export interface TimelineMark { sha: string; at: number }
@@ -18,6 +20,8 @@ export interface TimelineModel {
     ticks: readonly TimelineFile[];
     marks: TimelineMark[];
     waits: readonly TimelineWait[];
+    /** Paused spans; an open one runs to the live head. */
+    pauses: readonly TimelinePause[];
     flags: number[];
     start: number;
     span: number;
@@ -30,7 +34,7 @@ export interface TimelineModel {
 const NONE: readonly never[] = [];
 
 /** One span per agent, its change ticks and waits, the review flags, and the axis they share with the commits. */
-export function timelineModel(files: readonly TimelineFile[], commits: readonly Commit[] | undefined, waits: readonly TimelineWait[] = NONE, reviews: readonly number[] = NONE): TimelineModel {
+export function timelineModel(files: readonly TimelineFile[], commits: readonly Commit[] | undefined, waits: readonly TimelineWait[] = NONE, reviews: readonly number[] = NONE, pauses: readonly TimelinePause[] = NONE): TimelineModel {
     const byAgent = new Map<string, TimelineLane>();
     for (const f of files) {
         const lane = byAgent.get(f.agentId);
@@ -39,6 +43,13 @@ export function timelineModel(files: readonly TimelineFile[], commits: readonly 
     }
     for (const { agentId, ts } of waits) {
         if (!byAgent.has(agentId)) byAgent.set(agentId, { agentId, from: ts, to: ts });
+    }
+    // A paused span stretches its agent's lane over it (an open one to its start: the axis's end is the live head).
+    for (const { agentId, from, to } of pauses) {
+        const lane = byAgent.get(agentId);
+        const until = to ?? from;
+        if (!lane) byAgent.set(agentId, { agentId, from, to: until });
+        else { lane.from = Math.min(lane.from, from); lane.to = Math.max(lane.to, until); }
     }
     // A stable sort: agents that joined together keep the order they arrived in.
     const lanes = [...byAgent.values()].sort((a, b) => a.from - b.from);
@@ -50,7 +61,12 @@ export function timelineModel(files: readonly TimelineFile[], commits: readonly 
     const session = lanes.length > 0 || waits.length > 0 || flags.length > 0;
     const empty = !session && !marks.length;
     if (empty) start = end = 0;
-    return { lanes, ticks: files, marks, waits, flags, start, span: Math.max(1, end - start), empty, session };
+    return { lanes, ticks: files, marks, waits, pauses, flags, start, span: Math.max(1, end - start), empty, session };
+}
+
+/** Paused spans as of `now`: one still open runs to `now`, so a held agent's lane grows while it is held, not only after Resume. */
+export function pausesAt(pauses: readonly TimelinePause[], now: number): readonly TimelinePause[] {
+    return pauses.some(pause => pause.to === undefined) ? pauses.map(pause => (pause.to === undefined ? { ...pause, to: Math.max(pause.from, now) } : pause)) : pauses;
 }
 
 /** The live head: the last moment on the axis. */

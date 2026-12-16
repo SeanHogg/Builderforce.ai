@@ -12,6 +12,7 @@
 
 import type { IconName } from '@builderforce/design-system/react';
 import type { AgentWorldCopy, AgentWorldRow } from '../../viewSpec/agentWorldTypes';
+import type { AgentPausePort } from '../../viewSpec/worldActivity';
 
 export const INTERACT_KINDS = [
     'building', 'room', 'site', 'app', 'game', 'creation', 'card', 'kiosk', 'door', 'elevator', 'agent', 'ask', 'furniture',
@@ -19,7 +20,7 @@ export const INTERACT_KINDS = [
 export type InteractKind = (typeof INTERACT_KINDS)[number];
 
 export const ACTION_IDS = [
-    'enter', 'open', 'code', 'who', 'review', 'run', 'publish', 'chat', 'answer', 'follow', 'turnLeft', 'turnRight', 'remove',
+    'enter', 'open', 'code', 'who', 'review', 'run', 'publish', 'chat', 'answer', 'follow', 'pause', 'turnLeft', 'turnRight', 'remove',
 ] as const;
 export type ActionId = (typeof ACTION_IDS)[number];
 
@@ -98,7 +99,11 @@ export interface ActionPorts {
     focusAsk?(id: string): void;
     /** The camera follows an agent's figure (the stage rig's `follow`); toggling the followed agent stops. */
     follow?: { following: string | null; toggle(agentId: string): void };
-    // No Pause / Resume: no host can pause a run at a step boundary yet (AE-G103), and a chip that does nothing is never shown.
+    /**
+     * The host's Pause / Resume of an agent's run (the run store's `pauseRun` / `resumeRun`, held at its next step boundary).
+     * Absent ⇒ no chip: a host passes it only where it can hold the run. `can`: this agent's run can be paused or resumed now.
+     */
+    pause?: AgentPausePort;
 }
 
 type CopyKey = keyof AgentWorldCopy;
@@ -133,6 +138,8 @@ export const ACTIONS: Readonly<Record<ActionId, ActionRow>> = {
     answer: { label: 'actAnswer', icon: 'alert', route: (t, p) => (t.askId && p.focusAsk ? () => p.focusAsk!(t.askId!) : null) },
     follow: { label: 'actFollow', onLabel: 'actFollowing', icon: 'follow', on: (t, p) => p.follow?.following === t.ref,
         route: (t, p) => (isAgent(t) && p.follow ? () => p.follow!.toggle(t.ref) : null) },
+    pause: { label: 'actPause', onLabel: 'actResume', icon: 'pause', onIcon: 'play', on: (t, p) => !!p.pause?.paused(t.ref),
+        route: (t, p) => (isAgent(t) && p.pause?.can(t.ref) ? () => p.pause!.toggle(t.ref) : null) },
     turnLeft: { label: 'actTurnLeft', icon: 'rotate', route: none },
     turnRight: { label: 'actTurnRight', icon: 'rotate', route: none },
     remove: { label: 'actRemove', icon: 'trash', route: none },
@@ -156,8 +163,8 @@ export const AFFORD: Readonly<Record<InteractKind, Affordance>> = {
     kiosk: { icon: 'monitor', verb: 'open', bar: ['open'] },
     door: { icon: 'enter', verb: 'enter', bar: ['enter'] },
     elevator: { icon: 'arrow-up', verb: 'enter', bar: ['enter'] },
-    agent: { icon: 'bot', verb: 'chat', bar: ['chat', 'follow'] },
-    ask: { icon: 'alert', verb: 'answer', bar: ['answer', 'chat', 'follow'] },
+    agent: { icon: 'bot', verb: 'chat', bar: ['chat', 'follow', 'pause'] },
+    ask: { icon: 'alert', verb: 'answer', bar: ['answer', 'chat', 'follow', 'pause'] },
     furniture: { icon: 'move', verb: 'turnRight', bar: ['turnLeft', 'turnRight', 'remove'] },
 };
 

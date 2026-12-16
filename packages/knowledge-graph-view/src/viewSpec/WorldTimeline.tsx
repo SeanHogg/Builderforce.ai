@@ -6,7 +6,7 @@ import type { Commit } from '../sourceTypes';
 import { fillTemplate } from '../template';
 import { useDismiss } from './useDismiss';
 import { drawTimeline } from './timelineCanvas';
-import { advanceScrub, behindLabel, behindMs, budgetShare, cursorRatio, mmss, plotWidth, ratioAtX, timelineEnd, timelineModel, DIAMOND_PX, type TimelineWait } from './timelineLanes';
+import { advanceScrub, behindLabel, behindMs, budgetShare, cursorRatio, mmss, pausesAt, plotWidth, ratioAtX, timelineEnd, timelineModel, DIAMOND_PX, type TimelinePause, type TimelineWait } from './timelineLanes';
 import './worldTimeline.css';
 
 export { timelineModel, type TimelineWait } from './timelineLanes';
@@ -21,6 +21,7 @@ const PLAY_EMIT_MS = 200;
 type FileEvent = NonNullable<NonNullable<AgentWorldSurfaceProps['worldState']>['files']>[number];
 const NO_FILES: readonly FileEvent[] = [];
 const NO_WAITS: readonly TimelineWait[] = [];
+const NO_PAUSES: readonly TimelinePause[] = [];
 
 const money = (n: number) => '$' + n.toFixed(2);
 const short = (sha: string) => sha.slice(0, SHORT_SHA);
@@ -37,16 +38,20 @@ export interface WorldTimelineProps {
     budget?: WorldBudget | undefined;
     /** Asks the agents are waiting on: a red tick in the agent's lane. */
     waits?: readonly TimelineWait[] | undefined;
+    /** Spans an agent was held by a Pause: drawn over its lane. */
+    pauses?: readonly TimelinePause[] | undefined;
     /** When review runs started (ms): a green flag on the axis. */
     reviews?: readonly number[] | undefined;
     /** The scrub cursor as a time (ms), undefined at the live head: the shell rebuilds the world as it was then. */
     onScrub?: ((at: number | undefined) => void) | undefined;
 }
 
-export function WorldTimeline({ copy, value, onChange, commits, historyMessage, activity, openChanges, branch, budget, waits, reviews, onScrub }: WorldTimelineProps) {
+export function WorldTimeline({ copy, value, onChange, commits, historyMessage, activity, openChanges, branch, budget, waits, pauses, reviews, onScrub }: WorldTimelineProps) {
     const files = useMemo(() => (value.mode === 'live' ? activity ?? NO_FILES : NO_FILES), [value.mode, activity]);
     const liveWaits = value.mode === 'live' ? waits ?? NO_WAITS : NO_WAITS;
-    const model = useMemo(() => timelineModel(files, commits, liveWaits, reviews), [files, commits, liveWaits, reviews]);
+    // Read when the world last changed: an open span reaches that moment (the strip redraws on every world change).
+    const livePauses = useMemo(() => (value.mode === 'live' && pauses ? pausesAt(pauses, Date.now()) : NO_PAUSES), [value.mode, pauses]);
+    const model = useMemo(() => timelineModel(files, commits, liveWaits, reviews, livePauses), [files, commits, liveWaits, reviews, livePauses]);
     const end = timelineEnd(model);
     // A pointer move rebuilds the world at most once a frame.
     const frame = useRef<number | undefined>(undefined);

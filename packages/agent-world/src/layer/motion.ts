@@ -92,9 +92,10 @@ export function stepWalker(walker: Walker, target: WalkTarget, dt: number, optio
 /** What a figure is doing with its body this frame. */
 export type FigurePose = "walking" | "sitting" | AgentLiveState;
 
-/** Walking outranks everything; a seated figure sits; otherwise its live state is its pose. */
+/** Walking outranks everything; a paused figure holds its paused pose even at a desk; a seated figure sits; otherwise its live state is its pose. */
 export function poseFor(live: AgentLiveState, walker: Pick<Walker, "moving">, target: Pick<WalkTarget, "seated">): FigurePose {
   if (walker.moving) return "walking";
+  if (live === "paused") return "paused";
   if (target.seated) return "sitting";
   return live;
 }
@@ -111,6 +112,9 @@ export interface Limbs {
 }
 
 const STILL: Limbs = { headX: 0, headY: 0, armL: 0, armR: 0, legL: 0, legR: 0, drop: 0 };
+/** The paused pose: the head bows and the hands fold in front (radians). */
+const PAUSED_HEAD = 0.35;
+const PAUSED_ARMS = -0.45;
 
 /**
  * The pose's joints at walk phase `phase` and clock `now` (seconds), after M:3674-3681: walking swings legs and arms in
@@ -134,6 +138,9 @@ export function limbsFor(pose: FigurePose, phase: number, now: number, reducedMo
       return { ...STILL, headY: wave(1.6, 0.35) };
     case "running":
       return { ...STILL, armR: -1.3, armL: -1.3 + wave(20, 0.15) };
+    case "paused":
+      // Held by a Pause: head bowed, hands folded in front, unmoving until Resume.
+      return { ...STILL, headX: PAUSED_HEAD, armL: PAUSED_ARMS, armR: PAUSED_ARMS };
     default:
       return STILL;
   }

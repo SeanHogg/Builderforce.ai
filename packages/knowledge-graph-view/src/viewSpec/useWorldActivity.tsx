@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { askCards, chatEyes, setChatVisible, type AskDecision, type WorldActivityState } from '@builderforce/agent-world/stage';
-import { activityAgents, type WorldActivity } from './worldActivity';
+import { activityAgents, agentPausePort, type WorldActivity } from './worldActivity';
 import type { AgentWorldCopy, AgentWorldRow, AgentWorldTab } from './agentWorldTypes';
 import { WorldAskCard } from './WorldAskCard';
 import { agentSwatch } from './agentColours';
@@ -24,9 +24,12 @@ interface Inputs {
     live: boolean; choose(tab: AgentWorldTab): void; onAnswer: ((decision: AskDecision) => Promise<void>) | undefined;
     chats: readonly (AgentWorldRow & { watching?: boolean })[];
     listed: readonly string[] | undefined;
+    /** The host's Pause / Resume of an agent's run; absent ⇒ the world offers no Pause. */
+    onPause?: ((agentId: string, paused: boolean) => void) | undefined;
+    canPause?: ((agentId: string) => boolean) | undefined;
 }
 
-export function useWorldActivity({ world, copy, tab, open, live, choose, onAnswer, chats, listed }: Inputs) {
+export function useWorldActivity({ world, copy, tab, open, live, choose, onAnswer, chats, listed, onPause, canPause }: Inputs) {
     const [hidden, setHidden] = useState<ReadonlySet<string>>(readHidden);
     useEffect(() => remember(SHELL_KEYS.hiddenChats, JSON.stringify([...hidden])), [hidden]);
     const [focus, setFocus] = useState<string>();
@@ -60,9 +63,11 @@ export function useWorldActivity({ world, copy, tab, open, live, choose, onAnswe
         return promise;
     }, [world, live, onAnswer]);
     const selectAgent = useCallback((id: string) => { setSelected(id); choose('agents'); }, [choose]);
+    // Only a live world pauses: a replayed one shows what was, and its agents' runs are not there to hold.
+    const pause = useMemo(() => (live && onPause ? agentPausePort(agents, onPause, canPause) : undefined), [live, onPause, canPause, agents]);
     const activity = useMemo<WorldActivity | null>(() => world ? { agents, cards, copy, focusedChat: focus, hiddenChats: hidden,
-        focusAsk: setAskId, selectAgent, registerStage, onAnswer: live && onAnswer ? answer : undefined } : null,
-        [world, agents, cards, copy, focus, hidden, selectAgent, registerStage, live, onAnswer, answer]);
+        focusAsk: setAskId, selectAgent, registerStage, onAnswer: live && onAnswer ? answer : undefined, ...(pause ? { pause } : {}) } : null,
+        [world, agents, cards, copy, focus, hidden, selectAgent, registerStage, live, onAnswer, answer, pause]);
     const chatRows = new Map<string, string>();
     for (const row of chats) {
         const match = agents.find(agent => agent.chatId === row.id || agent.chatId === 'chat:' + row.id);
@@ -87,7 +92,7 @@ export function useWorldActivity({ world, copy, tab, open, live, choose, onAnswe
             const lead = agents.find(agent => agent.id === eye.chatId);
             return <div key={eye.chatId}>
                 {/* The chat's lead colour and its run state (mockup M:117-146). */}
-                <i className="aw-swatch" style={agentSwatch(eye.chatId)} data-state={lead?.waiting ? 'waiting' : lead?.state ?? 'idle'} aria-hidden="true" />
+                <i className="aw-swatch" style={agentSwatch(eye.chatId)} data-state={lead?.waiting ? 'waiting' : lead?.paused ? 'paused' : lead?.state ?? 'idle'} aria-hidden="true" />
                 <button type="button" className="aw-btn" aria-pressed={focus === eye.chatId} aria-label={copy.focusChat + ' ' + label}
                     onClick={() => setFocus(value => value === eye.chatId ? undefined : eye.chatId)}>{label}</button>
                 <button type="button" className="aw-btn" aria-pressed={eye.visible} aria-label={(eye.visible ? copy.hideChat : copy.showChat) + ' ' + label}

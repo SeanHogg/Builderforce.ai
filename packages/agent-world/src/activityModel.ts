@@ -1,4 +1,5 @@
 import type { AgentSource, AskKind } from './protocol.js';
+import type { WorldPause } from './agentPause.js';
 
 export type AgentRunState = "idle" | "thinking" | "executing" | "waiting" | "failed" | "recovering";
 
@@ -6,7 +7,7 @@ export type AgentRunState = "idle" | "thinking" | "executing" | "waiting" | "fai
 export type AgentWork = "reading" | "editing" | "running" | "thinking";
 
 /** The state a figure shows: the run state, with a working run's work in place of `thinking` / `executing`. */
-export type AgentLiveState = "idle" | "waiting" | "failed" | AgentWork;
+export type AgentLiveState = "idle" | "waiting" | "failed" | "paused" | AgentWork;
 
 /** Slots in the agent palette (`--stage-agent-1` … `--stage-agent-7`, the mockup's PALETTE). */
 export const AGENT_PALETTE_SIZE = 7;
@@ -25,7 +26,9 @@ export function workForTool(tool: string | undefined): AgentWork {
 }
 
 /** The state a figure shows for an agent. */
-export function liveStateOf(agent: { state?: AgentRunState; work?: AgentWork }): AgentLiveState {
+export function liveStateOf(agent: { state?: AgentRunState; work?: AgentWork; paused?: boolean }): AgentLiveState {
+  // Held by a Pause: still, whatever it was doing (a waiting ask still outranks it: a person is needed first).
+  if (agent.paused && agent.state !== "waiting") return "paused";
   switch (agent.state) {
     case "waiting":
     case "failed":
@@ -78,6 +81,8 @@ export interface WorldAgent {
   colorIndex?: number;
   /** What its working run is doing, from its last tool; cleared when the run settles. */
   work?: AgentWork;
+  /** Held at a step boundary by a Pause, until Resume: its figure stands still and its plate reads "Paused". */
+  paused?: boolean;
   /** Files it has changed: each one is a burst of sparks on the stage. */
   edits?: number;
   /** Messages it has sent, and to whom the last went: each one is an envelope in flight. */
@@ -117,4 +122,6 @@ export interface AskDecision {
 export interface WorldActivityState {
   readonly agents: readonly WorldAgent[];
   readonly asks: readonly WorldAsk[];
+  /** The spans agents were held by a Pause (`agentPause.ts`): the timeline draws them on their lanes. */
+  readonly pauses?: readonly WorldPause[];
 }

@@ -72,6 +72,8 @@ export interface BrainComposerBaseProps {
   /** A run is streaming: Send queues behind it, an empty box offers Stop. */
   running?: boolean;
   onStop?: () => void;
+  /** The live run's Pause / Resume (`useRunPause` of the run store), shown beside Stop while it runs. Absent ⇒ no Pause. */
+  pause?: import('@seanhogg/builderforce-brain-embedded').RunPauseControl;
   /**
    * The explicit "Queue for after" while a run is going (Alt+Enter), for a host whose
    * Send STEERS the running turn instead of queueing behind it. Omitted ⇒ Alt+Enter sends.
@@ -148,7 +150,7 @@ export interface BrainComposerBaseProps {
 
 function BrainComposerInner(props: BrainComposerProps) {
   const {
-    draftStore, value, onChange, onSubmit, running = false, onStop, onQueue, sendSteers, disabled = false, blockedNotice,
+    draftStore, value, onChange, onSubmit, running = false, onStop, pause, onQueue, sendSteers, disabled = false, blockedNotice,
     placeholder, ariaLabel, rows = 2, submitOnEnter = true, focusToken, options, account,
     onAccountSettings, attachments, onAddContext, webBrowsing, addMenuItems, mentions, tickets,
     pickersDisabled = false, voice = false, context, contextUsage, historyEntries, above, suggestions, below, modeGate, labels: labelBundle, className,
@@ -370,6 +372,7 @@ function BrainComposerInner(props: BrainComposerProps) {
             disabled={disabled}
             onSend={submit}
             onStop={onStop}
+            {...(pause ? { pause } : {})}
             {...(onQueue ? { onQueue: queue } : {})}
             {...(sendSteers !== undefined ? { sendSteers } : {})}
             voice={voice ? { getValue, setValue } : undefined}

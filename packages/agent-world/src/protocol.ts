@@ -39,8 +39,9 @@ export type ProtocolBody =
   /**
    * What the agent is doing. `state` absent: the state stays (a model call's tokens say nothing about it). `newRun`: a task
    * began (counts a run). `settled`: the run ended (clears the task; a pending ask no longer holds the agent as waiting).
+   * `paused`: the run is held at a step boundary by a Pause (true) or was let go on (false); absent, it stays as it was.
    */
-  | { type: "agent.status"; agentId: string; state?: AgentRunState; task?: string; output?: string; newRun?: true; settled?: true; tokens?: number; pricedMc?: number }
+  | { type: "agent.status"; agentId: string; state?: AgentRunState; task?: string; output?: string; newRun?: true; settled?: true; tokens?: number; pricedMc?: number; paused?: boolean }
   | { type: "agent.said"; agentId: string; text: string }
   /** A message on the bus between agents; `to` is who it woke. */
   | { type: "agent.message"; from: string; to: string[]; event: string; summary: string }

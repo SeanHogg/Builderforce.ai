@@ -43,6 +43,9 @@ export interface ComposerLabels {
   /** Its short visible text (hidden at narrow widths, where the icon stands alone). */
   queueAfterShort: string;
   stop: string;
+  /** Hold the live run at its next step boundary (beside Stop), and let it go on from there. */
+  pause: string;
+  resume: string;
   dictate: string;
   stopDictation: string;
   /** Chat | Work, and what each one does. */
@@ -92,6 +95,8 @@ export const DEFAULT_COMPOSER_LABELS: ComposerLabels = {
   queueAfter: (keys) => `Queue for after the run (${keys})`,
   queueAfterShort: 'Queue',
   stop: 'Stop',
+  pause: 'Pause',
+  resume: 'Resume',
   dictate: 'Dictate',
   stopDictation: 'Stop dictation',
   modeLabel: (mode) => (mode === 'work' ? 'Work' : 'Chat'),

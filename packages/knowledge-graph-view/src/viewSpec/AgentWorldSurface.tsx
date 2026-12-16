@@ -52,7 +52,7 @@ const POP_MENUS: Readonly<Record<string, string>> = {
 const PINPOINT_TYPES = 'image/png,image/jpeg,image/webp';
 
 export function AgentWorldSurface({
-    copy: copyProp, stage, worldState, replayHistory, listedAgentIds, people, onAnswer, site, onSiteAction, replay: replayProp, onReplay,
+    copy: copyProp, stage, worldState, replayHistory, listedAgentIds, people, onAnswer, onPause, canPause, site, onSiteAction, replay: replayProp, onReplay,
     initialTab = 'needsYou', initiallyOpen = true, widePanel, stageLabels, onTab, focusTab, interactive = true,
     asks = [], chats = [], agents = [], selected = null, reviews = [], changes = [], places = [], tabPanels, placePanels, onPlace,
     siteName, onSearch, onMore, hud, prompt, notInView, stages, onStage, projects, onProject, onLibrary, onPinpoint, onOpenOnGithub,
@@ -128,7 +128,7 @@ export function AgentWorldSurface({
         const commits = replayCommits(graph.commits, replay);
         return replayHistory(scrubAt === undefined ? commits : commits.filter(c => Date.parse(c.at) <= scrubAt));
     }, [rewound, rewind, scrubAt, replaying, worldState, graph?.commits, replayHistory, replay]);
-    const workforce = useWorldActivity({ world: activityState, copy, tab, open: tabVisible, live, choose, onAnswer, chats, listed: live && tabPanels?.agents ? listedAgentIds : undefined });
+    const workforce = useWorldActivity({ world: activityState, copy, tab, open: tabVisible, live, choose, onAnswer, onPause, canPause, chats, listed: live && tabPanels?.agents ? listedAgentIds : undefined });
     const stageActivity = useMemo(() => {
         const activity = workforce.activity;
         if (!live || !people?.length || !activity) return activity;
@@ -274,7 +274,7 @@ export function AgentWorldSurface({
                 />
             </div>
             </WorldModeContext.Provider>
-            <WorldTimeline activity={worldState?.files} waits={worldState?.asks} reviews={graph?.reviewMarks} onScrub={setScrubAt} openChanges={() => choose('changes')} copy={copy} value={replay} commits={graph?.commits} historyMessage={graph?.historyMessage}
+            <WorldTimeline activity={worldState?.files} waits={worldState?.asks} pauses={worldState?.pauses} reviews={graph?.reviewMarks} onScrub={setScrubAt} openChanges={() => choose('changes')} copy={copy} value={replay} commits={graph?.commits} historyMessage={graph?.historyMessage}
                 onChange={changeReplay} branch={branch} budget={budget} />
             {prompt ? <div className="aw-prompt">{prompt}</div> : null}
         </section>

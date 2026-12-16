@@ -1,5 +1,6 @@
 /**
- * The composer's ONE trailing button — mic, Send or Stop. Which one is the shared
+ * The composer's ONE trailing button — mic, Send or Stop — and, while a run is live and the host can hold it, Pause / Resume
+ * beside it (the run store's `useRunPause`, the same control every host passes). Which one is the shared
  * `promptTrailingAction` rule; the dictation is the shared `useVoiceDictation`, and
  * where the runtime cannot listen there is no mic at all. Send during a run queues the
  * message behind it, so its name says so — unless the host STEERS the run with Send
@@ -9,6 +10,7 @@ import { promptTrailingAction } from '../promptTrailingAction';
 import { useVoiceDictation } from '../useVoiceDictation';
 import { Icon } from '@builderforce/design-system/react';
 import type { ComposerLabels } from './labels';
+import type { RunPauseControl } from '@seanhogg/builderforce-brain-embedded';
 
 /** The platform's spelling of the queue shortcut: `⌥+Enter` on macOS, `Alt+Enter` elsewhere. */
 export function queueShortcutKeys(nav: { platform?: string; userAgentData?: { platform?: string } } | undefined = typeof navigator === 'undefined' ? undefined : (navigator as never)): string {
@@ -23,6 +25,8 @@ export interface ComposerTrailingButtonProps {
   disabled?: boolean;
   onSend: () => void;
   onStop?: () => void;
+  /** The live run's Pause / Resume (`useRunPause`): shown beside Stop / Send while it runs. Absent ⇒ no Pause. */
+  pause?: RunPauseControl;
   /** Mid-run "Queue for after" — shown beside Send while a run is going and there is text. */
   onQueue?: () => void;
   /** Whether Send while a run streams steers the run (true/absent: the host's `queueSend` verb) or holds the message (false: `queueHold`). */
@@ -34,7 +38,27 @@ export interface ComposerTrailingButtonProps {
 const noopGet = () => '';
 const noopSet = () => undefined;
 
-export function ComposerTrailingButton({ labels, canSubmit, running, disabled = false, onSend, onStop, onQueue, sendSteers, voice }: ComposerTrailingButtonProps) {
+/** Pause / Resume of the live run: pressed (`aria-pressed`) while the run is held, and then it reads Resume. */
+function ComposerPauseButton({ labels, pause }: { labels: Pick<ComposerLabels, 'pause' | 'resume'>; pause: RunPauseControl }) {
+  const label = pause.paused ? labels.resume : labels.pause;
+  return (
+    <button type="button" className={`bf-cmp-iconbtn bf-cmp-iconbtn--pause${pause.paused ? ' is-active' : ''}`} onClick={() => pause.toggle()} title={label} aria-label={label} aria-pressed={pause.paused}>
+      <Icon name={pause.paused ? 'play' : 'pause'} size={14} />
+    </button>
+  );
+}
+
+export function ComposerTrailingButton({ pause, ...props }: ComposerTrailingButtonProps) {
+  // One tree shape whether or not Pause shows, so the trailing action (and a dictation in progress) is never remounted.
+  return (
+    <>
+      {pause && props.running ? <ComposerPauseButton labels={props.labels} pause={pause} /> : null}
+      <TrailingAction {...props} />
+    </>
+  );
+}
+
+function TrailingAction({ labels, canSubmit, running, disabled = false, onSend, onStop, onQueue, sendSteers, voice }: Omit<ComposerTrailingButtonProps, 'pause'>) {
   const dictation = useVoiceDictation(voice?.getValue ?? noopGet, voice?.setValue ?? noopSet);
   const action = promptTrailingAction({
     canSubmit,
