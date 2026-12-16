@@ -1,3 +1,39 @@
+## ✅ RESOLVED 2026-12-16 — AE-G103 agent Pause / Resume
+
+Before this change, Stop was the only control on a running agent, and Stop ends the run. Pause now holds a run at its next safe step boundary and Resume continues it from exactly there, on every surface. The Agent World's Pause chip, removed while no host could act on it, is back.
+
+- **One gate, one door.** `@builderforce/agent-loop` `createPauseGate()` (`pauseGate.ts`) is the shared primitive. The kernel (`loop.ts`) awaits `holdIfPaused()` at three points: the top of every step, before a model turn, and before each tool-dispatch batch. Nothing is ever in flight at those points, so a run is never held mid tool call or mid stream. `wait(signal)` returns on abort, so a run stopped while paused unwinds as a cancel and every planned call gets its stopped row. The gate is passed in through `LoopRunArgs.pause` and `RunAgentInput.pause` → `openRun`.
+- **Run store** (`@seanhogg/builderforce-brain-embedded`, `runStore/runPause.ts`):
+  - Each cell owns one gate. The verbs are `pauseRun` / `resumeRun` / `setRunPaused`, plus the `useRunPause(key)` hook.
+  - The snapshot gains `paused`, `pausedAt` and `pausable`. `pausable` is set only while the kernel runs the cell in this process, so an engine-hosted (local ACP) run offers no Pause.
+  - Stop releases the gate before it aborts, and every settle releases it too.
+  - **Cascade:** an owner's pause holds its running children. These are found through `runChildren`, plus any host's `registerRunDescendants` (the VS Code child registry uses this). A child started under a paused owner starts held (`holdIfOwnerPaused`).
+  - The run driver gains optional `pause` / `resume`.
+- **Surfaces.**
+  - **Composer:** the trailing button renders `ComposerPauseButton` beside Stop (brain-ui). It is wired into the web chat, the Canvas and VS Code chat.
+  - **Agent World:**
+    - A `pause` chip on the action bar, reading Pause or Resume (`agentPausePort`). It is offered only for agents with a host run behind them (`canPause`).
+    - A paused pose: head bowed, still, and held even at a desk.
+    - A "Paused" plate.
+    - A warning-tone span on the timeline lane (`agent.status.paused` → `foldPause` / `WorldState.pauses`). The web keeps closed spans across re-folds.
+  - **VS Code:** the webview posts `run.pause`, which goes through `routeRunPause` to `BrainRunHost.pause` / `resume`. The world maps `run.sync` `paused` to `agent.status`, and its chip posts `run.pause`.
+  - **i18n:** the 5 web catalogs, plus the VS Code l10n bundles.
+- **Tests.**
+  - **Gate:** unit tests in `pauseGate.test.ts`.
+  - **Kernel** (`pauseLoop.test.ts`): Pause holds and Resume continues; a Pause pressed during a call holds the next dispatch; Stop while paused cancels.
+  - **Run store** (`runPause.test.ts`): Pause and Resume; Stop while paused releases the gate; an owner's pause holds its children; a late child starts held.
+  - **Agent World:**
+    - `agentPause.test.ts`: the reducer, the pose and the spans.
+    - `worldPause.test.ts`: Pause on a running agent, Resume on a paused one, no chip without a host run, and the timeline span.
+    - `worldRunPause.test.tsx`: the web world, including a span that stays after Resume.
+  - **Composer:** `pauseButton.test.tsx`.
+  - **VS Code:** message routing, the driver verbs and the `run.sync` mapping (`workspaceSurface.localAgent.test.ts`, `hostRunDriver.test.ts`, `agentRunKey.test.ts`).
+  - **Changed assertion:** the one changed assertion (`elevatorStops.test.ts`, the agent bar) is approved in `tests-unchanged.approved.mjs`.
+- **Shipped with it:**
+  - The release note `api/migrations/1414_agent_pause_resume_release_note.sql`.
+  - The blog post `/blog/pause-an-agent-and-pick-up-where-it-left-off`.
+  - VS Code extension 2026.11.303.
+- **Duplicate check** `--base a6d16caeb`: 89 → 89 (touched files 0 → 0). Copy-paste clones, unused exports and unused files: 0 → 0.
 ## ✅ RESOLVED 2026-12-16 — Pipeline-bench record runs posted to a gateway route that does not exist (HTTP 404)
 
 The first QA-account record probe (run 49794730912) signed in but every surface failed with `chat completion failed with HTTP 404`. `packages/pipeline-bench/src/realModel.ts` handed the gateway ROOT (`EDITOR_GATEWAY_BASE`, `https://builderforce.ai/gateway`) to `gatewayModelTransport`, which appends `/v1/chat/completions` and expects the `/llm` base that the agent runtime builds (`onPremEngine.ts`, `builderforce-relay.ts`). Calls went to `/gateway/v1/chat/completions`; the live route is `/gateway/llm/v1/chat/completions`.
