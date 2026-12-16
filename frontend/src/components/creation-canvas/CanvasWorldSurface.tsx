@@ -3,6 +3,7 @@ import { useSearchParams } from 'next/navigation';
 import { foldProtocol, initialWorld, replayWorldHistory, worldBudgetMeter } from '@builderforce/agent-world';
 import { useTranslations } from 'next-intl';
 import { AgentWorldSurface, focusFromViewSpec, KnowledgeGraphView, WorldProjectSitesContext, type AgentWorldSurfaceProps, type KnowledgePanelRenderProps } from '@builderforce/knowledge-graph-view';
+import { worldPeople, type RoomSeat } from './stage/worldPeople';
 import { SlideOutPanel } from '@/components/SlideOutPanel';
 import { useConfirm } from '@/components/ConfirmProvider';
 import { claimLastSeenMemory, createKnowledgeSource, lastSeenIdentity } from '@builderforce/knowledge-browser';
@@ -39,7 +40,10 @@ export interface CanvasWorldSurfaceProps {
   objectSlot?: ((node: HTMLDivElement | null) => void) | undefined;
   agentsRequest?: { agentId?: string; nonce: number };
   workforceKey?: string;
-  occupants?: readonly { userId: string; displayName?: string | null; kind?: 'agent' | 'human' }[];
+  occupants?: readonly RoomSeat[];
+  /** The viewer's roster id (their figure reads "you") and what they last sent (a brief bubble over it). */
+  selfId?: string | null;
+  userSaid?: string;
   places?: AgentWorldSurfaceProps['places'];
   onPlace?: AgentWorldSurfaceProps['onPlace'];
   prompt?: ReactNode;
@@ -53,14 +57,12 @@ const LIVE_REPLAY = { mode: 'live' } as const;
 const NO_PROJECT_SITE = { status: 'ready' } as const;
 
 /** The board and preview supply project ports to the same World used by the editor. */
-export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, reading = 'knowledge', interactive, canRun, roomDesigner, objectContent, objectSlot, agentsRequest, workforceKey, occupants, places, onPlace, prompt, placeContent }: CanvasWorldSurfaceProps) {
+export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, reading = 'knowledge', interactive, canRun, roomDesigner, objectContent, objectSlot, agentsRequest, workforceKey, occupants, selfId, userSaid, places, onPlace, prompt, placeContent }: CanvasWorldSurfaceProps) {
   const roomRequest = reading === 'room' ? agentsRequest : undefined;
   const { agentId } = roomRequest ?? {};
   const stationTab = useMemo(() => roomRequest ? { tab: 'agents' as const, nonce: roomRequest.nonce } : undefined, [roomRequest]);
   const workforce = useWorldWorkforce(workforceKey, sessionId, agentId, canRun);
-  const people = useMemo(() => occupants?.filter(seat => seat.kind !== 'agent').map(seat => ({
-    id: 'person:' + seat.userId, title: seat.displayName || seat.userId,
-  })), [occupants]);
+  const people = useMemo(() => worldPeople(occupants, selfId, userSaid), [occupants, selfId, userSaid]);
   const roster = useMemo(() => {
     let state = workforce.world ?? initialWorld();
     for (const seat of occupants ?? []) {

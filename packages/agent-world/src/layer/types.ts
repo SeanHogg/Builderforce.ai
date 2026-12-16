@@ -23,6 +23,8 @@ export interface LayerAgent {
   waiting?: boolean;
   /** The agent that started it: a sub-agent follows it and is tethered to it. */
   parentId?: string;
+  /** One of a review's crew: its figure first stands at the city gate and walks in. */
+  crew?: boolean;
   /** Run state and the work in hand: the figure's pose (`liveStateOf`). */
   state?: AgentRunState;
   work?: AgentWork;

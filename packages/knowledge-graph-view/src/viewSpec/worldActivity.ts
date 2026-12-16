@@ -1,6 +1,6 @@
 import { createContext } from 'react';
 import type { AskCard, AskDecision, LayerAgent, WorldActivityState } from '@builderforce/agent-world/stage';
-import type { AgentWorldCopy } from './agentWorldTypes';
+import type { AgentWorldCopy, AgentWorldRow } from './agentWorldTypes';
 
 export interface WorldActivity {
     agents: readonly LayerAgent[];
@@ -15,6 +15,11 @@ export interface WorldActivity {
 }
 
 export const WorldActivityContext = createContext<WorldActivity | null>(null);
+
+/** A person in the room as a figure on the stage: a dotted plate, "you" for the viewer, and what they last sent. */
+export function personAgent(row: AgentWorldRow): LayerAgent & { person: true; you?: true; said?: string } {
+    return { id: row.id, name: row.title, role: row.title, person: true, ...(row.you ? { you: true as const } : {}), ...(row.said ? { said: row.said } : {}) };
+}
 
 export function activityAgents(world: WorldActivityState): LayerAgent[] {
     const byId = new Map(world.agents.map(agent => [agent.id, agent]));

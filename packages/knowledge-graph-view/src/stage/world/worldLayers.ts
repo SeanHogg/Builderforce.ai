@@ -18,8 +18,8 @@ import { WorldLandmarks } from './landmarks';
 import { AgentFigures } from '../agents/AgentFigures';
 import { AgentEffects } from '../agents/AgentEffects';
 import { InteractionLayer } from '../interaction/InteractionLayer';
-import { ConstructionLayer } from './construction/ConstructionLayer';
 import { WorldSigns } from './signs/WorldSigns';
+import { ConstructionLayer } from './construction/ConstructionLayer';
 
 export interface WorldLayerProps {
     /** The resolved theme tones (`ThemeColors`): every colour a layer paints comes from here. */

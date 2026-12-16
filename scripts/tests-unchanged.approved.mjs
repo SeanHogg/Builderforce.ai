@@ -56,6 +56,13 @@ export const APPROVED_PERMANENT = [
     approvedBy: APPROVED_BY,
   },
   {
+    file: 'packages/brain-embedded/src/run/parity/oracle.test.ts',
+    blob: '8c607e3ef233318dc2fcd1e06f5149be9e9abf43',
+    changed: "Two path lines only: the repo root climbs one more level (`'../../../../..'`), and the scanned source directory is `packages/brain-embedded/src`. Every case and assertion is unchanged.",
+    reason: 'UP-G016 (2026-12-15) moved brain-embedded from the repo root into packages/, so the test finds the same files from one level deeper.',
+    approvedBy: APPROVED_BY,
+  },
+  {
     file: 'frontend/src/components/runDelta/ProjectRunDeltas.test.tsx',
     blob: '3ed70f114f204641b90d343dad24e0dc84f2cbc6',
     changed: 'Exercises navigation from the stored before.baseCommit to the same project World timeline.',
@@ -170,9 +177,9 @@ export const APPROVED_PERMANENT = [
   {
     // The fixture decodes the transferred planes before checking renderer coordinates.
     file: 'packages/knowledge-graph-view/src/compute/tasks/placement/world.test.ts',
-    blob: 'd083066cbfdf9cd00c3cb332ab9a485fb6a03dbf',
-    changed: 'The hidden file anchor is checked against the shared building-door clearance.',
-    reason: 'P4 grounds avatars at the building entrance. The invisible overview slot now carries that entrance directly.',
+    blob: 'da5481444c7a7d1f07ed0e40a1d4a4af80935add',
+    changed: 'The hidden file anchor is checked against the shared building-door clearance. Re-approved after WP-D (831732568): a selected floor now has exactly one wireframe box per floor (was: more wireframes than floors) and at least one dimmed box.',
+    reason: 'P4 grounds avatars at the building entrance. The invisible overview slot now carries that entrance directly. WP-D (agent-world fidelity inventory §4 Interior) dims the other floors to .12 like the mockup instead of wireframing them; the new expectation is an exact count plus a new dim assertion, so no assertion is weakened.',
     approvedBy: APPROVED_BY,
   },
   {
@@ -371,6 +378,13 @@ export const APPROVED_PERMANENT = [
     blob: '33bb2fe7279fc108ead063a5f57023b6ecd038d9',
     changed: 'The FLASH fixture constant becomes "google/gemini-2.5-flash-lite" (was "google/gemini-2.5-flash"); every expectation is unchanged.',
     reason: "The regenerated model-catalog price snapshot (502cc4569) no longer lists google/gemini-2.5-flash, so it is not classified as a flash plan model; the fixture needs a listed one. Approved by the user 2026-12-04.",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/knowledge-graph-view/src/viewSpec/agentWorldGaps.test.tsx',
+    blob: 'a5582930caab188b293c71bf2f079144923387e3',
+    changed: "In \"hides navigation when only the scene is published\", the zoom rail leaves the must-be-absent list and is asserted present with its Zoom in disabled. The crumbs and elevator stay absent; every other assertion is unchanged.",
+    reason: "WP-G (agent-world fidelity inventory §8): the control column renders, disabled, before the stage publishes, so it never vanishes.",
     approvedBy: APPROVED_BY,
   },
   {
@@ -935,9 +949,46 @@ export const APPROVED_THIS_PUSH = [
   },
   {
     file: 'packages/knowledge-graph-view/src/stage/world/worldLayers.test.ts',
+    changed: "'the workspace landmarks stay world-only and the crowd keeps its anchors in every view' expects the world level's ordered layer ids to include 'landmarks' after 'workspace-site'; the stage-wide list and every other assertion are unchanged.",
+    reason: 'WP-C1 (agent-world fidelity inventory §3): the place landmarks are a new world-scope layer registered with one entry in WORLD_LAYERS, so the exact registry order the regression pins gains it. Approved by the planning model in the WP-C1 brief.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/knowledge-graph-view/src/stage/world/worldLayers.test.ts',
+    changed: "'the workspace landmarks stay world-only and the crowd keeps its anchors in every view' drops 'agent-crowd' from both ordered id lists and adds 'signs' last at the world level; every other assertion is unchanged.",
+    reason: 'WP-F (agent-world fidelity inventory §5): the old merged crowd (AgentMeshes) is retired now that WP-E\'s agent-figures layer draws the agents, and the in-world signs are a new world-scope layer. Approved by the planning model (coordinator) in the WP-F brief and its follow-up.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/knowledge-graph-view/src/viewSpec/worldActivity.test.tsx',
+    changed: "'file paths and graph refs stand at the active building or room door and tether to it' loses its last three lines (the agentGeometry vertex count) and the agentGeometry import; the tether, matrix and yaw assertions are unchanged.",
+    reason: 'WP-F: agentGeometry (stage3d avatarBody.ts) was the retired crowd mesh\'s body and is deleted with it; the jointed figures compose AVATAR_BODY parts instead (covered by avatarBody.test.ts). Approved by the planning model (coordinator) in the WP-F follow-up.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/knowledge-graph-view/src/stage/world/worldLayers.test.ts',
     changed: "'the workspace landmarks stay world-only and the crowd keeps its anchors in every view' expects both ordered layer-id lists (world level and stage-wide) to end with 'interaction'; every other assertion is unchanged.",
     reason: 'WP-H (agent-world fidelity inventory §6): the interaction grammar is a new stage-scope layer registered with one entry at the end of WORLD_LAYERS (drawn on top), so the exact registry order the regression pins gains it. Approved by the planning model in the WP-H brief.',
     approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/knowledge-graph-view/src/stage/world/worldLayers.test.ts',
+    changed: "'the workspace landmarks stay world-only and the crowd keeps its anchors in every view' expects the world level's ordered layer ids to include 'construction' after 'landmarks'; the stage-wide list and every other assertion are unchanged.",
+    reason: 'WP-J (agent-world fidelity inventory §14): the construction scenery is a new world-scope layer registered with one entry in WORLD_LAYERS, so the exact registry order the regression pins gains it. Approved by the planning model in the WP-J brief ("existing assertions stay unchanged, or get an approval entry").',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: "packages/knowledge-graph-view/src/stage/interaction/affordances.test.ts",
+    changed: "'an agent's Follow toggles through the nav…' expects toggle('a1') instead of toggle('a1', 4), and an agent with no stage slot to keep its Follow chip (['chat', 'follow'] instead of ['chat']); every other assertion is unchanged.",
+    reason: "Agent World integration item 2: Follow no longer reveals the agent's stop slot through the nav; it hands the stage rig (WP-I rig.follow) the figure's walker position (figureMotion), so it needs no slot and works for an agent standing in the crowd. Approved by the planning model in the integration brief (existing assertions unchanged, or an approval entry).",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: "packages/knowledge-graph-view/src/stage/world/construction/constructionPlan.test.ts",
+    changed: "Drops the case 'reads the published site status, ignoring an unknown one' (siteStatusOf) and its import; every other case and assertion is unchanged.",
+    reason: "Agent World integration (coordinator follow-up): the construction layer now reads the shell's effectiveSite through ConstructionSiteContext, which AgentWorldSurface provides round the stage, so the MutationObserver / data-site-status fallback and its parser siteStatusOf are deleted (it could never carry filesDone / filesTotal). The new regression in viewSpec/worldSiteWiring.test.tsx covers the provided state. Approved by the coordinator's instruction to delete the fallback.",
+    approvedBy: APPROVED_BY,
+    cases: 1,
   },
 ];
 export const APPROVED = [...APPROVED_PERMANENT, ...APPROVED_THIS_PUSH];

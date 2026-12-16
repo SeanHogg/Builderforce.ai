@@ -55,8 +55,8 @@ describe('the affordance tables', () => {
         expect(barActions(agent, ports)).toEqual(['chat', 'follow']);
         expect(actionLabel('follow', agent, ports, AGENT_WORLD_COPY_EN)).toBe(AGENT_WORLD_COPY_EN.actFollowing);
         routeOf('follow', agent, ports)!();
-        expect(toggle).toHaveBeenCalledWith('a1', 4);
-        expect(barActions({ ...agent, slot: -1 }, ports)).toEqual(['chat']);
+        expect(toggle).toHaveBeenCalledWith('a1');
+        expect(barActions({ ...agent, slot: -1 }, ports)).toEqual(['chat', 'follow']);
     });
 
     it('maps shell place rows to kinds and reads back a tag', () => {

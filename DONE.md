@@ -1,3 +1,15 @@
+## ✅ RESOLVED 2026-12-15 — Daily AI Brief misfiled items and invented recommendations
+
+The brief's rule classifier gave every item that matched no radar keyword the `llm-innovation` category, with that category's fixed "why it matters" and recommendation. A single weak summary hit, such as "retrieval", was enough to decide a category. A prompt-optimizer paper was published as "Evaluate for model routing… a compression advance". A tool-retrieval paper was published as "Test in the memory layer".
+
+- **Fallback category.** Items that match no area, or score below `MIN_CATEGORY_SCORE` (3), now get the new `general` category, labelled "Other". They get a neutral "why it matters" sentence and no recommendation. `GENERAL_CATEGORY`, `TopicalCategory` and `isTopicalCategory` are defined once, in `@builderforce/ai-brief-contract`.
+- **Issue selection.** `general` items never lead an issue and don't count toward `MIN_ISSUE_ITEMS`. They are left out of the headline areas, the summary's "most active areas", the archive's `topCategories` and the daily card badges. A day with nothing topical publishes with no recommendations.
+- **New keywords.** Agentic AI gains LLM/coding agents, tool retrieval/discovery/selection/calling and prompt optimization. AI training gains model merging, task vectors, weight-space and model editing.
+- **Regression tests** use the three real misfiled titles.
+- **Stored history.** Items and issues are snapshots, so nothing is backfilled.
+- **No-issue log.** When there are too few items, the sweep log reports the qualifying (topical) count against `MIN_ISSUE_ITEMS`.
+- **Duplicate check:** measured 217 → 217 on the first review (touched files 0 → 0). On the final re-review it measured 489 → 489 repo-wide. The one failing group there, `clients/vscode/harness/fakeGateway.ts` with `packages/brain-embedded/src/localSuccess/turnFeatures.ts`, comes from another session and touches no file in this fix.
+
 ## ✅ RESOLVED 2026-12-15 — UP-G016 libraries under `packages/`, DONE.md archived
 
 - **Libraries moved.** `brain-embedded`, `builderforce-embedded`, `sdk`, `insights-sdk` and `studio` moved from the repo root into `packages/`. Their package names are unchanged. Updated with them:
@@ -7,8 +19,8 @@
   - The tests-unchanged guard follows the move: an oracle file moved along `MOVED_PREFIXES` is compared at its new path, and any other move is still a deletion. Pinned by `regression: oracle follows the packages/ move`.
   - `affected-builds.mjs` derives "shared source" from `scripts/sourcePackages.mjs`. Built packages (`brain-ui`, `bfi-node` and `bfi-web` as well as the five moved libraries) now select only their `link:` consumers, not api, kernel, documents and agent.
   - `check-one-execution` and `check-source-text` now also scan `sdk`, `studio`, `insights-sdk` and `builderforce-embedded`, because they live under `packages/`.
-  - The duplicate groups the move touched were consolidated. Measured with `check-duplicate-implementations.mjs --base afcba263d`, the count went from 489 to 477, and touched files from 15 to 7.
-    - **Owners:** agent-run owns `recallQuery`. run-guards owns `resultObject` and `failedCheckNote`. sdk has `transportOptions` and the `ApiResource` base class. api's `domain/shared/bytes.ts` owns the base64 codec.
+  - The duplicate groups the move touched were consolidated. Measured with `check-duplicate-implementations.mjs --base afcba263d`, the count went from 489 to 475, and touched files from 23 to 13. No group is introduced or grew. The 13 touched files belong to older groups that these files already sat in (`bytes.ts` against hs256-jwt and the frontend base64 helpers, `templateLibrary`, `htmlToText`, `canonicalJson`, `formatBytes`).
+    - **Owners:** agent-run owns `recallQuery`. run-guards owns `resultObject` and `failedCheckNote`. sdk has `transportOptions` and the `ApiResource` base class. api's `domain/shared/bytes.ts` owns the base64 codec (chunked, plus `utf8ToBase64`), and every byte-loop copy in api `src` now uses it. brain-embedded's `toolResultRecord` was deleted in favour of run-guards `resultObject`. A TTS JSON answer with no `audio_base64` now throws instead of yielding empty audio.
     - **Within-file helpers:** in brain-embedded's `directedMessage`, `brainClaimDetectors`, `localChat/records` and `placeholderGuard`.
     - **Still open:** `formatBytes` has four different outputs, so it stays in UP-G016 pending a decision on one byte format.
   - `webdit/` stays at the root as its own family. `actions/dispatch-agent` stays where it is, because external workflows use it as `SeanHogg/Builderforce.ai/actions/dispatch-agent@main`. `.design/` stays, because the extension recognizes it as the design directory (`designOnly.ts`).

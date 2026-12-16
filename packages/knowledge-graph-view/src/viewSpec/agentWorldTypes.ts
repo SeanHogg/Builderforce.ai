@@ -136,10 +136,15 @@ export interface AgentWorldCopy {
     deny: string;
     answer: string;
     answerFailed: string;
+    askInChat: string;
     plateLead: string;
+    plateActiveChat: string;
+    plateVsCodeChat: string;
     plateHostChat: string;
     plateHostAcp: string;
     plateHostWorkforce: string;
+    plateYou: string;
+    plateHere: string;
     askPillQuestion: string;
     askPillApproval: string;
     askVerbQuestion: string;
@@ -153,6 +158,7 @@ export interface AgentWorldCopy {
     signAgentsHere: string;
     signExpandRun: string;
     signExpand: string;
+    signInPanel: string;
     siteLod: string;
     siteLodLevel: string;
     focusChat: string;
@@ -362,6 +368,10 @@ export interface AgentWorldRow {
     id: string;
     title: string;
     detail?: string;
+    /** A person row that is the viewer: their plate reads "you". */
+    you?: boolean;
+    /** What this person last sent: a new line shows as a brief bubble over them. */
+    said?: string;
 }
 
 /** Structural ViewSpec focus. Hosts pass the agent-tools spec; this package does not import it. */

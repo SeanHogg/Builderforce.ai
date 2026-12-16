@@ -1,0 +1,7 @@
+/* The site sign: the stage's status card (mockup .site-sign). Colours are design-system tokens only (dark and light). */
+.aw-sign { position: absolute; z-index: var(--bf-z-overlay, 20); top: 8px; left: 40px; display: grid; gap: 2px; max-width: min(16rem, calc(100% - 48px)); padding: 8px; color: var(--bf-text); background: var(--bf-surface); border: 1px solid color-mix(in srgb, var(--bf-text) 18%, transparent); border-radius: 8px; }
+.aw-sign[data-status='error'], .aw-sign[data-status='load-failed'], .aw-sign[data-status='refreshFailed'] { border-color: var(--bf-danger); }
+.aw-sign[data-status='loading'], .aw-sign[data-status='stale'], .aw-sign[data-status='layout-pending'] { border-color: var(--bf-warning); }
+.aw-sign[data-status='ready'] { border-color: var(--bf-success); }
+.aw-sign__title, .aw-sign__status { margin: 0; font-size: 12px; }
+.aw-sign__status { font-weight: 650; }

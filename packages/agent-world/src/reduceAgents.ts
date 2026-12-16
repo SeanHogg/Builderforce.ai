@@ -78,6 +78,7 @@ export function foldProtocol(state: WorldState, event: ProtocolBody, stamp: Fold
         ...newAgent(event.agentId, event.role, event.department),
         ...(event.name ? { name: event.name } : {}),
         ...(event.parentId ? { parentId: event.parentId } : {}),
+        ...(event.crew ? { crew: true } : {}),
         source: event.source,
         colorIndex: agentColourIndex(event.agentId),
       };

@@ -115,7 +115,8 @@ describe('the action bar', () => {
 describe('Design grips', () => {
     it('regression: grips show only in Design, on the pieces their layer moves; dragging moves through the layer', () => {
         const move = vi.fn(), onPick = vi.fn();
-        const piece = target('furniture', { key: 'desk', tag: { key: 'desk', kind: 'furniture', name: 'Desk', move } });
+        // A tag's target is named by its tag (targets.ts), so the fixture carries the same name.
+        const piece = target('furniture', { key: 'desk', name: 'Desk', tag: { key: 'desk', kind: 'furniture', name: 'Desk', move } });
         const base = { bus: fakeBus(), copy, ports: {}, targets: [piece, target('kiosk')], live: () => [piece], picked: null, groundAt: () => [3, 4] as [number, number], onPick };
         const { container, rerender } = render(<DesignGrips {...base} designing={false} />);
         expect(container.querySelectorAll('[data-grip]')).toHaveLength(0);

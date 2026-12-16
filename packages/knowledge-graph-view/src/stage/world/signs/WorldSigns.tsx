@@ -17,7 +17,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, u
 import { Html } from '@react-three/drei';
 import type { LayerAgent } from '@builderforce/agent-world/stage';
 import { StageBusContext, type StageBus } from '../../anchor/stageBus';
-import { WorkspaceSiteContext } from '../hq/siteContext';
+import { WorkspaceSiteContext, type WorkspaceSiteValue } from '../hq/siteContext';
 import { WorldGraphContext } from '../../../viewSpec/worldGraph';
 import { WorldActivityContext } from '../../../viewSpec/worldActivity';
 import { AGENT_WORLD_COPY_EN } from '../../../viewSpec/agentWorldCopy';
@@ -25,8 +25,7 @@ import type { AgentWorldCopy, AgentWorldRow } from '../../../viewSpec/agentWorld
 import type { WorldLayerProps } from '../worldLayers';
 import { keepOnStage, nearness, PHONE_STAGE_PX, ZOOM_BANDS, type PlacedSign } from './keepOnStage';
 import { agentsOnLot, lotAnchors, lotFiles, type LotState, type WorldPoint } from './lotAnchors';
-import { LANDMARK_SITES, busyAnchorIds, landmarkAnchors, type LandmarkAnchor } from '../landmarks';
-import { U } from '../../../compute/tasks/placement/levelGeometry';
+import { busyAnchorIds, gateAnchor, landmarkAnchors, type LandmarkAnchor } from '../landmarks';
 import { PlacePlate } from './PlacePlate';
 import { LotSign, StoreyLabel } from './LotSign';
 import { RunningBadge } from './RunningBadge';
@@ -40,6 +39,11 @@ export interface SignsOverlayProps {
     copy: AgentWorldCopy;
     agents: readonly LayerAgent[];
     openPlace?: (id: string) => void;
+    /** Opens and runs a lot (the site's `placeAction`); absent ⇒ Expand and run only opens it. */
+    runPlace?: (id: string) => void;
+    /** The place the object panel shows now, and how to bring that panel forward. */
+    openId?: string;
+    focusPanel?: () => void;
     publishSiteSign?: (anchor: HTMLElement | null) => void;
 }
 
@@ -50,17 +54,13 @@ const byData = (root: HTMLElement, key: 'lotSign' | 'badge' | 'storey' | 'place'
     new Map(Array.from(root.querySelectorAll<HTMLElement>(`[${attr}]`), el => [el.dataset[key], el]));
 const pointOf = ([x, y, z]: readonly [number, number, number]): WorldPoint => ({ x, y, z });
 /** The site sign's spot: the city gate's plate anchor, or (no gate place) where the gate stands in the design. */
-function gatePoint(anchors: readonly LandmarkAnchor[]): WorldPoint {
-    const gate = anchors.find(anchor => anchor.kind === 'gate');
-    if (gate) return pointOf(gate.label);
-    const { home: [x, z], labelY } = LANDMARK_SITES.gate;
-    return { x: x * U, y: labelY * U, z: z * U };
-}
+const gatePoint = (anchors: readonly LandmarkAnchor[]): WorldPoint => pointOf(gateAnchor(anchors).label);
 /** Storey labels show from this near (mockup rig.r < 62), in `nearness` px. */
 const STOREY_NEAR = 18;
 
 /** The signs' DOM: the gate anchor, then a sign, storey labels and a badge per website lot, placed on every stage frame. */
-export function SignsOverlay({ bus, places, lots: state, copy, agents, openPlace, publishSiteSign }: SignsOverlayProps) {
+export function SignsOverlay({ bus, places, lots: state, copy, agents, openPlace, runPlace, openId, focusPanel, publishSiteSign }: SignsOverlayProps) {
+    const panel = { ...(openId ? { openId } : {}), ...(focusPanel ? { onFocus: focusPanel } : {}) };
     const root = useRef<HTMLDivElement>(null);
     const [anchor, setAnchor] = useState<HTMLDivElement | null>(null);
     useEffect(() => {
@@ -122,17 +122,28 @@ export function SignsOverlay({ bus, places, lots: state, copy, agents, openPlace
     useLayoutEffect(() => { move(); return bus.onFrame(move); }, [move, bus]);
     return <div ref={root} className="aw-world-signs">
         <div ref={setAnchor} className="aw-sign-anchor" data-testid="agent-world-sign-anchor" />
-        {landmarks.map(landmark => <PlacePlate key={landmark.id} anchor={landmark} busy={busy.has(landmark.id)} {...(openPlace ? { onOpen: openPlace } : {})} />)}
+        {landmarks.map(landmark => <PlacePlate key={landmark.id} anchor={landmark} busy={busy.has(landmark.id)} copy={copy} {...panel} {...(openPlace ? { onOpen: openPlace } : {})} />)}
         {lots.map(({ row, folders }) => {
             const run = state?.run?.[row.id], files = lotFiles(state ?? {}, row.id);
             return <div key={row.id} className="aw-lot">
                 <LotSign row={row} copy={copy} agentsHere={agentsOnLot(row, agents)} {...(run ? { run } : {})} {...(files !== undefined ? { files } : {})}
-                    {...(openPlace ? { onOpen: openPlace } : {})} />
+                    {...(openPlace ? { onOpen: openPlace } : {})} {...(runPlace ? { onRun: runPlace } : {})} open={row.id === openId} {...(focusPanel ? { onFocus: focusPanel } : {})} />
                 {folders.map(folder => <StoreyLabel key={folder.name} lot={row.id} name={folder.name} files={folder.files} />)}
                 {run === 'running' ? <RunningBadge id={row.id} copy={copy} /> : null}
             </div>;
         })}
     </div>;
+}
+
+/** The site context's ports the signs use: open a place, run one (the panel's Play), and the panel's open object. */
+export function siteSignPorts(site: Pick<WorkspaceSiteValue, 'openPlace' | 'placeAction' | 'openId' | 'focusPanel'>): Pick<SignsOverlayProps, 'openPlace' | 'runPlace' | 'openId' | 'focusPanel'> {
+    const act = site.placeAction;
+    return {
+        openPlace: site.openPlace,
+        ...(act ? { runPlace: (id: string) => act(id, 'run') } : {}),
+        ...(site.openId ? { openId: site.openId } : {}),
+        ...(site.focusPanel ? { focusPanel: site.focusPanel } : {}),
+    };
 }
 
 /** drei `Html` holds the overlay still over the whole canvas (its projected point is the canvas centre, every frame). */
@@ -151,6 +162,6 @@ export function WorldSigns(_props: WorldLayerProps) {
     if (!bus) return null;
     return <Html fullscreen calculatePosition={fillCanvas} style={CLICK_THROUGH} zIndexRange={[2, 0]}>
         <SignsOverlay bus={bus} places={site?.places ?? NONE} lots={lots} copy={graph?.copy ?? activity?.copy ?? AGENT_WORLD_COPY_EN}
-            agents={activity?.agents ?? NONE} {...(site ? { openPlace: site.openPlace } : {})} {...(graph ? { publishSiteSign: graph.publishSiteSign } : {})} />
+            agents={activity?.agents ?? NONE} {...(site ? siteSignPorts(site) : {})} {...(graph ? { publishSiteSign: graph.publishSiteSign } : {})} />
     </Html>;
 }

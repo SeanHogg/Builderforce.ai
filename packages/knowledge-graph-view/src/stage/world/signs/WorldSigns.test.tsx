@@ -56,7 +56,10 @@ describe('website lot signs', () => {
 
     it('hides a sign that is too far to read and keeps the Running badge in its place', () => {
         render(<SignsOverlay bus={busAt(.1)} places={[shop]} lots={lotState} copy={copy} agents={[]} />);
-        expect(screen.getByRole('region', { name: 'shop-site', hidden: true }).hidden).toBe(true);
+        // A hidden element has no accessible name (dom-accessibility-api), so the sign is found by its lot, not by role and name.
+        const sign = document.querySelector<HTMLElement>('[data-lot-sign="object:shop"]')!;
+        expect(sign.getAttribute('aria-label')).toBe('shop-site');
+        expect(sign.hidden).toBe(true);
         expect((document.querySelector('[data-badge="object:shop"]') as HTMLElement).hidden).toBe(false);
     });
 });

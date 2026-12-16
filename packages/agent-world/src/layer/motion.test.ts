@@ -47,6 +47,17 @@ describe("stepWalker", () => {
     for (let i = 1; i < frames.length; i++) expect(frames[i]!).toBeGreaterThan(frames[i - 1]!);
     expect(walker.x).toBeLessThan(1);
   });
+
+  it("regression: a walker whose last stride ends inside the arrival radius lands on the target, not short of it", () => {
+    // 0.05 s at WALK_SPEED is 0.32 a stride: 0 → 0.32 → 0.64 → 0.96, which is inside ARRIVE_EPSILON of 1.
+    let walker = at(0, 0);
+    for (let i = 0; i < 3; i++) walker = stepWalker(walker, { x: 1, y: 0, z: 0 }, 0.05, { speed: WALK_SPEED });
+    expect(walker.moving).toBe(true);
+    expect(1 - walker.x).toBeLessThan(ARRIVE_EPSILON);
+    walker = stepWalker(walker, { x: 1, y: 0, z: 0 }, 0.05, { speed: WALK_SPEED });
+    expect(walker.x).toBe(1);
+    expect(walker.moving).toBe(false);
+  });
 });
 
 describe("spawnWalker and easeAngle", () => {

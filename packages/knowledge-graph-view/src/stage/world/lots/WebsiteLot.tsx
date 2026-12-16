@@ -13,7 +13,7 @@ import { BoxGeometry, Matrix4, Quaternion, Vector3, type InstancedMesh, type Mes
 import type { ThemeColors, WorldColors } from '../../../scene/themeTokens';
 import type { AgentWorldRow } from '../../../viewSpec/agentWorldTypes';
 import { SHADOWED, useWorldMaterial } from '../worldMaterial';
-import type { LotFolder, PlaceRun } from '../hq/siteContext';
+import { placeActions, type LotFolder, type PlaceRun, type WorkspaceSiteValue } from '../hq/siteContext';
 import { placeHandle } from '../hq/hqLayout';
 import { LOT, LOT_BEACON, lotLook, lotRoofColour, lotShape, type LotBox } from './lotLayout';
 
@@ -27,6 +27,8 @@ export interface WebsiteLotsProps {
     folders: Readonly<Record<string, readonly LotFolder[]>> | undefined;
     run: Readonly<Record<string, PlaceRun>> | undefined;
     reducedMotion: boolean;
+    /** The site's place-action port: the object's Run / Publish chips run through it (`placeActions`). */
+    placeAction?: WorkspaceSiteValue['placeAction'];
 }
 
 const ROTATION = new Quaternion();
@@ -69,7 +71,7 @@ function WebsiteLot({ row, index, box, props }: { row: AgentWorldRow; index: num
     const roofMesh = useRef<InstancedMesh>(null);
     useBoxes(storeyMesh, storeys);
     useBoxes(roofMesh, roofs);
-    return <group position={[shape.x, 0, shape.z]} name={`lot:${row.id}`} userData={placeHandle(row, look.running)}>
+    return <group position={[shape.x, 0, shape.z]} name={`lot:${row.id}`} userData={placeHandle(row, look.running, { actions: placeActions(props, row.id) })}>
         <mesh material={padMaterial} position={[...shape.pad.at]} receiveShadow>
             <boxGeometry args={[...shape.pad.size]} />
         </mesh>

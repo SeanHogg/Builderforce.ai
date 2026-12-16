@@ -6,7 +6,7 @@
 
 import type { AgentWorldRow } from '../../../viewSpec/agentWorldTypes';
 import { isLandmarkKind } from '../landmarks/landmarkSites';
-import { handleTag, kindOfPlace } from '../../interaction/affordances';
+import { handleTag, kindOfPlace, type HandleTag } from '../../interaction/affordances';
 
 /** What a place is drawn as in the HQ quarter. */
 export type HqPlaceKind = 'lot' | 'card' | 'kiosk';
@@ -26,9 +26,20 @@ export function hqPlaceKind(row: AgentWorldRow): HqPlaceKind | null {
     return row.id.startsWith('object:') ? 'card' : 'kiosk';
 }
 
-/** The interaction layer's tag for a place this quarter draws (its badge, hover and action bar find it on the group's `userData`). */
-export function placeHandle(row: AgentWorldRow, running?: boolean): ReturnType<typeof handleTag> {
-    return handleTag({ key: row.id, kind: kindOfPlace(row) ?? 'door', name: row.title, ...(running === undefined ? {} : { running }) });
+/** What a place's tag may add: a name other than the row's, a stage halo, and its own Run / Publish (`placeActions`). */
+export type PlaceHandleExtra = Partial<Pick<HandleTag, 'name' | 'highlight' | 'actions'>>;
+
+/**
+ * The interaction layer's tag for a place drawn in the world (its badge, hover and action bar find it on the group's
+ * `userData`): the HQ quarter's lots, cards and kiosks, and the landmarks.
+ */
+export function placeHandle(row: AgentWorldRow, running?: boolean, extra: PlaceHandleExtra = {}): ReturnType<typeof handleTag> {
+    return handleTag({
+        key: row.id, kind: kindOfPlace(row) ?? 'door', name: extra.name ?? row.title,
+        ...(running === undefined ? {} : { running }),
+        ...(extra.highlight ? { highlight: true } : {}),
+        ...(extra.actions ? { actions: extra.actions } : {}),
+    });
 }
 
 /** The shell's HQ row (landmark `hq`), whose id the HQ room's tag carries; none ⇒ the room is scenery. */

@@ -125,7 +125,7 @@
       "@webdit/torch/pyodide": ["../webdit/torch/src/pyodide/index.ts"],
       "react": ["./node_modules/@types/react"],
       "react-dom": ["./node_modules/@types/react-dom"],
-      "react-dom/client": ["./node_modules/@types/react-dom/client.d.ts"],
+      "react-dom/client": ["./node_modules/@types/react-dom/client"],
       "three": ["./node_modules/@types/three"],
       "@react-three/fiber": ["./node_modules/@react-three/fiber"],
       "@react-three/drei": ["./node_modules/@react-three/drei"],

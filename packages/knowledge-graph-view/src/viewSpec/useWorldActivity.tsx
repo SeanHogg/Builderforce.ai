@@ -3,6 +3,7 @@ import { askCards, chatEyes, setChatVisible, type AskDecision, type WorldActivit
 import { activityAgents, type WorldActivity } from './worldActivity';
 import type { AgentWorldCopy, AgentWorldRow, AgentWorldTab } from './agentWorldTypes';
 import { WorldAskCard } from './WorldAskCard';
+import { agentSwatch } from './agentColours';
 import { readRaw, remember, SHELL_KEYS } from './shellStorage';
 
 /** Hidden chats, remembered for the tab's session. */
@@ -74,14 +75,19 @@ export function useWorldActivity({ world, copy, tab, open, live, choose, onAnswe
     const listedIds = new Set(listed);
     const roster = world?.agents.filter(agent => !listedIds.has(agent.id)) ?? [];
     const panels = activity ? {
-        ...(allAsks.length ? { needsYou: <div className="aw-ask-list">{listCards.map(card => <div key={card.id} data-hidden-in-world={hiddenAsks.has(card.id) || undefined}>
+        ...(allAsks.length ? { needsYou: <div className="aw-ask-list">{listCards.map(card => <div key={card.id} className="aw-needs-row" data-hidden-in-world={hiddenAsks.has(card.id) || undefined}>
+            {/* The row's kind glyph (? a question, ! an approval) and the asking agent's colour (mockup M:100-112). */}
+            <span className="aw-needs-row__mark" aria-hidden="true"><b data-tone={card.kind}>{card.kind === 'approval' ? '!' : '?'}</b><i className="aw-swatch" style={agentSwatch(card.agentId)} /></span>
             {card.presentation === 'panel' ? <WorldAskCard card={card} activity={activity} />
                 : <button className="aw-btn" type="button" onClick={() => setAskId(card.id)}>{card.question}</button>}
             {hiddenAsks.has(card.id) ? <small className="aw-muted">{copy.hiddenInWorld}</small> : null}
         </div>)}</div> } : {}),
         ...(chatRows.size ? { chats: <div className="aw-activity-list">{chatEyes([...chatRows.keys()], hidden).map(eye => {
             const label = chatRows.get(eye.chatId)!;
+            const lead = agents.find(agent => agent.id === eye.chatId);
             return <div key={eye.chatId}>
+                {/* The chat's lead colour and its run state (mockup M:117-146). */}
+                <i className="aw-swatch" style={agentSwatch(eye.chatId)} data-state={lead?.waiting ? 'waiting' : lead?.state ?? 'idle'} aria-hidden="true" />
                 <button type="button" className="aw-btn" aria-pressed={focus === eye.chatId} aria-label={copy.focusChat + ' ' + label}
                     onClick={() => setFocus(value => value === eye.chatId ? undefined : eye.chatId)}>{label}</button>
                 <button type="button" className="aw-btn" aria-pressed={eye.visible} aria-label={(eye.visible ? copy.hideChat : copy.showChat) + ' ' + label}

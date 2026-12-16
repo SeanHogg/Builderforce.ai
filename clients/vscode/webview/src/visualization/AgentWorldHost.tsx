@@ -21,6 +21,7 @@ import type { ChatRef, RailSnapshot } from '../../../src/chatRail/railProtocol';
 
 import { replayWorldHistory, worldAt, worldBudgetMeter, type AskDecision, type WorldState } from '@builderforce/agent-world';
 import { AgentWorldSurface, focusFromViewSpec, type AgentWorldTab, type AgentWorldCopy, type ReplaySelection, type WorldBudget } from '@builderforce/knowledge-graph-view';
+import { hostWorldCopy } from './hostWorldCopy';
 import './visualization.css';
 import { shouldFocusChanges } from './worldChangeFocus';
 import { ChangeTree } from './ChangeTree';
@@ -89,9 +90,10 @@ interface Props {
   knowledgeRequests?: number;
   spec?: ViewSpec | null;
 }
-export function AgentWorldHost({init, ports, copy, stageLabels, stage, spec, diffText, reviewing, knowledgeRequests}: Props) {
+export function AgentWorldHost({init, ports, copy: sharedCopy, stageLabels, stage, spec, diffText, reviewing, knowledgeRequests}: Props) {
   const labels = init.labels;
   const t = makeT(labels);
+  const copy = useMemo(() => hostWorldCopy(sharedCopy), [sharedCopy]);
   const pendingChanges = init.pendingChanges;
   const [focusTab, setFocusTab] = useState<{ tab: AgentWorldTab; nonce: number }>();
   const nonce = useRef(0);

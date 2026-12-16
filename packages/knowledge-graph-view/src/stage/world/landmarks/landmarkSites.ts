@@ -100,6 +100,17 @@ export function landmarkAnchors(places: readonly AgentWorldRow[], unit: number =
     return anchors;
 }
 
+/**
+ * The city gate's anchor: the gate place's when the host has one, else where the gate stands in the design. The site
+ * sign stands on it and a review's crew walks in through it.
+ */
+export function gateAnchor(anchors: readonly LandmarkAnchor[], unit: number = U): Pick<LandmarkAnchor, 'position' | 'label'> {
+    const gate = anchors.find((anchor) => anchor.kind === 'gate');
+    if (gate) return gate;
+    const { home: [x, z], labelY } = LANDMARK_SITES.gate;
+    return { position: [x * unit, 0, z * unit], label: [x * unit, labelY * unit, z * unit] };
+}
+
 /** The anchors an agent is at (its focus is one of the anchor's rows): the sources mast blinks while it is read. */
 export function busyAnchorIds(anchors: readonly LandmarkAnchor[], agents: readonly { focus?: string }[] | undefined): ReadonlySet<string> {
     const focused = new Set((agents ?? []).map((agent) => agent.focus).filter((focus): focus is string => !!focus));

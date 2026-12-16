@@ -7,9 +7,13 @@
 import { createContext } from 'react';
 import type { CanvasRoomDesign } from '@builderforce/creation-canvas-contract';
 import type { AgentWorldRow, ObjectViewModel } from '../../../viewSpec/agentWorldTypes';
+import type { HandleTag } from '../../interaction/affordances';
 
 /** A place's run state: a website lot's Running, the App kiosk's screen. Absent from the map ⇒ stopped. */
 export type PlaceRun = 'running' | 'starting';
+
+/** What the world asks of a place's host: the object panel's own Play / Stop and Publish, for that place. */
+export type PlaceAction = 'run' | 'stop' | 'publish';
 
 /** One folder of a website: its name and how many files it holds (one storey each). */
 export interface LotFolder {
@@ -26,6 +30,15 @@ export interface WorkspaceSiteValue {
     folders?: Readonly<Record<string, readonly LotFolder[]>>;
     /** The HQ's room design. Absent ⇒ the stand-up room every session starts with. */
     roomDesign?: CanvasRoomDesign;
+    /**
+     * Runs a place's Play / Stop or Publish through the host's ONE action source (the object panel's): on the open object
+     * at once, on another place once the host has opened it. Absent ⇒ the world offers no Run or Publish of its own.
+     */
+    placeAction?: (id: string, action: PlaceAction) => void;
+    /** The place open in the object panel now; absent ⇒ none is. */
+    openId?: string;
+    /** Brings the open object's panel forward (the drawer, on its object). */
+    focusPanel?: () => void;
 }
 
 export const WorkspaceSiteContext = createContext<WorkspaceSiteValue | null>(null);
@@ -42,4 +55,15 @@ export function placeRunOf(
     if (view.running) return { [picked]: 'running' };
     if (view.starting) return { [picked]: 'starting' };
     return undefined;
+}
+
+/**
+ * A place's own Run (Stop while it runs) and Publish handlers for its interaction tag, through the site's `placeAction`.
+ * The action bar shows each only where the place's kind offers it (`AFFORD`). No action port ⇒ none.
+ */
+export function placeActions(site: Pick<WorkspaceSiteValue, 'placeAction' | 'run'> | null | undefined, id: string): HandleTag['actions'] | undefined {
+    const act = site?.placeAction;
+    if (!act) return undefined;
+    const running = site.run?.[id] === 'running';
+    return { run: () => act(id, running ? 'stop' : 'run'), publish: () => act(id, 'publish') };
 }

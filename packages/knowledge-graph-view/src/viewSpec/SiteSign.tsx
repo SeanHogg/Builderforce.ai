@@ -3,6 +3,7 @@ import type { AgentWorldCopy, SiteSignState, SiteStatus } from './agentWorldType
 import type { GraphChrome } from './worldGraph';
 import { fillTemplate } from '../template';
 import '../stage/world/worldOverlays.css';
+import './siteSign.css';
 
 const STATUS_COPY: Record<SiteStatus, keyof AgentWorldCopy> = {
     loading: 'loading',

@@ -1,7 +1,7 @@
-import { useRef, useState, type CSSProperties } from 'react';
+import { useRef, useState } from 'react';
 import type { AskCard, AskDecision } from '@builderforce/agent-world/stage';
 import type { WorldActivity } from './worldActivity';
-import { agentColourIndex } from './agentColours';
+import { agentSwatch } from './agentColours';
 import { fillTemplate } from '../template';
 import '../stage/world/worldOverlays.css';
 
@@ -13,10 +13,10 @@ import '../stage/world/worldOverlays.css';
  */
 export type AskVariant = 'full' | 'compact' | 'pill';
 
-/** The asking agent's name and its colour swatch (`--c`), for the card's header. */
+/** The asking agent's name, whether it works in a chat, and its colour swatch (`--c`), for the card's header. */
 function asker(card: AskCard, activity: WorldActivity) {
     const agent = activity.agents.find(a => a.id === card.agentId);
-    return { name: agent?.name ?? agent?.role ?? card.agentId, swatch: { '--c': `var(--aw-agent-${agentColourIndex(card.agentId)})` } as CSSProperties };
+    return { name: agent?.name ?? agent?.role ?? card.agentId, inChat: !!agent?.chatId, swatch: agentSwatch(card.agentId) };
 }
 
 export function WorldAskCard({ card, activity, variant }: { card: AskCard; activity: WorldActivity; variant?: AskVariant }) {
@@ -60,5 +60,7 @@ export function WorldAskCard({ card, activity, variant }: { card: AskCard; activ
             <button type="button" className="aw-btn" key={action.id} disabled={status === 'sending' || (free && !answer.trim())}
                 onClick={() => void submit(action.decision)}>{action.option ?? copy[action.verb]}</button>)}</div>}
         {status === 'failed' && <p role="alert">{copy.answerFailed}</p>}
+        {/* An agent working in a chat can be answered there too (mockup M:765, M:3931): the link opens it in the panel. */}
+        {who.inChat && <button type="button" className="aw-ask__chat" onClick={() => activity.selectAgent(card.agentId)}>{copy.askInChat}</button>}
     </article>;
 }

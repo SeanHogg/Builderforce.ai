@@ -21,7 +21,8 @@ export interface LineRange {
 
 /** The events themselves, without the envelope a stream adds. */
 export type ProtocolBody =
-  | { type: "agent.joined"; agentId: string; role: string; name?: string; parentId?: string; department?: string; source: AgentSource }
+  /** `crew`: one of a review's crew, which walks in through the city gate (M:2558). */
+  | { type: "agent.joined"; agentId: string; role: string; name?: string; parentId?: string; department?: string; source: AgentSource; crew?: true }
   /** A tool call. `phase: "start"` while it runs, `"end"` when it finished (`ok`). `path` names the file it read or wrote. */
   | { type: "agent.tool"; agentId: string; tool: string; phase: "start" | "end"; label?: string; ok?: boolean; mutating?: boolean; path?: string }
   /**

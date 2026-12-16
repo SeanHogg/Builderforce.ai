@@ -27,6 +27,21 @@
 .aw-plate[data-state="waiting"] .aw-plate__st { background:var(--bf-danger); animation:aw-st-pulse 1s ease-in-out infinite; }
 .aw-plate[data-sub] { font-size:11px; padding:2px 7px 3px; }
 .aw-plate[data-waiting] { border-color:var(--bf-danger); }
+.aw-plate[aria-pressed="true"] { box-shadow:0 0 0 2px var(--c), var(--stage-shadow,none); }
+.aw-plate[data-person] { border-left-style:dotted; }
+.aw-ask__chat { justify-self:start; margin:0; padding:0; border:0; background:none; font:inherit; font-size:11px; color:var(--bf-accent); text-decoration:underline; cursor:pointer; }
+.aw-ask__chat:focus-visible { outline:2px solid var(--stage-focus,var(--bf-accent)); outline-offset:2px; }
+/* ---- agent colour swatches (needs-you rows, chat rows): the agent's colour, ringed by its run state ---- */
+.aw-swatch { display:inline-block; flex:none; width:10px; height:10px; border-radius:3px; background:var(--c,var(--bf-text-muted)); vertical-align:middle; }
+.aw-swatch[data-state="executing"] { box-shadow:0 0 0 2px var(--bf-success); }
+.aw-swatch[data-state="waiting"], .aw-swatch[data-state="failed"] { box-shadow:0 0 0 2px var(--bf-danger); }
+.aw-swatch[data-state="recovering"] { box-shadow:0 0 0 2px var(--bf-warning); }
+.aw-activity-list > div:has(> .aw-swatch) { align-items:center; }
+.aw-needs-row { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.aw-needs-row > :not(.aw-needs-row__mark) { flex:1 1 auto; min-width:0; }
+.aw-needs-row__mark { display:inline-flex; align-items:center; gap:4px; flex:none; }
+.aw-needs-row__mark b { display:inline-grid; place-items:center; width:16px; height:16px; border-radius:50%; font-size:11px; color:var(--bf-surface); background:var(--bf-danger); }
+.aw-needs-row__mark b[data-tone="question"] { background:var(--bf-warning); }
 /* far away: name and LEAD only; pushed far from its figure: the name, then a dot with the first word beside it */
 .aw-plate[data-far] .aw-plate__act, .aw-plate[data-far] .aw-plate__tag { display:none; }
 .aw-plate[data-cpt] .aw-plate__more, .aw-plate[data-cpt] .aw-plate__tag { display:none; }
@@ -95,6 +110,8 @@
 .aw-place-plate[data-busy] { box-shadow:0 0 0 1px var(--bf-accent); }
 .aw-place-plate__row { padding:2px 6px; font:600 11px/1.2 system-ui,sans-serif; color:var(--bf-text); background:var(--stage-glass,var(--bf-surface)); border:1px solid var(--bf-border); border-radius:4px; white-space:nowrap; cursor:pointer; }
 .aw-place-plate__row:focus-visible { outline:2px solid var(--stage-focus,var(--bf-accent)); outline-offset:1px; }
+.aw-place-plate__row[data-open] { border-color:var(--stage-focus,var(--bf-accent)); }
+.aw-place-plate__open, .aw-lot-sign__open { display:block; font-weight:500; color:var(--bf-text-muted); }
 .aw-storey-label { position:absolute; transform:translate(-50%,-100%); pointer-events:none; font:11px/1.2 ui-monospace,Consolas,monospace; color:var(--bf-text); white-space:nowrap; background:var(--stage-glass,var(--bf-surface)); border:1px solid var(--bf-border); border-radius:4px; padding:1px 5px; }
 .aw-running-badge { position:absolute; transform:translate(-50%,-100%); pointer-events:none; font:600 11px/1 ui-monospace,Consolas,monospace; color:var(--bf-text); white-space:nowrap; background:color-mix(in srgb,var(--stage-bg,var(--bf-surface)) 72%,transparent); padding:3px 6px; border-radius:4px; }
 

@@ -44,7 +44,7 @@ function SwitcherList({ currentId, close, onExitToLibrary, onShare }: { currentI
     >{entry.title}</Link>)}
     <WorldSites close={close} />
     <button type="button" className={styles.switcherRow} onClick={newCanvas}><Icon name="plus" size={14} />{t('newApp')}</button>
-    {onShare && <button type="button" className={styles.switcherRow} data-testid="project-switcher-share" onClick={() => { close(); onShare(); }}><Icon name="share" size={14} />{t('share')}</button>}
+    {onShare && <button type="button" className={styles.switcherRow} data-testid="project-switcher-share" onClick={() => { close(); onShare(); }}><Icon name="share-canvas" size={14} />{t('share')}</button>}
     {onExitToLibrary && <button type="button" className={styles.switcherRow} onClick={() => { close(); onExitToLibrary(); }}>{t('back')}</button>}
   </div>;
 }
