@@ -34,7 +34,7 @@ export interface GatewayModelSurface {
   canUsePremiumModels?: boolean;
   canChooseModel?: boolean;
   canUseFrontierModels?: boolean;
-  /** The tenant's resolved plan ('free' | 'pro' | 'teams'). */
+  /** The tenant's resolved plan: free, pro or teams. */
   effectivePlan?: string;
   /** A premium override lifts a free plan onto the paid product. */
   premium?: boolean;

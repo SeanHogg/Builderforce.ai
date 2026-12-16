@@ -48,7 +48,10 @@ describe('bytes base64 — the one codec', () => {
   it('regression: a multi-megabyte blob round-trips (knowledge index, TTS audio, model upload)', () => {
     const big = new Uint8Array(3 * 1024 * 1024 + 7);
     for (let i = 0; i < big.length; i++) big[i] = (i * 31) & 0xff;
-    expect(base64ToBytes(bytesToBase64(big))).toEqual(big);
+    const back = base64ToBytes(bytesToBase64(big));
+    // Compare by hand: a deep toEqual over 3 MB is slow enough to time out a loaded CI runner.
+    expect(back.length).toBe(big.length);
+    expect(back.every((b, i) => b === big[i])).toBe(true);
   });
 
   it('regression: decoding tolerates missing padding and whitespace', () => {

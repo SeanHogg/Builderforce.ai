@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { PerCallOptions } from '../domain/types';
 import { splitTransportOptions } from './transportOptions';
 
 describe('splitTransportOptions', () => {
@@ -10,7 +11,8 @@ describe('splitTransportOptions', () => {
   });
 
   it('adds no headers when there is no idempotency key', () => {
-    const { body, request } = splitTransportOptions({ model: 'm' });
+    const params: PerCallOptions & { model: string } = { model: 'm' };
+    const { body, request } = splitTransportOptions(params);
     expect(body).toEqual({ model: 'm' });
     expect('headers' in request).toBe(false);
   });

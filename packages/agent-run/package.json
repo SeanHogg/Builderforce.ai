@@ -8,7 +8,6 @@
     ".": "./src/index.ts",
     "./memory": "./src/policy/memory/commit.ts",
     "./recall": "./src/policy/context/recall.ts",
-    "./gateway-transport": "./src/gatewayModelTransport.ts",
     "./source-quality": "./src/policy/guards/sourcePolicy.ts"
   },
   "types": "./src/index.ts",
