@@ -97,7 +97,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - run: node --test .github/scripts/affected-builds.test.mjs .github/scripts/release-workflow.test.mjs
+      - run: node --test .github/scripts/affected-builds.test.mjs .github/scripts/release-workflow.test.mjs .github/scripts/github-env.test.mjs
       - name: Select comparison base and affected jobs
         id: plan
         env:

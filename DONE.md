@@ -1,3 +1,13 @@
+## ✅ RESOLVED 2026-12-16 — DEFER-G024 `seedCode.yield.test.ts` failed on a loaded CI runner
+
+`packages/agent-tools/src/knowledge/index/seedCode.yield.test.ts` proved `extractFromSymbolsYielding` yields by counting a 0 ms `setInterval`'s ticks. The shared yield is time-budgeted (40 ms), so 6,000 files extracted inside one budget never yield and the timer got no turn: the Release run on `cf115c7de` failed with `expected 0 to be greater than 0` and passed on rerun.
+
+- **Deterministic witness.** `extractFromSymbolsYielding` takes an optional pause (5th argument) that it hands to the shared `mapYielding`; production passes none and keeps the time-budgeted yield. The test counts the injected pause (approval entry in `scripts/tests-unchanged.approved.mjs`), and `seedCode.pause.test.ts` pins that an abort inside the pause abandons the extract.
+
+## ✅ RESOLVED 2026-12-16 — Pipeline-bench record runs sign in with the QA account
+
+Record and live bench runs call the gateway and needed a dedicated `BF_EDITOR_KEY` repository secret, which blocked the Phase 0 recording. They now sign in with the existing QA account (`BF_QA_EMAIL` / `BF_QA_PASSWORD`) through qa-e2e's one `login()` and hand its 1 h workspace token to the bench (`qa-e2e/src/export-tenant-token.ts`, `bench:token`). The token is masked before it is written to `$GITHUB_ENV` (`.github/scripts/github-env.mjs`, tested in the Release workflow's script tests); the install step carries no secrets; replay on push never signs in.
+
 ## ✅ RESOLVED 2026-12-16 — DEFER-G022 cloud bench seam sent `""` for a tool-only assistant row
 
 The cloud bench seam (`api/src/application/runtime/transportProxy.ts`, `modelRequestOf`) read gateway rows back through `toRunRow`, which turned a tool-only assistant row's `null` content into the two-character text `""`. That text went back into the model transcript, so the cloud's cassette request hashes differed from every other surface's for the same conversation.

@@ -1,7 +1,7 @@
 /**
  * The real model a record/live run answers from when the driver hands the BenchModel no inner (spec §4 Modes). It is the ONE
  * gateway transport (`@builderforce/agent-run/gateway-transport`) over the shared wire client, configured from the environment:
- * `BF_EDITOR_KEY` (the bearer) and `BF_BASE_URL` (defaulting to the platform's `EDITOR_GATEWAY_BASE`). Replay never builds it.
+ * `BF_EDITOR_KEY` (a gateway bearer: an editor key, or in CI the QA account's workspace token) and `BF_BASE_URL` (defaulting to the platform's `EDITOR_GATEWAY_BASE`). Replay never builds it.
  * The key is never logged and never appears in an error message.
  */
 
@@ -25,7 +25,12 @@ export function realModelTransport(
   make: (options: GatewayTransportOptions) => ModelTransport = gatewayModelTransport,
 ): ModelTransport {
   const apiKey = env[REAL_MODEL_ENV.key]?.trim();
-  if (!apiKey) throw new Error(`pipeline-bench: record/live needs ${REAL_MODEL_ENV.key} (an editor key) in the environment`);
+  if (!apiKey) {
+    throw new Error(
+      `pipeline-bench: record/live needs ${REAL_MODEL_ENV.key} ` +
+        "(a gateway bearer: an editor key, or in CI the QA account's workspace token) in the environment",
+    );
+  }
   return make({ baseUrl: resolvePlatformBaseUrl(env[REAL_MODEL_ENV.baseUrl], EDITOR_GATEWAY_BASE), apiKey, surface: BENCH_GATEWAY_SURFACE });
 }
 

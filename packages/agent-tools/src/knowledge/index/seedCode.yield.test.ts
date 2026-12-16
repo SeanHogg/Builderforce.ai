@@ -9,15 +9,13 @@ describe('extractFromSymbolsYielding', () => {
   }));
 
   it('equals the synchronous extract and yields between slices', async () => {
-    let ticks = 0;
-    const timer = setInterval(() => { ticks++; }, 0);
-    const got = await extractFromSymbolsYielding('r', files);
-    clearInterval(timer);
+    let pauses = 0;
+    const got = await extractFromSymbolsYielding('r', files, undefined, undefined, async () => { pauses++; });
     expect(got).toEqual(extractFromSymbols('r', files));
     expect(got!.length).toBe(6000);
-    // It yields between slices: an interval timer got at least one turn while 6,000 files were extracted. A per-slice
-    // count is not asserted, since timer scheduling on a loaded CI machine makes it flaky.
-    expect(ticks).toBeGreaterThan(0);
+    // It yields between slices: the injected yield is offered while 6,000 files are extracted. Counted, not timed
+    // (DEFER-G024: an interval timer got no turn on a loaded CI runner).
+    expect(pauses).toBeGreaterThan(0);
   });
 
   it('abandons the work when aborted', async () => {
