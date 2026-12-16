@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { AGENT_TONES, agentColour, agentTone, KG_TOKENS, SITE_TONES, siteColour, siteTone, type ThemeColors } from './themeTokens';
+import { PALETTE_SIZE, TONE_ORDER } from '../stage/tones';
+import { AGENT_TONES, agentColour, agentTone, KG_TOKENS, SITE_TONES, siteColour, siteTone, WORLD_TOKENS, type WorldColors } from './themeTokens';
 
-/** A theme reading where each tone resolves to its own name, so a lookup shows which tone it read. */
-const COLORS = Object.fromEntries(Object.keys(KG_TOKENS).map((tone) => [tone, `colour:${tone}`])) as ThemeColors;
+/** A world reading where each tone resolves to its own name, so a lookup shows which tone it read. */
+const COLORS = Object.fromEntries(Object.keys(WORLD_TOKENS).map((tone) => [tone, `colour:${tone}`])) as WorldColors;
 
 describe('siteColour / agentColour', () => {
   it('maps the ordered sets onto --stage-site-N / --stage-agent-N in token order', () => {
-    expect(SITE_TONES.map((tone) => KG_TOKENS[tone][0])).toEqual([1, 2, 3, 4, 5, 6].map((n) => `--stage-site-${n}`));
-    expect(AGENT_TONES.map((tone) => KG_TOKENS[tone][0])).toEqual([1, 2, 3, 4, 5, 6, 7].map((n) => `--stage-agent-${n}`));
+    expect(SITE_TONES.map((tone) => WORLD_TOKENS[tone][0])).toEqual([1, 2, 3, 4, 5, 6].map((n) => `--stage-site-${n}`));
+    expect(AGENT_TONES.map((tone) => WORLD_TOKENS[tone][0])).toEqual([1, 2, 3, 4, 5, 6, 7].map((n) => `--stage-agent-${n}`));
   });
 
   it('reads the index-th colour, 0-based', () => {
@@ -43,11 +44,24 @@ describe('siteColour / agentColour', () => {
 
 describe('the World tones', () => {
   it('read the world palette tokens, not the board or shell ones', () => {
-    expect(KG_TOKENS.ground[0]).toBe('--stage-ground');
-    expect(KG_TOKENS.groundRing[0]).toBe('--stage-ground-ring');
-    expect(KG_TOKENS.fog[0]).toBe('--stage-fog');
-    expect(KG_TOKENS.sky[0]).toBe('--stage-sky');
-    expect(KG_TOKENS.buildingBody[0]).toBe('--stage-building-body');
-    expect(KG_TOKENS.roof[0]).toBe('--stage-roof');
+    expect(WORLD_TOKENS.ground[0]).toBe('--stage-ground');
+    expect(WORLD_TOKENS.groundRing[0]).toBe('--stage-ground-ring');
+    expect(WORLD_TOKENS.fog[0]).toBe('--stage-fog');
+    expect(WORLD_TOKENS.sky[0]).toBe('--stage-sky');
+    expect(WORLD_TOKENS.buildingBody[0]).toBe('--stage-building-body');
+    expect(WORLD_TOKENS.roof[0]).toBe('--stage-roof');
+  });
+});
+
+describe('regression: the mark palette stays within its uniform', () => {
+  // WP-B first put the 23 World tones into KG_TOKENS, which the stage uploads as the marks' palette uniform:
+  // 112 tones against 96 slots threw at module load and took down every Knowledge view.
+  it('holds no more tones than the palette has slots', () => {
+    expect(TONE_ORDER.length).toBeLessThanOrEqual(PALETTE_SIZE);
+    expect(Object.keys(KG_TOKENS).length).toBeLessThanOrEqual(96);
+  });
+
+  it('keeps the World tones out of the mark palette', () => {
+    for (const tone of Object.keys(WORLD_TOKENS)) expect(Object.keys(KG_TOKENS), tone).not.toContain(tone);
   });
 });

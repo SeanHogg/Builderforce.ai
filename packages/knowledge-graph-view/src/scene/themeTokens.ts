@@ -109,8 +109,20 @@ export const KG_TOKENS = {
     worldWall: ['--stage-wall', '--bf-border-strong'],
     roomFloor: ['--stage-room-floor', '--bf-surface-2'],
     worldAccent: ['--stage-accent', '--bf-accent'],
-    // The World's palette (the mockup's, dark and light, in `@builderforce/design-system/tokens.css`): the scene
-    // background and fog, the ground and the navy ring round the plaza, the hemisphere light, a building and its roof.
+} as const satisfies Record<string, readonly [string, string]>;
+
+export type ThemeTone = keyof typeof KG_TOKENS;
+export type ThemeColors = Record<ThemeTone, string>;
+
+/**
+ * The World's palette (the mockup's, dark and light, in `@builderforce/design-system/tokens.css`): its OWN table,
+ * never part of {@link KG_TOKENS}. Every `KG_TOKENS` tone is a slot in the marks' fixed-size palette uniform
+ * (`stage/tones.ts`), and the world's scene objects (ground, lights, buildings, figures) are not marks, so they must
+ * not spend palette slots. Resolve it with `readWorldColors` / `useWorldColors`, or `worldCssVar` in DOM chrome
+ * (`./themeColors`).
+ */
+export const WORLD_TOKENS = {
+    // The scene background and fog, the ground and the navy ring round the plaza, the hemisphere light, a building and its roof.
     worldBg: ['--stage-bg', '--bf-surface'],
     sky: ['--stage-sky', '--bf-surface'],
     fog: ['--stage-fog', '--bf-surface'],
@@ -137,13 +149,13 @@ export const KG_TOKENS = {
     agent7: ['--stage-agent-7', '--bf-accent'],
 } as const satisfies Record<string, readonly [string, string]>;
 
-export type ThemeTone = keyof typeof KG_TOKENS;
-export type ThemeColors = Record<ThemeTone, string>;
+export type WorldTone = keyof typeof WORLD_TOKENS;
+export type WorldColors = Record<WorldTone, string>;
 
 /** The per-site set, in token order (`--stage-site-1..6`). */
-export const SITE_TONES = ['site1', 'site2', 'site3', 'site4', 'site5', 'site6'] as const satisfies readonly ThemeTone[];
+export const SITE_TONES = ['site1', 'site2', 'site3', 'site4', 'site5', 'site6'] as const satisfies readonly WorldTone[];
 /** The agent palette, in token order (`--stage-agent-1..7`). */
-export const AGENT_TONES = ['agent1', 'agent2', 'agent3', 'agent4', 'agent5', 'agent6', 'agent7'] as const satisfies readonly ThemeTone[];
+export const AGENT_TONES = ['agent1', 'agent2', 'agent3', 'agent4', 'agent5', 'agent6', 'agent7'] as const satisfies readonly WorldTone[];
 
 export type SiteTone = (typeof SITE_TONES)[number];
 export type AgentTone = (typeof AGENT_TONES)[number];
@@ -154,22 +166,22 @@ function slot(index: number, length: number): number {
     return ((whole % length) + length) % length;
 }
 
-/** The tone of the `index`th site (0-based, wrapping). DOM chrome passes it to `cssVar`. */
+/** The tone of the `index`th site (0-based, wrapping). DOM chrome passes it to `worldCssVar`. */
 export function siteTone(index: number): SiteTone {
     return SITE_TONES[slot(index, SITE_TONES.length)]!;
 }
 
-/** The tone of the `index`th agent (0-based, wrapping). DOM chrome passes it to `cssVar`. */
+/** The tone of the `index`th agent (0-based, wrapping). DOM chrome passes it to `worldCssVar`. */
 export function agentTone(index: number): AgentTone {
     return AGENT_TONES[slot(index, AGENT_TONES.length)]!;
 }
 
-/** The `index`th site's resolved colour from a theme reading (`readThemeColors` / `useThemeColors`). */
-export function siteColour(index: number, colors: Pick<ThemeColors, SiteTone>): string {
+/** The `index`th site's resolved colour from a world reading (`readWorldColors` / `useWorldColors`). */
+export function siteColour(index: number, colors: Pick<WorldColors, SiteTone>): string {
     return colors[siteTone(index)];
 }
 
-/** The `index`th agent's resolved colour from a theme reading (`readThemeColors` / `useThemeColors`). */
-export function agentColour(index: number, colors: Pick<ThemeColors, AgentTone>): string {
+/** The `index`th agent's resolved colour from a world reading (`readWorldColors` / `useWorldColors`). */
+export function agentColour(index: number, colors: Pick<WorldColors, AgentTone>): string {
     return colors[agentTone(index)];
 }
