@@ -6,7 +6,7 @@
  */
 
 import { useContext, useEffect } from 'react';
-import { WORLD_CAMERA_MOTION, worldCameraModel, worldTrackDistance, worldZoomKnob } from '@builderforce/agent-world/placement';
+import { WORLD_CAMERA_MOTION, worldCameraModel, worldTrackDistance, worldZoomKnob, type WorldCameraModel } from '@builderforce/agent-world/placement';
 import { now, ORBIT_DEG_PER_PX, type RigController } from '@builderforce/stage3d/kit';
 import { ZOOM_STEP, type PanZoom } from '@builderforce/stage3d/stage';
 import { U } from '../../compute/tasks/placement/levelGeometry';
@@ -46,6 +46,18 @@ export function worldRigChrome(rig: RigController, world: boolean, panZoom: Pick
     };
 }
 
+/**
+ * The world camera model the stage adopts, in stage units. The mockup's height sink (heights fall as the view goes flat,
+ * `extrudeAt`) is the Agent World's own: only inside the world shell (`sinkHeights`). A plain Map holds the marks' extrude
+ * at full at every pitch, and its placement's resting depth shapes the heights.
+ */
+export function stageWorldCameraModel(interior: boolean, sinkHeights: boolean): WorldCameraModel {
+    const model = worldCameraModel(U, interior);
+    return sinkHeights ? model : { ...model, extrudeAt: FULL_EXTRUDE };
+}
+
+const FULL_EXTRUDE = (): number => 1;
+
 export interface WorldRigOptions { rig: RigController; placement: Placement | null; panZoom: Pick<PanZoom, 'reset'>; settle: () => void; bus: StageBus }
 
 /** Adopts the world camera model and publishes the rail's chrome when the view settles (never per frame). */
@@ -55,10 +67,12 @@ export function useWorldRig({ rig, placement, panZoom, settle, bus }: WorldRigOp
     const interior = world?.interior ?? false;
     // A placement waiting on its generation (null) keeps the model it has.
     const ready = placement !== null;
+    const shell = useContext(WorldGraphContext);
+    const sinkHeights = shell !== null;
     useEffect(() => {
-        if (ready) rig.setCameraModel(isWorld ? worldCameraModel(U, interior) : null);
-    }, [rig, ready, isWorld, interior]);
-    const publishRig = useContext(WorldGraphContext)?.publishRig;
+        if (ready) rig.setCameraModel(isWorld ? stageWorldCameraModel(interior, sinkHeights) : null);
+    }, [rig, ready, isWorld, interior, sinkHeights]);
+    const publishRig = shell?.publishRig;
     useEffect(() => {
         if (!publishRig) return undefined;
         const send = () => publishRig(worldRigChrome(rig, isWorld, panZoom, settle));

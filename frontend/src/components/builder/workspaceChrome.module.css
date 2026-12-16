@@ -329,7 +329,7 @@
 
 /* The object panel's address row: one line (address, open in a new tab, device size, Select to edit); the address gives way. */
 .previewToolbar[data-compact] { flex-wrap: nowrap; gap: 6px; overflow-x: auto; }
-.previewToolbar[data-compact] .addressPill { flex: 1 1 140px; margin: 0; border-radius: 999px; }
+.previewToolbar[data-compact] .addressPill { flex: 1 1 140px; margin: 0; border-radius: var(--radius-full); }
 
 .toolbarButton {
   height: 32px;

@@ -67,14 +67,17 @@ export function easeAngle(from: number, to: number, k: number): number {
 export const headingOf = (dx: number, dz: number): number => Math.atan2(-dx, -dz);
 
 /**
- * One frame of walking toward the target, `dt` seconds. Moves at most `speed·dt` (never overshoots), turns toward the
+ * One frame of walking toward the target, `dt` seconds. Moves at most `speed·dt` (never overshoots; the stride that ends inside the arrival radius lands on the target), turns toward the
  * way it goes and, once arrived, toward the target's own yaw. Reduced motion snaps to the target and its yaw.
  */
 export function stepWalker(walker: Walker, target: WalkTarget, dt: number, options: StepOptions): Walker {
   if (options.reducedMotion) return { x: target.x, y: target.y, z: target.z, yaw: target.yaw ?? walker.yaw, phase: walker.phase, moving: false };
   const dx = target.x - walker.x, dz = target.z - walker.z, dist = Math.hypot(dx, dz);
   const moving = dist > ARRIVE_EPSILON;
-  const step = moving ? Math.min(dist, options.speed * dt) / dist : 0;
+  // Arriving (it was walking, now inside the arrival radius) lands on the target instead of stopping short of it; a figure
+  // already standing inside the radius stays where it is.
+  const arriving = !moving && walker.moving;
+  const step = moving ? Math.min(dist, options.speed * dt) / dist : arriving ? 1 : 0;
   const goal = moving ? headingOf(dx, dz) : target.yaw;
   return {
     x: walker.x + dx * step,

@@ -108,13 +108,13 @@ export function WorkspaceBottomPanel({ projectId, onTerminalReady, onTerminalInp
               </button>
             ))}
           </div>
-        ) : (
+        ) : barHosted ? null : (
           <>
             {summary}
             {!problemsHosted && <ProblemsStatusItem count={failures.length} onOpen={() => open('problems')} />}
           </>
         )}
-        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center' }}>{expanded ? tools : trailing}</div>
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center' }}>{expanded ? tools : barHosted ? null : trailing}</div>
         <button
           type="button"
           className={styles.statusItem}

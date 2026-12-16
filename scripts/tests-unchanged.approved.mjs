@@ -130,9 +130,9 @@ export const APPROVED_PERMANENT = [
   {
     // The fixture decodes the transferred planes before checking renderer coordinates.
     file: 'packages/knowledge-graph-view/src/compute/tasks/placement/world.test.ts',
-    blob: 'd083066cbfdf9cd00c3cb332ab9a485fb6a03dbf',
-    changed: 'The hidden file anchor is checked against the shared building-door clearance.',
-    reason: 'P4 grounds avatars at the building entrance. The invisible overview slot now carries that entrance directly.',
+    blob: 'da5481444c7a7d1f07ed0e40a1d4a4af80935add',
+    changed: 'The hidden file anchor is checked against the shared building-door clearance. Re-approved after WP-D (831732568): a selected floor now has exactly one wireframe box per floor (was: more wireframes than floors) and at least one dimmed box.',
+    reason: 'P4 grounds avatars at the building entrance. The invisible overview slot now carries that entrance directly. WP-D (agent-world fidelity inventory §4 Interior) dims the other floors to .12 like the mockup instead of wireframing them; the new expectation is an exact count plus a new dim assertion, so no assertion is weakened.',
     approvedBy: APPROVED_BY,
   },
   {

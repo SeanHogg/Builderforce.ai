@@ -54,7 +54,7 @@ describe('live-session play', () => {
         fireEvent.click(play());
         runFrame(0);
         view.rerender(<WorldTimeline copy={copy} value={LIVE} onChange={vi.fn()} activity={files(160_000)} onScrub={onScrub} />);
-        fireEvent.click(screen.getByRole('button', { name: /^Replay speed/ }));
+        fireEvent.click(screen.getByRole('button', { name: '1×', description: /^Replay speed/ }));
         fireEvent.click(play());
         expect(play().getAttribute('aria-label')).toBe(copy.stop);
         runFrame(1_000);
@@ -94,7 +94,7 @@ describe('live-session play', () => {
     it('regression: with nothing to play the play and speed buttons are disabled', () => {
         render(<WorldTimeline copy={copy} value={LIVE} onChange={vi.fn()} />);
         expect(play().hasAttribute('disabled')).toBe(true);
-        expect(screen.getByRole('button', { name: /^Replay speed/ }).hasAttribute('disabled')).toBe(true);
+        expect(screen.getByRole('button', { name: '1×', description: /^Replay speed/ }).hasAttribute('disabled')).toBe(true);
     });
 });
 

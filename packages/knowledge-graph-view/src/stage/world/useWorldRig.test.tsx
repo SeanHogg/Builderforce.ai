@@ -10,7 +10,7 @@ import { U } from '../../compute/tasks/placement/levelGeometry';
 import { WorldGraphContext, type RigChrome, type WorldGraph } from '../../viewSpec/worldGraph';
 import type { StageBus } from '../anchor/stageBus';
 import type { Placement } from '../types';
-import { useWorldRig, worldCameraOf, worldRigChrome } from './useWorldRig';
+import { stageWorldCameraModel, useWorldRig, worldCameraOf, worldRigChrome } from './useWorldRig';
 
 const placementOf = (camera: string, level: string, inside = false): Placement => ({
     cacheKey: `1|${camera}|`, level: { level }, ...(inside ? { worldFloors: { buildingId: 'b1', floors: [] } } : {}),
@@ -64,6 +64,30 @@ describe('regression: the stage adopts the world camera model', () => {
         expect(typeof chrome.track).toBe('function');
         unmount();
         expect(publishRig).toHaveBeenLastCalledWith(null);
+    });
+
+    it('regression: heights sink as the view goes flat only inside the world shell; a plain Map keeps the extrude at full', () => {
+        const plain = rigOf();
+        renderHook(() => useWorldRig({ rig: asRig(plain), placement: city, panZoom, settle: () => {}, bus }));
+        const plainModel = plain.setCameraModel.mock.calls.at(-1)![0];
+        expect(plainModel.distance).toEqual(worldCameraModel(U, false).distance);
+        expect(plainModel.extrudeAt(85)).toBe(1);
+
+        const inShell = rigOf();
+        const wrapper = ({ children }: { children: ReactNode }) => <WorldGraphContext.Provider value={{ publishRig: vi.fn() } as unknown as WorldGraph}>{children}</WorldGraphContext.Provider>;
+        renderHook(() => useWorldRig({ rig: asRig(inShell), placement: city, panZoom, settle: () => {}, bus }), { wrapper });
+        const shellModel = inShell.setCameraModel.mock.calls.at(-1)![0];
+        expect(shellModel.extrudeAt(85)).toBeCloseTo(worldCameraModel(U, false).extrudeAt(85));
+        expect(shellModel.extrudeAt(85)).toBeLessThan(0.5);
+    });
+});
+
+describe('stageWorldCameraModel', () => {
+    it('is the world model with or without its height sink', () => {
+        const full = stageWorldCameraModel(false, false);
+        expect(full.extrudeAt(85)).toBe(1);
+        expect(full.pitch).toEqual(worldCameraModel(U, false).pitch);
+        expect(stageWorldCameraModel(true, true).extrudeAt(60)).toBe(worldCameraModel(U, true).extrudeAt(60));
     });
 });
 
