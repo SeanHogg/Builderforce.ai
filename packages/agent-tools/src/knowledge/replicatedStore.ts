@@ -25,6 +25,7 @@ import { canonicalJson, type Extracted, type KnowledgeStore, type NodeRef, type 
 import { factDigest, relationDigest } from '@seanhogg/builderforce-memory/knowledge/pack';
 import { sourcePathIn } from './rootId.js';
 import { factKey, fileKey, relationKey, type ReplicaQueue } from './replicaQueue.js';
+import { createTimeBudget, type TimeBudget } from './timeBudgetedYield.js';
 
 /** Whether two extract bodies serialise identically (same entries, same key order): a fast, conservative "unchanged" test. */
 export function sameBody(a: unknown, b: unknown): boolean {
@@ -78,6 +79,8 @@ export interface ReplicatedStoreArgs {
     /** `sourceRef` → content hash as of the last local review: what an unchanged file is compared with. Read once, lazily. */
     knownHashes?(): Promise<ReadonlyMap<string, string>>;
     onError?(error: unknown): void;
+    /** The time budget of the seed's per-hash loops. Default: a fresh `createTimeBudget()` per seed. Tests inject one. */
+    budget?: TimeBudget;
 }
 
 export function replicatedKnowledgeStore(args: ReplicatedStoreArgs): KnowledgeStore {
@@ -146,13 +149,21 @@ export function replicatedKnowledgeStore(args: ReplicatedStoreArgs): KnowledgeSt
                 }
             }
             if (!through.getExtracted || !local.putExtracted || !local.getExtracted) return;
+            // Each await below may resolve as a microtask, so without a yield thousands of hashes were ONE macrotask of the
+            // host (DEFER-G023): once a slice of work has used its budget, the event loop is handed back. `due()` is one clock
+            // read per hash; a promise is awaited only when a yield is due.
+            const budget = args.budget ?? createTimeBudget();
             const missing: string[] = [];
-            for (const h of new Set(hashes)) if (!(await local.getExtracted(h))) missing.push(h);
+            for (const h of new Set(hashes)) {
+                if (!(await local.getExtracted(h))) missing.push(h);
+                if (budget.due()) await budget.pause();
+            }
             if (missing.length === 0) return;
             await through.preloadExtracted?.(missing);
             for (const h of missing) {
                 const hit = await through.getExtracted(h);
                 if (hit) await local.putExtracted(h, hit); // an explicit [] (nothing extracted) is kept distinct from absent
+                if (budget.due()) await budget.pause();
             }
         } catch (error) {
             args.onError?.(error); // offline or rate-limited: the review extracts what it still lacks

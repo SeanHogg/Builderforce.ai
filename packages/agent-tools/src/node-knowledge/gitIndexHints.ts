@@ -14,7 +14,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { runGit } from '../node-git-history.js';
+import { runGit, type GitRunner } from '../node-git-history.js';
 import { msToNs, type GitHints } from '@seanhogg/builderforce-memory/knowledge';
 
 /** git is a shortcut: past this the walk does not wait for it. */
@@ -68,18 +68,24 @@ export function parseDirtyAgainstIndex(out: string): Set<string> {
     return dirty;
 }
 
-/** The clean tracked files under `rootPath` with their index blob ids, or undefined when git cannot say. */
-export async function gitIndexHints(rootPath: string, opts: { timeoutMs?: number; now?: () => number } = {}): Promise<GitHints | undefined> {
+/**
+ * The clean tracked files under `rootPath` with their index blob ids, or undefined when git cannot say. `rev-parse` runs FIRST:
+ * outside a work tree (a non-git folder) that one process is all it costs, and no ls-files or status is started (DEFER-G023).
+ * Inside one, ls-files and status run concurrently, each started on its own turn by `runGit`'s gate. `run` is injectable for tests.
+ */
+export async function gitIndexHints(rootPath: string, opts: { timeoutMs?: number; now?: () => number; run?: GitRunner } = {}): Promise<GitHints | undefined> {
     const timeoutMs = opts.timeoutMs ?? GIT_HINTS_TIMEOUT_MS;
+    const run = opts.run ?? runGit;
     const takenAtNs = msToNs((opts.now ?? Date.now)());
-    const [where, staged, status] = await Promise.all([
-        runGit(rootPath, ['rev-parse', '--is-inside-work-tree', '--show-prefix'], { timeoutMs }),
-        runGit(rootPath, [...GIT_LS_FILES_ARGS], { timeoutMs }),
-        runGit(rootPath, [...GIT_STATUS_ARGS], { timeoutMs }),
-    ]);
-    if (where.stdout === undefined || staged.stdout === undefined || status.stdout === undefined) return undefined;
+    const where = await run(rootPath, ['rev-parse', '--is-inside-work-tree', '--show-prefix'], { timeoutMs });
+    if (where.stdout === undefined) return undefined;
     const [inside, prefix = ''] = where.stdout.split(/\r?\n/);
     if (inside !== 'true') return undefined;
+    const [staged, status] = await Promise.all([
+        run(rootPath, [...GIT_LS_FILES_ARGS], { timeoutMs }),
+        run(rootPath, [...GIT_STATUS_ARGS], { timeoutMs }),
+    ]);
+    if (staged.stdout === undefined || status.stdout === undefined) return undefined;
     const blobs = parseLsFilesStaged(staged.stdout);
     for (const path of parseDirtyAgainstIndex(status.stdout)) {
         // A dirty path that is not under the root means the paths do not line up as assumed: trust none of them.

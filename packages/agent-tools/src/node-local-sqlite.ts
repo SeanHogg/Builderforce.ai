@@ -5,14 +5,15 @@
  * `node:sqlite` is loaded at RUNTIME, never imported: it exists from Node 22.13 (unflagged), and a host on an older
  * Node must still start. Such a host gets {@link LocalSqliteUnavailableError}, which a caller catches.
  *
- * {@link openLocalSqlite} always sets a busy timeout (a held writer is waited on, not stolen from). Two options are OPT-IN,
+ * {@link openLocalSqlite} always sets a busy timeout (a held writer is waited on, not stolen from). Three options are OPT-IN,
  * and only the knowledge store turns them on:
  *   - `check`: run `quick_check`; a file that is not a database, is malformed, or fails the check is refused with
  *     `local_record_store_corrupt`, never opened as an empty store. ONLY SQLITE_CORRUPT (11) and SQLITE_NOTADB (26) are
  *     corruption: a READONLY, IOERR, FULL, BUSY or EPERM failure is rethrown as it is (see {@link isCorruptError});
  *   - `wal`: ask for WAL; when the pragma does not answer `wal`, or the path is a network share (UNC, `\\wsl$`), use
  *     `journal_mode = DELETE`. The mode is reported.
- * A read-only open skips both.
+ *   - `synchronousNormalInWal`: `synchronous = NORMAL` when the mode in effect is WAL (no fsync per COMMIT; see the option).
+ * A read-only open skips all three.
  *
  * It also owns the process warning filter (one wrapper of `process.emitWarning`, rules added by whoever needs one): the
  * SQLite ExperimentalWarning rule is installed on load, and agent-runtime adds its own rules to the same filter.
@@ -163,6 +164,14 @@ export interface OpenLocalSqliteOptions {
     check?: boolean;
     /** Ask for WAL (DELETE on a network share or when WAL is refused). Opt-in (the knowledge store). Ignored when read-only. */
     wal?: boolean;
+    /**
+     * When the journal mode in effect is `wal`, set `synchronous = NORMAL` (DEFER-G023). Opt-in (the knowledge store). In WAL,
+     * NORMAL is still atomic and the file cannot be corrupted: it only stops fsyncing the WAL on every COMMIT (it syncs at a
+     * checkpoint), so a power loss may drop the last few commits. That is acceptable for a cache every review re-derives (under
+     * `.builderforce/cache`), and it takes the fsync off every apply and every `meta` write. A DELETE-mode file (a network share)
+     * keeps the default FULL: there NORMAL is NOT corruption-safe. Ignored when read-only.
+     */
+    synchronousNormalInWal?: boolean;
 }
 
 export interface OpenedLocalSqlite<Db = LocalSqliteDb> {
@@ -196,6 +205,11 @@ export function openLocalSqlite<Db = LocalSqliteDb>(path: string, opts: OpenLoca
             }
         } else {
             journalMode = 'unchanged'; // no statement beyond the busy timeout: the caller's own journal mode stands
+        }
+        if (opts.synchronousNormalInWal) {
+            // The mode IN EFFECT decides (a file left alone, `unchanged`, may already be WAL): reading it writes nothing.
+            const inEffect = journalMode === 'unchanged' ? String(firstValue(db.prepare('PRAGMA journal_mode').all()) ?? '').toLowerCase() : journalMode;
+            if (inEffect === 'wal') db.exec('PRAGMA synchronous = NORMAL');
         }
         return { db: db as unknown as Db, journalMode };
     } catch (err) {

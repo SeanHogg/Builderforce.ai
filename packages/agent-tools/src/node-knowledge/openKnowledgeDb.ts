@@ -26,8 +26,12 @@ export interface OpenKnowledgeDb {
     recoveredFrom?: string;
 }
 
-/** What the knowledge store asks of the opener: the corruption check and WAL are on here (and only here). */
-const knowledgeOpen = (busyTimeoutMs: number, wal = true) => ({ busyTimeoutMs, check: true, wal });
+/**
+ * What the knowledge store asks of the opener: the corruption check and WAL are on here (and only here), and so is
+ * `synchronous = NORMAL` while the file is in WAL (DEFER-G023): no fsync per COMMIT, still atomic and uncorruptible; a power
+ * loss may drop the last commits, which the next review re-derives (this file is a cache under `.builderforce/cache`).
+ */
+const knowledgeOpen = (busyTimeoutMs: number, wal = true) => ({ busyTimeoutMs, check: true, wal, synchronousNormalInWal: true });
 
 /**
  * The `format` a file already on disk was written with, read through a READ-ONLY connection (0 when there is no file, no `meta`

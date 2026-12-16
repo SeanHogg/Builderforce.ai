@@ -60,25 +60,70 @@ export interface GitRun {
   stderr?: string;
   /** Why it produced nothing, when it did not. */
   failure?: "timeout" | "buffer" | "error";
+  /** The error behind a failure (its `code`: `ENOENT` when git is not installed, else the exit code), for a caller that tells them apart. */
+  error?: unknown;
+}
+
+/** What starts one git process: `execFile("git", args, options, callback)` by default; a test injects its own. */
+export type GitExec = (
+  args: string[],
+  options: { cwd: string; maxBuffer: number; timeout: number; windowsHide: true },
+  callback: (error: Error | null, stdout: string, stderr: string) => void,
+) => void;
+
+export type GitRunner = (cwd: string, args: string[], opts?: { timeoutMs?: number; maxBuffer?: number }) => Promise<GitRun>;
+
+/**
+ * THE git start gate (DEFER-G023): each git process starts on its OWN turn of the event loop. Spawning a process costs the
+ * host thread several milliseconds of synchronous work (more on Windows), so three `execFile("git")` started in one tick (a
+ * `Promise.all`) were one 68 ms block of the extension host. Through the gate a waiter is released per turn (`setImmediate`, a
+ * check-phase callback, schedules the next release, which therefore runs on the NEXT loop iteration), so timers, I/O and input
+ * run between two starts. Only the START is serialised: the processes still run concurrently. `turn` is injectable for tests.
+ */
+export function createGitStartGate(turn: (release: () => void) => void = (release) => { setImmediate(release); }): () => Promise<void> {
+  const waiting: Array<() => void> = [];
+  let pumping = false;
+  const pump = (): void => {
+    waiting.shift()?.();
+    if (waiting.length > 0) turn(pump);
+    else pumping = false;
+  };
+  return () => new Promise<void>((resolve) => {
+    waiting.push(resolve);
+    if (!pumping) { pumping = true; turn(pump); }
+  });
+}
+
+/** The process's ONE gate: every git start in the host (this runner, the streaming log, and the hosts' own git spawns) awaits it. */
+export const gitStartTurn = createGitStartGate();
+
+const execGit: GitExec = (args, options, callback) => { execFile("git", args, options, callback); };
+
+/** A {@link GitRunner} over an injectable exec and gate (tests); {@link runGit} is the host's one. */
+export function createGitRunner(deps: { exec?: GitExec; startTurn?: () => Promise<void> } = {}): GitRunner {
+  const exec = deps.exec ?? execGit;
+  const startTurn = deps.startTurn ?? gitStartTurn;
+  return async (cwd, args, opts = {}) => {
+    await startTurn();
+    return new Promise<GitRun>((resolve) => {
+      try {
+        exec(["-c", "core.quotepath=false", ...args], { cwd, maxBuffer: opts.maxBuffer ?? MAX_BUFFER, timeout: opts.timeoutMs ?? TIMEOUT_MS, windowsHide: true }, (error, stdout, stderr) => {
+          if (!error) return resolve({ stdout, stderr });
+          const e = error as NodeJS.ErrnoException & { killed?: boolean };
+          resolve({ stderr, error, failure: e.killed ? "timeout" : e.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" ? "buffer" : "error" });
+        });
+      } catch (error) {
+        resolve({ failure: "error", error }); // a spawn that throws (a bad cwd) is reported as the run's failure
+      }
+    });
+  };
 }
 
 /**
- * THE git exec wrapper (history, churn and the knowledge fixes all use it): `git` in `cwd`
- * with `core.quotepath=false`. `stdout` is set only on success; a failure says why.
+ * THE git exec wrapper (history, churn, the knowledge fixes and the hosts' plain git queries all use it): `git` in `cwd` with
+ * `core.quotepath=false`, started through {@link gitStartTurn}. `stdout` is set only on success; a failure says why.
  */
-export function runGit(cwd: string, args: string[], opts: { timeoutMs?: number; maxBuffer?: number } = {}): Promise<GitRun> {
-  return new Promise((resolve) => {
-    try {
-      execFile("git", ["-c", "core.quotepath=false", ...args], { cwd, maxBuffer: opts.maxBuffer ?? MAX_BUFFER, timeout: opts.timeoutMs ?? TIMEOUT_MS, windowsHide: true }, (error, stdout, stderr) => {
-        if (!error) return resolve({ stdout, stderr });
-        const e = error as NodeJS.ErrnoException & { killed?: boolean };
-        resolve({ stderr, failure: e.killed ? "timeout" : e.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" ? "buffer" : "error" });
-      });
-    } catch {
-      resolve({ failure: "error" });
-    }
-  });
-}
+export const runGit: GitRunner = createGitRunner();
 const git = runGit;
 
 import type { RecentCommit } from './knowledge/worldHistory.js';
@@ -241,8 +286,9 @@ export function parseCommitFiles(log: string, prefix = ""): HistoryCommit[] {
 
 type StreamedHistory = { commits: HistoryCommit[] } | { failure: "timeout" | "buffer" | "error" };
 
-/** Runs the history `git log` in `cwd`, parsing stdout as it arrives; never holds the whole output as one string. */
-function streamHistory(cwd: string, args: string[], prefix: string, options: CommitFilesOptions): Promise<StreamedHistory> {
+/** Runs the history `git log` in `cwd` (started through the one gate), parsing stdout as it arrives; never holds the whole output as one string. */
+async function streamHistory(cwd: string, args: string[], prefix: string, options: CommitFilesOptions): Promise<StreamedHistory> {
+  await gitStartTurn();
   return new Promise((resolve) => {
     let done = false;
     const finish = (r: StreamedHistory): void => { if (!done) { done = true; clearTimeout(timer); resolve(r); } };

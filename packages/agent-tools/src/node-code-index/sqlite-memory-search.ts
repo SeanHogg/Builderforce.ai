@@ -1,5 +1,6 @@
 import { cosineSimilarity } from "@seanhogg/builderforce-memory/retrieval";
 import type { LocalSqliteDb } from "../node-local-sqlite.js";
+import { cachedStatement } from "../node-knowledge/statementCache.js";
 import { parseSqliteMemoryEmbedding, sqliteMemoryVectorBlob } from "./sqlite-memory-vector.js";
 
 interface SnippetOptions {
@@ -142,14 +143,15 @@ export function findSqliteMemoryChunkFileHash(
   db: LocalSqliteDb,
   chunkId: string,
 ): string | undefined {
-  const row = db
-    .prepare(
-      `SELECT f.hash
+  // A fixed SQL text: compiled once per connection (DEFER-G023). The search queries above stay per-call prepares: their text
+  // carries a caller-built source filter (`AND source IN (?, …)` sized by the sources), which must not grow the statement cache.
+  const row = cachedStatement(
+    db,
+    `SELECT f.hash
        FROM chunks c
        JOIN files f ON f.path = c.path AND f.source = c.source
       WHERE c.id = ?`,
-    )
-    .get(chunkId) as { hash: string } | undefined;
+  ).get(chunkId) as { hash: string } | undefined;
   return row?.hash;
 }
 

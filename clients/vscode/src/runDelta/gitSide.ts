@@ -9,7 +9,7 @@
  */
 
 import { execFile } from "node:child_process";
-import { runGit } from "@builderforce/agent-tools/node-git-history";
+import { gitStartTurn, runGit } from "@builderforce/agent-tools/node-git-history";
 import { baseCommitOf } from "../run/runChangeBaseline";
 
 /** One git call's ceiling: well inside the delta's budget (`RUN_DELTA_BUDGET_MS`). */
@@ -61,7 +61,8 @@ export function repoGit(root: string): RepoGit {
       if (paths.length === 0) return Promise.resolve(new Map());
       // Each spec is one stdin line; a path holding a newline cannot be named on it (git C-quotes such a path anyway).
       if (paths.some((p) => /[\r\n]/.test(p))) return Promise.resolve(undefined);
-      return new Promise((resolve) => {
+      // Its own execFile (the specs are fed on stdin, the output is a buffer), STARTED through the one git start gate (DEFER-G023).
+      return gitStartTurn().then(() => new Promise<Map<string, Uint8Array | null> | undefined>((resolve) => {
         try {
           const child = execFile("git", ["-c", "core.quotepath=false", "cat-file", "--batch"],
             { cwd: root, encoding: "buffer", maxBuffer: BLOB_BUFFER, timeout: GIT_TIMEOUT_MS, windowsHide: true },
@@ -71,7 +72,7 @@ export function repoGit(root: string): RepoGit {
         } catch {
           resolve(undefined);
         }
-      });
+      }));
     },
     async head() {
       const commit = await baseCommitOf(root);

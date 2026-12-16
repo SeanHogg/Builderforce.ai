@@ -92,9 +92,9 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'clients/vscode/webview/src/visualization/useAgentWorld.test.ts',
-    blob: 'a6a8ff8df0448e57302a50db6141521e5a3b912f',
-    changed: "Checks live mutation counts and focus through the new drawer predicate while retaining replay filtering.",
-    reason: "Changes now opens in the World drawer.",
+    blob: '13cbf450230538b33c95d3318dcfe2a3b94fadbd',
+    changed: "Checks live mutation counts and focus through the new drawer predicate while retaining replay filtering. AE-G103 (1c18f0769) then added one scopedActivity import and one new regression case (a chat-scoped panel keeps only its own paused spans); no existing assertion changed.",
+    reason: "Changes now opens in the World drawer; Pause / Resume adds a paused span to the timeline lane.",
     approvedBy: APPROVED_BY,
   },
   {

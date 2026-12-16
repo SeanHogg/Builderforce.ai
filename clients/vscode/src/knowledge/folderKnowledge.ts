@@ -24,12 +24,18 @@ const ownedRoots = new Set<string>();
 let closing = false;
 let shutdown: Promise<void> | undefined;
 
-/** The folder's one store and manifest. `log.info` hears of a corrupt file that was moved aside and of a file from a newer format. */
-export function folderKnowledge(folderPath: string, log?: Pick<FolderKnowledgeLog, "info">): NodeKnowledgeStore {
+/**
+ * The folder's one store and manifest. `log.info` hears of a corrupt file that was moved aside and of a file from a newer format;
+ * `log.error` hears of every failure the store recovers from on its own (memory's `onError`). Without an `error` log that report
+ * goes to the extension host's console, never nowhere.
+ */
+export function folderKnowledge(folderPath: string, log?: Pick<FolderKnowledgeLog, "info"> & Partial<Pick<FolderKnowledgeLog, "error">>): NodeKnowledgeStore {
   let held = folders.get(folderPath);
   if (!held) {
     if (closing) throw new Error("knowledge_shutting_down: the knowledge store is closing; a store opened now would never be closed");
-    folders.set(folderPath, (held = nodeKnowledgeStore(folderPath)));
+    const what = `knowledge store of ${folderPath} recovered from a failure`;
+    const onError = (err: unknown): void => { if (log?.error) log.error(what, err); else console.error(`[knowledge] ${what}`, err); };
+    folders.set(folderPath, (held = nodeKnowledgeStore(folderPath, { onError })));
     if (held.recoveredFrom) log?.info(`knowledge index of ${folderPath} was corrupt; kept as ${held.recoveredFrom} and started empty (the next review re-indexes)`);
     if (held.formatNewer) log?.info(`knowledge index of ${folderPath} was written by a newer BuilderForce; it is read-only here until this extension is updated`);
     // PRD 41 C1.3: run pre-images past their retention (and pins of runs that never finalized) go when the store opens.

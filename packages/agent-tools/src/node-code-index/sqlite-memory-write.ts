@@ -1,5 +1,8 @@
 import type { LocalSqliteDb } from "../node-local-sqlite.js";
 import { sqliteMemoryVectorBlob } from "./sqlite-memory-vector.js";
+// Every statement is compiled once per connection (DEFER-G023): the SQL texts are fixed, and the only interpolated parts are the
+// host's trusted vector/FTS table names, one each per connection, so the cache stays bounded.
+import { cachedStatement } from "../node-knowledge/statementCache.js";
 
 export interface SqliteMemoryFile {
   path: string;
@@ -37,22 +40,22 @@ function atomicFileChange(db: LocalSqliteDb, change: () => void): void {
 function clearFileChunks(db: LocalSqliteDb, file: Pick<SqliteMemoryFile, "path" | "source">, vectorTable?: string, ftsTable?: string): void {
   if (vectorTable) {
     try {
-      db.prepare(
+      cachedStatement(db,
         `DELETE FROM ${vectorTable} WHERE id IN (SELECT id FROM chunks WHERE path = ? AND source = ?)`,
       ).run(file.path, file.source);
     } catch {
       // Some sqlite-vec versions only support removing individual IDs.
       try {
-        const rows = db.prepare("SELECT id FROM chunks WHERE path = ? AND source = ?").all(file.path, file.source) as Array<{ id: string }>;
-        const remove = db.prepare(`DELETE FROM ${vectorTable} WHERE id = ?`);
+        const rows = cachedStatement(db, "SELECT id FROM chunks WHERE path = ? AND source = ?").all(file.path, file.source) as Array<{ id: string }>;
+        const remove = cachedStatement(db, `DELETE FROM ${vectorTable} WHERE id = ?`);
         for (const { id } of rows) remove.run(id);
       } catch {
         // The optional extension or table may be unavailable in this host.
       }
     }
   }
-  if (ftsTable) db.prepare(`DELETE FROM ${ftsTable} WHERE path = ? AND source = ?`).run(file.path, file.source);
-  db.prepare("DELETE FROM chunks WHERE path = ? AND source = ?").run(file.path, file.source);
+  if (ftsTable) cachedStatement(db, `DELETE FROM ${ftsTable} WHERE path = ? AND source = ?`).run(file.path, file.source);
+  cachedStatement(db, "DELETE FROM chunks WHERE path = ? AND source = ?").run(file.path, file.source);
 }
 
 /** Replace one file's rows together while retaining the existing SQLite index format. */
@@ -71,7 +74,7 @@ export function replaceSqliteMemoryFile(params: {
   atomicFileChange(db, () => {
     clearFileChunks(db, file, vectorTable, ftsTable);
 
-    const insertChunk = db.prepare(
+    const insertChunk = cachedStatement(db,
       `INSERT INTO chunks (id, path, source, start_line, end_line, hash, model, text, embedding, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
@@ -82,12 +85,12 @@ export function replaceSqliteMemoryFile(params: {
          updated_at=excluded.updated_at`,
     );
     // Prepare the per-id delete first: stale vector rows are removed before replacements land.
-    const removeVector = vectorTable && db.prepare(`DELETE FROM ${vectorTable} WHERE id = ?`);
+    const removeVector = vectorTable && cachedStatement(db, `DELETE FROM ${vectorTable} WHERE id = ?`);
     const insertVector =
-      vectorTable && db.prepare(`INSERT INTO ${vectorTable} (id, embedding) VALUES (?, ?)`);
+      vectorTable && cachedStatement(db, `INSERT INTO ${vectorTable} (id, embedding) VALUES (?, ?)`);
     const insertFts =
       ftsTable &&
-      db.prepare(
+      cachedStatement(db,
         `INSERT INTO ${ftsTable} (text, id, path, source, model, start_line, end_line) VALUES (?, ?, ?, ?, ?, ?, ?)`,
       );
     for (const { id, startLine, endLine, hash, text, embedding = [] } of chunks) {
@@ -113,7 +116,7 @@ export function replaceSqliteMemoryFile(params: {
       }
       if (insertFts) insertFts.run(text, id, file.path, file.source, model, startLine, endLine);
     }
-    db.prepare(
+    cachedStatement(db,
       `INSERT INTO files (path, source, hash, mtime, size) VALUES (?, ?, ?, ?, ?)
        ON CONFLICT(path) DO UPDATE SET
          source=excluded.source,
@@ -134,12 +137,12 @@ export function deleteStaleIndexedPaths(params: {
   ftsAvailable: boolean;
 }): void {
   const { db, source, activePaths, vectorTable, ftsTable, ftsEnabled, ftsAvailable } = params;
-  const rows = db.prepare("SELECT path FROM files WHERE source = ?").all(source) as Array<{ path: string }>;
+  const rows = cachedStatement(db, "SELECT path FROM files WHERE source = ?").all(source) as Array<{ path: string }>;
   for (const { path } of rows) {
     if (activePaths.has(path)) continue;
     atomicFileChange(db, () => {
       clearFileChunks(db, { path, source }, vectorTable, ftsEnabled && ftsAvailable ? ftsTable : undefined);
-      db.prepare("DELETE FROM files WHERE path = ? AND source = ?").run(path, source);
+      cachedStatement(db, "DELETE FROM files WHERE path = ? AND source = ?").run(path, source);
     });
   }
 }

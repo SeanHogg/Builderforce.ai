@@ -18,6 +18,7 @@
 import type { DerivedRow, FactManifestEntry, FactStoreManifest, FactStorePort, FactStoreVersion } from '@seanhogg/builderforce-memory/knowledge';
 import type { LocalSqliteDb } from '../node-local-sqlite.js';
 import type { SqliteKnowledgeDb } from './sqliteRows.js';
+import { cachedStatement } from './statementCache.js'; // compiled once per connection (DEFER-G023); every SQL text is fixed
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS fact_version(root_id TEXT PRIMARY KEY, epoch TEXT NOT NULL, generation INTEGER NOT NULL);
@@ -42,12 +43,12 @@ function tolerant<T>(read: () => T, empty: T): T {
 }
 
 function versionOf(db: LocalSqliteDb, rootId: string): FactStoreVersion {
-    const row = tolerant(() => db.prepare('SELECT epoch, generation FROM fact_version WHERE root_id = ?').get(rootId) as { epoch: string; generation: number | bigint } | undefined, undefined);
+    const row = tolerant(() => cachedStatement(db, 'SELECT epoch, generation FROM fact_version WHERE root_id = ?').get(rootId) as { epoch: string; generation: number | bigint } | undefined, undefined);
     return row ? { epoch: row.epoch, generation: Number(row.generation) } : { epoch: '', generation: 0 };
 }
 
 const setVersion = (db: LocalSqliteDb, rootId: string, v: FactStoreVersion): void => {
-    db.prepare('INSERT INTO fact_version(root_id, epoch, generation) VALUES (?, ?, ?) ON CONFLICT(root_id) DO UPDATE SET epoch = excluded.epoch, generation = excluded.generation')
+    cachedStatement(db, 'INSERT INTO fact_version(root_id, epoch, generation) VALUES (?, ?, ?) ON CONFLICT(root_id) DO UPDATE SET epoch = excluded.epoch, generation = excluded.generation')
         .run(rootId, v.epoch, v.generation);
 };
 
@@ -57,7 +58,7 @@ export function sqliteFactStore(persistence: SqliteKnowledgeDb, rootId: string):
         getObjects: (hashes) => persistence.readOwn((db) => {
             const out = new Map<string, string>();
             tolerant(() => {
-                const get = db.prepare('SELECT json FROM fact_object WHERE root_id = ? AND hash = ?');
+                const get = cachedStatement(db, 'SELECT json FROM fact_object WHERE root_id = ? AND hash = ?');
                 for (const hash of new Set(hashes)) {
                     const row = get.get(rootId, hash) as { json: string } | undefined;
                     if (row) out.set(hash, row.json);
@@ -67,13 +68,13 @@ export function sqliteFactStore(persistence: SqliteKnowledgeDb, rootId: string):
         }),
         putObjects: (objects) => (objects.size === 0 ? undefined : persistence.writeOwn((db) => {
             ensure(db);
-            const put = db.prepare('INSERT OR IGNORE INTO fact_object(root_id, hash, json) VALUES (?, ?, ?)');
+            const put = cachedStatement(db, 'INSERT OR IGNORE INTO fact_object(root_id, hash, json) VALUES (?, ?, ?)');
             for (const [hash, json] of objects) put.run(rootId, hash, json);
         })),
         readVersion: () => persistence.readOwn((db) => versionOf(db, rootId)),
         readManifest: () => persistence.readOwn((db): FactStoreManifest => {
             const v = versionOf(db, rootId);
-            const rows = tolerant(() => db.prepare('SELECT path, json FROM fact_manifest WHERE root_id = ?').all(rootId) as Array<{ path: string; json: string }>, []);
+            const rows = tolerant(() => cachedStatement(db, 'SELECT path, json FROM fact_manifest WHERE root_id = ?').all(rootId) as Array<{ path: string; json: string }>, []);
             return { ...v, files: new Map(rows.map((r) => [r.path, JSON.parse(r.json) as FactManifestEntry] as const)) };
         }),
         writeManifest: (delta, derivedPuts, derivedDeletes) => persistence.writeOwn((db) => {
@@ -82,12 +83,12 @@ export function sqliteFactStore(persistence: SqliteKnowledgeDb, rootId: string):
             if (delta.epoch !== stored.epoch || delta.generation !== stored.generation + 1) {
                 throw conflict(`${stored.epoch}@${stored.generation}->${delta.epoch}@${delta.generation}`);
             }
-            const has = db.prepare('SELECT 1 AS ok FROM fact_object WHERE root_id = ? AND hash = ?');
+            const has = cachedStatement(db, 'SELECT 1 AS ok FROM fact_object WHERE root_id = ? AND hash = ?');
             for (const e of delta.puts.values()) if (!has.get(rootId, e.factsHash)) throw new Error(`fact_store_object_missing:${e.factsHash}`);
-            const putEntry = db.prepare('INSERT INTO fact_manifest(root_id, path, json) VALUES (?, ?, ?) ON CONFLICT(root_id, path) DO UPDATE SET json = excluded.json');
-            const delEntry = db.prepare('DELETE FROM fact_manifest WHERE root_id = ? AND path = ?');
-            const putRow = db.prepare('INSERT INTO fact_derived(root_id, "key", json) VALUES (?, ?, ?) ON CONFLICT(root_id, "key") DO UPDATE SET json = excluded.json');
-            const delRow = db.prepare('DELETE FROM fact_derived WHERE root_id = ? AND "key" = ?');
+            const putEntry = cachedStatement(db, 'INSERT INTO fact_manifest(root_id, path, json) VALUES (?, ?, ?) ON CONFLICT(root_id, path) DO UPDATE SET json = excluded.json');
+            const delEntry = cachedStatement(db, 'DELETE FROM fact_manifest WHERE root_id = ? AND path = ?');
+            const putRow = cachedStatement(db, 'INSERT INTO fact_derived(root_id, "key", json) VALUES (?, ?, ?) ON CONFLICT(root_id, "key") DO UPDATE SET json = excluded.json');
+            const delRow = cachedStatement(db, 'DELETE FROM fact_derived WHERE root_id = ? AND "key" = ?');
             for (const [path, e] of delta.puts) putEntry.run(rootId, path, JSON.stringify(e));
             for (const path of delta.deletes) delEntry.run(rootId, path);
             for (const row of derivedPuts) putRow.run(rootId, derivedKey(row), JSON.stringify(row));
@@ -95,7 +96,7 @@ export function sqliteFactStore(persistence: SqliteKnowledgeDb, rootId: string):
             setVersion(db, rootId, { epoch: delta.epoch, generation: delta.generation });
         }),
         derivedRows: () => persistence.readOwn((db) => {
-            const rows = tolerant(() => db.prepare('SELECT "key" AS k, json FROM fact_derived WHERE root_id = ?').all(rootId) as Array<{ k: string; json: string }>, []);
+            const rows = tolerant(() => cachedStatement(db, 'SELECT "key" AS k, json FROM fact_derived WHERE root_id = ?').all(rootId) as Array<{ k: string; json: string }>, []);
             return new Map(rows.map((r) => [r.k, JSON.parse(r.json) as DerivedRow] as const));
         }),
         sweepObjects: async (expected) => {
@@ -106,10 +107,10 @@ export function sqliteFactStore(persistence: SqliteKnowledgeDb, rootId: string):
                 if (expected.epoch !== stored.epoch || expected.generation !== stored.generation) {
                     throw conflict(`${stored.epoch}@${stored.generation}->${expected.epoch}@${expected.generation}`);
                 }
-                const live = new Set((db.prepare('SELECT json FROM fact_manifest WHERE root_id = ?').all(rootId) as Array<{ json: string }>)
+                const live = new Set((cachedStatement(db, 'SELECT json FROM fact_manifest WHERE root_id = ?').all(rootId) as Array<{ json: string }>)
                     .map((r) => (JSON.parse(r.json) as FactManifestEntry).factsHash));
-                const del = db.prepare('DELETE FROM fact_object WHERE root_id = ? AND hash = ?');
-                for (const { hash } of db.prepare('SELECT hash FROM fact_object WHERE root_id = ?').all(rootId) as Array<{ hash: string }>) {
+                const del = cachedStatement(db, 'DELETE FROM fact_object WHERE root_id = ? AND hash = ?');
+                for (const { hash } of cachedStatement(db, 'SELECT hash FROM fact_object WHERE root_id = ?').all(rootId) as Array<{ hash: string }>) {
                     if (!live.has(hash)) { del.run(rootId, hash); removed++; }
                 }
                 if (removed > 0) setVersion(db, rootId, { epoch: stored.epoch, generation: stored.generation + 1 });
@@ -118,7 +119,8 @@ export function sqliteFactStore(persistence: SqliteKnowledgeDb, rootId: string):
         },
         reset: () => persistence.writeOwn((db) => {
             ensure(db);
-            for (const table of ['fact_object', 'fact_manifest', 'fact_derived']) db.prepare(`DELETE FROM ${table} WHERE root_id = ?`).run(rootId);
+            // Three fixed SQL texts (the table name comes from this literal list, never from input).
+            for (const table of ['fact_object', 'fact_manifest', 'fact_derived'] as const) cachedStatement(db, `DELETE FROM ${table} WHERE root_id = ?`).run(rootId);
             setVersion(db, rootId, { epoch: newEpoch(), generation: 0 });
         }),
     };

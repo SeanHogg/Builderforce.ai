@@ -34,14 +34,32 @@ export const yieldToEventLoop = (): Promise<void> => new Promise<void>((resolve)
   else setTimeout(resolve, 0);
 });
 
-export function createTimeBudgetedYield(options: TimeBudgetedYieldOptions = {}): () => Promise<void> {
+/**
+ * The same slice as a `{ due, pause }` budget (the shape memory's `CooperativeBudget` takes): `due()` is one clock read, so a
+ * loop can ask it after every item and `await pause()` only when it says so — no promise per item. `pause()` itself still
+ * yields only when due, so calling it unasked is harmless.
+ */
+export interface TimeBudget {
+  due(): boolean;
+  pause(): Promise<void>;
+}
+
+export function createTimeBudget(options: TimeBudgetedYieldOptions = {}): TimeBudget {
   const budgetMs = options.budgetMs ?? YIELD_BUDGET_MS;
   const now = options.now ?? Date.now;
   const yieldNow = options.yieldNow ?? yieldToEventLoop;
   let sliceStart = now();
-  return async () => {
-    if (now() - sliceStart < budgetMs) return;
-    await yieldNow();
-    sliceStart = now();
+  const due = (): boolean => now() - sliceStart >= budgetMs;
+  return {
+    due,
+    pause: async () => {
+      if (!due()) return;
+      await yieldNow();
+      sliceStart = now();
+    },
   };
+}
+
+export function createTimeBudgetedYield(options: TimeBudgetedYieldOptions = {}): () => Promise<void> {
+  return createTimeBudget(options).pause;
 }

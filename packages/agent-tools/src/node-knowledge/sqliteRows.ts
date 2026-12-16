@@ -24,7 +24,8 @@ import type { ChunkFingerprint } from '@seanhogg/builderforce-memory/ingest';
 import type { LocalSqliteDb } from '../node-local-sqlite.js';
 import { writeManifestEntries, type ManifestBuffer, type ManifestSink, type PendingManifest } from './manifestBuffer.js';
 import { deleteStatOf } from './statRows.js';
-import { yieldToEventLoop } from '../knowledge/timeBudgetedYield.js';
+import type { UnreadableManifestReport } from './extractedSweep.js';
+import { cachedStatement } from './statementCache.js'; // every statement here is compiled once per connection (DEFER-G023)
 
 export const FORMAT_VERSION = '1';
 
@@ -42,7 +43,7 @@ CREATE TABLE IF NOT EXISTS stat(root_id TEXT NOT NULL, path TEXT NOT NULL, size 
 /** The format a file was written with (0 for a new file with no `meta` table yet; any other failure, e.g. SQLITE_BUSY, is rethrown). The ONE reader. */
 export function readFormat(db: LocalSqliteDb): number {
     try {
-        const row = db.prepare("SELECT v FROM meta WHERE k = 'format'").get() as { v: string } | undefined;
+        const row = cachedStatement(db, "SELECT v FROM meta WHERE k = 'format'").get() as { v: string } | undefined;
         return Number(row?.v ?? 0);
     } catch (err) {
         // Only "no meta table yet" means a new file; a busy or failing file is not a new file.
@@ -54,11 +55,11 @@ export function readFormat(db: LocalSqliteDb): number {
 /** Creates the tables (idempotent). */
 export function ensureSchema(db: LocalSqliteDb): void { db.exec(SCHEMA); }
 
-const rows = <T>(db: LocalSqliteDb, sql: string, ...params: unknown[]): T[] => db.prepare(sql).all(...params) as T[];
+const rows = <T>(db: LocalSqliteDb, sql: string, ...params: unknown[]): T[] => cachedStatement(db, sql).all(...params) as T[];
 
 /** The parsed `json` column of the one row `sql` selects by `key`, or undefined when there is none. The ONE keyed body reader. */
 const jsonRow = <T>(db: LocalSqliteDb, sql: string, key: string): T | undefined => {
-    const row = db.prepare(sql).get(key) as { json: string } | undefined;
+    const row = cachedStatement(db, sql).get(key) as { json: string } | undefined;
     return row ? JSON.parse(row.json) as T : undefined;
 };
 
@@ -83,6 +84,12 @@ export class SqliteKnowledgeDb implements RowPersistence, ManifestSink {
 
     /** The file was written by a NEWER format: it is read, never written (every write throws). */
     readonly formatNewer: boolean;
+
+    /**
+     * Told about a manifest row the extract sweep cannot read: `manifestHashes` / `sweepExtracted` fall back to it when their
+     * caller passes no `onError`. The editor sets its sweep log here, so a bad row is reported, never swallowed.
+     */
+    onUnreadableManifest: UnreadableManifestReport | undefined;
 
     constructor(readonly db: LocalSqliteDb, private readonly buffer: ManifestBuffer) {
         // A newer file is checked BEFORE the schema statements: opening it must not write to it at all.
@@ -116,12 +123,12 @@ export class SqliteKnowledgeDb implements RowPersistence, ManifestSink {
     }
 
     getMeta(k: string): string | undefined {
-        return (this.db.prepare('SELECT v FROM meta WHERE k = ?').get(k) as { v: string } | undefined)?.v;
+        return (cachedStatement(this.db, 'SELECT v FROM meta WHERE k = ?').get(k) as { v: string } | undefined)?.v;
     }
 
     setMeta(k: string, v: string): void {
         this.assertWritable(); // every write path, public or not, refuses on a file of a newer format
-        this.db.prepare('INSERT INTO meta(k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').run(k, v);
+        cachedStatement(this.db, 'INSERT INTO meta(k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v').run(k, v);
     }
 
     private generation(): number { return Number(this.getMeta('generation') ?? 0); }
@@ -129,7 +136,7 @@ export class SqliteKnowledgeDb implements RowPersistence, ManifestSink {
     private manifestSeq(): string | undefined { return this.getMeta('manifest_seq'); }
 
     private readDataVersion(): number {
-        const row = this.db.prepare('PRAGMA data_version').get() as Record<string, unknown> | undefined;
+        const row = cachedStatement(this.db, 'PRAGMA data_version').get() as Record<string, unknown> | undefined;
         return Number(Object.values(row ?? {})[0] ?? 0);
     }
 
@@ -167,23 +174,24 @@ export class SqliteKnowledgeDb implements RowPersistence, ManifestSink {
     /** Writes the rows of one change. The caller owns the transaction. */
     private writeChange(c: RowChange, mode: 'update' | 'keep' = 'update'): void {
         const { db } = this;
+        const st = (sql: string) => cachedStatement(db, sql);
         // `keep` (a legacy import) never overwrites a row a newer review already wrote.
         const onConflict = (key: string): string => (mode === 'keep' ? `ON CONFLICT(${key}) DO NOTHING` : `ON CONFLICT(${key}) DO UPDATE SET json = excluded.json`);
-        const upScope = db.prepare(`INSERT INTO scope(root_id, json) VALUES (?, ?) ${onConflict('root_id')}`);
-        const upFact = db.prepare(`INSERT INTO fact(root_id, "key", json) VALUES (?, ?, ?) ${onConflict('root_id, "key"')}`);
-        const upRel = db.prepare(`INSERT INTO relation(root_id, from_ref, to_ref, kind, json) VALUES (?, ?, ?, ?, ?) ${onConflict('root_id, from_ref, to_ref, kind')}`);
-        const upExt = db.prepare(`INSERT INTO extracted(hash, json) VALUES (?, ?) ${onConflict('hash')}`);
-        const upRecheck = db.prepare('INSERT INTO recheck(hash) VALUES (?) ON CONFLICT(hash) DO NOTHING');
+        const upScope = st(`INSERT INTO scope(root_id, json) VALUES (?, ?) ${onConflict('root_id')}`);
+        const upFact = st(`INSERT INTO fact(root_id, "key", json) VALUES (?, ?, ?) ${onConflict('root_id, "key"')}`);
+        const upRel = st(`INSERT INTO relation(root_id, from_ref, to_ref, kind, json) VALUES (?, ?, ?, ?, ?) ${onConflict('root_id, from_ref, to_ref, kind')}`);
+        const upExt = st(`INSERT INTO extracted(hash, json) VALUES (?, ?) ${onConflict('hash')}`);
+        const upRecheck = st('INSERT INTO recheck(hash) VALUES (?) ON CONFLICT(hash) DO NOTHING');
         for (const s of c.upserts.scopes) upScope.run(s.rootId, JSON.stringify(s));
         for (const [root, f] of c.upserts.facts) upFact.run(root, f.key, JSON.stringify(f));
         for (const [root, r] of c.upserts.relations) upRel.run(root, r.from, r.to, r.kind, JSON.stringify(r));
         for (const [h, e] of c.upserts.extracted) upExt.run(h, JSON.stringify(e));
         for (const h of c.upserts.recheck) upRecheck.run(h);
-        const delScope = db.prepare('DELETE FROM scope WHERE root_id = ?');
-        const delFact = db.prepare('DELETE FROM fact WHERE root_id = ? AND "key" = ?');
-        const delRel = db.prepare('DELETE FROM relation WHERE root_id = ? AND from_ref = ? AND to_ref = ? AND kind = ?');
-        const delExt = db.prepare('DELETE FROM extracted WHERE hash = ?');
-        const delRecheck = db.prepare('DELETE FROM recheck WHERE hash = ?');
+        const delScope = st('DELETE FROM scope WHERE root_id = ?');
+        const delFact = st('DELETE FROM fact WHERE root_id = ? AND "key" = ?');
+        const delRel = st('DELETE FROM relation WHERE root_id = ? AND from_ref = ? AND to_ref = ? AND kind = ?');
+        const delExt = st('DELETE FROM extracted WHERE hash = ?');
+        const delRecheck = st('DELETE FROM recheck WHERE hash = ?');
         // A removed root takes its stat manifest with it.
         for (const id of c.deletes.scopes) { delScope.run(id); deleteStatOf(db, id); }
         for (const [root, key] of c.deletes.facts) delFact.run(root, key);
@@ -217,7 +225,7 @@ export class SqliteKnowledgeDb implements RowPersistence, ManifestSink {
             const current = this.generation();
             const mismatch = current !== this.seen;
             this.writeChange(change);
-            writeManifestEntries(this.db, taken);
+            if (taken.size > 0) writeManifestEntries(this.db, taken); // nothing buffered: no statement to compile or run
             const next = current + 1;
             this.setMeta('generation', String(next));
             this.setMeta('format', FORMAT_VERSION);
@@ -341,7 +349,7 @@ export class SqliteKnowledgeDb implements RowPersistence, ManifestSink {
                     upsertManifest: (e) => { wrote = true; writeManifestEntries(this.db, new Map(Object.entries(e)), 'keep'); },
                     setMeta: (k, v) => this.setMeta(k, v),
                     getMeta: (k) => this.getMeta(k),
-                    hasRows: (rootId) => this.db.prepare('SELECT 1 AS x FROM scope WHERE root_id = ? UNION ALL SELECT 1 FROM manifest WHERE source_id = ? LIMIT 1').get(rootId, filesManifestKey(rootId)) !== undefined,
+                    hasRows: (rootId) => cachedStatement(this.db, 'SELECT 1 AS x FROM scope WHERE root_id = ? UNION ALL SELECT 1 FROM manifest WHERE source_id = ? LIMIT 1').get(rootId, filesManifestKey(rootId)) !== undefined,
                 });
                 if (wrote) this.setMeta('generation', String(this.generation() + 1));
                 this.db.exec('COMMIT');
@@ -356,63 +364,5 @@ export class SqliteKnowledgeDb implements RowPersistence, ManifestSink {
     close(): void { this.db.close(); }
 }
 
-/** Extract rows deleted per transaction by {@link sweepExtracted}. */
-export const EXTRACTED_SWEEP_BATCH = 500;
-
-/**
- * Every content hash (and analysis key) the manifests of EVERY root in the file name: the files manifest (`knowledge:<root>`) and
- * the analysis manifest (`knowledge:<root>:analysis`, its retained keys). The file holds all roots reviewed in a folder and the
- * `extracted` cache is shared by hash, so a sweep for one root must not collect what another root's manifest still names.
- */
-export function manifestHashes(persistence: SqliteKnowledgeDb): Promise<Set<string>> {
-    return persistence.readOwn(manifestHashesOf);
-}
-
-/** {@link manifestHashes} over an open connection (a sweep batch re-reads it inside its own write transaction). */
-function manifestHashesOf(db: LocalSqliteDb): Set<string> {
-    const out = new Set<string>();
-    for (const r of rows<{ json: string }>(db, 'SELECT json FROM manifest')) {
-        try {
-            for (const e of JSON.parse(r.json) as Array<{ hash?: unknown }>) if (typeof e?.hash === 'string') out.add(e.hash);
-        } catch { /* an unreadable manifest row names no hash: its bodies are collectable and re-extracted on demand */ }
-    }
-    return out;
-}
-
-export interface ExtractedSweepOptions {
-    /** Rows per write transaction; default {@link EXTRACTED_SWEEP_BATCH}. */
-    batch?: number;
-    /** Hands the event loop back between batches; default the shared `yieldToEventLoop` lap. */
-    yieldTurn?: () => Promise<void>;
-}
-
-/**
- * Collects the `extracted` cache: deletes every row whose key (the content hash it was made from) is in NEITHER keep-set — the
- * hashes of the files currently listed, and the retained keys (the analysis manifest's, see {@link manifestHashes}). Keys only:
- * no body is read. Rows go in bounded transactions with a yield between them, so the write lock and the host thread are held
- * for one batch at a time. A body deleted that a file still needs is re-extracted by the next review (a cache miss). Adds
- * statements only, never a schema change. Returns how many rows were deleted.
- */
-export async function sweepExtracted(
-    persistence: SqliteKnowledgeDb,
-    keep: { listed: Iterable<string>; retained: Iterable<string> },
-    opts: ExtractedSweepOptions = {},
-): Promise<number> {
-    const kept = new Set<string>([...keep.listed, ...keep.retained]);
-    const doomed = await persistence.readOwn((db) => rows<{ hash: string }>(db, 'SELECT hash FROM extracted').map((r) => r.hash).filter((h) => !kept.has(h)));
-    const batch = Math.max(1, opts.batch ?? EXTRACTED_SWEEP_BATCH);
-    const yieldTurn = opts.yieldTurn ?? yieldToEventLoop;
-    let deleted = 0;
-    for (let i = 0; i < doomed.length; i += batch) {
-        const chunk = doomed.slice(i, i + batch);
-        await persistence.writeOwn((db) => {
-            // Another window may have written a manifest since `doomed` was computed: re-read the manifests inside this write
-            // transaction and spare any hash a current manifest row names.
-            const named = manifestHashesOf(db);
-            const del = db.prepare('DELETE FROM extracted WHERE hash = ?');
-            for (const hash of chunk) if (!named.has(hash)) { del.run(hash); deleted += 1; }
-        });
-        if (i + batch < doomed.length) await yieldTurn();
-    }
-    return deleted;
-}
+// The extract-cache sweep lives in its own module; re-exported so `./sqliteRows.js` importers are unchanged.
+export { EXTRACTED_SWEEP_BATCH, manifestHashes, sweepExtracted, type ExtractedSweepOptions, type UnreadableManifestReport } from './extractedSweep.js';

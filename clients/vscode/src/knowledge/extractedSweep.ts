@@ -41,7 +41,11 @@ export async function collectExtracted(deps: ExtractedCollectDeps): Promise<numb
     if (deps.busy?.()) return 0;
     const { persistence } = folderKnowledge(deps.folderPath);
     if (persistence.formatNewer) return 0; // a newer format is read, never written
-    const deleted = await sweepExtracted(persistence, { listed: deps.listed ?? [], retained: await manifestHashes(persistence) });
+    // An unreadable manifest row is logged (its hashes are not kept; their bodies are re-extracted on demand). The reporter is
+    // the store's own, so BOTH the keep-set read and the sweep's per-batch re-reads use it (the sweep reports a row once).
+    persistence.onUnreadableManifest = (error) => deps.log("extract cache sweep: unreadable manifest row", error);
+    const retained = await manifestHashes(persistence);
+    const deleted = await sweepExtracted(persistence, { listed: deps.listed ?? [], retained });
     if (deleted > 0) vacuumOwed.add(deps.folderPath);
     return deleted;
   } catch (error) {

@@ -17,6 +17,7 @@
 import type { LocalSqliteDb } from '../node-local-sqlite.js';
 import { EMPTY_STAT_SET, StatSetMemo, type HashCache, type StatDelta, type StatRow, type StatSet } from '@seanhogg/builderforce-memory/knowledge';
 import type { SqliteKnowledgeDb } from './sqliteRows.js';
+import { cachedStatement } from './statementCache.js'; // compiled once per connection (DEFER-G023)
 
 const writtenKey = (rootId: string): string => `stat_written:${rootId}`;
 const ruleKey = (rootId: string): string => `stat_rule:${rootId}`;
@@ -32,7 +33,7 @@ const toStat = (r: Row): StatRow => ({
     ...(r.git_blob !== null ? { gitBlob: r.git_blob } : {}),
 });
 
-const metaOf = (db: LocalSqliteDb, k: string): string | undefined => (db.prepare('SELECT v FROM meta WHERE k = ?').get(k) as { v: string } | undefined)?.v;
+const metaOf = (db: LocalSqliteDb, k: string): string | undefined => (cachedStatement(db, 'SELECT v FROM meta WHERE k = ?').get(k) as { v: string } | undefined)?.v;
 
 /**
  * The root's rows made under `rule`, read in one transaction. Rows made under another rule (or none) come back as an empty,
@@ -42,7 +43,7 @@ export async function readStatSet(persistence: SqliteKnowledgeDb, rootId: string
     return persistence.readOwn((db) => {
         let rows: Row[];
         try {
-            rows = db.prepare('SELECT path, size, mtime_ns, file_id, hash, git_blob FROM stat WHERE root_id = ?').all(rootId) as unknown as Row[];
+            rows = cachedStatement(db, 'SELECT path, size, mtime_ns, file_id, hash, git_blob FROM stat WHERE root_id = ?').all(rootId) as unknown as Row[];
         } catch (err) {
             if (/no such table: stat/i.test(err instanceof Error ? err.message : String(err))) return EMPTY_STAT_SET;
             throw err;
@@ -56,11 +57,11 @@ export async function readStatSet(persistence: SqliteKnowledgeDb, rootId: string
 /** Applies one walk's delta, in one transaction. Refused (rejects) on a file of a newer format. */
 export function writeStatDelta(persistence: SqliteKnowledgeDb, rootId: string, delta: StatDelta): Promise<void> {
     return persistence.writeOwn((db) => {
-        if (delta.replace) db.prepare('DELETE FROM stat WHERE root_id = ?').run(rootId);
-        const upsert = db.prepare(`INSERT INTO stat(root_id, path, size, mtime_ns, file_id, hash, git_blob) VALUES (?, ?, ?, ?, ?, ?, ?)
+        if (delta.replace) cachedStatement(db, 'DELETE FROM stat WHERE root_id = ?').run(rootId);
+        const upsert = cachedStatement(db, `INSERT INTO stat(root_id, path, size, mtime_ns, file_id, hash, git_blob) VALUES (?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(root_id, path) DO UPDATE SET size = excluded.size, mtime_ns = excluded.mtime_ns, file_id = excluded.file_id, hash = excluded.hash, git_blob = excluded.git_blob`);
         for (const r of delta.upserts) upsert.run(rootId, r.path, r.size, r.mtimeNs.toString(), r.fileId?.toString() ?? null, r.hash, r.gitBlob ?? null);
-        const del = db.prepare('DELETE FROM stat WHERE root_id = ? AND path = ?');
+        const del = cachedStatement(db, 'DELETE FROM stat WHERE root_id = ? AND path = ?');
         for (const path of delta.deletes) del.run(rootId, path);
         persistence.setMeta(ruleKey(rootId), delta.rule);
         if (delta.writtenAtNs !== undefined) persistence.setMeta(writtenKey(rootId), delta.writtenAtNs.toString());
@@ -70,11 +71,11 @@ export function writeStatDelta(persistence: SqliteKnowledgeDb, rootId: string, d
 /** Deletes a root's rows and meta keys, inside the caller's transaction (the root's scope is being removed). */
 export function deleteStatOf(db: LocalSqliteDb, rootId: string): void {
     try {
-        db.prepare('DELETE FROM stat WHERE root_id = ?').run(rootId);
+        cachedStatement(db, 'DELETE FROM stat WHERE root_id = ?').run(rootId);
     } catch (err) {
         if (!/no such table: stat/i.test(err instanceof Error ? err.message : String(err))) throw err;
     }
-    const del = db.prepare('DELETE FROM meta WHERE k = ?');
+    const del = cachedStatement(db, 'DELETE FROM meta WHERE k = ?');
     del.run(writtenKey(rootId));
     del.run(ruleKey(rootId));
 }

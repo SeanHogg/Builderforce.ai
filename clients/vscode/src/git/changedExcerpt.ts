@@ -8,9 +8,9 @@
  * hands this to it as `MemoryCommitDeps.excerpt` (`editorRunEnd.ts`).
  */
 
-import { execFile } from "node:child_process";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
+import { runGit } from "@builderforce/agent-tools/node-git-history";
 import { isPathInside } from "@builderforce/agent-tools/node-path";
 
 const EXCERPT_FILES = 8;
@@ -39,20 +39,9 @@ async function fileHead(root: string, rel: string, budget: number): Promise<stri
 async function gitDiffExcerpt(root: string, paths: readonly string[]): Promise<string> {
   const safe = paths.filter((p) => insideRoot(root, p)).slice(0, EXCERPT_FILES);
   if (safe.length === 0) return "";
-  return new Promise((resolve) => {
-    execFile(
-      "git",
-      ["diff", "--no-color", "--", ...safe],
-      { cwd: root, timeout: 8_000, maxBuffer: 64_000, windowsHide: true },
-      (err, stdout) => {
-        if (err || !stdout.trim()) {
-          resolve("");
-          return;
-        }
-        resolve(stdout.slice(0, EXCERPT_CHARS));
-      },
-    );
-  });
+  // The shared, start-gated `runGit`: no output on any failure (not a repo, too slow, past the buffer).
+  const run = await runGit(root, ["diff", "--no-color", "--", ...safe], { timeoutMs: 8_000, maxBuffer: 64_000 });
+  return run.stdout?.trim() ? run.stdout.slice(0, EXCERPT_CHARS) : "";
 }
 
 /**

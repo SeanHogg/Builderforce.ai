@@ -24,6 +24,7 @@
  */
 
 import { spawn } from "node:child_process";
+import { gitStartTurn } from "./node-git-history.js";
 
 /** A full walk's verdict for a root-relative POSIX path (file or directory). */
 export type GitIgnoredMatcher = (rel: string) => boolean;
@@ -31,8 +32,13 @@ export type GitIgnoredMatcher = (rel: string) => boolean;
 const NOTHING_IGNORED: GitIgnoredMatcher = () => false;
 const GIT_TIMEOUT_MS = 15_000;
 
-/** Run git in `cwd`; resolves stdout on exit 0, or null on any failure (not a repo, no git, timeout). */
-function runGit(cwd: string, args: readonly string[], input?: string, okCodes: readonly number[] = [0], signal?: AbortSignal): Promise<string | null> {
+/**
+ * Run git in `cwd`; resolves stdout on exit 0, or null on any failure (not a repo, no git, timeout). Its own `spawn`, not the
+ * shared `runGit`: it writes `input` to stdin, takes exit 1 of check-ignore as an answer and honours an AbortSignal. The START
+ * still goes through the one git start gate (DEFER-G023), so it never spawns in the same turn as another git.
+ */
+async function runGit(cwd: string, args: readonly string[], input?: string, okCodes: readonly number[] = [0], signal?: AbortSignal): Promise<string | null> {
+  await gitStartTurn();
   return new Promise((resolve) => {
     // A missing `git` binary or cwd arrives as the 'error' event, not a throw (so does an abort via `signal`).
     const child = spawn("git", args, { cwd, windowsHide: true, timeout: GIT_TIMEOUT_MS, ...(signal ? { signal } : {}) });

@@ -11,6 +11,7 @@
 
 import type { MountFact } from '@seanhogg/builderforce-memory/knowledge';
 import type { SqliteKnowledgeDb } from './sqliteRows.js';
+import { cachedStatement } from './statementCache.js'; // compiled once per connection (DEFER-G023); every SQL text is fixed
 
 /** One file's raw candidate mounts, at the content hash they were extracted from. */
 export interface StoredCandidates {
@@ -33,7 +34,7 @@ export function sqliteCandidateRows(persistence: SqliteKnowledgeDb, rootId: stri
         load: () => persistence.readOwn((db) => {
             let rows: Array<{ path: string; hash: string; json: string }> = [];
             try {
-                rows = db.prepare('SELECT path, hash, json FROM fact_candidate WHERE root_id = ?').all(rootId) as typeof rows;
+                rows = cachedStatement(db, 'SELECT path, hash, json FROM fact_candidate WHERE root_id = ?').all(rootId) as typeof rows;
             } catch (err) {
                 if (!missingTable(err)) throw err;
             }
@@ -41,8 +42,8 @@ export function sqliteCandidateRows(persistence: SqliteKnowledgeDb, rootId: stri
         }),
         write: (puts, deletes) => (puts.length === 0 && deletes.length === 0 ? Promise.resolve() : persistence.writeOwn((db) => {
             db.exec(SCHEMA);
-            const put = db.prepare('INSERT INTO fact_candidate(root_id, path, hash, json) VALUES (?, ?, ?, ?) ON CONFLICT(root_id, path) DO UPDATE SET hash = excluded.hash, json = excluded.json');
-            const del = db.prepare('DELETE FROM fact_candidate WHERE root_id = ? AND path = ?');
+            const put = cachedStatement(db, 'INSERT INTO fact_candidate(root_id, path, hash, json) VALUES (?, ?, ?, ?) ON CONFLICT(root_id, path) DO UPDATE SET hash = excluded.hash, json = excluded.json');
+            const del = cachedStatement(db, 'DELETE FROM fact_candidate WHERE root_id = ? AND path = ?');
             for (const c of puts) put.run(rootId, c.path, c.hash, JSON.stringify(c.mounts));
             for (const path of deletes) del.run(rootId, path);
         })),

@@ -28,6 +28,7 @@ import { createRequire } from "module";
 import * as path from "path";
 import { anyNodePath, consoleNodePath, needsRunAsNode } from "../process/consoleNode";
 import { killTree } from "@builderforce/agent-tools/node-process";
+import { gitStartTurn } from "@builderforce/agent-tools/node-git-history";
 import { whichOnPathCached } from "../process/programSearch";
 
 /** One command: the program and its arguments, never joined into a shell string. */
@@ -336,17 +337,21 @@ const GIT_TIMEOUT_MS = 30_000;
  * that has since vanished (ENOENT) is forgotten and the query retried ONCE with a fresh lookup.
  */
 export const gitRunner = (args: readonly string[], opts: { cwd: string }): Promise<{ stdout: string; exitCode: number }> =>
-  new Promise((resolve) => {
+  new Promise((resolve, reject) => {
     const run = (retried: boolean): void => {
       const git = process.platform === "win32" ? whichOnPathCached("git") ?? "git" : "git";
       execFile(git, ["--no-optional-locks", ...args], { cwd: opts.cwd, windowsHide: true, timeout: GIT_TIMEOUT_MS, maxBuffer: 32 * 1024 * 1024 }, (error, stdout) => {
         const code = (error as { code?: unknown } | null)?.code;
         if (code === "ENOENT" && git !== "git" && !retried) {
           whichOnPathCached.invalidate("git");
-          return run(true);
+          // The retry is a spawn too: it takes its own turn of the start gate.
+          gitStartTurn().then(() => run(true)).catch(reject);
+          return;
         }
         resolve({ stdout: String(stdout ?? ""), exitCode: !error ? 0 : typeof code === "number" ? code : 1 });
       });
     };
-    run(false);
+    // Its own execFile (an absolute git, the ENOENT retry, the real exit code), but STARTED through the one git start gate
+    // (DEFER-G023): never in the same turn as another git spawn. A spawn that throws rejects, as it did in the executor.
+    gitStartTurn().then(() => run(false)).catch(reject);
   });

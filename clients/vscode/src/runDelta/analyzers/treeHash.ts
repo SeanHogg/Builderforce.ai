@@ -16,17 +16,22 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
+import { gitStartTurn } from "@builderforce/agent-tools/node-git-history";
 import { whichOnPath } from "../../process/programSearch";
 
 const TIMEOUT_MS = 60_000;
 
-function git(gitRoot: string, args: readonly string[], input?: string): Promise<string | undefined> {
-  return whichOnPath("git").then((exe) => exe ? new Promise<string | undefined>((resolve) => {
+/** Its own execFile (an absolute exe from a neutral folder, stdin input), STARTED through the one git start gate. */
+async function git(gitRoot: string, args: readonly string[], input?: string): Promise<string | undefined> {
+  const exe = await whichOnPath("git");
+  if (!exe) return undefined;
+  await gitStartTurn();
+  return new Promise<string | undefined>((resolve) => {
     const child = execFile(exe, ["-C", gitRoot, "-c", "core.quotepath=false", ...args],
       { cwd: tmpdir(), encoding: "utf8", maxBuffer: 256 * 1024 * 1024, timeout: TIMEOUT_MS, windowsHide: true },
       (error, stdout) => resolve(error ? undefined : stdout));
     if (input !== undefined) child.stdin?.end(input);
-  }) : undefined);
+  });
 }
 
 /** git's blob id of a text (what `git hash-object` gives the same bytes). */

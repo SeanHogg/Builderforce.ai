@@ -18,11 +18,11 @@
  * checkout nothing is cached.
  */
 
-import { execFile } from "child_process";
 import { createHash } from "crypto";
 import { promises as fs } from "fs";
 import * as path from "path";
 import type { ShellResult } from "@builderforce/agent-tools";
+import { runGit } from "@builderforce/agent-tools/node-git-history";
 import { IN_RUN_VERIFY_SCRIPT_NAMES, isReadOnlyShellCommand } from "@builderforce/run-guards";
 import type { JobOwner } from "./localShellJobs";
 
@@ -66,13 +66,10 @@ export function shellCacheEffect(command: string): "cache" | "keep" | "drop" {
   return isReadOnlyShellCommand(command) ? "keep" : "drop";
 }
 
-/** A git invocation's stdout, or null (not a checkout, git missing, too slow). */
-function git(dir: string, args: string[]): Promise<string | null> {
-  return new Promise((resolve) => {
-    execFile("git", ["--no-optional-locks", ...args], { cwd: dir, windowsHide: true, timeout: 15_000, maxBuffer: 16 * 1024 * 1024 }, (err, stdout) =>
-      resolve(err ? null : String(stdout)),
-    );
-  });
+/** A git invocation's stdout, or null (not a checkout, git missing, too slow). The shared, start-gated `runGit`. */
+async function git(dir: string, args: string[]): Promise<string | null> {
+  const run = await runGit(dir, ["--no-optional-locks", ...args], { timeoutMs: 15_000, maxBuffer: 16 * 1024 * 1024 });
+  return run.stdout ?? null;
 }
 
 /** Changed / untracked paths past this ⇒ not worth fingerprinting; nothing is cached. */

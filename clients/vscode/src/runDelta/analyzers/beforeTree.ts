@@ -24,6 +24,7 @@ import { constants as fsConstants } from "node:fs";
 import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
+import { gitStartTurn } from "@builderforce/agent-tools/node-git-history";
 import { isPathInside } from "@builderforce/agent-tools/node-path";
 import type { PreparedDelta } from "../preparedPorts";
 import { whichOnPath } from "../../process/programSearch";
@@ -81,10 +82,14 @@ export function beforeTreeFilesOf(prepared: Pick<PreparedDelta, "input" | "texts
   });
 }
 
-/** `git -C <root> …` by git's absolute path, from a neutral folder; undefined when git cannot answer. */
+/**
+ * `git -C <root> …` by git's absolute path, from a neutral folder; undefined when git cannot answer. Its own execFile (an absolute
+ * exe run outside the repository, so a planted `git.exe` is never picked up), STARTED through the one git start gate.
+ */
 async function git(root: string, args: readonly string[]): Promise<string | undefined> {
   const exe = await whichOnPath("git");
   if (!exe) return undefined;
+  await gitStartTurn();
   return new Promise((resolve) => {
     execFile(exe, ["-C", root, "-c", "core.quotepath=false", ...args],
       { cwd: tmpdir(), encoding: "utf8", maxBuffer: 256 * 1024 * 1024, timeout: LIST_TIMEOUT_MS, windowsHide: true },

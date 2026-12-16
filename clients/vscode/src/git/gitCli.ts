@@ -6,6 +6,7 @@
 
 import { exec } from "node:child_process";
 import { promisify } from "node:util";
+import { gitStartTurn } from "@builderforce/agent-tools/node-git-history";
 
 const execAsync = promisify(exec);
 
@@ -33,6 +34,8 @@ export async function runGitRaw(
   args: string,
   limits: { timeoutMs?: number; maxBuffer?: number } = {},
 ): Promise<string | undefined> {
+  // The process starts on its own turn of the host's ONE git start gate (DEFER-G023), like every other git spawn here.
+  await gitStartTurn();
   try {
     const { stdout } = await execAsync(`git --no-optional-locks -c core.quotepath=false ${args}`, {
       cwd,

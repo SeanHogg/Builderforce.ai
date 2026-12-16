@@ -12,6 +12,7 @@
 
 import { execFile } from "child_process";
 import { promisify } from "util";
+import { gitStartTurn } from "@builderforce/agent-tools/node-git-history";
 
 const execFileAsync = promisify(execFile);
 
@@ -56,7 +57,9 @@ interface GitRun {
 export class GitRepo {
   constructor(private readonly dir: string) {}
 
+  /** Its own execFile (it needs the exit code and a FAILED run's stdout: merge-tree's conflicts), started through the one git start gate. */
   private async git(args: string[], timeout = GIT_TIMEOUT_MS): Promise<GitRun> {
+    await gitStartTurn();
     try {
       const { stdout } = await execFileAsync("git", args, { cwd: this.dir, timeout, maxBuffer: MAX_BUFFER, windowsHide: true });
       return { ok: true, code: 0, stdout: String(stdout) };

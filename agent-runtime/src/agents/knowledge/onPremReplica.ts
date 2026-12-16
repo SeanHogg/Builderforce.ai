@@ -38,7 +38,8 @@ export function closeOnPremManifests(): void {
 function folderOf(workspaceRoot: string): NodeKnowledgeStore {
   let folder = folders.get(workspaceRoot);
   if (!folder) {
-    folders.set(workspaceRoot, (folder = nodeKnowledgeStore(workspaceRoot)));
+    // The store recovers on its own from a failed checkpoint or changed-elsewhere check; each such failure is logged here.
+    folders.set(workspaceRoot, (folder = nodeKnowledgeStore(workspaceRoot, { onError: loggedFallback(`local store (${workspaceRoot})`, undefined) })));
     if (!closeAtExit) {
       closeAtExit = true;
       process.once("exit", closeOnPremManifests);

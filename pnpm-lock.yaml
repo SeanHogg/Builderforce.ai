@@ -108,9 +108,9 @@ patchedDependencies:
   '@opennextjs/cloudflare@1.20.20':
     hash: 4e8c0b1277d9745a8bbd718cadc78355a03aa15e8f6a9536724bea6382ed4461
     path: frontend/patches/@opennextjs__cloudflare@1.20.20.patch
-  '@seanhogg/builderforce-memory@2026.10.100':
-    hash: 8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743
-    path: packages/agent-tools/patches/builderforce-memory-2026.10.100.patch
+  '@seanhogg/builderforce-memory@2026.10.105':
+    hash: 201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba
+    path: packages/agent-tools/patches/builderforce-memory-2026.10.105.patch
   node-llama-cpp@3.15.1:
     hash: 9da1a8a130e14545a61d90481b4535f32a41a2304f3b1664c7f5c6b015c5b710
     path: agent-runtime/patches/node-llama-cpp@3.15.1.patch
@@ -364,11 +364,11 @@ importers:
         specifier: 2.1.2
         version: 2.1.2
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.100
-        version: 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
+        specifier: ^2026.10.105
+        version: 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-mcp':
         specifier: ^2026.10.96
-        version: 2026.10.96(@anthropic-ai/claude-agent-sdk@0.3.168(@anthropic-ai/sdk@0.100.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7))(@seanhogg/builderforce-memory-engine@2026.10.67)(@seanhogg/builderforce-memory@2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67))(fake-indexeddb@6.2.8)
+        version: 2026.10.96(@anthropic-ai/claude-agent-sdk@0.3.168(@anthropic-ai/sdk@0.100.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7))(@seanhogg/builderforce-memory-engine@2026.10.67)(@seanhogg/builderforce-memory@2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.67))(fake-indexeddb@6.2.8)
 
   agent-runtime/extensions/a2a:
     devDependencies:
@@ -536,8 +536,8 @@ importers:
         specifier: ^0.26.2
         version: 0.26.2(apache-arrow@18.1.0)
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.100
-        version: 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
+        specifier: ^2026.10.105
+        version: 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine':
         specifier: ^2026.10.67
         version: 2026.10.67
@@ -737,8 +737,8 @@ importers:
         specifier: ^2026.11.30
         version: 2026.11.31
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.100
-        version: 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
+        specifier: ^2026.10.105
+        version: 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine':
         specifier: ^2026.10.67
         version: 2026.10.67
@@ -825,8 +825,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/brain-ui
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.100
-        version: 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
+        specifier: ^2026.10.105
+        version: 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine':
         specifier: ^2026.10.67
         version: 2026.10.67
@@ -939,14 +939,14 @@ importers:
         specifier: workspace:*
         version: link:../../packages/brain-ui
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.100
-        version: 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
+        specifier: ^2026.10.105
+        version: 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine':
         specifier: ^2026.10.67
         version: 2026.10.67
       '@seanhogg/builderforce-memory-mcp':
         specifier: ^2026.10.96
-        version: 2026.10.96(@anthropic-ai/claude-agent-sdk@0.3.168(@anthropic-ai/sdk@0.100.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7))(@seanhogg/builderforce-memory-engine@2026.10.67)(@seanhogg/builderforce-memory@2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67))(fake-indexeddb@6.2.5)
+        version: 2026.10.96(@anthropic-ai/claude-agent-sdk@0.3.168(@anthropic-ai/sdk@0.100.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7))(@seanhogg/builderforce-memory-engine@2026.10.67)(@seanhogg/builderforce-memory@2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.67))(fake-indexeddb@6.2.5)
       '@seanhogg/builderforce-studio':
         specifier: workspace:*
         version: link:../../packages/studio
@@ -1095,8 +1095,8 @@ importers:
   documents:
     dependencies:
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.100
-        version: 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.68)
+        specifier: ^2026.10.105
+        version: 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.68)
       fflate:
         specifier: ^0.8.2
         version: 0.8.3
@@ -1183,8 +1183,8 @@ importers:
         specifier: workspace:*
         version: link:../packages/builderforce-mcp
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.100
-        version: 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
+        specifier: ^2026.10.105
+        version: 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine':
         specifier: ^2026.10.67
         version: 2026.10.67
@@ -1412,8 +1412,8 @@ importers:
   packages/agent-env:
     dependencies:
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.100
-        version: 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.68)
+        specifier: ^2026.10.105
+        version: 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.68)
     devDependencies:
       '@types/node':
         specifier: ^24.19.2
@@ -1440,8 +1440,8 @@ importers:
         specifier: workspace:*
         version: link:../run-guards
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.100
-        version: 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
+        specifier: ^2026.10.105
+        version: 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine':
         specifier: ^2026.10.67
         version: 2026.10.67
@@ -1471,8 +1471,8 @@ importers:
   packages/agent-tools:
     dependencies:
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.100
-        version: 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
+        specifier: ^2026.10.105
+        version: 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine':
         specifier: ^2026.10.67
         version: 2026.10.67
@@ -1505,8 +1505,8 @@ importers:
   packages/agent-workforce:
     dependencies:
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.100
-        version: 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.68)
+        specifier: ^2026.10.105
+        version: 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.68)
       '@seanhogg/builderforce-webcontainers':
         specifier: 2026.11.70
         version: 2026.11.70(@cloudflare/workers-types@4.20260702.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@1.0.2)(@opentelemetry/api@1.9.0)(@types/pg@8.18.0)(bun-types@1.3.6)(gel@2.2.0)(postgres@3.4.8)(typescript@7.0.2)
@@ -1527,8 +1527,8 @@ importers:
   packages/agent-world:
     dependencies:
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.100
-        version: 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.68)
+        specifier: ^2026.10.105
+        version: 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.68)
       '@seanhogg/builderforce-webcontainers':
         specifier: 2026.11.70
         version: 2026.11.70(@cloudflare/workers-types@4.20260702.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@1.0.2)(@opentelemetry/api@1.9.0)(@types/pg@8.18.0)(bun-types@1.3.6)(gel@2.2.0)(postgres@3.4.8)(typescript@7.0.2)
@@ -1581,8 +1581,8 @@ importers:
         specifier: 0.2.84
         version: 0.2.84
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.100
-        version: 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
+        specifier: ^2026.10.105
+        version: 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine':
         specifier: ^2026.10.67
         version: 2026.10.67
@@ -1808,8 +1808,8 @@ importers:
   packages/code:
     dependencies:
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.100
-        version: 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.68)
+        specifier: ^2026.10.105
+        version: 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.68)
       oxc-parser:
         specifier: 0.161.0
         version: 0.161.0
@@ -1929,8 +1929,8 @@ importers:
   packages/difficulty-router:
     dependencies:
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.100
-        version: 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
+        specifier: ^2026.10.105
+        version: 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine':
         specifier: ^2026.10.67
         version: 2026.10.67
@@ -2043,8 +2043,8 @@ importers:
   packages/knowledge-browser:
     dependencies:
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.100
-        version: 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
+        specifier: ^2026.10.105
+        version: 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine':
         specifier: ^2026.10.67
         version: 2026.10.67
@@ -2059,8 +2059,8 @@ importers:
   packages/knowledge-client:
     dependencies:
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.100
-        version: 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
+        specifier: ^2026.10.105
+        version: 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine':
         specifier: ^2026.10.67
         version: 2026.10.67
@@ -2078,8 +2078,8 @@ importers:
         specifier: ^9.7.0
         version: 9.8.2(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.185.1)
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.100
-        version: 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
+        specifier: ^2026.10.105
+        version: 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine':
         specifier: ^2026.10.67
         version: 2026.10.67
@@ -2109,8 +2109,8 @@ importers:
   packages/learned-routing:
     dependencies:
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.100
-        version: 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
+        specifier: ^2026.10.105
+        version: 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine':
         specifier: ^2026.10.67
         version: 2026.10.67
@@ -2131,8 +2131,8 @@ importers:
   packages/local-inference:
     dependencies:
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.100
-        version: 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.68)
+        specifier: ^2026.10.105
+        version: 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.68)
     devDependencies:
       fake-indexeddb:
         specifier: ^6.0.0
@@ -2167,8 +2167,8 @@ importers:
   packages/pipeline-bench:
     dependencies:
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.100
-        version: 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.68)
+        specifier: ^2026.10.105
+        version: 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.68)
     devDependencies:
       '@types/node':
         specifier: ^24.19.2
@@ -2183,8 +2183,8 @@ importers:
   packages/pipeline-route:
     dependencies:
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.100
-        version: 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
+        specifier: ^2026.10.105
+        version: 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine':
         specifier: ^2026.10.67
         version: 2026.10.67
@@ -2196,8 +2196,8 @@ importers:
   packages/prefetch:
     dependencies:
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.100
-        version: 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
+        specifier: ^2026.10.105
+        version: 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine':
         specifier: ^2026.10.67
         version: 2026.10.67
@@ -2233,8 +2233,8 @@ importers:
   packages/run-delta:
     dependencies:
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.100
-        version: 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
+        specifier: ^2026.10.105
+        version: 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine':
         specifier: ^2026.10.67
         version: 2026.10.67
@@ -2363,8 +2363,8 @@ importers:
   packages/studio:
     dependencies:
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.100
-        version: 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
+        specifier: ^2026.10.105
+        version: 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine':
         specifier: ^2026.10.67
         version: 2026.10.67
@@ -2485,8 +2485,8 @@ importers:
   packages/workload:
     dependencies:
       '@seanhogg/builderforce-memory':
-        specifier: ^2026.10.100
-        version: 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.68)
+        specifier: ^2026.10.105
+        version: 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.68)
     devDependencies:
       vitest:
         specifier: ^4.1.12
@@ -7421,8 +7421,8 @@ packages:
       fake-indexeddb:
         optional: true
 
-  '@seanhogg/builderforce-memory@2026.10.100':
-    resolution: {integrity: sha512-LA3kj4RyBnSlBGgGQrbMW91mjnRRe+3uwOUd9FWHuWxBj+g+SZOWQZyHwr3VktoQEsEtffHGkxxFRjS7oY9stg==}
+  '@seanhogg/builderforce-memory@2026.10.105':
+    resolution: {integrity: sha512-mQQrDRanoF9zM4f9jX1R+sucVVdcsq8KP6lVxF2IIDQndjCX+sQEVn4u6en20nVVLSK54BSlv/FnSzuwBfttYA==}
     engines: {node: '>=18.0.0'}
     peerDependencies:
       '@seanhogg/builderforce-memory-engine': ^2026.10.68
@@ -17284,7 +17284,7 @@ snapshots:
       dotenv: 16.3.1
       undici: 7.30.2
     optionalDependencies:
-      vitest: 4.1.12(@edge-runtime/vm@3.2.0)(@opentelemetry/api@1.9.0)(@types/node@20.19.43)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(jsdom@28.1.0(@noble/hashes@2.0.1))(vite@8.4.2(@types/node@20.19.43)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
+      vitest: 4.1.12(@edge-runtime/vm@3.2.0)(@opentelemetry/api@1.9.0)(@types/node@26.6.6)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(jsdom@31.0.1(@napi-rs/canvas@1.1.1)(@noble/hashes@2.0.1))(vite@8.4.2(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
 
   '@colors/colors@1.5.0':
     optional: true
@@ -20306,7 +20306,7 @@ snapshots:
 
   '@seanhogg/builderforce-local-inference@2026.11.4(@seanhogg/builderforce-memory-engine@2026.10.67)':
     dependencies:
-      '@seanhogg/builderforce-memory': 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
+      '@seanhogg/builderforce-memory': 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.67)
     transitivePeerDependencies:
       - '@seanhogg/builderforce-memory-engine'
 
@@ -20324,28 +20324,28 @@ snapshots:
 
   '@seanhogg/builderforce-memory-engine@2026.10.68': {}
 
-  '@seanhogg/builderforce-memory-mcp@2026.10.96(@anthropic-ai/claude-agent-sdk@0.3.168(@anthropic-ai/sdk@0.100.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7))(@seanhogg/builderforce-memory-engine@2026.10.67)(@seanhogg/builderforce-memory@2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67))(fake-indexeddb@6.2.5)':
+  '@seanhogg/builderforce-memory-mcp@2026.10.96(@anthropic-ai/claude-agent-sdk@0.3.168(@anthropic-ai/sdk@0.100.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7))(@seanhogg/builderforce-memory-engine@2026.10.67)(@seanhogg/builderforce-memory@2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.67))(fake-indexeddb@6.2.5)':
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.2(zod@4.6.7)
       '@seanhogg/builderforce-mcp': 0.1.1(zod@4.6.7)
       zod: 4.6.7
     optionalDependencies:
       '@anthropic-ai/claude-agent-sdk': 0.3.168(@anthropic-ai/sdk@0.100.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7)
-      '@seanhogg/builderforce-memory': 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
+      '@seanhogg/builderforce-memory': 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine': 2026.10.67
       fake-indexeddb: 6.2.5
     transitivePeerDependencies:
       - '@cfworker/json-schema'
       - supports-color
 
-  '@seanhogg/builderforce-memory-mcp@2026.10.96(@anthropic-ai/claude-agent-sdk@0.3.168(@anthropic-ai/sdk@0.100.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7))(@seanhogg/builderforce-memory-engine@2026.10.67)(@seanhogg/builderforce-memory@2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67))(fake-indexeddb@6.2.8)':
+  '@seanhogg/builderforce-memory-mcp@2026.10.96(@anthropic-ai/claude-agent-sdk@0.3.168(@anthropic-ai/sdk@0.100.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7))(@seanhogg/builderforce-memory-engine@2026.10.67)(@seanhogg/builderforce-memory@2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.67))(fake-indexeddb@6.2.8)':
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.2(zod@4.6.7)
       '@seanhogg/builderforce-mcp': 0.1.1(zod@4.6.7)
       zod: 4.6.7
     optionalDependencies:
       '@anthropic-ai/claude-agent-sdk': 0.3.168(@anthropic-ai/sdk@0.100.1(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(zod@4.6.7))(zod@4.6.7)
-      '@seanhogg/builderforce-memory': 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
+      '@seanhogg/builderforce-memory': 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine': 2026.10.67
       fake-indexeddb: 6.2.8
     transitivePeerDependencies:
@@ -20353,11 +20353,11 @@ snapshots:
       - supports-color
     optional: true
 
-  '@seanhogg/builderforce-memory@2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)':
+  '@seanhogg/builderforce-memory@2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.67)':
     dependencies:
       '@seanhogg/builderforce-memory-engine': 2026.10.67
 
-  '@seanhogg/builderforce-memory@2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.68)':
+  '@seanhogg/builderforce-memory@2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.68)':
     dependencies:
       '@seanhogg/builderforce-memory-engine': 2026.10.68
 
@@ -20386,7 +20386,7 @@ snapshots:
   '@seanhogg/builderforce-webcontainers@2026.11.70(@cloudflare/workers-types@4.20260313.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@0.10.4)(@opentelemetry/api@1.9.0)(@types/pg@8.18.0)(@typescript/typescript6@6.0.2)(bun-types@1.3.6)(gel@2.2.0)(postgres@3.4.8)':
     dependencies:
       '@seanhogg/builderforce-local-inference': 2026.11.4(@seanhogg/builderforce-memory-engine@2026.10.67)
-      '@seanhogg/builderforce-memory': 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
+      '@seanhogg/builderforce-memory': 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine': 2026.10.67
       '@seanhogg/builderforce-webcontainers-core': 2026.11.70(@typescript/typescript6@6.0.2)
       drizzle-orm: 0.45.4(@cloudflare/workers-types@4.20260313.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@0.10.4)(@opentelemetry/api@1.9.0)(@types/pg@8.18.0)(bun-types@1.3.6)(gel@2.2.0)(postgres@3.4.8)
@@ -20431,7 +20431,7 @@ snapshots:
   '@seanhogg/builderforce-webcontainers@2026.11.70(@cloudflare/workers-types@4.20260702.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@1.0.2)(@opentelemetry/api@1.9.0)(@types/pg@8.18.0)(@typescript/typescript6@6.0.2)(bun-types@1.3.6)(gel@2.2.0)(postgres@3.4.8)':
     dependencies:
       '@seanhogg/builderforce-local-inference': 2026.11.4(@seanhogg/builderforce-memory-engine@2026.10.67)
-      '@seanhogg/builderforce-memory': 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
+      '@seanhogg/builderforce-memory': 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine': 2026.10.67
       '@seanhogg/builderforce-webcontainers-core': 2026.11.70(@typescript/typescript6@6.0.2)
       drizzle-orm: 0.45.4(@cloudflare/workers-types@4.20260702.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@1.0.2)(@opentelemetry/api@1.9.0)(@types/pg@8.18.0)(bun-types@1.3.6)(gel@2.2.0)(postgres@3.4.8)
@@ -20476,7 +20476,7 @@ snapshots:
   '@seanhogg/builderforce-webcontainers@2026.11.70(@cloudflare/workers-types@4.20260702.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@1.0.2)(@opentelemetry/api@1.9.0)(@types/pg@8.18.0)(bun-types@1.3.6)(gel@2.2.0)(postgres@3.4.8)(typescript@7.0.2)':
     dependencies:
       '@seanhogg/builderforce-local-inference': 2026.11.4(@seanhogg/builderforce-memory-engine@2026.10.67)
-      '@seanhogg/builderforce-memory': 2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67)
+      '@seanhogg/builderforce-memory': 2026.10.105(patch_hash=201b3be33c4597df881c492f0e1d78d2471635050137160d850caa49e345b1ba)(@seanhogg/builderforce-memory-engine@2026.10.67)
       '@seanhogg/builderforce-memory-engine': 2026.10.67
       '@seanhogg/builderforce-webcontainers-core': 2026.11.70(typescript@7.0.2)
       drizzle-orm: 0.45.4(@cloudflare/workers-types@4.20260702.1)(@electric-sql/pglite@0.5.15)(@neondatabase/serverless@1.0.2)(@opentelemetry/api@1.9.0)(@types/pg@8.18.0)(bun-types@1.3.6)(gel@2.2.0)(postgres@3.4.8)

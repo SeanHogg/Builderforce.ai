@@ -159,7 +159,7 @@ overrides:
 
 # Root-relative: each patch lives beside the project that first needed it.
 patchedDependencies:
-  '@seanhogg/builderforce-memory@2026.10.100': packages/agent-tools/patches/builderforce-memory-2026.10.100.patch
+  '@seanhogg/builderforce-memory@2026.10.105': packages/agent-tools/patches/builderforce-memory-2026.10.105.patch
   node-llama-cpp@3.15.1: agent-runtime/patches/node-llama-cpp@3.15.1.patch
   '@opennextjs/cloudflare@1.20.20': frontend/patches/@opennextjs__cloudflare@1.20.20.patch
 

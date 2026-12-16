@@ -1,7 +1,7 @@
 diff --git a/src/knowledge/stores/localSnapshotStore.ts b/src/knowledge/stores/localSnapshotStore.ts
 --- a/src/knowledge/stores/localSnapshotStore.ts
 +++ b/src/knowledge/stores/localSnapshotStore.ts
-@@ -387,7 +387,7 @@
+@@ -331,7 +331,7 @@
              // The same entry again (a second pass re-puts what the first stored) is skipped: no append, no dirty snapshot, and no
              // claim — a re-put never makes the files of a shared body current at it again (extractRefs.ts).
              const prior = this.mem.extracted.get(hash);
@@ -32,7 +32,7 @@ diff --git a/src/knowledge/stores/extractRefs.ts b/src/knowledge/stores/extractR
 diff --git a/dist/knowledge/stores/localSnapshotStore.js b/dist/knowledge/stores/localSnapshotStore.js
 --- a/dist/knowledge/stores/localSnapshotStore.js
 +++ b/dist/knowledge/stores/localSnapshotStore.js
-@@ -358,7 +358,7 @@
+@@ -334,7 +334,7 @@
              // The same entry again (a second pass re-puts what the first stored) is skipped: no append, no dirty snapshot, and no
              // claim — a re-put never makes the files of a shared body current at it again (extractRefs.ts).
              const prior = this.mem.extracted.get(hash);

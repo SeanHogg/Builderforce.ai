@@ -28,7 +28,7 @@ export { knowledgeDbPath, KNOWLEDGE_BUSY_TIMEOUT_MS } from './node-knowledge/ope
 export { PREIMAGE_RETENTION_MS, putPreimages, readPreimages, sweepPreimages, unpinPreimages, type PreimageWrite } from './node-knowledge/preimageRows.js';
 export type { SqliteKnowledgeDb } from './node-knowledge/sqliteRows.js';
 export { VACUUM_FREE_SPACE_FACTOR, vacuumKnowledgeFile, vacuumSpace, type VacuumSpace } from './node-knowledge/vacuumFile.js';
-export { EXTRACTED_SWEEP_BATCH, manifestHashes, sweepExtracted, type ExtractedSweepOptions } from './node-knowledge/sqliteRows.js';
+export { EXTRACTED_SWEEP_BATCH, manifestHashes, sweepExtracted, type ExtractedSweepOptions, type UnreadableManifestReport } from './node-knowledge/extractedSweep.js';
 export { sqliteFactStore } from './node-knowledge/factStoreRows.js';
 export { memoryCandidateRows, sqliteCandidateRows, type CandidateRowsPort, type StoredCandidates } from './node-knowledge/factCandidateRows.js';
 
@@ -48,9 +48,27 @@ export interface NodeKnowledgeStore {
     close(): void;
 }
 
-export function nodeKnowledgeStore(folderDir: string, opts: { busyTimeoutMs?: number } = {}): NodeKnowledgeStore {
+/**
+ * How long a `batched` review holds rows before a checkpoint commits them (memory's default, named so the reload window below
+ * follows it). The store's `reloadEveryMs` is the same window: another window's commits cost this one at most one reload per checkpoint.
+ */
+export const KNOWLEDGE_CHECKPOINT_MS = 30_000;
+
+export interface NodeKnowledgeStoreOptions {
+    busyTimeoutMs?: number;
+    /** Hears of every failure the store recovers from on its own (a failed checkpoint, a failed changed-elsewhere check). */
+    onError?(err: unknown): void;
+}
+
+export function nodeKnowledgeStore(folderDir: string, opts: NodeKnowledgeStoreOptions = {}): NodeKnowledgeStore {
     const { persistence, buffer, journalMode, recoveredFrom } = openKnowledgeDb(folderDir, opts.busyTimeoutMs ?? KNOWLEDGE_BUSY_TIMEOUT_MS);
-    const store = localSnapshotStore(undefined, { rows: persistence });
+    const store = localSnapshotStore(undefined, {
+        rows: persistence,
+        checkpointMs: KNOWLEDGE_CHECKPOINT_MS,
+        reloadEveryMs: KNOWLEDGE_CHECKPOINT_MS,
+        // Passed through as is: memory's store already guards a throwing handler (it logs 'builderforce-memory: onError threw').
+        onError: opts.onError,
+    });
     // A manifest write rides with the facts: persist whatever is dirty now (the apply drains the buffer); with nothing dirty it commits alone.
     const manifest = bufferedManifest(buffer, persistence, () => store.batched((flush) => flush()));
     return { store, manifest, persistence, hashCache: sqliteHashCache(persistence), journalMode, formatNewer: persistence.formatNewer, ...(recoveredFrom ? { recoveredFrom } : {}), close: () => persistence.close() };

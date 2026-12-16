@@ -17,6 +17,7 @@
 
 import type { LocalSqliteDb } from '../node-local-sqlite.js';
 import type { SqliteKnowledgeDb } from './sqliteRows.js';
+import { cachedStatement } from './statementCache.js'; // compiled once per connection (DEFER-G023); every SQL text is fixed
 
 /** An unpinned pre-image is kept this long after it was stored or last unpinned, then swept. */
 export const PREIMAGE_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
@@ -51,8 +52,8 @@ export async function putPreimages(persistence: SqliteKnowledgeDb, runId: string
         const chunk = items.slice(start, end);
         await persistence.writeOwn((db) => {
             ensure(db);
-            const put = db.prepare('INSERT INTO preimage(hash, bytes, size, stored_at) VALUES (?, ?, ?, ?) ON CONFLICT(hash) DO UPDATE SET stored_at = excluded.stored_at');
-            const pin = db.prepare('INSERT OR IGNORE INTO preimage_pin(run_id, hash, pinned_at) VALUES (?, ?, ?)');
+            const put = cachedStatement(db, 'INSERT INTO preimage(hash, bytes, size, stored_at) VALUES (?, ?, ?, ?) ON CONFLICT(hash) DO UPDATE SET stored_at = excluded.stored_at');
+            const pin = cachedStatement(db, 'INSERT OR IGNORE INTO preimage_pin(run_id, hash, pinned_at) VALUES (?, ?, ?)');
             for (const item of chunk) {
                 put.run(item.hash, item.bytes, item.bytes.byteLength, nowMs);
                 pin.run(runId, item.hash, nowMs);
@@ -69,7 +70,7 @@ export function readPreimages(persistence: SqliteKnowledgeDb, hashes: readonly s
     return persistence.readOwn((db) => {
         const out = new Map<string, Uint8Array>();
         try {
-            const get = db.prepare('SELECT bytes FROM preimage WHERE hash = ?');
+            const get = cachedStatement(db, 'SELECT bytes FROM preimage WHERE hash = ?');
             for (const hash of wanted) {
                 const row = get.get(hash) as { bytes: Uint8Array } | undefined;
                 if (row) out.set(hash, new Uint8Array(row.bytes));
@@ -88,8 +89,8 @@ export function readPreimages(persistence: SqliteKnowledgeDb, hashes: readonly s
 export function unpinPreimages(persistence: SqliteKnowledgeDb, runId: string, nowMs: number): Promise<void> {
     return persistence.writeOwn((db) => {
         ensure(db);
-        db.prepare('UPDATE preimage SET stored_at = ? WHERE hash IN (SELECT hash FROM preimage_pin WHERE run_id = ?)').run(nowMs, runId);
-        db.prepare('DELETE FROM preimage_pin WHERE run_id = ?').run(runId);
+        cachedStatement(db, 'UPDATE preimage SET stored_at = ? WHERE hash IN (SELECT hash FROM preimage_pin WHERE run_id = ?)').run(nowMs, runId);
+        cachedStatement(db, 'DELETE FROM preimage_pin WHERE run_id = ?').run(runId);
     });
 }
 
@@ -101,8 +102,8 @@ export async function sweepPreimages(persistence: SqliteKnowledgeDb, nowMs: numb
     let swept = 0;
     await persistence.writeOwn((db) => {
         ensure(db);
-        db.prepare('DELETE FROM preimage_pin WHERE pinned_at < ?').run(nowMs - retentionMs);
-        const result = db.prepare('DELETE FROM preimage WHERE stored_at < ? AND hash NOT IN (SELECT hash FROM preimage_pin)').run(nowMs - retentionMs) as { changes?: number | bigint };
+        cachedStatement(db, 'DELETE FROM preimage_pin WHERE pinned_at < ?').run(nowMs - retentionMs);
+        const result = cachedStatement(db, 'DELETE FROM preimage WHERE stored_at < ? AND hash NOT IN (SELECT hash FROM preimage_pin)').run(nowMs - retentionMs) as { changes?: number | bigint };
         swept = Number(result.changes ?? 0);
     });
     return swept;
