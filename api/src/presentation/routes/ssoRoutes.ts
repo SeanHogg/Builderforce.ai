@@ -28,7 +28,8 @@ import { triggerOperation } from '../../application/operations/triggerOperation'
 import { trustedReturnOrigin } from '../middleware/cors';
 import type { Db } from '../../infrastructure/database/connection';
 import { readSsoLoginState, signSsoLoginState } from '../../application/auth/ssoLoginState';
-import { mintSessionExchangeCode, safeRedirectPath } from '../../application/auth/sessionExchange';
+import { safeRedirectPath } from '@builderforce/safe-redirect';
+import { mintSessionExchangeCode } from '../../application/auth/sessionExchange';
 import { signInWithSso } from '../../application/auth/ssoSignIn';
 import {
   SsoError,

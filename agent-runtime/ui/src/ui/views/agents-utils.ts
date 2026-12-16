@@ -1,9 +1,15 @@
+import { formatBytes } from "@builderforce/format-bytes";
 import { html } from "lit";
 import {
   expandToolGroups,
   normalizeToolName,
   resolveToolProfilePolicy,
 } from "../../../../src/agents/tool-policy.js";
+import {
+  compileGlobPatterns,
+  matchesAnyGlobPattern,
+  type CompiledGlobPattern,
+} from "../../../../src/agents/glob-pattern.js";
 import type { AgentIdentityResult, AgentsFilesListResult, AgentsListResult } from "../types.ts";
 
 export const TOOL_SECTIONS = [
@@ -189,21 +195,9 @@ export function agentBadgeText(agentId: string, defaultId: string | null) {
   return defaultId && agentId === defaultId ? "default" : null;
 }
 
-export function formatBytes(bytes?: number) {
-  if (bytes == null || !Number.isFinite(bytes)) {
-    return "-";
-  }
-  if (bytes < 1024) {
-    return `${bytes} B`;
-  }
-  const units = ["KB", "MB", "GB", "TB"];
-  let size = bytes / 1024;
-  let unitIndex = 0;
-  while (size >= 1024 && unitIndex < units.length - 1) {
-    size /= 1024;
-    unitIndex += 1;
-  }
-  return `${size.toFixed(size < 10 ? 1 : 0)} ${units[unitIndex]}`;
+/** A file's size in the agent files list: THE shared byte formatter, or "-" when the size is unknown. */
+export function agentFileSizeLabel(size?: number): string {
+  return size == null || !Number.isFinite(size) ? "-" : formatBytes(size);
 }
 
 export function resolveAgentConfig(config: Record<string, unknown> | null, agentId: string) {
@@ -382,50 +376,12 @@ export function buildModelOptions(
   return options.map((option) => html`<option value=${option.value}>${option.label}</option>`);
 }
 
-type CompiledPattern =
-  | { kind: "all" }
-  | { kind: "exact"; value: string }
-  | { kind: "regex"; value: RegExp };
-
-function compilePattern(pattern: string): CompiledPattern {
-  const normalized = normalizeToolName(pattern);
-  if (!normalized) {
-    return { kind: "exact", value: "" };
-  }
-  if (normalized === "*") {
-    return { kind: "all" };
-  }
-  if (!normalized.includes("*")) {
-    return { kind: "exact", value: normalized };
-  }
-  const escaped = normalized.replace(/[.*+?^${}()|[\\]\\]/g, "\\$&");
-  return { kind: "regex", value: new RegExp(`^${escaped.replaceAll("\\*", ".*")}$`) };
-}
-
-function compilePatterns(patterns?: string[]): CompiledPattern[] {
-  if (!Array.isArray(patterns)) {
-    return [];
-  }
-  return expandToolGroups(patterns)
-    .map(compilePattern)
-    .filter((pattern) => {
-      return pattern.kind !== "exact" || pattern.value.length > 0;
-    });
-}
-
-function matchesAny(name: string, patterns: CompiledPattern[]) {
-  for (const pattern of patterns) {
-    if (pattern.kind === "all") {
-      return true;
-    }
-    if (pattern.kind === "exact" && name === pattern.value) {
-      return true;
-    }
-    if (pattern.kind === "regex" && pattern.value.test(name)) {
-      return true;
-    }
-  }
-  return false;
+/** A tool policy list, tool groups expanded, compiled by THE runtime glob compiler (runtime-agnostic: no Node imports). */
+function compilePatterns(patterns?: string[]): CompiledGlobPattern[] {
+  return compileGlobPatterns({
+    raw: Array.isArray(patterns) ? expandToolGroups(patterns) : undefined,
+    normalize: normalizeToolName,
+  });
 }
 
 export function isAllowedByPolicy(name: string, policy?: ToolPolicy) {
@@ -434,17 +390,17 @@ export function isAllowedByPolicy(name: string, policy?: ToolPolicy) {
   }
   const normalized = normalizeToolName(name);
   const deny = compilePatterns(policy.deny);
-  if (matchesAny(normalized, deny)) {
+  if (matchesAnyGlobPattern(normalized, deny)) {
     return false;
   }
   const allow = compilePatterns(policy.allow);
   if (allow.length === 0) {
     return true;
   }
-  if (matchesAny(normalized, allow)) {
+  if (matchesAnyGlobPattern(normalized, allow)) {
     return true;
   }
-  if (normalized === "apply_patch" && matchesAny("exec", allow)) {
+  if (normalized === "apply_patch" && matchesAnyGlobPattern("exec", allow)) {
     return true;
   }
   return false;
@@ -456,10 +412,10 @@ export function matchesList(name: string, list?: string[]) {
   }
   const normalized = normalizeToolName(name);
   const patterns = compilePatterns(list);
-  if (matchesAny(normalized, patterns)) {
+  if (matchesAnyGlobPattern(normalized, patterns)) {
     return true;
   }
-  if (normalized === "apply_patch" && matchesAny("exec", patterns)) {
+  if (normalized === "apply_patch" && matchesAnyGlobPattern("exec", patterns)) {
     return true;
   }
   return false;

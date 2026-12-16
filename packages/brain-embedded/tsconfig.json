@@ -35,6 +35,7 @@
       "@builderforce/code/cache": ["../code/src/cache/index.ts"],
       "@builderforce/code/hash": ["../code/src/hash/fnv.ts"],
       "@builderforce/asset-limits": ["../asset-limits/src/index.ts"],
+      "@builderforce/format-bytes": ["../format-bytes/src/index.ts"],
       "@seanhogg/builderforce-mcp": ["../builderforce-mcp/src/index.ts"],
       "@builderforce/code-shield": ["../code-shield/src/index.ts"],
       "@builderforce/diagnostics-report": ["../diagnostics-report/src/index.ts"],

@@ -9,77 +9,76 @@
  *    guard), with no account groups; `run_command` runs only the prompt's `verify` command (in the foreground);
  *  - directives: the workspace's `.builderforce/` rules and hooks (`workspaceRunDirectives`), with no hook trusted to run;
  *  - grounding: the editor's bounded grounding read (`stableGroundingWithin`, `RUN_GROUNDING_BUDGET_MS`);
- *  - identity: the local chat identity (`createLocalChatIdentity`) over an in-memory local-first store, signed out.
+ *  - identity: the local chat identity (`createLocalChatIdentity`) over an in-memory local-first store, signed out;
+ *  - memory: a prompt that seeds `memory` runs as a project chat with Memory on, its project memory (`BrainRunHostPorts.evermind`)
+ *    the kit's in-memory recall of those facts (`benchMemoryRecall`, seeded in `prepare`, off the clock). The host binds memory
+ *    only to a project chat, so such a run carries the bench's project id; every other prompt runs signed out, with none.
  *
- * The spans are read from the run's own cell (`getRunWorkflow`) by the ONE reader (D6). Measurement only.
+ * The spans are read from the run's own cell (`getRunWorkflow`) by the ONE reader (D6), and the calls from each run's own
+ * event stream (the host's `decorateEvents` seam; production leaves it unbound). Measurement only.
  *
- * Still the bench's, and why: the account (policy gates, Evermind memory, the platform catalog and the run context are read with
- * the editor's secrets; the bench runs signed out, where each is empty), the run store (transient: the local-first chat store
- * needs the extension's storage), the gated start (change-set identity and the run journal need a Git workspace and the
- * extension's state), and the Agent Flow (the person's saved flow lives in the extension's state).
+ * Still the bench's, and why: the account (policy gates, the platform catalog and the run context are read with the editor's
+ * secrets; the bench runs signed out, where each is empty), the run store (transient: the local-first chat store needs the
+ * extension's storage), the gated start (change-set identity and the run journal need a Git workspace and the extension's
+ * state), and the Agent Flow (the person's saved flow lives in the extension's state).
  */
 
-import { createLocalChatIdentity, getRunWorkflow, type BrainRunPersistence, type BrainStreamFn, type ChatBindingPort } from "@seanhogg/builderforce-brain-embedded";
+import { createLocalChatIdentity, getRunWorkflow, type BrainStreamFn, type ChatBindingPort } from "@seanhogg/builderforce-brain-embedded";
 import { createMemoryLocalFirstStore } from "@builderforce/local-first";
-import { childModels } from "@builderforce/agent-run";
-import { BENCH_LANES, type BenchDriver } from "@builderforce/pipeline-bench/contract";
-import { runBenchDriver, type BenchWorkdir } from "@builderforce/pipeline-bench/driver-kit";
+import { BENCH_LANES, type BenchDriver, type BenchModel } from "@builderforce/pipeline-bench/contract";
+import { benchMemoryRecall, benchRefusal, captureAnswer, nextBenchKey, runBenchDriver, type BenchRecorder, type BenchWorkdir } from "@builderforce/pipeline-bench/driver-kit";
 import { transientRunPersistence } from "../native/nativeRunStream";
 import type { ToolDef } from "../tools/fileTools";
 import { workspaceRunDirectives } from "../hooks/workspaceRunDirectives";
 import { RUN_GROUNDING_BUDGET_MS, stableGroundingWithin } from "../memory/grounding";
 import { createBrainRunHost } from "./brainRunHost";
+import type { BrainRunHostPorts } from "./brainRunHostContract";
 import { hostRunPorts } from "./brainRunHostBasePorts";
 import { runToolCatalog } from "./runToolCatalog";
 
 /** Signed out: no account to bind a chat into, so every chat stays local. */
 const SIGNED_OUT: ChatBindingPort = { destination: () => undefined, allowed: () => false, createServerChat: async () => null };
 
-/** `run_command`, narrowed to the prompt's verify command in the foreground; every other tool as it is. */
+/** The project a memory-seeding prompt's chat belongs to: the host binds memory only to a project chat. */
+const BENCH_PROJECT_ID = 1;
+
+/**
+ * The run's tools as the bench hands them to the host: `run_command` runs only the prompt's verify command in the foreground;
+ * any other command answers with the kit's ONE refusal, which is what marks that call (and only that call) blocked when the
+ * run's event stream records it. Every other tool is the editor's own, untouched.
+ */
 export function verifyOnlyTools(tools: readonly ToolDef[], workdir: Pick<BenchWorkdir, "allows">): ToolDef[] {
-  return tools.map((tool): ToolDef => tool.name !== "run_command" ? tool : {
+  return tools.map((tool): ToolDef => (tool.name !== "run_command" ? tool : {
     ...tool,
     execute: async (args: Record<string, unknown>, root: string, run?: Parameters<ToolDef["execute"]>[2]) => {
       const command = String(args.command ?? "");
-      if (args.background === true || args.yieldMs !== undefined || !workdir.allows(command)) {
-        return JSON.stringify({ ok: false, error: `The bench runs only the prompt's verify command here (in the foreground), not "${command}".` });
-      }
+      if (args.background === true || args.yieldMs !== undefined || !workdir.allows(command)) return JSON.stringify({ ok: false, error: benchRefusal(command) });
       return tool.execute(args, root, run);
     },
-  });
+  }));
 }
 
-/** Each bench run gets its own run key, below the range a real chat id takes. */
-let nextKey = -7_000_000;
+/**
+ * The host's `stream` port on the bench's lanes. `runModelSetup` asks it once per run it sets up, handing a sub-agent's spawn
+ * index as `run.child`: the host's ONE numbering (`runSpawnIndexes`), the same index its `decorateEvents` seam is handed, so a
+ * child's model lane and its event lane always match. An owner (no `run`) answers on `main`; each sub-agent on `child:<n>`.
+ */
+export function benchStreamPort(model: BenchModel, recorder: Pick<BenchRecorder, "brainStream">): BrainRunHostPorts["stream"] {
+  return async (_onFallback, _choice, _policy, run) => recorder.brainStream<BrainStreamFn>(run ? model.forLane(BENCH_LANES.child(run.child)) : model);
+}
 
 export const vscodeBenchDriver: BenchDriver = {
   surface: "vscode",
-  start: (prompt, model, signal) => runBenchDriver("vscode", prompt, signal, ({ recorder, workdir }) => {
+  start: (prompt, model, signal) => runBenchDriver("vscode", prompt, signal, ({ recorder, workdir, prepared: memory }) => {
     const root = workdir!.root;
-    const chatId = (nextKey -= 1);
-    const base = transientRunPersistence();
-    let answer = "";
-    const persistence: BrainRunPersistence = {
-      ...base,
-      sendMessages: async (at, rows) => {
-        const saved = await base.sendMessages(at, rows);
-        // The run's own answer: a sub-agent's rows land in its own chat.
-        if (at === chatId) for (const row of rows) if (row.role === "assistant" && row.content) answer = row.content;
-        return saved;
-      },
-    };
+    const chatId = nextBenchKey();
+    // The run's own answer: a sub-agent's rows land in its own chat.
+    const { persistence, answer } = captureAnswer(transientRunPersistence(), (at) => at === chatId);
     const identity = createLocalChatIdentity({ store: createMemoryLocalFirstStore(), deviceId: "bench", port: SIGNED_OUT });
-    // The host asks its `stream` port once per run it sets up (`runModelSetup`): the first is the run itself, each later one a
-    // sub-agent in the order it was set up, so each answers on its own lane (`child:<n>`, 0-based).
-    const nextChild = childModels(model, (n, owner) => owner.forLane(BENCH_LANES.child(n)));
-    let mainHanded = false;
-    const streamFor = (): BrainStreamFn => {
-      const lane = mainHanded ? nextChild() : model;
-      mainHanded = true;
-      return recorder.stream(lane.decorateStream() as unknown as BrainStreamFn);
-    };
     const host = createBrainRunHost({
-      ...hostRunPorts({ stream: async () => streamFor(), persistence, workspaceRoot: () => root }),
+      ...hostRunPorts({ stream: benchStreamPort(model, recorder), persistence, workspaceRoot: () => root, ...(memory ? { evermind: () => memory } : {}) }),
+      // The calls are recorded off each run's own event stream: the owner's on `main`, each sub-agent's on `child:<n>`.
+      decorateEvents: recorder.laneEvents,
       tools: async (projectId, children, toolSignal, opts) => {
         const catalog = await runToolCatalog({
           root,
@@ -90,11 +89,7 @@ export const vscodeBenchDriver: BenchDriver = {
           // Signed out: no cognition, platform or project tools.
           accountTools: async () => ({ cognitionTools: [], platformTools: [], projectWorkspaceTools: [] }),
         });
-        // Each call recorded in the order the run makes it, then run by the editor's own tool.
-        return verifyOnlyTools(catalog, workdir!).map((tool): ToolDef => ({
-          ...tool,
-          execute: (args: Record<string, unknown>, at: string, run?: Parameters<ToolDef["execute"]>[2]) => { recorder.tool(tool.name); return tool.execute(args, at, run); },
-        }));
+        return verifyOnlyTools(catalog, workdir!);
       },
       directives: (scope) => workspaceRunDirectives(root, scope, {
         // Nobody reads a notice here: the problems stay in the directives the run is handed.
@@ -105,8 +100,8 @@ export const vscodeBenchDriver: BenchDriver = {
       // Signed out: no tenant, so no governance gates (the span is still measured).
       policyGates: async () => [],
       grounding: () => stableGroundingWithin(root, RUN_GROUNDING_BUDGET_MS, { late: "nothing" }),
-      chatIdentity: async (chatId) => {
-        const [serverChatId, clientChatId] = await Promise.all([identity.bind(chatId), identity.clientIdFor(chatId)]);
+      chatIdentity: async (at) => {
+        const [serverChatId, clientChatId] = await Promise.all([identity.bind(at), identity.clientIdFor(at)]);
         return { serverChatId: serverChatId ?? null, ...(clientChatId ? { clientChatId } : {}) };
       },
     });
@@ -115,11 +110,14 @@ export const vscodeBenchDriver: BenchDriver = {
     return {
       stop: () => host.stop(chatId),
       async run() {
-        await host.start({ chatId, systemPrompt: "You are the BuilderForce IDE agent.", userTurn: prompt.prompt, autoApprove: true, evermind: false });
-        return { outcomeText: answer, ...(failed !== undefined ? { error: failed } : {}) };
+        await host.start({
+          chatId, systemPrompt: "You are the BuilderForce IDE agent.", userTurn: prompt.prompt, autoApprove: true,
+          ...(memory ? { projectId: BENCH_PROJECT_ID, evermind: true } : { evermind: false }),
+        });
+        return { outcomeText: answer(), ...(failed !== undefined ? { error: failed } : {}) };
       },
       readSpans: () => { recorder.reader.readTrace(getRunWorkflow(chatId)); },
       dispose: () => { offFailed(); host.dispose(); },
     };
-  }, { workdir: true }),
+  }, { workdir: true, prepare: ({ prompt: seeded }) => benchMemoryRecall(seeded) }),
 };

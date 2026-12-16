@@ -1,42 +1,46 @@
 /**
- * The cloud surface's pipeline-bench driver (docs/specs/pipeline-bench.md §4): one bench prompt through the REAL cloud entry,
- * `runCloudAgent` → `openCloudRunHost` → `openRun`, ticked exactly as the Durable Object ticks it (`maxSteps: 1`,
- * `deferFinalize`, the plain-JSON resume state handed to the next tick, the host re-opened every tick). Stop is the DO's too:
- * the run's `isCancelled` reads the bench's signal, so a Stop pressed during a tick is settled by that tick's cancel watcher, and
- * a Stop pressed between ticks ends the loop before the next tick runs a step, as `CloudRunnerDO` returns early from an alarm
- * once the execution reads concluded (`isConcluded`). Either way the run is cancelled, not failed.
+ * The cloud surface's pipeline-bench driver (docs/specs/pipeline-bench.md §4): one bench prompt through the REAL cloud entry
+ * the Durable Object ticks, `resolveAgentEngine(rc).run(...)` → `runCloudAgent` → `openCloudRunHost` → `openRun`, with the
+ * DO's own surface (`{ kind: 'durable', maxSteps: 1 }`, which the engine maps to the per-tick step budget and the deferred
+ * finalize), the plain-JSON resume state handed to the next tick, and the host re-opened every tick. Stop is the DO's too:
+ * the run's `isCancelled` reads the bench's signal, so a Stop pressed DURING a tick is settled by that tick's cancel watcher,
+ * and a Stop pressed BETWEEN ticks ends the loop before the next tick starts, as `CloudRunnerDO` returns early once the
+ * execution reads concluded (`isConcluded`). Either way the run is reported cancelled, not failed.
  *
- * Only two things are the bench's: the model (`CloudLoopOpts.modelTransport`, the bench's `ModelTransport` standing in for the
- * plan proxy) and the repository behind the run's REAL repo tools (`CloudLoopOpts.decorateProvider`, the seam rehearsals use):
- * the production `repo.read` / `repo.write` adapters (`createRepoCapabilities`) over a temporary COPY of the prompt's fixture
- * (`nodeWorkspaceFs`), in place of the GitHub provider. The cloud has no shell without a sandbox, so a prompt that needs one
- * does not run here (`surfaces` in the suite). Nor does a prompt that spawns: a cloud sub-agent is its OWN durable execution,
- * started on the `CLOUD_RUNNER` Durable Object and ticked there with its own model (`cloudLiveOrchestration.ts`), and a run
- * is handed that orchestration only with a `delegation` the DO supplies; the bench ticks one execution in-process and hosts
- * no runner, so its run offers no spawn tool.
+ * Only two things are the bench's, both handed to the engine on its durable surface: the model (`modelTransport`, the bench's
+ * `ModelTransport` standing in for the plan proxy) and the repository behind the run's REAL repo tools (`decorateProvider`, the
+ * seam rehearsals use): the production `repo.read` / `repo.write` adapters (`createRepoCapabilities`) over a temporary COPY of
+ * the prompt's fixture (`nodeWorkspaceFs`), in place of the GitHub provider. The cloud has no shell without a sandbox, so a
+ * prompt that needs one does not run here (`surfaces` in the suite). Nor does a prompt that spawns: a cloud sub-agent is its
+ * OWN durable execution, started on the `CLOUD_RUNNER` Durable Object and ticked there with its own model
+ * (`cloudLiveOrchestration.ts`), and a run is handed that orchestration only with a `delegation` the DO supplies; the bench
+ * ticks one execution in-process and hosts no runner, so its run offers no spawn tool.
  *
- * The database is the caller's (the bench runs on the full-schema PGlite one, `src/test/pgliteSchema.ts`), built BEFORE the
- * clock starts: each run seeds its own tenant, project, task and execution in it, and the run's spans AND tool calls are read
- * back from the timeline rows the cloud persists (`tool_audit_events`): the spans (category `workflow`) by the ONE reader (D6),
- * the calls (each dispatched tool's row, category `tool`, in write order) through the recorder. Measurement only.
+ * The database is the caller's (the bench runs on the full-schema PGlite one, `src/test/pgliteSchema.ts`). Everything that is
+ * set-up, not the run, happens BEFORE the clock starts (the kit's `prepare`): the database is built, and the run's own tenant,
+ * project, task and execution are seeded in it, with the prompt's memories written through the real memory port. After the
+ * run, its spans AND its tool calls are read back from the timeline rows the cloud persists (`tool_audit_events`): the spans
+ * (category `workflow`) by the ONE reader (D6), the calls (each dispatched tool's row, in write order) through the recorder.
+ * Measurement only.
  *
- * Not reproduced: the limbic directive the engine composes per tick (`CloudLimbicEngine`), which is prompt text, not a hop.
+ * Not reproduced: the limbic directive the engine composes per tick from the cursor's affective state (`CloudLimbicEngine`;
+ * the bench's surface carries no `limbicState`), which is prompt text, not a hop.
  */
 import { and, asc, eq } from 'drizzle-orm';
 import type { Capability, CapabilityProvider } from '@builderforce/agent-tools';
 import { createRepoCapabilities } from '@builderforce/agent-tools/workspace';
 import { nodeWorkspaceFs } from '@builderforce/agent-tools/node-workspace';
 import type { BenchDriver, BenchPrompt } from '@builderforce/pipeline-bench/contract';
-import { runBenchDriver } from '@builderforce/pipeline-bench/driver-kit';
+import { isBlockedResult, nextBenchKey, runBenchDriver } from '@builderforce/pipeline-bench/driver-kit';
 import { WORKFLOW_AUDIT_CATEGORY } from '@builderforce/agent-run';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { executions, projects, tasks, tenants, toolAuditEvents } from '../../infrastructure/database/schema';
 import { buildMemoryCapability } from '../memory/memoryService';
-import { runCloudAgent } from './cloudAdapter';
-import type { CloudEngineContext } from './cloudAgentEngine';
-import type { CloudLoopResult } from './cloudRunOpts';
-import type { CloudLoopState } from './cloudRunState';
+import { resolveAgentEngine, type CloudEngineContext, type CloudLimbicEngine } from './cloudAgentEngine';
+
+/** One tick's result, as the engine hands it back. */
+type TickResult = Awaited<ReturnType<CloudLimbicEngine['run']>>;
 
 /** What the bench runs the cloud on: a Worker env and the database every env-resolved read must also reach. */
 export interface CloudBenchDatabase {
@@ -52,8 +56,6 @@ const BENCH_SYSTEM_PROMPT = 'You are a coding agent working on the ticket below.
 /** The timeline category of a dispatched tool's row (`cloudAdapterPorts.ts`, `tool.dispatched`). */
 const TOOL_AUDIT_CATEGORY = 'tool';
 
-let seeded = 0;
-
 interface SeededRun {
   tenantId: number;
   projectId: number;
@@ -61,10 +63,16 @@ interface SeededRun {
   executionId: number;
 }
 
+/** The run's database, seeded off the clock; a seeding failure is carried to the run, which reports it as its failure. */
+interface SeededBench extends CloudBenchDatabase {
+  run?: SeededRun;
+  seedError?: unknown;
+}
+
 /** One tenant, project, task and execution per run, so runs on a shared database never see each other's rows. */
 async function seedRun(db: Db, prompt: BenchPrompt): Promise<SeededRun> {
-  seeded += 1;
-  const key = `bench-${Date.now().toString(36)}-${seeded}`;
+  // The kit's one run counter (a negative number, unique in this process; the PGlite database is per process too).
+  const key = `bench${nextBenchKey()}`;
   const [tenant] = await db.insert(tenants).values({ name: `Bench ${key}`, slug: key }).returning({ id: tenants.id });
   const [project] = await db.insert(projects).values({ tenantId: tenant!.id, key, name: `Bench ${prompt.id}` }).returning({ id: projects.id });
   const title = `Bench: ${prompt.id}`;
@@ -83,6 +91,19 @@ async function seedMemory(env: Env, db: Db, run: SeededRun, prompt: BenchPrompt)
   for (const fact of prompt.memory) {
     const written = await memory.remember(fact.key, fact.text);
     if (!written.ok) throw new Error(`bench memory "${fact.key}" was not written: ${written.error ?? 'refused'}`);
+  }
+}
+
+/** Build the database and seed the run in it: the kit's `prepare`, so all of it is off the clock. */
+async function seedBench(database: () => Promise<CloudBenchDatabase>, prompt: BenchPrompt): Promise<SeededBench> {
+  const ready = await database();
+  let run: SeededRun | undefined;
+  try {
+    run = await seedRun(ready.db, prompt);
+    await seedMemory(ready.env, ready.db, run, prompt);
+    return { ...ready, run };
+  } catch (seedError) {
+    return { ...ready, ...(run ? { run } : {}), seedError };
   }
 }
 
@@ -116,26 +137,68 @@ async function timelineRows(db: Db, run: SeededRun): Promise<BenchTimelineRow[]>
     .orderBy(asc(toolAuditEvents.id));
 }
 
-/** The rows shaped for the one span reader: a span row's args are the metric as JSON; any other row's text is kept as-is and the reader drops it. */
+/** The rows shaped for the one span reader (the metric is a span row's `args` JSON). */
 function spanRows(rows: readonly BenchTimelineRow[]): Array<{ category: string | null; args: unknown }> {
+  // A span row's args are the metric as JSON; any other row's text is kept as-is and the reader validates (and drops) it.
   return rows.map((row) => ({ category: row.category, args: row.category === WORKFLOW_AUDIT_CATEGORY && row.args ? JSON.parse(row.args) : row.args }));
 }
 
-/** Whether a dispatched tool's stored result is a refusal (`{ "ok": false, … }`). The stored result may be cut at its cap, so then only its head is read. */
-function refused(result: string | null): boolean {
-  if (!result) return false;
-  try {
-    const data = JSON.parse(result) as { ok?: unknown } | null;
-    return typeof data === 'object' && data !== null && data.ok === false;
-  } catch {
-    return /^\{\s*"ok"\s*:\s*false\b/.test(result);
+/** The colon after a key (sticky: read at the key's closing quote) and a Shield timeout refusal's head (sticky: read at its `{`). */
+const KEY_COLON = /\s*:\s*/y;
+const TIMEOUT_REFUSAL_HEAD = /\{\s*"code"\s*:\s*"timeout"/y;
+
+/**
+ * Whether a cut result's TOP-LEVEL object names a governance gate (`"gate": "…"`) or a Shield refusal other than a timeout
+ * (`"refusal": { … }`). The text is scanned for brace depth and string state (a backslash escapes the next character), so a key
+ * nested deeper (`"detail": { "gate": "x" }`) or quoted inside a string never counts; only a key at depth 1 does.
+ */
+function cutHeadRefused(text: string): boolean {
+  let depth = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (ch === '{' || ch === '[') depth += 1;
+    else if (ch === '}' || ch === ']') depth -= 1;
+    else if (ch === '"') {
+      const start = i + 1;
+      i = start;
+      while (i < text.length && text[i] !== '"') i += text[i] === '\\' ? 2 : 1;
+      if (i >= text.length) return false; // Cut inside a string: nothing after it is read.
+      if (depth !== 1) continue;
+      KEY_COLON.lastIndex = i + 1;
+      if (!KEY_COLON.test(text)) continue; // A string value, not a key.
+      const valueAt = KEY_COLON.lastIndex;
+      const key = text.slice(start, i);
+      if (key === 'gate' && text[valueAt] === '"') return true;
+      if (key === 'refusal' && text[valueAt] === '{') {
+        TIMEOUT_REFUSAL_HEAD.lastIndex = valueAt;
+        if (!TIMEOUT_REFUSAL_HEAD.test(text)) return true;
+      }
+    }
   }
+  return false;
 }
 
 /**
- * The run's tool calls, in the order it made them: each DISPATCHED tool's row (category `tool`, keyed by the model's call id,
- * `cloudAdapterPorts.ts`; the run's other `tool` rows, a policy block or a finish gate, carry none), blocked when its stored
- * result is a refusal. The cloud run hands the bench no event stream, so its persisted timeline is where the calls are read.
+ * Whether a dispatched tool's stored result was refused, by the kit's ONE rule (`isBlockedResult`): a tool that ran and failed
+ * (`ok: false` with no gate and no refusal) is not blocked. A result cut at the storage cap no longer parses, so only its head
+ * is read ({@link cutHeadRefused}): a top-level `"gate"` or non-timeout `"refusal"` marks it blocked; `"ok": false` alone never does.
+ */
+function refused(result: string | null): boolean {
+  if (!result) return false;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(result) as unknown;
+  } catch {
+    // Cut at its cap (or plain text): the kit's rule reads the text itself; the head decides a cut gate or Shield refusal.
+    return isBlockedResult(result) || cutHeadRefused(result);
+  }
+  return isBlockedResult(parsed);
+}
+
+/**
+ * The run's tool calls, in the order it made them: each DISPATCHED tool's row (category `tool`, keyed by the model's call id;
+ * the run's other `tool` rows, a PR opened or a finish gate, carry none). Blocked when its stored result is a refusal
+ * ({@link refused}). A call the kernel judged failed for an `isError` result is not a refusal, so it reads unblocked.
  */
 export function benchToolCalls(rows: readonly BenchTimelineRow[]): Array<{ name: string; blocked: boolean }> {
   return rows
@@ -143,50 +206,53 @@ export function benchToolCalls(rows: readonly BenchTimelineRow[]): Array<{ name:
     .map((row) => ({ name: row.toolName, blocked: refused(row.result) }));
 }
 
-export function cloudBenchDriver(database: () => Promise<CloudBenchDatabase>): BenchDriver {
+/** Why a tick loop that did not finish stopped: the reason the run is reported failed. */
+function unfinishedReason(result: TickResult | undefined, ticks: number): string {
+  if (result?.awaitingInput) return `the run paused awaiting input after ${ticks} tick(s); the bench answers no questions`;
+  if (result && !result.state) return `the run returned no resume state after ${ticks} tick(s) without finishing`;
+  return `the run had not finished after ${MAX_TICKS} ticks`;
+}
+
+export function cloudBenchDriver(database: () => Promise<CloudBenchDatabase>, options: { now?: () => number } = {}): BenchDriver {
   return {
     surface: 'cloud',
-    start: (prompt, model, signal) => runBenchDriver('cloud', prompt, signal, ({ recorder, workdir, prepared: { env, db } }) => {
-      let run: SeededRun | undefined;
-      return {
-        // The DO's Stop: the execution reads cancelled (`isCancelled`), and the next tick settles it.
-        stop: () => undefined,
-        async run() {
-          run = await seedRun(db, prompt);
-          await seedMemory(env, db, run, prompt);
-          const rc: CloudEngineContext = {
-            env, db, executionId: run.executionId, taskRow: run.taskRow, tenantId: run.tenantId, projectId: run.projectId,
-            agentLabel: 'Bench', isCancelled: async () => signal.aborted,
-            surface: { kind: 'durable', maxSteps: DO_TICK_STEPS },
-          };
-          const transport = recorder.transport(model.decorateTransport());
-          const decorateProvider = fixtureRepository(workdir!.root);
-          let resume: CloudLoopState | undefined;
-          let result: CloudLoopResult | undefined;
-          for (let tick = 0; tick < MAX_TICKS; tick += 1) {
-            // The DO's early return: an alarm tick that finds the execution concluded (`isConcluded`, a Stop pressed between
-            // ticks) runs no step. The run is cancelled, not failed.
-            if (tick > 0 && signal.aborted) return { outcomeText: result?.output ?? '' };
-            result = await runCloudAgent(rc, { model: undefined, systemPrompt: BENCH_SYSTEM_PROMPT, userContent: prompt.prompt }, {
-              maxSteps: DO_TICK_STEPS, deferFinalize: true, modelTransport: transport, decorateProvider,
-              ...(resume ? { resume } : {}),
-            });
-            if (result.finished || result.awaitingInput || !result.state) break;
-            // The cursor keeps the state as JSON between alarm ticks.
-            resume = JSON.parse(JSON.stringify(result.state)) as CloudLoopState;
-          }
-          if (!result?.finished) return { outcomeText: result?.output ?? '', error: `the run had not finished after ${MAX_TICKS} ticks` };
-          // A run Stop settled is cancelled, not failed.
-          return { outcomeText: result.output, ...(result.ok || result.cancelled ? {} : { error: result.output }) };
-        },
-        // The spans and calls persisted before a failure still count.
-        readSpans: async () => {
-          if (!run) return;
-          const rows = await timelineRows(db, run);
-          recorder.reader.readAuditRows(spanRows(rows));
-          for (const call of benchToolCalls(rows)) recorder.tool(call.name, call.blocked);
-        },
-      };
-    }, { prepare: database, workdir: true }),
+    start: (prompt, model, signal) => runBenchDriver<SeededBench>('cloud', prompt, signal, ({ recorder, workdir, prepared: { env, db, run, seedError } }) => ({
+      // The DO's Stop: the execution reads cancelled (`isCancelled`); a tick in flight settles it, and no further tick starts.
+      stop: () => undefined,
+      async run() {
+        if (seedError !== undefined || !run) throw seedError ?? new Error('the bench run was not seeded');
+        const surface: CloudEngineContext['surface'] = {
+          kind: 'durable', maxSteps: DO_TICK_STEPS,
+          modelTransport: recorder.transport(model.decorateTransport()),
+          decorateProvider: fixtureRepository(workdir!.root),
+        };
+        const rc: CloudEngineContext = {
+          env, db, executionId: run.executionId, taskRow: run.taskRow, tenantId: run.tenantId, projectId: run.projectId,
+          agentLabel: 'Bench', isCancelled: async () => signal.aborted, surface,
+        };
+        let resume: unknown;
+        let result: TickResult | undefined;
+        let ticks = 0;
+        for (; ticks < MAX_TICKS; ticks += 1) {
+          // The DO's early exit: an execution that reads concluded (Stop between ticks) is never ticked again.
+          if (signal.aborted) return { outcomeText: result?.output ?? '' };
+          // The DO resolves the engine afresh on every alarm tick.
+          result = await resolveAgentEngine(rc).run({ systemPrompt: BENCH_SYSTEM_PROMPT, userContent: prompt.prompt, ...(resume !== undefined ? { resume } : {}) });
+          if (result.finished || result.awaitingInput || !result.state) { ticks += 1; break; }
+          // The cursor keeps the state as JSON between alarm ticks.
+          resume = JSON.parse(JSON.stringify(result.state)) as unknown;
+        }
+        if (!result?.finished) return { outcomeText: result?.output ?? '', error: unfinishedReason(result, ticks) };
+        // A run Stop settled is cancelled, not failed.
+        return { outcomeText: result.output, ...(result.ok || result.cancelled ? {} : { error: result.output }) };
+      },
+      // The spans and calls persisted before a failure still count.
+      readSpans: async () => {
+        if (!run) return;
+        const rows = await timelineRows(db, run);
+        recorder.reader.readAuditRows(spanRows(rows));
+        for (const call of benchToolCalls(rows)) recorder.tool(call.name, call.blocked);
+      },
+    }), { prepare: () => seedBench(database, prompt), workdir: true, ...(options.now ? { now: options.now } : {}) }),
   };
 }

@@ -19,7 +19,7 @@
  * Framework-free (no Hono), so it is unit-testable against a mocked gateway/DB.
  */
 import type { ArcStage } from '@builderforce/workload';
-import type { RequiredReviewSignoff, RunTally } from '@builderforce/agent-run';
+import type { ModelTransport, RequiredReviewSignoff, RunTally } from '@builderforce/agent-run';
 import type { RunBlocker, ShipPolicy } from '@builderforce/run-guards';
 import {
   CURRENT_ENGINE_ID, type AgentEngine, type AgentExecParams, type AgentRunInput, type AgentRunResult, type CapabilityProvider,
@@ -98,11 +98,16 @@ export interface CloudEngineContext {
  *  - `durable`: `maxSteps` per alarm tick; the resume state is handed back instead of
  *    finalizing, and the tick runs under the cursor-held affective state (the DO
  *    evolves it between ticks). No state ⇒ a pre-affect cursor: no directive.
+ *    `modelTransport` / `decorateProvider` are the pipeline bench's seams, passed through
+ *    to the run options untouched; the DO never sets them, and unset they add nothing.
  *  - `rehearsal`: the real run with every effect shadowed by `decorateProvider`,
  *    nothing finalized, reads optionally pinned to `frozenReadRef`.
  */
 type CloudEngineSurface =
-  | { kind: 'durable'; maxSteps: number; limbicState?: LimbicState; sandbox?: RunSandbox }
+  | {
+      kind: 'durable'; maxSteps: number; limbicState?: LimbicState; sandbox?: RunSandbox;
+      modelTransport?: ModelTransport; decorateProvider?: (provider: CapabilityProvider) => CapabilityProvider;
+    }
   | { kind: 'rehearsal'; maxSteps: number; decorateProvider: (provider: CapabilityProvider) => CapabilityProvider; frozenReadRef?: string };
 
 /** The engine's result: the generic one, plus the run's final tally on a TERMINAL result (`RunState.telemetry`) for the outcome-row writer. */
@@ -142,7 +147,12 @@ export class CloudLimbicEngine implements AgentEngine {
         ...(rc.shipPolicy ? { shipPolicy: rc.shipPolicy } : {}),
         ...(input.genParams ? { genParams: { ...input.genParams } } : {}),
         ...(input.resume ? { resume: input.resume as CloudLoopState } : {}),
-        ...(surface.kind === 'durable' ? { maxSteps: surface.maxSteps, deferFinalize: true, ...(surface.sandbox ? { sandbox: surface.sandbox } : {}) } : {}),
+        ...(surface.kind === 'durable' ? {
+          maxSteps: surface.maxSteps, deferFinalize: true,
+          ...(surface.sandbox ? { sandbox: surface.sandbox } : {}),
+          ...(surface.modelTransport ? { modelTransport: surface.modelTransport } : {}),
+          ...(surface.decorateProvider ? { decorateProvider: surface.decorateProvider } : {}),
+        } : {}),
         // A child's parent opens the pull request for the whole tree.
         ...(rc.delegation ? { delegation: rc.delegation, ...(isChildDelegation(rc.delegation) ? { suppressFinalize: true } : {}) } : {}),
         ...(surface.kind === 'rehearsal'

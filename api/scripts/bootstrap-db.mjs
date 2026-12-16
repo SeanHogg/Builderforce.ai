@@ -25,7 +25,6 @@
  */
 
 import { readFileSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { migrationFiles } from './lib/migrationFiles.mjs';
 import { join, dirname } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -34,6 +33,7 @@ import { neon, neonConfig } from '@neondatabase/serverless';
 import { loadDotEnv } from './lib/loadDotEnv.mjs';
 import { bootstrapDecision } from './lib/bootstrapDecision.mjs';
 import { bootstrapDdlStatements } from './lib/bootstrapDdl.mjs';
+import { migrationFiles } from './lib/migrationFiles.mjs';
 import { MIGRATION_TRACKS } from './lib/migrationTracks.mjs';
 import { tracksBuiltByBootstrap, assertNoLedgerNameCollisions } from './lib/bootstrapLedgerTracks.mjs';
 

@@ -3,9 +3,12 @@ import type { Fingerprint } from "./contract.js";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { comparablePath, compareFingerprints, consistencyFindings, consistencyRules, majority, missingSurfaceFindings, ownerOf, renamedTools, repeatPathFindings, toolNamingFindings, type ConsistencyRules } from "./consistency.js";
-import shippedProfile from "./surfaceProfile.json";
+import { comparablePath, compareFingerprints, consistencyFindings, consistencyRules, majority, missingSurfaceFindings, ownerOf, renamedTools, repeatPathFindings, toolNamingFindings, type ConsistencyRules, type SurfaceProfile } from "./consistency.js";
+import shippedProfileJson from "./surfaceProfile.json";
 import shippedOwners from "./stepOwners.json";
+
+/** The shipped profile, read as its type: a JSON import widens `recording` to a string. */
+const shippedProfile = shippedProfileJson as SurfaceProfile;
 
 const profile: ConsistencyRules = {
   comparedHelpers: ["toolRanker", "deterministicFinish"],
@@ -134,7 +137,7 @@ describe("repeatPathFindings / missingSurfaceFindings", () => {
   it("regression: names the first repeat that leaves repeat 0's path, once per cell", () => {
     const repeats = [fp("cloud"), fp("cloud"), fp("cloud", { path: ["start", "kernel:model_request"] }), fp("cloud", { path: ["start"] })];
     expect(repeatPathFindings(repeats, profile)).toEqual([
-      { surface: "cloud", prompt: "read-only", field: "repeatPath", expected: "opening", actual: "kernel:model_request (repeat 2)", divergesAt: "packages/agent-run/src/runAgent.ts" },
+      { surface: "cloud", prompt: "read-only", field: "repeatPath", expected: "opening", actual: "kernel:model_request", divergesAt: "packages/agent-run/src/runAgent.ts", detail: "repeat 2" },
     ]);
     expect(repeatPathFindings([fp("cloud"), fp("cloud")], profile)).toEqual([]);
   });

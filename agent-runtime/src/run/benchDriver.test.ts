@@ -3,12 +3,12 @@ import { CONFORMANCE_ANSWER, CONFORMANCE_TOOL, type ModelCompletion } from "@bui
 import { BENCH_LANES, type BenchModel } from "@builderforce/pipeline-bench/contract";
 import type { ShellCapability } from "@builderforce/agent-tools";
 import { scriptedBenchModel } from "@builderforce/pipeline-bench/scripted-model";
-import { BENCH_READ_ONLY_PROMPT } from "@builderforce/pipeline-bench/driver-kit";
-import { onPremBenchDriver, verifyOnlyShell } from "./benchDriver.js";
+import { BENCH_READ_ONLY_PROMPT, benchRefusal, isBlockedResult } from "@builderforce/pipeline-bench/driver-kit";
+import { onPremBench, verifyOnlyShell } from "./benchDriver.js";
 
 describe("the on-prem bench driver", () => {
   it("runs the read-only prompt through runOnPremAgent on the relay's real provider over the fixture copy, and reads its spans back from the relay's audit rows", async () => {
-    const run = await onPremBenchDriver().start(BENCH_READ_ONLY_PROMPT, scriptedBenchModel(), new AbortController().signal);
+    const run = await onPremBench.start(BENCH_READ_ONLY_PROMPT, scriptedBenchModel(), new AbortController().signal);
     expect(run.error).toBeUndefined();
     expect(run.outcomeText).toBe(CONFORMANCE_ANSWER);
     expect(run.workflow.length).toBeGreaterThan(0);
@@ -47,7 +47,7 @@ describe("the on-prem bench driver — child lanes", () => {
 
   it("regression: each spawned sub-agent answers on its own lane, in spawn order, never on the owner's", async () => {
     const asked: string[] = [];
-    const run = await onPremBenchDriver().start(BENCH_READ_ONLY_PROMPT, lanedModel(asked), new AbortController().signal);
+    const run = await onPremBench.start(BENCH_READ_ONLY_PROMPT, lanedModel(asked), new AbortController().signal);
     expect(run.error).toBeUndefined();
     expect(run.outcomeText).toBe("Both summarized.");
     expect(asked.filter((lane) => lane !== BENCH_LANES.main)).toEqual([BENCH_LANES.child(0), BENCH_LANES.child(1)]);
@@ -71,6 +71,15 @@ describe("verifyOnlyShell", () => {
     expect(await narrowed.authorize!("rm -rf .", {})).toMatchObject({ allowed: false });
     expect(await narrowed.run("rm -rf .")).toMatchObject({ ok: false });
     expect(real.run).not.toHaveBeenCalled();
+  });
+
+  it("regression: a refused command answers with the kit's ONE refusal, at authorize and at run, so the call's own result marks it", async () => {
+    const narrowed = verifyOnlyShell(shell(), workdir);
+    const authorized = await narrowed.authorize!("rm -rf .", {});
+    expect(authorized.reason).toBe(benchRefusal("rm -rf ."));
+    const ran = await narrowed.run("git push");
+    expect(isBlockedResult({ ok: false, code: "refused", error: authorized.reason })).toBe(true);
+    expect(isBlockedResult({ ok: false, action: "push", error: (ran as { error?: string }).error })).toBe(true);
   });
 
   it("runs the verify command on the real shell, and turns background jobs off", async () => {

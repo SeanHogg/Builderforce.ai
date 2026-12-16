@@ -13,9 +13,9 @@
  *
  * The HTML functions here are a lightweight REGEX tag-scanner, not a real DOM
  * parser (the Worker runtime carries no cheerio/jsdom) — same tradeoff
- * `htmlToText` below already makes. They handle well-formed HTML the way a
+ * `stripHtmlTags` below already makes. They handle well-formed HTML the way a
  * scraped page or an email body actually looks; malformed/nested markup of the
- * same tag can under- or over-match, same as `htmlToText`'s tag-stripper.
+ * same tag can under- or over-match, same as `stripHtmlTags`.
  */
 import { base64ToBytes, bytesToBase64, bytesToHex } from './shared/bytes';
 
@@ -54,8 +54,12 @@ export function regexMatch(pattern: string, flags: string, input: string): Regex
 }
 
 /** Strip tags/scripts/styles and collapse whitespace — a lightweight
- *  tag-stripper (not a full HTML parser), matching Make's "HTML to text". */
-export function htmlToText(html: string): string {
+ *  tag-stripper (not a full HTML parser), matching Make's "HTML to text" (the
+ *  `html-to-text` workflow node). Its contract is the WORKFLOW node's: tags
+ *  vanish without a space and a block boundary is ONE newline. It is not the
+ *  model-facing page reduction (`runtime/cloudWeb.htmlToText`), whose output
+ *  is prose paragraphs — two contracts, so two names. */
+export function stripHtmlTags(html: string): string {
   const text = (html ?? '').slice(0, MAX_INPUT_LENGTH);
   return text
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
@@ -75,6 +79,9 @@ export function htmlToText(html: string): string {
     .trim();
 }
 
+/** The node's older import name, kept ONLY for the unchanged base test (`workflowTextTools.test.ts`); production code imports `stripHtmlTags`. */
+export { stripHtmlTags as htmlToText };
+
 const MAX_ELEMENTS = 500;
 
 /** Parse the FIRST `<table>` in `html` into rows of cell text (`<th>`/`<td>`),
@@ -87,7 +94,7 @@ export function htmlTable(html: string): string[][] {
   const rows: string[][] = [];
   for (const rowHtml of rowMatches.slice(0, MAX_ELEMENTS)) {
     const cellMatches = rowHtml.match(/<t[hd][^>]*>[\s\S]*?<\/t[hd]>/gi) ?? [];
-    const cells = cellMatches.map((c) => htmlToText(c));
+    const cells = cellMatches.map((c) => stripHtmlTags(c));
     if (cells.length) rows.push(cells);
   }
   return rows;
@@ -121,7 +128,7 @@ export function htmlElements(html: string, tagName: string): HtmlElement[] {
   const out: HtmlElement[] = [];
   let m: RegExpExecArray | null;
   while (out.length < MAX_ELEMENTS && (m = re.exec(text))) {
-    out.push({ text: htmlToText(m[2] ?? ''), attrs: parseAttrs(m[1] ?? '') });
+    out.push({ text: stripHtmlTags(m[2] ?? ''), attrs: parseAttrs(m[1] ?? '') });
   }
   return out;
 }

@@ -10,7 +10,7 @@
  * with `/=+$/` and some with `/=/g`, which agree on a base64 string and disagree
  * on nothing, so the drift was harmless right up to the day someone changed one.
  *
- * Pure and dependency-free, so domain, application and infrastructure code can
+ * Pure (its only import is the pure, shared `@builderforce/base64-bytes`), so domain, application and infrastructure code can
  * all read from here without one layer importing another. `crypto.getRandomValues`
  * is on the global in every runtime this deploys to (Workers, Node 18+, vitest).
  *
@@ -19,13 +19,14 @@
  * `RangeError: Maximum call stack size exceeded`. base64 encodes in 32 KiB chunks instead.
  */
 
-type ByteInput = ArrayBuffer | ArrayBufferView;
-
-function asUint8(input: ByteInput): Uint8Array {
-  if (input instanceof Uint8Array) return input;
-  if (ArrayBuffer.isView(input)) return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
-  return new Uint8Array(input);
-}
+import {
+  asUint8,
+  base64ToBytes,
+  base64UrlToBytes,
+  bytesToBase64,
+  bytesToBase64Url,
+  type ByteInput,
+} from '@builderforce/base64-bytes';
 
 /** Lowercase, zero-padded hex. */
 export function bytesToHex(input: ByteInput): string {
@@ -45,36 +46,14 @@ export function hexToBytes(hex: string): Uint8Array {
   return out;
 }
 
-/** Standard base64 (RFC 4648 §4), padded. */
-export function bytesToBase64(input: ByteInput): string {
-  const bytes = asUint8(input);
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(binary);
-}
+// base64 and base64url, both directions, are `@builderforce/base64-bytes` — the ONE
+// codec the API and the web client share. Re-exported so this module stays the API's
+// single import for every byte encoding.
+export { base64ToBytes, base64UrlToBytes, bytesToBase64, bytesToBase64Url };
 
 /** UTF-8 text → padded base64 (Workers `btoa` alone is latin1-only). */
 export function utf8ToBase64(text: string): string {
   return bytesToBase64(new TextEncoder().encode(text));
-}
-
-/** Inverse of {@link bytesToBase64}. Accepts unpadded input. */
-export function base64ToBytes(value: string): Uint8Array {
-  const clean = value.replace(/\s+/g, '');
-  const binary = atob(clean + '='.repeat((4 - (clean.length % 4)) % 4));
-  const out = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
-  return out;
-}
-
-/** base64url (RFC 4648 §5), UNPADDED — what JWS, PKCE and Gmail's `raw` all specify. */
-export function bytesToBase64Url(input: ByteInput): string {
-  return bytesToBase64(input).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-/** Inverse of {@link bytesToBase64Url}. Tolerates padding and standard base64. */
-export function base64UrlToBytes(value: string): Uint8Array {
-  return base64ToBytes(value.replace(/-/g, '+').replace(/_/g, '/'));
 }
 
 /** UTF-8 text → base64url. The one encoding a JSON JWT segment needs. */

@@ -35,6 +35,9 @@
     // at the frontend's copy.
     "paths": {
       "@builderforce/asset-limits": ["../../../packages/asset-limits/src/index.ts"],
+      "@builderforce/format-bytes": ["../../../packages/format-bytes/src/index.ts"],
+      "@builderforce/base64-bytes": ["../../../packages/base64-bytes/src/index.ts"],
+      "@builderforce/safe-redirect": ["../../../packages/safe-redirect/src/index.ts"],
       "@builderforce/consumption-contract": ["../../../packages/consumption-contract/src/index.ts"],
       "@builderforce/operations-contract": ["../../../packages/operations-contract/src/index.ts"],
       "@builderforce/compare-pricing": ["../../../packages/compare-pricing/src/index.ts"],

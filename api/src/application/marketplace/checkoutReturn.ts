@@ -8,6 +8,8 @@
  * reference so it can never become an open redirect after payment.
  */
 
+import { isSafeRelativePath } from '@builderforce/safe-redirect';
+
 export class InvalidReturnPathError extends Error {
   constructor() {
     super('returnPath must be a relative path on this site');
@@ -21,9 +23,8 @@ export function checkoutReturnUrls(returnUrl: string, returnPath?: string | null
   let pathname = base.pathname;
   let search = '';
   if (returnPath) {
-    // Relative only: a single leading slash, no scheme-relative `//host`, no backslash
-    // (browsers treat `\` as `/`), no control characters.
-    if (!returnPath.startsWith('/') || returnPath.startsWith('//') || /[\\\u0000-\u001f]/.test(returnPath)) {
+    // Relative only, by the shared same-origin guard (`@builderforce/safe-redirect`).
+    if (!isSafeRelativePath(returnPath)) {
       throw new InvalidReturnPathError();
     }
     const resolved = new URL(returnPath, base.origin);

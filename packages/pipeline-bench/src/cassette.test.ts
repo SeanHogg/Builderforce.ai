@@ -131,7 +131,7 @@ describe("createBenchModel — lanes", () => {
 
   it("records each lane under its own key", async () => {
     const store = memoryCassetteStore();
-    const inner: ModelTransport = { complete: async () => ({ content: "x" }) };
+    const inner: ModelTransport = { complete: async () => ({ content: "x", model: "m" }) };
     const model = createBenchModel({ mode: "record", promptId: "p", surface: "cloud", store, pin: "m" });
     await model.decorateTransport(inner).complete(request("a"));
     await model.forLane("child:1").decorateTransport(inner).complete(request("b"));
@@ -142,7 +142,7 @@ describe("createBenchModel — lanes", () => {
 describe("requestHash — the model pin is masked", () => {
   it("regression: record (pinned, strict) and replay (unpinned) hash the same request alike", async () => {
     const store = memoryCassetteStore();
-    const inner: ModelTransport = { complete: async () => ({ content: "x" }) };
+    const inner: ModelTransport = { complete: async () => ({ content: "x", model: "pinned-model" }) };
     const recorder = createBenchModel({ mode: "record", promptId: "p", surface: "cloud", store, pin: "pinned-model" });
     await recorder.decorateTransport(inner).complete({ ...request("hi"), model: "auto" });
     const replayer = createBenchModel({ mode: "replay", promptId: "p", surface: "cloud", store });
@@ -188,7 +188,7 @@ describe("createBenchModel — Brain stream path", () => {
 
   it("pins the live stream to the recorded model, strictly", async () => {
     const seen: BrainStreamOptions[] = [];
-    const inner = async (opts: BrainStreamOptions): Promise<BrainStreamResult> => { seen.push(opts); return { text: "ok", toolCalls: [], finishReason: "stop" }; };
+    const inner = async (opts: BrainStreamOptions): Promise<BrainStreamResult> => { seen.push(opts); return { text: "ok", toolCalls: [], finishReason: "stop", resolvedModel: "m1" }; };
     const store = memoryCassetteStore();
     await createBenchModel({ mode: "record", promptId: "p", surface: "vscode", store, pin: "m1" }).decorateStream(inner)({ model: "auto" });
     expect(seen[0]).toMatchObject({ model: "m1", modelStrict: true });

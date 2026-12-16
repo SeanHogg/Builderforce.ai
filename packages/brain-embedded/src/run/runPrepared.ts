@@ -37,6 +37,14 @@ export async function runPrepared(run: BrainRunContext): Promise<void> {
   const people = personSteers();
   const platform = brainPlatformTools(run);
   const spend = brainSpendMeter(run);
+  const sink = brainEventSink(c, run.reportRunRow, {
+    coderReask: (e) => discardAnswered(run, last, e.step, e.model),
+    turnKept: keepAnswered,
+    budgetStop: (e) => { last.contained = e.text; },
+    // The turn recorder writes the model downgrade, and the steering port records each direction it drains. The preamble already
+    // wrote the route's step (`run.pipeline_route`, `runPreamble.ts`), so `openRun`'s own `run.routed` is not a second row for it.
+    recorded: new Set(['llm.model_downgrade', 'steer.applied', 'run.routed'] as const),
+  });
   const binding: BrainRunBinding = {
     entryPoint: req.entryPoint,
     req,
@@ -44,14 +52,8 @@ export async function runPrepared(run: BrainRunContext): Promise<void> {
     turn: observer,
     platform: platform.tools,
     delivery: brainDeliveryLedger(run, last),
-    events: brainEventSink(c, run.reportRunRow, {
-      coderReask: (e) => discardAnswered(run, last, e.step, e.model),
-      turnKept: keepAnswered,
-      budgetStop: (e) => { last.contained = e.text; },
-      // The turn recorder writes the model downgrade, and the steering port records each direction it drains. The preamble already
-      // wrote the route's step (`run.pipeline_route`, `runPreamble.ts`), so `openRun`'s own `run.routed` is not a second row for it.
-      recorded: new Set(['llm.model_downgrade', 'steer.applied', 'run.routed'] as const),
-    }),
+    // The request's seam (`BrainRunRequest.decorateEvents`) observes the sink before the run binds it; unset, the sink as it is.
+    events: req.decorateEvents ? req.decorateEvents(sink) : sink,
     ship: run.shipPolicy,
     // From here the model policy is the AGENT's: the Brain's guards read `run.policy` (the view's) and report to it through the view.
     attach: (view) => { run.view = view; },

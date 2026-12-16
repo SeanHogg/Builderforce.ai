@@ -13,22 +13,21 @@
 
 import { toRunRow, type ModelRequest, type ModelTransport } from '@builderforce/agent-run';
 import type { BenchDriver } from '@builderforce/pipeline-bench/contract';
-import { runBenchDriver } from '@builderforce/pipeline-bench/driver-kit';
+import { nextBenchKey, runBenchDriver } from '@builderforce/pipeline-bench/driver-kit';
 import { createRuntimeToolHost } from '@/lib/runTarget/runtimeTools/runtimeToolHost';
 import { runOnce, type BrowserRuntimeTransport } from './runner';
 import type { BrowserToolHost, ModelTurn } from './toolLoop';
-
-let nextDispatch = 0;
 
 export const browserWorkerBenchDriver: BenchDriver = {
   surface: 'browser-worker',
   start: (prompt, model, signal) => runBenchDriver('browser-worker', prompt, signal, ({ recorder }) => {
     const bench: ModelTransport = recorder.transport(model.decorateTransport());
     const real = createRuntimeToolHost();
-    // The production host, each call recorded in the order the loop makes it.
+    // The production host. The worker's own loop emits no run events (it is not on openRun until D1), so each call is recorded
+    // through the kit's dispatcher fallback, in the order the loop makes it and blocked from its own result.
     const tools: BrowserToolHost = {
       schemas: () => real.schemas(),
-      execute: (name, args) => { recorder.tool(name); return real.execute(name, args); },
+      execute: (name, args) => recorder.wrapTool(name, () => real.execute(name, args)),
     };
     let claimed = false;
     let reported: { status: 'completed' | 'failed'; output?: string; error?: string } | undefined;
@@ -36,7 +35,7 @@ export const browserWorkerBenchDriver: BenchDriver = {
       claim: async () => {
         if (claimed) return null;
         claimed = true;
-        return { dispatchId: `bench-${(nextDispatch += 1)}`, model: null, role: 'developer', input: prompt.prompt, taskId: null };
+        return { dispatchId: `bench${nextBenchKey()}`, model: null, role: 'developer', input: prompt.prompt, taskId: null };
       },
       callModel: async ({ model: id, prompt: text }) => (await bench.complete({ model: id, messages: [{ role: 'user', content: text }] }, signal)).content,
       callModelTurn: async ({ model: id, messages, tools: schemas }): Promise<ModelTurn> => {

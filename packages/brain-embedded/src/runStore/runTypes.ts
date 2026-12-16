@@ -19,7 +19,7 @@ import type { ServedRead } from './hostRunContext';
 import type { BrainRunOpening } from './openingSections';
 import type { PackageDirProbe } from '../handOffParallelism';
 import type { PrefetchPort } from '@builderforce/prefetch';
-import type { DeliveryTurn, FinishPorts, LadderRung, ModelPreflightResult, RunRef, RunWorkPort } from '@builderforce/agent-run';
+import type { DeliveryTurn, EventSink, FinishPorts, LadderRung, ModelPreflightResult, RunRef, RunWorkPort } from '@builderforce/agent-run';
 import type { CheckRecord, EvidencePolicy, OutgoingFile, ReviewVerdict, ShipPolicy } from '@builderforce/run-guards';
 
 /** The verifier port every deterministic run gate reads (PRD 45 §4.4). */
@@ -220,6 +220,12 @@ export interface BrainRunRequest {
   onToolDispatching?: (call: { id: string; name: string; args: Record<string, unknown> }) => void;
   /** The step's calls are over (ran or skipped, a Stop, a failed run): whatever {@link onToolsRequested} claimed for them and no running call took is settled. */
   onToolsSettled?: (calls: ReadonlyArray<{ id: string; name: string }>) => void;
+  /**
+   * Seam: observe this run's event sink (`brainEventSink`, which renders every event it is handed) before the run binds it
+   * (`run/runPrepared.ts`), as on-prem's `OnPremRunParams.decorateEvents` does. A host that runs sub-agents binds it per run,
+   * with the run's own spawn index. The pipeline bench records the dispatched calls from it. Unset in production ⇒ the sink as it is.
+   */
+  decorateEvents?: (events: EventSink) => EventSink;
   /**
    * Auto-answer resolver for the conversational `ask_user` tool — the counterpart to
    * {@link needsConfirm}, which only gates DISPATCHED tool calls. `ask_user` is terminal:

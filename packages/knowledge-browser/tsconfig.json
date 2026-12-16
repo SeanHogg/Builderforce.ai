@@ -42,6 +42,7 @@
       "@builderforce/code-shield": ["../code-shield/src/index.ts"],
       "@builderforce/sarif": ["../sarif/src/index.ts"],
       "@builderforce/asset-limits": ["../asset-limits/src/index.ts"],
+      "@builderforce/format-bytes": ["../format-bytes/src/index.ts"],
       "@builderforce/document-contract/mediaTypes": ["../document-contract/src/mediaTypes.ts"],
       "@builderforce/agent-tools/documents": ["../agent-tools/src/documents.ts"],
       "@builderforce/diagnostics-report": ["../diagnostics-report/src/index.ts"],

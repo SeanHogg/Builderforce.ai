@@ -43,11 +43,19 @@ export function budgetWarning(spentMc: number, capMc: number, unpricedCalls = 0)
 
 /** The reply a run stopped at its cap settles with. */
 export function budgetContainedReply(spentMc: number, capMc: number, unpricedCalls = 0): string {
+  return stoppedReply(
+    `it reached its ${usd(capMc)} spend budget`,
+    spentMc,
+    unpricedCalls,
+    'Ask to continue to resume from here, or raise the "builderforce.maxRunBudgetUsd" setting (0 turns the cap off).',
+  );
+}
+
+/** The ONE sentence a stopped run settles with: why it stopped, what it spent (with the no-price note), that nothing was rolled back, and what to do next. */
+function stoppedReply(why: string, spentMc: number, unpricedCalls: number, next: string): string {
   const note = noPriceNote(unpricedCalls);
   const spent = note ? `at least ${usd(spentMc)} spent — ${note}` : `${usd(spentMc)} spent`;
-  return `Run stopped: it reached its ${usd(capMc)} spend budget (${spent}). `
-    + "Nothing was rolled back — the changes made so far are in place. Ask to continue to resume from here, "
-    + 'or raise the "builderforce.maxRunBudgetUsd" setting (0 turns the cap off).';
+  return `Run stopped: ${why} (${spent}). Nothing was rolled back — the changes made so far are in place. ${next}`;
 }
 
 /** A meter of one run's own: the default when a surface shares none. */
@@ -78,10 +86,12 @@ export type BudgetVerdict =
 
 /** The reply a run settles with when the ledger it shares cannot cover its next turn: other runs (or the period) spent what was left. */
 export function sharedBudgetContainedReply(spentMc: number, remainingMc: number, neededMc: number, unpricedCalls = 0): string {
-  const note = noPriceNote(unpricedCalls);
-  const spent = note ? `at least ${usd(spentMc)} spent — ${note}` : `${usd(spentMc)} spent`;
-  return `Run stopped: the shared spend budget has ${usd(remainingMc)} left, less than the ${usd(neededMc)} the next turn is expected to cost (${spent}). `
-    + "Nothing was rolled back — the changes made so far are in place. Ask to continue once the budget has room again.";
+  return stoppedReply(
+    `the shared spend budget has ${usd(remainingMc)} left, less than the ${usd(neededMc)} the next turn is expected to cost`,
+    spentMc,
+    unpricedCalls,
+    "Ask to continue once the budget has room again.",
+  );
 }
 
 /** One run's hold on its cap. */

@@ -1,5 +1,5 @@
 {
-  "$comment": "Each surface's OWN steps (docs/specs/pipeline-bench.md §6): differences the consistency check allows as DATA, as `stage` or `stage:operation`, with the file that owns each. Shared steps are owned in stepOwners.json. Recorded from the surfaces' code as they are today (WP-B baseline). The browser agent worker (`frontend/src/lib/browserRuntime/benchDriver.ts`) is measured for the D1 before-baseline only and is not a parity surface until D1 ports it onto openRun. `toolNames` maps a canonical tool name to the surface's own name where they differ; the bench reads runs in canonical names and reports each renaming as a `toolNaming` finding (one catalog, D2).",
+  "$comment": "Each surface's OWN steps (docs/specs/pipeline-bench.md §6): differences the consistency check allows as DATA, as `stage` or `stage:operation`, with the file that owns each. Shared steps are owned in stepOwners.json. Recorded from the surfaces' code as they are today (WP-B baseline). The browser agent worker (`frontend/src/lib/browserRuntime/benchDriver.ts`) is measured for the D1 before-baseline only and is not a parity surface until D1 ports it onto openRun; its row is listed only to declare its `recording`, so the profile never contradicts what its driver stamps. `toolNames` maps a canonical tool name to the surface's own name where they differ; the bench reads runs in canonical names and reports each renaming as a `toolNaming` finding (one catalog, D2). `vocabulary` keys the surface's cassette turns (`cassettes/<prompt>/<vocabulary>/<lane>/<ordinal>.json`): a recorded answer names tools, so a surface with its own tool names reads and records its OWN turns (default `canonical`); the cross-surface comparison still reads every run in canonical names through `toolNames`. `recording` is where the surface's tool calls are recorded (pipeline-bench §4, driver kit rules): `events`, THE recording point, the run's own event stream (`recorder.events`: every call the kernel emits as `tool.dispatched`, meta tools and gate refusals included, each sub-agent on its lane; read-coverage stubs and parked-approval results emit no `tool.dispatched` (`kernelHooks.ts`) and are not recorded; rovr hands its event seam no spawn index, so its sub-agents' calls are recorded on `main`, one stream with no lane); `dispatcher`, the kit's fallback for a surface whose run emits no run events (`recorder.wrapTool` around its tool dispatcher, which records every call the dispatcher makes, read-coverage stubs and parked-approval results included; today only the browser agent worker, until D1); `auditRows`, the calls the surface persisted, read back after the run (the cloud). The driver kit stamps the point a run used on `BenchRun.recording` (`events` or `dispatcher`), and the consistency check compares it to this declaration; the cloud's read-back is not stamped, and an unstamped run is skipped by the check (`recordingFindings`), so the cloud's `auditRows` is declared but not yet verified. Every point marks a call blocked from its own result alone (`isBlockedResult`).",
   "surfaces": {
     "vscode": {
       "ownOperations": [
@@ -14,27 +14,37 @@
         "finish:user_stop"
       ],
       "allowedHelpers": [],
-      "toolNames": {}
+      "toolNames": {},
+      "vocabulary": "canonical",
+      "recording": "events"
     },
     "rovr": {
       "ownOperations": [],
       "allowedHelpers": [],
-      "toolNames": {}
+      "toolNames": {},
+      "vocabulary": "canonical",
+      "recording": "events"
     },
     "canvas": {
       "ownOperations": [],
       "allowedHelpers": [],
-      "toolNames": {}
+      "toolNames": {},
+      "vocabulary": "canonical",
+      "recording": "events"
     },
     "cloud": {
       "ownOperations": [],
       "allowedHelpers": [],
-      "toolNames": {}
+      "toolNames": {},
+      "vocabulary": "canonical",
+      "recording": "auditRows"
     },
     "on-prem": {
       "ownOperations": [],
       "allowedHelpers": [],
-      "toolNames": {}
+      "toolNames": {},
+      "vocabulary": "canonical",
+      "recording": "events"
     },
     "workforce": {
       "ownOperations": [
@@ -46,7 +56,16 @@
         "read_file": "env_fs_read",
         "write_file": "env_fs_write",
         "run_command": "env_run"
-      }
+      },
+      "vocabulary": "workforce",
+      "recording": "events"
+    },
+    "browser-worker": {
+      "ownOperations": [],
+      "allowedHelpers": [],
+      "toolNames": {},
+      "vocabulary": "canonical",
+      "recording": "dispatcher"
     }
   },
   "owners": {

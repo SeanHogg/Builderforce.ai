@@ -31,9 +31,9 @@
  * Deliberately lexical, like the other schema guards: it runs before anything builds.
  */
 import { readFileSync } from 'node:fs';
-import { migrationFiles } from './lib/migrationFiles.mjs';
 import { relative, resolve } from 'node:path';
 import { collectSchemaFiles } from './lib/drizzleSchema.mjs';
+import { migrationFiles } from './lib/migrationFiles.mjs';
 import { MIGRATION_TRACKS } from './lib/migrationTracks.mjs';
 import { splitSqlStatements } from './lib/splitSqlStatements.mjs';
 

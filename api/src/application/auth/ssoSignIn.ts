@@ -16,6 +16,7 @@ import { ensureStarterWorkspace } from '../tenant/starterWorkspace';
 import { membershipChanged } from '../tenant/membershipChanged';
 import type { Env } from '../../env';
 import type { SsoIdentity } from './enterpriseSso';
+import { uniqueUsername } from './uniqueUsername';
 import { TenantRole, isTenantRole } from '../../domain/shared/types';
 
 /**
@@ -130,17 +131,4 @@ export async function signInWithSso(
   if (user.isSuspended) return { ok: false, error: 'account_suspended' };
 
   return { ok: true, userId };
-}
-
-/** Same alphabet and same fallback as the OAuth callback's generator — two
- *  account-creation paths producing differently-shaped handles makes the
- *  username look arbitrary to the person who has to live with it. */
-async function uniqueUsername(db: Db, email: string): Promise<string> {
-  const base = email.split('@')[0]!.replace(/[^a-z0-9_]/gi, '_').toLowerCase().slice(0, 20);
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    const candidate = attempt === 0 ? base : `${base.slice(0, 16)}_${crypto.randomUUID().slice(0, 4)}`;
-    const [taken] = await db.select({ id: users.id }).from(users).where(eq(users.username, candidate)).limit(1);
-    if (!taken) return candidate;
-  }
-  return `user_${crypto.randomUUID().slice(0, 8)}`;
 }

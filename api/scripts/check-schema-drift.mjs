@@ -18,10 +18,10 @@
  * any future drift before it ships.
  */
 import { existsSync, readFileSync } from 'node:fs';
-import { migrationFiles } from './lib/migrationFiles.mjs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseDrizzleTables } from './lib/drizzleSchema.mjs';
+import { migrationFiles } from './lib/migrationFiles.mjs';
 import { SIBLING_TRACKS } from './lib/migrationTracks.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));

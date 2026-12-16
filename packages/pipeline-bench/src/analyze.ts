@@ -8,7 +8,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkBudgets, type Baseline, type BudgetBreach } from "./baseline.js";
-import { consistencyFindings, missingSurfaceFindings, repeatPathFindings, type ConsistencyFinding, type ConsistencyRules } from "./consistency.js";
+import { consistencyFindings, missingSurfaceFindings, recordingFindings, repeatPathFindings, type ConsistencyFinding, type ConsistencyRules } from "./consistency.js";
 import type { BenchMode, BenchPrompt, Fingerprint } from "./contract.js";
 import { fingerprint } from "./fingerprint.js";
 import { ratchetFindings, type FindingRatchet } from "./knownFindings.js";
@@ -92,6 +92,7 @@ export function analyze(input: {
     ...consistencyFindings(parityFingerprints, input.rules),
     ...repeats.filter((cell) => compared(cell[0]!.surface)).flatMap((cell) => repeatPathFindings(cell, input.rules)),
     ...missingSurfaceFindings(parityFingerprints, expected),
+    ...recordingFindings(input.records.map((r) => r.run).filter((run) => compared(run.surface)), input.rules),
   ];
   const ratchet = ratchetFindings(findings, input.baseline.knownFindings);
   const breaches = checkBudgets(report, input.baseline);

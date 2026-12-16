@@ -1,10 +1,17 @@
 {
   "promptId": "read-only",
+  "vocabulary": "canonical",
   "lane": "main",
   "turn": "0",
   "response": {
     "text": "",
-    "toolCalls": [{ "id": "call-1", "name": "list_files", "arguments": "{}" }],
+    "toolCalls": [
+      {
+        "id": "call-1",
+        "name": "list_files",
+        "arguments": "{}"
+      }
+    ],
     "finishReason": "tool_calls",
     "model": "fake-model"
   },

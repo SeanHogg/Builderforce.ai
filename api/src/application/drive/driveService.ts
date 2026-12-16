@@ -30,6 +30,11 @@ import {
   sealOAuthTokens,
   unsealOAuthTokens,
 } from '../integrations/oauthTokenVault';
+import {
+  markOAuthGrantRevoked,
+  saveOAuthGrantConnection,
+  type OAuthGrantInput,
+} from '../integrations/oauthGrantConnections';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { ServiceUnavailableError } from '../../domain/shared/errors';
 import {
@@ -85,61 +90,11 @@ function toView(row: {
 export async function saveDriveConnection(
   db: Db,
   env: Env,
-  input: {
-    tenantId: number;
-    userId: string;
-    provider: DriveProviderName;
-    accountEmail: string;
-    displayName?: string;
-    accessToken: string;
-    refreshToken?: string;
-    expiresInSeconds?: number;
-    scope?: string;
-  },
+  input: OAuthGrantInput & { provider: DriveProviderName },
 ): Promise<DriveConnectionView> {
-  const expiresAtMs = input.expiresInSeconds ? Date.now() + input.expiresInSeconds * 1000 : undefined;
-  const sealed = await sealOAuthTokens(env, input.tenantId, {
-    accessToken: input.accessToken,
-    refreshToken: input.refreshToken,
-    expiresAtMs,
-    scope: input.scope,
+  return saveOAuthGrantConnection(db, env, driveConnections, VIEW_COLUMNS, input, toView, {
+    set: { cacheVersion: sql`${driveConnections.cacheVersion} + 1` },
   });
-
-  const [row] = await db
-    .insert(driveConnections)
-    .values({
-      tenantId: input.tenantId,
-      userId: input.userId,
-      provider: input.provider,
-      accountEmail: input.accountEmail.toLowerCase(),
-      displayName: (input.displayName ?? '').slice(0, 255),
-      tokenEnc: sealed.enc,
-      tokenIv: sealed.iv,
-      expiresAt: expiresAtMs ? new Date(expiresAtMs) : null,
-      scope: input.scope ?? '',
-      status: 'connected',
-      lastError: null,
-    })
-    .onConflictDoUpdate({
-      target: [
-        driveConnections.tenantId, driveConnections.userId,
-        driveConnections.provider, driveConnections.accountEmail,
-      ],
-      set: {
-        tokenEnc: sealed.enc,
-        tokenIv: sealed.iv,
-        expiresAt: expiresAtMs ? new Date(expiresAtMs) : null,
-        scope: input.scope ?? '',
-        displayName: (input.displayName ?? '').slice(0, 255),
-        // Reconnecting IS the recovery path for a revoked grant.
-        status: 'connected',
-        lastError: null,
-        cacheVersion: sql`${driveConnections.cacheVersion} + 1`,
-        updatedAt: sql`NOW()`,
-      },
-    })
-    .returning(VIEW_COLUMNS);
-  return toView(row!);
 }
 
 /** Every drive this user has connected. Per-USER, unlike mailboxes: a drive is
@@ -165,13 +120,6 @@ export async function deleteDriveConnection(
     eq(driveConnections.tenantId, tenantId),
     eq(driveConnections.userId, userId),
   ));
-}
-
-async function markRevoked(db: Db, tenantId: number, connectionId: number, message: string): Promise<void> {
-  await db
-    .update(driveConnections)
-    .set({ status: 'revoked', lastError: message.slice(0, 1_000), updatedAt: sql`NOW()` })
-    .where(scopedToTenant(driveConnections, tenantId, eq(driveConnections.id, connectionId)));
 }
 
 // ---------------------------------------------------------------------------
@@ -238,10 +186,10 @@ export async function freshDriveToken(
     case 'unconfigured':
       return { ok: false, status: 'unavailable', error: `${provider.label} is not configured on this deployment.` };
     case 'no_refresh_token':
-      await markRevoked(db, tenantId, connectionId, 'No refresh token stored — reconnect this drive.');
+      await markOAuthGrantRevoked(db, driveConnections, tenantId, connectionId, 'No refresh token stored — reconnect this drive.');
       return { ok: false, status: 'revoked', error: 'No refresh token stored — reconnect this drive.' };
     case 'revoked':
-      await markRevoked(db, tenantId, connectionId, refresh.message);
+      await markOAuthGrantRevoked(db, driveConnections, tenantId, connectionId, refresh.message);
       return { ok: false, status: 'revoked', error: 'This drive needs to be reconnected.' };
     case 'failed':
       reportCaughtError(refresh.error, { source: 'application/drive/driveService.ts', operation: 'freshDriveToken' });

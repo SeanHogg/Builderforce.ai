@@ -83,6 +83,11 @@ export interface CanvasBrainRequestInput {
    * Absent (every product caller) ⇒ the config's own stream, exactly as before.
    */
   stream?: BrainStreamFn;
+  /**
+   * The run's event-sink seam (`BrainRunRequest.decorateEvents`), set ONLY by the pipeline bench's driver
+   * (`components/creation-canvas/bench/benchDriver.ts`). Absent (every product caller) ⇒ the request carries no such key.
+   */
+  decorateEvents?: BrainRunRequest['decorateEvents'];
 }
 
 /** The system block: the canvas prompt and the board snapshot. The conversation and the request ride the shared run's own transcript. */
@@ -117,6 +122,7 @@ export function buildCanvasBrainRequest(input: CanvasBrainRequestInput): BrainRu
     // Where each round trip runs is the config's: the Brain's own stream (so an unpinned, tool-free turn may be served on the
     // browser's model first). The failover policy and the model hand-off are the stream's and the run's, never re-pinned here.
     stream: withArcStage(input.stream ?? resolveBrainStream(config), input.arcStage),
+    ...(input.decorateEvents ? { decorateEvents: input.decorateEvents } : {}),
     persistence: input.runPersistence,
     // A canvas session has no server chat of its own: no chat id leaves the machine, the board's timeline is the store.
     serverChatId: null,

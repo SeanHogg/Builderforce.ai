@@ -1,8 +1,10 @@
 /**
  * THE listing of a migration track's files, in the order they apply: every `*.sql` in the directory, sorted by FULL filename
- * (lexicographic: `0001_`, `0002_`, … and `0068a_` after `0068_`). One copy, read by the runner (`migrate.mjs`), the sequence
- * guard (`check-migrations.mjs`), the table-adoption scan (`tableAdoption.mjs`) and the api tests' full-schema PGlite harness
- * (`src/test/pgliteSchema.ts`), so what a test applies is what a deploy applies, in the same order.
+ * (lexicographic: `0001_`, `0002_`, … and `0068a_` after `0068_`). One copy, read by the runner (`migrate.mjs`), the bootstrap
+ * (`bootstrap-db.mjs`), the sequence guard (`check-migrations.mjs`), the schema guards (`check-schema-drift.mjs`,
+ * `check-conflict-targets.mjs`, `check-swept-tables.mjs`), the table-adoption scan (`tableAdoption.mjs`) and the consolidation
+ * generator (`gen-consolidation-migration.mjs`), so every script sees the files a deploy applies, in the same order. (The api
+ * tests' full-schema PGlite harness, `src/test/pgliteSchema.ts`, does NOT read it: that harness builds from the Drizzle schema.)
  *
  * Node-only (it reads the directory); kept out of `migrationTracks.mjs`, which the Worker bundles.
  */

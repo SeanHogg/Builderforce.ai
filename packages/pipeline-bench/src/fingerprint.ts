@@ -5,7 +5,7 @@
  */
 
 import type { WorkflowMetric } from "@builderforce/agent-run";
-import type { BenchPrompt, BenchRun, Fingerprint } from "./contract.js";
+import { BENCH_LANES, type BenchPrompt, type BenchRun, type BenchToolCall, type Fingerprint } from "./contract.js";
 import type { StopOutcome } from "./stopTrigger.js";
 
 /** The id's trailing sequence (`<startedAt>:<n>`) orders spans that opened in the same millisecond. */
@@ -92,6 +92,24 @@ export function canonicalRun(run: BenchRun, toolNames: ToolNames | undefined): B
   return { ...run, toolCalls: run.toolCalls.map((c) => (canonical.has(c.name) ? { ...c, name: canonical.get(c.name)! } : c)) };
 }
 
+/**
+ * The run's tool-call sequence, compared PER LANE: the run's own calls in order, then its sub-agents' lanes, each of their calls
+ * named `child:<k>/<tool>`. Calls of different lanes interleave by timing, not by the pipeline's path, so they are never pooled
+ * into one order. The sub-agents are compared as a MULTISET: children spawned in parallel are numbered in whatever order each
+ * surface starts them, so their per-lane sequences are sorted canonically and renumbered `child:0…` before comparison, and a
+ * `child:0`/`child:1` swap is not a difference. The owner's own lane keeps its order.
+ */
+export function laneSequence(calls: readonly BenchToolCall[]): string[] {
+  const ordered = [...calls].sort((a, b) => a.ordinal - b.ordinal);
+  const byLane = new Map<string, string[]>();
+  for (const call of ordered) if (call.lane) byLane.set(call.lane, [...(byLane.get(call.lane) ?? []), call.name]);
+  const children = [...byLane.values()].map((names) => JSON.stringify(names)).sort().map((names) => JSON.parse(names) as string[]);
+  return [
+    ...ordered.filter((call) => !call.lane).map((call) => call.name),
+    ...children.flatMap((names, k) => names.map((name) => `${BENCH_LANES.child(k)}/${name}`)),
+  ];
+}
+
 /** The run's fingerprint, read in canonical tool names (`toolNames`) before acceptance and consistency. */
 export function fingerprint(prompt: BenchPrompt, surfaceRun: BenchRun, stop?: StopOutcome, toolNames?: ToolNames): Fingerprint {
   const run = canonicalRun(surfaceRun, toolNames);
@@ -108,7 +126,7 @@ export function fingerprint(prompt: BenchPrompt, surfaceRun: BenchRun, stop?: St
     promptId: prompt.id,
     path: stagePath(run.workflow),
     helpers,
-    toolSequence: [...run.toolCalls].sort((a, b) => a.ordinal - b.ordinal).map((c) => c.name),
+    toolSequence: laneSequence(run.toolCalls),
     modelTurns: { ...run.modelTurns },
     accepted: acceptanceFailures(prompt, run, stop).length === 0,
   };

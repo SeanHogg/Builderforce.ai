@@ -5,6 +5,12 @@
  * beside the answer per surface; a hash that changes is reported as request drift. The Brain stream types are structural
  * (`contract.ts`).
  *
+ * Vocabulary: a cassette turn is keyed `<prompt>/<vocabulary>/<lane>/<ordinal>`. A surface reads and records only its own tool
+ * vocabulary's turns (`surfaceProfile.json`), so a surface with its own tool names is never handed tools it lacks; every lane of
+ * a run keeps the vocabulary the run's model was created with.
+ *
+ * Record mode holds the wire to the pin: an answer whose model is not the pinned one fails the recording (no silent swap).
+ *
  * Lanes: every run starts on `main`. A compaction summary is asked on the `summary` lane (a transport's `summarize`, or a Brain
  * stream request with the utility role), and a child run's driver takes `model.forLane(childLane(n))`. Each lane counts its own
  * ordinals, so a fold or a child never shifts the main turns.
@@ -16,15 +22,15 @@
 import type { ModelCompletion, ModelRequest, ModelTransport } from "@builderforce/agent-run";
 import { stableStringify } from "@builderforce/agent-tools";
 import { fnv1a64Hex } from "@builderforce/code/hash";
-import { BENCH_LANES, type BenchMode, type BenchModel, type BrainStreamHandlers, type BrainStreamLike, type BrainStreamOptions, type BrainStreamResult, type RequestDrift } from "./contract.js";
+import { BENCH_LANES, CANONICAL_VOCABULARY, SUMMARY_STREAM_ROLE, type BenchMode, type BenchModel, type BrainStreamHandlers, type BrainStreamLike, type BrainStreamOptions, type BrainStreamResult, type RequestDrift } from "./contract.js";
 import type { CassetteResponse, CassetteStore } from "./cassetteStore.js";
 import { realModelTransport, streamOverTransport } from "./realModel.js";
 import { copyWire, normalise } from "./wireMask.js";
 
-/** Replay found no recorded answer for this (prompt, lane, turn): the cassette is stale or the surface asked an extra turn. */
+/** Replay found no recorded answer for this (prompt, vocabulary, lane, turn): the cassette is stale or the surface asked an extra turn. */
 export class CassetteMissError extends Error {
-  constructor(readonly promptId: string, readonly turn: string) {
-    super(`pipeline-bench: no cassette for prompt '${promptId}' turn ${turn} — re-record with \`pnpm --dir packages/pipeline-bench bench --mode record --model <id> --prompt ${promptId}\``);
+  constructor(readonly promptId: string, readonly turn: string, readonly vocabulary: string = CANONICAL_VOCABULARY) {
+    super(`pipeline-bench: no cassette for prompt '${promptId}' (${vocabulary} vocabulary) turn ${turn} — re-record with \`pnpm --dir packages/pipeline-bench bench --mode record --model <id> --prompt ${promptId}\``);
     this.name = "CassetteMissError";
   }
 }
@@ -39,8 +45,7 @@ export function requestHash(request: Record<string, unknown>): string {
   return fnv1a64Hex(stableStringify(normalise(wire)));
 }
 
-/** The role a Brain stream's compaction summary is asked as (`UTILITY_ROLE`, brain-embedded `transcriptSummarizer.ts`). */
-export const SUMMARY_STREAM_ROLE = "utility";
+export { SUMMARY_STREAM_ROLE };
 
 /** A streamed answer is replayed in chunks of this many characters, so the streaming paths run as they do live. */
 const CHUNK = 24;
@@ -108,11 +113,22 @@ export interface BenchModelOptions {
   promptId: string;
   surface: string;
   store: CassetteStore;
-  /** The pinned model for record/live (spec §4: `model` + strict, no fallback). */
+  /** The pinned model for record/live (spec §4): asked by name, and in record mode any other answering model fails the turn. */
   pin?: string;
+  /** The surface's tool vocabulary (`surfaceProfile.json`): whose cassette turns it reads and records. Default `canonical`. */
+  vocabulary?: string;
   now?: () => number;
   /** The real model a record/live request falls to when the driver passed no inner; default: the gateway from the environment. */
   realModel?: () => ModelTransport;
+}
+
+/**
+ * A recording is pinned to ONE model: an answer from any other (a gateway swap, a fallback, an unnamed model) fails the
+ * recording, naming both, before anything is written.
+ */
+function assertPinned(pin: string | undefined, response: CassetteResponse, turn: string): void {
+  if (pin === undefined || response.model === pin) return;
+  throw new Error(`pipeline-bench: recording is pinned to '${pin}' but turn ${turn} was answered by '${response.model ?? "an unnamed model"}'; nothing was recorded for it`);
 }
 
 /** What every lane of one run shares: the drift rows, each lane's ordinal, and the lazily built real model. */
@@ -132,6 +148,7 @@ export function createBenchModel(options: BenchModelOptions): BenchModel {
 
 function laneModel(options: BenchModelOptions, state: RunState, lane: string): BenchModel {
   const { mode, promptId, surface, store, pin } = options;
+  const vocabulary = options.vocabulary ?? CANONICAL_VOCABULARY;
   const now = options.now ?? Date.now;
 
   const nextTurn = (onLane: string): string => {
@@ -146,18 +163,21 @@ function laneModel(options: BenchModelOptions, state: RunState, lane: string): B
   async function answer(onLane: string, request: Record<string, unknown>, live: () => Promise<CassetteResponse>): Promise<{ response: CassetteResponse; replayed: boolean }> {
     const turn = nextTurn(onLane);
     const hash = requestHash(request);
-    const entry = mode === "live" ? undefined : store.read(promptId, onLane, turn);
+    const entry = mode === "live" ? undefined : store.read(promptId, vocabulary, onLane, turn);
     const row: RequestDrift = { turn: `${onLane}/${turn}`, hash, ...(entry?.requestHashes[surface] !== undefined ? { recorded: entry.requestHashes[surface] } : {}) };
     state.drift.push(row);
     if (entry) {
       if (mode === "record") store.write({ ...entry, requestHashes: { ...entry.requestHashes, [surface]: hash } });
       return { response: entry.response, replayed: true };
     }
-    if (mode === "replay") throw new CassetteMissError(promptId, `${onLane}/${turn}`);
+    if (mode === "replay") throw new CassetteMissError(promptId, `${onLane}/${turn}`, vocabulary);
     const started = now();
     const response = await live();
     row.ms = now() - started;
-    if (mode === "record") store.write({ promptId, lane: onLane, turn, response, requestHashes: { [surface]: hash } });
+    if (mode === "record") {
+      assertPinned(pin, response, `${promptId} ${onLane}/${turn}`);
+      store.write({ promptId, vocabulary, lane: onLane, turn, response, requestHashes: { [surface]: hash } });
+    }
     return { response, replayed: false };
   }
 
@@ -167,6 +187,7 @@ function laneModel(options: BenchModelOptions, state: RunState, lane: string): B
   return {
     mode,
     lane,
+    vocabulary,
     ...(pin ? { pin } : {}),
     forLane: (other) => laneModel(options, state, other),
     decorateStream<O extends BrainStreamOptions>(inner?: BrainStreamLike<O>): BrainStreamLike<O> {

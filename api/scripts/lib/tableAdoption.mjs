@@ -17,9 +17,9 @@
  * Lexical, like every other guard here — these run in CI before anything is built.
  */
 import { readFileSync } from 'node:fs';
-import { migrationFiles } from './migrationFiles.mjs';
 import { resolve } from 'node:path';
 import { collectSchemaFiles } from './drizzleSchema.mjs';
+import { migrationFiles } from './migrationFiles.mjs';
 import { stripComments } from '../../../scripts/lib/stripComments.mjs';
 
 /**

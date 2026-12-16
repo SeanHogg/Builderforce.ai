@@ -1,0 +1,17 @@
+{
+  "name": "@builderforce/base64-bytes",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "THE bytes <-> base64 / base64url codec for the API, the Worker and the web client: chunked encoding (no call-stack overflow on large buffers), whitespace-tolerant and padding-tolerant decoding. Pure and dependency-free. Source-only: every consumer aliases the bare specifier straight at src/index.ts.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^4.0.18"
+  }
+}

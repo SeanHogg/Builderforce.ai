@@ -2,7 +2,7 @@
   "id": "memory-recall",
   "prompt": "What did we decide about the release branch name?",
   "fixture": "basic",
-  "surfaces": ["cloud", "workforce"],
+  "surfaces": ["vscode", "rovr", "canvas", "cloud", "workforce"],
   "memory": [
     { "key": "decision.release-branch-name", "text": "Decision on record: the release branch is named `release/next`." }
   ],

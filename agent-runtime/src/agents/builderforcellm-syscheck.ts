@@ -17,6 +17,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { formatBytes as formatByteCount } from "@builderforce/format-bytes";
 
 // ---------------------------------------------------------------------------
 // Thresholds
@@ -63,15 +64,13 @@ export type LocalBrainCheckResult = {
 // Helpers
 // ---------------------------------------------------------------------------
 
-/** Format a byte count as a human-readable string (KB / MB / GB). */
+/**
+ * A RAM or disk size for the requirement messages: THE shared formatter, at this message's
+ * precision. Whole KB and MB, one decimal from GB ("512 KB", "900 MB", "1.5 GB"), and never
+ * bytes, so an empty reading is "0 KB".
+ */
 export function formatBytes(bytes: number): string {
-  if (bytes >= 1024 ** 3) {
-    return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
-  }
-  if (bytes >= 1024 ** 2) {
-    return `${(bytes / 1024 ** 2).toFixed(0)} MB`;
-  }
-  return `${(bytes / 1024).toFixed(0)} KB`;
+  return formatByteCount(bytes, { minUnit: "KB", decimalsFrom: "GB" });
 }
 
 /**

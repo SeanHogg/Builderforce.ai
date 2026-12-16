@@ -3,11 +3,12 @@
  * only place the provenance use cases meet a table or a secret.
  */
 
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
 import { studioVoiceClones, voiceClipProvenance } from '../../infrastructure/database/schema';
 import { acrossTenants } from '../../infrastructure/database/tenantScope';
+import { firstInTenantAs } from '../../infrastructure/database/tenantQueries';
 import { hmacBase64Url } from '../../infrastructure/crypto/hmac';
 import { hkdfSha256 } from '../../infrastructure/crypto/hkdf';
 import { canUseClone } from './voiceCloneAccess';
@@ -125,10 +126,5 @@ export function createVoiceProvenancePorts(
 /** Provenance for a voiceover the CALLER's tenant generated: the row's tenant must be
  *  the caller's, so a licensee walking another tenant's voiceover id finds nothing. */
 export async function findProvenanceForVoiceover(db: Db, tenantId: number, voiceoverId: number): Promise<VoiceProvenanceRecord | null> {
-  const [row] = await db
-    .select()
-    .from(voiceClipProvenance)
-    .where(and(eq(voiceClipProvenance.voiceoverId, voiceoverId), eq(voiceClipProvenance.tenantId, tenantId)))
-    .limit(1);
-  return row ? toRecord(row) : null;
+  return firstInTenantAs(toRecord, db, voiceClipProvenance, tenantId, eq(voiceClipProvenance.voiceoverId, voiceoverId));
 }

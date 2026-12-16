@@ -50,7 +50,7 @@ export function measuredFor(cell: CellReport, key: string, budget: Pick<StageBud
 }
 
 /** Every budget a cell breaks. A stage the cell never ran is not a breach (the consistency check owns missing steps). */
-export function cellBreaches(cell: CellReport, baseline: Baseline): BudgetBreach[] {
+function cellBreaches(cell: CellReport, baseline: Baseline): BudgetBreach[] {
   const prompt = baseline.prompts[cell.promptId] ?? {};
   const stages = { ...baseline.defaults, ...prompt.stages };
   const breaches: BudgetBreach[] = [];

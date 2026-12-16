@@ -90,12 +90,14 @@ export async function firstInTenant<T extends TenantOwnedTable & PgTable>(
 /**
  * Delete the row of `table` whose `idCol` equals `id` inside `tenantId`.
  * Returns true when a row was deleted; callers keep throwing their own 404.
+ * `idCol` is typed as THIS table's own `id` column, so a column of another
+ * table (or a non-key column of this one) cannot be passed by mistake.
  */
-export async function deleteInTenant(
+export async function deleteInTenant<T extends TenantOwnedTable & PgTable & { id: PgColumn }>(
   db: Db,
-  table: TenantOwnedTable & PgTable,
+  table: T,
   tenantId: number,
-  idCol: PgColumn,
+  idCol: T['id'],
   id: string | number,
 ): Promise<boolean> {
   const deleted = await db

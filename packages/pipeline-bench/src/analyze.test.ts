@@ -76,7 +76,7 @@ describe("analyze", () => {
   it("regression: a repeat that takes another path than repeat 0 is a finding (D5), even on one surface", () => {
     const records = [true, true, false].map((opening) => ({ run: benchRun({ surface: "cloud", workflow: path(opening) }), drift: [] }));
     const verdict = analyze({ mode: "replay", records, prompts: [benchPrompt({ accept: {}, expect: {} })], rules, baseline });
-    expect(verdict.findings).toEqual([{ surface: "cloud", prompt: "read-only", field: "repeatPath", expected: "opening", actual: "kernel:model_request (repeat 2)", divergesAt: "runAgent.ts" }]);
+    expect(verdict.findings).toEqual([{ surface: "cloud", prompt: "read-only", field: "repeatPath", expected: "opening", actual: "kernel:model_request", divergesAt: "runAgent.ts", detail: "repeat 2" }]);
     expect(verdict.failed).toBe(true);
   });
 

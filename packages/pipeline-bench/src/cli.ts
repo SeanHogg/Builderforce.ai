@@ -6,7 +6,11 @@
  * fingerprints, consistency, p50/p95, budget gate. It writes `bench-report.json` and `bench-report.md` and exits non-zero on a
  * consistency finding `baseline.json` does not already know, a budget breach, a suite that could not run or a surface that
  * wrote no record. Relative `--out` and `PIPELINE_BENCH_CASSETTES` are resolved against the caller's cwd before any suite is
- * spawned (each suite runs in its own package dir). All I/O is a port, so the orchestration is tested whole.
+ * spawned (each suite runs in its own package dir). `--repeat N` is an alias of `--runs N`. Record mode re-records a prompt's
+ * cassette per tool vocabulary (`vocabulary.ts`) and refuses a selection that covers a vocabulary's surfaces only in part; it
+ * records into a staging root and swaps a (prompt, vocabulary) cassette into place only when its whole group recorded cleanly
+ * (no run or turn error, no gap in a lane's ordinals), so a failed recording leaves the committed cassette as it was. `--update-baseline` refuses a `--surface`/`--prompt` that
+ * narrows the matrix, and refuses to write after any suite failed. All I/O is a port, so the orchestration is tested whole.
  */
 
 import { parseArgs } from "node:util";
@@ -14,11 +18,13 @@ import { join, resolve } from "node:path";
 import { analyze, readRecords, type BenchTarget } from "./analyze.js";
 import { updatedBaseline, type Baseline } from "./baseline.js";
 import { BENCH_ENV, CASSETTE_DIR, DEFAULT_RUNS, SUITE_DIR } from "./benchSuiteRunner.js";
-import type { CassetteStore } from "./cassetteStore.js";
+import type { CassetteStaging } from "./cassetteStore.js";
 import { consistencyRules, type StepOwners, type SurfaceProfile } from "./consistency.js";
-import type { BenchMode } from "./contract.js";
+import type { BenchMode, BenchPrompt, BenchTurn } from "./contract.js";
 import { updatedKnownFindings } from "./knownFindings.js";
+import type { BenchRecord } from "./report.js";
 import { loadSuite, runsOn } from "./suite.js";
+import { recordingPlan, type RecordingGroup } from "./vocabulary.js";
 
 export interface CliOptions {
   mode: BenchMode;
@@ -46,8 +52,8 @@ export interface CliPorts {
   writeText(file: string, text: string): void;
   /** Empty `dir` (the run's output) before the suites write into it. */
   resetDir(dir: string): void;
-  /** The cassette store at an (absolute) root. */
-  cassettes(root: string): CassetteStore;
+  /** Record mode: stage a recording for the committed cassettes at the (absolute) `root` (`fileCassetteStaging`). */
+  stageRecording(root: string): CassetteStaging;
   log(line: string): void;
 }
 
@@ -108,37 +114,121 @@ export function suiteEnv(options: CliOptions): Record<string, string> {
 
 const pkg = (ports: CliPorts, ...parts: string[]) => join(ports.repoRoot, "packages", "pipeline-bench", ...parts);
 
+/** An abort's message: our own Stop (`DOMException("Aborted")`) or a platform abort of an in-flight request. */
+const ABORT_MESSAGE = /^(aborted|(this|the) operation was aborted\.?)$/i;
+/** A turn error that is an abort: recorded with the name `AbortError` (any message), or with one of the abort messages. */
+const isAbortTurn = (turn: BenchTurn): boolean => turn.errorName === "AbortError" || ABORT_MESSAGE.test(turn.error ?? "");
+
+/**
+ * Why one recorded run cannot be promoted, or `undefined`: the run failed, or ANY turn of it threw, even one the surface swallowed
+ * (a pin mismatch consumes its ordinal and records nothing, so a run can end ok with a hole in its cassette). The one exemption
+ * is a `stop` prompt's own abort: an abort error (by its name or its message) in a run whose Stop fired (`BenchRecord.stop.aborted`).
+ */
+export function recordingFault(record: BenchRecord, prompt: Pick<BenchPrompt, "stop"> | undefined): string | undefined {
+  if (record.run.error !== undefined) return record.run.error;
+  const stopped = prompt?.stop !== undefined && record.stop?.aborted === true;
+  return record.run.turns?.find((t) => t.error !== undefined && !(stopped && isAbortTurn(t)))?.error;
+}
+
+/**
+ * Record mode: swap in each (prompt, vocabulary) cassette whose every surface ran the prompt cleanly (its suite passed, it wrote
+ * a record for the prompt, and no run or turn of it failed, {@link recordingFault}). A group that did not, or whose staged
+ * cassette the staging refuses (nothing staged, a gap in a lane's ordinals), keeps its committed cassette.
+ */
+function promoteRecorded(
+  staging: CassetteStaging, groups: readonly RecordingGroup[], records: readonly BenchRecord[], prompts: readonly BenchPrompt[],
+  failed: ReadonlySet<string>, log: (line: string) => void,
+): void {
+  for (const group of groups) {
+    const label = `pipeline-bench: ${group.promptId} (${group.vocabulary} vocabulary)`;
+    const prompt = prompts.find((p) => p.id === group.promptId);
+    const unclean = group.surfaces.flatMap((surface) => {
+      if (failed.has(surface)) return [`${surface} (its suite failed)`];
+      const runs = records.filter((r) => r.run.surface === surface && r.run.promptId === group.promptId);
+      if (!runs.length) return [`${surface} (no record)`];
+      const fault = runs.map((r) => recordingFault(r, prompt)).find((f) => f !== undefined);
+      return fault !== undefined ? [`${surface} (${fault})`] : [];
+    });
+    if (unclean.length) {
+      log(`${label} not re-recorded: ${unclean.join(", ")} did not record it cleanly; its committed cassette is unchanged`);
+      continue;
+    }
+    const result = staging.promote(group.promptId, group.vocabulary);
+    if (result.message) log(`${label} ${result.promoted ? "re-recorded, but" : "not re-recorded:"} ${result.message}`);
+  }
+}
+
 /** Run the bench; resolves to the process exit code. */
 export async function main(argv: readonly string[], ports: CliPorts): Promise<number> {
   const parsed = parseCliArgs(argv, pkg(ports, ".bench-out"));
-  const cassetteRoot = resolve(ports.cwd, ports.env[BENCH_ENV.cassettes] || CASSETTE_DIR);
-  const options: CliOptions = { ...parsed, out: resolve(ports.cwd, parsed.out), cassettes: cassetteRoot };
-  const cassettes = ports.cassettes(cassetteRoot);
-  if (options.mode === "record" && !options.model) throw new Error("--mode record needs --model <id>: a recording is pinned to ONE model");
-  const prompts = loadSuite(SUITE_DIR).filter((p) => !options.prompts || options.prompts.includes(p.id));
-  const targets = selectTargets(ports.readJson<{ surfaces: Record<string, BenchTarget> }>(pkg(ports, "src", "benchTargets.json")).surfaces, options.surfaces);
+  const committedCassettes = resolve(ports.cwd, ports.env[BENCH_ENV.cassettes] || CASSETTE_DIR);
+  if (parsed.mode === "record" && !parsed.model) throw new Error("--mode record needs --model <id>: a recording is pinned to ONE model");
+  const suite = loadSuite(SUITE_DIR);
+  const prompts = suite.filter((p) => !parsed.prompts || parsed.prompts.includes(p.id));
+  const allTargets = ports.readJson<{ surfaces: Record<string, BenchTarget> }>(pkg(ports, "src", "benchTargets.json")).surfaces;
+  const targets = selectTargets(allTargets, parsed.surfaces);
+  const profile = ports.readJson<SurfaceProfile>(pkg(ports, "src", "surfaceProfile.json"));
 
-  if (options.mode === "record") for (const p of prompts) cassettes.clear(p.id);
+  // A baseline is measured from the whole matrix: budgets and known findings from a slice would drop every other cell's.
+  const allSurfaces = Object.keys(allTargets).length;
+  if (parsed.updateBaseline && (targets.length < allSurfaces || prompts.length < suite.length)) {
+    ports.log(`pipeline-bench: --update-baseline refused: --surface/--prompt narrow the matrix to ${targets.length} of ${allSurfaces} surface(s) and ${prompts.length} of ${suite.length} prompt(s), so baseline.json is unchanged. Drop them and re-run.`);
+    return 1;
+  }
+
+  let staging: CassetteStaging | undefined;
+  let recording: RecordingGroup[] = [];
+  if (parsed.mode === "record") {
+    // A vocabulary's cassette is shared by its surfaces: re-record it only when every surface of the group that runs the prompt is selected.
+    const plan = recordingPlan(prompts, Object.keys(allTargets), targets.map(([s]) => s), profile);
+    if (plan.partial.length) {
+      ports.log(`pipeline-bench: refusing to record: these selections cover only part of a vocabulary's surfaces, and re-recording would wipe the others' turns. Select every surface of the group, or none:\n${plan.partial.map((p) => `- ${p}`).join("\n")}`);
+      return 1;
+    }
+    recording = plan.replace;
+    // The suites record into a staging root; the committed cassettes change only by `promoteRecorded`, after the suites ran.
+    staging = ports.stageRecording(committedCassettes);
+  }
+  try {
+    return await measure({ ...parsed, out: resolve(ports.cwd, parsed.out), cassettes: staging?.root ?? committedCassettes }, ports, { prompts, targets, profile, staging, recording });
+  } finally {
+    staging?.discard();
+  }
+}
+
+/** Run the selected suites, read their records, promote a clean recording, gate and report. */
+async function measure(
+  options: CliOptions, ports: CliPorts,
+  { prompts, targets, profile, staging, recording }: { prompts: BenchPrompt[]; targets: [string, BenchTarget][]; profile: SurfaceProfile; staging?: CassetteStaging; recording: RecordingGroup[] },
+): Promise<number> {
   ports.resetDir(options.out);
 
   const env = suiteEnv(options);
   const suiteFailures: string[] = [];
+  const failedSurfaces = new Set<string>();
   for (const [surface, target] of targets) {
     ports.log(`pipeline-bench: ${surface} (${target.dir}, ${options.mode}, ${options.runs} run(s))`);
     const code = await ports.run("pnpm", ["exec", "vitest", "run", target.suite, "--maxWorkers=1"], { cwd: join(ports.repoRoot, target.dir), env });
-    if (code !== 0) suiteFailures.push(`${surface}: its bench suite exited ${code} (${target.dir}/${target.suite})`);
+    if (code !== 0) {
+      failedSurfaces.add(surface);
+      suiteFailures.push(`${surface}: its bench suite exited ${code} (${target.dir}/${target.suite})`);
+    }
   }
 
   const baselineFile = pkg(ports, "baseline.json");
   const baseline = ports.readJson<Baseline>(baselineFile);
-  const rules = consistencyRules(ports.readJson<SurfaceProfile>(pkg(ports, "src", "surfaceProfile.json")), ports.readJson<StepOwners>(pkg(ports, "src", "stepOwners.json")));
+  const rules = consistencyRules(profile, ports.readJson<StepOwners>(pkg(ports, "src", "stepOwners.json")));
   const nonParity = new Set(targets.filter(([, t]) => t.parity === false).map(([s]) => s));
   const records = readRecords(options.out);
   // A suite that exits 0 having written nothing (skipped, filtered, mis-wired) ran nothing: that is a failure, never a pass.
   for (const [surface, target] of targets) {
     const expected = prompts.some((p) => runsOn(p, surface));
-    if (expected && !records.some((r) => r.run.surface === surface)) suiteFailures.push(`${surface}: suite ran nothing (no record in ${options.out}; ${target.dir}/${target.suite})`);
+    if (expected && !records.some((r) => r.run.surface === surface)) {
+      failedSurfaces.add(surface);
+      suiteFailures.push(`${surface}: suite ran nothing (no record in ${options.out}; ${target.dir}/${target.suite})`);
+    }
   }
+  if (staging) promoteRecorded(staging, recording, records, prompts, failedSurfaces, ports.log);
   const surfaces = targets.map(([s]) => s);
   const verdict = analyze({ mode: options.mode, records, prompts, rules, baseline, nonParity, surfaces });
 
@@ -149,10 +239,15 @@ export async function main(argv: readonly string[], ports: CliPorts): Promise<nu
   ports.log(markdown);
 
   if (options.updateBaseline) {
+    // A baseline is measured from a whole run: a suite that failed would write budgets and findings from a partial one.
+    if (suiteFailures.length) {
+      ports.log(`pipeline-bench: --update-baseline refused: ${suiteFailures.length} suite(s) failed, so baseline.json is unchanged. Fix them and re-run.`);
+      return 1;
+    }
     const knownFindings = updatedKnownFindings(verdict.findings, baseline.knownFindings, options.triage);
     ports.writeText(baselineFile, `${JSON.stringify({ ...updatedBaseline(verdict.report, baseline), knownFindings }, null, 2)}\n`);
     ports.log(`pipeline-bench: baseline.json rewritten from this run (p95 + ${Math.round(baseline.headroom * 100)}%, ${knownFindings.length} known finding(s), ${closed.length} closed dropped); review it in the diff`);
-    return suiteFailures.length ? 1 : 0;
+    return 0;
   }
   return verdict.failed || suiteFailures.length ? 1 : 0;
 }

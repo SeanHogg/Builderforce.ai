@@ -27,7 +27,8 @@ import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { marketingAssets, marketingTemplates } from '../../infrastructure/database/schema';
-import { scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { deleteInTenant, scopedToTenant } from '../../infrastructure/database/tenantScope';
+import { viewByIdInTenant } from '../../infrastructure/database/tenantView';
 import { newChallengeToken } from '../shared/dnsVerification';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { assertSafeUrl, BlockedUrlError } from '../../infrastructure/net/ssrfGuard';
@@ -239,13 +240,9 @@ export async function listTemplates(db: Db, tenantId: number): Promise<TemplateV
   return seeded.map(templateView);
 }
 
-export async function getTemplate(db: Db, tenantId: number, templateId: number): Promise<TemplateView | null> {
-  const [row] = await db
-    .select(TEMPLATE_COLUMNS)
-    .from(marketingTemplates)
-    .where(and(eq(marketingTemplates.id, templateId), eq(marketingTemplates.tenantId, tenantId)))
-    .limit(1);
-  return row ? templateView(row) : null;
+/** One marketing (email campaign) template of this tenant. Not a deck template: those are `deck/TemplateLibraryService`. */
+export async function getMarketingTemplate(db: Db, tenantId: number, templateId: number): Promise<TemplateView | null> {
+  return viewByIdInTenant(db, marketingTemplates, TEMPLATE_COLUMNS, tenantId, templateId, templateView);
 }
 
 export type TemplateResult =
@@ -325,7 +322,7 @@ export async function updateTemplate(
   // changes the field list is recomputed from the FINAL pair — patching one and
   // recomputing from the patch alone would drop the other's fields.
   if (typeof patch.subject === 'string' || typeof patch.bodyHtml === 'string') {
-    const current = await getTemplate(db, tenantId, templateId);
+    const current = await getMarketingTemplate(db, tenantId, templateId);
     if (!current) return { ok: false, status: 404, error: 'Template not found.' };
     const subject = typeof patch.subject === 'string' ? patch.subject.slice(0, 500) : current.subject;
     const raw = typeof patch.bodyHtml === 'string' ? patch.bodyHtml : current.bodyHtml;
@@ -348,9 +345,7 @@ export async function updateTemplate(
 }
 
 export async function deleteTemplate(db: Db, tenantId: number, templateId: number): Promise<void> {
-  await db
-    .delete(marketingTemplates)
-    .where(and(eq(marketingTemplates.id, templateId), eq(marketingTemplates.tenantId, tenantId)));
+  await deleteInTenant(db, marketingTemplates, tenantId, marketingTemplates.id, templateId);
 }
 
 // ---------------------------------------------------------------------------

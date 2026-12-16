@@ -11,6 +11,9 @@
  *
  * The spans are read from the run's own cell (`getRunWorkflow`) by the ONE reader (D6). Measurement only.
  *
+ * A prompt that seeds `memory` reaches the run through the conversation's own project-memory port (`evermind`, the
+ * `EvermindRunHooks` `runOptions.ts` binds): the kit's in-memory recall of those facts (`benchMemoryRecall`).
+ *
  * Still the bench's, and why: Chrome itself (the tab port answers "no tabs": the bench has no browser), and the signed-in parts
  * (platform MCP actions, the knowledge prefetch, the `/` Work options, run-outcome reporting): the bench runs signed out, as a
  * device kept local does. Rovr has no file tools, so the suite's file prompts do not run here (`surfaces`).
@@ -21,7 +24,7 @@ import {
   type BrainRunPersistence, type BrainStreamFn,
 } from '@seanhogg/builderforce-brain-embedded';
 import type { BenchDriver } from '@builderforce/pipeline-bench/contract';
-import { runBenchDriver } from '@builderforce/pipeline-bench/driver-kit';
+import { benchMemoryRecall, captureAnswer, nextBenchKey, runBenchDriver } from '@builderforce/pipeline-bench/driver-kit';
 import { createLocalFirstPersistence } from '../persistence/localFirstPersistence';
 import { createRovrBrainPersistence } from '../persistence/rovrBrainPersistence';
 import { createMemoryRecords, type LocalTask } from '../store/records';
@@ -40,22 +43,11 @@ const NO_TABS: TabPort = {
   screenshot: async () => { throw new Error('No tab is open.'); },
 };
 
-/** Each bench run gets its own device chat id, below the range the panel mints. */
-let nextChat = -8_000_000;
-
 export const rovrBenchDriver: BenchDriver = {
   surface: 'rovr',
-  start: (prompt, model, signal) => runBenchDriver('rovr', prompt, signal, ({ recorder }) => {
+  start: (prompt, model, signal) => runBenchDriver('rovr', prompt, signal, ({ recorder, prepared: memory }) => {
     const records = createMemoryRecords();
-    const stored = createRovrBrainPersistence(records, createLocalFirstPersistence(records, { enqueue: () => undefined }));
-    let answer = '';
-    const persistence: BrainRunPersistence = {
-      ...stored,
-      sendMessages: async (id, rows) => {
-        for (const row of rows) if (row.role === 'assistant' && row.content) answer = row.content;
-        return stored.sendMessages(id, rows);
-      },
-    };
+    const { persistence, answer } = captureAnswer<BrainRunPersistence>(createRovrBrainPersistence(records, createLocalFirstPersistence(records, { enqueue: () => undefined })));
     const working = createWorkingTab();
     const cache = createElementCache();
     const host = createRovrRunHost({
@@ -76,13 +68,11 @@ export const rovrBenchDriver: BenchDriver = {
       }),
       serverChatId: async () => null,
     });
-    // The runTool wrapper records each call in the order the run makes it, then runs Rovr's own dispatcher.
-    const prepareRun = async (chatId: number) => {
-      const prepared = await host.prepareRun(chatId);
-      const runTool = prepared.runTool;
-      return runTool ? { ...prepared, runTool: ((name: string, args: unknown, ...rest: unknown[]) => { recorder.tool(name); return (runTool as (...a: unknown[]) => unknown)(name, args, ...rest); }) as typeof runTool } : prepared;
-    };
-    const chatId = (nextChat -= 1);
+    // Rovr's own run preparation, with the request's event seam bound: the calls are recorded off the run's own event stream,
+    // each blocked from its own result (`BrainRunRequest.decorateEvents`; Rovr itself leaves it unset). ONE stream, no lane: Rovr
+    // hands no spawn index to its run preparation, so any sub-agent call is recorded on `main` with the run's own calls.
+    const prepareRun = async (chatId: number) => ({ ...(await host.prepareRun(chatId)), decorateEvents: recorder.events });
+    const chatId = nextBenchKey();
     let continuation: ReturnType<typeof bindConversationContinuation>;
     return {
       stop: () => { stopRun(chatId); },
@@ -94,9 +84,11 @@ export const rovrBenchDriver: BenchDriver = {
           // Rovr's config resolves no prompt of its own: `prepareRun` builds it per run (`panelServices.ts`).
           fullSystemPrompt: '',
           toolSpecs: undefined,
-          stream: recorder.stream(model.decorateStream() as unknown as BrainStreamFn),
+          stream: recorder.brainStream<BrainStreamFn>(model),
           persistence,
           onActivity: undefined,
+          // The prompt's memory, through the conversation's own project-memory port (seeded off the clock, in `prepare`).
+          ...(memory ? { evermind: memory } : {}),
         }, [], [], prompt.prompt, userTurnId);
         let refusal: string | undefined;
         await launchConversationRun(chatId, request, {
@@ -107,10 +99,10 @@ export const rovrBenchDriver: BenchDriver = {
           bindContinuation: (id) => { continuation = bindConversationContinuation(id, () => ({ persistence, prepareRun })); },
         });
         const error = refusal ?? getRunSnapshot(chatId).error;
-        return { outcomeText: answer, ...(error ? { error } : {}) };
+        return { outcomeText: answer(), ...(error ? { error } : {}) };
       },
       readSpans: () => { recorder.reader.readTrace(getRunWorkflow(chatId)); },
       dispose: () => { if (continuation) releaseContinuation(chatId, continuation); },
     };
-  }),
+  }, { prepare: ({ prompt: seeded }) => benchMemoryRecall(seeded) }),
 };

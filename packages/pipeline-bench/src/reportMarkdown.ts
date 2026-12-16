@@ -19,12 +19,16 @@ export function markdownTable(headers: readonly string[], rows: readonly (readon
 }
 
 const ms = (d: Distribution | undefined): string => (d ? `${Math.round(d.p50)} / ${Math.round(d.p95)}` : "—");
+/** First-token p50 / p95 per clock it was stamped on (`stream` delta or `completion` end), which differ and are never pooled. */
+const firstToken = (c: CellReport): string => (c.firstTokenBySource
+  ? c.firstTokenBySource.map((clock) => (clock.source ? `${ms(clock.ms)} (${clock.source})` : ms(clock.ms))).join(" · ")
+  : ms(c.firstTokenMs));
 const pct = (share: number): string => `${Math.round(share * 100)}%`;
 
 function summaryRow(c: CellReport): (string | number)[] {
   const w = c.waste;
   return [
-    c.promptId, c.surface, c.repeats, ms(c.endToEndMs), ms(c.overheadMs), ms(c.firstTokenMs), ms(c.modelTurns),
+    c.promptId, c.surface, c.repeats, ms(c.endToEndMs), ms(c.overheadMs), firstToken(c), ms(c.modelTurns),
     c.answeredWithoutModel ? "yes" : "no", ms(c.promptTokensPerTurn), pct(c.cacheReadShare), ms(c.toolCalls),
     `${w.reReads}/${w.retries}/${w.abortedTurns}/${w.compactions}/${w.fallbacks}/${w.guardBlocks}`,
     ms(c.userStopMs), `${c.drift.changed} changed, ${c.drift.unrecorded} unrecorded`,
@@ -42,7 +46,7 @@ function stageTable(c: CellReport): string {
 function consistencySection(findings: readonly ConsistencyFinding[], ratchet: FindingRatchet | undefined): string[] {
   const known = new Set(ratchet?.known ?? []);
   const table = findings.length
-    ? markdownTable(["status", "surface", "prompt", "field", "expected", "actual", "diverges at"], findings.map((f) => [known.has(f) ? "known" : "NEW", f.surface, f.prompt, f.field, f.expected, f.actual, f.divergesAt]))
+    ? markdownTable(["status", "surface", "prompt", "field", "expected", "actual", "diverges at"], findings.map((f) => [known.has(f) ? "known" : "NEW", f.surface, f.prompt, f.field, f.expected, f.detail ? `${f.actual} (${f.detail})` : f.actual, f.divergesAt]))
     : "No findings: every surface took the same path.";
   const closed = ratchet?.closed ?? [];
   return closed.length

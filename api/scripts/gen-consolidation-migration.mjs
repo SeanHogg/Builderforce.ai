@@ -20,6 +20,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isNonTestTs } from '../../scripts/lib/collectSourceFiles.mjs';
 import { parseModule, renderTable } from './lib/ddlFromDrizzle.mjs';
+import { migrationFiles } from './lib/migrationFiles.mjs';
 
 const here = resolve(fileURLToPath(import.meta.url), '..');
 const schemaDir = resolve(here, '..', 'src', 'infrastructure', 'database', 'schema');
@@ -39,10 +40,12 @@ if (!existsSync(modulePath)) {
   process.exit(1);
 }
 
-/** Tables any existing migration already creates — never re-emit those. */
+/** Tables any existing migration already creates — never re-emit those. Listed by the one `migrationFiles`, which sorts where
+ *  the old `readdirSync` did not: deliberately harmless, since `existing` is only a membership set (read by `.has`), so the
+ *  order the files are read in cannot change the generated output. The file this run writes is filtered out of the listing. */
 const existing = new Set();
 const selfFile = `${prefix}_${slug}.sql`;
-for (const f of readdirSync(migrationsDir).filter((f) => f.endsWith('.sql') && f !== selfFile)) {
+for (const f of migrationFiles(migrationsDir).filter((f) => f !== selfFile)) {
   const sql = readFileSync(resolve(migrationsDir, f), 'utf8');
   for (const m of sql.matchAll(/CREATE TABLE(?:\s+IF NOT EXISTS)?\s+"?(\w+)"?/gi)) existing.add(m[1].toLowerCase());
 }

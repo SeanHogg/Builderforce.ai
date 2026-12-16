@@ -1,5 +1,5 @@
 import { html, nothing } from "lit";
-import { formatRelativeTimestamp } from "../format.ts";
+import { formatConfigValue, formatRelativeTimestamp } from "../format.ts";
 import {
   formatCronPayload,
   formatCronSchedule,
@@ -14,7 +14,7 @@ import type {
   CronJob,
   CronStatus,
 } from "../types.ts";
-import { formatBytes, type AgentContext } from "./agents-utils.ts";
+import { agentFileSizeLabel, type AgentContext } from "./agents-utils.ts";
 
 function renderAgentContextCard(context: AgentContext, subtitle: string) {
   return html`
@@ -119,20 +119,6 @@ function resolveChannelConfigValue(
   return null;
 }
 
-function formatChannelExtraValue(raw: unknown): string {
-  if (raw == null) {
-    return "n/a";
-  }
-  if (typeof raw === "string" || typeof raw === "number" || typeof raw === "boolean") {
-    return String(raw);
-  }
-  try {
-    return JSON.stringify(raw);
-  } catch {
-    return "n/a";
-  }
-}
-
 function resolveChannelExtras(
   configForm: Record<string, unknown> | null,
   channelId: string,
@@ -145,7 +131,7 @@ function resolveChannelExtras(
     if (!(field in value)) {
       return [];
     }
-    return [{ label: field, value: formatChannelExtraValue(value[field]) }];
+    return [{ label: field, value: formatConfigValue(value[field]) }];
   });
 }
 
@@ -482,7 +468,7 @@ export function renderAgentFiles(params: {
 function renderAgentFileRow(file: AgentFileEntry, active: string | null, onSelect: () => void) {
   const status = file.missing
     ? "Missing"
-    : `${formatBytes(file.size)} · ${formatRelativeTimestamp(file.updatedAtMs ?? null)}`;
+    : `${agentFileSizeLabel(file.size)} · ${formatRelativeTimestamp(file.updatedAtMs ?? null)}`;
   return html`
     <button
       type="button"

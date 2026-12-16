@@ -38,6 +38,8 @@ export async function setupRunModel(
   chatId: number,
   projectId: number | undefined,
   broadcast: (message: RunHostMessage) => void,
+  /** A sub-agent's spawn index, the host's ONE numbering (`hostEventSeam.ts`): handed to its stream. Undefined for an owner. */
+  spawnIndex?: number,
 ) {
   // THE run's model choice, decided ONCE here (the panel posted its raw pick and the persona's model as data): the request and
   // the transport both take this one choice. A sub-agent keeps the pick its owner handed it (`modelForChildRun`).
@@ -52,7 +54,11 @@ export async function setupRunModel(
   const failoverSettings = await failoverRead;
   // The transport asks the SAME policy per call (`createHostModelStream({ failoverPolicy })`), so a pick that
   // fails stops, falls to the person's list, or fails over silently exactly as the run's own fallback decides.
-  const transport = await ports.stream(p.child ? undefined : hostFallbackReporter(key, broadcast), choice, hostFailoverPolicy(surface, failoverSettings));
+  const hostPolicy = hostFailoverPolicy(surface, failoverSettings);
+  // A sub-agent's stream is handed its spawn index, the same one its event seam reads; an owner's call is as it always was.
+  const transport = await (spawnIndex === undefined
+    ? ports.stream(p.child ? undefined : hostFallbackReporter(key, broadcast), choice, hostPolicy)
+    : ports.stream(undefined, choice, hostPolicy, { child: spawnIndex }));
   const failoverPolicy = runFailoverPolicy(pick, surface, failoverSettings);
   const usage = { chatId, runKey: key, ...(p.chatMode ? { mode: p.chatMode } : {}) };
   const stream = ports.recordUsage?.(transport, usage) ?? transport;

@@ -105,3 +105,5 @@ export * from "./specs/gapRegister.js";
 export * from "./specs/nearDuplicateTitle.js";
 export * from "./specs/specOpenItems.js";
 export * from "./specs/ticketCoverage.js";
+// THE HTML/XML entity decoder (the document extractor's, shared with the agent runtime's web_fetch).
+export { decodeEntities } from "./htmlEntities.js";

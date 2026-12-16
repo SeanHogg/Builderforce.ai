@@ -55,7 +55,7 @@ export type { DelegationGate, DelegationGateChildren } from "./commandDedup.js";
 export { assertCanSpawnChild, canSpawnChild, childPolicy, childProvider, childResult, prepareChildStart, spawnChild, validateChildStart } from "./child.js";
 export type { SpawnChildRequest, ChildStartRequest, SpawnChildPorts } from "./child.js";
 // Which model each child runs on, per spawn (production: the owner's).
-export { childModels, sameChildModel } from "./childModels.js";
+export { sameChildModel } from "./childModels.js";
 export type { ChildModelSeam } from "./childModels.js";
 export type { DelegationTraceEvent, SubagentLiveOwner, SubagentPersona };
 

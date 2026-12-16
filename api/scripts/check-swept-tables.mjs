@@ -33,6 +33,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isNonTestTs } from '../../scripts/lib/collectSourceFiles.mjs';
+import { migrationFiles } from './lib/migrationFiles.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const maintenanceDir = resolve(here, '../src/application/maintenance');
@@ -110,7 +111,7 @@ const readTuning = (file, connection) => {
 /** Every other .sql on one endpoint, in filename order, after its base tuning file. */
 const readLaterTuning = (dir, baseFile, connection) => {
   const baseName = baseFile.split(/[\\/]/).pop();
-  for (const file of readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) {
+  for (const file of migrationFiles(dir)) {
     if (file === baseName) continue;
     readTuning(resolve(dir, file), connection);
   }

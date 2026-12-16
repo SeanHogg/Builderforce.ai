@@ -12,7 +12,7 @@ import { EDITOR_GATEWAY_BASE, resolvePlatformBaseUrl } from "@builderforce/devic
 import type { BrainStreamLike, BrainStreamOptions, BrainStreamResult } from "./contract.js";
 
 /** The environment names the real model reads. */
-export const REAL_MODEL_ENV = { key: "BF_EDITOR_KEY", baseUrl: "BF_BASE_URL" } as const;
+const REAL_MODEL_ENV = { key: "BF_EDITOR_KEY", baseUrl: "BF_BASE_URL" } as const;
 
 /** The surface the bench declares its gateway traffic as (attribution only; it is not the cloud runner's fail-closed value). */
 export const BENCH_GATEWAY_SURFACE = "pipeline_bench";
@@ -46,15 +46,24 @@ export function runMessageOf(row: Record<string, unknown>): RunMessage {
   };
 }
 
-/** The Brain stream request (`messages`, `tools`, `model`, `modelStrict`, `role`) as one transport request. */
+/**
+ * The Brain stream request (`messages`, `tools`, `model`, `modelStrict`, `role`, `maxTokens`) as one transport request.
+ *
+ * Not carried, and why: image parts (`runMessageOf` keeps a row's text only; the suite attaches no picture), and the Brain's
+ * `temperature`: `ModelRequest` has no sampling field and the gateway transport sends none, so a recording through this seam
+ * runs at the gateway's default sampling until D4 adds `ModelRequest.sampling` (spec §6.1), which every transport then sends.
+ * `modelStrict` becomes `ModelRequest.strict`, which the gateway transport does not put on the wire (Phase 0 leaves production's
+ * body alone): the pin is held by record mode's exact-match check (`cassette.ts`), which fails on any other answering model.
+ */
 export function requestOfStream(opts: BrainStreamOptions): ModelRequest {
-  const wire = opts as BrainStreamOptions & { messages?: Record<string, unknown>[]; tools?: ModelRequest["tools"]; role?: string };
+  const wire = opts as BrainStreamOptions & { messages?: Record<string, unknown>[]; tools?: ModelRequest["tools"]; role?: string; maxTokens?: number };
   return {
     messages: (wire.messages ?? []).map(runMessageOf),
     ...(wire.tools?.length ? { tools: wire.tools } : {}),
     ...(wire.model ? { model: wire.model } : {}),
     ...(wire.modelStrict ? { strict: true } : {}),
     ...(wire.role ? { role: wire.role } : {}),
+    ...(typeof wire.maxTokens === "number" ? { maxTokens: wire.maxTokens } : {}),
   };
 }
 

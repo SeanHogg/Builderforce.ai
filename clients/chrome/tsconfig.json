@@ -62,6 +62,7 @@
       "@builderforce/code-shield": ["../../packages/code-shield/src/index.ts"],
       "@builderforce/sarif": ["../../packages/sarif/src/index.ts"],
       "@builderforce/asset-limits": ["../../packages/asset-limits/src/index.ts"],
+      "@builderforce/format-bytes": ["../../packages/format-bytes/src/index.ts"],
       "@builderforce/document-contract/mediaTypes": ["../../packages/document-contract/src/mediaTypes.ts"],
       "@builderforce/diagnostics-report": ["../../packages/diagnostics-report/src/index.ts"],
       "@builderforce/secret-redaction": ["../../packages/secret-redaction/src/index.ts"],

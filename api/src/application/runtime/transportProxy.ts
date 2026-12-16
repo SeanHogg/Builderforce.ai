@@ -8,7 +8,14 @@
 import { toRunRow, type ModelRequest, type ModelTransport } from '@builderforce/agent-run';
 import type { ChatCompletionRequest, LlmProxyService, ProxyResult } from '../llm/LlmProxyService';
 
-/** The proxy request as the transport's request: the fields the model port routes by, nothing invented (each row read back by the ONE `toRunRow`). */
+/**
+ * The proxy request as the transport's request: the fields the model port routes by, nothing invented (each row read back by
+ * the ONE `toRunRow`).
+ *
+ * DROPPED, on purpose: `tool_choice`, `excludeModels`, `temperature` and `reasoning` have no place on a `ModelRequest`, so they
+ * never reach the transport. The bench's cassette hashes the `ModelRequest` it is handed, so it cannot see them: a change in
+ * any of them is never reported as request drift.
+ */
 function modelRequestOf(body: ChatCompletionRequest): ModelRequest {
   const b = body as unknown as Record<string, unknown>;
   const tools = Array.isArray(b.tools) && b.tools.length ? (b.tools as NonNullable<ModelRequest['tools']>) : undefined;

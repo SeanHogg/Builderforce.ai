@@ -30,22 +30,18 @@ import {
   getRunSnapshot,
   isRunning,
   resolveRunConfirm,
-  runWorkflowSink,
-  workflowMetricRow,
   savedChatOf,
   startRun,
   stopBeforeStart,
   subscribeRun,
   subscribeRunStore,
-  type BrainRunOutcome,
 } from "@seanhogg/builderforce-brain-embedded";
 import { newBrainRunRef } from "@builderforce/agent-run";
-import { runOpeningFields } from "./runOpeningFields";
+import { runSpawnIndexes } from "./hostEventSeam";
+import { hostFinishHooks, hostRunRequest } from "./hostRunRequest";
 import { bindHostRunTools } from "./hostRunTools";
 import { createAutoApproveState } from "../agents/autoApproveState";
 import { createHostAutoApprove } from "./hostAutoApprove";
-import { chatLedgerRequest } from "../run/runUsageLedgerPorts";
-import { recordingOnly } from "@builderforce/agent-tools";
 import { createChildRuns } from "../child/childRuns";
 import { createRunRelay } from "../run/runRelay";
 import { createLlmFailureLogger } from "../models/llmFailureLog";
@@ -57,19 +53,16 @@ import { createChildApprovalRelay } from "../child/childApprovalRelay";
 import { createRunWatches } from "../run/runWatches";
 import { appendedIdsOf } from "../run/hostRunLifecycle";
 import { OWNER_NAME, type BrainRunHost, type BrainRunHostPorts } from "./brainRunHostContract";
-import { runContextFields, startRunRepo } from "../run/runSetup";
-import { runRequestFields } from "../models/stageModels";
+import { startRunRepo } from "../run/runSetup";
 import { createRunSteer } from "../run/runSteer";
-import { composeStopHooks } from "@builderforce/run-delta";
 import { createTurnQueue } from "../run/runTurnQueue";
 import { anchoredAsk, askedText } from "../run/runAsked";
 import { setupRunModel } from "./runModelSetup";
 import { bindIdentityWithin, CHAT_IDENTITY_TIMEOUT_MS } from "./runIdentity";
 import { createRunNotes } from "./runNotes";
-import { specRequestFields } from "./runSpecFields";
 import { hostWorkflow } from "../run/hostWorkflow";
 import { KERNEL_EXECUTOR } from "../run/runExecutor";
-import { createStopLatency } from "../run/stopLatency";
+import { createHostStopLatency } from "./hostStopLatency";
 
 export { syncMessageFor } from "./brainRunHostProtocol";
 export type { RunHostMessage, RunSink, RunSyncMessage, RunToolMessage, SinkEntry, WebviewRunStart } from "./brainRunHostProtocol";
@@ -124,24 +117,9 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     },
     relay.forget,
   );
-  /** A Stop's latency, press → the run AND its sub-agent tree settled, as the `finish.user_stop` span (`stopLatency.ts`). */
+  /** A Stop's latency, press → the run AND its sub-agent tree settled, as the `finish.user_stop` span (`hostStopLatency.ts`). */
   const treeBusy = (key: number): boolean => isBusy(key) || !!ports.startPending?.(key) || registry.liveDescendants(key).length > 0;
-  const stopLatency = createStopLatency({
-    busy: treeBusy,
-    sink: key => ({
-      workflow(metric) {
-        runWorkflowSink(key).workflow?.(metric);
-        if (metric.status === "running") return;
-        // A grandchild can settle after the root released its relay subscription and saved its history.
-        if (!opening.has(key)) relay.sync(key);
-        if (!metric.runId) return;
-        const row = workflowMetricRow(metric.runId, [metric]);
-        const chatId = savedChatOf(key, registry.lineageOf(key));
-        if (row) return ports.persistence.sendMessages(chatId, [row]).then(() => undefined)
-          .catch(error => hostLog(`[workflow] could not save Stop latency: ${messageOf(error)}`));
-      },
-    }),
-  });
+  const stopLatency = createHostStopLatency({ busy: treeBusy, opening: (key) => opening.has(key), relay, registry, persistence: ports.persistence });
   const offStore = subscribeRunStore(() => {
     ports.onRunsChanged?.(getGlobalRunState());
     stopLatency.changed();
@@ -149,6 +127,8 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
 
   /** The server chat a run lives in — its owner's, for a sub-agent. */
   const chatOf = (p: RunSpec): number => savedChatOf(p.chatId, p.child?.lineage);
+  /** Each sub-agent's spawn index, assigned once per child key (`hostEventSeam.ts`). */
+  const spawnIndexOf = runSpawnIndexes(ports);
   const announce = (chatId: number): void => {
     broadcast({ type: "run.children", chatId, children: registry.viewsIn(chatId) });
     stopLatency.changed();
@@ -258,87 +238,36 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
       ports.chatIdentityTimeoutMs ?? CHAT_IDENTITY_TIMEOUT_MS,
     ));
     if (await halted()) return;
-    const serverChatId = identity ? identity.serverChatId : chatId;
     // THIS run's sub-agents — and, for a sub-agent, its own (the pointer nests). Read at
     // call time: the run's abort controller is created by `startRun`, after this catalog.
     const children = childControls(childHost, ownerOfRun(p, OWNER_NAME, runId));
     // The run's tool surface: its catalog, the gated runner and the confirm predicate (`hostRunTools.ts`).
-    const { defs, runTool, needsConfirm, onToolsRequested, onToolAbandoned, onToolDispatching, onToolsSettled } = await measure("host_tool_catalog", () => bindHostRunTools(ports, p, { key, chatId, projectId, root, gates, directives, repo, identity, children, autoOn, broadcast, approvals }));
+    const tools = await measure("host_tool_catalog", () => bindHostRunTools(ports, p, { key, chatId, projectId, root, gates, directives, repo, identity, children, autoOn, broadcast, approvals }));
     if (await halted()) return;
+    // A sub-agent's ONE spawn index, taken lazily (a child stopped earlier in its setup takes none) and read by both its model
+    // lane and its event lane (`hostEventSeam.ts`).
+    const spawnIndex = spawnIndexOf(p);
     // The run's model choice, transport and failover policy (`runModelSetup.ts`).
-    const { pick, usage, stream, settings, requestFields: modelFields } = await measure("host_model_setup", () => setupRunModel(ports, p, key, chatId, projectId, broadcast));
+    const model = await measure("host_model_setup", () => setupRunModel(ports, p, key, chatId, projectId, broadcast, spawnIndex));
     if (await halted()) return;
-    const runSettings = runRequestFields(settings);
-    // The workspace's hooks, then the citation check. Code health is NOT a stop hook: it rides `codeHealth` below, the finish
-    // policy's one route.
-    const onStop = composeStopHooks(
-      directives?.hooks.onStop,
-      p.child ? undefined : ports.groundingStop?.(root || undefined),
-    );
-    const codeHealth = p.child ? undefined : ports.codeHealth?.(root || undefined, runId);
+    // The stop hooks and code health, bound BEFORE the last Stop check (`hostRunRequest.ts`).
+    const finish = hostFinishHooks(ports, p, root, runId, directives);
     try {
       // Stopped during the last setup step: the loop never starts (`settled` drops what waits).
       if (await halted()) return;
       // The run opens: from here every change of its cell is relayed, and the first (live) frame carries the setup's spans.
       opening.delete(key);
-      // Gates, the workspace's rules and the grounding map go to the run as DATA; the brain
-      // assembles the one opening prompt (`openingSections.ts`). They are the host's: whatever
-      // the panel posted under these keys is overwritten.
-      await startRun(key, {
+      // The request assembled from what the setup produced (`hostRunRequest.ts`).
+      await startRun(key, hostRunRequest(ports, p, {
         ...(runId ? { runId } : {}),
-        // The surface this run came in through: the label its uniform outcome row carries (telemetry only; nothing branches on it).
-        entryPoint: "vscode",
-        hostEnforcesGovernance: true,
-        // The prompt, the opening data (gates, rules, Agent Flow, grounding) and the tool surface (`runOpeningFields.ts`).
-        ...runOpeningFields(p, { defs, gates, directives, grounding }),
-        // Only this workspace's tools feed the run's record: a remote platform call acted
-        // elsewhere, and must not land in the workspace's note or code map.
-        knowledge: recordingOnly(notesFor(key), (name) => !defs.find((d) => d.name === name)?.remote),
-        ...modelFields,
-        runTool,
-        needsConfirm,
-        // Heard before any call of the turn is approved, so a spawn's writer is claimed ahead of its approval card.
-        onToolsRequested,
-        onToolAbandoned,
-        // The call that dispatches next, and the step's end (every claim its calls left untaken is settled).
-        onToolDispatching,
-        onToolsSettled,
-        // PRD 45 ship-gate ports: post-edit diagnostics, the outgoing gate, the reviewer (PRD 46 §3.6).
-        ...(ports.shipPorts && root ? ports.shipPorts({
-          root,
-          stream: ports.reviewStream ? ports.recordUsage?.(ports.reviewStream, usage) ?? ports.reviewStream : stream,
-          specificModel: pick.modelStrict && pick.routingMode !== "byo_pool" ? pick.model : undefined,
-          ...(settings ? { settings } : {}),
-        }) : {}),
-        // An owner never ends while sub-agents it started are still working (`liveChildrenFinish.ts`): a late report
-        // would otherwise wake it into a new run with no ask of its own. Stop-requested children do not hold it, and hung
-        // ones are stopped after `MAX_STALLED_HOLDS` holds without progress, so the hold always has an exit.
+        chatId, projectId, root, contextAsk,
+        opening: { gates, directives, grounding },
+        tools, model, identity,
+        notes: notesFor(key),
         liveChildren: ownerFinishHold(childHost, key),
-        stream,
-        persistence: ports.persistence,
-        onActivity: () => ports.onChatsChanged?.(),
-        ...(identity ? { serverChatId: identity.serverChatId, ...(identity.clientChatId ? { clientChatId: identity.clientChatId } : {}) } : {}),
-        ...(p.evermind && projectId != null ? { evermind: ports.evermind(projectId, serverChatId) } : {}),
-        // Project memory + platform context and the task context pack (PRD 35 E2), so the
-        // run starts from what the project already knows instead of rediscovering it with
-        // tool calls; and the BYO preflight (E7), said before turn 1 (`runSetup.ts`).
-        ...runContextFields(ports, {
-          ...(projectId != null ? { projectId } : {}),
-          chatId,
-          serverChatId,
-          request: contextAsk ?? "",
-          memory: p.evermind,
-          ...(p.turnContext ? { turnContext: p.turnContext } : {}),
-        }),
-        ...specRequestFields(p),
-        ...(ports.reportOutcome ? { reportOutcome: (o: BrainRunOutcome) => ports.reportOutcome!(o) } : {}),
-        ...(ports.reportRunRecord ? { reportRunRecord: (record: Parameters<NonNullable<BrainRunHostPorts["reportRunRecord"]>>[0]) => ports.reportRunRecord!(record) } : {}),
-        ...runSettings,
-        ...chatLedgerRequest(ports, chatId),
-        // The workspace's stop hooks (hooks.json, then the editor's grounding stop). Code health is the finish policy's `codeHealth` port, not a stop hook.
-        ...(onStop ? { onStop } : {}),
-        ...(codeHealth ? { codeHealth } : {}),
-      });
+        spawnIndex,
+        finish,
+      }));
     } finally {
       // The loop has ended: a steer from here on is sent on once the run has settled.
       settingUp.delete(key);

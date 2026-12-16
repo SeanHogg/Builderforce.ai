@@ -90,8 +90,16 @@ export function isInterruptibleCall(name: string, args: unknown): boolean {
 
 /** What a command a steer stopped answers with: what it returned so far, marked aborted and interrupted, in the steering policy's words. */
 export function interruptedResult(out: unknown): Record<string, unknown> {
+  return abortedResult(out, "interrupted", INTERRUPTED_BY_STEER);
+}
+
+/**
+ * The ONE shape of an aborted command's answer: what it returned so far (an object as-is, anything else under `output`,
+ * nothing when it returned nothing), marked failed and aborted, with WHY it was aborted (`interrupted` / `stopped`) and its words.
+ */
+function abortedResult(out: unknown, why: "interrupted" | "stopped", error: string): Record<string, unknown> {
   const base = out && typeof out === "object" && !Array.isArray(out) ? (out as Record<string, unknown>) : out === undefined ? {} : { output: out };
-  return { ...base, ok: false, aborted: true, interrupted: true, error: INTERRUPTED_BY_STEER };
+  return { ...base, ok: false, aborted: true, [why]: true, error };
 }
 
 /**
@@ -104,8 +112,7 @@ export function notStartedResult(): Record<string, unknown> {
 
 /** What a command a Stop killed answers with: what it returned so far, marked aborted and stopped (not interrupted by a message). */
 export function stoppedResult(out: unknown): Record<string, unknown> {
-  const base = out && typeof out === "object" && !Array.isArray(out) ? (out as Record<string, unknown>) : out === undefined ? {} : { output: out };
-  return { ...base, ok: false, aborted: true, stopped: true, error: STOPPED_BY_USER };
+  return abortedResult(out, "stopped", STOPPED_BY_USER);
 }
 
 /** A wait the steer cut short: its status so far, said to be a wait that ended — not the job. */

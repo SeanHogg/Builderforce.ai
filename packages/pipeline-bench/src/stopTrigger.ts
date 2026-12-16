@@ -58,6 +58,8 @@ export function stopTrigger(model: BenchModel, stop: BenchPrompt["stop"], contro
     mode: inner.mode,
     lane: inner.lane,
     ...(inner.pin ? { pin: inner.pin } : {}),
+    // The inner lane keeps its vocabulary through `forLane`; the wrapper reports it too, so a driver reads one model.
+    ...(inner.vocabulary ? { vocabulary: inner.vocabulary } : {}),
     requests: () => inner.requests(),
     // A child lane is the same run: one Stop ends it too.
     forLane: (lane) => wrap(inner.forLane(lane)),

@@ -1,5 +1,6 @@
 {
   "promptId": "read-only",
+  "vocabulary": "canonical",
   "lane": "main",
   "turn": "1",
   "response": {

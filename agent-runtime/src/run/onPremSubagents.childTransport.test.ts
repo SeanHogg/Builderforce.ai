@@ -52,4 +52,13 @@ describe("childRunner — the per-spawn model seam", () => {
     expect(asked).not.toContain("owner");
     expect(parents).toEqual([owner, owner]);
   });
+
+  it("regression: a spawn spawnChild refuses takes no child index: the next valid spawn is still child 0", async () => {
+    const asked: string[] = [];
+    const seam = vi.fn((n: number) => named(`child:${n}`, asked));
+    const spawn = childRunner({ model: named("owner", asked), childTransport: seam, capabilities: CAPS, human: HUMAN, policy: POLICY, sinks: quiet(), parentRunId: "42" });
+    await expect(spawn({ label: "empty", task: "   " })).rejects.toThrow(/task are required/);
+    expect(seam).not.toHaveBeenCalled();
+    expect(await spawn({ label: "a", task: "do a" })).toMatchObject({ ok: true, output: "child:0 answered" });
+  });
 });

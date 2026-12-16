@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { beginWorkflowStage, CONFORMANCE_ANSWER, CONFORMANCE_TOOL, type RunEvent } from "@builderforce/agent-run";
-import { benchFixtureRoot, benchRecorder, benchWorkdir, runBenchDriver } from "./driverKit.js";
+import { benchRecorder, runBenchDriver } from "./driverKit.js";
+import { benchFixtureRoot, benchWorkdir } from "./benchWorkdir.js";
 import { scriptedBenchModel } from "./scriptedBenchModel.js";
 import type { BenchPrompt } from "./contract.js";
 
@@ -14,7 +15,7 @@ describe("the drivers' shared recorder", () => {
     expect(await transport.complete({ messages: [], role: "plan" })).toEqual({ content: "hi", usage: { inputTokens: 7, outputTokens: 3, cacheReadTokens: 2 } });
     await transport.complete({ messages: [] });
     const run = recorder.finish({ outcomeText: "hi" });
-    expect(run.modelTurns).toEqual({ plan: 1, code: 1 });
+    expect(run.modelTurns).toEqual({ plan: 1, chat: 1 });
     expect(run.usage).toEqual({ inputTokens: 14, outputTokens: 6, cacheReadTokens: 4 });
     expect(run.firstTokenMs).toBeGreaterThan(0);
   });
@@ -29,18 +30,21 @@ describe("the drivers' shared recorder", () => {
     expect(seen).toEqual([CONFORMANCE_ANSWER]);
   });
 
-  it("reads the tool sequence from the run's events while the surface's sink keeps every event", async () => {
+  it("reads the tool sequence from the run's events while the surface's sink keeps every event; a governance refusal's own result marks its call blocked, a failed call is not", async () => {
     const recorder = benchRecorder("test", PROMPT);
     const kept: RunEvent[] = [];
     const sink = recorder.events({ emit: (event) => { kept.push(event); } });
     await sink.emit({ kind: "tool.dispatched", step: 1, tool: CONFORMANCE_TOOL, ok: true });
-    await sink.emit({ kind: "tool.dispatched", step: 2, tool: "write_file", ok: false });
+    await sink.emit({ kind: "tool.dispatched", step: 2, tool: "write_file", ok: false, result: { ok: false, error: "disk full" } });
+    await sink.emit({ kind: "policy.blocked", step: 3, tool: "run_command", gateId: "g1", reason: "no" });
+    await sink.emit({ kind: "tool.dispatched", step: 3, tool: "run_command", ok: false, result: { ok: false, gate: "g1", error: "Blocked by governance policy: no." } });
     recorder.tool("read_file");
-    expect(kept).toHaveLength(2);
+    expect(kept).toHaveLength(4);
     expect(recorder.finish({ outcomeText: "" }).toolCalls).toEqual([
       { ordinal: 0, name: CONFORMANCE_TOOL },
-      { ordinal: 1, name: "write_file", blocked: true },
-      { ordinal: 2, name: "read_file" },
+      { ordinal: 1, name: "write_file" },
+      { ordinal: 2, name: "run_command", blocked: true },
+      { ordinal: 3, name: "read_file" },
     ]);
   });
 

@@ -9,9 +9,18 @@
 
 import type { BenchPrompt } from "./contract.js";
 
+/**
+ * Where the prompt sample lives (`src/suite/`, with its `fixtures/`): located ONCE, here, for the suite runner's loader and the
+ * workdir's fixtures alike. A URL, so this module stays free of a static `node:*` import.
+ */
+export const BENCH_SUITE_URL = new URL("./suite/", import.meta.url);
+
+/** How long the prompt's `verify` may run before it is stopped and reported. */
+const VERIFY_TIMEOUT_MS = 60_000;
+
 /** Where the suite's fixtures live: `src/suite/fixtures/<fixture>/` (contract `BenchPrompt.fixture`), with a trailing slash. */
 export function benchFixtureRoot(prompt: Pick<BenchPrompt, "fixture">): string {
-  const url = new URL(`./suite/fixtures/${prompt.fixture}/`, import.meta.url);
+  const url = new URL(`./fixtures/${prompt.fixture}/`, BENCH_SUITE_URL);
   const path = decodeURIComponent(url.pathname);
   // A Windows file URL's path is `/C:/...`: the drive letter leads.
   return /^\/[A-Za-z]:\//.test(path) ? path.slice(1) : path;
@@ -22,7 +31,10 @@ export interface BenchWorkdir {
   readonly root: string;
   /** Whether `command` (with `args`) is the prompt's `verify` command: the ONLY command a surface may run in the copy. */
   allows(command: string, args?: readonly string[]): boolean;
-  /** Run the prompt's `verify` in the copy: passed or not, or undefined when the prompt has none. */
+  /**
+   * Run the prompt's `verify` in the copy: passed or not, or undefined when the prompt has none. A verify that outlives its
+   * timeout is killed, then reported as an error (never as a pass or a fail).
+   */
   verify(): Promise<boolean | undefined>;
   /** Remove the copy. */
   dispose(): Promise<void>;
@@ -38,7 +50,11 @@ const exitCodeOf = (error: unknown): number | undefined => {
 };
 
 /** Copy the prompt's fixture to a fresh temporary directory. A fixture that does not exist is an error, never an empty workspace. */
-export async function benchWorkdir(prompt: Pick<BenchPrompt, "id" | "fixture" | "accept">): Promise<BenchWorkdir> {
+export async function benchWorkdir(
+  prompt: Pick<BenchPrompt, "id" | "fixture" | "accept">,
+  options: { verifyTimeoutMs?: number } = {},
+): Promise<BenchWorkdir> {
+  const verifyTimeoutMs = options.verifyTimeoutMs ?? VERIFY_TIMEOUT_MS;
   const [{ cp, mkdtemp, rm, stat }, { tmpdir }, { join }] = await Promise.all([import("node:fs/promises"), import("node:os"), import("node:path")]);
   const source = benchFixtureRoot(prompt);
   const fixture = await stat(source).catch((error: unknown) => {
@@ -60,8 +76,12 @@ export async function benchWorkdir(prompt: Pick<BenchPrompt, "id" | "fixture" | 
       if (program !== "node") throw new Error(`bench verify "${verifyLine}" is not a node script`);
       const { execFile } = await import("node:child_process");
       return new Promise<boolean>((resolve, reject) => {
-        execFile(process.execPath, args, { cwd: root, windowsHide: true }, (error) => {
+        // `timeout` kills the child when it is reached; the callback then reports it as the timeout it was.
+        execFile(process.execPath, args, { cwd: root, windowsHide: true, timeout: verifyTimeoutMs, killSignal: "SIGKILL" }, (error) => {
           if (!error) return resolve(true);
+          if ((error as { killed?: unknown }).killed === true) {
+            return reject(new Error(`bench verify "${verifyLine}" did not finish within ${verifyTimeoutMs} ms and was stopped`));
+          }
           if (exitCodeOf(error) !== undefined) return resolve(false);
           reject(error);
         });

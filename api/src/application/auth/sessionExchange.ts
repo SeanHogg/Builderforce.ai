@@ -27,6 +27,7 @@
  * the read side stops one that was signed by an older build from being honoured.
  */
 
+import { safeRedirectPath } from '@builderforce/safe-redirect';
 import { signState, verifyState } from '../../infrastructure/auth/oauthState';
 
 /** How long a code is redeemable. Long enough for a redirect chain and a page
@@ -44,22 +45,14 @@ export interface SessionExchangePayload {
 }
 
 /**
- * Coerce an untrusted redirect to a safe same-origin path.
- *
- * Rejects absolute URLs, protocol-relative `//evil.com`, scheme URLs
- * (`javascript:`) and the backslash trick browsers normalise to `/`. Mirrors
- * `frontend/src/lib/safeRedirect.ts` — the check has to exist on BOTH sides of
- * the package boundary, because either side alone is bypassable.
+ * Coerce an untrusted redirect to a safe same-origin path (else `/dashboard`).
+ * The ONE guard the API and the web client share (`@builderforce/safe-redirect`):
+ * the check has to exist on BOTH sides of the package boundary, because either
+ * side alone is bypassable — and one implementation means the two never drift.
+ * Production code imports the package directly; this re-export stays only because
+ * the unchanged base test (`sessionExchange.test.ts`) imports it from here.
  */
-export function safeRedirectPath(path: string | null | undefined): string {
-  return typeof path === 'string'
-    && path.startsWith('/')
-    && !path.startsWith('//')
-    && !path.includes('://')
-    && !path.includes('\\')
-    ? path
-    : '/dashboard';
-}
+export { safeRedirectPath };
 
 /** Mint the code that rides the post-login redirect. */
 export async function mintSessionExchangeCode(

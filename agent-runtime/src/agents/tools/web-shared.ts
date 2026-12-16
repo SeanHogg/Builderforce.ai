@@ -1,3 +1,5 @@
+import { normalizeSecretInput } from "../../utils/normalize-secret-input.js";
+
 export type CacheEntry<T> = {
   value: T;
   expiresAt: number;
@@ -17,6 +19,18 @@ export function resolveCacheTtlMs(value: unknown, fallbackMinutes: number): numb
   const minutes =
     typeof value === "number" && Number.isFinite(value) ? Math.max(0, value) : fallbackMinutes;
   return Math.round(minutes * 60_000);
+}
+
+/**
+ * A web provider's API key: the config block's `apiKey` when it is a non-empty string, else the named environment
+ * variable, both normalised by `normalizeSecretInput`. Undefined when neither holds one. Shared by web_fetch
+ * (Firecrawl) and web_search (Brave).
+ */
+export function resolveProviderApiKey(config: unknown, envVar: string): string | undefined {
+  const raw = config && typeof config === "object" && "apiKey" in config ? config.apiKey : undefined;
+  const fromConfig = typeof raw === "string" ? normalizeSecretInput(raw) : "";
+  const fromEnv = normalizeSecretInput(process.env[envVar]);
+  return fromConfig || fromEnv || undefined;
 }
 
 export function normalizeCacheKey(value: string): string {

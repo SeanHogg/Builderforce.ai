@@ -2,9 +2,10 @@
  * Verified sender identities — the DNS-proven From addresses a platform-email
  * campaign may send as. Split out of `../campaignEngine.ts`, which re-exports it.
  */
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { Db } from '../../../infrastructure/database/connection';
 import { marketingSenderIdentities } from '../../../infrastructure/database/schema';
+import { viewsInTenantById } from '../../../infrastructure/database/tenantView';
 import { excluded } from '../../../infrastructure/database/upsert';
 import {
   emailDomain,
@@ -52,12 +53,7 @@ const SENDER_COLUMNS = {
 } as const;
 
 export async function listSenders(db: Db, tenantId: number): Promise<SenderView[]> {
-  const rows = await db
-    .select(SENDER_COLUMNS)
-    .from(marketingSenderIdentities)
-    .where(eq(marketingSenderIdentities.tenantId, tenantId))
-    .orderBy(asc(marketingSenderIdentities.id));
-  return rows.map(senderView);
+  return viewsInTenantById(db, marketingSenderIdentities, SENDER_COLUMNS, tenantId, senderView);
 }
 
 export type SenderResult =

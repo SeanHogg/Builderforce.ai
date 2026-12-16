@@ -6,14 +6,16 @@
  */
 
 import { stableStringify } from "@builderforce/agent-tools";
-import type { Fingerprint } from "./contract.js";
+import type { BenchRun, Fingerprint, ToolRecording } from "./contract.js";
 
 /**
  * `surfaceProfile.json`: each surface's OWN steps (`stage` or `stage:operation`), the helpers it may report differently, the
- * name it gives each canonical tool when that differs (`toolNames`: canonical → surface name), and the file owning each own step.
+ * name it gives each canonical tool when that differs (`toolNames`: canonical → surface name), the tool vocabulary its cassette
+ * turns are keyed by (`vocabulary`, default `canonical`), where its tool calls are recorded (`recording`, default `events`),
+ * and the file owning each own step.
  */
 export interface SurfaceProfile {
-  surfaces: Record<string, { ownOperations: string[]; allowedHelpers: string[]; toolNames?: Record<string, string> }>;
+  surfaces: Record<string, { ownOperations: string[]; allowedHelpers: string[]; toolNames?: Record<string, string>; vocabulary?: string; recording?: ToolRecording }>;
   owners: Record<string, string>;
 }
 
@@ -40,11 +42,13 @@ export function consistencyRules(profile: SurfaceProfile, stepOwners: StepOwners
 export interface ConsistencyFinding {
   surface: string;
   prompt: string;
-  /** What differs: `path`, `helpers.<name>`, `toolSequence`, `modelTurns`, `accepted`, `toolNaming`, `repeatPath` or `missing`. */
+  /** What differs: `path`, `helpers.<name>`, `toolSequence`, `modelTurns`, `accepted`, `toolNaming`, `repeatPath`, `missing` or `recording`. */
   field: string;
   expected: string;
   actual: string;
   divergesAt: string;
+  /** Human-readable context the report shows beside `actual` (which repeat left the path). Never part of the finding's id. */
+  detail?: string;
 }
 
 /** The path with the surface's own (allowed) operations removed, consecutive repeats collapsed again. */
@@ -97,7 +101,7 @@ export function renamedTools(surface: string, profile: Pick<ConsistencyRules, "s
 
 /** A surface that calls a canonical tool by another name: a real divergence (one catalog, D2), named once per tool per prompt it used. */
 export function toolNamingFindings(fp: Fingerprint, profile: ConsistencyRules): ConsistencyFinding[] {
-  return renamedTools(fp.surface, profile).filter(([canonical]) => fp.toolSequence.includes(canonical)).map(([canonical, own]) => ({
+  return renamedTools(fp.surface, profile).filter(([canonical]) => fp.toolSequence.some((name) => name === canonical || name.endsWith(`/${canonical}`))).map(([canonical, own]) => ({
     surface: fp.surface, prompt: fp.promptId, field: "toolNaming", expected: canonical, actual: own, divergesAt: ownerOf("toolNaming", profile),
   }));
 }
@@ -113,7 +117,7 @@ export function repeatPathFindings(repeats: readonly Fingerprint[], profile: Con
     const at = firstDivergence(first.path, fp.path);
     if (!at) continue;
     const step = at.expected !== "(end)" ? at.expected : at.actual;
-    return [{ surface: fp.surface, prompt: fp.promptId, field: "repeatPath", expected: at.expected, actual: `${at.actual} (repeat ${i + 1})`, divergesAt: ownerOf(step, profile) }];
+    return [{ surface: fp.surface, prompt: fp.promptId, field: "repeatPath", expected: at.expected, actual: at.actual, divergesAt: ownerOf(step, profile), detail: `repeat ${i + 1}` }];
   }
   return [];
 }
@@ -124,6 +128,29 @@ export function missingSurfaceFindings(fingerprints: readonly Fingerprint[], exp
   return Object.entries(expected).flatMap(([prompt, surfaces]) => surfaces.filter((surface) => !present.has(`${prompt}\u0000${surface}`)).map((surface) => ({
     surface, prompt, field: "missing", expected: "a run", actual: "no record", divergesAt: `the ${surface} bench suite (src/benchTargets.json)`,
   })));
+}
+
+/** The recording point a surface declares when its profile names none: the run's own event stream. */
+const DEFAULT_RECORDING: ToolRecording = "events";
+
+/**
+ * A run whose tool calls were recorded somewhere other than its surface declares (`surfaceProfile.json` `recording`): its tool
+ * sequence was not read where the profile says, so it is named once per (prompt, surface, point). A run that carries no
+ * `recording` is not checked.
+ */
+export function recordingFindings(runs: readonly BenchRun[], profile: Pick<ConsistencyRules, "surfaces">): ConsistencyFinding[] {
+  const findings = new Map<string, ConsistencyFinding>();
+  for (const run of runs) {
+    if (run.recording === undefined) continue;
+    const declared = profile.surfaces[run.surface]?.recording ?? DEFAULT_RECORDING;
+    const key = `${run.promptId}\u0000${run.surface}\u0000${run.recording}`;
+    if (run.recording === declared || findings.has(key)) continue;
+    findings.set(key, {
+      surface: run.surface, prompt: run.promptId, field: "recording", expected: declared, actual: run.recording,
+      divergesAt: `src/surfaceProfile.json ${run.surface}.recording, or the ${run.surface} bench driver`,
+    });
+  }
+  return [...findings.values()];
 }
 
 /** Every divergence among one prompt's fingerprints (one per surface). */

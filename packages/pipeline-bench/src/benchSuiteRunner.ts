@@ -13,15 +13,19 @@
  * `PIPELINE_BENCH_MODEL` (the pinned model for record/live).
  */
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { BENCH_SUITE_URL } from "./benchWorkdir.js";
 import { createBenchModel } from "./cassette.js";
 import { fileCassetteStore, type CassetteStore } from "./cassetteStore.js";
+import type { SurfaceProfile } from "./consistency.js";
 import type { BenchDriver, BenchMode, BenchPrompt, BenchRun } from "./contract.js";
+import { messageOf } from "./errors.js";
 import type { BenchRecord } from "./report.js";
 import { stopTrigger } from "./stopTrigger.js";
 import { loadSuite, runsOn } from "./suite.js";
+import { vocabularyOf } from "./vocabulary.js";
 
 export const BENCH_ENV = {
   out: "PIPELINE_BENCH_OUT",
@@ -36,8 +40,9 @@ export const DEFAULT_RUNS = 5;
 /** One run may take this long before the test fails (a live turn is slow; a hung run must still end). */
 const RUN_TIMEOUT_MS = 300_000;
 
-export const SUITE_DIR = fileURLToPath(new URL("./suite", import.meta.url).href);
+export const SUITE_DIR = fileURLToPath(BENCH_SUITE_URL.href);
 export const CASSETTE_DIR = fileURLToPath(new URL("../cassettes", import.meta.url).href);
+const SURFACE_PROFILE_FILE = fileURLToPath(new URL("./surfaceProfile.json", import.meta.url).href);
 
 export interface BenchSuiteEnv {
   out?: string;
@@ -74,7 +79,7 @@ export function promptsFor(surface: string, prompts: readonly BenchPrompt[], sel
 const failedRun = (surface: string, prompt: BenchPrompt, error: unknown, elapsedMs: number): BenchRun => ({
   surface, promptId: prompt.id, workflow: [], toolCalls: [], modelTurns: {}, outcomeText: "",
   usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 }, endToEndMs: elapsedMs,
-  error: error instanceof Error ? error.message : String(error),
+  error: messageOf(error),
 });
 
 /**
@@ -82,10 +87,10 @@ const failedRun = (surface: string, prompt: BenchPrompt, error: unknown, elapsed
  * with `stop` has its signal aborted by the bench (`stopTrigger`) and the stop recorded beside the run.
  */
 export async function runBenchPrompt(
-  surface: string, driver: BenchDriver, prompt: BenchPrompt, settings: Pick<BenchSuiteEnv, "mode" | "pin">, store: CassetteStore,
+  surface: string, driver: BenchDriver, prompt: BenchPrompt, settings: Pick<BenchSuiteEnv, "mode" | "pin"> & { vocabulary?: string }, store: CassetteStore,
   now: () => number = Date.now,
 ): Promise<BenchRecord> {
-  const model = createBenchModel({ mode: settings.mode, promptId: prompt.id, surface, store, ...(settings.pin ? { pin: settings.pin } : {}) });
+  const model = createBenchModel({ mode: settings.mode, promptId: prompt.id, surface, store, ...(settings.pin ? { pin: settings.pin } : {}), ...(settings.vocabulary ? { vocabulary: settings.vocabulary } : {}) });
   const controller = new AbortController();
   const trigger = stopTrigger(model, prompt.stop, controller);
   const started = now();
@@ -121,10 +126,12 @@ export function defineBenchSuite(
     if (!env.out) return;
     const out = env.out;
     const store = fileCassetteStore(env.cassettes);
+    // The surface reads and records only its own tool vocabulary's turns (surfaceProfile.json).
+    const vocabulary = vocabularyOf(surface, JSON.parse(readFileSync(SURFACE_PROFILE_FILE, "utf8")) as SurfaceProfile);
     for (const prompt of promptsFor(surface, loadSuite(SUITE_DIR), env.prompts)) {
       for (let n = 0; n < env.runs; n += 1) {
         it(`${prompt.id} #${n}`, async () => {
-          const record = await runBenchPrompt(surface, await makeDriver(), prompt, env, store);
+          const record = await runBenchPrompt(surface, await makeDriver(), prompt, { ...env, vocabulary }, store);
           writeRecord(out, surface, prompt.id, n, record);
         }, RUN_TIMEOUT_MS);
       }

@@ -7,7 +7,7 @@
 
 import type { ConsistencyFinding } from "./consistency.js";
 
-export const DIVERGENCE_IDS = ["D1", "D2", "D3", "D4", "D5", "D6", "P1", "P2", "P3"] as const;
+const DIVERGENCE_IDS = ["D1", "D2", "D3", "D4", "D5", "D6", "P1", "P2", "P3"] as const;
 export type DivergenceId = (typeof DIVERGENCE_IDS)[number];
 
 export interface KnownFinding {
@@ -18,7 +18,10 @@ export interface KnownFinding {
   note: string;
 }
 
-/** A finding's stable id: every field that names it, so a changed value is a new finding, not a known one. */
+/**
+ * A finding's stable id: every field that names it, so a changed value is a new finding, not a known one. `detail` (which
+ * repeat left the path) is report text only: it varies run to run, and a known finding must stay known.
+ */
 export function findingId(f: ConsistencyFinding): string {
   return [f.prompt, f.surface, f.field, f.expected, f.actual].join(" | ");
 }

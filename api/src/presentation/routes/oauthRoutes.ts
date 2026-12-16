@@ -32,6 +32,8 @@ import { ensureStarterWorkspace } from '../../application/tenant/starterWorkspac
 import type { Db } from '../../infrastructure/database/connection';
 import { persistWebSessionToken } from '../../application/auth/webSessionStore';
 import { randomHex } from '../../domain/shared/bytes';
+import { safeRedirectPath } from '@builderforce/safe-redirect';
+import { uniqueUsername } from '../../application/auth/uniqueUsername';
 import { parseBody, parseOptionalBody, z } from './requestBody';
 import { trustedReturnOrigin } from '../middleware/cors';
 
@@ -239,49 +241,13 @@ async function getGitHubEmail(accessToken: string): Promise<string> {
 // Helpers
 // ---------------------------------------------------------------------------
 
-/**
- * Same-origin redirect guard (open-redirect fix — M5). A post-login redirect
- * target is only safe when it is a RELATIVE path that stays on this origin:
- * rejects absolute URLs, protocol-relative `//evil.com`, scheme URLs
- * (`javascript:`, `https://…`) and backslash tricks the browser normalises to
- * `/`. Mirrors the frontend util in `frontend/src/lib/safeRedirect.ts` — the
- * check must exist on BOTH sides of the package boundary.
- */
-function isSafeRelativePath(path: string | null | undefined): path is string {
-  return (
-    typeof path === 'string' &&
-    path.startsWith('/') &&
-    !path.startsWith('//') &&
-    !path.includes('://') &&
-    !path.includes('\\')
-  );
-}
-
-/** Coerce an untrusted redirect to a safe same-origin path, else `/dashboard`. */
-function safeRedirect(path: string | null | undefined): string {
-  return isSafeRelativePath(path) ? path : '/dashboard';
-}
+// The same-origin redirect guard (open-redirect fix — M5) is `safeRedirectPath`
+// from `@builderforce/safe-redirect`, the ONE guard the API and the web client
+// share; the username generator is `application/auth/uniqueUsername`, shared with
+// SSO and LTI account creation.
 
 function normalizeEmail(input: string): string {
   return input.trim().toLowerCase();
-}
-
-async function generateUsername(db: Db, email: string): Promise<string> {
-  const base = email
-    .split('@')[0]!
-    .replace(/[^a-z0-9_]/gi, '_')
-    .toLowerCase()
-    .slice(0, 20);
-  for (let i = 0; i < 5; i++) {
-    const candidate = i === 0 ? base : `${base.slice(0, 16)}_${randomHex(2)}`;
-    const [existing] = await db
-      .select({ id: users.id })
-      .from(users)
-      .where(eq(users.username, candidate))
-      .limit(1);
-    if (!existing) return candidate;
-  }
-  return `user_${randomHex(4)}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -301,7 +267,7 @@ export function createOAuthRoutes(db: Db): Hono<HonoEnv> {
 
     // Open-redirect guard (M5): only a same-origin relative path is honoured;
     // anything else falls back to /dashboard before it is signed into state.
-    const redirect = safeRedirect(c.req.query('redirect'));
+    const redirect = safeRedirectPath(c.req.query('redirect'));
 
     // Optional: if the user is already logged in (connecting from Settings),
     // verify their JWT and embed the userId in state so the callback can link
@@ -451,7 +417,7 @@ export function createOAuthRoutes(db: Db): Hono<HonoEnv> {
       } else {
         // 3. Create a new user — email is pre-verified via OAuth
         const newId = crypto.randomUUID();
-        const username = await generateUsername(db, providerUser.email!);
+        const username = await uniqueUsername(db, providerUser.email!);
         await db.insert(users).values({
           id: newId,
           email: normalizedEmail,
@@ -600,7 +566,7 @@ export function createOAuthRoutes(db: Db): Hono<HonoEnv> {
     const normalizedEmail = normalizeEmail(body.email ?? '');
     // Open-redirect guard (M5): the magic-link redirect is echoed back to the
     // verify page and used as a navigation target, so validate it here too.
-    const redirect = safeRedirect(body.redirect);
+    const redirect = safeRedirectPath(body.redirect);
     // Optional landing anon-id — threaded into the link so a cross-device open adopts it.
     const anonId = typeof body.anonId === 'string' && body.anonId.trim() ? body.anonId.trim() : undefined;
 

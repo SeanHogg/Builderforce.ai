@@ -22,11 +22,11 @@ import {
  * {@link deleteInTenant}, throwing `notFound()` when nothing was deleted.
  * Each caller keeps its own error class and message.
  */
-export async function deleteInTenantOrThrow(
+export async function deleteInTenantOrThrow<T extends TenantOwnedTable & PgTable & { id: PgColumn }>(
   db: Db,
-  table: TenantOwnedTable & PgTable,
+  table: T,
   tenantId: number,
-  idCol: PgColumn,
+  idCol: T['id'],
   id: string | number,
   notFound: () => Error,
 ): Promise<void> {

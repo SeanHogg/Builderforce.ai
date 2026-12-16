@@ -8,7 +8,7 @@ import type {
   RunKey,
   RunWindowSources,
 } from '@seanhogg/builderforce-brain-embedded';
-import type { RunRef } from '@builderforce/agent-run';
+import type { EventSink, RunRef } from '@builderforce/agent-run';
 import type { PrefetchPort } from '@builderforce/prefetch';
 import type { BrainEffort } from '@/lib/brain';
 import type { CanvasNotices } from '@/lib/canvasNotices';
@@ -75,6 +75,8 @@ export type CanvasAiOptions = {
   afterSettle?: (settled: BrainRunSettled, state: CanvasTurnState) => void | Promise<void>;
   /** The model port, replaced ONLY by the pipeline bench's driver (`components/creation-canvas/bench/benchDriver.ts`). Absent ⇒ the config's stream. */
   stream?: BrainStreamFn;
+  /** The run's event-sink seam (`BrainRunRequest.decorateEvents`), set ONLY by the pipeline bench's driver. Absent ⇒ the run's sink as it is. */
+  decorateEvents?: (events: EventSink) => EventSink;
 };
 
 /** The composer's Effort and Thinking, as the canvas composer holds them (the shared run shaping, PRD 51 D2). */

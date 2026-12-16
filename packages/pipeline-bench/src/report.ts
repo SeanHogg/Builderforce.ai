@@ -5,7 +5,7 @@
  */
 
 import { WORKFLOW_STAGES, type WorkflowMetric, type WorkflowOperation, type WorkflowStage } from "@builderforce/agent-run";
-import type { BenchMode, BenchRun, RequestDrift, StageSample } from "./contract.js";
+import type { BenchMode, BenchRun, FirstTokenSource, RequestDrift, StageSample } from "./contract.js";
 import { answeredBy, orderedSpans, totalTurns } from "./fingerprint.js";
 import { percentile } from "./stats.js";
 import type { StopOutcome } from "./stopTrigger.js";
@@ -18,6 +18,9 @@ export interface BenchRecord {
 }
 
 export interface Distribution { p50: number; p95: number }
+
+/** The first-token distribution of the repeats stamped on one clock. */
+export interface FirstTokenClock { source?: FirstTokenSource; ms: Distribution }
 
 export interface WasteCounters {
   reReads: number;
@@ -35,7 +38,10 @@ export interface CellReport {
   stages: StageSample[];
   endToEndMs: Distribution;
   overheadMs: Distribution;
+  /** First-token p50/p95, only when every repeat that stamped one did so on the same clock (never pooled across clocks). */
   firstTokenMs?: Distribution;
+  /** First-token p50/p95 per clock (`stream` delta or `completion` end), in first-seen order; a group with no source is unlabelled. */
+  firstTokenBySource?: FirstTokenClock[];
   modelTurns: Distribution;
   turnsByRole: Record<string, number>;
   answeredWithoutModel: boolean;
@@ -112,12 +118,19 @@ const maxWaste = (all: readonly WasteCounters[]): WasteCounters => {
   return Object.fromEntries(keys.map((k) => [k, Math.max(0, ...all.map((w) => w[k]))])) as unknown as WasteCounters;
 };
 
+/** First-token times grouped by the clock that stamped them, in first-seen order: `stream` and `completion` are never pooled. */
+function firstTokenClocks(runs: readonly BenchRun[]): FirstTokenClock[] {
+  const bySource = new Map<FirstTokenSource | undefined, number[]>();
+  for (const r of runs) if (r.firstTokenMs !== undefined) bySource.set(r.firstTokenSource, [...(bySource.get(r.firstTokenSource) ?? []), r.firstTokenMs]);
+  return [...bySource].map(([source, values]) => ({ ...(source ? { source } : {}), ms: dist(values) }));
+}
+
 /** One (prompt, surface)'s report over its repeats. */
 export function cellReport(records: readonly BenchRecord[]): CellReport {
   const runs = records.map((r) => r.run);
   const first = runs[0]!;
   const turns = runs.map((r) => totalTurns(r.modelTurns));
-  const firstTokens = runs.flatMap((r) => (r.firstTokenMs !== undefined ? [r.firstTokenMs] : []));
+  const clocks = firstTokenClocks(runs);
   const promptBytes = runs.flatMap((r) => (r.turns ?? []).flatMap((t) => (t.promptBytes !== undefined ? [t.promptBytes] : [])));
   const stops = runs.flatMap((r) => r.workflow.filter((m) => m.operation === "user_stop" && m.durationMs !== undefined).map((m) => m.durationMs!));
   const input = runs.reduce((sum, r) => sum + r.usage.inputTokens, 0);
@@ -130,7 +143,8 @@ export function cellReport(records: readonly BenchRecord[]): CellReport {
     stages: stageSamples(runs),
     endToEndMs: dist(runs.map((r) => r.endToEndMs)),
     overheadMs: dist(runs.map((r) => Math.max(0, r.endToEndMs - (r.modelMs ?? 0)))),
-    ...(firstTokens.length ? { firstTokenMs: dist(firstTokens) } : {}),
+    ...(clocks.length === 1 ? { firstTokenMs: clocks[0]!.ms } : {}),
+    ...(clocks.some((c) => c.source) ? { firstTokenBySource: clocks } : {}),
     modelTurns: dist(turns),
     turnsByRole: { ...first.modelTurns },
     answeredWithoutModel: runs.every((r) => answeredBy(r) !== "kernel"),

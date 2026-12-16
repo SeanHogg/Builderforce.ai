@@ -4,9 +4,11 @@
  * (`BenchModel.decorateTransport`):
  *
  *  - tools: the workforce's REAL `env.*` chokepoint (`createEnvironmentToolPort`, the port `browserRunTarget.ts` binds) over a
- *    temporary copy of the prompt's fixture (`benchEnvironment.ts`); `env.run` runs only the prompt's `verify` command;
+ *    temporary copy of the prompt's fixture (`benchEnvironment.ts`); `env.run` runs only the prompt's `verify` command, any
+ *    other refused through the kit's ONE refusal (the call recorded blocked);
  *  - context: the workforce's REAL context pack (`workforceContextSource`, the one `workforce.ts` binds) over its knowledge store
- *    and its agent memory (`createWorkforceMemory`), into which the prompt's `memory` is seeded first, through `remember`;
+ *    and its agent memory (`createWorkforceMemory`), into which the prompt's `memory` is seeded first, through `remember`, in the
+ *    kit's `prepare` (off the clock);
  *  - spans: the host's `events.workflow`, read by the ONE reader (D6); calls: the run's own event stream.
  *
  * Still the bench's, and why: the WebContainer itself (the env port's file system and process runner are the fixture copy on the
@@ -16,8 +18,8 @@
 
 import { createEnvAgentHost, type EnvAgentDeclaration } from "@builderforce/agent-env";
 import type { RunState } from "@builderforce/agent-run";
-import type { BenchDriver } from "@builderforce/pipeline-bench/contract";
-import { runBenchDriver } from "@builderforce/pipeline-bench/driver-kit";
+import type { BenchDriver, BenchPrompt } from "@builderforce/pipeline-bench/contract";
+import { messageOf, runBenchDriver } from "@builderforce/pipeline-bench/driver-kit";
 import { createEnvironmentToolPort } from "@seanhogg/builderforce-webcontainers/agents";
 import { benchEnvironment } from "./benchEnvironment.js";
 import { createWorkforceMemory } from "./connectedMemory.js";
@@ -28,19 +30,29 @@ import { createKnowledgeStore } from "./knowledge.js";
 const BENCH_AGENT: EnvAgentDeclaration = { id: "bench", role: "developer", tools: ["env.fs.list", "env.fs.read", "env.fs.write", "env.run"] };
 const BENCH_MEMORY_NAMESPACE = "bench";
 
+/** The workforce's knowledge store and agent memory, with the prompt's memory seeded through the memory port's `remember`. */
+async function seededMemory(prompt: BenchPrompt) {
+  const knowledge = createKnowledgeStore();
+  const memoryErrors: string[] = [];
+  const { memory, recallLines } = createWorkforceMemory({
+    scope: "bench",
+    knowledge,
+    namespaceOf: (agentId) => (agentId === BENCH_AGENT.id ? BENCH_MEMORY_NAMESPACE : undefined),
+    isAgent: (agentId) => agentId === BENCH_AGENT.id,
+    onError: (agentId, reason) => { memoryErrors.push(`${agentId}: ${reason}`); },
+  });
+  for (const fact of prompt.memory ?? []) await memory.remember(BENCH_AGENT.id, { title: fact.key, body: fact.text });
+  return { knowledge, recallLines, memoryErrors };
+}
+
+/** A Stop's cancel, awaited off the caller: one that fails is reported (it becomes the run's error), never dropped. */
+export function reportCancel(cancel: Promise<unknown>, report: (error: string) => void): void {
+  cancel.catch((error: unknown) => report(`cancel: ${messageOf(error)}`));
+}
+
 export const workforceBenchDriver: BenchDriver = {
   surface: "workforce",
-  start: (prompt, model, signal) => runBenchDriver("workforce", prompt, signal, async ({ recorder, workdir }) => {
-    const knowledge = createKnowledgeStore();
-    const memoryErrors: string[] = [];
-    const { memory, recallLines } = createWorkforceMemory({
-      scope: "bench",
-      knowledge,
-      namespaceOf: (agentId) => (agentId === BENCH_AGENT.id ? BENCH_MEMORY_NAMESPACE : undefined),
-      isAgent: (agentId) => agentId === BENCH_AGENT.id,
-      onError: (agentId, reason) => { memoryErrors.push(`${agentId}: ${reason}`); },
-    });
-    for (const fact of prompt.memory ?? []) await memory.remember(BENCH_AGENT.id, { title: fact.key, body: fact.text });
+  start: (prompt, model, signal) => runBenchDriver("workforce", prompt, signal, ({ recorder, workdir, prepared: { knowledge, recallLines, memoryErrors } }) => {
     const environment = benchEnvironment(workdir!);
     let saved: RunState | undefined;
     const host = createEnvAgentHost({
@@ -54,7 +66,11 @@ export const workforceBenchDriver: BenchDriver = {
     });
     let runId: string | undefined;
     let stopped = false;
-    const stop = (): void => { stopped = true; if (runId) void host.cancel(runId); };
+    let cancelError: string | undefined;
+    const stop = (): void => {
+      stopped = true;
+      if (runId) reportCancel(host.cancel(runId), (error) => { cancelError = error; });
+    };
     return {
       stop,
       async run() {
@@ -62,9 +78,13 @@ export const workforceBenchDriver: BenchDriver = {
         // Stop pressed before the run had an id: cancel it now that it has one.
         if (stopped) stop();
         const outcome = await host.settled(runId);
-        const failure = outcome.kind === "failed" ? outcome.reason : memoryErrors.length ? `memory: ${memoryErrors.join("; ")}` : undefined;
-        return { outcomeText: outcome.kind === "finished" ? outcome.output : "", ...(failure !== undefined ? { error: failure } : {}) };
+        const failures = [
+          ...(outcome.kind === "failed" ? [outcome.reason] : []),
+          ...(memoryErrors.length ? [`memory: ${memoryErrors.join("; ")}`] : []),
+          ...(cancelError !== undefined ? [cancelError] : []),
+        ];
+        return { outcomeText: outcome.kind === "finished" ? outcome.output : "", ...(failures.length ? { error: failures.join("; ") } : {}) };
       },
     };
-  }, { workdir: true }),
+  }, { workdir: true, prepare: ({ prompt: seeded }) => seededMemory(seeded) }),
 };

@@ -27,9 +27,8 @@
  * knows only that it has one.
  */
 
+import { safeRedirectPath } from '@builderforce/safe-redirect';
 import { signState, verifyState } from '../../infrastructure/auth/oauthState';
-
-import { safeRedirectPath } from './sessionExchange';
 
 /** Ten minutes. See the header. */
 export const SSO_STATE_TTL_MS = 600_000;

@@ -1,0 +1,3 @@
+# A cassette swap's leftovers (cassetteStore.ts swapIn): never a cassette, never committed.
+*.new/
+*.old/

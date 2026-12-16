@@ -18,6 +18,7 @@
 
 import { strFromU8, Unzip, UnzipInflate, UnzipPassThrough, unzipSync } from 'fflate';
 import { DEFAULT_MAX_FILE_BYTES } from '@seanhogg/builderforce-memory/knowledge';
+import { decodeEntities } from '../../htmlEntities.js';
 
 import {
     DOCX_MEDIA_TYPE, EXTRACTABLE_DOCUMENT_MEDIA_TYPES, isExtractableDocumentType, ODP_MEDIA_TYPE, ODS_MEDIA_TYPE, ODT_MEDIA_TYPE,
@@ -46,21 +47,8 @@ class DocumentEngineUnavailable extends Error {
     constructor(cause: unknown) { super('document: pdf engine failed to load'); this.name = 'DocumentEngineUnavailable'; this.cause = cause; }
 }
 
-/** `&#NNN;` / `&#xHH;` with a code point outside Unicode (or a surrogate) is U+FFFD, never a throw. */
-function codePoint(value: number): string {
-    return Number.isInteger(value) && value >= 0 && value <= 0x10ffff && !(value >= 0xd800 && value <= 0xdfff)
-        ? String.fromCodePoint(value)
-        : '�';
-}
-
-export function decodeEntities(value: string): string {
-    return value
-        .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
-        .replace(/&#x([0-9a-f]+);/gi, (_, h: string) => codePoint(Number.parseInt(h, 16)))
-        .replace(/&#(\d+);/g, (_, d: string) => codePoint(Number(d)))
-        // Ampersand LAST, so "&amp;lt;" decodes to "&lt;" and not to "<".
-        .replace(/&amp;/g, '&');
-}
+// THE entity decoder is `../../htmlEntities.ts` (shared with web_fetch); re-exported here as the document extractor's.
+export { decodeEntities };
 
 interface ScanSpec {
     /** Element whose text is a run (`w:t`, `a:t`, `t`); ignored when `allText`. */

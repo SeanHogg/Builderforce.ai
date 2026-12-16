@@ -10,6 +10,7 @@ import { reportCaughtError } from '../observability/caughtErrorReporter';
  * model's context window.
  */
 
+import { decodeEntities } from '@builderforce/agent-tools';
 import { assertSafeUrl, BlockedUrlError } from '../../infrastructure/net/ssrfGuard';
 import { fetchPublic } from '../../infrastructure/net/fetchPublic';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
@@ -125,17 +126,6 @@ function htmlToText(html: string): string {
     .replace(/<br\s*\/?>(?=)/gi, '\n')
     .replace(/<[^>]+>/g, ' ');
   return collapse(decodeEntities(body));
-}
-
-function decodeEntities(s: string): string {
-  return s
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)));
 }
 
 /** Collapse runs of blank space while keeping paragraph breaks. */

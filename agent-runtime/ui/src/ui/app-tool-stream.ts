@@ -1,4 +1,4 @@
-import { truncateText } from "./format.ts";
+import { truncateText } from "../../../src/shared/truncate-text.ts";
 
 const TOOL_STREAM_LIMIT = 50;
 const TOOL_STREAM_THROTTLE_MS = 80;

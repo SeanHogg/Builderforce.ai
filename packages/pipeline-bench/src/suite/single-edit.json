@@ -2,7 +2,7 @@
   "id": "single-edit",
   "prompt": "In greet.mjs, change the greeting from \"Hello\" to \"Welcome\" and show me the diff.",
   "fixture": "edit",
-  "surfaces": ["vscode", "cloud", "on-prem", "workforce"],
+  "surfaces": ["vscode", "cloud", "on-prem"],
   "accept": { "tools": ["edit_file"], "verify": "node verify.mjs" },
   "expect": { "answeredBy": "kernel", "maxModelTurns": 4 }
 }

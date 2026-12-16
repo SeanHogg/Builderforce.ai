@@ -62,15 +62,28 @@ export type BrainStreamLike<Opts extends BrainStreamOptions = BrainStreamOptions
 export type BenchMode = "replay" | "record" | "live";
 
 /**
+ * The tool vocabulary a surface's model turns are recorded in (`surfaceProfile.json` `vocabulary`). A recorded answer names
+ * tools, so a surface whose tools are named differently (the workforce's `env_fs_*`) reads and records its OWN turns: a shared
+ * answer would hand it tools it does not have, and the bench would measure an error path. Every other surface is `canonical`.
+ */
+export const CANONICAL_VOCABULARY = "canonical";
+
+/**
  * The lanes of one run: each is an independent conversation with its own turn ordinals in the cassette
- * (`<promptId>/<lane>/<ordinal>`). `main` is the run itself, `summary` its compaction summaries, `child:<n>` the n-th
- * spawned child run (0-based, in spawn order).
+ * (`<promptId>/<vocabulary>/<lane>/<ordinal>`). `main` is the run itself, `summary` its compaction summaries, `child:<n>` the
+ * n-th spawned child run (0-based, in spawn order).
  */
 export const BENCH_LANES = {
   main: "main",
   summary: "summary",
   child: (spawnIndex: number): string => `child:${spawnIndex}`,
 } as const;
+
+/**
+ * The role a compaction summary is asked as (`UTILITY_ROLE`, brain-embedded `transcriptSummarizer.ts`): the Brain stream's
+ * summary asks as it, and a transport's `summarize` is counted under it, so a summary turn is ONE role on both paths.
+ */
+export const SUMMARY_STREAM_ROLE = "utility";
 
 /**
  * The ONE model a run talks to, shared by Brain-path surfaces (a `BrainStreamFn`) and openRun-path surfaces (a
@@ -80,11 +93,13 @@ export const BENCH_LANES = {
  */
 export interface BenchModel {
   readonly mode: BenchMode;
-  /** The model every turn is pinned to in record/live mode (`model` + strict, no fallback). */
+  /** The model every turn asks for in record/live mode; record mode holds it by an exact match on the answering model (spec §4 Modes). */
   readonly pin?: string;
   /** The lane this model answers on (`main` for the run the driver was handed). */
   readonly lane: string;
-  /** The same run's model on another lane (`BENCH_LANES.child(n)` for a spawned child); it shares the drift log and ordinals. */
+  /** The tool vocabulary whose cassette turns this model reads and records; absent ⇒ {@link CANONICAL_VOCABULARY}. Every lane keeps it. */
+  readonly vocabulary?: string;
+  /** The same run's model on another lane (`BENCH_LANES.child(n)` for a spawned child); it shares the drift log, ordinals and vocabulary. */
   forLane(lane: string): BenchModel;
   /** Wrap a `BrainStreamFn` (`O` is its request type, a `StreamChatOptions`). */
   decorateStream<O extends BrainStreamOptions>(inner?: BrainStreamLike<O>): BrainStreamLike<O>;
@@ -109,6 +124,8 @@ export interface BenchToolCall {
   name: string;
   /** The call was refused (governance, a guard, an approval). */
   blocked?: boolean;
+  /** The run that made the call: a sub-agent's lane (`BENCH_LANES.child(n)`); absent for the run's own calls (`main`). */
+  lane?: string;
 }
 
 /** One model turn, for the per-turn metrics (§7). `ms`/`ttftMs` are measured in live mode only. */
@@ -120,7 +137,26 @@ export interface BenchTurn {
   promptBytes?: number;
   ms?: number;
   ttftMs?: number;
+  /** The turn's call threw (an abort, a failed request): it keeps its time and this message. */
+  error?: string;
+  /** The thrown value's own name beside {@link error} (`AbortError` for an abort); absent for a plain `Error`. */
+  errorName?: string;
 }
+
+/**
+ * Where `firstTokenMs` was stamped, the first visible model text: the stream path stamps the first non-empty delta, the
+ * transport path the end of the first completion carrying text (a stream that streamed no delta counts as `completion` too).
+ * They are different clocks, so the report never pools them: a cell whose repeats mix sources reports p50 / p95 per source
+ * (`CellReport.firstTokenBySource`, e.g. `120 / 180 (stream) · 300 / 310 (completion)`), and a single pooled `firstTokenMs`
+ * only when every repeat used the same one.
+ */
+export type FirstTokenSource = "stream" | "completion";
+
+/**
+ * Where a surface's tool calls are recorded (pipeline-bench §4): `events`, the run's own event stream (the one recording point);
+ * `dispatcher`, the kit's fallback around the surface's tool dispatcher; `auditRows`, the calls the surface persisted, read back.
+ */
+export type ToolRecording = "events" | "dispatcher" | "auditRows";
 
 /** What a driver returns for one run of one prompt. */
 export interface BenchRun {
@@ -142,10 +178,17 @@ export interface BenchRun {
   /** Prompt submitted → answer visible, and → first visible token (ms). */
   endToEndMs: number;
   firstTokenMs?: number;
+  /** How `firstTokenMs` was stamped ({@link FirstTokenSource}). */
+  firstTokenSource?: FirstTokenSource;
   /** Model time inside the run (ms); end to end minus this is pipeline overhead. */
   modelMs?: number;
   /** The `verify` script passed, when the prompt has one (the driver runs it in its fixture). */
   verified?: boolean;
+  /**
+   * Where the run's tool calls were actually recorded, as the driver kit stamps it. It must equal the surface's declared
+   * `surfaceProfile.json` `recording` (absent there ⇒ `events`), or the run is a `recording` finding; absent here ⇒ not checked.
+   */
+  recording?: ToolRecording;
   /** The run failed outright; the bench records it as a finding. */
   error?: string;
 }

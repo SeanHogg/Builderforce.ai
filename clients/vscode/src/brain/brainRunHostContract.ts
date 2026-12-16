@@ -28,6 +28,7 @@ import type { RunDeltaCardPayload, RunDeltaSummary } from "@builderforce/run-del
 import type { Prediction } from "@builderforce/run-delta/predict";
 import type { PolicyGate } from "@builderforce/agent-tools";
 import type { FinishedRun } from "@builderforce/agent-run/memory";
+import type { EventSink } from "@builderforce/agent-run";
 import type { ToolDef } from "../tools/fileTools";
 import type { NativeRunLabels } from "../native/nativeRunTypes";
 import type { RunDirectives } from "../hooks/runHooks";
@@ -97,9 +98,18 @@ export interface BrainRunHostPorts {
   sameModelReview?(model: string): void;
   /**
    * The transport-bound streamer for the CURRENT route (gateway or on-device).
-   * `onFallback` is told when Hybrid's pick failed and the turn was answered with Auto.
+   * `onFallback` is told when Hybrid's pick failed and the turn was answered with Auto. `run` is handed to a sub-agent's stream
+   * only: its spawn index, the host's ONE numbering (`hostEventSeam.ts`), the same index {@link decorateEvents} is handed.
+   * Production ignores it.
    */
-  stream(onFallback?: (event: ModelFallbackEvent) => void, choice?: ModelChoice, failoverPolicy?: HostFailoverPolicy): Promise<BrainStreamFn>;
+  stream(onFallback?: (event: ModelFallbackEvent) => void, choice?: ModelChoice, failoverPolicy?: HostFailoverPolicy, run?: { child: number }): Promise<BrainStreamFn>;
+  /**
+   * Seam: observe each run's event sink before the run binds it (`BrainRunRequest.decorateEvents`, bound per run by
+   * `hostEventSeam.ts`): an owner's (`child` undefined) and each sub-agent's (`child`: its spawn index, the host's ONE numbering,
+   * also handed to its {@link stream}), as on-prem's `OnPremRunParams.decorateEvents`. The pipeline bench records the calls.
+   * Omitted (production) ⇒ every sink as it is.
+   */
+  decorateEvents?(events: EventSink, child?: number): EventSink;
   /**
    * The model a top-level run asks for, decided ONCE here (the webview posts its raw pick and the persona's model as data): the run's
    * request and its `stream` both take this one choice. Omitted ⇒ the request's own `model` / `modelStrict` / `routingMode` stand.

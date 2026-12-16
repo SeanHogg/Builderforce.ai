@@ -12,6 +12,20 @@ import { BENCH_LANES, type BenchModel, type BrainStreamLike, type BrainStreamOpt
 
 const aborted = (): DOMException => new DOMException("Aborted", "AbortError");
 
+/**
+ * `inner`, with every Brain stream request's `messages` kept in `asked` (as JSON, in order) before `inner` answers it: what a
+ * driver test reads to see what reached the model (the prompt's memory, the run's context).
+ */
+export function recordingStreamModel(inner: BenchModel, asked: string[]): BenchModel {
+  return {
+    ...inner,
+    decorateStream: <O extends BrainStreamOptions>(): BrainStreamLike<O> => async (opts, handlers) => {
+      asked.push(JSON.stringify((opts as { messages?: unknown }).messages ?? []));
+      return inner.decorateStream<O>()(opts, handlers);
+    },
+  };
+}
+
 export function scriptedBenchModel(script: readonly ModelCompletion[] = CONFORMANCE_SCRIPT): BenchModel {
   let streamTurn = 0;
   let transportTurn = 0;

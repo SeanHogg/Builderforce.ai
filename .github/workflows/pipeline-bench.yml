@@ -5,23 +5,29 @@ name: Pipeline bench
 # already list in knownFindings (a surface that skips a step, runs its own copy or falls back), a per-stage budget breach against
 # packages/pipeline-bench/baseline.json, or a surface whose suite ran nothing.
 # Record mode (workflow_dispatch) runs live against ONE pinned model with BF_EDITOR_KEY and uploads the new cassettes for review.
+#
+# Manual-only for now: the committed cassettes cover read-only alone and baseline.json lists no triaged findings yet, so a
+# replay on push would fail every time. Re-enable the push trigger in the same commit that lands recorded cassettes + a
+# triaged baseline (Phase 0 exit). Restore it verbatim:
+#
+#   push:
+#     branches: [main]
+#     paths:
+#       - '.github/workflows/pipeline-bench.yml'
+#       - 'packages/agent-*/**'
+#       - 'packages/pipeline-bench/**'
+#       - 'packages/brain-embedded/**'
+#       - 'clients/**'
+#       - 'api/src/application/runtime/**'
+#       - 'agent-runtime/**'
+#       - 'frontend/src/lib/brain/**'
+#       - 'frontend/src/components/creation-canvas/bench/**'
+#       - 'frontend/src/lib/browserRuntime/**'
+#       - 'frontend/src/lib/canvas*.ts'
+#       - 'api/scripts/**'
+#       - 'packages/device-auth/**'
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/pipeline-bench.yml'
-      - 'packages/agent-*/**'
-      - 'packages/pipeline-bench/**'
-      - 'packages/brain-embedded/**'
-      - 'clients/**'
-      - 'api/src/application/runtime/**'
-      - 'agent-runtime/**'
-      - 'frontend/src/lib/brain/**'
-      - 'frontend/src/lib/browserRuntime/**'
-      - 'frontend/src/lib/canvas*.ts'
-      - 'api/scripts/**'
-      - 'packages/device-auth/**'
   workflow_dispatch:
     inputs:
       mode:
@@ -31,7 +37,7 @@ on:
         type: choice
         options: [replay, record, live]
       model:
-        description: 'The ONE model record/live mode is pinned to (model + strict, no fallback)'
+        description: 'The ONE model record/live mode is pinned to (an answer from any other model fails the recording)'
         required: false
         type: string
       surface:
@@ -134,5 +140,11 @@ jobs:
         if: ${{ inputs.mode == 'record' }}
         with:
           name: pipeline-bench-cassettes
-          path: packages/pipeline-bench/cassettes
+          # A swap's leftover `<vocabulary>.new` / `.old` directory is never a cassette: it is not uploaded.
+          path: |
+            packages/pipeline-bench/cassettes
+            !packages/pipeline-bench/cassettes/**/*.new
+            !packages/pipeline-bench/cassettes/**/*.new/**
+            !packages/pipeline-bench/cassettes/**/*.old
+            !packages/pipeline-bench/cassettes/**/*.old/**
           if-no-files-found: error

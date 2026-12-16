@@ -17,8 +17,8 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { childModels, childPolicy, childProvider, childResult, childWorkPort, spawnChild, workFinishPorts, type RunWorkPort } from "@builderforce/agent-run";
-import type { ChildModelSeam, ContextSource, HumanChannel, ModelTransport, RunPolicy } from "@builderforce/agent-run";
+import { sameChildModel, childPolicy, childProvider, childResult, childWorkPort, spawnChild, workFinishPorts, type RunWorkPort } from "@builderforce/agent-run";
+import type { ChildModelSeam, ContextSource, EventSink, HumanChannel, ModelTransport, RunPolicy } from "@builderforce/agent-run";
 import type { CapabilityProvider, SubagentRequest, SubagentResult } from "@builderforce/agent-tools";
 import { observedModel, relayEventSink, type OnPremRunSinks } from "./onPremEvents.js";
 import { EMPTY_PACK, inMemoryStore, openOnPremRun } from "./onPremRunPorts.js";
@@ -29,6 +29,8 @@ export interface ChildRunContext {
   model: ModelTransport;
   /** Which model the n-th child (in spawn order) runs on. Omitted (production) ⇒ the owner's `model`. */
   childTransport?: ChildModelSeam<ModelTransport>;
+  /** Observe the n-th child's (in spawn order) event sink before its run binds it. Omitted (production) ⇒ the child's relay sink as it is. */
+  decorateEvents?: (events: EventSink, child: number) => EventSink;
   /** The owner's capabilities; resolved at spawn time (the provider is built after the ports). */
   readonly capabilities: CapabilityProvider;
   policy: RunPolicy;
@@ -49,10 +51,11 @@ export interface ChildRunContext {
 
 /** The `OrchestrationCapability.spawn` for one owner run. */
 export function childRunner(owner: ChildRunContext): (request: SubagentRequest) => Promise<SubagentResult> {
-  // Once per owner: each spawn takes the next child's model, in spawn order.
-  const nextModel = childModels(owner.model, owner.childTransport);
+  // Which model the n-th child runs on: the seam's, or the owner's own (production).
+  const childModel = owner.childTransport ?? sameChildModel;
+  // The ONE spawn index of the next child: its model (`childModel`) and its event seam both read the index taken here.
+  let spawned = 0;
   return async (request) => {
-    const model = nextModel();
     const own = owner.sinks.forChild?.(request.label);
     // A child with no observer of its own reports nothing live — it never borrows the owner's.
     const sinks: OnPremRunSinks = own ?? { onAssistantText: () => undefined, onToolUse: () => undefined, onResult: () => undefined };
@@ -62,27 +65,32 @@ export function childRunner(owner: ChildRunContext): (request: SubagentRequest) 
       owner: "the main agent", task: request.task, role: request.role, basePrompt: owner.basePrompt,
       ...(work ? { workItemIds: work.assigned.map((item) => item.id) } : {}),
     }, {
-      openRun: (child) => openOnPremRun({
-        // Its own id: the row it writes is reported under it, and names the owner's as its parent.
-        task: {
-          runId: randomUUID(), prompt: child.prompt, persona: child.systemPrompt,
-          dispatch: { source: "subagent", parentRunId: child.lineage.parentRunId },
-          ...(owner.workspace ? { workspace: { defaultRepo: owner.workspace } } : {}),
-          ...(work ? { assignedWork: work.assigned } : {}),
-        },
-        ...(work ? { surface: { finish: workFinishPorts(work) } } : {}),
-        policy: childPolicy(owner.policy, request),
-        ports: {
-          model: observedModel(model, sinks),
-          capabilities: childProvider(owner.capabilities),
-          // A child is one invocation: nothing resumes it, so nothing is kept.
-          store: inMemoryStore(),
-          events: relayEventSink(sinks, () => ""),
-          human: owner.human,
-          context: owner.context ?? EMPTY_PACK,
-        },
-        ...(owner.signal ? { signal: owner.signal } : {}),
-      }),
+      // The child's model is taken only once `spawnChild` has validated the request: a refused spawn takes no child index.
+      openRun: (child) => {
+        const spawnIndex = spawned++;
+        const relayed = relayEventSink(sinks, () => "");
+        return openOnPremRun({
+          // Its own id: the row it writes is reported under it, and names the owner's as its parent.
+          task: {
+            runId: randomUUID(), prompt: child.prompt, persona: child.systemPrompt,
+            dispatch: { source: "subagent", parentRunId: child.lineage.parentRunId },
+            ...(owner.workspace ? { workspace: { defaultRepo: owner.workspace } } : {}),
+            ...(work ? { assignedWork: work.assigned } : {}),
+          },
+          ...(work ? { surface: { finish: workFinishPorts(work) } } : {}),
+          policy: childPolicy(owner.policy, request),
+          ports: {
+            model: observedModel(childModel(spawnIndex, owner.model), sinks),
+            capabilities: childProvider(owner.capabilities),
+            // A child is one invocation: nothing resumes it, so nothing is kept.
+            store: inMemoryStore(),
+            events: owner.decorateEvents ? owner.decorateEvents(relayed, spawnIndex) : relayed,
+            human: owner.human,
+            context: owner.context ?? EMPTY_PACK,
+          },
+          ...(owner.signal ? { signal: owner.signal } : {}),
+        });
+      },
     });
     return childResult(outcome, request);
   };

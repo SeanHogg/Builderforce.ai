@@ -185,7 +185,7 @@ export { childWorkRefs } from "./policy/steering/runSteering.js";
 // derived from its owner's — its policy, its capabilities, its result.
 export { assertCanSpawnChild, canSpawnChild, childPolicy, childProvider, childResult, prepareChildStart, spawnChild, validateChildStart } from "./policy/subagents/index.js";
 export type { SpawnChildRequest, ChildStartRequest, SpawnChildPorts } from "./policy/subagents/index.js";
-export { childModels, sameChildModel } from "./policy/subagents/index.js";
+export { sameChildModel } from "./policy/subagents/index.js";
 export type { ChildModelSeam } from "./policy/subagents/index.js";
 
 // The tools a surface granting these capabilities is offered, before the tools policy narrows them.

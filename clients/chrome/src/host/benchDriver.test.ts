@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { resetBrainRunStore } from '@seanhogg/builderforce-brain-embedded';
 import { CONFORMANCE_ANSWER } from '@builderforce/agent-run';
-import { scriptedBenchModel } from '@builderforce/pipeline-bench/scripted-model';
-import { BENCH_READ_ONLY_PROMPT } from '@builderforce/pipeline-bench/driver-kit';
+import { recordingStreamModel, scriptedBenchModel } from '@builderforce/pipeline-bench/scripted-model';
+import { BENCH_MEMORY_PROMPT, BENCH_READ_ONLY_PROMPT } from '@builderforce/pipeline-bench/driver-kit';
 import { rovrBenchDriver } from './benchDriver';
 
 /** The read-only prompt as Rovr answers it: its own tab lister (no tabs are open), then prose. */
@@ -29,5 +29,12 @@ describe("Rovr's bench driver", () => {
     const run = await rovrBenchDriver.start(BENCH_READ_ONLY_PROMPT, listTabsThenAnswer(), controller.signal);
     expect(Object.values(run.modelTurns).reduce((a, b) => a + b, 0)).toBe(0);
     expect(run.toolCalls).toEqual([]);
+  });
+
+  it("regression: the prompt's memory reaches the run through the conversation's project-memory port", async () => {
+    const asked: string[] = [];
+    const run = await rovrBenchDriver.start(BENCH_MEMORY_PROMPT, recordingStreamModel(scriptedBenchModel([{ content: 'release/next' }]), asked), new AbortController().signal);
+    expect(run.error).toBeUndefined();
+    expect(asked[0]).toContain(BENCH_MEMORY_PROMPT.memory![0]!.text);
   });
 });

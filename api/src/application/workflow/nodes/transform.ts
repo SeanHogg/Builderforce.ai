@@ -10,7 +10,7 @@
 import { parseJsonOr } from '../../../domain/shared/json';
 import { evaluateBool, renderTransform } from '../../../domain/workflowExpr';
 import {
-  regexMatch, htmlToText, htmlTable, htmlElements, matchElements,
+  regexMatch, stripHtmlTags, htmlTable, htmlElements, matchElements,
   matchPatternAdvanced, replaceText, chunkText, convertEncoding,
 } from '../../../domain/workflowTextTools';
 import { expressionContext, fanInParts, renderTemplate } from './helpers';
@@ -92,7 +92,7 @@ export const TRANSFORM_NODE_HANDLERS: NodeHandlerTable = {
     return { output: JSON.stringify(regexMatch(pattern, flags, inputText)) };
   },
 
-  'html-to-text': ({ inputText }) => ({ output: htmlToText(inputText) }),
+  'html-to-text': ({ inputText }) => ({ output: stripHtmlTags(inputText) }),
 
   'html-table': ({ inputText }) => ({ output: JSON.stringify(htmlTable(inputText)) }),
 

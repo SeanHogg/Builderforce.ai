@@ -28,7 +28,7 @@
 
 import { randomUUID } from "node:crypto";
 import { RUN_CANCELLED_REASON, workFinishPorts } from "@builderforce/agent-run";
-import type { ChildModelSeam, ContextSource, ModelTransport, RunOutcome, RunPolicy, RunPorts, RunState, RunStore, RunWorkPort } from "@builderforce/agent-run";
+import type { ChildModelSeam, ContextSource, EventSink, ModelTransport, RunOutcome, RunPolicy, RunPorts, RunState, RunStore, RunWorkPort } from "@builderforce/agent-run";
 import { RunKnowledgeRecorder, type CapabilityProvider, type PolicyGate, type RunKnowledgeLog } from "@builderforce/agent-tools";
 import type { QueuedSteer, SteeringChannel } from "../infra/relay-steering.js";
 import { logWarn } from "../logger.js";
@@ -88,8 +88,14 @@ export interface OnPremRunParams {
    * `CloudLoopOpts.decorateProvider` does: the pipeline bench confines the shell to its fixture's verify command. Unset in production.
    */
   decorateProvider?: (provider: CapabilityProvider) => CapabilityProvider;
-  /** Seam: the model the n-th sub-agent (in spawn order) runs on (`childModels`); the pipeline bench gives each its own lane. Unset in production ⇒ the run's transport. */
+  /** Seam: the model the n-th sub-agent (in spawn order) runs on (`ChildModelSeam`); the pipeline bench gives each its own lane. Unset in production ⇒ the run's transport. */
   childTransport?: ChildModelSeam<ModelTransport>;
+  /**
+   * Seam: observe a run's event sink (the relay's, which keeps every event it renders) before the run binds it: the run's own
+   * (`child` undefined) and each sub-agent's (`child`: its spawn index, 0-based, in spawn order). The pipeline bench records
+   * the dispatched calls from them, each on its run's lane. Unset in production ⇒ every sink as it is.
+   */
+  decorateEvents?: (events: EventSink, child?: number) => EventSink;
 }
 
 /**
@@ -174,10 +180,12 @@ export async function runOnPremAgent(params: OnPremRunParams, sinks: OnPremRunSi
     // The provider is built after the ports that need it, so those read it late.
     let capabilities!: CapabilityProvider;
     const human = onPremHuman(() => capabilities);
-    const events = relayEventSink(sinks, steering?.takeApplied ?? (() => ""));
+    const relayEvents = relayEventSink(sinks, steering?.takeApplied ?? (() => ""));
+    const events = params.decorateEvents ? params.decorateEvents(relayEvents) : relayEvents;
     const spawn = childRunner({
       model: transport,
       ...(params.childTransport ? { childTransport: params.childTransport } : {}),
+      ...(params.decorateEvents ? { decorateEvents: params.decorateEvents } : {}),
       human,
       get capabilities() {
         return capabilities;

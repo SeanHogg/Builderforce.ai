@@ -1,3 +1,10 @@
+## ✅ RESOLVED 2026-12-16 — DEFER-G022 cloud bench seam sent `""` for a tool-only assistant row
+
+The cloud bench seam (`api/src/application/runtime/transportProxy.ts`, `modelRequestOf`) read gateway rows back through `toRunRow`, which turned a tool-only assistant row's `null` content into the two-character text `""`. That text went back into the model transcript, so the cloud's cassette request hashes differed from every other surface's for the same conversation.
+
+- **Fixed at the source.** `toRunRow` (`packages/agent-run/src/policy/compaction/rows.ts`) now reads no content as the empty text, so every reader of an OpenAI-shaped row, the cloud seam and the browser worker included, agrees. That change landed on main in `a1d94c521`, with its regression test in `packages/agent-run/test/compaction/toRunRow.test.ts`.
+- **Phase 0 reconciled.** The pipeline-bench Phase 0 working tree had reverted it to stay "no behaviour change". Since main already carries the fix, the revert was dropped: reverting committed behaviour would itself be the change. `transportProxy.noContent.test.ts` now pins the empty-text behaviour.
+
 ## ✅ RESOLVED 2026-12-16 — Agent World matches the mockup (fidelity program WP-A…L, inventory `docs/specs/agent-world-fidelity-inventory.md`)
 
 The web Canvas world had drifted from the master mockup: a duplicate header row, an app slot that rendered at 0 px, a flat unlit scene, no in-world cards or handles, no animation. The mockup is the reference; a 197-row inventory drove 13 work packages, an integration pass, one whole-diff review and its follow-ups (base 3803505ca → 7d97953f0).

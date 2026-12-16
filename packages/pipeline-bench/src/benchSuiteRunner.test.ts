@@ -38,8 +38,8 @@ describe("promptsFor", () => {
   it("covers the whole shipped suite on every surface", () => {
     const suite = loadSuite(SUITE_DIR);
     expect(suite).toHaveLength(8);
-    // memory-recall names its own surfaces (cloud and workforce: the drivers that seed a prompt's memory); vscode runs every other prompt.
-    expect(promptsFor("vscode", suite).map((p) => p.id)).toEqual(suite.map((p) => p.id).filter((id) => id !== "memory-recall"));
+    // vscode runs every prompt: each names it (memory-recall included, as vscode has a memory port to seed).
+    expect(promptsFor("vscode", suite).map((p) => p.id)).toEqual(suite.map((p) => p.id));
   });
 });
 

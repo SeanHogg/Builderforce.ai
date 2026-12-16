@@ -15,7 +15,7 @@ import {
   type CampaignTransport,
 } from '../campaignTransports';
 import { editableStatuses } from '../../shared/campaignLifecycle';
-import { getTemplate } from '../templateLibrary';
+import { getMarketingTemplate } from '../templateLibrary';
 import { SMS_BODY_MAX_CHARS } from './render';
 
 // ---------------------------------------------------------------------------
@@ -126,7 +126,7 @@ export async function createCampaign(
   let subject = (input.subject ?? '').slice(0, 500);
   let bodyHtml = input.bodyHtml ?? '';
   if (input.templateId != null) {
-    const template = await getTemplate(db, tenantId, input.templateId);
+    const template = await getMarketingTemplate(db, tenantId, input.templateId);
     if (!template) return { ok: false, status: 400, error: 'That template belongs to another workspace.' };
     if (!subject.trim()) subject = template.subject;
     if (!bodyHtml.trim()) bodyHtml = template.bodyHtml;

@@ -19,16 +19,23 @@
  * blob never leaves this module.
  */
 
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { mailboxConnections } from '../../infrastructure/database/schema';
+import { deleteInTenant } from '../../infrastructure/database/tenantScope';
+import { viewByIdInTenant, viewsInTenantById } from '../../infrastructure/database/tenantView';
 import {
   providerGrantRefresher,
   refreshGrantIfStale,
   sealOAuthTokens,
   unsealOAuthTokens,
 } from '../integrations/oauthTokenVault';
+import {
+  markOAuthGrantRevoked,
+  saveOAuthGrantConnection,
+  type OAuthGrantInput,
+} from '../integrations/oauthGrantConnections';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { triggerOperation } from '../operations/triggerOperation';
 import { isRetryableProviderStatus } from '../shared/campaignDelivery';
@@ -98,75 +105,17 @@ function toView(row: typeof VIEW_COLUMNS extends never ? never : {
 export async function saveMailboxConnection(
   db: Db,
   env: Env,
-  input: {
-    tenantId: number;
-    userId: string;
-    provider: MailboxProviderName;
-    accountEmail: string;
-    displayName?: string;
-    accessToken: string;
-    refreshToken?: string;
-    expiresInSeconds?: number;
-    scope?: string;
-  },
+  input: OAuthGrantInput & { provider: MailboxProviderName },
 ): Promise<MailboxConnectionView> {
-  const expiresAtMs = input.expiresInSeconds
-    ? Date.now() + input.expiresInSeconds * 1000
-    : undefined;
-  const sealed = await sealOAuthTokens(env, input.tenantId, {
-    accessToken: input.accessToken,
-    refreshToken: input.refreshToken,
-    expiresAtMs,
-    scope: input.scope,
-  });
-
-  const [row] = await db
-    .insert(mailboxConnections)
-    .values({
-      tenantId: input.tenantId,
-      userId: input.userId,
-      provider: input.provider,
-      accountEmail: input.accountEmail.toLowerCase(),
-      displayName: (input.displayName ?? '').slice(0, 255),
-      tokenEnc: sealed.enc,
-      tokenIv: sealed.iv,
-      expiresAt: expiresAtMs ? new Date(expiresAtMs) : null,
-      scope: input.scope ?? '',
-      status: 'connected',
-      allowSending: false,
-      lastError: null,
-    })
-    .onConflictDoUpdate({
-      target: [
-        mailboxConnections.tenantId, mailboxConnections.userId,
-        mailboxConnections.provider, mailboxConnections.accountEmail,
-      ],
-      set: {
-        tokenEnc: sealed.enc,
-        tokenIv: sealed.iv,
-        expiresAt: expiresAtMs ? new Date(expiresAtMs) : null,
-        scope: input.scope ?? '',
-        displayName: (input.displayName ?? '').slice(0, 255),
-        // Reconnecting IS the recovery path for a revoked grant.
-        status: 'connected',
-        lastError: null,
-        updatedAt: sql`NOW()`,
-      },
-    })
-    .returning(VIEW_COLUMNS);
-  return toView(row!);
+  // A new mailbox starts with sending OFF; a re-consent leaves the owner's choice alone.
+  return saveOAuthGrantConnection(db, env, mailboxConnections, VIEW_COLUMNS, input, toView, { values: { allowSending: false } });
 }
 
 /** Every mailbox this tenant has connected. Tenant-wide, not per-user: a
  *  campaign is a tenant artifact and must still send after its author is on
  *  holiday. `allowSending` is the per-mailbox opt-out. */
 export async function listMailboxConnections(db: Db, tenantId: number): Promise<MailboxConnectionView[]> {
-  const rows = await db
-    .select(VIEW_COLUMNS)
-    .from(mailboxConnections)
-    .where(eq(mailboxConnections.tenantId, tenantId))
-    .orderBy(asc(mailboxConnections.id));
-  return rows.map(toView);
+  return viewsInTenantById(db, mailboxConnections, VIEW_COLUMNS, tenantId, toView);
 }
 
 export async function getMailboxConnection(
@@ -174,18 +123,11 @@ export async function getMailboxConnection(
   tenantId: number,
   connectionId: number,
 ): Promise<MailboxConnectionView | null> {
-  const [row] = await db
-    .select(VIEW_COLUMNS)
-    .from(mailboxConnections)
-    .where(and(eq(mailboxConnections.id, connectionId), eq(mailboxConnections.tenantId, tenantId)))
-    .limit(1);
-  return row ? toView(row) : null;
+  return viewByIdInTenant(db, mailboxConnections, VIEW_COLUMNS, tenantId, connectionId, toView);
 }
 
 export async function deleteMailboxConnection(db: Db, tenantId: number, connectionId: number): Promise<void> {
-  await db
-    .delete(mailboxConnections)
-    .where(and(eq(mailboxConnections.id, connectionId), eq(mailboxConnections.tenantId, tenantId)));
+  await deleteInTenant(db, mailboxConnections, tenantId, mailboxConnections.id, connectionId);
 }
 
 /** Toggle whether campaigns may send from this mailbox. Reading is unaffected —
@@ -272,10 +214,10 @@ export async function freshMailboxToken(
     case 'unconfigured':
       return { ok: false, status: 'unavailable', error: `${provider.label} is not configured on this deployment.` };
     case 'no_refresh_token':
-      await markRevoked(db, tenantId, connectionId, 'No refresh token stored — reconnect this mailbox.');
+      await markOAuthGrantRevoked(db, mailboxConnections, tenantId, connectionId, 'No refresh token stored — reconnect this mailbox.');
       return { ok: false, status: 'revoked', error: 'No refresh token stored — reconnect this mailbox.' };
     case 'revoked':
-      await markRevoked(db, tenantId, connectionId, refresh.message);
+      await markOAuthGrantRevoked(db, mailboxConnections, tenantId, connectionId, refresh.message);
       return { ok: false, status: 'revoked', error: 'This mailbox needs to be reconnected.' };
     case 'failed':
       await db
@@ -287,12 +229,6 @@ export async function freshMailboxToken(
   }
 }
 
-async function markRevoked(db: Db, tenantId: number, connectionId: number, error: string): Promise<void> {
-  await db
-    .update(mailboxConnections)
-    .set({ status: 'revoked', lastError: error.slice(0, 1_000), updatedAt: sql`NOW()` })
-    .where(and(eq(mailboxConnections.id, connectionId), eq(mailboxConnections.tenantId, tenantId)));
-}
 
 // ---------------------------------------------------------------------------
 // Reading
@@ -453,7 +389,7 @@ async function failedRead(
 ): Promise<{ ok: false; status: 409 | 502; error: string }> {
   const message = error instanceof Error ? error.message : 'Mailbox read failed';
   if (error instanceof MailboxProviderError && isMailboxAuthFailure(error)) {
-    await markRevoked(db, tenantId, connectionId, message);
+    await markOAuthGrantRevoked(db, mailboxConnections, tenantId, connectionId, message);
     return { ok: false, status: 409, error: 'This mailbox needs to be reconnected.' };
   }
   await db
@@ -552,7 +488,7 @@ export async function sendFromMailbox(
     // network error, a timeout): status 0, which is retryable like a 429 or a 5xx.
     const status = error instanceof MailboxProviderError ? error.status : 0;
     if (error instanceof MailboxProviderError && isMailboxAuthFailure(error)) {
-      await markRevoked(db, tenantId, connectionId, detail);
+      await markOAuthGrantRevoked(db, mailboxConnections, tenantId, connectionId, detail);
       return { ok: false, status: 409, error: 'This mailbox needs to be reconnected.', retryable: false };
     }
     reportCaughtError(error, { source: 'application/mailbox/mailboxService.ts', operation: 'sendFromMailbox' });

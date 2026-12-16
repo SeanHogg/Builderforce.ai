@@ -13,6 +13,7 @@ import {
   readCache,
   readResponseText,
   resolveCacheTtlMs,
+  resolveProviderApiKey,
   resolveTimeoutSeconds,
   withTimeout,
   writeCache,
@@ -209,12 +210,7 @@ function resolveSearchEnabled(params: { search?: WebSearchConfig; sandboxed?: bo
 }
 
 function resolveSearchApiKey(search?: WebSearchConfig): string | undefined {
-  const fromConfig =
-    search && "apiKey" in search && typeof search.apiKey === "string"
-      ? normalizeSecretInput(search.apiKey)
-      : "";
-  const fromEnv = normalizeSecretInput(process.env.BRAVE_API_KEY);
-  return fromConfig || fromEnv || undefined;
+  return resolveProviderApiKey(search, "BRAVE_API_KEY");
 }
 
 type KeylessConfig = { searxngUrl?: string };
@@ -288,41 +284,38 @@ function resolveSearchProvider(search?: WebSearchConfig): (typeof SEARCH_PROVIDE
   return "brave";
 }
 
-function resolvePerplexityConfig(search?: WebSearchConfig): PerplexityConfig {
+/** A search provider's own config block (`search.perplexity`, `search.grok`), or `{}` when it is absent or not an object. */
+function resolveProviderConfig<T extends object>(
+  search: WebSearchConfig | undefined,
+  key: "perplexity" | "grok",
+): T {
   if (!search || typeof search !== "object") {
-    return {};
+    return {} as T;
   }
-  const perplexity = "perplexity" in search ? search.perplexity : undefined;
-  if (!perplexity || typeof perplexity !== "object") {
-    return {};
-  }
-  return perplexity as PerplexityConfig;
+  const block = key in search ? (search as Record<string, unknown>)[key] : undefined;
+  return block && typeof block === "object" ? (block as T) : ({} as T);
 }
 
 function resolvePerplexityApiKey(perplexity?: PerplexityConfig): {
   apiKey?: string;
   source: PerplexityApiKeySource;
 } {
-  const fromConfig = normalizeApiKey(perplexity?.apiKey);
+  const fromConfig = normalizeSecretInput(perplexity?.apiKey);
   if (fromConfig) {
     return { apiKey: fromConfig, source: "config" };
   }
 
-  const fromEnvPerplexity = normalizeApiKey(process.env.PERPLEXITY_API_KEY);
+  const fromEnvPerplexity = normalizeSecretInput(process.env.PERPLEXITY_API_KEY);
   if (fromEnvPerplexity) {
     return { apiKey: fromEnvPerplexity, source: "perplexity_env" };
   }
 
-  const fromEnvOpenRouter = normalizeApiKey(process.env.OPENROUTER_API_KEY);
+  const fromEnvOpenRouter = normalizeSecretInput(process.env.OPENROUTER_API_KEY);
   if (fromEnvOpenRouter) {
     return { apiKey: fromEnvOpenRouter, source: "openrouter_env" };
   }
 
   return { apiKey: undefined, source: "none" };
-}
-
-function normalizeApiKey(key: unknown): string {
-  return normalizeSecretInput(key);
 }
 
 function inferPerplexityBaseUrlFromApiKey(apiKey?: string): PerplexityBaseUrlHint | undefined {
@@ -396,24 +389,8 @@ function resolvePerplexityRequestModel(baseUrl: string, model: string): string {
   return model.startsWith("perplexity/") ? model.slice("perplexity/".length) : model;
 }
 
-function resolveGrokConfig(search?: WebSearchConfig): GrokConfig {
-  if (!search || typeof search !== "object") {
-    return {};
-  }
-  const grok = "grok" in search ? search.grok : undefined;
-  if (!grok || typeof grok !== "object") {
-    return {};
-  }
-  return grok as GrokConfig;
-}
-
 function resolveGrokApiKey(grok?: GrokConfig): string | undefined {
-  const fromConfig = normalizeApiKey(grok?.apiKey);
-  if (fromConfig) {
-    return fromConfig;
-  }
-  const fromEnv = normalizeApiKey(process.env.XAI_API_KEY);
-  return fromEnv || undefined;
+  return resolveProviderApiKey(grok, "XAI_API_KEY");
 }
 
 function resolveGrokModel(grok?: GrokConfig): string {
@@ -958,8 +935,8 @@ function resolveSearchBackend(config?: BuilderForceAgentsConfig): ResolvedSearch
   return {
     search,
     provider: resolveSearchProvider(search),
-    perplexityConfig: resolvePerplexityConfig(search),
-    grokConfig: resolveGrokConfig(search),
+    perplexityConfig: resolveProviderConfig<PerplexityConfig>(search, "perplexity"),
+    grokConfig: resolveProviderConfig<GrokConfig>(search, "grok"),
     keylessConfig: resolveKeylessConfig(search),
     keylessFallback: resolveKeylessFallback(search),
   };

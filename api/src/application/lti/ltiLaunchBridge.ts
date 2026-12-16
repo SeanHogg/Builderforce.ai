@@ -75,6 +75,7 @@ import {
 import type { LtiRegistration } from './LtiService';
 import type { Env } from '../../env';
 import { membershipChanged } from '../tenant/membershipChanged';
+import { uniqueUsername } from '../auth/uniqueUsername';
 import { addSessionMember, newBoardOwnerBatch } from '../creation/sessionMembers';
 import { creationEventStatement } from '../creation/creationGraphWriter';
 import { deleteSessionObject } from '../creation/sessionObjectRef';
@@ -94,19 +95,6 @@ export type LaunchBridgeResult =
 // ---------------------------------------------------------------------------
 // Who launched
 // ---------------------------------------------------------------------------
-
-/** Username from an email, deduped. Mirrors the OAuth callback's own generator —
- *  same alphabet, same fallback — because two account-creation paths that produce
- *  differently-shaped usernames make the handle look arbitrary to the user. */
-async function generateUsername(db: Db, email: string): Promise<string> {
-  const base = email.split('@')[0]!.replace(/[^a-z0-9_]/gi, '_').toLowerCase().slice(0, 20);
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    const candidate = attempt === 0 ? base : `${base.slice(0, 16)}_${crypto.randomUUID().slice(0, 4)}`;
-    const [taken] = await db.select({ id: users.id }).from(users).where(eq(users.username, candidate)).limit(1);
-    if (!taken) return candidate;
-  }
-  return `user_${crypto.randomUUID().slice(0, 8)}`;
-}
 
 /**
  * The Builderforce account behind an LTI subject, creating one if needed.
@@ -144,7 +132,7 @@ async function resolveLaunchUser(
     await db.insert(users).values({
       id: userId,
       email,
-      username: await generateUsername(db, email),
+      username: await uniqueUsername(db, email),
       displayName: context.name || email,
       passwordHash: null,
       apiKeyHash: null,
@@ -390,7 +378,7 @@ async function resolveBoard(
           eq(creationSessionObjects.sessionId, existing.sessionId),
         ));
     }
-    await joinBoard(db, env, registration.tenantId, existing.sessionId, userId);
+    await joinBoard(db, env, registration.tenantId, existing.sessionId, userId, 'editor');
     return { bindingId: existing.id, sessionId: existing.sessionId, cohortObjectId: existing.cohortObjectId };
   }
 
@@ -420,15 +408,26 @@ async function resolveBoard(
   await deleteSessionObject(db, env, { id: created.sessionId, tenantId: registration.tenantId });
   const winner = await findContextBinding(db, context);
   if (!winner) throw new Error('LTI context binding vanished between insert and read.');
-  await joinBoard(db, env, registration.tenantId, winner.sessionId, userId);
+  await joinBoard(db, env, registration.tenantId, winner.sessionId, userId, 'editor');
   return { bindingId: winner.id, sessionId: winner.sessionId, cohortObjectId: winner.cohortObjectId };
 }
 
-/** A second instructor launching into an existing course board joins it as an
- *  editor. `keep` so a repeat launch is not a role reset — the board's owner
- *  must not be demoted by their own second click. */
-async function joinBoard(db: Db, env: Env | undefined, tenantId: number, sessionId: string, userId: string): Promise<void> {
-  await addSessionMember(db, env, { id: sessionId, tenantId }, { userId, role: 'editor', invitedBy: userId }, 'keep');
+/**
+ * The launcher joins a board, always with `keep`, so a repeat launch is not a role reset.
+ *  - `editor`: a second instructor launching into an existing course board — the
+ *    board's owner must not be demoted by their own second click.
+ *  - `owner`: the learner on their own board, because it IS theirs — the work, the
+ *    drafts and the declaration on it are the learner's own.
+ */
+async function joinBoard(
+  db: Db,
+  env: Env | undefined,
+  tenantId: number,
+  sessionId: string,
+  userId: string,
+  role: 'editor' | 'owner',
+): Promise<void> {
+  await addSessionMember(db, env, { id: sessionId, tenantId }, { userId, role, invitedBy: userId }, 'keep');
 }
 
 /**
@@ -663,7 +662,7 @@ async function resolveLearnerBoard(
           isNull(ltiLearnerBoards.learnerUserId),
         ));
     }
-    await joinOwnBoard(db, env, registration.tenantId, existing.sessionId, userId);
+    await joinBoard(db, env, registration.tenantId, existing.sessionId, userId, 'owner');
     return { ok: true, userId, sessionId: existing.sessionId, redirect: `/create/${existing.sessionId}`, capability: context.capability };
   }
 
@@ -741,15 +740,8 @@ async function resolveLearnerBoard(
   await deleteSessionObject(db, env, { id: sessionId, tenantId: registration.tenantId });
   const winner = await findLearnerBoard(db, registration.tenantId, binding.id, assignmentKey, learnerKey);
   if (!winner) throw new Error('LTI learner board vanished between insert and read.');
-  await joinOwnBoard(db, env, registration.tenantId, winner.sessionId, userId);
+  await joinBoard(db, env, registration.tenantId, winner.sessionId, userId, 'owner');
   return { ok: true, userId, sessionId: winner.sessionId, redirect: `/create/${winner.sessionId}`, capability: context.capability };
-}
-
-/** The learner on their own board. `owner` because it IS theirs — the work, the
- *  drafts and the declaration on it are the learner's own — and `keep` so a
- *  re-launch is not a role reset. */
-async function joinOwnBoard(db: Db, env: Env | undefined, tenantId: number, sessionId: string, userId: string): Promise<void> {
-  await addSessionMember(db, env, { id: sessionId, tenantId }, { userId, role: 'owner', invitedBy: userId }, 'keep');
 }
 
 // ---------------------------------------------------------------------------

@@ -1,3 +1,5 @@
+import { decodeEntities } from "@builderforce/agent-tools";
+
 export type ExtractMode = "markdown" | "text";
 
 const READABILITY_MAX_HTML_CHARS = 1_000_000;
@@ -28,18 +30,6 @@ async function loadReadabilityDeps(): Promise<{
     readabilityDepsPromise = undefined;
     throw error;
   }
-}
-
-function decodeEntities(value: string): string {
-  return value
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCharCode(Number.parseInt(hex, 16)))
-    .replace(/&#(\d+);/gi, (_, dec) => String.fromCharCode(Number.parseInt(dec, 10)));
 }
 
 function stripTags(value: string): string {
@@ -98,16 +88,6 @@ export function markdownToText(markdown: string): string {
   text = text.replace(/^\s*[-*+]\s+/gm, "");
   text = text.replace(/^\s*\d+\.\s+/gm, "");
   return normalizeWhitespace(text);
-}
-
-export function truncateText(
-  value: string,
-  maxChars: number,
-): { text: string; truncated: boolean } {
-  if (value.length <= maxChars) {
-    return { text: value, truncated: false };
-  }
-  return { text: value.slice(0, maxChars), truncated: true };
 }
 
 function exceedsEstimatedHtmlNestingDepth(html: string, maxDepth: number): boolean {

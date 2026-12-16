@@ -4,7 +4,6 @@ import { fetchWithSsrFGuard } from "../../infra/net/fetch-guard.js";
 import { SsrFBlockedError } from "../../infra/net/ssrf.js";
 import { logDebug } from "../../logger.js";
 import { wrapExternalContent, wrapWebContent } from "../../security/external-content.js";
-import { normalizeSecretInput } from "../../utils/normalize-secret-input.js";
 import { stringEnum } from "../schema/typebox.js";
 import type { AnyAgentTool } from "./common.js";
 import { jsonResult, readNumberParam, readStringParam } from "./common.js";
@@ -12,9 +11,9 @@ import {
   extractReadableContent,
   htmlToMarkdown,
   markdownToText,
-  truncateText,
   type ExtractMode,
 } from "./web-fetch-utils.js";
+import { truncateText } from "../../shared/truncate-text.js";
 import {
   CacheEntry,
   DEFAULT_CACHE_TTL_MINUTES,
@@ -23,6 +22,7 @@ import {
   readCache,
   readResponseText,
   resolveCacheTtlMs,
+  resolveProviderApiKey,
   resolveTimeoutSeconds,
   withTimeout,
   writeCache,
@@ -136,12 +136,7 @@ function resolveFirecrawlConfig(fetch?: WebFetchConfig): FirecrawlFetchConfig {
 }
 
 function resolveFirecrawlApiKey(firecrawl?: FirecrawlFetchConfig): string | undefined {
-  const fromConfig =
-    firecrawl && "apiKey" in firecrawl && typeof firecrawl.apiKey === "string"
-      ? normalizeSecretInput(firecrawl.apiKey)
-      : "";
-  const fromEnv = normalizeSecretInput(process.env.FIRECRAWL_API_KEY);
-  return fromConfig || fromEnv || undefined;
+  return resolveProviderApiKey(firecrawl, "FIRECRAWL_API_KEY");
 }
 
 function resolveFirecrawlEnabled(params: {

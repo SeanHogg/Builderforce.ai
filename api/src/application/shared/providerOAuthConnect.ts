@@ -43,6 +43,7 @@
  * infrastructure themselves (`npm run check:layering`).
  */
 
+import { safeRedirectPath } from '@builderforce/safe-redirect';
 import {
   signState,
   verifyState,
@@ -124,12 +125,13 @@ export interface OAuthClientCredentials {
 
 /**
  * Where the connect flow may send the browser back to: a path on our own app.
- * Anything absolute, protocol-relative (`//evil.example`) or empty falls back,
- * so a crafted `returnTo` cannot make the callback an open redirect.
+ * The rule is the shared same-origin guard (`@builderforce/safe-redirect`):
+ * anything absolute, protocol-relative, backslashed, carrying a control
+ * character or empty falls back, so a crafted `returnTo` cannot make the
+ * callback an open redirect.
  */
 export function safeReturnTo(raw: string | undefined, fallback: string): string {
-  const value = (raw ?? '').trim();
-  return value.startsWith('/') && !value.startsWith('//') ? value : fallback;
+  return safeRedirectPath(raw?.trim(), fallback);
 }
 
 /**

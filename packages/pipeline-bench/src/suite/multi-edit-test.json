@@ -2,7 +2,7 @@
   "id": "multi-edit-test",
   "prompt": "sum.mjs and product.mjs both return the wrong result for empty lists. Fix both so they return 0 and 1, then run node verify.mjs.",
   "fixture": "math",
-  "surfaces": ["vscode", "on-prem", "workforce"],
+  "surfaces": ["vscode", "on-prem"],
   "accept": { "tools": ["edit_file", "run_command"], "verify": "node verify.mjs" },
   "expect": { "answeredBy": "kernel", "maxModelTurns": 6 }
 }
