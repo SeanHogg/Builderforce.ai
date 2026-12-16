@@ -17,8 +17,8 @@ not_found_handling = "none"
 # `/` must reach the Worker. With the assets binding, a request whose path has a
 # matching static file is answered by the asset layer and the Worker script is
 # NEVER invoked — and `/` is prerendered to `index.html`. That silently killed
-# the only path `studioHostRedirect` handles: `studio.builderforce.ai/` served
-# the marketing home page instead of redirecting to `/studio`, because the
+# the only path the product-host redirect handles: the Studio host's root served
+# the marketing home page instead of redirecting to its route, because the
 # middleware that decides never ran. Proven in production on 2026-10-03:
 # `/dashboard` came back with `x-middleware-set-cookie: NEXT_LOCALE=…` and `/`
 # came back with no `Set-Cookie` at all.
@@ -57,8 +57,11 @@ custom_domain = true
 pattern = "www.builderforce.ai"
 custom_domain = true
 
-# The Studio app (standalone IDE), served by this same app under /studio; the
-# middleware sends the host's root there. A ZONE route, not a custom domain: the
+# The RETIRED Studio host. Studio was folded into the canvas, and the route stays only
+# so the Worker can answer it: the middleware sends every request on the host to the
+# canvas on the apex with a permanent 301 (`lib/productHosts.ts`). Removing the route
+# would hand the host to the api worker's wildcard and break every old link. A ZONE
+# route, not a custom domain: the
 # api worker's greedy `*.builderforce.ai/*` zone route would otherwise take the
 # host (a Custom Domain does not reliably beat it), and a more specific zone
 # pattern does. DNS is already covered by the proxied wildcard record the api's

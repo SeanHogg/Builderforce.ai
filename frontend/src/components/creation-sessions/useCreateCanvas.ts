@@ -1,3 +1,4 @@
+import { canvasSessionPath } from '@/lib/canvas/canvasHost';
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -55,7 +56,7 @@ export function useCreateCanvas(): CreateCanvasSurface {
     setCreating(true);
     try {
       const result = await creationSessionsApi.create(initialPrompt ? { title, initialPrompt } : { title });
-      router.push(`/create/${result.session.id}`);
+      router.push(canvasSessionPath(result.session.id));
     } finally {
       setCreating(false);
     }

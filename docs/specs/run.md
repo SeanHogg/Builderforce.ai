@@ -17,7 +17,7 @@
 ## PRD 08 — Agentic Security & Governance (Policy Packs + Governance-Auditor Agent)
 
 > Consolidated 2026-11-17 from `docs/specs/08-prd-agentic-governance.md`. Verified against code 2026-11-17: Partly built.
-> Finished sections are archived in DONE.md ("PRD 08: finished sections archived on consolidation");
+> Finished sections are archived in docs/done/2026-11.md ("PRD 08: finished sections archived on consolidation");
 > section numbers are kept, so a gap in numbering is a shipped section.
 
 **Locked decisions (still binding).**
@@ -102,7 +102,7 @@ Built and archived (DONE.md "Security automation (PRD 08 §10)").
 ## PRD 19 — burnrateos.com → Builderforce.ai consolidation
 
 > Consolidated 2026-11-17 from `docs/specs/19-prd-burnrateos-consolidation.md`. Verified against code 2026-11-17: Mostly built (behaviour parity closed; shutdown gates open).
-> Finished sections are archived in DONE.md ("PRD 19: finished sections archived on consolidation");
+> Finished sections are archived in docs/done/2026-11.md ("PRD 19: finished sections archived on consolidation");
 > section numbers are kept, so a gap in numbering is a shipped section.
 
 **Directive.** `burnrateos.com` is being deprecated. Every source capability is either built or explicitly retired, because a capability that is neither is lost at shutdown. By operator decision of 2026-09-05, **existing BurnRateOS data is not migrated**: only functionality is consolidated. The Identity, Data and Production-data execution gates and the 7-part user migration manifest are withdrawn.
@@ -160,7 +160,7 @@ Both domains retire together, or the collisions reopen.
 ## PRD 26 — Advisor Platform (epic #2522)
 
 > Consolidated 2026-11-17 from `docs/specs/26-prd-advisor-platform.md`. Verified against code 2026-11-17: Partly built.
-> Finished sections are archived in DONE.md ("PRD 26: finished sections archived on consolidation");
+> Finished sections are archived in docs/done/2026-11.md ("PRD 26: finished sections archived on consolidation");
 > section numbers are kept, so a gap in numbering is a shipped section.
 
 ### §0 Composition contract (still binding)
@@ -212,7 +212,7 @@ Public copy may say founders can find Advisors, meet them, and land notes on the
 ## SOC 2 Type I Compliance — checklist & remediation (epic #3062)
 
 > Consolidated 2026-11-17 from `docs/specs/SOC2_TYPE1_COMPLIANCE.md` (a compliance checklist, not a PRD). Verified against code 2026-11-17: Partly built.
-> Finished items are archived in DONE.md ("SOC 2 Type I checklist — finished items, archived 2026-11-17"); gap IDs are kept.
+> Finished items are archived in docs/done/2026-11.md ("SOC 2 Type I checklist: finished items archived on consolidation"); gap IDs are kept.
 
 ### §3 Identified gaps (open)
 | Gap ID | Control | Issue | Verified 2026-11-17 |
@@ -246,7 +246,7 @@ Compliance Lead, Security Lead, Infrastructure Lead and Legal/Privacy are all TB
 ## PRD 18 — hired.video → Builderforce.ai port (hiring, résumé, Recruiter and HR agents)
 
 > Consolidated 2026-11-17 from `docs/specs/18-prd-hired-video-port.md`. Verified against code 2026-11-17: Mostly built.
-> Finished sections are archived in DONE.md ("PRD 18: finished sections archived on consolidation"); section numbers are kept, so a gap in numbering is a shipped section.
+> Finished sections are archived in docs/done/2026-11.md ("PRD 18: finished sections archived on consolidation"); section numbers are kept, so a gap in numbering is a shipped section.
 > **Split across domains:**
 > - **run** (this file): §1.2, §1.4, T1, T2, T3, §5, §8.2 and §8.3 (résumé).
 > - **make:** §1.3, T4, §8.1 and §8.4–§8.10.

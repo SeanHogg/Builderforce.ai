@@ -1,0 +1,26 @@
+/* The timeline as the mockup draws it (footer.time, #lanes, .rdot, .srcbtn, .budget: mockup 364-376, 92-94). Tokens only, so dark and light both hold. */
+.aw-timeline .aw-timeplot { height:50px; border-radius:6px; background:var(--bf-surface-2); }
+.aw-timeline .aw-lanes { border-radius:6px; cursor:pointer; }
+
+/* The source button is the ONE live indicator: a pulsing red dot at the live head, a hollow one when scrubbed back, none in a commit replay. */
+.aw-srcbtn { display:inline-flex; align-items:center; gap:6px; min-width:0; max-width:300px; white-space:nowrap; }
+.aw-srcbtn.live-on { color:var(--bf-danger); border-color:color-mix(in srgb, var(--bf-danger) 50%, var(--bf-border)); }
+.aw-srcbtn__text { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.aw-srcbtn__text[data-detail]::after { content:' · ' attr(data-detail); }
+.aw-rdot { flex:none; width:7px; height:7px; border-radius:50%; background:var(--bf-danger); animation:aw-rdot-pulse 1.2s infinite; }
+.aw-rdot.hollow { background:transparent; border:1.5px solid var(--bf-danger); animation:none; }
+.aw-rdot[hidden] { display:none; }
+@keyframes aw-rdot-pulse { 50% { opacity:.55; } }
+@media (prefers-reduced-motion:reduce) { .aw-rdot { animation:none; } }
+
+.aw-timeline .aw-budget { gap:8px; font-size:12px; color:var(--bf-text-muted); }
+.aw-timeline .aw-budget .bar { width:80px; background:var(--bf-surface-2); border:1px solid var(--bf-border); }
+.aw-timeline .aw-budget[data-over=true] .bar i { background:var(--bf-danger); }
+
+/* Phone width (360px up): play, the short source label and the lanes share the row. */
+@media (max-width:760px) {
+  .aw-timeline .aw-timeplot { height:40px; }
+  .aw-srcbtn { max-width:34vw; }
+  .aw-srcbtn__text { display:none; }
+  .aw-srcbtn::after { content:attr(data-short); min-width:0; overflow:hidden; text-overflow:ellipsis; font:600 11px ui-monospace, Consolas, monospace; }
+}

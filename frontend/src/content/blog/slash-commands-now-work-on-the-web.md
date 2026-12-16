@@ -1,7 +1,7 @@
 ---
 title: Type / on the web. Start an app from a kit in one line.
 date: 2026-12-08
-description: The slash commands that used to exist only in the desktop app now work in the web composer, in the Brain panel, in Studio and on the creation canvas. Type /starter-kit react-node and a new app is created and opened on your board, instantly, with no model round-trip.
+description: The slash commands that used to exist only in the desktop app now work in the web composer, in the Brain panel and on the creation canvas. Type /starter-kit react-node and a new app is created and opened on your board, instantly, with no model round-trip.
 tags: [creation-canvas, slash-commands, starter-kits, idea-to-real, product]
 author: Sean Hogg
 ---
@@ -10,7 +10,7 @@ author: Sean Hogg
 
 If you wanted to start from a starter kit, or run a command, you had to switch to the desktop app. On the web, typing `/` in the composer did nothing. The idea was on your canvas, the kit you wanted existed, and the shortest path between them went through a different window.
 
-That gap is closed. The `/` commands now work in the web composer: in the Brain panel, in Studio and on the creation canvas.
+That gap is closed. The `/` commands now work in the web composer: in the Brain panel and on the creation canvas.
 
 ## Type `/` and see what you can do
 
@@ -61,7 +61,7 @@ Some commands are not available on the web yet. They still appear in the list, g
   "title": "Desktop and web, same commands",
   "columns": [
     { "title": "Desktop app", "hue": "muted", "items": ["Type / and pick a command", "/starter-kit creates and opens an app", "/help lists everything", "Command and result shown in the chat"] },
-    { "title": "On the web", "hue": "make", "items": ["Type / and pick a command", "/starter-kit creates and opens an app", "/help lists everything", "Command and result shown in the chat", "Works in the Brain panel, Studio and the canvas"] }
+    { "title": "On the web", "hue": "make", "items": ["Type / and pick a command", "/starter-kit creates and opens an app", "/help lists everything", "Command and result shown in the chat", "Works in the Brain panel and on the canvas"] }
   ],
   "caption": "Same commands, same behaviour, wherever you chat with the Brain. Commands that are not on the web yet say so, rather than disappearing."
 }
@@ -77,7 +77,7 @@ This sits at **Make**, the step from Idea to Make. It is the starting move of bu
 
 - **Start from a kit without leaving the browser.** `/starter-kit react-node` on an empty board gives you a new app, open and ready.
 - **Find commands without memorising them.** Type `/`, or use the Actions tab in the prompt options.
-- **Get the same behaviour everywhere.** Brain panel, Studio, canvas: the same commands, with the same results.
+- **Get the same behaviour everywhere.** Brain panel and canvas: the same commands, with the same results.
 - **Keep a clear record.** The command and its result stay in the chat history.
 
 ---

@@ -959,7 +959,7 @@
     "primaryAria": "Primär",
     "destination": {
       "canvasLibrary": "Canvas",
-      "newCanvas": "Neues Canvas"
+      "newCanvas": "Neuer Canvas"
     },
     "workspaceLabel": "Workspace",
     "stage": {
@@ -1454,6 +1454,8 @@
       "mounted": "{count, plural, one {# Datei eingebunden.} other {# Dateien eingebunden.}}",
       "stepInstalling": "[3/3] Abhängigkeiten werden installiert…",
       "installFailed": "npm install fehlgeschlagen (Exit-Code {code}). Behebe die Fehler oben und versuche es erneut.",
+      "serviceFailedNoReason": "Der Dienst {service} konnte nicht gestartet werden.",
+      "serviceFailed": "Der Dienst {service} ist fehlgeschlagen: {message}",
       "depsReady": "Abhängigkeiten bereit.",
       "startingDevServer": "Dev-Server wird gestartet…",
       "devServerReady": "Dev-Server bereit unter {url}",
@@ -6917,7 +6919,7 @@
     "founder": {
       "runwayUndeclared": "Noch keine Finanzdaten erfasst — Barmittel und Burn hinzufügen, um den Runway zu sehen.",
       "ownershipEmpty": "Noch kein Eigenkapital erfasst — Cap Table hinzufügen, um Eigentum zu sehen.",
-      "marketSizeOnCanvas": "Marktgröße auf der Canvas modellieren – ein marketSize-Objekt liefert TAM, SAM und SOM.",
+      "marketSizeOnCanvas": "Marktgröße auf dem Canvas modellieren – ein marketSize-Objekt liefert TAM, SAM und SOM.",
       "noCohort": "Für Ihre Branche ist noch keine Vergleichsgruppe hinterlegt.",
       "profitable": "Profitabel",
       "cash": "Barmittel",
@@ -8051,7 +8053,7 @@
               "desc": "Wenn ein Investor es ernst meint, lade ihn zum Unternehmen ein: ein NDA, alle Räume."
             },
             "canvas": {
-              "title": "Die Canvas darunter",
+              "title": "Der Canvas darunter",
               "desc": "Dein Unternehmen liegt über dem Board, auf dem das Produkt gebaut wird."
             }
           }
@@ -9091,7 +9093,7 @@
       },
       "jira": {
         "tagline": "Die Arbeit vor dem Ticket verbinden, nicht nur hinterher verfolgen",
-        "summary": "Jira ist ein Issue-Tracker rund um konfigurierbare Workflows, Boards und einen breiten Marktplatz für Erweiterungen. Builderforce.ai beginnt früher auf einer kreativen Canvas und hält Ideen, Artefakte, Personen und KI-Agenten mit den Tickets verbunden, sodass freigegebene Arbeit mit Freigaben und Audit-Spur in die Auslieferung übergeht.",
+        "summary": "Jira ist ein Issue-Tracker rund um konfigurierbare Workflows, Boards und einen breiten Marktplatz für Erweiterungen. Builderforce.ai beginnt früher auf einem kreativen Canvas und hält Ideen, Artefakte, Personen und KI-Agenten mit den Tickets verbunden, sodass freigegebene Arbeit mit Freigaben und Audit-Spur in die Auslieferung übergeht.",
         "verdict": "Wählen Sie Builderforce.ai statt Jira, wenn Sie Agenten wollen, die die Arbeit erledigen, und einen Tracker, der mit den Artefakten dahinter verbunden bleibt, statt eines Boards, das Menschen von Hand pflegen."
       },
       "linear": {
@@ -9116,17 +9118,17 @@
       },
       "figma": {
         "tagline": "Von der Designdatei zum laufenden Produkt, mit Agenten im Prozess",
-        "summary": "Figma ist ein kollaboratives Werkzeug für Interface-Design rund um Frames, Komponenten und Prototypen. Builderforce.ai beginnt auf einer kreativen Canvas und überführt das freigegebene Design in ein echtes Projekt, mit Agenten, die es bauen, prüfen und testen, und mit Artefakten, die mit dem Code verbunden bleiben.",
+        "summary": "Figma ist ein kollaboratives Werkzeug für Interface-Design rund um Frames, Komponenten und Prototypen. Builderforce.ai beginnt auf einem kreativen Canvas und überführt das freigegebene Design in ein echtes Projekt, mit Agenten, die es bauen, prüfen und testen, und mit Artefakten, die mit dem Code verbunden bleiben.",
         "verdict": "Wählen Sie Builderforce.ai statt Figma, wenn Idee, Design und ausgelieferte App in einem verbundenen Workflow leben sollen, statt in einer Übergabe zwischen Werkzeugen."
       },
       "canva": {
         "tagline": "Visuelle Inhalte erstellen und in verbundene, gesteuerte Arbeit überführen",
-        "summary": "Canva ist ein vorlagenbasiertes Designwerkzeug für visuelle Inhalte wie Präsentationen, Social-Media-Beiträge und Dokumente. Builderforce.ai ist eine Creation-Canvas, auf der Dokumente, Apps und Visuals verbundene Artefakte sind, die Agenten bearbeiten, prüfen und veröffentlichen können, mit Freigaben und einem Änderungsprotokoll.",
+        "summary": "Canva ist ein vorlagenbasiertes Designwerkzeug für visuelle Inhalte wie Präsentationen, Social-Media-Beiträge und Dokumente. Builderforce.ai ist ein Creation-Canvas, auf dem Dokumente, Apps und Visuals verbundene Artefakte sind, die Agenten bearbeiten, prüfen und veröffentlichen können, mit Freigaben und einem Änderungsprotokoll.",
         "verdict": "Wählen Sie Builderforce.ai statt Canva, wenn Ihre Inhalte gemeinsam von Menschen und Agenten erstellt, überarbeitet und veröffentlicht werden sollen, statt einmal exportiert und anderswo verwaltet zu werden."
       },
       "miro": {
-        "tagline": "Eine Canvas, die zu Workflows wird, nicht nur ein Whiteboard",
-        "summary": "Miro ist ein Online-Whiteboard für Brainstorming, Diagramme und Workshops. Builderforce.ai nutzt die Canvas selbst als Arbeitsfläche: Was Sie skizzieren, kann zu Aufgaben, Workflows und Agentenläufen werden, wobei Artefakte, Personen und Freigaben verbunden bleiben.",
+        "tagline": "Ein Canvas, der zu Workflows wird, nicht nur ein Whiteboard",
+        "summary": "Miro ist ein Online-Whiteboard für Brainstorming, Diagramme und Workshops. Builderforce.ai nutzt den Canvas selbst als Arbeitsfläche: Was Sie skizzieren, kann zu Aufgaben, Workflows und Agentenläufen werden, wobei Artefakte, Personen und Freigaben verbunden bleiben.",
         "verdict": "Wählen Sie Builderforce.ai statt Miro, wenn das Ergebnis eines Brainstormings in Ausführung und Auslieferung münden soll, statt ein Board zu bleiben, das abgetippt werden muss."
       },
       "notion": {
@@ -9141,7 +9143,7 @@
       },
       "n8n": {
         "tagline": "Selbst hostbar wie n8n, mit integrierten Agenten und Governance",
-        "summary": "n8n ist ein knotenbasierter Workflow-Builder, der selbst gehostet und per Code erweitert werden kann. Builderforce.ai ist ebenfalls selbst hostbar und offen und ergänzt Multi-Agenten-Orchestrierung, menschliche Freigaben, persistenten Speicher und eine gemeinsame Canvas, damit Teams Arbeit gemeinsam entwerfen, ausführen und prüfen.",
+        "summary": "n8n ist ein knotenbasierter Workflow-Builder, der selbst gehostet und per Code erweitert werden kann. Builderforce.ai ist ebenfalls selbst hostbar und offen und ergänzt Multi-Agenten-Orchestrierung, menschliche Freigaben, persistenten Speicher und einen gemeinsamen Canvas, damit Teams Arbeit gemeinsam entwerfen, ausführen und prüfen.",
         "verdict": "Wählen Sie Builderforce.ai statt n8n, wenn Sie agentengeführte Auslieferung und Governance auf selbst gehosteter Automatisierung wollen, statt jeden Ablauf von Hand zu verdrahten."
       },
       "make": {
@@ -9156,7 +9158,7 @@
       },
       "langgraph": {
         "tagline": "Agenten-Orchestrierung, die Sie nicht selbst zusammenbauen müssen",
-        "summary": "LangGraph und CrewAI sind Entwickler-Frameworks, um Agentengraphen und rollenbasierte Teams im Code zu komponieren. Builderforce.ai liefert die Orchestrierung als Produkt: Rollen, Abhängigkeitsplanung, Freigaben, Audit, Speicher und eine Canvas, sodass Teams gesteuerte Agenten betreiben, ohne die Plattform um das Framework herum zu bauen.",
+        "summary": "LangGraph und CrewAI sind Entwickler-Frameworks, um Agentengraphen und rollenbasierte Teams im Code zu komponieren. Builderforce.ai liefert die Orchestrierung als Produkt: Rollen, Abhängigkeitsplanung, Freigaben, Audit, Speicher und einen Canvas, sodass Teams gesteuerte Agenten betreiben, ohne die Plattform um das Framework herum zu bauen.",
         "verdict": "Vergleichen Sie nach Aufbauaufwand, Hosting und Governance. Wählen Sie Builderforce.ai, wenn Sie eine funktionierende, gesteuerte Agenten-Plattform wünschen, statt selbst eine zusammenzubauen und zu betreiben; prüfen Sie die aktuellen Funktionen der Projekte, bevor Sie entscheiden."
       },
       "openrouter": {
@@ -11187,7 +11189,7 @@
     "heroPromptAria": "Beschreiben Sie, was Sie erstellen möchten",
     "heroGetStarted": "Jetzt erstellen",
     "canvas": {
-      "boardAria": "Beispiel einer Creation Canvas – verbundene Objekte als Startpunkt",
+      "boardAria": "Beispiel eines Creation Canvas – verbundene Objekte als Startpunkt",
       "objectAction": "Mit diesem Objekt beginnen: {title}",
       "agentInitials": "UA",
       "agentPresence": "Live · zuweisbar",
@@ -11199,7 +11201,7 @@
         "TK"
       ],
       "alwaysOn": "Immer verfügbar",
-      "teammateAction": "{name} auf dieses Canvas holen",
+      "teammateAction": "{name} auf diesen Canvas holen",
       "team": [
         {
           "short": "CM",
@@ -11290,7 +11292,7 @@
       ],
       "startCta": "Kostenlos erstellen",
       "exploreCta": "Create entdecken",
-      "previewAria": "Beispiel einer Creation Canvas mit verbundenen aktiven Objekten",
+      "previewAria": "Beispiel eines Creation Canvas mit verbundenen aktiven Objekten",
       "sessionLabel": "Kampagnenstart · Live-Sitzung",
       "objects": [
         {
@@ -13191,7 +13193,8 @@
       "agi-si": "AGI und Superintelligenz",
       "cost-optimization": "Kostenoptimierung",
       "ai-security": "KI-Sicherheit",
-      "benchmarks": "Benchmarks"
+      "benchmarks": "Benchmarks",
+      "general": "Sonstiges"
     },
     "evidence": {
       "verified": "Verifiziert",
@@ -13213,7 +13216,10 @@
       "heading": "Was wir daraus machen würden",
       "intro": "Experimente, Architekturverbesserungen und Roadmap-Chancen, abgeleitet aus den heutigen Einträgen.",
       "rank": "#{rank}",
-      "basedOn": "Basierend auf:"
+      "basedOn": "Basierend auf:",
+      "copyAria": "Diese Empfehlungen als Prompt zur Verbesserung von BuilderForce kopieren",
+      "promptIntro": "Verbessere BuilderForce anhand der Empfehlungen aus dem Täglichen KI-Briefing vom {date}. Prüfe für jede Empfehlung, wie die aktuelle Codebasis damit umgeht, plane und implementiere dann die Änderung und nenne die Quellen, auf denen sie beruht.",
+      "promptWhyItMatters": "Warum es wichtig ist:"
     },
     "archive": {
       "heading": "Aktuelle Ausgaben",
@@ -13316,12 +13322,12 @@
         "description": "Der Code-Visualizer zeigt jetzt, was Ihre Agenten schreiben, sobald es landet. Öffnen Sie die Wissens-Ansicht der Leinwand, und ein Änderungen-Blatt listet die berührten Dateien, welches Ticket und welcher Agent sie geschrieben hat, und beim Aufklappen den Diff. Kein lokaler Checkout, kein Editor, kein Git."
       },
       "the-canvas-is-the-agent-world": {
-        "title": "Das Canvas ist die Agentenwelt: was heute läuft und wohin es geht",
+        "title": "Der Canvas ist die Agentenwelt: was heute läuft und wohin es geht",
         "description": "Ein Wachstumsteam aus fünf Agenten startet jetzt mit /starter-kit und läuft mit /launch im Web und in VS Code, mit der Agentenwelt in der Vorschau und Schreibtischen im 3D-Room. Hier lesen Sie, wie Sie es heute ausprobieren, welches Betriebsmodell dahintersteht und welche nächsten Schritte auf unserer Roadmap stehen, die noch nicht ausgeliefert sind."
       },
       "start-an-agent-team-from-a-starter-kit": {
         "title": "Ein Agententeam aus einem Starter-Kit starten und im Room mit ihm arbeiten",
-        "description": "Das Growth-Workforce-Starter-Kit liefert fünf Agenten mit Budget, Autonomiestufe und Test-Quellen. Starten Sie es aus dem Chat, mit /launch in VS Code oder aus der Studio-Vorschau, prüfen Sie, was es anfordert, starten Sie es und genehmigen Sie seine Aktionen am Desk jedes Agenten im 3D-Room."
+        "description": "Das Growth-Workforce-Starter-Kit liefert fünf Agenten mit Budget, Autonomiestufe und Test-Quellen. Starten Sie es aus dem Chat, mit /launch in VS Code oder aus der Canvas-Vorschau, prüfen Sie, was es anfordert, starten Sie es und genehmigen Sie seine Aktionen am Desk jedes Agenten im 3D-Room."
       },
       "daily-ai-brief": {
         "title": "Ein täglicher KI-Brief, der verifizierte Ergebnisse von bloßen Behauptungen trennt",
@@ -13344,12 +13350,12 @@
         "description": "Ein praktischer Leitfaden für faire, aussagekräftige Take-Home-Aufgaben: auf zwei Stunden begrenzen, längere vergüten, mit einem Raster bewerten und Blindprüfung nutzen, um Voreingenommenheit aus der Bewertung herauszuhalten."
       },
       "how-to-make-a-video-resume-in-hired-video-studio": {
-        "title": "So erstellen Sie einen Video-Lebenslauf in der Builderforce Creation Canvas (60-Sekunden-Methode)",
-        "description": "Nehmen Sie in der Builderforce Creation Canvas einen ausgefeilten 60-Sekunden-Video-Lebenslauf auf – mit Teleprompter, Wiederholungen Szene für Szene, KI-Sprecher und Rendering im Browser: vom Start bis zur Veröffentlichung in einem Tab."
+        "title": "So erstellen Sie einen Video-Lebenslauf im Builderforce Creation Canvas (60-Sekunden-Methode)",
+        "description": "Nehmen Sie im Builderforce Creation Canvas einen ausgefeilten 60-Sekunden-Video-Lebenslauf auf – mit Teleprompter, Wiederholungen Szene für Szene, KI-Sprecher und Rendering im Browser: vom Start bis zur Veröffentlichung in einem Tab."
       },
       "video-resume-examples-that-land-interviews": {
         "title": "Video-Lebenslauf-Beispiele, die zu Vorstellungsgesprächen führen (und die Muster dahinter)",
-        "description": "Drei ausgearbeitete Beispiele – einstiegsorientiert, geschichtenorientiert, wendeorientiert – zeigen, was einen Video-Lebenslauf mit Rückruf von einem ignorierten unterscheidet. Jedes öffnet sich in Studio als Startvorlage."
+        "description": "Drei ausgearbeitete Beispiele – einstiegsorientiert, geschichtenorientiert, wendeorientiert – zeigen, was einen Video-Lebenslauf mit Rückruf von einem ignorierten unterscheidet. Jedes öffnet sich auf dem Canvas als Startvorlage."
       },
       "what-makes-a-standout-candidate-profile": {
         "title": "Was ein herausragendes Kandidatenprofil ausmacht (und wie Sie eines bauen)",
@@ -13448,7 +13454,7 @@
         "description": "Der Ton Ihres Lebenslaufs zählt so viel wie sein Inhalt. Erfahren Sie, wie KI-Stimmungsanalyse schwache Formulierungen, Passivsprache und verpasste Chancen für ein bestimmteres Auftreten aufdeckt."
       },
       "product-ideation-with-builderforce": {
-        "title": "Produktideen mit Builderforce – der ursprüngliche Workflow und sein Nachfolger, die Creation Canvas",
+        "title": "Produktideen mit Builderforce – der ursprüngliche Workflow und sein Nachfolger, der Creation Canvas",
         "description": "Sehen Sie, wie sich der ursprüngliche Multi-Oberflächen-Ideenworkflow von Builderforce zu einer Creation-Canvas-Sitzung für Belege, Mockups, Projekte, Aufgaben und Agentenauslieferung entwickelt hat."
       },
       "ai-dataset-generation-best-practices": {
@@ -13632,7 +13638,7 @@
         "description": "Bauen Sie auf Builderforce ein lebendes Organigramm, das zeigt, wer tatsächlich an wen berichtet – einschließlich externer und Platzhalterrollen – und sich bei Änderungen Ihrer Belegschaft selbst aktuell hält."
       },
       "how-to-build-a-3d-world-resume-in-hired-video-studio": {
-        "title": "So bauen Sie einen 3D-Welt-Lebenslauf in der Builderforce Creation Canvas",
+        "title": "So bauen Sie einen 3D-Welt-Lebenslauf im Builderforce Creation Canvas",
         "description": "Nutzen Sie das 3D-World-Spielestudio in Builderforce, um eine erkundbare, interaktive Lebenslauf-Szene mit Three.js-gestützten Objekten und Physik zu bauen – ohne Spiel-Engine zu installieren."
       },
       "retained-vs-contingency-search-and-the-power-of-warm-intros": {
@@ -13644,8 +13650,8 @@
         "description": "Richten Sie eine Kohorte ein, schreiben Sie Lernende ein, verteilen Sie Lernaufgaben und verfolgen Sie die Klassenanalysen auf Builderforce – der Workflow für Lehrkräfte, der einen selbstgesteuerten Kurs in eine Live-Klasse verwandelt."
       },
       "how-to-make-an-animated-comic-resume-in-hired-video-studio": {
-        "title": "So erstellen Sie einen animierten Comic-Lebenslauf in der Builderforce Creation Canvas",
-        "description": "Machen Sie aus Ihrer Karrieregeschichte einen Panel-für-Panel-animierten Comic in der Builderforce Creation Canvas mit der Medienart Animation – Keyframes, Ebenen und ein im Browser gerenderter Videoexport."
+        "title": "So erstellen Sie einen animierten Comic-Lebenslauf im Builderforce Creation Canvas",
+        "description": "Machen Sie aus Ihrer Karrieregeschichte einen Panel-für-Panel-animierten Comic im Builderforce Creation Canvas mit der Medienart Animation – Keyframes, Ebenen und ein im Browser gerenderter Videoexport."
       },
       "structured-scorecards-and-blind-review-to-reduce-hiring-bias": {
         "title": "Strukturierte Bewertungsbögen und Blindprüfung: So reduzieren Sie Voreingenommenheit bei der Einstellung",
@@ -13660,11 +13666,11 @@
         "description": "Veröffentlichen Sie auf Builderforce einen Kurs als Creator oder Arbeitgeber – strukturieren Sie Module, laden Sie SCORM-1.2-Pakete hoch, verfolgen Sie den Abschluss mit dem integrierten xAPI-LRS und stellen Sie verifizierbare Zertifikate aus."
       },
       "how-to-make-a-podcast-episode-in-hired-video-studio": {
-        "title": "So produzieren Sie eine Podcast-Folge in der Builderforce Creation Canvas (Schritt für Schritt)",
-        "description": "Nehmen Sie eine Audiofolge im Podcast-Stil in der Builderforce Creation Canvas auf, skripten und veröffentlichen Sie sie – mit Teleprompter, KI-Sprecher und Mehrspur-Audiobearbeitung, ohne den Browser zu verlassen."
+        "title": "So produzieren Sie eine Podcast-Folge im Builderforce Creation Canvas (Schritt für Schritt)",
+        "description": "Nehmen Sie eine Audiofolge im Podcast-Stil im Builderforce Creation Canvas auf, skripten und veröffentlichen Sie sie – mit Teleprompter, KI-Sprecher und Mehrspur-Audiobearbeitung, ohne den Browser zu verlassen."
       },
       "every-diagram-format-the-canvas-reads": {
-        "title": "Alle Diagrammformate, die die Creation Canvas liest und schreibt",
+        "title": "Alle Diagrammformate, die der Creation Canvas liest und schreibt",
         "description": "Neun Notationen – Draw.io, Mermaid, PlantUML, Graphviz DOT, BPMN 2.0, Excalidraw, ArchiMate, SVG und Visio – werden in einen gemeinsamen Graphen eingelesen, sodass jedes vorhandene Diagramm zu jedem Diagramm werden kann, das Sie brauchen."
       },
       "idea-to-real-the-operating-methodology": {
@@ -13689,15 +13695,15 @@
       },
       "creation-canvas-functionality-guide": {
         "title": "Creation-Canvas-Leitfaden: Bauen, Analysieren, Zusammenarbeiten und in 3D arbeiten",
-        "description": "Ein praktischer Leitfaden zur Funktionalität der Creation Canvas, einschließlich Objekten, Brain-Umfang und -Review, Datei- und Datenabläufen, 2D- und 3D-Navigation, Zusammenarbeit und Export."
+        "description": "Ein praktischer Leitfaden zur Funktionalität des Creation Canvas, einschließlich Objekten, Brain-Umfang und -Review, Datei- und Datenabläufen, 2D- und 3D-Navigation, Zusammenarbeit und Export."
       },
       "whats-new-always-on-canvas-workspace": {
-        "title": "Neu: Eine immer aktive Canvas, native Dateien und verbundene Werkzeuge",
-        "description": "Die neueste Version von Builderforce hält die Creation Canvas im Zentrum des Produkts, öffnet Werkzeuge und Referenzseiten neben Ihrer Arbeit und bringt umfangreichere Dateien, Integrationen, Freigabe und lokal-zuerst-Erstellung."
+        "title": "Neu: Ein immer aktiver Canvas, native Dateien und verbundene Werkzeuge",
+        "description": "Die neueste Version von Builderforce hält den Creation Canvas im Zentrum des Produkts, öffnet Werkzeuge und Referenzseiten neben Ihrer Arbeit und bringt umfangreichere Dateien, Integrationen, Freigabe und lokal-zuerst-Erstellung."
       },
       "learn-how-to-build-an-llm-interactive-course": {
         "title": "Lernen Sie, ein LLM zu bauen – von den Daten bis zum Deployment",
-        "description": "Erzeugen Sie auf der Creation Canvas einen kompletten interaktiven LLM-Kurs, arbeiten Sie praktische Labs und Prüfungen durch und exportieren Sie das Training in jedes SCORM-kompatible LMS."
+        "description": "Erzeugen Sie auf dem Creation Canvas einen kompletten interaktiven LLM-Kurs, arbeiten Sie praktische Labs und Prüfungen durch und exportieren Sie das Training in jedes SCORM-kompatible LMS."
       },
       "best-ai-coding-agents-compared": {
         "title": "KI-Coding- und Agentenplattformen – ein Leitfaden, der bei den Kriterien beginnt",
@@ -13717,7 +13723,7 @@
       },
       "builderforce-vs-github-copilot": {
         "title": "Builderforce.ai und GitHub Copilot – Welchen Workflow kaufen Sie?",
-        "description": "Vergleichen Sie Editor-Unterstützung mit einer verbundenen Kreativ-Canvas und gesteuerter Auslieferung anhand aktueller, überprüfbarer Kriterien."
+        "description": "Vergleichen Sie Editor-Unterstützung mit einem verbundenen Kreativ-Canvas und gesteuerter Auslieferung anhand aktueller, überprüfbarer Kriterien."
       },
       "builderforce-vs-lovable-replit-v0": {
         "title": "Builderforce.ai, Lovable, Replit und v0 — KI-App-Builder danach vergleichen, was nach dem ersten Entwurf passiert",
@@ -13729,43 +13735,43 @@
       },
       "brain-operates-the-creation-canvas": {
         "title": "Brain ist ein Canvas-Bediener, kein Chatbot neben der Arbeit",
-        "description": "Builderforce Brain kann eine eingegrenzte Creation Canvas lesen, unterstützte Objektfelder verfassen, Objekte anordnen, typisierte Beziehungen anlegen und über einen Prüfen-vor-Ändern-Vertrag native Aktionen vorschlagen."
+        "description": "Builderforce Brain kann einen eingegrenzten Creation Canvas lesen, unterstützte Objektfelder verfassen, Objekte anordnen, typisierte Beziehungen anlegen und über einen Prüfen-vor-Ändern-Vertrag native Aktionen vorschlagen."
       },
       "create-before-you-sign-up": {
-        "title": "Erstellen vor der Anmeldung: Eine private Canvas, die mit der Arbeit wächst",
-        "description": "Starten Sie auf Ihrem Gerät ohne Konto eine vollständige Builderforce Creation Canvas und melden Sie sich erst an, wenn Veröffentlichung, Auslieferung, Training, Integrationen oder Live-Zusammenarbeit dauerhafte Workspace-Ressourcen brauchen."
+        "title": "Erstellen vor der Anmeldung: Ein privater Canvas, der mit der Arbeit wächst",
+        "description": "Starten Sie auf Ihrem Gerät ohne Konto einen vollständigen Builderforce Creation Canvas und melden Sie sich erst an, wenn Veröffentlichung, Auslieferung, Training, Integrationen oder Live-Zusammenarbeit dauerhafte Workspace-Ressourcen brauchen."
       },
       "creation-canvas-templates-frames-branches-checkpoints": {
-        "title": "Von der leeren Canvas zum wiederholbaren Playbook: Vorlagen, Rahmen, Branches und Checkpoints",
-        "description": "Beginnen Sie mit den Paketen der Builderforce Creation Canvas, speichern Sie wiederverwendbare Rahmen, bewahren Sie benannte Checkpoints auf, verzweigen Sie Experimente und führen Sie Objekte ausdrücklich zusammen, statt ganze Workspaces zu kopieren."
+        "title": "Vom leeren Canvas zum wiederholbaren Playbook: Vorlagen, Rahmen, Branches und Checkpoints",
+        "description": "Beginnen Sie mit den Paketen des Builderforce Creation Canvas, speichern Sie wiederverwendbare Rahmen, bewahren Sie benannte Checkpoints auf, verzweigen Sie Experimente und führen Sie Objekte ausdrücklich zusammen, statt ganze Workspaces zu kopieren."
       },
       "design-build-debug-one-spatial-workspace": {
         "title": "Entwerfen, Bauen und Debuggen in einem räumlichen Workspace",
         "description": "Verbinden Sie Website- und WYSIWYG-Prototypen in einer Creation Session mit Code, Repository-Kontext, Editor-Auswahlen, Diagnosen, Terminalausgabe, lokalen Diensten und Browser-Vorschauen."
       },
       "forty-eight-live-objects-one-creation-canvas": {
-        "title": "48 Live-Objekte, eine erweiterbare Creation Canvas",
-        "description": "Ein Blick in die registergesteuerte Architektur der Builderforce Creation Canvas: 48 Objektarten, zehn Palettengruppen, sechs semantische Verbindungstypen, Fähigkeits-Gates, sicherer KI-Kontext und ein Vertrag, den Web und VS Code teilen."
+        "title": "48 Live-Objekte, ein erweiterbarer Creation Canvas",
+        "description": "Ein Blick in die registergesteuerte Architektur des Builderforce Creation Canvas: 48 Objektarten, zehn Palettengruppen, sechs semantische Verbindungstypen, Fähigkeits-Gates, sicherer KI-Kontext und ein Vertrag, den Web und VS Code teilen."
       },
       "live-data-stories-on-the-creation-canvas": {
-        "title": "Von Rohzeilen zur Live-Datengeschichte auf einer Canvas",
-        "description": "Importieren Sie tabellarische Belege, profilieren Sie sie, erstellen Sie Diagramme und Kennzahlen, bauen Sie Dashboards und Berichte und bewahren Sie die Quellbeziehungen hinter einer Datengeschichte für die Führungsebene in der Builderforce Creation Canvas."
+        "title": "Von Rohzeilen zur Live-Datengeschichte auf einem Canvas",
+        "description": "Importieren Sie tabellarische Belege, profilieren Sie sie, erstellen Sie Diagramme und Kennzahlen, bauen Sie Dashboards und Berichte und bewahren Sie die Quellbeziehungen hinter einer Datengeschichte für die Führungsebene im Builderforce Creation Canvas."
       },
       "visual-team-rituals-humans-and-agents": {
         "title": "Visuelle Team-Rituale mit Menschen und KI-Agenten durchführen",
         "description": "Bringen Sie Mitarbeiter und Agenten in einem gemeinsamen Stand-up-Objekt zusammen, machen Sie Fortschritt und Blocker sichtbar und verwandeln Sie freigegebene Folgeaufgaben in verbundene Arbeit, ohne den Kontext des Rituals zu verlieren."
       },
       "build-and-train-evermind-on-the-creation-canvas": {
-        "title": "Ein Evermind-Modell auf der Creation Canvas bauen, abstimmen und evaluieren",
-        "description": "Entwerfen Sie eine Evermind-Modell-Pipeline visuell, verbinden Sie Datensätze und Evaluierungs-Gates, arbeiten Sie mit Spezialisten zusammen und liefern Sie ein gesteuertes Modell aus, ohne die Creation Canvas zu verlassen."
+        "title": "Ein Evermind-Modell auf dem Creation Canvas bauen, abstimmen und evaluieren",
+        "description": "Entwerfen Sie eine Evermind-Modell-Pipeline visuell, verbinden Sie Datensätze und Evaluierungs-Gates, arbeiten Sie mit Spezialisten zusammen und liefern Sie ein gesteuertes Modell aus, ohne den Creation Canvas zu verlassen."
       },
       "compare-projects-and-build-an-executive-roadmap": {
         "title": "Projekte visuell vergleichen und eine belegbasierte Führungs-Roadmap bauen",
-        "description": "Nutzen Sie die Builderforce Creation Canvas, um Funktionen, Reifegrad, Leistung und Auslieferungsbelege von Projekten zu vergleichen, und machen Sie daraus eine Roadmap für die Führungsebene oder den Vertrieb."
+        "description": "Nutzen Sie den Builderforce Creation Canvas, um Funktionen, Reifegrad, Leistung und Auslieferungsbelege von Projekten zu vergleichen, und machen Sie daraus eine Roadmap für die Führungsebene oder den Vertrieb."
       },
       "creation-canvas-beyond-chat": {
-        "title": "Jenseits des Chats – warum Erschaffen eine Canvas braucht und kein weiteres Prompt-Fenster",
-        "description": "Die Builderforce Creation Canvas behält den vertrauten KI-Prompt bei und macht Workflows, Websites, Daten, Modelle, Agenten und Auslieferung zu Live-Objekten in einer dauerhaften Sitzung."
+        "title": "Jenseits des Chats – warum Erschaffen einen Canvas braucht und kein weiteres Prompt-Fenster",
+        "description": "Der Builderforce Creation Canvas behält den vertrauten KI-Prompt bei und macht Workflows, Websites, Daten, Modelle, Agenten und Auslieferung zu Live-Objekten in einer dauerhaften Sitzung."
       },
       "customer-feedback-to-ten-mockups": {
         "title": "Von Kundenfeedback zu zehn interaktiven Mockups in einer Sitzung",
@@ -13865,7 +13871,7 @@
       },
       "bring-your-skills-with-you": {
         "title": "Nehmen Sie Ihre Skills mit – ein Skill-Ordner, jeder Agent",
-        "description": "Die Abläufe, die Ihr Team für Claude Code, Codex oder den .agents-Ordner eines Repositories geschrieben hat, laden jetzt unverändert in BuilderForce – samt Skripten und Referenzen –, und jeder hier geschriebene Skill verlässt uns als derselbe Standardordner. Ein Skill, im Web, in VS Code, in Rovr, auf der Canvas und in jedem Cloud-Lauf."
+        "description": "Die Abläufe, die Ihr Team für Claude Code, Codex oder den .agents-Ordner eines Repositories geschrieben hat, laden jetzt unverändert in BuilderForce – samt Skripten und Referenzen –, und jeder hier geschriebene Skill verlässt uns als derselbe Standardordner. Ein Skill, im Web, in VS Code, in Rovr, auf dem Canvas und in jedem Cloud-Lauf."
       },
       "builderforce-in-your-editors-agent-chat-area": {
         "title": "BuilderForce sitzt jetzt im Agent-Chat-Bereich von VS Code, neben Ihrem Code",
@@ -13889,7 +13895,7 @@
       },
       "publish-a-job-posting-to-your-job-boards": {
         "title": "Veröffentlichen Sie eine Stellenanzeige auf Ihren Jobbörsen – und wissen Sie, wo sie tatsächlich live ist",
-        "description": "Eine Stellenanzeige auf der Canvas ließ sich schreiben, zählen und gegen sie vorauswählen, aber keinem einzigen Bewerber zeigen. Jetzt geht sie von der Karte aus an Ihre verbundenen Jobbörsen, und die Karte sagt nur dort „live“, wo eine Börse es bestätigt hat."
+        "description": "Eine Stellenanzeige auf dem Canvas ließ sich schreiben, zählen und gegen sie vorauswählen, aber keinem einzigen Bewerber zeigen. Jetzt geht sie von der Karte aus an Ihre verbundenen Jobbörsen, und die Karte sagt nur dort „live“, wo eine Börse es bestätigt hat."
       },
       "schedule-your-board-pack-from-finance": {
         "title": "Planen Sie das Board-Paket einmal – und bauen Sie es nicht jeden Monat neu",
@@ -13900,20 +13906,20 @@
         "description": "Spawn ist ein Desktop-Builder für Roblox-Creator ab 13 Jahren. Beschreiben Sie das Spiel, und er baut die Teile, das Luau und die Benutzeroberfläche in Roblox Studio. Er verbindet sich von selbst, ein Build ist ein einziger Rückgängig-Schritt, fehlgeschlagene Builds sind kostenlos, und Sicherheitsregeln für junge Creator sind eingebaut."
       },
       "make-video-scenes-and-movies-on-the-canvas": {
-        "title": "Beschreiben Sie eine Geschichte, bekommen Sie einen Film – Video auf der Canvas",
-        "description": "Die Canvas macht jetzt aus einem Satz einen echten Videoclip und aus einer Geschichte einen geplanten, gerenderten und geschnittenen Kurzfilm. Studio kann erzeugte Clips direkt in die Apps einbauen, die es baut."
+        "title": "Beschreiben Sie eine Geschichte, bekommen Sie einen Film – Video auf dem Canvas",
+        "description": "Der Canvas macht jetzt aus einem Satz einen echten Videoclip und aus einer Geschichte einen geplanten, gerenderten und geschnittenen Kurzfilm. Der Canvas kann erzeugte Clips direkt in die Apps einbauen, die er baut."
       },
       "studio-makes-the-images-your-app-needs": {
-        "title": "Studio erzeugt die Bilder, die Ihre App braucht",
-        "description": "Builderforce Studio erzeugt jetzt die Hero-Grafiken, Illustrationen und Produktbilder in den Apps, die es baut, speichert sie in Ihrem Workspace und schreibt dauerhafte Links in den Code, sodass ein erster Entwurf wie das fertige Produkt aussieht."
+        "title": "Der Canvas erzeugt die Bilder, die Ihre App braucht",
+        "description": "Der Builderforce-Canvas erzeugt jetzt die Hero-Grafiken, Illustrationen und Produktbilder in den Apps, die er baut, speichert sie in Ihrem Workspace und schreibt dauerhafte Links in den Code, sodass ein erster Entwurf wie das fertige Produkt aussieht."
       },
       "your-canvas-app-is-a-real-project": {
-        "title": "Die App auf Ihrer Canvas ist jetzt ein echtes Projekt",
-        "description": "Drücken Sie auf einer beliebigen Canvas auf App, und Sie bekommen den vollständigen Studio-Workspace an Ort und Stelle, mit echten Dateien, einer Laufzeit, die einen Server ausführen kann, einem Terminal, einer Datenbank und Veröffentlichung. Zum Start ist kein Konto nötig, und „Arbeit behalten“ übernimmt die App in eines."
+        "title": "Die App auf Ihrem Canvas ist jetzt ein echtes Projekt",
+        "description": "Drücken Sie auf einem beliebigen Canvas auf App, und Sie bekommen den vollständigen App-Workspace des Canvas an Ort und Stelle, mit echten Dateien, einer Laufzeit, die einen Server ausführen kann, einem Terminal, einer Datenbank und Veröffentlichung. Zum Start ist kein Konto nötig, und „Arbeit behalten“ übernimmt die App in eines."
       },
       "builderforce-studio-describe-it-run-it": {
-        "title": "Builderforce Studio – App beschreiben, laufen sehen, jede Version behalten",
-        "description": "studio.builderforce.ai macht aus einem Prompt in einem Fenster eine laufende App. Jeder Agent-Zug wird zu einer Version, die Sie wiederherstellen können, die Daten der App haben eine eigene Datenbankansicht, und Node-, Vue- und Svelte-Projekte laufen direkt in Ihrem Browser."
+        "title": "Der Builderforce-Canvas – App beschreiben, laufen sehen, jede Version behalten",
+        "description": "builderforce.ai/create macht aus einem Prompt in einem Fenster eine laufende App. Jeder Agent-Zug wird zu einer Version, die Sie wiederherstellen können, die Daten der App haben eine eigene Datenbankansicht, und Node-, Vue- und Svelte-Projekte laufen direkt in Ihrem Browser."
       },
       "publish-your-evermind-to-hugging-face": {
         "title": "Stellen Sie das trainierte Modell auf Hugging Face – von der Seite aus, auf der Sie es trainiert haben",
@@ -13921,7 +13927,7 @@
       },
       "ideas-scratchpad-on-the-canvas": {
         "title": "Halten Sie die Idee fest, bevor sie weg ist – und wissen Sie, welche Sie wirklich getestet haben",
-        "description": "Jede Canvas hat jetzt einen Ideen-Notizblock. Halten Sie eine Idee in einem Satz fest, verfolgen Sie sie vom ersten Gedanken bis zur Validierung und planen Sie das Kundeninterview, das sie testet – auf demselben Board, auf dem sie Wirklichkeit wird."
+        "description": "Jeder Canvas hat jetzt einen Ideen-Notizblock. Halten Sie eine Idee in einem Satz fest, verfolgen Sie sie vom ersten Gedanken bis zur Validierung und planen Sie das Kundeninterview, das sie testet – auf demselben Board, auf dem sie Wirklichkeit wird."
       },
       "list-your-startup-and-meet-investors": {
         "title": "Listen Sie Ihr Startup, treffen Sie Investoren und behalten Sie Ihre Runway auf demselben Board im Blick",
@@ -13929,7 +13935,7 @@
       },
       "sign-measure-and-plug-in-inside-the-room": {
         "title": "Freigeben, Zahlen lesen, eigene Werkzeuge anschließen – mitten im Raum",
-        "description": "Die Canvas konnte schon sagen, dass eine Änderung eine Unterschrift braucht, jede Kennzahl einmal definieren und ein Widget eines Drittanbieters registrieren. Es fehlte nur der Ort, um eines der drei zu tun. Der Raum hat jetzt einen Freigabeschalter, ein Live-Kennzahlen-Board und Stellplätze für Drittanbieter-Widgets."
+        "description": "Der Canvas konnte schon sagen, dass eine Änderung eine Unterschrift braucht, jede Kennzahl einmal definieren und ein Widget eines Drittanbieters registrieren. Es fehlte nur der Ort, um eines der drei zu tun. Der Raum hat jetzt einen Freigabeschalter, ein Live-Kennzahlen-Board und Stellplätze für Drittanbieter-Widgets."
       },
       "delegate-the-search-not-the-decision": {
         "title": "Delegieren Sie die Suche, nicht die Entscheidung",
@@ -13940,12 +13946,12 @@
         "description": "Pipeline, Kampagnen, Wochenzahlen, Auszahlungen und Empfehlungslink waren schon gebaut – und nur die eigenen Partner von Builderforce konnten sie öffnen. Jetzt besitzt jedes Konto eines, und Reach ist der Ort, an dem es lebt."
       },
       "one-canvas-inside-another": {
-        "title": "Eine Canvas, die in einer anderen läuft",
-        "description": "Das Ausscheiden eines Mitarbeiters ist ein Ablauf. Eine Beförderung ebenfalls – und sie enthält den ersten. Bisher war jede Canvas ein geschlossenes System, und der gemeinsame Teil musste in jeder neu gezeichnet werden. Eine Canvas lässt sich jetzt als ein einziger Schritt auf eine andere setzen, mit den Parametern, die sie akzeptiert, direkt vom Board abgelesen."
+        "title": "Ein Canvas, der in einem anderen läuft",
+        "description": "Das Ausscheiden eines Mitarbeiters ist ein Ablauf. Eine Beförderung ebenfalls – und sie enthält den ersten. Bisher war jeder Canvas ein geschlossenes System, und der gemeinsame Teil musste in jedem neu gezeichnet werden. Ein Canvas lässt sich jetzt als ein einziger Schritt auf einen anderen setzen, mit den Parametern, die er akzeptiert, direkt vom Board abgelesen."
       },
       "send-the-link-join-without-an-account": {
         "title": "Schicken Sie jemandem den Link – und lassen Sie ihn ohne Konto beitreten",
-        "description": "Eine Canvas zu teilen wurde schlechter, sobald man sich registrierte. Jedes gespeicherte Board kann jetzt einen Link erzeugen, der Ansicht, Kommentar oder Bearbeitung erlaubt, und wer ihn öffnet, kann durch Eingabe eines Namens beitreten – ohne Anmeldung, ohne Passwort, als echter Mitarbeiter."
+        "description": "Einen Canvas zu teilen wurde schlechter, sobald man sich registrierte. Jedes gespeicherte Board kann jetzt einen Link erzeugen, der Ansicht, Kommentar oder Bearbeitung erlaubt, und wer ihn öffnet, kann durch Eingabe eines Namens beitreten – ohne Anmeldung, ohne Passwort, als echter Mitarbeiter."
       },
       "stand-up-inside-your-board": {
         "title": "Halten Sie das Stand-up in Ihrem Board",
@@ -13953,7 +13959,7 @@
       },
       "walk-me-through-what-you-made": {
         "title": "Vierundzwanzig Dinge sind auf Ihrem Board gelandet. Hier ist der Einstieg.",
-        "description": "Eine generierte Canvas ist das funktionierende Produkt und für den, der nur eine Frage gestellt hat, eine Wand. Der Rundgang gruppiert, was entstanden ist, ordnet es danach, was wen speist, und führt Sie Station für Station herum."
+        "description": "Ein generierter Canvas ist das funktionierende Produkt und für den, der nur eine Frage gestellt hat, eine Wand. Der Rundgang gruppiert, was entstanden ist, ordnet es danach, was wen speist, und führt Sie Station für Station herum."
       },
       "import-your-records": {
         "title": "Importieren Sie ein Quartal an Datensätzen auf einmal – und sehen Sie die Board-Linsen sich bewegen",
@@ -13981,22 +13987,22 @@
       },
       "slash-commands-now-work-on-the-web": {
         "title": "Tippen Sie / im Web. Starten Sie eine App aus einem Kit in einer Zeile.",
-        "description": "Die Slash-Befehle, die bisher nur in der Desktop-App existierten, funktionieren jetzt im Web-Composer: im Brain-Panel, in Studio und auf der Creation Canvas. Tippen Sie /starter-kit react-node, und eine neue App wird sofort erstellt und auf Ihrem Board geöffnet, ohne Modell-Runde."
+        "description": "Die Slash-Befehle, die bisher nur in der Desktop-App existierten, funktionieren jetzt im Web-Composer: im Brain-Panel und auf dem Creation Canvas. Tippen Sie /starter-kit react-node, und eine neue App wird sofort erstellt und auf Ihrem Board geöffnet, ohne Modell-Runde."
       },
       "run-your-app-on-the-canvas": {
         "title": "Führen Sie die App aus, die Ihr Board gerade gebaut hat – ohne das Board zu verlassen",
-        "description": "Eine Canvas, die ein Backend, eine Seite und eine Einrichtungsnotiz schreibt, hatte keinen Ort, sie auszuführen. Die App-Oberfläche setzt jede Code-Karte zu einer lauffähigen Anwendung zusammen, in echten Gerätebreiten, auf demselben Board, auf dem Sie sie gebaut haben."
+        "description": "Ein Canvas, der ein Backend, eine Seite und eine Einrichtungsnotiz schreibt, hatte keinen Ort, sie auszuführen. Die App-Oberfläche setzt jede Code-Karte zu einer lauffähigen Anwendung zusammen, in echten Gerätebreiten, auf demselben Board, auf dem Sie sie gebaut haben."
       },
       "build-a-3d-world-in-the-browser": {
         "title": "Bauen Sie eine 3D-Welt im Browser – und gehen Sie darin umher",
-        "description": "Platzieren Sie Objekte, bewegen Sie eine Kamera und durchstreifen Sie eine Szene mit echter Physik, auf derselben Canvas, die Ihren Code schreibt. Hier gebaute Spiele sind spielbar, einschließlich eines Roblox-Platzes, der im Browser dekodiert und begangen wird."
+        "description": "Platzieren Sie Objekte, bewegen Sie eine Kamera und durchstreifen Sie eine Szene mit echter Physik, auf demselben Canvas, der Ihren Code schreibt. Hier gebaute Spiele sind spielbar, einschließlich eines Roblox-Platzes, der im Browser dekodiert und begangen wird."
       },
       "read-any-pdf-even-the-scanned-ones": {
         "title": "Lesen Sie jedes PDF – auch die gescannten, die niemand durchsuchen kann",
         "description": "Moderne PDFs speichern Glyphenindizes, keine Buchstaben, weshalb so viele Werkzeuge Kauderwelsch zurückgeben. Hier steht, was tatsächlich schiefgeht und was jetzt passiert, wenn Sie einen Scan, einen Vertrag oder einen Lebenslauf auf das Board legen."
       },
       "the-canvas-gave-the-screen-back-to-the-board": {
-        "title": "Vier Leisten Oberfläche entfernt – die Canvas hat den Bildschirm dem Board zurückgegeben",
+        "title": "Vier Leisten Oberfläche entfernt – der Canvas hat den Bildschirm dem Board zurückgegeben",
         "description": "Ein Workspace, der ein Viertel des Fensters für Bedienelemente aufwendete, und was sich änderte, als die Regel lautete: Einklappen verbirgt Bedienelemente, nie den Status. Mit Vorher und Nachher."
       },
       "close-the-deal-on-the-board-you-built-it-on": {
@@ -14097,7 +14103,7 @@
       },
       "agents-that-run-their-own-code": {
         "title": "Das Brain führt jetzt seinen eigenen Code aus — installieren, testen und bauen, direkt in Ihrem Browser",
-        "description": "Ein Agent, der Code schreibt, ihn aber nicht ausführen kann, übergibt Ihnen ungeprüfte Arbeit. Das Brain auf dem Canvas und in Studio installiert jetzt Pakete, führt Tests aus, baut und prüft Typen in Ihrem eigenen Browser, behebt, was fehlschlägt, und zeigt Ihnen eine Änderung, die bereits bestanden hat."
+        "description": "Ein Agent, der Code schreibt, ihn aber nicht ausführen kann, übergibt Ihnen ungeprüfte Arbeit. Das Brain auf dem Canvas installiert jetzt Pakete, führt Tests aus, baut und prüft Typen in Ihrem eigenen Browser, behebt, was fehlschlägt, und zeigt Ihnen eine Änderung, die bereits bestanden hat."
       },
       "models-that-run-on-your-machine": {
         "title": "Ein Modell auf dem eigenen Rechner ausführen und übergeben, ohne den Faden zu verlieren",
@@ -14129,7 +14135,7 @@
       },
       "no-account-no-gpu-you-choose-where-it-runs": {
         "title": "Kein Konto, keine GPU, kein Netz – und Sie bestimmen, wohin Ihre Worte gehen",
-        "description": "Studio und Rovr starten jetzt mit einem funktionierenden Modell – ohne Konto, ohne Registrierungsaufruf und ohne GPU. Jede Oberfläche – das Web, die VS-Code-Erweiterung und der Rovr-Seitenbereich – stellt eine einzige Frage dazu, wo Ihre Worte laufen: Nur lokal, Hybrid oder ein bestimmtes Modell. Und Hybrid lernt auf Ihrem Gerät, welche Züge lokal bleiben."
+        "description": "Die Leinwand und Rovr starten jetzt mit einem funktionierenden Modell – ohne Konto, ohne Registrierungsaufruf und ohne GPU. Jede Oberfläche – das Web, die VS-Code-Erweiterung und der Rovr-Seitenbereich – stellt eine einzige Frage dazu, wo Ihre Worte laufen: Nur lokal, Hybrid oder ein bestimmtes Modell. Und Hybrid lernt auf Ihrem Gerät, welche Züge lokal bleiben."
       },
       "train-a-lora-adapter-in-python-in-your-browser-tab": {
         "title": "Trainieren Sie einen LoRA-Adapter in Python, in dem Browser-Tab, in dem Sie ihn gebaut haben",
@@ -16053,7 +16059,7 @@
       "company": "Unternehmen",
       "companySoon": {
         "soonTitle": "Shopfronts kommen mit veröffentlichten Websites",
-        "soonBody": "Ein Shopfront ist die veröffentlichte Website eines Unternehmens, die im Marktplatz durchsucht werden kann. Websites werden bereits heute aus der Canvas veröffentlicht; das Eintragen hier kommt mit dem Shopfront-Typ. Bis dahin bleibt dieses Label sichtbar, aber inaktiv, statt ausgeblendet zu werden, damit du sehen kannst, was noch kommt.",
+        "soonBody": "Ein Shopfront ist die veröffentlichte Website eines Unternehmens, die im Marktplatz durchsucht werden kann. Websites werden bereits heute aus dem Canvas veröffentlicht; das Eintragen hier kommt mit dem Shopfront-Typ. Bis dahin bleibt dieses Label sichtbar, aber inaktiv, statt ausgeblendet zu werden, damit du sehen kannst, was noch kommt.",
         "soonAction": "Sieh, was ein Unternehmen freischaltet"
       },
       "agent": "Agenten",
@@ -21362,16 +21368,16 @@
   },
   "orchestrationWorkspace": {
     "title": "Live-Orchestrierung",
-    "subtitle": "Laufende Agenten-Workflows. Der DAG ist die Arbeitsfläche — die Erstellung bleibt auf der Canvas.",
+    "subtitle": "Laufende Agenten-Workflows. Der DAG ist die Arbeitsfläche — die Erstellung bleibt auf dem Canvas.",
     "loading": "Laufende Runs werden geladen…",
     "error": "Laufende Runs konnten nicht geladen werden.",
-    "empty": "Keine Workflows in Ausführung. Starte einen Run von der Canvas.",
+    "empty": "Keine Workflows in Ausführung. Starte einen Run vom Canvas.",
     "selectRun": "In Ausführung",
     "live": "Live",
     "loadingGraph": "Graph wird geladen…",
     "noGraph": "Noch keine Graphdaten für diesen Run.",
     "openCanvas": "Canvas öffnen",
-    "authoringHint": "Um einen Workflow zu erstellen, öffne die Creation Canvas.",
+    "authoringHint": "Um einen Workflow zu erstellen, öffne den Creation Canvas.",
     "refresh": "Aktualisieren",
     "unnamed": "Unbenannter Run"
   },
@@ -22465,10 +22471,6 @@
       "canvas": {
         "title": "Canvas",
         "tagline": "Ein Board, vom Prompt zum Produkt."
-      },
-      "studio": {
-        "title": "Studio",
-        "tagline": "Eine App beschreiben und laufen sehen."
       },
       "blog": {
         "title": "Blog",
@@ -23830,7 +23832,9 @@
       "starting": "Wird gestartet …",
       "publish": "Veröffentlichen",
       "publishTitle": "Diese Website veröffentlichen",
-      "running": "Läuft"
+      "running": "Läuft",
+      "worldNote": "Die Welt läuft hinter diesem Panel weiter. Zieh an seinem Rand, um die Größe zu ändern.",
+      "readingsLabel": "Ansicht"
     },
     "brainHistory": "Sitzungsverlauf",
     "promptPlacement": {
@@ -23886,7 +23890,7 @@
       "keepTheirs": "Die andere behalten",
       "restoreCopy": "Meine Bearbeitung als Kopie behalten"
     },
-    "noticeStorageUnavailable": "Dieser Browser kann Boards nicht auf diesem Gerät speichern, daher würde hier nichts erhalten bleiben. Öffne Studio in einem normalen Fenster oder erlaube Website-Speicher.",
+    "noticeStorageUnavailable": "Dieser Browser kann Boards nicht auf diesem Gerät speichern, daher würde hier nichts erhalten bleiben. Öffne den Canvas in einem normalen Fenster oder erlaube Website-Speicher.",
     "noticePlanLimitBoard": "Das Limit deines Tarifs für gespeicherte Boards ist erreicht. Dieses Board bleibt auf diesem Gerät, bis du upgradest.",
     "noticeConflictsHeld": "{count, plural, one {# Bearbeitung kollidiert mit einer Änderung aus einem anderen Tab oder Gerät. Prüfe sie im Brain-Chat.} other {# Bearbeitungen kollidieren mit Änderungen aus einem anderen Tab oder Gerät. Prüfe sie im Brain-Chat.}}",
     "scopeKind": "Geltungsbereich",
@@ -24359,7 +24363,7 @@
       "statusImported": "Importiert",
       "statusImporting": "Wird gelesen",
       "statusTooLarge": "Zu groß zum Lesen",
-      "tooLargeShape": "Angehängt – Dateien über {limit} MB werden auf der Canvas nicht gelesen",
+      "tooLargeShape": "Angehängt – Dateien über {limit} MB werden auf dem Canvas nicht gelesen",
       "statusAttached": "Angehängt",
       "statusUnreadable": "Konnte nicht gelesen werden",
       "statusTextUnavailable": "Text nicht extrahierbar",
@@ -25295,7 +25299,7 @@
     "starterProductDiscovery": "Produktentdeckung",
     "starterProductDiscoveryDescription": "Fasse Kundenfeedback zu gewünschten Funktionen, visuellen Mockups und einer Liefer-Roadmap zusammen.",
     "createTypeTitle": "Was möchtest du erstellen?",
-    "createTypeSubtitle": "Jede dieser Optionen öffnet dieselbe Canvas — der einzige Unterschied ist, worum sie beim Öffnen bittet. Workflows, Daten, Personen und Brain fügst du drinnen hinzu.",
+    "createTypeSubtitle": "Jede dieser Optionen öffnet denselben Canvas — der einzige Unterschied ist, worum er beim Öffnen bittet. Workflows, Daten, Personen und Brain fügst du drinnen hinzu.",
     "existingCreations": "Deine bestehenden Kreationen",
     "existingCreationsSubtitle": "Öffne ein Projekt, einen Agenten, eine Website, App, Evermind, ein LLM, Voice, Video, einen Workflow oder eine Brain-Session in ihrem Canvas.",
     "loadingCreations": "Kreationen werden geladen…",
@@ -25537,8 +25541,8 @@
       "stepCredentials": "Füge Account SID, API Key SID (oder Account SID) und Auth Token hinzu. Geheimnisse bleiben im vorhandenen verschlüsselten Integrationsspeicher.",
       "stepTest": "Teste die Verbindung hier. Lass sie aktiviert, damit Workflow-Aktionen sie verwenden können.",
       "stepReturn": "Kehre zum Canvas zurück, baue den Workflow und führe dann die End-to-End-Demo mit einer echten Twilio-Nummer aus.",
-      "connectedStatus": "Für dieses Canvas ist eine aktivierte Twilio-Verbindung verfügbar.",
-      "missingStatus": "Dieses Canvas benötigt eine aktivierte Twilio-Verbindung, bevor der Auslieferungsschritt ausgeführt werden kann.",
+      "connectedStatus": "Für diesen Canvas ist eine aktivierte Twilio-Verbindung verfügbar.",
+      "missingStatus": "Dieser Canvas benötigt eine aktivierte Twilio-Verbindung, bevor der Auslieferungsschritt ausgeführt werden kann.",
       "embedTitle": "Bringe dieses Erlebnis auf deine Website",
       "embedBody": "Nutze die vorhandenen eingebetteten Funktionen, um das Kundenerlebnis zu installieren, Identität und Events zu übergeben und den Twilio-Workflow dahinter zu betreiben.",
       "openEmbed": "Eingebettete Funktionen öffnen"
@@ -26072,23 +26076,23 @@
     "agentCreatedReady": "Agent wurde erstellt und ist bereit zur Zusammenarbeit",
     "agentSettingsSaveFailed": "Agenteneinstellungen konnten nicht gespeichert werden",
     "createInviteAgent": "Agent erstellen und einladen",
-    "openingCanvas": "Deine Kreativ-Canvas wird geöffnet…",
-    "creatingCanvas": "Deine Canvas wird erstellt…",
-    "sharedStart": "Diese Canvas teilen",
+    "openingCanvas": "Dein Kreativ-Canvas wird geöffnet…",
+    "creatingCanvas": "Dein Canvas wird erstellt…",
+    "sharedStart": "Diesen Canvas teilen",
     "sharedStarting": "Wird gestartet…",
     "sharedStarted": "Geteilt — sende den Link, um Personen einzuladen",
-    "sharedInviteHint": "Teile diese Canvas mit wem du willst — ohne Konto. Ihr bearbeitet dasselbe Board und teilt euch dieselben kostenlosen Nachrichten.",
-    "sharedLiveHint": "Alle mit diesem Link können diese Canvas öffnen und bearbeiten. Die kostenlosen Nachrichten teilen sich alle hier.",
-    "sharedJoinBlurb": "Tritt bei, um gemeinsam auf dieser Canvas zu bauen. Ihr bearbeitet dasselbe Board — kein Konto nötig.",
+    "sharedInviteHint": "Teile diesen Canvas mit wem du willst — ohne Konto. Ihr bearbeitet dasselbe Board und teilt euch dieselben kostenlosen Nachrichten.",
+    "sharedLiveHint": "Alle mit diesem Link können diesen Canvas öffnen und bearbeiten. Die kostenlosen Nachrichten teilen sich alle hier.",
+    "sharedJoinBlurb": "Tritt bei, um gemeinsam auf diesem Canvas zu bauen. Ihr bearbeitet dasselbe Board — kein Konto nötig.",
     "sharedPeopleHere": "{count, plural, =0 {Noch niemand hier} one {# Person hier} other {# Personen hier}}",
     "sharedHostTag": "(Gastgeber)",
     "sharedStopSharing": "Teilen beenden",
     "sharedSaveToKeep": "Speichern, um es zu behalten",
-    "sharedLeft": "Du teilst diese Canvas nicht mehr",
+    "sharedLeft": "Du teilst diesen Canvas nicht mehr",
     "sharedAnyoneWithLink": "alle mit dem Link",
     "sharedDefaultHostName": "Gastgeber",
     "sharedUnavailable": "Geteilte Canvas sind derzeit nicht verfügbar",
-    "sharedEnded": "Diese geteilte Canvas ist beendet",
+    "sharedEnded": "Dieser geteilte Canvas ist beendet",
     "sharedBoardTooLarge": "Dieses Board ist zu groß zum Synchronisieren — nur auf diesem Gerät gespeichert",
     "noDiagramSource": "Dieses Objekt hat keine Diagrammquelle zum Exportieren.",
     "documentBody": "Dokument",
@@ -26556,7 +26560,7 @@
           "title": "Outreach-Kampagne",
           "data": {
             "status": "Entwurf",
-            "subject": "Das Canvas, das das ganze System ausliefert"
+            "subject": "Der Canvas, der das ganze System ausliefert"
           }
         },
         "o4": {
@@ -27475,7 +27479,7 @@
       "statusLive": "Live",
       "addressLabel": "Webadresse",
       "reread": "Seite neu laden und erneut lesen",
-      "inspectorHint": "Die Seite wird live auf dem Board geladen. Ihr Text wird zusätzlich in die Canvas eingelesen, damit Brain Fragen dazu beantworten kann.",
+      "inspectorHint": "Die Seite wird live auf dem Board geladen. Ihr Text wird zusätzlich in den Canvas eingelesen, damit Brain Fragen dazu beantworten kann.",
       "mixedTitle": "{host} wird über http:// ausgeliefert",
       "mixedHint": "Eine sichere Seite kann keine unsichere einbetten. Stattdessen wird der Seitentext angezeigt — öffne sie in einem neuen Tab oder sieh sie dir in der VS-Code-Erweiterung an.",
       "reportRegion": "Was diese Seite gemeldet hat",
@@ -27483,7 +27487,7 @@
       "reportErrors": "{count, plural, one {# Fehler von dieser Seite gemeldet} other {# Fehler von dieser Seite gemeldet}}",
       "reportClean": "Keine Fehler gemeldet ({requests, plural, one {# Aufruf} other {# Aufrufe}})",
       "reportUnknown": "Diese Seite meldet ihre Konsole nicht",
-      "reportUnknownHint": "Eine Seite in einem Frame kann von außen nicht gelesen werden. Auf dieser Canvas erstellte Seiten melden automatisch; binde das Builderforce-Quality-SDK in deine eigene Website ein, um ihre Fehler hier zu sehen.",
+      "reportUnknownHint": "Eine Seite in einem Frame kann von außen nicht gelesen werden. Auf diesem Canvas erstellte Seiten melden automatisch; binde das Builderforce-Quality-SDK in deine eigene Website ein, um ihre Fehler hier zu sehen.",
       "reportLevel": {
         "log": "Log",
         "warn": "Warnung",
@@ -27532,7 +27536,7 @@
     "createAction": "Erstellen",
     "blankCanvas": "Mit einem leeren Canvas beginnen",
     "blankCanvasHint": "Beschreiben Sie oben, was Sie erstellen möchten, oder klicken Sie hier.",
-    "blankCanvasEmpty": "Leeres Canvas",
+    "blankCanvasEmpty": "Leerer Canvas",
     "untitledSession": "Unbenannte Sitzung",
     "sessionLimitReached": "Ihr Limit an gespeicherten Sitzungen ist erreicht. Archivieren Sie eine Sitzung oder führen Sie ein Upgrade durch, bevor Sie eine weitere erstellen.",
     "sessionLimitShort": "Sitzungslimit erreicht",
@@ -29634,7 +29638,7 @@
     },
     "rateUp": "Gute Antwort",
     "rateDown": "Schlechte Antwort",
-    "noticeInvestorUpdateNeedsAccount": "Ein Investoren-Update zu senden erfordert eine angemeldete, gespeicherte Canvas — der Versand läuft über den verifizierten Absender dieses Arbeitsbereichs.",
+    "noticeInvestorUpdateNeedsAccount": "Ein Investoren-Update zu senden erfordert einen angemeldeten, gespeicherten Canvas — der Versand läuft über den verifizierten Absender dieses Arbeitsbereichs.",
     "noticeInvestorUpdateNoRecipients": "Dieses Update hat keine Empfänger. Tragen Sie sie in den Empfänger-Zeilen ein — Adressen werden nirgendwo sonst entnommen.",
     "noticeInvestorUpdateSent": "Investoren-Update an {sent} Empfänger von {from} gesendet.",
     "noticeInvestorUpdatePartial": "Investoren-Update an {sent} Empfänger gesendet; {failed} fehlgeschlagen und im Zustellprotokoll vermerkt.",
@@ -29725,7 +29729,7 @@
         "active": "Du bist in Einblicke",
         "regionLabel": "Einblicke dieser Sitzung",
         "openFull": "Vollständiges Dashboard öffnen",
-        "thisCanvas": "Dieses Canvas",
+        "thisCanvas": "Dieser Canvas",
         "noBoardMetric": "Noch keine Kennzahl auf diesem Board"
       },
       "sessions": {
@@ -29766,7 +29770,7 @@
         "agent": "Agent",
         "thinking": "Denkt nach…",
         "noWebglTitle": "3D ist auf diesem Gerät nicht verfügbar",
-        "noWebglBody": "Der Raum benötigt WebGL, das dieser Browser nicht starten kann. Alle Personen der Sitzung stehen unten, und der Rest der Canvas funktioniert normal.",
+        "noWebglBody": "Der Raum benötigt WebGL, das dieser Browser nicht starten kann. Alle Personen der Sitzung stehen unten, und der Rest des Canvas funktioniert normal.",
         "navigateHint": "Ziehen zum Umsehen · Rechtsklick-Ziehen oder zwei Finger zum Bewegen · Scrollen zum Zoomen · Sitzung oder Kreation ziehen zum Verschieben",
         "creation": {
           "hint": "{kind} · ziehen zum Verschieben",
@@ -30162,7 +30166,7 @@
       "importFailed": "{name} konnte nicht importiert werden.",
       "imported": "{count} Objekte aus {name} importiert.",
       "importedWithSkips": "{count} Objekte aus {name} importiert. Übersprungen: {types}.",
-      "importedNothing": "{name} enthielt nichts, was dieses Canvas aufnehmen kann.",
+      "importedNothing": "{name} enthielt nichts, was dieser Canvas aufnehmen kann.",
       "communityTemplateHint": "Community-Vorlagen: kopiere eine zuerst in dein eigenes Miro-Konto, dann erscheint sie hier."
     },
     "sticky": {
@@ -30215,7 +30219,7 @@
     "runCanvas": "Ausführen",
     "runCanvasTitle": "Die von diesem Board gebaute App öffnen und ausführen",
     "quickAdd": "Zum Board hinzufügen",
-    "runCanvasLabel": "Dieses Canvas ausführen",
+    "runCanvasLabel": "Diesen Canvas ausführen",
     "nodePanel": {
       "config": "Einstellungen",
       "schedule": "Zeitplan",
@@ -30473,10 +30477,10 @@
     "cursorTyping": "· tippt…",
     "sharedCallLabel": "Geteilte Sitzung",
     "startCall": "Anruf starten",
-    "startCallTitle": "Einen Anruf zu dieser Canvas starten",
+    "startCallTitle": "Einen Anruf zu diesem Canvas starten",
     "startStandup": "Stand-up starten",
     "finishStandup": "Stand-up beenden",
-    "startStandupTitle": "Ein Stand-up mit allen auf dieser Canvas starten",
+    "startStandupTitle": "Ein Stand-up mit allen auf diesem Canvas starten",
     "northStar": "Nordstern",
     "proveThisIdea": "Real machen",
     "proveThisIdeaTitle": "Die Idee dieses Boards an die Beweisauswahl übergeben und mit dem Messen beginnen",
@@ -31033,7 +31037,7 @@
     "buildFlow": "Ablauf erstellen",
     "runFlow": "Ablauf ausführen",
     "recordTalktrack": "Rundgang aufnehmen",
-    "recordTalktrackTitle": "Einen kommentierten Rundgang durch dieses Canvas aufnehmen",
+    "recordTalktrackTitle": "Einen kommentierten Rundgang durch diesen Canvas aufnehmen",
     "talktrack": {
       "title": "Rundgang aufnehmen",
       "lead": "Teile diesen Tab und sprich dazu. Was du sagst, wird laufend transkribiert, wichtige Stellen werden zu Kapiteln, und die Aufnahme landet als Video auf dem Board – zum Schneiden, Untertiteln und Veröffentlichen.",
@@ -31053,7 +31057,7 @@
       "opening": "Auftakt",
       "unsupported": "Dieser Browser kann den Bildschirm nicht aufnehmen. Chrome, Edge und Firefox am Desktop können es.",
       "noTranscription": "Dieser Browser transkribiert keine Sprache – der Rundgang wird ohne Untertitel aufgenommen.",
-      "readOnly": "Du kannst aufnehmen, aber dieses Canvas ist schreibgeschützt – bitte um Bearbeitungsrechte, um den Rundgang hinzuzufügen.",
+      "readOnly": "Du kannst aufnehmen, aber dieser Canvas ist schreibgeschützt – bitte um Bearbeitungsrechte, um den Rundgang hinzuzufügen.",
       "captureFailed": "Der Bildschirm konnte nicht geteilt werden. Prüfe die Browser-Berechtigung und versuche es erneut.",
       "nothingRecorded": "Es wurde nichts aufgenommen.",
       "storeFailed": "Der Rundgang konnte nicht gespeichert werden.",
@@ -31080,7 +31084,7 @@
     "noticeStandupMinutesFailed": "Das Stand-up-Protokoll konnte nicht gelesen werden",
     "exportUnmaskedColumns": "Export abgelehnt: {columns} enthalten unmaskierte personenbezogene Daten. Maskieren Sie sie zuerst auf der Karte.",
     "inviteLinkHeading": "Per Link einladen",
-    "inviteLinkHint": "Wer den Link hat, kann diese Canvas öffnen – auch ohne ein Konto anzulegen.",
+    "inviteLinkHint": "Wer den Link hat, kann diesen Canvas öffnen – auch ohne ein Konto anzulegen.",
     "inviteLinkRole": "Zugriff, den dieser Link gewährt",
     "inviteLinkCreate": "Link erstellen",
     "inviteLinkCreating": "Wird erstellt…",
@@ -31091,9 +31095,9 @@
     "inviteLinkRevoked": "Einladungslink widerrufen",
     "inviteLinkFailed": "Einladungslink konnte nicht erstellt werden",
     "inviteLinkRevokeFailed": "Dieser Link konnte nicht widerrufen werden",
-    "inviteLinkAriaLabel": "Einladungslink zur Canvas",
+    "inviteLinkAriaLabel": "Einladungslink zum Canvas",
     "guestNoticeTitle": "Du bist als Gast hier",
-    "guestNoticeBody": "Alles, was du auf dieser Canvas tust, wird gespeichert. Lege ein Konto an, um einen eigenen Workspace zu erhalten.",
+    "guestNoticeBody": "Alles, was du auf diesem Canvas tust, wird gespeichert. Lege ein Konto an, um einen eigenen Workspace zu erhalten.",
     "guestNoticeCta": "Konto anlegen",
     "walkthrough": {
       "label": "Was erstellt wurde",
@@ -31361,7 +31365,7 @@
     "noticeReferencesExported": "{count, plural, one {# Quelle} other {# Quellen}} als BibTeX exportiert",
     "noticeReferencesExportEmpty": "Es gibt noch keine Quellen zum Exportieren",
     "gateVideoTitle": "Erstelle ein Konto, um Videos zu erzeugen",
-    "gateVideoBody": "Videos werden auf Builderforce-Servern erzeugt und brauchen deshalb ein Konto. Erstelle ein kostenloses, und diese Canvas – Objekte, Unterhaltung und Layout – kommt mit.",
+    "gateVideoBody": "Videos werden auf Builderforce-Servern erzeugt und brauchen deshalb ein Konto. Erstelle ein kostenloses, und dieser Canvas – Objekte, Unterhaltung und Layout – kommt mit.",
     "video": {
       "movieStatus": "Filmentwurf",
       "movieProposal": "Film „{title}“ hinzufügen",
@@ -31383,7 +31387,7 @@
       },
       "run": {
         "title": "Baue die App, bevor du sie betreibst",
-        "body": "Betreiben arbeitet mit dem, was dieses Canvas gebaut hat – bisher ist nichts gebaut."
+        "body": "Betreiben arbeitet mit dem, was dieser Canvas gebaut hat – bisher ist nichts gebaut."
       },
       "measure": {
         "title": "Bring die App live, bevor du sie misst",
@@ -31519,7 +31523,8 @@
       "noApps": "Noch keine anderen Apps.",
       "loadFailed": "Deine Apps konnten nicht geladen werden.",
       "breadcrumb": "Wo du bist",
-      "back": "Zurück zur Bibliothek"
+      "back": "Zurück zur Bibliothek",
+      "share": "Teilen"
     },
     "workspaceViews": {
       "terminalShortcut": "Strg `",
@@ -31634,7 +31639,7 @@
       "phaseFocusOff": "Phasenfokus ist aus – alle Karten in voller Stärke"
     },
     "operate": {
-      "regionLabel": "Was dieses Canvas am Laufen hat",
+      "regionLabel": "Was dieser Canvas am Laufen hat",
       "deployments": "Deployments",
       "notLive": "Es gibt eine App, aber nichts ist bereitgestellt.",
       "noApp": "Noch ist nichts gebaut, also gibt es nichts zu betreiben.",
@@ -31667,7 +31672,7 @@
       }
     },
     "launch": {
-      "regionLabel": "Dieses Canvas launchen",
+      "regionLabel": "Diesen Canvas launchen",
       "prove": "Beweise es",
       "proveAction": "Nachweis öffnen",
       "proveHint": "Übergib die Idee dieses Boards an die Nachweisauswahl und halte das Urteil für diese Sitzung fest.",
@@ -31742,7 +31747,7 @@
     "closeMiniMap": "Übersichtskarte schließen",
     "threeD": {
       "toggle": "3D-Ansicht umschalten",
-      "enter": "Dieses Canvas in 3D ansehen",
+      "enter": "Diesen Canvas in 3D ansehen",
       "exit": "3D beenden",
       "depthGroup": "Ebenen nach Objektgruppe stapeln",
       "depthGroupActive": "Nach Objektgruppe gestapelt — zum Abhängigkeitsfluss wechseln",
@@ -32684,12 +32689,12 @@
     "title": "Canvas: {name}",
     "selectAria": "Canvas auswählen",
     "canvases": "Canvas",
-    "untitled": "Unbenanntes Canvas",
+    "untitled": "Unbenannter Canvas",
     "unsavedLabel": "Noch nicht gespeichert",
     "unsavedHint": "In diesem Browser gespeichert",
     "recentLabel": "Zuletzt",
     "empty": "Noch keine Canvas",
-    "newCanvas": "Neues Canvas",
+    "newCanvas": "Neuer Canvas",
     "creating": "Wird erstellt…",
     "allCanvases": "Alle Canvas"
   },
@@ -32816,10 +32821,52 @@
   },
   "canvasLibrary": {
     "pendingTitle": "Warten auf Speicherung",
-    "pendingHint": "Diese Canvas liegen noch in diesem Browser. Öffne eines, um es in deinem Workspace zu speichern.",
-    "untitled": "Unbenanntes Canvas",
+    "pendingHint": "Diese Canvas liegen noch in diesem Browser. Öffne einen, um ihn in deinem Workspace zu speichern.",
+    "untitled": "Unbenannter Canvas",
     "signedOutSubtitle": "Die Boards, die du in diesem Browser begonnen hast. Melde dich an, um sie zu behalten und alles zu sehen, was dein Workspace erstellt hat.",
-    "startLocalCanvas": "+ Canvas starten"
+    "startLocalCanvas": "+ Canvas starten",
+    "media": {
+      "failedTitle": "Uploads, die Aufmerksamkeit brauchen",
+      "retry": "Erneut versuchen",
+      "retrying": "Wird in Kürze erneut versucht",
+      "quotaFull": "Auf diesem Gerät ist kein Platz mehr für die Medien dieses Arbeitsbereichs. Entferne Medien oder schaffe Speicherplatz und versuche es erneut.",
+      "tooLarge": "Diese Datei ist größer als der Arbeitsbereich erlaubt (10 MB; 100 MB für Video)."
+    },
+    "deviceBoard": {
+      "notFound": "Dieser Board-Link ist ungültig."
+    },
+    "availableOffline": "Offline verfügbar",
+    "offlineNotice": "Du bist offline. Es werden die Boards auf diesem Gerät angezeigt.",
+    "appsOnly": "Nur Apps",
+    "home": {
+      "title": "Was wirst du bauen?",
+      "subtitle": "Beschreibe eine App. Dein Canvas schreibt sie, führt sie in deinem Browser aus und veröffentlicht sie.",
+      "promptLabel": "Beschreibe, was gebaut werden soll",
+      "placeholder": "Lass uns … bauen",
+      "suggestLanding": "Landingpage",
+      "suggestLandingPrompt": "eine Landingpage für mein Produkt mit Anmeldeformular",
+      "suggestBooking": "Buchungs-App",
+      "suggestBookingPrompt": "eine Buchungs-App, in der Kunden einen Termin wählen",
+      "suggestDashboard": "Internes Dashboard",
+      "suggestDashboardPrompt": "ein internes Dashboard, das den Wochenumsatz verfolgt",
+      "submit": "Bauen",
+      "startFailed": "Deine Sitzung konnte nicht gestartet werden. Versuche es erneut.",
+      "recentTitle": "Deine letzten Projekte",
+      "recentFailed": "Deine letzten Projekte konnten nicht geladen werden.",
+      "deviceBoards": "Auf diesem Gerät",
+      "filterLabel": "Apps nach Phase filtern",
+      "filterAll": "Alle",
+      "filterMaking": "In Arbeit",
+      "filterLive": "Live",
+      "filterEmpty": "In dieser Phase gibt es noch nichts.",
+      "edited": "bearbeitet {when}"
+    },
+    "project": {
+      "loadFailed": "Dieses Projekt konnte nicht geöffnet werden.",
+      "loading": "Dein Projekt wird geöffnet …",
+      "signInLead": "Melde dich an, um dieses Projekt zu öffnen.",
+      "openOnCanvas": "Auf dem Canvas öffnen"
+    }
   },
   "commandPalette": {
     "trigger": "Suchen",
@@ -32838,7 +32885,7 @@
     "you": "Du",
     "youShort": "ICH",
     "member": "Mitglied",
-    "onThisCanvas": "Diese Canvas",
+    "onThisCanvas": "Dieser Canvas",
     "onCall": "{count, plural, one {# im Anruf} other {# im Anruf}}",
     "mic": "Mikrofon",
     "micOff": "Mikrofon aus",
@@ -32868,7 +32915,7 @@
     }
   },
   "canvasStage": {
-    "outsideCurrentProject": "Du siehst eine Canvas außerhalb des aktuellen Projekts"
+    "outsideCurrentProject": "Du siehst einen Canvas außerhalb des aktuellen Projekts"
   },
   "scopePolicy": {
     "leaveRoomOnTenantSwitch": "Ein Workspace-Wechsel beendet die Live-Sitzung – der Raum gehört zum Workspace, den du verlässt. Fortfahren?"
@@ -32887,10 +32934,10 @@
   },
   "sessions": {
     "active": "Aktiv",
-    "renameAria": "Dieses Canvas umbenennen",
-    "closeAria": "Dieses Canvas schließen (bleibt unter Zuletzt)",
+    "renameAria": "Diesen Canvas umbenennen",
+    "closeAria": "Diesen Canvas schließen (bleibt unter Zuletzt)",
     "recents": "Zuletzt",
-    "untitled": "Unbenanntes Canvas",
+    "untitled": "Unbenannter Canvas",
     "draft": "Entwurf",
     "draftHint": "Nur in diesem Browser gespeichert – melde dich an, um es zu behalten",
     "signInToKeep": "Melde dich an, um deine Arbeit zu behalten",
@@ -33154,7 +33201,7 @@
         "description": "Monitore, Incidents, Rufbereitschaft und Eskalation in einer Schleife aus Erkennen und Reagieren."
       },
       "orchestration": {
-        "description": "Laufende Agenten-Workflows und der Live-DAG. Die Erstellung bleibt auf der Canvas."
+        "description": "Laufende Agenten-Workflows und der Live-DAG. Die Erstellung bleibt auf dem Canvas."
       },
       "knowledge": {
         "description": "SOPs, Prozesse, Dokumente, Skills, Personas und Prompts — die versionierte Basis, auf der Ihre Agenten stehen."
@@ -33868,7 +33915,7 @@
           },
           {
             "title": "KI für Pitch Decks",
-            "description": "Erstelle ein investorenreifes Deck aus deinen Live-Geschäftsdaten auf der Canvas, oder lade eines hoch, um Folie für Folie Feedback zu erhalten; versioniere, teile und messe es."
+            "description": "Erstelle ein investorenreifes Deck aus deinen Live-Geschäftsdaten auf dem Canvas, oder lade eines hoch, um Folie für Folie Feedback zu erhalten; versioniere, teile und messe es."
           },
           {
             "title": "Aufsichtsrats-Pakete",
@@ -34482,7 +34529,7 @@
       "connector": "Aus jedem Agenten oder Workflow als kontrollierte Connector-Aktion aufrufbar.",
       "board": "Verbindet sich als synchronisiertes Board – Arbeitselemente fließen in beide Richtungen.",
       "data": "Aus einem Workflow-Knoten mit hinterlegten Zugangsdaten abfragbar.",
-      "drive": "Laufwerk verbinden und dessen Dateien auf das Canvas holen.",
+      "drive": "Laufwerk verbinden und dessen Dateien auf den Canvas holen.",
       "mailbox": "Postfach verbinden, um Threads zu lesen und daraus zu senden.",
       "ledger": "Buchhaltung verbinden, um echte Ausgaben, Rechnungen und Salden zu lesen.",
       "payout": "Auszahlungen an dieses Ziel senden.",
@@ -34714,7 +34761,7 @@
   },
   "salesHub": {
     "title": "Sales Hub",
-    "intro": "Ihre Links, Ihre Leads, Ihre Zahlen und Ihr Geld – ohne das Canvas zu verlassen.",
+    "intro": "Ihre Links, Ihre Leads, Ihre Zahlen und Ihr Geld – ohne den Canvas zu verlassen.",
     "subnavLabel": "Sales-Hub-Bereiche",
     "loading": "Wird geladen…",
     "loadFailed": "Ihr Sales Hub konnte nicht geladen werden.",
@@ -34831,7 +34878,7 @@
     "openCanvas": "Deren Canvas öffnen",
     "message": "{name} schreiben",
     "noCanvas": "Dieser Vertriebspartner hat sein Vertriebs-Canvas noch nicht geöffnet.",
-    "canvasFailed": "Dieses Canvas konnte nicht geöffnet werden."
+    "canvasFailed": "Dieser Canvas konnte nicht geöffnet werden."
   },
   "messages": {
     "open": "Nachrichten",
@@ -38138,9 +38185,9 @@
   "canvasJoin": {
     "title": "Du wurdest eingeladen",
     "invitedTo": "Du wurdest zu {title} eingeladen",
-    "accessViewer": "Du kannst diese Canvas ansehen.",
-    "accessCommenter": "Du kannst diese Canvas kommentieren.",
-    "accessEditor": "Du kannst diese Canvas bearbeiten.",
+    "accessViewer": "Du kannst diesen Canvas ansehen.",
+    "accessCommenter": "Du kannst diesen Canvas kommentieren.",
+    "accessEditor": "Du kannst diesen Canvas bearbeiten.",
     "nameLabel": "Dein Name",
     "namePlaceholder": "Wie sollen dich andere sehen?",
     "joinAsGuest": "Ohne Konto beitreten",
@@ -38150,7 +38197,7 @@
     "signInInstead": "Stattdessen anmelden",
     "createAccount": "Konto anlegen",
     "invalid": "Dieser Einladungslink ist ungültig, abgelaufen oder wurde widerrufen.",
-    "failed": "Diese Canvas konnte nicht betreten werden.",
+    "failed": "Dieser Canvas konnte nicht betreten werden.",
     "loading": "Einladung wird geprüft…",
     "workspaceUnavailable": "Dieser Workspace ist nicht verfügbar."
   },
@@ -38865,73 +38912,6 @@
     "ssoLead": "Gib deine geschäftliche E-Mail-Adresse ein, und wir finden die Anmeldung deiner Organisation.",
     "ssoContinue": "Weiter",
     "ssoNotFound": "Diese Adresse nutzt kein Single Sign-on. Melde dich stattdessen mit deinem Passwort an."
-  },
-  "studio": {
-    "media": {
-      "failedTitle": "Uploads, die Aufmerksamkeit brauchen",
-      "retry": "Erneut versuchen",
-      "retrying": "Wird in Kürze erneut versucht",
-      "quotaFull": "Auf diesem Gerät ist kein Platz mehr für die Medien dieses Arbeitsbereichs. Entferne Medien oder schaffe Speicherplatz und versuche es erneut.",
-      "tooLarge": "Diese Datei ist größer als der Arbeitsbereich erlaubt (10 MB; 100 MB für Video)."
-    },
-    "deviceBoard": {
-      "notFound": "Dieser Board-Link ist ungültig."
-    },
-    "library": {
-      "availableOffline": "Offline verfügbar",
-      "offlineNotice": "Du bist offline. Es werden die Boards auf diesem Gerät angezeigt."
-    },
-    "meta": {
-      "title": "Builderforce Studio",
-      "description": "Beschreibe eine App, und Studio baut sie, führt sie in deinem Browser aus und veröffentlicht sie."
-    },
-    "home": {
-      "title": "Was wirst du bauen?",
-      "subtitle": "Beschreibe eine App. Studio schreibt sie, führt sie in deinem Browser aus und veröffentlicht sie.",
-      "promptLabel": "Beschreibe, was gebaut werden soll",
-      "placeholder": "Lass uns … bauen",
-      "suggestLanding": "Landingpage",
-      "suggestLandingPrompt": "eine Landingpage für mein Produkt mit Anmeldeformular",
-      "suggestBooking": "Buchungs-App",
-      "suggestBookingPrompt": "eine Buchungs-App, in der Kunden einen Termin wählen",
-      "suggestDashboard": "Internes Dashboard",
-      "suggestDashboardPrompt": "ein internes Dashboard, das den Wochenumsatz verfolgt",
-      "submit": "Bauen",
-      "startFailed": "Deine Sitzung konnte nicht gestartet werden. Versuche es erneut.",
-      "recentTitle": "Deine Studio-Projekte",
-      "yourApps": "Deine Apps",
-      "allOnCanvas": "Alle auf dem Canvas",
-      "filterLabel": "Apps nach Phase filtern",
-      "filterAll": "Alle",
-      "filterMaking": "In Arbeit",
-      "filterLive": "Live",
-      "filterEmpty": "In dieser Phase gibt es noch keine Apps.",
-      "edited": "bearbeitet {when}"
-    },
-    "topBar": {
-      "home": "Studio-Startseite",
-      "signIn": "Anmelden",
-      "getStarted": "Loslegen",
-      "signOut": "Abmelden",
-      "account": "Konto",
-      "planLine": "Tarif {plan}",
-      "managePlan": "Verwalten",
-      "settings": "Einstellungen",
-      "feedback": "Feedback senden"
-    },
-    "project": {
-      "share": "Teilen",
-      "linkCopied": "Link kopiert",
-      "openOnCanvas": "Auf dem Canvas öffnen",
-      "openOnCanvasTitle": "Zurück zu dieser App auf ihrem Canvas-Board",
-      "publish": "Veröffentlichen",
-      "loadFailed": "Dieses Projekt konnte nicht geöffnet werden.",
-      "loading": "Dein Projekt wird geöffnet …",
-      "signInLead": "Melde dich an, um dieses Projekt zu öffnen.",
-      "publishOptions": "Weitere Veröffentlichungsoptionen",
-      "publishSite": "Website veröffentlichen",
-      "repoAndDeploy": "Repository- und Deploy-Einstellungen"
-    }
   },
   "builderSearch": {
     "filesTab": "Dateien",
@@ -40367,7 +40347,7 @@
         ],
         "status": "Native Addons, Streaming-Antworten und WebSockets, execSync und spawnSync sowie die Dev-Server von Next.js und Nuxt werden noch nicht unterstützt. Frameworks, die native Binärdateien brauchen, werden erkannt und mit Begründung abgelehnt, damit ein Host ausweichen kann, statt eine kaputte Vorschau zu zeigen.",
         "quickStartNote": "Stellen Sie dist/sw.js aus dem Paket unter /__bfwc/sw.js bereit, starten Sie dann die Laufzeit, binden Sie ein Projekt ein und richten Sie ein iframe darauf. Ein sicherer Kontext (https oder localhost) ist die einzige Voraussetzung.",
-        "usage": "Es ist die Laufzeitumgebung hinter jeder Canvas-Vorschau in Builderforce. Wenn die Canvas eine App schreibt oder ändert, werden ihre Dateien in die Laufzeit eingebunden und jede offene Vorschau lädt an Ort und Stelle neu, im Browser der Besucherin oder des Besuchers.",
+        "usage": "Es ist die Laufzeitumgebung hinter jeder Canvas-Vorschau in Builderforce. Wenn der Canvas eine App schreibt oder ändert, werden ihre Dateien in die Laufzeit eingebunden und jede offene Vorschau lädt an Ort und Stelle neu, im Browser der Besucherin oder des Besuchers.",
         "comparison": {
           "title": "Im Vergleich mit StackBlitz WebContainers",
           "intro": "Der Vergleich aus der README des Projekts, Zeile für Zeile.",
@@ -40427,7 +40407,7 @@
         ],
         "status": "Ohne konfiguriertes Modell ranken die stdio- und HTTP-Server den Abruf lexikalisch, und jedes Ergebnis nennt das verwendete Ranking. Die Vector-Store-Dialekte für Qdrant, Pinecone und Vertex AI sind per Unit-Test abgedeckt, wurden aber nicht gegen Live-Dienste geprüft.",
         "quickStartNote": "Installieren Sie das Plugin in Claude Code, oder führen Sie den Installer aus, um denselben Gedächtnis-Server in jedem gefundenen MCP-Host zu registrieren.",
-        "usage": "Es ist das Gedächtnis-Subsystem von Builderforce. Die Canvas trainiert Evermind im Browser auf der Engine, Cloud- und On-Prem-Agenten rufen über die Laufzeit während der Arbeit ab und speichern, und die Builderforce-Erweiterung für VS Code arbeitet mit demselben Speicher auf der Festplatte wie der MCP-Server."
+        "usage": "Es ist das Gedächtnis-Subsystem von Builderforce. Der Canvas trainiert Evermind im Browser auf der Engine, Cloud- und On-Prem-Agenten rufen über die Laufzeit während der Arbeit ab und speichern, und die Builderforce-Erweiterung für VS Code arbeitet mit demselben Speicher auf der Festplatte wie der MCP-Server."
       },
       "inference": {
         "tagline": "Synapse, die Desktop-App von Builderforce, und bfi, ihre native Rust-Engine, um LLMs auf Ihrem eigenen Rechner auszuführen.",
@@ -43459,7 +43439,7 @@
       "failed": "/{id} ist fehlgeschlagen: {error}"
     },
     "reasons": {
-      "starterKit": "Öffnen Sie die Canvas oder eine App in Studio, um ein Starter-Kit hinzuzufügen",
+      "starterKit": "Öffnen Sie einen Canvas oder eine App darauf, um ein Starter-Kit hinzuzufügen",
       "desktop": "Vorerst nur in der Desktop-App verfügbar",
       "needsApp": "Öffnen Sie den Canvas oder eine App in Studio, um diesen Befehl zu verwenden",
       "cannotEdit": "Sie können dieses Board nicht bearbeiten",
@@ -43707,6 +43687,25 @@
     "deny": "Ablehnen",
     "answer": "Antworten",
     "answerFailed": "Antwort konnte nicht gesendet werden",
+    "plateLead": "LEITUNG",
+    "plateHostChat": "BuilderForce",
+    "plateHostAcp": "Lokaler Agent",
+    "plateHostWorkforce": "Belegschaft",
+    "askPillQuestion": "? Braucht dich",
+    "askPillApproval": "! Freigeben?",
+    "askVerbQuestion": "fragt",
+    "askVerbApproval": "möchte ausführen",
+    "askCompactLabel": "{name} {verb}: {question}. Antworten",
+    "signWebsite": "Website",
+    "signRunning": "Läuft",
+    "signStopped": "Läuft nicht · Zum Starten aufklappen",
+    "signFiles": "{n} Dateien",
+    "signAgentHere": "1 Agent hier",
+    "signAgentsHere": "{n} Agenten hier",
+    "signExpandRun": "Aufklappen und starten",
+    "signExpand": "Aufklappen",
+    "siteLod": "Detailstufe der Straßen: L0 Umrisse, L1 Räume, L2 Straßen, L3 Analyse",
+    "siteLodLevel": "L{n}",
     "focusChat": "Chat fokussieren",
     "showChat": "Chat-Agenten anzeigen",
     "hideChat": "Chat-Agenten ausblenden",
@@ -43787,6 +43786,8 @@
     "navOut": "Herauszoomen zur flachen Karte",
     "navIn": "Hineinzoomen in die 3D-Ansicht und ins Gebäude",
     "navTrack": "Zoom: oben flache Karte, unten 3D",
+    "navZoomLevel": "Zoom {n} %",
+    "navPending": "Die Steuerung wird aktiv, sobald die Welt gezeichnet ist",
     "navReset": "Ansicht zurücksetzen",
     "navFlat": "Flach",
     "nav3d": "3D",
@@ -43819,6 +43820,15 @@
     "problems": "Probleme ({n})",
     "terminal": "Terminal",
     "resize": "Panelgröße ändern",
+    "addressStarting": "Startet",
+    "addressStopped": "Gestoppt",
+    "addressSaved": "Gespeichert",
+    "notRunning": "Läuft nicht",
+    "notRunningHint": "Drücke oben auf Abspielen, um es zu starten.",
+    "startingVeil": "Startet…",
+    "selectChip": "klicke ein Element an und sag, was sich ändern soll",
+    "openInEditor": "Im Editor öffnen",
+    "objectNote": "Die Welt läuft hinter diesem Panel weiter. Zieh an seinem Rand, um die Größe zu ändern.",
     "back": "Zurück",
     "subAgent": "Agent",
     "subObject": "Objekt",
@@ -43831,6 +43841,9 @@
     "budgetOf": "{spent} / {cap} {period}",
     "budgetToday": "heute",
     "budgetMonth": "diesen Monat",
+    "liveBehind": "Live-Sitzung · −{behind}",
+    "liveJumpBack": "{label}. Zurück zum aktuellen Live-Stand",
+    "replaySpeed": "Wiedergabetempo: {speed}",
     "groupCity": "Code-Stadt",
     "groupHq": "Zentrale",
     "groupApp": "App-Kiosk",
@@ -43851,6 +43864,27 @@
     "stageMeasure": "Messen",
     "stageMeasureDesc": "Messen: Analyse-Kiosk mit Systemzustand und Besucherzahlen",
     "stageReach": "Reichweite",
-    "stageReachDesc": "Reichweite: Auf der Startrampe führt der Veröffentlichungsprozess vom Nachweis über die Veröffentlichung bis zum Verkauf und zur Bekanntmachung"
+    "stageReachDesc": "Reichweite: Auf der Startrampe führt der Veröffentlichungsprozess vom Nachweis über die Veröffentlichung bis zum Verkauf und zur Bekanntmachung",
+    "actEnter": "Betreten",
+    "actOpen": "Öffnen",
+    "actCode": "Code",
+    "actWho": "Wer hat geändert",
+    "actReview": "Prüfen",
+    "actRun": "Ausführen",
+    "actStop": "Stoppen",
+    "actPublish": "Veröffentlichen",
+    "actChat": "Chat",
+    "actAnswer": "Antworten",
+    "actFollow": "Folgen",
+    "actFollowing": "Folgt",
+    "actPause": "Pausieren",
+    "actResume": "Fortsetzen",
+    "actTurnLeft": "Nach links drehen",
+    "actTurnRight": "Nach rechts drehen",
+    "actRemove": "Entfernen",
+    "handleLabel": "{name}: {verb}",
+    "handleHint": "für die Aktionen klicken",
+    "actionBar": "Aktionen für das ausgewählte Objekt",
+    "gripLabel": "Zum Verschieben ziehen: {name}"
   }
 }

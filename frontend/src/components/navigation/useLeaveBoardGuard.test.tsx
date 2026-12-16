@@ -37,7 +37,7 @@ describe('useLeaveBoardGuard', () => {
     expect(onLeave).toHaveBeenCalledTimes(1);
   });
 
-  it('regression: asks before leaving for the Studio home while a build is running, then leaves on confirm', async () => {
+  it('regression: asks before leaving for the canvas library while a build is running, then leaves on confirm', async () => {
     world.busy = true;
     const onLeave = vi.fn();
     const event = click();
@@ -47,7 +47,7 @@ describe('useLeaveBoardGuard', () => {
     expect(world.confirm).toHaveBeenCalledWith(expect.objectContaining({
       title: 'nav.rail.leaveTitle', message: 'nav.rail.leaveMessage', confirmLabel: 'nav.rail.leaveConfirm',
     }));
-    expect(world.push).toHaveBeenCalledWith('/studio');
+    expect(world.push).toHaveBeenCalledWith('/create');
     expect(onLeave).toHaveBeenCalledTimes(1);
   });
 
@@ -61,9 +61,9 @@ describe('useLeaveBoardGuard', () => {
     expect(onLeave).not.toHaveBeenCalled();
   });
 
-  it('does not ask when already on the Studio home', () => {
+  it('does not ask when already on the canvas library', () => {
     world.busy = true;
-    world.pathname = '/studio';
+    world.pathname = '/create';
     const event = click();
     const { result } = renderHook(() => useLeaveBoardGuard());
     act(() => result.current(event));

@@ -168,7 +168,7 @@ async function readAllShards(env: BundleLoadEnv): Promise<{
 
 /**
  * Loads a bundle from an in-memory map of already-fetched buffers instead of
- * doing its own I/O. Used by studio (`studio/src/engine/webdit-engine.ts`),
+ * doing its own I/O. Used by studio (`packages/studio/src/engine/webdit-engine.ts`),
  * which routes every bundle file through its own IndexedDB-backed read-through
  * weight cache (`getOrFetchWeight`) rather than letting webdit fetch raw URLs
  * itself — multi-hundred-MB DiT/VAE shards belong in the same canonical cache

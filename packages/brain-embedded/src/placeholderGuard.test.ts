@@ -3,6 +3,7 @@ import {
   formatPlaceholderLines,
   PLACEHOLDER_GUARD_LABEL,
   placeholderAdvisory,
+  shownWithMore,
   placeholdersInTrace,
   placeholdersWritten,
   placeholderTraceEvent,
@@ -96,5 +97,12 @@ describe('placeholdersInTrace', () => {
     expect(formatPlaceholderLines([])).toEqual([]);
     const [line] = formatPlaceholderLines([{ path: 'src/a.ts', text: '// TODO: wire it' }]);
     expect(line).toContain('Placeholders written: 1 in src/a.ts');
+  });
+});
+
+describe('shownWithMore', () => {
+  it('regression: advisories name three hits and count the rest', () => {
+    expect(shownWithMore(['a', 'b'], ', ')).toBe('a, b');
+    expect(shownWithMore(['a', 'b', 'c', 'd', 'e'], '; ')).toBe('a; b; c (+2 more)');
   });
 });

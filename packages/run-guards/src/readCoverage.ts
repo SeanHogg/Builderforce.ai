@@ -85,7 +85,7 @@ export function canonicalReadArgs(tool: string, args: unknown): Record<string, u
 const TREE_WIDE_READ_TOOLS = new Set(["search_code", "find_symbol", "list_files", "semantic_search", "repo_map", "local_research"]);
 
 /** A tool result as an object — the host may hand it back already parsed or as JSON text. */
-function resultObject(result: unknown): Record<string, unknown> | null {
+export function resultObject(result: unknown): Record<string, unknown> | null {
   if (result && typeof result === "object" && !Array.isArray(result)) return result as Record<string, unknown>;
   if (typeof result === "string") {
     try {

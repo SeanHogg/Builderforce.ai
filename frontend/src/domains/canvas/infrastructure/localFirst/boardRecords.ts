@@ -12,7 +12,7 @@
  * this device (the viewport and the last server revision are this device's own).
  */
 
-import { stableEntityId, isLocalId, type LocalRecord } from '@builderforce/local-first';
+import { canonicalJson, stableEntityId, isLocalId, type LocalRecord } from '@builderforce/local-first';
 import { normalizeChatMode, type ChatMode } from '@/lib/brain';
 import { authorOf, type RecordAuthor } from './boardAuthors';
 import { DOCX_RELATIONSHIP_PARAM, withDocxRelationship } from '@/lib/office/docx';
@@ -295,15 +295,13 @@ export interface GraphDiff {
   deleteConnectionIds: string[];
 }
 
-/** JSON with object keys sorted: two payloads that differ only in key order are the same payload. */
-export function canonicalJson(value: unknown): string {
-  return JSON.stringify(value, (_key, child: unknown) =>
-    child && typeof child === 'object' && !Array.isArray(child)
-      ? Object.fromEntries(Object.entries(child as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
-      : child);
-}
-
-export const samePayload = (a: unknown, b: unknown): boolean => canonicalJson(a) === canonicalJson(b);
+/**
+ * Two payloads that differ only in key order are the same payload. An absent value (`undefined`) is never the same as
+ * a present one, `null` included: the shared canonical form renders a top-level `undefined` as `null`, and a field that
+ * went from absent to null is a change the three-way merge must see.
+ */
+export const samePayload = (a: unknown, b: unknown): boolean =>
+  (a === undefined || b === undefined) ? a === b : canonicalJson(a) === canonicalJson(b);
 
 /** The storage-key field the upload queue sets beside a field it rewrote, when that field is not a plain media URL. */
 const MEDIA_KEY_COMPANION: Readonly<Record<string, string>> = { sourceMediaUrl: 'sourceFileKey' };

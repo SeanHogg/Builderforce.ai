@@ -1,3 +1,4 @@
+import { CANVAS_ROUTE } from '@/lib/canvas/canvasHost';
 import type { CSSProperties } from 'react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -83,7 +84,7 @@ export function LiveOrchestrationWorkspace({ projectId }: { projectId?: number |
             {t('refresh')}
           </button>
           <Link
-            href="/create"
+            href={CANVAS_ROUTE}
             style={{ ...subtleBtn, display: 'inline-flex', alignItems: 'center', textDecoration: 'none', minHeight: 44 }}
           >
             {t('openCanvas')}

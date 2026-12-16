@@ -22,6 +22,7 @@ import { apiRequest, apiRequestStream, apiRequestText, type RequestOptions } fro
 import { lazyBrowserClientFirst } from './brain/webClientFirst';
 import { AMBIENT_REQUEST_ERRORS } from './errors/transportFailure';
 import type { SessionApp } from './embeddedApps';
+import type { CanvasPhase } from './canvasPhases';
 import type { OutcomeMetric, OutcomeMetricFamilyRef } from './outcomeMetrics';
 import type { UsageCostSourceRow } from './usageCostSource';
 import { defaultModelFor, type ListingTier, type LlmProvider } from '@builderforce/model-catalog';
@@ -8014,7 +8015,8 @@ export interface CreationSessionSummary {
    *  which is the session's own direct ties. */
   folderProjectId?: number | null;
   status: 'active' | 'archived' | 'deleted';
-  preview: { objectCount?: number; kinds?: string[]; objects?: Array<{ id: string; kind: string; x: number; y: number; title: string; status?: string; resourceType?: string; resourceId?: string }> } | null;
+  /** `frontier`: the arc stage a client last reported for the board (`PUT /:id/frontier`); absent on a board saved before frontiers were reported. */
+  preview: { frontier?: CanvasPhase; objectCount?: number; kinds?: string[]; objects?: Array<{ id: string; kind: string; x: number; y: number; title: string; status?: string; resourceType?: string; resourceId?: string }> } | null;
   revision: number;
   lastActivityAt: string;
   createdAt: string;
@@ -8376,8 +8378,11 @@ export const creationSessionsApi = {
   proofJourney: (id: string): Promise<ProofJourney> => request(`/api/creation-sessions/${encodeURIComponent(id)}/proof-journey`),
   recordOutcome: (id: string, body: { correlationId: string; action: string; phase: 'started' | 'succeeded' | 'failed' | 'validated' | 'reused'; actorType?: 'user' | 'agent' | 'brain' | 'system'; actorRef?: string; projectId?: number; metricKey?: string; metricValue?: number; unit?: string; artifactId?: string; durationMs?: number; costUsdMillicents?: number; metadata?: unknown }) =>
     request<{ recorded: boolean; duplicate: boolean; projectAttributed?: boolean }>(`/api/creation-sessions/${encodeURIComponent(id)}/outcomes`, { method: 'POST', body: JSON.stringify(body) }),
-  update: (id: string, body: { title?: string; description?: string | null; folderId?: string | null; status?: 'active' | 'archived'; preview?: unknown; mode?: string }) =>
+  update: (id: string, body: { title?: string; description?: string | null; folderId?: string | null; status?: 'active' | 'archived'; mode?: string }) =>
     request<CreationSessionSummary>(`/api/creation-sessions/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  /** Report the board's arc stage (`boardFrontier` of its objects): display-only, never versioned, editor or above. */
+  setFrontier: (id: string, frontier: CanvasPhase) =>
+    request<{ frontier: CanvasPhase }>(`/api/creation-sessions/${encodeURIComponent(id)}/frontier`, { method: 'PUT', body: JSON.stringify({ frontier }) }),
   remove: (id: string) => request<{ session: { id: string; status: 'deleted' }; recoverable: true }>(`/api/creation-sessions/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   linkProject: (id: string, projectId: number) =>
     request<{ sessionId: string; projectId: number }>(`/api/creation-sessions/${encodeURIComponent(id)}/projects`, { method: 'POST', body: JSON.stringify({ projectId }) }),

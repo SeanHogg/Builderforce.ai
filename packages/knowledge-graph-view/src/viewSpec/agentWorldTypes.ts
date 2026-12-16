@@ -136,6 +136,25 @@ export interface AgentWorldCopy {
     deny: string;
     answer: string;
     answerFailed: string;
+    plateLead: string;
+    plateHostChat: string;
+    plateHostAcp: string;
+    plateHostWorkforce: string;
+    askPillQuestion: string;
+    askPillApproval: string;
+    askVerbQuestion: string;
+    askVerbApproval: string;
+    askCompactLabel: string;
+    signWebsite: string;
+    signRunning: string;
+    signStopped: string;
+    signFiles: string;
+    signAgentHere: string;
+    signAgentsHere: string;
+    signExpandRun: string;
+    signExpand: string;
+    siteLod: string;
+    siteLodLevel: string;
     focusChat: string;
     showChat: string;
     hideChat: string;
@@ -218,6 +237,10 @@ export interface AgentWorldCopy {
     navOut: string;
     navIn: string;
     navTrack: string;
+    /** The zoom track's spoken value; {n} is 0 (the flat map) to 100 (nearest). */
+    navZoomLevel: string;
+    /** The control column before the stage publishes its camera. */
+    navPending: string;
     navReset: string;
     navFlat: string;
     nav3d: string;
@@ -250,6 +273,15 @@ export interface AgentWorldCopy {
     problems: string;
     terminal: string;
     resize: string;
+    addressStarting: string;
+    addressStopped: string;
+    addressSaved: string;
+    notRunning: string;
+    notRunningHint: string;
+    startingVeil: string;
+    selectChip: string;
+    openInEditor: string;
+    objectNote: string;
     back: string;
     subAgent: string;
     subObject: string;
@@ -262,6 +294,9 @@ export interface AgentWorldCopy {
     budgetOf: string;
     budgetToday: string;
     budgetMonth: string;
+    liveBehind: string;
+    liveJumpBack: string;
+    replaySpeed: string;
     groupCity: string;
     groupHq: string;
     groupApp: string;
@@ -283,10 +318,47 @@ export interface AgentWorldCopy {
     stageMeasureDesc: string;
     stageReach: string;
     stageReachDesc: string;
+    /** The interaction grammar's action chips and badge verbs (`stage/interaction/affordances.ts`). */
+    actEnter: string;
+    actOpen: string;
+    actCode: string;
+    actWho: string;
+    actReview: string;
+    actRun: string;
+    actStop: string;
+    actPublish: string;
+    actChat: string;
+    actAnswer: string;
+    actFollow: string;
+    actFollowing: string;
+    actPause: string;
+    actResume: string;
+    actTurnLeft: string;
+    actTurnRight: string;
+    actRemove: string;
+    /** A handle badge's accessible name; {name} is the object, {verb} its primary action. */
+    handleLabel: string;
+    /** The tooltip's line after the verb. */
+    handleHint: string;
+    /** The floating action bar's accessible name. */
+    actionBar: string;
+    /** A Design-mode drag grip's accessible name; {name} is the piece. */
+    gripLabel: string;
 }
 
+/**
+ * What a place stands as in the world (the design's PLACES, M:1096). `site` (a lot), `card` (a flat object), `hq`, `board`
+ * and the `app` / `insights` / `terminal` kiosks are drawn by `stage/world/hq|board|kiosk|lots`; every other kind is a
+ * landmark of `stage/world/landmarks` (`model`, `scene`, `world3d` and `game` are creations on their plinths).
+ */
+export type AgentWorldLandmark = 'site' | 'model' | 'card' | 'hq' | 'board' | 'app' | 'insights' | 'terminal'
+    | 'launch' | 'gate' | 'office' | 'sources' | 'depot' | 'testlab' | 'gateway' | 'workshop' | 'ops' | 'knowledge' | 'data'
+    | 'scene' | 'world3d' | 'game';
+
 export interface AgentWorldRow {
-    landmark?: 'site' | 'model' | 'card';
+    /** A website's address: its lot sign says "Running · {url}" while it runs. */
+    url?: string;
+    landmark?: AgentWorldLandmark;
     id: string;
     title: string;
     detail?: string;
@@ -441,9 +513,19 @@ export type Device = (typeof DEVICES)[number];
 /** Object mode: what is open and the host's actions on it. The panel only calls these; the host authorizes. */
 export interface ObjectViewModel {
     title: string;
+    /** What it is (Website, App, Game, Document): the tag beside the title. */
+    kind?: string;
     url?: string;
     updated?: string;
     running: boolean;
+    /** Coming up: the run control waits and the address says Starting. */
+    starting?: boolean;
+    /** Whether it runs at all. Absent ⇒ it runs when the host can play or stop it; one that does not is Saved, with no veil. */
+    runnable?: boolean;
+    /** The element picked under Select to edit (`h1`), shown before the chip's hint. */
+    selection?: string;
+    /** Opens the picked element's file in the ONE Editor. Absent ⇒ the chip's button is disabled. */
+    onOpenInEditor?: () => void;
     body: ReactNode;
     problems?: ReactNode;
     problemCount?: number;

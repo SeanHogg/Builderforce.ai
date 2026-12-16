@@ -11,11 +11,13 @@ import { useCanvasSessionControls } from '../chrome/canvasSessionContext';
 import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import { useCanvasHandlers } from '../chrome/useCanvasSessionActionHandlers';
 import type { CanvasDockPanel } from '../CanvasBoardMenuBody';
+import { SURFACE_LANDMARKS, TOUR_LANDMARK, type PlaceLandmark } from './placeLandmarks';
 
 interface Destination {
   id: string;
   title: string;
-  landmark?: 'site' | 'model' | 'card';
+  /** Absent for a connector dock: a panel, never a world object. */
+  landmark?: PlaceLandmark;
   open(): void;
 }
 
@@ -36,6 +38,7 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
       .map(({ id }) => ({
         id: 'canvas:' + id,
         title: t(`surface.${id}.label` as 'surface.graph.label'),
+        landmark: SURFACE_LANDMARKS[id],
         open: () => setSurface(id, null, props.reading),
       }));
     for (const node of nodes) {
@@ -43,7 +46,7 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
       if (surface) destinations.push({
         id: 'object:' + node.id,
         title: node.data.title || t(`surface.${surface}.label` as 'surface.page.label'),
-        landmark: surface === 'site' ? 'site' : surface === 'model3d' ? 'model' : 'card',
+        landmark: SURFACE_LANDMARKS[surface],
         open: () => setSurface(surface, node.id, props.reading),
       });
     }
@@ -55,7 +58,7 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
     for (const [id, title, connected] of docks) destinations.push({
       id: 'dock:' + id, title, open: () => { if (!connected || connectedAccountGate(title)) setDockPanel(id); },
     });
-    if (handlers.present) destinations.push({ id: 'tour', title: t('presentSequence'), open: handlers.present.run });
+    if (handlers.present) destinations.push({ id: 'tour', title: t('presentSequence'), landmark: TOUR_LANDMARK, open: handlers.present.run });
     return destinations;
   }, [ads, connectedAccountGate, environments, handlers.present, nodes, props.reading, setDockPanel, setSurface, t]);
   return (

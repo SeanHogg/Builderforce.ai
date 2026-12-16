@@ -5,7 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
-  '@seanhogg/builderforce-brain-embedded': link:../brain-embedded
+  '@seanhogg/builderforce-brain-embedded': link:../packages/brain-embedded
   deepmerge: ^4.3.1
   glob: ^14.0.2
   hono: 4.13.16
@@ -130,8 +130,8 @@ importers:
         specifier: ^0.1.89
         version: 0.1.100
       '@seanhogg/builderforce-brain-embedded':
-        specifier: link:../brain-embedded
-        version: link:../brain-embedded
+        specifier: link:../packages/brain-embedded
+        version: link:../packages/brain-embedded
       '@seanhogg/builderforce-memory-engine':
         specifier: ^2026.10.67
         version: 2026.10.67

@@ -133,10 +133,10 @@ describe('shippedToBaseBranch', () => {
     // ship, whatever the header says. Touched paths are workspace-relative; status paths
     // are repo-relative, so the match is by suffix.
     const toolPush = step('git_push', { allowBaseBranch: true, repo: 'Builderforce.ai' },
-      { ok: true, action: 'push', output: 'Pushed main to origin\n## main...origin/main\n M brain-embedded/src/a.ts' });
-    expect(shippedToBaseBranch([toolPush], { touchedFiles: ['Builderforce.ai/brain-embedded/src/a.ts'] })).toBe(false);
+      { ok: true, action: 'push', output: 'Pushed main to origin\n## main...origin/main\n M packages/brain-embedded/src/a.ts' });
+    expect(shippedToBaseBranch([toolPush], { touchedFiles: ['Builderforce.ai/packages/brain-embedded/src/a.ts'] })).toBe(false);
     // Someone else's dirty file is not this run's concern.
-    expect(shippedToBaseBranch([toolPush], { touchedFiles: ['Builderforce.ai/brain-embedded/src/b.ts'] })).toBe(true);
+    expect(shippedToBaseBranch([toolPush], { touchedFiles: ['Builderforce.ai/packages/brain-embedded/src/b.ts'] })).toBe(true);
   });
 
   it('refuses when a file this run CREATED is still untracked', () => {

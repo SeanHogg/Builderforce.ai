@@ -9,7 +9,7 @@ import { CreationCanvas } from './CreationCanvas';
 
 describe('the floating command bar', () => {
   it('regression: the Studio header keeps navigation and commands but no longer offers Publish or Stop (moved to the object panel, user decision 2026-12-12)', () => {
-    render(<CreationCanvas sessionId="studio-header-tools" lens="studio" persistence="local" />);
+    render(<CreationCanvas sessionId="studio-header-tools" lens="canvas" persistence="local" />);
     const header = within(screen.getByTestId('studio-header'));
     expect(header.getByTestId('canvas-command-bar')).toBeVisible();
     expect(header.getByRole('button', { name: 'Share' })).toBeVisible();

@@ -9,6 +9,7 @@
  *       replay/pages/t<tenant>/<site>/after/<prescriptionId>-<device>.jpg
  */
 
+import { bytesToBase64 } from '../../domain/shared/bytes';
 import { and, desc, eq, inArray } from 'drizzle-orm';
 import {
   fnv1a64,
@@ -197,9 +198,7 @@ export async function foldDataUrl(env: Env, row: Pick<CaptureRow, 'foldScreensho
   const object = await env.UPLOADS?.get(row.foldScreenshotKey);
   if (!object) return null;
   const bytes = new Uint8Array(await object.arrayBuffer());
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return `data:image/jpeg;base64,${btoa(binary)}`;
+  return `data:image/jpeg;base64,${bytesToBase64(bytes)}`;
 }
 
 /** Stream one stored object to a member. */

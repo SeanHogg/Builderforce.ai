@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const world = vi.hoisted(() => ({
   hasTenant: true,
   push: vi.fn(),
-  pathname: '/studio',
+  pathname: '/create',
   project: null as null | { currentProject: { id: number; name: string } },
   created: vi.fn(() => 'made-on-device'),
   guest: vi.fn(() => 'guest-board'),
@@ -26,7 +26,7 @@ beforeEach(() => {
   world.hasTenant = true;
   world.project = null;
   world.push.mockReset();
-  world.pathname = '/studio';
+  world.pathname = '/create';
   world.created.mockClear();
   world.guest.mockClear();
 });

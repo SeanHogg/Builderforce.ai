@@ -54,7 +54,7 @@ describe('the top bar', () => {
     expect(screen.getByTestId('manager')).toBeInTheDocument();
   });
 
-  it.each(['/create/board', '/studio/board', '/media/board'])('leaves the workspace and phase controls to the board header on %s', (pathname) => {
+  it.each(['/create/board', '/media/board'])('leaves the workspace and phase controls to the board header on %s', (pathname) => {
     state.pathname = pathname;
     render(<TopBar />);
     expect(screen.queryByTestId('crumb')).toBeNull();

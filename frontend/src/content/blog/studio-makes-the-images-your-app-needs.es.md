@@ -4,11 +4,11 @@ Pides una landing page para una panadería de barrio. La maquetación es correct
 
 O es peor: el agente no quiso dejar un hueco, así que escribió de memoria un enlace a una foto de stock. Quizá cargue hoy. Luego deja de hacerlo, y lo primero que ve cualquiera en tu sitio es un icono de imagen rota.
 
-Hasta ahora, cada app que construía Studio tenía este hueco. El agente podía escribir código pero no podía hacer una imagen, así que la parte más visible de un primer borrador siempre era la menos terminada.
+Hasta ahora, cada app que construía el lienzo tenía este hueco. El agente podía escribir código pero no podía hacer una imagen, así que la parte más visible de un primer borrador siempre era la menos terminada.
 
 ## El agente hace la imagen
 
-El agente de Studio ahora tiene una herramienta de imágenes. Cuando la página necesita una imagen hero, una ilustración, una foto de producto o un fondo, el agente describe la imagen que quiere y recibe una. Esa descripción abarca el sujeto, el estilo, la paleta y la composición. También elige la forma: cuadrada, apaisada para un banner o vertical para una pantalla de teléfono. Luego coloca la imagen donde corresponde: en un `<img>`, en un fondo CSS o en la etiqueta de vista previa social.
+El agente del lienzo ahora tiene una herramienta de imágenes. Cuando la página necesita una imagen hero, una ilustración, una foto de producto o un fondo, el agente describe la imagen que quiere y recibe una. Esa descripción abarca el sujeto, el estilo, la paleta y la composición. También elige la forma: cuadrada, apaisada para un banner o vertical para una pantalla de teléfono. Luego coloca la imagen donde corresponde: en un `<img>`, en un fondo CSS o en la etiqueta de vista previa social.
 
 ```bf-figure
 {
@@ -40,7 +40,7 @@ La imagen se guarda en tu espacio de trabajo antes de que el agente la use. Nunc
 }
 ```
 
-Cambiar una imagen funciona como cambiar cualquier otra cosa en Studio. Di "haz que el hero sea una toma al anochecer con las luces encendidas" y el agente hace una imagen nueva y cambia el enlace. El turno se guarda como una versión, así que la imagen anterior queda a una restauración de distancia.
+Cambiar una imagen funciona como cambiar cualquier otra cosa en el lienzo. Di "haz que el hero sea una toma al anochecer con las luces encendidas" y el agente hace una imagen nueva y cambia el enlace. El turno se guarda como una versión, así que la imagen anterior queda a una restauración de distancia.
 
 ## Lo ves primero
 
@@ -49,7 +49,7 @@ Una imagen es una decisión de gusto, y el agente no debería tomarla solo. Ahor
 ```bf-figure
 {
   "kind": "screen",
-  "frame": "Studio con el panel Media abierto",
+  "frame": "El lienzo con el panel Media abierto",
   "ratio": 1.62,
   "regions": [
     { "label": "Brain", "note": "El agente pidió una imagen hero y está esperándote", "x": 2, "y": 8, "w": 24, "h": 86, "hue": "idea" },
@@ -73,7 +73,7 @@ El trabajo en Builderforce sigue un arco —**Idea → Crear → Ejecutar → Me
 
 Las imágenes pertenecen al acto de **Crear**, y importan más en **Probar**. Pruebas un borrador enseñándoselo a alguien: un cofundador, un cliente, el dueño de la panadería. La gente reacciona a cómo se ve una página antes de reaccionar a cómo funciona. Una maquetación llena de marcadores de posición les pide que imaginen la página terminada, y la mayoría acaba juzgando las cajas. Con imágenes reales, un primer borrador recibe las reacciones que necesitas oír.
 
-También mantiene **Construir** en un solo lugar. Antes, terminar una página significaba salir de Studio para buscar, descargar, subir y pegar enlaces. Ahora las imágenes salen de la misma conversación que el código y se guardan donde la app siempre puede alcanzarlas.
+También mantiene **Construir** en un solo lugar. Antes, terminar una página significaba salir del lienzo para buscar, descargar, subir y pegar enlaces. Ahora las imágenes salen de la misma conversación que el código y se guardan donde la app siempre puede alcanzarlas.
 
 ## Qué puedes hacer con esto hoy
 

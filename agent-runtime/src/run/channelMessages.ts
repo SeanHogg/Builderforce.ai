@@ -11,6 +11,7 @@
  */
 
 import type { RunMessage, RunPart } from "@builderforce/agent-run";
+import { parseToolArgs } from "@builderforce/agent-loop";
 import type { AgentMessage } from "../builderforce/model/agent-types.js";
 import type {
   AssistantMessage,
@@ -154,7 +155,7 @@ export function toAgentMessage(row: RunMessage, ctx: RowContext): AgentMessage |
       }
       if (blocks.length === 0) {
         if (row.content) blocks.push({ type: "text", text: row.content });
-        for (const call of row.toolCalls ?? []) blocks.push({ type: "toolCall", id: call.id, name: call.name, arguments: parseArguments(call.arguments) });
+        for (const call of row.toolCalls ?? []) blocks.push({ type: "toolCall", id: call.id, name: call.name, arguments: parseToolArgs(call.arguments).args });
       }
       for (const block of blocks) if (block.type === "toolCall") ctx.toolNames.set(block.id, block.name);
       const message: AssistantMessage = {
@@ -186,15 +187,6 @@ export function toAgentMessage(row: RunMessage, ctx: RowContext): AgentMessage |
         timestamp,
       };
     }
-  }
-}
-
-function parseArguments(raw: string): Record<string, unknown> {
-  try {
-    const parsed: unknown = JSON.parse(raw || "{}");
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
-  } catch {
-    return {};
   }
 }
 

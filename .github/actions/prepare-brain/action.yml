@@ -28,7 +28,7 @@ runs:
       uses: actions/cache@v6
       with:
         path: |
-          brain-embedded/dist
+          packages/brain-embedded/dist
           packages/brain-ui/dist
         key: brain-dist-${{ steps.inputs.outputs.key }}
 
@@ -37,7 +37,7 @@ runs:
       uses: actions/cache/restore@v6
       with:
         path: |
-          brain-embedded/dist
+          packages/brain-embedded/dist
           packages/brain-ui/dist
         key: brain-dist-${{ steps.inputs.outputs.key }}
 

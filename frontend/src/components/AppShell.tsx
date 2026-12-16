@@ -43,8 +43,8 @@ function isProjectIdPage(pathname: string | null): boolean {
   return pathname != null && /^\/projects\/[^/]+$/.test(pathname);
 }
 
-/** A canvas ITSELF is full-screen — through either lens, `/create/<id>` or the Studio
- *  lens's `/studio/<id>` (`lib/canvasLens.ts`). `/create` alone is the canvas library —
+/** A canvas ITSELF is full-screen — through any lens, `/create/<id>` or the Media
+ *  lens's `/media/<id>` (`lib/canvasLens.ts`). `/create` alone is the canvas library —
  *  an ordinary scrolling page — so it must not be swept into the edge-to-edge case. */
 function isCreationPage(pathname: string | null): boolean {
   return pathname != null && lensForRoute(pathname) !== null;
@@ -85,8 +85,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const stageActive = canvas?.active != null && canvas.stageHosted;
   const onStage = isStageRoute(pathname ?? '');
   // The lens this route presents its board through decides whether the operator rail is
-  // drawn at all — read off the registry, never a `=== '/studio'` here. The Studio lens
-  // is prompt + preview with the site header kept and no sidebar.
+  // drawn at all — read off the registry, never a path comparison here.
   // Read once: the rail (and the top bar's button that opens it), the phone's bottom nav
   // and the team footer each follow their own flag.
   const lensChrome = lensChromeForRoute(pathname ?? '');

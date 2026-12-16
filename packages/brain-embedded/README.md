@@ -5,13 +5,13 @@ surface mounts this core: the web Brain panel, Canvas, Studio, the VS Code
 extension and Rovr (the Chrome side panel). It is not a widget for third-party
 or external websites. The core covers the conversation and run hooks, the
 **MCP-style action registry**, persistence ports, model routing and the `/`
-composer-command pipeline. [`@seanhogg/builderforce-brain-ui`](../packages/brain-ui)
+composer-command pipeline. [`@seanhogg/builderforce-brain-ui`](../brain-ui)
 is its presentation layer. Everything surface-specific (auth, persistence, system
 prompts) is **injected** by the surface that mounts it, so the package itself
 ships no app coupling.
 
 ## Where this fits
-Part of BuilderForce's **Idea → Make → Run → Measure → Reach** method ([definitions](../docs/specs/README.md)). This package serves **Idea** and **Make**: it is the core of the Brain assistant that turns a question into a plan and then into action.
+Part of BuilderForce's **Idea → Make → Run → Measure → Reach** method ([definitions](../../docs/specs/README.md)). This package serves **Idea** and **Make**: it is the core of the Brain assistant that turns a question into a plan and then into action.
 
 ```bash
 npm install @seanhogg/builderforce-brain-embedded

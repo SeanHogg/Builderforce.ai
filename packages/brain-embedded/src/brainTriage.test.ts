@@ -728,3 +728,20 @@ describe('memory usage and local shipping', () => {
     expect(formatBrainDiagnostics(d).join('\n')).toContain('the session performed local work');
   });
 });
+
+describe('unbackedClaim — the one detector body behind both claim detectors', () => {
+  const msg = (role: string, content: string): BrainMessage => ({ role, content } as BrainMessage);
+  const toolEv = (label: string, result: unknown, isError = false): BrainTraceEvent =>
+    ({ ts: '', category: 'tool', label, result, isError });
+
+  it('regression: each detector flags its own claim without its own backing tool, and clears with it', () => {
+    const save = [msg('assistant', "I've updated the roadmap file with the new IDs.")];
+    const ticket = [msg('assistant', "I've filed it as a bug ticket, tracked on the board (project 11).")];
+    expect(detectUnbackedWriteClaim([], save)).toBe(true);
+    expect(detectUnbackedTicketClaim([], ticket)).toBe(true);
+    expect(detectUnbackedWriteClaim([toolEv('write_file', { ok: true })], save)).toBe(false);
+    expect(detectUnbackedTicketClaim([toolEv('builtin_tasks_create', { id: 1 })], ticket)).toBe(false);
+    // The two claims and their backing tools stay separate: a file write does not back a ticket claim.
+    expect(detectUnbackedTicketClaim([toolEv('write_file', { ok: true })], ticket)).toBe(true);
+  });
+});

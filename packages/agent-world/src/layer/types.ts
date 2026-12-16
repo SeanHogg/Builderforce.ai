@@ -2,6 +2,7 @@
  * Shapes the AgentLayer's pure functions share. A placement supplies slot positions; this layer
  * never asks the graph itself, so agents follow whichever camera is current.
  */
+import type { AgentRunState, AgentWork } from "../activityModel.js";
 
 /** Where a focus (a file or a symbol) stands in the current placement. */
 export interface SlotPosition {
@@ -20,6 +21,33 @@ export interface LayerAgent {
   chatId?: string;
   /** Blocked on a person: its plate outranks a name plate. */
   waiting?: boolean;
+  /** The agent that started it: a sub-agent follows it and is tethered to it. */
+  parentId?: string;
+  /** Run state and the work in hand: the figure's pose (`liveStateOf`). */
+  state?: AgentRunState;
+  work?: AgentWork;
+  /** Palette slot (`agentColourIndex` of its id). */
+  colorIndex?: number;
+  /** Counters the effects layer watches: a file changed (sparks), a message sent (envelopes) and to whom. */
+  edits?: number;
+  sent?: number;
+  sentTo?: readonly string[];
+}
+
+/** A seat a crowd agent can take (room furniture): where, and the way it faces. */
+export interface Seat {
+  x: number;
+  y?: number;
+  z: number;
+  yaw: number;
+}
+
+/** A line from a sub-agent to the agent that started it. */
+export interface ParentTether {
+  agentId: string;
+  parentId: string;
+  from: { x: number; y: number; z: number };
+  to: { x: number; y: number; z: number };
 }
 
 /** One instance in the crowd mesh. `index` is the slot in the instance buffer. */
@@ -31,6 +59,8 @@ export interface InstancePose {
   z: number;
   /** Radians about Y, facing the focus when the agent has one. */
   yaw: number;
+  /** On a seat: the figure sits once it arrives. */
+  seated?: boolean;
 }
 
 /** A name plate already projected into screen pixels. */

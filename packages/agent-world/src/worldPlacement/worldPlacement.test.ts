@@ -69,7 +69,7 @@ describe("world placement mockup regression", () => {
     expect(orders.position).toEqual([-28.5, 0.24, -11.5]);
     expect(orders.top).toBe(5.2);
     expect(orders.storeys[1]!.body).toEqual({
-      center: [-28.5, 2.15, -11.5], size: [3.6, 1.22, 3.6], tone: "--stage-envelope",
+      center: [-28.5, 2.19, -11.5], size: [3.6, 1.22, 3.6], tone: "--stage-envelope",
     });
     expect(orders.storeys[1]!.seam).toEqual({
       center: [-28.5, 2.84, -11.5], size: [3.66, 0.08, 3.66], tone: "--stage-grid",

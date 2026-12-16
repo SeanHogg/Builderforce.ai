@@ -187,14 +187,24 @@ export interface MentionToken {
  * typeahead offers and what a leading mention resolves to stay consistent.
  */
 export function activeMentionToken(text: string, caret: number): MentionToken | null {
-  const at = text.lastIndexOf('@', Math.max(0, caret - 1));
-  // No '@', or the caret sits at/before it (nothing is being typed into a token).
+  return activeSigilToken(text, caret, '@');
+}
+
+/**
+ * The in-progress token a composer typeahead is typing at the caret: `sigil` at the start of the
+ * text or right after whitespace, then one unbroken run (no whitespace, no further `sigil`) that
+ * contains the caret. The ONE reader for `@mention` and `#ticket` tokens. Null when the caret is
+ * not in such a token (an email address's '@' never triggers).
+ */
+export function activeSigilToken(text: string, caret: number, sigil: string): MentionToken | null {
+  const at = text.lastIndexOf(sigil, Math.max(0, caret - 1));
+  // No sigil, or the caret sits at/before it (nothing is being typed into a token).
   if (at < 0 || at >= caret) return null;
-  // Must start the text or follow whitespace, so an email address's "@" never triggers.
+  // Must start the text or follow whitespace.
   if (at > 0 && !/\s/.test(text[at - 1])) return null;
   const query = text.slice(at + 1, caret);
-  // The run from '@' to the caret must be one unbroken token (no space/@ inside).
-  if (/[\s@]/.test(query)) return null;
+  // The run from the sigil to the caret must be one unbroken token.
+  if (/\s/.test(query) || query.includes(sigil)) return null;
   return { query, start: at, end: caret };
 }
 
@@ -275,15 +285,7 @@ export const activeHashtagToken = activeTicketToken;
  * Returns null when the caret is not in such a token.
  */
 export function activeTicketToken(text: string, caret: number): TicketToken | null {
-  const hash = text.lastIndexOf('#', Math.max(0, caret - 1));
-  // No '#', or the caret sits at/before it (nothing is being typed into a token).
-  if (hash < 0 || hash >= caret) return null;
-  // Must start the text or follow whitespace.
-  if (hash > 0 && !/\s/.test(text[hash - 1])) return null;
-  const query = text.slice(hash + 1, caret);
-  // The run from '#' to the caret must be one unbroken token (no space/# inside).
-  if (/[\s#]/.test(query)) return null;
-  return { query, start: hash, end: caret };
+  return activeSigilToken(text, caret, '#');
 }
 
 /**

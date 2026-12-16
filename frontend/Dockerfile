@@ -1,5 +1,5 @@
 # Build context is the REPO ROOT (`docker build -f frontend/Dockerfile .`): the frontend links sibling
-# packages (`link:../studio`, `link:../packages/*`), so they must be inside the context.
+# packages (`link:../packages/studio`, `link:../packages/*`), so they must be inside the context.
 FROM node:24-bullseye
 
 # The pnpm version package.json pins (`packageManager`), resolved by corepack.

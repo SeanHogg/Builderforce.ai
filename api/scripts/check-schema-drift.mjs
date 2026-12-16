@@ -17,7 +17,8 @@
  * Run via `npm run check:schema` and wired into `npm test` so CI catches
  * any future drift before it ships.
  */
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { migrationFiles } from './lib/migrationFiles.mjs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseDrizzleTables } from './lib/drizzleSchema.mjs';
@@ -61,9 +62,7 @@ const drizzleTables = [...parseDrizzleTables(srcDir)].map(([table, cols]) => ({
 
 function parseTrack(dir) {
 
-const sqlFiles = readdirSync(dir)
-  .filter((f) => f.endsWith('.sql'))
-  .sort();
+const sqlFiles = migrationFiles(dir);
 
 const migratedColumns = new Map(); // table -> Set<column>
 

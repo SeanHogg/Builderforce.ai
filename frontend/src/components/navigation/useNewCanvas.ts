@@ -4,6 +4,7 @@ import { useViewerSession } from '@/lib/viewerSession';
 import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
 import { createLocalCreationSession, reportStudioFailure } from '@/lib/pendingWork';
 import { startGuestCreationSession } from '@/lib/guestPromptCapture';
+import { canvasSessionPath } from '@/lib/canvas/canvasHost';
 
 /**
  * Start a new app (a canvas) — the ONE owner of that action, called by the rail's
@@ -35,7 +36,7 @@ export function useNewCanvas(onNavigate?: () => void): { newCanvas: () => void }
     try {
       const tie = hasTenant && currentProject ? { id: currentProject.id, name: currentProject.name } : undefined;
       onNavigate?.();
-      router.push(`/create/${hasTenant ? createLocalCreationSession('', undefined, tie) : startGuestCreationSession('', { surface: 'brain' })}`);
+      router.push(canvasSessionPath(hasTenant ? createLocalCreationSession('', undefined, tie) : startGuestCreationSession('', { surface: 'brain' })));
     } catch (error) {
       inFlight.current = false;
       void reportStudioFailure('useNewCanvas', error);

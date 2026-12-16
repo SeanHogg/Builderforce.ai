@@ -7,7 +7,7 @@
  * strong evidence and prose is weak, so each candidate is scored over weighted fields.
  *
  * Extracted from the Brain's per-turn selector so the Worker can use it without importing
- * the Brain package. `brain-embedded/src/selectTools.ts` now ranks through this module too,
+ * the Brain package. `packages/brain-embedded/src/selectTools.ts` now ranks through this module too,
  * passing its product-synonym expansions as extra weighted fields, so the two cannot drift.
  */
 

@@ -14,7 +14,7 @@ An agent-only run shows a preview status with an action to open the World’s Ag
 - Model routing (team standard): plan/review/implement with **opus**; compile/build/lint/type-check/tests with **sonnet**; read-only search with **haiku** (Explore). Never fable.
 - Repo rules: `AGENTS.md` (DRY, SOLID, N-layer; every UI string localized in en/de/es/fr/zh; `frontend/src/i18n/messages.test.ts` when copy changes; registry-driven keys need a source-to-catalog test).
 - Concurrency: other sessions edit this repo. Never `stash`/`reset`/`clean` others' work. Stage only your own files. Commit message ends with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. `git pull --rebase --autostash origin main` then `git push origin main`; retry on rejection; wait if `index.lock` exists. Verified fixes go straight to `main`.
-- Committed build output: `brain-embedded/dist` must be rebuilt when `brain-embedded/src` changes.
+- Committed build output: `packages/brain-embedded/dist` must be rebuilt when `packages/brain-embedded/src` changes.
 - `builderforce-webcontainers` (sibling repo `c:\code\other\builderforce-webcontainers`) is consumed by `frontend/` as the **published npm package** `@seanhogg/builderforce-webcontainers` (2026.11.x): a change there reaches Builderforce only after a release + `frontend/package.json` bump.
 - Each phase ends with: typecheck clean, focused tests green, `pnpm run check` (frontend guards) green where frontend changed, and a short report (what changed, what was verified, what is left).
 

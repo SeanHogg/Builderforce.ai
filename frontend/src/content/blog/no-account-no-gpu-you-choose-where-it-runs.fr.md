@@ -10,7 +10,7 @@ Aucune de ces conditions n’est une raison d’empêcher quelqu’un de réflé
   "title": "Ce qu’il fallait pour poser la première question",
   "columns": [
     { "title": "Avant", "hue": "muted", "items": ["Créer un compte", "Attendre que l’espace de travail contacte le serveur", "Avoir un GPU compatible WebGPU, ou passer par le cloud", "Être en ligne", "Faire confiance au réglage par défaut sur la destination de vos mots"] },
-    { "title": "Maintenant", "hue": "idea", "items": ["Ouvrez Studio ou Rovr", "Un modèle sur cet appareil répond", "Sur le GPU si vous en avez un, sur le CPU sinon", "Hors ligne une fois téléchargé", "Choisissez Local uniquement, Hybride ou Spécifique, et voyez quand il bascule"] }
+    { "title": "Maintenant", "hue": "idea", "items": ["Ouvrez un canevas ou Rovr", "Un modèle sur cet appareil répond", "Sur le GPU si vous en avez un, sur le CPU sinon", "Hors ligne une fois téléchargé", "Choisissez Local uniquement, Hybride ou Spécifique, et voyez quand il bascule"] }
   ],
   "caption": "Se connecter reste utile — Hybride par défaut, synchronisation, comptes connectés et mémoire —, mais c’est désormais un choix, pas une barrière devant le premier mot."
 }
@@ -56,7 +56,7 @@ Ouvrez le menu `/` dans le compositeur, choisissez **Model (Modèle)**, et la pr
 
 ## Sans compte, sans appel d’API
 
-Studio et Rovr démarrent désormais de façon **anonyme**. Pas d’inscription, pas d’appel à nos serveurs pour commencer : la page se charge, un modèle local se charge dans votre navigateur, et vous travaillez. Tout ce que vous faites dans cet état reste sur votre appareil, parce que cela n’a nulle part ailleurs où aller.
+Le canevas et Rovr démarrent désormais de façon **anonyme**. Pas d’inscription, pas d’appel à nos serveurs pour commencer : la page se charge, un modèle local se charge dans votre navigateur, et vous travaillez. Tout ce que vous faites dans cet état reste sur votre appareil, parce que cela n’a nulle part ailleurs où aller.
 
 Se connecter ajoute ce qui a réellement besoin d’un compte : Hybride par défaut, synchronisation entre appareils, comptes de fournisseurs connectés et mémoire de ce que vous avez déjà fait. Si vous voulez le cloud sans compte, choisir **Hybride** en tant qu’invité active une petite allocation invité ; c’est le seul moment où les mots d’un invité quittent l’appareil, et c’est vous qui l’avez choisi.
 
@@ -71,7 +71,7 @@ La [version précédente](/blog/models-that-run-on-your-machine) apportait des m
   "kind": "flow",
   "title": "Où tourne un modèle local, selon la surface",
   "steps": [
-    { "label": "builderforce.ai", "note": "Studio et le canevas : le GPU quand WebGPU est disponible, sinon le CPU, toujours dans un worker en arrière-plan.", "hue": "idea" },
+    { "label": "builderforce.ai", "note": "Le canevas : le GPU quand WebGPU est disponible, sinon le CPU, toujours dans un worker en arrière-plan.", "hue": "idea" },
     { "label": "Rovr", "note": "Le panneau latéral de Chrome exécute les mêmes modèles de la même façon : le GPU d’abord, le CPU s’il n’y en a pas.", "hue": "run" },
     { "label": "VS Code", "note": "L’extension utilise le GPU du panneau de l’éditeur quand il en a un, et tourne sur le CPU dans l’extension elle-même sinon.", "hue": "make", "tag": "les deux voies" }
   ],
@@ -128,7 +128,7 @@ Le moment le plus coûteux d’un projet n’est pas la construction. C’est l�
 
 ## Ce que vous pouvez faire dès aujourd’hui
 
-- **Commencer sans compte.** Ouvrez Studio ou Rovr et posez votre première question ; un modèle sur votre appareil répond.
+- **Commencer sans compte.** Ouvrez un canevas ou Rovr et posez votre première question ; un modèle sur votre appareil répond.
 - **Tout garder sur votre machine, par règle.** Choisissez **Local uniquement** et rien n’est envoyé : ni vos prompts, ni une connexion en direct.
 - **Faire tourner un modèle sur n’importe quel portable.** Pas de GPU, pas de problème : Bonsai tourne sur le CPU sur le web, dans Rovr et dans VS Code.
 - **Laisser Hybride choisir la route.** Local d’abord, cloud gratuit ensuite, un avis quand il bascule — et moins de tentatives locales gaspillées au fil du temps.
@@ -141,4 +141,4 @@ Ouvrez le menu `/`, choisissez **Model (Modèle)**, et décidez comment il doit 
 
 **À lire aussi :** [Faites tourner un modèle sur votre propre machine](/blog/models-that-run-on-your-machine) · [L’IA local-first dans le navigateur, bien faite](/blog/local-first-ai-webgpu-in-the-browser) · [Découvrez Rovr](/blog/rovr-your-assistant-in-the-browser) · [Créer avant de s’inscrire](/blog/create-before-you-sign-up) · [Lire, Prouver, Construire](/blog/read-prove-build-the-inner-loop)
 
-[Ouvrez Studio](/studio) et posez-lui une question — sans compte.
+[Ouvrez un canevas](/create) et posez-lui une question — sans compte.

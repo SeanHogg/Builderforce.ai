@@ -11,26 +11,10 @@ export const DEV_ORIGINS = ['http://localhost:3000', 'http://127.0.0.1:3000', 'h
 export const DEFAULT_APP_ORIGIN = 'https://builderforce.ai';
 
 /**
- * First-party apps served beside the main app, one label down from it:
- * `studio.builderforce.ai` is the standalone IDE. Derived from each configured
- * apex rather than listed in config, so adding the app needs no secret change
- * and a staging apex gets its own studio automatically.
- */
-const APP_SUBDOMAINS = ['studio'] as const;
-
-function withAppSubdomains(origin: string): string[] {
-  try {
-    const url = new URL(origin);
-    if (url.protocol !== 'https:' || url.hostname.split('.').length !== 2) return [origin];
-    return [origin, ...APP_SUBDOMAINS.map((label) => `https://${label}.${url.hostname}`)];
-  } catch {
-    return [origin];
-  }
-}
-
-/**
- * The web app's own origins: the configured `CORS_ORIGINS` list, the first-party
- * apps beside each apex, and local dev. For where the APP must be named rather
+ * The web app's own origins: the configured `CORS_ORIGINS` list and local dev. There is
+ * no first-party app beside the apex any more: `studio.builderforce.ai` was folded into
+ * the canvas and only redirects to the apex, so it is not an origin that calls the API,
+ * takes a sign-in or receives a checkout. For where the APP must be named rather
  * than any caller, such as the `frame-ancestors` of a page only the app may
  * embed, or where a sign-in or a checkout may return to. A `*` entry is dropped,
  * since "any origin" is never a valid answer to "which page is the app".
@@ -38,7 +22,7 @@ function withAppSubdomains(origin: string): string[] {
 export function appOrigins(corsOrigins: string | undefined, includeDev = true): string[] {
   const configured = (corsOrigins ?? DEFAULT_APP_ORIGIN).split(',').map((s) => s.trim()).filter((s) => s && s !== '*');
   const apexes = configured.length ? configured : [DEFAULT_APP_ORIGIN];
-  return [...new Set([...apexes.flatMap(withAppSubdomains), ...(includeDev ? DEV_ORIGINS : [])])];
+  return [...new Set([...apexes, ...(includeDev ? DEV_ORIGINS : [])])];
 }
 
 /** True for the local development environments (`ENVIRONMENT=development|local`, as in `.dev.vars`). */

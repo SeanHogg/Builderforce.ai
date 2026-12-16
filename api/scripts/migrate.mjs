@@ -8,13 +8,14 @@
  * - Called automatically by `pnpm deploy` before wrangler deploy.
  */
 
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { neon, neonConfig } from '@neondatabase/serverless';
 import { splitSqlStatements } from './lib/splitSqlStatements.mjs';
 import { loadDotEnv } from './lib/loadDotEnv.mjs';
 import { trackForArgv } from './lib/migrationTracks.mjs';
+import { migrationFiles } from './lib/migrationFiles.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -76,9 +77,7 @@ const migrationsDir = join(here, '..', track.dir);
 
 let files;
 try {
-  files = readdirSync(migrationsDir)
-    .filter(f => f.endsWith('.sql'))
-    .sort();                     // apply in lexicographic order (0001_, 0002_, …)
+  files = migrationFiles(migrationsDir); // THE listing: lexicographic apply order (0001_, 0002_, …)
 } catch {
   console.log('ℹ️  No migrations/ directory – nothing to do.');
   process.exit(0);

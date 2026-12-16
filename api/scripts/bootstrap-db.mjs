@@ -25,15 +25,15 @@
  */
 
 import { readFileSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { migrationFiles } from './lib/migrationFiles.mjs';
 import { join, dirname } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { neon, neonConfig } from '@neondatabase/serverless';
-import { splitSqlStatements } from './lib/splitSqlStatements.mjs';
 import { loadDotEnv } from './lib/loadDotEnv.mjs';
 import { bootstrapDecision } from './lib/bootstrapDecision.mjs';
-import { orderDdlStatements } from './lib/orderDdlStatements.mjs';
+import { bootstrapDdlStatements } from './lib/bootstrapDdl.mjs';
 import { MIGRATION_TRACKS } from './lib/migrationTracks.mjs';
 import { tracksBuiltByBootstrap, assertNoLedgerNameCollisions } from './lib/bootstrapLedgerTracks.mjs';
 
@@ -159,35 +159,9 @@ try {
   rmSync(outDir, { recursive: true, force: true });
 }
 
-// ---------------------------------------------------------------------------
-// Resolve double primary keys
-//
-// A few tables declare both a column-level `.primaryKey()` and a composite
-// `primaryKey({ columns: [...] })`. Postgres accepts only one per table, so the
-// generated DDL is invalid as written. The composite is demoted to UNIQUE,
-// which keeps the uniqueness guarantee the schema is asking for while leaving
-// the surrogate `id` as the key rows are addressed by.
-//
-// This is a real inconsistency between the Drizzle schema and the database it
-// describes, not a quirk of generation — hence the warning rather than a silent
-// rewrite. Fixing the schema is what actually retires this block.
-// ---------------------------------------------------------------------------
-
-const demoted = [];
-const ddl = generated
-  .replace(/--> statement-breakpoint/g, '')
-  .replace(/CREATE TABLE "([^"]+)" \(([\s\S]*?)\n\);/g, (whole, table, body) => {
-    const hasColumnPk = /^\s*"[^"]+"[^,]*\bPRIMARY KEY\b/m.test(body);
-    if (!hasColumnPk) return whole;
-    let changed = false;
-    const rewritten = body.replace(
-      /CONSTRAINT "([^"]+)" PRIMARY KEY\(/g,
-      (_, name) => { changed = true; return `CONSTRAINT "${name}" UNIQUE(`; },
-    );
-    if (!changed) return whole;
-    demoted.push(table);
-    return `CREATE TABLE "${table}" (${rewritten}\n);`;
-  });
+// Resolve double primary keys, split, and order: one shared preparation (lib/bootstrapDdl.mjs),
+// which the full-schema PGlite test harness applies too.
+const { statements, demoted } = bootstrapDdlStatements(generated);
 
 if (demoted.length) {
   console.log(`⚠️   ${demoted.length} table(s) declare two primary keys; composite demoted to UNIQUE:`);
@@ -214,7 +188,6 @@ if (demoted.length) {
 // on the historical path that is migration 1134, which a bootstrap skips (the ledger is backfilled).
 await sql('CREATE EXTENSION IF NOT EXISTS vector');
 
-const statements = orderDdlStatements(splitSqlStatements(ddl));
 const BATCH_SIZE = 100;
 console.log(`⏳  Applying ${statements.length} statements…`);
 
@@ -270,9 +243,7 @@ await sql(`
 
 const trackFiles = tracksBuiltByBootstrap(MIGRATION_TRACKS, process.env).map((track) => ({
   track,
-  files: readdirSync(join(apiRoot, track.dir))
-    .filter((f) => f.endsWith('.sql'))
-    .sort(),
+  files: migrationFiles(join(apiRoot, track.dir)),
 }));
 assertNoLedgerNameCollisions(trackFiles);
 const files = trackFiles.flatMap(({ files: trackNames }) => trackNames);

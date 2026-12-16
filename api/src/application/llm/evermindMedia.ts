@@ -8,6 +8,7 @@
  * readers and the same per-isolate memo pattern (DRY).
  */
 
+import { bytesToBase64 } from '../../domain/shared/bytes';
 import {
   generateVideo,
   type BPETokenizer,
@@ -83,9 +84,7 @@ function frameToBase64(frame: Float32Array): string {
     const v = Math.round((frame[i] ?? 0) * 255);
     bytes[i] = v < 0 ? 0 : v > 255 ? 255 : v;
   }
-  let bin = '';
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]!);
-  return btoa(bin);
+  return bytesToBase64(bytes);
 }
 
 /**

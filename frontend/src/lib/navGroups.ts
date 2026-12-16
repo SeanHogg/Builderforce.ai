@@ -29,6 +29,7 @@
  *                     bar owns it).
  */
 
+import { CANVAS_ROUTE, isCanvasRoute } from '@/lib/canvas/canvasHost';
 import { isNavItemActive } from './nav';
 import { ADMIN_GROUP_META } from './adminGroups';
 import type { SeatOrPlatform } from './seats';
@@ -139,7 +140,7 @@ export interface NavGroup {
 export const NAV_GROUPS: NavGroup[] = [
   // ── IDEA ─────────────────────────────────────────────────────────────────
   // Every creation mode lives in Canvas. Middleware redirects legacy entry URLs.
-  { id: 'create', labelKey: 'group.create', icon: '✦', href: '/create', match: ['/create', '/brainstorm', '/workflows', '/challenges', '/realize'], seat: 'Brain', stage: 'idea' },
+  { id: 'create', labelKey: 'group.create', icon: '✦', href: CANVAS_ROUTE, match: [CANVAS_ROUTE, '/brainstorm', '/workflows', '/challenges', '/realize'], seat: 'Brain', stage: 'idea' },
   // `challenges` is NOT a row. A challenge is something the CANVAS DOES — paste a
   // brief, get a working system — and a capability of a destination does not get
   // a door beside it. `/challenges` is still a route and the canvas still opens
@@ -613,7 +614,7 @@ export function bottomNavFor(
   // first slot used to be `/dashboard`, which is the destination §6.8 exists to
   // stop landing people on.
   return [
-    { href: '/create', labelKey: 'group.create', icon: '✦' },
+    { href: CANVAS_ROUTE, labelKey: 'group.create', icon: '✦' },
     { href: '/projects', labelKey: 'group.projects', icon: '📁' },
     { href: '/workforce', labelKey: 'tab.workforce', icon: MASCOT_ICON },
     { href: '/insights', labelKey: 'group.insights', icon: '📈' },
@@ -706,7 +707,7 @@ export function navGroupsForAccountType(isFreelancer: boolean, availableForHire 
 
 export function isSalesAllowedPath(pathname: string): boolean {
   return pathname === '/sales' || pathname.startsWith('/sales/')
-    || pathname === '/create' || pathname.startsWith('/create/')
+    || isCanvasRoute(pathname)
     || pathname === '/settings' || pathname.startsWith('/settings/')
     // An associate is paid through this product, so the payout console and the
     // connected mailbox their hub embeds have to be reachable — bouncing them

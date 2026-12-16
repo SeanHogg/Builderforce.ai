@@ -1,7 +1,7 @@
 ---
 title: The Brain now runs its own code — install, test and build, right in your browser
 date: 2026-10-16
-description: An agent that writes code but cannot run it hands you unverified work. The Brain on the canvas and in Studio now installs packages, runs tests, builds and type-checks in your own browser, fixes what fails, and shows you a change that has already passed.
+description: An agent that writes code but cannot run it hands you unverified work. The Brain on the canvas now installs packages, runs tests, builds and type-checks in your own browser, fixes what fails, and shows you a change that has already passed.
 tags: [creation-canvas, webcontainers, testing, local-models, app-development, product]
 author: Sean Hogg
 ---
@@ -10,7 +10,7 @@ author: Sean Hogg
 
 There is a quiet difference between an agent that writes code and an agent that ships it. The first one hands you files. The second one hands you files that compile, whose tests pass, and whose dependencies actually install.
 
-Until today, the Brain on the canvas and in the Studio workspace was the first kind. It could write a backend, a page and a test file, and it wrote them well, but it had no way to run any of them. So the checking fell to you. You opened the preview, found the type error, pasted it back into the chat, waited for a fix, and did it again. The agent was confident; the proof was your job.
+Until today, the Brain on the canvas was the first kind. It could write a backend, a page and a test file, and it wrote them well, but it had no way to run any of them. So the checking fell to you. You opened the preview, found the type error, pasted it back into the chat, waited for a fix, and did it again. The agent was confident; the proof was your job.
 
 That is the gap this closes. The Brain now runs its own code.
 

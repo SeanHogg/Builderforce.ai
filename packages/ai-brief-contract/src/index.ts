@@ -3,6 +3,13 @@
  * everything here is the shape the api serves and the frontend reads.
  */
 
+/**
+ * The neutral category for an item no radar area claims (labelled "Other"). It is a member of
+ * `RADAR_CATEGORIES` by construction (the array below lists this constant), but it is NOT a topical area:
+ * it never carries a recommendation, never leads an issue and never shows as a topic badge or top category.
+ */
+export const GENERAL_CATEGORY = 'general' as const;
+
 export const RADAR_CATEGORIES = [
   'llm-innovation',
   'local-inference',
@@ -14,8 +21,18 @@ export const RADAR_CATEGORIES = [
   'cost-optimization',
   'ai-security',
   'benchmarks',
+  // LAST on purpose: it has no keywords and loses every tie. An item no radar area claims strongly enough
+  // lands here instead of being forced into a real category with that category's claims.
+  GENERAL_CATEGORY,
 ] as const;
 export type RadarCategory = (typeof RADAR_CATEGORIES)[number];
+
+/** Every radar category that is a real topical area: all but `GENERAL_CATEGORY`. */
+export type TopicalCategory = Exclude<RadarCategory, typeof GENERAL_CATEGORY>;
+
+export function isTopicalCategory(category: RadarCategory): category is TopicalCategory {
+  return category !== GENERAL_CATEGORY;
+}
 
 export const EVIDENCE_LEVELS = ['verified', 'claim', 'unknown'] as const;
 export type EvidenceLevel = (typeof EVIDENCE_LEVELS)[number];

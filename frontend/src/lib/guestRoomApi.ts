@@ -15,6 +15,7 @@
  * its token, is a state the rest of the app should never have to reason about.
  */
 
+import { CANVAS_NEW_ROUTE } from '@/lib/canvas/canvasHost';
 import { apiRequestStream } from './apiClient';
 import { apiSocketUrl } from './apiSocket';
 import { getVisitorId, getExistingVisitorId, getFirstTouch } from './visitor';
@@ -118,7 +119,7 @@ export function clearActiveGuestRoom(): void {
  */
 export function guestRoomInviteUrl(code: string, surface: GuestRoomSurface = 'chat'): string {
   if (typeof window === 'undefined') return '';
-  const path = surface === 'canvas' ? '/create/new' : '/brainstorm';
+  const path = surface === 'canvas' ? CANVAS_NEW_ROUTE : '/brainstorm';
   return `${window.location.origin}${path}?room=${encodeURIComponent(code)}`;
 }
 

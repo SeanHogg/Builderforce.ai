@@ -5,6 +5,7 @@ import type { AgentWorldCopy, WorldStage } from './agentWorldTypes';
 import type { GraphChrome } from './worldGraph';
 import { MenuItem, PopMenu } from './PopMenu';
 import { DEFAULT_STAGES, MORE_ITEMS, type MenuContext } from './worldMenus';
+import { usePublishProjectSites } from './worldProjectSites';
 
 export interface WorldHeaderPlace { id: string; title: string }
 
@@ -33,6 +34,8 @@ export function stageStrip(copy: AgentWorldCopy, stages: readonly WorldStage[] |
 export function WorldHeaderTools({ copy, graph, stages, onStage, places, query, onQuery, onPickPlace, setViews, menu, onPinpoint, searchRef }: WorldHeaderToolsProps) {
     const needle = query.trim().toLocaleLowerCase();
     const strip = stageStrip(copy, stages);
+    // Under a host's page header its project picker lists the sites (the shell's own project menu is not drawn there).
+    usePublishProjectSites(graph, copy.sitesHeading);
     return (
         <>
             {graph ? <PopMenu className="aw-views hx-760" testId="agent-world-views" label={copy.views} keepMounted

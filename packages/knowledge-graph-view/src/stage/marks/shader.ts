@@ -12,6 +12,8 @@
  * - PULSE: the changed-tone ring breathing out and back over 2 s (`uTime`; static when `uMotion` is 0 — reduced motion);
  * - DIM blends every colour toward the background colour, never alpha.
  *
+ * Under the world's fog (`scene.fog`, the world level only) walls and caps fade toward the fog colour by depth.
+ *
  * Colours are tone indices into one palette uniform (sRGB, written as-is), read in the VERTEX stage only; the few fixed theme
  * colours the fragment needs are `vec3` uniforms resolved on the CPU (`fixedColours.ts`). A theme flip is one palette write.
  */
@@ -19,7 +21,7 @@
 import { GLSL3, DoubleSide, LessEqualDepth, ShaderMaterial, Vector2, Vector3, type IUniform } from 'three';
 import { SHAPE_EXTENT } from '../../shapes';
 import { fixedColourUniforms, type FixedColourUniforms } from '../fixedColours';
-import { LIGHT_GLSL } from '../lighting';
+import { FOG_FRAGMENT_GLSL, FOG_VERTEX_GLSL, LIGHT_GLSL, fogUniforms } from '../lighting';
 import { PALETTE_SIZE, toneIndex } from '../tones';
 import { STAGGER_MS, STAGGER_STEPS } from '@builderforce/stage3d/kit';
 import { ASPECT_GLSL } from './aspect';
@@ -59,6 +61,7 @@ out vec2 vUv; out float vPart; out vec3 vColor; out vec3 vColor2; out float vFil
 out float vLight; out float vY; out float vHover; out float vFade;
 ${FLAG_GLSL}
 ${LIGHT_GLSL}
+${FOG_VERTEX_GLSL}
 ${ASPECT_GLSL}
 void main() {
     vec4 from = mix(placeA, placeB, uFlip), to = mix(placeB, placeA, uFlip);
@@ -113,7 +116,9 @@ void main() {
     // The distance to the outline itself is exact (the fragment SDF is taken in the stretched space, see vAsp).
     vPart = aPart; vPx = px * sqrt(asp); vAsp = asp; vFill = fillv; vFlags = flags;
     vColor = uPalette[int(tone + 0.5)]; vColor2 = uPalette[int(tone2 + 0.5)];
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(p + local, 1.0);
+    vec4 mv = modelViewMatrix * vec4(p + local, 1.0);
+    gl_Position = projectionMatrix * mv;
+    stageFogDepth(mv);
 }`;
 
 const FRAGMENT = /* glsl */ `
@@ -125,6 +130,7 @@ uniform float uTime; uniform float uMotion;
 // The theme colours the fragment reads are resolved on the CPU (fixedColours.ts): NO palette array and no uniform-indexed lookup here.
 uniform vec3 uText; uniform vec3 uViolation; uniform vec3 uChanged; uniform vec3 uHover; uniform vec3 uEdge; uniform vec3 uNodeTop; uniform vec3 uStoreTop;
 uniform float uForm;
+${FOG_FRAGMENT_GLSL}
 in float vFade;
 in float vLight; in float vY; in float vHover;
 in vec2 vUv; in float vPart; in vec3 vColor; in vec3 vColor2; in float vFill; flat in float vFlags; in float vPx; in float vAsp;
@@ -201,7 +207,7 @@ void main() {
             wallA = max(wallA, line);
         }
         wallA *= (bit(vFlags, F_GHOST) ? 0.62 : 1.0) * vFade;   // a ghost is a neighbour
-        fragColor = vec4(dim ? mix(wall, uBg, 0.7) : wall, wallA);
+        fragColor = vec4(stageFog(dim ? mix(wall, uBg, 0.7) : wall), wallA);
         return;
     }
     float dpr = uDpr;
@@ -256,7 +262,7 @@ void main() {
     }
     c = mix(c, uViolation, outlineA * (1.0 - edge));
     c = mix(c, uChanged, pulseBand);
-    fragColor = vec4(dim ? mix(c, uBg, 0.7) : c, alpha);
+    fragColor = vec4(stageFog(dim ? mix(c, uBg, 0.7) : c), alpha);
 }`;
 
 /** Uniforms every mark material shares (one object each, so a write reaches every batch). */
@@ -304,8 +310,10 @@ export function markMaterial(shared: SharedMarkUniforms, outline: ReadonlyArray<
         glslVersion: GLSL3,
         vertexShader: VERTEX,
         fragmentShader: FRAGMENT,
-        uniforms: { ...shared, uOutline: { value: points }, uCount: { value: outline.length }, uDashed: { value: dashed ? 1 : 0 }, uForm: { value: FORM_CODE[form] }, uHoverInst: { value: -1 } },
+        uniforms: { ...shared, uOutline: { value: points }, uCount: { value: outline.length }, uDashed: { value: dashed ? 1 : 0 }, uForm: { value: FORM_CODE[form] }, uHoverInst: { value: -1 }, ...fogUniforms() },
         transparent: true,
+        // The world fog (lighting.ts): three defines USE_FOG and refreshes the fog uniforms only while the scene has fog.
+        fog: true,
         depthWrite: true,
         side: DoubleSide,
         // The contact shadow lies on the plate's top face: equal depth must pass.

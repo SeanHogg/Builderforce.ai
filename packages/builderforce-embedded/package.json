@@ -4,14 +4,14 @@
   "description": "Embed BuilderForce surfaces (Product Management, Agile, Governance) into any React host with one component. <BuilderForceEmbed view=\"kanban\" token={sso} /> mounts a sandboxed iframe, hands the SSO/tenant JWT to it over postMessage (never in the URL), auto-resizes to content, and syncs deep links. The single DRY embed rail for re-embedding BuilderForce back into BurnRateOS and other host apps.",
   "license": "MIT",
   "author": "Sean Hogg",
-  "homepage": "https://github.com/SeanHogg/Builderforce.ai/tree/main/builderforce-embedded#readme",
+  "homepage": "https://github.com/SeanHogg/Builderforce.ai/tree/main/packages/builderforce-embedded#readme",
   "bugs": {
     "url": "https://github.com/SeanHogg/Builderforce.ai/issues"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/SeanHogg/Builderforce.ai.git",
-    "directory": "builderforce-embedded"
+    "directory": "packages/builderforce-embedded"
   },
   "keywords": [
     "builderforce",

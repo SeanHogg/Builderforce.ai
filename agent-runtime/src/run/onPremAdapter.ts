@@ -28,11 +28,11 @@
 
 import { randomUUID } from "node:crypto";
 import { RUN_CANCELLED_REASON, workFinishPorts } from "@builderforce/agent-run";
-import type { ContextSource, ModelTransport, RunOutcome, RunPolicy, RunPorts, RunState, RunStore, RunWorkPort } from "@builderforce/agent-run";
+import type { ChildModelSeam, ContextSource, ModelTransport, RunOutcome, RunPolicy, RunPorts, RunState, RunStore, RunWorkPort } from "@builderforce/agent-run";
 import { RunKnowledgeRecorder, type CapabilityProvider, type PolicyGate, type RunKnowledgeLog } from "@builderforce/agent-tools";
 import type { QueuedSteer, SteeringChannel } from "../infra/relay-steering.js";
 import { logWarn } from "../logger.js";
-import { gatewayModelTransport } from "./gatewayModelTransport.js";
+import { gatewayModelTransport } from "@builderforce/agent-run/gateway-transport";
 import { onPremHuman } from "./onPremHuman.js";
 import { acknowledgedSteering, observedModel, relayEventSink, type OnPremRunSinks } from "./onPremEvents.js";
 import { EMPTY_PACK, inMemoryStore, onPremPolicy, openOnPremRun } from "./onPremRunPorts.js";
@@ -83,6 +83,13 @@ export interface OnPremRunParams {
   /** Seam: a model transport / capability provider the host already built. */
   transport?: ModelTransport;
   capabilities?: CapabilityProvider;
+  /**
+   * Seam: wrap the run's provider (the one built here, or `capabilities`) before the run binds it, as the cloud's
+   * `CloudLoopOpts.decorateProvider` does: the pipeline bench confines the shell to its fixture's verify command. Unset in production.
+   */
+  decorateProvider?: (provider: CapabilityProvider) => CapabilityProvider;
+  /** Seam: the model the n-th sub-agent (in spawn order) runs on (`childModels`); the pipeline bench gives each its own lane. Unset in production ⇒ the run's transport. */
+  childTransport?: ChildModelSeam<ModelTransport>;
 }
 
 /**
@@ -170,6 +177,7 @@ export async function runOnPremAgent(params: OnPremRunParams, sinks: OnPremRunSi
     const events = relayEventSink(sinks, steering?.takeApplied ?? (() => ""));
     const spawn = childRunner({
       model: transport,
+      ...(params.childTransport ? { childTransport: params.childTransport } : {}),
       human,
       get capabilities() {
         return capabilities;
@@ -183,7 +191,8 @@ export async function runOnPremAgent(params: OnPremRunParams, sinks: OnPremRunSi
       context: params.context,
       ...(params.work ? { work: params.work } : {}),
     });
-    capabilities = params.capabilities ?? (await buildOnPremProvider({ workspaceRoot: params.cwd, spawn }));
+    const provider = params.capabilities ?? (await buildOnPremProvider({ workspaceRoot: params.cwd, spawn }));
+    capabilities = params.decorateProvider ? params.decorateProvider(provider) : provider;
 
     const ports: RunPorts = {
       model,

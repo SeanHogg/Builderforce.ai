@@ -78,6 +78,11 @@ export interface CanvasBrainRequestInput {
   runPersistence: BrainRunPersistence;
   afterSettle: (settled: BrainRunSettled) => void | Promise<void>;
   onToolDone?: CanvasToolPortDeps['onToolDone'];
+  /**
+   * The model port, replaced ONLY by the pipeline bench's driver (`lib/brain/benchDriver.ts`) with the bench's cassette model.
+   * Absent (every product caller) ⇒ the config's own stream, exactly as before.
+   */
+  stream?: BrainStreamFn;
 }
 
 /** The system block: the canvas prompt and the board snapshot. The conversation and the request ride the shared run's own transcript. */
@@ -111,7 +116,7 @@ export function buildCanvasBrainRequest(input: CanvasBrainRequestInput): BrainRu
     resolvedSystemPrompt: input.agentFlow ? `${canvasSystemBlock(input)}\n\n${input.agentFlow}` : canvasSystemBlock(input),
     // Where each round trip runs is the config's: the Brain's own stream (so an unpinned, tool-free turn may be served on the
     // browser's model first). The failover policy and the model hand-off are the stream's and the run's, never re-pinned here.
-    stream: withArcStage(resolveBrainStream(config), input.arcStage),
+    stream: withArcStage(input.stream ?? resolveBrainStream(config), input.arcStage),
     persistence: input.runPersistence,
     // A canvas session has no server chat of its own: no chat id leaves the machine, the board's timeline is the store.
     serverChatId: null,

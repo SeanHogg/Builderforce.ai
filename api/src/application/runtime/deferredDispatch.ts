@@ -15,6 +15,9 @@
  * what each kind does once its retry starts or gives up is `deferredDispatchHandlers.ts`.
  */
 import { and, eq, sql } from 'drizzle-orm';
+// Sorted keys at every level (jsonb does not keep key order); an in-memory comparison of a stored meta with a new one,
+// so the shared default — undefined members omitted, as jsonb drops them — is the right reading.
+import { canonicalJson } from '@builderforce/local-first';
 import { inTransaction, type Db, type Tx } from '../../infrastructure/database/connection';
 import { deferredDispatches } from '../../infrastructure/database/schema';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
@@ -50,23 +53,13 @@ export const DEFERRED_DISPATCH_LEASE_SECONDS = 5 * 60;
 
 type DeferredPayload = { dispatchPayload: string | null; meta: Record<string, unknown> };
 
-/** JSON with object keys sorted at every level: jsonb storage does not preserve key order, so a plain stringify is not an identity. */
-function stableStringify(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
-  if (value && typeof value === 'object') {
-    const o = value as Record<string, unknown>;
-    return `{${Object.keys(o).sort().map((k) => `${JSON.stringify(k)}:${stableStringify(o[k])}`).join(',')}}`;
-  }
-  return JSON.stringify(value) ?? 'null';
-}
-
 /** Record that the replaced (never-dispatched) payload was a different event than the one that replaced it. Best-effort. */
 async function recordSuperseded(db: Db, kind: DeferredDispatchKind, tenantId: number, taskId: number, older: DeferredPayload, next: DeferredPayload): Promise<void> {
   try {
     // Lazy: the handlers import the dispatchers, which import admission, which imports this module.
     const handler = (await import('./deferredDispatchHandlers')).DEFERRED_DISPATCH_HANDLERS[kind];
     if (!handler.onSuperseded) return;
-    const identity = (meta: Record<string, unknown>): string => handler.supersedeKey?.(meta) ?? stableStringify(meta);
+    const identity = (meta: Record<string, unknown>): string => handler.supersedeKey?.(meta) ?? canonicalJson(meta);
     if (identity(older.meta) === identity(next.meta)) return;
     await handler.onSuperseded({ tenantId, taskId, payload: older }, db);
   } catch (error) {

@@ -1,0 +1,56 @@
+/**
+ * What the world's renderer can afford, decided ONCE from what the device reports, so the lit world holds 60 fps: one
+ * shadow-casting light, a 2048² map (the design's, M:1540) on a capable device, 1024² on a modest one, and no shadows at
+ * all on a low-power device, with Save-Data on, or under reduced motion. Pure: the stage passes the device's numbers in.
+ */
+
+import { SUN_SHADOW } from '../lighting';
+
+export interface WorldDevice {
+    reducedMotion: boolean;
+    /** `navigator.hardwareConcurrency`; absent ⇒ unknown (treated as capable). */
+    cores?: number | undefined;
+    /** `navigator.deviceMemory`, GiB; absent ⇒ unknown (treated as capable). */
+    memoryGb?: number | undefined;
+    /** `navigator.connection.saveData`: the person asked for less. */
+    saveData?: boolean | undefined;
+}
+
+export interface WorldQuality {
+    shadows: boolean;
+    /** The sun's shadow map edge, px (0 with no shadows). */
+    shadowMapSize: number;
+}
+
+export function worldQuality(device: WorldDevice): WorldQuality {
+    const cores = device.cores ?? Infinity, memory = device.memoryGb ?? Infinity;
+    const lowPower = cores <= 2 || memory < 2 || device.saveData === true;
+    if (device.reducedMotion || lowPower) return { shadows: false, shadowMapSize: 0 };
+    const modest = cores <= 4 || memory <= 4;
+    return { shadows: true, shadowMapSize: modest ? SUN_SHADOW.mapSize / 2 : SUN_SHADOW.mapSize };
+}
+
+/** The device's own numbers (absent off the browser). */
+export function readWorldDevice(reducedMotion: boolean): WorldDevice {
+    if (typeof navigator === 'undefined') return { reducedMotion };
+    const nav = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+    return { reducedMotion, cores: nav.hardwareConcurrency, memoryGb: nav.deviceMemory, saveData: nav.connection?.saveData };
+}
+
+/** The canvas switches the world level turns on: soft PCF shadows (three r185's PCF is the soft one) and no tone mapping. */
+export interface WorldCanvasProps {
+    shadows: 'percentage' | false;
+    /** NoToneMapping (the design sets none): the token colours land exactly; other views keep the canvas default. */
+    flat: boolean;
+}
+
+export function worldCanvasProps(world: boolean, quality: WorldQuality): WorldCanvasProps {
+    return { shadows: world && quality.shadows ? 'percentage' : false, flat: world };
+}
+
+/**
+ * The stage canvas's WebGL options, one module-level object (the canvas compares it shallowly): MSAA anti-aliasing for
+ * the lit meshes (the marks also anti-alias their own caps in the shader), a transparent canvas over the stage
+ * background, and no software fallback.
+ */
+export const STAGE_GL = { antialias: true, alpha: true, failIfMajorPerformanceCaveat: true } as const;

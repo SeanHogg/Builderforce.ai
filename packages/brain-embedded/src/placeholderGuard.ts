@@ -62,11 +62,16 @@ export function placeholdersWritten(tool: string, args: unknown): PlaceholderHit
     .map((text) => ({ path, text }));
 }
 
+/** At most three items joined by `sep`, then a "(+N more)" tail: how every placeholder advisory names its hits. */
+export function shownWithMore(items: readonly string[], sep: string): string {
+  return `${items.slice(0, 3).join(sep)}${items.length > 3 ? ` (+${items.length - 3} more)` : ''}`;
+}
+
 /** What the model reads on the result of a write that introduced placeholders. */
 export function placeholderAdvisory(hits: readonly PlaceholderHit[]): string | null {
   if (!hits.length) return null;
-  const shown = hits.slice(0, 3).map((h) => `\`${h.text}\``).join(', ');
-  return `PLACEHOLDER WRITTEN in ${hits[0]!.path}: ${shown}${hits.length > 3 ? ` (+${hits.length - 3} more)` : ''}. This is unfinished work, and comments that narrate your own reasoning do not belong in the source. Finish it in this run — or, if it is genuinely blocked, say so plainly in your reply and name the blocker. Never report work that contains a placeholder as done or fixed.`;
+  const shown = shownWithMore(hits.map((h) => `\`${h.text}\``), ', ');
+  return `PLACEHOLDER WRITTEN in ${hits[0]!.path}: ${shown}. This is unfinished work, and comments that narrate your own reasoning do not belong in the source. Finish it in this run — or, if it is genuinely blocked, say so plainly in your reply and name the blocker. Never report work that contains a placeholder as done or fixed.`;
 }
 
 /** The trace step that records it, so the copied diagnostics can name it. */

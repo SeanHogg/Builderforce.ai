@@ -65,6 +65,7 @@ export async function runCreationCanvasAi(options: CanvasAiOptions): Promise<str
     ...(options.runId ? { runId: options.runId } : {}),
     runPersistence,
     ...(options.onToolDone ? { onToolDone: options.onToolDone } : {}),
+    ...(options.stream ? { stream: options.stream } : {}),
     afterSettle: async (settled) => {
       if (settled.error !== undefined) failure = settled.error;
       if (settled.kind === 'stopped' || settled.aborted) stopped = true;

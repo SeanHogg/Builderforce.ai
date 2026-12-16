@@ -10,7 +10,7 @@
  * cache did (`PlatformToolResult.cached`). What a surface DOES about a due streak - force a turn that must change something -
  * is the surface's menu (`PlatformTools.turn`), because which tools "change" and "hand off" are the surface's vocabulary.
  *
- * Ported from `brain-embedded/src/runStore/cacheServedStreak.ts`. Plain JSON in `RunState.reads.servedStreak`, so a stepped
+ * Ported from `packages/brain-embedded/src/runStore/cacheServedStreak.ts`. Plain JSON in `RunState.reads.servedStreak`, so a stepped
  * run keeps its count. No `node:*` imports, no DOM.
  */
 

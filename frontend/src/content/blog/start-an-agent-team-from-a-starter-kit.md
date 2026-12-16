@@ -1,7 +1,7 @@
 ---
 title: Start an agent team from a starter kit, and work with it in the Room
 date: 2026-12-08
-description: The growth workforce starter kit gives you five agents with a budget, an autonomy level and fixture sources. Launch it from the chat, from /launch in VS Code or from the Studio preview, review what it asks for, start it, and approve its actions from each agent's desk in the 3D room.
+description: The growth workforce starter kit gives you five agents with a budget, an autonomy level and fixture sources. Launch it from the chat, from /launch in VS Code or from the canvas preview, review what it asks for, start it, and approve its actions from each agent's desk in the 3D room.
 tags: [agents, workforce, starter-kits, webcontainers, collaboration, idea-to-real, product]
 author: Sean Hogg
 ---
@@ -35,11 +35,10 @@ Say "build me an agent team and run it" wherever you talk to BuilderForce:
 | Where you ask | What happens |
 |---|---|
 | Creation Canvas | The model creates the kit, or adds the team to the app you are building, restarts the app's run and launches the team |
-| Studio | The same, in the project's preview |
 | The chat in the web app | The model adds the team to your project and tells you to open its preview, where it launches |
 | VS Code | The model adds the team to your workspace and, with your approval, runs `/launch` for you |
 
-You can also do it by hand: `/starter-kit growth-workforce` and then `/launch` in VS Code, or Run in the Studio preview. An app made only of agents now runs in the browser preview, and the preview opens on its Agent World.
+You can also do it by hand: `/starter-kit growth-workforce` and then `/launch` in VS Code, or Run in the canvas preview. An app made only of agents now runs in the browser preview, and the preview opens on its Agent World.
 
 Whichever way you start, the model tells you the one step that is yours: accepting what the team asks for.
 
@@ -57,7 +56,7 @@ Launching a team does not start it. The Agent World first shows what the team as
     { "label": "Start", "note": "The team lead gets the objectives and hands work to the others.", "hue": "run" },
     { "label": "Approve", "note": "Under supervised autonomy, every external action waits for a person.", "hue": "measure" }
   ],
-  "caption": "The same steps in the VS Code launcher, the Studio preview and the 3D room."
+  "caption": "The same steps in the VS Code launcher, the canvas preview and the 3D room."
 }
 ```
 

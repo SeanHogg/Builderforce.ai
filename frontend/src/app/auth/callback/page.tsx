@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useSearchParams } from 'next/navigation';
 import { AUTH_API_URL } from '@/lib/auth';
+import { AUTH_CALLBACK_PATH } from '@/lib/auth/authRoutes';
 import { AuthStatusScreen, completeTokenSignIn, type SignInExchange } from '@/components/account/AuthStatusScreen';
 
 /** Maps the server's `?error=` code to a translation key in the `authCallback` namespace. */
@@ -42,7 +43,7 @@ export default function OAuthCallbackPage() {
     // can't leak to analytics (GTM captures page_location), the Referer header,
     // or the browser history entry.
     if (typeof window !== 'undefined') {
-      window.history.replaceState({}, '', '/auth/callback');
+      window.history.replaceState({}, '', AUTH_CALLBACK_PATH);
     }
 
     // Exchange the code for the real session token via POST — the token stays out

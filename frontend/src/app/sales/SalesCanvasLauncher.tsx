@@ -16,6 +16,7 @@
  * component doing two jobs, and it is why the owner's view had no reports in it.
  */
 
+import { canvasSessionPath } from '@/lib/canvas/canvasHost';
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -59,7 +60,7 @@ export default function SalesCanvasLauncher() {
     void (async () => {
       try {
         const existing = await salesApi.canvas();
-        if (existing.sessionId) { router.replace(`/create/${existing.sessionId}`); return; }
+        if (existing.sessionId) { router.replace(canvasSessionPath(existing.sessionId)); return; }
         const created = await creationSessionsApi.create({
           title: t('canvasTitle'),
           description: t('canvasDescription'),
@@ -75,7 +76,7 @@ export default function SalesCanvasLauncher() {
           expectedRevision: created.session.revision,
         });
         await salesApi.setCanvas(created.session.id);
-        router.replace(`/create/${created.session.id}`);
+        router.replace(canvasSessionPath(created.session.id));
       } catch (cause) {
         setError(faultMessage(cause, t('canvasFailed')));
         canvasLaunchRef.current = false;

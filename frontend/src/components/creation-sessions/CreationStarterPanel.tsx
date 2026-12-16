@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
+import { canvasNewPath } from '@/lib/canvas/canvasHost';
 import { useCanvasProjectStarters } from '@/lib/useCanvasProjectStarters';
 import { useLocalizedModalities } from '@/lib/useModalityCopy';
 import { Icon } from '@/components/ui/Icon';
@@ -117,7 +118,7 @@ export function CreationStarterPanel() {
         ))}
       </div>
 
-      <StarterKitPicker className={styles.starterKitGrid} disabled={create.creating || create.limitReached} onStart={({ value }) => router.push(`/create/new?kit=${encodeURIComponent(value)}`)} />
+      <StarterKitPicker className={styles.starterKitGrid} disabled={create.creating || create.limitReached} onStart={({ value }) => router.push(canvasNewPath({ kit: value }))} />
       {create.limitReached && <p role="alert" className={styles.quotaWarning}>{t('sessionLimitReached')}</p>}
     </section>
   );

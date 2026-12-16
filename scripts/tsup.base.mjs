@@ -4,7 +4,7 @@
  * Nine `tsup.config.ts` files carried the same eight options (esm+cjs, dts,
  * sourcemap, clean, `dist`, the `.mjs`/`.cjs` extension map) and differed only
  * in their entries and their externals. (A package that also ships `<script>`
- * IIFE bundles declares those itself — see `insights-sdk/tsup.config.ts`.) A shared setting that has to change — a target, a `treeshake` flag,
+ * IIFE bundles declares those itself — see `packages/insights-sdk/tsup.config.ts`.) A shared setting that has to change — a target, a `treeshake` flag,
  * the extension map — is one edit here rather than nine.
  *
  * Plain ESM so tsup's config loader takes it without a build step; each package

@@ -14,7 +14,7 @@ import { ProjectAnalyticsPanel } from './ProjectAnalyticsPanel';
 vi.mock('@/lib/project360Api', () => ({ getProject360: vi.fn(), getProjectSpend: vi.fn() }));
 vi.mock('@/lib/builderforceApi', () => ({ toolsApi: { projectScore: vi.fn() } }));
 // `@seanhogg/builderforce-brain-ui` (via ProjectHealthPanel / the Project360 type) pulls
-// `brain-embedded/dist`, a built artifact whose chunk hashes drift; the type is erased
+// `packages/brain-embedded/dist`, a built artifact whose chunk hashes drift; the type is erased
 // at runtime, so stub the module to keep this spec hermetic and fast. A module mock
 // must provide a `default` export or the importing module sees `undefined`.
 vi.mock('@seanhogg/builderforce-brain-ui', () => ({

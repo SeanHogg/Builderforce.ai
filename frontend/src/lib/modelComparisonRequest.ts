@@ -1,3 +1,5 @@
+import { canvasSessionPath } from '@/lib/canvas/canvasHost';
+
 export const MAX_MODEL_COMPARISON = 3;
 
 export function normalizeModelComparisonIds(ids: readonly string[]): string[] {
@@ -17,6 +19,5 @@ export function appendModelComparison(params: URLSearchParams, ids: readonly str
 }
 
 export function modelComparisonCanvasHref(sessionId: string, ids: readonly string[]): string {
-  const query = appendModelComparison(new URLSearchParams(), ids).toString();
-  return `/create/${sessionId}${query ? `?${query}` : ''}`;
+  return canvasSessionPath(sessionId, appendModelComparison(new URLSearchParams(), ids));
 }

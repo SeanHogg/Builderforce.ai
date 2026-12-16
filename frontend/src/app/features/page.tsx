@@ -1,3 +1,4 @@
+import { CANVAS_NEW_ROUTE } from '@/lib/canvas/canvasHost';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import {
@@ -118,7 +119,7 @@ export default async function FeaturesPage() {
             </h1>
             <p className="mk-lede">{t('lede')}</p>
             <div className="mk-actions">
-              <Link href="/create/new" className="mk-cta">{t('ctaCanvas')}</Link>
+              <Link href={CANVAS_NEW_ROUTE} className="mk-cta">{t('ctaCanvas')}</Link>
               <Link href="/pricing" className="mk-cta mk-cta--ghost">{t('ctaPricing')}</Link>
             </div>
             <div className="mk-checks">
@@ -273,7 +274,7 @@ export default async function FeaturesPage() {
           <h2>{t('closeTitle')}</h2>
           <p>{t('closeLede')}</p>
           <div className="mk-actions">
-            <Link href="/create/new" className="mk-cta">{t('ctaCanvas')}</Link>
+            <Link href={CANVAS_NEW_ROUTE} className="mk-cta">{t('ctaCanvas')}</Link>
             <Link href="/pricing" className="mk-cta mk-cta--ghost">{t('ctaPricing')}</Link>
           </div>
           <p className="mk-fine">{t('closeFine')}</p>

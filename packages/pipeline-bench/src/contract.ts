@@ -1,0 +1,192 @@
+/**
+ * The pipeline bench's contract (docs/specs/pipeline-bench.md §4): what a surface's driver is handed and what it returns.
+ *
+ * A surface exports ONE `BenchDriver` (`benchDriver.ts` beside the ports it owns); the bench never imports a surface.
+ * The driver runs a {@link BenchPrompt} through its REAL entry with the {@link BenchModel} decorating its model, and hands
+ * back a {@link BenchRun}: the workflow spans the run emitted, the tool calls it made, its model turns and its answer.
+ * Everything else (fingerprints, percentiles, budgets, findings) is derived by the bench from that one shape.
+ */
+
+import type { ModelTransport, RunOutcomeRow, WorkflowMetric, WorkflowOperation, WorkflowStage } from "@builderforce/agent-run";
+
+/** One prompt of the sample (`src/suite/*.json`, §5). Acceptance is outcome-based, never byte equality. */
+export interface BenchPrompt {
+  id: string;
+  prompt: string;
+  /** The fixture workspace dir, relative to `src/suite/fixtures/`. */
+  fixture: string;
+  surfaces: "all" | string[];
+  accept: { tools?: string[]; finalIncludes?: string[]; verify?: string };
+  expect: { answeredBy?: "prefetch" | "memory" | "kernel"; maxModelTurns?: number };
+  /**
+   * Press Stop mid-run: the bench aborts the driver's signal at the first model request after this many answered model
+   * turns or requested tool calls (whichever is reached first). The bench owns the abort; drivers only honour the signal.
+   */
+  stop?: { afterToolCalls?: number; afterModelTurns?: number };
+  /**
+   * Memories the run starts with: each driver seeds them through its surface's REAL memory port before the run, so a
+   * recall prompt is answered from memory, never from a fixture file.
+   */
+  memory?: { key: string; text: string }[];
+}
+
+/**
+ * The Brain stream seam, stated structurally (the bench never imports a surface); a real `BrainStreamFn` fits it.
+ * The fields of a Brain stream request the bench reads or pins; a real `StreamChatOptions` carries these and more.
+ */
+export interface BrainStreamOptions {
+  model?: string;
+  modelStrict?: boolean;
+  signal?: AbortSignal;
+}
+
+export interface BrainStreamHandlers {
+  onTextDelta?(delta: string): void;
+  onDone?(finishReason: string | null): void;
+  onModel?(model: string, account: string | undefined): void;
+}
+
+export interface BrainStreamResult {
+  text: string;
+  toolCalls: { id: string; name: string; args: string }[];
+  finishReason: string | null;
+  resolvedModel?: string;
+  usage?: { prompt?: number; completion?: number; total?: number; cacheRead?: number };
+}
+
+/** A `BrainStreamFn`-compatible stream. `Opts` is the surface's own request type (a `StreamChatOptions`). */
+export type BrainStreamLike<Opts extends BrainStreamOptions = BrainStreamOptions> =
+  (opts: Opts, handlers?: BrainStreamHandlers) => Promise<BrainStreamResult>;
+
+/** How the bench's model answers: a cassette replay, a pinned live recording, or real models end to end. */
+export type BenchMode = "replay" | "record" | "live";
+
+/**
+ * The lanes of one run: each is an independent conversation with its own turn ordinals in the cassette
+ * (`<promptId>/<lane>/<ordinal>`). `main` is the run itself, `summary` its compaction summaries, `child:<n>` the n-th
+ * spawned child run (0-based, in spawn order).
+ */
+export const BENCH_LANES = {
+  main: "main",
+  summary: "summary",
+  child: (spawnIndex: number): string => `child:${spawnIndex}`,
+} as const;
+
+/**
+ * The ONE model a run talks to, shared by Brain-path surfaces (a `BrainStreamFn`) and openRun-path surfaces (a
+ * `ModelTransport`), so both read and write the same cassette. A driver wraps its own real model with the decorator its
+ * path uses, or omits the inner: replay answers from the cassette, and record/live answer from the real gateway model
+ * (`BF_EDITOR_KEY`, `BF_BASE_URL`), which replay never builds.
+ */
+export interface BenchModel {
+  readonly mode: BenchMode;
+  /** The model every turn is pinned to in record/live mode (`model` + strict, no fallback). */
+  readonly pin?: string;
+  /** The lane this model answers on (`main` for the run the driver was handed). */
+  readonly lane: string;
+  /** The same run's model on another lane (`BENCH_LANES.child(n)` for a spawned child); it shares the drift log and ordinals. */
+  forLane(lane: string): BenchModel;
+  /** Wrap a `BrainStreamFn` (`O` is its request type, a `StreamChatOptions`). */
+  decorateStream<O extends BrainStreamOptions>(inner?: BrainStreamLike<O>): BrainStreamLike<O>;
+  decorateTransport(inner?: ModelTransport): ModelTransport;
+  /** The masked request hash of every turn this run asked, in order, with the hash the cassette holds for it. */
+  requests(): readonly RequestDrift[];
+}
+
+/** One turn's request hash (model pin masked) against the cassette's: `recorded` undefined ⇒ nothing recorded for this surface yet. */
+export interface RequestDrift {
+  /** `<lane>/<ordinal>`. */
+  turn: string;
+  hash: string;
+  recorded?: string;
+  /** Live model time of the turn (record/live mode only). */
+  ms?: number;
+}
+
+/** One tool call, in the order the run made it. */
+export interface BenchToolCall {
+  ordinal: number;
+  name: string;
+  /** The call was refused (governance, a guard, an approval). */
+  blocked?: boolean;
+}
+
+/** One model turn, for the per-turn metrics (§7). `ms`/`ttftMs` are measured in live mode only. */
+export interface BenchTurn {
+  role: string;
+  promptTokens?: number;
+  outputTokens?: number;
+  cacheReadTokens?: number;
+  promptBytes?: number;
+  ms?: number;
+  ttftMs?: number;
+}
+
+/** What a driver returns for one run of one prompt. */
+export interface BenchRun {
+  surface: string;
+  promptId: string;
+  /** Every `WorkflowMetric` the run emitted, read through the one `WorkflowSink` (D6). */
+  workflow: WorkflowMetric[];
+  toolCalls: BenchToolCall[];
+  /** Model turns per role (`plan`, `code`, `review`, `chat`, …). */
+  modelTurns: Record<string, number>;
+  turns?: BenchTurn[];
+  /** The answer the person saw. */
+  outcomeText: string;
+  usage: { inputTokens: number; outputTokens: number; cacheReadTokens: number };
+  /** The run's §8.2 outcome row, when the surface built one: the waste counters are read from it. */
+  outcomeRow?: RunOutcomeRow;
+  /** The helpers the run engaged (§6), as the surface observed them. */
+  helpers?: Partial<Fingerprint["helpers"]>;
+  /** Prompt submitted → answer visible, and → first visible token (ms). */
+  endToEndMs: number;
+  firstTokenMs?: number;
+  /** Model time inside the run (ms); end to end minus this is pipeline overhead. */
+  modelMs?: number;
+  /** The `verify` script passed, when the prompt has one (the driver runs it in its fixture). */
+  verified?: boolean;
+  /** The run failed outright; the bench records it as a finding. */
+  error?: string;
+}
+
+/** One driver per surface, built on that surface's real entry. */
+export interface BenchDriver {
+  surface: string;
+  start(prompt: BenchPrompt, model: BenchModel, signal: AbortSignal): Promise<BenchRun>;
+}
+
+/** One stage or operation's durations across the repeats of one (prompt, surface). */
+export interface StageSample {
+  stage: WorkflowStage;
+  operation?: WorkflowOperation;
+  samples: number[];
+  p50: number;
+  p95: number;
+  /** p95 over each run's own (stage total ÷ its model turns) — what a `per: "turn"` budget is held to. */
+  perTurnP95: number;
+  /** p95 over each run's own (stage total ÷ its tool calls) — what a `per: "call"` budget is held to. */
+  perCallP95: number;
+}
+
+/** A run reduced to what must be the same on every surface (§6). Timings are stripped. */
+export interface Fingerprint {
+  surface: string;
+  promptId: string;
+  /** `stage` or `stage:operation`, in the order the spans opened. */
+  path: string[];
+  helpers: {
+    prefetchVerdict?: string;
+    memoryVerdict?: string;
+    deterministicFinish?: boolean;
+    toolRanker?: string;
+    advertisedTools?: number;
+    catalogOrderHash?: string;
+    promptCacheStable?: boolean;
+    samplingByRole?: Record<string, number>;
+    routingSource?: string;
+  };
+  toolSequence: string[];
+  modelTurns: Record<string, number>;
+  accepted: boolean;
+}

@@ -1,7 +1,7 @@
 /**
  * policy/budget/usd - the run's USD cap (`RunPolicy.budgets.usd`).
  *
- * Ports `brain-embedded/src/runStore/runSpendBudget.ts`: two moments over ONE running total. After each turn the turn's
+ * Ports `packages/brain-embedded/src/runStore/runSpendBudget.ts`: two moments over ONE running total. After each turn the turn's
  * price accrues; before the next the run is held to the cap with the SAME rule the cloud cost loop uses
  * (`@builderforce/spend-contract` `runBudget.ts`): at 80% the model is told once to converge, and at the cap the run
  * stops with a contained answer - a reply that says what it spent and why it stopped, never an error.

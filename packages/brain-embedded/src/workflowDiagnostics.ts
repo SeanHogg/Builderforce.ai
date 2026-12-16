@@ -1,13 +1,9 @@
-import { WORKFLOW_EVENT_PREFIX, summarizeWorkflow, workflowMetricOf, type WorkflowMetric, type WorkflowSummary } from '@builderforce/agent-run';
+import { summarizeWorkflow, workflowMetricsOfTrace, type WorkflowMetric, type WorkflowSummary } from '@builderforce/agent-run';
 import type { BrainTraceEvent } from './brainTriage';
 
-/** The validated workflow spans among `events` (the label names a span; its args are checked). Gaps between trace timestamps are not spans. */
+/** The validated workflow spans among `events` (the label names a span; its args are checked): the ONE trace reader, `workflowReader.ts`. */
 export function workflowMetricsIn(events: readonly BrainTraceEvent[]): WorkflowMetric[] {
-  return events.flatMap((event) => {
-    if (event.label !== WORKFLOW_EVENT_PREFIX && !event.label.startsWith(`${WORKFLOW_EVENT_PREFIX}.`)) return [];
-    const metric = workflowMetricOf(event.args);
-    return metric ? [metric] : [];
-  });
+  return workflowMetricsOfTrace(events);
 }
 
 /** Read measured spans only. Gaps between trace timestamps are not stage durations. */

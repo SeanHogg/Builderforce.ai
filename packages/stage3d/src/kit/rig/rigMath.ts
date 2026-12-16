@@ -1,10 +1,12 @@
 /**
  * The camera rig's constants and pure helpers (`rig.ts` holds the state): the zoom and dolly limits, the orbit's degrees
- * per pixel, the interpolation helpers, and the {@link Projector} a rig view hands the stage bus (the no-canvas path).
+ * per pixel, the interpolation helpers and the flight ease, the camera model (zoom drives tilt), the follow step, and the
+ * {@link Projector} a rig view hands the stage bus (the no-canvas path).
  */
 
 import type { Projector } from '../pick';
 import { groundScreenMatrix, orbitPxPerWorld, projectGround, projectOrbit, type GroundView, type OrbitPose } from '../projection';
+import type { OrbitState } from './rigPose';
 
 export const MIN_ZOOM_FACTOR = 0.2;
 /** Deep: the semantic zoom (B1a rule 9) nests each band inside its parent mark, down to a method's code. */
@@ -22,18 +24,99 @@ export const FLAT_PITCH = 90;
 export const DOLLY_MIN = 0.1, DOLLY_MAX = 6;
 /** Walk mode's default camera distance (world units): about nine storeys back; a host with its own unit passes its own. */
 export const WALK_DISTANCE = 360;
-/** Degrees above the placement's lowest tilt that Walk pitches to (a low, eye-level-ish view). */
-export const WALK_PITCH_ABOVE_LOW = 6;
+/** Walk mode's pitch: the mockup's third-person camera (polar angle 1.1 rad from straight down), about 27° above the ground. */
+export const WALK_PITCH = 90 - (1.1 * 180) / Math.PI;
+/** The wheel's zoom per px of travel (`exp(-deltaY × rate)`); a {@link CameraModel} may name its own. */
+export const WHEEL_ZOOM = 0.0015;
+/** The mockup's camera smoothing: each frame closes `1 − 0.0015^dt` of the gap (dt in s), about 95% in half a second. */
+export const FLY_DECAY = 0.0015;
+/** A follow is settled once every gap is under this share of the camera distance. */
+export const FOLLOW_EPSILON = 1e-4;
 
 export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 /** Shortest-way yaw interpolation (degrees). */
 export const lerpAngle = (a: number, b: number, t: number): number => a + ((((b - a) % 360) + 540) % 360 - 180) * t;
 export const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 
+/** The share of the gap one frame of `dt` seconds closes (the mockup's `1 − 0.0015^dt`); 0 for no time, 1 never quite. */
+export const approach = (dt: number): number => 1 - Math.pow(FLY_DECAY, Math.max(0, dt));
+
+/**
+ * The mockup's approach as a flight's ease over `seconds`: fast off the mark, settling into place (ease-out exponential),
+ * normalised so it is exactly 0 at `x` 0 and exactly 1 at `x` 1. Monotonic.
+ */
+export function flyEase(x: number, seconds: number): number {
+    const c = clamp(x, 0, 1), s = Math.max(1e-3, seconds);
+    return (1 - Math.pow(FLY_DECAY, c * s)) / (1 - Math.pow(FLY_DECAY, s));
+}
+
 /** An orbit's extrude at `pitch`: full at the resting pitch, collapsing toward `flatDepth` at Flat; undefined = always full. */
 export function orbitDepthAt(pitch: number, resting: number, flatDepth: number | undefined): number {
     if (flatDepth === undefined) return 1;
     return lerp(1, flatDepth, clamp((pitch - resting) / Math.max(1, FLAT_PITCH - resting), 0, 1));
+}
+
+/** The orbit between `a` and `b` at eased `t`: linear target, pitch and fov, shortest-way yaw, geometric distance. */
+export function blendOrbit(a: OrbitState, b: OrbitState, t: number): OrbitState {
+    return {
+        tx: lerp(a.tx, b.tx, t), ty: lerp(a.ty, b.ty, t), tz: lerp(a.tz, b.tz, t), yaw: lerpAngle(a.yaw, b.yaw, t),
+        pitch: lerp(a.pitch, b.pitch, t), distance: a.distance * Math.pow(b.distance / a.distance, t), fov: lerp(a.fov, b.fov, t),
+    };
+}
+
+/**
+ * A placement's camera behaviour (the Agent World's, `worldCameraModel` in `@builderforce/agent-world`): zoom drives the
+ * tilt — the pitch the camera rests at follows its distance (far = a flat map, near = 3D) — and a drag leans off it.
+ * Distances are world units, angles degrees (pitch 90 = straight down).
+ */
+export interface CameraModel {
+    /** The dolly limits. */
+    distance: readonly [number, number];
+    /** The pitch limits, after the lean. */
+    pitch: readonly [number, number];
+    /** How far a drag may lean the pitch off {@link pitchAt}, below and above. */
+    lean: readonly [number, number];
+    /** The resting pitch at a distance. */
+    pitchAt(distance: number): number;
+    /** The marks' extrude multiplier at a pitch (heights sink as the view goes flat); absent = the placement's `flatDepth`. */
+    extrudeAt?(pitch: number): number;
+    /** Flat flies out to `flat` (top-down by `pitchAt`); 3D flies back in to `solid`. */
+    flat: number;
+    solid: number;
+    /** Degrees of turn and of lean per CSS px of drag. */
+    turnDegPerPx: number;
+    leanDegPerPx: number;
+    /** The wheel's zoom rate (see {@link WHEEL_ZOOM}). */
+    wheelRate: number;
+}
+
+/** The model's pitch at `distance` with a drag's `lean`, inside the model's limits. */
+export function coupledPitch(m: CameraModel, distance: number, lean: number): number {
+    return clamp(m.pitchAt(clamp(distance, m.distance[0], m.distance[1])) + lean, m.pitch[0], m.pitch[1]);
+}
+
+/** What the camera follows: a world point, and a heading (degrees) when the camera should also turn to stay behind it. */
+export interface FollowPose { x: number; y: number; z: number; heading?: number }
+/** A follow may also hold the camera at a distance and a pitch (the third-person walk); absent = the person's own. */
+export interface FollowOptions { distance?: number; pitch?: number }
+
+/** One frame of following: the orbit closes `k` (0..1) of each gap to the pose — target, and heading / distance / pitch when asked. */
+export function followStep(o: OrbitState, pose: FollowPose, opts: FollowOptions, k: number): OrbitState {
+    return {
+        ...o, tx: lerp(o.tx, pose.x, k), ty: lerp(o.ty, pose.y, k), tz: lerp(o.tz, pose.z, k),
+        yaw: pose.heading === undefined ? o.yaw : lerpAngle(o.yaw, pose.heading, k),
+        distance: opts.distance === undefined ? o.distance : lerp(o.distance, opts.distance, k),
+        pitch: opts.pitch === undefined ? o.pitch : lerp(o.pitch, opts.pitch, k),
+    };
+}
+
+/** True once the orbit sits on the pose (every followed gap under {@link FOLLOW_EPSILON} of the distance). */
+export function followSettled(o: OrbitState, pose: FollowPose, opts: FollowOptions): boolean {
+    const eps = FOLLOW_EPSILON * Math.max(1, o.distance);
+    const yawGap = pose.heading === undefined ? 0 : Math.abs(lerpAngle(o.yaw, pose.heading, 1) - o.yaw);
+    return Math.abs(o.tx - pose.x) <= eps && Math.abs(o.ty - pose.y) <= eps && Math.abs(o.tz - pose.z) <= eps && yawGap <= 1e-3
+        && (opts.distance === undefined || Math.abs(o.distance - opts.distance) <= eps)
+        && (opts.pitch === undefined || Math.abs(o.pitch - opts.pitch) <= 1e-3);
 }
 
 /** A snapshot of an orbit pose as a {@link Projector} (its own copy: later rig moves do not change it). */

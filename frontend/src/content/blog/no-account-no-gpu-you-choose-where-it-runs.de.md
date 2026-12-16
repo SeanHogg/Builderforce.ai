@@ -10,7 +10,7 @@ Keine dieser Bedingungen ist ein Grund, jemanden am Nachdenken zu hindern. Eine 
   "title": "Was es brauchte, um die erste Frage zu stellen",
   "columns": [
     { "title": "Vorher", "hue": "muted", "items": ["Ein Konto anlegen", "Warten, bis der Arbeitsbereich den Server erreicht", "Eine GPU mit WebGPU haben – oder die Cloud nutzen", "Online sein", "Der Voreinstellung vertrauen, wohin Ihre Worte gehen"] },
-    { "title": "Jetzt", "hue": "idea", "items": ["Studio oder Rovr öffnen", "Ein Modell auf diesem Gerät antwortet", "Auf der GPU, wenn vorhanden, sonst auf der CPU", "Offline, sobald es heruntergeladen ist", "Nur lokal, Hybrid oder Bestimmtes Modell wählen – und sehen, wann gewechselt wird"] }
+    { "title": "Jetzt", "hue": "idea", "items": ["Einen Canvas oder Rovr öffnen", "Ein Modell auf diesem Gerät antwortet", "Auf der GPU, wenn vorhanden, sonst auf der CPU", "Offline, sobald es heruntergeladen ist", "Nur lokal, Hybrid oder Bestimmtes Modell wählen – und sehen, wann gewechselt wird"] }
   ],
   "caption": "Anmelden lohnt sich weiterhin – Hybrid als Standard, Synchronisierung, verbundene Konten und Erinnerung –, aber es ist jetzt Ihre Entscheidung und keine Schranke vor dem ersten Wort."
 }
@@ -56,7 +56,7 @@ Keine dieser Bedingungen ist ein Grund, jemanden am Nachdenken zu hindern. Eine 
 
 ## Kein Konto, kein API-Aufruf
 
-Studio und Rovr starten jetzt **anonym**. Keine Registrierung und kein Aufruf unserer Server, um anzufangen: Die Seite lädt, ein lokales Modell lädt in Ihrem Browser, und Sie arbeiten. Alles, was Sie in diesem Zustand tun, bleibt auf Ihrem Gerät – weil es nirgendwo anders hin kann.
+Die Leinwand und Rovr starten jetzt **anonym**. Keine Registrierung und kein Aufruf unserer Server, um anzufangen: Die Seite lädt, ein lokales Modell lädt in Ihrem Browser, und Sie arbeiten. Alles, was Sie in diesem Zustand tun, bleibt auf Ihrem Gerät – weil es nirgendwo anders hin kann.
 
 Die Anmeldung fügt hinzu, was tatsächlich ein Konto braucht: Hybrid als Standard, Synchronisierung über Geräte hinweg, verbundene Anbieterkonten und die Erinnerung an das, was Sie bereits getan haben. Wenn Sie die Cloud ohne Konto möchten, aktiviert die Wahl von **Hybrid** als Gast ein kleines Gastkontingent; das ist der einzige Moment, in dem die Worte eines Gastes das Gerät verlassen – und Sie haben ihn gewählt.
 
@@ -71,7 +71,7 @@ Das [letzte Release](/blog/models-that-run-on-your-machine) brachte Modelle, die
   "kind": "flow",
   "title": "Wo ein lokales Modell läuft, je nach Oberfläche",
   "steps": [
-    { "label": "builderforce.ai", "note": "Studio und die Leinwand: die GPU, wenn WebGPU verfügbar ist, sonst die CPU, immer in einem Hintergrund-Worker.", "hue": "idea" },
+    { "label": "builderforce.ai", "note": "Die Leinwand: die GPU, wenn WebGPU verfügbar ist, sonst die CPU, immer in einem Hintergrund-Worker.", "hue": "idea" },
     { "label": "Rovr", "note": "Der Chrome-Seitenbereich führt dieselben Modelle auf dieselbe Weise aus – zuerst die GPU, die CPU, wenn keine da ist.", "hue": "run" },
     { "label": "VS Code", "note": "Die Erweiterung nutzt die GPU des Editor-Panels, wenn es eine hat, und läuft sonst auf der CPU in der Erweiterung selbst.", "hue": "make", "tag": "beide Wege" }
   ],
@@ -128,7 +128,7 @@ Der teuerste Moment eines Projekts ist nicht das Bauen. Es ist die Idee, die nie
 
 ## Was Sie heute damit tun können
 
-- **Ohne Konto anfangen.** Öffnen Sie Studio oder Rovr und stellen Sie Ihre erste Frage; ein Modell auf Ihrem Gerät antwortet.
+- **Ohne Konto anfangen.** Öffnen Sie einen Canvas oder Rovr und stellen Sie Ihre erste Frage; ein Modell auf Ihrem Gerät antwortet.
 - **Alles auf Ihrem Rechner behalten, per Regel.** Wählen Sie **Nur lokal**, und nichts wird gesendet – weder Ihre Prompts noch eine Live-Verbindung.
 - **Ein Modell auf jedem Laptop ausführen.** Keine GPU, kein Problem: Bonsai läuft auf der CPU im Web, in Rovr und in VS Code.
 - **Hybrid die Route wählen lassen.** Zuerst lokal, dann die kostenlose Cloud, ein Hinweis beim Wechsel – und mit der Zeit immer weniger verschwendete lokale Versuche.
@@ -141,4 +141,4 @@ Der teuerste Moment eines Projekts ist nicht das Bauen. Es ist die Idee, die nie
 
 **Weiterlesen:** [Ein Modell auf Ihrem eigenen Rechner ausführen](/blog/models-that-run-on-your-machine) · [Local-first-KI im Browser, richtig gemacht](/blog/local-first-ai-webgpu-in-the-browser) · [Lernen Sie Rovr kennen](/blog/rovr-your-assistant-in-the-browser) · [Erst gestalten, dann registrieren](/blog/create-before-you-sign-up) · [Lesen, Beweisen, Bauen](/blog/read-prove-build-the-inner-loop)
 
-[Öffnen Sie Studio](/studio) und fragen Sie etwas – ganz ohne Konto.
+[Öffnen Sie einen Canvas](/create) und fragen Sie etwas – ganz ohne Konto.

@@ -189,6 +189,16 @@ describe('AiBriefDbRepository', () => {
     expect(list[1]).toMatchObject({ itemCount: 1, topCategories: ['agi-si'] });
   });
 
+  it('regression: listPublishedIssues never lists the neutral general category as a top category, but still counts its items', async () => {
+    const issues = [{ id: 'a', issueDate: '2026-12-04', headline: 'H4', summary: 'S4', publishedAt: new Date() }];
+    const { repo } = repoOver([
+      issues,
+      [{ issueId: 'a', category: 'general', n: 5 }, { issueId: 'a', category: 'agentic-ai', n: 2 }, { issueId: 'a', category: 'ai-memory', n: 1 }],
+    ]);
+    const [summary] = await repo.listPublishedIssues(null, 10);
+    expect(summary).toMatchObject({ itemCount: 8, topCategories: ['agentic-ai', 'ai-memory'] });
+  });
+
   it('searchLibrary orders newest first and maps rows', async () => {
     const { db, repo } = repoOver([[itemRow(2), itemRow(1)]]);
     const rows = await repo.searchLibrary({ q: 'agents', category: 'agentic-ai', after: { discoveredAt: '2026-12-05T00:00:00.000Z', id: 'x' }, limit: 5 });

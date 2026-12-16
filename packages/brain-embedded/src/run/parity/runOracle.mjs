@@ -4,9 +4,9 @@
  * UNCHANGED, through one package's own vitest config. The list is guarded by `oracle.test.ts`, so a new test that drives a
  * run cannot miss it.
  *
- *   node brain-embedded/src/run/parity/runOracle.mjs <package>
+ *   node packages/brain-embedded/src/run/parity/runOracle.mjs <package>
  *
- * <package> is `brain-embedded`, `clients/chrome` or `clients/vscode`: the files under it run through that package's own config.
+ * <package> is `packages/brain-embedded`, `clients/chrome` or `clients/vscode`: the files under it run through that package's own config.
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -15,10 +15,10 @@ import { fileURLToPath } from 'node:url';
 
 const [pkg] = process.argv.slice(2);
 if (!pkg) {
-  console.error('usage: runOracle.mjs <brain-embedded|clients/chrome|clients/vscode>');
+  console.error('usage: runOracle.mjs <packages/brain-embedded|clients/chrome|clients/vscode>');
   process.exit(2);
 }
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../..');
 const files = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'oracle.files.txt'), 'utf8')
   .split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#') && l.startsWith(`${pkg}/`))
   .map((l) => l.slice(pkg.length + 1));

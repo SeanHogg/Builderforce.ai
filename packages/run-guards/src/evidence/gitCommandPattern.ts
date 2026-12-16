@@ -1,5 +1,5 @@
 /**
- * `gitCommandPattern` — moved from `brain-embedded/src/shipVerification.ts` (PRD 45
+ * `gitCommandPattern` — moved from `packages/brain-embedded/src/shipVerification.ts` (PRD 45
  * §4.3: "No re-export, no second copy"). Lives once, in `@builderforce/run-guards`.
  */
 

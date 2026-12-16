@@ -1,5 +1,5 @@
 /**
- * The id-shaped regexes `check:entity-id-parsing` lets stand, as DATA (docs/specs/platform.md, Typed entity ids §7; DONE.md, Typed entity ids archive §8).
+ * The id-shaped regexes `check:entity-id-parsing` lets stand, as DATA (docs/specs/platform.md, Typed entity ids §7; docs/done/2026-11.md, Typed entity ids archive §8).
  *
  * Each entry `{ file, kind, reason }` covers every `kind` ('uuid' | 'integer') finding in `file`. Two reasons qualify:
  * the regex is not about an entity id at all, or it is in the api's non-sync UUID sweep, which §7 logs as its own DRY entry
@@ -14,7 +14,7 @@ const API_NON_SYNC_UUID_SWEEP = 'platform.md typed entity ids §7: api non-sync 
 export const ALLOWLIST = [
   // ── Not an entity id ────────────────────────────────────────────────────────────────────────────────────────────────
   {
-    file: 'brain-embedded/src/run/parity/normalise.ts',
+    file: 'packages/brain-embedded/src/run/parity/normalise.ts',
     kind: 'uuid',
     reason: 'Parity snapshot normaliser: REPLACES every UUID in recorded text with a placeholder (a global scan, not an id check). Oracle code (PRD 35 §5.1).',
   },

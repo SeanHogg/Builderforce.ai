@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'tsup';
-import { libraryConfig } from '../scripts/tsup.base.mjs';
-import { sourcePackageAliasMap } from '../scripts/sourcePackages.mjs';
+import { libraryConfig } from '../../scripts/tsup.base.mjs';
+import { sourcePackageAliasMap } from '../../scripts/sourcePackages.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 /** Source-only shared packages (`@builderforce/interaction-contract`, `write-outbox`), derived from their manifests. */
-const sourceAliases = sourcePackageAliasMap(path.resolve(root, '..'));
+const sourceAliases = sourcePackageAliasMap(path.resolve(root, '../..'));
 const pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')) as { version: string };
 
 /** `@builderforce/*` are source-only: bundled into every output, never left as imports. */

@@ -29,3 +29,20 @@ describe('WorkspaceBottomPanel togglePanel', () => {
     expect(selected()).toBeNull();
   });
 });
+
+describe('regression: hosted in the object panel, the closed bar is not drawn', () => {
+  it('regression: no closed status strip (run state, model, Terminal ↑) when the layout hosts it; Terminal still opens on its command', () => {
+    render(<WorkspaceBottomPanel projectId={PROJECT} barHosted problemsHosted summary={<span>Stopped</span>} trailing={<span>model line</span>} onTerminalReady={vi.fn()} onTerminalInput={vi.fn()} onOutputReady={vi.fn()} />);
+    expect(screen.getByTestId('workspace-bottom-bar')).not.toBeVisible();
+    expect(screen.queryByText('Stopped')).toBeNull();
+    expect(screen.queryByText('model line')).toBeNull();
+    toggle('terminal');
+    expect(screen.getByTestId('workspace-bottom-bar')).toBeVisible();
+    expect(selected()).toBe('builderPanels.terminal');
+  });
+
+  it('regression: an unhosted bar (Studio) still shows its closed strip', () => {
+    render(<WorkspaceBottomPanel projectId={PROJECT} summary={<span>Stopped</span>} onTerminalReady={vi.fn()} onTerminalInput={vi.fn()} onOutputReady={vi.fn()} />);
+    expect(screen.getByText('Stopped')).toBeInTheDocument();
+  });
+});

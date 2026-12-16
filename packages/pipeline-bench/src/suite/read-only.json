@@ -1,0 +1,8 @@
+{
+  "id": "read-only",
+  "prompt": "List the files, then say hello.",
+  "fixture": "basic",
+  "surfaces": ["vscode", "cloud", "on-prem", "workforce"],
+  "accept": { "tools": ["list_files"], "finalIncludes": ["Hello"] },
+  "expect": { "answeredBy": "kernel", "maxModelTurns": 2 }
+}

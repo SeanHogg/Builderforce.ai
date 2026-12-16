@@ -1,7 +1,7 @@
 /**
  * The steer that INTERRUPTS the step in flight (PRD 35 E10, §6.3).
  *
- * Ported from `brain-embedded/src/runStore/steerInterrupt.ts` (WS2c, PRD 35 §4 row 2c)
+ * Ported from `packages/brain-embedded/src/runStore/steerInterrupt.ts` (WS2c, PRD 35 §4 row 2c)
  * with the source's signatures: {@link runToolInterruptibly} and {@link skipOnSteer} are
  * keyed by run over the run-keyed queue (`runSteering.ts`). The agent's own dispatch
  * watches its `SteeringSource` port instead, through the SAME rule

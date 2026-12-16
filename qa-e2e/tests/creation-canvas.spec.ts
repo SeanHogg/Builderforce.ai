@@ -142,6 +142,9 @@ test('guest bookmarks keep distinct workspaces and explicit readings', async ({ 
     const first = randomUUID();
     const second = randomUUID();
     await page.goto('/studio/local-' + first + '?surface=graph&share=1');
+    // The server redirect keeps the legacy `local-` id; the canvas page re-keys it (importing
+    // the device's legacy board), so wait for that client-side replace.
+    await expect(page).toHaveURL(new RegExp('/create/' + first + '\\?'));
     const entry = new URL(page.url());
     expect(entry.pathname).toBe('/create/' + first);
     expect(entry.searchParams.get('share')).toBe('1');

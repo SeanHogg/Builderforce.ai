@@ -10,6 +10,10 @@
  *
  * A drag starts only past a few px, so a click still reaches the mark (proxy) under it, and the click that ends a drag
  * is swallowed. `onSettle` fires once the view stops moving (pointer up, or wheel quiet), when screen labels re-place.
+ * The wheel zooms at the rig's rate (a camera model's, the mockup's 0.0012 in the world).
+ *
+ * A touch held still for {@link LONG_PRESS_MS} dispatches {@link STAGE_LONG_PRESS} on the stage's box (the mockup's
+ * "a long press selects what is under the finger and opens its action bar"); the touch's lift is then not a click.
  */
 
 import type { CameraRig } from '../types';
@@ -17,7 +21,12 @@ import { ORBIT_DEG_PER_PX, ORBIT_KEY_DEG, type RigController } from './rig';
 
 const DRAG_SLOP = 4;
 const WHEEL_SETTLE_MS = 150;
-const WHEEL_ZOOM = 0.0015;
+/** The touch long press: how long the finger rests, and how far (CSS px from where it went down) it may wander. */
+export const LONG_PRESS_MS = 500;
+export const LONG_PRESS_SLOP = 8;
+/** The DOM event a long press dispatches on the stage's box; `detail` is the point in the box's CSS px. */
+export const STAGE_LONG_PRESS = 'stage-longpress';
+export interface StageLongPressDetail { x: number; y: number }
 /** A stepped wheel (the Map's one-level-at-a-time zoom): the travel that makes one step, and the pause after it. */
 export const WHEEL_STEP_PX = 80;
 export const WHEEL_LOCK_MS = 550;
@@ -67,9 +76,24 @@ export function bindGestures(el: HTMLElement, rig: RigController, frame: () => C
     let lastMid: [number, number] | null = null;
     let dragging = false, swallowClick = false, pinchDist = 0, wheelTimer: ReturnType<typeof setTimeout> | null = null;
     let travel = 0, lockUntil = 0;
+    /** A touch that may become a long press: its timer and where it went down (client px). */
+    let press: { timer: ReturnType<typeof setTimeout>; x: number; y: number } | null = null;
     const local = (e: { clientX: number; clientY: number }): [number, number] => {
         const r = el.getBoundingClientRect();
         return [e.clientX - r.left, e.clientY - r.top];
+    };
+    const cancelPress = (): void => { if (press) { clearTimeout(press.timer); press = null; } };
+    const startPress = (e: PointerEvent): void => {
+        cancelPress();
+        const [x, y] = local(e);
+        press = {
+            x: e.clientX, y: e.clientY,
+            timer: setTimeout(() => {
+                press = null;
+                swallowClick = true;
+                el.dispatchEvent(new CustomEvent<StageLongPressDetail>(STAGE_LONG_PRESS, { detail: { x, y }, bubbles: true }));
+            }, LONG_PRESS_MS),
+        };
     };
     const spread = (): number => {
         const [a, b] = [...pointers.values()];
@@ -80,12 +104,14 @@ export function bindGestures(el: HTMLElement, rig: RigController, frame: () => C
         // A right or middle drag, or Shift + drag, PANS the ground; a plain drag pans a ground view and ORBITS an orbit one.
         pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType, pan: e.button === 2 || e.button === 1 || e.shiftKey });
         if (pointers.size === 2) { pinchDist = spread(); lastMid = null; }
+        if (pointers.size === 1 && e.pointerType === 'touch') startPress(e); else cancelPress();
         dragging = false;
     };
     const move = (e: PointerEvent) => {
         const p = pointers.get(e.pointerId);
         if (!p) return;
         const dx = e.clientX - p.x, dy = e.clientY - p.y;
+        if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) >= LONG_PRESS_SLOP) cancelPress();
         if (pointers.size >= 2) {
             p.x = e.clientX; p.y = e.clientY;
             const d = spread();
@@ -110,6 +136,7 @@ export function bindGestures(el: HTMLElement, rig: RigController, frame: () => C
     };
     const up = (e: PointerEvent) => {
         pointers.delete(e.pointerId);
+        cancelPress();
         if (pointers.size < 2) { pinchDist = 0; lastMid = null; }
         if (dragging && pointers.size === 0) { swallowClick = true; dragging = false; onSettle(); }
     };
@@ -139,7 +166,7 @@ export function bindGestures(el: HTMLElement, rig: RigController, frame: () => C
             return;
         } else {
             const [sx, sy] = local(e);
-            rig.zoomBy(Math.exp(-e.deltaY * WHEEL_ZOOM), sx, sy);
+            rig.zoomBy(Math.exp(-e.deltaY * rig.wheelRate), sx, sy);
         }
         if (wheelTimer) clearTimeout(wheelTimer);
         wheelTimer = setTimeout(() => { wheelTimer = null; onSettle(); }, WHEEL_SETTLE_MS);
@@ -156,6 +183,7 @@ export function bindGestures(el: HTMLElement, rig: RigController, frame: () => C
     el.addEventListener('wheel', wheel, { passive: false });
     return () => {
         if (wheelTimer) clearTimeout(wheelTimer);
+        cancelPress();
         el.removeEventListener('contextmenu', menu);
         el.removeEventListener('pointerdown', down);
         el.removeEventListener('pointermove', move);

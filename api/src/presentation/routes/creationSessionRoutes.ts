@@ -181,6 +181,8 @@ import {
   type GraphConnectionInput,
   type GraphObjectInput,
 } from '../../application/creation/creationGraphWriter';
+import { previewKeepingFrontier } from '../../application/creation/boardFrontier';
+import { requireRouteSession } from './sessionRouteAccess';
 
 // Re-exported because they MOVED, not because they changed: `creationListings.ts`,
 // The prospect share — the same `share_links` primitive the résumé shares already use,
@@ -252,7 +254,6 @@ const PatchSessionBody = z.object({
   description: z.string().nullable().optional(),
   folderId: z.string().nullable().optional(),
   status: z.string().optional(),
-  preview: z.unknown().optional(),
   mode: z.string().optional(),
 });
 const BackfillProjectionBody = z.object({
@@ -459,14 +460,8 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
   /** Delegated to `sessionAccess.ts`, which the sell-motion routes read too. A second
    *  copy of an authorization check is the copy that keeps granting after the original
    *  learns to refuse — see that module's header. */
-  async function requireSession(c: Context<HonoEnv>, minimum: SessionRole = 'viewer') {
-    const sessionId = c.req.param('id') ?? '';
-    if (!UUID_RE.test(sessionId)) return null;
-    // `c.env` makes a READ's board-role grant a cache hit (version-bumped on every
-    // membership write); editor-and-above reads it fresh (`grantReadFor`).
-    const access = await resolveSessionAccess(db, sessionId, c.get('tenantId') as number, c.get('userId') as string, c.env, grantReadFor(minimum));
-    if (!access || ROLE_RANK[access.role as SessionRole] < ROLE_RANK[minimum]) return null;
-    return access;
+  function requireSession(c: Context<HonoEnv>, minimum: SessionRole = 'viewer') {
+    return requireRouteSession(db, c, minimum);
   }
 
   /** True when the project is linked to the session or carried by a card on its board. */
@@ -1666,7 +1661,6 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       patch.status = body.status;
       patch.archivedAt = body.status === 'archived' ? new Date() : null;
     }
-    if (body.preview !== undefined) patch.preview = body.preview;
     // Conversation (`chat`) vs execution (`work`) — migration 0409, same vocabulary as
     // `brain_chats.mode`. An unrecognised value leaves the column untouched rather than
     // silently demoting a session that is mid-execution.
@@ -1875,7 +1869,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       authorUserId: userId,
       eventType: 'session.duplicated',
       eventPayload: { sourceSessionId: access.session.id },
-      viewport: access.session.viewport,
+      viewport: access.session.viewport, copiedFrom: access.session,
       columns: { description: access.session.description, folderId: access.session.folderId },
     }).map((write) => write.statement);
     if (timeline.length) statements.push(db.insert(creationSessionTimeline).values(timeline.map((message) => ({ sessionId, clientMessageId: message.clientMessageId, messageRole: message.messageRole, body: message.body, metadata: message.metadata, createdBy: userId }))));
@@ -1941,7 +1935,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
     const targetProjects = new Set(targetProjectLinks.map(({ projectId }) => projectId));
     const newProjectLinks = sourceProjectLinks.filter(({ projectId }) => !targetProjects.has(projectId));
     const statements: unknown[] = [
-      db.update(creationSessions).set({ canvasRevision: revision, preview: buildPreview(graphObjects), updatedBy: userId, updatedAt: now, lastActivityAt: now }).where(scopedToTenant(creationSessions, targetAccess.session.tenantId, eq(creationSessions.id, targetAccess.session.id))),
+      db.update(creationSessions).set({ canvasRevision: revision, preview: previewKeepingFrontier(buildPreview(graphObjects)), updatedBy: userId, updatedAt: now, lastActivityAt: now }).where(scopedToTenant(creationSessions, targetAccess.session.tenantId, eq(creationSessions.id, targetAccess.session.id))),
       db.update(creationSessions).set({ status: 'archived', archivedAt: now, updatedBy: userId, updatedAt: now, lastActivityAt: now }).where(scopedToTenant(creationSessions, targetAccess.session.tenantId, eq(creationSessions.id, sourceId))),
       creationEventStatement(db, { sessionId: targetAccess.session.id, revision, actorType: 'user', actorRef: userId, eventType: 'session.merged', payload: { sourceSessionId: sourceId, importedObjects: copiedObjects.length } }),
       db.insert(creationSessionSnapshots).values({ sessionId: targetAccess.session.id, revision, graph, viewport: targetAccess.session.viewport, createdBy: userId }),
@@ -1988,7 +1982,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       authorUserId: userId,
       eventType: 'session.branched',
       eventPayload: { parentSessionId: access.session.id, baseRevision: access.session.canvasRevision },
-      viewport: access.session.viewport,
+      viewport: access.session.viewport, copiedFrom: access.session,
       columns: {
         description: access.session.description, folderId: access.session.folderId,
         branchParentSessionId: access.session.id, branchBaseRevision: access.session.canvasRevision,
@@ -2053,7 +2047,7 @@ export function createCreationSessionRoutes(db: Db): Hono<HonoEnv> {
       kind: edge.kind ?? 'reference', label: edge.label ?? null, metadata: edge.metadata ?? null, createdBy: userId,
     }))));
     statements.push(
-      db.update(creationSessions).set({ canvasRevision: nextRevision, preview: buildPreview(objects), updatedBy: userId, updatedAt: new Date(), lastActivityAt: new Date() }).where(and(
+      db.update(creationSessions).set({ canvasRevision: nextRevision, preview: previewKeepingFrontier(buildPreview(objects)), updatedBy: userId, updatedAt: new Date(), lastActivityAt: new Date() }).where(and(
         eq(creationSessions.id, access.session.id),
         eq(creationSessions.tenantId, access.session.tenantId),
         access.session.segmentId == null

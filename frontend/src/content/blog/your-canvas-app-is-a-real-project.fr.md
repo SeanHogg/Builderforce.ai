@@ -2,9 +2,9 @@
 
 Vous esquissez une idée sur le canevas, vous demandez à Brain un site marketing et vous appuyez sur **App**.
 
-Jusqu’à aujourd’hui, ce que vous y voyiez était un aperçu. Le canevas prenait les cartes de code du tableau, assemblait la page et ses feuilles de style en un seul document et l’affichait dans un cadre. C’était utile pour regarder des choses. Il ne pouvait pas exécuter la partie serveur de quoi que ce soit, ne pouvait pas installer un paquet et n’avait pas de base de données. Dès que l’idée en avait besoin, vous quittiez le canevas pour Studio et recommenciez dans une seconde fenêtre, avec une seconde conversation.
+Jusqu’à aujourd’hui, ce que vous y voyiez était un aperçu. Le canevas prenait les cartes de code du tableau, assemblait la page et ses feuilles de style en un seul document et l’affichait dans un cadre. C’était utile pour regarder des choses. Il ne pouvait pas exécuter la partie serveur de quoi que ce soit, ne pouvait pas installer un paquet et n’avait pas de base de données. Dès que l’idée en avait besoin, vous quittiez le canevas pour un espace de travail distinct et recommenciez dans une seconde fenêtre, avec une seconde conversation.
 
-Désormais, l’onglet App **est** Studio. C’est le même espace de travail, à l’intérieur du canevas où vous étiez déjà.
+Désormais, l’onglet App **est** l’espace de travail complet du projet, à l’intérieur du canevas où vous étiez déjà.
 
 ## Ce qu’ouvre App désormais
 
@@ -27,8 +27,8 @@ Désormais, l’onglet App **est** Studio. C’est le même espace de travail, �
 - **Un vrai projet derrière.** Il contient les fichiers que l’agent a écrits, un environnement d’exécution dans le navigateur qui installe des paquets et exécute un serveur de développement (et un serveur Node, si votre application en a un), plus un terminal, des vérifications et une liste de problèmes.
 - **Un seul Brain.** Le panneau Brain à droite est le Brain du canevas, celui auquel vous parliez déjà. Il peut désormais lister, lire, rechercher et modifier les fichiers de l’application : « rends l’en-tête fixe » change donc le code et l’aperçu se met à jour.
 - **Vos cartes de code deviennent des fichiers.** Si vous construisiez avec des cartes de code sur le tableau, App les amène dans le projet à sa première ouverture, puis à chaque modification d’une carte. Rien n’est demandé et rien n’est perdu.
-- **Base de données et Publier quand vous en avez besoin.** La même vue Base de données et le même panneau Publier que ceux de Studio, à un clic de la barre de session.
-- **Ouvrir dans Studio** quand vous voulez tout l’écran. C’est le même projet : rien n’est à copier.
+- **Base de données et Publier quand vous en avez besoin.** La vue Base de données et le panneau Publier complets, à un clic de la barre de session.
+- Appuyez sur **Plein écran** quand vous voulez tout l’écran. C’est le même projet : rien n’est à copier.
 
 ## Commencez sans compte
 
@@ -38,7 +38,7 @@ Désormais, l’onglet App **est** Studio. C’est le même espace de travail, �
   "title": "D’un canevas invité à une application durable",
   "steps": [
     { "label": "Appuyer sur App", "note": "Choisissez Site web, Mobile ou Web + Mobile — ou demandez simplement à Brain", "hue": "idea" },
-    { "label": "Elle s’exécute ici", "note": "Le projet vit dans votre navigateur et s’exécute sur le même environnement d’exécution que Studio", "hue": "make", "tag": "sans compte" },
+    { "label": "Elle s’exécute ici", "note": "Le projet vit dans votre navigateur et s’exécute sur l’environnement d’exécution propre au canevas", "hue": "make", "tag": "sans compte" },
     { "label": "Conserver votre travail", "note": "Votre tableau est enregistré dans un compte et les fichiers de l’application l’accompagnent dans un vrai projet", "hue": "run" },
     { "label": "Publier", "note": "L’historique, une base de données et une adresse en ligne s’activent", "hue": "accent" }
   ],
@@ -46,7 +46,7 @@ Désormais, l’onglet App **est** Studio. C’est le même espace de travail, �
 }
 ```
 
-Vous n’avez pas besoin de vous inscrire pour savoir si l’idée fonctionne. Un canevas sans compte exécute son application à partir de fichiers conservés dans votre navigateur, sur le même environnement d’exécution que celui de Studio. Quand cela vaut la peine d’être conservé, appuyez sur **Conserver votre travail**. Le tableau passe dans votre compte, et l’application l’accompagne dans un projet durable, avec historique des versions, base de données et publication.
+Vous n’avez pas besoin de vous inscrire pour savoir si l’idée fonctionne. Un canevas sans compte exécute son application à partir de fichiers conservés dans votre navigateur, sur le même environnement d’exécution qu’un projet de canevas enregistré. Quand cela vaut la peine d’être conservé, appuyez sur **Conserver votre travail**. Le tableau passe dans votre compte, et l’application l’accompagne dans un projet durable, avec historique des versions, base de données et publication.
 
 ## Plus d’une application sur un tableau
 
@@ -61,7 +61,7 @@ Réaliser est l’acte où une idée devient quelque chose que l’on peut utili
   "kind": "compare",
   "title": "D’une idée prouvée à une application en marche",
   "columns": [
-    { "title": "Avant", "hue": "muted", "items": ["Prouver l’idée sur le canevas", "Ouvrir Studio dans une autre fenêtre", "Réexpliquer l’idée à une nouvelle discussion", "Construire là-bas", "Revenir au canevas pour mesurer"] },
+    { "title": "Avant", "hue": "muted", "items": ["Prouver l’idée sur le canevas", "Ouvrir l’espace de travail des applications dans une autre fenêtre", "Réexpliquer l’idée à une nouvelle discussion", "Construire là-bas", "Revenir au canevas pour mesurer"] },
     { "title": "Maintenant", "hue": "make", "items": ["Prouver l’idée sur le canevas", "Appuyer sur App", "Continuer à parler au même Brain", "L’exécuter, puis Mesurer sur le même tableau"] }
   ],
   "caption": "Idée → Réaliser → Exécuter → Mesurer se déroule désormais sur une seule surface, avec une seule conversation portée à chaque étape."
@@ -76,10 +76,10 @@ Comme l’application vit sur le même tableau que la recherche, la preuve et le
 - **Continuer à construire avec Brain**, qui modifie désormais directement le code de votre application.
 - **Transformer des cartes de code existantes en projet en marche** simplement en ouvrant App.
 - **L’essayer sans compte**, et le conserver quand cela vaut la peine.
-- **Passer d’une application à l’autre** sur le même tableau, ou ouvrir n’importe laquelle en plein écran dans Studio.
+- **Passer d’une application à l’autre** sur le même tableau, ou ouvrir n’importe laquelle en plein écran.
 
 ---
 
-**À lire aussi :** [Builderforce Studio — décrivez une application, regardez-la tourner, gardez chaque version](/blog/builderforce-studio-describe-it-run-it) · [Exécutez l’application que votre tableau vient de construire](/blog/run-your-app-on-the-canvas) · [Créez avant de vous inscrire](/blog/create-before-you-sign-up)
+**À lire aussi :** [Le canevas Builderforce — décrivez une application, regardez-la tourner, gardez chaque version](/blog/builderforce-studio-describe-it-run-it) · [Exécutez l’application que votre tableau vient de construire](/blog/run-your-app-on-the-canvas) · [Créez avant de vous inscrire](/blog/create-before-you-sign-up)
 
 [Ouvrez un canevas](/create), appuyez sur **App** et demandez quelque chose qui comporte un back-end.

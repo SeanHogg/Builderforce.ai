@@ -17,7 +17,7 @@ import { ProjectConnectionsStrip } from './ProjectConnectionsStrip';
 import type { ProjectConnection } from '@/lib/projectConnections';
 import { creationSessionsApi } from '@/lib/builderforceApi';
 import { useFormat } from "@/i18n/useFormat";
-import { canvasAppPath } from '@/lib/studio/studioHost';
+import { canvasAppPath, canvasSessionPath } from '@/lib/canvas/canvasHost';
 
 export interface ProjectCardProps {
   project: Project;
@@ -169,7 +169,7 @@ export function ProjectCard({
             onClick={(e) => {
               e.stopPropagation();
               void creationSessionsApi.openProject(Number(project.id)).then(({ sessionId }) => {
-                window.location.href = `/create/${sessionId}`;
+                window.location.href = canvasSessionPath(sessionId);
               });
             }}
             aria-label={t('openOnCanvas')}

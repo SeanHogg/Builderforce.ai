@@ -233,7 +233,7 @@
       "@seanhogg/builderforce-memory-mcp"
     ],
     "overrides": {
-      "@seanhogg/builderforce-brain-embedded": "link:../brain-embedded",
+      "@seanhogg/builderforce-brain-embedded": "link:../packages/brain-embedded",
       "deepmerge": "^4.3.1",
       "glob": "^14.0.2",
       "hono": "4.13.16",

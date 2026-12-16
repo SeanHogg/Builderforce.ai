@@ -4,7 +4,8 @@ import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/AuthContext';
 import { claimPendingDrafts, studioDestination, type ClaimedDraft } from '@/lib/pendingWork';
 import { seedRecentWorkspaceBoards } from '@/lib/localFirst/recentBoardSeed';
-import { isBrowserOnline } from '@/lib/studio/studioHost';
+import { canvasSessionPath } from '@/lib/canvas/canvasHost';
+import { isBrowserOnline } from '@/hooks/useBrowserOnline';
 import { AppToast, AppToastDismissButton, AppToastPrimaryButton, AppToastText } from '@/components/AppToast';
 import { useAppToastSlot } from '@/components/appToastStack';
 import { CANVAS_LENSES, canvasLensSessionPath } from '@/lib/canvasLens';
@@ -57,7 +58,7 @@ export function ResumeWorkBridge() {
 
   const newest = claimed[0];
   // The route already redirects a visitor who is standing on the board being
-  // claimed — through either lens, `/create/<id>` or Studio's `/studio/<id>` —
+  // claimed — through any lens, `/create/<id>` or `/media/<id>` —
   // telling them about it as well would be noise.
   const alreadyThere = !!newest && CANVAS_LENSES.some((lens) => pathname.startsWith(canvasLensSessionPath(lens.id, newest.sessionId)));
   const visible = !!newest && !dismissed && !alreadyThere;
@@ -66,7 +67,7 @@ export function ResumeWorkBridge() {
   const open = useCallback(() => {
     if (!newest) return;
     setDismissed(true);
-    router.push(`/create/${newest.sessionId}`);
+    router.push(canvasSessionPath(newest.sessionId));
   }, [newest, router]);
 
   if (!visible || !newest) return null;

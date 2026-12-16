@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 import type { BrainPersistenceAdapter } from './config';
-import { getRunDriver } from './runDriver';
-import { continueOnSettle, releaseContinuation, type ContinueBinding } from './runStore/continueChat';
+import { bindConversationContinuation } from './launchConversationRun';
+import { releaseContinuation, type ContinueBinding } from './runStore/continueChat';
 import type { BrainRunRequest } from './runStore/runTypes';
 
 /**
@@ -32,12 +32,7 @@ export function useContinuation(
     };
   }, []);
   return useCallback((chatId: number) => {
-    if (getRunDriver()) return;
-    const binding: ContinueBinding = {
-      ports: () => latest.current.persistence,
-      prepareRun: (id) => (latest.current.prepareRun ? latest.current.prepareRun(id) : Promise.resolve({})),
-    };
-    bound.current.set(chatId, binding);
-    continueOnSettle(chatId, binding);
+    const binding = bindConversationContinuation(chatId, () => latest.current);
+    if (binding) bound.current.set(chatId, binding);
   }, []);
 }

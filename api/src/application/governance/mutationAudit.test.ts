@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const recordActivity = vi.fn(async () => undefined);
 vi.mock('../activity/activityLog', () => ({ recordActivity: (...a: unknown[]) => recordActivity(...(a as [])) }));
 
-import { buildMutationAuditEnvelope, canonicalJson, mutationVerb, recordGovernanceMutation, rowDigest } from './mutationAudit';
+import { canonicalJson } from '@builderforce/local-first';
+import { buildMutationAuditEnvelope, mutationVerb, recordGovernanceMutation, rowDigest } from './mutationAudit';
 
 const actor = { type: 'human' as const, ref: 'u1', name: 'Ada' };
 

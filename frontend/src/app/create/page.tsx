@@ -1,3 +1,4 @@
+import { CANVAS_ROUTE } from '@/lib/canvas/canvasHost';
 import { routeTeaserMetadata } from '@/lib/routeTeaserMetadata';
 import CanvasLibraryClient from './CanvasLibraryClient';
 
@@ -8,7 +9,7 @@ import CanvasLibraryClient from './CanvasLibraryClient';
  * otherwise inherit this canonical. See `routeTeaserMetadata`.
  */
 export async function generateMetadata() {
-  return routeTeaserMetadata('/create');
+  return routeTeaserMetadata(CANVAS_ROUTE);
 }
 
 export default function CanvasLibraryPage() {

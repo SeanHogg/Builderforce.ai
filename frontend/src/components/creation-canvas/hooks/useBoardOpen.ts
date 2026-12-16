@@ -107,7 +107,7 @@ export function useBoardOpen() {
   const applyServerDetailRef = useLatestRef(applyServerDetail);
 
   // Putting a reconcile's board on screen, and the gate that holds a refresh back while this tab is busy.
-  const { applyOutcome, flushRevision, reconcileOptions, refreshFromServer, refreshGate, renderable, screenIdleRef, showIfIdle, showReplica } = useBoardReadIn({
+  const { applyOutcome, boardReconciled, flushRevision, markReconciled, noteAccepted, reconcileOptions, refreshFromServer, refreshGate, renderable, screenIdleRef, showIfIdle, showReplica } = useBoardReadIn({
     canEdit, commitRevision, currentGraphRef, lastSavedGraphRef, persistence, sessionId, boardSessionRef, pendingRevisionRef, applyServerDetailRef,
     setServerReady, setSessionRole, setTitle, setNodes, setEdges, setTimeline, setSessionMode_, setBranchParentId, setNotice, t,
   });
@@ -170,6 +170,8 @@ export function useBoardOpen() {
         hydratedRef.current = true;
         trackActivity('creation_session_opened', { sessionId, metadata: { clientSurface: canvasSurface(), objectKinds: [...new Set(board.nodes.map((node) => node.data.kind))] } });
         record('succeeded');
+        // Seeded from the server and shown: reconciled, though not through `applyOutcome`.
+        markReconciled();
         noteSaveState();
       } else if (persistence === 'local') {
         // A guest's board nobody has written yet (an id typed or bookmarked): the starter board stays.
@@ -209,7 +211,7 @@ export function useBoardOpen() {
           // The server accepting the board is what makes its server-only calls (presence, live room) worth making.
           const destination = studioDestination();
           if (persistence === 'server' && destination.kind === 'bound') {
-            void isBoardAccepted(runtime.store, sessionId, destination).then((accepted) => { if (accepted && !cancelled) setServerReady(true); })
+            void isBoardAccepted(runtime.store, sessionId, destination).then((accepted) => { if (accepted && !cancelled) { setServerReady(true); noteAccepted(); } })
               .catch((error: unknown) => reportLocalFirstFailure('useBoardOpen.accepted', error));
           }
           const session = boardSessionRef.current;
@@ -228,7 +230,7 @@ export function useBoardOpen() {
       });
     });
     return () => { cancelled = true; window.clearTimeout(timer); unsubscribe?.(); };
-  }, [persistence, refreshGate, renderable, screenIdleRef, sessionId, showIfIdle]);
+  }, [noteAccepted, persistence, refreshGate, renderable, screenIdleRef, sessionId, showIfIdle]);
 
   /**
    * The board this tab has open but the device does not hold yet — a create that failed, a room joiner's
@@ -249,5 +251,5 @@ export function useBoardOpen() {
     return session;
   }, [sessionId]);
 
-  return { boardLoaded, boardSessionRef, ensureBoardSession, refreshFromServer, serverReady, serverRoleResolved: serverReady && serverRoleResolved };
+  return { boardLoaded, boardReconciled, boardSessionRef, ensureBoardSession, refreshFromServer, serverReady, serverRoleResolved: serverReady && serverRoleResolved };
 }

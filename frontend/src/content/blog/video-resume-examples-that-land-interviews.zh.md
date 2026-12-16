@@ -1,24 +1,24 @@
 ```bf-figure
 {
   "kind": "launch",
-  "title": "Studio 中的三种入门模式",
+  "title": "画布中的三种入门模式",
   "links": [
     {
       "label": "钩子开场 · 60 秒",
       "hue": "idea",
-      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Hook-led+Studio+template%3A+a+5-second+hook+that+leads+with+my+strongest+measurable+result%2C+then+problem%2C+what+I+did%2C+the+result%2C+what+I+am+looking+for%2C+and+a+close.",
+      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Hook-led+canvas+template%3A+a+5-second+hook+that+leads+with+my+strongest+measurable+result%2C+then+problem%2C+what+I+did%2C+the+result%2C+what+I+am+looking+for%2C+and+a+close.",
       "note": "六个节拍。适合手握一个亮眼指标的资深个人贡献者。"
     },
     {
       "label": "故事主线 · 75 秒",
       "hue": "make",
-      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Story-led+Studio+template%3A+open+on+one+memorable+project%2C+then+the+stakes%2C+the+hard+decision%2C+how+we+pulled+it+off%2C+the+outcome%2C+what+it+says+about+how+I+work%2C+and+a+close.",
+      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Story-led+canvas+template%3A+open+on+one+memorable+project%2C+then+the+stakes%2C+the+hard+decision%2C+how+we+pulled+it+off%2C+the+outcome%2C+what+it+says+about+how+I+work%2C+and+a+close.",
       "note": "七个节拍。适合优势在于判断力的工程师、产品经理和运营人员。"
     },
     {
       "label": "转型叙事 · 60 秒",
       "hue": "run",
-      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Pivot-led+Studio+template%3A+name+the+career+pivot%2C+where+I+am+coming+from%2C+why+I+switched%2C+what+I+have+done+since%2C+what+my+background+adds%2C+and+the+role+I+want.",
+      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Pivot-led+canvas+template%3A+name+the+career+pivot%2C+where+I+am+coming+from%2C+why+I+switched%2C+what+I+have+done+since%2C+what+my+background+adds%2C+and+the+role+I+want.",
       "note": "六个节拍。适合纸面简历低估了自己的转行者。"
     }
   ],
@@ -28,7 +28,7 @@
 
 ## 三个完整示例（选一个适合你的模式）
 
-上面的卡片都是真实的 Studio 模板——每一个都对应一种模式，而这三种模式几乎出现在每一份能拿到面试的视频简历里。点击任意一个，Studio 就会打开并预先搭好结构，然后你只需用自己的故事改写示例文案。
+上面的卡片都是真实的画布模板——每一个都对应一种模式，而这三种模式几乎出现在每一份能拿到面试的视频简历里。点击任意一个，画布就会打开并预先搭好结构，然后你只需用自己的故事改写示例文案。
 
 **钩子开场（60 秒）**——最适合手握一个亮眼指标的资深个人贡献者。先抛出成就，再报上姓名。当你有一个足以替你说话的数字时，就用它。
 
@@ -141,4 +141,4 @@
 
 ---
 
-**试一试：**Builderforce 上的 [视频简历 Studio](/creation-canvas)。
+**试一试：**Builderforce 上的 [视频简历画布](/creation-canvas)。

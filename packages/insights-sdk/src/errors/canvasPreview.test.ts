@@ -100,7 +100,7 @@ describe('installCanvasPreviewReporter', () => {
     // environment that URL is not a `file:` URL on Windows.
     const here = path.dirname(expect.getState().testPath!);
     const reader = readFileSync(
-      path.resolve(here, '../../../frontend/src/lib/canvasPreviewReport.ts'),
+      path.resolve(here, '../../../../frontend/src/lib/canvasPreviewReport.ts'),
       'utf-8',
     );
     expect(reader).toContain(`export const CANVAS_PREVIEW_MESSAGE = '${CANVAS_PREVIEW_MESSAGE}'`);

@@ -1,19 +1,19 @@
-# Builderforce Studio — décrivez une application, regardez-la tourner, gardez chaque version
+# Le canevas Builderforce — décrivez une application, regardez-la tourner, gardez chaque version
 
 Vous décrivez une petite application : une page de liste d’attente qui enregistre les inscriptions et vous envoie un e-mail quand quelqu’un s’inscrit. Trente secondes plus tard, vous avez une douzaine de fichiers, un serveur et un formulaire.
 
 Ce qui se passe ensuite est la partie qui compte, et jusqu’à présent cela se passait mal de l’une de trois façons. Le projet avait besoin d’un serveur, et l’aperçu ne pouvait pas en exécuter un. Le tour suivant de l’agent cassait quelque chose qui fonctionnait une minute plus tôt, et il n’y avait aucun moyen propre de revenir en arrière. Ou bien tout fonctionnait, et vous ne saviez pas du tout où allaient les inscriptions.
 
-**Builderforce Studio** est construit autour de ces trois moments.
+**Le canevas Builderforce** est construit autour de ces trois moments.
 
 ## Une seule fenêtre, du prompt à l’application en marche
 
-Ouvrez [studio.builderforce.ai](https://studio.builderforce.ai), tapez ce que vous voulez, et vous voilà dans un espace de travail avec l’agent d’un côté et l’application en marche de l’autre. Vous n’avez pas besoin de compte pour commencer à écrire. La connexion se fait dans une fenêtre contextuelle lorsqu’elle est nécessaire : le prompt que vous avez écrit est donc toujours là à votre retour.
+Ouvrez [builderforce.ai/create](https://builderforce.ai/create), tapez ce que vous voulez, et vous voilà dans un espace de travail avec l’agent d’un côté et l’application en marche de l’autre. Vous n’avez pas besoin de compte pour commencer à écrire. La connexion se fait dans une fenêtre contextuelle lorsqu’elle est nécessaire : le prompt que vous avez écrit est donc toujours là à votre retour.
 
 ```bf-figure
 {
   "kind": "screen",
-  "frame": "Un projet Studio",
+  "frame": "Un projet de canevas",
   "ratio": 1.62,
   "regions": [
     { "label": "Agent", "note": "Décrivez le changement ; chaque tour devient une version", "x": 3, "y": 10, "w": 24, "h": 80, "hue": "idea" },
@@ -57,7 +57,7 @@ Quand l’agent termine un tour, les fichiers qu’il a touchés deviennent une 
   "title": "Quand le tour suivant casse ce qui fonctionnait",
   "columns": [
     { "title": "Avant", "hue": "muted", "items": ["Demander à l’agent de l’annuler", "Espérer qu’il se souvienne de ce qu’était « cela »", "Comparer les fichiers à l’œil", "Perdre le bon changement avec le mauvais"] },
-    { "title": "Dans Studio", "hue": "make", "items": ["Ouvrir Versions", "Choisir le tour d’avant le problème", "Restaurer — l’état actuel est d’abord enregistré", "Poursuivre à partir de là"] }
+    { "title": "Dans le canevas", "hue": "make", "items": ["Ouvrir Versions", "Choisir le tour d’avant le problème", "Restaurer — l’état actuel est d’abord enregistré", "Poursuivre à partir de là"] }
   ],
   "caption": "Les versions sont enregistrées pendant que l’agent travaille, sans que vous ayez à penser à sauvegarder."
 }
@@ -77,7 +77,7 @@ Avant la première publication, la vue vous l’indique et ouvre Publier. Après
 
 Le travail sur Builderforce suit un arc — **Idée → Réaliser → Exécuter → Mesurer** — et chaque acte passe par la même boucle intérieure : [Lire, Prouver, Construire](/blog/read-prove-build-the-inner-loop).
 
-Studio est l’acte **Réaliser** rendu court. Une idée devient une application en marche dans la fenêtre même où vous l’avez décrite, et **Construire** cesse d’être l’étape où l’attention fuit : pas de terminal ailleurs, pas de déploiement à attendre, pas de second onglet.
+Le canevas est l’acte **Réaliser** rendu court. Une idée devient une application en marche dans la fenêtre même où vous l’avez décrite, et **Construire** cesse d’être l’étape où l’attention fuit : pas de terminal ailleurs, pas de déploiement à attendre, pas de second onglet.
 
 Les versions gardent **Construire** honnête. Quand l’agent essaie quelque chose, vous voyez le résultat dans l’aperçu, et s’il est faux, vous revenez d’un tour en arrière. Essayer ne coûte rien, et c’est ainsi qu’une boucle devrait se vivre.
 

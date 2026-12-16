@@ -1,0 +1,2 @@
+# A bench run's records and report (CI uploads them as an artifact); cassettes/ and baseline.json ARE committed.
+.bench-out/

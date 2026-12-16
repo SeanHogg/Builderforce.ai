@@ -1,5 +1,6 @@
 import type { ChatCompletionChunk, ChatCompletionCreateParams, ChatCompletionResponse } from '../domain/types';
-import { HttpClient, type RequestOptions } from '../infrastructure/httpClient';
+import { ApiResource } from './ApiResource';
+import { splitTransportOptions } from './transportOptions';
 import { parseSseJson } from '../infrastructure/sse';
 
 export class ChatCompletionStream implements AsyncIterable<ChatCompletionChunk> {
@@ -25,35 +26,7 @@ export class ChatCompletionStream implements AsyncIterable<ChatCompletionChunk> 
   }
 }
 
-/**
- * Pull SDK-level transport options (timeout, signal, idempotency key) out of
- * the params object so they don't get JSON-serialized into the request body.
- * Returns the request options AND the cleaned-up body.
- */
-function splitTransportOptions(params: ChatCompletionCreateParams): {
-  body: Record<string, unknown>;
-  request: RequestOptions;
-} {
-  const { timeoutMs, signal, idempotencyKey, ...rest } = params;
-  const headers: Record<string, string> = {};
-  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
-  return {
-    body: rest as unknown as Record<string, unknown>,
-    request: {
-      timeoutMs,
-      signal,
-      ...(Object.keys(headers).length > 0 ? { headers } : {}),
-    },
-  };
-}
-
-export class ChatCompletionsApi {
-  private readonly http: HttpClient;
-
-  constructor(http: HttpClient) {
-    this.http = http;
-  }
-
+export class ChatCompletionsApi extends ApiResource {
   async create(params: ChatCompletionCreateParams & { stream: true }): Promise<ChatCompletionStream>;
   async create(params: ChatCompletionCreateParams & { stream?: false | undefined }): Promise<ChatCompletionResponse>;
   async create(

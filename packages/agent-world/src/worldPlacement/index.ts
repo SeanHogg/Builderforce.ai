@@ -6,6 +6,13 @@ export {
   worldFitDistance,
   worldFlatness,
   worldHeightFactor,
+  WORLD_CAMERA_MOTION,
+  worldCameraModel,
+  worldFrameBeside,
+  worldPitchAt,
+  worldTrackDistance,
+  worldZoomKnob,
+  type WorldCameraModel,
   type WorldCameraOptions,
 } from "./camera.js";
 export {
@@ -17,19 +24,44 @@ export {
   WORLD_GEOMETRY,
   WORLD_ZOOM_OVERSHOOT,
 } from "./constants.js";
-export { explodeWorldBuilding, interiorRoom, worldElevator, worldElevatorFloors } from "./interior.js";
-export { layoutWorldGeometry, type WorldGeometryLayout } from "./layout.js";
+export {
+  WORLD_INTERIOR_DIM,
+  WORLD_INTERIOR_STACK_MS,
+  explodeWorldBuilding,
+  floorChanges,
+  floorOccupants,
+  interiorFloorOpacity,
+  interiorRoom,
+  interiorSpread,
+  sumChanges,
+  worldElevator,
+  worldElevatorFloors,
+} from "./interior.js";
+export {
+  STOREY_TINT,
+  WORLD_SITE_TONES,
+  buildingCaption,
+  layoutWorldGeometry,
+  roofTone,
+  storeyTint,
+  worldSiteToken,
+  type WorldGeometryLayout,
+} from "./layout.js";
 export {
   WORLD_ZOOM_BANDS,
   WORLD_ZOOM_LEVELS,
   stepWorldZoom,
+  WORLD_DOOR_ZOOM,
+  worldDoorStep,
   worldZoomFor,
   worldZoomIndex,
   worldZoomLevel,
+  type WorldDoorStep,
+  type WorldDoorway,
   type WorldZoomBand,
   type WorldZoomLevel,
 } from "./semanticZoom.js";
-export { WORLD_COLOR_TOKENS, worldPalette, worldViewport } from "./theme.js";
+export { WORLD_COLOR_TOKENS, worldPalette, worldThemeOf, worldViewport } from "./theme.js";
 export type {
   DesignToken,
   ElevatorFloor,
@@ -39,6 +71,8 @@ export type {
   ExplodedFloorPlacement,
   ExplodedInteriorPlacement,
   ExplodedRoomPlacement,
+  ExplodeOptions,
+  StoreyTint,
   Vec2,
   Vec3,
   WorldBounds,
@@ -46,6 +80,8 @@ export type {
   WorldBuildingInput,
   WorldBuildingPlacement,
   WorldCamera,
+  WorldCaption,
+  WorldChanges,
   WorldColorTokens,
   WorldDistrictInput,
   WorldDistrictPlacement,

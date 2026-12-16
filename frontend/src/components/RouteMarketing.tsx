@@ -1,3 +1,4 @@
+import { CANVAS_NEW_ROUTE } from '@/lib/canvas/canvasHost';
 import { Suspense, useEffect } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -130,7 +131,7 @@ function RouteMarketingContent({ pathname, tab }: { pathname: string; tab: strin
               </>
             ) : (
               <>
-                <ButtonLink href="/create/new" variant="primary" size="lg"><span aria-hidden="true">✦</span>{t('startFree')}</ButtonLink>
+                <ButtonLink href={CANVAS_NEW_ROUTE} variant="primary" size="lg"><span aria-hidden="true">✦</span>{t('startFree')}</ButtonLink>
                 <ButtonLink href={loginHref} variant="secondary" size="lg">{t('signIn')}</ButtonLink>
                 <ButtonLink href="/creation-canvas" variant="ghost" size="lg">{t('exploreCanvas')} →</ButtonLink>
               </>

@@ -5,7 +5,6 @@ import { crowdPositions, packInstanceMatrices, projectedAgentPlates, PLATE_LIMIT
 import { AgentWorldSurface } from './AgentWorldSurface';
 import { activityAgents } from './worldActivity';
 import { agentLayout } from '../stage/agents/AgentLayer';
-import { agentGeometry } from '@builderforce/stage3d/stage';
 import { StageBus } from '../stage/anchor/stageBus';
 import { buildStageModel } from '../compute/tasks/stageModel';
 import { placeWorld } from '../compute/tasks/placement/world';
@@ -85,9 +84,6 @@ it('regression: file paths and graph refs stand at the active building or room d
         expect(-Math.sin(pose.yaw)).toBeCloseTo((target[0]! - pose.x) / distance);
         expect(-Math.cos(pose.yaw)).toBeCloseTo((target[2]! - pose.z) / distance);
     }
-    const geometry = agentGeometry(1);
-    expect(geometry.getAttribute('position').count).toBe(8 * 36);
-    geometry.dispose();
 });
 
 it('regression: a crowded entrance has distinct instances and waiting names win the projected-label budget', () => {

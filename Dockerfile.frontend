@@ -4,7 +4,7 @@
 #
 # Studio + SDK are NOT baked into this image. docker-compose mounts them via
 # bind-mounts on the host source + named volumes for the watcher-produced
-# dist/ output. That gives true hot-reload: edit studio/src on the host →
+# dist/ output. That gives true hot-reload: edit packages/studio/src on the host →
 # tsup-watch rebuilds → Next.js HMR picks up.
 #
 # Two targets:
@@ -12,7 +12,7 @@
 #   - production  `next build` + `next start`
 #
 # The pnpm install at deps stage installs frontend's regular deps plus
-# the `link:../studio` and `link:../sdk` placeholders. Actual content is
+# the `link:../packages/studio` and `link:../packages/sdk` placeholders. Actual content is
 # bind-mounted at runtime by docker-compose.
 
 FROM node:24-bookworm-slim AS deps
@@ -26,11 +26,11 @@ WORKDIR /repo
 # entry is an explicit dir=name pair.
 RUN set -eu; \
     for pair in \
-      "sdk=@seanhogg/builderforce-sdk" \
-      "studio=@seanhogg/builderforce-studio" \
-      "brain-embedded=@seanhogg/builderforce-brain-embedded" \
+      "packages/sdk=@seanhogg/builderforce-sdk" \
+      "packages/studio=@seanhogg/builderforce-studio" \
+      "packages/brain-embedded=@seanhogg/builderforce-brain-embedded" \
       "packages/brain-ui=@seanhogg/builderforce-brain-ui" \
-      "builderforce-embedded=@seanhogg/builderforce-embedded" \
+      "packages/builderforce-embedded=@seanhogg/builderforce-embedded" \
     ; do \
       dir="/repo/${pair%%=*}"; name="${pair#*=}"; \
       mkdir -p "$dir"; \

@@ -27,4 +27,10 @@ describe('ttsProvider PCM handling', () => {
     expect(wav?.sampleRate).toBe(16000);
     expect(wav?.channels[0]).toHaveLength(4);
   });
+
+  it('regression: a JSON answer without audio_base64 fails with a named error, not a TypeError', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () =>
+      new Response(JSON.stringify({ content_type: 'audio/wav' }), { headers: { 'content-type': 'application/json' } })));
+    await expect(synthesizeClonedAudio(env, input)).rejects.toThrow('audio_base64');
+  });
 });

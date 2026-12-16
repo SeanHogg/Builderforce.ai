@@ -459,7 +459,7 @@ evidence:
 blocker: null
 ```
 
-The VSIX side shipped in 2026.11.248: catalog `clients/vscode/src/agents/localAgentCatalog.ts`, runner `localAgentWebviewRun.ts`, and the shared contract `brain-embedded/src/localAgents.ts`. The web app already has an ACP relay (`frontend/src/lib/acpRelayClient.ts`, `hooks/useAcpSession.ts`) to an agent host. The work is to have the host report its detected agents, using the VSIX catalog moved into a package both can import, and to route a web turn for a `local-agent:` choice through that relay.
+The VSIX side shipped in 2026.11.248: catalog `clients/vscode/src/agents/localAgentCatalog.ts`, runner `localAgentWebviewRun.ts`, and the shared contract `packages/brain-embedded/src/localAgents.ts`. The web app already has an ACP relay (`frontend/src/lib/acpRelayClient.ts`, `hooks/useAcpSession.ts`) to an agent host. The work is to have the host report its detected agents, using the VSIX catalog moved into a package both can import, and to route a web turn for a `local-agent:` choice through that relay.
 
 ### AVR-19 — One local-agent catalog for the VSIX and the agent runtime
 

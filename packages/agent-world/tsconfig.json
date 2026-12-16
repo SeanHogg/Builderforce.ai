@@ -49,6 +49,7 @@
       "@builderforce/spend-contract": ["../spend-contract/src/index.ts"],
       "@builderforce/tool-output-policy": ["../tool-output-policy/src/index.ts"],
       "@builderforce/workload": ["../workload/src/index.ts"],
+      "@builderforce/local-first": ["../local-first/src/index.ts"],
       "@seanhogg/builderforce-webcontainers/source-guard": [
         "./node_modules/@seanhogg/builderforce-webcontainers/dist/sourceGuard.d.ts",
         "../../../builderforce-webcontainers/packages/browser/dist/sourceGuard.d.ts",

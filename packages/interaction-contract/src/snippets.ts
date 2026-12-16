@@ -18,7 +18,7 @@ export const REPLAY_MANIFEST_PATH = '/replay/manifest.json';
 export const REPLAY_EMBED_PATH = '/embed/v1.js';
 /**
  * Hex characters of a recorder's content hash (`replay/r/recorder.<hash>.js`). The ONE
- * source: `insights-sdk/scripts/emit-assets.mjs` (plain node, cannot import this file)
+ * source: `packages/insights-sdk/scripts/emit-assets.mjs` (plain node, cannot import this file)
  * writes that many, and the API accepts a site's `recorderChannel` as a pinned hash
  * only at exactly this length. An insights-sdk test fails if the two drift.
  */
@@ -45,7 +45,7 @@ export interface ReplayManifest {
 /** The global the player bundle assigns. */
 export const REPLAY_PLAYER_GLOBAL = 'BuilderforceReplayPlayer';
 
-/** The global the page-review kit bundle assigns (`insights-sdk/src/replay/pageKit.ts`). */
+/** The global the page-review kit bundle assigns (`packages/insights-sdk/src/replay/pageKit.ts`). */
 export const REPLAY_PAGE_KIT_GLOBAL = 'BuilderforcePageKit';
 
 /** The npm package that installs the same loader. */

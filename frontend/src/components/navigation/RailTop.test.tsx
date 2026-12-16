@@ -36,10 +36,10 @@ describe('the rail top cluster', () => {
   });
 
   it('links Home to the composer home and marks it current there', () => {
-    state.pathname = '/studio';
+    state.pathname = '/create';
     render(<RailTop />);
     const home = screen.getByRole('link', { name: 'nav.rail.home' });
-    expect(home).toHaveAttribute('href', '/studio');
+    expect(home).toHaveAttribute('href', '/create');
     expect(home).toHaveAttribute('aria-current', 'page');
   });
 

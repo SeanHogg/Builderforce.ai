@@ -12,6 +12,7 @@ import type {
   NewIssue,
   StoredItem,
 } from './briefPorts';
+import { isTopicalCategory } from '@builderforce/ai-brief-contract';
 
 export class FakeBriefRepo implements AiBriefRepository {
   items: StoredItem[] = [];
@@ -92,7 +93,8 @@ export class FakeBriefRepo implements AiBriefRepository {
         headline: issue.headline,
         summary: issue.summary,
         itemCount: issue.items.length,
-        topCategories: [...new Set(issue.items.map((item) => item.category))].slice(0, 3),
+        // As the SQL read: the neutral fallback is never a top category.
+        topCategories: [...new Set(issue.items.map((item) => item.category).filter(isTopicalCategory))].slice(0, 3),
       }));
   }
 

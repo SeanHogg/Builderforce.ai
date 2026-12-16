@@ -7,7 +7,7 @@
  * so a record a device pushed and one projected from the same row hash identically.
  */
 
-import { canvasTimelineRecordId } from '@builderforce/local-first';
+import { canonicalJson, canvasTimelineRecordId } from '@builderforce/local-first';
 import type {
   creationSessionConnections,
   creationSessionObjects,
@@ -16,7 +16,6 @@ import type {
 } from '../../../infrastructure/database/schema';
 import { CLIENT_REPORTED_EVIDENCE } from '../../../domain/sync/occurredAtGate';
 import { hashSyncPayload } from '../../../domain/sync/syncProtocol';
-import { canonicalJson } from '../../../domain/shared/canonicalJson';
 
 /** The device id a server-originated Canvas record is attributed to (no client pushed it). */
 export const SERVER_CANVAS_DEVICE_ID = 'server-canvas';

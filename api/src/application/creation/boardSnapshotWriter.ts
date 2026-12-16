@@ -23,6 +23,7 @@ import {
 } from '../../infrastructure/database/schema';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { buildPreview, type GraphConnectionInput, type GraphObjectInput } from './creationGraphWriter';
+import { previewKeepingFrontier } from './boardFrontier';
 
 /**
  * The board's objects as the snapshot BEFORE the newest one held them — what a post-commit effect compares the chunk's
@@ -77,7 +78,7 @@ export async function writeBoardSnapshot(db: Db, tenantId: number, sessionId: st
     createdBy: null,
   }).onConflictDoNothing();
   await db.update(creationSessions)
-    .set({ preview: buildPreview(objects) })
+    .set({ preview: previewKeepingFrontier(buildPreview(objects)) })
     .where(and(eq(creationSessions.id, sessionId), eq(creationSessions.tenantId, tenantId)));
   return objects;
 }

@@ -1,27 +1,27 @@
 ---
-title: Builderforce Studio — describe an app, watch it run, keep every version
+title: The Builderforce canvas — describe an app, watch it run, keep every version
 date: 2026-10-03
-description: studio.builderforce.ai turns a prompt into a running app in one window. Every agent turn becomes a version you can restore, the app's data has its own Database view, and Node, Vue and Svelte projects run right in your browser.
+description: builderforce.ai/create turns a prompt into a running app in one window. Every agent turn becomes a version you can restore, the app's data has its own Database view, and Node, Vue and Svelte projects run right in your browser.
 tags: [studio, app-development, preview, versions, database, product]
 author: Sean Hogg
 ---
 
-# Builderforce Studio — describe an app, watch it run, keep every version
+# The Builderforce canvas — describe an app, watch it run, keep every version
 
 You describe a small app: a waitlist page that saves sign-ups and emails you when someone joins. Thirty seconds later there are a dozen files, a server and a form.
 
 What happens next is the part that matters, and until now it went badly in one of three ways. The project needed a server, and the preview could not run one. The agent's next turn broke something that worked a minute ago, and there was no clean way back. Or it all worked, and you had no idea where the sign-ups were going.
 
-**Builderforce Studio** is built around those three moments.
+**The Builderforce canvas** is built around those three moments.
 
 ## One window, from prompt to running app
 
-Open [studio.builderforce.ai](https://studio.builderforce.ai), type what you want, and you are in a workspace with the agent on one side and the running app on the other. You don't need an account to start typing. Signing in happens in a pop-up when it is needed, so the prompt you wrote is still there when you come back.
+Open [builderforce.ai/create](https://builderforce.ai/create), type what you want, and you are in a workspace with the agent on one side and the running app on the other. You don't need an account to start typing. Signing in happens in a pop-up when it is needed, so the prompt you wrote is still there when you come back.
 
 ```bf-figure
 {
   "kind": "screen",
-  "frame": "A Studio project",
+  "frame": "A canvas project",
   "ratio": 1.62,
   "regions": [
     { "label": "Agent", "note": "Describe the change; each turn becomes a version", "x": 3, "y": 10, "w": 24, "h": 80, "hue": "idea" },
@@ -65,7 +65,7 @@ When the agent finishes a turn, the files it touched become a version: *Changed 
   "title": "When the next turn breaks what worked",
   "columns": [
     { "title": "Before", "hue": "muted", "items": ["Ask the agent to undo it", "Hope it remembers what 'it' was", "Diff files by eye", "Lose the good change along with the bad one"] },
-    { "title": "In Studio", "hue": "make", "items": ["Open Versions", "Pick the turn before it went wrong", "Restore — and the current state is saved first", "Carry on from there"] }
+    { "title": "On the canvas", "hue": "make", "items": ["Open Versions", "Pick the turn before it went wrong", "Restore — and the current state is saved first", "Carry on from there"] }
   ],
   "caption": "Versions are recorded as the agent works, without you having to remember to save."
 }
@@ -85,7 +85,7 @@ Before the first publish, the view tells you so and opens Publish. After it, eve
 
 Work on Builderforce follows an arc — **Idea → Make → Run → Measure** — and each act runs through the same inner loop: [Read, Prove, Build](/blog/read-prove-build-the-inner-loop).
 
-Studio is the **Make** act made short. An idea becomes a running app in the window you described it in, and **Build** stops being the step where attention leaks: no terminal elsewhere, no deploy to wait for, no second tab.
+The canvas is the **Make** act made short. An idea becomes a running app in the window you described it in, and **Build** stops being the step where attention leaks: no terminal elsewhere, no deploy to wait for, no second tab.
 
 Versions keep **Build** honest. When the agent tries something, you see the result in the preview, and if it is wrong you go back one turn. Trying things costs nothing, which is how a loop should feel.
 

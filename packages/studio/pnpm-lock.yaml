@@ -31,17 +31,17 @@ importers:
         version: 5.1.4
     devDependencies:
       '@builderforce/model-catalog':
-        specifier: link:../packages/model-catalog
-        version: link:../packages/model-catalog
+        specifier: link:../model-catalog
+        version: link:../model-catalog
       '@builderforce/voice-provenance':
-        specifier: link:../packages/voice-provenance
-        version: link:../packages/voice-provenance
+        specifier: link:../voice-provenance
+        version: link:../voice-provenance
       '@huggingface/transformers':
         specifier: ^3.8.1
         version: 3.8.1(@types/node@24.13.2)
       '@seanhogg/builderforce-local-inference':
-        specifier: link:../packages/local-inference
-        version: link:../packages/local-inference
+        specifier: link:../local-inference
+        version: link:../local-inference
       '@seanhogg/builderforce-sdk':
         specifier: ^0.8.1
         version: 0.8.2
@@ -64,17 +64,17 @@ importers:
         specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.3)
       '@webdit/convert':
-        specifier: file:../webdit/converter
-        version: file:../webdit/converter
+        specifier: file:../../webdit/converter
+        version: file:../../webdit/converter
       '@webdit/runtime':
-        specifier: file:../webdit/runtime
-        version: file:../webdit/runtime(@mlc-ai/web-llm@0.2.84)(@types/node@24.13.2)
+        specifier: file:../../webdit/runtime
+        version: file:../../webdit/runtime(@mlc-ai/web-llm@0.2.84)(@types/node@24.13.2)
       '@webdit/shared':
-        specifier: file:../webdit/shared
-        version: file:../webdit/shared
+        specifier: file:../../webdit/shared
+        version: file:../../webdit/shared
       '@webdit/torch':
-        specifier: file:../webdit/torch
-        version: file:../webdit/torch
+        specifier: file:../../webdit/torch
+        version: file:../../webdit/torch
       '@webgpu/types':
         specifier: ^0.1.74
         version: 0.1.74
@@ -1076,20 +1076,20 @@ packages:
   '@vitest/utils@4.1.12':
     resolution: {integrity: sha512-Q3awXrwOfEV+qc3WmO5ONyE0yO7Q1gQ9/oyHxGLZ/pl7N3NO/ZztqQwKLuwMkV+CA1JYSIeO3gkHnRDIo4AVaA==}
 
-  '@webdit/convert@file:../webdit/converter':
-    resolution: {directory: ../webdit/converter, type: directory}
+  '@webdit/convert@file:../../webdit/converter':
+    resolution: {directory: ../../webdit/converter, type: directory}
     hasBin: true
 
-  '@webdit/runtime@file:../webdit/runtime':
-    resolution: {directory: ../webdit/runtime, type: directory}
+  '@webdit/runtime@file:../../webdit/runtime':
+    resolution: {directory: ../../webdit/runtime, type: directory}
     peerDependencies:
       '@mlc-ai/web-llm': ^0.2.0
 
-  '@webdit/shared@file:../webdit/shared':
-    resolution: {directory: ../webdit/shared, type: directory}
+  '@webdit/shared@file:../../webdit/shared':
+    resolution: {directory: ../../webdit/shared, type: directory}
 
-  '@webdit/torch@file:../webdit/torch':
-    resolution: {directory: ../webdit/torch, type: directory}
+  '@webdit/torch@file:../../webdit/torch':
+    resolution: {directory: ../../webdit/torch, type: directory}
 
   '@webgpu/types@0.1.74':
     resolution: {integrity: sha512-lgiI4hbuLcI9unnm2cL/tvCaQU45dp0xcLWJh5uB/9MBGvIA4F8XIk7nSiBeg+K4xWGYwgZKn80LmERI5CxoTA==}
@@ -2665,23 +2665,23 @@ snapshots:
       convert-source-map: 2.0.0
       tinyrainbow: 3.1.0
 
-  '@webdit/convert@file:../webdit/converter':
+  '@webdit/convert@file:../../webdit/converter':
     dependencies:
-      '@webdit/shared': file:../webdit/shared
+      '@webdit/shared': file:../../webdit/shared
 
-  '@webdit/runtime@file:../webdit/runtime(@mlc-ai/web-llm@0.2.84)(@types/node@24.13.2)':
+  '@webdit/runtime@file:../../webdit/runtime(@mlc-ai/web-llm@0.2.84)(@types/node@24.13.2)':
     dependencies:
       '@huggingface/transformers': 3.8.1(@types/node@24.13.2)
       '@mlc-ai/web-llm': 0.2.84
-      '@webdit/shared': file:../webdit/shared
-      '@webdit/torch': file:../webdit/torch
+      '@webdit/shared': file:../../webdit/shared
+      '@webdit/torch': file:../../webdit/torch
       onnxruntime-web: 1.27.0
     transitivePeerDependencies:
       - '@types/node'
 
-  '@webdit/shared@file:../webdit/shared': {}
+  '@webdit/shared@file:../../webdit/shared': {}
 
-  '@webdit/torch@file:../webdit/torch':
+  '@webdit/torch@file:../../webdit/torch':
     dependencies:
       '@seanhogg/builderforce-memory-engine': 2026.10.67
 

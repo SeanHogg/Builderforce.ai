@@ -19,7 +19,7 @@
 
 import { editedFilesOf } from "@builderforce/code/edit";
 import { fileFindings } from "@builderforce/run-delta";
-import { withAdvisory } from "@builderforce/run-guards";
+import { failedCheckNote, withAdvisory } from "@builderforce/run-guards";
 import {
   checkFileContent,
   foldVerifyOutcomes,
@@ -28,9 +28,6 @@ import {
 } from "./sourcePolicy.js";
 
 const EDIT_TOOLS: ReadonlySet<string> = new Set(["write_file", "edit_file"]);
-
-/** Errors quoted per note — enough to act on, short enough not to bury the result. */
-const NOTE_ERRORS = 5;
 
 function succeeded(data: unknown): boolean {
   return !(data && typeof data === "object" && (data as { ok?: unknown }).ok === false);
@@ -142,11 +139,10 @@ export async function verifyAfterEdit(
 
 /** The one short note a failed check adds to the tool result. */
 export function postEditNote(v: VerifyResult): string {
-  const lines = v.errors
-    .slice(0, NOTE_ERRORS)
-    .map((e) => `- ${e.path}${e.line ? `:${e.line}` : ""}${e.ruleId ? ` [${e.ruleId}]` : ""}: ${e.message}`);
-  const more = v.errors.length > NOTE_ERRORS ? `\n- …and ${v.errors.length - NOTE_ERRORS} more` : "";
-  return `Post-edit check FAILED (shell-free source/config policy) — fix this before building on it:\n${lines.join("\n")}${more}`;
+  return failedCheckNote(
+    "shell-free source/config policy",
+    v.errors.map((e) => `${e.path}${e.line ? `:${e.line}` : ""}${e.ruleId ? ` [${e.ruleId}]` : ""}: ${e.message}`),
+  );
 }
 
 /** The tool result the model reads: unchanged on a pass, with the note on a failure. */

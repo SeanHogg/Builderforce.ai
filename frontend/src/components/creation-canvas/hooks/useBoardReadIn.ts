@@ -7,7 +7,7 @@
  * busy and keeps one that was refused after it passed. The open itself, the follow-the-store effect and
  * the session lifecycle stay in `useBoardOpen`; this module only owns the "apply a reconcile" sequence.
  */
-import { type Dispatch, type RefObject, type SetStateAction, useCallback, useMemo } from 'react';
+import { type Dispatch, type RefObject, type SetStateAction, useCallback, useMemo, useRef, useState } from 'react';
 import type { useTranslations } from 'next-intl';
 import { normalizeChatMode } from '@/lib/brain';
 import { reportLocalFirstFailure } from '@/lib/localFirst/reportLocalFirstFailure';
@@ -82,11 +82,35 @@ export function useBoardReadIn({
   const renderable = useCallback((runtime: StudioRuntime, replica: BoardReplica, board = replica.board): Promise<CanvasBoard> =>
     hydrateBoardMedia(runtime.blobs, board, replica.media), []);
 
+  /**
+   * The board on screen has been reconciled with the server (the replica is current), so a stage read off it is not
+   * stale. Owned HERE, set through {@link markReconciled} only: every applied reconcile reports it ({@link applyOutcome}),
+   * and so do the open that seeds a board the device did not hold and the server accepting a board this device
+   * created ({@link noteAccepted}). Keyed on the board: switching boards starts unreconciled, and a late mark for the
+   * board left behind never counts for the next. A later offline read-in does not make what was reconciled stale.
+   */
+  const [reconciledBoard, setReconciledBoard] = useState<string | null>(null);
+  const boardReconciled = reconciledBoard === sessionId;
+  const markReconciled = useCallback(() => setReconciledBoard(sessionId), [sessionId]);
+  /** The board the open found on this device but NOT yet accepted by the server (created here, its create unsent). */
+  const awaitingAcceptRef = useRef<string | null>(null);
+  /**
+   * The server has accepted this board's create. A board this device created and the server has just accepted IS the
+   * server's board, so it is reconciled: no read-in follows (its own push moves no revision it does not already hold).
+   * Only for a board the open found unaccepted; an accepted board opened offline still waits for a real read-in.
+   */
+  const noteAccepted = useCallback(() => {
+    if (awaitingAcceptRef.current !== sessionId) return;
+    awaitingAcceptRef.current = null;
+    markReconciled();
+  }, [markReconciled, sessionId]);
+
   /** The server, when this board has one and it is reachable — a board the server has never heard of has nothing to reconcile with. */
   const reconcileOptions = useCallback(async (runtime: StudioRuntime, replica: BoardReplica | undefined, placeViewport: boolean): Promise<BoardOpenOptions> => {
     const destination = studioDestination();
     const serverBacked = persistence === 'server' && (!replica || (destination.kind === 'bound' && await isBoardAccepted(runtime.store, sessionId, destination)));
     setServerReady(serverBacked);
+    if (persistence === 'server' && replica && !serverBacked) awaitingAcceptRef.current = sessionId;
     return {
       store: runtime.store,
       destination,
@@ -150,7 +174,7 @@ export function useBoardReadIn({
   }, [boardSessionRef, screenIdle, showReplica]);
 
   /** What a reconcile brought: the server's board (this device's unsent edits laid over it) replaces what is shown. */
-  const applyOutcome = useCallback(async (runtime: StudioRuntime, outcome: ReconcileOutcome, notice: string | null): Promise<ApplyResult> => {
+  const showOutcome = useCallback(async (runtime: StudioRuntime, outcome: ReconcileOutcome, notice: string | null): Promise<ApplyResult> => {
     if (outcome.kind === 'offline' && outcome.error === BOARD_NOT_READABLE) {
       setServerReady(false);
       setSessionRole('viewer');
@@ -185,6 +209,16 @@ export function useBoardReadIn({
   }, [boardSessionRef, flushRevision, lastSavedGraphRef, pendingRevisionRef, renderable, screenIdle, sessionId, setNotice, setServerReady, setSessionRole, showIfIdle]);
 
   /**
+   * THE apply of a reconcile, for the open and every later read-in alike: one that reached the server and was not
+   * refused (a refused one is deferred, and reconciles when the gate applies it) leaves the board reconciled.
+   */
+  const applyOutcome = useCallback(async (runtime: StudioRuntime, outcome: ReconcileOutcome, notice: string | null): Promise<ApplyResult> => {
+    const applied = await showOutcome(runtime, outcome, notice);
+    if (outcome.kind !== 'offline' && applied !== REFRESH_REFUSED) markReconciled();
+    return applied;
+  }, [markReconciled, showOutcome]);
+
+  /**
    * The server has a newer board than the one on screen (the presence poll or the live room said
    * so): reconcile the replica with it and show the result. A refusal is silent on purpose — "your
    * unsent edits kept a newer board out" is not something to interrupt someone with: unsent edits are
@@ -213,5 +247,5 @@ export function useBoardReadIn({
   }), [readInRef, screenIdleRef]);
   const refreshFromServer = useCallback(async (notice: string): Promise<void> => { await refreshGate.request(notice); }, [refreshGate]);
 
-  return { applyOutcome, flushRevision, reconcileOptions, refreshFromServer, refreshGate, renderable, screenIdleRef, showIfIdle, showReplica };
+  return { applyOutcome, boardReconciled, flushRevision, markReconciled, noteAccepted, reconcileOptions, refreshFromServer, refreshGate, renderable, screenIdleRef, showIfIdle, showReplica };
 }

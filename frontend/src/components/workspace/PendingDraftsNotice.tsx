@@ -1,3 +1,4 @@
+import { canvasSessionPath } from '@/lib/canvas/canvasHost';
 import { Icon } from '@/components/ui/Icon';
 import { SessionActionBar } from '@/components/creation-sessions/SessionActionBar';
 import { useCallback, useEffect, useState } from 'react';
@@ -59,7 +60,7 @@ export function PendingDraftsNotice() {
           {drafts.filter((draft) => (draft.folder || '') === folder).map((draft) => (
           <li key={draft.sessionId} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
             <Link
-              href={`/create/${draft.sessionId}`}
+              href={canvasSessionPath(draft.sessionId)}
               style={{
                 display: 'inline-flex', alignItems: 'center', gap: 8,
                 minHeight: 40, padding: '8px 14px', borderRadius: 'var(--radius-lg)',

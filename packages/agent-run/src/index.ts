@@ -25,6 +25,8 @@ export * from "./conformanceTask.js";
 // The order a batch's spawns dispatch in (a review after the writer it reviews): hosts' tests drive the same rule the kernel applies.
 export { orderSpawnCalls } from "./kernelToolHooks.js";
 export * from "./telemetry/workflowMetrics.js";
+// The ONE reader of a run's spans, whatever a surface keeps them in (a live sink, a run cell's trace, audit rows): pipeline-bench D6.
+export * from "./telemetry/workflowReader.js";
 export { tapEvents, type EventTap } from "./tapEvents.js";
 
 // The default `RunPolicy.delegation.readsBeforeNudge`: every adapter that lets the agent nudge says this, not its own number.
@@ -156,7 +158,7 @@ export {
   ensureCompactionReserveTokens,
   resolveCompactionReserveTokensFloor,
 } from "./policy/compaction/reserve.js";
-export { HOLD_INPUT_SAFETY, IMAGE_CHAR_ESTIMATE, runRowHandoff, turnSizeOf, type TurnSizeInput } from "./policy/compaction/rows.js";
+export { HOLD_INPUT_SAFETY, IMAGE_CHAR_ESTIMATE, runRowHandoff, toRunRow, turnSizeOf, type TurnSizeInput } from "./policy/compaction/rows.js";
 export { firstTurnReplyTokens, replyTokensFor } from "./replySize.js";
 export { firstTurnSize, turnHoldSize, type TurnHoldInput } from "./firstTurnSize.js";
 export { packForModelHandoff, type HandoffAccessor, type ModelHandoffInput, type ModelHandoffResult } from "./policy/compaction/handoff.js";
@@ -183,6 +185,8 @@ export { childWorkRefs } from "./policy/steering/runSteering.js";
 // derived from its owner's — its policy, its capabilities, its result.
 export { assertCanSpawnChild, canSpawnChild, childPolicy, childProvider, childResult, prepareChildStart, spawnChild, validateChildStart } from "./policy/subagents/index.js";
 export type { SpawnChildRequest, ChildStartRequest, SpawnChildPorts } from "./policy/subagents/index.js";
+export { childModels, sameChildModel } from "./policy/subagents/index.js";
+export type { ChildModelSeam } from "./policy/subagents/index.js";
 
 // The tools a surface granting these capabilities is offered, before the tools policy narrows them.
 export { offeredSchemas } from "./runTurn.js";

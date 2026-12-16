@@ -32,6 +32,7 @@ import { newChallengeToken } from '../shared/dnsVerification';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { assertSafeUrl, BlockedUrlError } from '../../infrastructure/net/ssrfGuard';
 import { fetchPublic } from '../../infrastructure/net/fetchPublic';
+import { base64ToBytes } from '../../domain/shared/bytes';
 import { excluded } from '../../infrastructure/database/upsert';
 
 // ---------------------------------------------------------------------------
@@ -670,7 +671,7 @@ export async function fetchGeneratedImage(
 ): Promise<{ bytes: ArrayBuffer; mimeType: string } | null> {
   if (image.b64_json) {
     try {
-      return { bytes: decodeBase64(image.b64_json), mimeType: 'image/png' };
+      return { bytes: base64ToBytes(image.b64_json).buffer as ArrayBuffer, mimeType: 'image/png' };
     } catch (error) {
       reportCaughtError(error, {
         source: 'application/marketing/templateLibrary.ts', operation: 'fetchGeneratedImage',
@@ -681,13 +682,6 @@ export async function fetchGeneratedImage(
   if (!image.url) return null;
   const read = await readMediaSource(image.url);
   return read.ok ? { bytes: read.bytes, mimeType: read.mimeType } : null;
-}
-
-/** Decode one base64 payload to a standalone ArrayBuffer. A `Uint8Array` view
- *  over a pooled buffer would store trailing garbage, hence the copy. */
-function decodeBase64(base64: string): ArrayBuffer {
-  const binary = atob(base64);
-  return Uint8Array.from(binary, (ch) => ch.charCodeAt(0)).slice().buffer;
 }
 
 export type MediaSourceResult =
@@ -730,7 +724,7 @@ export async function readMediaSource(source: string): Promise<MediaSourceResult
     let bytes: ArrayBuffer;
     try {
       bytes = match[2]
-        ? decodeBase64(match[3]!)
+        ? base64ToBytes(match[3]!).buffer as ArrayBuffer
         : new TextEncoder().encode(decodeURIComponent(match[3]!)).slice().buffer;
     } catch {
       return { ok: false, status: 400, error: 'That data URL could not be decoded.' };

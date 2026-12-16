@@ -23,7 +23,7 @@ export default [
   // projects that carry the package transitively — with no entry at all — are
   // invisible. See scripts/pinnedDependencies.mjs.
   ['check:pinned-deps', '../../scripts/check-pinned-deps.mjs'],
-  // Also repo-level (DONE.md typed entity ids archive §8): every UUID check and whole-string integer id parse goes through
+  // Also repo-level (docs/done/2026-11.md, typed entity ids archive §8): every UUID check and whole-string integer id parse goes through
   // packages/local-first/src/entityId.ts; the non-id sites and the api's §7 UUID sweep are in
   // scripts/entity-id-parsing.allowlist.mjs. Its matcher's own test runs next to it (plain node:test).
   ['check:entity-id-parsing', '../../scripts/check-entity-id-parsing.mjs'],
@@ -68,6 +68,9 @@ export default [
   // `.accept()` that pins it in memory. The rule's own test runs next to it (plain node:test).
   ['check:do-accept', 'check-do-accept.mjs'],
   ['check:do-accept-rule', 'lib/doAccept.test.mjs'],
+  // THE migration listing (runner, sequence guard, drift guard, adoption scan, bootstrap ledger) and its apply order. Plain node:test.
+  ['check:migration-files', 'lib/migrationFiles.test.mjs'],
+  ['check:bootstrap-ddl', 'lib/bootstrapDdl.test.mjs'],
   ['check:strip-comments', '../../scripts/lib/stripComments.test.mjs'],
   ['check:shape-lint', 'check-shape-lint.mjs'],
   ['check:tenant-column', 'check-tenant-column.mjs'],

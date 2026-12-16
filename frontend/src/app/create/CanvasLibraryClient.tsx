@@ -1,16 +1,18 @@
 'use client';
 
 import { useCallback, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/lib/AuthContext';
 import { CreationLibraryPanel } from '@/components/creation-sessions/CreationLibraryPanel';
 import { CreationStarterPanel } from '@/components/creation-sessions/CreationStarterPanel';
 import { PendingDraftsNotice } from '@/components/workspace/PendingDraftsNotice';
-import { startGuestCreationSession } from '@/lib/guestPromptCapture';
+import { CanvasDeviceBoards } from '@/components/creation-canvas/library/CanvasDeviceBoards';
+import { CanvasLibraryHero } from '@/components/creation-canvas/library/CanvasLibraryHero';
+import { CanvasRecentProjects } from '@/components/creation-canvas/library/CanvasRecentProjects';
+import { useNewCanvas } from '@/components/navigation/useNewCanvas';
+import { useBrowserOnline } from '@/hooks/useBrowserOnline';
 import { Button } from '@/components/ui';
 import styles from './CreateLibrary.module.css';
-
 
 /**
  * The canvas library — everything this workspace has created, and the ways to
@@ -32,20 +34,37 @@ import styles from './CreateLibrary.module.css';
  * the exact opposite of what the notice below is for. What a guest has is local
  * drafts and a way to start another; the workspace library needs a workspace, so
  * that half is simply absent rather than teased.
+ *
+ * It is also the composer HOME (the rail's Home link): "What will you build?" sits on top
+ * (`CanvasLibraryHero`, which was the Studio home). The workspace library needs a workspace
+ * AND the network; wherever it cannot list boards — signed out, signed in without a
+ * workspace, or offline — "On this device" (`CanvasDeviceBoards`) lists every board this
+ * device holds, each opening from the offline device shell when there is no network, with
+ * the start button beside it (`useNewCanvas`, the rail's "New app": a workspace board made
+ * on this device first, so it works offline, else a device board). Exactly one of the two
+ * lists shows, so no state lists the boards twice or not at all; the workspace library
+ * carries the same app + stage filter itself. Durable projects from the old Studio composer
+ * follow (`CanvasRecentProjects`).
  */
 export default function CanvasLibraryPage() {
   const t = useTranslations('canvasLibrary');
-  const router = useRouter();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, hasTenant } = useAuth();
+  const online = useBrowserOnline();
+  const workspaceLibrary = isAuthenticated && hasTenant && online;
   const [creating, setCreating] = useState(false);
+  // THE "new board" action (the rail's "New app"): a workspace board when there is one — made on
+  // this device first, so it works offline — a device board otherwise.
+  const { newCanvas } = useNewCanvas();
 
-  const newLocalCanvas = useCallback(() => {
+  const newDeviceCanvas = useCallback(() => {
     setCreating(true);
-    router.push(`/create/${startGuestCreationSession('', { surface: 'brain' })}`);
-  }, [router]);
+    newCanvas();
+  }, [newCanvas]);
 
   return (
-    <main style={{ display: 'flex', flexDirection: 'column', gap: 24, padding: 'clamp(16px, 3vw, 28px)', maxWidth: 1400, margin: '0 auto', width: '100%' }}>
+    <main style={{ display: 'flex', flexDirection: 'column', gap: 24, padding: 'clamp(16px, 3vw, 28px)', maxWidth: 1400, margin: '0 auto', width: '100%', minWidth: 0, boxSizing: 'border-box' }}>
+      <CanvasLibraryHero />
+
       {!isAuthenticated && (
         <header style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: 'var(--font-size-body)', maxWidth: '62ch' }}>
@@ -58,7 +77,7 @@ export default function CanvasLibraryPage() {
           library is the one place they are guaranteed to be visible. */}
       <PendingDraftsNotice />
 
-      {isAuthenticated ? (
+      {workspaceLibrary ? (
         <div className={styles.layout}>
           <div className={styles.creationsColumn}>
             <CreationLibraryPanel />
@@ -68,12 +87,17 @@ export default function CanvasLibraryPage() {
           </aside>
         </div>
       ) : (
-        <div style={{ display: 'flex' }}>
-          <Button variant="primary" loading={creating} onClick={newLocalCanvas}>
-            {t('startLocalCanvas')}
-          </Button>
-        </div>
+        <>
+          <CanvasDeviceBoards />
+          <div style={{ display: 'flex' }}>
+            <Button variant="primary" loading={creating} onClick={newDeviceCanvas}>
+              {t('startLocalCanvas')}
+            </Button>
+          </div>
+        </>
       )}
+
+      <CanvasRecentProjects />
     </main>
   );
 }

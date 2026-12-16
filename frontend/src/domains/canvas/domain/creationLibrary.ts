@@ -28,6 +28,7 @@
  */
 
 import type { BrainChat, CreationSessionSummary, WorkflowDefinitionSummary } from '@/lib/builderforceApi';
+import { isCanvasPhase, type CanvasPhase } from '@/lib/canvasPhases';
 import type { IdeProject, Project, PublishedAgent } from '@/lib/types';
 import {
   formatResourceRef,
@@ -100,6 +101,11 @@ export interface CreationLibraryItem extends CreationLibraryEntry {
   managed: boolean;
   /** Object to focus when opened from a search hit. */
   focusObjectId: string | null;
+  /**
+   * The arc stage the board's server copy reports (`preview.frontier`), for a device that does
+   * not hold the board. Absent for a record, and for a board saved before frontiers were reported.
+   */
+  frontier?: CanvasPhase | null;
 }
 
 /**
@@ -165,6 +171,9 @@ export function matchesCreationLibraryFilter(item: CreationLibraryItem, kind: st
     && (projectId === null || item.projectIds.includes(projectId));
 }
 
+/** The `frontier` field of a row when its server copy reports a known stage; nothing otherwise. */
+const reportedFrontierOf = (raw: unknown): { frontier?: CanvasPhase } => (isCanvasPhase(raw) ? { frontier: raw } : {});
+
 function sessionItem(session: CreationSessionSummary & { matchingObjectId?: string | null }): CreationLibraryItem {
   return {
     key: `session-${session.id}`,
@@ -186,6 +195,8 @@ function sessionItem(session: CreationSessionSummary & { matchingObjectId?: stri
     subtitle: '',
     managed: true,
     focusObjectId: session.matchingObjectId ?? null,
+    // Only when reported, and only a known stage: the server's jsonb is not trusted to hold one.
+    ...reportedFrontierOf(session.preview?.frontier),
   };
 }
 

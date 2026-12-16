@@ -17,6 +17,7 @@ import {
   firstTurnReplyTokens,
   firstTurnSize,
   openRun,
+  recordWorkflowSpan,
   type TurnSize,
   type CapabilityProvider,
   type ContextSource,
@@ -262,6 +263,9 @@ export function createEnvAgentHost(deps: EnvAgentHostDeps): EnvAgentHost {
     async start(agentId, input) {
       const agent = byId.get(agentId);
       if (!agent) throw new UnknownAgentRunError(`No agent "${agentId}" is declared in this environment.`);
+      // The host's own setup (menu, ports, personality) is the run's `surface` stage, timed from here on the wall clock (the
+      // injected `now` stamps the stream; it is not read an extra time). Measurement only: pipeline-bench D6.
+      const setupAt = Date.now();
       const runId = newRunId();
       const correlation: EnvCorrelation = { ...input.correlation, agentId: agent.id };
       const channel = eventChannel();
@@ -302,6 +306,8 @@ export function createEnvAgentHost(deps: EnvAgentHostDeps): EnvAgentHost {
               return undefined;
             })
         : undefined;
+      // The setup above as one closed `surface` span on the run's own workflow sink, as it hands off to `openRun` (no await).
+      recordWorkflowSpan(events, { runId, entryPoint: ENV_AGENT_ENTRY_POINT, step: 0 }, "surface", setupAt);
       const outcome = openRun({
         task: { runId, prompt: input.task, agentName: agent.id, persona: envAgentPersona(agent, brief, resolved).systemPrompt, dispatch: { source: "manual" } },
         policy: agentPolicy(agent, deps.gates?.(agent) ?? []),

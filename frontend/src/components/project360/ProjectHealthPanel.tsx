@@ -10,7 +10,7 @@ import {
 } from '@seanhogg/builderforce-brain-ui';
 import '@seanhogg/builderforce-brain-ui/styles.css';
 import { getProject360 } from '@/lib/project360Api';
-import { canvasAppPath } from '@/lib/studio/studioHost';
+import { canvasAppPath } from '@/lib/canvas/canvasHost';
 
 /**
  * Web Project 360 — the SAME shared <Project360View> the VS Code panel renders,

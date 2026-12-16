@@ -1,7 +1,7 @@
 ---
 title: Video Resume Examples That Land Interviews (And the Patterns Behind Them)
 date: 2026-04-26
-description: Three worked examples — Hook-Led, Story-Led, Pivot-Led — showing what separates a video resume that gets a callback from one that gets ignored. Each opens in Studio as a starter template.
+description: Three worked examples — Hook-Led, Story-Led, Pivot-Led — showing what separates a video resume that gets a callback from one that gets ignored. Each opens on the canvas as a starter template.
 tags: [video-resume, creation-canvas, studio, video-cv, video-resume-tips, video-resume-hook]
 author: Sean Hogg
 ---
@@ -11,24 +11,24 @@ author: Sean Hogg
 ```bf-figure
 {
   "kind": "launch",
-  "title": "The three starter patterns, in Studio",
+  "title": "The three starter patterns, on the canvas",
   "links": [
     {
       "label": "Hook-Led · 60s",
       "hue": "idea",
-      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Hook-led+Studio+template%3A+a+5-second+hook+that+leads+with+my+strongest+measurable+result%2C+then+problem%2C+what+I+did%2C+the+result%2C+what+I+am+looking+for%2C+and+a+close.",
+      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Hook-led+canvas+template%3A+a+5-second+hook+that+leads+with+my+strongest+measurable+result%2C+then+problem%2C+what+I+did%2C+the+result%2C+what+I+am+looking+for%2C+and+a+close.",
       "note": "Six beats. For senior individual contributors with one headline metric."
     },
     {
       "label": "Story-Led · 75s",
       "hue": "make",
-      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Story-led+Studio+template%3A+open+on+one+memorable+project%2C+then+the+stakes%2C+the+hard+decision%2C+how+we+pulled+it+off%2C+the+outcome%2C+what+it+says+about+how+I+work%2C+and+a+close.",
+      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Story-led+canvas+template%3A+open+on+one+memorable+project%2C+then+the+stakes%2C+the+hard+decision%2C+how+we+pulled+it+off%2C+the+outcome%2C+what+it+says+about+how+I+work%2C+and+a+close.",
       "note": "Seven beats. For engineers, PMs and operators whose edge is judgment."
     },
     {
       "label": "Pivot-Led · 60s",
       "hue": "run",
-      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Pivot-led+Studio+template%3A+name+the+career+pivot%2C+where+I+am+coming+from%2C+why+I+switched%2C+what+I+have+done+since%2C+what+my+background+adds%2C+and+the+role+I+want.",
+      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Pivot-led+canvas+template%3A+name+the+career+pivot%2C+where+I+am+coming+from%2C+why+I+switched%2C+what+I+have+done+since%2C+what+my+background+adds%2C+and+the+role+I+want.",
       "note": "Six beats. For career switchers whose paper résumé undersells them."
     }
   ],
@@ -38,7 +38,7 @@ author: Sean Hogg
 
 ## Three Worked Examples (Pick the Pattern That Fits You)
 
-The cards above are real Studio templates — each encodes one of the three patterns that show up in nearly every video resume that lands interviews. Click any of them to open Studio with the structure already laid out, then rewrite the example copy with your own story.
+The cards above are real canvas templates — each encodes one of the three patterns that show up in nearly every video resume that lands interviews. Click any of them to open the canvas with the structure already laid out, then rewrite the example copy with your own story.
 
 **Hook-Led (60s)** — best for senior individual contributors with a single headline metric. Front-loads the achievement before the name. Use this when you have one number that does the work for you.
 
@@ -151,4 +151,4 @@ Re-record when your role changes substantially, your headline metric is stale, o
 
 ---
 
-**Try it:** [Video Resume Studio](/creation-canvas) on Builderforce.
+**Try it:** [Video Resume Canvas](/creation-canvas) on Builderforce.

@@ -6,7 +6,7 @@
  * `scripts/adjudications/tenant-column.mjs`). Reads only ever serve PUBLISHED issues.
  */
 import { and, asc, desc, eq, getTableColumns, gte, inArray, isNotNull, isNull, lt, sql, type SQL } from 'drizzle-orm';
-import type { EvidenceLevel, MaturityLevel, RadarCategory } from '@builderforce/ai-brief-contract';
+import { isTopicalCategory, type EvidenceLevel, type MaturityLevel, type RadarCategory } from '@builderforce/ai-brief-contract';
 import type {
   AiBriefRepository,
   AssessedItem,
@@ -226,10 +226,13 @@ export class AiBriefDbRepository implements AiBriefRepository {
         headline: issue.headline,
         summary: issue.summary,
         itemCount: mine.reduce((total, row) => total + row.n, 0),
-        topCategories: [...mine]
+        // The neutral fallback is not a topical area, so it never shows as one of an issue's top categories.
+        topCategories: mine
+          .map((row) => ({ category: row.category as RadarCategory, n: row.n }))
+          .filter((row) => isTopicalCategory(row.category))
           .sort((a, b) => b.n - a.n || a.category.localeCompare(b.category))
           .slice(0, TOP_CATEGORIES)
-          .map((row) => row.category as RadarCategory),
+          .map((row) => row.category),
       };
     });
   }

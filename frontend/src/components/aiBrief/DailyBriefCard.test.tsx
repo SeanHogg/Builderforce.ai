@@ -67,4 +67,21 @@ describe('DailyBriefCard', () => {
     expect(screen.getByText('aiBrief.card.readToday').closest('a')?.getAttribute('href')).toBe('/blog/brief');
     expect(screen.getByText('aiBrief.card.browseLibrary').closest('a')?.getAttribute('href')).toBe('/blog/brief/library');
   });
+
+  it('regression: never shows the general ("Other") category as a topic badge, and it takes no badge slot', async () => {
+    api.getLatestBrief.mockResolvedValue(issue({
+      items: [
+        { id: 'g', category: 'general' },
+        { id: 'a', category: 'local-inference' },
+        { id: 'b', category: 'agentic-ai' },
+        { id: 'c', category: 'ai-memory' },
+      ] as BriefIssueDto['items'],
+    }));
+    render(<DailyBriefCard />);
+    expect(await screen.findByText('Local models close the gap')).toBeTruthy();
+    expect(screen.queryByText('aiBrief.category.general')).toBeNull();
+    expect(screen.getByText('aiBrief.category.local-inference')).toBeTruthy();
+    expect(screen.getByText('aiBrief.category.agentic-ai')).toBeTruthy();
+    expect(screen.getByText('aiBrief.category.ai-memory')).toBeTruthy();
+  });
 });

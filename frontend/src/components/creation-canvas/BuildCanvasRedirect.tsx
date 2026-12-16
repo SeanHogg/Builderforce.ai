@@ -1,5 +1,6 @@
 'use client';
 
+import { CANVAS_APPS_LIBRARY_PATH } from '@/lib/canvas/canvasHost';
 import { useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { fetchProject } from '@/lib/api';
@@ -9,7 +10,7 @@ import type { WorkspaceReading } from '@/lib/workspaceViews';
 import { reportBackgroundFailure } from '@/lib/reportError';
 import { openedBoardHref } from '@/lib/openedBoardHref';
 import { LEGACY_CREATION_ROUTE_PARAM } from '@/lib/canvas/legacyCreationRoute';
-import { namesProjectChat, studioPublishLinkFrom, studioChatLinkFrom } from '@/lib/studio/studioDeepLink';
+import { namesProjectChat, canvasPublishLinkFrom, canvasChatLinkFrom } from '@/lib/canvas/canvasDeepLink';
 
 /** Resolve project, task and chat deep links into their existing Canvas session and focused object. */
 export function BuildCanvasRedirect({ projectRef, defaultReading = 'preview', onUnresolved }: { projectRef: string; defaultReading?: WorkspaceReading; onUnresolved?: () => void }) {
@@ -25,16 +26,16 @@ export function BuildCanvasRedirect({ projectRef, defaultReading = 'preview', on
     if (!projectRef) return;
     let cancelled = false;
     const searchParams = new URLSearchParams(destinationSearch);
-    const chatLink = studioChatLinkFrom(searchParams);
+    const chatLink = canvasChatLinkFrom(searchParams);
     const fallback = () => {
       if (cancelled) return;
       if (onUnresolvedRef.current) onUnresolvedRef.current();
-      else router.replace('/create?filter=build');
+      else router.replace(CANVAS_APPS_LIBRARY_PATH);
     };
     void (async () => {
       const project = await fetchProject(projectRef);
       if (cancelled) return;
-      const publish = studioPublishLinkFrom(searchParams);
+      const publish = canvasPublishLinkFrom(searchParams);
       const publishing = publish.openPublish || Boolean(publish.prescriptionId);
       let chatId = chatLink.chatId;
       if (namesProjectChat(chatLink)) {

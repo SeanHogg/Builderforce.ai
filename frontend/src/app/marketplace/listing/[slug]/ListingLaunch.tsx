@@ -17,6 +17,7 @@
  * entitlement is a client that can be told to decide differently.
  */
 
+import { canvasSessionPath } from '@/lib/canvas/canvasHost';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -144,7 +145,7 @@ export function ListingLaunch({ listing }: { listing: CreationListing }) {
     setError(null);
     try {
       const installed = await creationListingApi.install(listing.slug);
-      router.push(`/create/${installed.sessionId}`);
+      router.push(canvasSessionPath(installed.sessionId));
     } catch (cause) {
       setError(errorMessage(cause));
       setBusy(false);

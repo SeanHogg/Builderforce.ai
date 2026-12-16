@@ -24,11 +24,14 @@ import { isVisitId } from './VisitorJourney';
  * start from the homepage ask for different things than people already on a
  * canvas" — which is the question that decides what the homepage should say.
  *
- * `studio` is the Studio home's composer (`/studio`, "What will you build?"): like
- * `landing`, it fires before any model call, and filing it under the front door would
- * hide whether Studio's visitors ask for different things than the homepage's.
+ * `canvas` also covers the canvas library's composer ("What will you build?"), which
+ * was the Studio home's before Studio was folded into the canvas. A client still on the
+ * old build sends `studio`; {@link toGuestPromptSurface} files it under `canvas`.
  */
-export const GUEST_PROMPT_SURFACES = ['landing', 'canvas', 'brain', 'room', 'studio'] as const;
+export const GUEST_PROMPT_SURFACES = ['landing', 'canvas', 'brain', 'room'] as const;
+
+/** Retired surface names, and the surface each one is filed under now. */
+const LEGACY_GUEST_PROMPT_SURFACES: Readonly<Record<string, GuestPromptSurface>> = { studio: 'canvas' };
 
 export type GuestPromptSurface = (typeof GUEST_PROMPT_SURFACES)[number];
 
@@ -74,9 +77,8 @@ export type GuestPromptParse =
  *  an unrecognised surface is a client that is ahead of or behind this deploy, and
  *  losing the prompt over it would be worse than filing it under the front door. */
 export function toGuestPromptSurface(value: unknown): GuestPromptSurface {
-  return GUEST_PROMPT_SURFACES.includes(value as GuestPromptSurface)
-    ? (value as GuestPromptSurface)
-    : 'landing';
+  if (GUEST_PROMPT_SURFACES.includes(value as GuestPromptSurface)) return value as GuestPromptSurface;
+  return (typeof value === 'string' && Object.hasOwn(LEGACY_GUEST_PROMPT_SURFACES, value) ? LEGACY_GUEST_PROMPT_SURFACES[value] : undefined) ?? 'landing';
 }
 
 /**

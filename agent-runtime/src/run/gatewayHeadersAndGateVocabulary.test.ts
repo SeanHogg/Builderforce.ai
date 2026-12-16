@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isToolWithheld } from "@builderforce/agent-run";
 import type { PolicyGate } from "@builderforce/agent-tools";
 import { GATED_TOOL_VOCABULARY, allowedToolsAfterGates, offeredTools } from "../../test/helpers/gatedTools.js";
-import { gatewayHeaders } from "../run/gatewayModelTransport.js";
+import { gatewayHeaders } from "@builderforce/agent-run/gateway-transport";
 
 /**
  * The headers the run sends on every gateway request. They are the ONE seam a runner has to

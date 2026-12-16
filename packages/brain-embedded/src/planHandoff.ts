@@ -25,10 +25,11 @@
  * Pure apart from the injected ports, so the run store only wires it.
  */
 
+import { resultObject } from '@builderforce/run-guards';
 import type { BrainToolSpec } from './streamChatCompletion';
 import { BACKGROUND_NEXT, INLINE_NEXT, MIXED_BACKGROUND_NEXT, MIXED_PARALLEL_NEXT, PARALLEL_NEXT } from './handOffNext';
 import { ticketStatusMove, ticketToolVocabulary } from './ticketToolVocabulary';
-import { entityIdsOf, toolResultRecord } from './toolResultRecord';
+import { entityIdsOf } from './toolResultRecord';
 import { FAN_OUT_TOOL, fanOut, inlineTaskList } from './handOffFanOut';
 import { modeOf, splitForParallel, splitLayoutLine, type HandOffDecision, type HandOffMode, type PackageDirProbe, type ParallelSplit, type ScopeClash } from './handOffParallelism';
 
@@ -296,7 +297,7 @@ async function fileTickets(plan: HandOffPlan, ports: HandOffPorts): Promise<Arra
       taskType: 'task',
     });
     // A host may hand the result back as JSON text.
-    const record = toolResultRecord(out);
+    const record = resultObject(out);
     const failed = isFailed(record ?? out);
     ids.push(failed ? undefined : filedTicketRef(record, vocabulary.local));
     if (!failed) await ports.afterCreate?.(createTool, out).catch(() => undefined);

@@ -20,12 +20,12 @@ import { useCanvasBranching } from '../hooks/useCanvasBranching';
 import { CanvasTestProviders } from './CanvasTestProviders';
 
 const t = ((key: string) => key) as never;
-const wrapper = ({ children }: { children: ReactNode }) => <CanvasTestProviders sessionId="s-ctx" persistence="local" lens="studio">{children}</CanvasTestProviders>;
+const wrapper = ({ children }: { children: ReactNode }) => <CanvasTestProviders sessionId="s-ctx" persistence="local" lens="canvas">{children}</CanvasTestProviders>;
 /** What the hooks that used to be handed these as arguments now read: the key-echo translator, the branch review, the panels' setters, the sync's editing flags. */
 const keyBoardState = { t, branchParentId: null, mergeReview: null, setMergeReview: vi.fn(), title: 'Board', setFrameFocus: vi.fn(), setNodePanel: vi.fn(), setScopeMode: vi.fn() };
 const keyRuntime = { cardsEditable: true, nodesRef: { current: [] } };
 const keyWrapper = ({ children }: { children: ReactNode }) => (
-  <CanvasTestProviders sessionId="s-ctx" persistence="local" lens="studio" boardState={keyBoardState as never} runtime={keyRuntime as never}>{children}</CanvasTestProviders>
+  <CanvasTestProviders sessionId="s-ctx" persistence="local" lens="canvas" boardState={keyBoardState as never} runtime={keyRuntime as never}>{children}</CanvasTestProviders>
 );
 
 describe('the board and session contexts', () => {
@@ -34,7 +34,7 @@ describe('the board and session contexts', () => {
     expect(result.current.sessionId).toBe('s-ctx');
     expect(result.current.persistence).toBe('local');
     expect(result.current.canEdit).toBe(true);
-    expect(result.current.boardPath).toBe(canvasLensSessionPath('studio', 's-ctx'));
+    expect(result.current.boardPath).toBe(canvasLensSessionPath('canvas', 's-ctx'));
   });
 
   it('regression: a viewer role (set through the host\'s controls) turns editing off for every reader', () => {
@@ -167,7 +167,7 @@ describe('the board and session contexts', () => {
       rendered: useCanvasRenderedBoard(),
       board: useMergedBoard(),
     }), { wrapper: ({ children }: { children: ReactNode }) => (
-      <CanvasTestProviders sessionId="s-ctx" persistence="local" lens="studio" runtime={{ framedBoardRef } as never}>{children}</CanvasTestProviders>
+      <CanvasTestProviders sessionId="s-ctx" persistence="local" lens="canvas" runtime={{ framedBoardRef } as never}>{children}</CanvasTestProviders>
     ) });
     const website = result.current.board.nodes.find((node) => node.data.kind === 'website')!;
     expect(result.current.rendered.framedBoard.nodes.some((node) => node.id === website.id)).toBe(true);

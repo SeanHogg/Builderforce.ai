@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { AgentWorldCopy, SiteSignState, SiteStatus } from './agentWorldTypes';
 import type { GraphChrome } from './worldGraph';
 import { fillTemplate } from '../template';
+import '../stage/world/worldOverlays.css';
 
 const STATUS_COPY: Record<SiteStatus, keyof AgentWorldCopy> = {
     loading: 'loading',
@@ -16,6 +17,24 @@ const STATUS_COPY: Record<SiteStatus, keyof AgentWorldCopy> = {
     'view-crashed': 'viewCrashed',
     ready: 'ready',
 };
+
+/** The sign's top border (mockup `s-bad` / `s-ok` / `s-info`; a site at work keeps the warning default). */
+export type SignTone = 'bad' | 'ok' | 'info' | 'work';
+const STATUS_TONE: Record<SiteStatus, SignTone> = {
+    loading: 'work', stale: 'work', idle: 'info', empty: 'info', 'not-here': 'info', 'layout-pending': 'info',
+    error: 'bad', 'load-failed': 'bad', refreshFailed: 'bad', 'view-crashed': 'bad', ready: 'ok',
+};
+
+/** Street level of detail on show, L0 outlines to L3 analysis (mockup `lodNow`): a load fills them in as the files are read. */
+export function siteLod(site: SiteSignState): number {
+    if (site.status === 'ready') return 3;
+    if (site.status === 'stale') return 2;
+    if (site.status === 'loading' && site.filesTotal) return Math.min(3, Math.floor((4 * (site.filesDone ?? 0)) / site.filesTotal));
+    return 0;
+}
+
+/** Something is happening at the site: the sign never shrinks to its one-line form (mockup `busy`). */
+export const siteBusy = (site: SiteSignState, plan: GraphChrome['plan']): boolean => site.status !== 'ready' || !!plan;
 
 /** One action per site state (§4.6). Stale and ready have none. */
 export function signAction(site: SiteSignState): { id: string; label: keyof AgentWorldCopy } | null {
@@ -35,29 +54,45 @@ export function visibleSignAction(site: SiteSignState, plan: GraphChrome['plan']
     return plan || diagnostics ? null : signAction(site);
 }
 
+/** The LOD pips, L0-L3, the ones on show lit. */
+function LodPips({ level, copy }: { level: number; copy: AgentWorldCopy }) {
+    return <span className="aw-lod" title={copy.siteLod} aria-label={copy.siteLod}>{[0, 1, 2, 3].map(n =>
+        <i key={n} aria-current={n <= level}>{fillTemplate(copy.siteLodLevel, { n })}</i>)}</span>;
+}
+
+/**
+ * The site sign (mockup M:509-527, M:2648-2665). Docked in the stage's corner, or projected at the city gate when the stage
+ * publishes an anchor (WP-F's `WorldSigns`); there, far away and idle, it is one line (`data-busy` absent + the anchor's
+ * `data-far`), and its top border says the state's tone.
+ */
 export function SiteSign({ site, copy, onAction, plan, diagnostics }: { diagnostics?: ReactNode; plan?: GraphChrome['plan']; site: SiteSignState; copy: AgentWorldCopy; onAction?: (action: string) => void }) {
     const action = visibleSignAction(site, plan, diagnostics);
     const files = site.filesTotal !== undefined
         ? fillTemplate(copy.files, { done: site.filesDone ?? 0, total: site.filesTotal })
         : null;
+    const progress = site.status === 'loading' && site.filesTotal ? Math.min(100, (100 * (site.filesDone ?? 0)) / site.filesTotal) : null;
     return (
-        <aside className="aw-sign" data-testid="agent-world-site-sign" data-status={site.status} aria-live="polite">
-            <p className="aw-sign__title">{copy.signTitle}</p>
+        <aside className="aw-sign" data-testid="agent-world-site-sign" data-status={site.status} data-tone={STATUS_TONE[site.status]}
+            data-busy={siteBusy(site, plan) ? '' : undefined} aria-live="polite">
+            <div className="aw-sign__hd"><p className="aw-sign__title">{copy.signTitle}</p><LodPips level={siteLod(site)} copy={copy} /></div>
             <p className="aw-sign__status">{copy[STATUS_COPY[site.status]]}</p>
-            {site.step ? <p className="aw-sign__meta">{site.step}</p> : null}
-            {site.phase ? <p className="aw-sign__meta">{fillTemplate(copy.now, { phase: site.phase })}</p> : null}
-            {files ? <p className="aw-sign__meta">{files}</p> : null}
-            {site.rate ? <p className="aw-sign__meta">{copy.rate}: {site.rate}</p> : null}
-            {site.eta ? <p className="aw-sign__meta">{copy.eta}: {site.eta}</p> : null}
-            {plan && onAction && <div><p>{plan.summary}</p>
-                <button className="aw-btn" type="button" onClick={() => onAction('start')}>{copy.acceptStart}</button>
-                <button className="aw-btn" type="button" onClick={() => onAction('change')}>{plan.changeLabel}</button></div>}
-            {diagnostics}
-            {action && onAction ? (
-                <button type="button" className="aw-btn" data-testid={`agent-world-site-${action.id}`} onClick={() => onAction(action.id)}>
-                    {copy[action.label]}
-                </button>
-            ) : null}
+            <div className="aw-sign__body">
+                {site.step ? <p className="aw-sign__meta">{site.step}</p> : null}
+                {site.phase ? <p className="aw-sign__meta">{fillTemplate(copy.now, { phase: site.phase })}</p> : null}
+                {files ? <p className="aw-sign__meta">{files}</p> : null}
+                {progress !== null ? <div className="aw-sign__bar" aria-hidden="true"><i style={{ width: progress.toFixed(0) + '%' }} /></div> : null}
+                {site.rate ? <p className="aw-sign__meta">{copy.rate}: {site.rate}</p> : null}
+                {site.eta ? <p className="aw-sign__meta">{copy.eta}: {site.eta}</p> : null}
+                {plan && onAction && <div><p>{plan.summary}</p>
+                    <button className="aw-btn" type="button" onClick={() => onAction('start')}>{copy.acceptStart}</button>
+                    <button className="aw-btn" type="button" onClick={() => onAction('change')}>{plan.changeLabel}</button></div>}
+                {diagnostics}
+                {action && onAction ? (
+                    <button type="button" className="aw-btn" data-testid={`agent-world-site-${action.id}`} onClick={() => onAction(action.id)}>
+                        {copy[action.label]}
+                    </button>
+                ) : null}
+            </div>
         </aside>
     );
 }

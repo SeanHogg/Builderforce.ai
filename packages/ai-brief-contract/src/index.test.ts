@@ -3,9 +3,11 @@ import {
   AI_BRIEF_ROUTES,
   BRIEF_EMAIL_CATEGORY,
   BRIEF_PATHS,
+  GENERAL_CATEGORY,
   RADAR_CATEGORIES,
   isBriefDate,
   isRadarCategory,
+  isTopicalCategory,
 } from './index';
 
 describe('isBriefDate', () => {
@@ -28,6 +30,20 @@ describe('isRadarCategory', () => {
     for (const category of RADAR_CATEGORIES) expect(isRadarCategory(category)).toBe(true);
     expect(isRadarCategory('invented')).toBe(false);
     expect(isRadarCategory('')).toBe(false);
+  });
+
+  it('regression: declares the keyword-less "general" category last, so it never wins a radar-order tie', () => {
+    expect(GENERAL_CATEGORY).toBe('general');
+    expect(RADAR_CATEGORIES[RADAR_CATEGORIES.length - 1]).toBe(GENERAL_CATEGORY);
+    expect(isRadarCategory(GENERAL_CATEGORY)).toBe(true);
+  });
+});
+
+describe('isTopicalCategory', () => {
+  it('is true for every radar area and false only for the general category', () => {
+    for (const category of RADAR_CATEGORIES) expect(isTopicalCategory(category)).toBe(category !== GENERAL_CATEGORY);
+    expect(isTopicalCategory(GENERAL_CATEGORY)).toBe(false);
+    expect(isTopicalCategory('agentic-ai')).toBe(true);
   });
 });
 

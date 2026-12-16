@@ -77,6 +77,11 @@ const DEFAULT_LIMITS: Required<RunLimitInput> = {
   maxSpendMillicents: 2_500_000,
 };
 
+/**
+ * Deliberately NOT the shared `canonicalJson` (`@builderforce/local-first`): the content-addressed
+ * versions already stored were hashed over THIS text, whose keys sort by `localeCompare` (not by code
+ * unit) and whose undefined members are written, so switching would re-key every stored version.
+ */
 function canonical(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
   if (value && typeof value === 'object') {

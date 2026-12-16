@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { fakeDb } from '../../../test/fakeDb';
+import { writtenPreview } from '../../../test/previewFrontierSql';
 import type { Db } from '../../infrastructure/database/connection';
 import {
   connectionDeleteStatement,
@@ -75,7 +76,8 @@ describe('revisionBookkeepingStatements', () => {
     });
     expect(db.calls.map((call) => call.kind)).toEqual(['delete', 'delete', 'update', 'insert', 'update', 'insert', 'insert']);
     const bump = db.calls[4];
-    expect(bump?.payload).toMatchObject({ canvasRevision: 3, viewport: { x: 1, y: 1, zoom: 1 }, preview: expect.objectContaining({ objectCount: 1 }) });
+    expect(bump?.payload).toMatchObject({ canvasRevision: 3, viewport: { x: 1, y: 1, zoom: 1 } });
+    expect(writtenPreview((bump?.payload as { preview: unknown }).preview)).toMatchObject({ objectCount: 1 });
     expect(db.calls[5]?.payload).toMatchObject({ revision: 3, eventType: 'graph.replaced', idempotencyKey: 'k' });
   });
 });

@@ -1,0 +1,8 @@
+{
+  "id": "spawn-child",
+  "prompt": "Use one sub-agent per file to summarize a.md and b.md in one line each, then combine the two summaries.",
+  "fixture": "pair",
+  "surfaces": ["vscode", "on-prem"],
+  "accept": { "tools": ["spawn_agents"], "finalIncludes": ["a.md", "b.md"] },
+  "expect": { "answeredBy": "kernel", "maxModelTurns": 6 }
+}

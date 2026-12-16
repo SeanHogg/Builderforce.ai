@@ -4,11 +4,11 @@ Sie bitten um eine Landingpage für eine Bäckerei im Viertel. Das Layout stimmt
 
 Oder es ist schlimmer: Der Agent wollte keine Lücke lassen und hat aus dem Gedächtnis einen Stockfoto-Link geschrieben. Heute lädt er vielleicht. Dann nicht mehr, und das Erste, was jemand auf Ihrer Website sieht, ist ein Symbol für ein defektes Bild.
 
-Bisher hatte jede App, die Studio gebaut hat, diese Lücke. Der Agent konnte Code schreiben, aber kein Bild erzeugen, sodass der sichtbarste Teil eines ersten Entwurfs immer der unfertigste war.
+Bisher hatte jede App, die der Canvas gebaut hat, diese Lücke. Der Agent konnte Code schreiben, aber kein Bild erzeugen, sodass der sichtbarste Teil eines ersten Entwurfs immer der unfertigste war.
 
 ## Der Agent erzeugt das Bild
 
-Der Agent von Studio hat jetzt ein Bild-Tool. Braucht die Seite ein Hero-Bild, eine Illustration, ein Produktfoto oder einen Hintergrund, beschreibt der Agent das gewünschte Bild und bekommt eines zurück. Die Beschreibung umfasst Motiv, Stil, Farbpalette und Komposition. Auch das Format wählt er: quadratisch, breit für ein Banner oder hochkant für einen Smartphone-Bildschirm. Dann setzt er das Bild dorthin, wo es hingehört: in ein `<img>`, einen CSS-Hintergrund oder das Social-Preview-Tag.
+Der Agent des Canvas hat jetzt ein Bild-Tool. Braucht die Seite ein Hero-Bild, eine Illustration, ein Produktfoto oder einen Hintergrund, beschreibt der Agent das gewünschte Bild und bekommt eines zurück. Die Beschreibung umfasst Motiv, Stil, Farbpalette und Komposition. Auch das Format wählt er: quadratisch, breit für ein Banner oder hochkant für einen Smartphone-Bildschirm. Dann setzt er das Bild dorthin, wo es hingehört: in ein `<img>`, einen CSS-Hintergrund oder das Social-Preview-Tag.
 
 ```bf-figure
 {
@@ -40,7 +40,7 @@ Das Bild wird in Ihrem Workspace gespeichert, bevor der Agent es verwendet. Sie 
 }
 ```
 
-Ein Bild zu ändern funktioniert wie jede andere Änderung in Studio. Sagen Sie „mach das Hero zu einer Abendaufnahme mit eingeschaltetem Licht“, und der Agent erzeugt ein neues Bild und tauscht den Link aus. Der Durchgang wird als Version gespeichert, das alte Bild ist also nur eine Wiederherstellung entfernt.
+Ein Bild zu ändern funktioniert wie jede andere Änderung auf dem Canvas. Sagen Sie „mach das Hero zu einer Abendaufnahme mit eingeschaltetem Licht“, und der Agent erzeugt ein neues Bild und tauscht den Link aus. Der Durchgang wird als Version gespeichert, das alte Bild ist also nur eine Wiederherstellung entfernt.
 
 ## Sie sehen es zuerst
 
@@ -49,7 +49,7 @@ Ein Bild ist eine Geschmacksentscheidung, und der Agent sollte sie nicht allein 
 ```bf-figure
 {
   "kind": "screen",
-  "frame": "Studio mit geöffnetem Media-Panel",
+  "frame": "Der Canvas mit geöffnetem Media-Panel",
   "ratio": 1.62,
   "regions": [
     { "label": "Brain", "note": "Der Agent hat ein Hero-Bild angefordert und wartet auf Sie", "x": 2, "y": 8, "w": 24, "h": 86, "hue": "idea" },
@@ -73,7 +73,7 @@ Die Arbeit auf Builderforce folgt einem Bogen – **Idea → Make → Run → Me
 
 Bilder gehören zum Akt **Make**, und am wichtigsten sind sie bei **Prove**. Einen Entwurf beweisen Sie, indem Sie ihn jemandem zeigen: einem Mitgründer, einem Kunden, dem Bäckereibesitzer. Menschen reagieren darauf, wie eine Seite aussieht, bevor sie darauf reagieren, wie sie funktioniert. Ein Layout voller Platzhalter bittet sie, sich die fertige Seite vorzustellen, und die meisten beurteilen stattdessen die Kästchen. Mit echten Bildern bekommt ein erster Entwurf die Reaktionen, die Sie hören müssen.
 
-Es hält außerdem **Build** an einem Ort. Früher bedeutete das Fertigstellen einer Seite, Studio zu verlassen, um zu suchen, herunterzuladen, hochzuladen und Links einzufügen. Jetzt stammen die Bilder aus demselben Gespräch wie der Code, und sie liegen dort, wo die App sie jederzeit erreichen kann.
+Es hält außerdem **Build** an einem Ort. Früher bedeutete das Fertigstellen einer Seite, den Canvas zu verlassen, um zu suchen, herunterzuladen, hochzuladen und Links einzufügen. Jetzt stammen die Bilder aus demselben Gespräch wie der Code, und sie liegen dort, wo die App sie jederzeit erreichen kann.
 
 ## Was Sie heute damit tun können
 

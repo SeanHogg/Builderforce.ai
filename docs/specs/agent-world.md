@@ -228,7 +228,7 @@ Sources: read-only inventories of `packages/knowledge-graph-view`, `clients/vsco
 | Object surfaces play, world, scene3d, model3d (3D) | 3D creations standing on plinths; entering one opens it on the same stage (`world3d`/`model3d` move onto stage3d) |
 | Phases Idea/Make/Run/Measure/Reach, view bar (board/preview/code/data/runs/insights) | **Stage strip** in the header; each stage flies to its place (Board, App, Operations, Insights, Launch pad) |
 | Dock panels (files, outline, environments, miro, social, ads), history, present mode | Left-panel tabs; history = the timeline; present = a camera tour |
-| `/studio` home, Studio lens, legacy `StudioProject` IDE | Studio home = the project picker that opens a world; Studio lens = open at the App kiosk; legacy IDE deleted |
+| Studio home, Studio lens, legacy `StudioProject` IDE (retired; `/studio` redirects to `/create`) | Studio home = the canvas library composer; Studio lens = deleted; legacy IDE deleted |
 | Preview "Agents" toggle (`AgentsView`/`AgentWorldView`), room `agentStation`, `AgentWorkforceSection`, roster chips | **AgentLayer** + Agents tab (one drawing of agents, not five) |
 | `ProjectRunDeltas` / `RunDeltaSlideOut`, `/projects/[id]/360` | Replay on the timeline; Insights kiosk › Health |
 

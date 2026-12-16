@@ -1,5 +1,6 @@
 'use client';
 
+import { CANVAS_NEW_ROUTE, CANVAS_ROUTE } from '@/lib/canvas/canvasHost';
 import { useCallback, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/AuthContext';
@@ -19,7 +20,7 @@ export function BrainstormCanvasRedirect() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { authReady, isAuthenticated, hasTenant } = useAuth();
-  const libraryHref = legacyCreationHref('/create', '/brainstorm');
+  const libraryHref = legacyCreationHref(CANVAS_ROUTE, '/brainstorm');
   const leaveForLibrary = useCallback(() => router.replace(libraryHref), [libraryHref, router]);
   const { report } = usePlanLimitWall({ onClose: leaveForLibrary });
 
@@ -46,7 +47,7 @@ export function BrainstormCanvasRedirect() {
         forward(openedBoardHref({ sessionId }));
         return;
       }
-      forward('/create/new');
+      forward(CANVAS_NEW_ROUTE);
     };
 
     void open().catch((error: unknown) => {

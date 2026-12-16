@@ -1,5 +1,6 @@
 'use client';
 
+import { CANVAS_NEW_ROUTE } from '@/lib/canvas/canvasHost';
 import { Icon } from '@/components/ui/Icon';
 import Link from 'next/link';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -160,7 +161,7 @@ export function MeetCarousel() {
                     </div>
                   ))}
                   <div className="meet-create-actions">
-                    <HomeButton href="/create/new" primary arrow>{t('home.createCanvas.startCta')}</HomeButton>
+                    <HomeButton href={CANVAS_NEW_ROUTE} primary arrow>{t('home.createCanvas.startCta')}</HomeButton>
                     <HomeButton href="/creation-canvas">{t('home.createCanvas.exploreCta')}</HomeButton>
                   </div>
                 </div>

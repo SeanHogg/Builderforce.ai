@@ -30,7 +30,8 @@
  *
  * Deliberately lexical, like the other schema guards: it runs before anything builds.
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { migrationFiles } from './lib/migrationFiles.mjs';
 import { relative, resolve } from 'node:path';
 import { collectSchemaFiles } from './lib/drizzleSchema.mjs';
 import { MIGRATION_TRACKS } from './lib/migrationTracks.mjs';
@@ -91,7 +92,7 @@ const CREATE_TABLE = /^CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:public\.)?"?
 
 for (const track of MIGRATION_TRACKS) {
   let files;
-  try { files = readdirSync(resolve(api, track.dir)).filter((f) => f.endsWith('.sql')).sort(); } catch { continue; }
+  try { files = migrationFiles(resolve(api, track.dir)); } catch { continue; }
   /** index name → key, replayed in order so a DROP retires the definition. */
   const live = new Map();
   for (const f of files) {

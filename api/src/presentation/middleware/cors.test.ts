@@ -137,22 +137,23 @@ describe('resolveAllowedOrigin — the one decision both paths make', () => {
   });
 });
 
-describe('app origins — the Studio app beside the apex', () => {
+describe('app origins — the retired Studio host is not one', () => {
   const LIST = 'https://builderforce.ai,https://www.builderforce.ai';
 
-  it('derives studio. from each two-label apex, not from www or dev origins', () => {
+  it('regression: derives no studio. origin from the apex — Studio was folded into the canvas', () => {
     const origins = appOrigins(LIST);
-    expect(origins).toContain('https://studio.builderforce.ai');
+    expect(origins).not.toContain('https://studio.builderforce.ai');
     expect(origins).not.toContain('https://studio.www.builderforce.ai');
     expect(origins.filter((o) => o.startsWith('http://localhost')).every((o) => !o.includes('studio'))).toBe(true);
   });
 
-  it('lets the browser call the API from the Studio app', () => {
-    expect(resolveAllowedOrigin('https://studio.builderforce.ai', LIST, '/api/projects')).toBe('https://studio.builderforce.ai');
+  it('regression: refuses a browser call from the retired Studio host', () => {
+    expect(resolveAllowedOrigin('https://studio.builderforce.ai', LIST, '/api/projects')).not.toBe('https://studio.builderforce.ai');
   });
 
   it('returns a sign-in only to an app origin, never to a look-alike', () => {
-    expect(trustedReturnOrigin('https://studio.builderforce.ai', LIST)).toBe('https://studio.builderforce.ai');
+    expect(trustedReturnOrigin('https://builderforce.ai', LIST)).toBe('https://builderforce.ai');
+    expect(trustedReturnOrigin('https://studio.builderforce.ai', LIST)).toBeUndefined();
     expect(trustedReturnOrigin('https://studio.builderforce.ai.evil.com', LIST)).toBeUndefined();
     expect(trustedReturnOrigin('https://mysite.builderforce.ai', LIST)).toBeUndefined();
     expect(trustedReturnOrigin('http://studio.builderforce.ai', LIST)).toBeUndefined();

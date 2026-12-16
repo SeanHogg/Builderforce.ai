@@ -30,7 +30,7 @@
 
 import type { ReplayPrescriptionDto, ReplayPrescriptionRouteAction } from '@builderforce/interaction-contract';
 import type { IconName } from '@/components/ui/Icon';
-import { studioFixPreviewHref } from '@/lib/studio/studioDeepLink';
+import { canvasFixPreviewHref } from '@/lib/canvas/canvasDeepLink';
 
 export type PrescriptionActionGate = 'none' | 'reason' | 'preview' | 'confirm' | 'promptTab' | 'audience' | 'composer';
 
@@ -99,7 +99,7 @@ export const PRESCRIPTION_LINK_ACTIONS: ReadonlyArray<PrescriptionLinkAction> = 
     rebuildLabelKey: 'rebuild-preview',
     icon: 'code',
     tone: 'primary',
-    href: (p) => (p.buildPreview ? studioFixPreviewHref(p.buildPreview.projectId, p.id) : null),
+    href: (p) => (p.buildPreview ? canvasFixPreviewHref(p.buildPreview.projectId, p.id) : null),
   },
 ];
 

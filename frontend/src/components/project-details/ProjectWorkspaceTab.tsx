@@ -10,7 +10,7 @@ import { useTranslations } from 'next-intl';
 import type { Project } from '@/lib/types';
 import { cardStyle, tabGridStyle } from './panelStyles';
 import type { ProjectPanelTab } from './projectPanelTabs';
-import { canvasAppPath } from '@/lib/studio/studioHost';
+import { canvasAppPath } from '@/lib/canvas/canvasHost';
 
 const actionStyle: React.CSSProperties = {
   padding: '8px 14px',

@@ -15,7 +15,7 @@
  * guard's own vocabulary (`isCodeChangeTool`, `isUnscopedMutation`), so the two never disagree about staleness.
  */
 
-import { perFileResults, singleReadsOf } from '@builderforce/run-guards';
+import { perFileResults, resultObject, singleReadsOf } from '@builderforce/run-guards';
 import { isCodeChangeTool } from '../localWorkspaceTools';
 import { isUnscopedMutation } from '../readCoverage';
 import { normalizeRelPathKey } from '@builderforce/code/walk';
@@ -57,26 +57,13 @@ interface FileEntry {
   failed: boolean;
 }
 
-function objectOf(value: unknown): Record<string, unknown> | null {
-  if (value && typeof value === 'object' && !Array.isArray(value)) return value as Record<string, unknown>;
-  if (typeof value === 'string') {
-    try {
-      const parsed = JSON.parse(value) as unknown;
-      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
-    } catch {
-      return null;
-    }
-  }
-  return null;
-}
-
 function positiveInt(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : null;
 }
 
 /** Every file a write / edit / delete names. */
 function changedPaths(args: unknown): string[] {
-  const a = objectOf(args);
+  const a = resultObject(args);
   if (!a) return [];
   const out: string[] = [];
   for (const key of ['path', 'file', 'filePath'] as const) {
@@ -161,8 +148,8 @@ function ledgerOf(trace: readonly ReadLedgerTraceEvent[]): FileEntry[] {
   trace.forEach((ev, at) => {
     if (ev.category !== 'tool') return;
     if (ev.label === 'read_file') {
-      const args = objectOf(ev.args) ?? {};
-      const data = objectOf(ev.result);
+      const args = resultObject(ev.args) ?? {};
+      const data = resultObject(ev.result);
       const trimmed = ev.truncated === true;
       const singles = singleReadsOf('read_file', args);
       if (singles) {
@@ -175,7 +162,7 @@ function ledgerOf(trace: readonly ReadLedgerTraceEvent[]): FileEntry[] {
         singles.forEach((single, i) => {
           if (typeof single.path !== 'string') return;
           const path = normalizeRelPathKey(single.path);
-          const entry = objectOf(entries[i]);
+          const entry = resultObject(entries[i]);
           if (!entry || entry.ok === false) noteFailure(path, at);
           else noteRead(path, at, servedSpan(entry, single, trimmed));
         });

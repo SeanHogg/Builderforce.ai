@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
-import { RigController } from '../kit/rig/rig';
+import { RigController, WALK_PITCH } from '../kit/rig/rig';
 import { clearKeys } from '../walk/walkerInput';
 import { useRigWalk } from './useRigWalk';
 
@@ -57,6 +57,27 @@ describe('useRigWalk', () => {
         await frames();
         expect(rig.currentOrbit.tz).toBe(z0);
         input.remove();
+    });
+
+    it('regression: third person — the walk pitches to the mockup\'s walking pitch and the walker stands at the target', () => {
+        const rig = homed(ORBIT_RIG);
+        const { unmount } = renderHook(() => useRigWalk(rig, opts()));
+        expect(rig.currentOrbit.pitch).toBeCloseTo(WALK_PITCH, 12);
+        expect(rig.walker).toEqual({ x: rig.currentOrbit.tx, z: rig.currentOrbit.tz, heading: rig.currentOrbit.yaw, moving: false });
+        unmount();
+        expect(rig.walker).toBeNull();
+    });
+
+    it('regression: the walker is moving while a key is held, and stops with it', async () => {
+        const rig = homed(ORBIT_RIG);
+        renderHook(() => useRigWalk(rig, opts()));
+        press('KeyW');
+        await frames();
+        expect(rig.walker?.moving).toBe(true);
+        expect(rig.walker?.z).toBe(rig.currentOrbit.tz);
+        window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }));
+        await frames();
+        expect(rig.walker?.moving).toBe(false);
     });
 
     it('asks to exit on a ground rig', () => {

@@ -7,7 +7,7 @@ import { type CanvasPromptPlacement, DEFAULT_CANVAS_PROMPT_PLACEMENT, readCanvas
 import { type CanvasPhase, readChosenCanvasPhase, writeCanvasPhase } from '@/lib/canvasPhases';
 import { viewForStage, workspaceViewDefinition } from '@/lib/workspaceViews';
 import { useReadingRequest } from '../canvasSurfaceActions';
-import { frontierPhase, readinessSignals, type ReadinessNode } from '@/lib/canvasPhaseReadiness';
+import { boardFrontier, type ReadinessNode } from '@/lib/canvasPhaseReadiness';
 import { useCanvasPhaseReadiness } from './useCanvasPhaseReadiness';
 import { useLatestRef } from './useLatestRef';
 
@@ -129,7 +129,7 @@ export function useCanvasSurfaceState({ initialModelComparisonIds, initialSurfac
   const [loadedFrontier, setLoadedFrontier] = useState<{ sessionId: string; phase: CanvasPhase } | null>(null);
   /** Called once by the session loader with the board it loaded — the first call per canvas wins. */
   const settleLoadedPhase = useCallback((loaded: readonly ReadinessNode[]) => {
-    setLoadedFrontier((previous) => (previous?.sessionId === sessionId ? previous : { sessionId, phase: frontierPhase(readinessSignals(loaded)) }));
+    setLoadedFrontier((previous) => (previous?.sessionId === sessionId ? previous : { sessionId, phase: boardFrontier(loaded) }));
   }, [sessionId]);
   const phase = (phaseChoice?.sessionId === sessionId ? phaseChoice.phase : undefined)
     ?? storedPhase

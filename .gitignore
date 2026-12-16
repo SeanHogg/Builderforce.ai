@@ -29,11 +29,11 @@ packages/local-inference/dist/
 # scripts/ensure-linked-builds.mjs — which treats any unstamped dist as stale — or the linked package's own
 # `prepare` on a fresh install via scripts/ensure-linked-deps.mjs). Locally, `node scripts/ensure-linked-builds.mjs`
 # in the consumer rebuilds whatever is missing or stale.
-brain-embedded/dist/
+packages/brain-embedded/dist/
 packages/brain-ui/dist/
-studio/dist/
-sdk/dist/
-builderforce-embedded/dist/
+packages/studio/dist/
+packages/sdk/dist/
+packages/builderforce-embedded/dist/
 # Source-only packages ship src/ (exports → ./src/*.ts) and never emit there. A .js
 # beside its .ts shadows it (vite/vitest/esbuild resolve .js first) — see rule 8 of
 # scripts/check-source-package-graph.mjs, which also checks the disk.

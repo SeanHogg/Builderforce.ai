@@ -20,6 +20,7 @@
  * that person preselected — never a second chat implementation).
  */
 
+import { canvasSessionPath } from '@/lib/canvas/canvasHost';
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -74,7 +75,7 @@ export default function AdminSalesClient() {
     try {
       const result = await salesApi.canvas(selected);
       if (!result.sessionId) { setError(t('noCanvas')); return; }
-      router.push(`/create/${result.sessionId}`);
+      router.push(canvasSessionPath(result.sessionId));
     } catch (cause) {
       setError(faultText(cause, t('canvasFailed')));
     } finally {

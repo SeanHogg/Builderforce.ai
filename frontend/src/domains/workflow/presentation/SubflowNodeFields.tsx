@@ -1,3 +1,4 @@
+import { canvasSessionPath } from '@/lib/canvas/canvasHost';
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Select } from '@/components/Select';
@@ -130,7 +131,7 @@ export function SubflowNodeFields({ config, setConfig, patchConfig }: Props) {
           something, not leaving the board they are building. */}
       {sessionId && (
         <a
-          href={`/create/${encodeURIComponent(sessionId)}`}
+          href={canvasSessionPath(sessionId)}
           target="_blank"
           rel="noopener noreferrer"
           style={{ ...hintStyle, color: 'var(--accent)', fontWeight: 600, textDecoration: 'none', width: 'fit-content' }}

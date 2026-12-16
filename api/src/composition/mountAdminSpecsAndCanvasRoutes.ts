@@ -18,6 +18,7 @@ import { createCanvasWidgetHostRoutes } from '../presentation/routes/canvasWidge
 import { createSessionScheduleRoutes } from '../presentation/routes/sessionScheduleRoutes';
 import { createCreationSessionRoutes } from '../presentation/routes/creationSessionRoutes';
 import { createCreationSessionTimelineBatchRoutes } from '../presentation/routes/creationSessionTimelineBatchRoutes';
+import { createCreationSessionFrontierRoutes } from '../presentation/routes/creationSessionFrontierRoutes';
 import { createCanvasJoinRoutes } from '../presentation/routes/canvasJoinRoutes';
 import { createPublicResumeRoutes } from '../presentation/routes/publicResumeRoutes';
 import { resolvePublicResume } from '../application/creation/publicResumeProjection';
@@ -50,6 +51,8 @@ export function mountAdminSpecsAndCanvasRoutes({ app, db }: RouteMountContext): 
   app.route('/api/creation-sessions', createLegacyCanvasToolRoutes(db));
   // The batch form of the timeline append (a workforce's chat flush) — same reason: ahead of the '/:id' catch-alls.
   app.route('/api/creation-sessions', createCreationSessionTimelineBatchRoutes(db));
+  // The board's reported arc stage (display-only, never versioned) — same reason: ahead of the '/:id' catch-alls.
+  app.route('/api/creation-sessions', createCreationSessionFrontierRoutes(db));
   app.route('/api/creation-sessions', createCreationSessionRoutes(db));
   // The invitee's half of a canvas invite link, INCLUDING the person who declines to
   // sign up. Unauthenticated by design and therefore never behind `authMiddleware` —

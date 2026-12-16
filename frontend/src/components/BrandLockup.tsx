@@ -16,7 +16,7 @@ import MascotIcon from '@/components/MascotIcon';
  *
  * It exists because Studio shipped without the mark at all. Its bar hand-rolled
  * `Builderforce <span accent>Studio</span>` — no icon, and the second word in
- * the accent blue, so the one place a visitor lands from `studio.builderforce.ai`
+ * the accent blue, so the one place a visitor landed from the Studio subdomain
  * showed a wordmark the brand does not have. The header had the real lockup ten
  * files away; nothing connected the two, so nothing could notice.
  *

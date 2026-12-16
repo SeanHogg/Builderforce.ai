@@ -46,8 +46,15 @@ describe('PROJECT_TYPES', () => {
   });
 });
 
+describe('ai-existing first run', () => {
+  it('regression: opens the project on its canvas board (/create/build), never the retired /studio/project page', () => {
+    const open = projectTypeById('ai-existing')?.firstRun.find((action) => action.kind === 'openWeb');
+    expect(open && 'path' in open ? open.path : null).toBe('/create/build/{projectId}');
+  });
+});
+
 describe('projectTypePath', () => {
   it('fills {projectId}', () => {
-    expect(projectTypePath('/studio/project/{projectId}', 42)).toBe('/studio/project/42');
+    expect(projectTypePath('/create/build/{projectId}', 42)).toBe('/create/build/42');
   });
 });

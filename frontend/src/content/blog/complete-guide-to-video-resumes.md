@@ -30,9 +30,9 @@ A 2025 survey by CareerBuilder found that 72% of hiring managers said a video re
 
 ## How to Create an AI Video Resume in 60 Seconds
 
-Builderforce's Studio eliminates every barrier to creating a video resume. Here's how:
+The Builderforce canvas eliminates every barrier to creating a video resume. Here's how:
 
-1. **Open the Studio** at Builderforce/studio.
+1. **Open a canvas** at builderforce.ai/create.
 2. **Paste your resume text** or select an existing resume from your account.
 3. **AI generates the script.** The AI reads your resume and writes a 60-second video script that highlights your strongest qualifications for maximum impact.
 4. **Choose your avatar and voice.** Select from professional avatars or use your own photo. Pick a voice from the Voice Marketplace or clone your own voice.
@@ -74,7 +74,7 @@ No camera. No editing software. No awkward self-recording. Just paste and publis
 
 ### Do I need a camera to make a video resume?
 
-No. Builderforce's AI Studio generates a professional video resume from your resume text — no camera, no recording, no editing. You choose an avatar and voice, and the AI handles the rest.
+No. The Builderforce canvas generates a professional video resume from your resume text — no camera, no recording, no editing. You choose an avatar and voice, and the AI handles the rest.
 
 ### How long should a video resume be?
 
@@ -86,4 +86,4 @@ No. In virtually all cases, a video resume is additive. It gives recruiters more
 
 ---
 
-**Try it:** [AI Video Resume Studio](/creation-canvas) on Builderforce.
+**Try it:** [Make an AI video resume on the canvas](/creation-canvas) on Builderforce.

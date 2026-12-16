@@ -1,0 +1,61 @@
+/**
+ * Where a card anchored in the world draws (mockup `keepOnStage`, M:2786-2793): never off an edge, never under the
+ * HUD row or the zoom rail, and never on the spot of a sign already placed this frame (the later one drops below).
+ * Also the zoom bands every in-world overlay reads, so the signs, the plates and the badges agree on near and far. Pure.
+ */
+
+import { clampTo } from '@builderforce/agent-world/stage';
+import { U } from '../../../compute/tasks/placement/levelGeometry';
+
+/** A sign already placed this frame: its bottom-centre, height and half width (with margin). */
+export interface PlacedSign { x: number; y: number; h: number; half: number }
+
+export interface KeepOptions {
+    /** The HUD row's height: a sign's top never rises above it, px. */
+    hud?: number;
+    /** The zoom rail's width on the right, px. */
+    rail?: number;
+    /** The stage's height: a sign that must always show (the site sign) stops at the bottom edge instead of leaving it. */
+    bottom?: number;
+}
+
+const HUD_PX = 56;
+const RAIL_PX = 60;
+const MARGIN = 8;
+
+/**
+ * Where a sign of `size` anchored at `at` draws (its bottom-centre), or null when the anchor is behind the camera.
+ * Pushes the result onto `placed`, so the next sign of the frame keeps clear of it.
+ */
+export function keepOnStage(at: { x: number; y: number; ok: boolean }, size: { width: number; height: number }, stageWidth: number,
+    placed: PlacedSign[], options: KeepOptions = {}): { x: number; y: number } | null {
+    if (!at.ok) return null;
+    const half = size.width / 2 + MARGIN, h = size.height;
+    const x = clampTo(at.x, half, Math.max(half, stageWidth - half - (options.rail ?? RAIL_PX)));
+    let y = Math.max(at.y, h + (options.hud ?? HUD_PX));
+    for (const q of placed) if (Math.abs(q.x - x) < half + q.half && y > q.y - q.h - 6 && y - h < q.y + 6) y = q.y + h + 8;
+    if (options.bottom !== undefined) y = Math.min(y, Math.max(h + MARGIN, options.bottom - MARGIN));
+    placed.push({ x, y, h, half });
+    return { x, y };
+}
+
+/**
+ * Screen pixels per mockup metre at the camera's target (one mockup metre is `U` world units): the one zoom reading the
+ * overlays share. The mockup's camera distances (`rig.r`) map to these on a typical stage.
+ */
+export const nearness = (pxPerWorld: number): number => pxPerWorld * U;
+
+/** Zoom bands, in {@link nearness} px. */
+export const ZOOM_BANDS = {
+    /** Past this far (mockup rig.r > 80) plates drop their action line and tag, and the site sign is one line. */
+    far: 14,
+    /** A website's sign shows at all (mockup rig.r < 95)… */
+    lotSign: 11.5,
+    /** …on a phone only when close (rig.r < 36)… */
+    lotSignPhone: 31,
+    /** …and its files / agents line when closer (rig.r < 48). */
+    lotDetail: 23,
+} as const;
+
+/** A stage this narrow is a phone: signs wait until you are close, asks are pills. */
+export const PHONE_STAGE_PX = 520;

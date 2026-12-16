@@ -8,6 +8,7 @@
  * without prop-drilling.
  */
 
+import { CANVAS_ROUTE } from '@/lib/canvas/canvasHost';
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -113,8 +114,8 @@ export function FloatingBrain() {
   // mounting a second launcher there splits context and creates two competing chats.
   // pages a "sign in to use Brain" CTA would be redundant with the form itself.
   if (pathname?.startsWith('/brainstorm')) return null;
-  // A board through EITHER lens — `/create/<id>` or Studio's `/studio/<id>` (`lib/canvasLens.ts`).
-  if (pathname === '/create' || (pathname && lensForRoute(pathname))) return null;
+  // A board through any lens — `/create/<id>` or `/media/<id>` (`lib/canvasLens.ts`).
+  if (pathname === CANVAS_ROUTE || (pathname && lensForRoute(pathname))) return null;
   if (pathname === '/login' || pathname === '/register') return null;
   // Embedded surfaces render bare inside a host iframe — no floating chrome.
   if (pathname?.startsWith('/embed')) return null;

@@ -1,11 +1,14 @@
 /**
- * Object mode (mockup 676-682): what you opened, in the left panel, wide, over the still-visible world. Its header carries the ONE
- * Play/Stop and Publish; nothing else does. The panel only calls the host's handlers — the host authorizes and runs them.
+ * Object mode (mockup 3403-3433): what you opened, in the left panel, wide, over the still-visible world. Its header carries the
+ * title and kind tag, the ONE Play/Stop and Publish, Full screen and the X; the bar under it the address (with its state), Open in
+ * a new tab, the device toggle and Select to edit; the foot Problems (n), Terminal and the note that the world stays live. The panel
+ * only calls the host's handlers — the host authorizes and runs them.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Icon, type IconName } from '@builderforce/design-system/react';
 import { fillTemplate } from '../template';
 import { DEVICES, type AgentWorldCopy, type Device, type ObjectViewModel } from './agentWorldTypes';
+import './objectPanel.css';
 
 const DEVICE_UI: Record<Device, { icon: IconName; labelKey: keyof AgentWorldCopy }> = {
     desktop: { icon: 'viewport-desktop', labelKey: 'deviceDesktop' },
@@ -25,7 +28,55 @@ export function safeHttpUrl(url: string | undefined): string | null {
     }
 }
 
+export type ObjectRunState = 'live' | 'starting' | 'stopped' | 'saved';
+
+/** What the address bar says (mockup 3410): Saved for an object that does not run, else Live / Starting / Stopped. */
+export function objectRunState(view: Pick<ObjectViewModel, 'running' | 'starting' | 'runnable' | 'onRun' | 'onStop'>): ObjectRunState {
+    const runnable = view.runnable ?? Boolean(view.onRun || view.onStop || view.running);
+    if (!runnable) return 'saved';
+    if (view.running) return 'live';
+    return view.starting ? 'starting' : 'stopped';
+}
+
+const STATE_LABEL: Record<ObjectRunState, keyof AgentWorldCopy> = { live: 'live', starting: 'addressStarting', stopped: 'addressStopped', saved: 'addressSaved' };
+
 type Foot = 'problems' | 'terminal' | null;
+
+function RunButton({ copy, view, state }: { copy: AgentWorldCopy; view: ObjectViewModel; state: ObjectRunState }) {
+    if (state === 'saved') return null;
+    if (state === 'live') return <button type="button" className="ds-btn sm aw-runb" data-live="" data-testid="agent-world-object-run" disabled={!view.onStop} onClick={view.onStop}>
+        <Icon name="stop" size={14} /><span>{copy.stop}</span></button>;
+    const starting = state === 'starting';
+    return <button type="button" className="ds-btn sm primary aw-runb" data-testid="agent-world-object-run" disabled={starting || !view.onRun} onClick={view.onRun}>
+        <Icon name="play" size={14} /><span>{starting ? copy.startingVeil : copy.play}</span></button>;
+}
+
+function Address({ copy, view, state }: { copy: AgentWorldCopy; view: ObjectViewModel; state: ObjectRunState }) {
+    return <span className="aw-address" title={copy.address} data-state={state} data-testid="agent-world-object-address">
+        <span className="aw-rdot" data-hollow={state === 'starting' || state === 'stopped' || undefined} aria-hidden="true" />
+        <b>{copy[STATE_LABEL[state]]}</b>
+        {view.url ? <span className="mono">{view.url}</span> : null}
+        {view.updated ? <small>{view.updated}</small> : null}
+    </span>;
+}
+
+/** The page, in its device frame; a runnable object that is not live is veiled, and Select to edit says what to do next. */
+function Body({ copy, view, state, device, editing }: { copy: AgentWorldCopy; view: ObjectViewModel; state: ObjectRunState; device: Device; editing: boolean }) {
+    const veiled = state === 'starting' || state === 'stopped';
+    return <>
+        <div className="aw-obody" data-device={device} data-selecting={editing || undefined}>
+            {view.body}
+            {veiled ? <div className="aw-oveil" role="status" data-testid="agent-world-object-veil">
+                <b>{state === 'starting' ? copy.startingVeil : copy.notRunning}</b>
+                {state === 'stopped' ? <span>{copy.notRunningHint}</span> : null}
+            </div> : null}
+        </div>
+        {editing ? <div className="aw-selchip" data-testid="agent-world-object-selchip">
+            <span>{view.selection ? `${view.selection} · ${copy.selectChip}` : copy.selectChip}</span>
+            <button type="button" className="ds-btn sm" disabled={!view.onOpenInEditor} onClick={view.onOpenInEditor}>{copy.openInEditor}</button>
+        </div> : null}
+    </>;
+}
 
 export function ObjectPanel({ copy, view }: { copy: AgentWorldCopy; view: ObjectViewModel }) {
     const [device, setDevice] = useState<Device>('desktop');
@@ -33,6 +84,7 @@ export function ObjectPanel({ copy, view }: { copy: AgentWorldCopy; view: Object
     const [full, setFull] = useState(false);
     const [foot, setFoot] = useState<Foot>(null);
     const href = safeHttpUrl(view.url);
+    const state = objectRunState(view);
     // Esc leaves full screen first (before the shell's Walk / focus handling).
     useEffect(() => {
         if (!full) return undefined;
@@ -40,17 +92,16 @@ export function ObjectPanel({ copy, view }: { copy: AgentWorldCopy; view: Object
         window.addEventListener('keydown', key, true);
         return () => window.removeEventListener('keydown', key, true);
     }, [full]);
-    const run = view.running
-        ? <button type="button" className="ds-btn sm" data-testid="agent-world-object-run" disabled={!view.onStop} onClick={view.onStop}><Icon name="stop" size={14} />{copy.stop}</button>
-        : <button type="button" className="ds-btn sm primary" data-testid="agent-world-object-run" disabled={!view.onRun} onClick={view.onRun}><Icon name="play" size={14} />{copy.play}</button>;
-    const publish = <button type="button" className="ds-btn sm" disabled={!view.onPublish} onClick={view.onPublish}><Icon name="publish-canvas" size={14} />{copy.publish}</button>;
+    const run = <RunButton copy={copy} view={view} state={state} />;
+    // Only what this object can do is drawn (mockup 3404-3424): no Publish, Select to edit or foot tab the host cannot run.
+    const publish = view.onPublish && <button type="button" className="ds-btn sm" onClick={view.onPublish}><Icon name="publish-canvas" size={14} /><span>{copy.publish}</span></button>;
     const newTab = <button type="button" className="ds-btn sm icon" data-testid="agent-world-object-newtab" disabled={!href} aria-label={copy.openNewTab} title={copy.openNewTab}
         onClick={() => { if (href) window.open(href, '_blank', 'noopener,noreferrer'); }}><Icon name="external-link" size={14} /></button>;
     const devices = <div className="ds-tabs aw-devices" role="group" aria-label={copy.device}>{DEVICES.map(d =>
         <button key={d} type="button" className="ds-tab" aria-pressed={device === d} aria-label={copy[DEVICE_UI[d].labelKey]} title={copy[DEVICE_UI[d].labelKey]} onClick={() => setDevice(d)}>
             <Icon name={DEVICE_UI[d].icon} size={14} /></button>)}</div>;
-    const address = <span className="aw-address" title={copy.address}><span className="ds-chip">{copy.live}</span><span className="mono">{view.url ?? ''}</span>{view.updated ? <small>{view.updated}</small> : null}</span>;
-    const body = <div className="aw-obody" data-device={device}>{view.body}</div>;
+    const address = <Address copy={copy} view={view} state={state} />;
+    const body = <Body copy={copy} view={view} state={state} device={device} editing={editing} />;
     if (full) return (
         <div className="aw-objfull" role="dialog" aria-label={view.title} data-testid="agent-world-object-full">
             <div className="aw-obar">{address}{newTab}{devices}{run}{publish}
@@ -61,25 +112,35 @@ export function ObjectPanel({ copy, view }: { copy: AgentWorldCopy; view: Object
     return (
         <section className="aw-object" aria-label={copy.object} data-testid="agent-world-object">
             <div className="aw-ohead">
-                <b>{view.title}</b>{run}{publish}<span className="aw-spacer" />
+                <span className="aw-otitle"><b>{view.title}</b>{view.kind ? <span className="ds-chip tag" data-testid="agent-world-object-kind">{view.kind}</span> : null}</span>
+                {run}{publish}
+                <button type="button" className="ds-btn sm icon" data-testid="agent-world-object-fullscreen" aria-label={copy.fullScreen} title={copy.fullScreen} onClick={() => setFull(true)}><Icon name="fullscreen" size={14} /></button>
                 <button type="button" className="ds-btn sm icon" aria-label={copy.close} title={copy.close} onClick={view.onClose}><Icon name="close" size={14} /></button>
             </div>
             <div className="aw-obar">
                 {address}{newTab}{devices}
-                <button type="button" className="ds-btn sm" aria-pressed={editing} disabled={!view.onSelectToEdit} onClick={() => { setEditing(!editing); view.onSelectToEdit?.(!editing); }}>
-                    <Icon name="cursor" size={14} />{copy.selectToEdit}</button>
-                <button type="button" className="ds-btn sm icon" data-testid="agent-world-object-fullscreen" aria-label={copy.fullScreen} title={copy.fullScreen} onClick={() => setFull(true)}><Icon name="fullscreen" size={14} /></button>
+                {view.onSelectToEdit && <button type="button" className="ds-btn sm" aria-pressed={editing} onClick={() => { setEditing(!editing); view.onSelectToEdit?.(!editing); }}>
+                    <Icon name="cursor" size={14} /><span>{copy.selectToEdit}</span></button>}
             </div>
             {body}
-            <div className="aw-ofoot">
-                {foot === 'problems' ? <div className="aw-ofdrawer">{view.problems}</div> : foot === 'terminal' ? <div className="aw-ofdrawer">{view.terminal}</div> : null}
-                <div className="aw-ofbar">
-                    <button type="button" className="ds-btn sm" aria-pressed={foot === 'problems'} disabled={!view.problems} onClick={() => setFoot(foot === 'problems' ? null : 'problems')}>
-                        <Icon name="alert" size={14} />{fillTemplate(copy.problems, { n: view.problemCount ?? 0 })}</button>
-                    <button type="button" className="ds-btn sm" aria-pressed={foot === 'terminal'} disabled={!view.terminal} onClick={() => setFoot(foot === 'terminal' ? null : 'terminal')}>
-                        <Icon name="console-reading" size={14} />{copy.terminal}</button>
-                </div>
-            </div>
+            <ObjectFoot copy={copy} view={view} foot={foot} setFoot={setFoot} />
         </section>
+    );
+}
+
+function ObjectFoot({ copy, view, foot, setFoot }: { copy: AgentWorldCopy; view: ObjectViewModel; foot: Foot; setFoot: (next: Foot) => void }) {
+    const drawer: ReactNode = foot === 'problems' ? view.problems : foot === 'terminal' ? view.terminal : null;
+    return (
+        <div className="aw-ofoot">
+            {drawer ? <div className="aw-ofdrawer">{drawer}</div> : null}
+            <div className="aw-ofbar">
+                {view.problems != null && <button type="button" className="ds-btn sm" aria-pressed={foot === 'problems'} aria-expanded={foot === 'problems'} onClick={() => setFoot(foot === 'problems' ? null : 'problems')}>
+                    <Icon name="alert" size={14} /><span>{fillTemplate(copy.problems, { n: view.problemCount ?? 0 })}</span></button>}
+                {view.terminal != null && <button type="button" className="ds-btn sm" aria-pressed={foot === 'terminal'} aria-expanded={foot === 'terminal'} onClick={() => setFoot(foot === 'terminal' ? null : 'terminal')}>
+                    <Icon name="console-reading" size={14} /><span>{copy.terminal}</span></button>}
+                <span className="aw-spacer" />
+                <span className="muted" data-testid="agent-world-object-note">{copy.objectNote}</span>
+            </div>
+        </div>
     );
 }

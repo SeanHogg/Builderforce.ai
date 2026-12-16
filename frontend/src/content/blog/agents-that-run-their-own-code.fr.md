@@ -1,6 +1,6 @@
 Il y a une différence discrète entre un agent qui écrit du code et un agent qui le livre. Le premier vous remet des fichiers. Le second vous remet des fichiers qui compilent, dont les tests passent et dont les dépendances s’installent vraiment.
 
-Jusqu’à aujourd’hui, le Brain du canevas et de l’espace de travail Studio était du premier genre. Il savait écrire un backend, une page et un fichier de tests, et il les écrivait bien, mais il n’avait aucun moyen d’en exécuter un seul. La vérification vous revenait donc. Vous ouvriez l’aperçu, trouviez l’erreur de type, la recolliez dans la conversation, attendiez un correctif, et recommenciez. L’agent était sûr de lui ; la preuve, c’était votre travail.
+Jusqu’à aujourd’hui, le Brain du canevas était du premier genre. Il savait écrire un backend, une page et un fichier de tests, et il les écrivait bien, mais il n’avait aucun moyen d’en exécuter un seul. La vérification vous revenait donc. Vous ouvriez l’aperçu, trouviez l’erreur de type, la recolliez dans la conversation, attendiez un correctif, et recommenciez. L’agent était sûr de lui ; la preuve, c’était votre travail.
 
 C’est ce manque que nous comblons. Le Brain exécute désormais son propre code.
 

@@ -6,7 +6,7 @@ const read = (relative: string) => readFileSync(new URL(relative, import.meta.ur
 
 describe('product hosts', () => {
   it('recognises each product subdomain and nothing that merely contains its name', () => {
-    expect(productHostOf('studio.builderforce.ai')?.route).toBe('/studio');
+    expect(productHostOf('studio.builderforce.ai')?.route).toBe('/create');
     expect(productHostOf('spawn.builderforce.ai')?.route).toBe('/spawn');
     expect(productHostOf('builderforce.ai')).toBeNull();
     expect(productHostOf('mystudio.builderforce.ai')).toBeNull();
@@ -16,21 +16,25 @@ describe('product hosts', () => {
   it('sends a product host root to its route and leaves its own paths alone', () => {
     expect(productHostRedirect('spawn.builderforce.ai', '/')).toEqual({ pathname: '/spawn', hostname: null });
     expect(productHostRedirect('spawn.builderforce.ai', '/spawn/account')).toBeNull();
-    expect(productHostRedirect('studio.builderforce.ai', '/auth/callback')).toBeNull();
     expect(productHostRedirect('builderforce.ai', '/')).toBeNull();
   });
 
-  it('sends Studio, and the canvases it starts, to the apex — one origin for browser-held work', () => {
-    expect(productHostRedirect('studio.builderforce.ai', '/')).toEqual({ pathname: '/studio', hostname: 'builderforce.ai' });
-    expect(productHostRedirect('studio.builderforce.ai', '/studio')).toEqual({ pathname: '/studio', hostname: 'builderforce.ai' });
-    expect(productHostRedirect('studio.builderforce.ai', '/studio/local-abc')).toEqual({ pathname: '/studio/local-abc', hostname: 'builderforce.ai' });
+  it('regression: the retired Studio host sends everything to the canvas on the apex, permanently', () => {
+    expect(productHostOf('studio.builderforce.ai')?.permanent).toBe(true);
+    expect(productHostOf('spawn.builderforce.ai')?.permanent).toBe(false);
+    expect(productHostRedirect('studio.builderforce.ai', '/')).toEqual({ pathname: '/create', hostname: 'builderforce.ai' });
     expect(productHostRedirect('studio.builderforce.ai', '/create/local-abc')).toEqual({ pathname: '/create/local-abc', hostname: 'builderforce.ai' });
-    expect(productHostRedirect('studio.localhost', '/')).toEqual({ pathname: '/studio', hostname: 'localhost' });
+    expect(productHostRedirect('studio.localhost', '/')).toEqual({ pathname: '/create', hostname: 'localhost' });
     // Every page, not a list of them: one nobody named still lands on the apex.
     expect(productHostRedirect('studio.builderforce.ai', '/login')).toEqual({ pathname: '/login', hostname: 'builderforce.ai' });
     expect(productHostRedirect('studio.builderforce.ai', '/dashboard/x')).toEqual({ pathname: '/dashboard/x', hostname: 'builderforce.ai' });
-    // The auth callbacks stay — whole segments only: `/authors` is not `/auth`.
+  });
+
+  it('regression: the retired Studio host still serves its auth callbacks — a 301 would drop the host-scoped state cookie', () => {
+    expect(productHostRedirect('studio.builderforce.ai', '/auth/callback')).toBeNull();
     expect(productHostRedirect('studio.builderforce.ai', '/auth/magic-link')).toBeNull();
+    expect(productHostRedirect('studio.builderforce.ai', '/auth/popup-done')).toBeNull();
+    // Whole segments only: `/authors` is not `/auth`.
     expect(productHostRedirect('studio.builderforce.ai', '/authors')).toEqual({ pathname: '/authors', hostname: 'builderforce.ai' });
   });
 });
@@ -41,7 +45,7 @@ describe('product hosts', () => {
  * middleware has to match `/`, the Worker has to be invoked for `/` at all (with the
  * assets binding, the prerendered `index.html` answers `/` and the Worker never
  * runs), and the host has to be routed to this Worker. The unit tests above passed
- * the whole time; `studio.builderforce.ai/` still served the marketing home page.
+ * the whole time; the Studio host's root still served the marketing home page.
  */
 describe('every product host redirect is reachable in production', () => {
   it('runs the Worker for the host root instead of serving the prerendered asset', () => {

@@ -2,7 +2,7 @@
 /**
  * One-shot reconciliation of three frozen parity snapshots' `host.toolCalls` with the intended change to how a run reads its
  * chat's tickets, from 47642b1d5 ("fix(agent-run): hold a run's end while its linked tickets are open…") plus the per-run
- * listing memo that followed it (`listChatTickets` in brain-embedded/src/runStore/chatTickets.ts). The snapshots cannot be
+ * listing memo that followed it (`listChatTickets` in packages/brain-embedded/src/runStore/chatTickets.ts). The snapshots cannot be
  * regenerated from the agent (a snapshot made from the agent proves nothing about the agent), so — as the chat-link and
  * epic-parent reconciliations did before it — the intended change is applied to the stored records directly. Only the host's
  * call log changes; every other part of these records already matches.

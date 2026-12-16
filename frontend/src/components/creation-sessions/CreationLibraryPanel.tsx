@@ -7,6 +7,10 @@ import { useFormat } from '@/i18n/useFormat';
 import { useComponentProjectId } from '@/lib/components/scope';
 import { projectFromSearch } from '@/lib/projectScopeResolution';
 import { matchesCreationLibraryFilter, type CreationLibraryItem } from '@/domains/canvas/domain/creationLibrary';
+import { APP_STAGE_PARAM, appFilterFromParam } from '@/components/creation-canvas/library/canvasAppFilter';
+import { useRowsAtAppStage } from '@/components/creation-canvas/library/useHeldBoardNodes';
+import { CANVAS_APPS_FILTER } from '@/lib/canvas/canvasHost';
+import { CreationAppFilter } from './CreationAppFilter';
 import { CreationFolderBar, UNFILED } from './CreationFolderBar';
 import { CreationLibraryFacetBar } from './CreationLibraryFacetBar';
 import { CreationSessionTile } from './CreationSessionTile';
@@ -64,12 +68,17 @@ export function CreationLibraryPanel() {
   const kindFilter = searchParams.get('filter');
   const selectedProject = useComponentProjectId();
   const projectId = kindFilter === 'workflow' ? projectFromSearch(searchParams) ?? selectedProject : null;
-  const rows = useMemo(
-    () => kindFilter
+  // `?filter=build` is "apps only"; `?stage=` narrows those apps by arc stage (`CreationAppFilter`).
+  const appStage = kindFilter === CANVAS_APPS_FILTER ? appFilterFromParam(searchParams.get(APP_STAGE_PARAM)) : 'all';
+  const kindRows = useMemo(
+    () => (kindFilter
       ? library.visible.filter((item) => matchesCreationLibraryFilter(item, kindFilter, projectId))
-      : library.visible,
+      : library.visible),
     [library.visible, kindFilter, projectId],
   );
+  // A board this device holds is staged from its own objects (a running app reads Live), the
+  // way the canvas and the device list stage it; the rest fall back to the chosen stage.
+  const rows = useRowsAtAppStage(kindRows, appStage);
 
   const projectLabel = useCallback(
     (id: number) => library.projects.find((project) => project.id === id)?.name ?? t('projectBadge', { id }),
@@ -168,6 +177,7 @@ export function CreationLibraryPanel() {
           selected={library.facet}
           onSelect={library.setFacet}
         />
+        <CreationAppFilter />
       </LibraryCollection>
 
       {!library.loading && library.hasMore && (

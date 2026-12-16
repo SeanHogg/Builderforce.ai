@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
   fitWorldCamera,
+  WORLD_CAMERA_MOTION,
   worldBasePhi,
   worldCameraAtDistance,
+  worldCameraModel,
   worldFitDistance,
   worldFlatness,
+  worldFrameBeside,
+  worldPitchAt,
+  worldTrackDistance,
+  worldZoomKnob,
 } from "./camera.js";
 import { WORLD_CAMERA_MODE } from "./constants.js";
 
@@ -59,5 +65,63 @@ describe("World camera", () => {
     expect(interior.target).toEqual([2, 3, 4]);
     expect(worldCameraAtDistance(1).distance).toBe(7);
     expect(worldCameraAtDistance(500).distance).toBe(120);
+  });
+});
+
+const DEG = 180 / Math.PI;
+
+describe("the stage rig's world camera model (WP-I)", () => {
+  it("rests at the mockup's pitch for a distance: 3D near, a flat map far, a fixed pitch inside", () => {
+    expect(worldPitchAt(22)).toBeCloseTo(90 - 1.02 * DEG, 12);
+    expect(worldPitchAt(58)).toBeCloseTo(90 - 0.525 * DEG, 12);
+    expect(worldPitchAt(120)).toBeCloseTo(90 - 0.03 * DEG, 9);
+    expect(worldPitchAt(120, true)).toBeCloseTo(90 - 0.85 * DEG, 12);
+  });
+
+  it("scales the mockup's limits and Flat / 3D distances by the stage unit, reading the pitch in world units", () => {
+    const model = worldCameraModel(10);
+    expect(model.distance).toEqual([70, 1200]);
+    expect(model.flat).toBe(1200);
+    expect(model.solid).toBe(360);
+    expect(model.pitchAt(580)).toBeCloseTo(worldPitchAt(58), 12);
+    expect(model.pitch[0]).toBeCloseTo(90 - 1.35 * DEG, 12);
+    expect(model.pitch[1]).toBeCloseTo(90 - 0.02 * DEG, 12);
+    expect(model.lean[1]).toBeCloseTo(DEG, 12);
+    expect(model.turnDegPerPx).toBeCloseTo(0.006 * DEG, 12);
+    expect(model.leanDegPerPx).toBeCloseTo(0.004 * DEG, 12);
+    expect(model.wheelRate).toBe(WORLD_CAMERA_MOTION.wheelRate);
+  });
+
+  it("sinks the extrude as the view goes flat, the mockup's height factor; inside, heights stay full", () => {
+    const model = worldCameraModel();
+    expect(model.extrudeAt(worldPitchAt(22))).toBe(1);
+    expect(model.extrudeAt(worldPitchAt(120))).toBeCloseTo(0.07, 12);
+    expect(worldCameraModel(1, true).extrudeAt(89)).toBe(1);
+    expect(worldCameraModel(1, true).pitch[1]).toBeCloseTo(90 - 0.25 * DEG, 12);
+  });
+
+  it("the zoom slider: flat map at the top, 3D at the bottom, and the knob lands where the track was clicked", () => {
+    expect(worldTrackDistance(0)).toBe(120);
+    expect(worldTrackDistance(1)).toBe(22);
+    expect(worldZoomKnob(120)).toBe(0);
+    expect(worldZoomKnob(22)).toBe(1);
+    expect(worldZoomKnob(7)).toBe(1);
+    for (const f of [0, 0.25, 0.5, 0.9, 1]) expect(worldZoomKnob(worldTrackDistance(f))).toBeCloseTo(f, 12);
+    expect(worldTrackDistance(-1)).toBe(120);
+  });
+
+  it("frames a place beside an open panel: shifted along the heading by the panel's share, none with no panel", () => {
+    expect(worldFrameBeside(4, 5, 30, 0.6, 0, 16 / 9)).toEqual({ target: [4, 0, 5], distance: 30 });
+    const shift = 0.5 * 30 * Math.tan((20 * Math.PI) / 180) * 2;
+    const { target } = worldFrameBeside(0, 0, 30, 0, 0.5, 2);
+    expect(target[0]).toBeCloseTo(-shift, 12);
+    expect(target[2]).toBeCloseTo(0, 12);
+    expect(worldFrameBeside(0, 0, 30, 0, 5, 2).target[0]).toBeCloseTo(-shift * 1.6, 12); // the share caps at 0.8
+  });
+
+  it("regression: the camera's own pose keeps the same polar-angle limits the rig model states", () => {
+    expect(worldCameraAtDistance(120, { tilt: -2 }).phi).toBe(WORLD_CAMERA_MOTION.phi[0]);
+    expect(worldCameraAtDistance(22, { tilt: 2 }).phi).toBe(WORLD_CAMERA_MOTION.phi[1]);
+    expect(worldCameraAtDistance(17, { interior: true, tilt: -2 }).phi).toBe(WORLD_CAMERA_MOTION.interiorPhi[0]);
   });
 });

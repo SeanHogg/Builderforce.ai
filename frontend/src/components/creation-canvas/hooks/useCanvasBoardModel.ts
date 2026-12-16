@@ -28,7 +28,7 @@ import { useCanvasSocialCampaignSync } from './useCanvasSocialCampaignSync';
  * refs when a tool RUNS — the stage is built once, during the first render, and never
  * reads them then.
  */
-function createBoardStage(
+export function createBoardStage(
   nodesRef: RefObject<CreationFlowNode[]>,
   edgesRef: RefObject<Edge[]>,
   canvasTextRef: RefObject<CanvasTextTranslator>,

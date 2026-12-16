@@ -1,0 +1,12 @@
+{
+  "promptId": "read-only",
+  "lane": "main",
+  "turn": "1",
+  "response": {
+    "text": "Hello! Done.",
+    "toolCalls": [],
+    "finishReason": "stop",
+    "model": "fake-model"
+  },
+  "requestHashes": {}
+}

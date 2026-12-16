@@ -2,6 +2,7 @@ import type {
   BrainAction,
   BrainRunPersistence,
   BrainRunSettled,
+  BrainStreamFn,
   ChatMode,
   EvermindRunHooks,
   RunKey,
@@ -72,6 +73,8 @@ export type CanvasAiOptions = {
   onToolDone?: CanvasToolPortDeps['onToolDone'];
   /** The canvas's own tail, after the shared settle: what the turn did to the board (`settleCanvasTurn.ts`). */
   afterSettle?: (settled: BrainRunSettled, state: CanvasTurnState) => void | Promise<void>;
+  /** The model port, replaced ONLY by the pipeline bench's driver (`lib/brain/benchDriver.ts`). Absent ⇒ the config's stream. */
+  stream?: BrainStreamFn;
 };
 
 /** The composer's Effort and Thinking, as the canvas composer holds them (the shared run shaping, PRD 51 D2). */

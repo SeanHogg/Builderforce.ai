@@ -26,62 +26,62 @@ importers:
         version: 2026.10.67
     devDependencies:
       '@builderforce/agent-loop':
-        specifier: link:../packages/agent-loop
-        version: link:../packages/agent-loop
+        specifier: link:../agent-loop
+        version: link:../agent-loop
       '@builderforce/agent-run':
-        specifier: link:../packages/agent-run
-        version: link:../packages/agent-run
+        specifier: link:../agent-run
+        version: link:../agent-run
       '@builderforce/agent-skills':
-        specifier: link:../packages/agent-skills
-        version: link:../packages/agent-skills
+        specifier: link:../agent-skills
+        version: link:../agent-skills
       '@builderforce/agent-stall':
-        specifier: link:../packages/agent-stall
-        version: link:../packages/agent-stall
+        specifier: link:../agent-stall
+        version: link:../agent-stall
       '@builderforce/agent-tools':
-        specifier: link:../packages/agent-tools
-        version: link:../packages/agent-tools
+        specifier: link:../agent-tools
+        version: link:../agent-tools
       '@builderforce/cost-levers':
-        specifier: link:../packages/cost-levers
-        version: link:../packages/cost-levers
+        specifier: link:../cost-levers
+        version: link:../cost-levers
       '@builderforce/difficulty-router':
-        specifier: link:../packages/difficulty-router
-        version: link:../packages/difficulty-router
+        specifier: link:../difficulty-router
+        version: link:../difficulty-router
       '@builderforce/learned-routing':
-        specifier: link:../packages/learned-routing
-        version: link:../packages/learned-routing
+        specifier: link:../learned-routing
+        version: link:../learned-routing
       '@builderforce/local-first':
-        specifier: link:../packages/local-first
-        version: link:../packages/local-first
+        specifier: link:../local-first
+        version: link:../local-first
       '@builderforce/model-catalog':
-        specifier: link:../packages/model-catalog
-        version: link:../packages/model-catalog
+        specifier: link:../model-catalog
+        version: link:../model-catalog
       '@builderforce/pipeline-route':
-        specifier: link:../packages/pipeline-route
-        version: link:../packages/pipeline-route
+        specifier: link:../pipeline-route
+        version: link:../pipeline-route
       '@builderforce/run-guards':
-        specifier: link:../packages/run-guards
-        version: link:../packages/run-guards
+        specifier: link:../run-guards
+        version: link:../run-guards
       '@builderforce/run-policy':
-        specifier: link:../packages/run-policy
-        version: link:../packages/run-policy
+        specifier: link:../run-policy
+        version: link:../run-policy
       '@builderforce/spend-contract':
-        specifier: link:../packages/spend-contract
-        version: link:../packages/spend-contract
+        specifier: link:../spend-contract
+        version: link:../spend-contract
       '@builderforce/tool-output-policy':
-        specifier: link:../packages/tool-output-policy
-        version: link:../packages/tool-output-policy
+        specifier: link:../tool-output-policy
+        version: link:../tool-output-policy
       '@builderforce/workload':
-        specifier: link:../packages/workload
-        version: link:../packages/workload
+        specifier: link:../workload
+        version: link:../workload
       '@builderforce/write-outbox':
-        specifier: link:../packages/write-outbox
-        version: link:../packages/write-outbox
+        specifier: link:../write-outbox
+        version: link:../write-outbox
       '@seanhogg/bfi-web':
-        specifier: link:../packages/bfi-web
-        version: link:../packages/bfi-web
+        specifier: link:../bfi-web
+        version: link:../bfi-web
       '@seanhogg/builderforce-local-inference':
-        specifier: link:../packages/local-inference
-        version: link:../packages/local-inference
+        specifier: link:../local-inference
+        version: link:../local-inference
       '@testing-library/dom':
         specifier: ^10.4.1
         version: 10.4.2

@@ -25,12 +25,6 @@ import { faultMessage } from '@/lib/apiClient';
 import { onOpenFeedback } from '@/lib/feedbackEvents';
 /** Routes that own the full viewport — the tab would collide with their chrome. */
 const HIDDEN_PREFIXES = ['/embed', '/login', '/register', '/onboarding'];
-/** Routes that keep the form but not the edge tab: their own menu opens it (`openFeedback`).
- *  Only the durable-project Studio IDE, whose Studio bar carries the account menu — the
- *  Studio home has the site chrome and a Studio-lens session has no Studio account menu.
- *  No trailing slash: `matches` compares whole segments (`/studio/project/<id>`). */
-const MENU_ONLY_PREFIXES = ['/studio/project'];
-
 const matches = (pathname: string, prefixes: readonly string[]) =>
   prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
@@ -67,7 +61,6 @@ export function FeedbackTab() {
 
   if (!isAuthenticated || !hasTenant || projectId == null) return null;
   if (matches(pathname, HIDDEN_PREFIXES)) return null;
-  const showEdgeTab = !matches(pathname, MENU_ONLY_PREFIXES);
 
   const reset = () => { setKind('feature'); setTitle(''); setBody(''); setError(null); setDone(false); };
   const close = () => { setOpen(false); reset(); };
@@ -92,18 +85,16 @@ export function FeedbackTab() {
 
   return (
     <>
-      {showEdgeTab && (
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          className="feedback-edge-tab"
-          title={t('tab.tooltip')}
-        >
-          {t('tab.label')}
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        className="feedback-edge-tab"
+        title={t('tab.tooltip')}
+      >
+        {t('tab.label')}
+      </button>
       <style>{`
         /* A slim vertical tab on the right edge. Vertically centred, which keeps
            it clear of the bottom-right Brain launcher (56px + 20px inset) and,

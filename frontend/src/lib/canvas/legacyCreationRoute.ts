@@ -1,4 +1,5 @@
 import { projectFromSearch } from '@/lib/projectScopeResolution';
+import { CANVAS_LIBRARY_FILTER_PARAM, canvasLibraryPath } from './canvasHost';
 
 export const LEGACY_CREATION_ROUTE_PARAM = '_fromCreateRoute';
 
@@ -24,8 +25,8 @@ export function legacyWorkflowLibraryHref(
   source: '/workflows' | '/workflows/builder',
   search: Pick<URLSearchParams, 'get'>,
 ): string {
-  const params = new URLSearchParams({ filter: 'workflow' });
+  const params = new URLSearchParams({ [CANVAS_LIBRARY_FILTER_PARAM]: 'workflow' });
   const projectId = projectFromSearch(search);
   if (projectId !== null) params.set('project', String(projectId));
-  return legacyCreationHref(`/create?${params}`, source);
+  return legacyCreationHref(canvasLibraryPath(params), source);
 }

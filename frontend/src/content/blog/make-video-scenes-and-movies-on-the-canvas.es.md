@@ -47,9 +47,9 @@ Hacer una película no la encierra dentro de un generador. El montaje llega al t
 
 La exportación se ejecuta en tu navegador en todos los planes. En Pro y Teams también puedes **renderizar en el servidor**. La película se renderiza en nuestras máquinas, así que puedes cerrar la pestaña, y el MP4 terminado te espera en la tarjeta cuando vuelvas.
 
-## Vídeo en las apps que construye Studio
+## Vídeo en las apps que construye el lienzo
 
-El mismo generador ahora funciona dentro de Studio. Pide «una landing con un vídeo en bucle como cabecera» y el agente crea el clip, lo guarda en tu espacio de trabajo y escribe su enlace permanente en la etiqueta `<video>`. Obtienes un bucle de fondo real, no un enlace a un vídeo de muestra que deja de funcionar cuando publicas.
+El mismo generador ahora funciona dentro del espacio de trabajo de apps del lienzo. Pide «una landing con un vídeo en bucle como cabecera» y el agente crea el clip, lo guarda en tu espacio de trabajo y escribe su enlace permanente en la etiqueta `<video>`. Obtienes un bucle de fondo real, no un enlace a un vídeo de muestra que deja de funcionar cuando publicas.
 
 ```bf-figure
 {
@@ -77,10 +77,10 @@ También mantiene honesto a **Build**. Cada plano es un objeto independiente que
 - **Convertir una historia en una película corta**: planificada en planos, con cada plano renderizado y montado en una línea de tiempo.
 - **Arreglar un plano sin rehacer el resto**: reescríbelo y renderiza de nuevo solo ese plano.
 - **Terminarlo como cualquier vídeo**: música, narración, subtítulos y recortes; luego exporta, renderiza en el servidor (Pro y Teams) o publica en YouTube.
-- **Pedirle a Brain todo en una línea**, o pedirle a Studio un vídeo de cabecera en la app que está construyendo.
+- **Pedirle a Brain todo en una línea**, o pedirle al lienzo un vídeo de cabecera en la app que está construyendo.
 
 ---
 
-**Lecturas relacionadas:** [Studio crea las imágenes que tu app necesita](/blog/studio-makes-the-images-your-app-needs) · [Ejecuta la app que tu tablero acaba de construir](/blog/run-your-app-on-the-canvas) · [El Creation Canvas no es una ventana de chat](/blog/creation-canvas-beyond-chat)
+**Lecturas relacionadas:** [El lienzo crea las imágenes que tu app necesita](/blog/studio-makes-the-images-your-app-needs) · [Ejecuta la app que tu tablero acaba de construir](/blog/run-your-app-on-the-canvas) · [El Creation Canvas no es una ventana de chat](/blog/creation-canvas-beyond-chat)
 
 [Abre un lienzo](/create) y pide un anuncio de treinta segundos.

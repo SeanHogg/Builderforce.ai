@@ -1,6 +1,7 @@
 // No 'use client' directive: a hook is not a boundary. Its caller (`CreationCanvas`) is
 // already a client component, so the directive here marked an entry point that does not
 // exist and spent a slot in the ratchet's tally.
+import { CANVAS_ROUTE, canvasSessionPath } from '@/lib/canvas/canvasHost';
 import { useCallback, useMemo } from 'react';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -87,7 +88,7 @@ export function useCanvasLiveRoom(): CanvasLiveRoom | null {
   const anchor = live?.anchor ?? null;
   // A signed-in board is the default room; the canvas library is a LIST of boards
   // rather than one of them, so "a call about which of these?" has no answer there.
-  const canStartDefault = viewer.hasTenant && active != null && pathname !== '/create';
+  const canStartDefault = viewer.hasTenant && active != null && pathname !== CANVAS_ROUTE;
 
   const startRoom = useCallback((options?: CanvasLiveStartOptions) => {
     if (!start) return;
@@ -101,7 +102,7 @@ export function useCanvasLiveRoom(): CanvasLiveRoom | null {
       label: t('onThisCanvas'),
       scopeLabel: [tenantName, scope?.currentProject?.name].filter(Boolean).join(' › '),
       tenantId: viewer.tenantId,
-      href: `/create/${active.sessionId}`,
+      href: canvasSessionPath(active.sessionId),
     });
   }, [active, anchor, canStartDefault, scope?.currentProject?.name, start, t, tenantName, viewer.tenantId]);
 

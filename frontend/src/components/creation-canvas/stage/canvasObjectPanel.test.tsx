@@ -204,3 +204,46 @@ describe('CanvasObjectPanel — object mode', () => {
   });
 
 });
+
+describe('regression: the object panel is laid out as the mockup\'s', () => {
+  it('regression: ONE compact header — the name with its kind tag, Stop, Publish, Full screen and the X; no Open in new tab there when the address row has it', async () => {
+    const contribution: CanvasSurfaceContribution = {
+      kind: 'Website',
+      runControl: <button type="button">Stop</button>,
+      publish: { run: vi.fn(), active: false },
+      liveUrl: 'https://shop.example',
+      previewToolbar: <div data-testid="address-row"><button type="button" data-testid="row-open-tab">open</button></div>,
+    };
+    render(<Harness open contribution={contribution} />);
+    const dialog = await screen.findByRole('dialog', { name: 'Marketing site' });
+    const header = dialog.querySelector('header') as HTMLElement;
+    expect(within(header).getByTestId('object-panel-kind')).toHaveTextContent('Website');
+    expect(within(header).getByRole('button', { name: 'Stop' })).toBeInTheDocument();
+    expect(within(header).getByTestId('object-panel-publish')).toBeInTheDocument();
+    expect(within(header).getByTestId('object-panel-fullscreen')).toBeInTheDocument();
+    expect(within(header).queryByTestId('object-panel-open-tab')).toBeNull();
+    expect(within(dialog).getByTestId('address-row')).toBeInTheDocument();
+    expect(within(header).queryByTestId('address-row')).toBeNull();
+  });
+
+  it('regression: the readings (Preview · Code) are in the header, not a row of their own', async () => {
+    const contribution: CanvasSurfaceContribution = { readings: { available: ['preview', 'code'], active: 'preview' } };
+    render(<Harness open contribution={contribution} />);
+    const dialog = await screen.findByRole('dialog', { name: 'Marketing site' });
+    const readings = within(dialog).getByTestId('object-panel-readings');
+    expect(readings.closest('header')).not.toBeNull();
+    expect(within(readings).getAllByRole('button').length).toBeGreaterThan(0);
+  });
+
+  it('regression: the foot carries the panel foot (Problems, Terminal) instead of the view bar\'s App group, and the note that the world stays live', async () => {
+    const contribution: CanvasSurfaceContribution = {
+      foot: <button type="button">Problems (2)</button>,
+      controls: <span>App group caption</span>,
+    };
+    render(<Harness open contribution={contribution} />);
+    const foot = await screen.findByTestId('object-panel-foot');
+    expect(within(foot).getByRole('button', { name: 'Problems (2)' })).toBeInTheDocument();
+    expect(within(foot).queryByText('App group caption')).toBeNull();
+    expect(within(foot).getByTestId('object-panel-note')).toHaveTextContent('The world stays live behind this panel. Drag its edge to resize.');
+  });
+});

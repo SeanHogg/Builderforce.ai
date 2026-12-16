@@ -1,7 +1,7 @@
 /**
  * delegationRequest — the user asked for sub-agents, so the run starts them.
  *
- * Ported from `brain-embedded/src/delegationRequest.ts` (WS2c, PRD 35 §4 row 2e), made
+ * Ported from `packages/brain-embedded/src/delegationRequest.ts` (WS2c, PRD 35 §4 row 2e), made
  * surface-neutral by replacing the Brain-specific trace event with the policy's own
  * minimal event shape (a label + a category). The two halves stay one module so they
  * cannot disagree:

@@ -89,8 +89,15 @@
         "../../../packages/creation-canvas-contract/src/creativeCapabilities.ts"
       ],
       "@builderforce/agent-loop": ["../../../packages/agent-loop/src/index.ts"],
+      "@builderforce/agent-loop/parse-tool-call": ["../../../packages/agent-loop/src/parseToolCall.ts"],
       // The canvas runs on the one agent: `@builderforce/agent-run` and everything it imports.
       "@builderforce/agent-run": ["../../../packages/agent-run/src/index.ts"],
+      "@builderforce/agent-run/workflow-metrics": ["../../../packages/agent-run/src/telemetry/workflowMetrics.ts"],
+      "@builderforce/agent-run/gateway-transport": ["../../../packages/agent-run/src/gatewayModelTransport.ts"],
+      "@builderforce/pipeline-bench/contract": ["../../../packages/pipeline-bench/src/contract.ts"],
+      "@builderforce/pipeline-bench/suite-runner": ["../../../packages/pipeline-bench/src/benchSuiteRunner.ts"],
+      "@builderforce/pipeline-bench/driver-kit": ["../../../packages/pipeline-bench/src/driverKit.ts"],
+      "@builderforce/pipeline-bench/scripted-model": ["../../../packages/pipeline-bench/src/scriptedBenchModel.ts"],
       "@builderforce/agent-world/run-state": ["../../../packages/agent-world/src/runState.ts"],
       "@builderforce/agent-world/stream": ["../../../packages/agent-world/src/stream.ts"],
       "@builderforce/agent-env": ["../../../packages/agent-env/src/index.ts"],

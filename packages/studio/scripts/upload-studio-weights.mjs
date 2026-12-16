@@ -18,7 +18,7 @@
  * What it uploads
  * ---------------
  * The MANIFEST below mirrors `MODEL_REGISTRY` in
- * `studio/src/engine/diffusion-engine.ts` — same model ids, same `hfRepo`, same
+ * `packages/studio/src/engine/diffusion-engine.ts` — same model ids, same `hfRepo`, same
  * per-model file list (text encoder, UNet [+ external-data sidecar], VAE
  * decoder [+ sidecar]). KEEP IT IN SYNC: if you add a model or change a file
  * path in the registry, update this manifest too (a wrong path here uploads to a
@@ -64,7 +64,7 @@ import { pipeline } from 'node:stream/promises';
 
 /**
  * Canonical model → R2 file manifest. Mirrors MODEL_REGISTRY[*].files +
- * MODEL_REGISTRY[*].hfRepo in studio/src/engine/diffusion-engine.ts.
+ * MODEL_REGISTRY[*].hfRepo in packages/studio/src/engine/diffusion-engine.ts.
  */
 const MANIFEST = [
   {

@@ -1,0 +1,133 @@
+/**
+ * The ONE way a surface runs the prompt sample: inside that surface's OWN vitest, so every driver loads exactly as its unit
+ * tests do (its aliases, its mocks: the cloud driver's PGlite database only exists under vitest). A surface's
+ * `bench.suite.test.ts` is one line, `defineBenchSuite('<surface>', () => driver, { describe, it })`. The test API is handed in
+ * (not imported here) so `vitest` resolves from the surface's own install: this package installs nothing.
+ *
+ * The suite registers only when `PIPELINE_BENCH_OUT` is set (`bin/bench.mjs` sets it), so a normal `vitest run` skips it.
+ * Each run of each prompt that applies to the surface is written to `$PIPELINE_BENCH_OUT/<surface>/<promptId>/<n>.json` as a
+ * `BenchRecord` (the run and its request drift); the CLI reads them back and does every comparison and gate itself.
+ *
+ * Env: `PIPELINE_BENCH_RUNS` (repeats, default 5), `PIPELINE_BENCH_MODE` (`replay` default | `record` | `live`),
+ * `PIPELINE_BENCH_CASSETTES` (default this package's `cassettes/`), `PIPELINE_BENCH_PROMPTS` (comma-separated ids),
+ * `PIPELINE_BENCH_MODEL` (the pinned model for record/live).
+ */
+
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createBenchModel } from "./cassette.js";
+import { fileCassetteStore, type CassetteStore } from "./cassetteStore.js";
+import type { BenchDriver, BenchMode, BenchPrompt, BenchRun } from "./contract.js";
+import type { BenchRecord } from "./report.js";
+import { stopTrigger } from "./stopTrigger.js";
+import { loadSuite, runsOn } from "./suite.js";
+
+export const BENCH_ENV = {
+  out: "PIPELINE_BENCH_OUT",
+  runs: "PIPELINE_BENCH_RUNS",
+  mode: "PIPELINE_BENCH_MODE",
+  cassettes: "PIPELINE_BENCH_CASSETTES",
+  prompts: "PIPELINE_BENCH_PROMPTS",
+  model: "PIPELINE_BENCH_MODEL",
+} as const;
+
+export const DEFAULT_RUNS = 5;
+/** One run may take this long before the test fails (a live turn is slow; a hung run must still end). */
+const RUN_TIMEOUT_MS = 300_000;
+
+export const SUITE_DIR = fileURLToPath(new URL("./suite", import.meta.url));
+export const CASSETTE_DIR = fileURLToPath(new URL("../cassettes", import.meta.url));
+
+export interface BenchSuiteEnv {
+  out?: string;
+  runs: number;
+  mode: BenchMode;
+  cassettes: string;
+  prompts?: string[];
+  pin?: string;
+}
+
+const MODES: readonly BenchMode[] = ["replay", "record", "live"];
+
+/** The suite's settings from the environment; a bad value fails loudly rather than benchmarking the wrong thing. */
+export function benchSuiteEnv(env: Readonly<Record<string, string | undefined>> = process.env): BenchSuiteEnv {
+  const runs = env[BENCH_ENV.runs] === undefined ? DEFAULT_RUNS : Number(env[BENCH_ENV.runs]);
+  if (!Number.isInteger(runs) || runs < 1) throw new Error(`${BENCH_ENV.runs} must be a whole number of at least 1`);
+  const mode = (env[BENCH_ENV.mode] ?? "replay") as BenchMode;
+  if (!MODES.includes(mode)) throw new Error(`${BENCH_ENV.mode} must be one of ${MODES.join(", ")}`);
+  const prompts = env[BENCH_ENV.prompts]?.split(",").map((p) => p.trim()).filter(Boolean);
+  return {
+    ...(env[BENCH_ENV.out] ? { out: env[BENCH_ENV.out] } : {}),
+    runs, mode,
+    cassettes: env[BENCH_ENV.cassettes] || CASSETTE_DIR,
+    ...(prompts?.length ? { prompts } : {}),
+    ...(env[BENCH_ENV.model] ? { pin: env[BENCH_ENV.model] } : {}),
+  };
+}
+
+/** The prompts of the sample that run on `surface`, narrowed to the selected ids. */
+export function promptsFor(surface: string, prompts: readonly BenchPrompt[], selected?: readonly string[]): BenchPrompt[] {
+  return prompts.filter((p) => runsOn(p, surface) && (!selected || selected.includes(p.id)));
+}
+
+const failedRun = (surface: string, prompt: BenchPrompt, error: unknown, elapsedMs: number): BenchRun => ({
+  surface, promptId: prompt.id, workflow: [], toolCalls: [], modelTurns: {}, outcomeText: "",
+  usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 }, endToEndMs: elapsedMs,
+  error: error instanceof Error ? error.message : String(error),
+});
+
+/**
+ * One run of one prompt: the driver with a fresh bench model; a thrown driver is recorded as a failed run, never lost. A prompt
+ * with `stop` has its signal aborted by the bench (`stopTrigger`) and the stop recorded beside the run.
+ */
+export async function runBenchPrompt(
+  surface: string, driver: BenchDriver, prompt: BenchPrompt, settings: Pick<BenchSuiteEnv, "mode" | "pin">, store: CassetteStore,
+  now: () => number = Date.now,
+): Promise<BenchRecord> {
+  const model = createBenchModel({ mode: settings.mode, promptId: prompt.id, surface, store, ...(settings.pin ? { pin: settings.pin } : {}) });
+  const controller = new AbortController();
+  const trigger = stopTrigger(model, prompt.stop, controller);
+  const started = now();
+  let run: BenchRun;
+  try {
+    run = await driver.start(prompt, trigger.model, controller.signal);
+  } catch (error) {
+    run = failedRun(surface, prompt, error, now() - started);
+  }
+  return { run, drift: model.requests(), ...(prompt.stop ? { stop: trigger.outcome() } : {}) };
+}
+
+/** Where run `n` of a prompt on a surface is written. */
+export const recordPath = (out: string, surface: string, promptId: string, n: number): string => join(out, surface, promptId, `${n}.json`);
+
+export function writeRecord(out: string, surface: string, promptId: string, n: number, record: BenchRecord): void {
+  const file = recordPath(out, surface, promptId, n);
+  mkdirSync(join(out, surface, promptId), { recursive: true });
+  writeFileSync(file, `${JSON.stringify(record, null, 2)}\n`);
+}
+
+/** The two vitest functions the suite registers with, as the surface's own vitest provides them. */
+export interface BenchTestApi {
+  describe: { runIf(condition: boolean): (name: string, factory: () => void) => void };
+  it(name: string, fn: () => Promise<void>, timeout?: number): void;
+}
+
+/** Register the surface's bench suite (skipped unless `PIPELINE_BENCH_OUT` is set). */
+export function defineBenchSuite(
+  surface: string, makeDriver: () => BenchDriver | Promise<BenchDriver>, { describe, it }: BenchTestApi, env: BenchSuiteEnv = benchSuiteEnv(),
+): void {
+  describe.runIf(Boolean(env.out))(`pipeline bench: ${surface}`, () => {
+    if (!env.out) return;
+    const out = env.out;
+    const store = fileCassetteStore(env.cassettes);
+    for (const prompt of promptsFor(surface, loadSuite(SUITE_DIR), env.prompts)) {
+      for (let n = 0; n < env.runs; n += 1) {
+        it(`${prompt.id} #${n}`, async () => {
+          const record = await runBenchPrompt(surface, await makeDriver(), prompt, env, store);
+          writeRecord(out, surface, prompt.id, n, record);
+        }, RUN_TIMEOUT_MS);
+      }
+    }
+  });
+}

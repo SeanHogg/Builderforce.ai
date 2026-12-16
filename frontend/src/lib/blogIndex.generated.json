@@ -60,7 +60,7 @@
     "slug": "slash-commands-now-work-on-the-web",
     "title": "Type / on the web. Start an app from a kit in one line.",
     "date": "2026-12-08",
-    "description": "The slash commands that used to exist only in the desktop app now work in the web composer, in the Brain panel, in Studio and on the creation canvas. Type /starter-kit react-node and a new app is created and opened on your board, instantly, with no model round-trip.",
+    "description": "The slash commands that used to exist only in the desktop app now work in the web composer, in the Brain panel and on the creation canvas. Type /starter-kit react-node and a new app is created and opened on your board, instantly, with no model round-trip.",
     "tags": [
       "creation-canvas",
       "slash-commands",
@@ -74,7 +74,7 @@
     "slug": "start-an-agent-team-from-a-starter-kit",
     "title": "Start an agent team from a starter kit, and work with it in the Room",
     "date": "2026-12-08",
-    "description": "The growth workforce starter kit gives you five agents with a budget, an autonomy level and fixture sources. Launch it from the chat, from /launch in VS Code or from the Studio preview, review what it asks for, start it, and approve its actions from each agent's desk in the 3D room.",
+    "description": "The growth workforce starter kit gives you five agents with a budget, an autonomy level and fixture sources. Launch it from the chat, from /launch in VS Code or from the canvas preview, review what it asks for, start it, and approve its actions from each agent's desk in the 3D room.",
     "tags": [
       "agents",
       "workforce",
@@ -495,7 +495,7 @@
     "slug": "no-account-no-gpu-you-choose-where-it-runs",
     "title": "No account, no GPU, no network — and you choose where your words go",
     "date": "2026-10-21",
-    "description": "Studio and Rovr now open with a working model and no account, no sign-up call and no GPU required. Every surface — the web, the VS Code extension and the Rovr side panel — asks one question about where your words run: Local only, Hybrid or one Specific model. And Hybrid learns, on your device, which turns to keep local.",
+    "description": "The canvas and Rovr now open with a working model and no account, no sign-up call and no GPU required. Every surface — the web, the VS Code extension and the Rovr side panel — asks one question about where your words run: Local only, Hybrid or one Specific model. And Hybrid learns, on your device, which turns to keep local.",
     "tags": [
       "local-models",
       "on-device",
@@ -583,7 +583,7 @@
     "slug": "agents-that-run-their-own-code",
     "title": "The Brain now runs its own code — install, test and build, right in your browser",
     "date": "2026-10-16",
-    "description": "An agent that writes code but cannot run it hands you unverified work. The Brain on the canvas and in Studio now installs packages, runs tests, builds and type-checks in your own browser, fixes what fails, and shows you a change that has already passed.",
+    "description": "An agent that writes code but cannot run it hands you unverified work. The Brain on the canvas now installs packages, runs tests, builds and type-checks in your own browser, fixes what fails, and shows you a change that has already passed.",
     "tags": [
       "creation-canvas",
       "webcontainers",
@@ -782,7 +782,7 @@
     "slug": "make-video-scenes-and-movies-on-the-canvas",
     "title": "Describe a story, get a movie — video on the canvas",
     "date": "2026-10-04",
-    "description": "The canvas now turns a sentence into a real video clip, and a story into a planned, rendered and edited short movie. Studio can put generated clips straight into the apps it builds.",
+    "description": "The canvas now turns a sentence into a real video clip, and a story into a planned, rendered and edited short movie. The canvas can put generated clips straight into the apps it builds.",
     "tags": [
       "creation-canvas",
       "video",
@@ -794,9 +794,9 @@
   },
   {
     "slug": "studio-makes-the-images-your-app-needs",
-    "title": "Studio makes the images your app needs",
+    "title": "The canvas makes the images your app needs",
     "date": "2026-10-04",
-    "description": "Builderforce Studio now generates the hero art, illustrations and product shots in the apps it builds, stores them in your workspace, and writes permanent links into the code, so a first draft looks like the real thing.",
+    "description": "The Builderforce canvas now generates the hero art, illustrations and product shots in the apps it builds, stores them in your workspace, and writes permanent links into the code, so a first draft looks like the real thing.",
     "tags": [
       "studio",
       "images",
@@ -824,7 +824,7 @@
     "slug": "your-canvas-app-is-a-real-project",
     "title": "The App on your canvas is now a real project",
     "date": "2026-10-04",
-    "description": "Press App on any canvas and you get the full Studio workspace in place, with real files, a runtime that can run a server, a terminal, a database and publishing. No account is needed to start, and \"Keep your work\" carries the app into one.",
+    "description": "Press App on any canvas and you get the canvas's full app workspace in place, with real files, a runtime that can run a server, a terminal, a database and publishing. No account is needed to start, and \"Keep your work\" carries the app into one.",
     "tags": [
       "creation-canvas",
       "studio",
@@ -837,9 +837,9 @@
   },
   {
     "slug": "builderforce-studio-describe-it-run-it",
-    "title": "Builderforce Studio — describe an app, watch it run, keep every version",
+    "title": "The Builderforce canvas — describe an app, watch it run, keep every version",
     "date": "2026-10-03",
-    "description": "studio.builderforce.ai turns a prompt into a running app in one window. Every agent turn becomes a version you can restore, the app's data has its own Database view, and Node, Vue and Svelte projects run right in your browser.",
+    "description": "builderforce.ai/create turns a prompt into a running app in one window. Every agent turn becomes a version you can restore, the app's data has its own Database view, and Node, Vue and Svelte projects run right in your browser.",
     "tags": [
       "studio",
       "app-development",
@@ -2571,7 +2571,7 @@
     "slug": "video-resume-examples-that-land-interviews",
     "title": "Video Resume Examples That Land Interviews (And the Patterns Behind Them)",
     "date": "2026-04-26",
-    "description": "Three worked examples — Hook-Led, Story-Led, Pivot-Led — showing what separates a video resume that gets a callback from one that gets ignored. Each opens in Studio as a starter template.",
+    "description": "Three worked examples — Hook-Led, Story-Led, Pivot-Led — showing what separates a video resume that gets a callback from one that gets ignored. Each opens on the canvas as a starter template.",
     "tags": [
       "video-resume",
       "creation-canvas",

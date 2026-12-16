@@ -1,7 +1,7 @@
 ---
 title: No account, no GPU, no network — and you choose where your words go
 date: 2026-10-21
-description: Studio and Rovr now open with a working model and no account, no sign-up call and no GPU required. Every surface — the web, the VS Code extension and the Rovr side panel — asks one question about where your words run: Local only, Hybrid or one Specific model. And Hybrid learns, on your device, which turns to keep local.
+description: The canvas and Rovr now open with a working model and no account, no sign-up call and no GPU required. Every surface — the web, the VS Code extension and the Rovr side panel — asks one question about where your words run: Local only, Hybrid or one Specific model. And Hybrid learns, on your device, which turns to keep local.
 tags: [local-models, on-device, privacy, inference-modes, rovr, vscode, product]
 author: Sean Hogg
 ---
@@ -20,7 +20,7 @@ None of those is a reason to stop someone thinking. An idea at eleven at night, 
   "title": "What it took to ask the first question",
   "columns": [
     { "title": "Before", "hue": "muted", "items": ["Create an account", "Wait for the workspace to call home", "Have a GPU with WebGPU — or use the cloud", "Be online", "Trust the default about where your words go"] },
-    { "title": "Now", "hue": "idea", "items": ["Open Studio or Rovr", "A model on this device answers", "On the GPU if you have one, on the CPU if you don't", "Offline once it's downloaded", "Pick Local only, Hybrid or Specific — and see when it switches"] }
+    { "title": "Now", "hue": "idea", "items": ["Open a canvas or Rovr", "A model on this device answers", "On the GPU if you have one, on the CPU if you don't", "Offline once it's downloaded", "Pick Local only, Hybrid or Specific — and see when it switches"] }
   ],
   "caption": "Signing in is still worth it — Hybrid by default, sync, connected accounts and recall — but it is now something you choose, not a gate in front of the first word."
 }
@@ -66,7 +66,7 @@ Open the `/` menu in the composer, choose **Model**, and the first thing you see
 
 ## No account, no API call
 
-Studio and Rovr now start **anonymously**. There is no sign-up and no call to our servers to begin: the page loads, a local model loads in your browser, and you are working. Everything you do in that state stays on your device, because there is nowhere else for it to go.
+The canvas and Rovr now start **anonymously**. There is no sign-up and no call to our servers to begin: the page loads, a local model loads in your browser, and you are working. Everything you do in that state stays on your device, because there is nowhere else for it to go.
 
 Signing in adds the things that genuinely need an account — Hybrid by default, sync across devices, connected provider accounts and recall of what you've done before. If you want the cloud without an account, choosing **Hybrid** as a guest opts you into a small guest allowance; that's the only point at which a guest's words leave the device, and it's one you chose.
 
@@ -81,7 +81,7 @@ The [last release](/blog/models-that-run-on-your-machine) brought models you dow
   "kind": "flow",
   "title": "Where a local model runs, by surface",
   "steps": [
-    { "label": "builderforce.ai", "note": "Studio and the canvas: the GPU when WebGPU is available, otherwise the CPU, always in a background worker.", "hue": "idea" },
+    { "label": "builderforce.ai", "note": "The canvas: the GPU when WebGPU is available, otherwise the CPU, always in a background worker.", "hue": "idea" },
     { "label": "Rovr", "note": "The Chrome side panel runs the same models the same way — GPU first, CPU when there isn't one.", "hue": "run" },
     { "label": "VS Code", "note": "The extension uses the editor panel's GPU when it has one, and runs on the CPU in the extension itself when it doesn't.", "hue": "make", "tag": "both paths" }
   ],
@@ -138,7 +138,7 @@ The most expensive moment in any project is not the build. It is the idea that n
 
 ## What you can do with it today
 
-- **Start without an account.** Open Studio or Rovr and ask your first question; a model on your device answers.
+- **Start without an account.** Open a canvas or Rovr and ask your first question; a model on your device answers.
 - **Keep it on your machine, by rule.** Choose **Local only** and nothing is sent — not your prompts, not a live connection.
 - **Run a model on any laptop.** No GPU, no problem: Bonsai runs on the CPU on the web, in Rovr and in VS Code.
 - **Let Hybrid do the routing.** Local first, the free cloud tier next, a notice when it switches — and fewer wasted local attempts the longer you use it.
@@ -151,4 +151,4 @@ Open the `/` menu, choose **Model**, and pick how you want it to run.
 
 **Related reading:** [Run a model on your own machine](/blog/models-that-run-on-your-machine) · [Local-first AI in the browser, done properly](/blog/local-first-ai-webgpu-in-the-browser) · [Meet Rovr](/blog/rovr-your-assistant-in-the-browser) · [Create before you sign up](/blog/create-before-you-sign-up) · [Read, Prove, Build](/blog/read-prove-build-the-inner-loop)
 
-[Open Studio](/studio) and ask it something — no account needed.
+[Open a canvas](/create) and ask it something — no account needed.

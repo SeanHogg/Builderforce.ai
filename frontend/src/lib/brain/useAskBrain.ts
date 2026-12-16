@@ -1,5 +1,6 @@
 // No `'use client'`: this module exports a hook, not a component, so a directive marks no boundary (the `domainExtras.tsx` rule).
 
+import { canvasSessionPath } from '@/lib/canvas/canvasHost';
 import { useCallback } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useOptionalBrainContext } from '@seanhogg/builderforce-brain-embedded';
@@ -87,7 +88,7 @@ export function useAskBrain(): (request: AskBrainRequest) => void {
     });
     // Closing the panel is closing the PAGE — it goes back to the board, by id, exactly as
     // `ShellPanel`'s own close does.
-    if (plan === 'compose-and-close') router.push(`/create/${boardId}`);
+    if (plan === 'compose-and-close') router.push(canvasSessionPath(boardId));
     // The prompt goes into the on-screen board's composer as a draft (the person still
     // presses send) and the composer takes focus — the receiver the board registered.
     seedCanvasComposer(prompt ?? '');

@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "headroom": 0.25,
+  "defaults": {
+    "surface:host_policy_gates": { "p95Ms": 20 },
+    "surface:host_directives": { "p95Ms": 20 },
+    "surface:host_grounding": { "p95Ms": 150 },
+    "surface:host_identity_bind": { "p95Ms": 50 },
+    "surface:host_tool_catalog": { "p95Ms": 300 },
+    "surface:host_model_setup": { "p95Ms": 20 },
+    "route": { "p95Ms": 5 },
+    "outcome:answered_prefetch": { "p95Ms": 300 },
+    "outcome:answered_memory": { "p95Ms": 2500 },
+    "start": { "p95Ms": 50 },
+    "start:host_journal": { "p95Ms": 50 },
+    "start:host_change_set": { "p95Ms": 50 },
+    "compose": { "p95Ms": 5 },
+    "work": { "p95Ms": 20 },
+    "opening:context_pack": { "p95Ms": 400 },
+    "kernel:model_request": { "p95Ms": 30, "per": "turn" },
+    "dispatch:governance_check": { "p95Ms": 20, "per": "call" },
+    "dispatch:guard_check": { "p95Ms": 20, "per": "call" },
+    "dispatch:platform_preflight": { "p95Ms": 20, "per": "call" },
+    "spawn": { "p95Ms": 100 },
+    "ledger": { "p95Ms": 10 },
+    "finish:close_out": { "p95Ms": 50 },
+    "finish:user_stop": { "p95Ms": 500 },
+    "settle:store_save": { "p95Ms": 100 },
+    "settle:memory_consolidate": { "p95Ms": 500 },
+    "grade": { "p95Ms": 5 }
+  },
+  "prompts": {
+    "greeting": { "maxModelTurns": 0, "maxToolCalls": 0 },
+    "memory-recall": { "maxModelTurns": 0, "maxToolCalls": 0 },
+    "read-only": { "maxModelTurns": 2, "maxToolCalls": 1 },
+    "single-edit": { "maxModelTurns": 4, "maxToolCalls": 3 },
+    "multi-edit-test": { "maxModelTurns": 6, "maxToolCalls": 6 },
+    "plan-only": { "maxModelTurns": 2, "maxToolCalls": 2 },
+    "spawn-child": { "maxModelTurns": 6, "maxToolCalls": 4 },
+    "stop-midrun": { "maxModelTurns": 2, "maxToolCalls": 2 }
+  },
+  "knownFindings": []
+}

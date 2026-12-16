@@ -46,7 +46,7 @@ Run these commands independently from the listed directories, which are relative
   { "cwd": ".", "command": "node scripts/check-one-execution.mjs --enforce" },
   { "cwd": ".", "command": "node scripts/check-source-package-graph.mjs" },
   { "cwd": "packages/agent-run", "command": "pnpm exec vitest run --maxWorkers=3 --pool=threads" },
-  { "cwd": "brain-embedded", "command": "pnpm exec vitest run src/crossAdapterConformance.test.ts src/run/runPrepared.door.test.ts src/runStore/openingSections.test.ts src/triageReport.regression.test.ts src/chatDiagnosticsReport.test.ts --maxWorkers=2 --pool=threads" },
+  { "cwd": "packages/brain-embedded", "command": "pnpm exec vitest run src/crossAdapterConformance.test.ts src/run/runPrepared.door.test.ts src/runStore/openingSections.test.ts src/triageReport.regression.test.ts src/chatDiagnosticsReport.test.ts --maxWorkers=2 --pool=threads" },
   { "cwd": "clients/vscode", "command": "pnpm exec vitest run src/participantRun.test.ts src/brainRunHost.entryPoint.test.ts src/hostStartGate.test.ts src/childRunSpawner.test.ts --maxWorkers=2 --pool=threads" },
   { "cwd": "agent-runtime", "command": "pnpm exec vitest run src/conformance/crossAdapter.test.ts src/run/onPremSubagents.openRun.test.ts src/run/channelAdapter.test.ts src/run/channelOutcome.test.ts --maxWorkers=2 --pool=threads" },
   { "cwd": "api", "command": "pnpm exec vitest run src/application/llm/chatDiagnosticsToolCatalog.test.ts src/application/runtime/cloudChildSpec.test.ts src/application/runtime/cloudChildRuns.test.ts src/application/runtime/cloudAdapter.sharedTask.test.ts --maxWorkers=2 --pool=threads" }
@@ -71,7 +71,7 @@ Shared full-routing defaults, persisted resume decisions and `openingRows` gover
 
 - Seven model turns, 16 tool calls and zero recorded tool errors; four tool results were trimmed, with a 44,951-token prompt peak. There was one successful edit and no dispatch. Local execution is legitimate; zero cloud runs is not a pipeline defect.
 - `builtin_chats_diagnostics` returned an empty stored-capture list. That means no captures were returned, not that no failure or pressure occurred. The transcript ran searches and an outline, but no test, typecheck or execution guard before claiming all six contracts passed. Importing `spawnChild` does not validate ports-only policy ownership, and removing `runNativeBrain` does not establish participant host behavior.
-- The warning predicts a premium entitlement rejection/fallback even though provenance says `servedBy: own`, all seven turns used the selected local model, and no provider failure/failover was recorded. `brain-embedded/src/chatDiagnostics.ts` emits that warning from configured funding and plan entitlement without considering observed own-account provenance. Correct the conclusion; this report does not establish a gateway entitlement failure.
+- The warning predicts a premium entitlement rejection/fallback even though provenance says `servedBy: own`, all seven turns used the selected local model, and no provider failure/failover was recorded. `packages/brain-embedded/src/chatDiagnostics.ts` emits that warning from configured funding and plan entitlement without considering observed own-account provenance. Correct the conclusion; this report does not establish a gateway entitlement failure.
 - The healthy verdict says “no context pressure” while `contextPressureOnly` is true and the next paragraph reports trimming. `brainDiagnosticsText.ts` supplies the unconditional healthy sentence. Trimming alone is not evidence of a broken run, but the two statements must agree.
 - `staffingSummary.ts:sessionShippedInTrace` counts successful edits as well as commits/pushes. Therefore `sessionShipped: 1` is evidence of local work, not delivery. The supplied transcript contains no explicit `git_commit` or `git_push` call and no commit/push receipt. The earlier MK-45-SHIP sentence overstated the evidence. *(Journal, 2026-11-24: the supplied transcript stopped at step 5. Step 6 did commit, as `7bdcdfb8f` / rewritten `82dcf2bd6`, and nothing was pushed. See MK-45-SHIP.)*
 - Step 4's self-review `git_diff` returned `(no output)` for a file it had just edited. The agent spent step 5 re-checking through `run_command`. Root cause: with an explicit `repo`, `runInRepoScope` (`packages/agent-tools/src/git-repo-scope.ts`) passed the workspace-relative path `Builderforce.ai/docs/specs/make.md` to `git diff` unchanged, with the repo as cwd. That pathspec matches nothing, so git exits 0 with empty output. `git_history` had the same defect, and `git_diff` also omitted staged changes. Fixed in this pass (see DONE.md, 2026-11-24).
@@ -435,7 +435,7 @@ Started here, because the review confirmed them and they do not depend on an ope
 ## PRD 09 — Cloud Agent Validation & Hardening
 
 > Consolidated 2026-11-17 from `docs/specs/09-prd-cloud-agent-validation.md`. Verified against code 2026-11-17: Mostly built.
-> Finished sections are archived in DONE.md ("PRD 09: finished sections archived on consolidation");
+> Finished sections are archived in docs/done/2026-11.md ("PRD 09: finished sections archived on consolidation");
 > section numbers are kept, so a gap in numbering is a shipped section.
 
 ### §2.2 Operator decisions (2026-11-08) — still binding
@@ -531,7 +531,7 @@ A scripted run under `qa-e2e/` that:
 ## PRD 23 — Manager PR Review, Acceptance Evidence, and Ticket Recovery
 
 > Consolidated 2026-11-17 from `docs/specs/23-prd-manager-pr-ticket-recovery.md`. Verified against code 2026-11-17: Mostly built (dry-run; not live).
-> Finished sections are archived in DONE.md ("PRD 23: finished sections archived on consolidation");
+> Finished sections are archived in docs/done/2026-11.md ("PRD 23: finished sections archived on consolidation");
 > section numbers are kept, so a gap in numbering is a shipped section.
 
 ### §0 The rule
@@ -590,7 +590,7 @@ A ticket is not complete because an agent stopped, a PR exists, or a narrative s
 ## PRD 37 — Coordinated Role Participation & Execution Verification
 
 > Consolidated 2026-11-17 from `docs/specs/37-prd-coordinated-role-participation.md`. Verified against code 2026-11-17: Shipped, three small gaps.
-> Finished sections are archived in DONE.md ("PRD 37: finished sections archived on consolidation");
+> Finished sections are archived in docs/done/2026-11.md ("PRD 37: finished sections archived on consolidation");
 > section numbers are kept, so a gap in numbering is a shipped section.
 
 ### §5.10 Incident-management linkage — process-improvement loop
@@ -613,11 +613,11 @@ Reconcile the task-status flow and `SwimlaneCoordinator`/`ticket_runs` around th
 ## PRD 45 — Deterministic run gates and loop economics
 
 > Consolidated 2026-11-17 from `docs/specs/45-prd-deterministic-run-gates.md` (and its triage log `45-triage-backlog-2026-11-13.md`). Verified against code 2026-11-17: Mostly built.
-> Finished sections are archived in DONE.md ("PRD 45: finished sections archived on consolidation");
+> Finished sections are archived in docs/done/2026-11.md ("PRD 45: finished sections archived on consolidation");
 > section numbers are kept, so a gap in numbering is a shipped section.
 
 ### §4.5 Directive
-Superseded 2026-11-19 by [PRD 48 §2](../../DONE.md) (shipped, archived in DONE.md): `selfReviewShipDirective` and `unshippedChangeNudge` are replaced by `shipDirective(policy)` / `shipNudge(policy)`, and the wording fix below lands there. `VERIFY_STEP` stays shared and unchanged.
+Superseded 2026-11-19 by [PRD 48 §2](../../DONE.md) (shipped, archived in docs/done/2026-11.md): `selfReviewShipDirective` and `unshippedChangeNudge` are replaced by `shipDirective(policy)` / `shipNudge(policy)`, and the wording fix below lands there. `VERIFY_STEP` stays shared and unchanged.
 
 **Verified locally 2026-11-28:** The active directive and nudge in `packages/run-guards/src/shipPolicy.ts` match PRD 48. The ship policy suite passed 56 tests. The historical chat #300 journal records an edit and a commit. A publish receipt is still required before calling that run shipped.
 
@@ -642,7 +642,7 @@ A replay of the pre-gate journals re-derives the W0 baseline only; the targets a
 ## PRD 49 — Methodology personas and the `.builderforce/` workspace layout (TIP Code parity)
 
 > Opened 2026-11-21 from a comparison brief against a competitor VS Code extension ("Universal Code" / TIP Code), the
-> second after the cost-lever parity audit (archived in DONE.md, 2026-11-18). The brief was checked against our code
+> second after the cost-lever parity audit (archived in docs/done/2026-11.md, 2026-11-18). The brief was checked against our code
 > the same day; this PRD holds only the behaviour we lack, mapped onto our own seams. TIP's file paths are not ours and
 > are not cited as targets. Not adopted: the brief's delivery rules (reload-window prompt, `vendor/tip-portal`, a patch
 > bump per change), which describe TIP's own development loop; PRD 48's ship policy governs delivery here.
@@ -1374,7 +1374,7 @@ Do not drop `agents`, `skills`, or their old foreign-key columns until productio
 ## PRD 41 — Offline understanding and the run delta
 
 > Consolidated 2026-11-17 from `docs/specs/41-prd-offline-understanding-and-run-delta.md`. Verified against code 2026-11-17: Mostly built.
-> Finished sections are archived in DONE.md ("PRD 41 — finished sections, archived 2026-11-17", plus the earlier PRD 41 entries of 2026-11-07/08/10); section numbers are kept, so a gap in numbering is a shipped section.
+> Finished sections are archived in docs/done/2026-11.md ("PRD 41 — finished sections, archived 2026-11-17", plus the earlier PRD 41 entries of 2026-11-07/08/10); section numbers are kept, so a gap in numbering is a shipped section.
 > Paths: `MEM` = `builderforce-memory/packages/memory/src`, `RD` = `Builderforce.ai/packages/run-delta/src`, `VS` = `Builderforce.ai/clients/vscode/src`.
 
 ### §A6 Packaged acceptance (extends G27)
@@ -1655,7 +1655,7 @@ The loop for every workstream: implement → verify (targeted typecheck, guards,
 
 ## Design — Local-first closure: G03, G21 + G23, G27
 
-> Consolidated 2026-11-18 from `docs/design/local-first-closure-g03-g21-g23-g27.md`. Verified against code 2026-11-18: Mostly built. §1 (G03), §2 (G21 + G23), corrections C0–C9 and sequencing steps 1–3b shipped and are archived word for word in DONE.md ("Local-first closure: G03, G21 + G23, G27: finished sections archived on consolidation (2026-11-18)"); §3 (G27), its corrections C10–C11 and sequencing step 4 are open.
+> Consolidated 2026-11-18 from `docs/design/local-first-closure-g03-g21-g23-g27.md`. Verified against code 2026-11-18: Mostly built. §1 (G03), §2 (G21 + G23), corrections C0–C9 and sequencing steps 1–3b shipped and are archived word for word in docs/done/2026-11.md ("Local-first closure: G03, G21 + G23, G27: finished sections archived on consolidation (2026-11-18)"); §3 (G27), its corrections C10–C11 and sequencing step 4 are open.
 
 This design closes three ROADMAP › Local-first entries. Sources: the [Web, Rovr, and VSIX local-first architecture review](#design--web-rovr-and-vsix-local-first-architecture-and-batch-sync-review) below and [PRD 41 §B4](../../DONE.md) (archived).
 
@@ -1783,7 +1783,7 @@ sudo unshare --net --mount -- sh -c "ip link set lo up; sysctl -w net.ipv4.ip_un
 
 ## Design — Web, Rovr, and VSIX local-first architecture and batch sync review
 
-> Consolidated 2026-11-18 from `docs/design/vsix-offline-first-architecture-review.md` (static review, 2026-10-18, with a follow-up status section the same day). Verified against code 2026-11-18: Mostly built. G01, G03, G06–G19, G21–G26 are built (VSIX durable store `clients/vscode/src/durableLocalFirstStore.ts`, sync routes `api/src/presentation/routes/syncRoutes.ts` at `/api/sync/v1`, named importers `api/src/application/sync/importers/*`, `installSyncCoordinator.ts`, `installRunRecovery.ts`); the 2026-10-18 baseline sections, the finished gap rows, delivery steps 1–5 and the implementation-status follow-up are archived word for word in DONE.md ("Web, Rovr, and VSIX local-first architecture and batch sync review: finished sections archived on consolidation (2026-11-18)"). Open: G02, G04 (chats across devices), G05, G20, G27, the shared offline memory scope, the residual API chatter (delivery step 6) and the acceptance gates. The recommendation and the target contracts stay here as reference.
+> Consolidated 2026-11-18 from `docs/design/vsix-offline-first-architecture-review.md` (static review, 2026-10-18, with a follow-up status section the same day). Verified against code 2026-11-18: Mostly built. G01, G03, G06–G19, G21–G26 are built (VSIX durable store `clients/vscode/src/durableLocalFirstStore.ts`, sync routes `api/src/presentation/routes/syncRoutes.ts` at `/api/sync/v1`, named importers `api/src/application/sync/importers/*`, `installSyncCoordinator.ts`, `installRunRecovery.ts`); the 2026-10-18 baseline sections, the finished gap rows, delivery steps 1–5 and the implementation-status follow-up are archived word for word in docs/done/2026-11.md ("Web, Rovr, and VSIX local-first architecture and batch sync review: finished sections archived on consolidation (2026-11-18)"). Open: G02, G04 (chats across devices), G05, G20, G27, the shared offline memory scope, the residual API chatter (delivery step 6) and the acceptance gates. The recommendation and the target contracts stay here as reference.
 
 ### Recommendation (reference)
 
@@ -1846,7 +1846,7 @@ knowledge, retrieval, cognition and memory-learning primitives. No modality impl
 fact reconciliation or retrieval. Memory and inference are integrated through narrow ports. A local
 memory hit may satisfy an eligible request without loading an LLM. Today the product integration is
 more remote-dependent than the package: VSIX `src/cognition.ts` routes recall/remember through
-`bfApi`, and `brain-embedded/src/evermindMemory.ts` binds per-turn recall to the server. Those
+`bfApi`, and `packages/brain-embedded/src/evermindMemory.ts` binds per-turn recall to the server. Those
 bindings are replaced by shared local-memory services in every modality, with the server adapter
 kept behind sync and explicit connected features.
 
@@ -2234,7 +2234,7 @@ Neither phase holds the lock longer than a compaction does, so other windows (ol
 
 **Mostly implemented.** Reviewed against the repository on 2026-11-30. The Canvas replica, journal, sync importers, guest binding, editor media queue (now including DOCX figures and retained attachment bytes), device-board shell, recent-board seeding, the pull projector and pull-backed board reads are wired in. The browser release gate is written, type-checked and listed (10 tests) but has never been run.
 
-The scope is web Canvas boards, including `/studio/<id>`, the Studio library, the guest/start flow and other Canvas lenses. A project’s linked Canvas board is within scope. The `/studio/project/<id>` IDE and its files, runs and deploys are part of [PRD 31](#prd-31--build-run-and-ship-a-real-app-on-builderforce).
+The scope is web Canvas boards (`/create/<id>`), the canvas library (which absorbed the Studio home), the guest/start flow and other Canvas lenses. A project’s linked Canvas board is within scope. `/studio` exists only as a permanent redirect to `/create`. The project resolver `/create/build/<id>` and the project’s files, runs and deploys are part of [PRD 31](#prd-31--build-run-and-ship-a-real-app-on-builderforce).
 
 ### Implemented in the repository
 
@@ -2245,11 +2245,11 @@ The scope is web Canvas boards, including `/studio/<id>`, the Studio library, th
 | API contract | The shared contract and named importers accept `canvas-board`, `canvas-object`, `canvas-edge`, `canvas-timeline` and `canvas-media`. Importers enforce board roles and creation limits. Graph edits share `creationGraphWriter.ts` revision and event bookkeeping and schedule snapshots after commit. Existing REST and agent writers still use the Canvas domain tables. |
 | Migration and sign-in | `legacyBoardImport.ts` imports `builderforce:create:local-*` boards with durable markers and removes legacy keys after successful import. Legacy bookmarks redirect to the normalized UUID. `bindLocalBoard` moves a guest board and its children to the account destination and queues the parent before the children, keeping the same board URL. A plan refusal keeps the bound board on the device and opens the upgrade UI. Guest boards have no automatic retention deadline. |
 | Editor media | `storeCanvasMedia` writes bytes to IndexedDB or OPFS and records a small manifest. `mediaUploadQueue.ts` uploads only the active workspace's media (`activeTenantId`), re-checks the workspace before the request and before it writes the result, and sends the workspace with the file (`uploadCanvasFile` refuses a mismatch). A failed upload backs off from 30 seconds to 30 minutes (`nextAttemptAt`, local only) and stops after five attempts, then `BoardMediaIssues.tsx` lists it with a Retry. The blob store counts usage per workspace partition and admits against the asset store's 10 MiB and 100 MiB limits (`ASSET_MAX_BYTES`, shared through brain-embedded). Dropped and pasted images, meshes, DXF files, DOCX figures and retained attachment bytes go through the blob store; `boardMediaSink(boardId)` in `canvasFileDrop.ts` is the one `CanvasMediaSink` and returns `{ url, reference }`. A figure inside markdown is written as `media:<id>[?docx-rel=…]`; `DocumentBody` resolves it through `resolveMarkdownMediaUrl`, and on upload `replaceMediaRefs` / `rewriteMediaRefs` swap it for the uploaded URL (`withDocxRelationship` keeps the `docx-rel`). Attachment bytes are found by `attachmentSource.ts` in the order `sourceFileKey`, legacy `sourceDataUrl`, then `sourceMediaUrl` through a port; nothing new writes an inline `sourceDataUrl`. The brain upload route writes to the same UPLOADS bucket under `<tenantId>/private/media`, so the server's tenant checks on `sourceFileKey` hold unchanged. A refusal for size or room is shown with the `studio.media` messages. Blob storage and the board store use separate transactions. `boardMedia.ts` removes the blob if the manifest write fails. Uploaded blobs are evicted after a seven-day grace. |
-| Offline board shell | The service worker precaches the device shell and its route assets. A cold navigation to a known board through `/studio/<id>` or `/create/<id>` can reopen it from device storage, retaining its lens and deep-link parameters. Studio's start flow and library use the same shell offline. |
+| Offline board shell | The service worker precaches the device shell and its route assets. A cold navigation to a known board through `/create/<id>` can reopen it from the device shell (`/create/local`), retaining its lens and deep-link parameters. The canvas library's start flow and its device-held apps use the same shell offline. |
 | Recent boards and offline marks | `ResumeWorkBridge` seeds the 20 most recent workspace boards once per workspace after sign-in, online only (`seedRecentBoards`, reading through `seedBoardFromSource`, never over a held replica). Library cards from the device carry `availableOffline` and show `studio.library.availableOffline`; the library says so when offline. |
 | Offline templates | The catalogue list reopens from its last good copy (`lastKnownCatalog.ts`). Offline, prompt and pack entries still apply from the device; installing a workspace template is server work and its button is disabled with `creationCanvas.templateNeedsConnection`. |
 | Pull projection and board reads | `canvasSyncProjection.ts` reconciles a board (header with `canvasRevision`, objects, edges; deletes as tombstones) and its transcript (`canvas-timeline`, append-only, never tombstoned, stable id `canvasTimelineRecordId` with a `server:<rowId>` fallback) into `sync_records` and `sync_changes` in the importers' own payload shapes, batched per board set (`planBoardSetProjection`), and writes nothing when a record already matches. The creation-sessions router runs it after any successful board write. `POST /api/sync/v1/pull` takes optional `boardIds` (at most 50, UUIDs, otherwise 400 `invalid_board_ids`), keeps only readable ids (`readableBoardIds`), projects them on demand (`reconcileCanvasBoards` through the `projectCanvasBoards` port, first page only) and returns snapshot-mode Canvas records; a full board-pull page returns a snapshot cursor, and a delta cursor sent with `boardIds` gets a resnapshot. `BoardReconcileSource` reads through it (`snapshotsFromPulledRecords`), and `recentBoardSeed` makes one pull for N boards. A production backfill is not required; `POST /api/creation-sessions/sync-projection/backfill` (workspace manager, paged, `dryRun`) remains for warming. Release order: `Deploy frontend` needs `deploy-api`. |
-| Offline shell and models | `frontend/public/sw.js` caches visited `/studio` HTML and RSC responses at runtime, serves cached responses on 5xx and keeps API requests network-only. `SceneDeviceBody` exposes the on-device model download, which stores supported diffusion model weights and the CLIP tokenizer for later use. |
+| Offline shell and models | `frontend/public/sw.js` caches visited `/create` HTML and RSC responses at runtime, serves cached responses on 5xx and keeps API requests network-only. `SceneDeviceBody` exposes the on-device model download, which stores supported diffusion model weights and the CLIP tokenizer for later use. |
 
 The sync contract keeps one versioned record per board, object, edge, timeline entry and media manifest. Stable IDs, versioned event keys and parent dependencies make retry safe. Guests stay unbound until sign-in. Different-object edits can merge, same-object conflicts keep the local value visible, and a delete preserves the competing edit for recovery. The transcript is append-only and deduplicated by client message ID.
 
@@ -2280,7 +2280,7 @@ The sync contract keeps one versioned record per board, object, edge, timeline e
   consult the index with expansion before text recall.
 
 **Remaining (verified 2026-11-18):**
-- The `knowledge.ask` gate row runs ahead of `answerFromMemory` (`brain-embedded/src/runStore/runMemory.ts:105-107`), but builderforce-memory `packages/memory-mcp/src` never touches the knowledge index (0 hits for "knowledge"), so the `memory_recall` tool does not consult it. ROADMAP "`memory_recall` ignores the knowledge index".
+- The `knowledge.ask` gate row runs ahead of `answerFromMemory` (`packages/brain-embedded/src/runStore/runMemory.ts:105-107`), but builderforce-memory `packages/memory-mcp/src` never touches the knowledge index (0 hits for "knowledge"), so the `memory_recall` tool does not consult it. ROADMAP "`memory_recall` ignores the knowledge index".
 
 ### Done-checks — remaining
 
@@ -2322,7 +2322,7 @@ Option (a) was taken; the follow-up is open.
 6. The gate adds ≤ 30 ms p50 when tier 3 is skipped and ≤ 300 ms p95 with tier 3.
 
 **Remaining (verified 2026-11-18):**
-- Check 5, first half, is met: `brain-embedded/src/runStore/prefetchGate.test.ts:57` ("PREFETCH output goes to the volatile tail, not the transcript"). The turn-2 cache-hit probe is missing: no test in `packages/prefetch/src` or `brain-embedded/src/runStore/prefetchGate*.test.ts` measures it.
+- Check 5, first half, is met: `packages/brain-embedded/src/runStore/prefetchGate.test.ts:57` ("PREFETCH output goes to the volatile tail, not the transcript"). The turn-2 cache-hit probe is missing: no test in `packages/prefetch/src` or `packages/brain-embedded/src/runStore/prefetchGate*.test.ts` measures it.
 - Check 6: no latency measurement (`p50` / `p95` appear nowhere in `packages/prefetch/src`).
 
 ---
@@ -2330,7 +2330,7 @@ Option (a) was taken; the follow-up is open.
 ## PRD 38 — The knowledge graph (any directory; code and docs first)
 
 > Consolidated 2026-11-17 from `docs/specs/38-prd-knowledge-graph.md`. Verified against code 2026-11-17: Mostly built.
-> Finished sections are archived in DONE.md ("PRD 38: finished sections archived on consolidation");
+> Finished sections are archived in docs/done/2026-11.md ("PRD 38: finished sections archived on consolidation");
 > section numbers are kept, so a gap in numbering is a shipped section.
 
 ### A knowledge review of the `agentic` workspace fails — acceptance
@@ -2418,14 +2418,14 @@ A pack for json, yaml and csv. It has no date.
 - **Kill condition.** After eight weeks, if fewer than 10% of opens act on a finding *and* `knowledge.ask` answers under 5% of questions about reviewed roots, cut back to the code pack's Structure, Partitions and Live, and drop the docs judgement pass.
 
 **Remaining (verified 2026-11-17):**
-- No instrumentation for opens, entry-point attribution or act-on-finding share: `rg "knowledge\.(open|opened|reviewed)|kg\.open|actOnFinding"` over `api/src`, `clients/vscode/src`, `packages/knowledge-graph-view/src`, `packages/knowledge-browser/src` → 0. The `knowledge.ask` `skippedLlm` savings row exists (gate ledger, `brain-embedded/src/localChat/gateLedger.ts`). The kill condition cannot be read until open/act events exist.
+- No instrumentation for opens, entry-point attribution or act-on-finding share: `rg "knowledge\.(open|opened|reviewed)|kg\.open|actOnFinding"` over `api/src`, `clients/vscode/src`, `packages/knowledge-graph-view/src`, `packages/knowledge-browser/src` → 0. The `knowledge.ask` `skippedLlm` savings row exists (gate ledger, `packages/brain-embedded/src/localChat/gateLedger.ts`). The kill condition cannot be read until open/act events exist.
 
 ---
 
 ## PRD 43 — One 3D stage for every knowledge camera
 
 > Consolidated 2026-11-17 from `docs/specs/43-prd-knowledge-3d-stage.md`. Verified against code 2026-11-17: Mostly built.
-> Finished sections are archived in DONE.md ("PRD 43: finished sections archived on consolidation");
+> Finished sections are archived in docs/done/2026-11.md ("PRD 43: finished sections archived on consolidation");
 > section numbers are kept, so a gap in numbering is a shipped section.
 
 Owner: the knowledge-graph view (`packages/knowledge-graph-view`). Every camera except List is already a placement of the one stage (`surface/cameras.tsx:31-42`); the `kg.stage` flag is gone. What is left is retirement, renderer details and the automated done-checks.
@@ -2555,7 +2555,7 @@ C1–C9 are built (DONE.md, 2026-11-26). Left:
 ## PRD 31 — Build, run and ship a real app on Builderforce
 
 > Consolidated 2026-11-17 from `docs/specs/31-prd-customer-app-platform.md`. Verified against code 2026-11-17: Partly built.
-> Finished sections are archived in DONE.md ("PRD 31: finished sections archived on consolidation");
+> Finished sections are archived in docs/done/2026-11.md ("PRD 31: finished sections archived on consolidation");
 > section numbers are kept, so a gap in numbering is a shipped section.
 > Reference app: hired.video (`C:\code\hired\hired.video`) is the acceptance fixture only; it still ports under PRD 18.
 > Relaxes Operator decision 3 / R5 ("no choice of host, no choice of database") for **paid** tenants only.
@@ -3045,7 +3045,7 @@ The parser, validation, schema and the manifest-to-`ApplicationSpec` mapping liv
    - Phase 4 adds two negative exit tests: a frame from another project receives nothing, and a known injected secret printed to a log is scrubbed.
 3. **Redaction.** The runtime scrubs the exact values it injects itself: database, RESP and S3 credentials, and vault values handed to it. Free-form logs are not claimed redacted beyond that.
    - The host injects its redactor (Builderforce: `packages/secret-redaction`) as a function. There is no second copy of the redaction logic in core.
-4. **Composer commands, not actions.** `brain-embedded` (published, MIT, at `Builderforce.ai/brain-embedded`) holds a **composer command registry**: pure data, the deterministic parser and the `/help` model. "Action registry" already names the model's tools in `BrainActionsContext.tsx`.
+4. **Composer commands, not actions.** `brain-embedded` (published, MIT, at `Builderforce.ai/packages/brain-embedded`) holds a **composer command registry**: pure data, the deterministic parser and the `/help` model. "Action registry" already names the model's tools in `BrainActionsContext.tsx`.
    - **Hosts inject the entries.** The starter-kit entry is built by the host from `ide-templates`, a private source-only package that published packages may not import (source-package-graph rule 6).
 5. **`PromptOptionsMenu` gains `'actions'`** in its `PromptOptionsTab` union, in `composerMenuRequest` and in its labels.
 6. **Each extra ships in the phase that adds its runtime.** Phase 3 kits carry `postgres` only. `redis` arrives in Phase 6, `jobs` in Phase 5, and `storage`/`mail` in Phase 7. The Node `queue` part needs Lua (BullMQ) and lands in Phase 8; the Python `queue` part (RQ) lands in Phase 6.
@@ -3270,7 +3270,7 @@ Both tools import from `@seanhogg/builderforce-webcontainers-core/manifest` — 
 - `app_manifest.schema` — args `{ target?: ManifestTargetId }`. Returns `APP_MANIFEST_SCHEMA_V1`, a short field guide (version, services require `runtime`+`command`, roles, `uses`, the `ai` shape), and `RESOURCE_CAPABILITIES` for that target (default `browser`).
 - `app_manifest.validate` — args `{ projectId?: number; content?: string; path?: string; environment?: string }`. One of `content` or `path`. When `path` is given, `projectId` is REQUIRED and checked with `ownedProjectId` (the same tenant boundary as `app_blueprint.detect`/`get`, `appBlueprintToolCatalog.ts:63`) before any repo read. Content-only validation needs no repo read and no `projectId`. Returns the typed issues from `validateManifest` plus, when `environment` is set, capability declines from `toApplicationSpec` for that environment. The launcher's accept/reject must be this result, not a parallel check.
 
-The finder is `findTools` in `brain-embedded/src/toolRouter.ts` (keyword scoring over tool name + description; there is no `tools_find` symbol under `api/src` and no alias table today). Add a small alias expansion NEXT TO `findTools` mapping exactly these phrases to both tools: `app manifest`, `builderforce.json`, `ai resource`. Do NOT alias bare `service`, `schema`, or `launch` — those words belong to other tools.
+The finder is `findTools` in `packages/brain-embedded/src/toolRouter.ts` (keyword scoring over tool name + description; there is no `tools_find` symbol under `api/src` and no alias table today). Add a small alias expansion NEXT TO `findTools` mapping exactly these phrases to both tools: `app manifest`, `builderforce.json`, `ai resource`. Do NOT alias bare `service`, `schema`, or `launch` — those words belong to other tools.
 
 `OVERRIDE_HINT` and the launch/composer prompt name the tools via `advertisedName('app_manifest.schema')` and `advertisedName('app_manifest.validate')` (`toolNaming.ts`; `api/scripts/check-prompt-tool-names.mjs` fails a prompt that uses a catalog id). The example in `OVERRIDE_HINT` stays a valid v1 manifest; a test still parses it.
 
@@ -3335,12 +3335,12 @@ Returns the choice only when the utterance contains the word `agent` and the pro
 | VSIX adapter | `clients/vscode/src/composerCommands/host.ts` + `packages/browser/src/launcher/server/launcher.ts`, `launcher/page/{bootApplication,runtimeDeps}.ts`, `launcher/protocol.ts` | thread `HostRelay` through launcher options → launch info → page `BootDeps`; page adapter forwards over token-gated `/__bf` to the extension host |
 | Forward target | `api/src/presentation/routes/llm/chatCompletionsRoutes.ts` | existing route; meter is `logUsage` (`gatewayUsageLog.ts`); app-token acceptor is a LATER slice |
 | Tools | `Builderforce.ai/api/src/application/llm/appManifestToolCatalog.ts` | new; one spread in `builtinMcpService.ts`; imports `-core/manifest` |
-| Finder | `Builderforce.ai/brain-embedded/src/toolRouter.ts` | alias expansion next to `findTools`: three phrases |
+| Finder | `Builderforce.ai/packages/brain-embedded/src/toolRouter.ts` | alias expansion next to `findTools`: three phrases |
 | Hint | `blueprintOverrideHint.ts` plus the launch/composer prompt | `advertisedName` for both tools |
 | Gates | VSIX write path + `git_commit` + `commitFileToRepo`/sandbox git | each calls core `validateManifest`; commit refuses errors |
 | Docs | `frontend/scripts/publish-manifest-schema.mjs` (extend) + docs-site page + agent-runtime retitles | generated; drift test vs `APP_MANIFEST_SCHEMA_V1` |
 | Starter | `Builderforce.ai/packages/ide-templates` kit `react-vite-node-express` | optional piece |
-| Intent | run preamble (candidate: `brain-embedded/src/runStore/runPreamble.ts`) | fixed choice |
+| Intent | run preamble (candidate: `packages/brain-embedded/src/runStore/runPreamble.ts`) | fixed choice |
 | Connection relay | ticket #6999, same relay shape | localhost base URL; host attaches vault secret; no env injection |
 | Gaps | `ROADMAP.md` → `DONE.md` | after the live run, not before |
 
@@ -3609,14 +3609,14 @@ Tools are grouped as catalog data. Register `runtime.agents.*` from its own cata
 ## PRD 18 — hired.video → Builderforce.ai port (Canvas runtimes and the Studio → Canvas port)
 
 > Consolidated 2026-11-17 from `docs/specs/18-prd-hired-video-port.md`. Verified against code 2026-11-17: Mostly built. The canvas-runtime part on its own is Partly built.
-> Finished sections are archived in DONE.md ("PRD 18: finished sections archived on consolidation"); section numbers are kept, so a gap in numbering is a shipped section.
+> Finished sections are archived in docs/done/2026-11.md ("PRD 18: finished sections archived on consolidation"); section numbers are kept, so a gap in numbering is a shipped section.
 > **Split across domains:**
 > - **make** (this file): §1.3, T4, §8.1 and §8.4–§8.10.
 > - **run:** the résumé journey §8.2/§8.3 and the agents.
 > - **reach:** T5.
 > - **platform:** cutover.
 >
-> The six editing runtimes (image, animation, podcast, comic, cad, model3d) are archived in DONE.md ("canvas runtimes and studio: six editors", 2026-11-08).
+> The six editing runtimes (image, animation, podcast, comic, cad, model3d) are archived in docs/done/2026-11.md ("canvas runtimes and studio: six editors", 2026-11-08).
 
 ### §1.3 Canvas: fill the declared kinds
 "Studio" is only the name of the hired.video source folder. It is never a Builderforce destination, page, panel or product area. Each runtime mounts as the editor body inside the existing Canvas for a kind that already exists. For `video`, AI tool calls emit the same typed Canvas operations as pointer and keyboard editing, and exported renditions are children of the editable object.

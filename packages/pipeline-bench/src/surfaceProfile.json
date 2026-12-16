@@ -1,0 +1,63 @@
+{
+  "$comment": "Each surface's OWN steps (docs/specs/pipeline-bench.md §6): differences the consistency check allows as DATA, as `stage` or `stage:operation`, with the file that owns each. Shared steps are owned in stepOwners.json. Recorded from the surfaces' code as they are today (WP-B baseline). The browser agent worker (`frontend/src/lib/browserRuntime/benchDriver.ts`) is measured for the D1 before-baseline only and is not a parity surface until D1 ports it onto openRun. `toolNames` maps a canonical tool name to the surface's own name where they differ; the bench reads runs in canonical names and reports each renaming as a `toolNaming` finding (one catalog, D2).",
+  "surfaces": {
+    "vscode": {
+      "ownOperations": [
+        "surface:host_policy_gates",
+        "surface:host_directives",
+        "surface:host_grounding",
+        "surface:host_identity_bind",
+        "surface:host_tool_catalog",
+        "surface:host_model_setup",
+        "start:host_journal",
+        "start:host_change_set",
+        "finish:user_stop"
+      ],
+      "allowedHelpers": [],
+      "toolNames": {}
+    },
+    "rovr": {
+      "ownOperations": [],
+      "allowedHelpers": [],
+      "toolNames": {}
+    },
+    "canvas": {
+      "ownOperations": [],
+      "allowedHelpers": [],
+      "toolNames": {}
+    },
+    "cloud": {
+      "ownOperations": [],
+      "allowedHelpers": [],
+      "toolNames": {}
+    },
+    "on-prem": {
+      "ownOperations": [],
+      "allowedHelpers": [],
+      "toolNames": {}
+    },
+    "workforce": {
+      "ownOperations": [
+        "surface"
+      ],
+      "allowedHelpers": [],
+      "toolNames": {
+        "list_files": "env_fs_list",
+        "read_file": "env_fs_read",
+        "write_file": "env_fs_write",
+        "run_command": "env_run"
+      }
+    }
+  },
+  "owners": {
+    "surface:host_policy_gates": "clients/vscode/src/brain/brainRunHost.ts",
+    "surface:host_directives": "clients/vscode/src/brain/brainRunHost.ts",
+    "surface:host_grounding": "clients/vscode/src/brain/brainRunHost.ts",
+    "surface:host_identity_bind": "clients/vscode/src/brain/brainRunHost.ts",
+    "surface:host_tool_catalog": "clients/vscode/src/brain/brainRunHost.ts",
+    "surface:host_model_setup": "clients/vscode/src/brain/brainRunHost.ts",
+    "start:host_journal": "clients/vscode/src/brain/brainRunHostPorts.ts",
+    "start:host_change_set": "clients/vscode/src/brain/brainRunHostPorts.ts",
+    "finish:user_stop": "clients/vscode/src/run/stopLatency.ts"
+  }
+}

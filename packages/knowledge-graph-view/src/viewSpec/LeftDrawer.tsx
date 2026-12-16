@@ -1,7 +1,9 @@
 import { Icon, type IconName } from '@builderforce/design-system/react';
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { readRaw, remember, SHELL_KEYS } from './shellStorage';
 import type { AgentWorldCopy, AgentWorldRow, AgentWorldTab, PlaceGroupId, PlaceTab } from './agentWorldTypes';
 import { AGENT_WORLD_TABS, PLACE_GROUPS } from './agentWorldTypes';
+import './objectPanel.css';
 
 const TAB_COPY: Record<AgentWorldTab, keyof AgentWorldCopy> = {
     needsYou: 'tabNeedsYou',
@@ -46,6 +48,35 @@ const PLACE_COPY: Record<PlaceTab, keyof AgentWorldCopy> = {
     state: 'appState',
 };
 
+/**
+ * How wide a drag may make the drawer: an object panel (wide) keeps 380px for its page and 120px of world beside it (mockup 3380);
+ * a tab panel keeps 200px and the 28px strip. Never narrower than the floor, even on a stage too small for both.
+ */
+export function clampDrawerWidth(width: number, available: number, wide: boolean): number {
+    const [floor, margin] = wide ? [380, 120] : [200, 28];
+    return Math.round(Math.max(Math.min(width, available - margin), Math.min(floor, available)));
+}
+
+type DrawerWidths = { regular?: number; wide?: number };
+
+/** The remembered widths; anything that is not a positive number is dropped (the CSS default stands). */
+export function readDrawerWidths(): DrawerWidths {
+    const raw = readRaw(SHELL_KEYS.drawerWidths, 'local');
+    if (!raw) return {};
+    try {
+        const parsed: unknown = JSON.parse(raw);
+        const out: DrawerWidths = {};
+        for (const key of ['regular', 'wide'] as const) {
+            const value = (parsed as Record<string, unknown> | null)?.[key];
+            if (typeof value === 'number' && Number.isFinite(value) && value > 0) out[key] = value;
+        }
+        return out;
+    } catch {
+        // error-logging: a corrupt stored width only loses the remembered size; the drawer opens at its default width
+        return {};
+    }
+}
+
 function Rows({ rows, watchingLabel }: { rows: readonly AgentWorldRow[]; watchingLabel?: string }) {
     if (rows.length === 0) return null;
     return (
@@ -87,17 +118,22 @@ export function LeftDrawer({
     override?: ReactNode;
 }) {
     const drawer = useRef<HTMLDivElement>(null);
-    const [widths, setWidths] = useState<{ regular?: number; wide?: number }>({});
+    const [widths, setWidths] = useState<DrawerWidths>(readDrawerWidths);
+    const [resizing, setResizing] = useState(false);
+    // The dragged width is the person's: it is kept for the next object they open, and the next visit.
+    useEffect(() => remember(SHELL_KEYS.drawerWidths, JSON.stringify(widths), 'local'), [widths]);
     const widthKey = wide ? 'wide' : 'regular';
     const resize = (width: number) => {
-        const available = drawer.current?.parentElement?.clientWidth ?? width;
-        setWidths(previous => ({ ...previous, [widthKey]: Math.min(Math.max(200, width), available - 28) }));
+        // An unmeasured stage (not laid out yet) falls back to the window, as the mockup clamps to it.
+        const available = drawer.current?.parentElement?.clientWidth || (typeof window === 'undefined' ? width : window.innerWidth);
+        setWidths(previous => ({ ...previous, [widthKey]: clampDrawerWidth(width, available, !!wide) }));
     };
+    const endResize = () => setResizing(false);
     const panel = panels?.[tab];
     const list = tab === 'selected' ? (selected ? [selected] : []) : rows[tab];
     const placeList = tab === 'places' && list.length > 0;
     return (
-        <div ref={drawer} className="aw-drawer" style={open && widths[widthKey] ? { width: widths[widthKey] } : undefined} data-open={open} data-wide={wide || undefined} data-testid="agent-world-drawer">
+        <div ref={drawer} className="aw-drawer" style={open && widths[widthKey] ? { width: widths[widthKey] } : undefined} data-open={open} data-wide={wide || undefined} data-resizing={resizing || undefined} data-testid="agent-world-drawer">
             {!open && <button
                 type="button"
                 className="aw-chevron"
@@ -170,10 +206,12 @@ export function LeftDrawer({
                         {graphMount ? <div ref={graphMount} data-world-graph-panel="" /> : !panel && !placePanel && !placeList
                             ? list.length ? <Rows rows={list} watchingLabel={copy.watch} /> : <p className="aw-empty">{copy[EMPTY_COPY[tab]]}</p> : null}
                     </div>}
-                    <div role="separator" tabIndex={0} aria-label={copy.resize} aria-orientation="vertical" className="aw-resizer"
+                    <div role="separator" tabIndex={0} aria-label={copy.resize} title={copy.resize} aria-orientation="vertical" className="aw-resizer" data-testid="agent-world-resizer"
                         aria-valuenow={widths[widthKey] ?? (wide ? 656 : 400)}
-                        onPointerDown={event => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); }}
+                        onPointerDown={event => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); setResizing(true); }}
                         onPointerMove={event => { if (event.currentTarget.hasPointerCapture(event.pointerId) && drawer.current) resize(event.clientX - drawer.current.getBoundingClientRect().left); }}
+                        onPointerUp={endResize} onPointerCancel={endResize} onLostPointerCapture={endResize}
+                        onDoubleClick={() => setWidths(previous => ({ ...previous, [widthKey]: undefined }))}
                         onKeyDown={event => { if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); resize((drawer.current?.offsetWidth ?? 400) + (event.key === 'ArrowLeft' ? -24 : 24)); } }} />
                 </div>
             ) : null}

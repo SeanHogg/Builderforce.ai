@@ -64,3 +64,31 @@ describe('regression: Problems (n) reads the workspace\'s own source', () => {
     expect(sendCommand).toHaveBeenCalledWith(42, { type: 'showPanel', panel: 'problems' });
   });
 });
+
+describe('regression: the object panel\'s address row is one compact line', () => {
+  it('regression: compact drops back, forward and restart, and puts Open in a new tab beside the address, then size and Select to edit', () => {
+    const Host = () => <PreviewToolbar chrome={usePreviewChrome(base)} compact />;
+    render(<Host />);
+    const bar = screen.getByTestId('preview-toolbar');
+    expect(bar).toHaveAttribute('data-compact');
+    for (const name of [/workspace.back/, /workspace.forward/, /workspace.restart/]) expect(screen.queryByRole('button', { name })).toBeNull();
+    const order = Array.from(bar.children).map((child) => (child.getAttribute('role') === 'group' ? 'group' : child.getAttribute('aria-label') ?? child.textContent ?? ''));
+    const openTab = order.findIndex((label) => /workspace.openInTab/.test(label));
+    const size = order.indexOf('group');
+    expect(openTab).toBe(1);
+    expect(size).toBe(2);
+    expect(order[3]).toMatch(/visualEdit/);
+  });
+
+  it('regression: the full toolbar (Studio) keeps back, forward and restart', () => {
+    const Host = () => <PreviewToolbar chrome={usePreviewChrome(base)} />;
+    render(<Host />);
+    expect(screen.getByRole('button', { name: /workspace.back/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /workspace.restart/ })).toBeInTheDocument();
+  });
+
+  it('regression: a hosted desktop page fills the panel edge to edge (the stage is marked hosted)', () => {
+    const { container } = render(<PreviewPane {...base} step={null} hostedToolbar />);
+    expect(container.querySelector('[data-hosted]')).not.toBeNull();
+  });
+});

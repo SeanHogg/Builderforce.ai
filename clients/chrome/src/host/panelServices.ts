@@ -30,19 +30,18 @@ import { runNetworkDenialSelfCheck, type NetworkDenialAccount } from '../platfor
 import { createRovrPlatformPolicy, type RovrPlatformPolicy } from '../platform/policy';
 import { createSettings, type RovrSettings } from '../platform/settings';
 import { createSitePermissions, type SitePermissions } from '../platform/sitePermissions';
-import { createPlaybookStore, renderPlaybooks, type PlaybookStore } from '../playbooks/playbooks';
-import { buildRovrSystemPrompt } from '../prompt/systemPrompt';
+import { createPlaybookStore, type PlaybookStore } from '../playbooks/playbooks';
 import { createIdbRecords } from '../store/idbRecords';
 import type { LocalTask, RovrRecords } from '../store/records';
 import { runtimeSyncSink, type RovrRuntimeMessage, type SyncSink } from '../sync/runtimeMessages';
 import { errorEvent } from '../telemetry/errorEvents';
-import { createBrowserTools, createRovrToolRegistry } from '../tools/browserTools';
 import { createChromeTabPort } from '../tools/chromeTabPort';
 import { createActionLedger, type ActionLedger } from '../tools/ledger';
-import { createPlatformCatalog, withPlatformTools } from '../tools/platformTools';
-import { browserNeedsConfirm, type SafetyContext } from '../tools/safety';
+import { createPlatformCatalog } from '../tools/platformTools';
+import type { SafetyContext } from '../tools/safety';
 import { createElementCache, createWorkingTab, type TabPort, type WorkingTab } from '../tools/tabPort';
 import { createRovrRunHost, type RovrRunHost } from './rovrRunHost';
+import { rovrRunCatalog } from './rovrRunCatalog';
 import { rovrKnowledgePrefetch } from './rovrKnowledgePrefetch';
 import { createRunOptions } from './runOptions';
 
@@ -328,18 +327,7 @@ export async function createPanelServices(): Promise<PanelServices> {
   };
 
   const runHost = createRovrRunHost({
-    async catalog(chatId) {
-      const tools = createBrowserTools({
-        chatId,
-        tabs,
-        working,
-        cache,
-        ledger,
-        addTask: (title, description) => addTask(chatId, title, description),
-      });
-      const { specs, run } = createRovrToolRegistry(tools);
-      return withPlatformTools({ specs, run, needsConfirm: browserNeedsConfirm(safety) }, await platform.actions());
-    },
+    ...rovrRunCatalog({ tabs, working, cache, ledger, allowedOrigins: () => allowed, safety, playbooks, addTask, platformActions: () => platform.actions() }),
     // PRD 36: the platform chat the sync outbox created for this device chat, or none —
     // the device id (negative until then) never leaves the machine.
     serverChatId: async (chatId) => (await records.getChat(chatId))?.serverId ?? null,
@@ -352,16 +340,6 @@ export async function createPanelServices(): Promise<PanelServices> {
       signedIn: () => session.isSignedIn(),
       projectId: () => settings.taskProjectId(),
     }),
-    async systemPrompt() {
-      const tab = working.current();
-      const title = tab ? ((await tabs.getTab(tab.id))?.title ?? '') : '';
-      return buildRovrSystemPrompt({
-        playbooks: renderPlaybooks(await playbooks.list(), tab?.url ?? null),
-        tab: tab ? { url: tab.url, title } : null,
-        allowedOrigins: [...allowed],
-        now: new Date(),
-      });
-    },
     // A settled run's outcome record, to the gateway's run-outcome door with the device key. Through the same guarded fetch as every platform
     // call (a device kept Local only sends nothing); signed out, there is no key and nothing is sent.
     onDeviceTasks,

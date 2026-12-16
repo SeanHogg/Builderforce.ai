@@ -10,7 +10,8 @@
  * boundary is the only thing that touches the network.
  */
 import { defaultModelFor } from '@builderforce/model-catalog';
-import { isToolsUnsupported,runWithTools, type BrowserToolHost, type ModelTurn, type ModelTurnCall } from './toolLoop';
+import { measureWorkflow, type WorkflowSink } from '@builderforce/agent-run/workflow-metrics';
+import { BROWSER_WORKER_ENTRY, isToolsUnsupported,runWithTools, type BrowserToolHost, type ModelTurn, type ModelTurnCall, type WorkflowMeasure } from './toolLoop';
 
 export interface ClaimedDispatch {
   dispatchId: string;
@@ -39,6 +40,11 @@ export interface RunHandlers {
    * transport that speaks tool calls, a reasoning dispatch runs as a tool loop.
    */
   tools?: BrowserToolHost;
+  /**
+   * Where the worker's workflow spans go (the claim as `start`, each model turn and tool call, the report as `settle`·`host_settle`).
+   * Measurement only (the pipeline bench's before-baseline for D1): absent, nothing is timed and the run is the same.
+   */
+  workflow?: WorkflowSink;
 }
 
 export interface ModelCall {
@@ -82,8 +88,13 @@ export async function runOnce(
   transport: BrowserRuntimeTransport,
   handlers: RunHandlers = {},
 ): Promise<RunOutcome> {
-  const dispatch = await transport.claim();
+  const sink = handlers.workflow;
+  const dispatch = await measureWorkflow(sink, { entryPoint: BROWSER_WORKER_ENTRY, step: 0 }, 'start', () => transport.claim());
   if (!dispatch) return 'idle';
+  const measure: WorkflowMeasure | undefined = sink ? { sink, scope: { runId: dispatch.dispatchId, entryPoint: BROWSER_WORKER_ENTRY } } : undefined;
+  /** The reasoning step's terminal report, timed as the run's settle. */
+  const reportReasoning = (result: Parameters<BrowserRuntimeTransport['report']>[1]): Promise<void> =>
+    measureWorkflow(sink, { runId: dispatch.dispatchId, entryPoint: BROWSER_WORKER_ENTRY, step: 0, operation: 'host_settle' }, 'settle', () => transport.report(dispatch.dispatchId, result));
 
   // Coding mode: the task targets a repo and a code handler is available →
   // clone / edit / push in-browser. Otherwise fall back to reasoning.
@@ -110,11 +121,11 @@ export async function runOnce(
   const prompt = buildPrompt(dispatch);
 
   try {
-    const output = await reason(transport, handlers.tools, model, prompt);
-    await transport.report(dispatch.dispatchId, { status: 'completed', output });
+    const output = await reason(transport, handlers.tools, model, prompt, measure);
+    await reportReasoning({ status: 'completed', output });
     return 'completed';
   } catch (err) {
-    await transport.report(dispatch.dispatchId, {
+    await reportReasoning({
       status: 'failed',
       error: err instanceof Error ? err.message : String(err),
     });
@@ -126,13 +137,16 @@ export async function runOnce(
  * The reasoning step: a tool loop when there are tools and the transport speaks tool
  * calls, else (or when the model turns tools down) one prose completion.
  */
-async function reason(transport: BrowserRuntimeTransport, tools: BrowserToolHost | undefined, model: string, prompt: string): Promise<string> {
-  if (!tools || !transport.callModelTurn) return transport.callModel({ model, prompt });
+async function reason(transport: BrowserRuntimeTransport, tools: BrowserToolHost | undefined, model: string, prompt: string, measure?: WorkflowMeasure): Promise<string> {
+  // A prose completion is one model turn too: timed as such when the run is measured.
+  const prose = (): Promise<string> =>
+    measureWorkflow(measure?.sink, { ...measure?.scope, entryPoint: BROWSER_WORKER_ENTRY, step: 0, operation: 'model_request' }, 'kernel', () => transport.callModel({ model, prompt }));
+  if (!tools || !transport.callModelTurn) return prose();
   try {
-    return await runWithTools((call) => transport.callModelTurn!(call), tools, model, prompt);
+    return await runWithTools((call) => transport.callModelTurn!(call), tools, model, prompt, measure);
   } catch (error) {
     if (!isToolsUnsupported(error)) throw error;
-    return transport.callModel({ model, prompt });
+    return prose();
   }
 }
 

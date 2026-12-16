@@ -132,15 +132,15 @@ describe('runBrief carries the read ledger', () => {
 
   it('regression: chat #133542 — after reads of shipGates.ts and gates.ts and a mid-run review message, the next turn lists both as unchanged', () => {
     const run = runOf([
-      read('brain-embedded/src/runStore/shipGates.ts', lines(530), { totalLines: 530, offset: 1 }),
-      read('brain-embedded/src/runStore/gates.ts', lines(200), { totalLines: 200, offset: 1 }),
+      read('packages/brain-embedded/src/runStore/shipGates.ts', lines(530), { totalLines: 530, offset: 1 }),
+      read('packages/brain-embedded/src/runStore/gates.ts', lines(200), { totalLines: 200, offset: 1 }),
       steer('Review: the gate still lets an unverified push through — fix it'),
     ]);
     const menu = withRunBrief(run, { tools: [{ type: 'function', function: { name: 'read_file', description: 'read', parameters: {} } }] as never });
     const tail = (menu && menu.tail?.[0]) ?? '';
     expect(tail).toContain(READ_LEDGER_HEADER);
-    expect(tail).toContain('- brain-embedded/src/runStore/gates.ts · lines 1–200 · unchanged');
-    expect(tail).toContain('- brain-embedded/src/runStore/shipGates.ts · lines 1–530 · unchanged');
+    expect(tail).toContain('- packages/brain-embedded/src/runStore/gates.ts · lines 1–200 · unchanged');
+    expect(tail).toContain('- packages/brain-embedded/src/runStore/shipGates.ts · lines 1–530 · unchanged');
     expect(tail.indexOf('gates.ts · lines 1–200')).toBeLessThan(tail.indexOf('shipGates.ts'));
   });
 });

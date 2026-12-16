@@ -5,7 +5,7 @@ import { ThemeSelect } from '@/components/ThemeSelect';
 import { InlineChatTitle } from '@seanhogg/builderforce-brain-ui';
 import type { BrainChat } from '@/lib/builderforceApi';
 import type { Project } from '@/lib/types';
-import { canvasAppPath } from '@/lib/studio/studioHost';
+import { canvasAppPath } from '@/lib/canvas/canvasHost';
 
 export const BrainConversationHeader = memo(function BrainConversationHeader({ chat, projects, projectName, onAssign, onNewProject, onRename }: {
   chat: BrainChat | null;

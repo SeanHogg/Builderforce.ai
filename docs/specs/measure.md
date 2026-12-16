@@ -41,7 +41,7 @@ The Measure inventory has 20 acceptance items. The 15 implemented items (75%) an
 ## PRD 25 — Vertical KPI Dashboards
 
 > Consolidated 2026-11-17 from `docs/specs/25-prd-vertical-kpi-dashboards.md` and its hand-off `docs/specs/25a-vertical-kpi-dashboards-implementation.md` (25a sections appear here as §25a.N). Verified against code 2026-11-21: Slices A, B, C and D are built ([P25-01 through P25-13](../../DONE.md#measure-implementation-evidence) Complete); only the Slice D design-partner proof ([P25-14](#features-and-tasks--status)) remains, and it is operator work.
-> Finished sections are archived in DONE.md ("PRD 25: finished sections archived on consolidation");
+> Finished sections are archived in docs/done/2026-11.md ("PRD 25: finished sections archived on consolidation");
 > section numbers are kept, so a gap in numbering is a shipped section.
 
 **Goal:** a preconfigured KPI dashboard per vertical, installed from the marketplace as a first-party template, with runway, ownership, exit payout, market size and LTV tranches on one surface. The product, the `dashboard` output kind, the founder layer and the eleven templates exist (DONE). What remains is the vertical content.
@@ -323,7 +323,7 @@ For each of `fintech`, `healthtech`, `medtech`, `biotech`, `climate_energy`, `ha
 ## PRD 33 — Insights: session replay, heatmaps, live visitors and prescriptive fixes
 
 > Consolidated 2026-11-17 from `docs/specs/33-prd-session-replay.md`. Verified against code 2026-11-17: Shipped in code; production provisioning and the D18 event lake are open.
-> Finished sections are archived in DONE.md ("PRD 33: finished sections archived on consolidation");
+> Finished sections are archived in docs/done/2026-11.md ("PRD 33: finished sections archived on consolidation");
 > section numbers are kept, so a gap in numbering is a shipped section.
 
 ### §2 D18 — event lake (deferred scale-up)
@@ -341,7 +341,7 @@ Prerequisites: Stripe secrets and webhook; `CLOUDFLARE_API_TOKEN` with R2/DNS/Ro
 ## Design — Creation outcome metrics
 
 > Consolidated 2026-11-18 from `docs/design/creation-canvas/OUTCOME-METRICS.md`. Verified against code 2026-11-21: built. This is the north-star metric contract, kept as reference. Two of the three gaps are closed (delivery cost is attached — [OUT-01](#features-and-tasks--status); the sales brief exports to Markdown, HTML and Print/PDF — [OUT-02](#features-and-tasks--status)). Live experiment-traffic binding ([OUT-03](#features-and-tasks--status)) remains Blocked: no live-traffic split measurement exists.
-> The whole document was also archived word for word in DONE.md on 2026-11-17 ("Design: Creation outcome metrics — finished sections archived on consolidation"). The text below is the living contract.
+> The whole document was also archived word for word in docs/done/2026-11.md on 2026-11-17 ("Design: Creation outcome metrics — finished sections archived on consolidation"). The text below is the living contract.
 
 ### Purpose
 

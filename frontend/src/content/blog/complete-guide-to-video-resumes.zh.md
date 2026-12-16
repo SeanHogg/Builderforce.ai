@@ -20,9 +20,9 @@ CareerBuilder 在 2025 年的一项调查发现，72% 的招聘经理表示，�
 
 ## 如何在 60 秒内创建 AI 视频简历
 
-Builderforce 的 Studio 消除了制作视频简历的一切障碍。步骤如下：
+Builderforce 画布消除了制作视频简历的一切障碍。步骤如下：
 
-1. **打开 Studio**，地址是 Builderforce/studio。
+1. **打开一张画布**，地址是 builderforce.ai/create。
 2. **粘贴你的简历文本**，或从你的账户中选择一份现有简历。
 3. **AI 生成脚本。** AI 读取你的简历，写出一份 60 秒的视频脚本，突出你最强的资历，以达到最大效果。
 4. **选择你的虚拟形象和声音。** 可以从专业的虚拟形象中选择，或使用你自己的照片。从 Voice Marketplace 中挑选一个声音，或克隆你自己的声音。
@@ -64,7 +64,7 @@ Builderforce 的 Studio 消除了制作视频简历的一切障碍。步骤如�
 
 ### 制作视频简历需要摄像机吗？
 
-不需要。Builderforce 的 AI Studio 根据你的简历文本生成专业的视频简历——不用相机，不用录制，不用剪辑。你选择虚拟形象和声音，其余交给 AI。
+不需要。Builderforce 画布根据你的简历文本生成专业的视频简历——不用相机，不用录制，不用剪辑。你选择虚拟形象和声音，其余交给 AI。
 
 ### 视频简历应该多长？
 
@@ -76,4 +76,4 @@ Builderforce 的 Studio 消除了制作视频简历的一切障碍。步骤如�
 
 ---
 
-**立即试用：** Builderforce 上的 [AI 视频简历 Studio](/creation-canvas)。
+**立即试用：** [在 Builderforce 画布上制作 AI 视频简历](/creation-canvas)。

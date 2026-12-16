@@ -10,7 +10,7 @@ Ninguna de esas es una razón para que alguien deje de pensar. Una idea a las on
   "title": "Lo que hacía falta para hacer la primera pregunta",
   "columns": [
     { "title": "Antes", "hue": "muted", "items": ["Crear una cuenta", "Esperar a que el espacio de trabajo llamara al servidor", "Tener una GPU con WebGPU, o usar la nube", "Estar en línea", "Confiar en el valor por defecto sobre adónde van tus palabras"] },
-    { "title": "Ahora", "hue": "idea", "items": ["Abre Studio o Rovr", "Responde un modelo en este dispositivo", "En la GPU si la tienes, en la CPU si no", "Sin conexión una vez descargado", "Elige Solo local, Híbrido o Específico, y ve cuándo cambia"] }
+    { "title": "Ahora", "hue": "idea", "items": ["Abre un lienzo o Rovr", "Responde un modelo en este dispositivo", "En la GPU si la tienes, en la CPU si no", "Sin conexión una vez descargado", "Elige Solo local, Híbrido o Específico, y ve cuándo cambia"] }
   ],
   "caption": "Iniciar sesión sigue mereciendo la pena —Híbrido por defecto, sincronización, cuentas conectadas y memoria—, pero ahora es algo que eliges, no una barrera delante de la primera palabra."
 }
@@ -56,7 +56,7 @@ Abre el menú `/` en el compositor, elige **Model (Modelo)** y lo primero que ve
 
 ## Sin cuenta, sin llamada a la API
 
-Studio y Rovr ahora arrancan de forma **anónima**. No hay registro ni llamada a nuestros servidores para empezar: la página carga, un modelo local se carga en tu navegador y ya estás trabajando. Todo lo que haces en ese estado se queda en tu dispositivo, porque no tiene otro sitio adonde ir.
+El lienzo y Rovr ahora arrancan de forma **anónima**. No hay registro ni llamada a nuestros servidores para empezar: la página carga, un modelo local se carga en tu navegador y ya estás trabajando. Todo lo que haces en ese estado se queda en tu dispositivo, porque no tiene otro sitio adonde ir.
 
 Iniciar sesión añade lo que de verdad necesita una cuenta: Híbrido por defecto, sincronización entre dispositivos, cuentas de proveedores conectadas y la memoria de lo que has hecho antes. Si quieres la nube sin cuenta, elegir **Híbrido** como invitado te da acceso a una pequeña asignación para invitados; ese es el único momento en que las palabras de un invitado salen del dispositivo, y es uno que tú elegiste.
 
@@ -71,7 +71,7 @@ La [versión anterior](/blog/models-that-run-on-your-machine) trajo modelos que 
   "kind": "flow",
   "title": "Dónde se ejecuta un modelo local, según la superficie",
   "steps": [
-    { "label": "builderforce.ai", "note": "Studio y el lienzo: la GPU cuando hay WebGPU, si no la CPU, siempre en un worker en segundo plano.", "hue": "idea" },
+    { "label": "builderforce.ai", "note": "El lienzo: la GPU cuando hay WebGPU, si no la CPU, siempre en un worker en segundo plano.", "hue": "idea" },
     { "label": "Rovr", "note": "El panel lateral de Chrome ejecuta los mismos modelos de la misma forma: primero la GPU, la CPU cuando no la hay.", "hue": "run" },
     { "label": "VS Code", "note": "La extensión usa la GPU del panel del editor cuando la tiene, y se ejecuta en la CPU dentro de la propia extensión cuando no.", "hue": "make", "tag": "ambas vías" }
   ],
@@ -128,7 +128,7 @@ El momento más caro de cualquier proyecto no es la construcción. Es la idea qu
 
 ## Lo que puedes hacer hoy
 
-- **Empieza sin cuenta.** Abre Studio o Rovr y haz tu primera pregunta; responde un modelo en tu dispositivo.
+- **Empieza sin cuenta.** Abre un lienzo o Rovr y haz tu primera pregunta; responde un modelo en tu dispositivo.
 - **Mantenlo en tu máquina, por norma.** Elige **Solo local** y no se envía nada: ni tus prompts, ni una conexión en vivo.
 - **Ejecuta un modelo en cualquier portátil.** Sin GPU no hay problema: Bonsai se ejecuta en la CPU en la web, en Rovr y en VS Code.
 - **Deja que Híbrido decida la ruta.** Primero local, después la nube gratuita, un aviso cuando cambia, y menos intentos locales desperdiciados cuanto más lo usas.
@@ -141,4 +141,4 @@ Abre el menú `/`, elige **Model (Modelo)** y decide cómo quieres que se ejecut
 
 **Lecturas relacionadas:** [Ejecuta un modelo en tu propia máquina](/blog/models-that-run-on-your-machine) · [IA local primero en el navegador, bien hecha](/blog/local-first-ai-webgpu-in-the-browser) · [Conoce Rovr](/blog/rovr-your-assistant-in-the-browser) · [Crea antes de registrarte](/blog/create-before-you-sign-up) · [Leer, Probar, Construir](/blog/read-prove-build-the-inner-loop)
 
-[Abre Studio](/studio) y pregúntale algo, sin necesidad de cuenta.
+[Abre un lienzo](/create) y pregúntale algo, sin necesidad de cuenta.

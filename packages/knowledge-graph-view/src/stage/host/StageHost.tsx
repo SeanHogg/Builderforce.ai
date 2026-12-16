@@ -14,6 +14,7 @@ import { fillTemplate } from '../../labels';
 import { useComputed } from '../../compute/useComputed';
 import { viewportBandOf } from '../../compute/tasks/placement/request';
 import { placementReqOf } from './placementRequest';
+import { useWorldChanges } from './worldChanges';
 import { useContainerSize } from '../../environment';
 import { cssVar, useThemeColors } from '../../scene/themeColors';
 import { EdgesCapped } from '../../surface/CapNote';
@@ -239,7 +240,8 @@ function StageBody({ renderer, onLost, onRenderError, onComputeError, camera, sc
     // Compare: how each ref differs on the side shown (a diff tone over the slot's own); a station mark is painted by its id.
     const stations = surface.stations;
     const visibility = useSystemVisibility(graph.scope.rootId, stations.stations, surface.lines?.systems, labels.surface.systems.loose);
-    const { hiddenStations } = visibility, buildingHeight = useBuildingHeight();
+    // The working changes' counts (building captions, the elevator's ±N) and who stands at each file (its agent dots).
+    const { hiddenStations } = visibility, buildingHeight = useBuildingHeight(), worldChanges = useWorldChanges(), changeCounts = worldChanges.counts;
     const diagramStations = useMemo(() => {
         const hidden = new Set(hiddenStations);
         return stations.stations.filter((station) => !hidden.has(station.id));
@@ -274,12 +276,12 @@ function StageBody({ renderer, onLost, onRenderError, onComputeError, camera, sc
     // The tilt the worker bakes in: Flat is 0 on every placement; 3D is the Map's full tower, the orbit's, else the placement's resting tilt.
     const mapDepth = flat ? 0 : 1;
     const place = (cam: PlacementCamera, depth: number | undefined, drill: string | null, l: number, path: string | null, m: string | null = null) =>
-        placementReqOf({ graph, generation, viewportBand: band, channels, symbols, hiddenStations, height: buildingHeight }, cam, depth, drill, l, path, m);
-    const mapResult = useComputed('placement', place(mapCamera, mapDepth, wiring.map.drill, 0, null), [graph, generation, band, channels, mapCamera, wiring.map.drill, symbols, mapDepth, hiddenStations, buildingHeight], null, { enabled: !!marks, scope: [generation, mapCamera, wiring.map.drill] });
+        placementReqOf({ graph, generation, viewportBand: band, channels, symbols, hiddenStations, height: buildingHeight, changes: changeCounts }, cam, depth, drill, l, path, m);
+    const mapResult = useComputed('placement', place(mapCamera, mapDepth, wiring.map.drill, 0, null), [graph, generation, band, channels, mapCamera, wiring.map.drill, symbols, mapDepth, hiddenStations, buildingHeight, changeCounts], null, { enabled: !!marks, scope: [generation, mapCamera, wiring.map.drill] });
     const map = mapResult.value;
     const other = isMap ? 'graph' : camera;
     // The zoom's nesting survives a rebuilt world: its entries are re-derived from the ancestor levels' placements of the new generation.
-    const nestBasis = useNestBasis(marks, surface.drill.stack, isMap && wiring.zoom.nests, (d) => place(mapCamera, mapDepth, d, 0, null), [graph, generation, band, channels, mapCamera, symbols, mapDepth, hiddenStations, buildingHeight]);
+    const nestBasis = useNestBasis(marks, surface.drill.stack, isMap && wiring.zoom.nests, (d) => place(mapCamera, mapDepth, d, 0, null), [graph, generation, band, channels, mapCamera, symbols, mapDepth, hiddenStations, buildingHeight, changeCounts]);
     const setBasis = wiring.zoom.setBasis;
     useEffect(() => { setBasis(nestBasis.basis); }, [setBasis, nestBasis.basis]);
     const otherDepth = flat ? 0 : undefined;
@@ -424,7 +426,8 @@ function StageBody({ renderer, onLost, onRenderError, onComputeError, camera, sc
                     : isMap && !wiring.map.drill ? <SystemVisibility label={labels.surface.code.architecture} {...visibility} /> : undefined} />
                 }
                 {!diagramVisible && world?.elevator && frame?.placement.worldFloors && drill.selectFloor && createPortal(
-                    <WorldElevator elevator={frame.placement.worldFloors} zoom={zoom} narrow={narrowStage} onFloor={drill.selectFloor} onLeave={() => drill.climb(0)} leaveLabel={world.copy.backToCity} />, world.elevator)}
+                    <WorldElevator elevator={frame.placement.worldFloors} zoom={zoom} narrow={narrowStage} onFloor={drill.selectFloor} onLeave={() => drill.climb(0)} leaveLabel={world.copy.backToCity}
+                        {...(worldChanges.elevator ? { activity: worldChanges.elevator } : {})} />, world.elevator)}
                 {!diagramVisible && ready && <ColourLegend labels={labels} surface={surface} types={legendTypesOf(shownMarks?.type)} comparing={!!compare} narrow={narrowStage} scale={scale} />}
                 {stageMarks && (
                     <Stage

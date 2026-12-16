@@ -18,6 +18,9 @@
  * window, so a stored row never outlives its blob.
  */
 
+// The MEMORY package's canonical JSON, deliberately not the shared `@builderforce/local-first` one:
+// evidence digests are compared with the ones builderforce-memory computes over the same bytes, so
+// they must come from the same function (it is an external published package with its own contract).
 import { canonicalJson } from '@seanhogg/builderforce-memory/knowledge';
 import type { RunDelta } from '@builderforce/run-delta';
 import type { Env } from '../../env';

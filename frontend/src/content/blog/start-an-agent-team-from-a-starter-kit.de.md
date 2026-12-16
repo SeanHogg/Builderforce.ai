@@ -27,11 +27,10 @@ Sagen Sie „Bau mir ein Agententeam und starte es“, wo immer Sie mit BuilderF
 | Wo Sie fragen | Was passiert |
 |---|---|
 | Creation Canvas | Das Modell erstellt das Kit oder fügt das Team der App hinzu, die Sie gerade bauen, startet den Lauf der App neu und startet das Team |
-| Studio | Dasselbe, in der Vorschau des Projekts |
 | Der Chat in der Web-App | Das Modell fügt das Team Ihrem Projekt hinzu und sagt Ihnen, dass Sie dessen Vorschau öffnen sollen, wo es startet |
 | VS Code | Das Modell fügt das Team Ihrem Workspace hinzu und führt mit Ihrer Zustimmung `/launch` für Sie aus |
 
-Sie können es auch von Hand tun: `/starter-kit growth-workforce` und dann `/launch` in VS Code, oder Run in der Studio-Vorschau. Eine App, die nur aus Agenten besteht, läuft jetzt in der Browser-Vorschau, und die Vorschau öffnet sich auf ihrer Agentenwelt.
+Sie können es auch von Hand tun: `/starter-kit growth-workforce` und dann `/launch` in VS Code, oder Run in der Canvas-Vorschau. Eine App, die nur aus Agenten besteht, läuft jetzt in der Browser-Vorschau, und die Vorschau öffnet sich auf ihrer Agentenwelt.
 
 Wie auch immer Sie beginnen, das Modell nennt Ihnen den einen Schritt, der Ihrer ist: zu akzeptieren, was das Team anfordert.
 
@@ -49,7 +48,7 @@ Ein Team zu starten heißt nicht, dass es loslegt. Die Agentenwelt zeigt zuerst,
     { "label": "Loslegen", "note": "Die Teamleitung erhält die Ziele und verteilt Arbeit an die anderen.", "hue": "run" },
     { "label": "Freigeben", "note": "Bei beaufsichtigter Autonomie wartet jede externe Aktion auf einen Menschen.", "hue": "measure" }
   ],
-  "caption": "Dieselben Schritte im VS-Code-Launcher, in der Studio-Vorschau und im 3D-Room."
+  "caption": "Dieselben Schritte im VS-Code-Launcher, in der Canvas-Vorschau und im 3D-Room."
 }
 ```
 

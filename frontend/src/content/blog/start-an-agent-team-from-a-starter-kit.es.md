@@ -27,11 +27,10 @@ Di «créame un equipo de agentes y ponlo en marcha» allí donde hables con Bui
 | Dónde lo pides | Qué ocurre |
 |---|---|
 | Creation Canvas | El modelo crea el kit, o añade el equipo a la app que estás construyendo, reinicia la ejecución de la app y lanza el equipo |
-| Studio | Lo mismo, en la vista previa del proyecto |
 | El chat de la app web | El modelo añade el equipo a tu proyecto y te dice que abras su vista previa, donde se lanza |
 | VS Code | El modelo añade el equipo a tu espacio de trabajo y, con tu aprobación, ejecuta `/launch` por ti |
 
-También puedes hacerlo a mano: `/starter-kit growth-workforce` y luego `/launch` en VS Code, o Run en la vista previa de Studio. Una app formada solo por agentes ahora se ejecuta en la vista previa del navegador, y la vista previa se abre en su Mundo de agentes.
+También puedes hacerlo a mano: `/starter-kit growth-workforce` y luego `/launch` en VS Code, o Run en la vista previa del lienzo. Una app formada solo por agentes ahora se ejecuta en la vista previa del navegador, y la vista previa se abre en su Mundo de agentes.
 
 Empieces como empieces, el modelo te dice el único paso que te corresponde: aceptar lo que pide el equipo.
 
@@ -49,7 +48,7 @@ Lanzar un equipo no lo pone en marcha. El Mundo de agentes muestra primero lo qu
     { "label": "Iniciar", "note": "El líder del equipo recibe los objetivos y reparte el trabajo entre los demás.", "hue": "run" },
     { "label": "Aprobar", "note": "Con autonomía supervisada, cada acción externa espera a una persona.", "hue": "measure" }
   ],
-  "caption": "Los mismos pasos en el lanzador de VS Code, en la vista previa de Studio y en la sala 3D."
+  "caption": "Los mismos pasos en el lanzador de VS Code, en la vista previa del lienzo y en la sala 3D."
 }
 ```
 

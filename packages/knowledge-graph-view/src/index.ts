@@ -41,6 +41,7 @@ export type { ViewSpec } from './types';
 export { planViewSpec, type ViewSpecContext, type ViewSpecPlan, type ViewSpecReport } from './viewSpec/applyViewSpec';
 export { AgentWorldSurface, focusFromViewSpec, StageVeil } from './viewSpec/AgentWorldSurface';
 export { AGENT_WORLD_COPY_EN } from './viewSpec/agentWorldCopy';
+export { WorldProjectSitesContext, type WorldProjectSites, type WorldProjectSitesSink } from './viewSpec/worldProjectSites';
 export type { AgentWorldCopy, AgentWorldSurfaceProps, AgentWorldTab, PlaceTab, ReplaySelection, SiteSignState, WorldStage, ObjectViewModel, ConnectHost, WorldBudget, LibraryAction, WorldHeaderHost } from './viewSpec/AgentWorldSurface';
 export type { WorkingChange, WorkingChangeHunk, WorkingChangeRow, WorkingChangeSet, WorkingChangesPort, WorkingChangeStatus } from './surface/changes/types';
 export { applyGraphPatch } from './graphPatch';

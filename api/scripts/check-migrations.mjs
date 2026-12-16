@@ -31,12 +31,13 @@
  * Run via `npm run check:migrations` and wired into `npm test` so CI catches any
  * new collision before it ships.
  */
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve, relative, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseDrizzleTables } from './lib/drizzleSchema.mjs';
 import { collectSourceFiles } from '../../scripts/lib/collectSourceFiles.mjs';
 import { MIGRATION_TRACKS, SIBLING_TRACKS } from './lib/migrationTracks.mjs';
+import { migrationFiles } from './lib/migrationFiles.mjs';
 
 const here = resolve(fileURLToPath(new URL('.', import.meta.url)));
 const migrationsDir = resolve(here, '../migrations');
@@ -52,9 +53,7 @@ const allowlist = existsSync(allowlistFile)
     )
   : new Set();
 
-const files = readdirSync(migrationsDir)
-  .filter((f) => f.endsWith('.sql'))
-  .sort();
+const files = migrationFiles(migrationsDir);
 
 // Group by numeric prefix = the token before the first underscore.
 const byPrefix = new Map(); // prefix -> string[] filenames
@@ -489,9 +488,7 @@ if (fkUnresolvedTargets.length > 0) {
 const siblingTexts = SIBLING_TRACKS.flatMap((track) => {
   const dir = resolve(here, '..', track.dir);
   try {
-    return readdirSync(dir)
-      .filter((f) => f.endsWith('.sql'))
-      .sort()
+    return migrationFiles(dir)
       .map((f) => ({ file: `${track.dir}/${f}`, text: readFileSync(join(dir, f), 'utf8') }));
   } catch {
     return []; // no migrations on this track yet — nothing to add

@@ -49,9 +49,9 @@ Faire un film ne l’enferme pas dans un générateur. Le montage arrive sur le 
 
 L’export s’exécute dans votre navigateur avec tous les forfaits. Avec Pro et Teams, vous pouvez aussi **effectuer le rendu sur le serveur**. Le film est rendu sur nos machines : vous pouvez fermer l’onglet, et le MP4 terminé vous attend sur la carte à votre retour.
 
-## De la vidéo dans les applications que Studio construit
+## De la vidéo dans les applications que le canevas construit
 
-Le même générateur fonctionne désormais dans Studio. Demandez « une page d’atterrissage avec une vidéo en boucle en en-tête » et l’agent crée le clip, l’enregistre dans votre espace de travail et écrit son lien permanent dans la balise `<video>`. Vous obtenez une vraie boucle d’arrière-plan, pas un lien vers une vidéo d’exemple qui cesse de fonctionner à la publication.
+Le même générateur fonctionne désormais dans l’espace de travail d’applications du canevas. Demandez « une page d’atterrissage avec une vidéo en boucle en en-tête » et l’agent crée le clip, l’enregistre dans votre espace de travail et écrit son lien permanent dans la balise `<video>`. Vous obtenez une vraie boucle d’arrière-plan, pas un lien vers une vidéo d’exemple qui cesse de fonctionner à la publication.
 
 ```bf-figure
 {
@@ -79,10 +79,10 @@ Elle garde aussi **Construire** honnête. Chaque plan est un objet distinct, qui
 - **Transformer une histoire en court film** : planifié en plans, chaque plan rendu, monté ensemble sur une chronologie.
 - **Corriger un plan sans refaire le reste** : réécrivez-le et ne refaites le rendu que de ce plan.
 - **Le finaliser comme n’importe quelle vidéo** : musique, narration, sous-titres et coupes, puis exporter, faire le rendu sur le serveur (Pro et Teams) ou publier sur YouTube.
-- **Demander à Brain le tout en une ligne**, ou demander à Studio une vidéo d’en-tête dans l’application qu’il construit.
+- **Demander à Brain le tout en une ligne**, ou demander au canevas une vidéo d’en-tête dans l’application qu’il construit.
 
 ---
 
-**À lire aussi :** [Studio crée les images dont votre application a besoin](/blog/studio-makes-the-images-your-app-needs) · [Exécutez l’application que votre tableau vient de construire](/blog/run-your-app-on-the-canvas) · [Le Creation Canvas n’est pas une fenêtre de discussion](/blog/creation-canvas-beyond-chat)
+**À lire aussi :** [Le canevas crée les images dont votre application a besoin](/blog/studio-makes-the-images-your-app-needs) · [Exécutez l’application que votre tableau vient de construire](/blog/run-your-app-on-the-canvas) · [Le Creation Canvas n’est pas une fenêtre de discussion](/blog/creation-canvas-beyond-chat)
 
 [Ouvrez un canevas](/create) et demandez une publicité de trente secondes.

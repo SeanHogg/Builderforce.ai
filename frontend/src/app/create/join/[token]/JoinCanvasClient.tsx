@@ -1,5 +1,6 @@
 'use client';
 
+import { canvasJoinPath, canvasSessionPath } from '@/lib/canvas/canvasHost';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Icon } from '@/components/ui/Icon';
@@ -76,7 +77,7 @@ export default function JoinCanvasClient({ token, navigate = replaceLocation }: 
           accountTypeSelected: true,
           hasPassword: false,
         }, result.tenantId);
-        navigate(`/create/${result.sessionId}`);
+        navigate(canvasSessionPath(result.sessionId));
       })
       .catch((error) => {
         setStatus(faultText(error, t('failed')));
@@ -97,7 +98,7 @@ export default function JoinCanvasClient({ token, navigate = replaceLocation }: 
         const invited = tenants.find((tenant) => Number(tenant.id) === result.tenantId);
         if (!invited) throw new Error(t('workspaceUnavailable'));
         await selectTenant(invited);
-        navigate(`/create/${result.sessionId}`);
+        navigate(canvasSessionPath(result.sessionId));
       })
       .catch((error) => {
         setStatus(faultText(error, t('failed')));
@@ -155,8 +156,8 @@ export default function JoinCanvasClient({ token, navigate = replaceLocation }: 
             <Button variant="primary" disabled={busy} onClick={joinAsGuest}>{t('joinAsGuest')}</Button>
             <p style={{ margin: 0, fontSize: 'var(--font-size-eyebrow)', color: 'var(--text-secondary)' }}>{t('guestNote')}</p>
             <div style={{ display: 'flex', gap: 'var(--space-3)', justifyContent: 'center', flexWrap: 'wrap' }}>
-              <ButtonLink href={signInHref(`/create/join/${token}`)} variant="secondary">{t('signInInstead')}</ButtonLink>
-              <ButtonLink href={registerHref(`/create/join/${token}`)} variant="secondary">{t('createAccount')}</ButtonLink>
+              <ButtonLink href={signInHref(canvasJoinPath(token))} variant="secondary">{t('signInInstead')}</ButtonLink>
+              <ButtonLink href={registerHref(canvasJoinPath(token))} variant="secondary">{t('createAccount')}</ButtonLink>
             </div>
           </div>
         )}

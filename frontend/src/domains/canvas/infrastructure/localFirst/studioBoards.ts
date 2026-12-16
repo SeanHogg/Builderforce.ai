@@ -30,6 +30,7 @@ import { createBoard, deleteBoard, updateBoardHeader, type BoardWriteContext } f
 import { dehydrateBoardMedia } from './boardMediaUrls';
 import { openBoardSession, activeBoardSession } from './boardSession';
 import { listBoards, projectTiesByBoard, readBoard, type BoardReplica } from './boardReplica';
+import { readBoardObjects, type BoardObjectsRead } from './boardObjectsRead';
 import type { BoardPayload } from './boardRecords';
 
 /** One row of the device's board list: enough to list and open a board without reading it. */
@@ -132,6 +133,16 @@ export async function readLocalCreationSession(boardId: string): Promise<LocalCr
   const runtime = await bound().runtime();
   const replica = runtime ? await readBoard(runtime.store, boardId) : undefined;
   return replica ? snapshotOfReplica(replica) : null;
+}
+
+/**
+ * What is on each of these boards this device holds — objects only, all in one read
+ * (`readBoardObjects`). For staging boards in a list, where `readLocalCreationSession` would read
+ * and sort each whole board. With no storage, nothing is held.
+ */
+export async function readHeldBoardNodes(boardIds: readonly string[]): Promise<BoardObjectsRead> {
+  const runtime = await bound().runtime();
+  return runtime && boardIds.length ? readBoardObjects(runtime.store, boardIds) : { nodes: new Map(), failed: [] };
 }
 
 async function entries(keep: (destination: EntityDestination) => boolean): Promise<LocalCreationEntry[]> {

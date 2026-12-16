@@ -16,7 +16,7 @@ export interface BoardMediaIssuesProps {
  * on this device and on the board meanwhile — a failed upload loses nothing.
  */
 export function BoardMediaIssues({ issues, retry }: BoardMediaIssuesProps) {
-  const t = useTranslations('studio.media');
+  const t = useTranslations('canvasLibrary.media');
   const [open, setOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   if (issues.length === 0) return null;

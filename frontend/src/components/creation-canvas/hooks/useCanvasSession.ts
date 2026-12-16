@@ -15,16 +15,20 @@ import { useCanvasRuntimeState } from '../canvasRuntimeState';
 import { useCanvasSessionFacts } from '../chrome/canvasSessionContext';
 import { useSessionTimelineSlice } from '../chrome/canvasSessionSlices';
 import { useBoardOpen } from './useBoardOpen';
+import { useReportBoardFrontier } from './useReportBoardFrontier';
 
 export function useCanvasSession() {
-  const { boardLoaded, ensureBoardSession, refreshFromServer, serverReady, serverRoleResolved } = useBoardOpen();
-  const { sessionId, persistence } = useCanvasSessionFacts();
+  const { boardLoaded, boardReconciled, ensureBoardSession, refreshFromServer, serverReady, serverRoleResolved } = useBoardOpen();
+  const { sessionId, persistence, canEdit } = useCanvasSessionFacts();
   const { nodes, edges, setNodesOnScreen: setNodes, setEdgesOnScreen: setEdges } = useCanvasGraph();
   const { hydratedRef, lastSavedGraphRef, viewportRef } = useCanvasRefsSlice();
   const { title, setTitle, setEvermindLiveByNodeId } = useCanvasViewSlice();
   const { timeline, setTimelineOnScreen: setTimeline } = useSessionTimelineSlice();
   const { roomBoardRef } = useCanvasRuntimeState();
   const onScreen = useBoardOnScreen();
+  // The board's stage, told to the server once its role here is known (a viewer never sends) and the open
+  // has reconciled with it (a stale replica must not move the server's stage backward).
+  useReportBoardFrontier({ sessionId, nodes, canEdit, reconciled: boardReconciled, enabled: persistence === 'server' && boardLoaded && serverRoleResolved });
   /**
    * Adopt the room's board — a guest room's host or a peer moved something.
    *

@@ -1,6 +1,6 @@
 /**
  * "Publish as preview for this fix" (PRD 33 §5.1.4, S4e): the workspace was opened
- * from an Insights fix (`?prescription=<id>`, see `studioFixPreviewHref`). A cloud
+ * from an Insights fix (`?prescription=<id>`, see `canvasFixPreviewHref`). A cloud
  * run edited this project's workspace; a PERSON builds it here, in the browser,
  * and publishes the build as a PREVIEW release. The release lands beside the live
  * one and is recorded on the fix — the live site does not move; the person reviews
@@ -21,7 +21,7 @@ import { faultText } from '@/lib/apiClient';
 import { recordedFailure } from '@/lib/reportError';
 import { replayApi } from '@/lib/replayApi';
 import { replaySitesApi } from '@/lib/replaySitesApi';
-import { studioPublishLinkFrom } from '@/lib/studio/studioDeepLink';
+import { canvasPublishLinkFrom } from '@/lib/canvas/canvasDeepLink';
 import { INSIGHTS_APP_PATH, insightsAppHref } from '@/components/replay/prescriptions/useInsightsLevel';
 import { withPanelParams } from '@/components/insights/panelUrl';
 import type { InsightPanelLevel } from '@/components/insights/panelKinds';
@@ -49,7 +49,7 @@ const linkStyle = { color: 'var(--accent)', fontWeight: 600, overflowWrap: 'anyw
 
 export function PrescriptionPreviewPublish({ projectId, onBuild, disabled = false, onBusyChange }: PrescriptionPreviewPublishProps) {
   const t = useTranslations('ide');
-  const prescriptionId = studioPublishLinkFrom(useSearchParams() ?? new URLSearchParams()).prescriptionId;
+  const prescriptionId = canvasPublishLinkFrom(useSearchParams() ?? new URLSearchParams()).prescriptionId;
   const [phase, setPhase] = useState<Phase>('idle');
   const [error, setError] = useState('');
   const [published, setPublished] = useState<Published | null>(null);

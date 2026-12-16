@@ -19,4 +19,4 @@ export { useRigWalk, type RigWalkOptions } from './rig/useRigWalk';
 export { NavControl, ZOOM_STEP, type NavControlProps, type NavLabels, type NavTheme } from './rig/NavControl';
 export { Glyph } from './ui/Glyph';
 
-export { agentGeometry } from './room/avatarBody';
+export { AVATAR_BODY, AVATAR_PART_COUNT, composeAvatarParts, type AvatarJointAngles, type AvatarPose } from './room/avatarBody';

@@ -14,9 +14,9 @@
  * all read from here without one layer importing another. `crypto.getRandomValues`
  * is on the global in every runtime this deploys to (Workers, Node 18+, vitest).
  *
- * `String.fromCharCode(...bytes)` is deliberately NOT used: a spread argument list
- * over a large buffer (a 2 MB attachment) exceeds the engine's argument limit and
- * throws `RangeError: Maximum call stack size exceeded`. The loop costs nothing.
+ * `String.fromCharCode(...bytes)` over a WHOLE buffer is deliberately NOT used: a spread argument list
+ * over a large buffer (a 2 MB attachment) exceeds the engine's argument limit and throws
+ * `RangeError: Maximum call stack size exceeded`. base64 encodes in 32 KiB chunks instead.
  */
 
 type ByteInput = ArrayBuffer | ArrayBufferView;
@@ -49,8 +49,13 @@ export function hexToBytes(hex: string): Uint8Array {
 export function bytesToBase64(input: ByteInput): string {
   const bytes = asUint8(input);
   let binary = '';
-  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]!);
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(binary);
+}
+
+/** UTF-8 text → padded base64 (Workers `btoa` alone is latin1-only). */
+export function utf8ToBase64(text: string): string {
+  return bytesToBase64(new TextEncoder().encode(text));
 }
 
 /** Inverse of {@link bytesToBase64}. Accepts unpadded input. */

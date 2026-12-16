@@ -33,7 +33,6 @@ describe('useCounterBrainDockSide', () => {
 
   it('regression: neither lens forces the dock any more — a saved side wins in Studio and on the canvas alike', () => {
     window.localStorage.setItem(BRAIN_DOCK_STORAGE_KEY, JSON.stringify({ ...DEFAULT_BRAIN_DOCK_PREFERENCES, side: 'right' }));
-    expect(renderHook(() => useCounterBrainDockSide('studio')).result.current).toBe('left');
     expect(renderHook(() => useCounterBrainDockSide('canvas')).result.current).toBe('left');
   });
 

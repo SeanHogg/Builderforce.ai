@@ -24,6 +24,7 @@ import type {
   Usage,
 } from "../model/types.js";
 import { AssistantMessageEventStream } from "./event-stream.js";
+import { parseToolArgs } from "@builderforce/agent-loop";
 
 /** A model-turn streaming function (faithful to pi-agent-core's `StreamFn` shape, but
  *  native: returns the native {@link AssistantMessageEventStream}). */
@@ -87,16 +88,12 @@ function toLlmMessages(context: Context): LlmMessage[] {
  */
 function parseArguments(text: string, cutOff: boolean): { args: Record<string, unknown>; raw?: string } {
   if (!text.trim()) return cutOff ? { args: {}, raw: "{" } : { args: {} };
-  try {
-    const parsed = JSON.parse(text) as unknown;
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return { args: parsed as Record<string, unknown> };
-    // `null` is a call with no arguments, as it has always been read; an array or a scalar is not an argument bag.
-    if (parsed === null) return { args: {} };
-  } catch {
-    // not JSON: the text is the model's, kept whole and handed back as `raw` for the kernel to decline
-    return { args: {}, raw: text };
-  }
-  return { args: {}, raw: text };
+  // THE argument-bag rule (`parseToolArgs`); what this reader adds is what it keeps of a text that is not one.
+  const { args, malformed } = parseToolArgs(text);
+  if (!malformed) return { args };
+  // `null` is a call with no arguments, as it has always been read; an array, a scalar or text that is not JSON is the
+  // model's, kept whole and handed back as `raw` for the kernel to decline.
+  return text.trim() === "null" ? { args: {} } : { args: {}, raw: text };
 }
 
 function toLlmTools(context: Context): LlmToolSchema[] | undefined {

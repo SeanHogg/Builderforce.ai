@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { BRIEF_PATHS, type RadarCategory } from '@builderforce/ai-brief-contract';
+import { BRIEF_PATHS, isTopicalCategory, type TopicalCategory } from '@builderforce/ai-brief-contract';
 import { BriefEmailToggle } from './BriefEmailToggle';
 import { RadarCategoryBadge } from './RadarCategoryBadge';
 import { useBriefDate } from './useBriefDate';
 import { useLatestBrief } from './useLatestBrief';
 import styles from './aiBrief.module.css';
 
-/** The categories the teaser shows: the issue's own top categories, capped. */
+/** The categories the teaser shows: the issue's own topical categories ("Other" is not a topic), capped. */
 const TEASER_CATEGORIES = 3;
 
 /**
@@ -49,8 +49,9 @@ export function DailyBriefCard() {
     );
   }
 
-  const categories: RadarCategory[] = issue.items
+  const categories: TopicalCategory[] = issue.items
     .map((item) => item.category)
+    .filter(isTopicalCategory)
     .filter((category, index, all) => all.indexOf(category) === index)
     .slice(0, TEASER_CATEGORIES);
 

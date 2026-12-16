@@ -1,3 +1,4 @@
+import { CANVAS_ROUTE } from '@/lib/canvas/canvasHost';
 import { useProjects } from '@/lib/ProjectScopeContext';
 import { Icon } from '@/components/ui/Icon';
 import { Select } from '@/components/Select';
@@ -62,7 +63,7 @@ import { faultMessage } from '@/lib/apiClient';
 // Authenticated nav routes worth smoke-testing the Builderforce app itself
 // (self-test crawl seed when no project is selected).
 const SELF_TEST_ROUTES = [
-  '/dashboard', '/projects', '/create', '/tasks', '/training',
+  '/dashboard', '/projects', CANVAS_ROUTE, '/tasks', '/training',
   '/skills', '/personas', '/settings', '/workforce',
   '/workforce?tab=chats', '/workforce?tab=approvals',
 ];

@@ -1,7 +1,7 @@
 /**
  * Chat MODE, server side — `chat` (a CONVERSATION) vs `work` (an EXECUTION).
  *
- * The model-facing MEANING of a mode lives in one place, `brain-embedded/src/chatMode.ts`,
+ * The model-facing MEANING of a mode lives in one place, `packages/brain-embedded/src/chatMode.ts`,
  * because that is what the shared agent loop injects into the system prompt. The api
  * does not depend on that package (it is a React/browser bundle), so what lives here is
  * only what the SERVER has to decide: is this a legal value, and which mode does a given

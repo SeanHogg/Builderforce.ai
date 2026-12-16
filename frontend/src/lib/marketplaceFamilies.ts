@@ -27,6 +27,7 @@
  * Talent's CTA is "Publish a listing" rather than the ungrammatical alternative.
  */
 
+import { CANVAS_NEW_ROUTE } from '@/lib/canvas/canvasHost';
 import { LISTING_KIND_IDS, MARKETPLACE_LISTING_KINDS } from '@builderforce/creation-canvas-contract';
 
 /** The kinds the existing marketplace sections already render, keyed by family. */
@@ -169,11 +170,11 @@ export function publishActionFor(family: FamilyId, kind: string): PublishAction 
   if (FAMILIES[family].flow === 'claim') return { via: 'disabled' };
   // The All view sells nothing of its own, so its CTA is the one publish path
   // every family shares: build it on the canvas, which is open to guests.
-  if (FAMILIES[family].flow === 'overview') return { via: 'route', href: '/create/new', requiresAuth: false };
+  if (FAMILIES[family].flow === 'overview') return { via: 'route', href: CANVAS_NEW_ROUTE, requiresAuth: false };
   if (PUBLISH_CLOSED.has(`${family}:${kind}`)) return { via: 'disabled' };
   // A canvas creation is published from the board that made it. The canvas is
   // open to guests, so this is the one publish path with no sign-in gate.
-  if (creationKindForChip(family, kind)) return { via: 'route', href: '/create/new', requiresAuth: false };
+  if (creationKindForChip(family, kind)) return { via: 'route', href: CANVAS_NEW_ROUTE, requiresAuth: false };
   const route = PUBLISH_ROUTE[`${family}:${kind}`];
   return route ? { via: 'route', ...route } : { via: 'form' };
 }

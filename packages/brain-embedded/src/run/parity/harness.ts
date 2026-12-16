@@ -12,9 +12,10 @@ import { resetRunSteering } from '@builderforce/agent-run';
 import type { BrainRunRequest, BrainStreamFn } from '../../runStore/runTypes';
 import type { BrainToolSpec, StreamChatResult } from '../../streamChatCompletion';
 import { isSummaryCall, completion } from './script';
-import { Recorder, copyWire } from './recorder';
-import { normalise, wireEquivalent, withoutUniformTelemetry } from './normalise';
-import type { HostTool, RunRecord, Scenario, ScenarioHost, ScriptedTurn, TurnInput } from './types';
+import { copyWire, normalise } from '@builderforce/pipeline-bench/wire-mask';
+import { Recorder } from './recorder';
+import { wireEquivalent, withoutUniformTelemetry } from './normalise';
+import type { HostTool, RunRecord, Scenario, ScenarioHost, ScriptedTurn, TurnInput, WireCall } from './types';
 
 const DEFAULT_KEY = 7001;
 /** No scenario needs more than this many model calls; a run past it is not ending. */
@@ -84,7 +85,7 @@ class Host implements ScenarioHost {
     if (this.calls > MAX_MODEL_CALLS) throw new Error(`parity: more than ${MAX_MODEL_CALLS} model calls - the run does not end`);
     const input: TurnInput = { opts, handlers, call: this.calls };
     const summarising = isSummaryCall(opts);
-    this.rec.wire.push({ ...copyWire(opts as unknown as Record<string, unknown>), ...(summarising ? { summary: true } : {}) });
+    this.rec.wire.push({ ...copyWire<WireCall>(opts as unknown as Record<string, unknown>), ...(summarising ? { summary: true } : {}) });
     if (summarising) {
       const note = typeof this.summary === 'function' ? await this.summary(input) : (this.summary ?? 'Earlier work, compressed.');
       return completion({ text: note });

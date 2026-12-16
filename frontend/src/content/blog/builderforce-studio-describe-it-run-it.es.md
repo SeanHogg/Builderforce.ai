@@ -2,16 +2,16 @@ Describes una app pequeña: una página de lista de espera que guarda los regist
 
 Lo que pasa a continuación es lo que importa, y hasta ahora salía mal de una de tres maneras. El proyecto necesitaba un servidor y la vista previa no podía ejecutarlo. El siguiente turno del agente rompía algo que funcionaba un minuto antes y no había una forma limpia de volver atrás. O todo funcionaba y no tenías ni idea de adónde iban los registros.
 
-**Builderforce Studio** está construido en torno a esos tres momentos.
+**El lienzo de Builderforce** está construido en torno a esos tres momentos.
 
 ## Una ventana, del prompt a la app en ejecución
 
-Abre [studio.builderforce.ai](https://studio.builderforce.ai), escribe lo que quieres y estarás en un espacio de trabajo con el agente a un lado y la app en ejecución al otro. No necesitas una cuenta para empezar a escribir. El inicio de sesión ocurre en una ventana emergente cuando hace falta, así que el prompt que escribiste sigue ahí cuando vuelves.
+Abre [builderforce.ai/create](https://builderforce.ai/create), escribe lo que quieres y estarás en un espacio de trabajo con el agente a un lado y la app en ejecución al otro. No necesitas una cuenta para empezar a escribir. El inicio de sesión ocurre en una ventana emergente cuando hace falta, así que el prompt que escribiste sigue ahí cuando vuelves.
 
 ```bf-figure
 {
   "kind": "screen",
-  "frame": "Un proyecto de Studio",
+  "frame": "Un proyecto del lienzo",
   "ratio": 1.62,
   "regions": [
     { "label": "Agente", "note": "Describe el cambio; cada turno se convierte en una versión", "x": 3, "y": 10, "w": 24, "h": 80, "hue": "idea" },
@@ -55,7 +55,7 @@ Cuando el agente termina un turno, los archivos que tocó se convierten en una v
   "title": "Cuando el siguiente turno rompe lo que funcionaba",
   "columns": [
     { "title": "Antes", "hue": "muted", "items": ["Pedirle al agente que lo deshaga", "Esperar que recuerde qué era 'eso'", "Comparar archivos a ojo", "Perder el cambio bueno junto con el malo"] },
-    { "title": "En Studio", "hue": "make", "items": ["Abrir Versiones", "Elegir el turno anterior al fallo", "Restaurar — y el estado actual se guarda antes", "Seguir desde ahí"] }
+    { "title": "En el lienzo", "hue": "make", "items": ["Abrir Versiones", "Elegir el turno anterior al fallo", "Restaurar — y el estado actual se guarda antes", "Seguir desde ahí"] }
   ],
   "caption": "Las versiones se registran mientras el agente trabaja, sin que tengas que acordarte de guardar."
 }
@@ -75,7 +75,7 @@ Antes de la primera publicación, la vista te lo indica y abre Publicar. Despué
 
 El trabajo en Builderforce sigue un arco — **Idea → Make → Run → Measure** — y cada acto pasa por el mismo bucle interno: [Read, Prove, Build](/blog/read-prove-build-the-inner-loop).
 
-Studio es el acto **Make** hecho corto. Una idea se convierte en una app en ejecución en la misma ventana en la que la describiste, y **Build** deja de ser el paso donde se escapa la atención: sin terminal en otro sitio, sin despliegue que esperar, sin una segunda pestaña.
+El lienzo es el acto **Make** hecho corto. Una idea se convierte en una app en ejecución en la misma ventana en la que la describiste, y **Build** deja de ser el paso donde se escapa la atención: sin terminal en otro sitio, sin despliegue que esperar, sin una segunda pestaña.
 
 Las versiones mantienen honesto a **Build**. Cuando el agente prueba algo, ves el resultado en la vista previa, y si está mal vuelves un turno atrás. Probar cosas no cuesta nada, que es como debería sentirse un bucle.
 

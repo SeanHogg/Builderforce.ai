@@ -212,7 +212,7 @@ export function buildResponsesBody(params: VendorCallParams, opts?: ResponsesBod
 /**
  * The chunk field carrying {@link UpstreamTurnEvidence} to the client. Rides the finish
  * chunk of a translated stream and the top level of a normalized completion; the client
- * (`brain-embedded/src/streamChatCompletion.ts`) reads the same literal.
+ * (`packages/brain-embedded/src/streamChatCompletion.ts`) reads the same literal.
  */
 export const UPSTREAM_EVIDENCE_FIELD = 'x_builderforce_upstream';
 

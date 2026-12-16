@@ -1,24 +1,24 @@
 ```bf-figure
 {
   "kind": "launch",
-  "title": "Les trois modèles de départ, dans Studio",
+  "title": "Les trois modèles de départ, dans le canevas",
   "links": [
     {
       "label": "Accroche · 60 s",
       "hue": "idea",
-      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Hook-led+Studio+template%3A+a+5-second+hook+that+leads+with+my+strongest+measurable+result%2C+then+problem%2C+what+I+did%2C+the+result%2C+what+I+am+looking+for%2C+and+a+close.",
+      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Hook-led+canvas+template%3A+a+5-second+hook+that+leads+with+my+strongest+measurable+result%2C+then+problem%2C+what+I+did%2C+the+result%2C+what+I+am+looking+for%2C+and+a+close.",
       "note": "Six temps. Pour les contributeurs individuels seniors qui ont un chiffre phare."
     },
     {
       "label": "Récit · 75 s",
       "hue": "make",
-      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Story-led+Studio+template%3A+open+on+one+memorable+project%2C+then+the+stakes%2C+the+hard+decision%2C+how+we+pulled+it+off%2C+the+outcome%2C+what+it+says+about+how+I+work%2C+and+a+close.",
+      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Story-led+canvas+template%3A+open+on+one+memorable+project%2C+then+the+stakes%2C+the+hard+decision%2C+how+we+pulled+it+off%2C+the+outcome%2C+what+it+says+about+how+I+work%2C+and+a+close.",
       "note": "Sept temps. Pour les ingénieurs, PM et opérationnels dont l'atout est le discernement."
     },
     {
       "label": "Reconversion · 60 s",
       "hue": "run",
-      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Pivot-led+Studio+template%3A+name+the+career+pivot%2C+where+I+am+coming+from%2C+why+I+switched%2C+what+I+have+done+since%2C+what+my+background+adds%2C+and+the+role+I+want.",
+      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Pivot-led+canvas+template%3A+name+the+career+pivot%2C+where+I+am+coming+from%2C+why+I+switched%2C+what+I+have+done+since%2C+what+my+background+adds%2C+and+the+role+I+want.",
       "note": "Six temps. Pour les personnes en reconversion que leur CV papier dessert."
     }
   ],
@@ -28,7 +28,7 @@
 
 ## Trois exemples détaillés (choisissez le schéma qui vous correspond)
 
-Les cartes ci-dessus sont de vrais modèles Studio — chacun reprend l'un des trois schémas que l'on retrouve dans presque tous les CV vidéo qui décrochent des entretiens. Cliquez sur l'un d'eux pour ouvrir Studio avec la structure déjà en place, puis réécrivez le texte d'exemple avec votre propre histoire.
+Les cartes ci-dessus sont de vrais modèles de canevas — chacun reprend l'un des trois schémas que l'on retrouve dans presque tous les CV vidéo qui décrochent des entretiens. Cliquez sur l'un d'eux pour ouvrir le canevas avec la structure déjà en place, puis réécrivez le texte d'exemple avec votre propre histoire.
 
 **Accroche (60 s)** — idéal pour les contributeurs individuels seniors qui ont un chiffre phare. La réussite passe avant le nom. À utiliser quand vous avez un chiffre qui fait le travail à votre place.
 
@@ -141,4 +141,4 @@ Réenregistrez-le quand votre poste change sensiblement, quand votre chiffre pha
 
 ---
 
-**Essayez :** [le Studio de CV vidéo](/creation-canvas) sur Builderforce.
+**Essayez :** [le canevas de CV vidéo](/creation-canvas) sur Builderforce.

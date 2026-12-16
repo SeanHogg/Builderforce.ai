@@ -27,7 +27,7 @@
     "console-only": 15,
     "durable-object-direct-report": 0
   },
-  "brain-embedded/src": {
+  "packages/brain-embedded/src": {
     "empty-catch": 16,
     "empty-promise-catch": 5,
     "literal-promise-catch": 20,

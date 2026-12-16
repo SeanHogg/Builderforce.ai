@@ -1454,6 +1454,8 @@
       "mounted": "{count, plural, one {# fichier monté.} other {# fichiers montés.}}",
       "stepInstalling": "[3/3] Installation des dépendances…",
       "installFailed": "Échec de npm install (code de sortie {code}). Corrigez les erreurs ci-dessus et réessayez.",
+      "serviceFailedNoReason": "Le service {service} n’a pas pu démarrer.",
+      "serviceFailed": "Le service {service} a échoué : {message}",
       "depsReady": "Dépendances prêtes.",
       "startingDevServer": "Démarrage du serveur de développement…",
       "devServerReady": "Serveur de développement prêt sur {url}",
@@ -13191,7 +13193,8 @@
       "agi-si": "AGI et superintelligence",
       "cost-optimization": "Optimisation des coûts",
       "ai-security": "Sécurité de l’IA",
-      "benchmarks": "Benchmarks"
+      "benchmarks": "Benchmarks",
+      "general": "Autres"
     },
     "evidence": {
       "verified": "Vérifié",
@@ -13213,7 +13216,10 @@
       "heading": "Ce que nous en ferions",
       "intro": "Expériences, améliorations d’architecture et opportunités de feuille de route tirées des éléments du jour.",
       "rank": "#{rank}",
-      "basedOn": "Basé sur :"
+      "basedOn": "Basé sur :",
+      "copyAria": "Copier ces recommandations sous forme de prompt pour améliorer BuilderForce",
+      "promptIntro": "Améliore BuilderForce à partir des recommandations du Brief IA quotidien du {date}. Pour chaque recommandation, vérifie comment le code actuel la traite, puis planifie et implémente le changement en citant les sources sur lesquelles il repose.",
+      "promptWhyItMatters": "Pourquoi c’est important :"
     },
     "archive": {
       "heading": "Éditions récentes",
@@ -13321,7 +13327,7 @@
       },
       "start-an-agent-team-from-a-starter-kit": {
         "title": "Lancer une équipe d’agents à partir d’un kit de démarrage, et travailler avec elle dans la salle",
-        "description": "Le kit de démarrage de l’équipe de croissance vous donne cinq agents avec un budget, un niveau d’autonomie et des sources de test. Lancez-le depuis le chat, avec /launch dans VS Code ou depuis l’aperçu de Studio, vérifiez ce qu’il demande, démarrez-le et approuvez ses actions depuis le bureau de chaque agent dans la salle 3D."
+        "description": "Le kit de démarrage de l’équipe de croissance vous donne cinq agents avec un budget, un niveau d’autonomie et des sources de test. Lancez-le depuis le chat, avec /launch dans VS Code ou depuis l’aperçu du canevas, vérifiez ce qu’il demande, démarrez-le et approuvez ses actions depuis le bureau de chaque agent dans la salle 3D."
       },
       "daily-ai-brief": {
         "title": "Un brief IA quotidien qui sépare les résultats vérifiés des simples affirmations",
@@ -13349,7 +13355,7 @@
       },
       "video-resume-examples-that-land-interviews": {
         "title": "Des exemples de CV vidéo qui décrochent des entretiens (et les schémas derrière)",
-        "description": "Trois exemples concrets (axé accroche, axé récit, axé reconversion) montrant ce qui distingue un CV vidéo qui obtient une réponse de celui qui est ignoré. Chacun s'ouvre dans Studio comme modèle de départ."
+        "description": "Trois exemples concrets (axé accroche, axé récit, axé reconversion) montrant ce qui distingue un CV vidéo qui obtient une réponse de celui qui est ignoré. Chacun s'ouvre dans le canevas comme modèle de départ."
       },
       "what-makes-a-standout-candidate-profile": {
         "title": "Ce qui fait un profil de candidat remarquable (et comment le construire)",
@@ -13901,19 +13907,19 @@
       },
       "make-video-scenes-and-movies-on-the-canvas": {
         "title": "Décrivez une histoire, obtenez un film : la vidéo sur le canevas",
-        "description": "Le canevas transforme désormais une phrase en véritable clip vidéo, et une histoire en court métrage planifié, rendu et monté. Studio peut insérer les clips générés directement dans les applications qu'il construit."
+        "description": "Le canevas transforme désormais une phrase en véritable clip vidéo, et une histoire en court métrage planifié, rendu et monté. Le canevas peut insérer les clips générés directement dans les applications qu'il construit."
       },
       "studio-makes-the-images-your-app-needs": {
-        "title": "Studio crée les images dont votre application a besoin",
-        "description": "Builderforce Studio génère désormais les visuels d'en-tête, les illustrations et les photos produit des applications qu'il construit, les stocke dans votre espace de travail et écrit des liens permanents dans le code, pour qu'un premier jet ressemble au produit final."
+        "title": "Le canevas crée les images dont votre application a besoin",
+        "description": "Le canevas Builderforce génère désormais les visuels d'en-tête, les illustrations et les photos produit des applications qu'il construit, les stocke dans votre espace de travail et écrit des liens permanents dans le code, pour qu'un premier jet ressemble au produit final."
       },
       "your-canvas-app-is-a-real-project": {
         "title": "L'application de votre canevas est désormais un vrai projet",
-        "description": "Appuyez sur Application sur n'importe quel canevas et vous obtenez l'espace de travail Studio complet sur place, avec de vrais fichiers, un runtime capable de faire tourner un serveur, un terminal, une base de données et la publication. Aucun compte n'est nécessaire pour commencer, et « Conservez votre travail » transfère l'application vers un compte."
+        "description": "Appuyez sur Application sur n'importe quel canevas et vous obtenez l'espace de travail d'applications complet sur place, avec de vrais fichiers, un runtime capable de faire tourner un serveur, un terminal, une base de données et la publication. Aucun compte n'est nécessaire pour commencer, et « Conservez votre travail » transfère l'application vers un compte."
       },
       "builderforce-studio-describe-it-run-it": {
-        "title": "Builderforce Studio : décrivez une application, regardez-la tourner, gardez chaque version",
-        "description": "studio.builderforce.ai transforme une instruction en application qui tourne, dans une seule fenêtre. Chaque tour d'agent devient une version que vous pouvez restaurer, les données de l'application ont leur propre vue Base de données, et les projets Node, Vue et Svelte s'exécutent directement dans votre navigateur."
+        "title": "Le canevas Builderforce : décrivez une application, regardez-la tourner, gardez chaque version",
+        "description": "builderforce.ai/create transforme une instruction en application qui tourne, dans une seule fenêtre. Chaque tour d'agent devient une version que vous pouvez restaurer, les données de l'application ont leur propre vue Base de données, et les projets Node, Vue et Svelte s'exécutent directement dans votre navigateur."
       },
       "publish-your-evermind-to-hugging-face": {
         "title": "Publiez sur Hugging Face le modèle que vous avez entraîné, depuis la page où vous l'avez entraîné",
@@ -13981,7 +13987,7 @@
       },
       "slash-commands-now-work-on-the-web": {
         "title": "Tapez / sur le web. Démarrez une application depuis un kit en une ligne.",
-        "description": "Les commandes slash qui n'existaient que dans l'application de bureau fonctionnent désormais dans le compositeur web : dans le panneau du Brain, dans Studio et sur le canevas de création. Tapez /starter-kit react-node et une nouvelle application est créée et ouverte sur votre tableau, instantanément, sans aller-retour avec le modèle."
+        "description": "Les commandes slash qui n'existaient que dans l'application de bureau fonctionnent désormais dans le compositeur web : dans le panneau du Brain et sur le canevas de création. Tapez /starter-kit react-node et une nouvelle application est créée et ouverte sur votre tableau, instantanément, sans aller-retour avec le modèle."
       },
       "run-your-app-on-the-canvas": {
         "title": "Exécutez l'application que votre tableau vient de construire, sans quitter le tableau",
@@ -14097,7 +14103,7 @@
       },
       "agents-that-run-their-own-code": {
         "title": "Le Brain exécute désormais son propre code : installer, tester et construire, directement dans votre navigateur",
-        "description": "Un agent qui écrit du code sans pouvoir l’exécuter vous remet un travail non vérifié. Le Brain du canevas et de Studio installe désormais des paquets, lance les tests, construit et vérifie les types dans votre propre navigateur, corrige ce qui échoue et vous présente une modification qui a déjà passé les vérifications."
+        "description": "Un agent qui écrit du code sans pouvoir l’exécuter vous remet un travail non vérifié. Le Brain du canevas installe désormais des paquets, lance les tests, construit et vérifie les types dans votre propre navigateur, corrige ce qui échoue et vous présente une modification qui a déjà passé les vérifications."
       },
       "models-that-run-on-your-machine": {
         "title": "Faites tourner un modèle sur votre machine, et passez le relais sans perdre le fil",
@@ -14129,7 +14135,7 @@
       },
       "no-account-no-gpu-you-choose-where-it-runs": {
         "title": "Sans compte, sans GPU, sans réseau — et vous choisissez où vont vos mots",
-        "description": "Studio et Rovr s’ouvrent désormais avec un modèle opérationnel, sans compte, sans appel d’inscription et sans GPU. Chaque surface — le web, l’extension VS Code et le panneau latéral Rovr — pose une seule question sur l’endroit où vos mots s’exécutent : Local uniquement, Hybride ou un Modèle spécifique. Et Hybride apprend, sur votre appareil, quels tours garder en local."
+        "description": "Le canevas et Rovr s’ouvrent désormais avec un modèle opérationnel, sans compte, sans appel d’inscription et sans GPU. Chaque surface — le web, l’extension VS Code et le panneau latéral Rovr — pose une seule question sur l’endroit où vos mots s’exécutent : Local uniquement, Hybride ou un Modèle spécifique. Et Hybride apprend, sur votre appareil, quels tours garder en local."
       },
       "train-a-lora-adapter-in-python-in-your-browser-tab": {
         "title": "Entraînez un adaptateur LoRA en Python, dans l'onglet de navigateur où vous l'avez créé",
@@ -22466,10 +22472,6 @@
         "title": "Canevas",
         "tagline": "Un tableau, du prompt au produit."
       },
-      "studio": {
-        "title": "Studio",
-        "tagline": "Décrivez une application, puis regardez-la tourner."
-      },
       "blog": {
         "title": "Blog",
         "tagline": "Comment le produit se construit."
@@ -23830,7 +23832,9 @@
       "starting": "Démarrage…",
       "publish": "Publier",
       "publishTitle": "Publier ce site",
-      "running": "En cours"
+      "running": "En cours",
+      "worldNote": "Le monde reste actif derrière ce panneau. Faites glisser son bord pour le redimensionner.",
+      "readingsLabel": "Vue"
     },
     "brainHistory": "Historique de la session",
     "promptPlacement": {
@@ -23886,7 +23890,7 @@
       "keepTheirs": "Garder l'autre",
       "restoreCopy": "Garder ma modification comme copie"
     },
-    "noticeStorageUnavailable": "Ce navigateur ne peut pas enregistrer de tableaux sur cet appareil : rien de ce que vous faites ici ne serait conservé. Ouvrez Studio dans une fenêtre normale ou autorisez le stockage du site.",
+    "noticeStorageUnavailable": "Ce navigateur ne peut pas enregistrer de tableaux sur cet appareil : rien de ce que vous faites ici ne serait conservé. Ouvrez le canevas dans une fenêtre normale ou autorisez le stockage du site.",
     "noticePlanLimitBoard": "La limite de tableaux enregistrés de votre offre est atteinte. Ce tableau reste sur cet appareil jusqu'à ce que vous passiez à une offre supérieure.",
     "noticeConflictsHeld": "{count, plural, one {# modification est en conflit avec un changement d'un autre onglet ou appareil. Consultez-la dans le chat Brain.} other {# modifications sont en conflit avec des changements d'un autre onglet ou appareil. Consultez-les dans le chat Brain.}}",
     "scopeKind": "Portée",
@@ -31519,7 +31523,8 @@
       "noApps": "Aucune autre application pour l’instant.",
       "loadFailed": "Impossible de charger vos applications.",
       "breadcrumb": "Où vous êtes",
-      "back": "Retour à votre bibliothèque"
+      "back": "Retour à votre bibliothèque",
+      "share": "Partager"
     },
     "workspaceViews": {
       "terminalShortcut": "Ctrl `",
@@ -32819,7 +32824,49 @@
     "pendingHint": "Ces canevas sont encore conservés dans ce navigateur. Ouvrez-en un pour l’enregistrer dans votre espace de travail.",
     "untitled": "Canevas sans titre",
     "signedOutSubtitle": "Les tableaux que vous avez commencés dans ce navigateur. Connectez-vous pour les conserver et voir tout ce que votre espace de travail a créé.",
-    "startLocalCanvas": "+ Démarrer un canevas"
+    "startLocalCanvas": "+ Démarrer un canevas",
+    "media": {
+      "failedTitle": "Envois nécessitant votre attention",
+      "retry": "Réessayer",
+      "retrying": "Nouvelle tentative sous peu",
+      "quotaFull": "Cet appareil n'a plus de place pour les médias de cet espace de travail. Supprimez des médias ou libérez de l'espace, puis réessayez.",
+      "tooLarge": "Ce fichier dépasse la taille autorisée par l'espace de travail (10 Mo ; 100 Mo pour la vidéo)."
+    },
+    "deviceBoard": {
+      "notFound": "Ce lien de tableau n’est pas valide."
+    },
+    "availableOffline": "Disponible hors ligne",
+    "offlineNotice": "Vous êtes hors ligne. Les tableaux conservés sur cet appareil sont affichés.",
+    "appsOnly": "Apps uniquement",
+    "home": {
+      "title": "Que allez-vous construire ?",
+      "subtitle": "Décrivez une application. Votre canevas l’écrit, l’exécute dans votre navigateur et la publie.",
+      "promptLabel": "Décrivez ce qu’il faut créer",
+      "placeholder": "Créons un…",
+      "suggestLanding": "Page d’accueil",
+      "suggestLandingPrompt": "une page d’accueil pour mon produit avec un formulaire d’inscription",
+      "suggestBooking": "Application de réservation",
+      "suggestBookingPrompt": "une application de réservation où les clients choisissent un créneau",
+      "suggestDashboard": "Tableau de bord interne",
+      "suggestDashboardPrompt": "un tableau de bord interne qui suit les ventes hebdomadaires",
+      "submit": "Créer",
+      "startFailed": "Impossible de démarrer votre session. Réessayez.",
+      "recentTitle": "Vos projets récents",
+      "recentFailed": "Impossible de charger vos projets récents.",
+      "deviceBoards": "Sur cet appareil",
+      "filterLabel": "Filtrer les apps par étape",
+      "filterAll": "Toutes",
+      "filterMaking": "En création",
+      "filterLive": "En ligne",
+      "filterEmpty": "Rien à cette étape pour le moment.",
+      "edited": "modifiée {when}"
+    },
+    "project": {
+      "loadFailed": "Impossible d’ouvrir ce projet.",
+      "loading": "Ouverture de votre projet…",
+      "signInLead": "Connectez-vous pour ouvrir ce projet.",
+      "openOnCanvas": "Ouvrir sur le canevas"
+    }
   },
   "commandPalette": {
     "trigger": "Rechercher",
@@ -38866,73 +38913,6 @@
     "ssoContinue": "Continuer",
     "ssoNotFound": "Cette adresse n’utilise pas l’authentification unique. Connectez-vous plutôt avec votre mot de passe."
   },
-  "studio": {
-    "media": {
-      "failedTitle": "Envois nécessitant votre attention",
-      "retry": "Réessayer",
-      "retrying": "Nouvelle tentative sous peu",
-      "quotaFull": "Cet appareil n'a plus de place pour les médias de cet espace de travail. Supprimez des médias ou libérez de l'espace, puis réessayez.",
-      "tooLarge": "Ce fichier dépasse la taille autorisée par l'espace de travail (10 Mo ; 100 Mo pour la vidéo)."
-    },
-    "deviceBoard": {
-      "notFound": "Ce lien de tableau n’est pas valide."
-    },
-    "library": {
-      "availableOffline": "Disponible hors ligne",
-      "offlineNotice": "Vous êtes hors ligne. Les tableaux conservés sur cet appareil sont affichés."
-    },
-    "meta": {
-      "title": "Builderforce Studio",
-      "description": "Décrivez une application et Studio la crée, l’exécute dans votre navigateur et la publie."
-    },
-    "home": {
-      "title": "Que allez-vous construire ?",
-      "subtitle": "Décrivez une application. Studio l’écrit, l’exécute dans votre navigateur et la publie.",
-      "promptLabel": "Décrivez ce qu’il faut créer",
-      "placeholder": "Créons un…",
-      "suggestLanding": "Page d’accueil",
-      "suggestLandingPrompt": "une page d’accueil pour mon produit avec un formulaire d’inscription",
-      "suggestBooking": "Application de réservation",
-      "suggestBookingPrompt": "une application de réservation où les clients choisissent un créneau",
-      "suggestDashboard": "Tableau de bord interne",
-      "suggestDashboardPrompt": "un tableau de bord interne qui suit les ventes hebdomadaires",
-      "submit": "Créer",
-      "startFailed": "Impossible de démarrer votre session. Réessayez.",
-      "recentTitle": "Vos projets Studio",
-      "yourApps": "Vos applications",
-      "allOnCanvas": "Tout sur le canevas",
-      "filterLabel": "Filtrer les apps par étape",
-      "filterAll": "Toutes",
-      "filterMaking": "En création",
-      "filterLive": "En ligne",
-      "filterEmpty": "Aucune app à cette étape pour le moment.",
-      "edited": "modifiée {when}"
-    },
-    "topBar": {
-      "home": "Accueil de Studio",
-      "signIn": "Se connecter",
-      "getStarted": "Commencer",
-      "signOut": "Se déconnecter",
-      "account": "Compte",
-      "planLine": "Forfait {plan}",
-      "managePlan": "Gérer",
-      "settings": "Paramètres",
-      "feedback": "Envoyer un avis"
-    },
-    "project": {
-      "share": "Partager",
-      "linkCopied": "Lien copié",
-      "openOnCanvas": "Ouvrir sur le canevas",
-      "openOnCanvasTitle": "Revenir à cette app sur son tableau du canevas",
-      "publish": "Publier",
-      "loadFailed": "Impossible d’ouvrir ce projet.",
-      "loading": "Ouverture de votre projet…",
-      "signInLead": "Connectez-vous pour ouvrir ce projet.",
-      "publishOptions": "Autres options de publication",
-      "publishSite": "Publier le site",
-      "repoAndDeploy": "Dépôt et déploiement"
-    }
-  },
   "builderSearch": {
     "filesTab": "Fichiers",
     "searchTab": "Recherche",
@@ -43459,7 +43439,7 @@
       "failed": "/{id} a échoué : {error}"
     },
     "reasons": {
-      "starterKit": "Ouvrez le canevas ou une application dans Studio pour ajouter un kit de démarrage",
+      "starterKit": "Ouvrez un canevas ou une application dessus pour ajouter un kit de démarrage",
       "desktop": "Pour l’instant, disponible uniquement dans l’application de bureau",
       "needsApp": "Ouvrez le canevas ou une application dans Studio pour utiliser cette commande",
       "cannotEdit": "Vous ne pouvez pas modifier ce tableau",
@@ -43707,6 +43687,25 @@
     "deny": "Refuser",
     "answer": "Répondre",
     "answerFailed": "Impossible d’envoyer votre réponse",
+    "plateLead": "RESPONSABLE",
+    "plateHostChat": "BuilderForce",
+    "plateHostAcp": "Agent local",
+    "plateHostWorkforce": "Équipe",
+    "askPillQuestion": "? Vous attend",
+    "askPillApproval": "! Approuver ?",
+    "askVerbQuestion": "demande",
+    "askVerbApproval": "veut exécuter",
+    "askCompactLabel": "{name} {verb} : {question}. Répondre",
+    "signWebsite": "Site web",
+    "signRunning": "En cours",
+    "signStopped": "Arrêté · Déployer pour lancer",
+    "signFiles": "{n} fichiers",
+    "signAgentHere": "1 agent ici",
+    "signAgentsHere": "{n} agents ici",
+    "signExpandRun": "Déployer et lancer",
+    "signExpand": "Déployer",
+    "siteLod": "Niveau de détail des rues : L0 contours, L1 pièces, L2 rues, L3 analyse",
+    "siteLodLevel": "L{n}",
     "focusChat": "Centrer sur la discussion",
     "showChat": "Afficher les agents de la discussion",
     "hideChat": "Masquer les agents de la discussion",
@@ -43787,6 +43786,8 @@
     "navOut": "Dézoomer vers la carte à plat",
     "navIn": "Zoomer vers la 3D et entrer dans un bâtiment",
     "navTrack": "Zoom : carte à plat en haut, 3D en bas",
+    "navZoomLevel": "Zoom {n} %",
+    "navPending": "Les commandes s’activent une fois le monde affiché",
     "navReset": "Réinitialiser la vue",
     "navFlat": "À plat",
     "nav3d": "3D",
@@ -43819,6 +43820,15 @@
     "problems": "Problèmes ({n})",
     "terminal": "Terminal",
     "resize": "Redimensionner le panneau",
+    "addressStarting": "Démarrage",
+    "addressStopped": "Arrêté",
+    "addressSaved": "Enregistré",
+    "notRunning": "Pas lancé",
+    "notRunningHint": "Appuyez sur Lire dans l’en-tête pour le lancer.",
+    "startingVeil": "Démarrage…",
+    "selectChip": "cliquez sur un élément, puis dites ce qu’il faut changer",
+    "openInEditor": "Ouvrir dans l’éditeur",
+    "objectNote": "Le monde reste actif derrière ce panneau. Faites glisser son bord pour le redimensionner.",
     "back": "Retour",
     "subAgent": "Agent",
     "subObject": "Objet",
@@ -43831,6 +43841,9 @@
     "budgetOf": "{spent} / {cap} {period}",
     "budgetToday": "aujourd’hui",
     "budgetMonth": "ce mois-ci",
+    "liveBehind": "Session en direct · −{behind}",
+    "liveJumpBack": "{label}. Revenir au direct",
+    "replaySpeed": "Vitesse de lecture : {speed}",
     "groupCity": "Ville du code",
     "groupHq": "QG",
     "groupApp": "Kiosque de l’application",
@@ -43851,6 +43864,27 @@
     "stageMeasure": "Mesurer",
     "stageMeasureDesc": "Mesurer : le kiosque d’analyse, avec l’état du système et les visites",
     "stageReach": "Diffuser",
-    "stageReachDesc": "Diffuser : la plateforme de lancement. Un seul parcours de publication pour valider, publier, vendre et faire connaître"
+    "stageReachDesc": "Diffuser : la plateforme de lancement. Un seul parcours de publication pour valider, publier, vendre et faire connaître",
+    "actEnter": "Entrer",
+    "actOpen": "Ouvrir",
+    "actCode": "Code",
+    "actWho": "Qui a modifié",
+    "actReview": "Relire",
+    "actRun": "Lancer",
+    "actStop": "Arrêter",
+    "actPublish": "Publier",
+    "actChat": "Discuter",
+    "actAnswer": "Répondre",
+    "actFollow": "Suivre",
+    "actFollowing": "Suivi en cours",
+    "actPause": "Mettre en pause",
+    "actResume": "Reprendre",
+    "actTurnLeft": "Tourner à gauche",
+    "actTurnRight": "Tourner à droite",
+    "actRemove": "Retirer",
+    "handleLabel": "{name} : {verb}",
+    "handleHint": "cliquez pour voir ses actions",
+    "actionBar": "Actions de l'objet sélectionné",
+    "gripLabel": "Faites glisser pour déplacer : {name}"
   }
 }

@@ -1,9 +1,9 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'tsup';
-import { libraryConfig, REACT_EXTERNALS } from '../scripts/tsup.base.mjs';
-import { sourcePackageAliasMap } from '../scripts/sourcePackages.mjs';
-import { readTsconfig } from '../scripts/lib/tsconfigPaths.mjs';
+import { libraryConfig, REACT_EXTERNALS } from '../../scripts/tsup.base.mjs';
+import { sourcePackageAliasMap } from '../../scripts/sourcePackages.mjs';
+import { readTsconfig } from '../../scripts/lib/tsconfigPaths.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 /**
@@ -25,11 +25,11 @@ const tsconfigPaths = Object.fromEntries(
  * up under `packages/run-policy`, which has no install. Aliasing the whole set
  * resolves every edge from anywhere — the JS bundle and the declaration program alike.
  */
-const sourceAliases = sourcePackageAliasMap(path.resolve(root, '..'));
+const sourceAliases = sourcePackageAliasMap(path.resolve(root, '../..'));
 
 // @seanhogg/bfi-web is a built package (not source-only) with types in its root.
 // It's not picked up by sourcePackageAliasMap, so add it manually for the dts build.
-const bfiWebPath = path.resolve(root, '../packages/bfi-web');
+const bfiWebPath = path.resolve(root, '../bfi-web');
 
 export default defineConfig(libraryConfig({
   // `chatError` is a SECOND entry, not just a re-export off the root: it is pure
@@ -72,7 +72,7 @@ export default defineConfig(libraryConfig({
   dts: {
     resolve: [/^@builderforce\//, /^@seanhogg\/builderforce-local-inference(\/model-store)?$/, /^@seanhogg\/builderforce-mcp$/, /^@seanhogg\/bfi-web$/, /^@seanhogg\/builderforce-memory/, /^@seanhogg\/builderforce-memory-engine/],
     compilerOptions: {
-      rootDir: '..',
+      rootDir: '../..',
       paths: {
         ...tsconfigPaths,
         ...Object.fromEntries(Object.entries(sourceAliases).map(([specifier, entry]) => [specifier, [entry]])),

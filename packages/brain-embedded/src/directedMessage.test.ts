@@ -7,6 +7,8 @@ import {
   mentionRecipient,
   resolveRecipient,
   activeMentionToken,
+  activeSigilToken,
+  activeTicketToken,
   filterMentionCandidates,
   type DirectedRecipient,
 } from './directedMessage';
@@ -159,5 +161,25 @@ describe('directedAgentRecipients', () => {
   it('returns empty for null / human-only', () => {
     expect(directedAgentRecipients(null)).toEqual([]);
     expect(directedAgentRecipients(ada)).toEqual([]);
+  });
+});
+
+describe('activeSigilToken', () => {
+  it('reads an in-progress token for any sigil, at the start or after whitespace', () => {
+    expect(activeSigilToken('@ad', 3, '@')).toEqual({ query: 'ad', start: 0, end: 3 });
+    expect(activeSigilToken('see #12', 7, '#')).toEqual({ query: '12', start: 4, end: 7 });
+  });
+
+  it('is null inside an email address, past a space, or across a second sigil', () => {
+    expect(activeSigilToken('a@b', 3, '@')).toBeNull();
+    expect(activeSigilToken('@ad bo', 6, '@')).toBeNull();
+    expect(activeSigilToken('@a@b', 4, '@')).toBeNull();
+    expect(activeSigilToken('@', 0, '@')).toBeNull();
+  });
+
+  it('regression: the mention and ticket readers are the one sigil reader', () => {
+    expect(activeMentionToken('hi @bo', 6)).toEqual(activeSigilToken('hi @bo', 6, '@'));
+    expect(activeTicketToken('hi #bo', 6)).toEqual(activeSigilToken('hi #bo', 6, '#'));
+    expect(activeTicketToken('a#b', 3)).toBeNull();
   });
 });

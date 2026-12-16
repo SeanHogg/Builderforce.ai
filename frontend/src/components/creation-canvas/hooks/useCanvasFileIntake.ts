@@ -35,7 +35,7 @@ export function useCanvasFileIntake({ addAtCenter, attachmentBytesStrategy, medi
   const { journalRef } = useCanvasActionHistory();
   const { sessionId, canEdit } = useCanvasSessionFacts();
   // The "Translate to <locale>" offer for each imported document (PRD 42 · E2).
-  const mediaT = useIntl('studio.media');
+  const mediaT = useIntl('canvasLibrary.media');
   const importTranslation = useCanvasImportTranslation(setNodes, placeAppendedRef);
   const { offerFor: onImported } = importTranslation;
   // The keyboard half of §3.3. Only the board actually on the stage answers —

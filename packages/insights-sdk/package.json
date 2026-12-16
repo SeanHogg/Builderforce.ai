@@ -4,14 +4,14 @@
   "description": "Builderforce.ai Insights SDK — browser and server error capture, session replay (CDN loader + hashed recorder) and the product-feedback widget, in one package with one transport.",
   "license": "MIT",
   "author": "Sean Hogg",
-  "homepage": "https://github.com/SeanHogg/Builderforce.ai/tree/main/insights-sdk#readme",
+  "homepage": "https://github.com/SeanHogg/Builderforce.ai/tree/main/packages/insights-sdk#readme",
   "bugs": {
     "url": "https://github.com/SeanHogg/Builderforce.ai/issues"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/SeanHogg/Builderforce.ai.git",
-    "directory": "insights-sdk"
+    "directory": "packages/insights-sdk"
   },
   "keywords": [
     "builderforce",

@@ -16,7 +16,7 @@
  */
 
 import type { BrainAction } from '@/lib/brain';
-import { canvasAppPath } from '@/lib/studio/studioHost';
+import { CANVAS_APPS_LIBRARY_PATH, CANVAS_LIBRARY_FILTER_PARAM, CANVAS_NEW_ROUTE, canvasAppPath, canvasLibraryPath } from '@/lib/canvas/canvasHost';
 
 type Json = Record<string, unknown>;
 
@@ -43,12 +43,12 @@ const STATIC_ROUTES: Record<string, string> = {
   dashboard: '/dashboard',
   projects: '/projects',
   // Legacy action keys remain accepted for saved prompts, but all resolve to Canvas.
-  ide: '/create?filter=build',
-  ide_dashboard: '/create?filter=build',
-  brainstorm: '/create/new',
+  ide: CANVAS_APPS_LIBRARY_PATH,
+  ide_dashboard: CANVAS_APPS_LIBRARY_PATH,
+  brainstorm: CANVAS_NEW_ROUTE,
   tasks: '/projects?tab=tasks',
   workflows: '/workflows',
-  workflow_builder: '/create?filter=workflow',
+  workflow_builder: canvasLibraryPath({ [CANVAS_LIBRARY_FILTER_PARAM]: 'workflow' }),
   workforce: '/workforce',
   agents: '/agents',
   agent_skills: '/agents/skills',

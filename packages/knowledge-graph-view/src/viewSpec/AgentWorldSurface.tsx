@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@builderforce/design-system/react';
-import { WorkspaceSiteContext } from '../stage/agents/WorkspaceSite';
+import { WorkspaceSiteContext, placeRunOf } from '../stage/world/hq/siteContext';
 import { fillTemplate } from '../template';
 import { WorldActivityContext } from './worldActivity';
 import { useWorldActivity } from './useWorldActivity';
@@ -21,6 +21,7 @@ import { readRaw, remember, SHELL_KEYS } from './shellStorage';
 import { SiteSign, visibleSignAction } from './SiteSign';
 import { StageVeil } from './StageVeil';
 import { useShellState } from './useShellState';
+import { useWorldKeys } from './useWorldKeys';
 import { useStageWatchdog } from './useStageWatchdog';
 import { ToastContext, useToast } from './useToast';
 import { WorldCoach } from './WorldCoach';
@@ -34,6 +35,7 @@ import { WorldNavRail } from './WorldNavRail';
 import { WorldTimeline } from './WorldTimeline';
 import { MAX_IMAGE_BYTES } from '../surface/usePinpoint';
 import './agentWorldSurface.css';
+import './worldHud.css';
 
 /** Where each default stage flies (mockup §13): the Board, the code city, then the yards and kiosks the host draws. */
 const DEFAULT_STAGE_TARGETS: Readonly<Record<(typeof DEFAULT_STAGES)[number]['id'], string>> = {
@@ -45,8 +47,6 @@ const POP_MENUS: Readonly<Record<string, string>> = {
     proj: '[data-testid="agent-world-project"]', views: '[data-testid="agent-world-views"]', more: '[data-testid="agent-world-more"]', q: '.aw-hud-slot button[aria-haspopup="menu"]',
 };
 const PINPOINT_TYPES = 'image/png,image/jpeg,image/webp';
-
-const isTyping = (target: EventTarget | null) => target instanceof HTMLElement && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
 
 export function AgentWorldSurface({
     copy: copyProp, stage, worldState, replayHistory, listedAgentIds, people, onAnswer, site, onSiteAction, replay: replayProp, onReplay,
@@ -86,6 +86,8 @@ export function AgentWorldSurface({
     const [query, setQuery] = useState('');
     const [graph, publish] = useState<GraphChrome | null>(null);
     const [rig, publishRig] = useState<RigChrome | null>(null);
+    // WP-F's gate-anchored sign: the stage publishes the anchor, and the shell's one SiteSign is portalled into it.
+    const [signAnchor, publishSiteSign] = useState<HTMLElement | null>(null);
     const [views, setViews] = useState<HTMLDivElement | null>(null);
     const [hudSlot, setHudSlot] = useState<HTMLDivElement | null>(null);
     const [panel, setPanel] = useState<HTMLDivElement | null>(null);
@@ -98,7 +100,7 @@ export function AgentWorldSurface({
         else if (interactive && !readRaw(SHELL_KEYS.coachSeen, 'local')) setCoachOpen(true);
     }, [interactive, worldDraws]);
     const tabVisible = open && !fullView && !hasObject;
-    const graphShell = useMemo(() => ({ copy, tab, open: tabVisible, placeTab, panel, views, hud: hudSlot, elevator, editor: editorMount, choose, place: pickPlaceTab, replay, publish, publishScene, publishRig }),
+    const graphShell = useMemo(() => ({ copy, tab, open: tabVisible, placeTab, panel, views, hud: hudSlot, elevator, editor: editorMount, choose, place: pickPlaceTab, replay, publish, publishScene, publishRig, publishSiteSign }),
         [copy, tab, tabVisible, placeTab, panel, views, hudSlot, elevator, editorMount, choose, pickPlaceTab, replay]);
     const watchdog = useStageWatchdog({ hasStage: stage != null, published: graph != null });
     const effectiveSite: SiteSignState = graph?.site ?? site ?? watchdog;
@@ -133,32 +135,10 @@ export function AgentWorldSurface({
     // The shell's DOM: its own section, plus the host header's mount its tools are portalled into.
     const find = <T extends HTMLElement = HTMLElement>(selector: string): T | null =>
         surface.current?.querySelector<T>(selector) ?? hostTools?.querySelector<T>(selector) ?? null;
-    // Esc, in order: the coach, a full view, Walk, the chat focus; anything else is the stage's. `[` toggles the drawer.
-    const escape = useRef<() => boolean>(() => false);
-    escape.current = () => {
-        // Let the active dialog or popup's own listener take this key before the shell.
-        if (find('.aw-objfull, .aw-pop[open], .aw-srcpop:not([hidden])')) return false;
-        if (graph && coachOpen) { closeCoach(); return true; }
-        if (fullView) { closeFull(); return true; }
-        if (shell.modeRef.current === 'walk') { shell.setMode('look'); return true; }
-        if (workforce.focus) { workforce.focus.clear(); return true; }
-        return false;
-    };
-    useEffect(() => {
-        if (!interactive) return;
-        const onKey = (event: KeyboardEvent) => {
-            if (event.defaultPrevented || (event.key !== '[' && event.key !== 'Escape') || event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target)) return;
-            if (event.key === 'Escape') {
-                if (escape.current()) { event.preventDefault(); event.stopPropagation(); }
-                return;
-            }
-            event.preventDefault();
-            shell.toggleDrawer();
-        };
-        // Capture: the shell's Esc is taken before the stage's own (out of a level), which skips a prevented key.
-        window.addEventListener('keydown', onKey, true);
-        return () => window.removeEventListener('keydown', onKey, true);
-    }, [interactive, shell.toggleDrawer]);
+    useWorldKeys(interactive, {
+        find, coachOpen: !!graph && coachOpen, closeCoach, fullView: !!fullView, closeFull, drawerOpen: open, closeDrawer: shell.toggleDrawer,
+        walking: () => shell.modeRef.current === 'walk', stopWalking: () => shell.setMode('look'), focus: workforce.focus, toggleDrawer: shell.toggleDrawer, showSelected: () => choose('selected'),
+    });
 
     const hostRoster = live ? tabPanels?.agents : undefined;
     const hostChats = live ? tabPanels?.chats : undefined;
@@ -226,6 +206,9 @@ export function AgentWorldSurface({
     // The stage's code pane is portalled into the Editor's pane while the tab is open.
     const editor = hasEditor ? <div className="aw-edwrap">{editorTree ? <div className="aw-edtree" aria-label={copy.editorFiles}>{editorTree}</div> : null}
         <div className="aw-edpane">{tabPanels?.editor ?? (stageCode ? <div ref={setEditorMount} data-world-editor="" /> : <p className="aw-empty">{copy.emptyEditor}</p>)}</div></div> : undefined;
+    // The empty lot draws its own Flat control; the control column stands for a stage, before and after it publishes.
+    const lotShown = workforce.needsLot && (!stage || effectiveSite.status === 'empty' || effectiveSite.status === 'idle');
+    const siteSign = <SiteSign site={effectiveSite} plan={graph?.plan} diagnostics={graph?.diagnostics} copy={copy} onAction={actOnSite} />;
     const headerTools: WorldHeaderToolsProps = { copy, graph, stages, onStage: pickStage, places, query, onQuery: search, onPickPlace: openPlace, setViews, menu, onPinpoint: pinpoint, searchRef };
 
     return (
@@ -239,19 +222,19 @@ export function AgentWorldSurface({
                 onChange={event => { pinpointFile(event.target.files?.[0]); event.target.value = ''; }} />
             <WorldModeContext.Provider value={shell.modeValue}>
             <div className="aw-stage" data-site-status={effectiveSite.status} data-mode={shell.mode}>
-                <WorkspaceSiteContext.Provider value={{ places, openPlace: pickSitePlace }}><WorldActivityContext.Provider value={stageActivity}>
+                <WorkspaceSiteContext.Provider value={{ places, openPlace: pickSitePlace, run: placeRunOf(pickedPlace, objectView) }}><WorldActivityContext.Provider value={stageActivity}>
                     <div className="aw-stage__content"><WorldGraphContext.Provider value={graphShell}>{stage}</WorldGraphContext.Provider></div>
                     {veilSite.status !== 'ready' ? <StageVeil site={veilSite} copy={copy} diagnostics={graph?.diagnostics} onAction={actOnSite}
                         actionShown={Boolean(actOnSite && visibleSignAction(veilSite, graph?.plan, graph?.diagnostics))} /> : null}
-                    {workforce.needsLot && (!stage || effectiveSite.status === 'empty' || effectiveSite.status === 'idle') ? <EmptyAgentLot labels={stageLabels} /> : null}
+                    {lotShown ? <EmptyAgentLot labels={stageLabels} /> : null}
                 </WorldActivityContext.Provider></WorkspaceSiteContext.Provider>
                 {workforce.overlay}
-                <SiteSign site={effectiveSite} plan={graph?.plan} diagnostics={graph?.diagnostics} copy={copy} onAction={actOnSite} />
+                {signAnchor ? createPortal(siteSign, signAnchor) : siteSign}
                 <WorldHud copy={copy} scene={graph ? scene : null} breadcrumb={hostLine || undefined} setHudSlot={setHudSlot} needsCount={needsCount} onNeeds={() => choose('needsYou')}
                     notInView={notInView} onNotInView={graph ? () => { if (!graph.showView('list')) notWired(copy.tabPlaces); } : undefined}
                     live={live} onBackToLive={backToLive} onOpenOnGithub={replaying && onOpenOnGithub ? () => onOpenOnGithub(replay) : undefined} focus={workforce.focus} />
                 {graph?.noWebgl ? <p className="hud aw-nogl" role="status" data-testid="agent-world-nogl">{copy.noWebgl}</p> : null}
-                {graph ? <WorldNavRail copy={copy} rig={rig} flat={graph.flat} onFlat={graph.setFlat} onHelp={() => setCoachOpen(true)} /> : null}
+                {graph || (stage != null && !lotShown) ? <WorldNavRail copy={copy} rig={rig} flat={graph?.flat} onFlat={graph?.setFlat} onHelp={worldDraws ? () => setCoachOpen(true) : undefined} /> : null}
                 {graph ? <div ref={setElevator} className="hud aw-elevator" data-testid="agent-world-elevator" /> : null}
                 {graph && coachOpen ? <WorldCoach copy={copy} onClose={closeCoach} /> : null}
                 {toast.node}

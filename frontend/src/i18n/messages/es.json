@@ -1454,6 +1454,8 @@
       "mounted": "{count, plural, one {Se montó # archivo.} other {Se montaron # archivos.}}",
       "stepInstalling": "[3/3] Instalando dependencias…",
       "installFailed": "npm install falló (código de salida {code}). Corrige los errores anteriores e inténtalo de nuevo.",
+      "serviceFailedNoReason": "No se pudo iniciar el servicio {service}.",
+      "serviceFailed": "El servicio {service} falló: {message}",
       "depsReady": "Dependencias listas.",
       "startingDevServer": "Iniciando el servidor de desarrollo…",
       "devServerReady": "Servidor de desarrollo listo en {url}",
@@ -13191,7 +13193,8 @@
       "agi-si": "AGI y superinteligencia",
       "cost-optimization": "Optimización de costes",
       "ai-security": "Seguridad de la IA",
-      "benchmarks": "Benchmarks"
+      "benchmarks": "Benchmarks",
+      "general": "Otros"
     },
     "evidence": {
       "verified": "Verificado",
@@ -13213,7 +13216,10 @@
       "heading": "Qué haríamos al respecto",
       "intro": "Experimentos, mejoras de arquitectura y oportunidades de hoja de ruta basados en los elementos de hoy.",
       "rank": "#{rank}",
-      "basedOn": "Basado en:"
+      "basedOn": "Basado en:",
+      "copyAria": "Copiar estas recomendaciones como un prompt para mejorar BuilderForce",
+      "promptIntro": "Mejora BuilderForce con las recomendaciones del Resumen diario de IA del {date}. Para cada recomendación, revisa cómo la gestiona el código actual y, después, planifica e implementa el cambio, citando las fuentes en las que se basa.",
+      "promptWhyItMatters": "Por qué importa:"
     },
     "archive": {
       "heading": "Ediciones recientes",
@@ -13321,7 +13327,7 @@
       },
       "start-an-agent-team-from-a-starter-kit": {
         "title": "Pon en marcha un equipo de agentes desde un kit de inicio y trabaja con él en la sala",
-        "description": "El kit de inicio del equipo de crecimiento te da cinco agentes con un presupuesto, un nivel de autonomía y fuentes de datos de prueba. Lánzalo desde el chat, con /launch en VS Code o desde la vista previa de Studio, revisa lo que pide, ponlo en marcha y aprueba sus acciones desde la mesa de cada agente en la sala 3D."
+        "description": "El kit de inicio del equipo de crecimiento te da cinco agentes con un presupuesto, un nivel de autonomía y fuentes de datos de prueba. Lánzalo desde el chat, con /launch en VS Code o desde la vista previa del lienzo, revisa lo que pide, ponlo en marcha y aprueba sus acciones desde la mesa de cada agente en la sala 3D."
       },
       "daily-ai-brief": {
         "title": "Un resumen diario de IA que separa los resultados verificados de las afirmaciones",
@@ -13349,7 +13355,7 @@
       },
       "video-resume-examples-that-land-interviews": {
         "title": "Ejemplos de currículum en vídeo que consiguen entrevistas (y los patrones que hay detrás)",
-        "description": "Tres ejemplos prácticos —centrado en el gancho, en la historia y en el giro— que muestran qué separa un currículum en vídeo que recibe respuesta de uno que se ignora. Cada uno se abre en Studio como plantilla inicial."
+        "description": "Tres ejemplos prácticos —centrado en el gancho, en la historia y en el giro— que muestran qué separa un currículum en vídeo que recibe respuesta de uno que se ignora. Cada uno se abre en el lienzo como plantilla inicial."
       },
       "what-makes-a-standout-candidate-profile": {
         "title": "Qué hace destacar un perfil de candidato (y cómo construir uno)",
@@ -13901,19 +13907,19 @@
       },
       "make-video-scenes-and-movies-on-the-canvas": {
         "title": "Describe una historia y obtén una película: vídeo en el lienzo",
-        "description": "El lienzo ahora convierte una frase en un videoclip real, y una historia en un cortometraje planificado, renderizado y editado. Studio puede incluir los clips generados directamente en las aplicaciones que construye."
+        "description": "El lienzo ahora convierte una frase en un videoclip real, y una historia en un cortometraje planificado, renderizado y editado. El lienzo puede incluir los clips generados directamente en las aplicaciones que construye."
       },
       "studio-makes-the-images-your-app-needs": {
-        "title": "Studio crea las imágenes que tu aplicación necesita",
-        "description": "Builderforce Studio ahora genera las imágenes de cabecera, las ilustraciones y las fotos de producto de las aplicaciones que construye, las guarda en tu espacio de trabajo y escribe enlaces permanentes en el código, para que un primer borrador parezca el resultado final."
+        "title": "El lienzo crea las imágenes que tu aplicación necesita",
+        "description": "El lienzo de Builderforce ahora genera las imágenes de cabecera, las ilustraciones y las fotos de producto de las aplicaciones que construye, las guarda en tu espacio de trabajo y escribe enlaces permanentes en el código, para que un primer borrador parezca el resultado final."
       },
       "your-canvas-app-is-a-real-project": {
         "title": "La aplicación de tu lienzo ahora es un proyecto real",
-        "description": "Pulsa Aplicación en cualquier lienzo y obtienes el espacio de trabajo completo de Studio en el mismo sitio, con archivos reales, un entorno que puede ejecutar un servidor, un terminal, una base de datos y publicación. No hace falta cuenta para empezar, y «Conserva tu trabajo» lleva la aplicación a una."
+        "description": "Pulsa Aplicación en cualquier lienzo y obtienes el espacio de trabajo de aplicaciones completo en el mismo sitio, con archivos reales, un entorno que puede ejecutar un servidor, un terminal, una base de datos y publicación. No hace falta cuenta para empezar, y «Conserva tu trabajo» lleva la aplicación a una."
       },
       "builderforce-studio-describe-it-run-it": {
-        "title": "Builderforce Studio: describe una aplicación, mírala funcionar y conserva cada versión",
-        "description": "studio.builderforce.ai convierte una instrucción en una aplicación en ejecución en una sola ventana. Cada turno del agente se convierte en una versión que puedes restaurar, los datos de la aplicación tienen su propia vista de Base de datos, y los proyectos de Node, Vue y Svelte se ejecutan directamente en tu navegador."
+        "title": "El lienzo de Builderforce: describe una aplicación, mírala funcionar y conserva cada versión",
+        "description": "builderforce.ai/create convierte una instrucción en una aplicación en ejecución en una sola ventana. Cada turno del agente se convierte en una versión que puedes restaurar, los datos de la aplicación tienen su propia vista de Base de datos, y los proyectos de Node, Vue y Svelte se ejecutan directamente en tu navegador."
       },
       "publish-your-evermind-to-hugging-face": {
         "title": "Publica en Hugging Face el modelo que entrenaste, desde la misma página donde lo entrenaste",
@@ -13981,7 +13987,7 @@
       },
       "slash-commands-now-work-on-the-web": {
         "title": "Escribe / en la web. Empieza una aplicación desde un kit en una línea.",
-        "description": "Los comandos con barra que antes solo existían en la aplicación de escritorio ya funcionan en el compositor web: en el panel del Brain, en Studio y en el lienzo de creación. Escribe /starter-kit react-node y se crea y abre una aplicación nueva en tu tablero, al instante y sin viaje de ida y vuelta al modelo."
+        "description": "Los comandos con barra que antes solo existían en la aplicación de escritorio ya funcionan en el compositor web: en el panel del Brain y en el lienzo de creación. Escribe /starter-kit react-node y se crea y abre una aplicación nueva en tu tablero, al instante y sin viaje de ida y vuelta al modelo."
       },
       "run-your-app-on-the-canvas": {
         "title": "Ejecuta la aplicación que tu tablero acaba de construir, sin salir del tablero",
@@ -14097,7 +14103,7 @@
       },
       "agents-that-run-their-own-code": {
         "title": "El Brain ahora ejecuta su propio código: instala, prueba y compila, directamente en tu navegador",
-        "description": "Un agente que escribe código pero no puede ejecutarlo te entrega trabajo sin verificar. El Brain del lienzo y de Studio ahora instala paquetes, ejecuta pruebas, compila y comprueba tipos en tu propio navegador, corrige lo que falla y te muestra un cambio que ya ha pasado."
+        "description": "Un agente que escribe código pero no puede ejecutarlo te entrega trabajo sin verificar. El Brain del lienzo ahora instala paquetes, ejecuta pruebas, compila y comprueba tipos en tu propio navegador, corrige lo que falla y te muestra un cambio que ya ha pasado."
       },
       "models-that-run-on-your-machine": {
         "title": "Ejecuta un modelo en tu propio equipo y pasa el relevo sin perder el hilo",
@@ -14129,7 +14135,7 @@
       },
       "no-account-no-gpu-you-choose-where-it-runs": {
         "title": "Sin cuenta, sin GPU, sin red: y tú eliges adónde van tus palabras",
-        "description": "Studio y Rovr ahora se abren con un modelo funcionando y sin cuenta, sin llamada de registro y sin necesidad de GPU. Cada superficie —la web, la extensión de VS Code y el panel lateral de Rovr— hace una sola pregunta sobre dónde se ejecutan tus palabras: Solo local, Híbrido o un Modelo específico. Y Híbrido aprende, en tu dispositivo, qué turnos mantener en local."
+        "description": "El lienzo y Rovr ahora se abren con un modelo funcionando y sin cuenta, sin llamada de registro y sin necesidad de GPU. Cada superficie —la web, la extensión de VS Code y el panel lateral de Rovr— hace una sola pregunta sobre dónde se ejecutan tus palabras: Solo local, Híbrido o un Modelo específico. Y Híbrido aprende, en tu dispositivo, qué turnos mantener en local."
       },
       "train-a-lora-adapter-in-python-in-your-browser-tab": {
         "title": "Entrena un adaptador LoRA en Python, en la pestaña del navegador donde lo creaste",
@@ -22466,10 +22472,6 @@
         "title": "Lienzo",
         "tagline": "Un lienzo, del prompt al producto."
       },
-      "studio": {
-        "title": "Studio",
-        "tagline": "Describe una app y mírala funcionar."
-      },
       "blog": {
         "title": "Blog",
         "tagline": "Cómo se construye el producto."
@@ -23830,7 +23832,9 @@
       "starting": "Iniciando…",
       "publish": "Publicar",
       "publishTitle": "Publicar este sitio",
-      "running": "En ejecución"
+      "running": "En ejecución",
+      "worldNote": "El mundo sigue activo detrás de este panel. Arrastra su borde para cambiar el tamaño.",
+      "readingsLabel": "Vista"
     },
     "brainHistory": "Historial de la sesión",
     "promptPlacement": {
@@ -23886,7 +23890,7 @@
       "keepTheirs": "Conservar el otro",
       "restoreCopy": "Conservar mi edición como copia"
     },
-    "noticeStorageUnavailable": "Este navegador no puede guardar tableros en este dispositivo, así que nada de lo que hagas aquí se conservaría. Abre Studio en una ventana normal o permite el almacenamiento del sitio.",
+    "noticeStorageUnavailable": "Este navegador no puede guardar tableros en este dispositivo, así que nada de lo que hagas aquí se conservaría. Abre el lienzo en una ventana normal o permite el almacenamiento del sitio.",
     "noticePlanLimitBoard": "Se alcanzó el límite de tableros guardados de tu plan. Este tablero permanece en este dispositivo hasta que mejores el plan.",
     "noticeConflictsHeld": "{count, plural, one {# edición entra en conflicto con un cambio de otra pestaña o dispositivo. Revísala en el chat de Brain.} other {# ediciones entran en conflicto con cambios de otra pestaña o dispositivo. Revísalas en el chat de Brain.}}",
     "scopeKind": "Alcance",
@@ -31519,7 +31523,8 @@
       "noApps": "Aún no hay otras apps.",
       "loadFailed": "No se pudieron cargar tus apps.",
       "breadcrumb": "Dónde estás",
-      "back": "Volver a tu biblioteca"
+      "back": "Volver a tu biblioteca",
+      "share": "Compartir"
     },
     "workspaceViews": {
       "terminalShortcut": "Ctrl `",
@@ -32819,7 +32824,49 @@
     "pendingHint": "Estos lienzos siguen guardados en este navegador. Abre uno para guardarlo en tu espacio de trabajo.",
     "untitled": "Lienzo sin título",
     "signedOutSubtitle": "Los tableros que empezaste en este navegador. Inicia sesión para conservarlos y ver todo lo que ha creado tu espacio de trabajo.",
-    "startLocalCanvas": "+ Empezar un lienzo"
+    "startLocalCanvas": "+ Empezar un lienzo",
+    "media": {
+      "failedTitle": "Subidas que necesitan atención",
+      "retry": "Reintentar",
+      "retrying": "Se reintentará en breve",
+      "quotaFull": "Este dispositivo no tiene espacio para los archivos multimedia de este espacio de trabajo. Elimina archivos o libera espacio e inténtalo de nuevo.",
+      "tooLarge": "Ese archivo supera el tamaño que permite el espacio de trabajo (10 MB; 100 MB para vídeo)."
+    },
+    "deviceBoard": {
+      "notFound": "Este enlace de tablero no es válido."
+    },
+    "availableOffline": "Disponible sin conexión",
+    "offlineNotice": "Estás sin conexión. Se muestran los tableros guardados en este dispositivo.",
+    "appsOnly": "Solo apps",
+    "home": {
+      "title": "¿Qué vas a construir?",
+      "subtitle": "Describe una app. Tu lienzo la escribe, la ejecuta en tu navegador y la publica.",
+      "promptLabel": "Describe qué crear",
+      "placeholder": "Creemos un…",
+      "suggestLanding": "Página de aterrizaje",
+      "suggestLandingPrompt": "una página de aterrizaje para mi producto con un formulario de registro",
+      "suggestBooking": "App de reservas",
+      "suggestBookingPrompt": "una app de reservas donde los clientes eligen un horario",
+      "suggestDashboard": "Panel interno",
+      "suggestDashboardPrompt": "un panel interno que siga las ventas semanales",
+      "submit": "Crear",
+      "startFailed": "No se pudo iniciar tu sesión. Inténtalo de nuevo.",
+      "recentTitle": "Tus proyectos recientes",
+      "recentFailed": "No se pudieron cargar tus proyectos recientes.",
+      "deviceBoards": "En este dispositivo",
+      "filterLabel": "Filtrar apps por etapa",
+      "filterAll": "Todas",
+      "filterMaking": "En desarrollo",
+      "filterLive": "En vivo",
+      "filterEmpty": "Aún no hay nada en esta etapa.",
+      "edited": "editada {when}"
+    },
+    "project": {
+      "loadFailed": "No se pudo abrir este proyecto.",
+      "loading": "Abriendo tu proyecto…",
+      "signInLead": "Inicia sesión para abrir este proyecto.",
+      "openOnCanvas": "Abrir en el lienzo"
+    }
   },
   "commandPalette": {
     "trigger": "Buscar",
@@ -38866,73 +38913,6 @@
     "ssoContinue": "Continuar",
     "ssoNotFound": "Esa dirección no usa inicio de sesión único. Inicia sesión con tu contraseña."
   },
-  "studio": {
-    "media": {
-      "failedTitle": "Subidas que necesitan atención",
-      "retry": "Reintentar",
-      "retrying": "Se reintentará en breve",
-      "quotaFull": "Este dispositivo no tiene espacio para los archivos multimedia de este espacio de trabajo. Elimina archivos o libera espacio e inténtalo de nuevo.",
-      "tooLarge": "Ese archivo supera el tamaño que permite el espacio de trabajo (10 MB; 100 MB para vídeo)."
-    },
-    "deviceBoard": {
-      "notFound": "Este enlace de tablero no es válido."
-    },
-    "library": {
-      "availableOffline": "Disponible sin conexión",
-      "offlineNotice": "Estás sin conexión. Se muestran los tableros guardados en este dispositivo."
-    },
-    "meta": {
-      "title": "Builderforce Studio",
-      "description": "Describe una app y Studio la crea, la ejecuta en tu navegador y la publica."
-    },
-    "home": {
-      "title": "¿Qué vas a construir?",
-      "subtitle": "Describe una app. Studio la escribe, la ejecuta en tu navegador y la publica.",
-      "promptLabel": "Describe qué crear",
-      "placeholder": "Creemos un…",
-      "suggestLanding": "Página de aterrizaje",
-      "suggestLandingPrompt": "una página de aterrizaje para mi producto con un formulario de registro",
-      "suggestBooking": "App de reservas",
-      "suggestBookingPrompt": "una app de reservas donde los clientes eligen un horario",
-      "suggestDashboard": "Panel interno",
-      "suggestDashboardPrompt": "un panel interno que siga las ventas semanales",
-      "submit": "Crear",
-      "startFailed": "No se pudo iniciar tu sesión. Inténtalo de nuevo.",
-      "recentTitle": "Tus proyectos de Studio",
-      "yourApps": "Tus apps",
-      "allOnCanvas": "Todo en el lienzo",
-      "filterLabel": "Filtrar apps por etapa",
-      "filterAll": "Todas",
-      "filterMaking": "En desarrollo",
-      "filterLive": "En vivo",
-      "filterEmpty": "Aún no hay apps en esta etapa.",
-      "edited": "editada {when}"
-    },
-    "topBar": {
-      "home": "Inicio de Studio",
-      "signIn": "Iniciar sesión",
-      "getStarted": "Empezar",
-      "signOut": "Cerrar sesión",
-      "account": "Cuenta",
-      "planLine": "Plan {plan}",
-      "managePlan": "Gestionar",
-      "settings": "Configuración",
-      "feedback": "Enviar comentarios"
-    },
-    "project": {
-      "share": "Compartir",
-      "linkCopied": "Enlace copiado",
-      "openOnCanvas": "Abrir en el lienzo",
-      "openOnCanvasTitle": "Volver a esta app en su tablero del lienzo",
-      "publish": "Publicar",
-      "loadFailed": "No se pudo abrir este proyecto.",
-      "loading": "Abriendo tu proyecto…",
-      "signInLead": "Inicia sesión para abrir este proyecto.",
-      "publishOptions": "Más formas de publicar",
-      "publishSite": "Publicar sitio",
-      "repoAndDeploy": "Repositorio y despliegue"
-    }
-  },
   "builderSearch": {
     "filesTab": "Archivos",
     "searchTab": "Buscar",
@@ -43459,7 +43439,7 @@
       "failed": "/{id} falló: {error}"
     },
     "reasons": {
-      "starterKit": "Abre el lienzo o una app en Studio para añadir un kit inicial",
+      "starterKit": "Abre un lienzo o una app en él para añadir un kit inicial",
       "desktop": "Por ahora solo está disponible en la app de escritorio",
       "needsApp": "Abre el lienzo o una aplicación en Studio para usar este comando",
       "cannotEdit": "No puedes editar este tablero",
@@ -43707,6 +43687,25 @@
     "deny": "Denegar",
     "answer": "Responder",
     "answerFailed": "No se pudo enviar tu respuesta",
+    "plateLead": "LÍDER",
+    "plateHostChat": "BuilderForce",
+    "plateHostAcp": "Agente local",
+    "plateHostWorkforce": "Plantilla",
+    "askPillQuestion": "? Te necesita",
+    "askPillApproval": "! ¿Aprobar?",
+    "askVerbQuestion": "pregunta",
+    "askVerbApproval": "quiere ejecutar",
+    "askCompactLabel": "{name} {verb}: {question}. Responder",
+    "signWebsite": "Sitio web",
+    "signRunning": "En ejecución",
+    "signStopped": "Detenido · Despliega para ejecutar",
+    "signFiles": "{n} archivos",
+    "signAgentHere": "1 agente aquí",
+    "signAgentsHere": "{n} agentes aquí",
+    "signExpandRun": "Desplegar y ejecutar",
+    "signExpand": "Desplegar",
+    "siteLod": "Nivel de detalle de las calles: L0 contornos, L1 salas, L2 calles, L3 análisis",
+    "siteLodLevel": "L{n}",
     "focusChat": "Centrar el chat",
     "showChat": "Mostrar los agentes del chat",
     "hideChat": "Ocultar los agentes del chat",
@@ -43787,6 +43786,8 @@
     "navOut": "Alejar hacia el mapa plano",
     "navIn": "Acercar hacia la vista 3D y entrar en un edificio",
     "navTrack": "Zoom: mapa plano arriba, 3D abajo",
+    "navZoomLevel": "Zoom {n} %",
+    "navPending": "Los controles se activan cuando el mundo termina de dibujarse",
     "navReset": "Restablecer la vista",
     "navFlat": "Plano",
     "nav3d": "3D",
@@ -43819,6 +43820,15 @@
     "problems": "Problemas ({n})",
     "terminal": "Terminal",
     "resize": "Cambiar el tamaño del panel",
+    "addressStarting": "Iniciando",
+    "addressStopped": "Detenido",
+    "addressSaved": "Guardado",
+    "notRunning": "No se está ejecutando",
+    "notRunningHint": "Pulsa Reproducir en la cabecera para ejecutarlo.",
+    "startingVeil": "Iniciando…",
+    "selectChip": "haz clic en un elemento y di qué cambiar",
+    "openInEditor": "Abrir en el editor",
+    "objectNote": "El mundo sigue activo detrás de este panel. Arrastra su borde para cambiar el tamaño.",
     "back": "Atrás",
     "subAgent": "Agente",
     "subObject": "Objeto",
@@ -43831,6 +43841,9 @@
     "budgetOf": "{spent} / {cap} {period}",
     "budgetToday": "hoy",
     "budgetMonth": "este mes",
+    "liveBehind": "Sesión en directo · −{behind}",
+    "liveJumpBack": "{label}. Volver al momento en directo",
+    "replaySpeed": "Velocidad de reproducción: {speed}",
     "groupCity": "Ciudad del código",
     "groupHq": "Sede",
     "groupApp": "Quiosco de la app",
@@ -43851,6 +43864,27 @@
     "stageMeasure": "Medir",
     "stageMeasureDesc": "Medir: el quiosco de análisis, con estado del sistema y visitas",
     "stageReach": "Difundir",
-    "stageReachDesc": "Difundir: la plataforma de lanzamiento. Un solo flujo para validar, publicar, vender y dar a conocer"
+    "stageReachDesc": "Difundir: la plataforma de lanzamiento. Un solo flujo para validar, publicar, vender y dar a conocer",
+    "actEnter": "Entrar",
+    "actOpen": "Abrir",
+    "actCode": "Código",
+    "actWho": "Quién cambió",
+    "actReview": "Revisar",
+    "actRun": "Ejecutar",
+    "actStop": "Detener",
+    "actPublish": "Publicar",
+    "actChat": "Chat",
+    "actAnswer": "Responder",
+    "actFollow": "Seguir",
+    "actFollowing": "Siguiendo",
+    "actPause": "Pausar",
+    "actResume": "Reanudar",
+    "actTurnLeft": "Girar a la izquierda",
+    "actTurnRight": "Girar a la derecha",
+    "actRemove": "Quitar",
+    "handleLabel": "{name}: {verb}",
+    "handleHint": "haz clic para ver sus acciones",
+    "actionBar": "Acciones del objeto seleccionado",
+    "gripLabel": "Arrastra para mover: {name}"
   }
 }

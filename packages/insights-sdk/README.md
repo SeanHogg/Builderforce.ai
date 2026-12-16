@@ -13,7 +13,7 @@ The root (`.`) exports shared **types only** and imports nothing that pulls in r
 errors-only (or feedback-only) install never bundles the recorder.
 
 ## Where this fits
-Part of BuilderForce's **Idea → Make → Run → Measure → Reach** method ([definitions](../docs/specs/README.md)). This package serves **Measure**: errors, sessions and on-page feedback flow back into Builderforce so you can tell whether the product is working.
+Part of BuilderForce's **Idea → Make → Run → Measure → Reach** method ([definitions](../../docs/specs/README.md)). This package serves **Measure**: errors, sessions and on-page feedback flow back into Builderforce so you can tell whether the product is working.
 
 ## What the modules share
 

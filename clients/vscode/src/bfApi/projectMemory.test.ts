@@ -18,7 +18,7 @@ vi.mock("./projectSnapshotScope", () => ({
 }));
 vi.mock("./transport", () => ({ authed: host.transport }));
 vi.mock("./session", () => ({ onSessionChange: () => {} }));
-vi.mock("@seanhogg/builderforce-brain-embedded", () => import("../../../../brain-embedded/src/evermindMemory"));
+vi.mock("@seanhogg/builderforce-brain-embedded", () => import("../../../../packages/brain-embedded/src/evermindMemory"));
 
 import { forgetProjectFact, projectEvermindHooks, recallProjectFacts, rememberProjectFact } from "./projectMemory";
 

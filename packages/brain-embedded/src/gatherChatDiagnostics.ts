@@ -32,10 +32,10 @@ import { describeFailoverPolicy } from './failoverPolicy';
 import type { BrainMessage } from './types';
 import { publishHoldFromPersonTurns, type PublishHold } from './runStore/publishHold';
 import { isInjectedTurnMetadata } from './injectedTurn';
-import { isShipMode, narrowByHold, shipPolicyOf, type ShipPolicySource } from '@builderforce/run-guards';
+import { isShipMode, resultObject, narrowByHold, shipPolicyOf, type ShipPolicySource } from '@builderforce/run-guards';
 import { isStepMessage } from './types';
 import { selectPendingAskUser } from '@builderforce/agent-loop';
-import { entityIdsOf, toolResultRecord } from './toolResultRecord';
+import { entityIdsOf } from './toolResultRecord';
 import { isTicketWriteTool } from './ticketToolVocabulary';
 import { isFailedToolResult } from './toolFailure';
 
@@ -107,7 +107,7 @@ function ticketLinksOutsideSnapshot(
   // One receipt per ticket/chat pair. Separate reads can have different freshness.
   for (const event of events) {
     if (event.category !== 'tool' || !isTicketWriteTool(event.label) || event.isError || isFailedToolResult(event.result)) continue;
-    const link = toolResultRecord(toolResultRecord(event.result)?.chatLink);
+    const link = resultObject(resultObject(event.result)?.chatLink);
     if (link?.linked !== true || typeof link.chatId !== 'number' || !Number.isSafeInteger(link.chatId)) continue;
     const { syncId } = entityIdsOf(event.result);
     if (!syncId || refs.has(String(syncId))) continue;

@@ -1,5 +1,6 @@
 'use client';
 
+import { CANVAS_NEW_ROUTE } from '@/lib/canvas/canvasHost';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -99,7 +100,7 @@ export default function NewKnowledgeClient() {
               // Never busy: this one navigates rather than creating anything here, so
               // there is no request to wait on.
               busy={false}
-              onClick={() => router.push('/create/new')}
+              onClick={() => router.push(CANVAS_NEW_ROUTE)}
             />
           </div>
         </section>

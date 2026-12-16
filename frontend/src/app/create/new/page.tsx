@@ -1,5 +1,6 @@
 'use client';
 
+import { CANVAS_ROUTE, canvasSessionPath } from '@/lib/canvas/canvasHost';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -36,7 +37,7 @@ export default function NewCreationSessionPage() {
   const [initialPrompt, setInitialPrompt] = useState('');
   const [modelComparisonIds, setModelComparisonIds] = useState<string[]>([]);
   const [checkedInvite, setCheckedInvite] = useState(false);
-  const leaveForLibrary = useCallback(() => router.replace('/create'), [router]);
+  const leaveForLibrary = useCallback(() => router.replace(CANVAS_ROUTE), [router]);
   const { report: reportPlanLimit } = usePlanLimitWall({ onClose: leaveForLibrary });
   const [starter, setStarter] = useState<ProjectTypeEntry>();
   const [kit, setKit] = useState<ReturnType<typeof canvasKitById>>();
@@ -82,13 +83,13 @@ export default function NewCreationSessionPage() {
     };
     if (starter?.canvasStarter?.kind === 'video') {
       void startMovieStarter(projectTypeText(starter.labelKey), hasTenant ? projectId : undefined)
-        .then(({ sessionId, videoId }) => router.replace(`/create/${sessionId}?surface=timeline&focus=${videoId}`))
+        .then(({ sessionId, videoId }) => router.replace(canvasSessionPath(sessionId, { surface: 'timeline', focus: videoId })))
         .catch(starterFailed);
       return;
     }
     if (kit) {
       void startAppKit(kit)
-        .then(({ sessionId, nodeId }) => router.replace(`/create/${sessionId}?surface=app&focus=${nodeId}`))
+        .then(({ sessionId, nodeId }) => router.replace(canvasSessionPath(sessionId, { surface: 'app', focus: nodeId })))
         .catch(starterFailed);
       return;
     }
@@ -111,7 +112,7 @@ export default function NewCreationSessionPage() {
         <GuestRoomJoinCard
           code={inviteCode}
           blurb={t('sharedJoinBlurb')}
-          onJoined={() => router.replace(`/create/${startGuestCreationSession('')}`)}
+          onJoined={() => router.replace(canvasSessionPath(startGuestCreationSession('')))}
         />
       </main>
     );

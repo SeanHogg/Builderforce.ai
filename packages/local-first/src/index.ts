@@ -135,6 +135,7 @@ export {
 } from './syncStatus.js';
 export * from './bootDeniedHost.js';
 export * from './holdLimits.js';
+export { canonicalJson, type CanonicalJsonOptions } from './canonicalJson.js';
 export * from './requeueJournalDeadLetter.js';
 export {
   HTTP_SYNC_PULL_PATH,

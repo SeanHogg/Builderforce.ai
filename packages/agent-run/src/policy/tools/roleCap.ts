@@ -16,21 +16,21 @@
  *     the tools the turn names, the vocabulary the prompt names, the tools a contract the turn
  *     carries out names (the Studio's preview review), `ask_user` and `hand_off`. Dropping a tool
  *     the prompt tells the model to call is what cost a 78-call / 44-minute run
- *     (`brain-embedded/src/runStore/runPreamble.ts`), so the cap never narrows the required set.
+ *     (`packages/brain-embedded/src/runStore/runPreamble.ts`), so the cap never narrows the required set.
  *     On an editor surface the board tools ONLY the Brain's standing system prompt names (its
  *     ticket and close-out directives, ~19 names) are not handed as required: they compete on
  *     relevance, and a direct call to one still runs, because a closed surface is handed every
  *     name (`ownsCall`) and nothing on that path checks the menu. The exception is a directive's
  *     declared OBLIGATIONS — the handful of ticket tools the work-linking directive tells EVERY
  *     turn to use (create, record a delta, update a status, and on a linked chat list its tickets;
- *     `brain-embedded/src/chatWorkLinking.ts` `chatWorkObligationTools`). The Brain hands those
+ *     `packages/brain-embedded/src/chatWorkLinking.ts` `chatWorkObligationTools`). The Brain hands those
  *     as required, so the cap keeps them on top of its limit like any required tool: VS Code
  *     chat #157440 told 527 capped code turns to file tickets they could not see. The wider
  *     board family (assignees, the link tool — a create already links what it makes — and the
  *     kanban scoping tools) still competes on relevance.
  *     The surface's VOCABULARY (the host's workspace, memory and skill
  *     tools the prompt does NOT name) is not the surface's to require on a capped turn (the
- *     Brain splits it off, `brain-embedded/src/run/brainPlatformTools.ts`): the role set below keeps the part of it a code or verify
+ *     Brain splits it off, `packages/brain-embedded/src/run/brainPlatformTools.ts`): the role set below keeps the part of it a code or verify
  *     turn needs, and the rest competes on relevance like any tool. Chat #61651 (VSIX
  *     2026.10.153) measured the cost of holding it: every code turn advertised 54–57 tools;
  *   • its role tool set — the shared core names ({@link coreToolNames}), the

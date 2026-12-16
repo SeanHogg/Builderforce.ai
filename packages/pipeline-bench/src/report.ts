@@ -1,0 +1,164 @@
+/**
+ * Per-stage aggregation (spec §7 "Reported per prompt × surface × mode"): p50/p95 ms per stage and per operation over the
+ * repeats, and the whole-run metrics of §2 (end to end, pipeline overhead, first token, model turns, tokens per turn, cache
+ * share, waste, request drift, Stop latency). Pure: the CLI renders it (`reportMarkdown.ts`) and writes the JSON.
+ */
+
+import { WORKFLOW_STAGES, type WorkflowMetric, type WorkflowOperation, type WorkflowStage } from "@builderforce/agent-run";
+import type { BenchMode, BenchRun, RequestDrift, StageSample } from "./contract.js";
+import { answeredBy, orderedSpans, totalTurns } from "./fingerprint.js";
+import { percentile } from "./stats.js";
+import type { StopOutcome } from "./stopTrigger.js";
+
+/** One run as the CLI collected it: the driver's run, the model's request drift and, for a `stop` prompt, what the Stop saw. */
+export interface BenchRecord {
+  run: BenchRun;
+  drift: readonly RequestDrift[];
+  stop?: StopOutcome;
+}
+
+export interface Distribution { p50: number; p95: number }
+
+export interface WasteCounters {
+  reReads: number;
+  retries: number;
+  abortedTurns: number;
+  compactions: number;
+  fallbacks: number;
+  guardBlocks: number;
+}
+
+export interface CellReport {
+  promptId: string;
+  surface: string;
+  repeats: number;
+  stages: StageSample[];
+  endToEndMs: Distribution;
+  overheadMs: Distribution;
+  firstTokenMs?: Distribution;
+  modelTurns: Distribution;
+  turnsByRole: Record<string, number>;
+  answeredWithoutModel: boolean;
+  promptTokensPerTurn: Distribution;
+  promptBytesPerTurn?: Distribution;
+  cacheReadShare: number;
+  toolCalls: Distribution;
+  /** Per run, the max over repeats (a waste event in any repeat is reported). */
+  waste: WasteCounters;
+  userStopMs?: Distribution;
+  /** Turns whose masked request hash changed from the recorded one; turns with no recorded hash. */
+  drift: { changed: number; unrecorded: number };
+  errors: string[];
+}
+
+export interface BenchReport {
+  schemaVersion: 1;
+  mode: BenchMode;
+  cells: CellReport[];
+}
+
+const dist = (values: readonly number[]): Distribution => ({ p50: percentile(values, 50), p95: percentile(values, 95) });
+
+/** Sum of span durations per stage (spans without an operation) and per operation, for one run. */
+export function stageTotals(metrics: readonly WorkflowMetric[]): Map<string, { stage: WorkflowStage; operation?: WorkflowOperation; ms: number }> {
+  const totals = new Map<string, { stage: WorkflowStage; operation?: WorkflowOperation; ms: number }>();
+  for (const m of orderedSpans(metrics.filter((x) => x.status !== "running"))) {
+    const key = m.operation ? `${m.stage}:${m.operation}` : m.stage;
+    const prior = totals.get(key) ?? { stage: m.stage, ...(m.operation ? { operation: m.operation } : {}), ms: 0 };
+    prior.ms += m.durationMs ?? 0;
+    totals.set(key, prior);
+  }
+  return totals;
+}
+
+/**
+ * p50/p95 per stage and per operation across runs, in pipeline order (stages first, then each stage's operations). The per-turn
+ * and per-call p95s are taken over each run's OWN ratio (its stage total over its own model turns / tool calls), never a p95
+ * divided by a p95.
+ */
+export function stageSamples(runs: readonly BenchRun[]): StageSample[] {
+  const byKey = new Map<string, StageSample & { turnRatios: number[]; callRatios: number[] }>();
+  for (const run of runs) {
+    const turns = Math.max(1, totalTurns(run.modelTurns));
+    const calls = Math.max(1, run.toolCalls.length);
+    for (const [key, total] of stageTotals(run.workflow)) {
+      const sample = byKey.get(key) ?? { stage: total.stage, ...(total.operation ? { operation: total.operation } : {}), samples: [], p50: 0, p95: 0, perTurnP95: 0, perCallP95: 0, turnRatios: [], callRatios: [] };
+      sample.samples.push(total.ms);
+      sample.turnRatios.push(total.ms / turns);
+      sample.callRatios.push(total.ms / calls);
+      byKey.set(key, sample);
+    }
+  }
+  const order = (s: StageSample) => WORKFLOW_STAGES.indexOf(s.stage) * 2 + (s.operation ? 1 : 0);
+  return [...byKey.values()]
+    .map(({ turnRatios, callRatios, ...s }): StageSample => ({ ...s, ...dist(s.samples), perTurnP95: percentile(turnRatios, 95), perCallP95: percentile(callRatios, 95) }))
+    .sort((a, b) => order(a) - order(b) || (a.operation ?? "").localeCompare(b.operation ?? ""));
+}
+
+export function wasteOf(run: BenchRun): WasteCounters {
+  const row = run.outcomeRow;
+  return {
+    reReads: (row?.coveredReadStubs ?? 0) + (row?.shellFileReads ?? 0),
+    retries: row?.stallRecoveries ?? 0,
+    abortedTurns: run.workflow.filter((m) => m.stage === "kernel" && m.status === "cancelled").length,
+    compactions: row?.compactions ?? 0,
+    fallbacks: (row?.escalations ?? 0) + (row?.degraded ? 1 : 0),
+    guardBlocks: run.toolCalls.filter((c) => c.blocked).length,
+  };
+}
+
+const maxWaste = (all: readonly WasteCounters[]): WasteCounters => {
+  const keys = ["reReads", "retries", "abortedTurns", "compactions", "fallbacks", "guardBlocks"] as const;
+  return Object.fromEntries(keys.map((k) => [k, Math.max(0, ...all.map((w) => w[k]))])) as unknown as WasteCounters;
+};
+
+/** One (prompt, surface)'s report over its repeats. */
+export function cellReport(records: readonly BenchRecord[]): CellReport {
+  const runs = records.map((r) => r.run);
+  const first = runs[0]!;
+  const turns = runs.map((r) => totalTurns(r.modelTurns));
+  const firstTokens = runs.flatMap((r) => (r.firstTokenMs !== undefined ? [r.firstTokenMs] : []));
+  const promptBytes = runs.flatMap((r) => (r.turns ?? []).flatMap((t) => (t.promptBytes !== undefined ? [t.promptBytes] : [])));
+  const stops = runs.flatMap((r) => r.workflow.filter((m) => m.operation === "user_stop" && m.durationMs !== undefined).map((m) => m.durationMs!));
+  const input = runs.reduce((sum, r) => sum + r.usage.inputTokens, 0);
+  const cacheRead = runs.reduce((sum, r) => sum + r.usage.cacheReadTokens, 0);
+  const drift = records.flatMap((r) => r.drift);
+  return {
+    promptId: first.promptId,
+    surface: first.surface,
+    repeats: runs.length,
+    stages: stageSamples(runs),
+    endToEndMs: dist(runs.map((r) => r.endToEndMs)),
+    overheadMs: dist(runs.map((r) => Math.max(0, r.endToEndMs - (r.modelMs ?? 0)))),
+    ...(firstTokens.length ? { firstTokenMs: dist(firstTokens) } : {}),
+    modelTurns: dist(turns),
+    turnsByRole: { ...first.modelTurns },
+    answeredWithoutModel: runs.every((r) => answeredBy(r) !== "kernel"),
+    promptTokensPerTurn: dist(runs.map((r, i) => (turns[i]! > 0 ? r.usage.inputTokens / turns[i]! : 0))),
+    ...(promptBytes.length ? { promptBytesPerTurn: dist(promptBytes) } : {}),
+    cacheReadShare: input > 0 ? cacheRead / input : 0,
+    toolCalls: dist(runs.map((r) => r.toolCalls.length)),
+    waste: maxWaste(runs.map(wasteOf)),
+    ...(stops.length ? { userStopMs: dist(stops) } : {}),
+    drift: {
+      changed: drift.filter((d) => d.recorded !== undefined && d.recorded !== d.hash).length,
+      unrecorded: drift.filter((d) => d.recorded === undefined).length,
+    },
+    errors: runs.flatMap((r) => (r.error ? [r.error] : [])),
+  };
+}
+
+/** Records grouped by (prompt, surface): one cell each, its repeats in the order they were read. */
+export function recordCells(records: readonly BenchRecord[]): BenchRecord[][] {
+  const groups = new Map<string, BenchRecord[]>();
+  for (const record of records) {
+    const key = `${record.run.promptId}\u0000${record.run.surface}`;
+    groups.set(key, [...(groups.get(key) ?? []), record]);
+  }
+  return [...groups.values()];
+}
+
+/** Group every record by (prompt, surface) and report each group. */
+export function buildReport(mode: BenchMode, records: readonly BenchRecord[]): BenchReport {
+  return { schemaVersion: 1, mode, cells: recordCells(records).map(cellReport) };
+}

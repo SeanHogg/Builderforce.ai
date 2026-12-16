@@ -22,7 +22,7 @@
  * reaching into how a child actually starts (that is the `orchestrate` capability's job
  * on the surface, not the policy's).
  *
- * `delegationRequest.ts` is the port of `brain-embedded/src/delegationRequest.ts`, the
+ * `delegationRequest.ts` is the port of `packages/brain-embedded/src/delegationRequest.ts`, the
  * replacement home (PRD 35 §5 rule 1): this package may not import brain-embedded, and
  * no shared package carries those predicates, so brain-embedded's copy is deleted when
  * its adapter switches over (WS4), never kept beside this one.
@@ -54,6 +54,9 @@ export type { DelegationGate, DelegationGateChildren } from "./commandDedup.js";
 // What a child is, derived from its owner's run (policy, capabilities, result).
 export { assertCanSpawnChild, canSpawnChild, childPolicy, childProvider, childResult, prepareChildStart, spawnChild, validateChildStart } from "./child.js";
 export type { SpawnChildRequest, ChildStartRequest, SpawnChildPorts } from "./child.js";
+// Which model each child runs on, per spawn (production: the owner's).
+export { childModels, sameChildModel } from "./childModels.js";
+export type { ChildModelSeam } from "./childModels.js";
 export type { DelegationTraceEvent, SubagentLiveOwner, SubagentPersona };
 
 /** The tool names the surface can run — what `canSpawnHere` and the nudges name. */

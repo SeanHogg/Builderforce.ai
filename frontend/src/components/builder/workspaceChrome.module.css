@@ -327,6 +327,10 @@
   flex-shrink: 0;
 }
 
+/* The object panel's address row: one line (address, open in a new tab, device size, Select to edit); the address gives way. */
+.previewToolbar[data-compact] { flex-wrap: nowrap; gap: 6px; overflow-x: auto; }
+.previewToolbar[data-compact] .addressPill { flex: 1 1 140px; margin: 0; border-radius: 999px; }
+
 .toolbarButton {
   height: 32px;
   padding: 0 10px;
@@ -458,6 +462,10 @@
     padding: 6px;
   }
 }
+
+/* Hosted in the object panel: a desktop-size page fills the panel edge to edge (no inset card); tablet and phone keep their frame. */
+.previewStage[data-hosted] .previewStageInner[data-size='desktop'] { padding: 0; }
+.previewStage[data-hosted] .previewStageInner[data-size='desktop'] .previewPage { border: 0; border-radius: 0; box-shadow: none; }
 
 /* "Preview updated · 3 files · Undo": inverted so it reads over any app. */
 .changeToast {

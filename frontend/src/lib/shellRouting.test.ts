@@ -12,8 +12,6 @@ describe('classifyGuestBrainstormEntry', () => {
 describe('classifyShell — app-shell deny-list model [1557]', () => {
   it('renders full-screen routes with no chrome', () => {
     expect(classifyShell('/embed/kanban')).toBe('none');
-    // The durable-project Studio IDE draws its own bar; the Studio HOME does not.
-    expect(classifyShell('/studio/project/1')).toBe('none');
     expect(classifyShell('/auth/callback')).toBe('none');
   });
 
@@ -154,11 +152,11 @@ describe('classifyShell — app-shell deny-list model [1557]', () => {
  * the top-of-funnel nav where the session list, the stage and the team belong. So
  * a person invited to try the thing they were being sold saw a different thing.
  */
-describe('rendersAppShell — the Studio home', () => {
-  it('regression: /studio is the app shell when signed in, and stays the public header for a guest', () => {
-    expect(rendersAppShell('/studio', true)).toBe(true);
-    expect(rendersAppShell('/studio', false)).toBe(false);
-    expect(classifyShell('/studio')).toBe('public');
+describe('rendersAppShell — the composer home is the canvas library', () => {
+  it('regression: /create (which took over the retired /studio home) is the app shell signed in AND for a guest', () => {
+    expect(rendersAppShell('/create', true)).toBe(true);
+    expect(rendersAppShell('/create', false)).toBe(true);
+    expect(classifyShell('/create')).toBe('app');
   });
 });
 
@@ -247,17 +245,16 @@ describe('rendersAppShell — one shell, signed in or not', () => {
   });
 });
 
-describe('classifyShell — Studio home, Studio lens sessions, Studio IDE', () => {
-  it('gives the Studio home the site header, exactly — not everything under it', () => {
-    expect(classifyShell('/studio')).toBe('public');
-    expect(classifyShell('/studio/project/1')).toBe('none');
-    expect(classifyShell('/studio/local-x')).toBe('app');
-    expect(classifyShell('/studio/2f1c0b7e-0000-4000-8000-000000000000')).toBe('app');
+describe('classifyShell — the canvas routes that took over Studio', () => {
+  it('regression: the project resolver and the device shell sit in the canvas chrome (no chrome-less Studio IDE)', () => {
+    expect(classifyShell('/create/build/1')).toBe('app');
+    expect(classifyShell('/create/local')).toBe('app');
+    expect(classifyShell('/create/local-x')).toBe('app');
+    expect(classifyShell('/create/2f1c0b7e-0000-4000-8000-000000000000')).toBe('app');
   });
 
-  it('mounts a guest Studio session like a guest canvas — local-first, no account', () => {
-    expect(isLocalFirstAppRoute('/studio/local-x')).toBe(true);
-    expect(rendersAppShell('/studio/local-x', false)).toBe(true);
-    expect(isLocalFirstAppRoute('/studio')).toBe(false);
+  it('mounts a guest canvas session local-first, no account', () => {
+    expect(isLocalFirstAppRoute('/create/local-x')).toBe(true);
+    expect(rendersAppShell('/create/local-x', false)).toBe(true);
   });
 });

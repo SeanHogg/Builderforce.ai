@@ -45,6 +45,10 @@
  * got easier; only the noise around it went away.
  *
  * Deliberate raises, so a name in the baseline always has an argument:
+ *   ±0 files (2026-12-15, /studio folded into the canvas) — `lib/studio/studioHost.ts` RENAMED to
+ *     `lib/canvas/canvasHost.ts` (the one `CANVAS_ROUTE` constant and the canvas's addresses). Same
+ *     module, same leaf import (`@builderforce/local-first`); `canvasLens.ts` now imports it for the
+ *     base route instead of spelling `/create` itself, and it no longer imports `canvasLens`.
  *   +3 files (2026-12-08, zero-cost code-health pass 1938bdb9d) — `lib/usePlanName.ts` (17 lines,
  *     imports only next-intl), `lib/upgradeHref.ts` (10 lines, no imports) and `lib/usePlanSummary.ts`
  *     (57 lines, imports only those two plus `useConsumption`, already in the closure). They REPLACE
@@ -65,7 +69,7 @@
  *     would hold navigation behind a chunk. The expensive part was cut instead: the first version
  *     of the change also pulled 32 modules of the local-first board stack
  *     (`domains/canvas/*`, `lib/localFirst/*`, `lib/office/*`, `lib/specObjects`) through
- *     `CanvasTopBarActions` → `StudioSyncStatus`. `TopBar` now
+ *     `CanvasTopBarActions` → `StudioSyncStatus` (now `CanvasSyncStatus`). `TopBar` now
  *     loads `CanvasTopBarActions` with `next/dynamic` (it renders nothing without a board).
  *   +2 files (2026-11-28, standalone device work surface) — `components/LocalWorkShellBoundary.tsx`
  *     (10 lines) and `lib/localFirst/localWorkRoute.ts` (13 lines, imports only `i18n/config`,

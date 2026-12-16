@@ -1,6 +1,6 @@
 Zwischen einem Agenten, der Code schreibt, und einem Agenten, der Code ausliefert, liegt ein stiller Unterschied. Der erste übergibt Ihnen Dateien. Der zweite übergibt Ihnen Dateien, die kompilieren, deren Tests bestehen und deren Abhängigkeiten sich tatsächlich installieren lassen.
 
-Bis heute war das Brain auf dem Canvas und im Studio-Arbeitsbereich die erste Sorte. Es konnte ein Backend, eine Seite und eine Testdatei schreiben, und zwar gut, aber es konnte keine davon ausführen. Das Prüfen blieb also an Ihnen hängen. Sie öffneten die Vorschau, fanden den Typfehler, kopierten ihn zurück in den Chat, warteten auf eine Korrektur und fingen von vorne an. Der Agent war zuversichtlich; der Beweis war Ihre Aufgabe.
+Bis heute war das Brain auf dem Canvas die erste Sorte. Es konnte ein Backend, eine Seite und eine Testdatei schreiben, und zwar gut, aber es konnte keine davon ausführen. Das Prüfen blieb also an Ihnen hängen. Sie öffneten die Vorschau, fanden den Typfehler, kopierten ihn zurück in den Chat, warteten auf eine Korrektur und fingen von vorne an. Der Agent war zuversichtlich; der Beweis war Ihre Aufgabe.
 
 Genau diese Lücke schließt sich jetzt. Das Brain führt seinen eigenen Code aus.
 

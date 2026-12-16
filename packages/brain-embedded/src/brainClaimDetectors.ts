@@ -43,11 +43,24 @@ const TICKET_CLAIM = /\b(created|filed|opened|logged|added|linked|tracked)\b[^.!
  * capture (and is reusable by a run-loop guard).
  */
 export function detectUnbackedWriteClaim(events: BrainTraceEvent[], messages: BrainMessage[]): boolean {
-  const wroteOk = events.some(
-    (e) => e.category === 'tool' && isFileWriteTool(e.label) && !e.isError && !isFailedToolResult(e.result),
+  return unbackedClaim(events, messages, isFileWriteTool, FILE_SAVE_CLAIM);
+}
+
+/**
+ * The shape both claim detectors share: a model reply matches `claim` while NO tool event passing
+ * `isBackingTool` succeeded this run. Pure over the recorded trace + visible messages.
+ */
+function unbackedClaim(
+  events: BrainTraceEvent[],
+  messages: BrainMessage[],
+  isBackingTool: (label: string) => boolean,
+  claim: RegExp,
+): boolean {
+  const backed = events.some(
+    (e) => e.category === 'tool' && isBackingTool(e.label) && !e.isError && !isFailedToolResult(e.result),
   );
-  if (wroteOk) return false;
-  return messages.some((m) => isModelReply(m) && typeof m.content === 'string' && FILE_SAVE_CLAIM.test(m.content));
+  if (backed) return false;
+  return messages.some((m) => isModelReply(m) && typeof m.content === 'string' && claim.test(m.content));
 }
 
 /**
@@ -60,11 +73,7 @@ export function detectUnbackedWriteClaim(events: BrainTraceEvent[], messages: Br
  * it identically.
  */
 export function detectUnbackedTicketClaim(events: BrainTraceEvent[], messages: BrainMessage[]): boolean {
-  const filedOk = events.some(
-    (e) => e.category === 'tool' && isTicketWriteTool(e.label) && !e.isError && !isFailedToolResult(e.result),
-  );
-  if (filedOk) return false;
-  return messages.some((m) => isModelReply(m) && typeof m.content === 'string' && TICKET_CLAIM.test(m.content));
+  return unbackedClaim(events, messages, isTicketWriteTool, TICKET_CLAIM);
 }
 
 /**

@@ -1,7 +1,11 @@
 // No `'use client'`: this module exports a hook, not a component, so a directive marks no boundary (the `domainExtras.tsx` rule).
 
 import { useSyncExternalStore } from 'react';
-import { isBrowserOnline } from '@/lib/studio/studioHost';
+
+/** True unless the browser says it is offline (server rendering and unknown count as online). */
+export function isBrowserOnline(): boolean {
+  return typeof navigator === 'undefined' || navigator.onLine !== false;
+}
 
 function subscribe(onChange: () => void): () => void {
   window.addEventListener('online', onChange);

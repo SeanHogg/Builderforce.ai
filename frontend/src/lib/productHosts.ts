@@ -1,7 +1,9 @@
 /**
  * The product subdomains this one Next app serves, and where each host's root goes.
  *
- * `studio.builderforce.ai` is the standalone Studio IDE under `/studio`;
+ * `studio.builderforce.ai` is RETIRED: Studio was folded into the canvas, so the host
+ * answers a permanent redirect to the canvas on the apex (`permanent`; the middleware
+ * also maps a retired `/studio` path through `legacyStudioTarget`).
  * `spawn.builderforce.ai` is Spawn, the Roblox game builder, under `/spawn`. Each is
  * a zone route on the frontend Worker (`wrangler.toml`) and a reserved site label
  * (`api/src/application/ide/siteHosting.ts`). A new product host is a row here plus
@@ -29,11 +31,14 @@
  * never reads. (A path the Worker never sees — a prerendered page the assets binding
  * answers — is out of the middleware's reach either way.)
  *
- * Import-free on purpose: the middleware ships in the Worker bundle.
+ * Import-light on purpose: the middleware ships in the Worker bundle (`canvasHost` is
+ * already in it).
  */
+import { CANVAS_ROUTE } from './canvas/canvasHost';
+import { AUTH_ROUTE } from './auth/authRoutes';
 
 export interface ProductHost {
-  /** The subdomain label, e.g. `studio` for `studio.builderforce.ai`. */
+  /** The subdomain label, e.g. `spawn` for `spawn.builderforce.ai`. */
   label: string;
   /** The route the product lives under. */
   route: string;
@@ -41,6 +46,8 @@ export interface ProductHost {
   home: 'apex' | 'host';
   /** For an apex-homed host, the path prefixes still served on the host itself. */
   hostPaths: readonly string[];
+  /** The host is retired: its redirects are permanent (301), so links and search engines move for good. */
+  permanent: boolean;
 }
 
 /** Where a product-host request goes instead: a path, and whether on the apex origin. */
@@ -51,9 +58,10 @@ export interface ProductHostTarget {
 }
 
 export const PRODUCT_HOSTS: readonly ProductHost[] = [
-  // Studio starts guest canvases (`/studio/<sessionId>` is a canvas board) — they live on the apex.
-  { label: 'studio', route: '/studio', home: 'apex', hostPaths: ['/auth'] },
-  { label: 'spawn', route: '/spawn', home: 'host', hostPaths: [] },
+  // Studio is the canvas now: every page moves to the apex for good — except the auth callbacks,
+  // whose redirect URIs (and host-scoped state cookie) were registered against this host.
+  { label: 'studio', route: CANVAS_ROUTE, home: 'apex', hostPaths: [AUTH_ROUTE], permanent: true },
+  { label: 'spawn', route: '/spawn', home: 'host', hostPaths: [], permanent: false },
 ];
 
 /** The product a hostname belongs to, or null for the apex and everything else. */

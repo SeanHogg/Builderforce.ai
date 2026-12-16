@@ -21,10 +21,10 @@
     // lives outside `src` — so no `rootDir`/`outDir` (either holds every compiled
     // file to one root, TS6059). tsup supplies its own outDir.
     "paths": {
-      "@builderforce/voice-provenance": ["../packages/voice-provenance/src/index.ts"],
-      "@builderforce/model-catalog": ["../packages/model-catalog/src/index.ts"],
-      "@seanhogg/builderforce-local-inference": ["../packages/local-inference/src/index.ts"],
-      "@seanhogg/builderforce-local-inference/model-store": ["../packages/local-inference/src/modelStore/index.ts"],
+      "@builderforce/voice-provenance": ["../voice-provenance/src/index.ts"],
+      "@builderforce/model-catalog": ["../model-catalog/src/index.ts"],
+      "@seanhogg/builderforce-local-inference": ["../local-inference/src/index.ts"],
+      "@seanhogg/builderforce-local-inference/model-store": ["../local-inference/src/modelStore/index.ts"],
       "@seanhogg/builderforce-memory/retrieval": ["./node_modules/@seanhogg/builderforce-memory/dist/retrieval/index.d.ts", "./node_modules/@seanhogg/builderforce-memory/dist/retrieval/index.js"],
       "@seanhogg/builderforce-memory/idb": ["./node_modules/@seanhogg/builderforce-memory/dist/storage/idbStore.d.ts"]
     },

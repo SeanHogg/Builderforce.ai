@@ -1,0 +1,138 @@
+name: Pipeline bench
+
+# docs/specs/pipeline-bench.md §7. Replay mode is the CI gate: every surface's driver runs the prompt sample from the committed
+# cassettes (no network, no cost) inside its own package's vitest; the run fails on a consistency finding baseline.json does not
+# already list in knownFindings (a surface that skips a step, runs its own copy or falls back), a per-stage budget breach against
+# packages/pipeline-bench/baseline.json, or a surface whose suite ran nothing.
+# Record mode (workflow_dispatch) runs live against ONE pinned model with BF_EDITOR_KEY and uploads the new cassettes for review.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/pipeline-bench.yml'
+      - 'packages/agent-*/**'
+      - 'packages/pipeline-bench/**'
+      - 'packages/brain-embedded/**'
+      - 'clients/**'
+      - 'api/src/application/runtime/**'
+      - 'agent-runtime/**'
+      - 'frontend/src/lib/brain/**'
+      - 'frontend/src/lib/browserRuntime/**'
+      - 'frontend/src/lib/canvas*.ts'
+      - 'api/scripts/**'
+      - 'packages/device-auth/**'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'replay (gate) | record (re-record cassettes live) | live (real-world timings, reported only)'
+        required: true
+        default: replay
+        type: choice
+        options: [replay, record, live]
+      model:
+        description: 'The ONE model record/live mode is pinned to (model + strict, no fallback)'
+        required: false
+        type: string
+      surface:
+        description: 'Comma-separated surfaces (empty = all)'
+        required: false
+        type: string
+      prompt:
+        description: 'Comma-separated prompt ids (empty = all)'
+        required: false
+        type: string
+      runs:
+        description: 'Repeats per prompt (p50/p95 are taken over these)'
+        required: false
+        default: '5'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pipeline-bench-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    name: Pipeline bench (${{ inputs.mode || 'replay' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10.23.0
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+
+      - uses: ./.github/actions/pnpm-store-cache
+        with:
+          scope: pipeline-bench
+
+      # The Brain packages the VS Code, Rovr and canvas drivers link (restore-only: this job never saves the Brain cache).
+      - uses: ./.github/actions/prepare-brain
+        with:
+          mode: restore
+
+      # Each surface runs its suite under its OWN vitest, so each surface's install is needed. The source-only packages
+      # they compile install nothing of their own; their npm imports resolve from these sibling installs (the verify-kernel
+      # job's set). packages/code also carries tsx, which bin/bench.mjs loads the bench's TypeScript with.
+      - name: Install the surfaces and the source-linked siblings
+        run: |
+          pnpm --dir packages/code install --frozen-lockfile
+          pnpm --dir packages/agent-tools install --frozen-lockfile
+          pnpm --dir packages/agent-run install --frozen-lockfile
+          pnpm --dir packages/tool-output-policy install --frozen-lockfile
+          pnpm --dir api install --frozen-lockfile
+          pnpm --dir agent-runtime install --frozen-lockfile
+          pnpm --dir frontend install --frozen-lockfile
+          pnpm --dir clients/chrome install --frozen-lockfile
+          pnpm --dir clients/vscode install --frozen-lockfile
+
+      # vitest's globalSetup in clients/vscode fails on a linked dist with no `.build-inputs` stamp; build + stamp first.
+      - name: Build and stamp linked packages
+        working-directory: clients/vscode
+        run: node ../../scripts/ensure-linked-builds.mjs
+
+      - name: Run the bench
+        working-directory: packages/pipeline-bench
+        env:
+          BF_EDITOR_KEY: ${{ (inputs.mode == 'record' || inputs.mode == 'live') && secrets.BF_EDITOR_KEY || '' }}
+          BENCH_MODE: ${{ inputs.mode || 'replay' }}
+          BENCH_MODEL: ${{ inputs.model }}
+          BENCH_SURFACE: ${{ inputs.surface }}
+          BENCH_PROMPT: ${{ inputs.prompt }}
+          BENCH_RUNS: ${{ inputs.runs || '5' }}
+        run: |
+          args=(--mode "$BENCH_MODE" --runs "$BENCH_RUNS")
+          [ -n "$BENCH_MODEL" ] && args+=(--model "$BENCH_MODEL")
+          [ -n "$BENCH_SURFACE" ] && args+=(--surface "$BENCH_SURFACE")
+          [ -n "$BENCH_PROMPT" ] && args+=(--prompt "$BENCH_PROMPT")
+          pnpm run bench "${args[@]}"
+
+      - name: Publish the report to the job summary
+        if: always()
+        run: cat packages/pipeline-bench/.bench-out/bench-report.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pipeline-bench-report
+          path: |
+            packages/pipeline-bench/.bench-out/bench-report.json
+            packages/pipeline-bench/.bench-out/bench-report.md
+          if-no-files-found: warn
+
+      # A recording is reviewed in a diff before it is committed: the cassettes are uploaded, never pushed by CI.
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.mode == 'record' }}
+        with:
+          name: pipeline-bench-cassettes
+          path: packages/pipeline-bench/cassettes
+          if-no-files-found: error

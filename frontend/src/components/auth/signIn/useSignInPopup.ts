@@ -2,9 +2,10 @@
 
 import { useCallback } from 'react';
 import { getOAuthUrl, getSsoStartUrl } from '@/lib/auth/credentials';
+import { AUTH_ROUTE } from '@/lib/auth/authRoutes';
 
 /** Where the pop-up lands once signed in: a page that closes itself. */
-export const POPUP_DONE_PATH = '/auth/popup-done';
+export const POPUP_DONE_PATH = `${AUTH_ROUTE}/popup-done`;
 
 const POPUP_NAME = 'bf-sign-in';
 const POPUP_FEATURES = 'popup=yes,width=520,height=680';

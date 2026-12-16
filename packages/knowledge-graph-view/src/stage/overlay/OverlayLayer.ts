@@ -127,7 +127,11 @@ function torus(order: number): Mesh {
     return mesh;
 }
 
-function ring(order: number, opacity: number, inner = RING_INNER): Mesh {
+/**
+ * A flat ground ring (outer radius 1, scaled per use), drawn over the world (no depth test). The overlay's hover and
+ * reading rings, and the interaction layer's selection rings for landmarks and lots, and its stage halos (`stage/interaction`).
+ */
+export function ring(order: number, opacity: number, inner = RING_INNER): Mesh {
     const geometry = new RingGeometry(inner, 1, 48);
     geometry.rotateX(-Math.PI / 2);
     const mesh = new Mesh(geometry, new MeshBasicMaterial({ transparent: true, opacity, depthTest: false, side: DoubleSide }));
@@ -135,6 +139,14 @@ function ring(order: number, opacity: number, inner = RING_INNER): Mesh {
     mesh.frustumCulled = false;
     mesh.visible = false;
     return mesh;
+}
+
+const cssColor = new Color(), cssRgb = { r: 0, g: 0, b: 0 };
+
+/** Paints a CSS colour (a token's value) on a material, written as sRGB as-is like the palette. */
+export function paintCss(material: { color: Color }, css: string): void {
+    cssColor.setStyle(css).getRGB(cssRgb, SRGBColorSpace);
+    material.color.setRGB(cssRgb.r, cssRgb.g, cssRgb.b);
 }
 
 export class OverlayLayer {
@@ -181,11 +193,7 @@ export class OverlayLayer {
      * `selection` (the theme's text colour) and the current call in `call` (the partner amber).
      */
     setColors(colors: { accent: string; selection: string; call: string }): void {
-        const c = new Color(), rgb = { r: 0, g: 0, b: 0 };
-        const paint = (meshes: readonly Mesh[], css: string) => {
-            c.setStyle(css).getRGB(rgb, SRGBColorSpace);
-            for (const m of meshes) (m.material as MeshBasicMaterial).color.setRGB(rgb.r, rgb.g, rgb.b);
-        };
+        const paint = (meshes: readonly Mesh[], css: string) => { for (const m of meshes) paintCss(m.material as MeshBasicMaterial, css); };
         paint([this.hoverRing, this.readingRing], colors.accent);
         paint([this.selectRing], colors.selection);
         paint([this.callRing], colors.call);

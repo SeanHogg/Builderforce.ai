@@ -118,9 +118,9 @@ describe('chatAccessUserFor', () => {
 describe('client/server create-tool parity', () => {
   it('brain-embedded CHAT_STAMPED_CREATE_TOOLS === the server ids mapped through advertisedName', () => {
     const here = dirname(fileURLToPath(import.meta.url));
-    const src = readFileSync(resolve(here, '../../../../brain-embedded/src/chatWorkLinking.ts'), 'utf8');
+    const src = readFileSync(resolve(here, '../../../../packages/brain-embedded/src/chatWorkLinking.ts'), 'utf8');
     const block = /CHAT_STAMPED_CREATE_TOOLS[^=]*=\s*new Set\(\[([\s\S]*?)\]\)/.exec(src)?.[1];
-    expect(block, 'CHAT_STAMPED_CREATE_TOOLS not found in brain-embedded/src/chatWorkLinking.ts').toBeDefined();
+    expect(block, 'CHAT_STAMPED_CREATE_TOOLS not found in packages/brain-embedded/src/chatWorkLinking.ts').toBeDefined();
     const client = [...block!.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]).sort();
     expect(client).toEqual(CHAT_LINKED_CREATE_TOOL_IDS.map(advertisedName).sort());
   });

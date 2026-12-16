@@ -1,0 +1,12 @@
+{
+  "$comment": "Where each surface's bench suite runs: the package dir whose OWN vitest (its default config) loads the driver, and the suite file it filters to (`defineBenchSuite`). The workforce driver lives in a source-only package with no install, so it runs under the API's vitest, which already collects every source-only package's tests. DATA, read by the CLI; adding a surface is a row here plus its one-line suite file. `parity: false`: measured and reported, not held to the consistency check (the browser worker is the D1 before-baseline until D1 ports it onto openRun).",
+  "surfaces": {
+    "vscode": { "dir": "clients/vscode", "suite": "src/brain/bench.suite.test.ts" },
+    "rovr": { "dir": "clients/chrome", "suite": "src/host/bench.suite.test.ts" },
+    "canvas": { "dir": "frontend", "suite": "src/lib/brain/bench.suite.test.ts" },
+    "browser-worker": { "dir": "frontend", "suite": "src/lib/browserRuntime/bench.suite.test.ts", "parity": false },
+    "cloud": { "dir": "api", "suite": "src/application/runtime/bench.suite.test.ts" },
+    "on-prem": { "dir": "agent-runtime", "suite": "src/run/bench.suite.test.ts" },
+    "workforce": { "dir": "api", "suite": "packages/agent-workforce/src/bench.suite.test.ts" }
+  }
+}

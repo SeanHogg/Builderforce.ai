@@ -1,6 +1,6 @@
 Si vous vouliez partir d'un kit de démarrage, ou lancer une commande, il fallait passer à l'application de bureau. Sur le web, taper `/` dans le compositeur ne faisait rien. L'idée était sur votre canevas, le kit voulu existait, et le chemin le plus court entre les deux passait par une autre fenêtre.
 
-Cet écart est comblé. Les commandes `/` fonctionnent désormais dans le compositeur web : dans le panneau du Brain, dans Studio et sur le canevas de création.
+Cet écart est comblé. Les commandes `/` fonctionnent désormais dans le compositeur web : dans le panneau du Brain et sur le canevas de création.
 
 ## Tapez `/` et voyez ce que vous pouvez faire
 
@@ -51,7 +51,7 @@ Certaines commandes ne sont pas encore disponibles sur le web. Elles figurent qu
   "title": "Bureau et web, mêmes commandes",
   "columns": [
     { "title": "Application de bureau", "hue": "muted", "items": ["Tapez / et choisissez une commande", "/starter-kit crée et ouvre une application", "/help liste tout", "Commande et résultat affichés dans le chat"] },
-    { "title": "Sur le web", "hue": "make", "items": ["Tapez / et choisissez une commande", "/starter-kit crée et ouvre une application", "/help liste tout", "Commande et résultat affichés dans le chat", "Fonctionne dans le panneau du Brain, Studio et le canevas"] }
+    { "title": "Sur le web", "hue": "make", "items": ["Tapez / et choisissez une commande", "/starter-kit crée et ouvre une application", "/help liste tout", "Commande et résultat affichés dans le chat", "Fonctionne dans le panneau du Brain et le canevas"] }
   ],
   "caption": "Mêmes commandes, même comportement, où que vous discutiez avec le Brain. Les commandes pas encore disponibles sur le web le disent, au lieu de disparaître."
 }
@@ -67,7 +67,7 @@ Cela s'inscrit dans **Make**, l'étape de Idea vers Make. C'est le geste de dép
 
 - **Partir d'un kit sans quitter le navigateur.** `/starter-kit react-node` sur un tableau vide vous donne une nouvelle application, ouverte et prête.
 - **Trouver les commandes sans les mémoriser.** Tapez `/`, ou utilisez l'onglet Actions dans les options du prompt.
-- **Obtenir le même comportement partout.** Panneau du Brain, Studio, canevas : mêmes commandes, mêmes résultats.
+- **Obtenir le même comportement partout.** Panneau du Brain et canevas : mêmes commandes, mêmes résultats.
 - **Garder une trace claire.** La commande et son résultat restent dans l'historique du chat.
 
 ---

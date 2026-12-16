@@ -197,6 +197,8 @@
   background:transparent; color:var(--canvas-muted); font-family:inherit; font-size:11px; font-weight:650; white-space:nowrap; cursor:pointer;
 }
 .segmentedGroup button > svg { display:block; width:15px; height:15px; }
+/* A worded tool (the object panel foot's Terminal): icon and word in one row. */
+.segmentedGroup button[data-labelled] { display:inline-flex; align-items:center; gap:5px; }
 .segmentedGroup button:hover,.segmentedGroup button:focus-visible { background:var(--canvas-hover); color:var(--canvas-ink); outline:none; }
 .segmentedGroup button[aria-pressed='true'] { background:var(--canvas-panel); color:var(--canvas-ink); box-shadow:0 1px 2px var(--canvas-shadow); }
 /* Where it is running — STATUS, so it survives a collapsed bar. Capped rather than

@@ -67,6 +67,7 @@ const COPY: Record<EmailLocale, BriefEmailCopy> = {
       'llm-innovation': 'LLM innovation', 'local-inference': 'Local inference', 'agentic-ai': 'Agentic AI',
       'ai-memory': 'AI memory', 'ai-training': 'AI training', 'runtime-innovation': 'Runtime innovation',
       'agi-si': 'AGI / SI', 'cost-optimization': 'Cost optimization', 'ai-security': 'AI security', benchmarks: 'Benchmarks',
+      general: 'Other',
     },
   },
   zh: {
@@ -80,6 +81,7 @@ const COPY: Record<EmailLocale, BriefEmailCopy> = {
       'llm-innovation': '大模型创新', 'local-inference': '本地推理', 'agentic-ai': '智能体 AI',
       'ai-memory': 'AI 记忆', 'ai-training': 'AI 训练', 'runtime-innovation': '运行时创新',
       'agi-si': 'AGI / 超级智能', 'cost-optimization': '成本优化', 'ai-security': 'AI 安全', benchmarks: '基准测试',
+      general: '其他',
     },
   },
   es: {
@@ -93,6 +95,7 @@ const COPY: Record<EmailLocale, BriefEmailCopy> = {
       'llm-innovation': 'Innovación en LLM', 'local-inference': 'Inferencia local', 'agentic-ai': 'IA agéntica',
       'ai-memory': 'Memoria de IA', 'ai-training': 'Entrenamiento de IA', 'runtime-innovation': 'Innovación en runtimes',
       'agi-si': 'AGI / SI', 'cost-optimization': 'Optimización de costes', 'ai-security': 'Seguridad de IA', benchmarks: 'Benchmarks',
+      general: 'Otros',
     },
   },
   fr: {
@@ -106,6 +109,7 @@ const COPY: Record<EmailLocale, BriefEmailCopy> = {
       'llm-innovation': 'Innovation LLM', 'local-inference': 'Inférence locale', 'agentic-ai': 'IA agentique',
       'ai-memory': 'Mémoire de l’IA', 'ai-training': 'Entraînement de l’IA', 'runtime-innovation': 'Innovation des runtimes',
       'agi-si': 'AGI / SI', 'cost-optimization': 'Optimisation des coûts', 'ai-security': 'Sécurité de l’IA', benchmarks: 'Benchmarks',
+      general: 'Autres',
     },
   },
   de: {
@@ -119,6 +123,7 @@ const COPY: Record<EmailLocale, BriefEmailCopy> = {
       'llm-innovation': 'LLM-Innovation', 'local-inference': 'Lokale Inferenz', 'agentic-ai': 'Agentische KI',
       'ai-memory': 'KI-Gedächtnis', 'ai-training': 'KI-Training', 'runtime-innovation': 'Runtime-Innovation',
       'agi-si': 'AGI / SI', 'cost-optimization': 'Kostenoptimierung', 'ai-security': 'KI-Sicherheit', benchmarks: 'Benchmarks',
+      general: 'Sonstiges',
     },
   },
 };

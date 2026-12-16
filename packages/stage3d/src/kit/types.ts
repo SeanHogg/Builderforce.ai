@@ -61,7 +61,15 @@ export interface LinkBatch {
  * `room`: a level's FLOOR PLATE, a lit slab — `min[1]` its underside, `max[1]` its top face, `tone` its body, `edge` the tone of
  * its outlined edges (the lit accent, or the warn tone when the room is risky). The other kinds are flat backdrop quads.
  */
-export interface PlaneSpec { kind: 'band' | 'partition' | 'lifeline' | 'room' | 'disc'; min: Vec3; max: Vec3; tone: number; edge?: number; wireframe?: boolean }
+export interface PlaneSpec {
+    kind: 'band' | 'partition' | 'lifeline' | 'room' | 'disc'; min: Vec3; max: Vec3; tone: number; edge?: number; wireframe?: boolean;
+    /** A `room` box's tint (who changed a storey, a finding, the blueprint state): `tone` mixed in by `strength`, pulsing or still. */
+    tint?: PlaneTint;
+    /** A `room` box's opacity, 0..1 (a floor that is not the selected one, .12). Absent = 1. */
+    dim?: number;
+}
+
+export interface PlaneTint { tone: number; strength: number; pulse: boolean }
 
 export interface LabelRun {
     slot: number; text: string; offsetPx: [number, number];
@@ -146,7 +154,7 @@ export interface Placement {
     worldEntries?: Readonly<Record<number, number>>;
     /** Where an agent working on each file stands (the building or room door). */
     agentDoors?: Readonly<Record<number, Vec3>>;
-    worldFloors?: { buildingId: string; floors: { layerId: string; label: string; number: number; selected: boolean }[] };
+    worldFloors?: { buildingId: string; floors: { layerId: string; label: string; number: number; selected: boolean; files?: readonly string[] }[] };
     generation: number;
     cacheKey: string;
     anchor: 'station' | 'folder';

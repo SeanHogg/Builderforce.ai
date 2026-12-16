@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
-import { sourcePackageAliases } from '../scripts/sourcePackages.mjs';
+import { sourcePackageAliases } from '../../scripts/sourcePackages.mjs';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 
@@ -23,6 +23,6 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
   },
   resolve: {
-    alias: sourcePackageAliases(path.resolve(root, '..')),
+    alias: sourcePackageAliases(path.resolve(root, '../..')),
   },
 });

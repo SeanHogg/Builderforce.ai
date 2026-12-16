@@ -65,19 +65,32 @@ export interface BoardChildren {
 
 const byCreation = (a: LocalRecord, b: LocalRecord): number => a.occurredAt.localeCompare(b.occurredAt) || a.id.localeCompare(b.id);
 
+/** A board's LIVE object records, in creation order (z-order). */
+export async function objectRecordsOf(tx: LocalFirstTransaction, boardId: string): Promise<LocalRecord<ObjectPayload>[]> {
+  return (await selectByIndex(tx, OBJECTS_BY_BOARD, boardId)).sort(byCreation);
+}
+
 /** A board's LIVE child records, in creation order (z-order for objects). */
 export async function childRecordsOf(tx: LocalFirstTransaction, boardId: string): Promise<BoardChildren> {
   const [objects, edges, timeline, media] = await Promise.all([
-    selectByIndex(tx, OBJECTS_BY_BOARD, boardId),
+    objectRecordsOf(tx, boardId),
     selectByIndex(tx, EDGES_BY_BOARD, boardId),
     selectByIndex(tx, TIMELINE_BY_BOARD, boardId),
     selectByIndex(tx, MEDIA_BY_BOARD, boardId),
   ]);
   return {
-    objects: objects.sort(byCreation),
+    objects,
     edges: edges.sort(byCreation),
     timeline: timeline.sort(byCreation),
     media: media.sort(byCreation),
+  };
+}
+
+/** The persisted graph of a board's records — the one conversion every reader goes through. */
+export function graphOf(objects: readonly LocalRecord<ObjectPayload>[], edges: readonly LocalRecord<EdgePayload>[]): PersistedCanvasGraph {
+  return {
+    objects: objects.map((row) => persistedObjectOf(row.id, row.payload)),
+    connections: edges.map((row) => persistedConnectionOf(row.id, row.payload)),
   };
 }
 
@@ -103,10 +116,7 @@ export async function readBoard(store: LocalFirstStore, boardId: string): Promis
     const header = await tx.get<BoardPayload>(CANVAS_BOARD, boardId);
     if (!header || header.deletedAt) return undefined;
     const children = await childRecordsOf(tx, boardId);
-    const graph: PersistedCanvasGraph = {
-      objects: children.objects.map((row) => persistedObjectOf(row.id, row.payload)),
-      connections: children.edges.map((row) => persistedConnectionOf(row.id, row.payload)),
-    };
+    const graph = graphOf(children.objects, children.edges);
     const { board, rejected } = boardFromPersistedGraph(graph);
     return {
       boardId,

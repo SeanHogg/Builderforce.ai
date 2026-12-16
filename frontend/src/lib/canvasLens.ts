@@ -4,8 +4,9 @@ import type { ProjectModality } from './modality';
 import type { CanvasPhase } from './canvasPhases';
 import type { CanvasPromptPlacement } from './canvasPromptPlacement';
 import { workspaceViewDefinition, type WorkspaceViewId } from './workspaceViews';
+import { CANVAS_ROUTE, boardPathUnder, type RouteQuery } from './canvas/canvasHost';
 
-export type CanvasLens = 'canvas' | 'studio' | 'media';
+export type CanvasLens = 'canvas' | 'media';
 
 /** An edge of the board. Spelled here rather than imported from the canvas's dock module:
  *  `lib/` does not reach into `components/` (it matches `BrainDockSide` structurally). */
@@ -60,8 +61,6 @@ export interface CanvasLensDef {
 
 export const CANVAS_LENSES: readonly CanvasLensDef[] = [
   { id: 'canvas', chrome: { topChrome: true, commandBar: true, shellSidebar: true, shellMobileNav: true, shellTeamBar: true }, initialView: 'room', holdsSurface: false, appModality: null, phaseFloor: null, brainDock: null, promptPlacement: null, tours: true, entryObject: null },
-  // Keep the legacy lens ID readable for existing host values. Web bookmarks use the canvas row.
-  { id: 'studio', chrome: { topChrome: true, commandBar: true, shellSidebar: true, shellMobileNav: true, shellTeamBar: true }, initialView: 'preview', holdsSurface: false, appModality: 'designer', phaseFloor: 'make', brainDock: null, promptPlacement: null, tours: true, entryObject: null },
   // Media: the canvas chrome, opened on the board's video in the timeline editor.
   { id: 'media', chrome: { topChrome: true, commandBar: true, shellSidebar: true, shellMobileNav: true, shellTeamBar: true }, initialView: 'board', holdsSurface: false, appModality: null, phaseFloor: 'make', brainDock: null, promptPlacement: null, tours: true, entryObject: { kind: 'video', surface: 'timeline' } },
 ];
@@ -79,10 +78,8 @@ export function canvasLensDefinition(id: CanvasLens): CanvasLensDef {
   return BY_ID.get(id) ?? BY_ID.get(DEFAULT_CANVAS_LENS)!;
 }
 
-/** Legacy session bookmarks and the precached device entry share workspace chrome. */
-const STUDIO_LENS_ROUTE = /^\/studio\/(?!project(?:\/|$))[^/]+\/?$/;
-/** A board opened on the canvas: `/create/<sessionId>` (and the creation entries under it). */
-const CANVAS_LENS_ROUTE = /^\/create\/[^/]+/;
+/** A board opened on the canvas: `/create/<sessionId>` (and the creation entries under it, the device shell included). */
+const CANVAS_LENS_ROUTE = new RegExp(`^${CANVAS_ROUTE}/[^/]+`);
 /** A board opened on the media (video) lens: `/media/<sessionId>`. */
 const MEDIA_LENS_ROUTE = /^\/media\/[^/]+\/?$/;
 
@@ -93,7 +90,6 @@ const MEDIA_LENS_ROUTE = /^\/media\/[^/]+\/?$/;
  * board" and "how is it presented" can never be answered from two lists.
  */
 export function lensForRoute(pathname: string): CanvasLens | null {
-  if (STUDIO_LENS_ROUTE.test(pathname)) return 'canvas';
   if (MEDIA_LENS_ROUTE.test(pathname)) return 'media';
   if (CANVAS_LENS_ROUTE.test(pathname)) return 'canvas';
   return null;
@@ -114,19 +110,12 @@ export function canvasLensExit(def: CanvasLensDef, surface: CanvasSurfaceId): Ca
 
 /** Where each lens addresses a session — one row per lens, beside the registry. */
 const LENS_SESSION_PATHS: Readonly<Record<CanvasLens, string>> = {
-  canvas: '/create',
-  studio: '/create',
+  canvas: CANVAS_ROUTE,
   media: '/media',
 };
 
-export function canvasLensSessionPath(lens: CanvasLens, sessionId: string, query?: URLSearchParams | Readonly<Record<string, string | null | undefined>>): string {
-  const path = LENS_SESSION_PATHS[lens] + '/' + encodeURIComponent(sessionId);
-  const search = query instanceof URLSearchParams ? query : new URLSearchParams();
-  if (!(query instanceof URLSearchParams)) {
-    for (const [key, value] of Object.entries(query ?? {})) if (value) search.set(key, value);
-  }
-  const tail = search.toString();
-  return tail ? `${path}?${tail}` : path;
+export function canvasLensSessionPath(lens: CanvasLens, sessionId: string, query?: RouteQuery): string {
+  return boardPathUnder(LENS_SESSION_PATHS[lens], sessionId, query);
 }
 
 /**

@@ -31,10 +31,10 @@ test('a shared agent change verifies its consumers and the kernel', () => {
 });
 
 test('changes follow linked dependencies and do not match similar names', () => {
-  const plan = affectedBuilds(['studio/src/index.ts']);
+  const plan = affectedBuilds(['packages/studio/src/index.ts']);
   assert.equal(plan.frontend, true);
   assert.equal(plan.extension, true);
-  assert.deepEqual(plan.npm.include.map(({ dir }) => dir), ['studio']);
+  assert.deepEqual(plan.npm.include.map(({ dir }) => dir), ['packages/studio']);
   assert.equal(affectedBuilds(['studio-old/src/index.ts']).frontend, false);
 });
 
@@ -92,9 +92,43 @@ test('every npm package whose publishConfig rewrites the manifest is packed with
 });
 
 test('regression: insights stages its publish when OIDC grants only stage publish', () => {
-  const job = affectedBuilds(['insights-sdk/package.json']).npm.include.find(
+  const job = affectedBuilds(['packages/insights-sdk/package.json']).npm.include.find(
     ({ package: name }) => name === '@seanhogg/builderforce-insights',
   );
   assert.ok(job, 'insights job is selected');
   assert.equal(job['stage-on-oidc-denial'], true);
+});
+
+test('regression: libraries live under packages/', () => {
+  // The Brain library selects exactly what it selected from the top level: its linked dependents,
+  // not the shared-source consumers (api, agent, kernel, documents) a `packages/*` change normally selects.
+  const plan = affectedBuilds(['packages/brain-embedded/src/x.ts']);
+  const selected = Object.fromEntries(Object.entries(plan).filter(([key]) => key !== 'npm'));
+  assert.deepEqual(selected, {
+    api: false,
+    documents: false,
+    frontend: true,
+    'verify-frontend': true,
+    extension: true,
+    agent: false,
+    kernel: false,
+    webdit: false,
+    distribution: false,
+    mcp: false,
+    cdn: false,
+    dotnet: false,
+    action: false,
+    help: false,
+  });
+  assert.deepEqual(plan.npm.include, []);
+
+  // A change under the old top-level path selects nothing; a built package under packages/ selects its link-graph dependents only,
+  // while a source-only package still selects the shared-source consumers.
+  for (const library of ['brain-embedded', 'builderforce-embedded', 'sdk', 'insights-sdk', 'studio']) {
+    assert.equal(affectedBuilds([`${library}/src/x.ts`]).frontend, false, `${library}/ is no longer a library`);
+    const moved = affectedBuilds([`packages/${library}/src/x.ts`]);
+    assert.equal(moved.api, false, `packages/${library} does not select the api`);
+    assert.equal(moved.kernel, false, `packages/${library} does not select the kernel`);
+  }
+  assert.equal(affectedBuilds(['packages/agent-run/src/x.ts']).api, true);
 });

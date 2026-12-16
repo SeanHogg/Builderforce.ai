@@ -6,7 +6,7 @@ describe('canvas lenses — the registry', () => {
   it('names each lens once', () => {
     const ids = CANVAS_LENSES.map((def) => def.id);
     expect(new Set(ids).size).toBe(ids.length);
-    expect(ids).toEqual(['canvas', 'studio', 'media']);
+    expect(ids).toEqual(['canvas', 'media']);
   });
 
   it('opens the canvas in the World: full chrome, nothing forced on entry', () => {
@@ -18,15 +18,9 @@ describe('canvas lenses — the registry', () => {
     expect(canvasLensHome(canvasLensDefinition('canvas'))).toBeNull();
   });
 
-  it('regression: Studio draws the SAME chrome as the canvas and differs only in its initial view', () => {
-    expect(canvasLensDefinition('studio')).toMatchObject({
-      chrome: { topChrome: true, commandBar: true, shellSidebar: true, shellMobileNav: true, shellTeamBar: true },
-      initialView: 'preview', holdsSurface: false, appModality: 'designer', phaseFloor: 'make',
-      brainDock: null, promptPlacement: null, tours: true, entryObject: null,
-    });
-    expect(canvasLensDefinition('studio').chrome).toEqual(canvasLensDefinition('canvas').chrome);
-    // Nothing is HOME any more: both lenses draw the switchers, so nobody is stranded on one surface.
-    expect(canvasLensHome(canvasLensDefinition('studio'))).toBeNull();
+  it('regression: the Studio lens is gone — /studio folded into the canvas, so a stale "studio" id reads as the canvas', () => {
+    expect(isCanvasLens('studio')).toBe(false);
+    expect(canvasLensDefinition('studio' as never).id).toBe('canvas');
   });
 
   it('presents Media as the board with chrome kept, opening a video in the timeline', () => {
@@ -41,7 +35,7 @@ describe('canvas lenses — the registry', () => {
 
   it('degrades an unknown id to the canvas lens rather than throwing', () => {
     expect(canvasLensDefinition('nope' as never).id).toBe('canvas');
-    expect(isCanvasLens('studio')).toBe(true);
+    expect(isCanvasLens('canvas')).toBe(true);
     expect(isCanvasLens('media')).toBe(true);
     expect(isCanvasLens('nope')).toBe(false);
     expect(isCanvasLens(undefined)).toBe(false);
@@ -49,16 +43,15 @@ describe('canvas lenses — the registry', () => {
 });
 
 describe('lensForRoute — one answer for "is this a board" and "how is it presented"', () => {
-  it('keeps Studio bookmarks in the canonical workspace shell, guest and server ids alike', () => {
-    expect(lensForRoute('/studio/local-abc')).toBe('canvas');
-    expect(lensForRoute('/studio/2f1c0b7e-0000-4000-8000-000000000000')).toBe('canvas');
+  it('keeps the offline device shell in the canonical workspace shell', () => {
+    expect(lensForRoute('/create/local')).toBe('canvas');
+    expect(lensForRoute('/create/2f1c0b7e-0000-4000-8000-000000000000')).toBe('canvas');
   });
 
-  it('never reads the Studio home or the durable-project IDE as a board', () => {
+  it('regression: a retired /studio path is no board — middleware redirects it before any shell reads it', () => {
     expect(lensForRoute('/studio')).toBeNull();
-    expect(lensForRoute('/studio/local-abc/extra')).toBeNull();
+    expect(lensForRoute('/studio/local-abc')).toBeNull();
     expect(lensForRoute('/studio/project/42')).toBeNull();
-    expect(lensForRoute('/studio/project')).toBeNull();
   });
 
   it('reads a Media session as the media lens, and the public library as no board', () => {
@@ -76,11 +69,9 @@ describe('lensForRoute — one answer for "is this a board" and "how is it prese
     expect(lensForRoute('/pricing')).toBeNull();
   });
 
-  it('is what the stage policy asks, so a Studio session keeps the board mounted', () => {
-    expect(isStageRoute('/studio/local-abc')).toBe(true);
+  it('is what the stage policy asks, so a canvas session keeps the board mounted', () => {
     expect(isStageRoute('/create/local-abc')).toBe(true);
-    expect(isStageRoute('/studio')).toBe(false);
-    expect(isStageRoute('/studio/project/42')).toBe(false);
+    expect(isStageRoute('/create/local')).toBe(true);
     expect(isStageRoute('/brainstorm')).toBe(true);
   });
 });
@@ -88,18 +79,18 @@ describe('lensForRoute — one answer for "is this a board" and "how is it prese
 describe('canvasLensSessionPath — the redirect that keeps the lens', () => {
   it('addresses the same session through either lens', () => {
     expect(canvasLensSessionPath('canvas', 'local-abc')).toBe('/create/local-abc');
-    expect(canvasLensSessionPath('studio', 'local-abc')).toBe('/create/local-abc');
+    expect(canvasLensSessionPath('media', 'local-abc')).toBe('/media/local-abc');
   });
 
   it('carries the query it is given and drops the empty entries', () => {
-    expect(canvasLensSessionPath('studio', 'srv-1', { surface: 'app', prompt: null })).toBe('/create/srv-1?surface=app');
+    expect(canvasLensSessionPath('canvas', 'srv-1', { surface: 'app', prompt: null })).toBe('/create/srv-1?surface=app');
     expect(canvasLensSessionPath('canvas', 'srv-1', { surface: null })).toBe('/create/srv-1');
   });
 });
 
 describe('lensChromeForRoute — what the app shell draws around a board', () => {
-  it('regression: a Studio session shows the left menu, the bottom nav and the team footer like a canvas board', () => {
-    expect(lensChromeForRoute('/studio/local-abc')).toMatchObject({ shellSidebar: true, shellMobileNav: true, shellTeamBar: true });
+  it('regression: the device shell shows the left menu, the bottom nav and the team footer like a canvas board', () => {
+    expect(lensChromeForRoute('/create/local')).toMatchObject({ shellSidebar: true, shellMobileNav: true, shellTeamBar: true });
     expect(lensChromeForRoute('/create/local-abc')).toMatchObject({ shellSidebar: true, shellMobileNav: true, shellTeamBar: true });
     expect(lensChromeForRoute('/pricing')).toBeNull();
   });

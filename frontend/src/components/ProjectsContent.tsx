@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useBrainDataRefresh } from '@/lib/brain/useBrainDataRefresh';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { Project } from '@/lib/types';
+import { CANVAS_APPS_FILTER, CANVAS_LIBRARY_FILTER_PARAM, canvasLibraryPath } from '@/lib/canvas/canvasHost';
 import type { ProjectDiagnosticSummary } from '@/lib/tools';
 import type { AgentHost } from '@/lib/builderforceApi';
 import { toolsApi } from '@/lib/builderforceApi';
@@ -448,7 +449,7 @@ export function ProjectsContent({ limit, viewAllHref, onCount }: ProjectsContent
               connections={connectionsByProject.get(project.id)}
               onCardClick={(p) => openDetails(p)}
               onDetailsClick={openDetails}
-              onOpenBuilder={(p) => router.push(`/create?filter=build&project=${p.id}`)}
+              onOpenBuilder={(p) => router.push(canvasLibraryPath({ [CANVAS_LIBRARY_FILTER_PARAM]: CANVAS_APPS_FILTER, project: String(p.id) }))}
               showDetailsButton
               onAssignedAgentClick={(ac) => {
                 const agentHost = agentHostList.find((c) => c.id === ac.id);
@@ -485,7 +486,7 @@ export function ProjectsContent({ limit, viewAllHref, onCount }: ProjectsContent
           diagnosticsByProject={diagnosticsByProject}
           connectionsByProject={connectionsByProject}
           onDetailsClick={openDetails}
-          onOpenBuilder={(p) => router.push(`/create?filter=build&project=${p.id}`)}
+          onOpenBuilder={(p) => router.push(canvasLibraryPath({ [CANVAS_LIBRARY_FILTER_PARAM]: CANVAS_APPS_FILTER, project: String(p.id) }))}
           onAssignedAgentClick={(ac) => {
             const agentHost = agentHostList.find((c) => c.id === ac.id);
             if (agentHost) setSelectedAgentHost(agentHost);

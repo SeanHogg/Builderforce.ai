@@ -1,3 +1,4 @@
+import { CANVAS_NEW_ROUTE } from '@/lib/canvas/canvasHost';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
@@ -155,7 +156,7 @@ export default async function EvermindPage() {
                   the brain animation (bolt.new-clean). */}
               <p className="ev-sub">{t('evermind.tagline')}.</p>
               <div className="ev-actions">
-                <Link href="/create/new" className="ev-btn-primary"><Icon name="automation" size={17} /> {t('marketing.ctaStartBuildingFree')}</Link>
+                <Link href={CANVAS_NEW_ROUTE} className="ev-btn-primary"><Icon name="automation" size={17} /> {t('marketing.ctaStartBuildingFree')}</Link>
                 <Link href="/product" className="ev-btn-secondary">{t('marketing.ctaTourPlatform')} →</Link>
               </div>
             </div>
@@ -335,7 +336,7 @@ export default async function EvermindPage() {
               <h2>{t('evermind.cta.title')}</h2>
               <p>{t('evermind.cta.desc')}</p>
               <div className="mk-actions">
-                <Link href="/create/new" className="mk-cta"><Icon name="automation" size={17} /> {t('marketing.ctaGetStartedFree')}</Link>
+                <Link href={CANVAS_NEW_ROUTE} className="mk-cta"><Icon name="automation" size={17} /> {t('marketing.ctaGetStartedFree')}</Link>
                 <Link href="/pricing" className="mk-cta mk-cta--ghost">{t('marketing.ctaSeePricing')} →</Link>
               </div>
             </div>

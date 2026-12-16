@@ -22,7 +22,7 @@
     "@fontsource/jetbrains-mono": "^5.3.0",
     "@react-three/drei": "^10.7.8",
     "@react-three/fiber": "^9.7.0",
-    "@seanhogg/builderforce-brain-embedded": "link:../../brain-embedded",
+    "@seanhogg/builderforce-brain-embedded": "link:../../packages/brain-embedded",
     "@seanhogg/builderforce-brain-ui": "link:../../packages/brain-ui",
     "@seanhogg/builderforce-memory": "^2026.10.100",
     "@seanhogg/builderforce-memory-engine": "^2026.10.67",

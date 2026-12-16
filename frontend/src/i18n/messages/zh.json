@@ -1440,6 +1440,8 @@
       "mounted": "{count, plural, other {已挂载 # 个文件。}}",
       "stepInstalling": "[3/3] 正在安装依赖…",
       "installFailed": "npm install 失败（退出码 {code}）。请修复上方的错误后重试。",
+      "serviceFailedNoReason": "服务 {service} 启动失败。",
+      "serviceFailed": "服务 {service} 失败：{message}",
       "depsReady": "依赖已就绪。",
       "startingDevServer": "正在启动开发服务器…",
       "devServerReady": "开发服务器已就绪：{url}",
@@ -13177,7 +13179,8 @@
       "agi-si": "AGI 与超级智能",
       "cost-optimization": "成本优化",
       "ai-security": "AI 安全",
-      "benchmarks": "基准测试"
+      "benchmarks": "基准测试",
+      "general": "其他"
     },
     "evidence": {
       "verified": "已验证",
@@ -13199,7 +13202,10 @@
       "heading": "我们的建议",
       "intro": "根据今日条目提出的实验、架构改进与路线图机会。",
       "rank": "#{rank}",
-      "basedOn": "依据："
+      "basedOn": "依据：",
+      "copyAria": "将这些建议复制为改进 BuilderForce 的提示词",
+      "promptIntro": "请根据 {date} 每日 AI 简报中的建议改进 BuilderForce。针对每条建议，先检查当前代码库如何处理，再规划并实施改动，并注明其所依据的来源条目。",
+      "promptWhyItMatters": "为何重要："
     },
     "archive": {
       "heading": "往期简报",
@@ -13307,7 +13313,7 @@
       },
       "start-an-agent-team-from-a-starter-kit": {
         "title": "从起步套件启动一个智能体团队，并在房间里与它协作",
-        "description": "增长团队起步套件为你提供五个智能体，附带预算、自主级别和测试数据源。从聊天、VS Code 中的 /launch 或 Studio 预览启动它，审阅它请求的权限，启动团队，并在 3D 房间里每个智能体的工位上批准它的操作。"
+        "description": "增长团队起步套件为你提供五个智能体，附带预算、自主级别和测试数据源。从聊天、VS Code 中的 /launch 或画布预览启动它，审阅它请求的权限，启动团队，并在 3D 房间里每个智能体的工位上批准它的操作。"
       },
       "daily-ai-brief": {
         "title": "把已验证的结果与单纯的声称区分开的每日 AI 简报",
@@ -13335,7 +13341,7 @@
       },
       "video-resume-examples-that-land-interviews": {
         "title": "能拿到面试的视频简历范例（及其背后的规律）",
-        "description": "三个实例——开场抓人型、故事型、转型型——展示拿到回电的视频简历与被忽略的视频简历有何不同。每个范例都可在 Studio 中作为入门模板打开。"
+        "description": "三个实例——开场抓人型、故事型、转型型——展示拿到回电的视频简历与被忽略的视频简历有何不同。每个范例都可在画布中作为入门模板打开。"
       },
       "what-makes-a-standout-candidate-profile": {
         "title": "什么造就出众的候选人档案（以及如何打造）",
@@ -13887,19 +13893,19 @@
       },
       "make-video-scenes-and-movies-on-the-canvas": {
         "title": "描述一个故事，得到一部电影——画布上的视频",
-        "description": "画布现在可以把一句话变成真实的视频片段，把一个故事变成经过规划、渲染和剪辑的短片。Studio 可以把生成的片段直接放进它构建的应用中。"
+        "description": "画布现在可以把一句话变成真实的视频片段，把一个故事变成经过规划、渲染和剪辑的短片。画布可以把生成的片段直接放进它构建的应用中。"
       },
       "studio-makes-the-images-your-app-needs": {
-        "title": "Studio 为你的应用制作所需的图片",
-        "description": "Builderforce Studio 现在会为它构建的应用生成主视觉图、插画和产品图，将它们存储在你的工作区，并把永久链接写入代码，让初稿看起来就像正式成品。"
+        "title": "画布为你的应用制作所需的图片",
+        "description": "Builderforce 画布现在会为它构建的应用生成主视觉图、插画和产品图，将它们存储在你的工作区，并把永久链接写入代码，让初稿看起来就像正式成品。"
       },
       "your-canvas-app-is-a-real-project": {
         "title": "画布上的应用现在是一个真正的项目",
-        "description": "在任意画布上点击“应用”，就能原地获得完整的 Studio 工作区，包含真实文件、可运行服务器的运行时、终端、数据库和发布功能。无需账号即可开始，“保留你的工作”会把应用带入账号中。"
+        "description": "在任意画布上点击“应用”，就能原地获得画布完整的应用工作区，包含真实文件、可运行服务器的运行时、终端、数据库和发布功能。无需账号即可开始，“保留你的工作”会把应用带入账号中。"
       },
       "builderforce-studio-describe-it-run-it": {
-        "title": "Builderforce Studio——描述应用，看它运行，保留每个版本",
-        "description": "studio.builderforce.ai 在一个窗口中把提示词变成运行中的应用。每一轮智能体操作都会成为可恢复的版本，应用的数据有专属的数据库视图，Node、Vue 和 Svelte 项目直接在浏览器中运行。"
+        "title": "Builderforce 画布——描述应用，看它运行，保留每个版本",
+        "description": "builderforce.ai/create 在一个窗口中把提示词变成运行中的应用。每一轮智能体操作都会成为可恢复的版本，应用的数据有专属的数据库视图，Node、Vue 和 Svelte 项目直接在浏览器中运行。"
       },
       "publish-your-evermind-to-hugging-face": {
         "title": "把你训练的模型发布到 Hugging Face——就在训练它的页面上",
@@ -13967,7 +13973,7 @@
       },
       "slash-commands-now-work-on-the-web": {
         "title": "在网页上键入 /，一行命令就从套件启动一个应用",
-        "description": "过去只存在于桌面应用中的斜杠命令，现在可以在网页输入框中使用：Brain 面板、Studio 和创作画布都支持。键入 /starter-kit react-node，一个新应用就会立即创建并在你的看板上打开，无需经过模型往返。"
+        "description": "过去只存在于桌面应用中的斜杠命令，现在可以在网页输入框中使用：Brain 面板和创作画布都支持。键入 /starter-kit react-node，一个新应用就会立即创建并在你的看板上打开，无需经过模型往返。"
       },
       "run-your-app-on-the-canvas": {
         "title": "运行你的看板刚构建的应用——无需离开看板",
@@ -14083,7 +14089,7 @@
       },
       "agents-that-run-their-own-code": {
         "title": "Brain 现在会运行自己的代码——直接在你的浏览器里安装、测试和构建",
-        "description": "会写代码却不能运行代码的智能体，交给你的是未经验证的工作。画布和 Studio 里的 Brain 现在会在你自己的浏览器中安装依赖、运行测试、构建并做类型检查，修复失败的地方，再把已经通过检查的修改交给你。"
+        "description": "会写代码却不能运行代码的智能体，交给你的是未经验证的工作。画布里的 Brain 现在会在你自己的浏览器中安装依赖、运行测试、构建并做类型检查，修复失败的地方，再把已经通过检查的修改交给你。"
       },
       "models-that-run-on-your-machine": {
         "title": "在你自己的电脑上运行模型，交接时不丢失上下文",
@@ -14115,7 +14121,7 @@
       },
       "no-account-no-gpu-you-choose-where-it-runs": {
         "title": "无需账户，无需 GPU，无需网络——而且由你决定你的文字去向何处",
-        "description": "Studio 和 Rovr 现在一打开就有可用的模型，无需账号、无需注册调用、无需 GPU。每个界面——网页、VS Code 扩展和 Rovr 侧边栏——都只问一个问题：你的文字在哪里运行？仅本地、混合，或某一个指定模型。混合模式还会在你的设备上学习哪些轮次该留在本地。"
+        "description": "画布和 Rovr 现在一打开就有可用的模型，无需账号、无需注册调用、无需 GPU。每个界面——网页、VS Code 扩展和 Rovr 侧边栏——都只问一个问题：你的文字在哪里运行？仅本地、混合，或某一个指定模型。混合模式还会在你的设备上学习哪些轮次该留在本地。"
       },
       "your-full-stack-app-now-runs-in-your-browser-tab": {
         "title": "你的全栈应用现在就在你构建它的浏览器标签页里运行",
@@ -22466,10 +22472,6 @@
         "title": "画板",
         "tagline": "一块画板，从提示词到产品。"
       },
-      "studio": {
-        "title": "Studio",
-        "tagline": "描述一个应用，看着它运行起来。"
-      },
       "blog": {
         "title": "博客",
         "tagline": "产品是如何构建出来的。"
@@ -23830,7 +23832,9 @@
       "starting": "正在启动…",
       "publish": "发布",
       "publishTitle": "发布此站点",
-      "running": "运行中"
+      "running": "运行中",
+      "worldNote": "这个面板后面的世界仍在运行。拖动它的边缘可调整大小。",
+      "readingsLabel": "视图"
     },
     "brainHistory": "会话历史",
     "promptPlacement": {
@@ -23886,7 +23890,7 @@
       "keepTheirs": "保留对方的",
       "restoreCopy": "将我的编辑保留为副本"
     },
-    "noticeStorageUnavailable": "此浏览器无法在此设备上保存画布，因此这里的内容不会被保留。请在普通窗口中打开 Studio，或允许网站存储。",
+    "noticeStorageUnavailable": "此浏览器无法在此设备上保存画布，因此这里的内容不会被保留。请在普通窗口中打开画布，或允许网站存储。",
     "noticePlanLimitBoard": "已达到你的套餐可保存画布的上限。升级之前，此画布仅保留在此设备上。",
     "noticeConflictsHeld": "{count, plural, other {# 项编辑与来自其他标签页或设备的更改冲突。请在 Brain 聊天中查看。}}",
     "costToBuild": "构建成本",
@@ -29772,6 +29776,7 @@
           "open": "打开会话",
           "openButton": "打开",
           "back": "返回会议室",
+          "share": "分享",
           "hint": "{count, plural, =0 {空 · 拖动移动} other {# 个对象 · 拖动移动}}"
         },
         "open": "打开房间",
@@ -32819,7 +32824,49 @@
     "pendingHint": "这些画布仍保存在此浏览器中。打开其中一个即可将其保存到您的工作区。",
     "untitled": "未命名画布",
     "signedOutSubtitle": "你在此浏览器中创建的画板。登录后即可保存它们，并查看工作区中的全部内容。",
-    "startLocalCanvas": "+ 新建画板"
+    "startLocalCanvas": "+ 新建画板",
+    "media": {
+      "failedTitle": "需要处理的上传",
+      "retry": "重试",
+      "retrying": "稍后将重试",
+      "quotaFull": "此设备没有足够空间存放该工作区的媒体。请删除部分媒体或释放空间后重试。",
+      "tooLarge": "该文件超过工作区允许的大小（10 MB；视频 100 MB）。"
+    },
+    "deviceBoard": {
+      "notFound": "此画布链接无效。"
+    },
+    "availableOffline": "可离线使用",
+    "offlineNotice": "你已离线。正在显示此设备上保存的画布。",
+    "appsOnly": "仅应用",
+    "home": {
+      "title": "你想构建什么？",
+      "subtitle": "描述一个应用。你的画布会编写代码、在你的浏览器中运行并发布。",
+      "promptLabel": "描述要构建的内容",
+      "placeholder": "我们来构建一个……",
+      "suggestLanding": "落地页",
+      "suggestLandingPrompt": "一个带注册表单的产品落地页",
+      "suggestBooking": "预约应用",
+      "suggestBookingPrompt": "一个让客户选择时间段的预约应用",
+      "suggestDashboard": "内部仪表板",
+      "suggestDashboardPrompt": "一个跟踪每周销售额的内部仪表板",
+      "submit": "开始构建",
+      "startFailed": "无法开始你的会话，请重试。",
+      "recentTitle": "你最近的项目",
+      "recentFailed": "无法加载你最近的项目。",
+      "deviceBoards": "此设备上",
+      "filterLabel": "按阶段筛选应用",
+      "filterAll": "全部",
+      "filterMaking": "制作中",
+      "filterLive": "已上线",
+      "filterEmpty": "此阶段暂无内容。",
+      "edited": "{when}编辑"
+    },
+    "project": {
+      "loadFailed": "无法打开此项目。",
+      "loading": "正在打开你的项目……",
+      "signInLead": "登录后即可打开此项目。",
+      "openOnCanvas": "在画布上打开"
+    }
   },
   "commandPalette": {
     "trigger": "搜索",
@@ -38866,73 +38913,6 @@
     "ssoContinue": "继续",
     "ssoNotFound": "该地址未使用单点登录。请改用密码登录。"
   },
-  "studio": {
-    "media": {
-      "failedTitle": "需要处理的上传",
-      "retry": "重试",
-      "retrying": "稍后将重试",
-      "quotaFull": "此设备没有足够空间存放该工作区的媒体。请删除部分媒体或释放空间后重试。",
-      "tooLarge": "该文件超过工作区允许的大小（10 MB；视频 100 MB）。"
-    },
-    "deviceBoard": {
-      "notFound": "此画布链接无效。"
-    },
-    "library": {
-      "availableOffline": "可离线使用",
-      "offlineNotice": "你已离线。正在显示此设备上保存的画布。"
-    },
-    "meta": {
-      "title": "Builderforce Studio",
-      "description": "描述一个应用，Studio 会构建它、在你的浏览器中运行并发布。"
-    },
-    "home": {
-      "title": "你想构建什么？",
-      "subtitle": "描述一个应用。Studio 会编写代码、在你的浏览器中运行并发布。",
-      "promptLabel": "描述要构建的内容",
-      "placeholder": "我们来构建一个……",
-      "suggestLanding": "落地页",
-      "suggestLandingPrompt": "一个带注册表单的产品落地页",
-      "suggestBooking": "预约应用",
-      "suggestBookingPrompt": "一个让客户选择时间段的预约应用",
-      "suggestDashboard": "内部仪表板",
-      "suggestDashboardPrompt": "一个跟踪每周销售额的内部仪表板",
-      "submit": "开始构建",
-      "startFailed": "无法开始你的会话，请重试。",
-      "recentTitle": "你的 Studio 项目",
-      "yourApps": "你的应用",
-      "allOnCanvas": "在画布上查看全部",
-      "filterLabel": "按阶段筛选应用",
-      "filterAll": "全部",
-      "filterMaking": "制作中",
-      "filterLive": "已上线",
-      "filterEmpty": "此阶段暂无应用。",
-      "edited": "{when}编辑"
-    },
-    "topBar": {
-      "home": "Studio 首页",
-      "signIn": "登录",
-      "getStarted": "开始使用",
-      "signOut": "退出登录",
-      "account": "账户",
-      "planLine": "{plan} 套餐",
-      "managePlan": "管理",
-      "settings": "设置",
-      "feedback": "发送反馈"
-    },
-    "project": {
-      "share": "分享",
-      "linkCopied": "链接已复制",
-      "openOnCanvas": "在画布上打开",
-      "openOnCanvasTitle": "返回画布看板上的此应用",
-      "publish": "发布",
-      "loadFailed": "无法打开此项目。",
-      "loading": "正在打开你的项目……",
-      "signInLead": "登录后即可打开此项目。",
-      "publishOptions": "更多发布方式",
-      "publishSite": "发布网站",
-      "repoAndDeploy": "代码库与部署设置"
-    }
-  },
   "builderSearch": {
     "filesTab": "文件",
     "searchTab": "搜索",
@@ -43459,7 +43439,7 @@
       "failed": "/{id} 失败：{error}"
     },
     "reasons": {
-      "starterKit": "请在 Studio 中打开画布或某个应用，以添加入门套件",
+      "starterKit": "请打开一个画布或其中的某个应用，以添加入门套件",
       "desktop": "目前仅在桌面应用中可用",
       "needsApp": "请打开画布或在 Studio 中打开一个应用后再使用此命令",
       "cannotEdit": "你无法编辑此看板",
@@ -43707,6 +43687,25 @@
     "deny": "拒绝",
     "answer": "回答",
     "answerFailed": "无法发送回答",
+    "plateLead": "负责人",
+    "plateHostChat": "BuilderForce",
+    "plateHostAcp": "本地代理",
+    "plateHostWorkforce": "工作团队",
+    "askPillQuestion": "? 需要你",
+    "askPillApproval": "! 批准？",
+    "askVerbQuestion": "询问",
+    "askVerbApproval": "想要运行",
+    "askCompactLabel": "{name}{verb}：{question}。回答",
+    "signWebsite": "网站",
+    "signRunning": "运行中",
+    "signStopped": "未运行 · 展开即可运行",
+    "signFiles": "{n} 个文件",
+    "signAgentHere": "1 个代理在此",
+    "signAgentsHere": "{n} 个代理在此",
+    "signExpandRun": "展开并运行",
+    "signExpand": "展开",
+    "siteLod": "街道细节层级：L0 轮廓，L1 房间，L2 道路，L3 分析",
+    "siteLodLevel": "L{n}",
     "focusChat": "聚焦聊天",
     "showChat": "显示聊天智能体",
     "hideChat": "隐藏聊天智能体",
@@ -43787,6 +43786,8 @@
     "navOut": "缩小至平面地图",
     "navIn": "放大至 3D 视图并进入建筑",
     "navTrack": "缩放：顶部为平面地图，底部为 3D",
+    "navZoomLevel": "缩放 {n}%",
+    "navPending": "世界绘制完成后即可使用这些控件",
     "navReset": "重置视图",
     "navFlat": "平面",
     "nav3d": "3D",
@@ -43819,6 +43820,15 @@
     "problems": "问题 ({n})",
     "terminal": "终端",
     "resize": "调整面板大小",
+    "addressStarting": "启动中",
+    "addressStopped": "已停止",
+    "addressSaved": "已保存",
+    "notRunning": "未运行",
+    "notRunningHint": "点击顶部的播放来运行它。",
+    "startingVeil": "启动中…",
+    "selectChip": "点击一个元素，然后说出要改什么",
+    "openInEditor": "在编辑器中打开",
+    "objectNote": "这个面板后面的世界仍在运行。拖动它的边缘可调整大小。",
     "back": "返回",
     "subAgent": "智能体",
     "subObject": "对象",
@@ -43831,6 +43841,9 @@
     "budgetOf": "{spent} / {cap} {period}",
     "budgetToday": "今天",
     "budgetMonth": "本月",
+    "liveBehind": "实时会话 · −{behind}",
+    "liveJumpBack": "{label}。跳回实时最新位置",
+    "replaySpeed": "回放速度：{speed}",
     "groupCity": "代码城市",
     "groupHq": "总部",
     "groupApp": "应用亭",
@@ -43851,6 +43864,27 @@
     "stageMeasure": "衡量",
     "stageMeasureDesc": "衡量：分析亭，查看运行状况和访客",
     "stageReach": "推广",
-    "stageReachDesc": "推广：发布台，在同一个发布流程中完成验证、上线、销售和宣传"
+    "stageReachDesc": "推广：发布台，在同一个发布流程中完成验证、上线、销售和宣传",
+    "actEnter": "进入",
+    "actOpen": "打开",
+    "actCode": "代码",
+    "actWho": "谁改过",
+    "actReview": "审查",
+    "actRun": "运行",
+    "actStop": "停止",
+    "actPublish": "发布",
+    "actChat": "聊天",
+    "actAnswer": "回答",
+    "actFollow": "跟随",
+    "actFollowing": "正在跟随",
+    "actPause": "暂停",
+    "actResume": "继续",
+    "actTurnLeft": "向左转",
+    "actTurnRight": "向右转",
+    "actRemove": "移除",
+    "handleLabel": "{name}：{verb}",
+    "handleHint": "点击查看操作",
+    "actionBar": "所选对象的操作",
+    "gripLabel": "拖动以移动：{name}"
   }
 }

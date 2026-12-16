@@ -12,6 +12,7 @@
  * and the route turns it into an honest 503, never fabricated audio (PRD §7).
  */
 
+import { base64ToBytes, bytesToBase64 } from '../../domain/shared/bytes';
 import type { Env } from '../../env';
 import { wrapPcm16AsWav } from '@builderforce/voice-provenance';
 
@@ -78,7 +79,7 @@ export async function synthesizeClonedAudio(
       speed: input.speed ?? 1,
       language: input.language,
       provider: input.provider,
-      reference_audio_base64: arrayBufferToBase64(input.referenceAudio),
+      reference_audio_base64: bytesToBase64(input.referenceAudio),
       reference_content_type: input.referenceContentType,
       // Ask for uncompressed audio so every clip can be decoded and watermarked.
       // Each vendor reads the spelling it knows (OpenAI `response_format`,
@@ -102,14 +103,17 @@ export async function synthesizeClonedAudio(
   const contentType = res.headers.get('content-type') ?? '';
   if (contentType.includes('application/json')) {
     const body = (await res.json()) as {
-      audio_base64: string;
+      audio_base64?: string;
       content_type?: string;
       sample_rate?: number;
       duration_ms?: number;
       word_timestamps?: Array<{ word: string; startMs: number; endMs: number }>;
     };
+    if (typeof body.audio_base64 !== 'string' || !body.audio_base64) {
+      throw new Error('TTS provider answered JSON without an audio_base64 field');
+    }
     const normalized = asDecodableAudio(
-      base64ToArrayBuffer(body.audio_base64),
+      base64ToBytes(body.audio_base64).buffer as ArrayBuffer,
       body.content_type ?? 'audio/wav',
       body.sample_rate ?? null,
       env,
@@ -158,21 +162,4 @@ function asDecodableAudio(
   const fromType = Number(/rate=(\d+)/i.exec(contentType)?.[1]);
   const rate = sampleRate || fromType || pcmSampleRate(env);
   return { audio: wrapPcm16AsWav(new Uint8Array(audio), rate), contentType: 'audio/wav' };
-}
-
-function arrayBufferToBase64(buf: ArrayBuffer): string {
-  const bytes = new Uint8Array(buf);
-  let binary = '';
-  const chunk = 0x8000;
-  for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-  }
-  return btoa(binary);
-}
-
-function base64ToArrayBuffer(b64: string): ArrayBuffer {
-  const binary = atob(b64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return bytes.buffer;
 }

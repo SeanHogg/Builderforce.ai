@@ -1,7 +1,7 @@
 ---
 title: The App on your canvas is now a real project
 date: 2026-10-04
-description: Press App on any canvas and you get the full Studio workspace in place, with real files, a runtime that can run a server, a terminal, a database and publishing. No account is needed to start, and "Keep your work" carries the app into one.
+description: Press App on any canvas and you get the canvas's full app workspace in place, with real files, a runtime that can run a server, a terminal, a database and publishing. No account is needed to start, and "Keep your work" carries the app into one.
 tags: [creation-canvas, studio, app-development, preview, no-code, product]
 author: Sean Hogg
 ---
@@ -10,9 +10,9 @@ author: Sean Hogg
 
 You sketch an idea on the canvas, ask Brain for a marketing site, and press **App**.
 
-Until today, what you saw there was a preview. The canvas took the code cards on the board, stitched the page and its stylesheets into one document and showed it in a frame. That was useful for looking at things. It could not run the server half of anything, could not install a package and had no database. Once the idea needed any of that, you left the canvas for Studio and started again in a second window, with a second conversation.
+Until today, what you saw there was a preview. The canvas took the code cards on the board, stitched the page and its stylesheets into one document and showed it in a frame. That was useful for looking at things. It could not run the server half of anything, could not install a package and had no database. Once the idea needed any of that, you left the canvas for a separate workspace and started again in a second window, with a second conversation.
 
-Now the App tab **is** Studio. It's the same workspace, inside the canvas you were already on.
+Now the App tab **is** the full project workspace, inside the canvas you were already on.
 
 ## What App opens now
 
@@ -35,8 +35,8 @@ Now the App tab **is** Studio. It's the same workspace, inside the canvas you we
 - **A real project behind it.** It has the files the agent wrote, an in-browser runtime that installs packages and runs a dev server (and a Node server, if your app has one), plus a terminal, checks and a problems list.
 - **One Brain.** The Brain panel on the right is the canvas's Brain, the one you were already talking to. It can now list, read, search and edit the app's files, so "make the header sticky" changes the code and the preview updates.
 - **Your code cards become files.** If you had been building with code cards on the board, App brings them into the project the first time it opens, and again whenever a card changes. Nothing is asked and nothing is lost.
-- **Database and Publish when you need them.** The same Database view and Publish panel Studio has, one click from the session bar.
-- **Open in Studio** when you want the whole screen. It's the same project, so nothing needs to be copied.
+- **Database and Publish when you need them.** The full Database view and Publish panel, one click from the session bar.
+- Press **Full screen** when you want the whole screen. It's the same project, so nothing needs to be copied.
 
 ## Start without an account
 
@@ -46,7 +46,7 @@ Now the App tab **is** Studio. It's the same workspace, inside the canvas you we
   "title": "From a guest canvas to a durable app",
   "steps": [
     { "label": "Press App", "note": "Pick Website, Mobile or Web + Mobile — or just ask Brain", "hue": "idea" },
-    { "label": "It runs here", "note": "The project lives in your browser and runs on the same runtime as Studio", "hue": "make", "tag": "no account" },
+    { "label": "It runs here", "note": "The project lives in your browser and runs on the canvas's own runtime", "hue": "make", "tag": "no account" },
     { "label": "Keep your work", "note": "Your board is saved to an account and the app's files go with it into a real project", "hue": "run" },
     { "label": "Publish", "note": "History, a database and a live address switch on", "hue": "accent" }
   ],
@@ -54,7 +54,7 @@ Now the App tab **is** Studio. It's the same workspace, inside the canvas you we
 }
 ```
 
-You don't need to sign up to find out whether the idea works. A canvas without an account runs its app over files kept in your browser, on the same runtime Studio uses. When it is worth keeping, press **Keep your work**. The board moves to your account, and the app moves with it into a durable project with version history, a database and publishing.
+You don't need to sign up to find out whether the idea works. A canvas without an account runs its app over files kept in your browser, on the same runtime a saved canvas project uses. When it is worth keeping, press **Keep your work**. The board moves to your account, and the app moves with it into a durable project with version history, a database and publishing.
 
 ## More than one app on a board
 
@@ -69,7 +69,7 @@ Make is the act where an idea becomes something you can use. It was also the act
   "kind": "compare",
   "title": "From proven idea to running app",
   "columns": [
-    { "title": "Before", "hue": "muted", "items": ["Prove the idea on the canvas", "Open Studio in another window", "Re-explain the idea to a new chat", "Build there", "Come back to the canvas to measure"] },
+    { "title": "Before", "hue": "muted", "items": ["Prove the idea on the canvas", "Open the app workspace in another window", "Re-explain the idea to a new chat", "Build there", "Come back to the canvas to measure"] },
     { "title": "Now", "hue": "make", "items": ["Prove the idea on the canvas", "Press App", "Keep talking to the same Brain", "Run it, then Measure on the same board"] }
   ],
   "caption": "Idea → Make → Run → Measure now happens on one surface, with one conversation carried through every stage."
@@ -84,10 +84,10 @@ Because the app lives on the same board as the research, the proof and the metri
 - **Keep building with Brain**, which now edits your app's code directly.
 - **Turn existing code cards into a running project** just by opening App.
 - **Try it with no account**, and keep it when it's worth keeping.
-- **Switch between apps** on the same board, or open any of them full-screen in Studio.
+- **Switch between apps** on the same board, or open any of them full-screen.
 
 ---
 
-**Related reading:** [Builderforce Studio — describe an app, watch it run, keep every version](/blog/builderforce-studio-describe-it-run-it) · [Run the app your board just built](/blog/run-your-app-on-the-canvas) · [Create before you sign up](/blog/create-before-you-sign-up)
+**Related reading:** [The Builderforce canvas — describe an app, watch it run, keep every version](/blog/builderforce-studio-describe-it-run-it) · [Run the app your board just built](/blog/run-your-app-on-the-canvas) · [Create before you sign up](/blog/create-before-you-sign-up)
 
 [Open a canvas](/create), press **App**, and ask for something with a backend in it.

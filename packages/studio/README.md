@@ -7,7 +7,7 @@
 The package root is the **engine**. A ready-made React `<StudioPanel>` is the `/react` subpath, and the voice-cloning + narration client is the `/voice` subpath (both below). `react` / `react-dom` are optional peers, needed only for `/react`.
 
 ## Where this fits
-Part of BuilderForce's **Idea → Make → Run → Measure → Reach** method ([definitions](../docs/specs/README.md)). This package serves **Make**: the headless client-side media engine behind Studio.
+Part of BuilderForce's **Idea → Make → Run → Measure → Reach** method ([definitions](../../docs/specs/README.md)). This package serves **Make**: the headless client-side media engine behind Studio.
 
 ```bash
 npm install @seanhogg/builderforce-studio \
@@ -173,13 +173,13 @@ the proxy serves first-party, immutable, edge-cached weights:
 ```bash
 # From the api worker directory (so the bucket binding resolves), with wrangler
 # authenticated. Downloads the canonical files from HF and pushes them to R2:
-node ../studio/scripts/upload-studio-weights.mjs --remote
+node ../packages/studio/scripts/upload-studio-weights.mjs --remote
 
 # One model from an already-downloaded export dir (<dir>/<model>/<file>):
-node ../studio/scripts/upload-studio-weights.mjs --model lcm-dreamshaper-v7 --from ./weights --remote
+node ../packages/studio/scripts/upload-studio-weights.mjs --model lcm-dreamshaper-v7 --from ./weights --remote
 
 # See exactly what would run without touching anything:
-node ../studio/scripts/upload-studio-weights.mjs --dry-run
+node ../packages/studio/scripts/upload-studio-weights.mjs --dry-run
 ```
 
 The script's manifest mirrors `MODEL_REGISTRY` in

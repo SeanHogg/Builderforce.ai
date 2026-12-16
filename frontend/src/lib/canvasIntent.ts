@@ -21,6 +21,8 @@
  * link should not be making.
  */
 
+import { canvasNewPath } from '@/lib/canvas/canvasHost';
+
 /**
  * The prompt ceiling, shared with the page that reads it.
  *
@@ -49,6 +51,5 @@ export function canvasIntentHref(prompt: string, extra?: CanvasIntentParams): st
       params.append(key, value);
     }
   }
-  const query = params.toString();
-  return query ? `/create/new?${query}` : '/create/new';
+  return canvasNewPath(params);
 }

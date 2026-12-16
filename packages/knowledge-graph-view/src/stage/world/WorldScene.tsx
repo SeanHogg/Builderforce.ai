@@ -1,0 +1,46 @@
+/**
+ * The world's ONE composition root (the fidelity inventory's integration contract): inside the stage's canvas it mounts
+ * the light rig, and at the world level the fog and the ground, then every layer of the registry (`worldLayers.ts`) in
+ * order. The lights stay on every placement, so a lit layer that keeps its place in another view (the crowd) still reads;
+ * fog, ground and shadows are the world level's alone. Colours come from the world tokens (`useWorldColors`, re-read when
+ * the theme flips) and the theme's tones.
+ */
+
+import { useContext, useRef } from 'react';
+import { useThree } from '@react-three/fiber';
+import { worldThemeOf } from '@builderforce/agent-world/placement';
+import { useWorldColors, type ThemeColors } from '../../scene/themeColors';
+import type { ActivityLayout } from '../agents/AgentLayer';
+import { WorldFog, WorldLighting } from './WorldLighting';
+import { WorldGround } from './WorldGround';
+import { layersFor, type WorldLayerProps } from './worldLayers';
+import type { WorldQuality } from './worldQuality';
+import { StageBusContext } from '../anchor/stageBus';
+import { useWorldSelected } from '../interaction/worldSelection';
+
+export interface WorldSceneProps {
+    /** The placement is the world level (the city top, not a drill or another view). */
+    world: boolean;
+    colors: ThemeColors;
+    crowd: ActivityLayout | null;
+    reducedMotion: boolean;
+    quality: WorldQuality;
+}
+
+export function WorldScene({ world, colors, crowd, reducedMotion, quality }: WorldSceneProps) {
+    const canvas = useThree((state) => state.gl.domElement);
+    const tones = useWorldColors(canvas);
+    // The fog lifts once, the first time the world shows; a drill and back keeps it clear.
+    const lift = useRef(reducedMotion ? 1 : 0);
+    const shadows = world && quality.shadows;
+    // The interaction layer's pick, for every layer (the figures ring the selected agent).
+    const selected = useWorldSelected(useContext(StageBusContext));
+    const layer: WorldLayerProps = { colors, world: tones, crowd, reducedMotion, shadows, selected };
+    return <>
+        {tones && <WorldLighting colors={{ sky: tones.lightSky, skyGround: tones.lightGround, sun: tones.lightSky }}
+            theme={worldThemeOf(tones.worldBg)} shadowMapSize={shadows ? quality.shadowMapSize : 0} />}
+        {tones && world && <WorldFog color={tones.fog} lift={lift} reducedMotion={reducedMotion} />}
+        {tones && world && <WorldGround color={tones.ground} />}
+        {layersFor(world).map(({ id, Component }) => <Component key={id} {...layer} />)}
+    </>;
+}

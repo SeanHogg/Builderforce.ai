@@ -6,8 +6,9 @@ import { isUnknownRootSlug, NOT_FOUND_REWRITE_PATH } from '@/lib/rootRoutes';
 import { publicWebsitePageUrl } from '@/lib/publicApi';
 import { websitePagePath } from '@/lib/websitePagePath';
 import { isCanvasInvitationRoute } from '@/lib/shellRouting';
-import { canvasAppPath, STUDIO_ROUTE } from '@/lib/studio/studioHost';
-import { productHostRedirect } from '@/lib/productHosts';
+import { CANVAS_APPS_FILTER, CANVAS_LIBRARY_FILTER_PARAM, CANVAS_ROUTE, canvasAppPath } from '@/lib/canvas/canvasHost';
+import { decodePathSegment, legacyStudioTarget } from '@/lib/canvas/legacyStudioRoutes';
+import { productHostOf, productHostRedirect } from '@/lib/productHosts';
 import { HSTS_HEADERS, isLocalHost, secureCanonicalRedirect } from '@/lib/secureTransport';
 import { markLegacyCreationRoute } from '@/lib/canvas/legacyCreationRoute';
 import { LOCAL_WORK_ROUTE, localWorkRouteLocale } from '@/lib/localFirst/localWorkRoute';
@@ -31,7 +32,7 @@ import { LOCAL_WORK_ROUTE, localWorkRouteLocale } from '@/lib/localFirst/localWo
 // public/_headers + next.config.js set it for static/prerendered routes, but
 // the Workers assets layer applies _headers ONLY to static assets, and OpenNext does
 // NOT reliably emit next.config headers() for dynamically-rendered (SSR) routes, so
-// the SSR canvas and Studio project routes get it here. Scoped on purpose:
+// the SSR canvas routes get it here. Scoped on purpose:
 // blanket credentialless on /embed/* or auth-popup routes can break
 // credentialed cross-origin frames. The preview itself runs on
 // preview.builderforce.ai, whose documents opt into COEP, so it frames fine.
@@ -89,7 +90,7 @@ export const LOCALE_ENTRY_ROOTS = [
  * take the first-visit locale cookie.
  */
 const MIDDLEWARE_ROOT_SEGMENTS = new Set<string>([
-  'embed', 'logs', 'timeline', 'observability', 'create', 'ide', 'tenants', 'studio',
+  'embed', 'logs', 'timeline', 'observability', 'create', 'ide', 'tenants',
   ...PROTECTED_PATHS.map((p) => p.slice(1)),
   ...LOCALE_ENTRY_ROOTS,
 ]);
@@ -182,15 +183,26 @@ async function websitePageGate(request: NextRequest): Promise<NextResponse | nul
 async function route(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
 
-  // A product host (`studio.`, `spawn.`) sends its root to the product's route, and an
-  // apex-homed host sends everything but its auth callbacks to the apex origin (see
-  // `lib/productHosts.ts` for why a redirect, not a rewrite, and why one origin).
+  // A product host (`spawn.`) sends its root to the product's route, and an apex-homed host
+  // sends everything but its auth callbacks to the apex origin (see `lib/productHosts.ts` for
+  // why a redirect, not a rewrite, and why one origin). A retired host (`studio.`, folded into
+  // the canvas) redirects permanently, straight to where a retired `/studio` path now lives.
   const productTarget = productHostRedirect(request.nextUrl.hostname, pathname);
   if (productTarget) {
     const url = request.nextUrl.clone();
-    url.pathname = productTarget.pathname;
+    url.pathname = legacyStudioTarget(productTarget.pathname) ?? productTarget.pathname;
     if (productTarget.hostname) url.hostname = productTarget.hostname;
-    return NextResponse.redirect(url);
+    return NextResponse.redirect(url, productHostOf(request.nextUrl.hostname)?.permanent ? 301 : 307);
+  }
+
+  // Studio was folded into the canvas: every `/studio` URL is a PERMANENT redirect to its
+  // canvas equivalent, query kept (`legacyStudioTarget`). Before the unknown-slug guard,
+  // because `studio` no longer has a route directory.
+  const studioTarget = legacyStudioTarget(pathname);
+  if (studioTarget) {
+    const url = request.nextUrl.clone();
+    url.pathname = studioTarget;
+    return NextResponse.redirect(url, 308);
   }
 
   // A locale-specific deep link uses the same standalone device work page.
@@ -212,11 +224,13 @@ async function route(request: NextRequest): Promise<NextResponse> {
   if (pathname === '/ide' || pathname.startsWith('/ide/')) {
     const url = request.nextUrl.clone();
     if (pathname === '/ide' || pathname === '/ide/dashboard') {
-      url.pathname = '/create';
-      url.searchParams.set('filter', 'build');
+      url.pathname = CANVAS_ROUTE;
+      url.searchParams.set(CANVAS_LIBRARY_FILTER_PARAM, CANVAS_APPS_FILTER);
     } else {
-      const projectRef = pathname.slice('/ide/'.length).split('/')[0];
-      url.pathname = canvasAppPath(projectRef);
+      // The path segment arrives encoded and `canvasAppPath` encodes: decode once first (a
+      // malformed escape lands on the library instead of throwing a 500).
+      const projectRef = decodePathSegment(pathname.slice('/ide/'.length).split('/')[0] ?? '');
+      url.pathname = projectRef ? canvasAppPath(projectRef) : CANVAS_ROUTE;
     }
     markLegacyCreationRoute(url.searchParams, '/ide');
     return NextResponse.redirect(url);
@@ -246,15 +260,12 @@ async function route(request: NextRequest): Promise<NextResponse> {
     return NextResponse.next();
   }
 
-  const needsCoi = (pathname.startsWith('/create/') && !isCanvasInvitationRoute(pathname))
-    // Everything under Studio is a page that runs in-browser WASM: the durable-project IDE
-    // (`/studio/project/<id>`) and a canvas board seen through the Studio lens
-    // (`/studio/<sessionId>`) — the same reason `/create/<id>` is isolated. The app
-    // runtime itself does NOT need it (it runs on the preview relay's origin, without
-    // SharedArrayBuffer), so Run still works after a soft navigation in from a page that
-    // was not isolated; only the in-page WASM threads would fall back. The bare `/studio`
-    // home is a public page and is not isolated.
-    || pathname.startsWith(`${STUDIO_ROUTE}/`)
+  // A board (`/create/<id>`, the device shell `/create/local`, the project resolver
+  // `/create/build/<id>`) runs in-browser WASM. The app runtime itself does NOT need
+  // isolation (it runs on the preview relay's origin, without SharedArrayBuffer), so Run
+  // still works after a soft navigation in from a page that was not isolated; only the
+  // in-page WASM threads would fall back. The bare library is not isolated.
+  const needsCoi = (pathname.startsWith(`${CANVAS_ROUTE}/`) && !isCanvasInvitationRoute(pathname))
     // The Media lens (`/media/<sessionId>`) is the same board, so it needs the same isolation.
     || pathname.startsWith('/media/');
 
@@ -335,7 +346,7 @@ async function route(request: NextRequest): Promise<NextResponse> {
 export const config = {
   matcher: [
     // Every product host's root (redirected above — `lib/productHosts.ts`), and the
-    // Studio route itself for its IDE page's isolation headers.
+    // retired Studio route, which exists only as a permanent redirect to the canvas.
     '/',
     '/studio/:path*',
     // The Media lens's boards (`/media/<sessionId>`), for the same isolation headers.

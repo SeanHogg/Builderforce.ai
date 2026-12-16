@@ -25,8 +25,8 @@ importers:
         specifier: ^9.7.0
         version: 9.8.2(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(three@0.185.1)
       '@seanhogg/builderforce-brain-embedded':
-        specifier: link:../../brain-embedded
-        version: link:../../brain-embedded
+        specifier: link:../../packages/brain-embedded
+        version: link:../../packages/brain-embedded
       '@seanhogg/builderforce-brain-ui':
         specifier: link:../../packages/brain-ui
         version: link:../../packages/brain-ui

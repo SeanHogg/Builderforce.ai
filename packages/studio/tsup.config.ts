@@ -1,7 +1,7 @@
 import { defineConfig } from 'tsup';
 import { copyFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { libraryConfig, REACT_EXTERNALS } from '../scripts/tsup.base.mjs';
+import { libraryConfig, REACT_EXTERNALS } from '../../scripts/tsup.base.mjs';
 
 export default defineConfig(libraryConfig({
   entry: {

@@ -17,6 +17,7 @@
  *
  * Best-effort like every `recordActivity`: an audit write never fails the mutation it describes.
  */
+import { canonicalJson } from '@builderforce/local-first';
 import { sha256Hex } from '../../domain/shared/hash';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
@@ -54,21 +55,11 @@ export interface MutationAuditEnvelope {
   at: string;
 }
 
-/** Canonical JSON: object keys sorted at every depth, so equal rows digest equally. */
-export function canonicalJson(value: unknown): string {
-  return JSON.stringify(value, (_k, v) => {
-    if (v instanceof Date) return v.toISOString();
-    if (v && typeof v === 'object' && !Array.isArray(v)) {
-      return Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
-    }
-    return v;
-  });
-}
-
 /** SHA-256 hex digest of a row's canonical JSON; null for an absent row. */
 export async function rowDigest(row: unknown): Promise<string | null> {
   if (row === null || row === undefined) return null;
-  return sha256Hex(canonicalJson(row));
+  // `legacyAudit`: stored before/after digests were taken over this exact key order.
+  return sha256Hex(canonicalJson(row, { legacyAudit: true }));
 }
 
 /** Build the envelope — PURE apart from the digest. The shape every governance mutation shares. */

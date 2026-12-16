@@ -16,7 +16,8 @@
  *
  * Lexical, like every other guard here — these run in CI before anything is built.
  */
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { migrationFiles } from './migrationFiles.mjs';
 import { resolve } from 'node:path';
 import { collectSchemaFiles } from './drizzleSchema.mjs';
 import { stripComments } from '../../../scripts/lib/stripComments.mjs';
@@ -85,7 +86,7 @@ const SQL_KEYWORDS = ['FROM', 'INTO', 'UPDATE', 'JOIN', 'TABLE'];
  */
 export function collectCreatedTables(migrationsDir) {
   const created = new Map(); // table -> migration file that creates it
-  for (const file of readdirSync(migrationsDir).filter((f) => f.endsWith('.sql')).sort()) {
+  for (const file of migrationFiles(migrationsDir)) {
     const prefix = Number.parseInt(file.slice(0, 4), 10);
     if (!Number.isFinite(prefix) || prefix < CONSOLIDATION_FROM_PREFIX) continue;
     const text = stripSqlLiterals(stripSqlComments(readFileSync(resolve(migrationsDir, file), 'utf8')));

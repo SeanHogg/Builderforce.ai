@@ -1,5 +1,5 @@
 // No 'use client' directive: rendered only inside the `CreationCanvas` client boundary.
-import { StudioSyncIndicator } from '@/components/studio/StudioSyncStatus';
+import { CanvasSyncIndicator } from './CanvasSyncStatus';
 import { BoardActionButtons } from './CanvasTopBarActions';
 import { useCanvasSessionFacts } from './canvasSessionContext';
 import { useCanvasHandlers } from './useCanvasSessionActionHandlers';
@@ -46,5 +46,5 @@ export function StudioPrimaryActions() {
 
 export function StudioPersistence() {
   const { persistence } = useCanvasSessionFacts();
-  return persistence === 'local' ? <CanvasSaveChip /> : <StudioSyncIndicator />;
+  return persistence === 'local' ? <CanvasSaveChip /> : <CanvasSyncIndicator />;
 }

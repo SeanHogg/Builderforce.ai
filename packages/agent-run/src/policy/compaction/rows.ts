@@ -69,7 +69,7 @@ export function toPackRow(m: RunMessage): PackMessage {
   return row;
 }
 
-/** Map a packed OpenAI row back to the RunMessage row shape. */
+/** Map a packed OpenAI row back to the RunMessage row shape: the ONE reader of an OpenAI-shaped transcript row (the cloud's model seam and the browser worker read theirs through it too). */
 export function toRunRow(m: PackMessage | Record<string, unknown>): RunMessage {
   const src = m as PackMessage & { task?: unknown; parts?: RunMessage["parts"]; meta?: RunMessage["meta"] };
   const toolCalls = Array.isArray(src.tool_calls)
@@ -81,7 +81,8 @@ export function toRunRow(m: PackMessage | Record<string, unknown>): RunMessage {
     : undefined;
   const out: RunMessage = {
     role: src.role as RunMessage["role"],
-    content: typeof src.content === "string" ? src.content : JSON.stringify(src.content ?? ""),
+    // No content (an assistant row that only calls tools) is the empty text, never the JSON of an empty string.
+    content: typeof src.content === "string" ? src.content : src.content == null ? "" : JSON.stringify(src.content),
   };
   if (toolCalls && toolCalls.length > 0) out.toolCalls = toolCalls;
   if (src.tool_call_id != null) out.toolCallId = src.tool_call_id;

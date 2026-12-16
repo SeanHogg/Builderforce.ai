@@ -1,0 +1,190 @@
+/**
+ * The world's interaction grammar (fidelity inventory §6, WP-H): every interactive object shows how to use it. A world
+ * layer (`worldLayers.ts`, scope `stage`) that gathers the targets (`targets.ts`) each frame and draws:
+ *
+ * - in 3D: the hover rim, the picked object's pulsing ground ring, the stage halos and, in Design, the gizmo;
+ * - in its DOM root (`InteractionDom`): the handle badges, the tooltip, the action bar and the Design grips.
+ *
+ * It builds no picker and no selection of its own kind: marks are picked by the stage's own picker (`bus.pick`, the hover
+ * slot) and selected through their a11y proxies (`markPort`); places through the shell's `openPlace`; agents through the
+ * activity's `selectAgent`. The picked key is shared with the other layers (`worldSelection`). A touch long press (the
+ * rig's `STAGE_LONG_PRESS`) picks what is under the finger and opens its bar. Camera: the existing nav (`bus.reveal`, the
+ * rig's `centreOn`) centres a followed agent's stop.
+ */
+
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { Plane, Raycaster, Vector2, Vector3 } from 'three';
+import { STAGE_LONG_PRESS, type StageLongPressDetail } from '@builderforce/stage3d/kit';
+import { AGENT_WORLD_COPY_EN } from '../../viewSpec/agentWorldCopy';
+import { WorldActivityContext } from '../../viewSpec/worldActivity';
+import { WorldGraphContext } from '../../viewSpec/worldGraph';
+import { WorldModeContext } from '../../viewSpec/worldMode';
+import { WorkspaceSiteContext } from '../world/hq/siteContext';
+import { StageBusContext, type StageBus } from '../anchor/stageBus';
+import type { WorldLayerProps } from '../world/worldLayers';
+import { AFFORD, routeOf, type ActionPorts, type Target } from './affordances';
+import { DesignGizmo } from './DesignGrips';
+import type { PickHow } from './Handles';
+import { HoverRim, rimTarget } from './HoverRim';
+import { InteractionDom } from './InteractionDom';
+import { enterMark, selectMark, watchMarkSelection } from './markPort';
+import { useOverlayRoot } from './overlayRoot';
+import { screenOf } from './project';
+import { SelectionRing } from './SelectionRing';
+import { StageHalos } from './StageHalos';
+import { agentTargets, anchorOf, markTargets, rosterKey, tagTargets } from './targets';
+import { setWorldSelected } from './worldSelection';
+
+/** Tagged groups are re-read this often (s): they move rarely, and a scene walk each frame would cost. */
+const SCAN_S = 0.25;
+/** A long press this close (px) to a badge's object picks it. */
+const PRESS_PX = 40;
+const NO_PLACES: readonly never[] = [];
+
+export function InteractionLayer(props: WorldLayerProps) {
+    const bus = useContext(StageBusContext);
+    return bus ? <Interaction bus={bus} {...props} /> : null;
+}
+
+type Picked = { key: string; how: PickHow } | null;
+
+function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerProps & { bus: StageBus }) {
+    const site = useContext(WorkspaceSiteContext);
+    const activity = useContext(WorldActivityContext);
+    const graph = useContext(WorldGraphContext);
+    const { mode } = useContext(WorldModeContext);
+    const copy = graph?.copy ?? AGENT_WORLD_COPY_EN;
+    const { scene, camera, gl } = useThree();
+    const host = gl.domElement.parentElement;
+    const places = site?.places ?? NO_PLACES;
+
+    const live = useRef<Target[]>([]);
+    const [roster, setRoster] = useState<Target[]>([]);
+    const [picked, setPicked] = useState<Picked>(null);
+    const [over, setOver] = useState<string | null>(null);
+    const [focus, setFocus] = useState<string | null>(null);
+    const [markHover, setMarkHover] = useState<string | null>(null);
+    const [following, setFollowing] = useState<string | null>(null);
+    const pointer = useRef<{ x: number; y: number } | null>(null);
+    const scan = useRef({ at: -Infinity, tags: [] as Target[] });
+    const marks = useRef({ placement: null as unknown, extrude: -1, list: [] as Target[] });
+    const signature = useRef('');
+    const revealed = useRef(-1);
+
+    // The targets, every frame: marks when the placement or the depth changes, tags every SCAN_S, agents as they walk.
+    useFrame(({ clock }) => {
+        const now = clock.elapsedTime, extrude = bus.extrudeScale();
+        if (marks.current.placement !== bus.placement || marks.current.extrude !== extrude) {
+            marks.current = { placement: bus.placement, extrude, list: markTargets(bus.placement, extrude) };
+        }
+        if (now - scan.current.at >= SCAN_S) scan.current = { at: now, tags: tagTargets(scene, places) };
+        const next = [...marks.current.list, ...scan.current.tags, ...agentTargets(crowd, activity, (key) => bus.slotOf(key))];
+        live.current = next;
+        const sig = rosterKey(next);
+        if (sig !== signature.current) { signature.current = sig; setRoster(next); }
+        if (following) {
+            const t = next.find((x) => x.source === 'agent' && x.ref === following);
+            if (!t || t.slot < 0) setFollowing(null);
+            else if (t.slot !== revealed.current) { revealed.current = t.slot; bus.reveal(t.slot); }
+        }
+    });
+
+    // The stage's own hover (its picker's slot) and selection (the proxies' pressed state).
+    useEffect(() => bus.onHover((slot) => setMarkHover(slot >= 0 ? bus.keys[slot] ?? null : null)), [bus]);
+    useEffect(() => watchMarkSelection(bus, (key) => setPicked((cur) => {
+        if (key) return cur?.key === key ? cur : { key, how: 'pointer' };
+        const wasMark = cur && live.current.some((t) => t.key === cur.key && t.source === 'mark');
+        return wasMark ? null : cur;
+    })), [bus]);
+    useEffect(() => { setWorldSelected(bus, picked?.key ?? null); }, [bus, picked]);
+    useEffect(() => () => setWorldSelected(bus, null), [bus]);
+    // Walking drops any pick (no badges, no bar while you walk).
+    useEffect(() => { if (mode === 'walk') setPicked(null); }, [mode]);
+
+    const ports = useMemo<ActionPorts>(() => ({
+        ...(site ? { openPlace: (id: string) => site.openPlace(id) } : {}),
+        selectMark: (key) => { selectMark(bus, key); },
+        enterMark: (key) => { enterMark(bus, key); },
+        ...(graph ? { choose: (tab: 'editor' | 'changes' | 'reviews') => graph.choose(tab) } : {}),
+        ...(activity ? { selectAgent: (id: string) => activity.selectAgent(id), focusAsk: (id: string) => activity.focusAsk(id) } : {}),
+        follow: {
+            following,
+            toggle: (id, slot) => {
+                setFollowing((cur) => (cur === id ? null : id));
+                revealed.current = slot;
+                bus.reveal(slot);
+            },
+        },
+    }), [site, bus, graph, activity, following]);
+
+    const select = useCallback((t: Target) => {
+        if (t.source === 'mark') ports.selectMark?.(t.ref);
+        else if (t.source === 'place') ports.openPlace?.(t.ref);
+        else if (t.source === 'agent') ports.selectAgent?.(t.ref);
+    }, [ports]);
+
+    // A badge (or Enter on it) picks its object; on the picked object it runs the primary verb.
+    const pick = useCallback((t: Target, how: PickHow) => {
+        if (picked?.key === t.key) { routeOf(AFFORD[t.kind].verb, t, ports)?.(); return; }
+        select(t);
+        setPicked({ key: t.key, how });
+    }, [picked, ports, select]);
+
+    // The pointer over the stage (the tooltip follows it) and the touch long press (pick what is under the finger).
+    useEffect(() => {
+        const box = gl.domElement.closest<HTMLElement>('[data-stage]') ?? host;
+        if (!box) return undefined;
+        const move = (e: PointerEvent) => { const r = box.getBoundingClientRect(); pointer.current = { x: e.clientX - r.left, y: e.clientY - r.top }; };
+        const leave = () => { pointer.current = null; };
+        const press = (e: Event) => {
+            const { x, y } = (e as CustomEvent<StageLongPressDetail>).detail;
+            const hit = bus.pick(x, y);
+            const key = hit?.kind === 'mark' ? bus.keys[hit.slot] : nearestTo(live.current, bus, x, y)?.key;
+            const t = key ? live.current.find((c) => c.key === key) : undefined;
+            if (t) { select(t); setPicked({ key: t.key, how: 'pointer' }); }
+        };
+        box.addEventListener('pointermove', move);
+        box.addEventListener('pointerleave', leave);
+        box.addEventListener(STAGE_LONG_PRESS, press);
+        return () => { box.removeEventListener('pointermove', move); box.removeEventListener('pointerleave', leave); box.removeEventListener(STAGE_LONG_PRESS, press); };
+    }, [gl, host, bus, select]);
+
+    const groundAt = useMemo(() => {
+        const ray = new Raycaster(), ndc = new Vector2(), ground = new Plane(new Vector3(0, 1, 0), 0), hit = new Vector3();
+        return (clientX: number, clientY: number): [number, number] | null => {
+            const r = gl.domElement.getBoundingClientRect();
+            if (r.width === 0 || r.height === 0) return null;
+            ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+            ray.setFromCamera(ndc, camera);
+            return ray.ray.intersectPlane(ground, hit) ? [hit.x, hit.z] : null;
+        };
+    }, [gl, camera]);
+
+    const hover = rimTarget(roster, over, focus, markHover);
+    useOverlayRoot(host, <InteractionDom bus={bus} copy={copy} ports={ports} roster={roster} live={() => live.current} picked={picked}
+        hover={hover} over={over} focus={focus} mode={mode} pointer={() => pointer.current} groundAt={groundAt}
+        onPick={pick} onOver={setOver} onFocusKey={setFocus} onClear={() => setPicked(null)} />);
+
+    const byKey = (key: string | null) => (key ? live.current.find((t) => t.key === key) ?? null : null);
+    const focusColour = world?.worldFocus ?? colors.worldAccent;
+    return <>
+        <HoverRim target={() => byKey(over ?? focus ?? markHover)} color={focusColour} />
+        <SelectionRing target={() => (mode === 'walk' ? null : byKey(picked?.key ?? null))} color={focusColour} reducedMotion={reducedMotion} />
+        <StageHalos targets={() => live.current} accent={colors.worldAccent} warn={colors.warnTop} reducedMotion={reducedMotion} />
+        <DesignGizmo target={() => { const t = mode === 'design' ? byKey(picked?.key ?? null) : null; return t?.tag?.move ? t : null; }} color={focusColour} />
+    </>;
+}
+
+/** The target whose object top is nearest a screen point, within PRESS_PX. */
+function nearestTo(targets: readonly Target[], bus: StageBus, x: number, y: number): Target | null {
+    const projector = bus.projector;
+    if (!projector) return null;
+    let best: Target | null = null, bestD = PRESS_PX;
+    for (const t of targets) {
+        const at = screenOf(projector, anchorOf(t));
+        const d = at ? Math.hypot(at.x - x, at.y - y) : Infinity;
+        if (d < bestD) { bestD = d; best = t; }
+    }
+    return best;
+}

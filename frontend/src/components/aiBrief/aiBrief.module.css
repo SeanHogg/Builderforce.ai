@@ -66,6 +66,14 @@
 }
 
 .section { display: flex; flex-direction: column; gap: 14px; }
+/* A section heading with an action beside it; the action wraps under the heading on a narrow screen. */
+.sectionHeader {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 12px;
+}
 .sectionTitle {
   font-family: var(--font-display);
   font-size: var(--font-size-card-title);

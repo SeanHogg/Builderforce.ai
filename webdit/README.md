@@ -32,11 +32,11 @@ Part of BuilderForce's **Idea → Make → Run → Measure → Reach** method ([
 
 ## Consumer
 
-`shared` and `runtime` are consumed by [`studio`](../studio) as its WebDiT
+`shared` and `runtime` are consumed by [`studio`](../packages/studio) as its WebDiT
 diffusion-transformer generation backend — a second generation path alongside
 studio's original LCM/SD-Turbo latent-diffusion engine, dispatched by model
-descriptor (see `studio/src/engine/webdit-engine.ts` and
-`studio/src/engine/video-engine.ts`). `converter` and `torch` are not runtime
+descriptor (see `packages/studio/src/engine/webdit-engine.ts` and
+`packages/studio/src/engine/video-engine.ts`). `converter` and `torch` are not runtime
 dependencies of `studio` — `converter` is a build-time/operator tool, and
 `torch` never ships to a browser bundle that only ever selects `"ort"`-backend
 architectures.

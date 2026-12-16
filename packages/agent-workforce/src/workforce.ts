@@ -16,7 +16,8 @@
  */
 import { createEnvAgentHost, type EnvAgentDeclaration, type EnvironmentToolPort } from "@builderforce/agent-env";
 import { type HumanAnswer, type HumanChannel, type ModelTransport, type RunEvent } from "@builderforce/agent-run";
-import { canonicalJson, createAuditTrail, type AuditRecord } from "./actions.js";
+import { canonicalJson } from "@builderforce/local-first";
+import { createAuditTrail, type AuditRecord } from "./actions.js";
 import { autonomyGates } from "./autonomy.js";
 import { createDispatch } from "./dispatch.js";
 import type { AgentConversationPort } from "./conversation.js";
@@ -24,6 +25,7 @@ import { clipText } from "@builderforce/spend-contract";
 import { createEventLog, type WorkforceEvent, type WorkforceEventScope } from "./events.js";
 import { BUILTIN_CONNECTORS, createSourceRegistry, type ConnectorContext, type SourceConnector, type SourceItem } from "./intel.js";
 import { createWorkforceMemory, type AgentMemoryClient } from "./connectedMemory.js";
+import { workforceContextSource } from "./contextSource.js";
 import { createKnowledgeStore, type AgentMemoryPort, type KnowledgeRecord } from "./knowledge.js";
 import { type WorkforceAgent, type WorkforceOrg } from "./org.js";
 import { organisationBrief } from "./persona.js";
@@ -221,16 +223,7 @@ export function createWorkforce(deps: WorkforceDeps) {
     },
     human: { ask: async () => ({ kind: "answered", answer: "" }) },
     humanFor,
-    context: {
-      pack: async (task) => ({
-        focus: [],
-        facts: org.objectives.map((objective) => ({ key: `objective:${objective.id}`, content: objective.description })),
-        recall: [
-          ...knowledge.search({ text: task.prompt, limit: 5 }).map((record) => `[${record.id}] ${record.kind}: ${record.title} — ${clipText(record.body, 400)}${record.fixture ? " (fixture data)" : ""}`),
-          ...(await recallLines(task.agentName, task.prompt)),
-        ],
-      }),
-    },
+    context: workforceContextSource({ objectives: org.objectives, knowledge, recallLines }),
     events: { emit: (event) => onRunEvent(event) },
     gates: (declaration) => autonomyGates(org, agents.get(declaration.id)!),
     spend: (declaration, runId) => {

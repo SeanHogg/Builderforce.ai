@@ -1,3 +1,4 @@
+import { canvasSessionPath } from '@/lib/canvas/canvasHost';
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { LocalCollection } from '@/components/pm/LocalCollection';
 import {
@@ -251,7 +252,7 @@ export function ManagerContent({ projectId }: ManagerContentProps) {
         ...buildManagerDeliveryGraph({ projectId, managerName: managerNameValue, managerType: managerTypeLabel, rollup }),
         expectedRevision: created.session.revision,
       });
-      router.push(`/create/${created.session.id}`);
+      router.push(canvasSessionPath(created.session.id));
     } catch (e) {
       setError(faultMessage(e, t('error.body')));
       setOpeningCanvas(false);

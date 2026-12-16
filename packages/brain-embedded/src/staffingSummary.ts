@@ -21,12 +21,12 @@
  * VS Code transcript and the persisted JSON report all state the same thing.
  */
 
+import { resultObject } from '@builderforce/run-guards';
 import type { BrainTraceEvent } from './brainTriage';
 import { isFailedToolResult } from './toolFailure';
 import { isTicketWriteTool } from './ticketToolVocabulary';
 import { isCodeChangeTool } from './localWorkspaceTools';
 import { isLocalTicketCreateLabel } from './ticketToolVocabulary';
-import { toolResultRecord } from './toolResultRecord';
 import { shippedToBaseBranch } from './shipVerification';
 
 /**
@@ -139,7 +139,7 @@ export interface StaffingSummary {
  */
 function didDispatch(ev: BrainTraceEvent): boolean {
   if (ev.isError || isFailedToolResult(ev.result)) return false;
-  const r = toolResultRecord(ev.result);
+  const r = resultObject(ev.result);
   if (!r) return true;
   const autoRun = r.autoRun && typeof r.autoRun === 'object' ? (r.autoRun as Record<string, unknown>) : null;
   if (autoRun && typeof autoRun.dispatched === 'boolean') return autoRun.dispatched;
@@ -149,7 +149,7 @@ function didDispatch(ev: BrainTraceEvent): boolean {
 
 /** The message a refused staffing call gave, flattened and trimmed. */
 function refusalMessage(ev: BrainTraceEvent): string {
-  const r = toolResultRecord(ev.result);
+  const r = resultObject(ev.result);
   const raw =
     (r && typeof r.error === 'string' && r.error)
     || (r && typeof r.detail === 'string' && r.detail)
@@ -174,7 +174,7 @@ const WAIT_AGENTS_TOOL = /(^|[._])wait_agents$/;
 
 /** Fold one `wait_agents` result's `reports[]` into handle → state; a later report overwrites an earlier one. */
 function recordWaitReports(ev: BrainTraceEvent, finalStates: Map<string, string>): void {
-  const reports = toolResultRecord(ev.result)?.reports;
+  const reports = resultObject(ev.result)?.reports;
   if (!Array.isArray(reports)) return;
   for (const raw of reports) {
     const r = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : null;
@@ -208,7 +208,7 @@ export function staffingSummaryInTrace(events: BrainTraceEvent[]): StaffingSumma
       const agent = asAgentOf(ev.args);
       if (!agent) continue;
       const args = ev.args as { label?: unknown; task?: unknown } | undefined;
-      const result = toolResultRecord(ev.result);
+      const result = resultObject(ev.result);
       const label =
         (typeof args?.label === 'string' && args.label.trim())
         || (typeof result?.label === 'string' && result.label.trim())

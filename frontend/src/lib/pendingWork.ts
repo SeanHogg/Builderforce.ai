@@ -6,6 +6,7 @@ import { clearGuestSession } from '@/domains/guest/infrastructure/guestSessionSt
 import type { ChatMode } from '@/lib/brain';
 import type { LocalCreationSnapshot, ProjectTie } from '@/domains/canvas/domain/boardSnapshot';
 import type { LocalCreationEntry, writeLocalCreationSession as WriteContent } from '@/domains/canvas/infrastructure/localFirst/studioBoards';
+import type { BoardObjectsRead } from '@/domains/canvas/infrastructure/localFirst/boardObjectsRead';
 
 export type { LocalCreationEntry };
 import { readLocalJson, writeLocalJson } from './storage';
@@ -330,6 +331,7 @@ async function ready() {
 export const listLocalCreationSessions = async (): Promise<LocalCreationEntry[]> => (await ready()).listLocalCreationSessions();
 export const listWorkspaceBoards = async (): Promise<LocalCreationEntry[]> => (await ready()).listWorkspaceBoards();
 export const readLocalCreationSession = async (boardId: string): Promise<LocalCreationSnapshot | null> => (await ready()).readLocalCreationSession(boardId);
+export const readHeldBoardNodes = async (boardIds: readonly string[]): Promise<BoardObjectsRead> => (await ready()).readHeldBoardNodes(boardIds);
 export const writeLocalCreationSession = async (boardId: string, snapshot: Parameters<typeof WriteContent>[1]): Promise<void> => (await ready()).writeLocalCreationSession(boardId, snapshot);
 export const updateLocalCreationSession = async (boardId: string, patch: { title?: string; folder?: string | null; mode?: ChatMode; role?: 'viewer' | 'commenter' | 'editor' | 'runner' | 'owner' }): Promise<void> => (await ready()).updateLocalCreationSession(boardId, patch);
 export const removeLocalCreationSession = async (boardId: string): Promise<void> => (await ready()).removeLocalCreationSession(boardId);

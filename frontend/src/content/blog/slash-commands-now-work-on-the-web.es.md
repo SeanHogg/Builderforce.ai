@@ -1,6 +1,6 @@
 Si querías empezar desde un kit inicial, o ejecutar un comando, tenías que cambiar a la aplicación de escritorio. En la web, escribir `/` en el compositor no hacía nada. La idea estaba en tu lienzo, el kit que querías existía, y el camino más corto entre ambos pasaba por otra ventana.
 
-Esa brecha está cerrada. Los comandos `/` ya funcionan en el compositor web: en el panel del Brain, en Studio y en el lienzo de creación.
+Esa brecha está cerrada. Los comandos `/` ya funcionan en el compositor web: en el panel del Brain y en el lienzo de creación.
 
 ## Escribe `/` y mira qué puedes hacer
 
@@ -51,7 +51,7 @@ Algunos comandos aún no están disponibles en la web. Siguen apareciendo en la 
   "title": "Escritorio y web, los mismos comandos",
   "columns": [
     { "title": "Aplicación de escritorio", "hue": "muted", "items": ["Escribe / y elige un comando", "/starter-kit crea y abre una aplicación", "/help lo lista todo", "Comando y resultado visibles en el chat"] },
-    { "title": "En la web", "hue": "make", "items": ["Escribe / y elige un comando", "/starter-kit crea y abre una aplicación", "/help lo lista todo", "Comando y resultado visibles en el chat", "Funciona en el panel del Brain, Studio y el lienzo"] }
+    { "title": "En la web", "hue": "make", "items": ["Escribe / y elige un comando", "/starter-kit crea y abre una aplicación", "/help lo lista todo", "Comando y resultado visibles en el chat", "Funciona en el panel del Brain y el lienzo"] }
   ],
   "caption": "Los mismos comandos, el mismo comportamiento, donde sea que converses con el Brain. Los comandos que aún no están en la web lo dicen, en lugar de desaparecer."
 }
@@ -67,7 +67,7 @@ Esto encaja en **Make**, el paso de Idea a Make. Es el movimiento inicial de con
 
 - **Empezar desde un kit sin salir del navegador.** `/starter-kit react-node` en un tablero vacío te da una aplicación nueva, abierta y lista.
 - **Encontrar comandos sin memorizarlos.** Escribe `/`, o usa la pestaña Acciones en las opciones del prompt.
-- **Obtener el mismo comportamiento en todas partes.** Panel del Brain, Studio, lienzo: los mismos comandos, con los mismos resultados.
+- **Obtener el mismo comportamiento en todas partes.** Panel del Brain y lienzo: los mismos comandos, con los mismos resultados.
 - **Conservar un registro claro.** El comando y su resultado quedan en el historial del chat.
 
 ---

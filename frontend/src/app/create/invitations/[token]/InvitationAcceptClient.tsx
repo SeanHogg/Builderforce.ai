@@ -1,5 +1,6 @@
 'use client';
 
+import { canvasInvitationPath, canvasSessionPath } from '@/lib/canvas/canvasHost';
 import { Icon } from '@/components/ui/Icon';
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
@@ -26,7 +27,7 @@ export default function InvitationAcceptClient({ token, navigate = replaceLocati
   const { authReady, isAuthenticated, fetchTenants, selectTenant, logout } = useAuth();
   const [status, setStatus] = useState(isAuthenticated ? t('joining') : t('signInPrompt'));
   const [failed, setFailed] = useState(false);
-  const back = signInHref(`/create/invitations/${token}`);
+  const back = signInHref(canvasInvitationPath(token));
 
   useEffect(() => {
     if (!/^[0-9a-f]{64}$/i.test(token)) {
@@ -47,7 +48,7 @@ export default function InvitationAcceptClient({ token, navigate = replaceLocati
       const invitedTenant = tenants.find((tenant) => Number(tenant.id) === tenantId);
       if (!invitedTenant) throw new Error(t('workspaceUnavailable'));
       await selectTenant(invitedTenant);
-      navigate(`/create/${sessionId}`);
+      navigate(canvasSessionPath(sessionId));
     }).catch((error) => {
       setStatus(faultText(error, t('notAccepted')));
       setFailed(true);

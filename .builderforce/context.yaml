@@ -43,15 +43,12 @@ subProjects:
   - api/qa-container
   - api/session-container
   - api/stage-sandbox
-  - brain-embedded
-  - builderforce-embedded
   - clients/chrome
   - clients/vscode
   - clients/vscode/analyzers
   - docs-site
   - documents
   - frontend
-  - insights-sdk
   - packages/agent-env
   - packages/agent-loop
   - packages/agent-run
@@ -62,3 +59,8 @@ subProjects:
   - packages/agent-world
   - packages/ai-brief-contract
   - packages/api-errors
+  - packages/brain-embedded
+  - packages/builderforce-embedded
+  - packages/insights-sdk
+  - packages/sdk
+  - packages/studio

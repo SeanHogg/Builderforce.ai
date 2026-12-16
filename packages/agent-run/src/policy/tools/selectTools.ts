@@ -1,7 +1,7 @@
 /**
  * selectTools — the per-turn lexical tool selection with synonym expansion and pinning.
  *
- * Ported VERBATIM from `brain-embedded/src/selectTools.ts` (PRD 35 WS2f). The only
+ * Ported VERBATIM from `packages/brain-embedded/src/selectTools.ts` (PRD 35 WS2f). The only
  * change is the tool-spec type: brain-embedded scored its own `BrainToolSpec`; here the
  * catalog is `@builderforce/agent-tools`' shared `ToolSchema` (the same OpenAI-style
  * `{ type:'function', function:{ name, description, parameters } }` shape — the two are

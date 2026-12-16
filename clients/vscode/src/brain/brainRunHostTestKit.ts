@@ -7,9 +7,7 @@ import type { BrainStreamFn } from "@seanhogg/builderforce-brain-embedded";
 import { fakeGateway, type GatewayScript } from "../../harness/fakeGateway";
 import type { ToolDef } from "../tools/fileTools";
 import type { createBrainRunHost, BrainRunHostPorts, RunHostMessage } from "./brainRunHost";
-import { transientRunPersistence } from "../native/nativeRunStream";
-import { subagentToolDef } from "../subagent/subagentTool";
-import { subagentControlToolDefs } from "../subagent/subagentControlTools";
+import { hostRunPorts } from "./brainRunHostBasePorts";
 
 export function toolDef(name: string, opts: { mutating?: boolean; remote?: boolean; result?: unknown } = {}): ToolDef & { calls: unknown[] } {
   const calls: unknown[] = [];
@@ -30,25 +28,13 @@ export function toolDef(name: string, opts: { mutating?: boolean; remote?: boole
 let nextChatId = 5000;
 export const freshChatId = (): number => (nextChatId += 1);
 
+/** The host's base ports (`brainRunHostBasePorts.ts`) over a scripted gateway. */
 export function ports(
   over: Partial<Omit<BrainRunHostPorts, "tools">> & { script: GatewayScript; tools?: ToolDef[]; delegation?: boolean },
 ): BrainRunHostPorts {
-  const { script, tools, delegation, ...rest } = over;
+  const { script, ...rest } = over;
   const gateway = fakeGateway(script);
-  return {
-    // `delegation` adds the spawn tools bound to the run's OWN children — what
-    // `brainToolCatalog` does for a real run.
-    tools: async (_projectId, children, signal) => [
-      ...(tools ?? []),
-      ...(delegation ? [subagentToolDef({ children }), ...subagentControlToolDefs(children, signal)] : []),
-    ],
-    workspaceRoot: () => "/workspace",
-    stream: async () => gateway.stream as unknown as BrainStreamFn,
-    persistence: transientRunPersistence(),
-    evermind: () => undefined,
-    labels: { blockedByPolicy: (r) => `blocked: ${r}` },
-    ...rest,
-  };
+  return hostRunPorts({ stream: async () => gateway.stream as unknown as BrainStreamFn, ...rest });
 }
 
 export function start(chatId: number, host: ReturnType<typeof createBrainRunHost>, over: Partial<Parameters<typeof host.start>[0]> = {}) {

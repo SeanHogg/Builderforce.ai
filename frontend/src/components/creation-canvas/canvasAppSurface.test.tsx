@@ -271,9 +271,9 @@ describe('the app surface', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('regression: under Studio too the object panel\'s X closes the surface (replaces "Back to the board", user decision 2026-12-12)', async () => {
+  it('regression: under the Media lens too the object panel\'s X closes the surface (replaces "Back to the board", user decision 2026-12-12; the Studio lens is retired)', async () => {
     const onClose = vi.fn();
-    renderSurface(inPanel(onClose), 'studio');
+    renderSurface(inPanel(onClose), 'media');
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close panel' }));
     expect(onClose).toHaveBeenCalledTimes(1);

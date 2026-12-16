@@ -6,7 +6,7 @@
  * is the producer (`platformWorkforceState.ts`).
  */
 import { clipText } from "@builderforce/spend-contract";
-import { canonicalJson } from "./actions.js";
+import { canonicalJson } from "@builderforce/local-first";
 import { createCrossHostBus } from "./crossHostBus.js";
 import type { createDispatch } from "./dispatch.js";
 import type { EventLog } from "./events.js";

@@ -95,6 +95,14 @@ export function getStudioRuntime(): Promise<StudioRuntime | undefined> {
   return booting;
 }
 
+/**
+ * The runtime when one has ALREADY been booted, without booting one: for a reader that only follows
+ * changes to boards something else read (the library's held-board stages).
+ */
+export function bootedStudioRuntime(): Promise<StudioRuntime | undefined> | undefined {
+  return booting;
+}
+
 /** Why there is no runtime, when there is none (undefined before the first boot settles). */
 export function studioStorageStatus(): WebLocalFirstStorageStatus | undefined {
   return storage;

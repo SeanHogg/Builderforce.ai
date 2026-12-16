@@ -20,6 +20,7 @@ import {
   selectRecords,
   type LocalFirstTransaction,
   type LocalRecord,
+  type RecordIndex,
   type RecordStub,
   type ScanStop,
 } from '@builderforce/local-first';
@@ -120,17 +121,21 @@ export async function highestMessageId(tx: LocalFirstTransaction, deviceId: stri
   return highest;
 }
 
-/** Visit this device's live messages of ONE chat without cloning them (see `scanLive`). */
-export function scanChatMessages(
-  tx: LocalFirstTransaction,
-  deviceId: string,
-  chatId: number,
-  visit: (row: Readonly<LocalRecord<MessageValue>>) => void,
-): Promise<void> {
-  return scanByIndex<MessageValue>(tx, MESSAGES_BY_CHAT, chatId, (row) => {
-    if (isLiveOwn(row, deviceId)) visit(row);
-  });
+/** The scanner of this device's live rows of ONE chat-keyed index, without cloning them — the ONE body of `scanChatMessages` and `scanChatUsage`. */
+function liveByChatScanner<V, K extends string | number>(index: RecordIndex<V>) {
+  return (
+    tx: LocalFirstTransaction,
+    deviceId: string,
+    key: K,
+    visit: (row: Readonly<LocalRecord<V>>) => void,
+  ): Promise<void> =>
+    scanByIndex<V>(tx, index, key, (row) => {
+      if (isLiveOwn(row, deviceId)) visit(row);
+    });
 }
+
+/** Visit this device's live messages of ONE chat without cloning them (see `scanLive`). */
+export const scanChatMessages = liveByChatScanner<MessageValue, number>(MESSAGES_BY_CHAT);
 
 /**
  * THE index of run usage rows (`usageLedger.ts`) by their chat's client id. A chat list
@@ -185,16 +190,7 @@ export const releasePartitionsOf = (store: object, entityType: string): void => 
 };
 
 /** Visit this device's live usage rows of ONE chat (by its client id) without cloning them. */
-export function scanChatUsage(
-  tx: LocalFirstTransaction,
-  deviceId: string,
-  clientChatId: string,
-  visit: (row: Readonly<LocalRecord<RunUsageValue>>) => void,
-): Promise<void> {
-  return scanByIndex<RunUsageValue>(tx, USAGE_BY_CHAT, clientChatId, (row) => {
-    if (isLiveOwn(row, deviceId)) visit(row);
-  });
-}
+export const scanChatUsage = liveByChatScanner<RunUsageValue, string>(USAGE_BY_CHAT);
 
 /** This device's live messages of ONE chat, cloned (order unspecified) — through the index. */
 export async function chatMessageRecords(tx: LocalFirstTransaction, deviceId: string, chatId: number): Promise<LocalRecord<MessageValue>[]> {

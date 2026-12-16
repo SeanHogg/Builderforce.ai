@@ -4,8 +4,8 @@
  * a typed refusal and a Shield event; a credential the run saw reaches no persisted or emitted record.
  */
 import { describe, expect, it } from "vitest";
-import type { ModelCompletion, ModelRequest, ModelTransport, RunEvent, RunState } from "@builderforce/agent-run";
-import { createEnvAgentHost, HOST_EVENT, type EnvAgentDeclaration } from "./createEnvAgentHost.js";
+import type { ModelCompletion, ModelRequest, ModelTransport, RunEvent, RunState, WorkflowMetric } from "@builderforce/agent-run";
+import { createEnvAgentHost, ENV_AGENT_ENTRY_POINT, HOST_EVENT, type EnvAgentDeclaration } from "./createEnvAgentHost.js";
 import type { AgentHostEvent, EnvironmentToolPort, EnvToolResult } from "./envContract.js";
 import { ENV_TOOL_MUTATES, type IdempotencyKey } from "./idempotentTools.js";
 
@@ -189,6 +189,29 @@ describe("createEnvAgentHost", () => {
     const { host } = setup();
     await expect(host.start("reviewer", { task: "x", correlation: CORRELATION })).rejects.toThrow(/No agent "reviewer"/);
     expect(() => createEnvAgentHost({ ...baseDeps(), agents: [{ id: "dev", role: "gpt-4o.mini", tools: [] }] })).toThrow(/declared by role, never by model/);
+  });
+});
+
+describe("createEnvAgentHost — the surface span", () => {
+  it("regression: the host's setup is ONE closed `surface` span on the run's workflow sink, before the run's own stages", async () => {
+    const env = fakeEnvironment();
+    const metrics: WorkflowMetric[] = [];
+    const host = createEnvAgentHost({
+      ...baseDeps(),
+      agents: AGENTS,
+      environment: (agent) => env.portFor(agent),
+      events: { emit: () => undefined, workflow: (metric) => void metrics.push(metric) },
+      newRunId: () => "run-surface",
+    });
+    const { runId, outcome } = await runAgent(host, "coordinator", "Plan the fix for the failing sum test.");
+    expect(outcome.kind).toBe("finished");
+    const ofRun = metrics.filter((m) => m.runId === runId);
+    const surface = ofRun.filter((m) => m.stage === "surface");
+    expect(surface.filter((m) => m.status !== "running")).toEqual([
+      expect.objectContaining({ stage: "surface", status: "completed", step: 0, entryPoint: ENV_AGENT_ENTRY_POINT, durationMs: expect.any(Number) }),
+    ]);
+    // Measured first: no stage of the run itself opens before the host's setup.
+    expect(ofRun[0]!.stage).toBe("surface");
   });
 });
 

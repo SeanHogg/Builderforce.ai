@@ -28,9 +28,14 @@ const BAR_HEIGHT = 34;
  * for them (`tools`: the checks) on the right.
  * Every pane stays mounted so a terminal keeps its scrollback across tab changes.
  */
-export function WorkspaceBottomPanel({ projectId, onTerminalReady, onTerminalInput, onOutputReady, summary, trailing, tools, problemsHosted = false }: {
+export function WorkspaceBottomPanel({ projectId, onTerminalReady, onTerminalInput, onOutputReady, summary, trailing, tools, problemsHosted = false, barHosted = false }: {
   /** The layout shows the Problems count itself (the object panel's foot, `ProblemsFootItem`), so the bar draws none. */
   problemsHosted?: boolean;
+  /**
+   * The layout draws the closed bar's facts itself (the object panel: its address says the run state, its foot has Problems (n)
+   * and Terminal), so closed there is no bar at all; the panes stay mounted and open on the layout's Terminal / Problems commands.
+   */
+  barHosted?: boolean;
   projectId: WorkspaceId;
   onTerminalReady: (write: (data: string) => void) => void;
   onTerminalInput: (data: string) => void;
@@ -72,8 +77,9 @@ export function WorkspaceBottomPanel({ projectId, onTerminalReady, onTerminalInp
   return (
     <div
       style={{
-        height: expanded ? EXPANDED_HEIGHT : BAR_HEIGHT,
-        borderTop: '1px solid var(--border-subtle)',
+        height: expanded ? EXPANDED_HEIGHT : barHosted ? 0 : BAR_HEIGHT,
+        borderTop: expanded || !barHosted ? '1px solid var(--border-subtle)' : 'none',
+        overflow: barHosted ? 'hidden' : undefined,
         display: 'flex',
         flexDirection: 'column',
         flexShrink: 0,
@@ -81,7 +87,7 @@ export function WorkspaceBottomPanel({ projectId, onTerminalReady, onTerminalInp
         transition: 'height 0.2s ease',
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'stretch', minHeight: BAR_HEIGHT - 1, borderBottom: expanded ? '1px solid var(--border-subtle)' : 'none', background: 'var(--bg-elevated)', flexShrink: 0, overflowX: 'auto' }}>
+      <div data-testid="workspace-bottom-bar" hidden={barHosted && !expanded} style={{ display: barHosted && !expanded ? 'none' : 'flex', alignItems: 'stretch', minHeight: BAR_HEIGHT - 1, borderBottom: expanded ? '1px solid var(--border-subtle)' : 'none', background: 'var(--bg-elevated)', flexShrink: 0, overflowX: 'auto' }}>
         {expanded ? (
           <div role="tablist" aria-label={t('panelLabel')} style={{ display: 'flex', alignItems: 'stretch' }}>
             {tabs.map(({ id, label }) => (

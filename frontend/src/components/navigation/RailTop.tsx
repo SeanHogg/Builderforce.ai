@@ -7,9 +7,10 @@ import { openCommandPalette } from '@/lib/commandPalette';
 import { useModKeyLabel } from '@/lib/shortcutLabel';
 import { useLeaveBoardGuard } from './useLeaveBoardGuard';
 import { useNewCanvas } from './useNewCanvas';
+import { CANVAS_ROUTE } from '@/lib/canvas/canvasHost';
 
-/** The composer home — the one "start from the beginning" page. */
-const HOME_HREF = '/studio';
+/** The composer home — the canvas library, the one "start from the beginning" page. */
+const HOME_HREF = CANVAS_ROUTE;
 /** The palette's key; the modifier before it is the device's own (`useModKeyLabel`). */
 const SEARCH_KEY = 'K';
 

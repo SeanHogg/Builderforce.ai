@@ -1,6 +1,6 @@
 Wer mit einem Starter-Kit beginnen oder einen Befehl ausführen wollte, musste in die Desktop-App wechseln. Im Web passierte beim Tippen von `/` im Composer nichts. Die Idee lag auf Ihrer Canvas, das gewünschte Kit existierte, und der kürzeste Weg dazwischen führte durch ein anderes Fenster.
 
-Diese Lücke ist geschlossen. Die `/`-Befehle funktionieren jetzt im Web-Composer: im Brain-Panel, in Studio und auf der Creation Canvas.
+Diese Lücke ist geschlossen. Die `/`-Befehle funktionieren jetzt im Web-Composer: im Brain-Panel und auf der Creation Canvas.
 
 ## Tippen Sie `/` und sehen Sie, was möglich ist
 
@@ -51,7 +51,7 @@ Einige Befehle sind im Web noch nicht verfügbar. Sie erscheinen trotzdem in der
   "title": "Desktop und Web, dieselben Befehle",
   "columns": [
     { "title": "Desktop-App", "hue": "muted", "items": ["/ tippen und einen Befehl wählen", "/starter-kit erstellt und öffnet eine App", "/help listet alles auf", "Befehl und Ergebnis im Chat sichtbar"] },
-    { "title": "Im Web", "hue": "make", "items": ["/ tippen und einen Befehl wählen", "/starter-kit erstellt und öffnet eine App", "/help listet alles auf", "Befehl und Ergebnis im Chat sichtbar", "Funktioniert im Brain-Panel, in Studio und auf der Canvas"] }
+    { "title": "Im Web", "hue": "make", "items": ["/ tippen und einen Befehl wählen", "/starter-kit erstellt und öffnet eine App", "/help listet alles auf", "Befehl und Ergebnis im Chat sichtbar", "Funktioniert im Brain-Panel und auf der Canvas"] }
   ],
   "caption": "Dieselben Befehle, dasselbe Verhalten, wo immer Sie mit dem Brain chatten. Befehle, die im Web noch fehlen, sagen das, statt zu verschwinden."
 }
@@ -67,7 +67,7 @@ Das sitzt bei **Make**, dem Schritt von Idea zu Make. Es ist der Startzug des Ba
 
 - **Mit einem Kit starten, ohne den Browser zu verlassen.** `/starter-kit react-node` auf einem leeren Board liefert eine neue App, geöffnet und bereit.
 - **Befehle finden, ohne sie auswendig zu kennen.** Tippen Sie `/` oder nutzen Sie den Reiter Aktionen in den Prompt-Optionen.
-- **Überall dasselbe Verhalten.** Brain-Panel, Studio, Canvas: dieselben Befehle mit denselben Ergebnissen.
+- **Überall dasselbe Verhalten.** Brain-Panel und Canvas: dieselben Befehle mit denselben Ergebnissen.
 - **Eine klare Spur behalten.** Der Befehl und sein Ergebnis bleiben im Chatverlauf.
 
 ---

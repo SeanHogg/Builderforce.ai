@@ -4,7 +4,7 @@
  * No 'use client' directive: a plain async function, imported from client boundaries.
  *
  * Four doors open a session from a sentence — `/create/new?prompt=`, the legacy
- * `/brainstorm?prompt=` redirect, the dashboard's build box and the Studio home — and each
+ * `/brainstorm?prompt=` redirect, the dashboard's build box and the canvas library — and each
  * had written its own copy of the same decisions. The decisions, written once, local-first:
  *
  *   - A board is ALWAYS created on this device first (`createLocalCreationSession`), under the

@@ -18,6 +18,7 @@
  * This is a non-insights surface, so the `drill` is a plain route navigation.
  */
 
+import { CANVAS_APPS_LIBRARY_PATH } from '@/lib/canvas/canvasHost';
 import { useTranslations } from 'next-intl';
 import {
   fetchProjects,
@@ -190,7 +191,7 @@ function IdeRecencyCard(_props: ComponentSurfaceProps) {
       value={int(data.length)}
       sub={t('ide.buildsSub')}
       recencyLabel={recency}
-      href="/create?filter=build"
+      href={CANVAS_APPS_LIBRARY_PATH}
     />
   );
 }
@@ -198,7 +199,7 @@ function IdeRecencyCard(_props: ComponentSurfaceProps) {
 // ── Registry ─────────────────────────────────────────────────────────────────
 
 const DASHBOARD_DRILL: ComponentDrill = { kind: 'route', href: '/dashboard' };
-const BUILDER_DRILL: ComponentDrill = { kind: 'route', href: '/create?filter=build' };
+const BUILDER_DRILL: ComponentDrill = { kind: 'route', href: CANVAS_APPS_LIBRARY_PATH };
 
 export const CORE_COMPONENTS: ComponentDef[] = [
   // ── Dashboard home (`/dashboard`) ──

@@ -10,6 +10,7 @@
  */
 import type { ProtocolBody } from "./protocol.js";
 import { newAgent, tail, withAgent, WORLD_LIMITS, type WorldApproval, type WorldAsk, type WorldState } from "./worldModel.js";
+import { agentColourIndex, workForTool } from "./activityModel.js";
 import { clipText } from "@builderforce/spend-contract";
 import { isDependencyOrBuildPath } from "@builderforce/code/walk";
 
@@ -78,6 +79,7 @@ export function foldProtocol(state: WorldState, event: ProtocolBody, stamp: Fold
         ...(event.name ? { name: event.name } : {}),
         ...(event.parentId ? { parentId: event.parentId } : {}),
         source: event.source,
+        colorIndex: agentColourIndex(event.agentId),
       };
       return { ...state, agents: [...state.agents, agent] };
     }
@@ -94,23 +96,26 @@ export function foldProtocol(state: WorldState, event: ProtocolBody, stamp: Fold
           state: held ? "waiting" : next,
           ...(event.newRun ? { runs: agent.runs + 1 } : {}),
           ...(event.settled ? { task: undefined } : event.task !== undefined ? { task: event.task } : {}),
+          // A new or settled run, or one that stopped working, has no work in hand.
+          ...(event.settled || event.newRun || next === "idle" || next === "failed" ? { work: undefined } : {}),
           ...(event.output ? { output: event.output } : {}),
           tokens: agent.tokens + (event.tokens ?? 0),
           spentMc: agent.spentMc + (event.pricedMc ?? 0),
         };
       });
     case "agent.tool":
-      return withAgent(state, event.agentId, (agent) => ({ ...agent, tool: event.tool, ...(event.path && !isDependencyOrBuildPath(event.path) ? { focus: event.path } : {}) }));
+      return withAgent(state, event.agentId, (agent) => ({ ...agent, tool: event.tool, work: workForTool(event.tool), ...(event.path && !isDependencyOrBuildPath(event.path) ? { focus: event.path } : {}) }));
     case "agent.said":
-      return withAgent({ ...state, said: tail([...state.said, { ...stamp, from: event.agentId, text: clipText(event.text) }], WORLD_LIMITS.said) }, event.agentId, (agent) => ({ ...agent, said: clipText(event.text) }));
+      return withAgent({ ...state, said: tail([...state.said, { ...stamp, from: event.agentId, text: clipText(event.text) }], WORLD_LIMITS.said) }, event.agentId, (agent) => ({ ...agent, said: clipText(event.text), saidAt: stamp.ts }));
     case "file.changed": {
       // Dependency / build churn (`npm install` under node_modules, a build's dist/) is neither listed nor focused.
       if (isDependencyOrBuildPath(event.path)) return state;
       const change = { ...stamp, agentId: event.agentId, path: event.path, ...(event.tool ? { tool: event.tool } : {}), ...(event.change ? { change: event.change } : {}), ...(event.range ? { range: event.range } : {}) };
-      return withAgent({ ...state, files: tail([...state.files, change], WORLD_LIMITS.files) }, event.agentId, (agent) => ({ ...agent, focus: event.path }));
+      return withAgent({ ...state, files: tail([...state.files, change], WORLD_LIMITS.files) }, event.agentId, (agent) => ({ ...agent, focus: event.path, edits: (agent.edits ?? 0) + 1 }));
     }
     case "agent.message":
-      return { ...state, messages: tail([...state.messages, { ...stamp, from: event.from, to: event.to, event: event.event, summary: event.summary }], WORLD_LIMITS.messages) };
+      return withAgent({ ...state, messages: tail([...state.messages, { ...stamp, from: event.from, to: event.to, event: event.event, summary: event.summary }], WORLD_LIMITS.messages) },
+        event.from, (agent) => ({ ...agent, sent: (agent.sent ?? 0) + 1, sentTo: event.to }));
     case "agent.waiting":
       return raiseAsk(state, event, stamp.ts);
     case "agent.answered":

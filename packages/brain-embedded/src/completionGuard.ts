@@ -16,7 +16,7 @@
  */
 
 import type { GateVerdict } from '@builderforce/run-guards';
-import { markedLines, type PlaceholderHit } from './placeholderGuard';
+import { markedLines, shownWithMore, type PlaceholderHit } from './placeholderGuard';
 
 /** A tool call that marks a ticket finished. */
 const TICKET_UPDATE = /tasks[._]update/i;
@@ -147,6 +147,6 @@ export class PlaceholderLedger {
 /** What the model reads when it marks a ticket done over outstanding placeholders. */
 export function completionAdvisory(open: readonly PlaceholderHit[]): string | null {
   if (!open.length) return null;
-  const shown = open.slice(0, 3).map((h) => `${h.path}: \`${h.text}\``).join('; ');
-  return `MARKED DONE OVER A PLACEHOLDER. This run wrote ${open.length} placeholder(s) it has not removed — ${shown}${open.length > 3 ? ` (+${open.length - 3} more)` : ''}. A ticket is done when its code works in the product, not when a stub compiles. Finish the placeholder and keep the ticket done, or set it back to in_progress and name what blocks it.`;
+  const shown = shownWithMore(open.map((h) => `${h.path}: \`${h.text}\``), '; ');
+  return `MARKED DONE OVER A PLACEHOLDER. This run wrote ${open.length} placeholder(s) it has not removed — ${shown}. A ticket is done when its code works in the product, not when a stub compiles. Finish the placeholder and keep the ticket done, or set it back to in_progress and name what blocks it.`;
 }

@@ -7,7 +7,21 @@
  * Pure orchestration over an injected turn function and tool host, so it is testable
  * without a gateway or a runtime. A screenshot result is handed back as an IMAGE (an
  * `image_url` part), not a megabyte of base64 in the tool's text.
+ *
+ * Each model turn and each tool call is timed as a workflow span (`kernel`·`model_request`, `dispatch`) when the caller hands a
+ * sink: measurement only (the pipeline bench's before-baseline for D1); without one the loop runs exactly as it did.
  */
+import { measureWorkflow, type WorkflowScope, type WorkflowSink } from '@builderforce/agent-run/workflow-metrics';
+import { parseToolArgs } from '@builderforce/agent-loop/parse-tool-call';
+
+/** The telemetry label the browser worker's spans carry. A label, never a switch. */
+export const BROWSER_WORKER_ENTRY = 'browser-worker';
+
+/** Where the worker's spans go, and the run they belong to. */
+export interface WorkflowMeasure {
+  sink: WorkflowSink;
+  scope: Partial<WorkflowScope>;
+}
 
 export interface ToolSchema {
   type: 'function';
@@ -49,15 +63,6 @@ export interface BrowserToolHost {
 
 /** Tool rounds before the model is asked to answer with what it has — a runaway guard. */
 export const MAX_TOOL_ROUNDS = 16;
-
-function parseArgs(text: string): Record<string, unknown> {
-  try {
-    const parsed: unknown = JSON.parse(text || '{}');
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
-}
 
 /**
  * How a captured image is introduced. It rides in a `user` message (tool messages carry
@@ -109,11 +114,14 @@ export async function runWithTools(
   host: BrowserToolHost,
   model: string,
   prompt: string,
+  measure?: WorkflowMeasure,
 ): Promise<string> {
+  const timedTurn = (call: ModelTurnCall, step: number): Promise<ModelTurn> =>
+    measureWorkflow(measure?.sink, { ...measure?.scope, entryPoint: measure?.scope.entryPoint ?? BROWSER_WORKER_ENTRY, step, operation: 'model_request' }, 'kernel', () => turn(call));
   const messages: ChatMessage[] = [{ role: 'user', content: prompt }];
   const tools = host.schemas();
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-    const reply = await turn({ model, messages, tools });
+    const reply = await timedTurn({ model, messages, tools }, round);
     const calls = reply.toolCalls ?? [];
     if (calls.length === 0) return reply.content ?? '';
     messages.push({
@@ -124,7 +132,7 @@ export async function runWithTools(
     for (const call of calls) {
       let result: unknown;
       try {
-        result = await host.execute(call.name, parseArgs(call.arguments));
+        result = await measureWorkflow(measure?.sink, { ...measure?.scope, entryPoint: measure?.scope.entryPoint ?? BROWSER_WORKER_ENTRY, step: round }, 'dispatch', () => host.execute(call.name, parseToolArgs(call.arguments).args));
       } catch (error) {
         result = { ok: false, error: error instanceof Error ? error.message : String(error) };
       }
@@ -132,6 +140,6 @@ export async function runWithTools(
     }
     keepLatestImage(messages);
   }
-  const closing = await turn({ model, messages: [...messages, { role: 'user', content: 'Answer now with what you have found; no more tools.' }] });
+  const closing = await timedTurn({ model, messages: [...messages, { role: 'user', content: 'Answer now with what you have found; no more tools.' }] }, MAX_TOOL_ROUNDS);
   return closing.content ?? '';
 }

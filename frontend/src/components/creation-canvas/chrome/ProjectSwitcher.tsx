@@ -1,6 +1,7 @@
 // No 'use client' directive: rendered only inside the `CreationCanvas` client boundary.
+import { canvasSessionPath } from '@/lib/canvas/canvasHost';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { CanvasAppPanel } from '@/components/apps/CanvasAppPanel';
 import { useTranslations } from 'next-intl';
 import { Icon } from '@/components/ui/Icon';
@@ -8,6 +9,7 @@ import { useNewCanvas } from '@/components/navigation/useNewCanvas';
 import { useRecentBoards } from '@/components/navigation/useRecentBoards';
 import { useOptionalProjectScope } from '@/lib/ProjectScopeContext';
 import { StudioPopover } from './StudioPopover';
+import { useRegisterWorldProjectMenu, useWorldProjectSites } from './worldHeaderTools';
 import styles from '../styles/studioHeader.module.css';
 
 export interface ProjectSwitcherProps {
@@ -15,13 +17,15 @@ export interface ProjectSwitcherProps {
   currentId: string;
   showProjectActions?: boolean;
   onExitToLibrary?: () => void;
+  /** Share this session — the World's project menu has it in its Library section, so it is offered here while the World is on screen. */
+  onShare?: () => void;
 }
 
 /** How many boards the menu lists; the library holds the rest. */
 const SWITCHER_LIMIT = 8;
 
 /** Mounted only while the menu is open, so nothing is fetched until somebody asks. */
-function SwitcherList({ currentId, close, onExitToLibrary }: { currentId: string; close: () => void; onExitToLibrary?: () => void }) {
+function SwitcherList({ currentId, close, onExitToLibrary, onShare }: { currentId: string; close: () => void; onExitToLibrary?: () => void; onShare?: () => void }) {
   const t = useTranslations('creationCanvas.studioHeader');
   const projectId = useOptionalProjectScope()?.currentProjectId ?? null;
   const { entries, loading, failed } = useRecentBoards(projectId);
@@ -33,29 +37,51 @@ function SwitcherList({ currentId, close, onExitToLibrary }: { currentId: string
     {!loading && !failed && shown.length === 0 && <p>{t('noApps')}</p>}
     {shown.map((entry) => <Link
       key={entry.id}
-      href={`/create/${entry.id}`}
+      href={canvasSessionPath(entry.id)}
       className={styles.switcherRow}
       aria-current={entry.id === currentId ? 'page' : undefined}
       onClick={close}
     >{entry.title}</Link>)}
+    <WorldSites close={close} />
     <button type="button" className={styles.switcherRow} onClick={newCanvas}><Icon name="plus" size={14} />{t('newApp')}</button>
+    {onShare && <button type="button" className={styles.switcherRow} data-testid="project-switcher-share" onClick={() => { close(); onShare(); }}><Icon name="share" size={14} />{t('share')}</button>}
     {onExitToLibrary && <button type="button" className={styles.switcherRow} onClick={() => { close(); onExitToLibrary(); }}>{t('back')}</button>}
   </div>;
 }
 
-/** The session's name, as the way to another of your apps. */
-export function ProjectSwitcher({ title, currentId, showProjectActions, onExitToLibrary }: ProjectSwitcherProps) {
+/** The World's sites (each reviewed folder is one), while the World is on screen: picking one flies the world to it. */
+function WorldSites({ close }: { close: () => void }) {
+  const sites = useWorldProjectSites();
+  if (!sites || sites.sites.length === 0) return null;
+  return <div role="group" aria-label={sites.heading} data-testid="project-switcher-sites">
+    <strong>{sites.heading}</strong>
+    {sites.sites.map((site) => <button
+      key={site.rootId}
+      type="button"
+      className={styles.switcherRow}
+      aria-current={site.rootId === sites.current ? 'true' : undefined}
+      onClick={() => { sites.selectRoot(site.rootId); close(); }}
+    ><Icon name="globe" size={14} />{site.title}</button>)}
+  </div>;
+}
+
+/** The session's name, as the way to another of your apps — and, while the World is on screen, its project menu (`pop:proj`). */
+export function ProjectSwitcher({ title, currentId, showProjectActions, onExitToLibrary, onShare }: ProjectSwitcherProps) {
   const t = useTranslations('creationCanvas.studioHeader');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [open, setOpen] = useState(false);
+  useRegisterWorldProjectMenu(useCallback(() => setOpen(true), []));
   return <StudioPopover dismissible={!drawerOpen}
+    open={open}
+    onOpenChange={setOpen}
     label={t('projectSwitcher', { title })}
     align="start"
     trigger={<><strong className={styles.title} aria-current="page">{title}</strong><Icon name="chevron-down" size={13} /></>}
   >
     {(close) => <>
-      <SwitcherList currentId={currentId} close={close} onExitToLibrary={onExitToLibrary} />
+      <SwitcherList currentId={currentId} close={close} onExitToLibrary={onExitToLibrary} onShare={onShare} />
       {showProjectActions && (
-        <CanvasAppPanel sessionId={currentId} onOpenChange={(open) => { setDrawerOpen(open); if (!open) close(); }} />
+        <CanvasAppPanel sessionId={currentId} onOpenChange={(next) => { setDrawerOpen(next); if (!next) close(); }} />
       )}
     </>}
   </StudioPopover>;

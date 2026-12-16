@@ -27,11 +27,10 @@ Dites « construis-moi une équipe d’agents et lance-la » partout où vous pa
 | Où vous le demandez | Ce qui se passe |
 |---|---|
 | Creation Canvas | Le modèle crée le kit, ou ajoute l’équipe à l’app que vous construisez, relance l’exécution de l’app et lance l’équipe |
-| Studio | La même chose, dans l’aperçu du projet |
 | Le chat de l’app web | Le modèle ajoute l’équipe à votre projet et vous indique d’ouvrir son aperçu, où elle se lance |
 | VS Code | Le modèle ajoute l’équipe à votre espace de travail et, avec votre accord, exécute `/launch` pour vous |
 
-Vous pouvez aussi le faire à la main : `/starter-kit growth-workforce` puis `/launch` dans VS Code, ou Run dans l’aperçu Studio. Une app composée uniquement d’agents s’exécute désormais dans l’aperçu du navigateur, et l’aperçu s’ouvre sur son Monde des agents.
+Vous pouvez aussi le faire à la main : `/starter-kit growth-workforce` puis `/launch` dans VS Code, ou Run dans l’aperçu du canevas. Une app composée uniquement d’agents s’exécute désormais dans l’aperçu du navigateur, et l’aperçu s’ouvre sur son Monde des agents.
 
 Quelle que soit la manière dont vous commencez, le modèle vous indique la seule étape qui vous revient : accepter ce que l’équipe demande.
 
@@ -49,7 +48,7 @@ Lancer une équipe ne la démarre pas. Le Monde des agents montre d’abord ce q
     { "label": "Démarrer", "note": "Le chef d’équipe reçoit les objectifs et confie le travail aux autres.", "hue": "run" },
     { "label": "Approuver", "note": "En autonomie supervisée, chaque action externe attend une personne.", "hue": "measure" }
   ],
-  "caption": "Les mêmes étapes dans le lanceur VS Code, l’aperçu Studio et la salle 3D."
+  "caption": "Les mêmes étapes dans le lanceur VS Code, l’aperçu du canevas et la salle 3D."
 }
 ```
 

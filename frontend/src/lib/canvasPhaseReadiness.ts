@@ -133,3 +133,11 @@ export function nextPhaseOffer(phase: CanvasPhase, byPhase: Readonly<Record<Canv
 export function frontierPhase(signals: ReadinessSignals): CanvasPhase {
   return CANVAS_PHASES.find((phase) => !phaseReadiness(phase, signals).done) ?? CANVAS_PHASES[CANVAS_PHASES.length - 1]!;
 }
+
+/**
+ * THE frontier of a board, from what is on it — the one computation the canvas, the library and
+ * the board record's reported `frontier` (which the server stores and never derives) all use.
+ */
+export function boardFrontier(nodes: readonly ReadinessNode[]): CanvasPhase {
+  return frontierPhase(readinessSignals(nodes));
+}

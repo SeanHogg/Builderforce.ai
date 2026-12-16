@@ -94,6 +94,8 @@ export { createLocalSuccessFederation } from './localSuccess/localSuccessFederat
 // E5: a host's explicit thumbs-up / thumbs-down on a chat's latest local reply — the
 // `rating` verdict for the deferred local-success label (lever `e5_verified_local_label`).
 export { submitLocalTurnVerdict } from './localSuccess/verifiedLocalLabel';
+// The text of a message's content (text parts joined) — ONE reader for hosts and the local-success verdict.
+export { contentText } from './localSuccess/turnFeatures';
 export type { LocalSuccessFederation, LocalSuccessFleetHead, LocalSuccessContribution } from './localSuccess/localSuccessFederation';
 // The per-turn affect block, appraised on this device by Evermind's local limbic — the
 // replacement for the per-turn `/api/limbic/block` call on every host.
@@ -271,6 +273,15 @@ export { servedModelLabel, type ServedModelLabel } from './servedModelLabel';
 // can light up the still-live conversations in a session list / dropdown).
 export { subscribeRunStore, getGlobalRunState } from './brainRunStore';
 export type { GlobalRunState } from './brainRunStore';
+
+// How a conversation starts a run (`prepareRun` laid over its request, the Stop-before-start answer, the continuation, then
+// `startRun`), without React: the hook's `launch` and the pipeline bench's Rovr driver call the same function.
+export { bindConversationContinuation, launchConversationRun } from './launchConversationRun';
+export { releaseContinuation } from './runStore/continueChat';
+export type { ConversationLaunchPorts, PrepareRun } from './launchConversationRun';
+// The ONE request a conversation builds for a turn (`useBrainConversation` builds through it too).
+export { buildConversationRequest } from './buildConversationRequest';
+export type { ConversationRequestBase } from './buildConversationRequest';
 
 // Framework-free run-loop entry + observation — a non-React host (e.g. the native
 // VS Code chat participant) drives a run with `runBrainLoop`/`startRun` and observes

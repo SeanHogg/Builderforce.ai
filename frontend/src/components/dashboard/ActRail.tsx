@@ -1,3 +1,4 @@
+import { canvasSessionPath } from '@/lib/canvas/canvasHost';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { Icon } from '@/components/ui/Icon';
@@ -27,7 +28,7 @@ export function ActRail() {
       {METHOD_STEP_SPECS.map((step, index) => {
         const current = journey.stage === 'idea' && journey.act === step.id;
         const href = journey.activeSessionId
-          ? `/create/${encodeURIComponent(journey.activeSessionId)}`
+          ? canvasSessionPath(journey.activeSessionId)
           : canvasIntentHref(t(methodStepKey(step.id, 'prompt')));
         const gate = STEP_GATE[step.id];
 

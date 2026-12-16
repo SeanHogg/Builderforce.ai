@@ -34,7 +34,7 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "@seanhogg/builderforce-brain-embedded": "link:../../brain-embedded",
+    "@seanhogg/builderforce-brain-embedded": "link:../brain-embedded",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1"
   },

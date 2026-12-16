@@ -23,6 +23,7 @@
  * Mounted inside the Brain action providers — see `ConditionalAppShell`. Renders no UI.
  */
 
+import { canvasSessionPath } from '@/lib/canvas/canvasHost';
 import { useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useRegisterBrainActions, type BrainAction } from '@/lib/brain';
@@ -71,7 +72,7 @@ export function CanvasPanelBrainBridge() {
           ...(typeof input.text === 'string' ? { text: input.text } : {}),
           stickies,
         });
-        router.push(`/create/${sessionId}`);
+        router.push(canvasSessionPath(sessionId));
         return { opened: true, sessionId, title: input.title ?? null, notes: stickies.length };
       },
     },

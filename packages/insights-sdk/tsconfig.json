@@ -12,12 +12,12 @@
     "lib": ["ES2022", "DOM"],
     "types": ["node", "vitest/globals"],
     "outDir": "dist",
-    "rootDir": "..",
+    "rootDir": "../..",
     "paths": {
-      "@builderforce/interaction-contract": ["../packages/interaction-contract/src/index.ts"],
-      "@builderforce/diagnostics-report": ["../packages/diagnostics-report/src/index.ts"],
-      "@builderforce/secret-redaction": ["../packages/secret-redaction/src/index.ts"],
-      "@builderforce/write-outbox": ["../packages/write-outbox/src/index.ts"]
+      "@builderforce/interaction-contract": ["../interaction-contract/src/index.ts"],
+      "@builderforce/diagnostics-report": ["../diagnostics-report/src/index.ts"],
+      "@builderforce/secret-redaction": ["../secret-redaction/src/index.ts"],
+      "@builderforce/write-outbox": ["../write-outbox/src/index.ts"]
     }
   },
   "include": ["src/**/*.ts"],

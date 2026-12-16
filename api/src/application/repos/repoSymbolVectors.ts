@@ -26,6 +26,7 @@
 
 import type { MapSymbol, RepoGraph } from '@builderforce/code/graph';
 import { sha256Hex, type IndexDoc } from '@seanhogg/builderforce-memory/knowledge';
+import { base64ToBytes, bytesToBase64 } from '../../domain/shared/bytes';
 import type { Env } from '../../env';
 import { fnv1a32 } from '@builderforce/code/hash';
 import { MEMORY_EMBEDDING_FINGERPRINT, embedMemoryTexts, isMemoryEmbeddingCurrent, type EmbeddingEnv } from '../memory/memoryEmbedding';
@@ -85,20 +86,6 @@ export function quantize(vector: readonly number[]): Int8Array {
   return out;
 }
 
-function toBase64(bytes: Int8Array): string {
-  const u = new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  let s = '';
-  for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]!);
-  return btoa(s);
-}
-
-function fromBase64(text: string): Int8Array {
-  const s = atob(text);
-  const out = new Int8Array(s.length);
-  for (let i = 0; i < s.length; i++) out[i] = (s.charCodeAt(i) << 24) >> 24;
-  return out;
-}
-
 /** The definitions the dense arm covers: top-level before nested, then by file rank. */
 export function denseCandidates(graph: RepoGraph, cap: number = MAX_DENSE_DEFINITIONS): MapSymbol[] {
   const rank = graph.graph.pagerank(new Array<number>(graph.graph.length).fill(1));
@@ -133,7 +120,7 @@ async function readStored(bucket: R2Bucket, key: string): Promise<Map<string, In
     if (!obj) return new Map();
     const parsed = (await obj.json()) as StoredVectors;
     if (parsed?.version !== VECTORS_VERSION || !isMemoryEmbeddingCurrent(parsed.fingerprint)) return new Map();
-    return new Map(Object.entries(parsed.entries).map(([hash, b64]) => [hash, fromBase64(b64)]));
+    return new Map(Object.entries(parsed.entries).map(([hash, b64]) => [hash, new Int8Array(base64ToBytes(b64).buffer)]));
   } catch (error) {
     reportCaughtError(error, { source: SOURCE, operation: 'readStored', level: 'warning', context: { key } });
     return new Map();
@@ -142,7 +129,7 @@ async function readStored(bucket: R2Bucket, key: string): Promise<Map<string, In
 
 async function writeStored(bucket: R2Bucket, key: string, vectors: Map<string, Int8Array>): Promise<void> {
   const entries: Record<string, string> = {};
-  for (const [hash, v] of vectors) entries[hash] = toBase64(v);
+  for (const [hash, v] of vectors) entries[hash] = bytesToBase64(v);
   const body: StoredVectors = { version: VECTORS_VERSION, fingerprint: MEMORY_EMBEDDING_FINGERPRINT, entries };
   try {
     await bucket.put(key, JSON.stringify(body), { httpMetadata: { contentType: 'application/json' } });

@@ -15,7 +15,7 @@ import { ProjectDiagnosticsStrip } from './ProjectDiagnosticsStrip';
 import { ProjectConnectionsStrip } from './ProjectConnectionsStrip';
 import type { ProjectConnection } from '@/lib/projectConnections';
 import { tableWrapStyle, tableStyle } from './dataTableStyles';
-import { canvasAppPath } from '@/lib/studio/studioHost';
+import { canvasAppPath } from '@/lib/canvas/canvasHost';
 
 export interface ProjectTableProps {
   projects: Project[];

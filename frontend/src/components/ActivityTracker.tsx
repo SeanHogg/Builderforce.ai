@@ -1,3 +1,4 @@
+import { isCanvasRoute } from '@/lib/canvas/canvasHost';
 import { Suspense, useEffect, useRef } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/lib/AuthContext';
@@ -61,7 +62,7 @@ export default function ActivityTracker() {
     };
   }, [isAuthenticated]);
 
-  return pathname === '/create' || pathname.startsWith('/create/')
+  return isCanvasRoute(pathname)
     ? <Suspense fallback={null}><LegacyCreationRouteActivity /></Suspense>
     : null;
 }

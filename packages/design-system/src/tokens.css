@@ -76,30 +76,68 @@
 
   /* ── The stage (3D surfaces and the Agent World) ───────────────────────────────── */
   /* Roles that match a `--bf-*` role are mapped onto it, so the stage flips with the app. */
-  --stage-bg: var(--bf-surface);
   --stage-text: var(--bf-text);
   --stage-muted: var(--bf-text-muted);
   --stage-border: var(--bf-border);
-  --stage-accent: var(--bf-accent);
-  --stage-grid: #1a2029;
-  --stage-grid-section: var(--bf-border-strong);
-  --stage-envelope: #34404f;
+  /* The World's own values for the five roles a host may repaint (the web board does, for its model and room
+     viewports). `--stage-world-*` is never overridden, so a world nested in such a host restores its palette from it. */
+  --stage-world-bg: #0d1014;
+  --stage-world-grid: #1a2029;
+  --stage-world-grid-section: var(--bf-border-strong);
+  --stage-world-envelope: #34404f;
+  --stage-world-accent: var(--bf-accent);
+  --stage-bg: var(--stage-world-bg);
+  --stage-accent: var(--stage-world-accent);
+  --stage-grid: var(--stage-world-grid);
+  --stage-grid-section: var(--stage-world-grid-section);
+  --stage-envelope: var(--stage-world-envelope);
   --stage-ground: #10141a;
+  /* The band of ground just around the raised plaza: the mockup's dark navy ring, a step between ground and plaza. */
+  --stage-ground-ring: #141a23;
   --stage-district: #1b222c;
   --stage-road: #1c232d;
   --stage-plaza: #1e2733;
   --stage-wall: #3a4656;
   --stage-fog: #0d1014;
+  /* The sky: the scene background behind the fog, and the hemisphere light's sky and ground colours. */
+  --stage-sky: var(--stage-bg);
+  --stage-light-sky: #ffffff;
+  --stage-light-ground: #445566;
+  /* A building's body is the envelope; its roof takes the site's colour (the mockup's warm orange by default). */
+  --stage-building-body: var(--stage-envelope);
+  --stage-roof: var(--stage-site-1);
+  /* The ORDERED per-site set (a website lot's roof, a place's accent). Code indexes it with `siteColour(i)`, wrapping. */
+  --stage-site-1: #ff7a59;
+  --stage-site-2: #5ad1c9;
+  --stage-site-3: #e0a429;
+  --stage-site-4: #a371f7;
+  --stage-site-5: #4c8dff;
+  --stage-site-6: #2fb36b;
+  /* The ORDERED agent palette (the mockup's leadA, leadB, cc, copilot, growth, researcher, writer). `agentColour(i)`. */
+  --stage-agent-1: #4c8dff;
+  --stage-agent-2: #22b8c7;
+  --stage-agent-3: #e0a429;
+  --stage-agent-4: #a371f7;
+  --stage-agent-5: #2fb36b;
+  --stage-agent-6: #46c486;
+  --stage-agent-7: #7bd389;
+  /* The HUD: glass panels floating over the stage. */
+  --stage-hud-bg: var(--stage-glass);
+  --stage-hud-text: var(--stage-text);
+  --stage-hud-border: var(--stage-border);
+  /* An added / removed line in the world's editor. */
+  --stage-add-bg: rgb(63 185 80 / 15%);
+  --stage-del-bg: rgb(248 81 73 / 13%);
   --stage-glass: rgb(22 26 32 / 88%);
   --stage-shadow: 0 8px 28px rgb(0 0 0 / 45%);
-  /* The keyboard-focus ring on a stage control: the accent, lifted off the ground in each theme. */
-  --stage-focus: color-mix(in srgb, var(--bf-accent) 80%, white);
+  /* The keyboard-focus and selection ring on the stage: the mockup's cyan, distinct from the blue accent. */
+  --stage-focus: #8fd3ff;
   /* The Agent World's two tones with no `--bf-*` role: a recovering agent, and the desk it sits at. */
   --stage-recovering: #a371f7;
   --stage-desk: #8a6a45;
   /* The room's palette (dark). WebGL cannot read a `var()`, so `readTokenColors` resolves these. */
   --stage-room-sky: #141821;
-  --stage-room-floor: #1e2430;
+  --stage-room-floor: #2a3340;
   --stage-room-wall: #232a37;
   --stage-room-table: #39424f;
   --stage-room-panel: #2b3340;
@@ -120,24 +158,45 @@
 }
 
 html[data-theme='light'] {
-  --stage-envelope: #fbfcfd;
-  --stage-grid: #c3ccd7;
+  --stage-world-bg: #eef1f5;
+  --stage-world-envelope: #fbfcfd;
+  --stage-world-grid: #c3ccd7;
+  /* Restated so each theme block names its envelope and grid roles; both still come from the world source. */
+  --stage-envelope: var(--stage-world-envelope);
+  --stage-grid: var(--stage-world-grid);
   --stage-ground: #e3e8ee;
+  --stage-ground-ring: #d9e0e8;
   --stage-district: #d4dbe4;
   --stage-road: #cbd3dd;
   --stage-plaza: #cfd8e3;
   --stage-wall: #c9d1db;
   --stage-fog: #eef1f5;
-  --stage-glass: rgb(255 255 255 / 88%);
+  --stage-glass: rgb(255 255 255 / 92%);
   --stage-shadow: 0 8px 24px rgb(20 30 50 / 16%);
   /* The input box (light): a white card on slate. */
   --bf-field: #ffffff;
 
-  --stage-focus: color-mix(in srgb, var(--bf-accent) 80%, black);
+  /* Light site and agent sets: the same hues, darkened until each clears 3:1 against the light ground and plaza. */
+  --stage-site-1: #c8502c;
+  --stage-site-2: #117e77;
+  --stage-site-3: #946300;
+  --stage-site-4: #8250df;
+  --stage-site-5: #1f5fd6;
+  --stage-site-6: #1a7f37;
+  --stage-agent-1: #1f5fd6;
+  --stage-agent-2: #0e7f8c;
+  --stage-agent-3: #946300;
+  --stage-agent-4: #8250df;
+  --stage-agent-5: #1a7f37;
+  --stage-agent-6: #2a7d4f;
+  --stage-agent-7: #3d7a2a;
+  --stage-add-bg: rgb(26 127 55 / 12%);
+  --stage-del-bg: rgb(198 40 40 / 10%);
+  --stage-focus: #0a58ca;
   --stage-recovering: #8250df;
   --stage-desk: #8a6a45;
   --stage-room-sky: #dbe3f0;
-  --stage-room-floor: #c9d1de;
+  --stage-room-floor: #e9edf2;
   --stage-room-wall: #e6ebf3;
   --stage-room-table: #9aa6ba;
   --stage-room-panel: #f6f8fb;

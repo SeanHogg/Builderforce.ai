@@ -1,3 +1,4 @@
+import { canvasSessionPath } from '@/lib/canvas/canvasHost';
 import { useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { creationSessionFoldersApi, creationSessionsApi } from '@/lib/builderforceApi';
@@ -110,11 +111,11 @@ export function useCreationLibraryActions({ status, reload, reloadFolders, clear
     }, [reload]),
     duplicate: useCallback(async (sessionId: string) => {
       const copy = await creationSessionsApi.duplicate(sessionId);
-      router.push(`/create/${copy.session.id}`);
+      router.push(canvasSessionPath(copy.session.id));
     }, [router]),
     share: useCallback((sessionId: string) => {
       trackActivity('creation_session_shared', { sessionId, metadata: { clientSurface: 'web', intent: 'open_share' } });
-      router.push(`/create/${sessionId}?share=1`);
+      router.push(canvasSessionPath(sessionId, { share: '1' }));
     }, [router]),
     rename: useCallback(async (sessionId: string, title: string) => {
       await creationSessionsApi.update(sessionId, { title });

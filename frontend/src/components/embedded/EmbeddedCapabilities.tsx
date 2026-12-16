@@ -1,5 +1,6 @@
 'use client';
 
+import { CANVAS_ROUTE } from '@/lib/canvas/canvasHost';
 import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
@@ -195,7 +196,7 @@ export function EmbeddedCapabilities() {
         <div className={styles.eyebrow}>{t('eyebrow')}</div>
         <h1>{t('title')}</h1>
         <p>{t('subtitle')}</p>
-        <Link className={styles.canvasLink} href="/create">{t('openCanvas')} <span aria-hidden="true">→</span></Link>
+        <Link className={styles.canvasLink} href={CANVAS_ROUTE}>{t('openCanvas')} <span aria-hidden="true">→</span></Link>
       </div>
       <div className={styles.heroMetric}>
         {activeCount === null

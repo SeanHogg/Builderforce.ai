@@ -2,7 +2,7 @@
 
 import { Icon } from '@/components/ui/Icon';
 import { useTranslations } from 'next-intl';
-import { StudioSyncIndicator } from '@/components/studio/StudioSyncStatus';
+import { CanvasSyncIndicator } from './CanvasSyncStatus';
 import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
 import { useBoardTopBarActions } from '@/lib/canvas/boardTopBarActions';
 import type { BoardTopBarAction } from '@/lib/canvas/boardTopBarActions';
@@ -32,7 +32,7 @@ export function CanvasTopBarActions() {
   const share = actions && actions.sessionId === active.sessionId ? actions.share : null;
   return (
     <div role="group" aria-label={t('label')} data-testid="canvas-top-bar-actions" className={styles.actions}>
-      <StudioSyncIndicator />
+      <CanvasSyncIndicator />
       <BoardActionButtons share={share} />
     </div>
   );

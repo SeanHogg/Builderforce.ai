@@ -17,6 +17,10 @@ import type { BrainRunRequest } from './runTypes';
 import type { BrainRunContext } from './brainRunContext';
 import { adoptAnswerWithoutModel } from './adoptAnswer';
 import { bounded, PREFLIGHT_PROBE_MS } from './deadline';
+import { MAX_RECALL_HINT_CHARS, recallQuery } from '@builderforce/agent-run/recall';
+
+// The recall query is the agent's, once (`@builderforce/agent-run/recall`); re-exported for the callers that import it from here.
+export { MAX_RECALL_HINT_CHARS, recallQuery };
 
 /** The pre-turn recall, the memory block it adds to the prompt, and that block's cost. */
 export interface RunRecall {
@@ -27,20 +31,6 @@ export interface RunRecall {
   /** The prompt tokens the block adds to EVERY call of this run — the cost side of
    *  recall, sent with each call beside what compaction saved it. */
   blockTokens: number;
-}
-
-/** The most hint text a recall query carries — the search is a query, not a document. */
-export const MAX_RECALL_HINT_CHARS = 600;
-
-/**
- * The recall query: the user's request, plus the host's hint (focus-file paths and their
- * top headings, PRD 35 E2) when there is one. No request ⇒ the request as it is — a hint
- * alone is not a question. Pure.
- */
-export function recallQuery(userText: string, hint?: string | null): string {
-  const extra = (hint ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_RECALL_HINT_CHARS);
-  if (!extra || !userText.trim()) return userText;
-  return `${userText.trim()}\n\n${extra}`;
 }
 
 /**

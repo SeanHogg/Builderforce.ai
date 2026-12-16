@@ -1,0 +1,164 @@
+/**
+ * The unification check (spec §6): fingerprints of the SAME prompt on different surfaces are compared, and anything that
+ * differs is a finding unless `surfaceProfile.json` allows it (a surface's own steps and helpers). The reference for each field is what most surfaces did (ties
+ * go to the surface listed first), so one surface that skips a step, runs its own copy or falls back is the one named.
+ * Every finding names where the surface diverges: the step's or helper's registered owner. Pure.
+ */
+
+import { stableStringify } from "@builderforce/agent-tools";
+import type { Fingerprint } from "./contract.js";
+
+/**
+ * `surfaceProfile.json`: each surface's OWN steps (`stage` or `stage:operation`), the helpers it may report differently, the
+ * name it gives each canonical tool when that differs (`toolNames`: canonical → surface name), and the file owning each own step.
+ */
+export interface SurfaceProfile {
+  surfaces: Record<string, { ownOperations: string[]; allowedHelpers: string[]; toolNames?: Record<string, string> }>;
+  owners: Record<string, string>;
+}
+
+/** `stepOwners.json`: the shared pipeline's owners and the helpers every surface must report alike. */
+export interface StepOwners {
+  comparedHelpers: string[];
+  owners: Record<string, string>;
+}
+
+/** Both data files, read as one rule set. */
+export interface ConsistencyRules {
+  surfaces: SurfaceProfile["surfaces"];
+  /** Owners of surface-own steps (`surfaceProfile.json`). */
+  surfaceOwners: Record<string, string>;
+  comparedHelpers: string[];
+  /** Owners of shared steps and helpers (`stepOwners.json`). */
+  owners: Record<string, string>;
+}
+
+export function consistencyRules(profile: SurfaceProfile, stepOwners: StepOwners): ConsistencyRules {
+  return { surfaces: profile.surfaces, surfaceOwners: profile.owners, comparedHelpers: stepOwners.comparedHelpers, owners: stepOwners.owners };
+}
+
+export interface ConsistencyFinding {
+  surface: string;
+  prompt: string;
+  /** What differs: `path`, `helpers.<name>`, `toolSequence`, `modelTurns`, `accepted`, `toolNaming`, `repeatPath` or `missing`. */
+  field: string;
+  expected: string;
+  actual: string;
+  divergesAt: string;
+}
+
+/** The path with the surface's own (allowed) operations removed, consecutive repeats collapsed again. */
+export function comparablePath(fp: Fingerprint, profile: ConsistencyRules): string[] {
+  const own = new Set(profile.surfaces[fp.surface]?.ownOperations ?? []);
+  const out: string[] = [];
+  for (const step of fp.path) if (!own.has(step) && out[out.length - 1] !== step) out.push(step);
+  return out;
+}
+
+/** The value most entries share; ties go to the earliest. */
+export function majority(values: readonly string[]): string | undefined {
+  const counts = new Map<string, number>();
+  for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
+  let best: string | undefined;
+  for (const v of values) if (best === undefined || counts.get(v)! > counts.get(best)!) best = v;
+  return best;
+}
+
+/** The owner of a step or field: a surface-own step's owner, else the shared owner of `stage:operation`, then of its `stage`. */
+export function ownerOf(key: string, profile: ConsistencyRules): string {
+  const stage = key.split(":")[0]!;
+  return profile.surfaceOwners[key] ?? profile.owners[key] ?? profile.owners[stage] ?? "unregistered owner";
+}
+
+/** The first step where `actual` leaves `expected`, as (expected step, actual step). */
+function firstDivergence(expected: readonly string[], actual: readonly string[]): { expected: string; actual: string } | undefined {
+  for (let i = 0; i < Math.max(expected.length, actual.length); i += 1) {
+    if (expected[i] !== actual[i]) return { expected: expected[i] ?? "(end)", actual: actual[i] ?? "(end)" };
+  }
+  return undefined;
+}
+
+function compareField(
+  fingerprints: readonly Fingerprint[], field: string, valueOf: (fp: Fingerprint) => unknown, owner: string,
+  skip: (fp: Fingerprint) => boolean = () => false,
+): ConsistencyFinding[] {
+  const considered = fingerprints.filter((fp) => !skip(fp));
+  const values = considered.map((fp) => stableStringify(valueOf(fp)));
+  const reference = majority(values);
+  return considered.flatMap((fp, i) => values[i] === reference ? [] : [{
+    surface: fp.surface, prompt: fp.promptId, field, expected: reference ?? "", actual: values[i]!, divergesAt: owner,
+  }]);
+}
+
+/** The surface's renamed tools: `[canonical, its own name]` for every non-identity `toolNames` entry. */
+export function renamedTools(surface: string, profile: Pick<ConsistencyRules, "surfaces">): [string, string][] {
+  return Object.entries(profile.surfaces[surface]?.toolNames ?? {}).filter(([canonical, own]) => canonical !== own);
+}
+
+/** A surface that calls a canonical tool by another name: a real divergence (one catalog, D2), named once per tool per prompt it used. */
+export function toolNamingFindings(fp: Fingerprint, profile: ConsistencyRules): ConsistencyFinding[] {
+  return renamedTools(fp.surface, profile).filter(([canonical]) => fp.toolSequence.includes(canonical)).map(([canonical, own]) => ({
+    surface: fp.surface, prompt: fp.promptId, field: "toolNaming", expected: canonical, actual: own, divergesAt: ownerOf("toolNaming", profile),
+  }));
+}
+
+/**
+ * The repeats of ONE (prompt, surface) must take one path (D5): the first repeat whose path leaves repeat 0's is named, at the
+ * step where it leaves. At most one finding per cell.
+ */
+export function repeatPathFindings(repeats: readonly Fingerprint[], profile: ConsistencyRules): ConsistencyFinding[] {
+  const [first, ...rest] = repeats;
+  if (!first) return [];
+  for (const [i, fp] of rest.entries()) {
+    const at = firstDivergence(first.path, fp.path);
+    if (!at) continue;
+    const step = at.expected !== "(end)" ? at.expected : at.actual;
+    return [{ surface: fp.surface, prompt: fp.promptId, field: "repeatPath", expected: at.expected, actual: `${at.actual} (repeat ${i + 1})`, divergesAt: ownerOf(step, profile) }];
+  }
+  return [];
+}
+
+/** A selected surface the prompt runs on that produced no fingerprint for it: the cell is missing, never silently skipped. */
+export function missingSurfaceFindings(fingerprints: readonly Fingerprint[], expected: Readonly<Record<string, readonly string[]>>): ConsistencyFinding[] {
+  const present = new Set(fingerprints.map((fp) => `${fp.promptId}\u0000${fp.surface}`));
+  return Object.entries(expected).flatMap(([prompt, surfaces]) => surfaces.filter((surface) => !present.has(`${prompt}\u0000${surface}`)).map((surface) => ({
+    surface, prompt, field: "missing", expected: "a run", actual: "no record", divergesAt: `the ${surface} bench suite (src/benchTargets.json)`,
+  })));
+}
+
+/** Every divergence among one prompt's fingerprints (one per surface). */
+export function compareFingerprints(fingerprints: readonly Fingerprint[], profile: ConsistencyRules): ConsistencyFinding[] {
+  const findings: ConsistencyFinding[] = [];
+  for (const fp of fingerprints) {
+    if (!fp.accepted) findings.push({ surface: fp.surface, prompt: fp.promptId, field: "accepted", expected: "true", actual: "false", divergesAt: ownerOf("accepted", profile) });
+    findings.push(...toolNamingFindings(fp, profile));
+  }
+  if (fingerprints.length < 2) return findings;
+
+  const paths = fingerprints.map((fp) => comparablePath(fp, profile));
+  const reference = majority(paths.map((p) => JSON.stringify(p)));
+  const expected = reference ? (JSON.parse(reference) as string[]) : [];
+  fingerprints.forEach((fp, i) => {
+    const at = firstDivergence(expected, paths[i]!);
+    if (!at) return;
+    const step = at.expected !== "(end)" ? at.expected : at.actual;
+    findings.push({ surface: fp.surface, prompt: fp.promptId, field: "path", expected: at.expected, actual: at.actual, divergesAt: ownerOf(step, profile) });
+  });
+
+  for (const helper of profile.comparedHelpers) {
+    findings.push(...compareField(
+      fingerprints, `helpers.${helper}`, (fp) => (fp.helpers as Record<string, unknown>)[helper] ?? null, ownerOf(helper, profile),
+      (fp) => profile.surfaces[fp.surface]?.allowedHelpers.includes(helper) ?? false,
+    ));
+  }
+  findings.push(...compareField(fingerprints, "toolSequence", (fp) => fp.toolSequence, ownerOf("toolSequence", profile)));
+  findings.push(...compareField(fingerprints, "modelTurns", (fp) => fp.modelTurns, ownerOf("modelTurns", profile)));
+  return findings;
+}
+
+/** Group fingerprints by prompt and compare each group. */
+export function consistencyFindings(fingerprints: readonly Fingerprint[], profile: ConsistencyRules): ConsistencyFinding[] {
+  const byPrompt = new Map<string, Fingerprint[]>();
+  for (const fp of fingerprints) byPrompt.set(fp.promptId, [...(byPrompt.get(fp.promptId) ?? []), fp]);
+  return [...byPrompt.values()].flatMap((group) => compareFingerprints(group, profile));
+}

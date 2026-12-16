@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { createRunLog, type RunLog } from '@/lib/runLog';
+import { createHeldWriter, createRunLog, type RunLog } from '@/lib/runLog';
 
 type Writer = (data: string) => void;
 
@@ -23,25 +23,26 @@ export interface WorkspaceLogs {
  * Every line the run pipeline authors goes through a `RunLog` so it is (a)
  * translated and (b) formatted by one colour/glyph vocabulary. `npm`/`vite`/`tsc`
  * output is teed through `log.raw` untouched — the tool's own words stay
- * verbatim so they remain searchable. The writers are state, not refs, so a log
- * rebinds when its terminal mounts and nothing reads a ref during render.
+ * verbatim so they remain searchable. Each terminal has ONE writer for the
+ * workspace's life (`createHeldWriter`): what the auto-started run writes before
+ * the xterm has loaded is held and replayed when it mounts, never dropped.
  */
 export function useWorkspaceLogs(): WorkspaceLogs {
   const t = useTranslations('ide');
-  const [terminalWriter, setTerminalWriter] = useState<Writer | undefined>();
-  const [outputWriter, setOutputWriter] = useState<Writer | undefined>();
+  const [terminal] = useState(createHeldWriter);
+  const [output] = useState(createHeldWriter);
 
   const translate = useCallback(
     (key: string, values?: Record<string, string | number>) => t(`runLog.${key}` as never, values as never),
     [t],
   );
 
-  const log = useMemo(() => createRunLog(terminalWriter, translate), [terminalWriter, translate]);
-  const publishLog = useMemo(() => createRunLog(outputWriter, translate), [outputWriter, translate]);
+  const log = useMemo(() => createRunLog(terminal.write, translate), [terminal, translate]);
+  const publishLog = useMemo(() => createRunLog(output.write, translate), [output, translate]);
 
-  const onTerminalReady = useCallback((write: Writer) => setTerminalWriter(() => write), []);
-  const onOutputReady = useCallback((write: Writer) => setOutputWriter(() => write), []);
-  const writeTerminal = useCallback((data: string) => terminalWriter?.(data), [terminalWriter]);
+  const onTerminalReady = useCallback((write: Writer) => terminal.attach(write), [terminal]);
+  const onOutputReady = useCallback((write: Writer) => output.attach(write), [output]);
+  const writeTerminal = useCallback((data: string) => terminal.write(data), [terminal]);
 
   return { log, publishLog, writeTerminal, onTerminalReady, onOutputReady };
 }

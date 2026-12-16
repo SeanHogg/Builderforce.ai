@@ -1,3 +1,4 @@
+import { CANVAS_NEW_ROUTE, CANVAS_ROUTE } from '@/lib/canvas/canvasHost';
 import { NAV_GROUPS, tabHref, type NavGroup } from '@/lib/navGroups';
 import type { PlanFeatureKey } from '@/lib/builderforceApi';
 
@@ -54,8 +55,8 @@ export interface Destination {
  * where the work actually happens and so must be searchable by name.
  */
 const CANVAS_DESTINATIONS: Destination[] = [
-  { id: 'canvas.library', labelKey: 'destination.canvasLibrary', groupLabelKey: 'group.create', href: '/create', icon: '✦', keywords: ['canvas', 'canvases', 'sessions', 'library', 'my work', 'recent'] },
-  { id: 'canvas.new', labelKey: 'destination.newCanvas', groupLabelKey: 'group.create', href: '/create/new', icon: '＋', keywords: ['new', 'blank', 'start', 'create'] },
+  { id: 'canvas.library', labelKey: 'destination.canvasLibrary', groupLabelKey: 'group.create', href: CANVAS_ROUTE, icon: '✦', keywords: ['canvas', 'canvases', 'sessions', 'library', 'my work', 'recent'] },
+  { id: 'canvas.new', labelKey: 'destination.newCanvas', groupLabelKey: 'group.create', href: CANVAS_NEW_ROUTE, icon: '＋', keywords: ['new', 'blank', 'start', 'create'] },
 ];
 
 /**

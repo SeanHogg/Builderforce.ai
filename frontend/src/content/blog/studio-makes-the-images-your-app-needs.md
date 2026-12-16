@@ -1,12 +1,12 @@
 ---
-title: Studio makes the images your app needs
+title: The canvas makes the images your app needs
 date: 2026-10-04
-description: Builderforce Studio now generates the hero art, illustrations and product shots in the apps it builds, stores them in your workspace, and writes permanent links into the code, so a first draft looks like the real thing.
+description: The Builderforce canvas now generates the hero art, illustrations and product shots in the apps it builds, stores them in your workspace, and writes permanent links into the code, so a first draft looks like the real thing.
 tags: [studio, images, ai-images, app-development, product]
 author: Sean Hogg
 ---
 
-# Studio makes the images your app needs
+# The canvas makes the images your app needs
 
 > **Update, 4 October 2026:** you now see every image and video clip *before* it goes into your app. The Media panel shows what the agent made and waits for you to pick **Use it**, **Try again** or **Discard**. See “You see it first” below.
 
@@ -14,11 +14,11 @@ You ask for a landing page for a neighbourhood bakery. The layout is right, the 
 
 Or it's worse: the agent didn't want to leave a gap, so it wrote a stock-photo link from memory. It loads today, perhaps. Then it doesn't, and the first thing anyone sees on your site is a broken-image icon.
 
-Until now, every app Studio built had this gap. The agent could write code but couldn't make a picture, so the most visible part of a first draft was always the least finished.
+Until now, every app the canvas built had this gap. The agent could write code but couldn't make a picture, so the most visible part of a first draft was always the least finished.
 
 ## The agent makes the picture
 
-Studio's agent now has an image tool. When the page needs a hero image, an illustration, a product shot or a background, the agent describes the picture it wants and gets one back. That description covers the subject, style, palette and composition. It picks the shape too: square, wide for a banner or tall for a phone screen. Then it puts the image where it belongs: in an `<img>`, a CSS background or the social-preview tag.
+The canvas's agent now has an image tool. When the page needs a hero image, an illustration, a product shot or a background, the agent describes the picture it wants and gets one back. That description covers the subject, style, palette and composition. It picks the shape too: square, wide for a banner or tall for a phone screen. Then it puts the image where it belongs: in an `<img>`, a CSS background or the social-preview tag.
 
 ```bf-figure
 {
@@ -50,7 +50,7 @@ The image is saved to your workspace before the agent uses it. You never get a l
 }
 ```
 
-Changing an image works like changing anything else in Studio. Say "make the hero an evening shot with the lights on" and the agent makes a new image and swaps the link. The turn is saved as a version, so the old picture is one restore away.
+Changing an image works like changing anything else on the canvas. Say "make the hero an evening shot with the lights on" and the agent makes a new image and swaps the link. The turn is saved as a version, so the old picture is one restore away.
 
 ## You see it first
 
@@ -59,7 +59,7 @@ A picture is a taste decision, and the agent shouldn't make it alone. When the a
 ```bf-figure
 {
   "kind": "screen",
-  "frame": "Studio with the Media panel open",
+  "frame": "The canvas with the Media panel open",
   "ratio": 1.62,
   "regions": [
     { "label": "Brain", "note": "The agent asked for a hero image and is waiting on you", "x": 2, "y": 8, "w": 24, "h": 86, "hue": "idea" },
@@ -83,7 +83,7 @@ Work on Builderforce follows an arc — **Idea → Make → Run → Measure** �
 
 Images belong to the **Make** act, and they matter most at **Prove**. You prove a draft by showing it to someone: a co-founder, a customer, the bakery owner. People react to what a page looks like before they react to how it works. A layout full of placeholders asks them to imagine the finished page, and most people judge the boxes instead. With real images in it, a first draft gets the reactions you need to hear.
 
-It also keeps **Build** in one place. Before, finishing a page meant leaving Studio to search, download, upload and paste links. Now the pictures come from the same conversation as the code, and they're stored where the app can always reach them.
+It also keeps **Build** in one place. Before, finishing a page meant leaving the canvas to search, download, upload and paste links. Now the pictures come from the same conversation as the code, and they're stored where the app can always reach them.
 
 ## What you can do with it today
 

@@ -40,6 +40,7 @@ import { useAutoReplyTrailingTurn } from './useAutoReplyTrailingTurn';
 import { startsRun, unansweredTurnIndex } from './userTurnRuns';
 import { useComposerAttachments } from './useComposerAttachments';
 import { useContinuation } from './useContinuation';
+import { launchConversationRun } from './launchConversationRun';
 import { composeUserTurn, userTurnContentOf } from './attachmentTranscript';
 import { contextUsageOf } from './contextUsage';
 import { withDirectedMetadata, isDirectedToParticipant, directedRecipientList, type DirectedRecipient, type DirectedGroup } from './directedMessage';
@@ -53,8 +54,6 @@ import { useConversationRatings } from './useConversationRatings';
 import { useRatingNotice } from './useRatingNotice';
 import type { UseBrainConversation, UseBrainConversationOptions } from './conversationTypes';
 import {
-  startRun,
-  stopBeforeStart,
   isLive,
   getRunTrace,
   resolveRunConfirm,
@@ -157,26 +156,16 @@ export function useBrainConversation(options: UseBrainConversationOptions): UseB
   const launch = useCallback(async (id: RunKey, request: BrainRunRequest, draftSend: DraftSend | null = null): Promise<void> => {
     launchingRef.current.add(id);
     try {
-      let extra: Partial<BrainRunRequest> | null = null;
-      // `prepareRun` is a chat-row seam (its tools write that chat's ledger): a session-keyed conversation has none.
-      if (prepareRun && typeof id === 'number') {
-        try {
-          extra = await prepareRun(id);
-        } catch (e) {
-          if (chatIdRef.current === id) setLocalError(e instanceof Error ? e.message : 'Could not start the run.');
-          return;
-        }
-      }
-      // A Stop while this run got ready (its send persisting, the host preparing): it never
-      // starts, and an answer row says so — or a reopened chat would start it after all.
-      if (cancelledLaunchRef.current.delete(id) || draftSend?.cancelled) {
-        const row = await stopBeforeStart(id, id, persistence, undefined, extra?.runId ?? request.runId);
-        if (row) updateMessages(id, (prev) => [...prev, row]);
-        return;
-      }
-      if (draftSend) endDraftSend(draftSend); // the run starts: a Stop on the draft no longer cancels this send's launch - the door's token-scoped stop ends the run
-      if (typeof id === 'number') bindContinuation(id); // direction the run never reads becomes this chat's next turn (a session key has no chat to continue)
-      await startRun(id, { ...request, ...extra });
+      await launchConversationRun(id, request, {
+        persistence,
+        ...(prepareRun ? { prepareRun } : {}),
+        refused: (message) => { if (chatIdRef.current === id) setLocalError(message); },
+        cancelled: () => cancelledLaunchRef.current.delete(id) || draftSend?.cancelled === true,
+        stoppedBeforeStart: (row) => updateMessages(id, (prev) => [...prev, row]),
+        // The run starts: a Stop on the draft no longer cancels this send's launch - the door's token-scoped stop ends the run.
+        starting: () => { if (draftSend) endDraftSend(draftSend); },
+        bindContinuation,
+      });
     } finally {
       launchingRef.current.delete(id);
       cancelledLaunchRef.current.delete(id);

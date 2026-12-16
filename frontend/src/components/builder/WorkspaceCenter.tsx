@@ -31,7 +31,7 @@ export function WorkspaceCenter({ ws, hidden = false, overlay, statusExtra, onOp
   /** The layout's own fact on the status bar, before the Terminal toggle (the canvas: the Brain's model line). */
   statusExtra?: ReactNode;
   onOpenAgents?: () => void;
-  /** The layout draws the preview toolbar and the Problems count itself (the canvas: the object panel's header and foot), so the pane and the bar draw none. */
+  /** The layout draws the preview toolbar, the run state and the Problems / Terminal toggles itself (the canvas: the object panel's header and foot), so the pane draws no toolbar and the closed bottom bar is not drawn. */
   hosted?: boolean;
 }) {
   const { modalityDef, editor, runner, store, storageProjectId } = ws;
@@ -102,6 +102,7 @@ export function WorkspaceCenter({ ws, hidden = false, overlay, statusExtra, onOp
 
           <WorkspaceBottomPanel
             problemsHosted={hosted}
+            barHosted={hosted}
             projectId={store.id}
             onTerminalReady={ws.logs.onTerminalReady}
             onTerminalInput={ws.handleTerminalInput}

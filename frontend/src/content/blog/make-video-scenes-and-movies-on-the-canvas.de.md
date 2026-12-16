@@ -47,9 +47,9 @@ Einen Film zu erstellen, sperrt ihn nicht in einem Generator ein. Der Schnitt la
 
 Der Export läuft in jedem Tarif in Ihrem Browser. Mit Pro und Teams können Sie außerdem **auf dem Server rendern**. Der Film wird auf unseren Maschinen gerendert, sodass Sie den Tab schließen können, und das fertige MP4 wartet auf der Karte, wenn Sie zurückkommen.
 
-## Video in den Apps, die Studio baut
+## Video in den Apps, die der Canvas baut
 
-Derselbe Generator funktioniert jetzt auch in Studio. Bitten Sie um „eine Landingpage mit einem Hero-Video in Endlosschleife“, und der Agent erzeugt den Clip, speichert ihn in Ihrem Workspace und schreibt seinen dauerhaften Link in das `<video>`-Tag. Sie erhalten eine echte Hintergrundschleife, keinen Link auf ein Beispielvideo, der bei der Veröffentlichung nicht mehr funktioniert.
+Derselbe Generator funktioniert jetzt auch im App-Arbeitsbereich des Canvas. Bitten Sie um „eine Landingpage mit einem Hero-Video in Endlosschleife“, und der Agent erzeugt den Clip, speichert ihn in Ihrem Workspace und schreibt seinen dauerhaften Link in das `<video>`-Tag. Sie erhalten eine echte Hintergrundschleife, keinen Link auf ein Beispielvideo, der bei der Veröffentlichung nicht mehr funktioniert.
 
 ```bf-figure
 {
@@ -77,10 +77,10 @@ Es hält auch **Build** ehrlich. Jede Einstellung ist ein eigenes, erneut render
 - **Eine Geschichte in einen Kurzfilm verwandeln**: in Einstellungen geplant, jede Einstellung gerendert, auf einer Timeline zusammengeschnitten.
 - **Eine Einstellung korrigieren, ohne den Rest neu zu machen**: umschreiben und nur diese Einstellung erneut rendern.
 - **Es wie jedes Video fertigstellen**: Musik, Sprecher, Untertitel und Schnitte, dann exportieren, auf dem Server rendern (Pro und Teams) oder auf YouTube veröffentlichen.
-- **Brain in einer Zeile um das Ganze bitten** oder Studio um ein Video-Hero in der App bitten, die es gerade baut.
+- **Brain in einer Zeile um das Ganze bitten** oder den Canvas um ein Video-Hero in der App bitten, die er gerade baut.
 
 ---
 
-**Weiterführende Lektüre:** [Studio erstellt die Bilder, die Ihre App braucht](/blog/studio-makes-the-images-your-app-needs) · [Die App starten, die Ihr Board gerade gebaut hat](/blog/run-your-app-on-the-canvas) · [Die Creation Canvas ist kein Chatfenster](/blog/creation-canvas-beyond-chat)
+**Weiterführende Lektüre:** [Der Canvas erstellt die Bilder, die Ihre App braucht](/blog/studio-makes-the-images-your-app-needs) · [Die App starten, die Ihr Board gerade gebaut hat](/blog/run-your-app-on-the-canvas) · [Die Creation Canvas ist kein Chatfenster](/blog/creation-canvas-beyond-chat)
 
 [Öffnen Sie einen Canvas](/create) und bitten Sie um einen Dreißig-Sekunden-Spot.

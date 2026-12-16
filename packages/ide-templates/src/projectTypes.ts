@@ -74,8 +74,8 @@ export const PROJECT_TYPES: readonly ProjectTypeEntry[] = [
     labelKey: 'projectType.aiExisting.label',
     descriptionKey: 'projectType.aiExisting.description',
     modality: 'finetune',
-    // `/studio/project/<id>` is the durable-project studio; the project's modality picks the Finetune panels.
-    firstRun: [{ kind: 'pickModel' }, { kind: 'openWeb', path: '/studio/project/{projectId}' }],
+    // `/create/build/<id>` opens the durable project on its canvas board; the project's modality picks the Finetune panels.
+    firstRun: [{ kind: 'pickModel' }, { kind: 'openWeb', path: '/create/build/{projectId}' }],
   },
   {
     id: 'ai-knowledge-pack',

@@ -24,6 +24,7 @@
  * found one never learned the other was there.
  */
 
+import { CANVAS_ROUTE, canvasSegmentOf, canvasSessionPath } from '@/lib/canvas/canvasHost';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -53,7 +54,7 @@ const RECENT_LIMIT = 8;
 
 /** The canvas id on screen, or null when this route is not a canvas. */
 function activeCanvasId(pathname: string): string | null {
-  return /^\/create\/([^/]+)/.exec(pathname)?.[1] ?? null;
+  return canvasSegmentOf(pathname);
 }
 
 export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
@@ -101,7 +102,7 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
   const closeBoard = useOptionalActiveCanvas()?.closeBoard;
   const closeActive = closeBoard && currentId ? () => {
     onNavigate?.();
-    router.push('/create');
+    router.push(CANVAS_ROUTE);
     closeBoard({ sessionId: currentId, persistence: hasTenant ? 'server' : 'local' });
   } : null;
 
@@ -153,7 +154,7 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
   const renderEntry = (entry: RecentEntry) => (
     <Link
       key={entry.id}
-      href={`/create/${entry.id}`}
+      href={canvasSessionPath(entry.id)}
       className="nav-item nav-sessions__item"
       onClick={onNavigate}
       // An unclaimed draft is explicitly marked: it lives in this browser
@@ -174,7 +175,7 @@ export function SessionList({ onNavigate }: { onNavigate?: () => void }) {
         style={height != null ? ({ '--nav-sessions-height': `${height}px` } as CSSProperties) : undefined}
       >
         {/* Starting a new app lives in the rail's top cluster (`RailTop`); this is the way to the whole library. */}
-        <Link href="/create" className="nav-sessions__more" onClick={onNavigate}>
+        <Link href={CANVAS_ROUTE} className="nav-sessions__more" onClick={onNavigate}>
           {t('manage')}
         </Link>
 

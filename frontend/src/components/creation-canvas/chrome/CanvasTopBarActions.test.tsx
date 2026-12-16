@@ -6,7 +6,7 @@ const world = vi.hoisted(() => ({
   share: vi.fn(),
 }));
 
-vi.mock('@/components/studio/StudioSyncStatus', () => ({ StudioSyncIndicator: () => <span role="status">saved</span> }));
+vi.mock('./CanvasSyncStatus', () => ({ CanvasSyncIndicator: () => <span role="status">saved</span> }));
 vi.mock('@/lib/canvas/ActiveCanvasContext', () => ({ useOptionalActiveCanvas: () => ({ active: { sessionId: 's1' } }) }));
 vi.mock('@/lib/canvas/boardTopBarActions', () => ({
   useBoardTopBarActions: () => ({ sessionId: 's1', share: { run: world.share } }),

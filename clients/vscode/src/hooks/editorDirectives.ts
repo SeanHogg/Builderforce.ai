@@ -2,17 +2,16 @@
  * The editor's assembly of a run's workspace directives: read `.builderforce/`, gate its
  * commands on the person's approval, and hand back the run's {@link RunDirectives}. The
  * ONE entry both chat surfaces call — the panel's run host (`brainRunHostPorts.ts`) and
- * the BuilderForce chat turn (`builderforceTurn.ts`).
+ * the BuilderForce chat turn (`builderforceTurn.ts`). The assembly itself is `workspaceRunDirectives.ts`; this binds the
+ * editor's problem notice and hook-trust prompt to it.
  */
 
-import { standardsBlock } from "@builderforce/run-context";
-import * as path from "node:path";
 import * as vscode from "vscode";
-import { createLocalShell } from "../tools/localShell";
 import { HOOKS_FILE, STARTER_HOOKS_FILE } from "./hookConfig";
 import { hookCommandsAllowed } from "./hookTrust";
-import { createRunHooks, NO_RUN_HOOKS, type RunDirectives } from "./runHooks";
-import { directivesPath, loadWorkspaceDirectives, readWorkspaceStandards, type WorkspaceDirectives } from "./workspaceDirectives";
+import type { RunDirectives } from "./runHooks";
+import { directivesPath, type WorkspaceDirectives } from "./workspaceDirectives";
+import { workspaceRunDirectives } from "./workspaceRunDirectives";
 
 /** Problem sets already reported — a broken file is flagged once, not on every run. */
 const reported = new Set<string>();
@@ -38,22 +37,10 @@ export async function editorRunDirectives(
   root: string,
   scope: "run" | "subagent",
 ): Promise<RunDirectives | undefined> {
-  const [loaded, override] = await Promise.all([loadWorkspaceDirectives(root), readWorkspaceStandards(root)]);
-  reportProblems(root, loaded);
-  const rules = [standardsBlock(override).body, loaded.rules].filter(Boolean).join("\n\n");
-  if (loaded.hooks.length === 0) return { rules, hooks: NO_RUN_HOOKS };
-  const shell = createLocalShell(root);
-  return {
-    rules,
-    hooks: createRunHooks({
-      hooks: loaded.hooks,
-      scope,
-      commandsAllowed: await hookCommandsAllowed(state, loaded.digest, loaded.hooks),
-      // A checkout hook carries its absolute directory; the shell takes a root-relative one.
-      shell: (command, options) =>
-        shell.run(command, options.cwd && path.isAbsolute(options.cwd) ? { ...options, cwd: path.relative(root, options.cwd) } : options),
-    }),
-  };
+  return workspaceRunDirectives(root, scope, {
+    reportProblems,
+    commandsAllowed: (loaded) => hookCommandsAllowed(state, loaded.digest, loaded.hooks),
+  });
 }
 
 /** Open the workspace's hooks file, creating it from the starter when there is none. */

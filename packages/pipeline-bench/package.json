@@ -1,0 +1,29 @@
+{
+  "name": "@builderforce/pipeline-bench",
+  "version": "2026.12.1",
+  "private": true,
+  "type": "module",
+  "description": "The pipeline bench (docs/specs/pipeline-bench.md): runs a fixed prompt sample through every surface's real entry, reports per-stage time, tokens, turns, tool calls and waste (p50/p95), checks that every surface takes the same path, and gates CI on a per-stage budget baseline. Source-only; drivers live with their surfaces and implement `./contract`.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./contract": "./src/contract.ts",
+    "./wire-mask": "./src/wireMask.ts",
+    "./driver-kit": "./src/driverKit.ts",
+    "./scripted-model": "./src/scriptedBenchModel.ts",
+    "./suite-runner": "./src/benchSuiteRunner.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "bench": "node bin/bench.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@seanhogg/builderforce-memory": "^2026.10.100"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.12"
+  }
+}

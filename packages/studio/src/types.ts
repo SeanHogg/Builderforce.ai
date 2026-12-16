@@ -372,7 +372,7 @@ export interface GenerateOptions {
 // Scene planning — the Director / Storyboard / Character / Shot-Planner layer.
 //
 // These types are the "shared memory bus" the planning agents read and write.
-// A `Storyboard` is produced by `planScene()` (studio/src/engine/scene-planner.ts)
+// A `Storyboard` is produced by `planScene()` (packages/studio/src/engine/scene-planner.ts)
 // from one user request, then consumed by `VideoEngine.generateStoryboard()`.
 // The LLM does the reasoning (via the Builderforce gateway); diffusion never
 // sees the raw user request, only the per-shot prompt the planner emits.

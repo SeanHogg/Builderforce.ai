@@ -351,14 +351,6 @@
 .aw-srcpop__row:hover, .aw-srcpop__row[aria-selected=true] { background:var(--bf-surface-2); }
 
 .aw-brand { font-weight:700; white-space:nowrap; }
-.aw-needs { cursor:pointer; }
-.aw-topbar { position:absolute; z-index:3; left:40px; top:12px; right:70px; display:flex; flex-wrap:wrap; align-items:flex-start; gap:6px; pointer-events:none; }
-.aw-topbar > * { pointer-events:auto; position:static; margin:0; }
-.aw-hud-slot:empty { display:none; }
-.aw-hud, .aw-hud-slot { padding:4px 8px; background:var(--bf-surface); border:1px solid var(--bf-border); border-radius:8px; }
-.aw-hud-slot:not(:empty) { padding:4px; }
-.aw-hud-group { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
-.aw-replaybar { display:flex; align-items:center; gap:8px; margin:0; padding:4px 8px; color:var(--bf-text); background:var(--bf-surface); border:1px solid var(--bf-border); border-radius:var(--bf-radius-sm,4px); }
 .aw-stage-strip button[aria-current=step] { color:var(--bf-text); background:var(--bf-accent-soft,var(--bf-surface-2)); }
 .aw-clock { font-variant-numeric:tabular-nums; color:var(--bf-text-muted); font-size:11px; }
 
@@ -374,15 +366,8 @@
 @keyframes aw-veil-slide { from { transform:translateX(0); } to { transform:translateX(185%); } }
 @media (prefers-reduced-motion:reduce) { .aw-veil__bar[data-indeterminate] > span { animation:none; width:100%; } }
 
-/* World mode (Look / Walk / Design) and the header's project menu, to the mockup. */
-.aw-modes { display:inline-flex; gap:2px; padding:2px; background:var(--bf-surface); border:1px solid var(--bf-border); border-radius:8px; }
-.aw-modes .ds-tab { display:inline-flex; align-items:center; gap:4px; min-height:var(--bf-ctl-size); }
-.aw-modes .ds-tab[aria-pressed=true] { background:var(--bf-surface-2); }
-.aw-stage[data-mode=walk] { cursor:grab; }
-.aw-iconbtn { display:inline-flex; align-items:center; justify-content:center; }
-@media (max-width: 760px) { .aw-modes .lbl { display:none; } }
 
-/* Close the gaps to the mockup: menus, HUD chips, zoom rail, coach, toast, object mode, full views, timeline lanes and budget. */
+/* Close the gaps to the mockup: menus, object mode, full views, timeline lanes and budget. The HUD, control column and coach are in worldHud.css. */
 .aw-pop { position:relative; flex:none; }
 .aw-pop > summary { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
 .aw-pop__menu { position:absolute; z-index:30; top:calc(100% + 4px); left:0; display:flex; flex-direction:column; min-width:200px; max-height:70vh; overflow:auto; padding:4px 0; background:var(--bf-surface); border:1px solid var(--bf-border); border-radius:8px; box-shadow:var(--stage-shadow,0 8px 24px rgba(0,0,0,.25)); }
@@ -396,33 +381,6 @@
 .aw-brand svg { color:var(--stage-focus,var(--bf-accent)); }
 .aw-pinpoint { display:inline-flex; align-items:center; padding:0 2px; border:0; color:var(--bf-text-muted); background:transparent; cursor:pointer; }
 .aw-pinpoint:hover { color:var(--bf-text); }
-.aw-crumbs { display:flex; align-items:center; gap:6px; font-size:12px; }
-.aw-crumb { display:inline-flex; align-items:center; padding:0; border:0; color:var(--bf-text-muted); background:transparent; font:inherit; cursor:pointer; }
-.aw-crumb:hover { color:var(--bf-text); text-decoration:underline; }
-.aw-crumbs [aria-current=location] { font-weight:600; }
-.aw-hud-group .aw-colour > summary { min-height:var(--bf-ctl-size); }
-.aw-hidden-chip { font:inherit; font-size:12px; color:var(--bf-text-muted); cursor:pointer; }
-.aw-notes { display:flex; flex-direction:column; gap:6px; flex-basis:100%; }
-.aw-notes:empty { display:none; }
-.aw-notes > .hud { display:flex; align-items:center; gap:8px; align-self:flex-start; padding:4px 8px; font-size:12px; background:var(--bf-surface); border:1px solid var(--bf-border); border-radius:8px; }
-.aw-focuschip button { padding:0 4px; border:0; color:inherit; background:transparent; font-size:16px; cursor:pointer; }
-.aw-zoomrail { position:absolute; z-index:3; right:12px; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; align-items:center; gap:2px; padding:4px; background:var(--bf-surface); border:1px solid var(--bf-border); border-radius:8px; }
-.aw-zoomrail .ds-btn { width:30px; height:30px; padding:0; display:inline-flex; align-items:center; justify-content:center; font-size:11px; }
-.aw-zoomrail__track { position:relative; width:4px; height:72px; margin:4px 0; border-radius:2px; background:var(--bf-border); }
-.aw-zoomrail__knob { position:absolute; left:50%; width:12px; height:12px; border-radius:50%; transform:translate(-50%,-50%); background:var(--stage-focus,var(--bf-accent)); transition:top .2s; }
-.aw-elevator { position:absolute; z-index:3; right:56px; top:50%; transform:translateY(-50%); max-width:200px; }
-.aw-elevator:empty, .aw-elevator[hidden] { display:none; }
-.aw-nogl { position:absolute; z-index:3; left:50%; top:50%; transform:translate(-50%,-50%); margin:0; color:var(--bf-text-muted); }
-.aw-coach { position:absolute; inset:0; z-index:40; display:flex; align-items:center; justify-content:center; padding:12px; background:color-mix(in srgb,var(--stage-bg,var(--bf-surface)) 55%,transparent); }
-.aw-coach__card { width:min(600px,100%); box-sizing:border-box; padding:16px; color:var(--bf-text); background:var(--bf-surface); border:1px solid var(--bf-border); border-radius:12px; box-shadow:var(--stage-shadow,0 8px 24px rgba(0,0,0,.25)); }
-.aw-coach__card h4 { margin:0 0 10px; font-size:14px; }
-.aw-coach__steps { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:0 0 12px; padding:0; list-style:none; }
-.aw-coach__steps li { display:grid; gap:4px; padding:10px; border:1px solid var(--bf-border); border-radius:8px; opacity:.6; }
-.aw-coach__steps li[aria-current=step] { opacity:1; border-color:var(--stage-focus,var(--bf-accent)); }
-.aw-coach__steps p { margin:0; font-size:12px; color:var(--bf-text-muted); }
-.aw-coach__actions { display:flex; align-items:center; gap:8px; font-size:12px; }
-.aw-toast { position:absolute; z-index:45; left:50%; bottom:16px; transform:translateX(-50%); margin:0; padding:6px 12px; font-size:12px; color:var(--bf-text); background:var(--bf-surface); border:1px solid var(--bf-border); border-radius:8px; opacity:0; pointer-events:none; transition:opacity .2s; }
-.aw-toast[data-shown] { opacity:1; }
 .aw-muted, .aw-lognote { color:var(--bf-text-muted); font-size:12px; }
 .aw-subseg { display:flex; gap:2px; margin-bottom:8px; }
 /* The Selected sub-tabs read as a tab strip, never as a bare line of words (mockup .ds-tabs / .subseg). */
@@ -470,8 +428,8 @@
 .aw-srcpop__hint { margin:0; padding:6px 12px 8px; font-size:11px; color:var(--bf-text-muted); }
 .aw-timeline { grid-template-columns:auto auto auto minmax(0,1fr) auto auto; }
 
-/* Agent colours (mockup PALETTE); a theme may override any slot. */
-.aw-shell { --aw-agent-0:#4c8dff; --aw-agent-1:#22b8c7; --aw-agent-2:#e0a429; --aw-agent-3:#a371f7; --aw-agent-4:#2fb36b; --aw-agent-5:#46c486; --aw-agent-6:#7bd389; }
+/* Agent colours: the world palette tokens (dark and light), one source; a theme may override any slot. */
+.aw-shell { --aw-agent-0:var(--stage-agent-1); --aw-agent-1:var(--stage-agent-2); --aw-agent-2:var(--stage-agent-3); --aw-agent-3:var(--stage-agent-4); --aw-agent-4:var(--stage-agent-5); --aw-agent-5:var(--stage-agent-6); --aw-agent-6:var(--stage-agent-7); }
 
 /* Responsive (mockup 561-577 and 476-482): one block, widest first. */
 @media (max-width:1700px) { .aw-budget, .hx-1700, .aw-brand span { display:none !important; } .aw-more { display:inline-flex; } }
@@ -482,9 +440,7 @@
 }
 @media (max-width:1220px) { .aw-sign__status { max-width:190px; overflow:hidden; text-overflow:ellipsis; display:inline-block; white-space:nowrap; line-height:24px; } }
 @media (max-width:760px) {
-  .aw-zoomrail__track { display:none; } .aw-zoomrail { width:58px; }
   .aw-elevator, .aw-budget, .aw-speed, .aw-fitbtn, .aw-connect, .hx-760, .aw-header .meth { display:none !important; }
-  .aw-topbar { right:72px; }
   .aw-sign { width:min(250px, calc(100vw - 24px)); }
   .aw-shell .ds-btn .lbl, .aw-drawer__head .aw-tab span:not(.count), .aw-brand span { display:none; }
   .aw-header { gap:5px; padding:0 6px; }
@@ -501,8 +457,4 @@
   .aw-ohead { flex-wrap:nowrap; gap:6px; }
   .aw-ohead .ds-btn.sm span, .aw-ohead .ds-chip { display:none; }
   .aw-ohead .ds-btn.sm { width:var(--bf-ctl-size); padding:0; justify-content:center; flex:none; }
-}
-@media (max-width:760px), (pointer:coarse) {
-  .aw-coach__steps { grid-template-columns:1fr; }
-  .aw-coach__steps > :not([aria-selected=true]):not([aria-pressed=true]):not([aria-current=step]) { display:none; }
 }

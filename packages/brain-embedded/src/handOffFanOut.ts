@@ -4,8 +4,8 @@
  * `planHandoff.ts` decides WHICH tasks go where; this only carries them.
  */
 
+import { resultObject } from '@builderforce/run-guards';
 import type { HandOffPlan, TicketRef } from './planHandoff';
-import { toolResultRecord } from './toolResultRecord';
 
 /** The fan-out tool the editor hosts register. Named here, not imported, because the
  *  tool lives in the host; its absence is what selects the inline path. */
@@ -55,7 +55,7 @@ export async function fanOut(
   let background = false;
   for (let start = 0; start < indexes.length; start += FAN_OUT_BATCH) {
     const batch = indexes.slice(start, start + FAN_OUT_BATCH);
-    const out = toolResultRecord(await call(FAN_OUT_TOOL, {
+    const out = resultObject(await call(FAN_OUT_TOOL, {
       workstreams: batch.map((i) => {
         const t = plan.tasks[i]!;
         const id = ids[i];

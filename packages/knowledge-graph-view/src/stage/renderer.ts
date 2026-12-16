@@ -23,6 +23,8 @@ import { MarkLayer } from './marks/MarkLayer';
 import { resolveFixedColours } from './fixedColours';
 import { sharedMarkUniforms } from './marks/shader';
 import { PlaneLayer } from './planes/PlaneLayer';
+import { roomsAnimating } from './planes/RoomLayer';
+import { writeShaderTones } from './shaderTones';
 import { createStats, type StageStats } from './stats';
 import { TONE_ORDER } from './tones';
 import { FLAG, type Caption, type MarkPaint, type MarkSet, type Placement, type SlotAppend } from './types';
@@ -105,12 +107,7 @@ export interface WebGLStageOptions {
 
 /** The palette as sRGB triples, written to the shader as-is (a ShaderMaterial does no colour-space conversion). */
 export function writeShaderPalette(colors: ThemeColors, into: Vector3[]): void {
-    const c = new Color(), rgb = { r: 0, g: 0, b: 0 };
-    TONE_ORDER.forEach((tone, i) => {
-        c.setStyle(colors[tone] ?? '#808080');
-        c.getRGB(rgb, SRGBColorSpace);
-        into[i]?.set(rgb.r, rgb.g, rgb.b);
-    });
+    writeShaderTones(TONE_ORDER, colors, into);
 }
 
 const hasPulse = (paint: MarkPaint): boolean => paint.flags.some((f) => (f & FLAG.PULSE) !== 0);
@@ -154,7 +151,8 @@ export function createWebGLStage(options: WebGLStageOptions = {}): StageRenderer
         overlay.follow(placement);
         if (animate) labels.landed(now);
     };
-    const motionOn = (): boolean => (pulsing || halls.pulsing || overlay.pulsing) && motion.visible && !motion.reduced;
+    // The floor plates move too: a new scene's rise (the interior's floors stacking apart) and a storey's pulsing tint.
+    const motionOn = (): boolean => (pulsing || halls.pulsing || overlay.pulsing || roomsAnimating(planes.group)) && motion.visible && !motion.reduced;
 
     const r: StageRenderer = {
         kind: 'webgl', object: root, stats,

@@ -16,6 +16,7 @@
  * run's own calls, pinned after these (`brainPlatformTools.ts` `selectionPins`), are never squeezed out.
  */
 
+import { parseToolArgs } from '@builderforce/agent-loop';
 import { toolNamesMentionedIn } from '@builderforce/agent-stall';
 import { resolveAdvertisedToolName } from '@builderforce/agent-tools';
 import type { ChatCompletionMessage } from '../streamChatCompletion';
@@ -39,13 +40,9 @@ function namedIn(text: string): string[] {
 /** The tool a call reached: the router's `invoke` target, else the call's own name. */
 function calledName(call: { function: { name: string; arguments: string } }): string {
   if (call.function.name !== TOOL_ROUTER_INVOKE) return call.function.name;
-  try {
-    const args = JSON.parse(call.function.arguments || '{}') as { name?: unknown };
-    return typeof args.name === 'string' ? args.name : '';
-  } catch {
-    // Malformed router args name no tool: the call pins nothing, which is the honest reading of it.
-    return '';
-  }
+  // Malformed router args parse to `{}` and name no tool: the call pins nothing, which is the honest reading of it.
+  const { name } = parseToolArgs(call.function.arguments).args;
+  return typeof name === 'string' ? name : '';
 }
 
 /**

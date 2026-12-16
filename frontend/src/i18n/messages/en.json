@@ -1440,6 +1440,8 @@
       "mounted": "{count, plural, one {Mounted # file.} other {Mounted # files.}}",
       "stepInstalling": "[3/3] Installing dependencies…",
       "installFailed": "npm install failed (exit code {code}). Fix the errors above and try again.",
+      "serviceFailedNoReason": "The {service} service failed to start.",
+      "serviceFailed": "The {service} service failed: {message}",
       "depsReady": "Dependencies ready.",
       "startingDevServer": "Starting dev server…",
       "devServerReady": "Dev server ready at {url}",
@@ -13162,7 +13164,8 @@
       "agi-si": "AGI and superintelligence",
       "cost-optimization": "Cost optimization",
       "ai-security": "AI security",
-      "benchmarks": "Benchmarks"
+      "benchmarks": "Benchmarks",
+      "general": "Other"
     },
     "evidence": {
       "verified": "Verified",
@@ -13184,7 +13187,10 @@
       "heading": "What we would do about it",
       "intro": "Experiments, architecture improvements and roadmap opportunities drawn from today's items.",
       "rank": "#{rank}",
-      "basedOn": "Based on:"
+      "basedOn": "Based on:",
+      "copyAria": "Copy these recommendations as a prompt for improving BuilderForce",
+      "promptIntro": "Improve BuilderForce using the recommendations from the Daily AI Brief of {date}. For each recommendation, check how the current codebase handles it, then plan and implement the change, citing the source items it rests on.",
+      "promptWhyItMatters": "Why it matters:"
     },
     "archive": {
       "heading": "Recent issues",
@@ -13292,7 +13298,7 @@
       },
       "start-an-agent-team-from-a-starter-kit": {
         "title": "Start an agent team from a starter kit, and work with it in the Room",
-        "description": "The growth workforce starter kit gives you five agents with a budget, an autonomy level and fixture sources. Launch it from the chat, from /launch in VS Code or from the Studio preview, review what it asks for, start it, and approve its actions from each agent's desk in the 3D room."
+        "description": "The growth workforce starter kit gives you five agents with a budget, an autonomy level and fixture sources. Launch it from the chat, from /launch in VS Code or from the canvas preview, review what it asks for, start it, and approve its actions from each agent's desk in the 3D room."
       },
       "daily-ai-brief": {
         "title": "A daily AI brief that separates verified results from claims",
@@ -13320,7 +13326,7 @@
       },
       "video-resume-examples-that-land-interviews": {
         "title": "Video Resume Examples That Land Interviews (And the Patterns Behind Them)",
-        "description": "Three worked examples — Hook-Led, Story-Led, Pivot-Led — showing what separates a video resume that gets a callback from one that gets ignored. Each opens in Studio as a starter template."
+        "description": "Three worked examples — Hook-Led, Story-Led, Pivot-Led — showing what separates a video resume that gets a callback from one that gets ignored. Each opens on the canvas as a starter template."
       },
       "what-makes-a-standout-candidate-profile": {
         "title": "What Makes a Standout Candidate Profile (And How to Build One)",
@@ -13872,19 +13878,19 @@
       },
       "make-video-scenes-and-movies-on-the-canvas": {
         "title": "Describe a story, get a movie — video on the canvas",
-        "description": "The canvas now turns a sentence into a real video clip, and a story into a planned, rendered and edited short movie. Studio can put generated clips straight into the apps it builds."
+        "description": "The canvas now turns a sentence into a real video clip, and a story into a planned, rendered and edited short movie. The canvas can put generated clips straight into the apps it builds."
       },
       "studio-makes-the-images-your-app-needs": {
-        "title": "Studio makes the images your app needs",
-        "description": "Builderforce Studio now generates the hero art, illustrations and product shots in the apps it builds, stores them in your workspace, and writes permanent links into the code, so a first draft looks like the real thing."
+        "title": "The canvas makes the images your app needs",
+        "description": "The Builderforce canvas now generates the hero art, illustrations and product shots in the apps it builds, stores them in your workspace, and writes permanent links into the code, so a first draft looks like the real thing."
       },
       "your-canvas-app-is-a-real-project": {
         "title": "The App on your canvas is now a real project",
-        "description": "Press App on any canvas and you get the full Studio workspace in place, with real files, a runtime that can run a server, a terminal, a database and publishing. No account is needed to start, and \"Keep your work\" carries the app into one."
+        "description": "Press App on any canvas and you get the canvas's full app workspace in place, with real files, a runtime that can run a server, a terminal, a database and publishing. No account is needed to start, and \"Keep your work\" carries the app into one."
       },
       "builderforce-studio-describe-it-run-it": {
-        "title": "Builderforce Studio — describe an app, watch it run, keep every version",
-        "description": "studio.builderforce.ai turns a prompt into a running app in one window. Every agent turn becomes a version you can restore, the app's data has its own Database view, and Node, Vue and Svelte projects run right in your browser."
+        "title": "The Builderforce canvas — describe an app, watch it run, keep every version",
+        "description": "builderforce.ai/create turns a prompt into a running app in one window. Every agent turn becomes a version you can restore, the app's data has its own Database view, and Node, Vue and Svelte projects run right in your browser."
       },
       "publish-your-evermind-to-hugging-face": {
         "title": "Put the model you trained on Hugging Face, from the page you trained it on",
@@ -13952,7 +13958,7 @@
       },
       "slash-commands-now-work-on-the-web": {
         "title": "Type / on the web. Start an app from a kit in one line.",
-        "description": "The slash commands that used to exist only in the desktop app now work in the web composer, in the Brain panel, in Studio and on the creation canvas. Type /starter-kit react-node and a new app is created and opened on your board, instantly, with no model round-trip."
+        "description": "The slash commands that used to exist only in the desktop app now work in the web composer, in the Brain panel and on the creation canvas. Type /starter-kit react-node and a new app is created and opened on your board, instantly, with no model round-trip."
       },
       "run-your-app-on-the-canvas": {
         "title": "Run the app your board just built — without leaving the board",
@@ -14068,7 +14074,7 @@
       },
       "agents-that-run-their-own-code": {
         "title": "The Brain now runs its own code — install, test and build, right in your browser",
-        "description": "An agent that writes code but cannot run it hands you unverified work. The Brain on the canvas and in Studio now installs packages, runs tests, builds and type-checks in your own browser, fixes what fails, and shows you a change that has already passed."
+        "description": "An agent that writes code but cannot run it hands you unverified work. The Brain on the canvas now installs packages, runs tests, builds and type-checks in your own browser, fixes what fails, and shows you a change that has already passed."
       },
       "models-that-run-on-your-machine": {
         "title": "Run a model on your own machine, and hand off without losing the thread",
@@ -14100,7 +14106,7 @@
       },
       "no-account-no-gpu-you-choose-where-it-runs": {
         "title": "No account, no GPU, no network — and you choose where your words go",
-        "description": "Studio and Rovr now open with a working model and no account, no sign-up call and no GPU required. Every surface — the web, the VS Code extension and the Rovr side panel — asks one question about where your words run: Local only, Hybrid or one Specific model. And Hybrid learns, on your device, which turns to keep local."
+        "description": "The canvas and Rovr now open with a working model and no account, no sign-up call and no GPU required. Every surface — the web, the VS Code extension and the Rovr side panel — asks one question about where your words run: Local only, Hybrid or one Specific model. And Hybrid learns, on your device, which turns to keep local."
       },
       "your-full-stack-app-now-runs-in-your-browser-tab": {
         "title": "Your full-stack app now runs in the browser tab you built it in",
@@ -22441,10 +22447,6 @@
         "title": "Canvas",
         "tagline": "One board, from prompt to product."
       },
-      "studio": {
-        "title": "Studio",
-        "tagline": "Describe an app; watch it run."
-      },
       "blog": {
         "title": "Blog",
         "tagline": "How the product gets built."
@@ -23805,7 +23807,9 @@
       "starting": "Starting…",
       "publish": "Publish",
       "publishTitle": "Publish this site",
-      "running": "Running"
+      "running": "Running",
+      "worldNote": "The world stays live behind this panel. Drag its edge to resize.",
+      "readingsLabel": "View"
     },
     "brainHistory": "Session history",
     "promptPlacement": {
@@ -23861,7 +23865,7 @@
       "keepTheirs": "Keep theirs",
       "restoreCopy": "Keep my edit as a copy"
     },
-    "noticeStorageUnavailable": "This browser cannot save boards on this device, so nothing here would be kept. Open Studio in a regular window or allow site storage.",
+    "noticeStorageUnavailable": "This browser cannot save boards on this device, so nothing here would be kept. Open the canvas in a regular window or allow site storage.",
     "noticePlanLimitBoard": "Your plan's limit for saved boards is reached. This board stays on this device until you upgrade.",
     "noticeConflictsHeld": "{count, plural, one {# edit conflicts with a change from another tab or device. Review it in the Brain chat.} other {# edits conflict with changes from another tab or device. Review them in the Brain chat.}}",
     "scopeKind": "Scope",
@@ -30781,7 +30785,8 @@
       "noApps": "No other apps yet.",
       "loadFailed": "Your apps could not be loaded.",
       "breadcrumb": "Where you are",
-      "back": "Back to your library"
+      "back": "Back to your library",
+      "share": "Share"
     },
     "workspaceViews": {
       "terminalShortcut": "Ctrl `",
@@ -32077,7 +32082,49 @@
     "pendingHint": "These canvases are still held in this browser. Open one to save it to your workspace.",
     "untitled": "Untitled canvas",
     "signedOutSubtitle": "The boards you started in this browser. Sign in to keep them and to see everything your workspace has made.",
-    "startLocalCanvas": "+ Start a canvas"
+    "startLocalCanvas": "+ Start a canvas",
+    "media": {
+      "failedTitle": "Uploads that need attention",
+      "retry": "Retry",
+      "retrying": "Will retry shortly",
+      "quotaFull": "This device has no room left for this workspace's media. Remove some media or free space, then try again.",
+      "tooLarge": "That file is larger than the workspace allows (10 MB; 100 MB for video)."
+    },
+    "deviceBoard": {
+      "notFound": "This board link is not valid."
+    },
+    "availableOffline": "Available offline",
+    "offlineNotice": "You are offline. Showing the boards held on this device.",
+    "appsOnly": "Apps only",
+    "home": {
+      "title": "What will you build?",
+      "subtitle": "Describe an app. Your canvas writes it, runs it in your browser and publishes it.",
+      "promptLabel": "Describe what to build",
+      "placeholder": "Let's build a…",
+      "suggestLanding": "Landing page",
+      "suggestLandingPrompt": "a landing page for my product with a sign-up form",
+      "suggestBooking": "Booking app",
+      "suggestBookingPrompt": "a booking app where customers pick a time slot",
+      "suggestDashboard": "Internal dashboard",
+      "suggestDashboardPrompt": "an internal dashboard that tracks weekly sales",
+      "submit": "Build it",
+      "startFailed": "Couldn't start your session. Try again.",
+      "recentTitle": "Your recent projects",
+      "recentFailed": "Couldn't load your recent projects.",
+      "deviceBoards": "On this device",
+      "filterLabel": "Filter apps by stage",
+      "filterAll": "All",
+      "filterMaking": "Making",
+      "filterLive": "Live",
+      "filterEmpty": "Nothing in this stage yet.",
+      "edited": "edited {when}"
+    },
+    "project": {
+      "loadFailed": "Couldn't open this project.",
+      "loading": "Opening your project…",
+      "signInLead": "Sign in to open this project.",
+      "openOnCanvas": "Open on canvas"
+    }
   },
   "commandPalette": {
     "trigger": "Search",
@@ -38124,73 +38171,6 @@
     "ssoContinue": "Continue",
     "ssoNotFound": "That address doesn't use single sign-on. Sign in with your password instead."
   },
-  "studio": {
-    "media": {
-      "failedTitle": "Uploads that need attention",
-      "retry": "Retry",
-      "retrying": "Will retry shortly",
-      "quotaFull": "This device has no room left for this workspace's media. Remove some media or free space, then try again.",
-      "tooLarge": "That file is larger than the workspace allows (10 MB; 100 MB for video)."
-    },
-    "deviceBoard": {
-      "notFound": "This board link is not valid."
-    },
-    "library": {
-      "availableOffline": "Available offline",
-      "offlineNotice": "You are offline. Showing the boards held on this device."
-    },
-    "meta": {
-      "title": "Builderforce Studio",
-      "description": "Describe an app and Studio builds it, runs it in your browser and publishes it."
-    },
-    "home": {
-      "title": "What will you build?",
-      "subtitle": "Describe an app. Studio writes it, runs it in your browser and publishes it.",
-      "promptLabel": "Describe what to build",
-      "placeholder": "Let's build a…",
-      "suggestLanding": "Landing page",
-      "suggestLandingPrompt": "a landing page for my product with a sign-up form",
-      "suggestBooking": "Booking app",
-      "suggestBookingPrompt": "a booking app where customers pick a time slot",
-      "suggestDashboard": "Internal dashboard",
-      "suggestDashboardPrompt": "an internal dashboard that tracks weekly sales",
-      "submit": "Build it",
-      "startFailed": "Couldn't start your session. Try again.",
-      "recentTitle": "Your Studio projects",
-      "yourApps": "Your apps",
-      "allOnCanvas": "All on the canvas",
-      "filterLabel": "Filter apps by stage",
-      "filterAll": "All",
-      "filterMaking": "Making",
-      "filterLive": "Live",
-      "filterEmpty": "No apps in this stage yet.",
-      "edited": "edited {when}"
-    },
-    "topBar": {
-      "home": "Studio home",
-      "signIn": "Sign in",
-      "getStarted": "Get started",
-      "signOut": "Sign out",
-      "account": "Account",
-      "planLine": "{plan} plan",
-      "managePlan": "Manage",
-      "settings": "Settings",
-      "feedback": "Send feedback"
-    },
-    "project": {
-      "share": "Share",
-      "linkCopied": "Link copied",
-      "openOnCanvas": "Open on canvas",
-      "openOnCanvasTitle": "Back to this app on its canvas board",
-      "publish": "Publish",
-      "loadFailed": "Couldn't open this project.",
-      "loading": "Opening your project…",
-      "signInLead": "Sign in to open this project.",
-      "publishOptions": "More ways to publish",
-      "publishSite": "Publish site",
-      "repoAndDeploy": "Repository & deploy settings"
-    }
-  },
   "builderSearch": {
     "filesTab": "Files",
     "searchTab": "Search",
@@ -42514,7 +42494,7 @@
       "failed": "/{id} failed: {error}"
     },
     "reasons": {
-      "starterKit": "Open the canvas or an app in Studio to add a starter kit",
+      "starterKit": "Open a canvas or an app on it to add a starter kit",
       "desktop": "Available in the desktop app for now",
       "needsApp": "Open the canvas or an app in Studio to use this command",
       "cannotEdit": "You can't edit this board",
@@ -42762,6 +42742,25 @@
     "deny": "Deny",
     "answer": "Answer",
     "answerFailed": "Could not send your answer",
+    "plateLead": "LEAD",
+    "plateHostChat": "BuilderForce",
+    "plateHostAcp": "Local agent",
+    "plateHostWorkforce": "Workforce",
+    "askPillQuestion": "? Needs you",
+    "askPillApproval": "! Approve?",
+    "askVerbQuestion": "asks",
+    "askVerbApproval": "wants to run",
+    "askCompactLabel": "{name} {verb}: {question}. Answer",
+    "signWebsite": "Website",
+    "signRunning": "Running",
+    "signStopped": "Not running · Expand to run",
+    "signFiles": "{n} files",
+    "signAgentHere": "1 agent here",
+    "signAgentsHere": "{n} agents here",
+    "signExpandRun": "Expand and run",
+    "signExpand": "Expand",
+    "siteLod": "Street level of detail: L0 outlines, L1 rooms, L2 roads, L3 analysis",
+    "siteLodLevel": "L{n}",
     "focusChat": "Focus chat",
     "showChat": "Show chat agents",
     "hideChat": "Hide chat agents",
@@ -42842,6 +42841,8 @@
     "navOut": "Zoom out, towards the flat map",
     "navIn": "Zoom in, towards 3D and into a building",
     "navTrack": "Zoom: flat map at the top, 3D at the bottom",
+    "navZoomLevel": "Zoom {n}%",
+    "navPending": "The controls wake up when the world has drawn",
     "navReset": "Reset the view",
     "navFlat": "Flat",
     "nav3d": "3D",
@@ -42874,6 +42875,15 @@
     "problems": "Problems ({n})",
     "terminal": "Terminal",
     "resize": "Resize the panel",
+    "addressStarting": "Starting",
+    "addressStopped": "Stopped",
+    "addressSaved": "Saved",
+    "notRunning": "Not running",
+    "notRunningHint": "Press Play in the header to run it.",
+    "startingVeil": "Starting…",
+    "selectChip": "click an element, then say what to change",
+    "openInEditor": "Open in the Editor",
+    "objectNote": "The world stays live behind this panel. Drag its edge to resize.",
     "back": "Back",
     "subAgent": "Agent",
     "subObject": "Object",
@@ -42886,6 +42896,9 @@
     "budgetOf": "{spent} / {cap} {period}",
     "budgetToday": "today",
     "budgetMonth": "this month",
+    "liveBehind": "Live session · −{behind}",
+    "liveJumpBack": "{label}. Jump back to the live head",
+    "replaySpeed": "Replay speed: {speed}",
     "groupCity": "Code city",
     "groupHq": "HQ",
     "groupApp": "App kiosk",
@@ -42906,6 +42919,27 @@
     "stageMeasure": "Measure",
     "stageMeasureDesc": "Measure: the Insights kiosk, with Health and Visitors",
     "stageReach": "Reach",
-    "stageReachDesc": "Reach: the Launch pad. One Publish flow: prove, publish, sell, tell"
+    "stageReachDesc": "Reach: the Launch pad. One Publish flow: prove, publish, sell, tell",
+    "actEnter": "Enter",
+    "actOpen": "Open",
+    "actCode": "Code",
+    "actWho": "Who changed",
+    "actReview": "Review",
+    "actRun": "Run",
+    "actStop": "Stop",
+    "actPublish": "Publish",
+    "actChat": "Chat",
+    "actAnswer": "Answer",
+    "actFollow": "Follow",
+    "actFollowing": "Following",
+    "actPause": "Pause",
+    "actResume": "Resume",
+    "actTurnLeft": "Turn left",
+    "actTurnRight": "Turn right",
+    "actRemove": "Remove",
+    "handleLabel": "{name}: {verb}",
+    "handleHint": "click for its actions",
+    "actionBar": "Actions for the selected object",
+    "gripLabel": "Drag to move: {name}"
   }
 }

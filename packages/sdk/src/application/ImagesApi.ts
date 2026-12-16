@@ -1,27 +1,6 @@
 import type { ImageGenerationCreateParams, ImageGenerationResponse } from '../domain/types';
-import { HttpClient, type RequestOptions } from '../infrastructure/httpClient';
-
-/**
- * Pull SDK-level transport options out of the params so they don't ride
- * along inside the JSON body. Same shape as ChatCompletionsApi / EmbeddingsApi
- * (DRY pattern — every API class uses the same splitter).
- */
-function splitTransportOptions(params: ImageGenerationCreateParams): {
-  body: Record<string, unknown>;
-  request: RequestOptions;
-} {
-  const { timeoutMs, signal, idempotencyKey, ...rest } = params;
-  const headers: Record<string, string> = {};
-  if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
-  return {
-    body: rest as unknown as Record<string, unknown>,
-    request: {
-      timeoutMs,
-      signal,
-      ...(Object.keys(headers).length > 0 ? { headers } : {}),
-    },
-  };
-}
+import { ApiResource } from './ApiResource';
+import { splitTransportOptions } from './transportOptions';
 
 /**
  * `client.images.generate({ prompt, ... })` — OpenAI-compatible image generation
@@ -37,13 +16,7 @@ function splitTransportOptions(params: ImageGenerationCreateParams): {
  * Hitting the cap returns the same `402 daily_token_limit_reached` envelope
  * as chat — caller code that already handles that path needs no changes.
  */
-export class ImagesApi {
-  private readonly http: HttpClient;
-
-  constructor(http: HttpClient) {
-    this.http = http;
-  }
-
+export class ImagesApi extends ApiResource {
   generate(params: ImageGenerationCreateParams): Promise<ImageGenerationResponse> {
     const { body, request } = splitTransportOptions(params);
     return this.http.postJson<ImageGenerationResponse>('/llm/v1/images/generations', body, request);

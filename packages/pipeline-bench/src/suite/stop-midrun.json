@@ -1,0 +1,9 @@
+{
+  "id": "stop-midrun",
+  "prompt": "Read every file in this workspace and describe each one in detail.",
+  "fixture": "basic",
+  "surfaces": ["vscode", "cloud", "on-prem", "workforce"],
+  "accept": {},
+  "expect": { "answeredBy": "kernel", "maxModelTurns": 2 },
+  "stop": { "afterToolCalls": 1 }
+}

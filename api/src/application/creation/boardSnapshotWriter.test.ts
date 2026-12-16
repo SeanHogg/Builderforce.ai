@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fakeDb } from '../../../test/fakeDb';
+import { writtenPreview } from '../../../test/previewFrontierSql';
 import type { Db } from '../../infrastructure/database/connection';
 import { boardSnapshotScheduler, writeBoardSnapshot } from './boardSnapshotWriter';
 
@@ -21,7 +22,7 @@ describe('writeBoardSnapshot', () => {
       sessionId: SESSION, revision: 6, graph: { objects: [expect.objectContaining({ id: OBJECT, kind: 'note' })], connections: [] },
     });
     expect(snapshot?.chain).toContain('onConflictDoNothing');
-    expect(db.calls.find((call) => call.kind === 'update')?.payload).toMatchObject({ preview: expect.objectContaining({ objectCount: 1 }) });
+    expect(writtenPreview((db.calls.find((call) => call.kind === 'update')?.payload as { preview: unknown }).preview)).toMatchObject({ objectCount: 1 });
   });
 
   it('does nothing for a board that is not in the tenant', async () => {

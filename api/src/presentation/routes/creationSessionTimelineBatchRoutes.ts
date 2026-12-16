@@ -14,14 +14,13 @@ import { authMiddleware } from '../middleware/authMiddleware';
 import { failResponse } from '../middleware/errorResponse';
 import { parseBody, z } from './requestBody';
 import type { Db } from '../../infrastructure/database/connection';
-import type { Env, HonoEnv } from '../../env';
+import type { HonoEnv } from '../../env';
 import { RequestValidationError } from '../../domain/shared/errors';
-import { requireSessionRole } from '../../application/creation/sessionAccess';
+import { requireRouteSession } from './sessionRouteAccess';
 import { timelineAuthorName } from '../../application/creation/timelineAuthor';
 import { readTimelineMessage, sanitizeTimelineMetadata } from '../../application/creation/timelineMetadata';
 import { TIMELINE_BATCH_MAX } from '../../application/creation/timelineWriter';
 import { appendTimelineBatchAndAnnounce } from '../../application/creation/timelineBatchAnnounce';
-import { CREATION_UUID_RE } from '../../application/creation/creationGraphWriter';
 
 const BatchBody = z.object({
   messages: z.array(z.object({
@@ -37,10 +36,8 @@ export function createCreationSessionTimelineBatchRoutes(db: Db): Hono<HonoEnv> 
   router.use('*', authMiddleware);
 
   router.post('/:id/timeline/batch', async (c) => {
-    const sessionId = c.req.param('id') ?? '';
-    if (!CREATION_UUID_RE.test(sessionId)) return c.json({ error: 'Session not found or prompting is not allowed' }, 404);
     const userId = c.get('userId') as string;
-    const access = await requireSessionRole(db, sessionId, c.get('tenantId') as number, userId, 'editor', c.env as Env);
+    const access = await requireRouteSession(db, c, 'editor');
     if (!access) return c.json({ error: 'Session not found or prompting is not allowed' }, 404);
     // Answered here, not left to the app's global handler: a batch over the cap, empty, or not JSON is the writer's error
     // whole (400), and this router must say so wherever it is mounted.

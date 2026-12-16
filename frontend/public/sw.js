@@ -4,7 +4,7 @@
  * Strategy:
  *   - API calls (/api/*): network-only, never cached
  *   - Navigation (HTML): network-first with offline fallback
- *   - Offline-capable routes (OFFLINE_CAPABLE_ROUTES, e.g. /studio/*): HTML and RSC
+ *   - Offline-capable routes (OFFLINE_CAPABLE_ROUTES, e.g. /create/*): HTML and RSC
  *     payloads network-first with a runtime copy of the last good response, so a
  *     previously visited route loads with no network
  *   - Static assets (JS/CSS/images, incl. hashed /_next/static): cache-first, but
@@ -39,29 +39,41 @@ const RSC_CACHE = CACHE_PREFIX + 'rsc-' + BUILD_VERSION;
 const CURRENT_CACHES = [SHELL_CACHE, STATIC_CACHE, PAGES_CACHE, RSC_CACHE];
 
 // THE allow-list of routes that keep working offline once visited. A route opts
-// in by being listed here (`/studio` covers `/studio` and `/studio/*`). Only the
+// in by being listed here (`/create` covers `/create` and `/create/*`). Only the
 // device-board shell below is precached: the contract is runtime caching after a
 // first online visit.
-const OFFLINE_CAPABLE_ROUTES = ['/studio'];
+const OFFLINE_CAPABLE_ROUTES = ['/create'];
 
 function isOfflineCapable(pathname) {
   return OFFLINE_CAPABLE_ROUTES.some((r) => pathname === r || pathname.startsWith(r + '/')) || DEVICE_BOARD_PATH.test(pathname);
 }
 
 // A board held on this device has no server page until it syncs, and a board
-// never opened here has no cached `/studio/<id>` page. One static shell
-// (`/studio/local`, which reads `?board=<id>`) opens any held board offline: it
+// never opened here has no cached `/create/<id>` page. One static shell
+// (`/create/local`, which reads `?board=<id>`) opens any held board offline: it
 // is precached, kept under its BARE path (one entry for every `?board=`), and a
-// `/studio/<uuid>` navigation that has no cached page is redirected to it.
-const DEVICE_BOARD_SHELL = '/studio/local';
-const DEVICE_BOARD_PATH = /^\/(studio|create)\/(?:local-)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i;
+// `/create/<uuid>` navigation that has no cached page is redirected to it. These
+// spellings mirror `CANVAS_ROUTE` / `DEVICE_BOARD_ROUTE` in `lib/canvas/canvasHost.ts`
+// (a service worker cannot import app modules); `serviceWorkerOffline.test.ts` pins them.
+const DEVICE_BOARD_SHELL = '/create/local';
+const DEVICE_BOARD_PATH = /^\/create\/(?:local-)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i;
+// A board bookmarked under the retired Studio route (`/studio/<uuid>`, `/studio/local-<uuid>`).
+// Online the server answers it with a permanent redirect to the canvas; offline there is no
+// server, so it opens on the same device shell — an old bookmark keeps working with no network.
+// Never cached: `/studio` is not an offline-capable route, only a door to one.
+const LEGACY_STUDIO_BOARD_PATH = /^\/studio\/(?:local-)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/?$/i;
+const LEGACY_STUDIO_ROUTE = '/studio';
+
+function isLegacyStudioPath(pathname) {
+  return pathname === LEGACY_STUDIO_ROUTE || pathname.startsWith(LEGACY_STUDIO_ROUTE + '/');
+}
 
 // The shell, when it is cached, as a same-origin redirect to a FIXED path with a
 // regex-constrained id; otherwise `otherwise()` (the offline page, or the server's 5xx).
 function deviceBoardFallback(url, board, otherwise) {
   const destination = new URL(DEVICE_BOARD_SHELL, self.location.origin);
   destination.search = url.search;
-  destination.searchParams.set('board', board[2].toLowerCase());
+  destination.searchParams.set('board', board[1].toLowerCase());
   destination.searchParams.delete('lens');
   return caches.open(PAGES_CACHE)
     .then((cache) => cache.match(DEVICE_BOARD_SHELL))
@@ -76,7 +88,7 @@ function isRscRequest(request, url) {
 }
 
 // Network-first with a runtime copy of the last good response. The REAL Response
-// is cached (clone), so the COOP/COEP headers middleware sets on /studio/* come
+// is cached (clone), so the COOP/COEP headers middleware sets on /create/* come
 // back verbatim when served from cache. Redirected responses are never stored
 // (a redirected response can't answer a navigation); a 5xx answers from cache
 // when there is one (platform outage), else `onServerError(res)` (default: the 5xx
@@ -126,9 +138,11 @@ function withinMs(promise, ms, fallback) {
 
 // What may be stored in STATIC_CACHE. A MISSING /_next/static file is answered by
 // the host with HTTP 200, text/plain "Not Found"; caching that would pin a junk
-// "script" under a removed chunk's URL for the life of the cache.
+// "script" under a removed chunk's URL for the life of the cache. A redirected
+// response is never stored either: it would pin the redirect's destination under
+// the source URL, so a moved route kept answering from cache after it moved again.
 function isCacheableStatic(url, res) {
-  if (!res.ok) return false;
+  if (!res.ok || res.redirected) return false;
   if (!url.pathname.startsWith('/_next/static/')) return true;
   return !/^\s*(text\/plain|text\/html)/i.test(res.headers.get('content-type') || '');
 }
@@ -245,11 +259,22 @@ self.addEventListener('fetch', (event) => {
     }
   }
 
+  // A retired Studio board bookmark: the server's redirect online, the device shell offline.
+  const legacyBoard = request.mode === 'navigate' ? LEGACY_STUDIO_BOARD_PATH.exec(url.pathname) : null;
+  if (legacyBoard) {
+    event.respondWith(fetch(request).catch(() => deviceBoardFallback(url, legacyBoard, offlinePage)));
+    return;
+  }
+
   // Navigation (HTML pages): network-first
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).catch(offlinePage));
     return;
   }
+
+  // Any other retired Studio request (an RSC flight, a prefetch) goes straight to the network:
+  // it is only ever a redirect, never an asset, so nothing under `/studio` is ever cached.
+  if (isLegacyStudioPath(url.pathname)) return;
 
   // Static assets: cache-first, update cache in background
   event.respondWith(staticAsset(request, url));

@@ -22,9 +22,9 @@ Une enquête de CareerBuilder de 2025 a révélé que 72 % des responsables du r
 
 ## Comment créer un CV vidéo par IA en 60 secondes
 
-Le Studio de Builderforce supprime tous les obstacles à la création d’un CV vidéo. Voici comment :
+Le canevas de Builderforce supprime tous les obstacles à la création d’un CV vidéo. Voici comment :
 
-1. **Ouvrez le Studio** sur Builderforce/studio.
+1. **Ouvrez un canevas** sur builderforce.ai/create.
 2. **Collez le texte de votre CV** ou sélectionnez un CV existant dans votre compte.
 3. **L’IA génère le script.** L’IA lit votre CV et rédige un script vidéo de 60 secondes qui met en avant vos qualifications les plus solides pour un impact maximal.
 4. **Choisissez votre avatar et votre voix.** Sélectionnez parmi des avatars professionnels ou utilisez votre propre photo. Choisissez une voix dans la place de marché de voix ou clonez la vôtre.
@@ -66,7 +66,7 @@ Pas de caméra. Pas de logiciel de montage. Pas d’auto-enregistrement gênant.
 
 ### Ai-je besoin d’une caméra pour faire un CV vidéo ?
 
-Non. Le Studio IA de Builderforce génère un CV vidéo professionnel à partir du texte de votre CV : pas de caméra, pas d’enregistrement, pas de montage. Vous choisissez un avatar et une voix, et l’IA s’occupe du reste.
+Non. Le canevas de Builderforce génère un CV vidéo professionnel à partir du texte de votre CV : pas de caméra, pas d’enregistrement, pas de montage. Vous choisissez un avatar et une voix, et l’IA s’occupe du reste.
 
 ### Quelle doit être la durée d’un CV vidéo ?
 
@@ -78,4 +78,4 @@ Non. Dans la quasi-totalité des cas, un CV vidéo est un plus. Il donne aux rec
 
 ---
 
-**Essayez-le :** [Studio de CV vidéo IA](/creation-canvas) sur Builderforce.
+**Essayez-le :** [Créez un CV vidéo IA sur le canevas](/creation-canvas) sur Builderforce.

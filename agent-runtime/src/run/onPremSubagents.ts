@@ -17,8 +17,8 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { childPolicy, childProvider, childResult, childWorkPort, spawnChild, workFinishPorts, type RunWorkPort } from "@builderforce/agent-run";
-import type { ContextSource, HumanChannel, ModelTransport, RunPolicy } from "@builderforce/agent-run";
+import { childModels, childPolicy, childProvider, childResult, childWorkPort, spawnChild, workFinishPorts, type RunWorkPort } from "@builderforce/agent-run";
+import type { ChildModelSeam, ContextSource, HumanChannel, ModelTransport, RunPolicy } from "@builderforce/agent-run";
 import type { CapabilityProvider, SubagentRequest, SubagentResult } from "@builderforce/agent-tools";
 import { observedModel, relayEventSink, type OnPremRunSinks } from "./onPremEvents.js";
 import { EMPTY_PACK, inMemoryStore, openOnPremRun } from "./onPremRunPorts.js";
@@ -27,6 +27,8 @@ import { EMPTY_PACK, inMemoryStore, openOnPremRun } from "./onPremRunPorts.js";
 export interface ChildRunContext {
   /** The owner's UNobserved model: the owner's observer would put the child in the owner's chat. */
   model: ModelTransport;
+  /** Which model the n-th child (in spawn order) runs on. Omitted (production) ⇒ the owner's `model`. */
+  childTransport?: ChildModelSeam<ModelTransport>;
   /** The owner's capabilities; resolved at spawn time (the provider is built after the ports). */
   readonly capabilities: CapabilityProvider;
   policy: RunPolicy;
@@ -47,7 +49,10 @@ export interface ChildRunContext {
 
 /** The `OrchestrationCapability.spawn` for one owner run. */
 export function childRunner(owner: ChildRunContext): (request: SubagentRequest) => Promise<SubagentResult> {
+  // Once per owner: each spawn takes the next child's model, in spawn order.
+  const nextModel = childModels(owner.model, owner.childTransport);
   return async (request) => {
+    const model = nextModel();
     const own = owner.sinks.forChild?.(request.label);
     // A child with no observer of its own reports nothing live — it never borrows the owner's.
     const sinks: OnPremRunSinks = own ?? { onAssistantText: () => undefined, onToolUse: () => undefined, onResult: () => undefined };
@@ -68,7 +73,7 @@ export function childRunner(owner: ChildRunContext): (request: SubagentRequest) 
         ...(work ? { surface: { finish: workFinishPorts(work) } } : {}),
         policy: childPolicy(owner.policy, request),
         ports: {
-          model: observedModel(owner.model, sinks),
+          model: observedModel(model, sinks),
           capabilities: childProvider(owner.capabilities),
           // A child is one invocation: nothing resumes it, so nothing is kept.
           store: inMemoryStore(),

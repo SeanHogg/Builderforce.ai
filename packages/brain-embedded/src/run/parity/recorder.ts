@@ -20,12 +20,6 @@ const parse = (raw: string | undefined): unknown => {
   try { return JSON.parse(raw); } catch { return raw; }
 };
 
-/** A deep copy of what the stream was handed: the transcript arrays are mutated after the call returns. */
-export function copyWire(opts: Record<string, unknown>): WireCall {
-  const { signal: _signal, transport: _transport, ...rest } = opts;
-  return JSON.parse(JSON.stringify(rest)) as WireCall;
-}
-
 export class Recorder {
   readonly wire: WireCall[] = [];
   readonly stored: BrainMessage[] = [];

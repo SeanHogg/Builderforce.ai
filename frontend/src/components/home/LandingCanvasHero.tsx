@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { ChatInput, type ComposerStarters } from '@/components/ChatInput';
 import { applyTemplateEntry } from '@/lib/templates/apply';
 import { startGuestCreationSession } from '@/lib/guestPromptCapture';
+import { canvasSessionPath } from '@/lib/canvas/canvasHost';
 import { NEW_CHAT_MODE, type ChatMode } from '@/lib/brain';
 import { SocialProofBar } from '@/components/marketing/SocialProofBar';
 import styles from './LandingCanvasHero.module.css';
@@ -134,7 +135,7 @@ export function LandingCanvasHero() {
     // so waiting for the canvas's first model call would keep no record at all
     // of the visitors who bounced on the way — exactly the drop-off worth
     // knowing about. The capture is `keepalive` and never delays the push.
-    router.push(`/create/${startGuestCreationSession(trimmed, { mode: chatMode, surface: 'landing' })}`);
+    router.push(canvasSessionPath(startGuestCreationSession(trimmed, { mode: chatMode, surface: 'landing' })));
   }
 
   /** Seed the composer instead of navigating: the board is an invitation. */

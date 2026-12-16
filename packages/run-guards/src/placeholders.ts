@@ -1,6 +1,6 @@
 /**
  * THE placeholder table — unfinished work written into code, matched the same way on every
- * surface: the Brain's per-write guard (`brain-embedded/src/placeholderGuard.ts`) and the cloud's
+ * surface: the Brain's per-write guard (`packages/brain-embedded/src/placeholderGuard.ts`) and the cloud's
  * finish scan (`api/.../scanForPlaceholders.ts`) both call {@link findPlaceholders}.
  *
  * Two scopes, one table:

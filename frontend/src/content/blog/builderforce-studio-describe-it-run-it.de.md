@@ -2,16 +2,16 @@ Sie beschreiben eine kleine App: eine Warteliste-Seite, die Anmeldungen speicher
 
 Was danach passiert, ist der entscheidende Teil – und bisher ging er auf eine von drei Arten schief. Das Projekt brauchte einen Server, und die Vorschau konnte keinen ausführen. Der nächste Schritt des Agents zerstörte etwas, das vor einer Minute noch funktionierte, und es gab keinen sauberen Weg zurück. Oder alles funktionierte, und Sie hatten keine Ahnung, wohin die Anmeldungen gehen.
 
-**Builderforce Studio** ist um genau diese drei Momente herum gebaut.
+**Der Builderforce-Canvas** ist um genau diese drei Momente herum gebaut.
 
 ## Ein Fenster, vom Prompt bis zur laufenden App
 
-Öffnen Sie [studio.builderforce.ai](https://studio.builderforce.ai), tippen Sie, was Sie möchten, und Sie befinden sich in einem Workspace mit dem Agent auf der einen und der laufenden App auf der anderen Seite. Für den Einstieg brauchen Sie kein Konto. Die Anmeldung erfolgt bei Bedarf in einem Pop-up, sodass der geschriebene Prompt noch da ist, wenn Sie zurückkommen.
+Öffnen Sie [builderforce.ai/create](https://builderforce.ai/create), tippen Sie, was Sie möchten, und Sie befinden sich in einem Workspace mit dem Agent auf der einen und der laufenden App auf der anderen Seite. Für den Einstieg brauchen Sie kein Konto. Die Anmeldung erfolgt bei Bedarf in einem Pop-up, sodass der geschriebene Prompt noch da ist, wenn Sie zurückkommen.
 
 ```bf-figure
 {
   "kind": "screen",
-  "frame": "Ein Studio-Projekt",
+  "frame": "Ein Canvas-Projekt",
   "ratio": 1.62,
   "regions": [
     { "label": "Agent", "note": "Beschreiben Sie die Änderung; jeder Schritt wird zu einer Version", "x": 3, "y": 10, "w": 24, "h": 80, "hue": "idea" },
@@ -55,7 +55,7 @@ Wenn der Agent einen Schritt abschließt, werden die Dateien, die er angefasst h
   "title": "Wenn der nächste Schritt kaputt macht, was funktioniert hat",
   "columns": [
     { "title": "Vorher", "hue": "muted", "items": ["Den Agent bitten, es rückgängig zu machen", "Hoffen, dass er sich erinnert, was „es“ war", "Dateien per Augenmaß vergleichen", "Die gute Änderung zusammen mit der schlechten verlieren"] },
-    { "title": "In Studio", "hue": "make", "items": ["Versionen öffnen", "Den Schritt vor dem Fehler auswählen", "Wiederherstellen – der aktuelle Stand wird zuvor gesichert", "Von dort aus weitermachen"] }
+    { "title": "Auf dem Canvas", "hue": "make", "items": ["Versionen öffnen", "Den Schritt vor dem Fehler auswählen", "Wiederherstellen – der aktuelle Stand wird zuvor gesichert", "Von dort aus weitermachen"] }
   ],
   "caption": "Versionen werden aufgezeichnet, während der Agent arbeitet – Sie müssen nicht daran denken, zu speichern."
 }
@@ -75,7 +75,7 @@ Vor der ersten Veröffentlichung weist die Ansicht darauf hin und öffnet Veröf
 
 Die Arbeit bei Builderforce folgt einem Bogen – **Idee → Machen → Betreiben → Messen** – und jeder Akt durchläuft dieselbe innere Schleife: [Lesen, Belegen, Bauen](/blog/read-prove-build-the-inner-loop).
 
-Studio ist der Akt **Machen**, kurz gemacht. Eine Idee wird in dem Fenster zur laufenden App, in dem Sie sie beschrieben haben, und **Bauen** ist nicht länger der Schritt, an dem Aufmerksamkeit verloren geht: kein Terminal woanders, kein Deploy, auf das man wartet, kein zweiter Tab.
+Der Canvas ist der Akt **Machen**, kurz gemacht. Eine Idee wird in dem Fenster zur laufenden App, in dem Sie sie beschrieben haben, und **Bauen** ist nicht länger der Schritt, an dem Aufmerksamkeit verloren geht: kein Terminal woanders, kein Deploy, auf das man wartet, kein zweiter Tab.
 
 Versionen halten **Bauen** ehrlich. Wenn der Agent etwas ausprobiert, sehen Sie das Ergebnis in der Vorschau, und wenn es falsch ist, gehen Sie einen Schritt zurück. Ausprobieren kostet nichts – so sollte sich eine Schleife anfühlen.
 

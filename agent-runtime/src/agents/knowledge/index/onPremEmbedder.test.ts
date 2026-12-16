@@ -137,7 +137,7 @@ describe("regression: the Bfi embedder specifier", () => {
     const scope = BFI_EMBEDDER_MODULE.split("/");
     const packageName = scope.slice(0, 2).join("/");
     const subpath = `./${scope.slice(2).join("/")}`;
-    const manifest = JSON.parse(readFileSync(new URL("../../../../../brain-embedded/package.json", import.meta.url), "utf8")) as {
+    const manifest = JSON.parse(readFileSync(new URL("../../../../../packages/brain-embedded/package.json", import.meta.url), "utf8")) as {
       name: string;
       exports: Record<string, unknown>;
     };

@@ -7,7 +7,7 @@ import {
   isRetryableStatus,
   retryDelayMs,
   wireMessage,
-} from "./gatewayModelTransport.js";
+} from "@builderforce/agent-run/gateway-transport";
 
 /** The wire package's `chatComplete` reads the global `fetch`, so the tests stand in for it. */
 function stubFetch(...answers: Array<Response | Error>) {

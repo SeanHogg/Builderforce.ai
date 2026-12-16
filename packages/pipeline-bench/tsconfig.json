@@ -1,0 +1,60 @@
+// paths: this package imports `@builderforce/agent-run` (types and its workflow-stage tables), `@builderforce/agent-tools`
+// (`stableStringify`) and `@builderforce/code/hash` by source; esbuild, tsx and tsc resolve a bare specifier through the
+// NEAREST tsconfig to the importing file, so agent-run's closure is mapped here as in agent-env's. The memory entries mirror
+// agent-run's. `bin/bench.mjs` points tsx at this file.
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "lib": ["ES2022", "DOM"],
+    "types": ["node"],
+    "declaration": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "resolveJsonModule": true,
+    "paths": {
+      "@builderforce/creation-canvas-contract": ["../creation-canvas-contract/src/index.ts"],
+      "@builderforce/code/hash": ["../code/src/hash/fnv.ts"],
+      "@builderforce/code/scan": ["../code/src/scan/index.ts"],
+      "@builderforce/code/edit": ["../code/src/edit/index.ts"],
+      "@builderforce/code/parse": ["../code/src/parse/index.ts"],
+      "@builderforce/code/measure": ["../code/src/measure/index.ts"],
+      "@builderforce/code/duplicates": ["../code/src/duplicates/index.ts"],
+      "@builderforce/code/cache": ["../code/src/cache/index.ts"],
+      "@builderforce/code/walk": ["../code/src/walk/index.ts"],
+      "@builderforce/agent-run": ["../agent-run/src/index.ts"],
+      "@builderforce/agent-run/gateway-transport": ["../agent-run/src/gatewayModelTransport.ts"],
+      "@builderforce/device-auth": ["../device-auth/src/index.ts"],
+      "@builderforce/run-delta": ["../run-delta/src/index.ts"],
+      "@builderforce/diagnostics-report": ["../diagnostics-report/src/index.ts"],
+      "@builderforce/secret-redaction": ["../secret-redaction/src/index.ts"],
+      "@builderforce/code-shield": ["../code-shield/src/index.ts"],
+      "@builderforce/sarif": ["../sarif/src/index.ts"],
+      "@builderforce/asset-limits": ["../asset-limits/src/index.ts"],
+      "@builderforce/document-contract/mediaTypes": ["../document-contract/src/mediaTypes.ts"],
+      "@builderforce/agent-loop": ["../agent-loop/src/index.ts"],
+      "@builderforce/agent-stall": ["../agent-stall/src/index.ts"],
+      "@builderforce/agent-tools": ["../agent-tools/src/index.ts"],
+      "@builderforce/cost-levers": ["../cost-levers/src/index.ts"],
+      "@builderforce/difficulty-router": ["../difficulty-router/src/index.ts"],
+      "@builderforce/learned-routing": ["../learned-routing/src/index.ts"],
+      "@builderforce/model-catalog": ["../model-catalog/src/index.ts"],
+      "@builderforce/pipeline-route": ["../pipeline-route/src/index.ts"],
+      "@builderforce/run-guards": ["../run-guards/src/index.ts"],
+      "@builderforce/run-policy": ["../run-policy/src/index.ts"],
+      "@builderforce/spend-contract": ["../spend-contract/src/index.ts"],
+      "@builderforce/tool-output-policy": ["../tool-output-policy/src/index.ts"],
+      "@builderforce/workload": ["../workload/src/index.ts"],
+      "@seanhogg/builderforce-memory/*": [
+        "./node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts",
+        "../../../builderforce-memory/packages/memory/dist/*/index.d.ts",
+        "../../../../../../builderforce-memory/packages/memory/dist/*/index.d.ts"
+      ]
+    }
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": ["node_modules", "dist"]
+}

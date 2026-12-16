@@ -42,6 +42,7 @@ import {
 } from '../../infrastructure/database/schema';
 import { newBoardOwnerStatements } from './sessionMembers';
 import { creationEventStatement } from './creationEventWriter';
+import { newBoardPreview, previewKeepingFrontier, type BoardCopySource } from './boardFrontier';
 
 // ONE event insert for every writer: the planners below build it through `creationEventStatement`, and
 // the standalone appenders (cap-guarded) are re-exported so callers import event writes from here.
@@ -367,7 +368,7 @@ export function creationGraphStatements(db: Db, write: CreationGraphWrite): unkn
     eventType: write.eventType,
     eventPayload: write.eventPayload,
     idempotencyKey: write.idempotencyKey,
-    sessionSet: { viewport: write.viewport, preview: buildPreview(objects) },
+    sessionSet: { viewport: write.viewport, preview: previewKeepingFrontier(buildPreview(objects)) },
     now,
   });
 
@@ -414,6 +415,7 @@ export interface NewCreationSession {
   viewport?: unknown;
   /** The owner's own camera, when it differs from the board's (a claim carries one). */
   memberViewport?: unknown;
+  copiedFrom?: BoardCopySource;
   /**
    * Extra columns on the `creation_sessions` row — `description`, `folderId`, and
    * the branch lineage a fork records. Deliberately open: they are per-caller
@@ -446,9 +448,7 @@ export interface NewCreationSession {
  * serialize concurrent writers.
  */
 export function newCreationSessionStatements(db: Db, input: NewCreationSession): PlannedCreationWrite[] {
-  const { sessionId, tenantId, authorUserId } = input;
-  const objects = input.objects;
-  const connections = input.connections ?? [];
+  const { sessionId, tenantId, authorUserId, objects, connections = [] } = input;
   const viewport = input.viewport ?? { x: 0, y: 0, zoom: 1 };
 
   const writes: PlannedCreationWrite[] = [
@@ -460,7 +460,7 @@ export function newCreationSessionStatements(db: Db, input: NewCreationSession):
         tenantId,
         segmentId: input.segmentId,
         title: input.title.slice(0, 255),
-        preview: buildPreview(objects),
+        preview: newBoardPreview(buildPreview(objects), input.copiedFrom),
         createdBy: authorUserId,
         updatedBy: authorUserId,
         canvasRevision: 1,

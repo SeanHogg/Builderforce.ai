@@ -2,7 +2,7 @@
  * WHAT the host-run's opening prompt is built FROM — as DATA. The persona the chat answers
  * as, the composer's run-shaping switches, the live editor context, the chat's project and
  * the per-turn limbic text. No prompt text is composed here: `prepareBrainRun` builds the one
- * opening prompt from this (`brain-embedded/src/runStore/openingSections.ts`), and the host
+ * opening prompt from this (`packages/brain-embedded/src/runStore/openingSections.ts`), and the host
  * adds the gates, rules and workspace map it owns.
  */
 

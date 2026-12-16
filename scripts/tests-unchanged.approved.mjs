@@ -15,6 +15,46 @@ export const APPROVED_BY = 'planning model';
  * @type {{ file: string; blob: string; changed: string; reason: string; approvedBy: string; cases?: number }[]}
  */
 export const APPROVED_PERMANENT = [
+  // Studio consolidates into the canvas (pipeline-bench WP-E, 2026-12-15, Opus-reviewed): /studio is a permanent redirect to the canvas
+  // route, the studio origin and namespace are gone, and these tests follow the route, origin, label or surface name they assert.
+  ...[
+    ['api/src/application/shared/trustedReturnUrl.test.ts', 'ee35f5f7a53953a9b8cdf47967f222f9b48f6b89', 'Return-URL cases that used the studio origin/path use the canvas route; the trust decision asserted is unchanged.'],
+    ['api/src/domain/marketing/GuestPrompt.test.ts', '44dbdf32483c57564a43e965a6c5f1b32343cbc5', 'A studio guest prompt now resolves to the canvas surface; one regression case pins the legacy studio value mapping to canvas.'],
+    ['api/src/presentation/middleware/cors.test.ts', 'c3dd0316729917846ffeb946be37599964082531', 'The removed studio origin is expected to be refused instead of allowed; the other origins are unchanged.'],
+    ['clients/vscode/src/projects/projectTypeActions.test.ts', 'f7df408b80468e5b491755b65b1aa2a263510147', 'The project-type action opens the canvas route instead of /studio.'],
+    ['frontend/src/components/TopBar.test.tsx', '5179eac1f5bf5b88bbc50c7b59437c9096a413ac', 'The expected canvas link is the canvas route constant.'],
+    ['frontend/src/components/creation-canvas/canvasAppSurface.test.tsx', '0b226a36f12ab7f89833c623851559f0efb91419', "The app link expected is the canvas app path instead of the studio one. Earlier approval kept: in \"the panel's own X closes the surface\" the surface lookup is screen.getByTestId (useKeepAliveSlot positions the kept-alive host over the slot instead of reparenting it into the dialog)."],
+    ['frontend/src/components/creation-canvas/canvasCommandBar.test.tsx', '48c5afa4db65022395d208620d45443464861a83', 'One expected href is the canvas route.'],
+    ['frontend/src/components/creation-canvas/hooks/useCounterBrainDockSide.test.ts', '6df2a315e0dfa9748ebeffdc6641f1d6f7b59545', 'A /studio pathname case is dropped: that route no longer renders (it redirects to the canvas, which is still covered).'],
+    ['frontend/src/components/creation-canvas/testing/canvasContextReads.test.tsx', '4a58e656e3a822b60e3ff7e43247b8c92d806040', 'Surface names and paths read studio -> canvas.'],
+    ['frontend/src/components/navigation/RailTop.test.tsx', 'e9c60fe098ca3f13e403f11b675e78929c4d6a3a', 'The rail entry expected is the canvas route.'],
+    ['frontend/src/components/navigation/useLeaveBoardGuard.test.tsx', '090598d0c78e407528a071b4fe82529007f618a5', 'Board paths read /create instead of /studio.'],
+    ['frontend/src/components/navigation/useNewCanvas.test.tsx', '8efd0d9d5e6f4affb67cdf63958a6d8b54dfbbcf', 'The new-canvas destination is the canvas path builder.'],
+    ['frontend/src/lib/canvas/startCreationSession.test.ts', 'c382d6502a2f560c475492566dec47092502eda1', "surface: 'studio' becomes surface: 'canvas'; the expected outcomes are unchanged."],
+    ['frontend/src/lib/canvasLens.test.ts', 'db19bd234018edbe27340d329afffbde24255b6b', 'Studio-path lens cases are removed (the studio lens is gone); canvas lens cases now come from the one board-path builder.'],
+    ['frontend/src/lib/openedBoardHref.test.ts', 'd18c617f3687adc1d905198b69f905994d3372e3', 'Opened-board hrefs read /create instead of /studio.'],
+    ['frontend/src/lib/productHosts.test.ts', 'dd7bc9218dd21c76f7e95c403e5c31d411bd4e62', 'The studio product host is removed; its cases now expect the canvas host, except the auth callback, which the retired host still serves (round-1 redirect expectation removed; regression case added).'],
+    ['frontend/src/lib/serviceWorkerOffline.test.ts', '99ab28a2ea6fba4569d8d8cc744c5b458f2f14e1', 'Studio shell cases become canvas device-shell cases, plus regressions that an offline legacy /studio bookmark opens the canvas shell and an online one reaches the server redirect.'],
+    ['frontend/src/lib/shellRouting.test.ts', '7a9d0ad7aa5d5e8bdcddc688a8ea0f3ceea3eddd', 'Studio shell-routing cases are removed or retargeted to the canvas route.'],
+    ['frontend/src/middleware.test.ts', '4adb3e6bae669d2f6dd33f4c65296a019409d519', 'One expected redirect target changes; regressions added for the /studio permanent redirects (query order, malformed escapes, same-origin, matcher) and /ide decoding.'],
+    ['packages/ide-templates/src/projectTypes.test.ts', '8914fe2ef457d7ae2627a1d07bdfb7a876bb5395', 'The project-type launch path expected is the canvas route; a regression case pins that no type opens /studio.'],
+    ['api/src/application/creation/boardSnapshotWriter.test.ts', '6356c5e062962137dd48a228601ad93b281aad2e', 'One assertion reads the written preview through writtenPreview() (rendered SQL) instead of objectContaining on the payload, plus that import line; the preview now keeps the row frontier atomically in SQL.'],
+    ['api/src/application/creation/creationGraphWriter.perEdit.test.ts', 'bbd4f9196e96cd274561ea0a7cfcca38eadf3274', 'Line 78 splits: canvasRevision/viewport stay asserted on the payload, objectCount is asserted on writtenPreview() of the rendered preview SQL; plus that import line.'],
+    ['qa-e2e/tests/creation-canvas.spec.ts', '555f2258e585de01d300637b850085141b2fd2fa', 'Waits with toHaveURL for the client-side local-<id> re-key, which moved from the middleware to the canvas page so the legacy board import runs.'],
+  ].map(([file, blob, changed]) => ({
+    file,
+    blob,
+    changed,
+    reason: 'Studio consolidates into the canvas (pipeline-bench WP-E, 2026-12-15): the test follows the route/origin/surface it asserts.',
+    approvedBy: APPROVED_BY,
+  })),
+  {
+    file: 'packages/brain-embedded/src/run/parity/oracle.test.ts',
+    blob: '8c607e3ef233318dc2fcd1e06f5149be9e9abf43',
+    changed: "Two path lines only: the repo root climbs one more level (`'../../../../..'`), and the scanned source directory is `packages/brain-embedded/src`. Every case and assertion is unchanged.",
+    reason: 'UP-G016 (2026-12-15) moved brain-embedded from the repo root into packages/, so the test finds the same files from one level deeper.',
+    approvedBy: APPROVED_BY,
+  },
   {
     file: 'frontend/src/components/runDelta/ProjectRunDeltas.test.tsx',
     blob: '3ed70f114f204641b90d343dad24e0dc84f2cbc6',
@@ -185,14 +225,14 @@ export const APPROVED_PERMANENT = [
     approvedBy: APPROVED_BY,
   },
   {
-    file: 'brain-embedded/src/run/parity/recorder.ts',
+    file: 'packages/brain-embedded/src/run/parity/recorder.ts',
     blob: 'f69fdaac4cd6fce4e61b415ac37af27d4ecf4a0a',
     changed: 'The recording persistence fake takes `chatId: RunKey`: the persisted row records `savedChatOf(chatId)` (a string key records chat 0) and getMessages compares the stored RunKey. Every recorded field and expectation is unchanged for numeric chats.',
     reason: 'Intended change (6c00eec96, 2026-12-08): BrainRunPersistence.sendMessages/getMessages widen chatId to RunKey so canvas session runs type-check; the fake must implement the widened port or the brain-embedded dts build (and VSIX packaging) fails.',
     approvedBy: APPROVED_BY,
   },
   {
-    file: 'brain-embedded/src/test/continueHarness.ts',
+    file: 'packages/brain-embedded/src/test/continueHarness.ts',
     blob: 'c4291ead95f27dc67ccbcc07bff57c9c0b83838e',
     changed: "The harness's saved-row type `Saved.chatId` widens from number to RunKey; no behaviour or expectation changes.",
     reason: 'Intended change (6c00eec96, 2026-12-08): the harness persistence implements the widened BrainRunPersistence port (chatId: RunKey).',
@@ -220,14 +260,14 @@ export const APPROVED_PERMANENT = [
     approvedBy: APPROVED_BY,
   },
   {
-    file: 'brain-embedded/src/hostModelStream.test.ts',
+    file: 'packages/brain-embedded/src/hostModelStream.test.ts',
     blob: '69e2ef5071d57d32f5d274612b801d260461fb32',
     changed: "Ten account mocks change from `async () => [kimi]` to `async () => ({ accounts: [kimi] })`; the import gains `ByoOrderQuery`; cases are added for lead/trail placement, free-first and the Hybrid Auto account-first order. Every original routing outcome is asserted as before. 2026-11-27: the local-engine fixtures' runtime id and model refs change from `synapse` / `local/synapse/…` to `bfi-serve` / `local/bfi-serve/…`; no assertion changes. 2026-11-28: the one import line changes from `@builderforce/local-inference` to `@seanhogg/builderforce-local-inference` (the package was renamed for its npm publish); nothing else changes.",
     reason: "Intended change (6e6911185, BYO role routing, chat #153027): the accounts port now returns the server-ordered `{ accounts, freeFirst }` so a host-called account takes its place in the tenant's order instead of always leading. Re-approved 2026-11-27 for INF-G012 push 1: the `bfi serve` runtime id was renamed from `synapse` to `bfi-serve` (the typed registry no longer lists `synapse`; legacy refs are covered by alias tests in local-inference).",
     approvedBy: APPROVED_BY,
   },
   {
-    file: 'brain-embedded/src/localFirstTransport.test.ts',
+    file: 'packages/brain-embedded/src/localFirstTransport.test.ts',
     blob: 'd27ec2ab6360a85ede74258b47f034e780471c02',
     changed: "The local-engine fixtures' runtime id and model refs change from `synapse` / `local/synapse/…` to `bfi-serve` / `local/bfi-serve/…` (10 lines). Every assertion is otherwise unchanged. 2026-11-28: the one import line changes from `@builderforce/local-inference` to `@seanhogg/builderforce-local-inference` (the package was renamed for its npm publish); nothing else changes.",
     reason: "INF-G012 push 1 (2026-11-27): the `bfi serve` runtime id was renamed from `synapse` to `bfi-serve`; the typed runtime registry no longer accepts `synapse`, so fixtures use the canonical id. Legacy `synapse` refs are covered by alias tests in packages/local-inference and clients/chrome.",
@@ -241,7 +281,7 @@ export const APPROVED_PERMANENT = [
     approvedBy: APPROVED_BY,
   },
   {
-    file: 'brain-embedded/src/run/brainCloseOut.test.ts',
+    file: 'packages/brain-embedded/src/run/brainCloseOut.test.ts',
     blob: 'dd0b5c60393809d25ca731135f88058075ce55ca',
     changed: "Four expectations: a close-out over a self-review now finishes with reviewRecorded false (was true) and records no review, while the ticket still moves to done. (chat #276) The fixture request's `tools` now lists builtin_chats_list_tickets; no assertion changed.",
     reason: "Intended change (5e1c0144c, chat #230): the ship close-out records a review only when an approved INDEPENDENT review of the shipped diff exists; a self-review the review gate refuses is no longer recorded as one. The old assertions pinned that bug. Intended change (chat #276, 2026-11-19): the ticket backstops read the chat's tickets only where the host's catalog carries the listing tool, so the fixture host must declare it.",
@@ -299,14 +339,14 @@ export const APPROVED_PERMANENT = [
     approvedBy: APPROVED_BY,
   },
   {
-    file: 'brain-embedded/src/browserEngine.test.ts',
+    file: 'packages/brain-embedded/src/browserEngine.test.ts',
     blob: 'a3f2350acb825a9d3676e05166c71585e7831aba',
     changed: "The model label is 'Gemini Nano (Chrome)' (was 'Gemini Nano'); 'never offers a model that would have to download first' becomes 'reports a not-ready model as a downloadable/downloading row'; the fallback window and resolved model read builtInModelIdentity(). 2026-11-28: the one import line changes from `@builderforce/local-inference` to `@seanhogg/builderforce-local-inference` (the package was renamed for its npm publish); nothing else changes.",
     reason: "PRD 42 A1: the built-in browser model is named per vendor (Gemini Nano (Chrome) / Phi-4-mini (Edge)), and a downloadable or downloading model is reported as a state row instead of null (unavailable is still null). The old assertions describe the superseded behaviour.",
     approvedBy: APPROVED_BY,
   },
   {
-    file: 'brain-embedded/src/run/areaR/menu.test.ts',
+    file: 'packages/brain-embedded/src/run/areaR/menu.test.ts',
     blob: '3dd0f07718fbcb060105f838985aabe87f044e9c',
     changed: "'once planning closes…' expects the code-turn menu (edit_file, ask_user and the three router tools) instead of the 64-tool menu minus hand_off; 'a catalog the limit holds whole…' builds a 20+2 tool fixture (was 62+2). Its assertions are unchanged. Re-approved 2026-11-21: R7 'a tool an EARLIER run called pins nothing in the next one' becomes 'stays pinned in the next one' (not.toContain → toContain). Re-approved 2026-11-25: the ranked-catalog case and 'a catalog the limit holds whole shows no router once hand_off closes' take a userTurn ending '— run the full pipeline'; every expectation is unchanged.",
     reason: "Stale premise since cda0c33e9: the turn after planning closes is a CODE turn, capped by roleCap.ts (22 tools, no catalog-order backfill), so a 64-tool menu can no longer appear there. The fixture shrinks so that 'a catalog the limit holds whole is never trimmed' still holds under the code cap. Re-approved 2026-11-21 (operator, agent-execution-efficiency review): a tool the conversation already called stays advertised in the next run (runStore/conversationPins.ts, capped at 8 and by the role cap); the old rule dropped it and a run called a tool missing from its menu. Re-approved 2026-11-25 (operator, via the session; 210986709): runs are routed by default and a question starts in the code stage, whose role cap has no hand_off, so the two plan-stage cases name the person's own full-pipeline override to stay on the plan stage they test.",
@@ -334,10 +374,10 @@ export const APPROVED_PERMANENT = [
     approvedBy: APPROVED_BY,
   },
   {
-    file: 'frontend/src/components/creation-canvas/canvasAppSurface.test.tsx',
-    blob: '870704e2290034dc936f89572f6c7ad084a39784',
-    changed: "In \"the panel's own X closes the surface\", the surface lookup moves from within(dialog).getByTestId('canvas-app-surface') to screen.getByTestId('canvas-app-surface'). Every other assertion is unchanged.",
-    reason: "useKeepAliveSlot positions the kept-alive host over the slot (so a live iframe never reloads) instead of reparenting it into the dialog; the surface lookup moves from within(dialog) to screen, and the case still asserts the X closes it.",
+    file: 'packages/knowledge-graph-view/src/viewSpec/agentWorldGaps.test.tsx',
+    blob: 'a5582930caab188b293c71bf2f079144923387e3',
+    changed: "In \"hides navigation when only the scene is published\", the zoom rail leaves the must-be-absent list and is asserted present with its Zoom in disabled. The crumbs and elevator stay absent; every other assertion is unchanged.",
+    reason: "WP-G (agent-world fidelity inventory §8): the control column renders, disabled, before the stage publishes, so it never vanishes.",
     approvedBy: APPROVED_BY,
   },
 ];
@@ -351,6 +391,24 @@ export const APPROVED_PERMANENT = [
 /** The parity snapshots whose host call log apply-intended-snapshot-change-ticket-listing.mjs reconciled (see the last block). */
 const TICKET_LISTING_RECONCILED = new Set(['ship-gate', 'child-report-ship-gate', 'hand-off-execution']);
 export const APPROVED_THIS_PUSH = [
+  // Studio consolidates into the canvas (pipeline-bench WP-E, 2026-12-15): the studio modules are deleted and each test moved
+  // with its subject to the canvas library/host module named here.
+  ...[
+    ['frontend/src/app/studio/[sessionId]/page.test.ts', 'the route is a middleware 308 now: frontend/src/middleware.test.ts and frontend/src/lib/canvas/legacyStudioRoutes.test.ts'],
+    ['frontend/src/components/studio/StudioAppCard.test.tsx', 'frontend/src/components/creation-canvas/library/CanvasAppCard.test.tsx'],
+    ['frontend/src/components/studio/StudioApps.test.tsx', 'frontend/src/components/creation-canvas/library/CanvasDeviceBoards.test.tsx (the device list, which now lists every held board, not only apps)'],
+    ['frontend/src/components/studio/StudioCardList.test.tsx', 'frontend/src/components/creation-canvas/library/CanvasCardList.test.tsx'],
+    ['frontend/src/components/studio/StudioSyncStatus.test.tsx', 'frontend/src/components/creation-canvas/chrome/CanvasSyncStatus.test.tsx'],
+    ['frontend/src/components/studio/studioAppFilter.test.ts', 'frontend/src/components/creation-canvas/library/canvasAppFilter.test.ts'],
+    ['frontend/src/components/studio/useStudioApps.test.ts', 'frontend/src/components/creation-canvas/library/useDeviceBoardCards.test.ts'],
+    ['frontend/src/lib/studio/studioDeepLink.test.ts', 'frontend/src/lib/canvas/canvasDeepLink.test.ts'],
+    ['frontend/src/lib/studio/studioHost.test.ts', 'frontend/src/lib/canvas/canvasHost.test.ts and frontend/src/lib/canvas/legacyStudioRoutes.test.ts'],
+  ].map(([file, movedTo]) => ({
+    file,
+    changed: `Deleted with its studio module; its cases moved to ${movedTo}.`,
+    reason: 'Studio consolidates into the canvas (pipeline-bench WP-E, 2026-12-15, Opus-reviewed): /studio only redirects, so its modules and their tests live under the canvas.',
+    approvedBy: APPROVED_BY,
+  })),
   {
     file: 'frontend/src/components/BuilderWorkspace.modality.test.tsx',
     changed: 'Moves modality coverage to AppWorkspace.modality.test.tsx on the shared workspace center and bottom panel.',
@@ -372,7 +430,7 @@ export const APPROVED_THIS_PUSH = [
     approvedBy: APPROVED_BY,
   },
   {
-    file: 'brain-embedded/src/useChatTurns.test.tsx',
+    file: 'packages/brain-embedded/src/useChatTurns.test.tsx',
     blob: 'e40717c208d93d48b989179b3cfcde4d2d2b8a30',
     changed: 'Stop retains queued words on screen, including when the editor routes a typed Stop. The falling edge must send none of the paused turns.',
     reason: 'User-approved 2026-12-14. The requested Stop behavior preserves the person’s queued words until they choose what to do with them.',
@@ -435,7 +493,7 @@ export const APPROVED_THIS_PUSH = [
     approvedBy: APPROVED_BY,
   },
   {
-    file: 'brain-embedded/src/run/brainSettle.test.ts',
+    file: 'packages/brain-embedded/src/run/brainSettle.test.ts',
     changed: 'Append coverage for typed blocker projection and failed Brain settlement.',
     reason: 'AE-G005 requires the IDE to retain the structured explanation while settling without successful delivery.',
     approvedBy: APPROVED_BY,
@@ -518,8 +576,8 @@ export const APPROVED_THIS_PUSH = [
   })),
   {
     file: 'qa-e2e/tests/studio-offline-acceptance.spec.ts',
-    changed: 'Add the legacy board, guest sign-in, offline media and REST reopen scenarios. Reuse the existing signed-in precondition for the six cases that require an authenticated browser state.',
-    reason: 'The new scenarios exercise distinct offline and sync behavior. Consolidation retains the same precondition and assertions for each original case.',
+    changed: 'Deleted: every case moved to qa-e2e/tests/canvas-offline-acceptance.spec.ts, which runs the same legacy board, guest sign-in, offline media and REST reopen scenarios against /create (earlier approval: those scenarios were added with the shared signed-in precondition).',
+    reason: 'Studio consolidates into the canvas (pipeline-bench WP-E, 2026-12-15): /studio is now only a permanent redirect, so its offline acceptance suite runs on the canvas route it redirects to.',
     approvedBy: APPROVED_BY,
   },
   {
@@ -559,12 +617,12 @@ export const APPROVED_THIS_PUSH = [
     approvedBy: APPROVED_BY,
   },
   ...[
-    'brain-embedded/src/handOffExecution.e2e.test.ts',
-    'brain-embedded/src/run/turnRecordParity.test.ts',
-    'brain-embedded/src/runStore/forcedBriefTail.test.ts',
-    'brain-embedded/src/run/parity/scenarios/review.ts',
-    'brain-embedded/src/run/parity/scenarios/tools.ts',
-    'brain-embedded/src/run/parity/scenarios/turn.ts',
+    'packages/brain-embedded/src/handOffExecution.e2e.test.ts',
+    'packages/brain-embedded/src/run/turnRecordParity.test.ts',
+    'packages/brain-embedded/src/runStore/forcedBriefTail.test.ts',
+    'packages/brain-embedded/src/run/parity/scenarios/review.ts',
+    'packages/brain-embedded/src/run/parity/scenarios/tools.ts',
+    'packages/brain-embedded/src/run/parity/scenarios/turn.ts',
   ].map((file) => ({
     file,
     changed: "A read-only change run's forced hand-off/change turn is expected at 2 x READ_ONLY_STREAK_TURNS (12, the read-only streak's escalation, loop.progress_forced) instead of PLAN_TURN_BUDGET (20, loop.hand_off_due); scenario loopShows name loop.progress_forced; the routing line credits the progress guard.",
@@ -572,32 +630,32 @@ export const APPROVED_THIS_PUSH = [
     approvedBy: APPROVED_BY,
   })),
   {
-    file: 'brain-embedded/src/brainRunStore.test.ts',
+    file: 'packages/brain-embedded/src/brainRunStore.test.ts',
     changed: "One expectation: the hand-off test's `builtin_chats_link_ticket` call count is 0 (was 2). And in 'hands overlapping tasks to the coder in order instead of fanning them out' the scripted planner calls `hand_off` on turns 1 AND 2 (was turn 1 only) and the result is read from the LAST tool message (was the first); its three assertions are unchanged.",
     reason: "Intended change (chat-link-on-create): a created work item is linked to its chat BY the create call — the run stamps its server chat onto the create, the server links it — so no separate link call follows a create. The stamped chat is asserted in runStore/createChatStamp.test.ts. Intended change (run #70776, 19c8131bd): the first overlapping hand_off is sent back once naming the clash so the planner can narrow its paths; handed off again unchanged, it runs inline in plan order exactly as the test asserts. The send-back is asserted in handOffClash.e2e.test.ts.",
     approvedBy: APPROVED_BY,
   },
   {
-    file: 'brain-embedded/src/ticketToolVocabulary.test.ts',
+    file: 'packages/brain-embedded/src/ticketToolVocabulary.test.ts',
     changed: "The 'reads an account id from a number or its decimal text, and nothing else' case (serverTicketId) and its import are removed.",
     reason: 'serverTicketId absorbed by parseSyncId/entityIdsOf — platform.md typed entity ids §5; the parse is covered by entityId.test.ts',
     approvedBy: APPROVED_BY,
     cases: 1,
   },
   {
-    file: 'brain-embedded/src/run/parity/snapshots.ts',
+    file: 'packages/brain-embedded/src/run/parity/snapshots.ts',
     changed: "writingSnapshots() is true only when PARITY_SNAPSHOT=write AND an authorized REGENERATE.md (date + 'authorized') sits beside the snapshots (was the env var alone); a gated writeSnapshot() is added.",
     reason: "Intended change (cb7d0f2be, PRD 45 deterministic run gates): regeneration became a deliberate operator action. The edited line TIGHTENS the gate (env var alone no longer arms it), so 'refuses to write a snapshot' in snapshot.test.ts still holds in CI, where no REGENERATE.md exists (none is checked in).",
     approvedBy: APPROVED_BY,
   },
   ...['ship-gate', 'child-report-ship-gate', 'handed-off-commands'].map((id) => ({
-    file: `brain-embedded/src/run/parity/snapshots/${id}.json`,
+    file: `packages/brain-embedded/src/run/parity/snapshots/${id}.json`,
     changed: "the ship directive's step 2 now names the run's reviewer (INDEPENDENT REVIEW when a reviewer is bound, else SELF-REVIEW saying none is set up)",
     reason: "AE-G047, user decision 2026-12-02: the person's independent-review setting decides the reviewer; the prose must match it. Regenerated through the authorized REGENERATE.md path.",
     approvedBy: APPROVED_BY,
   })),
   ...['chat-mode-tools', 'stop-during-fold'].map((id) => ({
-    file: `brain-embedded/src/run/parity/snapshots/${id}.json`,
+    file: `packages/brain-embedded/src/run/parity/snapshots/${id}.json`,
     changed: "Additive only, plus JSON key order: the 'Batch independent reads/searches into ONE turn' operating-contract bullet, a between-turns / context-fold activity status, and the run-outcome row in agentOnly.recorded (was empty).",
     reason: "Intended change (cb7d0f2be, PRD 45 deterministic run gates): the operator regenerated every parity record behind the REGENERATE.md gate. These two hold no work-linking step, so the chat-link reconciliation below never touched them and they carry only the PRD 45 regeneration.",
     approvedBy: APPROVED_BY,
@@ -615,7 +673,7 @@ export const APPROVED_THIS_PUSH = [
     approvedBy: APPROVED_BY,
   },
   {
-    file: 'brain-embedded/src/runStore/startRun.lateBackstop.test.ts',
+    file: 'packages/brain-embedded/src/runStore/startRun.lateBackstop.test.ts',
     changed: "The codeRun fixture passes `tools` (builtin_chats_list_tickets) to startRun alongside runTool; every expectation is unchanged.",
     reason: "Intended change (chat #276, 2026-11-19): the ticket backstops read the chat's tickets only where the host's catalog carries the listing tool; the Stop-during-settle case depends on that listing call being made, so the fixture host must declare the tool.",
     approvedBy: APPROVED_BY,
@@ -627,12 +685,12 @@ export const APPROVED_THIS_PUSH = [
     approvedBy: APPROVED_BY,
   },
   // The parity snapshots reconciled with the same intended change by
-  // brain-embedded/scripts/apply-intended-snapshot-change-chat-link.mjs (its header names the three edits). In this range they ALSO
+  // packages/brain-embedded/scripts/apply-intended-snapshot-change-chat-link.mjs (its header names the three edits). In this range they ALSO
   // carry cb7d0f2be's operator regeneration to PRD 45 behaviour (see the chat-mode-tools / stop-during-fold entries above).
   // The SAME 72 records also carry 47642b1d5's epic-parent directive bullet, inserted by
-  // brain-embedded/scripts/apply-intended-snapshot-change-epic-parent.mjs — one block covers both, since the last entry per file wins.
+  // packages/brain-embedded/scripts/apply-intended-snapshot-change-epic-parent.mjs — one block covers both, since the last entry per file wins.
   // Three of them (TICKET_LISTING_RECONCILED) also carry the host-call reconciliation of
-  // brain-embedded/scripts/apply-intended-snapshot-change-ticket-listing.mjs.
+  // packages/brain-embedded/scripts/apply-intended-snapshot-change-ticket-listing.mjs.
   ...[
     'ask-user-malformed', 'ask-user-terminal', 'big-read-paged', 'budget-warn-stop', 'child-own-transcript', 'child-report-exhausted-stall',
     'child-report-ship-gate', 'child-report-turn-end', 'confirm-approved', 'confirm-declined', 'effort-balanced-thinking', 'effort-quick',
@@ -646,7 +704,7 @@ export const APPROVED_THIS_PUSH = [
     'stop-during-hand-off', 'stop-during-stream', 'stop-hook', 'sub-agent-spawn', 'thorough-route', 'tool-failure-breaker',
     'tools-without-runner', 'two-runs-one-fold', 'two-steers-turn-end', 'undelegated-request', 'unknown-tool', 'wait-interrupted', 'work-mode-tools',
   ].map((id) => ({
-    file: `brain-embedded/src/run/parity/snapshots/${id}.json`,
+    file: `packages/brain-embedded/src/run/parity/snapshots/${id}.json`,
     changed: 'The work-linking prompt bullet (and the fold token arithmetic it moves by 8), the removed auto `builtin_chats_link_ticket` step/call, and the run chat stamped on `builtin_tasks_create`. Plus (47642b1d5) the linked-chat EPIC-PARENT directive bullet ("When an open EPIC is linked to this chat… builtin_tickets_from_delta passing parentTaskId… file a child task with builtin_tasks_create (parentTaskId=…)") inserted after the STATUS bullet, and the fold token arithmetic it moves by 95 (estimatedTokens +95, non-zero trimmedTokens −95, the still-over-window notice +95).' +
       (TICKET_LISTING_RECONCILED.has(id)
         ? ' Plus host.toolCalls only: ' + (id === 'hand-off-execution'
@@ -662,9 +720,9 @@ export const APPROVED_THIS_PUSH = [
   // Spawn calls name their `role` (fc939c496, chat #273): a role-less spawn_agent / spawn_agents is refused with a corrective error.
   ...[
     'agent-runtime/src/run/onPremAdapter.test.ts',
-    'brain-embedded/src/referenceScenario.test.ts',
-    'brain-embedded/src/runStore/earlyDelegation.test.ts',
-    'brain-embedded/src/runStore/progressGuard.test.ts',
+    'packages/brain-embedded/src/referenceScenario.test.ts',
+    'packages/brain-embedded/src/runStore/earlyDelegation.test.ts',
+    'packages/brain-embedded/src/runStore/progressGuard.test.ts',
     'packages/agent-run/test/conformance/referenceScenario.test.ts',
   ].map((file) => ({
     file,
@@ -680,7 +738,7 @@ export const APPROVED_THIS_PUSH = [
   },
   // PRD 48 ship policy (296818c0b, chat #157440): the progress guard ladder is steer -> escalate -> finish and never asks a person.
   {
-    file: 'brain-embedded/src/run/parity/scenarios/ends.ts',
+    file: 'packages/brain-embedded/src/run/parity/scenarios/ends.ts',
     changed: "The ship-gate scenario's h.start gains `...SHIPS_TO_MAIN` (shipPolicy commit_push from project_settings), with its import; every expectation is unchanged.",
     reason: 'Intended change (PRD 48 ship policy): a run pushes to the base branch only when its ship policy says so, so the ship-gate scenario must declare the commit_push policy to keep exercising the push it records.',
     approvedBy: APPROVED_BY,
@@ -705,16 +763,16 @@ export const APPROVED_THIS_PUSH = [
     approvedBy: APPROVED_BY,
   },
   ...[
-    'brain-embedded/src/run/brainFold.deadline.test.ts',
-    'brain-embedded/src/run/foldParity.test.ts',
-    'brain-embedded/src/runStore/continueChat.test.ts',
-    'brain-embedded/src/runStore/continueClaim.test.ts',
-    'brain-embedded/src/runStore/continueStop.test.ts',
-    'brain-embedded/src/runStore/serverChat.test.ts',
-    'brain-embedded/src/runStore/startRun.settle.test.ts',
-    'brain-embedded/src/test/engineKit.ts',
-    'brain-embedded/src/useBrainConversation.test.tsx',
-    'brain-embedded/src/useChatTurns.draftStop.test.tsx',
+    'packages/brain-embedded/src/run/brainFold.deadline.test.ts',
+    'packages/brain-embedded/src/run/foldParity.test.ts',
+    'packages/brain-embedded/src/runStore/continueChat.test.ts',
+    'packages/brain-embedded/src/runStore/continueClaim.test.ts',
+    'packages/brain-embedded/src/runStore/continueStop.test.ts',
+    'packages/brain-embedded/src/runStore/serverChat.test.ts',
+    'packages/brain-embedded/src/runStore/startRun.settle.test.ts',
+    'packages/brain-embedded/src/test/engineKit.ts',
+    'packages/brain-embedded/src/useBrainConversation.test.tsx',
+    'packages/brain-embedded/src/useChatTurns.draftStop.test.tsx',
   ].map((file) => ({
     file,
     changed: "Every `startRun(...)` / `useBrainConversation(...)` call (and the engineKit scenario type) gains `entryPoint: 'vscode'`; no expectation changes.",
@@ -738,8 +796,8 @@ export const APPROVED_THIS_PUSH = [
   })),
   ...[
     'agent-runtime/src/conformance/crossAdapter.test.ts',
-    'brain-embedded/src/crossAdapterConformance.test.ts',
-    'brain-embedded/src/test/brainRunHarness.ts',
+    'packages/brain-embedded/src/crossAdapterConformance.test.ts',
+    'packages/brain-embedded/src/test/brainRunHarness.ts',
   ].map((file) => ({
     file,
     changed: "The one entry call is `openRun` (was `runAgent`) and the expected trace is CONFORMANCE_ENTRY_TRACE (was CONFORMANCE_TRACE); the harness builds the model hook via createModelHook/recordedPreflight and passes `surface: { preflight }`. The expected trace is asserted exactly as before.",
@@ -747,7 +805,7 @@ export const APPROVED_THIS_PUSH = [
     approvedBy: APPROVED_BY,
   })),
   ...[
-    'brain-embedded/src/run/conformance.test.ts',
+    'packages/brain-embedded/src/run/conformance.test.ts',
   ].map((file) => ({
     file,
     changed: "ENTRY_POINTS is `ALL_ENTRY_POINTS` from @builderforce/learned-routing (was the literal ['vscode', 'web', 'rovr']).",
@@ -767,19 +825,19 @@ export const APPROVED_THIS_PUSH = [
     approvedBy: APPROVED_BY,
   },
   {
-    file: 'brain-embedded/src/run/parity/gates.test.ts',
+    file: 'packages/brain-embedded/src/run/parity/gates.test.ts',
     changed: "The expected wire text is `builtin_reviews_record refused: no independently approved review exists for the current diff.` (was `no reviewGate-approved independent review exists for the current diff`).",
     reason: "Intended change (2a9de14d9, shipGates.ts): the refusal names the tool and says 'independently approved'; the test still asserts the same refusal reaches the wire.",
     approvedBy: APPROVED_BY,
   },
   {
-    file: 'brain-embedded/src/run/parity/oracle.files.txt',
+    file: 'packages/brain-embedded/src/run/parity/oracle.files.txt',
     changed: "`clients/vscode/src/nativeBrainRun.setup.test.ts` is replaced by `oneRunDoor.test.ts` and `participantRun.test.ts`.",
     reason: "Intended change (5eb3411d6): nativeBrainRun was split and its setup tests moved into those two files, which are now in the oracle list.",
     approvedBy: APPROVED_BY,
   },
   {
-    file: 'brain-embedded/src/run/parity/runOracle.mjs',
+    file: 'packages/brain-embedded/src/run/parity/runOracle.mjs',
     changed: "The vitest invocation adds `--reporter=default --reporter=hanging-process` before the oracle files (and the line is re-quoted with single quotes); cwd, stdio, shell and the exit status are unchanged.",
     reason: "Runner-only change: the hanging-process reporter names the handle that keeps a parity run from exiting, so an oracle hang in CI is diagnosable. It runs the same oracle files through the same package config; no test file, case or assertion changes.",
     approvedBy: APPROVED_BY,
@@ -827,25 +885,25 @@ export const APPROVED_THIS_PUSH = [
   },
   // Operator-approved parity re-record, 2026-11-25 (REGENERATE.md placed, snapshots written with PARITY_SNAPSHOT=write, marker deleted).
   ...["ask-user-malformed","ask-user-terminal","big-read-paged","budget-warn-stop","chat-mode-tools","child-own-transcript","child-report-exhausted-stall","child-report-ship-gate","child-report-turn-end","confirm-approved","confirm-declined","effort-balanced-thinking","effort-quick","effort-thorough-thinking","flash-pinned","focus-files-once","fold-in-tool-loop","fold-summary-fails","hand-off-execution","handed-off-commands","image-attachment","image-with-context","ledger-in-tail","long-chat-folds","malformed-call-args","mcp-tool","memory-savings","model-breaks-mid-answer","pinned-model-breaks","plain-chat","planner-ignores-forced-turn","preflight-once","quick-on-flash","quick-route","read-dedupe","reask-discarded","reask-fails","reask-transport-failure","reasoning-next-action","reasoning-replay","refusal-401","refusal-402-plan","refusal-402","refusal-429","reload-after-fold","restated-reply","retry-forced-turn","routed-tool-pin","ship-gate","six-failures-one-turn","small-window-tools","stall-exhaustion","stall-failover","steer-a-child","steer-before-command","steer-during-tool","steer-final-answer","steer-stop-word","step-numbering","stop-before-text","stop-during-fold","stop-during-hand-off","stop-during-stream","stop-hook","sub-agent-spawn","thorough-route","tool-failure-breaker","tools-without-runner","two-runs-one-fold","two-steers-turn-end","undelegated-request","unknown-tool","wait-interrupted","work-mode-tools"].map((id) => ({
-    file: `brain-embedded/src/run/parity/snapshots/${id}.json`,
+    file: `packages/brain-embedded/src/run/parity/snapshots/${id}.json`,
     changed: 'Re-recorded from the agent: runs without req.pipeline are routed (run.pipeline_route trace row, pipelineRoute/routeScore call metadata; a question starts in the code stage, whose role cap drops hand_off and the unmatched spawn_agent from the menu); the persisted run.preflight step; the failure-streak forced-synthesis and "Progress check (first warning)" wording; close-out inside the run (builtin_tickets_from_delta rows precede the final assistant message, bounded by settleMs).',
     reason: 'Operator approval 2026-11-25 ("keep the new behaviour"): intended changes 210986709 (default pipeline routing), a0c2321c6, 6c48fd797, c56ce694e, 24d65d520, 2a9de14d9 and the run.preflight step. Real regressions were fixed in 329b38376 and are not re-recorded. Regenerated behind the gated REGENERATE.md protocol (snapshots.ts), not hand-edited.',
     approvedBy: APPROVED_BY,
   })),
   {
-    file: 'brain-embedded/src/run/areaR/steer.test.ts',
+    file: 'packages/brain-embedded/src/run/areaR/steer.test.ts',
     changed: '"both tickets are filed and traced before the run settles": the request carries a userTurn ending "— run the full pipeline". The expectation is unchanged.',
     reason: 'Operator approval 2026-11-25 (210986709): hand_off is a plan-stage tool and the default routing starts a question in the code stage; the override keeps the case on the plan stage whose hand-off it tests.',
     approvedBy: APPROVED_BY,
   },
   {
-    file: 'brain-embedded/src/runStore/startRun.lateBackstop.test.ts',
+    file: 'packages/brain-embedded/src/runStore/startRun.lateBackstop.test.ts',
     changed: '"no second run starts until the unwinding run releases" becomes "...the closing-out run releases": it waits 60 ms instead of for !isRunning, asserts isRunning stays true while close-out hangs (and after the second request joins), and asserts the joined words were applied to the transcript of the run (steer.applied) instead of left in the inbox. (Also the earlier codeRun fixture change: it passes tools with builtin_chats_list_tickets.)',
     reason: 'Operator approval 2026-11-25: close-out now runs inside the run, so isRunning stays true until the close-out settles (bounded by settleMs) and the joined request is applied by that run on release. The invariant (no second run starts; the words are not dropped) is unchanged. Earlier: intended change (chat #276, 2026-11-19), the ticket backstops read the tickets of the chat only where the catalog carries the listing tool.',
     approvedBy: APPROVED_BY,
   },
   {
-    file: 'brain-embedded/src/runStore/progressGuard.advisory.test.ts',
+    file: 'packages/brain-embedded/src/runStore/progressGuard.advisory.test.ts',
     changed: 'Deleted with the module it tested (progressGuard.ts, progressBudget.ts, cacheServedStreak.ts).',
     reason: 'Operator approval 2026-12-01 (standing approval): the Brain progress guard had no live caller after the ship-policy ladder moved into packages/agent-run (loopGuards); dead code is deleted with its tests, and the live ladder stays covered by packages/agent-run/test/guards/loopGuards.test.ts.',
     approvedBy: APPROVED_BY,
@@ -861,6 +919,24 @@ export const APPROVED_THIS_PUSH = [
     file: 'packages/design-system/src/react/Icon.test.tsx',
     changed: "'passes svg props through' passes `style={{ flexShrink: 0 }}` and asserts `svg.style.flexShrink` is '0' instead of `flex: 'none'` / `svg.style.flex` 'none'.",
     reason: "The shorthand `flex: none` is serialised as `0 0 auto` by the frontend's jsdom (CSS-equivalent); a longhand keeps the same pass-through intent without depending on the DOM implementation's serialisation.",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/agent-world/src/worldPlacement/worldPlacement.test.ts',
+    changed: "'places skyscraper storeys, caps, doors and room marks at the mockup coordinates' expects the orders storey-1 body centre at y 2.19 instead of 2.15; size, tone, seam, cap and room assertions are unchanged.",
+    reason: 'WP-D (agent-world fidelity inventory §3): the mockup centres each storey body in its 1.3 storey (M:3582), so the seams above and below meet it; the old centre left a 0.04 slit under every seam. Approved by the planning model in the WP-D brief.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/knowledge-graph-view/src/compute/tasks/placement/world.test.ts',
+    changed: "A selected floor's placement now has exactly one wireframe box per floor (the glass) and dimmed boxes, instead of more wireframes than floors.",
+    reason: 'WP-D (agent-world fidelity inventory §4 Interior): floors other than the selected one dim to .12 like the mockup (M:3600-3609) instead of dropping to wireframe. Approved by the planning model in the WP-D brief.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/knowledge-graph-view/src/stage/world/worldLayers.test.ts',
+    changed: "'the workspace landmarks stay world-only and the crowd keeps its anchors in every view' expects both ordered layer-id lists (world level and stage-wide) to end with 'interaction'; every other assertion is unchanged.",
+    reason: 'WP-H (agent-world fidelity inventory §6): the interaction grammar is a new stage-scope layer registered with one entry at the end of WORLD_LAYERS (drawn on top), so the exact registry order the regression pins gains it. Approved by the planning model in the WP-H brief.',
     approvedBy: APPROVED_BY,
   },
 ];

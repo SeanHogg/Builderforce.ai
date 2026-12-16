@@ -169,7 +169,7 @@ interface OAuthStateData {
   linkUserId?: string;
   locale?: EmailLocale;
   /** The app origin the sign-in returns to, when it is not the canonical one
-   *  (the Studio app at `studio.`). Already checked against `appOrigins`. */
+   *  (another configured app origin). Already checked against `appOrigins`. */
   returnOrigin?: string;
   /** `verifyState<T>` is constrained to `Record<string, unknown>` because it
    *  hands back a decoded JWT payload, which is exactly that. Without this the

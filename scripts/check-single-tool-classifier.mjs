@@ -40,7 +40,7 @@ const isTest = (rel) => /\.test\.[cm]?[jt]sx?$/.test(rel);
  * Narrow, exact-path allowance: the Brain context's `isMutating` METHOD (the context value's public name)
  * delegates to `isBrainActionMutating` / the shared `isMutatingTool`. Tests are excluded by rule, not by list.
  */
-const ISMUTATING_ALLOW = new Set(['brain-embedded/src/BrainActionsContext.tsx']);
+const ISMUTATING_ALLOW = new Set(['packages/brain-embedded/src/BrainActionsContext.tsx']);
 
 const FORBIDDEN = [
   { re: /\bfunction\s+evaluatePolicyGate\s*\(|\bconst\s+evaluatePolicyGate\s*=/, what: 'an evaluatePolicyGate definition' },
@@ -66,7 +66,7 @@ const isCandidate = (rel) =>
   EXTS.has(path.extname(rel)) &&
   !rel.endsWith('.map') &&
   !rel.includes('media/webview') &&
-  !rel.startsWith('brain-embedded/dist/') &&
+  !rel.startsWith('packages/brain-embedded/dist/') &&
   !rel.startsWith('.builderforce/');
 
 const files = listRepoFiles(root, {

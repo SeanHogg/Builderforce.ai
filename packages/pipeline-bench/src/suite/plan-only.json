@@ -1,0 +1,8 @@
+{
+  "id": "plan-only",
+  "prompt": "Plan how to add a --verbose flag to this project. Do not change any files.",
+  "fixture": "basic",
+  "surfaces": "all",
+  "accept": { "finalIncludes": ["--verbose"] },
+  "expect": { "answeredBy": "kernel", "maxModelTurns": 2 }
+}

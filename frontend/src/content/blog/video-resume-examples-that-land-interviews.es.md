@@ -1,24 +1,24 @@
 ```bf-figure
 {
   "kind": "launch",
-  "title": "Los tres patrones iniciales, en Studio",
+  "title": "Los tres patrones iniciales, en el lienzo",
   "links": [
     {
       "label": "Hook-Led · 60s",
       "hue": "idea",
-      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Hook-led+Studio+template%3A+a+5-second+hook+that+leads+with+my+strongest+measurable+result%2C+then+problem%2C+what+I+did%2C+the+result%2C+what+I+am+looking+for%2C+and+a+close.",
+      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Hook-led+canvas+template%3A+a+5-second+hook+that+leads+with+my+strongest+measurable+result%2C+then+problem%2C+what+I+did%2C+the+result%2C+what+I+am+looking+for%2C+and+a+close.",
       "note": "Seis bloques. Para perfiles individuales sénior con una métrica estrella."
     },
     {
       "label": "Story-Led · 75s",
       "hue": "make",
-      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Story-led+Studio+template%3A+open+on+one+memorable+project%2C+then+the+stakes%2C+the+hard+decision%2C+how+we+pulled+it+off%2C+the+outcome%2C+what+it+says+about+how+I+work%2C+and+a+close.",
+      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Story-led+canvas+template%3A+open+on+one+memorable+project%2C+then+the+stakes%2C+the+hard+decision%2C+how+we+pulled+it+off%2C+the+outcome%2C+what+it+says+about+how+I+work%2C+and+a+close.",
       "note": "Siete bloques. Para ingenieros, PM y responsables de operaciones cuya ventaja es el criterio."
     },
     {
       "label": "Pivot-Led · 60s",
       "hue": "run",
-      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Pivot-led+Studio+template%3A+name+the+career+pivot%2C+where+I+am+coming+from%2C+why+I+switched%2C+what+I+have+done+since%2C+what+my+background+adds%2C+and+the+role+I+want.",
+      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Pivot-led+canvas+template%3A+name+the+career+pivot%2C+where+I+am+coming+from%2C+why+I+switched%2C+what+I+have+done+since%2C+what+my+background+adds%2C+and+the+role+I+want.",
       "note": "Seis bloques. Para quienes cambian de carrera y cuyo currículum en papel no les hace justicia."
     }
   ],
@@ -28,7 +28,7 @@
 
 ## Tres ejemplos desarrollados (elige el patrón que encaja contigo)
 
-Las tarjetas de arriba son plantillas reales de Studio: cada una recoge uno de los tres patrones que aparecen en casi todos los videocurrículums que consiguen entrevistas. Haz clic en cualquiera para abrir Studio con la estructura ya montada y después reescribe el texto de ejemplo con tu propia historia.
+Las tarjetas de arriba son plantillas reales del lienzo: cada una recoge uno de los tres patrones que aparecen en casi todos los videocurrículums que consiguen entrevistas. Haz clic en cualquiera para abrir el lienzo con la estructura ya montada y después reescribe el texto de ejemplo con tu propia historia.
 
 **Hook-Led (60s)**: ideal para perfiles individuales sénior con una única métrica estrella. Pone el logro por delante del nombre. Úsalo cuando tengas una cifra que hable por ti.
 
@@ -141,4 +141,4 @@ Vuelve a grabarlo cuando tu puesto cambie de forma sustancial, tu métrica estre
 
 ---
 
-**Pruébalo:** [Studio de videocurrículum](/creation-canvas) en Builderforce.
+**Pruébalo:** [Lienzo de videocurrículum](/creation-canvas) en Builderforce.

@@ -4,14 +4,14 @@
   "description": "Typed SDK for the Builderforce.ai LLM gateway — chat completions with tool-calling and structured output, embeddings, image generation, models, and usage analytics over an OpenAI-compatible surface.",
   "license": "MIT",
   "author": "Sean Hogg",
-  "homepage": "https://github.com/SeanHogg/Builderforce.ai/tree/main/sdk#readme",
+  "homepage": "https://github.com/SeanHogg/Builderforce.ai/tree/main/packages/sdk#readme",
   "bugs": {
     "url": "https://github.com/SeanHogg/Builderforce.ai/issues"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/SeanHogg/Builderforce.ai.git",
-    "directory": "sdk"
+    "directory": "packages/sdk"
   },
   "keywords": [
     "builderforce",

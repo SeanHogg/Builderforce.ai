@@ -13,7 +13,7 @@
 ## Design — Creation Canvas
 
 > Consolidated 2026-11-18 from `docs/design/creation-canvas/README.md`, `docs/design/creation-canvas/DELIVERY-ARCHITECTURE.md` and `docs/design/creation-canvas/OPERATIONS.md`. The remaining route and telemetry items were implemented on 2026-11-27 and are recorded in DONE.md. The delivery contract and operations runbook are kept below as reference.
-> Finished README and DELIVERY-ARCHITECTURE sections were archived word for word in DONE.md on 2026-11-17 ("Design: Creation Canvas — finished sections archived on consolidation"); the finished OPERATIONS sections are archived in DONE.md ("Creation Canvas: finished sections archived on consolidation (2026-11-18)"). The release-evidence contract stays a file: [`../design/creation-canvas/evidence/README.md`](../design/creation-canvas/evidence/README.md) (named by `qa-e2e/src/canvas-release-audit.ts:51`).
+> Finished README and DELIVERY-ARCHITECTURE sections were archived word for word in docs/done/2026-11.md on 2026-11-17 ("Design: Creation Canvas — finished sections archived on consolidation"); the finished OPERATIONS sections are archived in docs/done/2026-11.md ("Creation Canvas: finished sections archived on consolidation (2026-11-18)"). The release-evidence contract stays a file: [`../design/creation-canvas/evidence/README.md`](../design/creation-canvas/evidence/README.md) (named by `qa-e2e/src/canvas-release-audit.ts:51`).
 
 ### Legacy entry points and product events (reference)
 

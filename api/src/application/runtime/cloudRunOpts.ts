@@ -5,7 +5,7 @@
  * host facts a durable tick reuses.
  */
 import type { CloudLoopState } from './cloudRunState';
-import type { RunTally } from '@builderforce/agent-run';
+import type { ModelTransport, RunTally } from '@builderforce/agent-run';
 import type { RunBlocker, ShipPolicy } from '@builderforce/run-guards';
 import type { ArcStage } from '@builderforce/workload';
 import type { RunSandbox } from './sandbox/runSandbox';
@@ -105,6 +105,12 @@ export interface CloudLoopOpts {
    * run prepared before PRD 48).
    */
   shipPolicy?: ShipPolicy;
+  /**
+   * The model, supplied by the caller instead of the tenant's plan proxy — set ONLY by the pipeline bench (its cassette model).
+   * It replaces the gateway call alone (`transportProxy.ts`): the request, the turn recorder's parsing, metering, the timeline
+   * and settle stay the cloud's. Never persisted on the cursor; absent (every production caller) ⇒ the plan proxy as before.
+   */
+  modelTransport?: ModelTransport;
 }
 export interface CloudLoopResult {
   ok: boolean;

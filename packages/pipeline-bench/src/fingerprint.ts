@@ -1,0 +1,115 @@
+/**
+ * A run → its consistency fingerprint (spec §6): the ordered stage/operation path with timings stripped, the helpers it
+ * engaged, its tool-call sequence, its model turns per role and whether it met the prompt's outcome-based acceptance.
+ * Pure: everything is read from the driver's `BenchRun`.
+ */
+
+import type { WorkflowMetric } from "@builderforce/agent-run";
+import type { BenchPrompt, BenchRun, Fingerprint } from "./contract.js";
+import type { StopOutcome } from "./stopTrigger.js";
+
+/** The id's trailing sequence (`<startedAt>:<n>`) orders spans that opened in the same millisecond. */
+const sequenceOf = (id: string): number => Number(id.split(":").pop()) || 0;
+
+/** Each span once (its first copy: the opening, or the close when the opening was not delivered), in the order spans opened. */
+export function orderedSpans(metrics: readonly WorkflowMetric[]): WorkflowMetric[] {
+  const seen = new Map<string, WorkflowMetric>();
+  for (const m of metrics) {
+    const key = `${m.runId ?? ""}:${m.id}`;
+    if (!seen.has(key)) seen.set(key, m);
+  }
+  return [...seen.values()].sort((a, b) => a.startedAt - b.startedAt || sequenceOf(a.id) - sequenceOf(b.id));
+}
+
+/** `stage` or `stage:operation` per span, timings stripped; a step repeated back to back (one per kernel turn) counts once. */
+export function stagePath(metrics: readonly WorkflowMetric[]): string[] {
+  const path: string[] = [];
+  for (const m of orderedSpans(metrics)) {
+    const step = m.operation ? `${m.stage}:${m.operation}` : m.stage;
+    if (path[path.length - 1] !== step) path.push(step);
+  }
+  return path;
+}
+
+/** Who answered: the prefetch gate, the memory answer, or the kernel. */
+export function answeredBy(run: Pick<BenchRun, "workflow">): "prefetch" | "memory" | "kernel" {
+  if (run.workflow.some((m) => m.operation === "answered_prefetch")) return "prefetch";
+  if (run.workflow.some((m) => m.operation === "answered_memory")) return "memory";
+  return "kernel";
+}
+
+export const totalTurns = (turns: Readonly<Record<string, number>>): number => Object.values(turns).reduce((sum, n) => sum + n, 0);
+
+/** The run says it was stopped (cancelled), not that it failed: its outcome row, a cancelled span or the `user_stop` span. */
+export function reportsStopped(run: Pick<BenchRun, "workflow" | "outcomeRow">): boolean {
+  return run.outcomeRow?.cancelled === true || run.workflow.some((m) => m.status === "cancelled" || m.operation === "user_stop");
+}
+
+/**
+ * Why a `stop` prompt's run fails the Stop: the abort must have fired; no model request may follow it; no tool may run that
+ * the model had not asked for before it (an orphan execution); and the run reports stopped/cancelled, not an error.
+ */
+export function stopFailures(run: BenchRun, stop: StopOutcome | undefined): string[] {
+  if (!stop?.aborted) return ["the Stop never fired"];
+  const failures: string[] = [];
+  if (stop.requestsAfterAbort > 0) failures.push(`${stop.requestsAfterAbort} model request(s) after Stop`);
+  if (run.toolCalls.length > stop.toolCallsAtAbort) failures.push(`${run.toolCalls.length - stop.toolCallsAtAbort} tool execution(s) after Stop`);
+  if (run.error) failures.push(`reported an error after Stop: ${run.error}`);
+  else if (!reportsStopped(run)) failures.push("did not report stopped/cancelled");
+  return failures;
+}
+
+/**
+ * Why a run fails its prompt's acceptance; empty ⇒ accepted. Outcome-based: tools used, required text, verify, who answered —
+ * and for a `stop` prompt, the Stop rule ({@link stopFailures}) instead of the error check.
+ */
+export function acceptanceFailures(prompt: BenchPrompt, run: BenchRun, stop?: StopOutcome): string[] {
+  if (prompt.stop) return [...stopFailures(run, stop), ...outcomeFailures(prompt, { ...run, error: undefined })];
+  return outcomeFailures(prompt, run);
+}
+
+function outcomeFailures(prompt: BenchPrompt, run: BenchRun): string[] {
+  const failures: string[] = [];
+  if (run.error) failures.push(`run failed: ${run.error}`);
+  const used = new Set(run.toolCalls.map((c) => c.name));
+  for (const tool of prompt.accept.tools ?? []) if (!used.has(tool)) failures.push(`tool '${tool}' was not used`);
+  for (const text of prompt.accept.finalIncludes ?? []) if (!run.outcomeText.includes(text)) failures.push(`answer lacks '${text}'`);
+  if (prompt.accept.verify && run.verified !== true) failures.push(`verify '${prompt.accept.verify}' did not pass`);
+  const by = answeredBy(run);
+  if (prompt.expect.answeredBy && prompt.expect.answeredBy !== by) failures.push(`answered by ${by}, expected ${prompt.expect.answeredBy}`);
+  const turns = totalTurns(run.modelTurns);
+  if (prompt.expect.maxModelTurns !== undefined && turns > prompt.expect.maxModelTurns) failures.push(`${turns} model turns, at most ${prompt.expect.maxModelTurns} expected`);
+  return failures;
+}
+
+/** A surface's tool names (`surfaceProfile.json` `toolNames`: canonical → the surface's own name). */
+export type ToolNames = Readonly<Record<string, string>>;
+
+/** The run with each tool call renamed from the surface's own name to the canonical one, so acceptance and consistency compare one vocabulary. */
+export function canonicalRun(run: BenchRun, toolNames: ToolNames | undefined): BenchRun {
+  const canonical = new Map(Object.entries(toolNames ?? {}).map(([name, own]) => [own, name]));
+  if (!canonical.size) return run;
+  return { ...run, toolCalls: run.toolCalls.map((c) => (canonical.has(c.name) ? { ...c, name: canonical.get(c.name)! } : c)) };
+}
+
+/** The run's fingerprint, read in canonical tool names (`toolNames`) before acceptance and consistency. */
+export function fingerprint(prompt: BenchPrompt, surfaceRun: BenchRun, stop?: StopOutcome, toolNames?: ToolNames): Fingerprint {
+  const run = canonicalRun(surfaceRun, toolNames);
+  const derived: Fingerprint["helpers"] = {
+    prefetchVerdict: answeredBy(run) === "prefetch" ? "ANSWER" : run.helpers?.prefetchVerdict,
+    memoryVerdict: answeredBy(run) === "memory" ? "hit" : run.helpers?.memoryVerdict,
+    deterministicFinish: run.workflow.some((m) => m.operation === "close_out"),
+  };
+  const helpers = Object.fromEntries(
+    Object.entries({ ...run.helpers, ...derived }).filter(([, value]) => value !== undefined),
+  ) as Fingerprint["helpers"];
+  return {
+    surface: run.surface,
+    promptId: prompt.id,
+    path: stagePath(run.workflow),
+    helpers,
+    toolSequence: [...run.toolCalls].sort((a, b) => a.ordinal - b.ordinal).map((c) => c.name),
+    modelTurns: { ...run.modelTurns },
+    accepted: acceptanceFailures(prompt, run, stop).length === 0,
+  };
+}

@@ -1,0 +1,106 @@
+/**
+ * The canvas surface's pipeline-bench driver (docs/specs/pipeline-bench.md §4): one bench prompt through the REAL canvas turn,
+ * `runCreationCanvasAi` → `buildCanvasBrainRequest` → the shared `startRun`, with only the model port replaced by the bench's
+ * (`BenchModel.decorateStream`, through the request's `stream` seam; every product caller leaves it unset). The board is a guest
+ * (local) board, empty, and its tools are the canvas's PRODUCTION inline vocabulary (`canvasInlineActions` over the board's real
+ * proposal stage, `createBoardStage`, narrowed as a guest board narrows it: no account-only tool), through the canvas's own
+ * catalog loader. The spans are read from the run's own cell (`getRunWorkflow`) by the ONE reader (D6). Measurement only.
+ *
+ * Still the bench's, and why: the canvas's server-bound lists (builds, founder ops, equity, hiring, data room, documents, legal,
+ * signatures, sell motion, prompt library, app actions) are left out, as they are bound to a signed-in project's API; the board's
+ * UI edges (dock panel, account gate prompts, the social feed reader, diagram conversion) are inert, as nobody is looking at a
+ * board here. The canvas has no file tools, so the suite's file prompts do not run here (`surfaces`).
+ */
+
+import { getRunWorkflow, stopRun, type BrainAction, type BrainStreamFn } from '@seanhogg/builderforce-brain-embedded';
+import { canvasToolRequiresAccount } from '@builderforce/creation-canvas-contract';
+import type { Edge } from '@xyflow/react';
+import type { BenchDriver } from '@builderforce/pipeline-bench/contract';
+import { runBenchDriver } from '@builderforce/pipeline-bench/driver-kit';
+import { canvasInlineActions } from '@/components/creation-canvas/actions';
+import { createCanvasActionContext, type CanvasActionLive, type CanvasActionStable } from '@/components/creation-canvas/actions/context';
+import type { CreationFlowNode } from '@/components/creation-canvas/CreationNode';
+import { createBoardStage } from '@/components/creation-canvas/hooks/useCanvasBoardModel';
+import { DEFAULT_CANVAS_LAYOUT_WIDTH, type CanvasLayoutViewport } from '@/lib/canvasGridFit';
+import { canvasNoticesFrom } from '@/lib/canvasNotices';
+import { runCreationCanvasAi } from '@/lib/creationCanvasAi';
+import { formatterFor } from '@/i18n/format';
+
+/** Notices and tool copy by their catalog key: the bench reads outcomes, never the viewer's copy. */
+const byKey = ((key: string) => key) as unknown;
+const NOTICE_KEYS = canvasNoticesFrom(byKey as Parameters<typeof canvasNoticesFrom>[0]);
+const BENCH_VIEWPORT: CanvasLayoutViewport = { width: DEFAULT_CANVAS_LAYOUT_WIDTH, narrow: false } as CanvasLayoutViewport;
+
+/** A guest board's production vocabulary, over an empty board. */
+function guestBoardActions(sessionId: string): BrainAction[] {
+  const nodesRef = { current: [] as CreationFlowNode[] };
+  const edgesRef = { current: [] as Edge[] };
+  const layoutViewportRef = { current: () => BENCH_VIEWPORT };
+  const stage = createBoardStage(nodesRef, edgesRef, { current: byKey } as never, layoutViewportRef);
+  const refused = (tool: string) => ({ requiresAccount: true as const, tool, error: 'This board has no account.' });
+  const liveRef = {
+    current: {
+      nodes: nodesRef.current,
+      scopedNodeIds: new Set<string>(),
+      resolvedScopeMode: 'canvas',
+      effectiveSelectedIds: [],
+      requireAccount: () => undefined,
+      openAccountGate: (tool: string) => refused(tool),
+      socialAccountGate: (tool: string) => refused(tool),
+      buildSocialFeedNode: async () => ({ ok: false as const, error: 'This board has no account.' }),
+      convertObjectToDiagram: async () => ({ ok: false, error: 'Nothing to convert on an empty board.' }),
+      localizedTourDefaults: () => ({}),
+      recentJournalEvidence: () => [],
+      hasApp: () => false,
+    } satisfies CanvasActionLive,
+  };
+  const stable: CanvasActionStable = {
+    sessionId,
+    persistence: 'local',
+    canEdit: true,
+    t: byKey as CanvasActionStable['t'],
+    tSocial: byKey as CanvasActionStable['tSocial'],
+    fmt: formatterFor(),
+    stage,
+    setDockPanel: () => undefined,
+    inFlightRequestRef: { current: '' },
+    turnScopeRef: { current: null },
+    layoutViewportRef: layoutViewportRef as unknown as CanvasActionStable['layoutViewportRef'],
+    inFlightUseCaseIdRef: { current: null },
+    turnToolCallsRef: { current: new Set<string>() },
+  };
+  // As `useCanvasBrainVocabulary` narrows a local board: no tool that needs an account.
+  return canvasInlineActions(createCanvasActionContext(stable, liveRef)).filter((action) => !canvasToolRequiresAccount(action.name));
+}
+
+let nextSession = 0;
+
+export const canvasBenchDriver: BenchDriver = {
+  surface: 'canvas',
+  start: (prompt, model, signal) => runBenchDriver('canvas', prompt, signal, ({ recorder }) => {
+    nextSession += 1;
+    const runKey = `canvas:bench:${nextSession}`;
+    const canvasActions: BrainAction[] = guestBoardActions(`bench-${nextSession}`).map((action) => ({
+      ...action,
+      run: (args: unknown, ctx?: unknown) => { recorder.tool(action.name); return (action.run as (a: unknown, c?: unknown) => unknown)(args, ctx); },
+    }));
+    return {
+      stop: () => stopRun(runKey),
+      run: async () => ({
+        outcomeText: await runCreationCanvasAi({
+          prompt: prompt.prompt,
+          runKey,
+          canvasSnapshot: '',
+          persistence: 'local',
+          canvasActions,
+          notices: NOTICE_KEYS,
+          effort: 'balanced',
+          thinking: false,
+          autoApprove: () => true,
+          stream: recorder.stream(model.decorateStream() as unknown as BrainStreamFn),
+        }),
+      }),
+      readSpans: () => { recorder.reader.readTrace(getRunWorkflow(runKey)); },
+    };
+  }),
+};

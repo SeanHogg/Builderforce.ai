@@ -1,6 +1,7 @@
 // No `'use client'`: this renders only inside `EmbeddedCapabilities`, which
 // already declares the boundary, so the directive would add a second boundary
 // marker for a component that can never be reached from a server tree.
+import { CANVAS_ROUTE } from '@/lib/canvas/canvasHost';
 import { useFormatter, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { GuestSignupCta } from '@/components/GuestSignupCta';
@@ -73,7 +74,7 @@ export function EmbeddedStackValue({ activeCount, onShowInstall }: {
   ] as const;
   const pillars = ['install', 'govern', 'own'] as const;
   const steps: readonly { key: string; href?: string }[] = [
-    { key: 'build', href: '/create' },
+    { key: 'build', href: CANVAS_ROUTE },
     { key: 'embed' },
     { key: 'sell', href: '/marketplace' },
   ];

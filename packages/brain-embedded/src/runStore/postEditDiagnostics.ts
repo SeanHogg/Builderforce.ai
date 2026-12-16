@@ -25,15 +25,11 @@
  */
 
 import { editedPathsOf } from '@builderforce/code/edit';
-import type { CheckRecord } from '@builderforce/run-guards';
+import { failedCheckNote, type CheckRecord } from '@builderforce/run-guards';
 import type { VerifierPort } from './runTypes';
 
 /** The tools whose successful result is checked on the spot (PRD §4.5 row 1). */
 const EDIT_TOOLS: ReadonlySet<string> = new Set(['edit_file', 'write_file']);
-
-/** Errors quoted per note — enough to act on, short enough not to bury the result
- *  (the D7 `postEditNote` budget in `@builderforce/agent-run`). */
-const NOTE_ERRORS = 5;
 
 /** The tool call succeeded (the same reading the D7 guard uses). */
 function succeeded(data: unknown): boolean {
@@ -68,12 +64,5 @@ export async function postEditDiagnostics(
 
 /** The D7 note a failed diagnostics check adds to the tool result. */
 export function postEditNote(record: CheckRecord): string {
-  const lines = record.findings
-    .slice(0, NOTE_ERRORS)
-    .map((f) => `- ${f}`);
-  const more = record.findings.length > NOTE_ERRORS ? `\n- …and ${record.findings.length - NOTE_ERRORS} more` : '';
-  return (
-    `Post-edit check FAILED (${record.name}${record.exitCode != null ? `, exit ${record.exitCode}` : ''}) — ` +
-    `fix this before building on it:\n${lines.join('\n')}${more}`
-  );
+  return failedCheckNote(`${record.name}${record.exitCode != null ? `, exit ${record.exitCode}` : ''}`, record.findings);
 }

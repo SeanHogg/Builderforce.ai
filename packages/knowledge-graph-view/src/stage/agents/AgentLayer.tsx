@@ -1,16 +1,19 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, InstancedMesh, LineBasicMaterial, LineSegments, MeshBasicMaterial } from 'three';
-import { useThree } from '@react-three/fiber';
-import { ANCHOR_OFFSET, CROWD_COLUMNS, CROWD_SPACING, agentLayerFrame, projectedAgentPlates, visibleAgents, type SlotPosition } from '@builderforce/agent-world/stage';
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { ANCHOR_OFFSET, CROWD_COLUMNS, CROWD_SPACING, PLATE_LIMIT, agentColourIndex, agentLayerFrame, firstWord, packPlates, visibleAgents,
+    type AskCard, type LayerAgent, type PackItem, type PackMemory, type ScreenBox, type SlotPosition, type WorldAgent } from '@builderforce/agent-world/stage';
 import type { WorldActivity } from '../../viewSpec/worldActivity';
+import type { AgentWorldCopy } from '../../viewSpec/agentWorldTypes';
 import { WorldAskCard } from '../../viewSpec/WorldAskCard';
 import { pathOf } from '../../graphModel';
-import type { ThemeColors } from '../../scene/themeColors';
 import type { Placement } from '../types';
 import type { StageBus } from '../anchor/stageBus';
 import { slotTopY } from '../anchor/useSlotAnchor';
 import { U } from '../../compute/tasks/placement/levelGeometry';
-import { agentGeometry } from '@builderforce/stage3d/stage';
+import { nearness, ZOOM_BANDS } from '../world/signs/keepOnStage';
+import { isOffStage, pinAsk, type StagePoint } from './askPinning';
+import { SpeechBubble, useSpeechBubbles } from './SpeechBubbles';
+import { figureAt, figureWalkers } from './figureMotion';
+import '../world/worldOverlays.css';
 
 const noProjection = new Map<string, { x: number; y: number }>();
 
@@ -40,84 +43,147 @@ export function agentLayout(activity: WorldActivity, keys: readonly string[], pl
         spacing: CROWD_SPACING * unit, anchorOffset: { x: ANCHOR_OFFSET.x * unit, y: ANCHOR_OFFSET.y * unit, z: ANCHOR_OFFSET.z * unit } };
     const frame = agentLayerFrame({ agents: activity.agents, slots, projected: noProjection, hiddenChats: activity.hiddenChats,
         ...(activity.focusedChat ? { focusedChatId: activity.focusedChat } : {}), crowd });
-    return { shown, frame, unit };
+    return { shown, frame, unit, world };
 }
 export type ActivityLayout = ReturnType<typeof agentLayout>;
 
-/** One instanced draw for the crowd and one line-segment draw for every working tether. */
-export function AgentMeshes({ layout, colors }: { layout: ActivityLayout; colors: ThemeColors }) {
-    const invalidate = useThree(s => s.invalidate);
-    const capacity = 2 ** Math.ceil(Math.log2(Math.max(1, layout.shown.length)));
-    const mesh = useMemo(() => {
-        const crowd = new InstancedMesh(agentGeometry(layout.unit), new MeshBasicMaterial({ vertexColors: true }), capacity);
-        crowd.name = 'world-agent-instances';
-        crowd.frustumCulled = false;
-        crowd.instanceMatrix.setUsage(DynamicDrawUsage);
-        return crowd;
-    }, [capacity, layout.unit]);
-    const lines = useMemo(() => {
-        const g = new BufferGeometry();
-        g.setAttribute('position', new BufferAttribute(new Float32Array(capacity * 6), 3).setUsage(DynamicDrawUsage));
-        const tethers = new LineSegments(g, new LineBasicMaterial({ transparent: true, opacity: .75 }));
-        tethers.name = 'world-agent-tethers';
-        tethers.frustumCulled = false;
-        return tethers;
-    }, [capacity]);
-    useLayoutEffect(() => {
-        mesh.count = layout.frame.poses.length;
-        mesh.instanceMatrix.array.set(layout.frame.matrices);
-        mesh.instanceMatrix.needsUpdate = true;
-        const bg = new Color(colors.bg);
-        layout.shown.forEach((agent, i) => {
-            const c = new Color(agent.waiting ? colors.warnTop : colors.worldAccent);
-            mesh.setColorAt(i, c.lerp(bg, 1 - layout.frame.dim[i]!.opacity));
-        });
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-        const positions = lines.geometry.getAttribute('position') as BufferAttribute;
-        layout.frame.tethers.forEach(({ tether: { from, to } }, i) => {
-            positions.setXYZ(i * 2, from.x, from.y + .4 * layout.unit, from.z);
-            positions.setXYZ(i * 2 + 1, to.x, to.y, to.z);
-        });
-        positions.needsUpdate = true;
-        lines.geometry.setDrawRange(0, layout.frame.tethers.length * 2);
-        lines.material.color.set(colors.worldAccent);
-        invalidate();
-    }, [mesh, lines, colors, layout, invalidate]);
-    useEffect(() => () => { mesh.geometry.dispose(); mesh.material.dispose(); mesh.dispose(); }, [mesh]);
-    useEffect(() => () => { lines.geometry.dispose(); lines.material.dispose(); }, [lines]);
-    return <><primitive object={mesh} /><primitive object={lines} /></>;
+/** What a plate reads of an agent: the layer's facts plus the work facts the activity carries through (`activityAgents`). */
+export type PlateAgent = LayerAgent & Partial<Pick<WorldAgent, 'lead' | 'task' | 'tool' | 'said' | 'source' | 'state' | 'department' | 'parentId'>>;
+
+const HOST_COPY: Partial<Record<NonNullable<PlateAgent['source']>, keyof AgentWorldCopy>> = { chat: 'plateHostChat', acp: 'plateHostAcp', workforce: 'plateHostWorkforce' };
+
+/** The plate's lines (mockup M:3707): name, tag (role in a department, else the host), the LEAD line and the action line. */
+export function plateLines(agent: PlateAgent, copy: AgentWorldCopy, ask: AskCard | undefined) {
+    const name = agent.name ?? agent.role;
+    const host = agent.source ? HOST_COPY[agent.source] : undefined;
+    const chip = agent.parentId ? undefined : agent.department ? agent.role : host ? copy[host] : undefined;
+    const lead = agent.lead && !agent.parentId ? [copy.plateLead, agent.task].filter(Boolean).join(' · ') : undefined;
+    // An agent whose ask is on show says nothing more on its plate: the question is not repeated.
+    const action = ask ? undefined : agent.waiting ? copy.tabNeedsYou : [agent.tool, agent.focus].filter(Boolean).join(' ') || undefined;
+    return { name, chip, lead, action, state: agent.waiting ? 'waiting' : agent.state ?? 'idle' };
 }
 
+/** An agent's tag: glass plate, its colour on the left, a status dot, name, tag, LEAD line and what it is doing. */
+export function AgentPlate({ agent, copy, ask, onSelect }: { agent: PlateAgent; copy: AgentWorldCopy; ask?: AskCard; onSelect(): void }) {
+    const lines = plateLines(agent, copy, ask);
+    const described = useId();
+    const colour = { '--c': `var(--aw-agent-${agentColourIndex(agent.id)})` } as CSSProperties;
+    return <button type="button" className="aw-plate" data-state={lines.state} data-sub={agent.parentId ? '' : undefined} data-waiting={agent.waiting ? '' : undefined}
+        style={colour} aria-label={lines.name} aria-describedby={lines.lead || lines.action ? described : undefined} onClick={onSelect}>
+        <span className="aw-plate__t"><span className="aw-plate__st" aria-hidden="true" /><b>{lines.name}</b>{lines.chip ? <span className="aw-plate__tag">{lines.chip}</span> : null}</span>
+        <span id={described} className="aw-plate__more">
+            {lines.lead ? <span className="aw-plate__lead">{lines.lead}</span> : null}
+            {lines.action ? <span className="aw-plate__act">{lines.action}</span> : null}
+        </span>
+        <span className="aw-plate__dotname" aria-hidden="true">{firstWord(lines.name)}</span>
+    </button>;
+}
+
+/** The stage's own chrome: plates and bubbles pack around it (mockup OCCUPIED, M:1753). */
+const CHROME = '.hud, .aw-zoomrail, .aw-sign, .aw-lot-sign, .aw-topbar > *';
+/** A stage narrower than this shows every ask in the world as a pill (mockup askMode: max-width 760px). */
+const ASK_PILL_STAGE_PX = 760;
+
+function chromeRects(container: HTMLElement): ScreenBox[] {
+    const root = container.closest('.aw-stage') ?? container.parentElement;
+    if (!root) return [];
+    const at = container.getBoundingClientRect(), out: ScreenBox[] = [];
+    for (const el of root.querySelectorAll<HTMLElement>(CHROME)) {
+        if (container.contains(el) || el.closest('[hidden]')) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width >= 1 && r.height >= 1) out.push({ x0: r.left - at.left, x1: r.right - at.left, y0: r.top - at.top, y1: r.bottom - at.top });
+    }
+    return out;
+}
+
+const place = (el: HTMLElement, x: number, y: number) => { el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px'; };
+
+/**
+ * The agents' DOM overlays, placed every frame: each plate with its ask card (or, when it has none, a speech bubble) packed
+ * above its figure (`packPlates`), and an ask whose agent is off the stage pinned to the nearest edge (`pinAsk`).
+ */
 export function AgentPlates({ activity, layout, bus }: { activity: WorldActivity; layout: ActivityLayout; bus: StageBus }) {
     const container = useRef<HTMLDivElement>(null);
+    const memory = useRef(new Map<string, PackMemory>());
+    const last = useRef(0);
+    const [narrow, setNarrow] = useState(false);
+    const speaking = useSpeechBubbles(layout.shown as readonly PlateAgent[]);
+    const asks = useMemo(() => new Map(layout.shown.map(agent => [agent.id, activity.cards.find(c => c.agentId === agent.id && c.presentation === 'agent')])), [layout.shown, activity.cards]);
     const move = useCallback(() => {
-        const projector = bus.projector;
-        if (!container.current || !projector) return;
-        const projected = new Map<string, { x: number; y: number }>();
-        const xy = new Float64Array(2);
-        for (const pose of layout.frame.poses) {
-            if (projector.project(pose.x, pose.y + 2 * layout.unit, pose.z, xy)
-                && xy[0]! >= 0 && xy[1]! >= 0 && xy[0]! <= projector.width && xy[1]! <= projector.height) {
-                projected.set(pose.agentId, { x: xy[0]!, y: xy[1]! });
+        const projector = bus.projector, root = container.current;
+        if (!root || !projector) return;
+        const stage = { width: projector.width, height: projector.height };
+        const pill = stage.width > 0 && stage.width < ASK_PILL_STAGE_PX;
+        if (pill !== narrow) setNarrow(pill);
+        const far = nearness(projector.pxPerWorld) < ZOOM_BANDS.far;
+        const now = performance.now(), dt = Math.min(.1, last.current ? (now - last.current) / 1000 : 1);
+        last.current = now;
+        const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const occupied = chromeRects(root), items: PackItem[] = [], parts = new Map<string, { plate: HTMLElement; extra: HTMLElement | null }>();
+        const head = new Float64Array(2), foot = new Float64Array(2), walkers = figureWalkers(bus);
+        const slots = new Map(Array.from(root.children as HTMLCollectionOf<HTMLElement>, el => [el.dataset.agent, el]));
+        const index = new Map(layout.shown.map((agent, i) => [agent.id, i]));
+        layout.frame.poses.forEach(pose => {
+            const slot = slots.get(pose.agentId), plate = slot?.querySelector<HTMLElement>('.aw-plate');
+            if (!slot || !plate) return;
+            const i = index.get(pose.agentId) ?? -1, agent = layout.shown[i] as PlateAgent | undefined;
+            // Where the figure IS (its walker), not where the crowd sends it: the plate walks with it.
+            const p = figureAt(walkers, pose.agentId, pose)!;
+            const ok = projector.project(p.x, p.y + 2 * layout.unit, p.z, head) && projector.project(p.x, p.y, p.z, foot);
+            const at: StagePoint = ok ? { x: head[0]!, y: head[1]!, ok } : { x: stage.width / 2, y: 0, ok: false };
+            const ask = slot.querySelector<HTMLElement>('.aw-askov'), bubble = slot.querySelector<HTMLElement>('.aw-bubble');
+            const off = isOffStage(at, ok ? foot[1]! : -1, stage);
+            plate.hidden = off;
+            if (far) plate.dataset.far = ''; else delete plate.dataset.far;
+            if (bubble) bubble.hidden = off || !!ask;
+            if (ask) {
+                ask.hidden = false;
+                if (off) {
+                    delete ask.dataset.dir;
+                    const pinned = pinAsk(at, { width: ask.offsetWidth, height: ask.offsetHeight }, stage);
+                    ask.dataset.pin = pinned.pin;
+                    ask.style.setProperty(pinned.pin === 'top' || pinned.pin === 'bottom' ? '--ax' : '--ay', pinned.arrow + 'px');
+                    place(ask, pinned.x, pinned.y);
+                    // An ask pinned to the edge keeps its spot: plates pack around it.
+                    occupied.push({ x0: pinned.x - ask.offsetWidth / 2, x1: pinned.x + ask.offsetWidth / 2, y0: pinned.y - ask.offsetHeight, y1: pinned.y });
+                } else delete ask.dataset.pin;
+            }
+            slot.hidden = off && !ask;
+            if (off) return;
+            const extra = ask ?? (bubble && !bubble.hidden ? bubble : null);
+            parts.set(pose.agentId, { plate, extra });
+            const dim = layout.frame.dim[i]?.opacity ?? 1;
+            items.push({ id: pose.agentId, ax: at.x, ay: at.y, fy: foot[1]!, pw: plate.offsetWidth, ph: plate.offsetHeight,
+                ew: extra?.offsetWidth ?? 0, eh: extra?.offsetHeight ?? 0, extra: !!extra, depth: -foot[1]!,
+                rank: (agent?.waiting ? 3 : 0) + (agent?.lead ? 1 : 0) + (ask ? 8 : 0) + (activity.focusedChat && agent?.chatId === activity.focusedChat ? 2 : 0) - (dim < 1 ? 16 : 0) });
+        });
+        let settling = false;
+        for (const packed of packPlates(items, stage, occupied, memory.current, { now, ease: reduced ? 1 : 1 - Math.exp(-dt * 12), limit: PLATE_LIMIT })) {
+            const { plate, extra } = parts.get(packed.id)!;
+            settling ||= Math.abs((memory.current.get(packed.id)?.dy ?? packed.memory.dy ?? 0) - (packed.memory.dy ?? 0)) > .5;
+            memory.current.set(packed.id, packed.memory);
+            place(plate, packed.left, packed.top);
+            plate.style.zIndex = String(packed.zIndex);
+            plate.style.setProperty('--lead', packed.lead + 'px');
+            if (packed.flip) plate.dataset.flip = ''; else delete plate.dataset.flip;
+            if (packed.mode) plate.dataset.cpt = packed.mode; else delete plate.dataset.cpt;
+            if (extra && packed.extra) {
+                place(extra, packed.extra.left, packed.extra.top);
+                extra.dataset.dir = packed.extra.dir;
+                extra.style.setProperty('--ax', packed.extra.arrow + 'px');
+                extra.style.zIndex = String(packed.zIndex);
             }
         }
-        const byId = projectedAgentPlates(layout.shown, projected, activity.focusedChat);
-        for (const el of Array.from(container.current.children) as HTMLElement[]) {
-            const id = el.dataset.agent!, plate = byId.get(id), at = projected.get(id);
-            el.hidden = !plate?.visible || !at;
-            if (el.hidden || !at) continue;
-            el.dataset.dot = String(plate?.dot === true);
-            el.style.left = Math.round(at.x) + 'px';
-            el.style.top = Math.round(at.y) + 'px';
-        }
-    }, [activity.focusedChat, layout, bus]);
-    useLayoutEffect(() => { move(); return bus.onFrame(move); }, [move, bus]);
-    return <div ref={container} className="aw-agent-plates">{layout.shown.map((agent, i) =>
-        <div key={agent.id} data-agent={agent.id} style={{ opacity: layout.frame.dim[i]!.opacity }} hidden>
-            <button type="button" className="aw-agent-name ds-plate" aria-label={agent.name ?? agent.role} onClick={() => activity.selectAgent(agent.id)}>
-                <span>{agent.name ?? agent.role}</span>
-            </button>
-            {activity.cards.filter(c => c.agentId === agent.id && c.presentation === 'agent').map(card =>
-                <WorldAskCard key={card.id} card={card} activity={activity} />)}
-        </div>)}</div>;
+        if (settling) bus.invalidate();
+    }, [activity.focusedChat, layout, bus, narrow]);
+    useLayoutEffect(() => { move(); return bus.onFrame(move); }, [move, bus, speaking, asks]);
+    return <div ref={container} className="aw-agent-plates">{layout.shown.map((agent, i) => {
+        const ask = asks.get(agent.id), said = speaking.get(agent.id);
+        return <div key={agent.id} className="aw-slot" data-agent={agent.id} style={{ opacity: layout.frame.dim[i]!.opacity }} hidden>
+            <AgentPlate agent={agent as PlateAgent} copy={activity.copy} ask={ask} onSelect={() => activity.selectAgent(agent.id)} />
+            {ask ? <div className="aw-askov" data-tone={ask.kind} hidden>
+                <WorldAskCard card={ask} activity={activity} variant={ask.form === 'pill' || narrow || !layout.world ? 'pill' : 'compact'} />
+            </div> : said ? <SpeechBubble text={said} /> : null}
+        </div>;
+    })}</div>;
 }

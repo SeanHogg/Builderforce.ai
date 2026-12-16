@@ -4,6 +4,9 @@
  * provider tree; consumed by ConditionalAppShell.
  */
 
+import {
+  CANVAS_INVITATION_PREFIXES, CANVAS_INVITATION_ROUTE, CANVAS_JOIN_ROUTE, CANVAS_LOCAL_SESSION_PREFIX, CANVAS_NEW_ROUTE, CANVAS_ROUTE,
+} from './canvas/canvasHost';
 import { lensForRoute } from './canvasLens';
 import { PANEL_SURFACES } from './publicDestinations';
 
@@ -88,12 +91,10 @@ function underPrefix(pathname: string, prefix: string): boolean {
  * grant has no session by construction — the token IS the credential — so the
  * page it lands on must not carry the operator shell of a workspace it is not in.
  *
- * `/studio/project/` (trailing slash) is the durable-project Studio IDE, which draws
- * its own Studio bar. Only that sub-tree: the `/studio` HOME is a public page with the
- * site header (see `PUBLIC_SHELL_PATHS`), and `/studio/<sessionId>` is a canvas board
- * presented through the Studio lens — an app route on the stage (`lib/canvasLens.ts`).
+ * The retired `/studio/project/` IDE is not here any more: its page is the canvas's
+ * project resolver (`/create/build/<id>`), which sits in the canvas chrome.
  */
-const NO_CHROME_PREFIXES = ['/embed', '/studio/project/', '/spawn', '/auth/', '/book', '/deal', '/f/', '/p/', '/w/', '/sign/', '/invoice/', '/resume/', '/data-rooms/shared/', '/investor/shared/', '/legal-documents/shared/', '/references/shared/', '/lti/'];
+const NO_CHROME_PREFIXES = ['/embed', '/spawn', '/auth/', '/book', '/deal', '/f/', '/p/', '/w/', '/sign/', '/invoice/', '/resume/', '/data-rooms/shared/', '/investor/shared/', '/legal-documents/shared/', '/references/shared/', '/lti/'];
 
 /**
  * The framed cross-origin surface — the VS Code webview and third-party hosts.
@@ -148,17 +149,6 @@ export function isFramedEmbed(pathname: string): boolean {
 const PUBLIC_SHELL_PREFIXES = ['/about', '/legal', '/product', '/blog', '/tutorials', '/agents', '/pricing', '/compare', '/marketplace', '/talent', '/prompts', '/models', '/diagnostics', '/tools', '/evermind', '/media', '/sell-builderforce', '/book-demo', '/demo', '/creation-canvas', '/crm/phone', '/salary', '/skills/', '/personas/', '/open-source', '/voice'];
 
 /**
- * Public pages matched EXACTLY, never as a prefix.
- *
- * `/studio` is the Studio home — "What will you build?" — and gets the site's own
- * header like `/pricing` does. It cannot be a prefix entry: everything UNDER it is not
- * public. `/studio/<sessionId>` is a creation board (an app route, local-first for a
- * guest) and `/studio/project/<id>` is the chrome-less Studio IDE, and `underPrefix`
- * would have classified both as marketing pages.
- */
-const PUBLIC_SHELL_PATHS = ['/studio'];
-
-/**
  * Routes an ANONYMOUS visitor gets the OPERATOR shell for, not marketing chrome.
  *
  * PRD 21 §0 — "the canvas is the product. Everything else is a panel over it."
@@ -185,16 +175,9 @@ const PUBLIC_SHELL_PATHS = ['/studio'];
  * `/create/new` too — so a signed-out visitor bounced back to the same teaser
  * with their request thrown away.
  */
-const LOCAL_FIRST_APP_PATTERNS: RegExp[] = [
-  /^\/create$/,
-  /^\/create\/new$/,
-  /^\/create\/local-/,
-  /^\/create\/invitations(?:\/|$)/,
-  /^\/create\/join(?:\/|$)/,
-  // A Studio session is the same local-first board, presented through the Studio lens
-  // (`lib/canvasLens.ts`) — a guest's `local-<uuid>` must mount without an account.
-  /^\/studio\/local-/,
-];
+const LOCAL_FIRST_APP_PATHS: readonly string[] = [CANVAS_ROUTE, CANVAS_NEW_ROUTE];
+/** Segment prefixes (`underPrefix`): a trailing `/`-less prefix is the route or anything under it. */
+const LOCAL_FIRST_APP_PREFIXES: readonly string[] = [CANVAS_INVITATION_ROUTE, CANVAS_JOIN_ROUTE];
 
 /**
  * A canvas URL that is an INVITATION landing rather than a board.
@@ -205,8 +188,6 @@ const LOCAL_FIRST_APP_PATTERNS: RegExp[] = [
  * link-join route would have been handed COOP/COEP headers for a page with no canvas in
  * it purely because it was added second.
  */
-const CANVAS_INVITATION_PREFIXES = ['/create/invitations/', '/create/join/'];
-
 export function isCanvasInvitationRoute(pathname: string): boolean {
   return CANVAS_INVITATION_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 }
@@ -223,7 +204,9 @@ export function isCanvasInvitationRoute(pathname: string): boolean {
  * — the flash `ConditionalAppShell` has always spent one frame avoiding.
  */
 export function isLocalFirstAppRoute(pathname: string): boolean {
-  return LOCAL_FIRST_APP_PATTERNS.some((pattern) => pattern.test(pathname));
+  return LOCAL_FIRST_APP_PATHS.includes(pathname)
+    || pathname.startsWith(CANVAS_LOCAL_SESSION_PREFIX)
+    || LOCAL_FIRST_APP_PREFIXES.some((prefix) => underPrefix(pathname, prefix));
 }
 
 /**
@@ -325,7 +308,6 @@ export function classifyShell(pathname: string): ShellKind {
   // that makes the other half cheap. Reading it off the registry rather than
   // off a second prefix list is what stops the two from disagreeing.
   if (isReferenceSurface(pathname)) return 'public';
-  if (PUBLIC_SHELL_PATHS.includes(pathname)) return 'public';
   if (PUBLIC_SHELL_PREFIXES.some((p) => underPrefix(pathname, p))) return 'public';
   return 'app';
 }
@@ -341,10 +323,6 @@ export function classifyShell(pathname: string): ShellKind {
  */
 export function rendersAppShell(pathname: string, isAuthenticated: boolean): boolean {
   if (isReferenceSurface(pathname) && isAuthenticated) return true;
-  // The Studio home is the product's HOME for a signed-in person (the rail's Home item and the
-  // brand link point at it), so it sits inside the app shell like every other destination; a
-  // guest still gets the public site header on it.
-  if (isAuthenticated && PUBLIC_SHELL_PATHS.includes(pathname)) return true;
   if (classifyShell(pathname) !== 'app') return false;
   // A guest gets the same shell as a member on everything but operator tooling.
   // `isLocalFirstAppRoute` is subsumed by the preview rule and kept named

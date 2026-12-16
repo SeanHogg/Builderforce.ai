@@ -3,12 +3,12 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useConfirm } from '@/components/ConfirmProvider';
 import { useOptionalActiveCanvas } from '@/lib/canvas/ActiveCanvasContext';
-import { STUDIO_ROUTE } from '@/lib/studio/studioHost';
+import { CANVAS_ROUTE } from '@/lib/canvas/canvasHost';
 
 /**
- * The guard on leaving the board for the Studio home (the rail's Home link).
+ * The guard on leaving the board for the composer home, the canvas library (the rail's Home link).
  *
- * The Studio home is a public page, outside the stage, so going there ends a Brain turn that
+ * The library is outside the stage, so going there ends a Brain turn that
  * is still building. While one runs on the board on stage, the click is held and the person
  * is asked first; otherwise (or off a board, or already on the home) the link behaves as a
  * plain link. Returns the link's `onClick`; `onLeave` runs whenever the person does leave
@@ -20,7 +20,7 @@ export function useLeaveBoardGuard(onLeave?: () => void): (event: MouseEvent<HTM
   const pathname = usePathname() || '';
   const confirm = useConfirm();
   const busy = useOptionalActiveCanvas()?.busy ?? false;
-  const leavingForHome = pathname !== STUDIO_ROUTE;
+  const leavingForHome = pathname !== CANVAS_ROUTE;
 
   return useCallback((event) => {
     if (!busy || !leavingForHome) { onLeave?.(); return; }
@@ -29,7 +29,7 @@ export function useLeaveBoardGuard(onLeave?: () => void): (event: MouseEvent<HTM
       .then((leave) => {
         if (!leave) return;
         onLeave?.();
-        router.push(STUDIO_ROUTE);
+        router.push(CANVAS_ROUTE);
       });
   }, [busy, confirm, leavingForHome, onLeave, router, t]);
 }

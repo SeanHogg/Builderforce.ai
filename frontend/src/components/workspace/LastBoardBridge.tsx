@@ -33,6 +33,7 @@
  * dashboard".
  */
 
+import { canvasSessionPath } from '@/lib/canvas/canvasHost';
 import { useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/AuthContext';
@@ -183,7 +184,7 @@ export function LastBoardBridge() {
         // which is what turns `/settings` into "your board, plus a panel".
         if (pathname === LANDING && !alreadyResumed()) {
           markResumed();
-          router.replace(`/create/${sessionId}`);
+          router.replace(canvasSessionPath(sessionId));
           return;
         }
         open(boardOnStage(sessionId, 'server'));

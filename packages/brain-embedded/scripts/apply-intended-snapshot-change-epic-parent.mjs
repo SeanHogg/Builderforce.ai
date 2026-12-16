@@ -2,7 +2,7 @@
 /**
  * One-shot reconciliation of the frozen parity snapshots with ONE intended prompt change from
  * 47642b1d5 ("fix(agent-run): hold a run's end while its linked tickets are open; open epics never
- * read 100%"): `chatWorkLinkingDirective` (brain-embedded/src/chatWorkLinking.ts) gained one bullet
+ * read 100%"): `chatWorkLinkingDirective` (packages/brain-embedded/src/chatWorkLinking.ts) gained one bullet
  * for a LINKED chat — the EPIC-PARENT bullet — telling the model to record a code change for an open
  * linked epic with builtin_tickets_from_delta `parentTaskId` and to file child tasks under it. The
  * snapshots cannot be regenerated from the agent (a snapshot made from the agent proves nothing about

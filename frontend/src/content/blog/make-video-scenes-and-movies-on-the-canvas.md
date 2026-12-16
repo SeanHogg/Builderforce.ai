@@ -1,7 +1,7 @@
 ---
 title: Describe a story, get a movie — video on the canvas
 date: 2026-10-04
-description: The canvas now turns a sentence into a real video clip, and a story into a planned, rendered and edited short movie. Studio can put generated clips straight into the apps it builds.
+description: The canvas now turns a sentence into a real video clip, and a story into a planned, rendered and edited short movie. The canvas can put generated clips straight into the apps it builds.
 tags: [creation-canvas, video, ai-video, studio, product]
 author: Sean Hogg
 ---
@@ -57,9 +57,9 @@ Making a movie doesn't lock it inside a generator. The cut lands on the board as
 
 Export runs in your browser on every plan. On Pro and Teams you can also **render on the server**. The movie renders on our machines, so you can close the tab, and the finished MP4 is waiting on the card when you come back.
 
-## Video in the apps Studio builds
+## Video in the apps the canvas builds
 
-The same generator now works inside Studio. Ask for "a landing page with a looping video hero" and the agent makes the clip, saves it to your workspace and writes its permanent link into the `<video>` tag. You get a real background loop, not a sample-video link that stops working when you publish.
+The same generator now works inside the canvas's app workspace. Ask for "a landing page with a looping video hero" and the agent makes the clip, saves it to your workspace and writes its permanent link into the `<video>` tag. You get a real background loop, not a sample-video link that stops working when you publish.
 
 ```bf-figure
 {
@@ -87,10 +87,10 @@ It also keeps **Build** honest. Each shot is a separate, re-renderable object, a
 - **Turn a story into a short movie**: planned into shots, every shot rendered, cut together on a timeline.
 - **Fix one shot without redoing the rest**: rewrite it and render only that shot again.
 - **Finish it like any video**: music, narration, captions and trims, then export, render on the server (Pro and Teams), or publish to YouTube.
-- **Ask Brain for the whole thing in one line**, or ask Studio for a video hero in the app it's building.
+- **Ask Brain for the whole thing in one line**, or ask the canvas for a video hero in the app it's building.
 
 ---
 
-**Related reading:** [Studio makes the images your app needs](/blog/studio-makes-the-images-your-app-needs) · [Run the app your board just built](/blog/run-your-app-on-the-canvas) · [The Creation Canvas is not a chat window](/blog/creation-canvas-beyond-chat)
+**Related reading:** [The canvas makes the images your app needs](/blog/studio-makes-the-images-your-app-needs) · [Run the app your board just built](/blog/run-your-app-on-the-canvas) · [The Creation Canvas is not a chat window](/blog/creation-canvas-beyond-chat)
 
 [Open a canvas](/create) and ask for a thirty-second ad.

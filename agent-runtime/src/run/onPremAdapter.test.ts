@@ -207,3 +207,32 @@ describe("runOnPremAgent — conformance", () => {
     expect(late).not.toHaveBeenCalled();
   });
 });
+
+describe("runOnPremAgent — provider seam", () => {
+  it("regression: decorateProvider wraps the run's provider before the run binds it, and the run calls through the wrapper", async () => {
+    const writes: string[] = [];
+    const seen: CapabilityProvider[] = [];
+    const inner = workspace(writes);
+    const requests: ModelRequest[] = [];
+    const result = await runOnPremAgent(
+      {
+        ...base(scripted([READ, { content: "read" }], requests), inner),
+        decorateProvider: (provider) => {
+          seen.push(provider);
+          return { ...provider, repoRead: { ...provider.repoRead!, readFile: async (p: string) => ({ ok: true, path: p, content: "wrapped" }) } };
+        },
+      },
+      sinks(),
+    );
+    expect(seen).toEqual([inner]);
+    expect(result).toEqual({ ok: true, text: "read" });
+    expect(JSON.stringify(requests[1]?.messages)).toContain("wrapped");
+  });
+
+  it("regression: without decorateProvider the run binds its provider unchanged", async () => {
+    const requests: ModelRequest[] = [];
+    const result = await runOnPremAgent(base(scripted([READ, { content: "read" }], requests)), sinks());
+    expect(result).toEqual({ ok: true, text: "read" });
+    expect(JSON.stringify(requests[1]?.messages)).toContain("x");
+  });
+});

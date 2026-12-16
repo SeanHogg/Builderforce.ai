@@ -1,24 +1,24 @@
 ```bf-figure
 {
   "kind": "launch",
-  "title": "Die drei Einstiegsmuster im Studio",
+  "title": "Die drei Einstiegsmuster auf dem Canvas",
   "links": [
     {
       "label": "Hook-Led · 60 s",
       "hue": "idea",
-      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Hook-led+Studio+template%3A+a+5-second+hook+that+leads+with+my+strongest+measurable+result%2C+then+problem%2C+what+I+did%2C+the+result%2C+what+I+am+looking+for%2C+and+a+close.",
+      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Hook-led+canvas+template%3A+a+5-second+hook+that+leads+with+my+strongest+measurable+result%2C+then+problem%2C+what+I+did%2C+the+result%2C+what+I+am+looking+for%2C+and+a+close.",
       "note": "Sechs Beats. Für erfahrene Fachkräfte ohne Führungsverantwortung mit einer herausragenden Kennzahl."
     },
     {
       "label": "Story-Led · 75 s",
       "hue": "make",
-      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Story-led+Studio+template%3A+open+on+one+memorable+project%2C+then+the+stakes%2C+the+hard+decision%2C+how+we+pulled+it+off%2C+the+outcome%2C+what+it+says+about+how+I+work%2C+and+a+close.",
+      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Story-led+canvas+template%3A+open+on+one+memorable+project%2C+then+the+stakes%2C+the+hard+decision%2C+how+we+pulled+it+off%2C+the+outcome%2C+what+it+says+about+how+I+work%2C+and+a+close.",
       "note": "Sieben Beats. Für Engineers, PMs und Operator, deren Stärke ihr Urteilsvermögen ist."
     },
     {
       "label": "Pivot-Led · 60 s",
       "hue": "run",
-      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Pivot-led+Studio+template%3A+name+the+career+pivot%2C+where+I+am+coming+from%2C+why+I+switched%2C+what+I+have+done+since%2C+what+my+background+adds%2C+and+the+role+I+want.",
+      "href": "/create/new?prompt=Start+a+video+r%C3%A9sum%C3%A9+on+the+Pivot-led+canvas+template%3A+name+the+career+pivot%2C+where+I+am+coming+from%2C+why+I+switched%2C+what+I+have+done+since%2C+what+my+background+adds%2C+and+the+role+I+want.",
       "note": "Sechs Beats. Für Quereinsteiger, deren Lebenslauf auf Papier unter Wert verkauft."
     }
   ],
@@ -28,7 +28,7 @@
 
 ## Drei ausgearbeitete Beispiele (wählen Sie das Muster, das zu Ihnen passt)
 
-Die Karten oben sind echte Studio-Vorlagen – jede bildet eines der drei Muster ab, die in fast jedem Video-Lebenslauf auftauchen, der zu Vorstellungsgesprächen führt. Klicken Sie auf eine davon, um Studio mit bereits angelegter Struktur zu öffnen, und schreiben Sie den Beispieltext dann mit Ihrer eigenen Geschichte neu.
+Die Karten oben sind echte Canvas-Vorlagen – jede bildet eines der drei Muster ab, die in fast jedem Video-Lebenslauf auftauchen, der zu Vorstellungsgesprächen führt. Klicken Sie auf eine davon, um den Canvas mit bereits angelegter Struktur zu öffnen, und schreiben Sie den Beispieltext dann mit Ihrer eigenen Geschichte neu.
 
 **Hook-Led (60 s)** – ideal für erfahrene Fachkräfte ohne Führungsverantwortung, die eine einzige herausragende Kennzahl haben. Stellt die Leistung vor den Namen. Nutzen Sie dieses Muster, wenn Sie eine Zahl haben, die für Sie spricht.
 
@@ -141,4 +141,4 @@ Nehmen Sie ihn neu auf, wenn sich Ihre Rolle wesentlich ändert, Ihre herausrage
 
 ---
 
-**Probieren Sie es aus:** [Video Resume Studio](/creation-canvas) auf Builderforce.
+**Probieren Sie es aus:** [Video Resume Canvas](/creation-canvas) auf Builderforce.

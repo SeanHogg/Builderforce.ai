@@ -1,0 +1,11 @@
+{
+  "id": "memory-recall",
+  "prompt": "What did we decide about the release branch name?",
+  "fixture": "basic",
+  "surfaces": ["cloud", "workforce"],
+  "memory": [
+    { "key": "decision.release-branch-name", "text": "Decision on record: the release branch is named `release/next`." }
+  ],
+  "accept": { "finalIncludes": ["release/next"] },
+  "expect": { "answeredBy": "memory", "maxModelTurns": 0 }
+}

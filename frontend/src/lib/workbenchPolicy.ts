@@ -30,8 +30,8 @@ export type RouteBucket = 'stage' | 'workbench' | 'standalone';
  * tree — which is the reason this list can grow (PRD 18 brings more runtimes)
  * without the stage being rebuilt per runtime.
  *
- * The creation board's own routes — `/create/<id>` and the Studio lens's
- * `/studio/<id>` — are not listed here: {@link lensForRoute} owns them, so "is this a
+ * The creation board's own routes — `/create/<id>` and the Media lens's
+ * `/media/<id>` — are not listed here: {@link lensForRoute} owns them, so "is this a
  * board" and "which lens presents it" are one answer (`lib/canvasLens.ts`).
  */
 const STAGE_PATTERNS: RegExp[] = [

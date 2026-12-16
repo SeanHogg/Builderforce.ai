@@ -1,6 +1,6 @@
 Hay una diferencia silenciosa entre un agente que escribe código y un agente que lo entrega. El primero te pasa archivos. El segundo te pasa archivos que compilan, cuyas pruebas pasan y cuyas dependencias realmente se instalan.
 
-Hasta hoy, el Brain del lienzo y del espacio de trabajo de Studio era del primer tipo. Podía escribir un backend, una página y un archivo de pruebas, y los escribía bien, pero no tenía forma de ejecutar ninguno. Así que la comprobación te tocaba a ti. Abrías la vista previa, encontrabas el error de tipos, lo pegabas de vuelta en el chat, esperabas una corrección y volvías a empezar. El agente estaba seguro; la prueba era cosa tuya.
+Hasta hoy, el Brain del lienzo era del primer tipo. Podía escribir un backend, una página y un archivo de pruebas, y los escribía bien, pero no tenía forma de ejecutar ninguno. Así que la comprobación te tocaba a ti. Abrías la vista previa, encontrabas el error de tipos, lo pegabas de vuelta en el chat, esperabas una corrección y volvías a empezar. El agente estaba seguro; la prueba era cosa tuya.
 
 Esa es la brecha que se cierra hoy. El Brain ahora ejecuta su propio código.
 

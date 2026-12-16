@@ -1,8 +1,8 @@
 Esbozas una idea en el canvas, le pides a Brain un sitio de marketing y pulsas **App**.
 
-Hasta hoy, lo que veías ahí era una vista previa. El canvas tomaba las tarjetas de código del tablero, unía la página y sus hojas de estilo en un solo documento y lo mostraba en un marco. Era útil para mirar cosas. No podía ejecutar la parte de servidor de nada, no podía instalar un paquete y no tenía base de datos. En cuanto la idea necesitaba cualquiera de eso, dejabas el canvas por Studio y empezabas de nuevo en una segunda ventana, con una segunda conversación.
+Hasta hoy, lo que veías ahí era una vista previa. El canvas tomaba las tarjetas de código del tablero, unía la página y sus hojas de estilo en un solo documento y lo mostraba en un marco. Era útil para mirar cosas. No podía ejecutar la parte de servidor de nada, no podía instalar un paquete y no tenía base de datos. En cuanto la idea necesitaba cualquiera de eso, dejabas el canvas por un espacio de trabajo aparte y empezabas de nuevo en una segunda ventana, con una segunda conversación.
 
-Ahora la pestaña App **es** Studio. Es el mismo espacio de trabajo, dentro del canvas en el que ya estabas.
+Ahora la pestaña App **es** el espacio de trabajo completo del proyecto, dentro del canvas en el que ya estabas.
 
 ## Qué abre ahora App
 
@@ -25,8 +25,8 @@ Ahora la pestaña App **es** Studio. Es el mismo espacio de trabajo, dentro del 
 - **Un proyecto real detrás.** Tiene los archivos que escribió el agente, un runtime en el navegador que instala paquetes y ejecuta un servidor de desarrollo (y un servidor Node, si tu app lo tiene), además de una terminal, comprobaciones y una lista de problemas.
 - **Un solo Brain.** El panel de Brain de la derecha es el Brain del canvas, con el que ya estabas hablando. Ahora puede listar, leer, buscar y editar los archivos de la app, así que "haz que la cabecera sea fija" cambia el código y la vista previa se actualiza.
 - **Tus tarjetas de código se convierten en archivos.** Si estabas construyendo con tarjetas de código en el tablero, App las lleva al proyecto la primera vez que se abre, y de nuevo cada vez que una tarjeta cambia. No se pregunta nada y no se pierde nada.
-- **Base de datos y Publish cuando los necesites.** La misma vista Database y el mismo panel Publish que tiene Studio, a un clic desde la barra de sesión.
-- **Abrir en Studio** cuando quieras la pantalla completa. Es el mismo proyecto, así que no hay que copiar nada.
+- **Base de datos y Publish cuando los necesites.** La vista Database completa y el panel Publish completo, a un clic desde la barra de sesión.
+- Pulsa **Pantalla completa** cuando quieras ver todo el espacio. Es el mismo proyecto, así que no hay que copiar nada.
 
 ## Empieza sin cuenta
 
@@ -36,7 +36,7 @@ Ahora la pestaña App **es** Studio. Es el mismo espacio de trabajo, dentro del 
   "title": "De un canvas de invitado a una app duradera",
   "steps": [
     { "label": "Pulsa App", "note": "Elige Website, Mobile o Web + Mobile, o simplemente pídeselo a Brain", "hue": "idea" },
-    { "label": "Se ejecuta aquí", "note": "El proyecto vive en tu navegador y se ejecuta sobre el mismo runtime que Studio", "hue": "make", "tag": "sin cuenta" },
+    { "label": "Se ejecuta aquí", "note": "El proyecto vive en tu navegador y se ejecuta sobre el propio runtime del canvas", "hue": "make", "tag": "sin cuenta" },
     { "label": "Conserva tu trabajo", "note": "Tu tablero se guarda en una cuenta y los archivos de la app pasan con él a un proyecto real", "hue": "run" },
     { "label": "Publica", "note": "Se activan el historial, una base de datos y una dirección en vivo", "hue": "accent" }
   ],
@@ -44,7 +44,7 @@ Ahora la pestaña App **es** Studio. Es el mismo espacio de trabajo, dentro del 
 }
 ```
 
-No necesitas registrarte para averiguar si la idea funciona. Un canvas sin cuenta ejecuta su app sobre archivos guardados en tu navegador, con el mismo runtime que usa Studio. Cuando merezca la pena conservarlo, pulsa **Keep your work**. El tablero pasa a tu cuenta y la app lo acompaña a un proyecto duradero con historial de versiones, una base de datos y publicación.
+No necesitas registrarte para averiguar si la idea funciona. Un canvas sin cuenta ejecuta su app sobre archivos guardados en tu navegador, con el mismo runtime que usa un proyecto guardado del canvas. Cuando merezca la pena conservarlo, pulsa **Keep your work**. El tablero pasa a tu cuenta y la app lo acompaña a un proyecto duradero con historial de versiones, una base de datos y publicación.
 
 ## Más de una app en un tablero
 
@@ -59,7 +59,7 @@ Make es el acto en el que una idea se convierte en algo que puedes usar. Tambié
   "kind": "compare",
   "title": "De la idea probada a la app en ejecución",
   "columns": [
-    { "title": "Antes", "hue": "muted", "items": ["Probar la idea en el canvas", "Abrir Studio en otra ventana", "Volver a explicar la idea a un chat nuevo", "Construir allí", "Volver al canvas para medir"] },
+    { "title": "Antes", "hue": "muted", "items": ["Probar la idea en el canvas", "Abrir el espacio de trabajo de apps en otra ventana", "Volver a explicar la idea a un chat nuevo", "Construir allí", "Volver al canvas para medir"] },
     { "title": "Ahora", "hue": "make", "items": ["Probar la idea en el canvas", "Pulsar App", "Seguir hablando con el mismo Brain", "Ejecutarla y luego Measure en el mismo tablero"] }
   ],
   "caption": "Idea → Make → Run → Measure ahora ocurre en una sola superficie, con una conversación que recorre cada etapa."
@@ -74,10 +74,10 @@ Como la app vive en el mismo tablero que la investigación, la prueba y las mét
 - **Sigue construyendo con Brain**, que ahora edita directamente el código de tu app.
 - **Convierte tarjetas de código existentes en un proyecto en ejecución** con solo abrir App.
 - **Pruébalo sin cuenta**, y consérvalo cuando merezca la pena.
-- **Cambia entre apps** del mismo tablero, o abre cualquiera de ellas a pantalla completa en Studio.
+- **Cambia entre apps** del mismo tablero, o abre cualquiera de ellas a pantalla completa.
 
 ---
 
-**Lecturas relacionadas:** [Builderforce Studio: describe una app, mírala ejecutarse, conserva cada versión](/blog/builderforce-studio-describe-it-run-it) · [Ejecuta la app que tu tablero acaba de construir](/blog/run-your-app-on-the-canvas) · [Crea antes de registrarte](/blog/create-before-you-sign-up)
+**Lecturas relacionadas:** [El lienzo de Builderforce: describe una app, mírala ejecutarse, conserva cada versión](/blog/builderforce-studio-describe-it-run-it) · [Ejecuta la app que tu tablero acaba de construir](/blog/run-your-app-on-the-canvas) · [Crea antes de registrarte](/blog/create-before-you-sign-up)
 
 [Abre un canvas](/create), pulsa **App** y pide algo que tenga un backend.

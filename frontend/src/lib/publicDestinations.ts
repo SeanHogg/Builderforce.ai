@@ -11,6 +11,7 @@
  * nothing imports backwards: this module reads the rail, never the reverse.
  */
 
+import { CANVAS_NEW_ROUTE, CANVAS_ROUTE } from '@/lib/canvas/canvasHost';
 import type { NavGroup, Stage } from './navGroups';
 import { ARC_STAGES, NAV_GROUPS, groupsForStage } from './navGroups';
 import type { SeatOrPlatform } from './seats';
@@ -108,13 +109,13 @@ export const PUBLIC_DESTINATIONS: PublicDestination[] = [
   // (`GUEST_APP_PATTERNS`), so this link opens a real, editable, local-first
   // board — which is why it is not a `panel` row. There is nothing to open it
   // over; it is the thing everything else opens over.
-  { id: 'canvas', seat: 'Brain', icon: '✦', marketingHref: '/create/new', appHref: '/create', kind: 'link', placement: 'idea', panel: false, groupId: 'create' },
-  { id: 'ref.aiCoach', copyId: 'aiCoach', seat: 'Brain', icon: '✨', marketingHref: '/features/ai-coach', appHref: '/create', kind: 'foundation', placement: 'idea', panel: true },
+  { id: 'canvas', seat: 'Brain', icon: '✦', marketingHref: CANVAS_NEW_ROUTE, appHref: CANVAS_ROUTE, kind: 'link', placement: 'idea', panel: false, groupId: 'create' },
+  { id: 'ref.aiCoach', copyId: 'aiCoach', seat: 'Brain', icon: '✨', marketingHref: '/features/ai-coach', appHref: CANVAS_ROUTE, kind: 'foundation', placement: 'idea', panel: true },
   { id: 'ref.knowledgeMap', copyId: 'knowledgeMap', seat: 'Brain', icon: '🗺', marketingHref: '/features/knowledge-map', appHref: '/knowledge', kind: 'foundation', placement: 'idea', panel: true },
   // ── Product ▾ · MAKE ─────────────────────────────────────────────────────
   { id: 'ref.productManagement', copyId: 'productManagement', seat: 'CPO', icon: '📦', marketingHref: '/product-management', appHref: '/projects?tab=pm', kind: 'domain', placement: 'make', panel: true, groupId: 'projects' },
   { id: 'ref.agileSurvival', copyId: 'agileSurvival', seat: 'CTO', icon: '⚡', marketingHref: '/survival-focused-agile', appHref: '/projects?tab=ceremonies', kind: 'domain', placement: 'make', panel: true },
-  { id: 'ref.webContainers', copyId: 'webContainers', seat: 'CTO', icon: '⬡', marketingHref: '/features/web-containers', appHref: '/create', kind: 'foundation', placement: 'make', panel: true },
+  { id: 'ref.webContainers', copyId: 'webContainers', seat: 'CTO', icon: '⬡', marketingHref: '/features/web-containers', appHref: CANVAS_ROUTE, kind: 'foundation', placement: 'make', panel: true },
   { id: 'ref.agentEnvironment', copyId: 'agentEnvironment', seat: 'Brain', icon: '🧬', marketingHref: '/features/agent-environment', appHref: '/workforce', kind: 'foundation', placement: 'make', panel: true },
   { id: 'ref.autonomousExecution', copyId: 'autonomousExecution', seat: 'CTO', icon: '🤖', marketingHref: '/features/autonomous-execution', appHref: '/projects', kind: 'foundation', placement: 'make', panel: true },
   // ── Product ▾ · RUN — one row per business seat ──────────────────────────
@@ -143,7 +144,7 @@ export const PUBLIC_DESTINATIONS: PublicDestination[] = [
   //    auditor the controls" is a question you ask mid-turn, not instead of one.
   { id: 'diagnostics', seat: 'Manager', icon: '🩺', marketingHref: '/tools', appHref: '/insights/compliance', kind: 'link', placement: 'prove', panel: true },
   { id: 'soc2', seat: 'Security', icon: '🛡', marketingHref: '/soc2', appHref: '/seat/governance', kind: 'link', placement: 'prove', panel: true },
-  { id: 'evermind', seat: 'Brain', icon: '🧠', marketingHref: '/evermind', appHref: '/create', kind: 'link', placement: 'prove', panel: true },
+  { id: 'evermind', seat: 'Brain', icon: '🧠', marketingHref: '/evermind', appHref: CANVAS_ROUTE, kind: 'link', placement: 'prove', panel: true },
   // ── Learn ▾ · BUILD WITH ─────────────────────────────────────────────────
   { id: 'ref.integrations', copyId: 'integrations', seat: 'CTO', icon: '🔌', marketingHref: '/integrations', appHref: '/settings/integrations', kind: 'foundation', placement: 'buildWith', panel: true },
   // ONE route, two shells, and here the two are literally the same URL — which
@@ -166,31 +167,8 @@ export const PUBLIC_DESTINATIONS: PublicDestination[] = [
   // Not a panel: it is a page you read and leave for GitHub, not a lookup.
   { id: 'openSource', seat: 'CTO', icon: '🧩', marketingHref: '/open-source', appHref: '/open-source', kind: 'link', placement: 'buildWith', panel: false },
   // ── The flat bar ─────────────────────────────────────────────────────────
-  { id: 'features', seat: 'platform', icon: '✨', marketingHref: '/features', appHref: '/create', kind: 'link', placement: 'bar', panel: true },
-  // Studio (`studio.builderforce.ai`, served by this app at `/studio` — see
-  // `lib/studio/studioHost.ts`). It shipped with its subdomain, its release
-  // notes and its blog post, and with no way to REACH it from the site: not a
-  // bar link, not a menu row, not a footer link. A product whose only entry
-  // point is a sentence inside one article is a product nobody finds.
-  //
-  // `bar`, and NOT a Product ▾ column, for a reason worth writing down because
-  // it is not visible from this array: the Product menu is a projection of
-  // `NAV_GROUPS` (`productFacesFor` → `groupsForStage`), so a product-column
-  // `placement` does nothing on its own — a row only reaches that menu by
-  // declaring the `groupId` of a RAIL row. Studio has none and should not: its
-  // home is `classifyShell` → `public` (the site header over "What will you
-  // build?", matched exactly — see `PUBLIC_SHELL_PATHS`), and what it starts is a
-  // canvas board presented through the Studio lens (`/studio/<sessionId>`,
-  // `lib/canvasLens.ts`), not a destination inside the rail. Placed in a product column it would
-  // have rendered in no menu at all, and as `kind: 'link'` it is filtered out
-  // of `/features` too, so the footer would have been its only entry.
-  // `check-destinations` now fails that combination outright.
-  //
-  // `marketingHref` is the PATH, not the subdomain: `/studio` resolves on the
-  // apex and on the studio host alike (whose root redirects here), so one row
-  // works from either shell and from localhost. Not a `panel` row for the same
-  // reason the canvas is not — there is nothing to open it over.
-  { id: 'studio', seat: 'CTO', icon: '🛠', marketingHref: '/studio', appHref: '/studio', kind: 'link', placement: 'bar', panel: false },
+  { id: 'features', seat: 'platform', icon: '✨', marketingHref: '/features', appHref: CANVAS_ROUTE, kind: 'link', placement: 'bar', panel: true },
+  // (The Studio bar row is gone: Studio was folded into the canvas, whose row above is its entry.)
   // Talent, agents, models and assets are FAMILIES of the one storefront, not
   // four destinations — so one entry, and the families filter inside it. It is
   // "Marketplace" here, in the footer and in the rail: one place, one name.
@@ -204,10 +182,10 @@ export const PUBLIC_DESTINATIONS: PublicDestination[] = [
   // than the builder-facing bar; `marketingHref` is the path for the reason
   // Studio's row gives.
   { id: 'spawn', seat: 'CTO', icon: '🎮', marketingHref: '/spawn', appHref: '/spawn', kind: 'link', placement: 'account', panel: false },
-  { id: 'demo', seat: 'CRO', icon: '▶', marketingHref: '/demo', appHref: '/create', kind: 'link', placement: 'account', panel: false },
+  { id: 'demo', seat: 'CRO', icon: '▶', marketingHref: '/demo', appHref: CANVAS_ROUTE, kind: 'link', placement: 'account', panel: false },
   { id: 'sell', seat: 'CRO', icon: '🤝', marketingHref: '/sell-builderforce', appHref: '/sales', kind: 'link', placement: 'account', panel: false },
   { id: 'media', seat: 'CMO', icon: '🗂', marketingHref: '/media', appHref: '/media', kind: 'link', placement: 'account', panel: false },
-  { id: 'signIn', seat: 'platform', icon: '🔑', marketingHref: '/login', appHref: '/create', kind: 'link', placement: 'account', panel: false },
+  { id: 'signIn', seat: 'platform', icon: '🔑', marketingHref: '/login', appHref: CANVAS_ROUTE, kind: 'link', placement: 'account', panel: false },
 ];
 
 /**
@@ -362,7 +340,7 @@ export const FOOTER_COLUMNS: FooterColumn[] = [
   // `compare` sits under Product, not Learn: "how does this compare to what I
   // already use" is a question asked while choosing the product, alongside
   // Pricing — not an article you go and read afterwards.
-  { titleKey: 'colProduct', ids: ['canvas', 'studio', 'spawn', 'marketplace', 'features', 'pricing', 'compare', 'about'] },
+  { titleKey: 'colProduct', ids: ['canvas', 'spawn', 'marketplace', 'features', 'pricing', 'compare', 'about'] },
   { titleKey: 'colPlatform', ids: ['evermind', 'ref.integrations', 'embedded', 'models', 'prompts', 'openSource'] },
   { titleKey: 'colLearn', ids: ['method', 'blog', 'dailyBrief', 'tutorials', 'diagnostics', 'soc2', 'media'] },
   { titleKey: 'colGetStarted', ids: ['demo', 'sell', 'signIn'] },

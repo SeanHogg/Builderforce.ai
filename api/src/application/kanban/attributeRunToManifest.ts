@@ -1,7 +1,7 @@
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 /**
  * Attribute a finalized run to the role it ran AS on the ticket's participation
- * manifest (PRD 37 §5.6, archived in DONE.md). Wired at the composition
+ * manifest (PRD 37 §5.6, archived in docs/done/2026-11.md). Wired at the composition
  * root to `RuntimeService.onRunFinalized`, so every terminal cloud run records that
  * "role X participated", linked to the execution.
  *

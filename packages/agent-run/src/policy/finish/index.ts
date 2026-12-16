@@ -19,6 +19,7 @@
  * Node.
  */
 
+import { parseToolArgs } from "@builderforce/agent-loop";
 import type { RunMessage, RunState } from "../../contract.js";
 import type { FinishHook, PolicyContext } from "../hooks.js";
 import { evaluateFinishGates, matchesRequiredReviewSignoff, missingReviewVerdictMessage, type FinishGatePorts, type RequiredReviewSignoff } from "./gates.js";
@@ -81,15 +82,6 @@ function succeeded(row: RunMessage | undefined): boolean {
   }
 }
 
-function parseArgs(raw: string): Record<string, unknown> {
-  try {
-    const parsed = JSON.parse(raw) as unknown;
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
-  } catch {
-    return {};
-  }
-}
-
 /**
  * Did this run record the sign-off verdict its policy requires? A successful
  * `builtin_kanban_signoff` for the exact slot — a narrative summary is not evidence.
@@ -101,7 +93,7 @@ export function signoffRecorded(messages: readonly RunMessage[], required: Requi
   return messages.some((row) =>
     row.role === "assistant" &&
     (row.toolCalls ?? []).some((call) =>
-      matchesRequiredReviewSignoff(required, call.name, parseArgs(call.arguments), succeeded(results.get(call.id))),
+      matchesRequiredReviewSignoff(required, call.name, parseToolArgs(call.arguments).args, succeeded(results.get(call.id))),
     ),
   );
 }

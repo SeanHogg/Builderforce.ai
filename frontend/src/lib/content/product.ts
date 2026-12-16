@@ -12,6 +12,7 @@
  *     `marketing.content.product.prerequisites.<id>` for the disclosures.
  * `messages.test.ts` asserts the alignment in all five locales.
  */
+import { CANVAS_ROUTE } from '@/lib/canvas/canvasHost';
 import { contentKey, rawList, type CopyReader } from './copy';
 
 /* ════════════════════ THE FEATURE SHAPE ════════════════════ */
@@ -128,9 +129,9 @@ export const PRODUCT_SECTIONS: ProductSection[] = [
     surfaces: [
       { id: 'creationCanvas', icon: '✦', href: '/creation-canvas' },
       { id: 'sessionLibrary', icon: '🏠', href: '/dashboard' },
-      { id: 'workflowsEvaluation', icon: '🔀', href: '/create' },
-      { id: 'websitesDataPrototypes', icon: '▣', href: '/create' },
-      { id: 'evermindLlmVoice', icon: '🧠', href: '/create' },
+      { id: 'workflowsEvaluation', icon: '🔀', href: CANVAS_ROUTE },
+      { id: 'websitesDataPrototypes', icon: '▣', href: CANVAS_ROUTE },
+      { id: 'evermindLlmVoice', icon: '🧠', href: CANVAS_ROUTE },
       { id: 'creationCanvasVsCode', icon: '🧩', href: 'https://marketplace.visualstudio.com/items?itemName=BuilderForce.builderforce-ai' },
     ],
   },
@@ -138,12 +139,12 @@ export const PRODUCT_SECTIONS: ProductSection[] = [
     id: 'orchestrate',
     icon: '🔀',
     surfaces: [
-      { id: 'workflowExecution', icon: '🔀', href: '/create' },
+      { id: 'workflowExecution', icon: '🔀', href: CANVAS_ROUTE },
       { id: 'projectsTasks', icon: '▦', href: '/projects' },
       { id: 'planningSpine', icon: '🗺️', href: '/projects?tab=portfolio' },
       { id: 'boardConnectors', icon: '🔗', href: '/projects?tab=connections' },
       { id: 'workforceMesh', icon: '🕸️', href: '/workforce' },
-      { id: 'sessionConversations', icon: '💬', href: '/create' },
+      { id: 'sessionConversations', icon: '💬', href: CANVAS_ROUTE },
       { id: 'workforceKanban', icon: '🧑‍🏭', href: '/projects?tab=templates' },
     ],
   },

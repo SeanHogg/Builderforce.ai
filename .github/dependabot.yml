@@ -49,7 +49,7 @@ updates:
 
   # ---------------------------------------------------------------------------
   # npm — the shipped packages. Deliberately NOT every package.json in the tree:
-  # frontend/.next is build output, and webdit/* + brain-embedded are not on a
+  # frontend/.next is build output, and webdit/* + packages/brain-embedded are not on a
   # release path, so bumping them buys risk without buying anything. Everything
   # else that ships — every packages/* module, the worker, the chrome client —
   # is listed so its lockfile actually gets fix PRs.
@@ -62,9 +62,9 @@ updates:
       - /worker
       - /clients/vscode
       - /clients/chrome
-      - /sdk
-      - /studio
-      - /insights-sdk
+      - /packages/sdk
+      - /packages/studio
+      - /packages/insights-sdk
       - /qa-e2e
       - /docs-site
       - /packages/agent-loop

@@ -1,3 +1,4 @@
+import { CANVAS_APPS_LIBRARY_PATH } from '@/lib/canvas/canvasHost';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
@@ -74,8 +75,8 @@ interface MeterPresentation {
 
 const METER_PRESENTATION: Record<MeterKey, MeterPresentation> = {
   ai_credits: { icon: '⚡', configHref: '/settings/api-keys', insightHref: '/insights/ai' },
-  container_minutes: { icon: '☁️', configHref: '/create?filter=build', insightHref: '/insights/finance' },
-  cloud_runs: { icon: '☁️', configHref: '/create?filter=build', insightHref: '/insights/finance' },
+  container_minutes: { icon: '☁️', configHref: CANVAS_APPS_LIBRARY_PATH, insightHref: '/insights/finance' },
+  cloud_runs: { icon: '☁️', configHref: CANVAS_APPS_LIBRARY_PATH, insightHref: '/insights/finance' },
   ingestion: { icon: '🗄', configHref: '/settings/integrations', insightHref: '/insights/finance' },
   data_storage: { icon: '💾', configHref: '/settings/billing', insightHref: '/insights/finance' },
   error_events: { icon: '🐞', configHref: '/quality?tab=collectors', insightHref: '/quality' },

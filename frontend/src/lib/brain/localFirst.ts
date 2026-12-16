@@ -82,8 +82,8 @@ export function browserPageEngines(): PageEngineSet {
       // The THREADED CPU build, served as plain files from `public/bfi-threads/`
       // (`scripts/copy-bfi-threads.mjs`). The worker loads it only where threads exist and
       // no WebGPU adapter is there to prefer. Threads exist only on the cross-origin-isolated
-      // routes — COOP/COEP is set by middleware.ts for the /create/ and /studio/ SSR routes
-      // alone, so Studio and the canvas get threads; elsewhere it loads the single-threaded build.
+      // routes — COOP/COEP is set by middleware.ts for the /create/ and /media/ SSR routes
+      // alone, so the canvas gets threads; elsewhere it loads the single-threaded build.
       threads: () => ({
         moduleUrl: new URL('/bfi-threads/bfi_web.js', window.location.origin).href,
         wasmUrl: new URL('/bfi-threads/bfi_web_bg.wasm', window.location.origin).href,

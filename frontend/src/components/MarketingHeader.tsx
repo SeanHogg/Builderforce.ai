@@ -1,3 +1,4 @@
+import { CANVAS_NEW_ROUTE } from '@/lib/canvas/canvasHost';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { BrandLockup } from '@/components/BrandLockup';
@@ -399,7 +400,7 @@ export default function MarketingHeader() {
           <Link href="/login" className="mh-signin">{tc('signIn')}</Link>
           {inProduct
             ? <Link href={registerHref(pathname)} className={`mh-cta${keepingWork ? ' mh-cta-keep' : ''}`}>{tc(keepingWork ? 'keepYourWork' : 'getStarted')}</Link>
-            : <Link href="/create/new" className="mh-cta">{t('openCanvas')}</Link>}
+            : <Link href={CANVAS_NEW_ROUTE} className="mh-cta">{t('openCanvas')}</Link>}
           <button type="button" className="mh-hamburger" onClick={open ? closeNav : openNav} aria-label={t('toggleMenu')} aria-expanded={open}>
             {open ? (
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="6" y1="6" x2="18" y2="18" /><line x1="18" y1="6" x2="6" y2="18" /></svg>
@@ -443,7 +444,7 @@ export default function MarketingHeader() {
           <Link href="/login" className="mh-signin" onClick={closeNav}>{tc('signIn')}</Link>
           {inProduct
             ? <Link href={registerHref(pathname)} className={`mh-cta${keepingWork ? ' mh-cta-keep' : ''}`} onClick={closeNav}>{tc(keepingWork ? 'keepYourWork' : 'getStarted')}</Link>
-            : <Link href="/create/new" className="mh-cta" onClick={closeNav}>{t('openCanvas')}</Link>}
+            : <Link href={CANVAS_NEW_ROUTE} className="mh-cta" onClick={closeNav}>{t('openCanvas')}</Link>}
         </div>
       </div>
       {open && <div className="mh-drawer-backdrop" onClick={closeNav} aria-hidden="true" />}

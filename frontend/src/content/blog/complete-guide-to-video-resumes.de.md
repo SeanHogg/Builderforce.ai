@@ -20,9 +20,9 @@ Eine Umfrage von CareerBuilder aus dem Jahr 2025 ergab, dass 72 % der Personalve
 
 ## So erstellen Sie in 60 Sekunden einen KI-Video-Lebenslauf
 
-Das Studio von Builderforce beseitigt jede Hürde bei der Erstellung eines Video-Lebenslaufs. So geht's:
+Der Canvas von Builderforce beseitigt jede Hürde bei der Erstellung eines Video-Lebenslaufs. So geht's:
 
-1. **Öffnen Sie das Studio** unter Builderforce/studio.
+1. **Öffnen Sie einen Canvas** unter builderforce.ai/create.
 2. **Fügen Sie Ihren Lebenslauftext ein** oder wählen Sie einen vorhandenen Lebenslauf aus Ihrem Konto.
 3. **Die KI erzeugt das Skript.** Die KI liest Ihren Lebenslauf und schreibt ein 60-Sekunden-Videoskript, das Ihre stärksten Qualifikationen für maximale Wirkung hervorhebt.
 4. **Wählen Sie Avatar und Stimme.** Wählen Sie professionelle Avatare oder nutzen Sie Ihr eigenes Foto. Suchen Sie eine Stimme im Voice Marketplace aus oder klonen Sie Ihre eigene Stimme.
@@ -64,7 +64,7 @@ Keine Kamera. Keine Schnittsoftware. Keine peinliche Selbstaufnahme. Einfach ein
 
 ### Brauche ich eine Kamera, um einen Video-Lebenslauf zu erstellen?
 
-Nein. Das KI-Studio von Builderforce erzeugt aus Ihrem Lebenslauftext einen professionellen Video-Lebenslauf – keine Kamera, keine Aufnahme, kein Schnitt. Sie wählen Avatar und Stimme, den Rest übernimmt die KI.
+Nein. Der Canvas von Builderforce erzeugt aus Ihrem Lebenslauftext einen professionellen Video-Lebenslauf – keine Kamera, keine Aufnahme, kein Schnitt. Sie wählen Avatar und Stimme, den Rest übernimmt die KI.
 
 ### Wie lang sollte ein Video-Lebenslauf sein?
 
@@ -76,4 +76,4 @@ Nein. In praktisch allen Fällen ist ein Video-Lebenslauf eine Ergänzung. Er gi
 
 ---
 
-**Probieren Sie es aus:** [KI-Video-Lebenslauf-Studio](/creation-canvas) bei Builderforce.
+**Probieren Sie es aus:** [KI-Video-Lebenslauf im Canvas erstellen](/creation-canvas) bei Builderforce.

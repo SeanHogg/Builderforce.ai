@@ -22,6 +22,7 @@
  *   Kit       — the deck and the marketing assets to send.
  */
 
+import { canvasSessionPath } from '@/lib/canvas/canvasHost';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -191,7 +192,7 @@ export default function SalesHubClient() {
       <div style={cardStyle}>
         <p style={captionStyle}>{t('canvasTitle')}</p>
         <p style={{ fontSize: 'var(--font-size-body)', color: 'var(--text-muted)', margin: '0 0 12px', lineHeight: 1.55 }}>{t('canvasIntro')}</p>
-        <Button size="sm" variant="primary" onClick={() => router.push(codes.sessionId ? `/create/${codes.sessionId}` : '/sales/canvas')}>
+        <Button size="sm" variant="primary" onClick={() => router.push(codes.sessionId ? canvasSessionPath(codes.sessionId) : '/sales/canvas')}>
           {t('openCanvas')}
         </Button>
       </div>

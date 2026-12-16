@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
  * nothing under `src/replay`.
  */
 const here = path.dirname(expect.getState().testPath!);
-const packages = path.resolve(here, '../../../packages');
+const packages = path.resolve(here, '../../..');
 
 const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)['"]([^'"]+)['"]/g;
 

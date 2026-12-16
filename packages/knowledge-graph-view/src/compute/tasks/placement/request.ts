@@ -5,6 +5,7 @@ import type { PlacementCamera } from '../../../stage/types';
 import type { Bindings } from '../../../surface/overlays';
 import type { DrillFrame } from '../../../surface/transit/drillView';
 import type { SymbolRecord } from '../../../types';
+import { fnv1a32 } from '@builderforce/code/hash';
 import type { BuildingHeight } from './buildingHeight';
 
 /** The old Map placement id is accepted by saved views. Both ids select the World camera. */
@@ -57,6 +58,21 @@ export interface PlacementReq {
     /** The stage model's inputs (`protocol.ts` `ModelInputs`), copied in by the codec: any realm builds the same model. */
     model?: ModelInputs;
     hiddenStations?: readonly string[];
+    /**
+     * The working changes' line counts by file ref (World only): each building's caption sums its files' (`orders +12 −3`).
+     * Sorted by ref, so the same set is the same key. Absent = no counts (a host with none, or another camera).
+     */
+    changes?: readonly WorldFileChange[];
+}
+
+/** One file's working change: its graph ref, lines added, lines removed. */
+export type WorldFileChange = readonly [ref: string, add: number, del: number];
+
+/** A short, stable digest of a change set (FNV-1a over its entries): part of the World placement's key. */
+export function changesKeyOf(changes: readonly WorldFileChange[]): string {
+    let h = fnv1a32('');
+    for (const [ref, add, del] of changes) h = fnv1a32(`${ref}\u0000${add}\u0000${del}\u0001`, h);
+    return `${changes.length}.${h.toString(36)}`;
 }
 
 /** `drill` names the innermost drill frame as `<level>:<ref>` (a ref may hold ':' itself; the first one splits). */
@@ -85,7 +101,7 @@ export const channelBindings = (c: PlacementChannels = NO_CHANNELS): Bindings =>
  */
 export const placementCacheKey = (build: string, r: PlacementReq): string => {
     const c = r.channels ?? NO_CHANNELS;
-    return [build, isWorldCamera(r.camera) ? 'world' : r.camera, r.drill ?? '', r.unfolded ?? '', r.pathId ?? '', r.viewportBand, r.lod, r.depth ?? 'rest', c.size, c.width, r.symbols?.length ?? 0, r.method ?? '', ...(r.hiddenStations?.length ? [JSON.stringify(r.hiddenStations)] : []), ...(r.height ? [`h:${r.height}`] : [])].join('|');
+    return [build, isWorldCamera(r.camera) ? 'world' : r.camera, r.drill ?? '', r.unfolded ?? '', r.pathId ?? '', r.viewportBand, r.lod, r.depth ?? 'rest', c.size, c.width, r.symbols?.length ?? 0, r.method ?? '', ...(r.hiddenStations?.length ? [JSON.stringify(r.hiddenStations)] : []), ...(r.height ? [`h:${r.height}`] : []), ...(r.changes?.length ? [`c:${changesKeyOf(r.changes)}`] : [])].join('|');
 };
 
 /**

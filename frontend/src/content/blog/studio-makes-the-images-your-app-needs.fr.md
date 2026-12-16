@@ -1,4 +1,4 @@
-# Studio crée les images dont votre application a besoin
+# Le canevas crée les images dont votre application a besoin
 
 > **Mise à jour du 4 octobre 2026 :** vous voyez désormais chaque image et chaque clip vidéo *avant* qu’il n’entre dans votre application. Le panneau Médias montre ce que l’agent a créé et attend que vous choisissiez **L’utiliser**, **Réessayer** ou **Écarter**. Voir « Vous le voyez d’abord » ci-dessous.
 
@@ -6,11 +6,11 @@ Vous demandez une page d’atterrissage pour une boulangerie de quartier. La mis
 
 Ou c’est pire : l’agent n’a pas voulu laisser de vide, alors il a écrit de mémoire un lien vers une photo libre de droits. Il se charge aujourd’hui, peut-être. Puis il ne se charge plus, et la première chose que voit quiconque sur votre site est une icône d’image cassée.
 
-Jusqu’ici, chaque application que Studio construisait avait ce défaut. L’agent savait écrire du code mais ne pouvait pas créer d’image : la partie la plus visible d’un premier jet était donc toujours la moins finie.
+Jusqu’ici, chaque application que le canevas construisait avait ce défaut. L’agent savait écrire du code mais ne pouvait pas créer d’image : la partie la plus visible d’un premier jet était donc toujours la moins finie.
 
 ## L’agent crée l’image
 
-L’agent de Studio dispose désormais d’un outil d’image. Quand la page a besoin d’une image d’en-tête, d’une illustration, d’une photo de produit ou d’un arrière-plan, l’agent décrit l’image qu’il veut et en obtient une. Cette description couvre le sujet, le style, la palette et la composition. Il choisit aussi la forme : carrée, large pour une bannière ou haute pour un écran de téléphone. Puis il place l’image là où elle doit être : dans une balise `<img>`, un arrière-plan CSS ou la balise d’aperçu social.
+L’agent du canevas dispose désormais d’un outil d’image. Quand la page a besoin d’une image d’en-tête, d’une illustration, d’une photo de produit ou d’un arrière-plan, l’agent décrit l’image qu’il veut et en obtient une. Cette description couvre le sujet, le style, la palette et la composition. Il choisit aussi la forme : carrée, large pour une bannière ou haute pour un écran de téléphone. Puis il place l’image là où elle doit être : dans une balise `<img>`, un arrière-plan CSS ou la balise d’aperçu social.
 
 ```bf-figure
 {
@@ -42,7 +42,7 @@ L’image est enregistrée dans votre espace de travail avant que l’agent ne l
 }
 ```
 
-Changer une image fonctionne comme changer n’importe quoi d’autre dans Studio. Dites « fais de l’image d’en-tête une prise de vue du soir, lumières allumées » et l’agent crée une nouvelle image et remplace le lien. Le tour est enregistré comme une version : l’ancienne image est à une restauration de distance.
+Changer une image fonctionne comme changer n’importe quoi d’autre dans le canevas. Dites « fais de l’image d’en-tête une prise de vue du soir, lumières allumées » et l’agent crée une nouvelle image et remplace le lien. Le tour est enregistré comme une version : l’ancienne image est à une restauration de distance.
 
 ## Vous le voyez d’abord
 
@@ -51,7 +51,7 @@ Une image est une décision de goût, et l’agent ne devrait pas la prendre seu
 ```bf-figure
 {
   "kind": "screen",
-  "frame": "Studio avec le panneau Médias ouvert",
+  "frame": "Le canevas avec le panneau Médias ouvert",
   "ratio": 1.62,
   "regions": [
     { "label": "Brain", "note": "L’agent a demandé une image d’en-tête et attend votre réponse", "x": 2, "y": 8, "w": 24, "h": 86, "hue": "idea" },
@@ -75,7 +75,7 @@ Le travail sur Builderforce suit un arc — **Idée → Réaliser → Exécuter 
 
 Les images relèvent de l’acte **Réaliser**, et elles comptent le plus à l’étape **Prouver**. Vous prouvez un jet en le montrant à quelqu’un : un cofondateur, un client, le propriétaire de la boulangerie. Les gens réagissent à l’apparence d’une page avant de réagir à son fonctionnement. Une mise en page pleine de substituts leur demande d’imaginer la page finie, et la plupart des gens jugent les boîtes. Avec de vraies images dedans, un premier jet suscite les réactions que vous avez besoin d’entendre.
 
-Elles gardent aussi **Construire** à un seul endroit. Auparavant, finir une page signifiait quitter Studio pour chercher, télécharger, téléverser et coller des liens. Désormais, les images viennent de la même conversation que le code, et elles sont stockées là où l’application peut toujours les atteindre.
+Elles gardent aussi **Construire** à un seul endroit. Auparavant, finir une page signifiait quitter le canevas pour chercher, télécharger, téléverser et coller des liens. Désormais, les images viennent de la même conversation que le code, et elles sont stockées là où l’application peut toujours les atteindre.
 
 ## Ce que vous pouvez en faire dès aujourd’hui
 

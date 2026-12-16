@@ -18,9 +18,8 @@ export { CanvasSessionStateProvider };
  * edges, selection) and not the Brain run: those change on every edit and every streamed
  * token, and a context that carried them would re-render every consumer on every one.
  * These change when the session itself changes — practically never. The LENS is one of
- * them: it changes only when the route moves between `/create/<id>` and `/studio/<id>`,
- * and the chrome that must know it (the App surface's "Open in Studio", hidden while the
- * board is already seen through Studio) reads it here rather than as a threaded prop.
+ * them: it changes only when the route moves between `/create/<id>` and `/media/<id>`,
+ * and the chrome that must know it reads it here rather than as a threaded prop.
  */
 export interface CanvasSessionFacts {
   sessionId: string;

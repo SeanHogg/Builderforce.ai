@@ -9,6 +9,10 @@
  * so a recovered workforce cannot repeat a side effect.
  */
 
+// The repo's ONE canonical JSON (sorted keys at every depth): the audit key compares arguments in
+// memory only, so its default (undefined members omitted, `toJSON` honoured) is the right reading.
+import { canonicalJson } from "@builderforce/local-first";
+
 export interface AuditRecord {
   id: string;
   key: string;
@@ -20,15 +24,6 @@ export interface AuditRecord {
   sources: string[];
   simulated: true;
   at: number;
-}
-
-/** A stable JSON of a value with sorted keys, so equal arguments give equal keys. */
-export function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
-  if (value && typeof value === "object") {
-    return `{${Object.keys(value as Record<string, unknown>).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson((value as Record<string, unknown>)[key])}`).join(",")}}`;
-  }
-  return JSON.stringify(value) ?? "null";
 }
 
 const AUDIT_TEXT_LIMIT = 500;

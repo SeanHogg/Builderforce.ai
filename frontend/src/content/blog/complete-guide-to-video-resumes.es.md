@@ -20,9 +20,9 @@ Una encuesta de CareerBuilder de 2025 reveló que el 72 % de los responsables de
 
 ## Cómo crear un currículum en vídeo con IA en 60 segundos
 
-Studio de Builderforce elimina todas las barreras para crear un currículum en vídeo. Así se hace:
+El lienzo de Builderforce elimina todas las barreras para crear un currículum en vídeo. Así se hace:
 
-1. **Abre Studio** en Builderforce/studio.
+1. **Abre un lienzo** en builderforce.ai/create.
 2. **Pega el texto de tu currículum** o selecciona un currículum existente de tu cuenta.
 3. **La IA genera el guion.** La IA lee tu currículum y escribe un guion de vídeo de 60 segundos que destaca tus cualificaciones más fuertes para lograr el máximo impacto.
 4. **Elige tu avatar y tu voz.** Selecciona entre avatares profesionales o usa tu propia foto. Elige una voz del Mercado de voces o clona la tuya.
@@ -64,7 +64,7 @@ Sin cámara. Sin software de edición. Sin autograbaciones incómodas. Solo pega
 
 ### ¿Necesito una cámara para hacer un currículum en vídeo?
 
-No. AI Studio de Builderforce genera un currículum en vídeo profesional a partir del texto de tu currículum: sin cámara, sin grabación, sin edición. Tú eliges un avatar y una voz, y la IA se encarga del resto.
+No. El lienzo de Builderforce genera un currículum en vídeo profesional a partir del texto de tu currículum: sin cámara, sin grabación, sin edición. Tú eliges un avatar y una voz, y la IA se encarga del resto.
 
 ### ¿Cuánto debe durar un currículum en vídeo?
 
@@ -76,4 +76,4 @@ No. En prácticamente todos los casos, un currículum en vídeo suma. Da más in
 
 ---
 
-**Pruébalo:** [AI Video Resume Studio](/creation-canvas) en Builderforce.
+**Pruébalo:** [Crea un currículum en vídeo con IA en el lienzo](/creation-canvas) en Builderforce.

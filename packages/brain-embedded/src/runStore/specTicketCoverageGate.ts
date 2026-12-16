@@ -23,6 +23,7 @@
  * listing that cannot be read (the failure is noted on the run, never a hold).
  */
 
+import { resultObject } from '@builderforce/run-guards';
 import { recordWorkSnapshot, type PolicyContext, type WorkEvidence } from '@builderforce/agent-run';
 import { isMatchableSpecItemId, parseSpecOpenItems, specTicketCoverage, type CoverageTicket, type SpecOpenItem } from '@builderforce/agent-tools';
 import { editedPathsOf } from '@builderforce/code/edit';
@@ -31,7 +32,6 @@ import { declaresChatTicketListing, linkedTaskRows } from '../chatWorkLinking';
 import { errorMessage } from '../pageEngines/types';
 import { SERVER_TICKET_CREATE_TOOL } from '../ticketToolVocabulary';
 import { isFailedToolResult } from '../toolFailure';
-import { toolResultRecord } from '../toolResultRecord';
 import type { BrainTraceEvent } from '../brainTriage';
 import { readFileAnchors } from './answerAnchors';
 import type { BrainRunContext } from './brainRunContext';
@@ -158,7 +158,7 @@ async function readSpec(run: BrainRunContext, path: string, note: (label: string
     } catch (e) {
       out = { ok: false, error: errorMessage(e) };
     }
-    const rec = toolResultRecord(out);
+    const rec = resultObject(out);
     if (isFailedToolResult(out) || !rec || typeof rec.content !== 'string') {
       const why = typeof rec?.error === 'string' ? ` (${rec.error})` : '';
       note('finish.spec_tickets_unreadable', `The spec ${path} could not be read${why}: the run is not held for its open items.`, { path });

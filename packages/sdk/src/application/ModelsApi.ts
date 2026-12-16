@@ -1,13 +1,7 @@
 import type { AiCapability, ModelFlagships, ModelInfo, ModelsListResponse } from '../domain/types';
-import { HttpClient } from '../infrastructure/httpClient';
+import { ApiResource } from './ApiResource';
 
-export class ModelsApi {
-  private readonly http: HttpClient;
-
-  constructor(http: HttpClient) {
-    this.http = http;
-  }
-
+export class ModelsApi extends ApiResource {
   /** Raw `/llm/v1/models` response — pool status, capabilities, plan, cooldowns. */
   list(): Promise<ModelsListResponse> {
     return this.http.getJson<ModelsListResponse>('/llm/v1/models');

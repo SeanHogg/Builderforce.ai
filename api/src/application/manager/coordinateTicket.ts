@@ -1,5 +1,5 @@
 /**
- * The per-ticket Coordinator tick (PRD 37 §5.5, archived in DONE.md).
+ * The per-ticket Coordinator tick (PRD 37 §5.5, archived in docs/done/2026-11.md).
  *
  * Forces one coordination pass over a single ticket: ensures its participation
  * manifest is derived, then fires the SAME lane trigger the autonomous flow uses —

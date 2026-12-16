@@ -1,0 +1,63 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+let auth = { isAuthenticated: false, hasTenant: false };
+let online = true;
+const newCanvas = vi.fn();
+
+vi.mock('@/lib/AuthContext', () => ({ useAuth: () => auth }));
+vi.mock('@/hooks/useBrowserOnline', () => ({ useBrowserOnline: () => online }));
+vi.mock('@/components/navigation/useNewCanvas', () => ({ useNewCanvas: () => ({ newCanvas }) }));
+vi.mock('@/components/creation-sessions/CreationLibraryPanel', () => ({ CreationLibraryPanel: () => <div data-testid="workspace-library" /> }));
+vi.mock('@/components/creation-sessions/CreationStarterPanel', () => ({ CreationStarterPanel: () => <div data-testid="starter-panel" /> }));
+vi.mock('@/components/workspace/PendingDraftsNotice', () => ({ PendingDraftsNotice: () => null }));
+vi.mock('@/components/creation-canvas/library/CanvasDeviceBoards', () => ({ CanvasDeviceBoards: () => <div data-testid="device-boards" /> }));
+vi.mock('@/components/creation-canvas/library/CanvasLibraryHero', () => ({ CanvasLibraryHero: () => null }));
+vi.mock('@/components/creation-canvas/library/CanvasRecentProjects', () => ({ CanvasRecentProjects: () => null }));
+
+import CanvasLibraryPage from './CanvasLibraryClient';
+
+const START = { name: 'canvasLibrary.startLocalCanvas' };
+
+/** Which board list the page shows — exactly one, in every state — and whether it offers a start. */
+function lists() {
+  return {
+    workspace: screen.queryByTestId('workspace-library') !== null,
+    device: screen.queryByTestId('device-boards') !== null,
+    start: screen.queryByRole('button', START) !== null,
+  };
+}
+
+describe('CanvasLibraryPage — which board list shows', () => {
+  beforeEach(() => {
+    auth = { isAuthenticated: false, hasTenant: false };
+    online = true;
+    newCanvas.mockClear();
+  });
+
+  it('regression: signed in with a workspace and online, the workspace library shows and the device list does not', () => {
+    auth = { isAuthenticated: true, hasTenant: true };
+    render(<CanvasLibraryPage />);
+    expect(lists()).toEqual({ workspace: true, device: false, start: false });
+  });
+
+  it('regression: signed out, the device list shows with a way to start a board', () => {
+    render(<CanvasLibraryPage />);
+    expect(lists()).toEqual({ workspace: false, device: true, start: true });
+  });
+
+  it('regression: signed in and online but with NO workspace, the device list shows (it used to show neither)', () => {
+    auth = { isAuthenticated: true, hasTenant: false };
+    render(<CanvasLibraryPage />);
+    expect(lists()).toEqual({ workspace: false, device: true, start: true });
+  });
+
+  it('regression: offline with a workspace, the device list AND the start button show, and starting goes through the one new-board action', () => {
+    auth = { isAuthenticated: true, hasTenant: true };
+    online = false;
+    render(<CanvasLibraryPage />);
+    expect(lists()).toEqual({ workspace: false, device: true, start: true });
+    fireEvent.click(screen.getByRole('button', START));
+    expect(newCanvas).toHaveBeenCalledTimes(1);
+  });
+});

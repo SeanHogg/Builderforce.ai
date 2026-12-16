@@ -25,6 +25,8 @@
 
 import { and, eq, gte } from 'drizzle-orm';
 import { fnv1a32 } from '@builderforce/code/hash';
+// Keys sorted at every depth, so JSONB's key reordering never changes a fingerprint.
+import { canonicalJson } from '@builderforce/local-first';
 import type { Db } from '../../infrastructure/database/connection';
 import { creationSessionPresence, memberships, users } from '../../infrastructure/database/schema';
 import { activeSessionMemberWhere, type SessionKey } from './sessionMembers';
@@ -70,16 +72,6 @@ export function listActivePresenceMembers(db: Db, session: SessionKey, activeSin
     .innerJoin(memberships, and(activeSessionMemberWhere(session.tenantId, session.id), eq(memberships.memberRef, creationSessionPresence.userId)))
     .leftJoin(users, eq(users.id, creationSessionPresence.userId))
     .where(and(eq(creationSessionPresence.sessionId, session.id), gte(creationSessionPresence.lastSeenAt, activeSince)));
-}
-
-/** JSON with object keys sorted, so JSONB's key reordering never changes a fingerprint. */
-function canonicalJson(value: unknown): string {
-  if (value === undefined || value === null) return 'null';
-  if (typeof value !== 'object') return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
-  const record = value as Record<string, unknown>;
-  const keys = Object.keys(record).filter((key) => record[key] !== undefined).sort();
-  return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`).join(',')}}`;
 }
 
 /** A short, stable hash (FNV-1a, 32-bit) of everything the board draws from a member row. Pure. */

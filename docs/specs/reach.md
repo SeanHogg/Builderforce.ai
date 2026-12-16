@@ -17,7 +17,7 @@
 ## PRD 30 — Prompt-driven marketing campaign (compose Growth, do not clone HubSpot)
 
 > Consolidated 2026-11-17 from `docs/specs/30-prd-guided-marketing-campaign.md`. Track completion reviewed December 8: C0 (journey prompt) shipped, 1 of 5 tracks (20%). C1–C4 remain open. The prompt and executive use-case registry still expose the limits described below.
-> Finished sections are archived in DONE.md ("PRD 30: finished sections archived on consolidation");
+> Finished sections are archived in docs/done/2026-11.md ("PRD 30: finished sections archived on consolidation");
 > section numbers are kept, so a gap in numbering is a shipped section.
 
 **Board:** epic #2547 · spec `57b8d17d-6269-40aa-840d-440170cbc26b` · roadmap `e5697b23-1f76-4b5b-9d3a-76f7129bc6f1`
@@ -107,7 +107,7 @@ Each material blog claim should receive a stable capability ID in frontmatter. C
 ## PRD 21 (part) — The Unified Experience: the company directory and claim
 
 > Consolidated 2026-11-17 from `docs/specs/21-prd-unified-experience.md` §11.5.1–11.5.3, §11.7 M4 (second half), §11.8.7, §11.9.4–5. Verified against code 2026-11-17: Not built.
-> The rest of PRD 21 lives in the platform domain file. Finished sections (marketplace families §11.5, cart §11.5.4) are archived in DONE.md ("PRD 21: finished sections archived on consolidation").
+> The rest of PRD 21 lives in the platform domain file. Finished sections (marketplace families §11.5, cart §11.5.4) are archived in docs/done/2026-11.md ("PRD 21: finished sections archived on consolidation").
 
 **Correction from the code:** the marketplace `company` family's CTA runs `listing`, not `claim` (since 2026-09-15, `frontend/src/lib/marketplaceFamilies.ts:217-221`): a founder lists the company they run from the investor panel's Listing tab. **Claiming a company somebody else registered is company-graph work, not a marketplace verb.** The text below keeps the claim design for that graph.
 
@@ -206,7 +206,7 @@ become a menu you can read.**
 ## PRD 18 — hired.video → Builderforce.ai port (marketing, content and affiliates)
 
 > Consolidated 2026-11-17 from `docs/specs/18-prd-hired-video-port.md`. Verified against code 2026-11-17: Mostly built.
-> Finished sections are archived in DONE.md ("PRD 18: finished sections archived on consolidation"); section numbers are kept, so a gap in numbering is a shipped section.
+> Finished sections are archived in docs/done/2026-11.md ("PRD 18: finished sections archived on consolidation"); section numbers are kept, so a gap in numbering is a shipped section.
 > **Split across domains:**
 > - **reach** (this file): T5 and the T6 affiliates row.
 > - **run:** hiring, résumé and the HR/Recruiter agents.

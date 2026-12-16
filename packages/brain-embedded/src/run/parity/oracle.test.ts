@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const root = resolve(here, '../../../..');
+const root = resolve(here, '../../../../..');
 const DRIVES_A_RUN = /startRun\b|brainRunStore|startEngineRun|test\/continueHarness|brainRunHarness|draftHost|mirrorRun|test\/engineKit|from '\.\/harness'/;
 /** The parity directory runs whole in CI (`release.yml`): its suites are not listed one by one. */
 const RUNS_WHOLE_DIRS = [join('src', 'run', 'parity')];
@@ -29,7 +29,7 @@ const listed = readFileSync(join(here, 'oracle.files.txt'), 'utf8').split(/\r?\n
 
 describe('the oracle list', () => {
   it('names every test file that drives startRun, and nothing else', () => {
-    const found = ['brain-embedded/src', 'clients/chrome/src', 'clients/vscode/src']
+    const found = ['packages/brain-embedded/src', 'clients/chrome/src', 'clients/vscode/src']
       .flatMap((d) => testFiles(join(root, d)))
       .filter((f) => !RUNS_WHOLE_DIRS.some((d) => f.includes(d)))
       .filter((f) => DRIVES_A_RUN.test(readFileSync(f, 'utf8')))

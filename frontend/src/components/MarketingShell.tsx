@@ -1,4 +1,5 @@
 import { usePathname } from 'next/navigation';
+import { CANVAS_LOCAL_SESSION_PREFIX } from '@/lib/canvas/canvasHost';
 import MarketingHeader from './MarketingHeader';
 import MobileBottomNav from './MobileBottomNav';
 import AppFooter from './AppFooter';
@@ -20,7 +21,7 @@ export default function MarketingShell({ children }: { children: React.ReactNode
   // column leaves `height: 100%` without a definite parent height on mobile, so
   // React Flow collapses to zero height (most visibly after a quota fallback
   // creates a local Session). Give the canvas the remaining viewport instead.
-  const fullHeight = pathname.startsWith('/create/local-');
+  const fullHeight = pathname.startsWith(CANVAS_LOCAL_SESSION_PREFIX);
 
   return (
     <div className={`marketing-frame${fullHeight ? ' marketing-frame-full-height' : ''}`}>

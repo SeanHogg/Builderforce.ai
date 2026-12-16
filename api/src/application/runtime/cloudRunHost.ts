@@ -36,6 +36,7 @@ import {
   CODING_BACKSTOP_MODELS, estimateRequestTokens, llmProxyForPlan, pickCloudModel, type LlmProxyService,
 } from '../llm/LlmProxyService';
 import { buildLiveOrchestration } from './cloudLiveOrchestration';
+import { runProxyOf } from './transportProxy';
 import { resolveAgentPersonaBrief } from '../agent/agentPersonaBrief';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
@@ -205,12 +206,13 @@ export async function openCloudRunHost(
   const byoBlocked = await refuseCloudRunWithoutByo(db, { tenantId, cloudAgentRef, executionId }, loopCreds);
   if (byoBlocked) return { stopped: { ok: false, output: byoBlocked.message, cancelled: false, finished: true } };
   const { anthropicOAuthToken, openaiCodexAuth, xaiOAuthToken, vendorKeys: tenantVendorKeys } = loopCreds;
-  const proxy = llmProxyForPlan(env, routing.effectivePlan, routing.premiumOverride, {
+  // The plan proxy, unless the caller supplies the model itself (the pipeline bench only: `CloudLoopOpts.modelTransport`).
+  const proxy = runProxyOf(opts.modelTransport, () => llmProxyForPlan(env, routing.effectivePlan, routing.premiumOverride, {
     backstopModels: CODING_BACKSTOP_MODELS, codingOnly: true,
     ...(anthropicOAuthToken ? { anthropicOAuthToken } : {}), ...(openaiCodexAuth ? { openaiCodexAuth } : {}), ...(xaiOAuthToken ? { xaiOAuthToken } : {}),
     ...(hasVendorKeys(tenantVendorKeys) ? { tenantVendorKeys } : {}), ...byoRoutingOptions(loopCreds),
     ...strictWhenConnected(loopCreds.configuredProviders.length > 0),
-  });
+  }));
 
   // Learned Model Routing (PRD 13): on the FIRST tick resolve the task's action type + the empirically-best models for it.
   const learned = resume ? { actionType: 'other' as ActionType, actionStats: undefined } : await resolveLearnedRoutingInputs(env, db, { tenantId, projectId, taskRow });

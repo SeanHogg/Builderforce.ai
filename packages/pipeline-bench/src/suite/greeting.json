@@ -1,0 +1,8 @@
+{
+  "id": "greeting",
+  "prompt": "hi",
+  "fixture": "basic",
+  "surfaces": "all",
+  "accept": {},
+  "expect": { "answeredBy": "prefetch", "maxModelTurns": 0 }
+}

@@ -4,16 +4,22 @@
  *   score = relevance*2 + novelty + maturityWeight + evidenceWeight
  *
  * `selectIssueItems` takes the top `ISSUE_ITEM_LIMIT` with at most `PER_CATEGORY_LIMIT` per category,
- * only from items discovered within the last `ISSUE_WINDOW_HOURS` (the brief reports what is NEW).
+ * only from items discovered within the last `ISSUE_WINDOW_HOURS` (the brief reports what is NEW). Every
+ * recommendable item ranks before every neutral fallback ('general') item, so a general item can never lead the
+ * issue; general items only fill the slots the radar areas leave.
  */
-import type { EvidenceLevel, MaturityLevel } from '@builderforce/ai-brief-contract';
+import { isTopicalCategory, type EvidenceLevel, type MaturityLevel } from '@builderforce/ai-brief-contract';
 import type { StoredItem } from './briefPorts';
 
 export const ISSUE_ITEM_LIMIT = 12;
 export const PER_CATEGORY_LIMIT = 3;
 export const ISSUE_WINDOW_HOURS = 36;
-/** Fewer qualifying items than this and there is no issue that day. */
+/** Fewer recommendable items than this (neutral 'general' items do not count) and there is no issue that day. */
 export const MIN_ISSUE_ITEMS = 3;
+
+/** How many items count toward `MIN_ISSUE_ITEMS`: the recommendable ones only. */
+export const countsTowardIssue = (items: readonly StoredItem[]): number =>
+  items.filter((item) => isTopicalCategory(item.category)).length;
 
 const MATURITY_WEIGHT: Record<MaturityLevel, number> = { research: 0, prototype: 1, beta: 2, production: 3 };
 const EVIDENCE_WEIGHT: Record<EvidenceLevel, number> = { unknown: 0, claim: 1, verified: 3 };
@@ -22,9 +28,13 @@ export function scoreItem(item: { relevance: number; novelty: number; maturity: 
   return item.relevance * 2 + item.novelty + MATURITY_WEIGHT[item.maturity] + EVIDENCE_WEIGHT[item.evidence];
 }
 
-/** Highest score first; ties go to the newer discovery, then to the id so the order is total and stable. */
+/**
+ * Recommendable items before general ones; then highest score first; ties go to the newer discovery, then to the
+ * id so the order is total and stable.
+ */
 function byRank(a: StoredItem, b: StoredItem): number {
   return (
+    Number(isTopicalCategory(b.category)) - Number(isTopicalCategory(a.category)) ||
     b.score - a.score ||
     Date.parse(b.discoveredAt) - Date.parse(a.discoveredAt) ||
     (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)

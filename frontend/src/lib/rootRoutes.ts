@@ -33,7 +33,7 @@ export const APP_ROUTE_SEGMENTS: readonly string[] = [
   'method', 'models', 'monitoring', 'open-source', 'orchestration', 'p', 'people', 'personas', 'pmo', 'pricing', 'product', 'projects', 'prompts',
   'quality', 'realize', 'references', 'register', 'resume', 'reviews', 'salary', 'sales', 'seat',
   'security', 'sell-builderforce', 'settings', 'sign', 'skills', 'soc2', 'spawn', 'surveys',
-  'studio', 'talent', 'tasks', 'templates', 'tenants', 'timeline', 'tools', 'training', 'tutorials',
+  'talent', 'tasks', 'templates', 'tenants', 'timeline', 'tools', 'training', 'tutorials',
   'voice', 'w', 'work', 'workflows', 'workforce',
 ];
 

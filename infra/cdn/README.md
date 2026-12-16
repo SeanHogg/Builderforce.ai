@@ -57,15 +57,15 @@ exactly as `/replay/v1/loader.js` does. The workspace key on
 ```
 # Print the wrangler / API calls; no credentials required.
 bash .github/scripts/cdn-ensure.sh --dry-run
-bash .github/scripts/cdn-publish.sh insights-sdk/dist/assets --dry-run
+bash .github/scripts/cdn-publish.sh packages/insights-sdk/dist/assets --dry-run
 
 # Live (needs CLOUDFLARE_API_TOKEN with R2 edit + Zone DNS edit +
 # Workers Routes edit, plus CLOUDFLARE_ACCOUNT_ID).
 CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… \
   bash .github/scripts/cdn-ensure.sh
-npm --prefix insights-sdk run build
+npm --prefix packages/insights-sdk run build
 CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… \
-  bash .github/scripts/cdn-publish.sh insights-sdk/dist/assets
+  bash .github/scripts/cdn-publish.sh packages/insights-sdk/dist/assets
 ```
 
 `--dry-run` and `DRY_RUN=1` are equivalent. `cdn-ensure.sh` is idempotent:
@@ -74,8 +74,8 @@ names the missing grant.
 
 `cdn-publish.sh` uploads hashed `/replay/r/*` first and `manifest.json`
 last, so a new manifest never points at a recorder that is not yet public.
-Default source directory is `insights-sdk/dist/assets` (emitted by
-`insights-sdk` `npm run build`).
+Default source directory is `packages/insights-sdk/dist/assets` (emitted by
+`packages/insights-sdk` `npm run build`).
 
 CORS policy lives at `infra/cdn/cors.json` (`GET`, `HEAD` from `*`).
 
@@ -83,8 +83,8 @@ CORS policy lives at `infra/cdn/cors.json` (`GET`, `HEAD` from `*`).
 
 `.github/workflows/release.yml` runs `publish-cdn` after `package-npm` (which
 also publishes `@seanhogg/builderforce-insights` to npm): it type-checks, tests,
-builds and size-checks `insights-sdk`, runs `cdn-ensure.sh`, then
-`cdn-publish.sh insights-sdk/dist/assets`. `deploy-api` waits for it but is not
+builds and size-checks `packages/insights-sdk`, runs `cdn-ensure.sh`, then
+`cdn-publish.sh packages/insights-sdk/dist/assets`. `deploy-api` waits for it but is not
 blocked by a CDN failure, because the API reads the live manifest. The live
 kill-check (`curl -I` the four URLs) is the runbook's step 1 (PRD 33 §11).
 
