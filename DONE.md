@@ -1,3 +1,15 @@
+## ✅ RESOLVED 2026-12-16 — WC-G025 the `web` service runs from linked sources in the browser runtime
+
+`frontend/next.config.js` resolved `@seanhogg/builderforce-{studio,sdk,brain-embedded,brain-ui}` to `packages/*/dist`. `dist` is git-ignored and built only by `prepare`, and the WebContainer setup installs with `--ignore-scripts`, so the Builderforce app's own `web` service could not start in the in-browser runtime.
+
+- **One explicit signal.** The manifest `web` service sets `BF_LINKED_SOURCE=1`. `frontend/scripts/linkedSourceAliases.cjs` reads it in one place and only then maps every export subpath of the four packages to its `src` entry. It sets both the webpack `$` aliases, which is the bundler `next dev` uses there, and the Turbopack `resolveAlias`. Without the signal, local dev, Docker and production builds are unchanged.
+- **Workspace sources compile.** Under the signal, `transpilePackages` is the closure of the `workspace:`/`link:` dependencies the install linked, following the launcher's dependency fields. SWC therefore compiles TypeScript reached through each package's own `node_modules` (`@builderforce/agent-run/recall`, `@webdit/runtime`).
+- **Tests.**
+  - The table is checked against each package's `exports` and `tsup.config.ts` entries.
+  - The closure walk has a temp-dir fixture test.
+  - A `regression: WC-G025` test pins the signal-off Turbopack aliases, webpack aliases and `transpilePackages`.
+- **Still to watch on the first live launch:** about 25 brain-embedded modules carry `'use client'`. esbuild strips the directive from `dist`, but it becomes a real client boundary when compiled from `src`. Review found no server module that calls into them during render.
+
 ## ✅ RESOLVED 2026-12-16 — DEFER-G023 the VSIX `/scan` and rescans no longer stall the extension host
 
 The perf gate failed pushes on `scanMaxStallMs` 203.9 ms > 200 (run 49778194913) and `scanStepP99Ms` 97.8 ms > 80 (run 49791120239). CI CPU profiles of the 2,000-file fixture put the blocks in storage and git, not in the card build: a 64 ms fsync per COMMIT, a fresh prepared statement per row read, three `git` spawns in one tick, and memory applying a whole review delta in one macrotask.
@@ -21,7 +33,7 @@ Operator decision: "pnpm as a single workspace … yes". The repo carried 59 loc
   - CI installs through one composite action, `.github/actions/pnpm-install`. It takes a `filters` input; empty filters is an error unless `all: 'true'`. It has one cache scope per filter set.
   - The agent runtime installs `{./agent-runtime/**}...`, so its extensions' dependencies come with it.
   - The Dockerfiles use `pnpm fetch`, then an offline filtered install. docker-compose watchers build from the frontend image's `deps` stage and mount only `src` and `dist`.
-  - The WebContainer manifest installs the eight launched projects from the root lockfile in its `setup` (`--frozen-lockfile --ignore-scripts`, filtered, then the api `gen:container`). The in-browser runtime gained pnpm workspace support for this in `builderforce-webcontainers` 2026.11.71: `--dir`/`--filter`, a frozen drift check, `workspace:` links and patched dependencies. The `web` service still needs its linked packages to resolve without a built `dist` there (WC-G025).
+  - The WebContainer manifest installs the eight launched projects from the root lockfile in its `setup` (`--frozen-lockfile --ignore-scripts`, filtered, then the api `gen:container`). The in-browser runtime gained pnpm workspace support for this in `builderforce-webcontainers` 2026.11.71: `--dir`/`--filter`, a frozen drift check, `workspace:` links and patched dependencies. The `web` service resolves its linked packages from source there (WC-G025, below).
   - pipeline-bench installs with ignore-scripts and rebuilds only `onlyBuiltDependencies`.
 - **Guards.**
   - `scripts/check-single-workspace.mjs` fails on a stray lockfile, a nested workspace file, a `link:` local dependency or a project missing from the workspace.

@@ -3,6 +3,10 @@ const createNextIntlPlugin = require('next-intl/plugin');
 const fs = require('fs');
 const path = require('path');
 const { version } = require('./package.json');
+const { exportSpecifier, linkedSourceAliases } = require('./scripts/linkedSourceAliases.cjs');
+
+/** WebContainer dev only (`BF_LINKED_SOURCE=1`): the built workspace packages resolve to `src`, not git-ignored `dist`. */
+const linkedSource = linkedSourceAliases(__dirname);
 
 /**
  * Version of a workspace package the frontend actually links, so a diagnostics
@@ -178,10 +182,10 @@ function pinnedPackageAliases(name) {
   for (const [subpath, target] of Object.entries(exportMap ?? {})) {
     const file = typeof target === 'string' ? target : target?.import ?? target?.default;
     if (typeof file !== 'string' || subpath.includes('*')) {
-      console.warn(`[next.config] ${name}${subpath === '.' ? '' : subpath.slice(1)} is a wildcard or non-string export; it is not pinned.`);
+      console.warn(`[next.config] ${exportSpecifier(name, subpath)} is a wildcard or non-string export; it is not pinned.`);
       continue;
     }
-    aliases[`${name}${subpath === '.' ? '' : subpath.slice(1)}$`] = path.join(root, file);
+    aliases[`${exportSpecifier(name, subpath)}$`] = path.join(root, file);
   }
   return aliases;
 }
@@ -323,7 +327,7 @@ const nextConfig = {
   // a `next build` anywhere else still gates on both.
   eslint: { ignoreDuringBuilds: process.env.NEXT_SKIP_BUILD_CHECKS === '1' },
   typescript: { ignoreBuildErrors: process.env.NEXT_SKIP_BUILD_CHECKS === '1' },
-  transpilePackages: ['@monaco-editor/react', 'monaco-editor', '@seanhogg/builderforce-studio', '@seanhogg/builderforce-sdk', '@seanhogg/builderforce-brain-ui'],
+  transpilePackages: [...new Set(['@monaco-editor/react', 'monaco-editor', '@seanhogg/builderforce-studio', '@seanhogg/builderforce-sdk', '@seanhogg/builderforce-brain-ui', ...linkedSource.transpilePackages])],
   // The shared shell reaches the 3D canvas. Compile only the drei exports it imports.
   experimental: { optimizePackageImports: ['@react-three/drei'] },
   // Turbopack powers local development. Keep its behavior aligned with the
@@ -385,6 +389,8 @@ const nextConfig = {
       'react-markdown': './node_modules/react-markdown/index.js',
       'remark-gfm': './node_modules/remark-gfm/index.js',
       sharp: './src/lib/turbopackEmptyModule.ts',
+      // Last, so with BF_LINKED_SOURCE=1 the `src` entries replace the `dist` ones above.
+      ...linkedSource.turbopack,
     },
   },
   webpack(config, { isServer, webpack }) {
@@ -446,6 +452,7 @@ const nextConfig = {
       ...config.resolve.alias,
       'onnxruntime-node$': false,
       ...memoryPackageAliases,
+      ...linkedSource.webpack,
       // Linked packages have their own development installs. With
       // `symlinks:false`, resolving `onnxruntime-web` from one of those packages
       // can pair that nested runtime with a different hoisted
