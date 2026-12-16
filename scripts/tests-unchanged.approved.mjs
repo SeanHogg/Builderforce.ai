@@ -424,6 +424,21 @@ export const APPROVED_PERMANENT = [
     approvedBy: APPROVED_BY,
     cases: 2,
   },
+  // DEFER-G024 (2026-12-16): the yield is time-budgeted, so a 0 ms interval timer is not a reliable witness on a loaded runner.
+  {
+    file: 'packages/agent-tools/src/knowledge/index/seedCode.yield.test.ts',
+    blob: '5619f56de1aa467cffb1ab6ef3b64e4fad9cc229',
+    changed: "In 'equals the synchronous extract and yields between slices', the `setInterval` tick counter (`expect(ticks).toBeGreaterThan(0)`) becomes a counter on an injected pause passed as the new 5th argument of `extractFromSymbolsYielding` (`expect(pauses).toBeGreaterThan(0)`); the `toEqual(extractFromSymbols(...))` and `length 6000` assertions and the abort case are unchanged.",
+    reason: "The test failed on CI (Release run 49778194913, `expected 0 to be greater than 0`) and passed on rerun: the shared yield is time-budgeted (40 ms), so 6,000 files extracted inside one budget never yield and the timer gets no turn. Counting the injected pause proves the yield is offered between slices without depending on runner speed; production still passes no pause and keeps the time-budgeted yield.",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/pipeline-bench/src/realModel.test.ts',
+    blob: '9d1e5a027669b3ab927394fa170e8a01645356ae',
+    changed: "The default-base case expects `baseUrl: `${EDITOR_GATEWAY_BASE}/llm`` instead of `EDITOR_GATEWAY_BASE`, and the BF_BASE_URL case expects 'http://localhost:8787/gateway/llm' instead of 'http://localhost:8787/gateway'; one regression case is appended (the default and a trailing-slash override 'https://api.example.test/' both resolve to their root's /llm). Every other case and assertion is unchanged.",
+    reason: "baseUrl expectation encoded the 404 bug: the transport base is <gateway>/llm",
+    approvedBy: APPROVED_BY,
+  },
 ];
 /**
  * Approvals that matter only while a push's range still spans the change they cover. They carry no `blob`. EMPTY: the PRD 35 ship-gate
