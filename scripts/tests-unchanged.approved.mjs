@@ -906,5 +906,11 @@ export const APPROVED_THIS_PUSH = [
     reason: 'WP-H (agent-world fidelity inventory §6): the interaction grammar is a new stage-scope layer registered with one entry at the end of WORLD_LAYERS (drawn on top), so the exact registry order the regression pins gains it. Approved by the planning model in the WP-H brief.',
     approvedBy: APPROVED_BY,
   },
+  {
+    file: 'packages/knowledge-graph-view/src/stage/world/worldLayers.test.ts',
+    changed: "'the workspace landmarks stay world-only and the crowd keeps its anchors in every view' expects the world level's ordered layer ids to include 'construction' after 'landmarks'; the stage-wide list and every other assertion are unchanged.",
+    reason: 'WP-J (agent-world fidelity inventory §14): the construction scenery is a new world-scope layer registered with one entry in WORLD_LAYERS, so the exact registry order the regression pins gains it. Approved by the planning model in the WP-J brief ("existing assertions stay unchanged, or get an approval entry").',
+    approvedBy: APPROVED_BY,
+  },
 ];
 export const APPROVED = [...APPROVED_PERMANENT, ...APPROVED_THIS_PUSH];

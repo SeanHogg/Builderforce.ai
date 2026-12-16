@@ -19,6 +19,7 @@ import { AgentFigures } from '../agents/AgentFigures';
 import { AgentEffects } from '../agents/AgentEffects';
 import { InteractionLayer } from '../interaction/InteractionLayer';
 import { WorldSigns } from './signs/WorldSigns';
+import { ConstructionLayer } from './construction/ConstructionLayer';
 
 export interface WorldLayerProps {
     /** The resolved theme tones (`ThemeColors`): every colour a layer paints comes from here. */
@@ -47,6 +48,7 @@ export interface WorldLayer {
 export const WORLD_LAYERS: readonly WorldLayer[] = [
     { id: 'hq-and-lots', scope: 'world', Component: HqAndLots },
     { id: 'landmarks', scope: 'world', Component: WorldLandmarks },
+    { id: 'construction', scope: 'world', Component: ConstructionLayer },
     { id: 'agent-figures', scope: 'stage', Component: AgentFigures },
     { id: 'agent-effects', scope: 'stage', Component: AgentEffects },
     { id: 'signs', scope: 'world', Component: WorldSigns },

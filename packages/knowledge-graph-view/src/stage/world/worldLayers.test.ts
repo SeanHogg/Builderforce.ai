@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { WORLD_LAYERS, layersFor, type WorldLayer } from './worldLayers';
 import { HqAndLots } from './hq/HqAndLots';
 import { WorldLandmarks } from './landmarks';
+import { ConstructionLayer } from './construction/ConstructionLayer';
 
 describe('the world layer registry', () => {
     it('has unique ids, a known scope and a component per entry', () => {
@@ -34,7 +35,7 @@ describe('the world layer registry', () => {
     });
 
     it('regression: the workspace landmarks stay world-only and the crowd keeps its anchors in every view', () => {
-        expect(layersFor(true).map((layer) => layer.id)).toEqual(['hq-and-lots', 'landmarks', 'agent-figures', 'agent-effects', 'signs', 'interaction']);
+        expect(layersFor(true).map((layer) => layer.id)).toEqual(['hq-and-lots', 'landmarks', 'construction', 'agent-figures', 'agent-effects', 'signs', 'interaction']);
         expect(layersFor(false).map((layer) => layer.id)).toEqual(['agent-figures', 'agent-effects', 'interaction']);
     });
 
@@ -52,5 +53,12 @@ describe('the world layer registry', () => {
             expect(WORLD_LAYERS.filter((layer) => layer.id === id)).toHaveLength(1);
             expect(layersFor(false).some((layer) => layer.id === id)).toBe(true);
         }
+    });
+
+    it('regression: the construction scenery is registered once, at world scope only (WP-J)', () => {
+        const construction = WORLD_LAYERS.filter((layer) => layer.id === 'construction');
+        expect(construction).toHaveLength(1);
+        expect(construction[0]!.Component).toBe(ConstructionLayer);
+        expect(layersFor(false).some((layer) => layer.id === 'construction')).toBe(false);
     });
 });
