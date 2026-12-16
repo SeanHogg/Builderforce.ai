@@ -13,6 +13,8 @@ import { nearness, ZOOM_BANDS } from '../world/signs/keepOnStage';
 import { isOffStage, pinAsk, type StagePoint } from './askPinning';
 import { SpeechBubble, useSpeechBubbles } from './SpeechBubbles';
 import { figureAt, figureWalkers } from './figureMotion';
+import { agentKey } from '../interaction/affordances';
+import { useWorldSelected } from '../interaction/worldSelection';
 import '../world/worldOverlays.css';
 
 const noProjection = new Map<string, { x: number; y: number }>();
@@ -47,29 +49,43 @@ export function agentLayout(activity: WorldActivity, keys: readonly string[], pl
 }
 export type ActivityLayout = ReturnType<typeof agentLayout>;
 
-/** What a plate reads of an agent: the layer's facts plus the work facts the activity carries through (`activityAgents`). */
-export type PlateAgent = LayerAgent & Partial<Pick<WorldAgent, 'lead' | 'task' | 'tool' | 'said' | 'source' | 'state' | 'department' | 'parentId'>>;
+/**
+ * What a plate reads of an agent: the layer's facts plus the work facts the activity carries through (`activityAgents`).
+ * A `person` is someone in the room rather than an agent (dotted plate); `you` is the person viewing.
+ */
+export type PlateAgent = LayerAgent & Partial<Pick<WorldAgent, 'lead' | 'task' | 'tool' | 'said' | 'source' | 'state' | 'department' | 'parentId'>>
+    & { person?: boolean; you?: boolean };
 
 const HOST_COPY: Partial<Record<NonNullable<PlateAgent['source']>, keyof AgentWorldCopy>> = { chat: 'plateHostChat', acp: 'plateHostAcp', workforce: 'plateHostWorkforce' };
 
-/** The plate's lines (mockup M:3707): name, tag (role in a department, else the host), the LEAD line and the action line. */
-export function plateLines(agent: PlateAgent, copy: AgentWorldCopy, ask: AskCard | undefined) {
+/**
+ * The plate's lines (mockup M:3703-3707): name, tag (role in a department, else the host; a person is "you" or "here"), the
+ * LEAD line (the lead of the focused chat reads "IN THIS CHAT", which a host may word as its own chat) and the action line.
+ */
+export function plateLines(agent: PlateAgent, copy: AgentWorldCopy, ask: AskCard | undefined, focusedChat?: string) {
     const name = agent.name ?? agent.role;
+    if (agent.person) return { name, chip: agent.you ? copy.plateYou : copy.plateHere, lead: undefined, action: undefined, state: 'idle' };
     const host = agent.source ? HOST_COPY[agent.source] : undefined;
     const chip = agent.parentId ? undefined : agent.department ? agent.role : host ? copy[host] : undefined;
-    const lead = agent.lead && !agent.parentId ? [copy.plateLead, agent.task].filter(Boolean).join(' · ') : undefined;
+    const active = !!focusedChat && agent.chatId === focusedChat;
+    const lead = agent.lead && !agent.parentId ? [active ? copy.plateActiveChat : copy.plateLead, agent.task].filter(Boolean).join(' · ') : undefined;
     // An agent whose ask is on show says nothing more on its plate: the question is not repeated.
     const action = ask ? undefined : agent.waiting ? copy.tabNeedsYou : [agent.tool, agent.focus].filter(Boolean).join(' ') || undefined;
     return { name, chip, lead, action, state: agent.waiting ? 'waiting' : agent.state ?? 'idle' };
 }
 
-/** An agent's tag: glass plate, its colour on the left, a status dot, name, tag, LEAD line and what it is doing. */
-export function AgentPlate({ agent, copy, ask, onSelect }: { agent: PlateAgent; copy: AgentWorldCopy; ask?: AskCard; onSelect(): void }) {
-    const lines = plateLines(agent, copy, ask);
+/**
+ * An agent's tag: glass plate, its colour on the left, a status dot, name, tag, LEAD line and what it is doing. The picked
+ * agent's plate is ringed in its colour (`aria-pressed`, mockup M:179); a person's plate has a dotted edge (M:187).
+ */
+export function AgentPlate({ agent, copy, ask, selected, focusedChat, onSelect }: {
+    agent: PlateAgent; copy: AgentWorldCopy; ask?: AskCard; selected?: boolean; focusedChat?: string; onSelect(): void;
+}) {
+    const lines = plateLines(agent, copy, ask, focusedChat);
     const described = useId();
     const colour = { '--c': `var(--aw-agent-${agentColourIndex(agent.id)})` } as CSSProperties;
     return <button type="button" className="aw-plate" data-state={lines.state} data-sub={agent.parentId ? '' : undefined} data-waiting={agent.waiting ? '' : undefined}
-        style={colour} aria-label={lines.name} aria-describedby={lines.lead || lines.action ? described : undefined} onClick={onSelect}>
+        data-person={agent.person ? '' : undefined} aria-pressed={selected ?? false} style={colour} aria-label={lines.name} aria-describedby={lines.lead || lines.action ? described : undefined} onClick={onSelect}>
         <span className="aw-plate__t"><span className="aw-plate__st" aria-hidden="true" /><b>{lines.name}</b>{lines.chip ? <span className="aw-plate__tag">{lines.chip}</span> : null}</span>
         <span id={described} className="aw-plate__more">
             {lines.lead ? <span className="aw-plate__lead">{lines.lead}</span> : null}
@@ -108,6 +124,7 @@ export function AgentPlates({ activity, layout, bus }: { activity: WorldActivity
     const last = useRef(0);
     const [narrow, setNarrow] = useState(false);
     const speaking = useSpeechBubbles(layout.shown as readonly PlateAgent[]);
+    const selected = useWorldSelected(bus);
     const asks = useMemo(() => new Map(layout.shown.map(agent => [agent.id, activity.cards.find(c => c.agentId === agent.id && c.presentation === 'agent')])), [layout.shown, activity.cards]);
     const move = useCallback(() => {
         const projector = bus.projector, root = container.current;
@@ -180,7 +197,8 @@ export function AgentPlates({ activity, layout, bus }: { activity: WorldActivity
     return <div ref={container} className="aw-agent-plates">{layout.shown.map((agent, i) => {
         const ask = asks.get(agent.id), said = speaking.get(agent.id);
         return <div key={agent.id} className="aw-slot" data-agent={agent.id} style={{ opacity: layout.frame.dim[i]!.opacity }} hidden>
-            <AgentPlate agent={agent as PlateAgent} copy={activity.copy} ask={ask} onSelect={() => activity.selectAgent(agent.id)} />
+            <AgentPlate agent={agent as PlateAgent} copy={activity.copy} ask={ask} selected={selected === agentKey(agent.id)}
+                focusedChat={activity.focusedChat} onSelect={() => activity.selectAgent(agent.id)} />
             {ask ? <div className="aw-askov" data-tone={ask.kind} hidden>
                 <WorldAskCard card={ask} activity={activity} variant={ask.form === 'pill' || narrow || !layout.world ? 'pill' : 'compact'} />
             </div> : said ? <SpeechBubble text={said} /> : null}

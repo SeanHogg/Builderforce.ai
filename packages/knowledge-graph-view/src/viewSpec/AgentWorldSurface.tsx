@@ -6,7 +6,7 @@ import { WorkspaceSiteContext } from '../stage/world/hq/siteContext';
 import { ConstructionSiteContext } from '../stage/world/construction/constructionSite';
 import { useWorldSite } from './useWorldSite';
 import { fillTemplate } from '../template';
-import { WorldActivityContext } from './worldActivity';
+import { personAgent, WorldActivityContext } from './worldActivity';
 import { useWorldActivity } from './useWorldActivity';
 import { EmptyAgentLot } from '../stage/agents/EmptyAgentLot';
 import { replayCommits, WorldGraphContext, type GraphChrome, type RigChrome, type SceneChrome } from './worldGraph';
@@ -126,7 +126,7 @@ export function AgentWorldSurface({
     const stageActivity = useMemo(() => {
         const activity = workforce.activity;
         if (!live || !people?.length || !activity) return activity;
-        return { ...activity, agents: [...activity.agents, ...people.map(row => ({ id: row.id, name: row.title, role: row.title }))],
+        return { ...activity, agents: [...activity.agents, ...people.map(personAgent)],
             selectAgent(id: string) {
                 if (!people.some(row => row.id === id)) return activity.selectAgent(id);
                 setPickedPlace(id);

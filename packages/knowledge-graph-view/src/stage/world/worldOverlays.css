@@ -27,6 +27,10 @@
 .aw-plate[data-state="waiting"] .aw-plate__st { background:var(--bf-danger); animation:aw-st-pulse 1s ease-in-out infinite; }
 .aw-plate[data-sub] { font-size:11px; padding:2px 7px 3px; }
 .aw-plate[data-waiting] { border-color:var(--bf-danger); }
+.aw-plate[aria-pressed="true"] { box-shadow:0 0 0 2px var(--c), var(--stage-shadow,none); }
+.aw-plate[data-person] { border-left-style:dotted; }
+.aw-ask__chat { justify-self:start; margin:0; padding:0; border:0; background:none; font:inherit; font-size:11px; color:var(--bf-accent); text-decoration:underline; cursor:pointer; }
+.aw-ask__chat:focus-visible { outline:2px solid var(--stage-focus,var(--bf-accent)); outline-offset:2px; }
 /* far away: name and LEAD only; pushed far from its figure: the name, then a dot with the first word beside it */
 .aw-plate[data-far] .aw-plate__act, .aw-plate[data-far] .aw-plate__tag { display:none; }
 .aw-plate[data-cpt] .aw-plate__more, .aw-plate[data-cpt] .aw-plate__tag { display:none; }

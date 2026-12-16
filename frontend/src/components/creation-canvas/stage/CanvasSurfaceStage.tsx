@@ -1,5 +1,5 @@
 import { canvasWorldReading } from '@/lib/canvasSurfaces';
-import type { ComponentType } from 'react';
+import { useMemo, type ComponentType } from 'react';
 import { useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
 import { CanvasSurfaceRouter } from '../CanvasSurfaceRouter';
 import { CanvasChatSurface } from '../CanvasChatSurface';
@@ -28,6 +28,7 @@ import { useCanvasChatComposer, useCanvasChatConversation, useCanvasChatPlacemen
 import { useCanvasSessionFacts, useCanvasSessionControls } from '../chrome/canvasSessionContext';
 import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import { useExitToBoard } from '../regions/useExitToBoard';
+import { lastUserSaid } from './worldPeople';
 
 interface ObjectScopedProps { data: CreationNodeData; onExit: () => void; onEdit?: (patch: Partial<CreationNodeData>) => void }
 
@@ -65,6 +66,8 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (node: HTMLDiv
   const { revealObject } = files;
   const { openGamePanel } = publishing;
   const roster = brain.rosterMembers;
+  // What the viewer last sent: the world shows it as a brief bubble over their own figure.
+  const userSaid = useMemo(() => lastUserSaid(brain.brainMessages), [brain.brainMessages]);
   const exitToBoard = useExitToBoard();
   /** THE ONE composer while it is docked into the Chat lens (Brain IS the surface); null otherwise, when it floats over the board or sits in the edge dock. */
   const chatComposer = surfaceDef.brainIsSurface && promptInBrainPanel ? composer : null;
@@ -208,6 +211,8 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (node: HTMLDiv
       workforceKey={roomSessionApp?.id}
       agentsRequest={brain.worldAgentsRequest}
       occupants={brain.roomOccupants}
+      selfId={brain.rosterSelfId}
+      userSaid={userSaid}
       onExit={exitToBoard}
       composeDraft={composeDraft}
     />;
