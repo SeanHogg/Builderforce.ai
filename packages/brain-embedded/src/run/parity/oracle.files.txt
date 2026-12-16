@@ -26,6 +26,7 @@ packages/brain-embedded/src/run/foldParity.test.ts
 packages/brain-embedded/src/run/modelToolNames.test.ts
 packages/brain-embedded/src/run/parallelReads.test.ts
 packages/brain-embedded/src/run/requestedTools.test.ts
+packages/brain-embedded/src/run/runPrepared.decorateEvents.test.ts
 packages/brain-embedded/src/run/turnParity.test.ts
 packages/brain-embedded/src/run/turnRecordParity.test.ts
 packages/brain-embedded/src/run/turnWireParity.test.ts

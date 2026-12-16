@@ -34,6 +34,12 @@ function asViewRows<C extends SelectedFields>(rows: readonly unknown[]): ViewRow
 }
 
 /**
+ * The selection handed to drizzle, widened from the generic `C`: with `C` unresolved, drizzle's builder types (its
+ * `PgSelectWithout` conditional) cannot be awaited to rows. The rows are re-typed by {@link asViewRows}.
+ */
+const selection = (columns: SelectedFields): SelectedFields => columns;
+
+/**
  * `select(columns).from(table).where(tenant AND id).limit(1)`, mapped through
  * `toView`, or `null` when the tenant has no such row.
  */
@@ -47,12 +53,13 @@ export async function viewByIdInTenant<C extends SelectedFields, View>(
 ): Promise<View | null> {
   const found = asViewRows<C>(
     await db
-      .select(columns)
+      .select(selection(columns))
       .from(table)
       .where(scopedToTenant(table, tenantId, eq(table.id, id)))
       .limit(1),
   );
-  return found.length > 0 ? toView(found[0]) : null;
+  const [first] = found;
+  return first === undefined ? null : toView(first);
 }
 
 /** Every row of the tenant, projected onto the view's columns, oldest id first, each mapped through `toView`. */
@@ -64,7 +71,7 @@ export async function viewsInTenantById<C extends SelectedFields, View>(
   toView: (row: ViewRow<C>) => View,
 ): Promise<View[]> {
   const rows = asViewRows<C>(
-    await db.select(columns).from(table).where(scopedToTenant(table, tenantId)).orderBy(asc(table.id)),
+    await db.select(selection(columns)).from(table).where(scopedToTenant(table, tenantId)).orderBy(asc(table.id)),
   );
   return rows.map((row) => toView(row));
 }

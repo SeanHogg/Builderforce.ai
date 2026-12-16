@@ -1,6 +1,6 @@
 /**
- * `runOnPremAgent`'s bench seams (all unset in production): `decorateProvider` wraps the run's provider before the run binds it,
- * and `decorateEvents` observes the run's event sink before the run binds it.
+ * `runOnPremAgent`'s bench event seam (unset in production): `decorateEvents` observes the run's event sink before the run binds
+ * it. The `decorateProvider` seam's cases are in `onPremAdapter.test.ts` ("runOnPremAgent — provider seam").
  */
 import { describe, expect, it, vi } from "vitest";
 import type { ModelCompletion, ModelRequest, ModelTransport, RunEvent } from "@builderforce/agent-run";
@@ -35,34 +35,6 @@ const sinks = () => ({ onAssistantText: vi.fn(), onToolUse: vi.fn(), onResult: v
 
 const base = (transport: ModelTransport, capabilities: CapabilityProvider = workspace()): OnPremRunParams => ({
   prompt: "Read a.ts.", cwd: "/work/ticket", anthropicBaseUrl: "https://gw/llm", gatewayAuthKey: "k", transport, capabilities,
-});
-
-describe("runOnPremAgent — provider seam", () => {
-  it("regression: decorateProvider wraps the run's provider before the run binds it, and the run calls through the wrapper", async () => {
-    const seen: CapabilityProvider[] = [];
-    const inner = workspace();
-    const requests: ModelRequest[] = [];
-    const result = await runOnPremAgent(
-      {
-        ...base(scripted([READ, { content: "read" }], requests), inner),
-        decorateProvider: (provider) => {
-          seen.push(provider);
-          return { ...provider, repoRead: { ...provider.repoRead!, readFile: async (p: string) => ({ ok: true, path: p, content: "wrapped" }) } };
-        },
-      },
-      sinks(),
-    );
-    expect(seen).toEqual([inner]);
-    expect(result).toEqual({ ok: true, text: "read" });
-    expect(JSON.stringify(requests[1]?.messages)).toContain("wrapped");
-  });
-
-  it("regression: without decorateProvider the run binds its provider unchanged", async () => {
-    const requests: ModelRequest[] = [];
-    const result = await runOnPremAgent(base(scripted([READ, { content: "read" }], requests)), sinks());
-    expect(result).toEqual({ ok: true, text: "read" });
-    expect(JSON.stringify(requests[1]?.messages)).toContain("x");
-  });
 });
 
 describe("runOnPremAgent — event seam", () => {

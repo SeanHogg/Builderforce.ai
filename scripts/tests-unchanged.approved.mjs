@@ -408,6 +408,22 @@ export const APPROVED_PERMANENT = [
     reason: "WP-G (agent-world fidelity inventory §8): the control column renders, disabled, before the stage publishes, so it never vanishes.",
     approvedBy: APPROVED_BY,
   },
+  // Pipeline bench Phase 0 (f2b56c727, 2026-12-16): dead code deleted with the consolidation; the tests follow what remains.
+  {
+    file: 'agent-runtime/src/run/benchDriver.test.ts',
+    blob: 'eebba790e12f33c53add4bc5e7ca70fa709975cb',
+    changed: "Two call lines read `onPremBench.start(...)` instead of `onPremBenchDriver().start(...)`, with the import line; one case is appended to verifyOnlyShell (a refused command answers with the kit's ONE refusal, benchRefusal / isBlockedResult, at authorize and at run), with its import. Every existing assertion is unchanged.",
+    reason: "The `onPremBenchDriver(options)` factory is deleted: its one option (`capabilities`) had no caller, and `onPremBench` was always `onPremBenchDriver()` with no options, so the same driver runs the same cases. The added case pins the kit's shared blocked rule (one refusal text on every surface).",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/agent-run/test/subagents/childModels.test.ts',
+    blob: '164bd08b42775f4687bd650a35a3ca61ddbbc9aa',
+    changed: "The `childModels()` cases are removed ('a seam gets each spawn's own index, in spawn order' and 'counts per owner'), with its import; the production-default case keeps its intent, asserted on `sameChildModel` for spawn indexes 0, 1 and 4 instead of through three `childModels()` calls.",
+    reason: "`childModels` (an owner-side spawn counter) is deleted as dead code: no caller remained once each surface's OWNER keeps the one spawn counter and passes the index to the `ChildModelSeam` (on-prem `childRunner`, the VSIX host's `runSpawnIndexes`). The spawn-order numbering is pinned where it now lives (onPremSubagents.childTransport.test.ts, brainRunHost.spawnIndex.test.ts, hostEventSeam.test.ts).",
+    approvedBy: APPROVED_BY,
+    cases: 2,
+  },
 ];
 /**
  * Approvals that matter only while a push's range still spans the change they cover. They carry no `blob`. EMPTY: the PRD 35 ship-gate

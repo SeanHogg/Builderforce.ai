@@ -12,7 +12,7 @@
  */
 
 import { eq, sql } from 'drizzle-orm';
-import type { PgColumn, PgTable, SelectedFields } from 'drizzle-orm/pg-core';
+import type { PgColumn, PgTable, SelectedFieldsFlat } from 'drizzle-orm/pg-core';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
 import { scopedToTenant, type TenantOwnedTable } from '../../infrastructure/database/tenantScope';
@@ -57,7 +57,7 @@ export async function saveOAuthGrantConnection<Row, View>(
   db: Db,
   env: Env,
   table: OAuthGrantConnectionTable,
-  columns: SelectedFields,
+  columns: SelectedFieldsFlat,
   input: OAuthGrantInput,
   toView: (row: Row) => View,
   extras: OAuthGrantRowExtras = {},

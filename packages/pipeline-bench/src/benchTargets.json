@@ -7,6 +7,6 @@
     "browser-worker": { "dir": "frontend", "suite": "src/lib/browserRuntime/bench.suite.test.ts", "parity": false },
     "cloud": { "dir": "api", "suite": "src/application/runtime/bench.suite.test.ts" },
     "on-prem": { "dir": "agent-runtime", "suite": "src/run/bench.suite.test.ts" },
-    "workforce": { "dir": "api", "suite": "packages/agent-workforce/src/bench.suite.test.ts" }
+    "workforce": { "dir": "api", "suite": "../packages/agent-workforce/src/bench.suite.test.ts" }
   }
 }

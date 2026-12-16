@@ -51,7 +51,7 @@ export interface HostRunRequestInput {
 
 /** The run's stop hooks and its code-health port. */
 export interface HostFinishHooks {
-  onStop: ReturnType<typeof composeStopHooks>;
+  onStop: BrainRunRequest["onStop"];
   codeHealth: BrainRunRequest["codeHealth"];
 }
 

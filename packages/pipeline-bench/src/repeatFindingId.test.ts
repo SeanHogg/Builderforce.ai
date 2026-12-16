@@ -21,7 +21,8 @@ describe("repeatPath finding id", () => {
   it("regression: the repeat index stays in the report text only", () => {
     const [finding] = repeatPathFindings([fp(steady), fp(steady), fp(strayed)], rules);
     expect(finding).toMatchObject({ actual: "kernel:model_request", detail: "repeat 2" });
-    expect(findingId(finding!)).not.toMatch(/repeat/);
+    // The field name (`repeatPath`) is part of the id; the repeat INDEX (`repeat 2`) is not.
+    expect(findingId(finding!)).not.toMatch(/repeat \d/);
     const report: BenchReport = { schemaVersion: 1, mode: "replay", cells: [] };
     expect(renderMarkdown(report, [finding!], [])).toContain("kernel:model_request (repeat 2)");
   });

@@ -42,6 +42,9 @@ const SIGNED_OUT: ChatBindingPort = { destination: () => undefined, allowed: () 
 /** The project a memory-seeding prompt's chat belongs to: the host binds memory only to a project chat. */
 const BENCH_PROJECT_ID = 1;
 
+/** What the kit's `prepare` hands the drive: the prompt's seeded project memory, or none. */
+type BenchMemory = ReturnType<typeof benchMemoryRecall>;
+
 /**
  * The run's tools as the bench hands them to the host: `run_command` runs only the prompt's verify command in the foreground;
  * any other command answers with the kit's ONE refusal, which is what marks that call (and only that call) blocked when the
@@ -69,7 +72,7 @@ export function benchStreamPort(model: BenchModel, recorder: Pick<BenchRecorder,
 
 export const vscodeBenchDriver: BenchDriver = {
   surface: "vscode",
-  start: (prompt, model, signal) => runBenchDriver("vscode", prompt, signal, ({ recorder, workdir, prepared: memory }) => {
+  start: (prompt, model, signal) => runBenchDriver<BenchMemory>("vscode", prompt, signal, ({ recorder, workdir, prepared: memory }) => {
     const root = workdir!.root;
     const chatId = nextBenchKey();
     // The run's own answer: a sub-agent's rows land in its own chat.

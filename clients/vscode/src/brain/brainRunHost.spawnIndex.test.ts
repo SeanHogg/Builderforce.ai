@@ -6,9 +6,13 @@ import { expect, it } from "vitest";
 import { resetBrainRunStore } from "@seanhogg/builderforce-brain-embedded";
 import { createBrainRunHost } from "./brainRunHost";
 import { ports, start } from "./brainRunHostTestKit";
+import type { RunSpec } from "../child/childRunHost";
 
-/** A sub-agent's spec field: a bare lineage under the owner chat (the owner's name stands in for a missing agent). */
-const child = { lineage: { rootChatId: 9100, agent: { ref: "a1", name: "Ada" } } } as never;
+/**
+ * A sub-agent's spec: a bare lineage under the owner chat (the owner's name stands in for a missing agent). The host's start
+ * takes the full `RunSpec` (`brainRunHost.ts`), the child door's shape; its public contract names only the webview fields.
+ */
+const asChild: Partial<RunSpec> = { child: { lineage: { rootChatId: 9100, agent: { ref: "a1", name: "Ada" } } } as never };
 
 it("regression: a sub-agent stopped during its setup consumes no spawn index; the next sub-agent's model is handed index 0", async () => {
   resetBrainRunStore();
@@ -36,12 +40,12 @@ it("regression: a sub-agent stopped during its setup consumes no spawn index; th
     },
   }));
   try {
-    const stopped = start(-9101, host, { child });
+    const stopped = start(-9101, host, asChild);
     await waiting;
     host.stop(-9101);
     release();
     await stopped;
-    await start(-9102, host, { child });
+    await start(-9102, host, asChild);
     expect(handed).toEqual([0]);
   } finally {
     host.dispose();

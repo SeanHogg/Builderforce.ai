@@ -22,6 +22,8 @@ import { errorNameOf, messageOf } from "./errors.js";
 
 export type { BenchWorkdir } from "./benchWorkdir.js";
 export { benchRefusal, isBlockedResult } from "./driverKitResults.js";
+/** Drivers read a thrown value the same way the kit does: one leaf, re-exported through the kit's entry. */
+export { messageOf } from "./errors.js";
 
 /**
  * The ONE read-only prompt every surface's driver unit test runs: the conformance task over the suite's `basic` fixture. Frozen,
