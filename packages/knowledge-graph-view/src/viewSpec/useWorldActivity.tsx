@@ -35,15 +35,7 @@ export function useWorldActivity({ world, copy, tab, open, live, choose, onAnswe
     const [focus, setFocus] = useState<string>();
     const [selected, setSelected] = useState<string>();
     const [askId, setAskId] = useState<string>();
-    const [stageCount, setStageCount] = useState(0);
-    const [stageChecked, setStageChecked] = useState(false);
-    // A supplied stage registers in its layout effect, before an empty lot may allocate a renderer.
-    useEffect(() => setStageChecked(true), []);
     const pending = useRef(new Map<string, Promise<void>>());
-    const registerStage = useCallback(() => {
-        setStageCount(count => count + 1);
-        return () => setStageCount(count => count - 1);
-    }, []);
     const agents = useMemo(() => world ? activityAgents(world) : [], [world]);
     // A hidden chat's agents leave the stage, but their asks stay in Needs you, marked "hidden in the world".
     const omitted = useMemo(() => new Set(agents.filter(agent => agent.chatId && hidden.has(agent.chatId)).map(agent => agent.id)), [agents, hidden]);
@@ -66,8 +58,8 @@ export function useWorldActivity({ world, copy, tab, open, live, choose, onAnswe
     // Only a live world pauses: a replayed one shows what was, and its agents' runs are not there to hold.
     const pause = useMemo(() => (live && onPause ? agentPausePort(agents, onPause, canPause) : undefined), [live, onPause, canPause, agents]);
     const activity = useMemo<WorldActivity | null>(() => world ? { agents, cards, copy, focusedChat: focus, hiddenChats: hidden,
-        focusAsk: setAskId, selectAgent, registerStage, onAnswer: live && onAnswer ? answer : undefined, ...(pause ? { pause } : {}) } : null,
-        [world, agents, cards, copy, focus, hidden, selectAgent, registerStage, live, onAnswer, answer, pause]);
+        focusAsk: setAskId, selectAgent, onAnswer: live && onAnswer ? answer : undefined, ...(pause ? { pause } : {}) } : null,
+        [world, agents, cards, copy, focus, hidden, selectAgent, live, onAnswer, answer, pause]);
     const chatRows = new Map<string, string>();
     for (const row of chats) {
         const match = agents.find(agent => agent.chatId === row.id || agent.chatId === 'chat:' + row.id);
@@ -110,6 +102,6 @@ export function useWorldActivity({ world, copy, tab, open, live, choose, onAnswe
     const overlay = cards.find(card => card.presentation === 'overlay');
     const clearFocus = useCallback(() => setFocus(undefined), []);
     const focused = focus ? { name: chatRows.get(focus) ?? focus, clear: clearFocus } : null;
-    return { activity, panels, focus: focused, needsLot: stageChecked && stageCount === 0, overlay: activity && overlay
+    return { activity, panels, focus: focused, overlay: activity && overlay
         ? <div className="aw-ask-overlay"><WorldAskCard key={overlay.id} card={overlay} activity={activity} /></div> : null };
 }

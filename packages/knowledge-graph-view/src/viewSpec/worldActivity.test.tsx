@@ -69,7 +69,7 @@ it('regression: file paths and graph refs stand at the active building or room d
     const graph = surfaceFixture(), model = buildStageModel(graph);
     const req = { graph: 1, generation: model.marks.generation, camera: 'world' as const, drill: null, unfolded: null, viewportBand: 2, lod: 0, pins: [], pathId: null };
     const activity = { agents: activityAgents(state), cards: [], copy: AGENT_WORLD_COPY_EN, hiddenChats: new Set<string>(), focusedChat: undefined,
-        selectAgent: vi.fn(), focusAsk: vi.fn(), onAnswer: undefined, registerStage: () => () => {} };
+        selectAgent: vi.fn(), focusAsk: vi.fn(), onAnswer: undefined };
     const file = graph.nodes.find(n => n.ref.endsWith('api/routes.ts'))!;
     const station = model.stations.stations.find(s => s.refs.includes(file.ref))!;
     for (const drill of [null, 'package:' + station.id]) {

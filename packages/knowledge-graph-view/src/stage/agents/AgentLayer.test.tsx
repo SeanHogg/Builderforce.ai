@@ -43,7 +43,7 @@ describe('plates follow the figures', () => {
     const ask: WorldAsk = { id: 'q', agentId: 'a', kind: 'question', question: 'Which colour?', options: ['red'], ts: 1 };
     const activity: WorldActivity = {
         agents: [agent], cards: askCards([ask], undefined, false), copy, focusedChat: undefined, hiddenChats: new Set(),
-        focusAsk: vi.fn(), selectAgent: vi.fn(), onAnswer: undefined, registerStage: () => () => {},
+        focusAsk: vi.fn(), selectAgent: vi.fn(), onAnswer: undefined,
     };
     // The crowd sends the agent to x 0; its figure is wherever its walker is.
     const layout = { shown: [agent], unit: 1, world: true,

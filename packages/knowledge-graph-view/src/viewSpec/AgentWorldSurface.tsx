@@ -9,6 +9,7 @@ import { fillTemplate } from '../template';
 import { personAgent, WorldActivityContext } from './worldActivity';
 import { useWorldActivity } from './useWorldActivity';
 import { EmptyAgentLot } from '../stage/agents/EmptyAgentLot';
+import { StageRegistryContext, useStageRegistry } from '../stage/stageRegistry';
 import { panelShareOf } from '../stage/interaction/frameBeside';
 import { replayCommits, WorldGraphContext, type GraphChrome, type RigChrome, type SceneChrome } from './worldGraph';
 import type { AgentWorldSurfaceProps, ReplaySelection, SiteSignState } from './agentWorldTypes';
@@ -128,6 +129,8 @@ export function AgentWorldSurface({
         const commits = replayCommits(graph.commits, replay);
         return replayHistory(scrubAt === undefined ? commits : commits.filter(c => Date.parse(c.at) <= scrubAt));
     }, [rewound, rewind, scrubAt, replaying, worldState, graph?.commits, replayHistory, replay]);
+    // The stages drawing here, counted whether or not an agent is active (the lot covers only a shell with none).
+    const stageRegistry = useStageRegistry();
     const workforce = useWorldActivity({ world: activityState, copy, tab, open: tabVisible, live, choose, onAnswer, onPause, canPause, chats, listed: live && tabPanels?.agents ? listedAgentIds : undefined });
     const stageActivity = useMemo(() => {
         const activity = workforce.activity;
@@ -219,7 +222,7 @@ export function AgentWorldSurface({
     const editor = hasEditor ? <div className="aw-edwrap">{editorTree ? <div className="aw-edtree" aria-label={copy.editorFiles}>{editorTree}</div> : null}
         <div className="aw-edpane">{tabPanels?.editor ?? (stageCode ? <div ref={setEditorMount} data-world-editor="" /> : <p className="aw-empty">{copy.emptyEditor}</p>)}</div></div> : undefined;
     // The empty lot draws its own Flat control; the control column stands for a stage, before and after it publishes.
-    const lotShown = workforce.needsLot && (!stage || effectiveSite.status === 'empty' || effectiveSite.status === 'idle');
+    const lotShown = stageRegistry.needsLot && (!stage || effectiveSite.status === 'empty' || effectiveSite.status === 'idle');
     const siteSign = <SiteSign site={effectiveSite} plan={graph?.plan} diagnostics={graph?.diagnostics} copy={copy} onAction={actOnSite} />;
     const headerTools: WorldHeaderToolsProps = { copy, graph, stages, onStage: pickStage, places, query, onQuery: search, onPickPlace: openPlace, setViews, menu, onPinpoint: pinpoint, searchRef };
 
@@ -235,7 +238,7 @@ export function AgentWorldSurface({
             <WorldModeContext.Provider value={shell.modeValue}>
             <div className="aw-stage" data-site-status={effectiveSite.status} data-mode={shell.mode}>
                 <WorkspaceSiteContext.Provider value={worldSite}><ConstructionSiteContext.Provider value={effectiveSite}><WorldActivityContext.Provider value={stageActivity}>
-                    <div className="aw-stage__content"><WorldGraphContext.Provider value={graphShell}>{stage}</WorldGraphContext.Provider></div>
+                    <div className="aw-stage__content"><StageRegistryContext.Provider value={stageRegistry.registry}><WorldGraphContext.Provider value={graphShell}>{stage}</WorldGraphContext.Provider></StageRegistryContext.Provider></div>
                     {veilSite.status !== 'ready' ? <StageVeil site={veilSite} copy={copy} diagnostics={graph?.diagnostics} onAction={actOnSite}
                         actionShown={Boolean(actOnSite && visibleSignAction(veilSite, graph?.plan, graph?.diagnostics))} /> : null}
                     {lotShown ? <EmptyAgentLot labels={stageLabels} /> : null}

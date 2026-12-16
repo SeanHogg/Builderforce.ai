@@ -11,6 +11,7 @@ import type { SceneProps } from '../../surface/registry';
 import type { CompareView } from '../../surface/compareModel';
 import type { DiffKind } from '../../compute/compare';
 import { useStageRenderer } from '../stageHooks';
+import { useRegisterStage } from '../stageRegistry';
 import { StageFallback } from './StageFallback';
 import type { PlacementCamera } from '../types';
 import { StageFactoryContext } from './StageFactoryContext';
@@ -68,6 +69,8 @@ export interface StageHostProps extends SceneProps, StageCodeProps, StageCompare
 }
 
 export default function StageHost({ fallback: Fallback, onStageFallen, ...p }: StageHostProps) {
+    // The World shell's empty lot never covers this host: not while its renderer is made, nor its List fallback.
+    useRegisterStage(true);
     const factory = useContext(StageFactoryContext);
     const renderer = useStageRenderer(factory);
     const trace = useRenderTrace();

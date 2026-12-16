@@ -1,3 +1,19 @@
+## ✅ RESOLVED 2026-12-16 — AE-G107 the web Agent World draws again
+
+On builderforce.ai/create the World's world level showed a dark background with HQ, App and Insights labels, a Flat button and a zoom rail. That screen was the World's **empty lot** (`EmptyAgentLot`, opaque over the stage). The code city underneath it was drawing; the lot covered it.
+
+- **Root cause.** A stage counted for the shell only through `WorldActivity.registerStage` (`stage/Stage.tsx`, old line 284). The activity object exists only when the host passes world activity (`viewSpec/useWorldActivity.tsx`, `world ? {...} : null`). The web Canvas passes a `stage` and no `worldState`, so its code city never registered. `needsLot` was then always true, and `AgentWorldSurface` laid the lot over the city whenever the site was idle or empty. VS Code passes `worldState`, which is why it still drew.
+- **Fix.** Stage registration is its own seam, `stage/stageRegistry.ts`. `AgentWorldSurface` provides `StageRegistryContext` whether or not an agent is active. `useRegisterStage` counts every `Stage` (bar the lot's own) and every `StageHost` for its whole life, so the lot also never covers a host whose renderer is still being made or whose stage fell back to the List. `registerStage` and `needsLot` are removed from `WorldActivity` and `useWorldActivity`.
+- **The lot's own renderer.** `EmptyAgentLot` made its renderer in `useMemo` and disposed it in an effect cleanup. On an effect remount (StrictMode, a re-shown lot) it went on drawing with the renderer it had just disposed. It now uses the stage hosts' one lifecycle, `useStageRenderer`.
+- **Why the lot's own scene was blank in production.** The last green Release was `b60744317`; every Release since `b2202738c` has failed. Production therefore runs without the fog fix (`b2202738c`: three's default 1..1000 fog band painted every GL surface in the fog colour, which is the stage background, while the DOM signs still drew) and without frame-failure recovery for the lot (`55d94b756`). Both are on main and ship with the next green Release.
+- **Tests.** `regression:` `stage/agents/emptyAgentLot.test.tsx` covers four cases:
+  - a supplied stage with no world activity is not covered;
+  - a host showing its List fallback is not covered;
+  - the lot shows when there is no stage;
+  - under StrictMode the lot never draws with a disposed renderer.
+
+  Fixture objects in five tests drop the removed `registerStage` field; no assertion changed.
+
 ## ✅ RESOLVED 2026-12-16 — UP-G016 / DEFER-G019 one byte format everywhere
 
 Operator decision: "there should be 1 copy of output". Byte sizes rendered four different ways (`0 KB`, `3072.0 KB`, `12KB`, `1.50MB`), and the shared `@builderforce/format-bytes` still took per-caller options.

@@ -24,7 +24,7 @@ const panel = (s: WorkingChangeSet | null): ChangesPanelData => ({
 });
 const activity = (agents: WorldActivity['agents'], hidden: string[] = []): WorldActivity => ({
     agents, cards: [], copy: {} as WorldActivity['copy'], focusedChat: undefined, hiddenChats: new Set(hidden),
-    focusAsk: vi.fn(), selectAgent: vi.fn(), onAnswer: undefined, registerStage: () => () => undefined,
+    focusAsk: vi.fn(), selectAgent: vi.fn(), onAnswer: undefined,
 });
 const crew: WorldActivity['agents'] = [
     { id: 'impl', role: 'Implement', focus: 'api/routes.ts', colorIndex: 2 },

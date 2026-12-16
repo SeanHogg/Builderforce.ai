@@ -17,6 +17,7 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { WorldActivityContext } from '../viewSpec/worldActivity';
 import { WorldModeContext } from '../viewSpec/worldMode';
+import { useRegisterStage } from './stageRegistry';
 import { AgentPlates, agentLayout } from './agents/AgentLayer';
 import { WorldScene } from './world/WorldScene';
 import { useWorldRig } from './world/useWorldRig';
@@ -281,8 +282,8 @@ export function Stage(p: StageProps) {
     useRigWalk(rig, { active: walking && !!isWorld, speed: WALK_SPEED, distance: WALK_DISTANCE, reducedMotion: !!p.reducedMotion, onExit: () => setMode('look'), invalidate: () => bus.invalidate() });
     // Walking is the world's: a drill into a building (or a flat view) is not walkable, so the mode returns to Look.
     useEffect(() => { if (walking && placement && !isWorld) setMode('look'); }, [walking, placement, isWorld, setMode]);
-    const register = activity?.registerStage;
-    useLayoutEffect(() => p.emptyLot ? undefined : register?.(), [p.emptyLot, register]);
+    // Counted by the World shell (its empty lot shows only while no stage is), whether or not any agent is active.
+    useRegisterStage(!p.emptyLot);
     const crowd = useMemo(() => activity && placement && activity.agents.length ? agentLayout(activity, keys, placement, bus) : null,
         [activity, keys, placement, bus, depth]);
     // A tilt asked for from outside lands only when the depth is on the other side of flat (never undoes a drag). With the

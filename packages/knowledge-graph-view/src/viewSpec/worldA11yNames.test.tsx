@@ -15,7 +15,7 @@ describe('accessible names', () => {
     it('regression: the ask pill\'s name starts with the text it shows, then the question', () => {
         const card = askCards([{ id: 'q', agentId: 'a', kind: 'question', question: 'Which?', options: ['a'], ts: 1 }], undefined, false)[0]!;
         const activity: WorldActivity = { agents: [{ id: 'a', role: 'Worker' }], cards: [card], copy, focusedChat: undefined, hiddenChats: new Set(),
-            focusAsk: vi.fn(), selectAgent: vi.fn(), onAnswer: undefined, registerStage: () => () => {} };
+            focusAsk: vi.fn(), selectAgent: vi.fn(), onAnswer: undefined };
         render(<WorldAskCard card={card} activity={activity} variant="pill" />);
         const pill = screen.getByRole('button', { name: `${copy.askPillQuestion} Which?` });
         expect(pill.textContent).toBe(copy.askPillQuestion);

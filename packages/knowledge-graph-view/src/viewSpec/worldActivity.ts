@@ -11,7 +11,6 @@ export interface WorldActivity {
     focusAsk(id: string): void;
     selectAgent(id: string): void;
     onAnswer: ((decision: AskDecision) => Promise<void>) | undefined;
-    registerStage(): () => void;
     /** Pause / Resume of an agent's run (`agentPausePort`); absent when the host cannot pause one. */
     pause?: AgentPausePort;
 }

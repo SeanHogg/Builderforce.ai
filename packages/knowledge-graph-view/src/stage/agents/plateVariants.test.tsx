@@ -29,7 +29,7 @@ describe('the picked plate', () => {
     it('regression: the plates follow the world\'s pick', () => {
         const agent: PlateAgent = { id: 'a', role: 'Builder', name: 'Builder' };
         const activity: WorldActivity = { agents: [agent], cards: [], copy, focusedChat: undefined, hiddenChats: new Set(),
-            focusAsk: vi.fn(), selectAgent: vi.fn(), onAnswer: undefined, registerStage: () => () => {} };
+            focusAsk: vi.fn(), selectAgent: vi.fn(), onAnswer: undefined };
         const layout = { shown: [agent], unit: 1, world: true,
             frame: { poses: [{ agentId: 'a', index: 0, x: 0, y: 0, z: 0, yaw: 0 }], dim: [{ id: 'a', opacity: 1, dimmed: false }], matrices: new Float32Array(16), plates: [], tethers: [] },
         } as unknown as ActivityLayout;
@@ -68,7 +68,7 @@ describe('the focused chat\'s lead', () => {
 describe('the ask card links to the chat', () => {
     const card = askCards([{ id: 'q', agentId: 'chat:1', kind: 'question', question: 'Which?', options: ['a'], ts: 1 }], undefined, false)[0]!;
     const activityWith = (agents: WorldActivity['agents']): WorldActivity => ({ agents, cards: [card], copy, focusedChat: undefined, hiddenChats: new Set(),
-        focusAsk: vi.fn(), selectAgent: vi.fn(), onAnswer: undefined, registerStage: () => () => {} });
+        focusAsk: vi.fn(), selectAgent: vi.fn(), onAnswer: undefined });
 
     it('regression: an agent working in a chat can be answered there: the link opens it', () => {
         const activity = activityWith([lead]);
