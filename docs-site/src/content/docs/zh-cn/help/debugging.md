@@ -40,7 +40,7 @@ x-i18n:
 为了快速迭代，在文件监视器下运行 Gateway 网关：
 
 ```bash
-pnpm gateway:watch --force
+pnpm --dir agent-runtime gateway:watch --force
 ```
 
 这映射到：
@@ -61,11 +61,11 @@ tsx watch src/entry.ts gateway --force
 推荐流程（dev 配置文件 + dev 引导）：
 
 ```bash
-pnpm gateway:dev
+pnpm --dir agent-runtime gateway:dev
 BUILDERFORCE_AGENTS_PROFILE=dev builderforce tui
 ```
 
-如果你还没有全局安装，请通过 `pnpm builderforce ...` 运行 CLI。
+如果你还没有全局安装，请在仓库根目录通过 `pnpm --dir agent-runtime builderforce ...` 运行 CLI。
 
 这会执行：
 
@@ -87,7 +87,7 @@ BUILDERFORCE_AGENTS_PROFILE=dev builderforce tui
 重置流程（全新开始）：
 
 ```bash
-pnpm gateway:dev:reset
+pnpm --dir agent-runtime gateway:dev:reset
 ```
 
 注意：`--dev` 是**全局**配置文件标志，会被某些运行器吞掉。
@@ -113,13 +113,13 @@ BuilderForce Agents 可以在任何过滤/格式化之前记录**原始助手流
 通过 CLI 启用：
 
 ```bash
-pnpm gateway:watch --force --raw-stream
+pnpm --dir agent-runtime gateway:watch --force --raw-stream
 ```
 
 可选路径覆盖：
 
 ```bash
-pnpm gateway:watch --force --raw-stream --raw-stream-path ~/.builderforce/logs/raw-stream.jsonl
+pnpm --dir agent-runtime gateway:watch --force --raw-stream --raw-stream-path ~/.builderforce/logs/raw-stream.jsonl
 ```
 
 等效环境变量：

@@ -24,7 +24,7 @@ Remote mode supports two transports:
 
 ## Prereqs on the remote host
 
-1. Install Node + pnpm and build/install the BuilderForce Agents CLI (`pnpm install && pnpm build && pnpm link --global`).
+1. Install Node + pnpm and build/install the BuilderForce Agents CLI (from the repo root: `pnpm install --filter "{./agent-runtime/**}..." && pnpm --dir agent-runtime build && pnpm --dir agent-runtime link --global`).
 2. Ensure `builderforce` is on PATH for non-interactive shells (symlink into `/usr/local/bin` or `/opt/homebrew/bin` if needed).
 3. Open SSH with key auth. We recommend **Tailscale** IPs for stable reachability off-LAN.
 

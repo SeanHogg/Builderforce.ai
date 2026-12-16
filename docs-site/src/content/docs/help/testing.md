@@ -22,16 +22,16 @@ This doc is a “how we test” guide:
 
 Most days:
 
-- Full gate (expected before push): `pnpm build && pnpm check && pnpm test`
+- Full gate (expected before push): `pnpm --dir agent-runtime build && pnpm --dir agent-runtime check && pnpm --dir agent-runtime test`
 
 When you touch tests or want extra confidence:
 
-- Coverage gate: `pnpm test:coverage`
-- E2E suite: `pnpm test:e2e`
+- Coverage gate: `pnpm --dir agent-runtime test:coverage`
+- E2E suite: `pnpm --dir agent-runtime test:e2e`
 
 When debugging real providers/models (requires real creds):
 
-- Live suite (models + gateway tool/image probes): `pnpm test:live`
+- Live suite (models + gateway tool/image probes): `pnpm --dir agent-runtime test:live`
 
 Tip: when you only need one failing case, prefer narrowing live tests via the allowlist env vars described below.
 
@@ -41,7 +41,7 @@ Think of the suites as “increasing realism” (and increasing flakiness/cost):
 
 ### Unit / integration (default)
 
-- Command: `pnpm test`
+- Command: `pnpm --dir agent-runtime test`
 - Config: `scripts/test-parallel.mjs` (runs `vitest.unit.config.ts`, `vitest.extensions.config.ts`, `vitest.gateway.config.ts`)
 - Files: `src/**/*.test.ts`, `extensions/**/*.test.ts`
 - Scope:
@@ -59,7 +59,7 @@ Think of the suites as “increasing realism” (and increasing flakiness/cost):
 
 ### E2E (gateway smoke)
 
-- Command: `pnpm test:e2e`
+- Command: `pnpm --dir agent-runtime test:e2e`
 - Config: `vitest.e2e.config.ts`
 - Files: `src/**/*.e2e.test.ts`
 - Runtime defaults:
@@ -79,10 +79,10 @@ Think of the suites as “increasing realism” (and increasing flakiness/cost):
 
 ### Live (real providers + real models)
 
-- Command: `pnpm test:live`
+- Command: `pnpm --dir agent-runtime test:live`
 - Config: `vitest.live.config.ts`
 - Files: `src/**/*.live.test.ts`
-- Default: **enabled** by `pnpm test:live` (sets `BUILDERFORCE_AGENTS_LIVE_TEST=1`)
+- Default: **enabled** by `pnpm --dir agent-runtime test:live` (sets `BUILDERFORCE_AGENTS_LIVE_TEST=1`)
 - Scope:
   - “Does this provider/model actually work _today_ with real creds?”
   - Catch provider format changes, tool-calling quirks, auth issues, and rate limit behavior
@@ -97,9 +97,9 @@ Think of the suites as “increasing realism” (and increasing flakiness/cost):
 
 Use this decision table:
 
-- Editing logic/tests: run `pnpm test` (and `pnpm test:coverage` if you changed a lot)
-- Touching gateway networking / WS protocol / pairing: add `pnpm test:e2e`
-- Debugging “my bot is down” / provider-specific failures / tool calling: run a narrowed `pnpm test:live`
+- Editing logic/tests: run `pnpm --dir agent-runtime test` (and `pnpm --dir agent-runtime test:coverage` if you changed a lot)
+- Touching gateway networking / WS protocol / pairing: add `pnpm --dir agent-runtime test:e2e`
+- Debugging “my bot is down” / provider-specific failures / tool calling: run a narrowed `pnpm --dir agent-runtime test:live`
 
 ## Live: model smoke (profile keys)
 
@@ -116,8 +116,8 @@ Live tests are split into two layers so we can isolate failures:
   - Use `getApiKeyForModel` to select models you have creds for
   - Run a small completion per model (and targeted regressions where needed)
 - How to enable:
-  - `pnpm test:live` (or `BUILDERFORCE_AGENTS_LIVE_TEST=1` if invoking Vitest directly)
-- Set `BUILDERFORCE_AGENTS_LIVE_MODELS=modern` (or `all`, alias for modern) to actually run this suite; otherwise it skips to keep `pnpm test:live` focused on gateway smoke
+  - `pnpm --dir agent-runtime test:live` (or `BUILDERFORCE_AGENTS_LIVE_TEST=1` if invoking Vitest directly)
+- Set `BUILDERFORCE_AGENTS_LIVE_MODELS=modern` (or `all`, alias for modern) to actually run this suite; otherwise it skips to keep `pnpm --dir agent-runtime test:live` focused on gateway smoke
 - How to select models:
   - `BUILDERFORCE_AGENTS_LIVE_MODELS=modern` to run the modern allowlist (Opus/Sonnet/Haiku 4.5, GPT-5.x + Codex, Gemini 3, GLM 4.7, MiniMax M2.1, Grok 4)
   - `BUILDERFORCE_AGENTS_LIVE_MODELS=all` is an alias for the modern allowlist
@@ -148,7 +148,7 @@ Live tests are split into two layers so we can isolate failures:
   - image probe: the test attaches a generated PNG (cat + randomized code) and expects the model to return `cat <CODE>`.
   - Implementation reference: `src/gateway/gateway-models.profiles.live.test.ts` and `src/gateway/live-image-probe.ts`.
 - How to enable:
-  - `pnpm test:live` (or `BUILDERFORCE_AGENTS_LIVE_TEST=1` if invoking Vitest directly)
+  - `pnpm --dir agent-runtime test:live` (or `BUILDERFORCE_AGENTS_LIVE_TEST=1` if invoking Vitest directly)
 - How to select models:
   - Default: modern allowlist (Opus/Sonnet/Haiku 4.5, GPT-5.x + Codex, Gemini 3, GLM 4.7, MiniMax M2.1, Grok 4)
   - `BUILDERFORCE_AGENTS_LIVE_GATEWAY_MODELS=all` is an alias for the modern allowlist
@@ -177,7 +177,7 @@ builderforce models list --json
 - Test: `src/agents/anthropic.setup-token.live.test.ts`
 - Goal: verify Claude Code CLI setup-token (or a pasted setup-token profile) can complete an Anthropic prompt.
 - Enable:
-  - `pnpm test:live` (or `BUILDERFORCE_AGENTS_LIVE_TEST=1` if invoking Vitest directly)
+  - `pnpm --dir agent-runtime test:live` (or `BUILDERFORCE_AGENTS_LIVE_TEST=1` if invoking Vitest directly)
   - `BUILDERFORCE_AGENTS_LIVE_SETUP_TOKEN=1`
 - Token sources (pick one):
   - Profile: `BUILDERFORCE_AGENTS_LIVE_SETUP_TOKEN_PROFILE=anthropic:setup-token-test`
@@ -189,7 +189,7 @@ Setup example:
 
 ```bash
 builderforce models auth paste-token --provider anthropic --profile-id anthropic:setup-token-test
-BUILDERFORCE_AGENTS_LIVE_SETUP_TOKEN=1 BUILDERFORCE_AGENTS_LIVE_SETUP_TOKEN_PROFILE=anthropic:setup-token-test pnpm test:live src/agents/anthropic.setup-token.live.test.ts
+BUILDERFORCE_AGENTS_LIVE_SETUP_TOKEN=1 BUILDERFORCE_AGENTS_LIVE_SETUP_TOKEN_PROFILE=anthropic:setup-token-test pnpm --dir agent-runtime test:live src/agents/anthropic.setup-token.live.test.ts
 ```
 
 ## Live: CLI backend smoke (Claude Code CLI or other local CLIs)
@@ -197,7 +197,7 @@ BUILDERFORCE_AGENTS_LIVE_SETUP_TOKEN=1 BUILDERFORCE_AGENTS_LIVE_SETUP_TOKEN_PROF
 - Test: `src/gateway/gateway-cli-backend.live.test.ts`
 - Goal: validate the Gateway + agent pipeline using a local CLI backend, without touching your default config.
 - Enable:
-  - `pnpm test:live` (or `BUILDERFORCE_AGENTS_LIVE_TEST=1` if invoking Vitest directly)
+  - `pnpm --dir agent-runtime test:live` (or `BUILDERFORCE_AGENTS_LIVE_TEST=1` if invoking Vitest directly)
   - `BUILDERFORCE_AGENTS_LIVE_CLI_BACKEND=1`
 - Defaults:
   - Model: `claude-cli/claude-sonnet-4-6`
@@ -220,7 +220,7 @@ Example:
 ```bash
 BUILDERFORCE_AGENTS_LIVE_CLI_BACKEND=1 \
   BUILDERFORCE_AGENTS_LIVE_CLI_BACKEND_MODEL="claude-cli/claude-sonnet-4-6" \
-  pnpm test:live src/gateway/gateway-cli-backend.live.test.ts
+  pnpm --dir agent-runtime test:live src/gateway/gateway-cli-backend.live.test.ts
 ```
 
 ### Recommended live recipes
@@ -228,17 +228,17 @@ BUILDERFORCE_AGENTS_LIVE_CLI_BACKEND=1 \
 Narrow, explicit allowlists are fastest and least flaky:
 
 - Single model, direct (no gateway):
-  - `BUILDERFORCE_AGENTS_LIVE_MODELS="openai/gpt-5.2" pnpm test:live src/agents/models.profiles.live.test.ts`
+  - `BUILDERFORCE_AGENTS_LIVE_MODELS="openai/gpt-5.2" pnpm --dir agent-runtime test:live src/agents/models.profiles.live.test.ts`
 
 - Single model, gateway smoke:
-  - `BUILDERFORCE_AGENTS_LIVE_GATEWAY_MODELS="openai/gpt-5.2" pnpm test:live src/gateway/gateway-models.profiles.live.test.ts`
+  - `BUILDERFORCE_AGENTS_LIVE_GATEWAY_MODELS="openai/gpt-5.2" pnpm --dir agent-runtime test:live src/gateway/gateway-models.profiles.live.test.ts`
 
 - Tool calling across several providers:
-  - `BUILDERFORCE_AGENTS_LIVE_GATEWAY_MODELS="openai/gpt-5.2,anthropic/claude-opus-4-6,google/gemini-3-flash-preview,zai/glm-4.7,minimax/minimax-m2.1" pnpm test:live src/gateway/gateway-models.profiles.live.test.ts`
+  - `BUILDERFORCE_AGENTS_LIVE_GATEWAY_MODELS="openai/gpt-5.2,anthropic/claude-opus-4-6,google/gemini-3-flash-preview,zai/glm-4.7,minimax/minimax-m2.1" pnpm --dir agent-runtime test:live src/gateway/gateway-models.profiles.live.test.ts`
 
 - Google focus (Gemini API key + Antigravity):
-  - Gemini (API key): `BUILDERFORCE_AGENTS_LIVE_GATEWAY_MODELS="google/gemini-3-flash-preview" pnpm test:live src/gateway/gateway-models.profiles.live.test.ts`
-  - Antigravity (OAuth): `BUILDERFORCE_AGENTS_LIVE_GATEWAY_MODELS="google-antigravity/claude-opus-4-6-thinking,google-antigravity/gemini-3-pro-high" pnpm test:live src/gateway/gateway-models.profiles.live.test.ts`
+  - Gemini (API key): `BUILDERFORCE_AGENTS_LIVE_GATEWAY_MODELS="google/gemini-3-flash-preview" pnpm --dir agent-runtime test:live src/gateway/gateway-models.profiles.live.test.ts`
+  - Antigravity (OAuth): `BUILDERFORCE_AGENTS_LIVE_GATEWAY_MODELS="google-antigravity/claude-opus-4-6-thinking,google-antigravity/gemini-3-pro-high" pnpm --dir agent-runtime test:live src/gateway/gateway-models.profiles.live.test.ts`
 
 Notes:
 
@@ -266,7 +266,7 @@ This is the “common models” run we expect to keep working:
 - MiniMax: `minimax/minimax-m2.1`
 
 Run gateway smoke with tools + image:
-`BUILDERFORCE_AGENTS_LIVE_GATEWAY_MODELS="openai/gpt-5.2,openai-codex/gpt-5.3-codex,anthropic/claude-opus-4-6,google/gemini-3-pro-preview,google/gemini-3-flash-preview,google-antigravity/claude-opus-4-6-thinking,google-antigravity/gemini-3-flash,zai/glm-4.7,minimax/minimax-m2.1" pnpm test:live src/gateway/gateway-models.profiles.live.test.ts`
+`BUILDERFORCE_AGENTS_LIVE_GATEWAY_MODELS="openai/gpt-5.2,openai-codex/gpt-5.3-codex,anthropic/claude-opus-4-6,google/gemini-3-pro-preview,google/gemini-3-flash-preview,google-antigravity/claude-opus-4-6-thinking,google-antigravity/gemini-3-flash,zai/glm-4.7,minimax/minimax-m2.1" pnpm --dir agent-runtime test:live src/gateway/gateway-models.profiles.live.test.ts`
 
 ### Baseline: tool calling (Read + optional Exec)
 
@@ -318,17 +318,17 @@ If you want to rely on env keys (e.g. exported in your `~/.profile`), run local 
 ## Deepgram live (audio transcription)
 
 - Test: `src/media-understanding/providers/deepgram/audio.live.test.ts`
-- Enable: `DEEPGRAM_API_KEY=... DEEPGRAM_LIVE_TEST=1 pnpm test:live src/media-understanding/providers/deepgram/audio.live.test.ts`
+- Enable: `DEEPGRAM_API_KEY=... DEEPGRAM_LIVE_TEST=1 pnpm --dir agent-runtime test:live src/media-understanding/providers/deepgram/audio.live.test.ts`
 
 ## Docker runners (optional “works in Linux” checks)
 
-These run `pnpm test:live` inside the repo Docker image, mounting your local config dir and workspace (and sourcing `~/.profile` if mounted):
+These run `pnpm --dir agent-runtime test:live` inside the repo Docker image, mounting your local config dir and workspace (and sourcing `~/.profile` if mounted):
 
-- Direct models: `pnpm test:docker:live-models` (script: `scripts/test-live-models-docker.sh`)
-- Gateway + dev agent: `pnpm test:docker:live-gateway` (script: `scripts/test-live-gateway-models-docker.sh`)
-- Onboarding wizard (TTY, full scaffolding): `pnpm test:docker:onboard` (script: `scripts/e2e/onboard-docker.sh`)
-- Gateway networking (two containers, WS auth + health): `pnpm test:docker:gateway-network` (script: `scripts/e2e/gateway-network-docker.sh`)
-- Plugins (custom extension load + registry smoke): `pnpm test:docker:plugins` (script: `scripts/e2e/plugins-docker.sh`)
+- Direct models: `pnpm --dir agent-runtime test:docker:live-models` (script: `scripts/test-live-models-docker.sh`)
+- Gateway + dev agent: `pnpm --dir agent-runtime test:docker:live-gateway` (script: `scripts/test-live-gateway-models-docker.sh`)
+- Onboarding wizard (TTY, full scaffolding): `pnpm --dir agent-runtime test:docker:onboard` (script: `scripts/e2e/onboard-docker.sh`)
+- Gateway networking (two containers, WS auth + health): `pnpm --dir agent-runtime test:docker:gateway-network` (script: `scripts/e2e/gateway-network-docker.sh`)
+- Plugins (custom extension load + registry smoke): `pnpm --dir agent-runtime test:docker:plugins` (script: `scripts/e2e/plugins-docker.sh`)
 
 Useful env vars:
 

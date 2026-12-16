@@ -191,7 +191,7 @@ docker compose version
 
 ```bash
 git clone https://github.com/SeanHogg/Builderforce.ai.git
-cd BuilderForce Agents
+cd Builderforce.ai
 ```
 
 This guide assumes you will build a custom image to guarantee binary persistence.
@@ -269,7 +269,7 @@ services:
     command:
       [
         "node",
-        "dist/index.js",
+        "agent-runtime/dist/index.js",
         "gateway",
         "--bind",
         "${BUILDERFORCE_AGENTS_GATEWAY_BIND}",
@@ -324,21 +324,18 @@ RUN curl -L https://github.com/steipete/wacli/releases/latest/download/wacli_Lin
 # Add more binaries below using the same pattern
 
 WORKDIR /app
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
-COPY ui/package.json ./ui/package.json
-COPY scripts ./scripts
-
-RUN corepack enable
-RUN pnpm install --frozen-lockfile
-
 COPY . .
-RUN pnpm build
-RUN pnpm ui:install
-RUN pnpm ui:build
+
+# The repo is one pnpm workspace with one root lockfile: install at the root,
+# filtered to agent-runtime and the workspace packages it uses.
+RUN corepack enable
+RUN pnpm install --frozen-lockfile --filter "{./agent-runtime/**}..."
+RUN pnpm --dir agent-runtime ui:build
+RUN pnpm --dir agent-runtime build
 
 ENV NODE_ENV=production
 
-CMD ["node","dist/index.js"]
+CMD ["node","agent-runtime/dist/index.js"]
 ```
 
 ---
@@ -423,7 +420,7 @@ All long-lived state must survive restarts, rebuilds, and reboots.
 To update BuilderForce Agents on the VM:
 
 ```bash
-cd ~/builderforce
+cd ~/Builderforce.ai
 git pull
 docker compose build
 docker compose up -d

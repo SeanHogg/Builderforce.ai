@@ -193,6 +193,16 @@ const QUICK_START_KEYS = [
   'macosDownload',
   'macosMeta',
   'note',
+  // regression: the shell-comment lines are localized now, not hard-coded in QuickStart.tsx (2026-12-16)
+  'commentOnelinerStable',
+  'commentOnelinerBeta',
+  'commentInstallStable',
+  'commentInstallBeta',
+  'commentOnboardStable',
+  'commentOnboardBeta',
+  'commentHackableInstaller',
+  'commentHackablePnpm',
+  'commentHackableBuilt',
 ] as const;
 
 const CREATION_CANVAS_TOUR_CONTROL_KEYS = [

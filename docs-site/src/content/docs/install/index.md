@@ -119,10 +119,10 @@ The **installer script** is the recommended way to install BuilderForce Agents. 
         Make the `builderforce` command available globally:
 
         ```bash
-        pnpm link --global
+        pnpm --dir agent-runtime link --global
         ```
 
-        Alternatively, skip the link and run commands via `pnpm builderforce ...` from inside the repo.
+        Alternatively, skip the link and run commands via `pnpm --dir agent-runtime builderforce ...` from the repo root.
       </Step>
       <Step title="Run onboarding">
         ```bash

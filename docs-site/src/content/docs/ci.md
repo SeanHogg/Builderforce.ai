@@ -44,8 +44,9 @@ Jobs are ordered so cheap checks fail before expensive ones run:
 ## Local Equivalents
 
 ```bash
-pnpm check          # types + lint + format
-pnpm test           # vitest tests
-pnpm check:docs     # docs format + lint + broken links
-pnpm release:check  # validate npm pack
+# from the repo root
+pnpm --dir agent-runtime check          # types + lint + format
+pnpm --dir agent-runtime test           # vitest tests
+pnpm --dir agent-runtime check:docs     # docs format + lint + broken links
+pnpm --dir agent-runtime release:check  # validate npm pack
 ```

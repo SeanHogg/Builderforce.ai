@@ -8,10 +8,10 @@ This guide summarizes a sane workflow for working on the pi integration in Build
 
 ## Type Checking and Linting
 
-- Type check and build: `pnpm build`
-- Lint: `pnpm lint`
-- Format check: `pnpm format`
-- Full gate before pushing: `pnpm lint && pnpm build && pnpm test`
+- Type check and build: `pnpm --dir agent-runtime build`
+- Lint: `pnpm --dir agent-runtime lint`
+- Format check: `pnpm --dir agent-runtime format`
+- Full gate before pushing: `pnpm --dir agent-runtime lint && pnpm --dir agent-runtime build && pnpm --dir agent-runtime test`
 
 ## Running Pi Tests
 
@@ -41,11 +41,11 @@ The script runs all pi related unit tests via these globs:
 Recommended flow:
 
 - Run the gateway in dev mode:
-  - `pnpm gateway:dev`
+  - `pnpm --dir agent-runtime gateway:dev`
 - Trigger the agent directly:
-  - `pnpm builderforce agent --message "Hello" --thinking low`
+  - `pnpm --dir agent-runtime builderforce agent --message "Hello" --thinking low`
 - Use the TUI for interactive debugging:
-  - `pnpm tui`
+  - `pnpm --dir agent-runtime tui`
 
 For tool call behavior, prompt for a `read` or `exec` action so you can see tool streaming and payload handling.
 

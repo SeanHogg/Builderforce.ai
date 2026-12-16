@@ -114,5 +114,5 @@ builderforce gateway
 Gateway 网关从 `dist/control-ui` 提供静态文件。使用以下命令构建：
 
 ```bash
-pnpm ui:build # 首次运行时自动安装 UI 依赖
+pnpm --dir agent-runtime ui:build # 首次运行时自动安装 UI 依赖
 ```

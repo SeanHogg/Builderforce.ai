@@ -95,14 +95,14 @@ builderforce onboard --install-daemon
 
 ```bash
 git clone https://github.com/SeanHogg/Builderforce.ai.git
-cd builderforce
-pnpm install
-pnpm ui:build # 首次运行时自动安装 UI 依赖
-pnpm build
+cd Builderforce.ai
+pnpm install --filter "{./agent-runtime/**}..."
+pnpm --dir agent-runtime ui:build
+pnpm --dir agent-runtime build
 builderforce onboard --install-daemon
 ```
 
-提示：如果你还没有全局安装，请通过 `pnpm builderforce ...` 运行仓库命令。
+提示：仓库是一个 pnpm 工作区，根目录只有一个锁文件（`pnpm-lock.yaml`），请在仓库根目录安装。如果你还没有全局安装，请通过 `pnpm --dir agent-runtime builderforce ...` 运行仓库命令。
 
 ### 4）其他安装选项
 

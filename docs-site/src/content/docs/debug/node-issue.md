@@ -31,13 +31,15 @@ This began after switching dev scripts from Bun to `tsx` (commit `2871657e`, 202
 ```bash
 # in repo root
 node --version
-pnpm install
+pnpm install --filter "{./agent-runtime/**}..."
+cd agent-runtime
 node --import tsx src/entry.ts status
 ```
 
 ## Minimal repro in repo
 
 ```bash
+# in agent-runtime/
 node --import tsx scripts/repro/tsx-name-repro.ts
 ```
 

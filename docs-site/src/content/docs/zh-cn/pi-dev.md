@@ -15,10 +15,10 @@ x-i18n:
 
 ## 类型检查和代码检查
 
-- 类型检查和构建：`pnpm build`
-- 代码检查：`pnpm lint`
-- 格式检查：`pnpm format`
-- 推送前完整检查：`pnpm lint && pnpm build && pnpm test`
+- 类型检查和构建：`pnpm --dir agent-runtime build`
+- 代码检查：`pnpm --dir agent-runtime lint`
+- 格式检查：`pnpm --dir agent-runtime format`
+- 推送前完整检查：`pnpm --dir agent-runtime lint && pnpm --dir agent-runtime build && pnpm --dir agent-runtime test`
 
 ## 运行 Pi 测试
 
@@ -48,11 +48,11 @@ scripts/pi/run-tests.sh --live
 推荐流程：
 
 - 以开发模式运行 Gateway 网关：
-  - `pnpm gateway:dev`
+  - `pnpm --dir agent-runtime gateway:dev`
 - 直接触发智能体：
-  - `pnpm builderforce agent --message "Hello" --thinking low`
+  - `pnpm --dir agent-runtime builderforce agent --message "Hello" --thinking low`
 - 使用 TUI 进行交互式调试：
-  - `pnpm tui`
+  - `pnpm --dir agent-runtime tui`
 
 对于工具调用行为，提示执行 `read` 或 `exec` 操作，以便查看工具流式传输和负载处理。
 

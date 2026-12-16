@@ -170,14 +170,14 @@ builderforce pairing approve whatsapp <code>
 
 ```bash
 git clone https://github.com/SeanHogg/Builderforce.ai.git
-cd builderforce
-pnpm install
-pnpm ui:build # 首次运行时自动安装 UI 依赖
-pnpm build
+cd Builderforce.ai
+pnpm install --filter "{./agent-runtime/**}..."
+pnpm --dir agent-runtime ui:build
+pnpm --dir agent-runtime build
 builderforce onboard --install-daemon
 ```
 
-如果你还没有全局安装，从仓库通过 `pnpm builderforce ...` 运行新手引导步骤。`pnpm build` 也会打包 A2UI 资源；如果你只需要运行那个步骤，使用 `pnpm canvas:a2ui:bundle`。
+如果你还没有全局安装，从仓库通过 `pnpm --dir agent-runtime builderforce ...` 运行新手引导步骤。`pnpm --dir agent-runtime build` 也会打包 A2UI 资源；如果你只需要运行那个步骤，使用 `pnpm --dir agent-runtime canvas:a2ui:bundle`。
 
 Gateway 网关（从此仓库）：
 

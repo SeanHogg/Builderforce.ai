@@ -207,7 +207,7 @@ sudo chown -R 1000:1000 /path/to/builderforce-config /path/to/builderforce-works
 
 ### 更快的重建（推荐）
 
-要加速重建，排序你的 Dockerfile 以便依赖层被缓存。这避免了除非锁文件更改否则重新运行 `pnpm install`：
+要加速重建，排序你的 Dockerfile 以便依赖层被缓存。仓库是一个 pnpm 工作区，根目录只有一个锁文件，因此 `pnpm fetch` 仅凭 `pnpm-lock.yaml` 即可填充包存储；在根锁文件更改之前，该层会被复用：
 
 ```dockerfile
 FROM node:22-bookworm
@@ -220,21 +220,22 @@ RUN corepack enable
 
 WORKDIR /app
 
-# 缓存依赖，除非包元数据更改
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
-COPY ui/package.json ./ui/package.json
-COPY scripts ./scripts
-
-RUN pnpm install --frozen-lockfile
+# 缓存包存储，除非根锁文件（或其引用的补丁）更改。
+# 根目录 package.json 固定了 `packageManager`，corepack 依据它选择 pnpm。
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY agent-runtime/patches ./agent-runtime/patches
+COPY packages/agent-tools/patches ./packages/agent-tools/patches
+COPY frontend/patches ./frontend/patches
+RUN pnpm fetch
 
 COPY . .
-RUN pnpm build
-RUN pnpm ui:install
-RUN pnpm ui:build
+RUN pnpm install --offline --frozen-lockfile --filter "{./agent-runtime/**}..."
+RUN pnpm --dir agent-runtime ui:build
+RUN pnpm --dir agent-runtime build
 
 ENV NODE_ENV=production
 
-CMD ["node","dist/index.js"]
+CMD ["node","agent-runtime/dist/index.js"]
 ```
 
 ### 渠道设置（可选）
@@ -280,7 +281,7 @@ scripts/e2e/onboard-docker.sh
 ### QR 导入冒烟测试（Docker）
 
 ```bash
-pnpm test:docker:qr
+pnpm --dir agent-runtime test:docker:qr
 ```
 
 ### 注意

@@ -25,18 +25,18 @@ x-i18n:
 
 ## 1. 安装依赖
 
-安装项目范围的依赖：
+仓库是一个 pnpm 工作区，只有一个锁文件。在仓库根目录安装 agent-runtime 及其使用的工作区包：
 
 ```bash
-pnpm install
+pnpm install --filter "{./agent-runtime/**}..."
 ```
 
 ## 2. 构建和打包应用
 
-要构建 macOS 应用并将其打包到 `dist/Builderforce.app`，运行：
+要构建 macOS 应用并将其打包到 `agent-runtime/dist/Builderforce.app`，运行：
 
 ```bash
-./scripts/package-mac-app.sh
+pnpm --dir agent-runtime mac:package
 ```
 
 如果你没有 Apple Developer ID 证书，脚本将自动使用 **ad-hoc 签名**（`-`）。

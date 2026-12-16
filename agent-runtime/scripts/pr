@@ -4,11 +4,12 @@ set -euo pipefail
 
 # If invoked from a linked worktree copy of this script, re-exec the canonical
 # script from the repository root so behavior stays consistent across worktrees.
+# The repository root is the Builderforce.ai workspace root; this script lives in agent-runtime/scripts/.
 script_self="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/$(basename "${BASH_SOURCE[0]}")"
 script_parent_dir="$(dirname "$script_self")"
 if common_git_dir=$(git -C "$script_parent_dir" rev-parse --path-format=absolute --git-common-dir 2>/dev/null); then
   canonical_repo_root="$(dirname "$common_git_dir")"
-  canonical_self="$canonical_repo_root/scripts/$(basename "${BASH_SOURCE[0]}")"
+  canonical_self="$canonical_repo_root/agent-runtime/scripts/$(basename "${BASH_SOURCE[0]}")"
   if [ "$script_self" != "$canonical_self" ] && [ -x "$canonical_self" ]; then
     exec "$canonical_self" "$@"
   fi
@@ -61,8 +62,21 @@ repo_root() {
     return
   fi
 
-  # Fallback for environments where git common-dir is unavailable.
-  (cd "$script_dir/.." && pwd)
+  # Fallback for environments where git common-dir is unavailable: agent-runtime/scripts/ -> workspace root.
+  (cd "$script_dir/../.." && pwd)
+}
+
+# The agent-runtime project inside the workspace root (the cwd once enter_worktree has run).
+RUNTIME_DIR="agent-runtime"
+
+# Test targets may be given relative to the workspace root (agent-runtime/src/x.test.ts) or to agent-runtime
+# (src/x.test.ts). Vitest runs inside agent-runtime, so it gets the agent-runtime-relative path.
+runtime_relative_target() {
+  local target="$1"
+  case "$target" in
+    "$RUNTIME_DIR"/*) printf '%s\n' "${target#"$RUNTIME_DIR"/}" ;;
+    *) printf '%s\n' "$target" ;;
+  esac
 }
 
 enter_worktree() {
@@ -164,7 +178,8 @@ run_quiet_logged() {
 }
 
 bootstrap_deps_if_needed() {
-  if [ ! -x node_modules/.bin/vitest ]; then
+  # vitest is agent-runtime's own devDependency, so pnpm links its bin under agent-runtime/, not the root.
+  if [ ! -x "$RUNTIME_DIR/node_modules/.bin/vitest" ]; then
     # The cwd is the PR worktree's root, which is the pnpm workspace root (one workspace, one lockfile): install
     # agent-runtime, its ui and extensions/* from here.
     run_quiet_logged "pnpm install (agent-runtime/**)" ".local/bootstrap-install.log" pnpm install --frozen-lockfile --filter "{./agent-runtime/**}..."
@@ -457,20 +472,24 @@ review_tests() {
   review_guard "$pr"
 
   local target
+  local runtime_targets=()
   for target in "$@"; do
-    if [ ! -f "$target" ]; then
-      echo "Missing test target file: $target"
+    local runtime_target
+    runtime_target=$(runtime_relative_target "$target")
+    if [ ! -f "$RUNTIME_DIR/$runtime_target" ]; then
+      echo "Missing test target file: $RUNTIME_DIR/$runtime_target"
       exit 1
     fi
+    runtime_targets+=("$runtime_target")
   done
 
   bootstrap_deps_if_needed
 
   local list_log=".local/review-tests-list.log"
-  run_quiet_logged "pnpm vitest list" "$list_log" pnpm vitest list "$@"
+  run_quiet_logged "pnpm vitest list" "$list_log" pnpm --dir "$RUNTIME_DIR" vitest list "${runtime_targets[@]}"
 
   local missing_list=()
-  for target in "$@"; do
+  for target in "${runtime_targets[@]}"; do
     local base
     base=$(basename "$target")
     if ! rg -F -q "$target" "$list_log" && ! rg -F -q "$base" "$list_log"; then
@@ -485,10 +504,10 @@ review_tests() {
   fi
 
   local run_log=".local/review-tests-run.log"
-  run_quiet_logged "pnpm vitest run" "$run_log" pnpm vitest run "$@"
+  run_quiet_logged "pnpm vitest run" "$run_log" pnpm --dir "$RUNTIME_DIR" vitest run "${runtime_targets[@]}"
 
   local missing_run=()
-  for target in "$@"; do
+  for target in "${runtime_targets[@]}"; do
     local base
     base=$(basename "$target")
     if ! rg -F -q "$target" "$run_log" && ! rg -F -q "$base" "$run_log"; then
@@ -632,13 +651,13 @@ validate_changelog_entry_for_pr() {
   local contrib="$2"
 
   local added_lines
-  added_lines=$(git diff --unified=0 origin/main...HEAD -- CHANGELOG.md | awk '
+  added_lines=$(git diff --unified=0 origin/main...HEAD -- "$RUNTIME_DIR/CHANGELOG.md" | awk '
     /^\+\+\+/ { next }
     /^\+/ { print substr($0, 2) }
   ')
 
   if [ -z "$added_lines" ]; then
-    echo "CHANGELOG.md is in diff but no added lines were detected."
+    echo "$RUNTIME_DIR/CHANGELOG.md is in diff but no added lines were detected."
     exit 1
   fi
 
@@ -679,28 +698,29 @@ prepare_gates() {
   local changed_files
   changed_files=$(git diff --name-only origin/main...HEAD)
   local non_docs
-  non_docs=$(printf '%s\n' "$changed_files" | grep -Ev '^(docs/|README.*\.md$|CHANGELOG\.md$|.*\.md$|.*\.mdx$|mintlify\.json$|docs\.json$)' || true)
+  non_docs=$(printf '%s\n' "$changed_files" | grep -Ev '^(docs/|(agent-runtime/)?README.*\.md$|(agent-runtime/)?CHANGELOG\.md$|.*\.md$|.*\.mdx$|(agent-runtime/)?mintlify\.json$|(agent-runtime/)?docs\.json$)' || true)
 
   local docs_only=false
   if [ -n "$changed_files" ] && [ -z "$non_docs" ]; then
     docs_only=true
   fi
 
-  # Enforce workflow policy: every prepared PR must include a changelog update.
-  if ! printf '%s\n' "$changed_files" | rg -q '^CHANGELOG\.md$'; then
-    echo "Missing CHANGELOG.md update in PR diff. This workflow requires a changelog entry."
+  # Enforce workflow policy: every prepared PR must include a changelog update (agent-runtime's own changelog).
+  if ! printf '%s\n' "$changed_files" | rg -q "^$RUNTIME_DIR/CHANGELOG\\.md\$"; then
+    echo "Missing $RUNTIME_DIR/CHANGELOG.md update in PR diff. This workflow requires a changelog entry."
     exit 1
   fi
   local contrib="${PR_AUTHOR:-}"
   validate_changelog_entry_for_pr "$pr" "$contrib"
 
-  run_quiet_logged "pnpm build" ".local/gates-build.log" pnpm build
-  run_quiet_logged "pnpm check" ".local/gates-check.log" pnpm check
+  # The workspace root's package.json has no build/check/test scripts: they are agent-runtime's.
+  run_quiet_logged "pnpm build" ".local/gates-build.log" pnpm --dir "$RUNTIME_DIR" build
+  run_quiet_logged "pnpm check" ".local/gates-check.log" pnpm --dir "$RUNTIME_DIR" check
 
   if [ "$docs_only" = "true" ]; then
     echo "Docs-only change detected with high confidence; skipping pnpm test."
   else
-    run_quiet_logged "pnpm test" ".local/gates-test.log" pnpm test
+    run_quiet_logged "pnpm test" ".local/gates-test.log" pnpm --dir "$RUNTIME_DIR" test
   fi
 
   cat > .local/gates.env <<EOF_ENV
@@ -778,10 +798,10 @@ prepare_push() {
       prep_head_sha=$(git rev-parse HEAD)
 
       bootstrap_deps_if_needed
-      run_quiet_logged "pnpm build (lease-retry)" ".local/lease-retry-build.log" pnpm build
-      run_quiet_logged "pnpm check (lease-retry)" ".local/lease-retry-check.log" pnpm check
+      run_quiet_logged "pnpm build (lease-retry)" ".local/lease-retry-build.log" pnpm --dir "$RUNTIME_DIR" build
+      run_quiet_logged "pnpm check (lease-retry)" ".local/lease-retry-check.log" pnpm --dir "$RUNTIME_DIR" check
       if [ "${DOCS_ONLY:-false}" != "true" ]; then
-        run_quiet_logged "pnpm test (lease-retry)" ".local/lease-retry-test.log" pnpm test
+        run_quiet_logged "pnpm test (lease-retry)" ".local/lease-retry-test.log" pnpm --dir "$RUNTIME_DIR" test
       fi
 
       git push --force-with-lease=refs/heads/$PR_HEAD:$lease_sha prhead HEAD:$PR_HEAD

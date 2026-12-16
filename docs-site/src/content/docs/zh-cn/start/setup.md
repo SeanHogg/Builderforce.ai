@@ -21,7 +21,7 @@ x-i18n:
 
 - **个性化设置存放在仓库之外：** `~/.builderforce/workspace`（工作区）+ `~/.builderforce/builderforce.json`（配置）。
 - **稳定工作流：** 安装 macOS 应用；让它运行内置的 Gateway 网关。
-- **前沿工作流：** 通过 `pnpm gateway:watch` 自己运行 Gateway 网关，然后让 macOS 应用以本地模式连接。
+- **前沿工作流：** 通过 `pnpm --dir agent-runtime gateway:watch` 自己运行 Gateway 网关，然后让 macOS 应用以本地模式连接。
 
 ## 先决条件（从源码）
 
@@ -48,7 +48,7 @@ builderforce setup
 builderforce setup
 ```
 
-如果你还没有全局安装，通过 `pnpm builderforce setup` 运行它。
+如果你还没有全局安装，通过 `pnpm --dir agent-runtime builderforce setup` 运行它。
 
 ## 稳定工作流（macOS 应用优先）
 
@@ -80,14 +80,16 @@ builderforce health
 如果你也想让 macOS 应用保持前沿：
 
 ```bash
-./scripts/restart-mac.sh
+pnpm --dir agent-runtime mac:restart
 ```
 
 ### 1) 启动开发 Gateway 网关
 
+在仓库根目录运行（一个 pnpm 工作区，一个锁文件）：
+
 ```bash
-pnpm install
-pnpm gateway:watch
+pnpm install --filter "{./agent-runtime/**}..."
+pnpm --dir agent-runtime gateway:watch
 ```
 
 `gateway:watch` 以监视模式运行 Gateway 网关，并在 TypeScript 更改时重新加载。
@@ -132,7 +134,7 @@ builderforce health
 ## 更新（不破坏你的设置）
 
 - 将 `~/.builderforce/workspace` 和 `~/.builderforce/` 保持为"你的东西"；不要将个人提示/配置放入 `builderforce` 仓库。
-- 更新源码：`git pull` + `pnpm install`（当锁文件更改时）+ 继续使用 `pnpm gateway:watch`。
+- 更新源码：`git pull` + 在仓库根目录运行 `pnpm install --filter "{./agent-runtime/**}..."`（当根目录的 `pnpm-lock.yaml` 更改时）+ 继续使用 `pnpm --dir agent-runtime gateway:watch`。
 
 ## Linux（systemd 用户服务）
 

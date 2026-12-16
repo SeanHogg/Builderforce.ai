@@ -65,11 +65,11 @@ Client                    Gateway
 
 ## 当前流程
 
-- `pnpm protocol:gen`
+- `pnpm --dir agent-runtime protocol:gen`
   - 将 JSON Schema（draft‑07）写入 `dist/protocol.schema.json`
-- `pnpm protocol:gen:swift`
+- `pnpm --dir agent-runtime protocol:gen:swift`
   - 生成 Swift Gateway 网关模型
-- `pnpm protocol:check`
+- `pnpm --dir agent-runtime protocol:check`
   - 运行两个生成器并验证输出已提交
 
 ## 模式在运行时的使用方式
@@ -241,7 +241,7 @@ export const systemHandlers: GatewayRequestHandlers = {
 4. **重新生成**
 
 ```bash
-pnpm protocol:check
+pnpm --dir agent-runtime protocol:check
 ```
 
 5. **测试 + 文档**
@@ -280,5 +280,5 @@ Swift 生成器输出：
 ## 当你更改模式时
 
 1. 更新 TypeBox 模式。
-2. 运行 `pnpm protocol:check`。
+2. 运行 `pnpm --dir agent-runtime protocol:check`。
 3. 提交重新生成的 schema + Swift 模型。

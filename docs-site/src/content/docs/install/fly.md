@@ -26,7 +26,7 @@ description: Deploy BuilderForce Agents on Fly.io
 ```bash
 # Clone the repo
 git clone https://github.com/SeanHogg/Builderforce.ai.git
-cd BuilderForce Agents
+cd Builderforce.ai
 
 # Create a new Fly app (pick your own name)
 fly apps create my-builderforce

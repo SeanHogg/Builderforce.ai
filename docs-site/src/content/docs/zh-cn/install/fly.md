@@ -33,7 +33,7 @@ x-i18n:
 ```bash
 # Clone the repo
 git clone https://github.com/SeanHogg/Builderforce.ai.git
-cd builderforce
+cd Builderforce.ai
 
 # Create a new Fly app (pick your own name)
 fly apps create my-builderforce

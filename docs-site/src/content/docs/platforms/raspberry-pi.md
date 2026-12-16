@@ -119,10 +119,11 @@ curl -fsSL https://builderforce.ai/install.sh | bash
 
 ```bash
 git clone https://github.com/SeanHogg/Builderforce.ai.git
-cd BuilderForce Agents
-npm install
-npm run build
-npm link
+cd Builderforce.ai
+pnpm install --filter "{./agent-runtime/**}..."
+pnpm --dir agent-runtime ui:build
+pnpm --dir agent-runtime build
+pnpm --dir agent-runtime link --global
 ```
 
 The hackable install gives you direct access to logs and code — useful for debugging ARM-specific issues.
@@ -307,8 +308,8 @@ free -h
 journalctl -u builderforce --no-pager -n 100
 
 # Common fix: rebuild
-cd ~/builderforce  # if using hackable install
-npm run build
+cd ~/Builderforce.ai  # if using hackable install
+pnpm --dir agent-runtime build
 sudo systemctl restart builderforce
 ```
 

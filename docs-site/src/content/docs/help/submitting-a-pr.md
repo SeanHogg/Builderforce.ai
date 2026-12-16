@@ -12,12 +12,12 @@ Thanks for contributing to BuilderForce Agents! Here's what we expect before you
 - **Test locally** — run your changes against a real BuilderForce Agents instance
 - **Run the full gate:**
   ```sh
-  pnpm build && pnpm check && pnpm test
+  pnpm --dir agent-runtime build && pnpm --dir agent-runtime check && pnpm --dir agent-runtime test
   ```
 - **Ensure CI checks pass** — the gate must be green before requesting review
 - **Keep PRs focused** — one thing per PR; do not mix unrelated concerns
 - **Describe what and why** — the PR description should explain _what_ you changed and _why_
-- **Never manually edit `version` in `package.json`** — use `pnpm release` (or `pnpm plugins:sync` after a root version bump) to keep all extension versions in sync
+- **Never manually edit `version` in `package.json`** — use `pnpm --dir agent-runtime release` (or `pnpm --dir agent-runtime plugins:sync` after an agent-runtime version bump) to keep all extension versions in sync
 
 ## AI / Vibe-Coded PRs
 
@@ -34,7 +34,7 @@ AI PRs are first-class citizens here. We just need transparency so reviewers kno
 
 ## Changelog
 
-Every user-facing change must have a changelog entry. Add it to `CHANGELOG.md` under the appropriate section:
+Every user-facing change must have a changelog entry. Add it to `agent-runtime/CHANGELOG.md` under the appropriate section:
 
 - **Changes** — new features, enhancements
 - **Fixes** — bug fixes
@@ -68,7 +68,7 @@ The root `tsconfig.json` is configured for legacy decorators (`experimentalDecor
 ## Review Checklist
 
 - [ ] Locally tested with a real BuilderForce Agents instance
-- [ ] `pnpm build && pnpm check && pnpm test` passes
+- [ ] `pnpm --dir agent-runtime build && pnpm --dir agent-runtime check && pnpm --dir agent-runtime test` passes
 - [ ] Changelog entry added (if user-facing)
 - [ ] PR description explains what and why
 - [ ] No unrelated changes included

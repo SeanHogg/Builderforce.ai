@@ -212,7 +212,8 @@ test('regression: jobs whose Brain dist comes from prepare-brain install with --
 test('regression: an unfiltered whole-workspace install must be asked for explicitly', () => {
   const action = readGithub('actions/pnpm-install/action.yml');
   assert.match(action, /\n  all:\n/);
-  assert.match(action, /neither `filters` nor `all: 'true'`/);
+  // regression: the bash-escaped backticks are what the action holds (2026-12-16)
+  assert.match(action, /neither \\`filters\\` nor \\`all: 'true'\\`/);
   for (const file of INSTALLING_FILES) {
     const text = readGithub(file);
     for (const [at] of [...text.matchAll(/uses: \.\/\.github\/actions\/pnpm-install/g)].map((m) => [m.index])) {

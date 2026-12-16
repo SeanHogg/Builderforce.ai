@@ -515,7 +515,7 @@ builderforce channels login
 
 ### `main` 上的构建错误 — 标准修复路径是什么？
 
-1. `git pull origin main && pnpm install`
+1. `git pull origin main && pnpm install --filter "{./agent-runtime/**}..."`（在仓库根目录运行）
 2. `builderforce doctor`
 3. 检查 GitHub issues 或 Discord
 4. 临时变通方法：检出较旧的提交
@@ -528,9 +528,9 @@ builderforce channels login
 典型恢复：
 
 ```bash
-git status   # 确保你在仓库根目录
-pnpm install
-pnpm build
+git status   # 确保你在仓库根目录（唯一的 pnpm 工作区和锁文件都在这里）
+pnpm install --filter "{./agent-runtime/**}..."
+pnpm --dir agent-runtime build
 builderforce doctor
 builderforce gateway restart
 ```

@@ -222,7 +222,8 @@ If you choose to run as root for convenience, you accept the security tradeoff.
 ### Faster rebuilds (recommended)
 
 To speed up rebuilds, order your Dockerfile so dependency layers are cached.
-This avoids re-running `pnpm install` unless lockfiles change:
+The repo is one pnpm workspace with one lockfile at the root, so `pnpm fetch` fills the
+package store from `pnpm-lock.yaml` alone; that layer is reused until the root lockfile changes:
 
 ```dockerfile
 FROM node:22-bookworm
@@ -235,21 +236,22 @@ RUN corepack enable
 
 WORKDIR /app
 
-# Cache dependencies unless package metadata changes
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
-COPY ui/package.json ./ui/package.json
-COPY scripts ./scripts
-
-RUN pnpm install --frozen-lockfile
+# Cache the package store unless the root lockfile (or a patch it names) changes.
+# The root package.json pins `packageManager`, which corepack reads to pick pnpm.
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY agent-runtime/patches ./agent-runtime/patches
+COPY packages/agent-tools/patches ./packages/agent-tools/patches
+COPY frontend/patches ./frontend/patches
+RUN pnpm fetch
 
 COPY . .
-RUN pnpm build
-RUN pnpm ui:install
-RUN pnpm ui:build
+RUN pnpm install --offline --frozen-lockfile --filter "{./agent-runtime/**}..."
+RUN pnpm --dir agent-runtime ui:build
+RUN pnpm --dir agent-runtime build
 
 ENV NODE_ENV=production
 
-CMD ["node","dist/index.js"]
+CMD ["node","agent-runtime/dist/index.js"]
 ```
 
 ### Channel setup (optional)
@@ -298,7 +300,7 @@ scripts/e2e/onboard-docker.sh
 ### QR import smoke test (Docker)
 
 ```bash
-pnpm test:docker:qr
+pnpm --dir agent-runtime test:docker:qr
 ```
 
 ### Notes

@@ -45,12 +45,12 @@ You also need:
 ## 2. Clone and Install
 
 ```bash
-git clone https://github.com/SeanHogg/builderforce.ai.git
-cd builderforce.ai
-pnpm install
+git clone https://github.com/SeanHogg/Builderforce.ai.git
+cd Builderforce.ai
+pnpm install --filter "{./api}..." --filter "{./frontend}..."
 ```
 
-This installs both the `api` and `app` packages in the pnpm workspace.
+The repo is one pnpm workspace with one lockfile (`pnpm-lock.yaml`) at the root. This installs the `api` and `frontend` projects and the workspace packages they use; a bare `pnpm install` at the root installs every project.
 
 ---
 

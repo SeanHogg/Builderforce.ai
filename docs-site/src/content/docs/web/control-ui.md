@@ -170,19 +170,19 @@ See [Tailscale](/gateway/tailscale) for HTTPS setup guidance.
 The Gateway serves static files from `dist/control-ui`. Build them with:
 
 ```bash
-pnpm ui:build # auto-installs UI deps on first run
+pnpm --dir agent-runtime ui:build # auto-installs UI deps on first run
 ```
 
 Optional absolute base (when you want fixed asset URLs):
 
 ```bash
-BUILDERFORCE_AGENTS_CONTROL_UI_BASE_PATH=/builderforce/ pnpm ui:build
+BUILDERFORCE_AGENTS_CONTROL_UI_BASE_PATH=/builderforce/ pnpm --dir agent-runtime ui:build
 ```
 
 For local development (separate dev server):
 
 ```bash
-pnpm ui:dev # auto-installs UI deps on first run
+pnpm --dir agent-runtime ui:dev # auto-installs UI deps on first run
 ```
 
 Then point the UI at your Gateway WS URL (e.g. `ws://127.0.0.1:18789`).
@@ -193,7 +193,7 @@ The Control UI is static files; the WebSocket target is configurable and can be
 different from the HTTP origin. This is handy when you want the Vite dev server
 locally but the Gateway runs elsewhere.
 
-1. Start the UI dev server: `pnpm ui:dev`
+1. Start the UI dev server: `pnpm --dir agent-runtime ui:dev`
 2. Open a URL like:
 
 ```text
@@ -214,7 +214,7 @@ Notes:
   Provide `token` (or `password`) explicitly. Missing explicit credentials is an error.
 - Use `wss://` when the Gateway is behind TLS (Tailscale Serve, HTTPS proxy, etc.).
 - `gatewayUrl` is only accepted in a top-level window (not embedded) to prevent clickjacking.
-- For cross-origin dev setups (e.g. `pnpm ui:dev` to a remote Gateway), add the UI
+- For cross-origin dev setups (e.g. `pnpm --dir agent-runtime ui:dev` to a remote Gateway), add the UI
   origin to `gateway.controlUi.allowedOrigins`.
 
 Example:

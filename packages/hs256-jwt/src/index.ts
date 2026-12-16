@@ -6,33 +6,20 @@
  * copy checked `exp` only, so a token the API would refuse for `nbf` the worker
  * accepted. Two verifiers of the same secret is one too many; this is the one.
  *
- * Dependency-free by contract — `crypto.subtle`, `TextEncoder`, `atob`/`btoa`
- * are on the global in Workers, Node 18+ and vitest. It therefore carries its own
- * two base64url lines rather than importing the API's byte helpers: a package the
- * worker consumes cannot reach into `api/src`.
+ * No npm dependencies — `crypto.subtle` and `TextEncoder` are on the global in
+ * Workers, Node 18+ and vitest. The base64url codec is the shared source-only
+ * `@builderforce/base64-bytes` (the byte-codec owner the API, the worker and the
+ * web client all use), so there is one copy of it, not one per package.
  *
  * What is deliberately NOT here: revocation. Whether a `jti` is still live is a
  * question for the session store that issued it; this module answers only "was
  * this token signed with `secret`, and is it inside its validity window".
  */
 
+import { base64UrlToBytes, bytesToBase64Url } from '@builderforce/base64-bytes';
+
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
-
-export function bytesToBase64Url(bytes: Uint8Array | ArrayBuffer): string {
-  const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  let binary = '';
-  for (let i = 0; i < view.length; i++) binary += String.fromCharCode(view[i]!);
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-export function base64UrlToBytes(value: string): Uint8Array {
-  const b64 = value.replace(/-/g, '+').replace(/_/g, '/');
-  const binary = atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4));
-  const out = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
-  return out;
-}
 
 const textToBase64Url = (text: string): string => bytesToBase64Url(encoder.encode(text));
 const base64UrlToText = (value: string): string => decoder.decode(base64UrlToBytes(value));

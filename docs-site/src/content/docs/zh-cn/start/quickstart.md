@@ -62,14 +62,14 @@ BuilderForce Agents 需要 Node 22 或更新版本。
 
 ```bash
 git clone https://github.com/SeanHogg/Builderforce.ai.git
-cd builderforce
-pnpm install
-pnpm ui:build # 首次运行时会自动安装 UI 依赖
-pnpm build
+cd Builderforce.ai
+pnpm install --filter "{./agent-runtime/**}..."
+pnpm --dir agent-runtime ui:build
+pnpm --dir agent-runtime build
 builderforce onboard --install-daemon
 ```
 
-如果你还没有全局安装，可以在仓库目录中通过 `pnpm builderforce ...` 运行新手引导。
+如果你还没有全局安装，可以在仓库根目录中通过 `pnpm --dir agent-runtime builderforce ...` 运行新手引导。
 
 ## 多实例快速开始（可选）
 

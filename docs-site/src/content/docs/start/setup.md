@@ -19,7 +19,7 @@ Last updated: 2026-01-01
 
 - **Tailoring lives outside the repo:** `~/.builderforce/workspace` (workspace) + `~/.builderforce/builderforce.json` (config).
 - **Stable workflow:** install the macOS app; let it run the bundled Gateway.
-- **Bleeding edge workflow:** run the Gateway yourself via `pnpm gateway:watch`, then let the macOS app attach in Local mode.
+- **Bleeding edge workflow:** run the Gateway yourself via `pnpm --dir agent-runtime gateway:watch`, then let the macOS app attach in Local mode.
 
 ## Prereqs (from source)
 
@@ -46,14 +46,14 @@ From inside this repo, use the local CLI entry:
 builderforce setup
 ```
 
-If you don’t have a global install yet, run it via `pnpm builderforce setup`.
+If you don’t have a global install yet, run it via `pnpm --dir agent-runtime builderforce setup`.
 
 ## Run the Gateway from this repo
 
-After `pnpm build`, you can run the packaged CLI directly:
+After `pnpm --dir agent-runtime build`, you can run the packaged CLI directly from the repo root:
 
 ```bash
-node builderforce.mjs gateway --port 18789 --verbose
+node agent-runtime/builderforce.mjs gateway --port 18789 --verbose
 ```
 
 ## Stable workflow (macOS app first)
@@ -86,14 +86,16 @@ Goal: work on the TypeScript Gateway, get hot reload, keep the macOS app UI atta
 If you also want the macOS app on the bleeding edge:
 
 ```bash
-./scripts/restart-mac.sh
+pnpm --dir agent-runtime mac:restart
 ```
 
 ### 1) Start the dev Gateway
 
+From the repo root (one pnpm workspace, one lockfile):
+
 ```bash
-pnpm install
-pnpm gateway:watch
+pnpm install --filter "{./agent-runtime/**}..."
+pnpm --dir agent-runtime gateway:watch
 ```
 
 `gateway:watch` runs the gateway in watch mode and reloads on TypeScript changes.
@@ -138,7 +140,7 @@ Use this when debugging auth or deciding what to back up:
 ## Updating (without wrecking your setup)
 
 - Keep `~/.builderforce/workspace` and `~/.builderforce/` as “your stuff”; don’t put personal prompts/config into the `builderforce` repo.
-- Updating source: `git pull` + `pnpm install` (when lockfile changed) + keep using `pnpm gateway:watch`.
+- Updating source: `git pull` + `pnpm install --filter "{./agent-runtime/**}..."` at the repo root (when the root `pnpm-lock.yaml` changed) + keep using `pnpm --dir agent-runtime gateway:watch`.
 
 ## Linux (systemd user service)
 

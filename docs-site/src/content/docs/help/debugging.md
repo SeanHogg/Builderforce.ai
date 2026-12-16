@@ -34,7 +34,7 @@ Examples:
 For fast iteration, run the gateway under the file watcher:
 
 ```bash
-pnpm gateway:watch
+pnpm --dir agent-runtime gateway:watch
 ```
 
 This maps to:
@@ -59,11 +59,11 @@ debugging. There are **two** `--dev` flags:
 Recommended flow (dev profile + dev bootstrap):
 
 ```bash
-pnpm gateway:dev
+pnpm --dir agent-runtime gateway:dev
 BUILDERFORCE_AGENTS_PROFILE=dev builderforce tui
 ```
 
-If you don’t have a global install yet, run the CLI via `pnpm builderforce ...`.
+If you don’t have a global install yet, run the CLI from the repo root via `pnpm --dir agent-runtime builderforce ...`.
 
 What this does:
 
@@ -85,7 +85,7 @@ What this does:
 Reset flow (fresh start):
 
 ```bash
-pnpm gateway:dev:reset
+pnpm --dir agent-runtime gateway:dev:reset
 ```
 
 Note: `--dev` is a **global** profile flag and gets eaten by some runners.
@@ -113,13 +113,13 @@ This is the best way to see whether reasoning is arriving as plain text deltas
 Enable it via CLI:
 
 ```bash
-pnpm gateway:watch --raw-stream
+pnpm --dir agent-runtime gateway:watch --raw-stream
 ```
 
 Optional path override:
 
 ```bash
-pnpm gateway:watch --raw-stream --raw-stream-path ~/.builderforce/logs/raw-stream.jsonl
+pnpm --dir agent-runtime gateway:watch --raw-stream --raw-stream-path ~/.builderforce/logs/raw-stream.jsonl
 ```
 
 Equivalent env vars:

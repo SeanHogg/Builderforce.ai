@@ -126,10 +126,11 @@ curl -fsSL https://builderforce.ai/install.sh | bash
 
 ```bash
 git clone https://github.com/SeanHogg/Builderforce.ai.git
-cd builderforce
-npm install
-npm run build
-npm link
+cd Builderforce.ai
+pnpm install --filter "{./agent-runtime/**}..."
+pnpm --dir agent-runtime ui:build
+pnpm --dir agent-runtime build
+pnpm --dir agent-runtime link --global
 ```
 
 可修改安装让你可以直接访问日志和代码 — 对调试 ARM 特定问题很有用。
@@ -314,8 +315,8 @@ free -h
 journalctl -u builderforce --no-pager -n 100
 
 # 常见修复：重新构建
-cd ~/builderforce  # 如果使用可修改安装
-npm run build
+cd ~/Builderforce.ai  # 如果使用可修改安装
+pnpm --dir agent-runtime build
 sudo systemctl restart builderforce
 ```
 

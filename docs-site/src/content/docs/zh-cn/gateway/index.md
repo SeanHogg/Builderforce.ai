@@ -31,7 +31,7 @@ builderforce gateway --port 18789 --verbose
 # 如果端口被占用，终止监听器然后启动：
 builderforce gateway --force
 # 开发循环（TS 更改时自动重载）：
-pnpm gateway:watch
+pnpm --dir agent-runtime gateway:watch
 ```
 
 - 配置热重载监视 `~/.builderforce/builderforce.json`（或 `BUILDERFORCE_AGENTS_CONFIG_PATH`）。
@@ -176,8 +176,8 @@ BUILDERFORCE_AGENTS_CONFIG_PATH=~/.builderforce/b.json BUILDERFORCE_AGENTS_STATE
 - 服务器使用 AJV 根据从协议定义发出的 JSON Schema 验证每个入站帧。
 - 客户端（TS/Swift）消费生成的类型（TS 直接使用；Swift 通过仓库的生成器）。
 - 协议定义是真实来源；使用以下命令重新生成 schema/模型：
-  - `pnpm protocol:gen`
-  - `pnpm protocol:gen:swift`
+  - `pnpm --dir agent-runtime protocol:gen`
+  - `pnpm --dir agent-runtime protocol:gen:swift`
 
 ## 连接快照
 

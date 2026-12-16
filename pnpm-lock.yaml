@@ -1996,6 +1996,10 @@ importers:
         version: 4.1.12(@edge-runtime/vm@3.2.0)(@opentelemetry/api@1.9.0)(@types/node@26.6.6)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(jsdom@31.0.1(@napi-rs/canvas@1.1.1)(@noble/hashes@2.0.1))(vite@8.4.2(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/hs256-jwt:
+    dependencies:
+      '@builderforce/base64-bytes':
+        specifier: workspace:*
+        version: link:../base64-bytes
     devDependencies:
       vitest:
         specifier: ^4.1.12

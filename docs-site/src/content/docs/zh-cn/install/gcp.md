@@ -198,7 +198,7 @@ docker compose version
 
 ```bash
 git clone https://github.com/SeanHogg/Builderforce.ai.git
-cd builderforce
+cd Builderforce.ai
 ```
 
 本指南假设你将构建自定义镜像以保证二进制文件持久化。
@@ -280,7 +280,7 @@ services:
     command:
       [
         "node",
-        "dist/index.js",
+        "agent-runtime/dist/index.js",
         "gateway",
         "--bind",
         "${BUILDERFORCE_AGENTS_GATEWAY_BIND}",
@@ -335,21 +335,18 @@ RUN curl -L https://github.com/steipete/wacli/releases/latest/download/wacli_Lin
 # 使用相同的模式在下面添加更多二进制文件
 
 WORKDIR /app
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
-COPY ui/package.json ./ui/package.json
-COPY scripts ./scripts
-
-RUN corepack enable
-RUN pnpm install --frozen-lockfile
-
 COPY . .
-RUN pnpm build
-RUN pnpm ui:install
-RUN pnpm ui:build
+
+# 仓库是一个 pnpm 工作区，根目录只有一个锁文件：在根目录安装，
+# 并筛选到 agent-runtime 及其使用的工作区包。
+RUN corepack enable
+RUN pnpm install --frozen-lockfile --filter "{./agent-runtime/**}..."
+RUN pnpm --dir agent-runtime ui:build
+RUN pnpm --dir agent-runtime build
 
 ENV NODE_ENV=production
 
-CMD ["node","dist/index.js"]
+CMD ["node","agent-runtime/dist/index.js"]
 ```
 
 ---
@@ -434,7 +431,7 @@ BuilderForce Agents 在 Docker 中运行，但 Docker 不是真实来源。
 在 VM 上更新 BuilderForce Agents：
 
 ```bash
-cd ~/builderforce
+cd ~/Builderforce.ai
 git pull
 docker compose build
 docker compose up -d

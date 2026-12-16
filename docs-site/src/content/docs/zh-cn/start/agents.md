@@ -46,11 +46,11 @@ npm install -g @seanhogg/builderforce-agents@latest
 
 ```bash
 git clone https://github.com/SeanHogg/Builderforce.ai.git
-cd builderforce
-pnpm install
-pnpm ui:build # 首次运行时自动安装 UI 依赖
-pnpm build
-pnpm link --global
+cd Builderforce.ai
+pnpm install --filter "{./agent-runtime/**}..."
+pnpm --dir agent-runtime ui:build
+pnpm --dir agent-runtime build
+pnpm --dir agent-runtime link --global
 ```
 
 ## 双手机设置（推荐）

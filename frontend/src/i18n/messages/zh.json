@@ -23450,7 +23450,16 @@
     "macosSubtitle": "下载原生应用，开始使用智能体构建。",
     "macosDownload": "下载 macOS 版",
     "macosMeta": "需要 macOS 13 或更高版本",
-    "note": "选择安装方式，复制命令，然后在终端中运行。"
+    "note": "选择安装方式，复制命令，然后在终端中运行。",
+    "commentOnelinerStable": "处处可用，一键全装。不客气。",
+    "commentOnelinerBeta": "走在最前沿。Bug 就是你抢先发现的功能。",
+    "commentInstallStable": "安装 BuilderForce Agents",
+    "commentInstallBeta": "安装 BuilderForce Agents（测试版）— 新鲜出炉 🧪",
+    "commentOnboardStable": "认识你的智能体",
+    "commentOnboardBeta": "认识你的实验版智能体",
+    "commentHackableInstaller": "献给以阅读源码为乐的你",
+    "commentHackablePnpm": "你显然很清楚自己在做什么",
+    "commentHackableBuilt": "构建完成，现在来认识它吧"
   },
   "publicResume": {
     "loading": "正在加载简历…",

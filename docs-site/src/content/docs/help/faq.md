@@ -325,14 +325,14 @@ From source (contributors/dev):
 
 ```bash
 git clone https://github.com/SeanHogg/Builderforce.ai.git
-cd BuilderForce Agents
-pnpm install
-pnpm build
-pnpm ui:build # auto-installs UI deps on first run
+cd Builderforce.ai
+pnpm install --filter "{./agent-runtime/**}..."
+pnpm --dir agent-runtime ui:build
+pnpm --dir agent-runtime build
 builderforce onboard
 ```
 
-If you don't have a global install yet, run it via `pnpm builderforce onboard`.
+If you don't have a global install yet, run it via `pnpm --dir agent-runtime builderforce onboard`.
 
 ### How do I open the dashboard after onboarding
 
@@ -518,9 +518,9 @@ If you prefer a clean clone manually, use:
 
 ```bash
 git clone https://github.com/SeanHogg/Builderforce.ai.git
-cd BuilderForce Agents
-pnpm install
-pnpm build
+cd Builderforce.ai
+pnpm install --filter "{./agent-runtime/**}..."
+pnpm --dir agent-runtime build
 ```
 
 Docs: [Update](/cli/update), [Development channels](/install/development-channels),
@@ -853,9 +853,9 @@ From npm → git:
 
 ```bash
 git clone https://github.com/SeanHogg/Builderforce.ai.git
-cd BuilderForce Agents
-pnpm install
-pnpm build
+cd Builderforce.ai
+pnpm install --filter "{./agent-runtime/**}..."
+pnpm --dir agent-runtime build
 builderforce doctor
 builderforce gateway restart
 ```

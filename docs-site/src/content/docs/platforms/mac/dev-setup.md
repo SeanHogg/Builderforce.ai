@@ -18,18 +18,18 @@ Before building the app, ensure you have the following installed:
 
 ## 1. Install Dependencies
 
-Install the project-wide dependencies:
+The repo is one pnpm workspace with one lockfile. From the repo root, install agent-runtime and the workspace packages it uses:
 
 ```bash
-pnpm install
+pnpm install --filter "{./agent-runtime/**}..."
 ```
 
 ## 2. Build and Package the App
 
-To build the macOS app and package it into `dist/Builderforce.app`, run:
+To build the macOS app and package it into `agent-runtime/dist/Builderforce.app`, run:
 
 ```bash
-./scripts/package-mac-app.sh
+pnpm --dir agent-runtime mac:package
 ```
 
 If you don't have an Apple Developer ID certificate, the script will automatically use **ad-hoc signing** (`-`).

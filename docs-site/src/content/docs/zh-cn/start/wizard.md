@@ -151,7 +151,7 @@ builderforce agents add <name>
    - 总结 + 后续步骤，包括用于额外功能的 iOS/Android/macOS 应用。
 
 - 如果未检测到 GUI，向导会打印控制界面的 SSH 端口转发说明，而不是打开浏览器。
-- 如果控制界面资源缺失，向导会尝试构建它们；回退方案是 `pnpm ui:build`（自动安装 UI 依赖）。
+- 如果控制界面资源缺失，向导会尝试构建它们；回退方案是 `pnpm --dir agent-runtime ui:build`（自动安装 UI 依赖）。
 
 ## 远程模式
 

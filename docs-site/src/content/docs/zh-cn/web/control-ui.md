@@ -148,19 +148,19 @@ builderforce gateway --bind tailnet --token "$(openssl rand -hex 32)"
 Gateway 网关从 `dist/control-ui` 提供静态文件。使用以下命令构建：
 
 ```bash
-pnpm ui:build # 首次运行时自动安装 UI 依赖
+pnpm --dir agent-runtime ui:build # 首次运行时自动安装 UI 依赖
 ```
 
 可选的绝对基础路径（当你想要固定的资源 URL 时）：
 
 ```bash
-BUILDERFORCE_AGENTS_CONTROL_UI_BASE_PATH=/builderforce/ pnpm ui:build
+BUILDERFORCE_AGENTS_CONTROL_UI_BASE_PATH=/builderforce/ pnpm --dir agent-runtime ui:build
 ```
 
 用于本地开发（单独的开发服务器）：
 
 ```bash
-pnpm ui:dev # 首次运行时自动安装 UI 依赖
+pnpm --dir agent-runtime ui:dev # 首次运行时自动安装 UI 依赖
 ```
 
 然后将 UI 指向你的 Gateway 网关 WS URL（例如 `ws://127.0.0.1:18789`）。
@@ -169,7 +169,7 @@ pnpm ui:dev # 首次运行时自动安装 UI 依赖
 
 控制 UI 是静态文件；WebSocket 目标是可配置的，可以与 HTTP 源不同。当你想要在本地使用 Vite 开发服务器但 Gateway 网关在其他地方运行时，这很方便。
 
-1. 启动 UI 开发服务器：`pnpm ui:dev`
+1. 启动 UI 开发服务器：`pnpm --dir agent-runtime ui:dev`
 2. 打开类似以下的 URL：
 
 ```text

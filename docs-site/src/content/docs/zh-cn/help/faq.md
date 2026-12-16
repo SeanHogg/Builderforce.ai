@@ -323,14 +323,14 @@ builderforce onboard --install-daemon
 
 ```bash
 git clone https://github.com/SeanHogg/Builderforce.ai.git
-cd builderforce
-pnpm install
-pnpm build
-pnpm ui:build # 首次运行时自动安装 UI 依赖
+cd Builderforce.ai
+pnpm install --filter "{./agent-runtime/**}..."
+pnpm --dir agent-runtime ui:build
+pnpm --dir agent-runtime build
 builderforce onboard
 ```
 
-如果你还没有全局安装，通过 `pnpm builderforce onboard` 运行。
+如果你还没有全局安装，通过 `pnpm --dir agent-runtime builderforce onboard` 运行。
 
 ### 新手引导后如何打开仪表板
 
@@ -498,9 +498,9 @@ curl -fsSL https://builderforce.ai/install-cli.sh | bash -s -- --install-method 
 
 ```bash
 git clone https://github.com/SeanHogg/Builderforce.ai.git
-cd builderforce
-pnpm install
-pnpm build
+cd Builderforce.ai
+pnpm install --filter "{./agent-runtime/**}..."
+pnpm --dir agent-runtime build
 ```
 
 文档：[更新](/cli/update)、[开发渠道](/install/development-channels)、
@@ -796,9 +796,9 @@ brew install <formula>
 
 ```bash
 git clone https://github.com/SeanHogg/Builderforce.ai.git
-cd builderforce
-pnpm install
-pnpm build
+cd Builderforce.ai
+pnpm install --filter "{./agent-runtime/**}..."
+pnpm --dir agent-runtime build
 builderforce doctor
 builderforce gateway restart
 ```

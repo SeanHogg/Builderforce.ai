@@ -29,16 +29,16 @@ BuilderForce Agents 包含三个 Vitest 测试套件（单元/集成、端到端
 
 日常使用：
 
-- 完整检查（推送前的预期流程）：`pnpm build && pnpm check && pnpm test`
+- 完整检查（推送前的预期流程）：`pnpm --dir agent-runtime build && pnpm --dir agent-runtime check && pnpm --dir agent-runtime test`
 
 当你修改测试或需要额外的信心时：
 
-- 覆盖率检查：`pnpm test:coverage`
-- 端到端套件：`pnpm test:e2e`
+- 覆盖率检查：`pnpm --dir agent-runtime test:coverage`
+- 端到端套件：`pnpm --dir agent-runtime test:e2e`
 
 调试真实提供商/模型时（需要真实凭证）：
 
-- 实时套件（模型 + Gateway 网关工具/图像探测）：`pnpm test:live`
+- 实时套件（模型 + Gateway 网关工具/图像探测）：`pnpm --dir agent-runtime test:live`
 
 提示：当你只需要一个失败用例时，建议使用下文描述的允许列表环境变量来缩小实时测试范围。
 
@@ -48,7 +48,7 @@ BuilderForce Agents 包含三个 Vitest 测试套件（单元/集成、端到端
 
 ### 单元/集成测试（默认）
 
-- 命令：`pnpm test`
+- 命令：`pnpm --dir agent-runtime test`
 - 配置：`vitest.config.ts`
 - 文件：`src/**/*.test.ts`
 - 范围：
@@ -62,7 +62,7 @@ BuilderForce Agents 包含三个 Vitest 测试套件（单元/集成、端到端
 
 ### 端到端测试（Gateway 网关冒烟测试）
 
-- 命令：`pnpm test:e2e`
+- 命令：`pnpm --dir agent-runtime test:e2e`
 - 配置：`vitest.e2e.config.ts`
 - 文件：`src/**/*.e2e.test.ts`
 - 范围：
@@ -75,10 +75,10 @@ BuilderForce Agents 包含三个 Vitest 测试套件（单元/集成、端到端
 
 ### 实时测试（真实提供商 + 真实模型）
 
-- 命令：`pnpm test:live`
+- 命令：`pnpm --dir agent-runtime test:live`
 - 配置：`vitest.live.config.ts`
 - 文件：`src/**/*.live.test.ts`
-- 默认：通过 `pnpm test:live` **启用**（设置 `BUILDERFORCE_AGENTS_LIVE_TEST=1`）
+- 默认：通过 `pnpm --dir agent-runtime test:live` **启用**（设置 `BUILDERFORCE_AGENTS_LIVE_TEST=1`）
 - 范围：
   - "这个提供商/模型用真实凭证*今天*实际能工作吗？"
   - 捕获提供商格式变更、工具调用怪癖、认证问题和速率限制行为
@@ -93,9 +93,9 @@ BuilderForce Agents 包含三个 Vitest 测试套件（单元/集成、端到端
 
 使用这个决策表：
 
-- 编辑逻辑/测试：运行 `pnpm test`（如果改动较大，加上 `pnpm test:coverage`）
-- 涉及 Gateway 网关网络/WS 协议/配对：加上 `pnpm test:e2e`
-- 调试"我的机器人挂了"/提供商特定故障/工具调用：运行缩小范围的 `pnpm test:live`
+- 编辑逻辑/测试：运行 `pnpm --dir agent-runtime test`（如果改动较大，加上 `pnpm --dir agent-runtime test:coverage`）
+- 涉及 Gateway 网关网络/WS 协议/配对：加上 `pnpm --dir agent-runtime test:e2e`
+- 调试"我的机器人挂了"/提供商特定故障/工具调用：运行缩小范围的 `pnpm --dir agent-runtime test:live`
 
 ## 实时测试：模型冒烟测试（配置文件密钥）
 
@@ -112,8 +112,8 @@ BuilderForce Agents 包含三个 Vitest 测试套件（单元/集成、端到端
   - 使用 `getApiKeyForModel` 选择你有凭证的模型
   - 每个模型运行一个小型补全（以及需要时的针对性回归测试）
 - 如何启用：
-  - `pnpm test:live`（或直接调用 Vitest 时使用 `BUILDERFORCE_AGENTS_LIVE_TEST=1`）
-- 设置 `BUILDERFORCE_AGENTS_LIVE_MODELS=modern`（或 `all`，modern 的别名）以实际运行此套件；否则会跳过以保持 `pnpm test:live` 专注于 Gateway 网关冒烟测试
+  - `pnpm --dir agent-runtime test:live`（或直接调用 Vitest 时使用 `BUILDERFORCE_AGENTS_LIVE_TEST=1`）
+- 设置 `BUILDERFORCE_AGENTS_LIVE_MODELS=modern`（或 `all`，modern 的别名）以实际运行此套件；否则会跳过以保持 `pnpm --dir agent-runtime test:live` 专注于 Gateway 网关冒烟测试
 - 如何选择模型：
   - `BUILDERFORCE_AGENTS_LIVE_MODELS=modern` 运行现代允许列表（Opus/Sonnet/Haiku 4.5、GPT-5.x + Codex、Gemini 3、GLM 4.7、MiniMax M2.1、Grok 4）
   - `BUILDERFORCE_AGENTS_LIVE_MODELS=all` 是现代允许列表的别名
@@ -144,7 +144,7 @@ BuilderForce Agents 包含三个 Vitest 测试套件（单元/集成、端到端
   - 图像探测：测试附加一个生成的 PNG（猫 + 随机代码），期望模型返回 `cat <CODE>`。
   - 实现参考：`src/gateway/gateway-models.profiles.live.test.ts` 和 `src/gateway/live-image-probe.ts`。
 - 如何启用：
-  - `pnpm test:live`（或直接调用 Vitest 时使用 `BUILDERFORCE_AGENTS_LIVE_TEST=1`）
+  - `pnpm --dir agent-runtime test:live`（或直接调用 Vitest 时使用 `BUILDERFORCE_AGENTS_LIVE_TEST=1`）
 - 如何选择模型：
   - 默认：现代允许列表（Opus/Sonnet/Haiku 4.5、GPT-5.x + Codex、Gemini 3、GLM 4.7、MiniMax M2.1、Grok 4）
   - `BUILDERFORCE_AGENTS_LIVE_GATEWAY_MODELS=all` 是现代允许列表的别名
@@ -173,7 +173,7 @@ builderforce models list --json
 - 测试：`src/agents/anthropic.setup-token.live.test.ts`
 - 目标：验证 Claude Code CLI 设置令牌（或粘贴的设置令牌配置文件）能完成 Anthropic 提示。
 - 启用：
-  - `pnpm test:live`（或直接调用 Vitest 时使用 `BUILDERFORCE_AGENTS_LIVE_TEST=1`）
+  - `pnpm --dir agent-runtime test:live`（或直接调用 Vitest 时使用 `BUILDERFORCE_AGENTS_LIVE_TEST=1`）
   - `BUILDERFORCE_AGENTS_LIVE_SETUP_TOKEN=1`
 - 令牌来源（选择一个）：
   - 配置文件：`BUILDERFORCE_AGENTS_LIVE_SETUP_TOKEN_PROFILE=anthropic:setup-token-test`
@@ -185,7 +185,7 @@ builderforce models list --json
 
 ```bash
 builderforce models auth paste-token --provider anthropic --profile-id anthropic:setup-token-test
-BUILDERFORCE_AGENTS_LIVE_SETUP_TOKEN=1 BUILDERFORCE_AGENTS_LIVE_SETUP_TOKEN_PROFILE=anthropic:setup-token-test pnpm test:live src/agents/anthropic.setup-token.live.test.ts
+BUILDERFORCE_AGENTS_LIVE_SETUP_TOKEN=1 BUILDERFORCE_AGENTS_LIVE_SETUP_TOKEN_PROFILE=anthropic:setup-token-test pnpm --dir agent-runtime test:live src/agents/anthropic.setup-token.live.test.ts
 ```
 
 ## 实时测试：CLI 后端冒烟测试（Claude Code CLI 或其他本地 CLI）
@@ -193,7 +193,7 @@ BUILDERFORCE_AGENTS_LIVE_SETUP_TOKEN=1 BUILDERFORCE_AGENTS_LIVE_SETUP_TOKEN_PROF
 - 测试：`src/gateway/gateway-cli-backend.live.test.ts`
 - 目标：使用本地 CLI 后端验证 Gateway 网关 + 智能体管道，而不影响你的默认配置。
 - 启用：
-  - `pnpm test:live`（或直接调用 Vitest 时使用 `BUILDERFORCE_AGENTS_LIVE_TEST=1`）
+  - `pnpm --dir agent-runtime test:live`（或直接调用 Vitest 时使用 `BUILDERFORCE_AGENTS_LIVE_TEST=1`）
   - `BUILDERFORCE_AGENTS_LIVE_CLI_BACKEND=1`
 - 默认值：
   - 模型：`claude-cli/claude-sonnet-4-5`
@@ -216,7 +216,7 @@ BUILDERFORCE_AGENTS_LIVE_SETUP_TOKEN=1 BUILDERFORCE_AGENTS_LIVE_SETUP_TOKEN_PROF
 ```bash
 BUILDERFORCE_AGENTS_LIVE_CLI_BACKEND=1 \
   BUILDERFORCE_AGENTS_LIVE_CLI_BACKEND_MODEL="claude-cli/claude-sonnet-4-5" \
-  pnpm test:live src/gateway/gateway-cli-backend.live.test.ts
+  pnpm --dir agent-runtime test:live src/gateway/gateway-cli-backend.live.test.ts
 ```
 
 ### 推荐的实时测试配方
@@ -224,17 +224,17 @@ BUILDERFORCE_AGENTS_LIVE_CLI_BACKEND=1 \
 缩小范围的显式允许列表最快且最不易出错：
 
 - 单个模型，直接测试（无 Gateway 网关）：
-  - `BUILDERFORCE_AGENTS_LIVE_MODELS="openai/gpt-5.2" pnpm test:live src/agents/models.profiles.live.test.ts`
+  - `BUILDERFORCE_AGENTS_LIVE_MODELS="openai/gpt-5.2" pnpm --dir agent-runtime test:live src/agents/models.profiles.live.test.ts`
 
 - 单个模型，Gateway 网关冒烟测试：
-  - `BUILDERFORCE_AGENTS_LIVE_GATEWAY_MODELS="openai/gpt-5.2" pnpm test:live src/gateway/gateway-models.profiles.live.test.ts`
+  - `BUILDERFORCE_AGENTS_LIVE_GATEWAY_MODELS="openai/gpt-5.2" pnpm --dir agent-runtime test:live src/gateway/gateway-models.profiles.live.test.ts`
 
 - 跨多个提供商的工具调用：
-  - `BUILDERFORCE_AGENTS_LIVE_GATEWAY_MODELS="openai/gpt-5.2,anthropic/claude-opus-4-5,google/gemini-3-flash-preview,zai/glm-4.7,minimax/minimax-m2.1" pnpm test:live src/gateway/gateway-models.profiles.live.test.ts`
+  - `BUILDERFORCE_AGENTS_LIVE_GATEWAY_MODELS="openai/gpt-5.2,anthropic/claude-opus-4-5,google/gemini-3-flash-preview,zai/glm-4.7,minimax/minimax-m2.1" pnpm --dir agent-runtime test:live src/gateway/gateway-models.profiles.live.test.ts`
 
 - Google 专项（Gemini API 密钥 + Antigravity）：
-  - Gemini（API 密钥）：`BUILDERFORCE_AGENTS_LIVE_GATEWAY_MODELS="google/gemini-3-flash-preview" pnpm test:live src/gateway/gateway-models.profiles.live.test.ts`
-  - Antigravity（OAuth）：`BUILDERFORCE_AGENTS_LIVE_GATEWAY_MODELS="google-antigravity/claude-opus-4-6-thinking,google-antigravity/gemini-3-pro-high" pnpm test:live src/gateway/gateway-models.profiles.live.test.ts`
+  - Gemini（API 密钥）：`BUILDERFORCE_AGENTS_LIVE_GATEWAY_MODELS="google/gemini-3-flash-preview" pnpm --dir agent-runtime test:live src/gateway/gateway-models.profiles.live.test.ts`
+  - Antigravity（OAuth）：`BUILDERFORCE_AGENTS_LIVE_GATEWAY_MODELS="google-antigravity/claude-opus-4-6-thinking,google-antigravity/gemini-3-pro-high" pnpm --dir agent-runtime test:live src/gateway/gateway-models.profiles.live.test.ts`
 
 注意：
 
@@ -262,7 +262,7 @@ BUILDERFORCE_AGENTS_LIVE_CLI_BACKEND=1 \
 - MiniMax：`minimax/minimax-m2.1`
 
 运行带工具 + 图像的 Gateway 网关冒烟测试：
-`BUILDERFORCE_AGENTS_LIVE_GATEWAY_MODELS="openai/gpt-5.2,openai-codex/gpt-5.2,anthropic/claude-opus-4-5,google/gemini-3-pro-preview,google/gemini-3-flash-preview,google-antigravity/claude-opus-4-6-thinking,google-antigravity/gemini-3-flash,zai/glm-4.7,minimax/minimax-m2.1" pnpm test:live src/gateway/gateway-models.profiles.live.test.ts`
+`BUILDERFORCE_AGENTS_LIVE_GATEWAY_MODELS="openai/gpt-5.2,openai-codex/gpt-5.2,anthropic/claude-opus-4-5,google/gemini-3-pro-preview,google/gemini-3-flash-preview,google-antigravity/claude-opus-4-6-thinking,google-antigravity/gemini-3-flash,zai/glm-4.7,minimax/minimax-m2.1" pnpm --dir agent-runtime test:live src/gateway/gateway-models.profiles.live.test.ts`
 
 ### 基线：工具调用（Read + 可选 Exec）
 
@@ -314,17 +314,17 @@ BUILDERFORCE_AGENTS_LIVE_CLI_BACKEND=1 \
 ## Deepgram 实时测试（音频转录）
 
 - 测试：`src/media-understanding/providers/deepgram/audio.live.test.ts`
-- 启用：`DEEPGRAM_API_KEY=... DEEPGRAM_LIVE_TEST=1 pnpm test:live src/media-understanding/providers/deepgram/audio.live.test.ts`
+- 启用：`DEEPGRAM_API_KEY=... DEEPGRAM_LIVE_TEST=1 pnpm --dir agent-runtime test:live src/media-understanding/providers/deepgram/audio.live.test.ts`
 
 ## Docker 运行器（可选的"在 Linux 中工作"检查）
 
-这些在仓库 Docker 镜像内运行 `pnpm test:live`，挂载你的本地配置目录和工作区（如果挂载了 `~/.profile` 则会加载它）：
+这些在仓库 Docker 镜像内运行 `pnpm --dir agent-runtime test:live`，挂载你的本地配置目录和工作区（如果挂载了 `~/.profile` 则会加载它）：
 
-- 直接模型：`pnpm test:docker:live-models`（脚本：`scripts/test-live-models-docker.sh`）
-- Gateway 网关 + 开发智能体：`pnpm test:docker:live-gateway`（脚本：`scripts/test-live-gateway-models-docker.sh`）
-- 新手引导向导（TTY，完整脚手架）：`pnpm test:docker:onboard`（脚本：`scripts/e2e/onboard-docker.sh`）
-- Gateway 网关网络（两个容器，WS 认证 + 健康检查）：`pnpm test:docker:gateway-network`（脚本：`scripts/e2e/gateway-network-docker.sh`）
-- 插件（自定义扩展加载 + 注册表冒烟测试）：`pnpm test:docker:plugins`（脚本：`scripts/e2e/plugins-docker.sh`）
+- 直接模型：`pnpm --dir agent-runtime test:docker:live-models`（脚本：`scripts/test-live-models-docker.sh`）
+- Gateway 网关 + 开发智能体：`pnpm --dir agent-runtime test:docker:live-gateway`（脚本：`scripts/test-live-gateway-models-docker.sh`）
+- 新手引导向导（TTY，完整脚手架）：`pnpm --dir agent-runtime test:docker:onboard`（脚本：`scripts/e2e/onboard-docker.sh`）
+- Gateway 网关网络（两个容器，WS 认证 + 健康检查）：`pnpm --dir agent-runtime test:docker:gateway-network`（脚本：`scripts/e2e/gateway-network-docker.sh`）
+- 插件（自定义扩展加载 + 注册表冒烟测试）：`pnpm --dir agent-runtime test:docker:plugins`（脚本：`scripts/e2e/plugins-docker.sh`）
 
 有用的环境变量：
 

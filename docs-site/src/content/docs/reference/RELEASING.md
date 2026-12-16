@@ -22,15 +22,15 @@ When the operator says “release”, immediately do this preflight (no extra qu
 1. **Version & metadata**
 
 - [ ] Bump `package.json` version (e.g., `2026.1.29`).
-- [ ] Run `pnpm plugins:sync` to align extension package versions + changelogs.
+- [ ] Run `pnpm --dir agent-runtime plugins:sync` to align extension package versions + changelogs.
 - [ ] Update CLI/version strings: [`src/cli/program.ts`](https://github.com/SeanHogg/Builderforce.ai/blob/main/src/cli/program.ts) and the Baileys user agent in [`src/provider-web.ts`](https://github.com/SeanHogg/Builderforce.ai/blob/main/src/provider-web.ts).
 - [ ] Confirm package metadata (name, description, repository, keywords, license) and `bin` map points to [`builderforce.mjs`](https://github.com/SeanHogg/Builderforce.ai/blob/main/builderforce.mjs) for `builderforce`.
 - [ ] If dependencies changed, run `pnpm install` so `pnpm-lock.yaml` is current.
 
 2. **Build & artifacts**
 
-- [ ] If A2UI inputs changed, run `pnpm canvas:a2ui:bundle` and commit any updated [`src/canvas-host/a2ui/a2ui.bundle.js`](https://github.com/SeanHogg/Builderforce.ai/blob/main/src/canvas-host/a2ui/a2ui.bundle.js).
-- [ ] `pnpm run build` (regenerates `dist/`).
+- [ ] If A2UI inputs changed, run `pnpm --dir agent-runtime canvas:a2ui:bundle` and commit any updated [`src/canvas-host/a2ui/a2ui.bundle.js`](https://github.com/SeanHogg/Builderforce.ai/blob/main/src/canvas-host/a2ui/a2ui.bundle.js).
+- [ ] `pnpm --dir agent-runtime build` (regenerates `dist/`).
 - [ ] Verify npm package `files` includes all required `dist/*` folders (notably `dist/node-host/**` and `dist/acp/**` for headless node + ACP CLI).
 - [ ] Confirm `dist/build-info.json` exists and includes the expected `commit` hash (CLI banner uses this for npm installs).
 - [ ] Optional: `npm pack --pack-destination /tmp` after the build; inspect the tarball contents and keep it handy for the GitHub release (do **not** commit it).
@@ -42,17 +42,17 @@ When the operator says “release”, immediately do this preflight (no extra qu
 
 4. **Validation**
 
-- [ ] `pnpm build`
-- [ ] `pnpm check`
-- [ ] `pnpm test` (or `pnpm test:coverage` if you need coverage output)
-- [ ] `pnpm release:check` (verifies npm pack contents)
-- [ ] `BUILDERFORCE_AGENTS_INSTALL_SMOKE_SKIP_NONROOT=1 pnpm test:install:smoke` (Docker install smoke test, fast path; required before release)
+- [ ] `pnpm --dir agent-runtime build`
+- [ ] `pnpm --dir agent-runtime check`
+- [ ] `pnpm --dir agent-runtime test` (or `pnpm --dir agent-runtime test:coverage` if you need coverage output)
+- [ ] `pnpm --dir agent-runtime release:check` (verifies npm pack contents)
+- [ ] `BUILDERFORCE_AGENTS_INSTALL_SMOKE_SKIP_NONROOT=1 pnpm --dir agent-runtime test:install:smoke` (Docker install smoke test, fast path; required before release)
   - If the immediate previous npm release is known broken, set `BUILDERFORCE_AGENTS_INSTALL_SMOKE_PREVIOUS=<last-good-version>` or `BUILDERFORCE_AGENTS_INSTALL_SMOKE_SKIP_PREVIOUS=1` for the preinstall step.
-- [ ] (Optional) Full installer smoke (adds non-root + CLI coverage): `pnpm test:install:smoke`
+- [ ] (Optional) Full installer smoke (adds non-root + CLI coverage): `pnpm --dir agent-runtime test:install:smoke`
 - [ ] (Optional) Installer E2E (Docker, runs `curl -fsSL https://builderforce.ai/install.sh | bash`, onboards, then runs real tool calls):
-  - `pnpm test:install:e2e:openai` (requires `OPENAI_API_KEY`)
-  - `pnpm test:install:e2e:anthropic` (requires `ANTHROPIC_API_KEY`)
-  - `pnpm test:install:e2e` (requires both keys; runs both providers)
+  - `pnpm --dir agent-runtime test:install:e2e:openai` (requires `OPENAI_API_KEY`)
+  - `pnpm --dir agent-runtime test:install:e2e:anthropic` (requires `ANTHROPIC_API_KEY`)
+  - `pnpm --dir agent-runtime test:install:e2e` (requires both keys; runs both providers)
 - [ ] (Optional) Spot-check the web gateway if your changes affect send/receive paths.
 
 5. **macOS app (Sparkle)**

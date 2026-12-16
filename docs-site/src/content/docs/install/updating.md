@@ -126,18 +126,19 @@ Manual (equivalent-ish):
 
 ```bash
 git pull
-pnpm install
-pnpm build
-pnpm ui:build # auto-installs UI deps on first run
+pnpm install --filter "{./agent-runtime/**}..."
+pnpm --dir agent-runtime ui:build
+pnpm --dir agent-runtime build
 builderforce doctor
 builderforce health
 ```
 
 Notes:
 
-- `pnpm build` matters when you run the packaged `builderforce` binary ([`builderforce.mjs`](https://github.com/SeanHogg/Builderforce.ai/blob/main/builderforce.mjs)) or use Node to run `dist/`.
-- If you run from a repo checkout without a global install, use `pnpm builderforce ...` for CLI commands.
-- If you run directly from TypeScript (`pnpm builderforce ...`), a rebuild is usually unnecessary, but **config migrations still apply** → run doctor.
+- Run these at the repo root: the repo is one pnpm workspace with one lockfile (`pnpm-lock.yaml`), so install there, filtered to agent-runtime.
+- `pnpm --dir agent-runtime build` matters when you run the packaged `builderforce` binary ([`agent-runtime/builderforce.mjs`](https://github.com/SeanHogg/Builderforce.ai/blob/main/agent-runtime/builderforce.mjs)) or use Node to run `agent-runtime/dist/`.
+- If you run from a repo checkout without a global install, use `pnpm --dir agent-runtime builderforce ...` for CLI commands.
+- If you run directly from TypeScript (`pnpm --dir agent-runtime builderforce ...`), a rebuild is usually unnecessary, but **config migrations still apply** → run doctor.
 - Switching between global and git installs is easy: install the other flavor, then run `builderforce doctor` so the gateway service entrypoint is rewritten to the current install.
 
 ## Always Run: `builderforce doctor`
@@ -212,8 +213,8 @@ git checkout "$(git rev-list -n 1 --before=\"2026-01-01\" origin/main)"
 Then reinstall deps + restart:
 
 ```bash
-pnpm install
-pnpm build
+pnpm install --filter "{./agent-runtime/**}..."
+pnpm --dir agent-runtime build
 builderforce gateway restart
 ```
 

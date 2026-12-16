@@ -119,7 +119,7 @@ sudo apt update && sudo apt install -y ansible git
 
 # 2. Clone repository
 git clone https://github.com/SeanHogg/Builderforce.ai-ansible.git
-cd BuilderForce Agents-ansible
+cd Builderforce.ai-ansible
 
 # 3. Install Ansible collections
 ansible-galaxy collection install -r requirements.yml
@@ -138,7 +138,7 @@ The Ansible installer sets up BuilderForce Agents for manual updates. See [Updat
 To re-run the Ansible playbook (e.g., for configuration changes):
 
 ```bash
-cd BuilderForce Agents-ansible
+cd Builderforce.ai-ansible
 ./run-playbook.sh
 ```
 
@@ -165,8 +165,8 @@ sudo ls -la /opt/builderforce
 
 # Test manual start
 sudo -i -u builderforce
-cd ~/builderforce
-pnpm start
+cd ~/Builderforce.ai
+pnpm --dir agent-runtime start
 ```
 
 ### Docker sandbox issues
@@ -180,7 +180,7 @@ sudo docker images | grep builderforce-sandbox
 
 # Build sandbox image if missing
 cd /opt/builderforce/builderforce
-sudo -u builderforce ./scripts/sandbox-setup.sh
+sudo -u builderforce ./agent-runtime/scripts/sandbox-setup.sh
 ```
 
 ### Provider login fails

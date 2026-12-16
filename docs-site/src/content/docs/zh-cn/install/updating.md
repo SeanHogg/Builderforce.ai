@@ -128,18 +128,19 @@ builderforce update
 
 ```bash
 git pull
-pnpm install
-pnpm build
-pnpm ui:build # 首次运行时自动安装 UI 依赖
+pnpm install --filter "{./agent-runtime/**}..."
+pnpm --dir agent-runtime ui:build
+pnpm --dir agent-runtime build
 builderforce doctor
 builderforce health
 ```
 
 说明：
 
-- 当你运行打包的 `builderforce` 二进制文件（[`builderforce.mjs`](https://github.com/SeanHogg/Builderforce.ai/blob/main/builderforce.mjs)）或使用 Node 运行 `dist/` 时，`pnpm build` 很重要。
-- 如果你从仓库 checkout 运行而没有全局安装，CLI 命令使用 `pnpm builderforce ...`。
-- 如果你直接从 TypeScript 运行（`pnpm builderforce ...`），通常不需要重新构建，但**配置迁移仍然适用** → 运行 doctor。
+- 在仓库根目录运行这些命令：仓库是一个 pnpm 工作区，只有一个锁文件（`pnpm-lock.yaml`），因此在根目录安装，并筛选到 agent-runtime。
+- 当你运行打包的 `builderforce` 二进制文件（[`agent-runtime/builderforce.mjs`](https://github.com/SeanHogg/Builderforce.ai/blob/main/agent-runtime/builderforce.mjs)）或使用 Node 运行 `agent-runtime/dist/` 时，`pnpm --dir agent-runtime build` 很重要。
+- 如果你从仓库 checkout 运行而没有全局安装，CLI 命令使用 `pnpm --dir agent-runtime builderforce ...`。
+- 如果你直接从 TypeScript 运行（`pnpm --dir agent-runtime builderforce ...`），通常不需要重新构建，但**配置迁移仍然适用** → 运行 doctor。
 - 在全局和 git 安装之间切换很容易：安装另一种方式，然后运行 `builderforce doctor` 以便将 Gateway 网关服务入口点重写为当前安装。
 
 ## 始终运行：`builderforce doctor`
@@ -214,8 +215,8 @@ git checkout "$(git rev-list -n 1 --before=\"2026-01-01\" origin/main)"
 然后重新安装依赖 + 重启：
 
 ```bash
-pnpm install
-pnpm build
+pnpm install --filter "{./agent-runtime/**}..."
+pnpm --dir agent-runtime build
 builderforce gateway restart
 ```
 

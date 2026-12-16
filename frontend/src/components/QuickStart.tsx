@@ -3,6 +3,14 @@
 import { useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { copyTextToClipboard } from '@/lib/useCopyToClipboard';
+import {
+  HACKABLE_BUILD_COMMAND,
+  HACKABLE_CLONE_COMMAND,
+  HACKABLE_INSTALLER_COMMAND,
+  HACKABLE_INSTALL_COMMAND,
+  HACKABLE_ONBOARD_COMMAND,
+  ONBOARD_COMMAND,
+} from './quickStartCommands';
 
 type Mode = 'oneliner' | 'npm' | 'hackable' | 'macos';
 type Pm = 'npm' | 'pnpm';
@@ -12,19 +20,11 @@ type WinShell = 'powershell' | 'cmd';
 
 const MACOS_INSTALL_URL = '/docs/platforms/macos';
 
-const COMMENTS = {
-  oneliner: {
-    stable: "# Works everywhere. Installs everything. You're welcome.",
-    beta: '# Living on the edge. Bugs are features you found first.',
-  },
-  quickInstall: {
-    stable: '# Install BuilderForce Agents',
-    beta: '# Install BuilderForce Agents (beta) — Fresh from the lab 🧪',
-  },
-  quickOnboard: {
-    stable: '# Meet your agent',
-    beta: '# Meet your experimental agent',
-  },
+/** quickStart.* message keys for the shell-comment lines, by stable/beta channel. */
+const COMMENT_KEYS = {
+  oneliner: { stable: 'commentOnelinerStable', beta: 'commentOnelinerBeta' },
+  quickInstall: { stable: 'commentInstallStable', beta: 'commentInstallBeta' },
+  quickOnboard: { stable: 'commentOnboardStable', beta: 'commentOnboardBeta' },
 } as const;
 
 const WIN_PS = 'iwr -useb https://builderforce.ai/install.ps1 | iex';
@@ -246,7 +246,7 @@ export default function QuickStart() {
         <div className="cc-code-content">
           {mode === 'oneliner' && (
             <>
-              <div className="cc-code-line cc-comment">{COMMENTS.oneliner[betaMode]}</div>
+              <div className="cc-code-line cc-comment"># {t(COMMENT_KEYS.oneliner[betaMode])}</div>
               <div className="cc-code-line cc-cmd">
                 <span className="cc-prompt">$</span>
                 <span className="cc-cmd-text">{onelinerCommand}</span>
@@ -257,29 +257,29 @@ export default function QuickStart() {
 
           {mode === 'npm' && (
             <>
-              <div className="cc-code-line cc-comment">{COMMENTS.quickInstall[betaMode]}</div>
+              <div className="cc-code-line cc-comment"># {t(COMMENT_KEYS.quickInstall[betaMode])}</div>
               <div className="cc-code-line cc-cmd">
                 <span className="cc-prompt">$</span>
                 <span className="cc-cmd-text">{quickInstallCommand}</span>
                 <CopyBtn text={quickInstallCommand} copyKey="install" copied={copied} ariaLabel={t('copyCommandAria')} onCopy={copy} />
               </div>
-              <div className="cc-code-line cc-comment">{COMMENTS.quickOnboard[betaMode]}</div>
+              <div className="cc-code-line cc-comment"># {t(COMMENT_KEYS.quickOnboard[betaMode])}</div>
               <div className="cc-code-line cc-cmd">
                 <span className="cc-prompt">$</span>
-                <span className="cc-cmd-text">builderforce onboard</span>
-                <CopyBtn text="builderforce onboard" copyKey="onboard" copied={copied} ariaLabel={t('copyCommandAria')} onCopy={copy} />
+                <span className="cc-cmd-text">{ONBOARD_COMMAND}</span>
+                <CopyBtn text={ONBOARD_COMMAND} copyKey="onboard" copied={copied} ariaLabel={t('copyCommandAria')} onCopy={copy} />
               </div>
             </>
           )}
 
           {mode === 'hackable' && hackable === 'installer' && (
             <>
-              <div className="cc-code-line cc-comment"># For those who read source code for fun</div>
+              <div className="cc-code-line cc-comment"># {t('commentHackableInstaller')}</div>
               <div className="cc-code-line cc-cmd">
                 <span className="cc-prompt">$</span>
-                <span className="cc-cmd-text">curl -fsSL https://builderforce.ai/install.sh | bash -s -- --install-method git</span>
+                <span className="cc-cmd-text">{HACKABLE_INSTALLER_COMMAND}</span>
                 <CopyBtn
-                  text="curl -fsSL https://builderforce.ai/install.sh | bash -s -- --install-method git"
+                  text={HACKABLE_INSTALLER_COMMAND}
                   copyKey="hackable-installer"
                   copied={copied}
                   ariaLabel={t('copyCommandAria')}
@@ -291,22 +291,27 @@ export default function QuickStart() {
 
           {mode === 'hackable' && hackable === 'pnpm' && (
             <>
-              <div className="cc-code-line cc-comment"># You clearly know what you&apos;re doing</div>
+              <div className="cc-code-line cc-comment"># {t('commentHackablePnpm')}</div>
               <div className="cc-code-line cc-cmd">
                 <span className="cc-prompt">$</span>
-                <span className="cc-cmd-text">git clone https://github.com/SeanHogg/Builderforce.ai.git builderforce-agents</span>
-                <CopyBtn text="git clone https://github.com/SeanHogg/Builderforce.ai.git builderforce-agents" copyKey="clone" copied={copied} ariaLabel={t('copyCommandAria')} onCopy={copy} />
+                <span className="cc-cmd-text">{HACKABLE_CLONE_COMMAND}</span>
+                <CopyBtn text={HACKABLE_CLONE_COMMAND} copyKey="clone" copied={copied} ariaLabel={t('copyCommandAria')} onCopy={copy} />
               </div>
               <div className="cc-code-line cc-cmd">
                 <span className="cc-prompt">$</span>
-                <span className="cc-cmd-text">cd builderforce-agents/agent-runtime &amp;&amp; pnpm install &amp;&amp; pnpm run build</span>
-                <CopyBtn text="cd builderforce-agents/agent-runtime && pnpm install && pnpm run build" copyKey="build" copied={copied} ariaLabel={t('copyCommandAria')} onCopy={copy} />
+                <span className="cc-cmd-text">{HACKABLE_INSTALL_COMMAND}</span>
+                <CopyBtn text={HACKABLE_INSTALL_COMMAND} copyKey="install" copied={copied} ariaLabel={t('copyCommandAria')} onCopy={copy} />
               </div>
-              <div className="cc-code-line cc-comment"># You built it, now meet it</div>
               <div className="cc-code-line cc-cmd">
                 <span className="cc-prompt">$</span>
-                <span className="cc-cmd-text">pnpm run builderforce onboard</span>
-                <CopyBtn text="pnpm run builderforce onboard" copyKey="hackable-onboard" copied={copied} ariaLabel={t('copyCommandAria')} onCopy={copy} />
+                <span className="cc-cmd-text">{HACKABLE_BUILD_COMMAND}</span>
+                <CopyBtn text={HACKABLE_BUILD_COMMAND} copyKey="build" copied={copied} ariaLabel={t('copyCommandAria')} onCopy={copy} />
+              </div>
+              <div className="cc-code-line cc-comment"># {t('commentHackableBuilt')}</div>
+              <div className="cc-code-line cc-cmd">
+                <span className="cc-prompt">$</span>
+                <span className="cc-cmd-text">{HACKABLE_ONBOARD_COMMAND}</span>
+                <CopyBtn text={HACKABLE_ONBOARD_COMMAND} copyKey="hackable-onboard" copied={copied} ariaLabel={t('copyCommandAria')} onCopy={copy} />
               </div>
             </>
           )}

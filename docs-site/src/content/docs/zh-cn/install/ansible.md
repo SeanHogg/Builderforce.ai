@@ -126,7 +126,7 @@ sudo apt update && sudo apt install -y ansible git
 
 # 2. 克隆仓库
 git clone https://github.com/SeanHogg/Builderforce.ai-ansible.git
-cd builderforce-ansible
+cd Builderforce.ai-ansible
 
 # 3. 安装 Ansible collections
 ansible-galaxy collection install -r requirements.yml
@@ -145,7 +145,7 @@ Ansible 安装程序设置 BuilderForce Agents 为手动更新。标准更新流
 要重新运行 Ansible playbook（例如，用于配置更改）：
 
 ```bash
-cd builderforce-ansible
+cd Builderforce.ai-ansible
 ./run-playbook.sh
 ```
 
@@ -172,8 +172,8 @@ sudo ls -la /opt/builderforce
 
 # 测试手动启动
 sudo -i -u builderforce
-cd ~/builderforce
-pnpm start
+cd ~/Builderforce.ai
+pnpm --dir agent-runtime start
 ```
 
 ### Docker 沙箱问题
@@ -187,7 +187,7 @@ sudo docker images | grep builderforce-sandbox
 
 # 如果缺失则构建沙箱镜像
 cd /opt/builderforce/builderforce
-sudo -u builderforce ./scripts/sandbox-setup.sh
+sudo -u builderforce ./agent-runtime/scripts/sandbox-setup.sh
 ```
 
 ### 提供商登录失败

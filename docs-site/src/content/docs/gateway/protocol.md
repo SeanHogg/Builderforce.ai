@@ -180,9 +180,9 @@ The Gateway treats these as **claims** and enforces server-side allowlists.
 - `PROTOCOL_VERSION` lives in `src/gateway/protocol/schema.ts`.
 - Clients send `minProtocol` + `maxProtocol`; the server rejects mismatches.
 - Schemas + models are generated from TypeBox definitions:
-  - `pnpm protocol:gen`
-  - `pnpm protocol:gen:swift`
-  - `pnpm protocol:check`
+  - `pnpm --dir agent-runtime protocol:gen`
+  - `pnpm --dir agent-runtime protocol:gen:swift`
+  - `pnpm --dir agent-runtime protocol:check`
 
 ## Auth
 

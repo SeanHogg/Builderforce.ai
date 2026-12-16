@@ -38,13 +38,15 @@ x-i18n:
 ```bash
 # 在仓库根目录
 node --version
-pnpm install
+pnpm install --filter "{./agent-runtime/**}..."
+cd agent-runtime
 node --import tsx src/entry.ts status
 ```
 
 ## 仓库内最小复现
 
 ```bash
+# 在 agent-runtime/ 目录中
 node --import tsx scripts/repro/tsx-name-repro.ts
 ```
 

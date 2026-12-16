@@ -144,10 +144,10 @@ Follow the Linux Getting Started flow inside WSL:
 
 ```bash
 git clone https://github.com/SeanHogg/Builderforce.ai.git
-cd BuilderForce Agents
-pnpm install
-pnpm ui:build # auto-installs UI deps on first run
-pnpm build
+cd Builderforce.ai
+pnpm install --filter "{./agent-runtime/**}..."
+pnpm --dir agent-runtime ui:build
+pnpm --dir agent-runtime build
 builderforce onboard
 ```
 

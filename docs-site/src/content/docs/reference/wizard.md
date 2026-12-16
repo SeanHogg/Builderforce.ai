@@ -106,7 +106,7 @@ For a high-level overview, see [Onboarding Wizard](/start/wizard).
 
 <Note>
 If no GUI is detected, the wizard prints SSH port-forward instructions for the Control UI instead of opening a browser.
-If the Control UI assets are missing, the wizard attempts to build them; fallback is `pnpm ui:build` (auto-installs UI deps).
+If the Control UI assets are missing, the wizard attempts to build them; fallback is `pnpm --dir agent-runtime ui:build` (auto-installs UI deps).
 </Note>
 
 ## Non-interactive mode

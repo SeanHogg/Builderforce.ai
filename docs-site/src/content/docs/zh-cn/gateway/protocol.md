@@ -184,9 +184,9 @@ Gateway 网关将这些视为**声明**并强制执行服务器端允许列表�
 - `PROTOCOL_VERSION` 在 `src/gateway/protocol/schema.ts` 中。
 - 客户端发送 `minProtocol` + `maxProtocol`；服务器拒绝不匹配的。
 - 模式 + 模型从 TypeBox 定义生成：
-  - `pnpm protocol:gen`
-  - `pnpm protocol:gen:swift`
-  - `pnpm protocol:check`
+  - `pnpm --dir agent-runtime protocol:gen`
+  - `pnpm --dir agent-runtime protocol:gen:swift`
+  - `pnpm --dir agent-runtime protocol:check`
 
 ## 认证
 

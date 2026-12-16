@@ -23450,7 +23450,16 @@
     "macosSubtitle": "Descarga la aplicación nativa y empieza a crear con agentes.",
     "macosDownload": "Descargar para macOS",
     "macosMeta": "Requiere macOS 13 o posterior",
-    "note": "Elige un método de instalación, copia el comando y ejecútalo en tu terminal."
+    "note": "Elige un método de instalación, copia el comando y ejecútalo en tu terminal.",
+    "commentOnelinerStable": "Funciona en todas partes. Lo instala todo. De nada.",
+    "commentOnelinerBeta": "Al límite. Los errores son funciones que encontraste primero.",
+    "commentInstallStable": "Instalar BuilderForce Agents",
+    "commentInstallBeta": "Instalar BuilderForce Agents (beta) — recién salido del laboratorio 🧪",
+    "commentOnboardStable": "Conoce a tu agente",
+    "commentOnboardBeta": "Conoce a tu agente experimental",
+    "commentHackableInstaller": "Para quienes leen código fuente por diversión",
+    "commentHackablePnpm": "Está claro que sabes lo que haces",
+    "commentHackableBuilt": "Lo has compilado, ahora conócelo"
   },
   "publicResume": {
     "loading": "Cargando currículum…",

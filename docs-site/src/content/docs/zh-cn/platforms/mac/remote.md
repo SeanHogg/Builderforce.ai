@@ -31,7 +31,7 @@ x-i18n:
 
 ## 远程主机上的先决条件
 
-1. 安装 Node + pnpm 并构建/安装 BuilderForce Agents CLI（`pnpm install && pnpm build && pnpm link --global`）。
+1. 安装 Node + pnpm 并构建/安装 BuilderForce Agents CLI（在仓库根目录：`pnpm install --filter "{./agent-runtime/**}..." && pnpm --dir agent-runtime build && pnpm --dir agent-runtime link --global`）。
 2. 确保 `builderforce` 在非交互式 shell 的 PATH 中（如需要，请符号链接到 `/usr/local/bin` 或 `/opt/homebrew/bin`）。
 3. 使用密钥认证打开 SSH。我们推荐使用 **Tailscale** IP 以实现离开局域网时的稳定可达性。
 

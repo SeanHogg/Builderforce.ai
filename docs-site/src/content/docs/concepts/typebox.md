@@ -64,11 +64,11 @@ Authoritative list lives in `src/gateway/server.ts` (`METHODS`, `EVENTS`).
 
 ## Current pipeline
 
-- `pnpm protocol:gen`
+- `pnpm --dir agent-runtime protocol:gen`
   - writes JSON Schema (draft‑07) to `dist/protocol.schema.json`
-- `pnpm protocol:gen:swift`
+- `pnpm --dir agent-runtime protocol:gen:swift`
   - generates Swift gateway models
-- `pnpm protocol:check`
+- `pnpm --dir agent-runtime protocol:check`
   - runs both generators and verifies the output is committed
 
 ## How the schemas are used at runtime
@@ -244,7 +244,7 @@ then add `"system.echo"` to `METHODS` in `src/gateway/server.ts`.
 4. **Regenerate**
 
 ```bash
-pnpm protocol:check
+pnpm --dir agent-runtime protocol:check
 ```
 
 5. **Tests + docs**
@@ -285,5 +285,5 @@ published raw file is typically available at:
 ## When you change schemas
 
 1. Update the TypeBox schemas.
-2. Run `pnpm protocol:check`.
+2. Run `pnpm --dir agent-runtime protocol:check`.
 3. Commit the regenerated schema + Swift models.
