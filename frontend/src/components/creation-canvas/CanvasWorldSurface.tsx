@@ -107,6 +107,8 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
       onPlace={onPlace}
       prompt={prompt}
       {...activity}
+      // Pause / Resume of an agent's run from the world (its chip beside Follow), through the run store's ONE verb.
+      onPause={runs.onPause} canPause={runs.canPause}
       copy={copy}
       stageLabels={stageLabels}
       listedAgentIds={workforce.world?.agents.map(agent => agent.id)}

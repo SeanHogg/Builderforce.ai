@@ -57,6 +57,8 @@ export interface ChatInputProps {
   running?: boolean;
   /** Interrupt the in-flight run (shown as a Stop button while `running`). */
   onStop?: () => void;
+  /** The live run's Pause / Resume beside Stop (`useRunPause` of the run store). Absent ⇒ no Pause. */
+  pause?: import('@seanhogg/builderforce-brain-embedded').RunPauseControl;
   /**
    * The explicit "queue for after" beside Send while a run streams: hold what is in the box
    * and send it when the run finishes. Without it, Send mid-run steers the live run (or, for a

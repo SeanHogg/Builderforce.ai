@@ -4,6 +4,7 @@
 import { useCanvasDiagnosticsBuilder } from './canvasDiagnosticsContext';
 import { useEffect, type CSSProperties } from 'react';
 import { useTranslations } from 'next-intl';
+import { useRunPause } from '@seanhogg/builderforce-brain-embedded';
 import { ChatInput, type ChatInputProps } from '@/components/ChatInput';
 import { PreviewPickChips } from '@/components/builder/PreviewPickChip';
 import { Icon } from '@/components/ui/Icon';
@@ -96,6 +97,8 @@ export function CanvasComposer({ docked, preferAsk, onAsk, onCaptureIdea, appAge
   const { brainIsSurface } = surfaceDef;
   const { cardsEditable: editable } = useCanvasSync();
   const { brainRunStartedAt: runStartedAt } = useCanvasTurnSlice();
+  // Pause / Resume beside Stop: the session's run (and the children it delegated) held at its next step boundary.
+  const pause = useRunPause(canvasRunKey(sessionId));
   const { scopeMode, setScopeMode } = useCanvasViewSlice();
   const { scopeLabel, effectiveSelectedIds, evermindProjectId: memoryProjectId } = useCanvasLensScope();
   const { selectedNode } = useCanvasSelection();
@@ -208,6 +211,7 @@ export function CanvasComposer({ docked, preferAsk, onAsk, onCaptureIdea, appAge
           <ChatInput
             {...input}
             getDiagnostics={buildDiagnostics ?? input.getDiagnostics}
+            {...(pause ? { pause } : {})}
             className={styles.composer}
             onSubmit={commands.submit}
             // The `/` typeahead and the menu's Actions tab: the same commands the editor offers.

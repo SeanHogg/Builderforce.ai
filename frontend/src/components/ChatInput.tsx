@@ -37,7 +37,7 @@ const noop = () => {};
 export function ChatInput(props: ChatInputProps) {
   const {
     value, onChange, onSubmit, placeholder, ariaLabel, disabled = false, submitLabel,
-    running = false, onStop, onQueue, sendSteers, queued, rows = 2, submitOnEnter = true,
+    running = false, onStop, pause, onQueue, sendSteers, queued, rows = 2, submitOnEnter = true,
     onAttach, onAddContext, webBrowsing, onWebBrowsingChange, accountSettingsHref,
     modeVocabulary, memoryUnavailableReason, showBrainIcon = false, showVoice = false,
     pendingAttachments = NO_ATTACHMENTS, onRemoveAttachment, secondaryContent,
@@ -166,6 +166,7 @@ export function ChatInput(props: ChatInputProps) {
         onSubmit={onSubmit}
         running={running}
         onStop={onStop}
+        {...(pause ? { pause } : {})}
         onQueue={onQueue}
         {...(sendVerbSteers !== undefined ? { sendSteers: sendVerbSteers } : {})}
         disabled={closed}

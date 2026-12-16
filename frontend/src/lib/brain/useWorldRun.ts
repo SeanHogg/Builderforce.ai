@@ -2,8 +2,9 @@ import { fileToolKind, fileToolPath } from '@builderforce/agent-tools';
 import { agentStateFromSnapshot } from '../canvas/agentRunState';
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { createAskPort, foldProtocol, initialWorld, type AskDecision, type WorldState } from '@builderforce/agent-world';
-import { getRunSnapshot, resolveRunConfirm, useRunSnapshot, type RunKey } from '@seanhogg/builderforce-brain-embedded';
+import { canHoldRun, getRunSnapshot, resolveRunConfirm, setRunPaused, useRunSnapshot, type RunKey } from '@seanhogg/builderforce-brain-embedded';
 import { runChildBodies, useRunChildTick } from './worldRunChildren';
+import { runKeyOfWorldAgent, runPauseStatuses, usePauseSpans } from './worldRunPause';
 
 const empty = initialWorld();
 const requests = new WeakMap<object, { id: number; ts: number }>();
@@ -27,6 +28,9 @@ export function useWorldRun(runKey: RunKey | null, workforce: WorldState = empty
   const askId = ticket && `${agentId}:confirm:${ticket.id}`;
   // A running child's own run moving (its state) re-folds the world.
   const childTick = useRunChildTick(snapshot.children ?? []);
+  // A run (or a child) held by a Pause stands still and reads "Paused"; its lane keeps each span it was held for, this run's only.
+  const held = useMemo(() => runPauseStatuses(agentId, snapshot, snapshot.children ?? []), [agentId, snapshot, childTick]);
+  const pauses = usePauseSpans(`${runKey}:${snapshot.turn?.startedAt ?? ''}`, held);
   const worldState = useMemo(() => {
     if (runKey === null || (!snapshot.running && !pending)) return workforce;
     const stamp = { seq: 0, ts: ticket?.ts ?? 0 };
@@ -34,6 +38,8 @@ export function useWorldRun(runKey: RunKey | null, workforce: WorldState = empty
     state = foldProtocol(state, { type: 'agent.status', agentId, state: agentStateFromSnapshot(snapshot) }, stamp);
     // The run's delegated children join under it (a review's crew at the gate); a finished one has left.
     for (const body of runChildBodies(agentId, snapshot.children ?? [])) state = foldProtocol(state, body, stamp);
+    for (const status of held) state = foldProtocol(state, status.body, { seq: 0, ts: status.ts });
+    if (pauses.length) state = { ...state, pauses: [...pauses] };
     for (const step of snapshot.trace) {
       if (step.category !== 'tool' || step.isError) continue;
       const kind = fileToolKind(step.label);
@@ -47,7 +53,7 @@ export function useWorldRun(runKey: RunKey | null, workforce: WorldState = empty
     if (tool) state = foldProtocol(state, { type: 'agent.tool', agentId, tool, phase: 'start' }, stamp);
     if (!pending || !askId) return state;
     return foldProtocol(state, { type: 'agent.waiting', kind: 'approval', agentId, askId, question: pending.name, tool: pending.name, options: [] }, stamp);
-  }, [workforce, runKey, snapshot, ticket, agentId, pending, askId, childTick]);
+  }, [workforce, runKey, snapshot, ticket, agentId, pending, askId, childTick, held, pauses]);
   const context = { worldState, runKey, askId, pending, workforce, onWorkforceAnswer };
   const live = useRef(context);
   useLayoutEffect(() => { live.current = context; });
@@ -66,5 +72,15 @@ export function useWorldRun(runKey: RunKey | null, workforce: WorldState = empty
     }, { current: () => live.current.worldState });
     return port.current.answerFromWorld(answer);
   }, []);
-  return { worldState, onAnswer };
+  // The world's Pause chip: the agent's own run key (the run, or one of its children), through the run store's ONE verb.
+  const children = snapshot.children;
+  const onPause = useCallback((worldAgentId: string, paused: boolean) => {
+    const key = runKeyOfWorldAgent(worldAgentId, agentId, runKey, children ?? []);
+    if (key !== null) setRunPaused(key, paused);
+  }, [agentId, runKey, children]);
+  // Only an agent with a run of this world behind it that the kernel can hold here (a workforce agent has none).
+  const canPause = useCallback((worldAgentId: string) => {
+    return canHoldRun(runKeyOfWorldAgent(worldAgentId, agentId, runKey, children ?? []));
+  }, [agentId, runKey, children]);
+  return { worldState, onAnswer, onPause, canPause };
 }

@@ -4,7 +4,7 @@ import {
   PersonaPicker, RecipientPicker, stringsFrom, useUserPromptHistory,
   DEFAULT_PERSONA_PICKER_LABELS, DEFAULT_RECIPIENT_PICKER_LABELS,
 } from '@seanhogg/builderforce-brain-ui';
-import { lastServedModel, useDraftText, type DirectedRecipient } from '@seanhogg/builderforce-brain-embedded';
+import { lastServedModel, useDraftText, useRunPause, type DirectedRecipient } from '@seanhogg/builderforce-brain-embedded';
 import { ChatInput } from '@/components/ChatInput';
 import { PreviewPickChips } from '@/components/builder/PreviewPickChip';
 import { useSpendPreviewPicksOnSettle } from '@/lib/workspace/previewPick';
@@ -94,6 +94,8 @@ export function BrainComposer() {
   const effectiveModel = useMemo(() => lastServedModel(conv.messages), [conv.messages]);
   // Up / Down in the box recall what the person sent in this chat.
   const historyEntries = useUserPromptHistory(conv.messages);
+  // The chat's live run can be held at its next step boundary and resumed from there (`useRunPause`).
+  const pause = useRunPause(chats.activeChatId);
   // The Status tab reads the Evermind of the project this chat is about.
   const account = useMemo(() => ({ projectId: ctxProjectId ?? null }), [ctxProjectId]);
   // PRD 51 D3: the shared failover control in the Model tab, bound to the account preference.
@@ -124,6 +126,8 @@ export function BrainComposer() {
       placeholder={recipient ? tBrain('messageParticipant', { name: recipient.name }) : tBrain(capabilitySurface === 'build' ? 'messagePlaceholderBuild' : 'messagePlaceholder')}
       running={conv.sending}
       onStop={stopTurn}
+      // Pause / Resume beside Stop: the run store's ONE control, the editor's composer passes the same.
+      pause={pause}
       queued={queued}
       onAttach={conv.attach}
       onAddContext={repoContext.onAddContext}
