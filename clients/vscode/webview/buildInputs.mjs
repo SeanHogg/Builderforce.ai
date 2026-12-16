@@ -56,7 +56,7 @@ export function inlinedVersionFiles() {
     ui: [path.join(FRONTEND_DIR, 'package.json')],
     brain: [
       path.join(FRONTEND_DIR, 'node_modules/@seanhogg/builderforce-brain-embedded/package.json'),
-      path.join(REPO_ROOT, 'brain-embedded/package.json'),
+      path.join(REPO_ROOT, 'packages/brain-embedded/package.json'),
     ],
     runtime: [
       path.join(FRONTEND_DIR, 'node_modules/@seanhogg/builderforce-webcontainers/package.json'),

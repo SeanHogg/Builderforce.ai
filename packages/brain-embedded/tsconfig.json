@@ -1,0 +1,81 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "types": ["@types/node"],
+    // The source-only packages, resolved by `paths` rather than the `link:` symlinks:
+    // a linked package that imports another (`run-policy` -> `agent-stall`) is resolved
+    // from its REAL path under `packages/`, which has no install, and the native compiler cannot find
+    // the edge. No `rootDir` and no `outDir`: these files live outside `src`, and either
+    // option makes tsc hold every compiled file to one root (TS6059) even under
+    // `--noEmit`. This program never emits — `type-check` is `--noEmit` and the build
+    // is tsup, which sets its own `dist` and declaration root (`tsup.config.ts`).
+    "paths": {
+      "@builderforce/code/scan": ["../code/src/scan/index.ts"],
+      "@builderforce/code/edit": ["../code/src/edit/index.ts"],
+      "@builderforce/code/walk": ["../code/src/walk/index.ts"],
+      "@builderforce/code/parse": ["../code/src/parse/index.ts"],
+      "@builderforce/code/measure": ["../code/src/measure/index.ts"],
+      "@builderforce/code/duplicates": ["../code/src/duplicates/index.ts"],
+      "@builderforce/code/cache": ["../code/src/cache/index.ts"],
+      "@builderforce/code/hash": ["../code/src/hash/fnv.ts"],
+      "@builderforce/asset-limits": ["../asset-limits/src/index.ts"],
+      "@seanhogg/builderforce-mcp": ["../builderforce-mcp/src/index.ts"],
+      "@builderforce/code-shield": ["../code-shield/src/index.ts"],
+      "@builderforce/diagnostics-report": ["../diagnostics-report/src/index.ts"],
+      "@builderforce/secret-redaction": ["../secret-redaction/src/index.ts"],
+      "@builderforce/sarif": ["../sarif/src/index.ts"],
+      "@builderforce/document-contract/mediaTypes": ["../document-contract/src/mediaTypes.ts"],
+      "@builderforce/agent-loop": ["../agent-loop/src/index.ts"],
+      "@builderforce/agent-run": ["../agent-run/src/index.ts"],
+      "@builderforce/agent-run/recall": ["../agent-run/src/policy/context/recall.ts"],
+      "@builderforce/run-delta": ["../run-delta/src/index.ts"],
+
+      "@builderforce/agent-skills": ["../agent-skills/src/index.ts"],
+      "@builderforce/creation-canvas-contract": ["../creation-canvas-contract/src/index.ts"],
+      "@builderforce/agent-stall": ["../agent-stall/src/index.ts"],
+      "@builderforce/agent-tools": ["../agent-tools/src/index.ts"],
+      "@builderforce/agent-tools/prefetch": ["../agent-tools/src/prefetch/index.ts"],
+      "@builderforce/cost-levers": ["../cost-levers/src/index.ts"],
+      "@builderforce/difficulty-router": ["../difficulty-router/src/index.ts"],
+      "@builderforce/learned-routing": ["../learned-routing/src/index.ts"],
+      "@builderforce/json-schema": ["../json-schema/src/index.ts"],
+      "@seanhogg/builderforce-local-inference": ["../local-inference/src/index.ts"],
+      "@seanhogg/builderforce-local-inference/model-store": ["../local-inference/src/modelStore/index.ts"],
+      "@builderforce/local-first": ["../local-first/src/index.ts"],
+      "@builderforce/model-catalog": ["../model-catalog/src/index.ts"],
+      "@builderforce/pipeline-route": ["../pipeline-route/src/index.ts"],
+      "@builderforce/prefetch": ["../prefetch/src/index.ts"],
+      "@builderforce/run-guards": ["../run-guards/src/index.ts"],
+      "@builderforce/run-policy": ["../run-policy/src/index.ts"],
+      "@builderforce/spend-contract": ["../spend-contract/src/index.ts"],
+      "@builderforce/tool-output-policy": ["../tool-output-policy/src/index.ts"],
+      "@builderforce/workload": ["../workload/src/index.ts"],
+      "@builderforce/write-outbox": ["../write-outbox/src/index.ts"],
+
+      // Those packages install nothing of their own (CI never installs `packages/*`), so the
+      // memory subpaths they import resolve from THIS package's install — ONE wildcard, since
+      // memory's layout is uniform (`dist/<sub>/index.d.ts`). The tsup declaration build
+      // spreads these same `paths` (tsup.config.ts), so the two cannot drift.
+      "@seanhogg/builderforce-memory/idb": ["./node_modules/@seanhogg/builderforce-memory/dist/storage/idbStore.d.ts"],
+      "@seanhogg/builderforce-memory/*": ["./node_modules/@seanhogg/builderforce-memory/dist/*/index.d.ts"]
+    }
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist", "**/*.test.ts", "**/*.test.tsx"]
+}

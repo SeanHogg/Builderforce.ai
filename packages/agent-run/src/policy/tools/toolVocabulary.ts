@@ -2,7 +2,7 @@
  * toolVocabulary — the product's words, mapped to the catalog's words, for per-turn
  * tool selection.
  *
- * Ported VERBATIM from `brain-embedded/src/toolVocabulary.ts` (PRD 35 WS2f). The
+ * Ported VERBATIM from `packages/brain-embedded/src/toolVocabulary.ts` (PRD 35 WS2f). The
  * equivalence classes are DATA: a new class is another array, never another branch in
  * the scorer. See the source file for the full rationale (the "tickets → tasks" live
  * context-exhaustion bug this fixes).

@@ -26,7 +26,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const brainEmbedded = join(repoRoot, 'brain-embedded');
+const brainEmbedded = join(repoRoot, 'packages', 'brain-embedded');
 const outFile = join(repoRoot, 'packages', 'local-inference', 'src', 'webllmCatalog.generated.ts');
 const outRelative = 'packages/local-inference/src/webllmCatalog.generated.ts';
 

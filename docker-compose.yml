@@ -3,14 +3,14 @@
 #   docker compose up --build
 #
 # Brings up:
-#   - sdk-watch       tsup --watch on sdk/,    publishes to a named volume
-#   - studio-watch    tsup --watch on studio/, publishes to a named volume
+#   - sdk-watch       tsup --watch on packages/sdk/, publishes to a named volume
+#   - studio-watch    tsup --watch on packages/studio/, publishes to a named volume
 #   - api      :8787  Cloudflare Worker (wrangler dev)
 #   - frontend :3000  Next.js dev with HMR
 #
 # Hot-reload behaviour:
-#   - Edit studio/src/*  → studio-watch tsup rebuilds → frontend HMR picks up
-#   - Edit sdk/src/*     → sdk-watch tsup rebuilds   → frontend HMR picks up
+#   - Edit packages/studio/src/* → studio-watch tsup rebuilds → frontend HMR picks up
+#   - Edit packages/sdk/src/*  → sdk-watch tsup rebuilds   → frontend HMR picks up
 #   - Edit frontend/src/* → next dev HMR (direct)
 #   - Edit api/src/*     → wrangler dev hot-reloads worker
 #
@@ -27,6 +27,8 @@
 volumes:
   sdk-dist:
   studio-dist:
+  sdk-node-modules:
+  studio-node-modules:
   pg-data:
 
 services:
@@ -36,19 +38,21 @@ services:
   # ---------------------------------------------------------------------------
   sdk-watch:
     image: node:24-bookworm-slim
-    working_dir: /sdk
+    working_dir: /repo/packages/sdk
     command:
       - sh
       - -c
       - "npm install --no-audit --no-fund && npx tsup --config tsup.config.ts --watch"
     volumes:
-      - ./sdk/src:/sdk/src
-      - ./sdk/package.json:/sdk/package.json:ro
-      - ./sdk/tsconfig.json:/sdk/tsconfig.json:ro
-      - ./sdk/tsup.config.ts:/sdk/tsup.config.ts:ro
-      - sdk-dist:/sdk/dist
+      # The relative layout the package's tsup config and tsconfig expect: `packages/<name>` beside its
+      # sibling packages (tsconfig `paths`) and `scripts/` (`../../scripts/tsup.base.mjs`). node_modules and
+      # dist live in named volumes so the install never writes into the host checkout.
+      - ./packages:/repo/packages
+      - ./scripts:/repo/scripts:ro
+      - sdk-node-modules:/repo/packages/sdk/node_modules
+      - sdk-dist:/repo/packages/sdk/dist
     healthcheck:
-      test: ["CMD-SHELL", "test -f /sdk/dist/index.mjs"]
+      test: ["CMD-SHELL", "test -f /repo/packages/sdk/dist/index.mjs"]
       interval: 5s
       timeout: 3s
       retries: 60
@@ -58,19 +62,20 @@ services:
   # all come out of the one tsup build (styles.css is copied in its onSuccess).
   studio-watch:
     image: node:24-bookworm-slim
-    working_dir: /studio
+    working_dir: /repo/packages/studio
     command:
       - sh
       - -c
-      - "cd /studio && npm install --no-audit --no-fund && npx tsup --config tsup.config.ts --watch"
+      - "cd /repo/packages/studio && npm install --no-audit --no-fund && npx tsup --config tsup.config.ts --watch"
     volumes:
-      - ./studio/src:/studio/src
-      - ./studio/package.json:/studio/package.json:ro
-      - ./studio/tsconfig.json:/studio/tsconfig.json:ro
-      - ./studio/tsup.config.ts:/studio/tsup.config.ts:ro
-      - studio-dist:/studio/dist
+      # Same layout as sdk-watch, plus `webdit/` (studio's `file:../../webdit/*` dependencies).
+      - ./packages:/repo/packages
+      - ./scripts:/repo/scripts:ro
+      - ./webdit:/repo/webdit
+      - studio-node-modules:/repo/packages/studio/node_modules
+      - studio-dist:/repo/packages/studio/dist
     healthcheck:
-      test: ["CMD-SHELL", "test -f /studio/dist/index.mjs && test -f /studio/dist/react.mjs && test -f /studio/dist/voice.mjs && test -f /studio/dist/styles.css"]
+      test: ["CMD-SHELL", "test -f /repo/packages/studio/dist/index.mjs && test -f /repo/packages/studio/dist/react.mjs && test -f /repo/packages/studio/dist/voice.mjs && test -f /repo/packages/studio/dist/styles.css"]
       interval: 5s
       timeout: 3s
       retries: 80
@@ -208,18 +213,18 @@ services:
       # public/i18n/ (gitignored) before next dev boots.
       - ./frontend/public:/repo/frontend/public
       - ./frontend/next.config.js:/repo/frontend/next.config.js:ro
-      - ./sdk:/repo/sdk
-      - ./studio:/repo/studio
-      - sdk-dist:/repo/sdk/dist
-      - studio-dist:/repo/studio/dist
+      - ./packages/sdk:/repo/packages/sdk
+      - ./packages/studio:/repo/packages/studio
+      - sdk-dist:/repo/packages/sdk/dist
+      - studio-dist:/repo/packages/studio/dist
       # The other `link:` targets frontend/package.json declares. They have
       # no watcher — the frontend consumes the dist/ already built on the host —
       # but they MUST be mounted: without them the image's stub package.json is
       # what resolves, and every import of @seanhogg/builderforce-brain-embedded
       # (28 files), -brain-ui and -embedded fails at runtime.
-      - ./brain-embedded:/repo/brain-embedded:ro
+      - ./packages/brain-embedded:/repo/packages/brain-embedded:ro
       - ./packages/brain-ui:/repo/packages/brain-ui:ro
-      - ./builderforce-embedded:/repo/builderforce-embedded:ro
+      - ./packages/builderforce-embedded:/repo/packages/builderforce-embedded:ro
       # tsconfig path aliases (not npm deps) that frontend/src imports.
       - ./packages/resume-ai/src:/repo/packages/resume-ai/src:ro
       - ./packages/score-math/src:/repo/packages/score-math/src:ro

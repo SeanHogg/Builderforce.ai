@@ -18,7 +18,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const read = (relative: string): string => readFileSync(resolve(here, relative), 'utf8');
 
 function sdkTokenCapCodes(): Set<string> {
-  const source = read('../../../../sdk/src/application/classifyError.ts');
+  const source = read('../../../../packages/sdk/src/application/classifyError.ts');
   const body = /const TOKEN_CAP_CODES[^=]*=\s*new Set\(\[([\s\S]*?)\]\)/.exec(source)?.[1] ?? '';
   return new Set([...body.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]!));
 }

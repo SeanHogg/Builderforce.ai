@@ -10,12 +10,15 @@
  *
  *   1. EDITED: a pre-existing file of the program's ORACLE that differs between BASE and the working tree (commits since BASE and
  *      uncommitted edits alike). The oracle is scoped by PATH, never by commit subject, so a change committed as "Fixes" is seen:
- *      every file in `brain-embedded/src/run/parity/oracle.files.txt` (as at BASE or now, so dropping a line frees nothing), the
+ *      every file in `packages/brain-embedded/src/run/parity/oracle.files.txt` (as at BASE or now, so dropping a line frees nothing), the
  *      packages/agent-run tests, the kernel's own tests, the agent-runtime run tests, the conformance tests, the Brain parity directory
  *      and the list itself (see `lib/oracleScope.mjs`). The base is the merge base of BASE and HEAD. Parity snapshots must match exactly.
  *      A test outside that set is ordinary feature work and is not examined. BASE defaults to `origin/main` (what has not been pushed), or `HEAD` where that is not readable; CI sets `AGENT_RUN_BASE` to the push's own `before` commit, because
  *      on a pushed main `origin/main` IS `HEAD`. The body is compared with BASE's after imports and `vi.mock` paths are normalised
- *      away. A deleted file (or one moved away) is always a failure unless approved.
+ *      away. A deleted file is a failure unless approved. A file moved along `MOVED_PREFIXES` (`brain-embedded/` -> `packages/brain-embedded/`)
+ *      is NOT a deletion: BASE's content at the old path is compared with the current content at the new path by the same rules
+ *      (snapshots byte for byte), the oracle list is read from its legacy path at BASE, and approvals are keyed by the new path
+ *      (every approval names it). Any other move away is still a deletion.
  *   2. BROUGHT ALONG: a test under `packages/agent-run/test/` that names its source test in its header (a backticked `*.test.ts` path)
  *      is compared with that source AS IT WAS BEFORE THE PROGRAM (`PROGRAM_BASE`), not as it stands now, so a source that was later
  *      trimmed cannot hide a dropped case. Its case count may not fall.
@@ -32,7 +35,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { collectModuleSources, toPosix } from './lib/moduleImports.mjs';
-import { EXACT, isGuarded, ORACLE_LIST, parseOracleList } from './lib/oracleScope.mjs';
+import { classifyOracleChange, currentPathOf, EXACT, isGuarded, LEGACY_ORACLE_LISTS, ORACLE_LIST, parseOracleList } from './lib/oracleScope.mjs';
 import { APPROVED, PROGRAM_BASE } from './tests-unchanged.approved.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -176,8 +179,13 @@ function diffBase() {
 
 /** Oracle-list entries (repo-relative paths) as the list reads at `ref`, or in the working tree when `ref` is null. */
 function oracleListed(ref) {
-  const text = ref === null ? (existsSync(resolve(repoRoot, ORACLE_LIST)) ? readFileSync(resolve(repoRoot, ORACLE_LIST), 'utf8') : null) : at(ref, ORACLE_LIST);
-  return parseOracleList(text);
+  const text = ref === null
+    ? (existsSync(resolve(repoRoot, ORACLE_LIST)) ? readFileSync(resolve(repoRoot, ORACLE_LIST), 'utf8') : null)
+    // At BASE the list may still live at its legacy path (before the move into packages/).
+    : [ORACLE_LIST, ...LEGACY_ORACLE_LISTS].map((path) => at(ref, path)).find((found) => found !== null) ?? null;
+  const entries = parseOracleList(text);
+  // Both namespaces: the names as written (the diff reports old paths at BASE) and where they live now.
+  return [...new Set([...entries, ...entries.map(currentPathOf)])];
 }
 
 /** Files of the program's oracle that differ from BASE: modified or deleted, since BASE or uncommitted. Not by commit subject. */
@@ -204,8 +212,13 @@ if (baseReadable) {
       plumbing(`${file} differs from ${base.slice(0, 9)} but its original cannot be read`);
       continue;
     }
-    if (!existsSync(resolve(repoRoot, file))) {
-      const approval = approvedByFile.get(file);
+    const now = currentPathOf(file);
+    const change = classifyOracleChange({
+      existsNow: existsSync(resolve(repoRoot, file)),
+      movedTargetExists: now !== file && existsSync(resolve(repoRoot, now)),
+    });
+    if (change === 'deleted') {
+      const approval = approvedByFile.get(now);
       if (approval) {
         approvedCount += 1;
         console.log(`  approved ${file} deleted (${approval.approvedBy}): ${approval.reason}`);
@@ -215,20 +228,23 @@ if (baseReadable) {
       }
       continue;
     }
-    const current = readFileSync(resolve(repoRoot, file), 'utf8');
-    if (EXACT.test(file)) {
+    // A move along MOVED_PREFIXES is compared at its new path; anything else is read where it is.
+    const target = change === 'moved' ? now : file;
+    const label = change === 'moved' ? `${file} -> ${now}` : file;
+    const current = readFileSync(resolve(repoRoot, target), 'utf8');
+    if (EXACT.test(target)) {
       if (current === original) continue;
-      const approval = approvedByFile.get(file);
+      const approval = approvedByFile.get(target);
       if (approval) {
         approvedCount += 1;
-        console.log(`  approved ${file} (${approval.approvedBy}): ${approval.reason}`);
+        console.log(`  approved ${label} (${approval.approvedBy}): ${approval.reason}`);
       } else {
         failures += 1;
-        console.log(`  FAIL ${file}: a stored record changed`);
+        console.log(`  FAIL ${label}: a stored record changed`);
       }
       continue;
     }
-    verdict(file, file, original, current);
+    verdict(label, target, original, current);
   }
   if (diffed) console.log(`  ${edited.length} oracle file(s) differ from ${base === BASE ? BASE : `${BASE} (merge base ${base.slice(0, 9)})`}.`);
 }

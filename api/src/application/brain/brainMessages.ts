@@ -191,7 +191,7 @@ export async function setMessageFeedback(
   await bumpChatMessages(msg.chatId, env);
 
   // The model that actually served this reply, as persisted by the streaming path
-  // (see brain-embedded/provenance.ts). Absent on pre-provenance turns — those
+  // (see packages/brain-embedded/provenance.ts). Absent on pre-provenance turns — those
   // carry no attribution, so rating them would invent evidence for a model that
   // may never have run, and the row is skipped.
   const model = typeof existing?.provenance?.model === 'string' ? existing.provenance.model : '';

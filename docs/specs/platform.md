@@ -26,7 +26,7 @@
 ## PRD 20 — The Consolidated Data Model, the API on it, and the Experience on that
 
 > Consolidated 2026-11-17 from `docs/specs/20-prd-consolidated-data-model.md`. Verified against code 2026-11-17: Mostly built.
-> Finished sections are archived in DONE.md ("PRD 20: finished sections archived on consolidation");
+> Finished sections are archived in docs/done/2026-11.md ("PRD 20: finished sections archived on consolidation");
 > section numbers are kept, so a gap in numbering is a shipped section.
 > The experience layer (where a domain appears, to whom) is owned by PRD 21. The coverage map stays at
 > `docs/specs/data-model/source-to-target.tsv`; `api/scripts/check-model-coverage.mjs` reads it.
@@ -142,7 +142,7 @@ use cases, ports, tenancy and cache keys; presentation owns HTTP only and import
 ## PRD 05 — Integration, Embed-Back & Identity Federation
 
 > Consolidated 2026-11-17 from `docs/specs/05-integration-embed-and-identity.md`. Verified against code 2026-11-17: Mostly built (Builderforce side).
-> Finished sections are archived in DONE.md ("PRD 05: finished sections archived on consolidation");
+> Finished sections are archived in docs/done/2026-11.md ("PRD 05: finished sections archived on consolidation");
 > section numbers are kept, so a gap in numbering is a shipped section.
 > **Decided (PRD 19, 2026-08-25):** burnrateos.com is deprecated. The host-side
 > work (§4.1 BI pull, §4.4, §5.1, §5.3, host thin-shell pages, embed consent) is obsolete under that
@@ -185,7 +185,7 @@ The credit ledger, tier rates and viewer projection are **scoped per Segment**.
 
 ## Design — Typed entity ids
 
-> Consolidated 2026-11-18 from `docs/design/typed-entity-ids.md` (DESIGN v2, revised after an Opus review on 2026-11-10). Verified against code 2026-11-18: Shipped except the items below. §1–§6 are the standing id contract the code cites by § number and stay here as reference (drift fixed in place and marked); §4's server contract push and §7 are open; §8 (done checks) is archived word for word in DONE.md ("Typed entity ids: LocalId (UUID) and SyncId (bigint): finished sections archived on consolidation (2026-11-18)").
+> Consolidated 2026-11-18 from `docs/design/typed-entity-ids.md` (DESIGN v2, revised after an Opus review on 2026-11-10). Verified against code 2026-11-18: Shipped except the items below. §1–§6 are the standing id contract the code cites by § number and stay here as reference (drift fixed in place and marked); §4's server contract push and §7 are open; §8 (done checks) is archived word for word in docs/done/2026-11.md ("Typed entity ids: LocalId (UUID) and SyncId (bigint): finished sections archived on consolidation (2026-11-18)").
 
 Where this came from: editor run #70776 and chat #61651 guessed the same id in dozens of places, and the guesses disagreed:
 - `Number(ref)` skipped local tickets;
@@ -267,7 +267,7 @@ export function entityIdResolver(store: LocalFirstStore): EntityIdResolver;
   - **brain-embedded:** `localChat/chatIdentity.boundServerId`, `types.ts:97`.
 - Chat **view keys** (brain-embedded's numeric `localId`, chrome's negative `LocalChat.id`) are not LocalIds. They get a `ViewKey` type alias, and no field is renamed: `LocalChat.id` is an IndexedDB keyPath.
 
-(Verified 2026-11-18: `entityIdResolver.ts:21-48`; as built `entityIdResolver` takes `Pick<LocalFirstStore, 'read'>` and `SyncEntityType` is an alias of `LocalEntityType`. The vscode callers now go through `clients/vscode/src/localEntityRefs.ts`; `ViewKey` is in `brain-embedded/src/types.ts`. The line numbers in the caller list are the 2026-11-10 ones.)
+(Verified 2026-11-18: `entityIdResolver.ts:21-48`; as built `entityIdResolver` takes `Pick<LocalFirstStore, 'read'>` and `SyncEntityType` is an alias of `LocalEntityType`. The vscode callers now go through `clients/vscode/src/localEntityRefs.ts`; `ViewKey` is in `packages/brain-embedded/src/types.ts`. The line numbers in the caller list are the 2026-11-10 ones.)
 
 ### 4. Storage
 
@@ -316,12 +316,12 @@ export function entityIdResolver(store: LocalFirstStore): EntityIdResolver;
   - `builtin_tickets_from_delta` adds `syncId`;
   - local `ticket-create` / `project-create` add `localId` and `syncId` and keep `id` / `serverId`;
   - `builtin_chats_list_tickets` rows add `syncId` for task tiers.
-- **Consumers.** One reader, `entityIdsOf(result)` in `brain-embedded/src/toolResultRecord.ts`, built on `parseEntityRef`. It reads `syncId`, then `taskId`, then a numeric `id`, and `localId` or a UUID `id`. It replaces:
+- **Consumers.** One reader, `entityIdsOf(result)` in `packages/brain-embedded/src/toolResultRecord.ts`, built on `parseEntityRef`. It reads `syncId`, then `taskId`, then a numeric `id`, and `localId` or a UUID `id`. It replaces:
   - `ticketToolVocabulary.serverTicketId`;
   - the readers in `runBackstops.recordCodeChangeTicket`, `planHandoff.fileTickets`, `chatWorkLinking` and `localTicketCloseOut`.
 - **Arguments.** `builtinMcpService` gets a new `idArg(v, name)` (`parseSyncId`, with a clear error on a non-id) for id arguments only. `num()` stays for `limit`, `offset` and `position`.
 
-(Verified 2026-11-18: `api/src/application/llm/builtinToolIds.ts` (`idArg`, `syncIdField`, `withTicketSyncIds`), used at `builtinMcpService.ts:179,1173,1196,1277`; `entityIdsOf` at `brain-embedded/src/toolResultRecord.ts:38`; `serverTicketId` no longer exists.)
+(Verified 2026-11-18: `api/src/application/llm/builtinToolIds.ts` (`idArg`, `syncIdField`, `withTicketSyncIds`), used at `builtinMcpService.ts:179,1173,1196,1277`; `entityIdsOf` at `packages/brain-embedded/src/toolResultRecord.ts:38`; `serverTicketId` no longer exists.)
 
 ### 6. Sequence: a ticket created in the editor, then dispatched (reference)
 
@@ -343,7 +343,7 @@ export function entityIdResolver(store: LocalFirstStore): EntityIdResolver;
 ## PRD 21 — The Unified Experience: one design system, one canvas shell (start here for any UI work)
 
 > Consolidated 2026-11-17 from `docs/specs/21-prd-unified-experience.md`. Verified against code 2026-11-17: Mostly built.
-> Finished sections are archived in DONE.md ("PRD 21: finished sections archived on consolidation");
+> Finished sections are archived in docs/done/2026-11.md ("PRD 21: finished sections archived on consolidation");
 > section numbers are kept, so a gap in numbering is a shipped section.
 > The company directory / claim half of §11.5 and decisions §11.9.4–5 moved to the **reach** domain file.
 
@@ -897,7 +897,7 @@ M4's remaining half (company claim) is in the reach domain.
 ## PRD 47 — One Collection view: Card | List, selection, bulk Delete/Archive/Merge, server paging and sort
 
 > Consolidated 2026-11-17 from `docs/specs/47-prd-collection-view.md`. Verified against code 2026-11-17: Partly built (W0 framework landed, zero consumers, zero ports).
-> Finished sections are archived in DONE.md ("PRD 47: finished sections archived on consolidation");
+> Finished sections are archived in docs/done/2026-11.md ("PRD 47: finished sections archived on consolidation");
 > section numbers are kept, so a gap in numbering is a shipped section.
 > Builds on PRD 21 (design system, tokens, panels).
 
@@ -1385,7 +1385,7 @@ Each item is deleted at the end of the wave that removes its last consumer, afte
 ## PRD 22 — Browser Performance, Domain Execution, and Codebase Health
 
 > Consolidated 2026-11-17 from `docs/specs/22-prd-browser-performance-domain-execution-analysis.md`. Verified against code 2026-11-17: Partly built.
-> Finished sections are archived in DONE.md ("PRD 22: finished sections archived on consolidation");
+> Finished sections are archived in docs/done/2026-11.md ("PRD 22: finished sections archived on consolidation");
 > section numbers are kept, so a gap in numbering is a shipped section.
 
 **Working rule (§0).** Put business policy in its owning domain. Put expensive work on the cheapest capable execution target that profiling proves suitable, without blocking the browser's interaction thread. Every finding states whether it is *observed* or a *likely consequence* (§1.2). No speed claim is made from static analysis alone.
@@ -1457,8 +1457,8 @@ Before a large model download, call `navigator.storage.estimate()`. Offer `navig
 **Remaining (verified 2026-11-17):**
 - The policy doc exists: `frontend/docs/browser-storage-policy.md`.
 - `frontend/public/sw.js:90-94` stores every OK same-origin GET in `bf-static-*` with no entry, size, age, content-type or range-request bound.
-- `studio/src/engine/weight-cache.ts` (118 lines) has no version enumeration, last-access/LRU, quota estimate or eviction.
-- No `navigator.storage.estimate`/`persist` call exists in `frontend/src` or `studio/src`.
+- `packages/studio/src/engine/weight-cache.ts` (118 lines) has no version enumeration, last-access/LRU, quota estimate or eviction.
+- No `navigator.storage.estimate`/`persist` call exists in `frontend/src` or `packages/studio/src`.
 - There are no user-visible model download/storage controls (§5 Phase 4 step 4).
 
 ### §3.10 P2 — Do not replace the accessible 3D Canvas wholesale with WebGL
@@ -1668,7 +1668,7 @@ LOC is inventory, not a gate. Use bounded pools, never unbounded parallelism. Ex
 ## PRD 39 — Platform close-out
 
 > Consolidated 2026-11-17 from `docs/specs/39-prd-platform-closeout.md`. Verified against code 2026-11-17: Mostly built.
-> Finished sections are archived in DONE.md ("PRD 39: finished sections archived on consolidation");
+> Finished sections are archived in docs/done/2026-11.md ("PRD 39: finished sections archived on consolidation");
 > section numbers are kept, so a gap in numbering is a shipped section.
 
 ### §1 Gateway Worker split
@@ -1705,7 +1705,7 @@ Shipped (push 1): migrations 1347, 1348 and 1351; `skills.agent_registration_id`
 - `api/src/infrastructure/database/schema/agents.ts:322` still declares `agents` (the comment says "dropped in push 2").
 - `api/src/index.ts:1036` still mounts `/api/agents`.
 - `agent-runtime/src/commands/workforce-agent.ts:60` still calls `/api/agents/:id/package` and must move before the post-Sunset alias removal.
-- The bundled `clients/vscode/media/webview/index.js` still contains `/api/agents` (a stale build; the source `brain-embedded/src/agentPool.ts:52` has moved).
+- The bundled `clients/vscode/media/webview/index.js` still contains `/api/agents` (a stale build; the source `packages/brain-embedded/src/agentPool.ts:52` has moved).
 
 ### §4b Fleet failover
 
@@ -1731,7 +1731,7 @@ Shipped (server side): `transactional-migrations/0034_write_ahead_intents.sql`, 
 ## Design — Internet search subsystem
 
 > Consolidated 2026-11-17 from `docs/specs/internet-search-subsystem.md`. Verified against code 2026-11-17: Partly built (phases 1–2 shipped).
-> Finished sections are archived in DONE.md ("Internet search subsystem — finished sections, archived 2026-11-17").
+> Finished sections are archived in docs/done/2026-11.md ("Internet search subsystem").
 
 ### Decisions (still binding)
 1. **Bounded context:** `web_search_*` tables and `application/webSearch` own crawling and retrieval. Presentation only validates HTTP input; infrastructure owns persistence and network access.
@@ -1756,7 +1756,7 @@ Phase 3 will require a Vectorize index whose dimensions match the selected embed
 ## PRD 18 — hired.video → Builderforce.ai port (cutover and retirement)
 
 > Consolidated 2026-11-17 from `docs/specs/18-prd-hired-video-port.md`. Verified against code 2026-11-17: Mostly built. Cutover has not started.
-> Finished sections are archived in DONE.md ("PRD 18: finished sections archived on consolidation"); section numbers are kept, so a gap in numbering is a shipped section.
+> Finished sections are archived in docs/done/2026-11.md ("PRD 18: finished sections archived on consolidation"); section numbers are kept, so a gap in numbering is a shipped section.
 > **Split across domains:**
 > - **platform** (this file): §3, §6.3 external clients, §6.6 and the T6 whitelabel row.
 > - **run:** hiring, résumé and the agents.
@@ -1811,7 +1811,7 @@ Port onto the site-backend custom-domain work (0412). Do not run two domain syst
 ## Design — Email Implementation Guide
 
 > Consolidated 2026-11-18 from `docs/guides/EMAIL_IMPLEMENTATION.md`. Verified against code 2026-11-18: built and superseded (the guide described the hired.video-era SendPulse OAuth2 service; the live system is Resend with a SendPulse quota fallback, a localized catalog and two send seams). One rule is still unmet (fire-and-forget); one checklist kept as reference.
-> Finished/superseded sections are archived in DONE.md ("Email Implementation Guide: finished sections archived on consolidation (2026-11-18)").
+> Finished/superseded sections are archived in docs/done/2026-11.md ("Email Implementation Guide: finished sections archived on consolidation (2026-11-18)").
 
 ### Cloudflare Workers: Fire-and-Forget Pattern
 
@@ -1859,7 +1859,7 @@ Today's seam is `sendTransactionalEmail` / `sendLifecycleEmail` (`api/src/applic
 ## Design — Multi-Auth Implementation Guide
 
 > Consolidated 2026-11-18 from `docs/guides/MULTI_AUTH_IMPLEMENTATION.md`. Verified against code 2026-11-18: built (`api/src/presentation/routes/oauthRoutes.ts`, `authRoutes.ts`, `identity.ts:753-787`), with drift — the session JWT is no longer put in the callback URL, it lives 24 h not 7 d, and the password login is `/api/auth/web/login`. Nothing open. The three reference sections below are kept with that drift corrected.
-> The built sections are archived word for word in DONE.md ("Multi-Auth Implementation Guide: finished sections archived on consolidation (2026-11-18)"); the code (`oauthRoutes.ts`) carries the same explanations as comments.
+> The built sections are archived word for word in docs/done/2026-11.md ("Multi-Auth Implementation Guide: finished sections archived on consolidation (2026-11-18)"); the code (`oauthRoutes.ts`) carries the same explanations as comments.
 
 ### Security Checklist
 
@@ -2075,7 +2075,7 @@ book changes, which is why it also expires.
 
 ## Design — Progress Handling Guide
 
-> Consolidated 2026-11-18 from `docs/guides/progress-handling.md`. Verified against code 2026-11-18 (`api/src/application/brain/chatTicketTypes.ts:64-122`, `taskTierTicketHealth.ts:226-246`, `packages/agent-loop/src/chatTicketHealth.ts:76-128`): reference, with major drift fixed. `progressPct` is not a pushed event stream that fires 100 exactly once; it is a field of the `TicketHealth` read model, derived live on every read, so 100 is an idempotent terminal state. The two listener examples (built on a `subscribeToTicketProgress` API that never existed) are archived in DONE.md ("Progress Handling Guide: finished sections archived on consolidation (2026-11-18)").
+> Consolidated 2026-11-18 from `docs/guides/progress-handling.md`. Verified against code 2026-11-18 (`api/src/application/brain/chatTicketTypes.ts:64-122`, `taskTierTicketHealth.ts:226-246`, `packages/agent-loop/src/chatTicketHealth.ts:76-128`): reference, with major drift fixed. `progressPct` is not a pushed event stream that fires 100 exactly once; it is a field of the `TicketHealth` read model, derived live on every read, so 100 is an idempotent terminal state. The two listener examples (built on a `subscribeToTicketProgress` API that never existed) are archived in docs/done/2026-11.md ("Progress Handling Guide: finished sections archived on consolidation (2026-11-18)").
 > Kept in platform because it is a wire contract read by integrators, alongside the API contracts above.
 
 ### Overview: The progressPct=100 Rule

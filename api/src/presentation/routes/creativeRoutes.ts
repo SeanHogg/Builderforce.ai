@@ -28,6 +28,7 @@
  *
  * Not cached: a generative call keyed on a free-text brief.
  */
+import { base64ToBytes, bytesToBase64 } from '../../domain/shared/bytes';
 import { asJsonObject } from '../../domain/shared/json';
 import { Hono, type Context } from 'hono';
 import { CANVAS_VIEWPORTS } from '@builderforce/creation-canvas-contract';
@@ -212,14 +213,6 @@ Rules:
 - Preserve every supported item and bullet.
 - Shape: { basics: { name, label, image, email, phone, url, summary, location: { address, postalCode, city, countryCode, region } }, work: [{ id, name, position, url, startDate, endDate, summary, highlights }], education: [{ id, institution, url, area, studyType, startDate, endDate, score, courses }], skills: [{ id, name, level, keywords }], volunteer: [], projects: [], awards: [], certificates: [], publications: [], languages: [], interests: [], references: [] }.`;
 
-function bytesBase64(buffer: ArrayBuffer): string {
-  const bytes = new Uint8Array(buffer);
-  let binary = '';
-  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(offset, Math.min(offset + 0x8000, bytes.length)));
-  }
-  return btoa(binary);
-}
 
 export function createCreativeRoutes(): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
@@ -317,10 +310,8 @@ export function createCreativeRoutes(): Hono<HonoEnv> {
     } else if (/^data:[^;]+;base64,/.test(inlineDataUrl)) {
       const [, declaredType, base64] = /^data:([^;]+);base64,(.+)$/s.exec(inlineDataUrl) ?? [];
       mimeType = declaredType || 'application/octet-stream';
-      const binary = atob(base64 ?? '');
-      const decoded = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i += 1) decoded[i] = binary.charCodeAt(i);
-      fileBytes = decoded.buffer;
+      const decoded = base64ToBytes(base64 ?? '');
+      fileBytes = decoded.buffer as ArrayBuffer;
       fileName = suppliedName || 'attachment';
     } else {
       return c.json({ error: 'A resume file is required' }, 400);
@@ -342,7 +333,7 @@ export function createCreativeRoutes(): Hono<HonoEnv> {
       }
     }
 
-    const dataUrl = extractedText ? null : `data:${mimeType};base64,${bytesBase64(fileBytes)}`;
+    const dataUrl = extractedText ? null : `data:${mimeType};base64,${bytesToBase64(fileBytes)}`;
     const content = extractedText
       ? `${RESUME_EXTRACTION_PROMPT}\n\nSOURCE RESUME:\n${extractedText}`
       : extension === 'pdf' || extension === 'doc' || extension === 'docx'
@@ -458,10 +449,8 @@ export function createCreativeRoutes(): Hono<HonoEnv> {
       // `/resume/import` offers once a tenant exists to bill the read to.
       const [, declaredType, base64] = /^data:([^;]+);base64,(.+)$/s.exec(inlineDataUrl) ?? [];
       mimeType = declaredType || 'application/octet-stream';
-      const binary = atob(base64 ?? '');
-      const decoded = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i += 1) decoded[i] = binary.charCodeAt(i);
-      bytes = decoded.buffer;
+      const decoded = base64ToBytes(base64 ?? '');
+      bytes = decoded.buffer as ArrayBuffer;
       fileName = suppliedName || 'attachment';
     } else {
       return c.json({ error: 'sourceFileKey or dataUrl is required' }, 400);
@@ -475,7 +464,7 @@ export function createCreativeRoutes(): Hono<HonoEnv> {
       return c.json({ error: 'Files must be between 1 byte and 20MB' }, 413);
     }
 
-    const dataUrl = `data:${mimeType};base64,${bytesBase64(bytes)}`;
+    const dataUrl = `data:${mimeType};base64,${bytesToBase64(bytes)}`;
     const content = extension === 'pdf'
       ? [{ type: 'text', text: ATTACHMENT_READ_PROMPT }, { type: 'file', file: { filename: fileName, file_data: dataUrl } }]
       : [{ type: 'text', text: ATTACHMENT_READ_PROMPT }, { type: 'image_url', image_url: { url: dataUrl } }];

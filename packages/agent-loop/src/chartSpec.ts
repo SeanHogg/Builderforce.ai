@@ -199,7 +199,7 @@ const FENCE = '```';
 
 /**
  * What the model is told about the three rich fences. Appended to the agent's capabilities text
- * (`brain-embedded/src/ideSystemPrompt.ts`); kept short because every run pays for it.
+ * (`packages/brain-embedded/src/ideSystemPrompt.ts`); kept short because every run pays for it.
  */
 export const CHART_FENCE_GUIDE =
   'Rich answers: besides prose, a reply may carry a fenced block that the chat draws inline. ' +

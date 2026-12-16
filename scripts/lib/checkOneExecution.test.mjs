@@ -46,6 +46,6 @@ test('a frontend test file importing openRun passes', () => {
 });
 
 test('brain-embedded importing openRun passes', () => {
-  const r = runGuard({ 'brain-embedded/src/startRun.ts': "import { openRun } from '@builderforce/agent-run';\nopenRun();\n" });
+  const r = runGuard({ 'packages/brain-embedded/src/startRun.ts': "import { openRun } from '@builderforce/agent-run';\nopenRun();\n" });
   assert.equal(r.status, 0, r.out);
 });

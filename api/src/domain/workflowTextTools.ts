@@ -17,7 +17,7 @@
  * scraped page or an email body actually looks; malformed/nested markup of the
  * same tag can under- or over-match, same as `htmlToText`'s tag-stripper.
  */
-import { bytesToHex } from './shared/bytes';
+import { base64ToBytes, bytesToBase64, bytesToHex } from './shared/bytes';
 
 const MAX_INPUT_LENGTH = 200_000;
 const MAX_PATTERN_LENGTH = 500;
@@ -206,13 +206,6 @@ export function chunkText(input: string, chunkSize: number, overlap: number): st
   return chunks;
 }
 
-function bytesToBinaryString(bytes: Uint8Array): string {
-  let s = '';
-  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]!);
-  return s;
-}
-
-
 function hexToBytes(hex: string): Uint8Array {
   const clean = hex.replace(/[^0-9a-fA-F]/g, '');
   const out = new Uint8Array(Math.floor(clean.length / 2));
@@ -231,13 +224,9 @@ export function convertEncoding(mode: string, input: string): string {
   try {
     switch (mode as EncodingMode) {
       case 'base64-encode':
-        return btoa(bytesToBinaryString(new TextEncoder().encode(text)));
-      case 'base64-decode': {
-        const binary = atob(text);
-        const bytes = new Uint8Array(binary.length);
-        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-        return new TextDecoder().decode(bytes);
-      }
+        return bytesToBase64(new TextEncoder().encode(text));
+      case 'base64-decode':
+        return new TextDecoder().decode(base64ToBytes(text));
       case 'url-encode':
         return encodeURIComponent(text);
       case 'url-decode':

@@ -8,7 +8,7 @@
  * catalog alone can dominate a model's prompt budget before the conversation is
  * considered — and most providers degrade sharply past ~128 tool definitions.
  *
- * Our own Brain already trims PER TURN (`brain-embedded/selectTools`), but a
+ * Our own Brain already trims PER TURN (`packages/brain-embedded/selectTools`), but a
  * third-party MCP client cannot: it lists once, on connect, and advertises
  * whatever it got to its model on every turn thereafter. `tools/list` was the
  * only door and it was unfiltered, so "connect Builderforce to Claude" meant

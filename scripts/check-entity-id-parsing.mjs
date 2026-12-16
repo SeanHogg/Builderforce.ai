@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Entity-id parsing guard (DONE.md, Typed entity ids archive §8).
+ * Entity-id parsing guard (docs/done/2026-11.md, Typed entity ids archive §8).
  *
  * Every UUID check and every whole-string integer id parse goes through ONE primitive,
  * `packages/local-first/src/entityId.ts` (`isLocalId`, `parseSyncId`, `parseEntityRef`, `isIntegerIdText`). This fails on:
@@ -9,7 +9,7 @@
  *   - a whole-string integer parse (`/^\d+$/`, `/^[1-9]\d*$/`, `/^-?\d+$/`, `/^[0-9]+$/`)
  *
  * in non-test source under packages/local-first/src, api/src/application/sync, clients/vscode/src, clients/chrome/src and
- * brain-embedded/src, and on a UUID regex anywhere else in api/src. What is held where lives in scripts/lib/entityIdParsing.mjs.
+ * packages/brain-embedded/src, and on a UUID regex anywhere else in api/src. What is held where lives in scripts/lib/entityIdParsing.mjs.
  *
  * Sites that are NOT entity ids (a git SHA, a version, a TOML key) and the api's non-sync UUID sweep (§7, its own DRY entry)
  * are listed, each with a reason, in scripts/entity-id-parsing.allowlist.mjs. An entry that no longer matches anything fails

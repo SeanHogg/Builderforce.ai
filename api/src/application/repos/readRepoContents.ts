@@ -9,6 +9,7 @@
  * `searchRepoCode`/`compare` remain GitHub-only (no cross-provider code-search /
  * compare equivalent yet). Never throws.
  */
+import { decodeBase64Utf8 } from './sources/repoSourceBase';
 import { normalizeScopeDir, isUnderScopeDir, selectPathsWithinCap } from '@builderforce/code/walk';
 import { buildGitApiBaseUrl } from './gitProxy';
 import { bitbucketServerPathString, resolveRepoApiTarget } from './repoApiTarget';
@@ -81,15 +82,6 @@ function ghHeaders(token: string) {
   };
 }
 
-/** UTF-8-safe base64 decode (GitHub returns base64 with embedded newlines). */
-function fromBase64Utf8(b64: string): string {
-  const clean = b64.replace(/\s/g, '');
-  const binary = atob(clean);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return new TextDecoder().decode(bytes);
-}
-
 export async function readRepoFile(ctx: RepoReadContext, path: string): Promise<ReadFileResult> {
   if (!path) return { ok: false, reason: 'path is required' };
   // GitLab/Bitbucket route through the shared (tested) RepoSource.getFileContent;
@@ -117,7 +109,7 @@ export async function readRepoFile(ctx: RepoReadContext, path: string): Promise<
   // Over 1 MB the contents API returns `content: ""` with `encoding: "none"` — an empty
   // string here would read as an empty FILE, not as a file this endpoint cannot serve.
   if (json.encoding === 'none') return { ok: false, reason: 'file too large for the contents API' };
-  return fileResult(path, { content: json.encoding === 'base64' ? fromBase64Utf8(json.content) : json.content, truncated: false }, ctx.maxFileChars);
+  return fileResult(path, { content: json.encoding === 'base64' ? decodeBase64Utf8(json.content) : json.content, truncated: false }, ctx.maxFileChars);
 }
 
 /**

@@ -129,7 +129,7 @@ pnpm perf tests/perf/knowledge.spec.ts     # one area
 pnpm perf:unit                             # the pure helpers only (no browser)
 ```
 
-Prerequisites: the packages the pages import must be built (`brain-embedded/dist`, the
+Prerequisites: the packages the pages import must be built (`packages/brain-embedded/dist`, the
 installed `@seanhogg/builderforce-webcontainers` and `@seanhogg/builderforce-memory`
 under `frontend/node_modules`), and the machine needs internet (model downloads from
 Hugging Face and the WebLLM CDN, the WebContainers preview relay, the npm package CDN).

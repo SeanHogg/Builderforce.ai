@@ -1,14 +1,15 @@
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { linkedTargets, readManifest } from '../../scripts/linkedPackages.mjs';
+import { readSourcePackages } from '../../scripts/sourcePackages.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const npmPackages = [
-  { dir: 'insights-sdk', package: '@seanhogg/builderforce-insights', 'stage-on-oidc-denial': true },
-  { dir: 'sdk', package: '@seanhogg/builderforce-sdk' },
-  { dir: 'studio', package: '@seanhogg/builderforce-studio' },
+  { dir: 'packages/insights-sdk', package: '@seanhogg/builderforce-insights', 'stage-on-oidc-denial': true },
+  { dir: 'packages/sdk', package: '@seanhogg/builderforce-sdk' },
+  { dir: 'packages/studio', package: '@seanhogg/builderforce-studio' },
   {
     dir: 'packages/builderforce-mcp',
     package: '@seanhogg/builderforce-mcp',
@@ -63,18 +64,43 @@ export function pathTouches(files, prefixes) {
   return files.some((file) => prefixes.some((name) => file === name || file.startsWith(`${name}/`)));
 }
 
+/**
+ * True when a change to `file` can reach consumers that compile SHARED SOURCE (api, documents, kernel, agent): it lies under
+ * `packages/` and not inside a BUILT package. A built package (a `package.json` whose `exports` do not point at `src/`, per
+ * `readSourcePackages`) ships a `dist/` and reaches its consumers through `link:` specifiers, which `dependencyDirs` already
+ * follows, so it selects exactly its dependents. Anything under `packages/` that is not a known built package stays shared source.
+ */
+export function isSharedSourcePath(file, builtDirs) {
+  if (!file.startsWith('packages/')) return false;
+  const dir = file.split('/').slice(0, 2).join('/');
+  return !builtDirs.has(dir);
+}
+
+/** The directories under `packages/` that are BUILT: they have a manifest and are not source-only. */
+function builtPackageDirs() {
+  const sourceDirs = new Set(readSourcePackages(root).map(({ relative }) => relative.split('/src/')[0]));
+  const builtDirs = new Set(
+    readdirSync(path.join(root, 'packages'), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && existsSync(path.join(root, 'packages', entry.name, 'package.json')))
+      .map((entry) => `packages/${entry.name}`)
+      .filter((dir) => !sourceDirs.has(dir)),
+  );
+  return builtDirs;
+}
+
 export function affectedBuilds(files, full = false) {
   const touches = (...paths) => full || pathTouches(files, paths);
   const sharedBuild = touches('.github', 'scripts', '.nvmrc', '.dockerignore');
   // These consumers compile source aliases and enforce the shared package registry.
-  const sharedSource = touches('packages');
+  const builtDirs = builtPackageDirs();
+  const sharedSource = full || files.some((file) => isSharedSourcePath(file, builtDirs));
   const api = sharedBuild || sharedSource || touches('api', 'documents', 'Dockerfile.api', 'infra', 'worker');
   const frontend = sharedBuild || sharedSource || touches('Dockerfile.frontend', ...dependencyDirs(['frontend']));
   const distribution = sharedBuild || touches('distribution', 'server.json');
   const extension = frontend || distribution || touches(...dependencyDirs(['clients/vscode']));
   const agent = sharedBuild || sharedSource || touches(...dependencyDirs(['agent-runtime']), 'apps/shared/BuilderforceKit/Tools/CanvasA2UI');
   const webdit = sharedBuild || touches('webdit/torch');
-  const cdn = sharedBuild || touches('insights-sdk', 'infra/cdn');
+  const cdn = sharedBuild || touches('packages/insights-sdk', 'infra/cdn');
   return {
     api,
     documents: sharedBuild || sharedSource || touches('documents'),

@@ -22,7 +22,7 @@
  * reaching into how a child actually starts (that is the `orchestrate` capability's job
  * on the surface, not the policy's).
  *
- * `delegationRequest.ts` is the port of `brain-embedded/src/delegationRequest.ts`, the
+ * `delegationRequest.ts` is the port of `packages/brain-embedded/src/delegationRequest.ts`, the
  * replacement home (PRD 35 §5 rule 1): this package may not import brain-embedded, and
  * no shared package carries those predicates, so brain-embedded's copy is deleted when
  * its adapter switches over (WS4), never kept beside this one.

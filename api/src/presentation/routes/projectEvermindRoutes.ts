@@ -18,6 +18,7 @@
  *   POST /seed         — initialize the project's base model (manager, JWT only)
  *   PATCH /mode        — connected | offline-frozen (manager, JWT only)
  */
+import { base64ToBytes } from '../../domain/shared/bytes';
 import { statusResponse } from '../middleware/errorResponse';
 import { Hono } from 'hono';
 import { PROJECT_MEMORY_FACT_KIND, readProjectMemoryFact } from '@builderforce/local-first';
@@ -447,10 +448,7 @@ export function createProjectEvermindRoutes(db: Db, door: FrontDoor = tenantDoor
 
     let modelBlob: ArrayBuffer;
     try {
-      const bin = atob(modelB64);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      modelBlob = bytes.buffer;
+      modelBlob = base64ToBytes(modelB64).buffer as ArrayBuffer;
       const verdict = EvermindModelPackage.fromBlob(modelBlob).validate();
       if (!verdict.ok) return c.json({ error: `invalid .evermind artifact: ${verdict.errors.join('; ')}` }, 400);
     } catch (err) {

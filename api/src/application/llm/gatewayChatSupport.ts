@@ -95,7 +95,7 @@ export async function expandGatewayModelRefs(
     // the system prompt: there it changed the very first bytes of the prompt whenever the
     // request did, and no turn could read the persona + history from the prefix cache.
     // It rides the latest user message instead — the same per-run placement the Brain
-    // uses (`brain-embedded/src/runStore/turnContext.ts`) — so every turn of a tool loop
+    // uses (`packages/brain-embedded/src/runStore/turnContext.ts`) — so every turn of a tool loop
     // on that message sends identical bytes up to and including it. That holds because
     // the recall is MEMOISED per (agent, normalised query, knowledge version token)
     // (`recallAgentKnowledge`): this expansion re-runs on every tool-loop turn, and a

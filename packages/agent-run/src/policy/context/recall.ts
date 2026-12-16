@@ -2,7 +2,7 @@
  * policy/context/recall — the recall query, built from the prompt PLUS the focus files'
  * terms, never the bare sentence.
  *
- * Ports `brain-embedded/src/runStore/runMemory.ts` `recallQuery` (PRD 35 E2). Today's
+ * THE single owner of the recall query (PRD 35 E2) — `packages/brain-embedded/src/runStore/runMemory.ts` imports it from here (`@builderforce/agent-run/recall`). Today's
  * Evermind recall searched with the raw user sentence alone, so a run grounded on "the
  * PRD" found the wrong memory. The query is the request, plus the host's hint (the
  * focus-file paths and their top headings) when there is one.

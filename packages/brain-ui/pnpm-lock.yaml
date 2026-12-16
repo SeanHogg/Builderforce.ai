@@ -16,8 +16,8 @@ importers:
   .:
     dependencies:
       '@seanhogg/builderforce-brain-embedded':
-        specifier: link:../../brain-embedded
-        version: link:../../brain-embedded
+        specifier: link:../brain-embedded
+        version: link:../brain-embedded
       react-markdown:
         specifier: ^10.1.0
         version: 10.1.0(@types/react@19.3.0)(react@19.3.1)

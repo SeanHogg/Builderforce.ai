@@ -1,6 +1,6 @@
 /**
  * Ticket Participation Manifest + Accountability Record
- * (PRD 37 §5.2, §5.9, archived in DONE.md).
+ * (PRD 37 §5.2, §5.9, archived in docs/done/2026-11.md).
  *
  * The manifest is the per-ticket, forward-looking roster: who MUST participate on a
  * ticket (role + responsibility), who has, and with what evidence. It is DERIVED

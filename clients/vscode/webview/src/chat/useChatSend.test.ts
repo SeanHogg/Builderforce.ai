@@ -4,7 +4,7 @@
  * executing or being made), and the steer port, which asks the door's own predicate - the one the Send
  * label reads. Rendered through the real hook on the server renderer (the package has no DOM): state
  * starts at its initial value, so the pre-send window itself is covered by the door's own tests
- * (`brain-embedded/src/useChatTurns.test.tsx`); here the conversation's two flags are what vary.
+ * (`packages/brain-embedded/src/useChatTurns.test.tsx`); here the conversation's two flags are what vary.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';

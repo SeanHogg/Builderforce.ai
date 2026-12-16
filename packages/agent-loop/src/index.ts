@@ -138,7 +138,7 @@ export type {
 // inlines only the module a bare specifier resolves to: a sibling `./askUser.js`
 // re-exported from this barrel came out as a dangling relative import, so every one of
 // these symbols arrived typeless downstream (the same trap documented in
-// `brain-embedded/tsup.config.ts` for `@builderforce/agent-stall`). The contract this
+// `packages/brain-embedded/tsup.config.ts` for `@builderforce/agent-stall`). The contract this
 // package exports must therefore BE in the file the specifier names.
 // ---------------------------------------------------------------------------
 

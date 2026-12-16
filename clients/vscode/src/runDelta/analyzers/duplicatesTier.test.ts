@@ -44,12 +44,12 @@ describe("sideTreeOf", () => {
 
   it("regression: the run's ignored folders are never listed and never read", async () => {
     const { ctx, textOf } = contextOf(
-      { "brain-embedded/dist/index.js": "bundle", "clients/vscode/media/webview/app.js": "bundle", "pkg/a.ts": "a" },
-      { ignored: ["brain-embedded/dist/", "clients/vscode/media/webview"] },
+      { "packages/brain-embedded/dist/index.js": "bundle", "clients/vscode/media/webview/app.js": "bundle", "pkg/a.ts": "a" },
+      { ignored: ["packages/brain-embedded/dist/", "clients/vscode/media/webview"] },
     );
     const tree = sideTreeOf(ctx);
     expect(await tree.list("after", [""])).toEqual(["pkg/a.ts"]);
-    expect(await tree.read("after", "brain-embedded/dist/index.js")).toBeNull();
+    expect(await tree.read("after", "packages/brain-embedded/dist/index.js")).toBeNull();
     expect(await tree.read("before", "clients/vscode/media/webview/app.js")).toBeNull();
     expect(textOf).not.toHaveBeenCalled();
     expect(await tree.read("after", "pkg/a.ts")).toBe("a");

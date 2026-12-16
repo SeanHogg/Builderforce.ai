@@ -70,6 +70,6 @@ export type BrainEffort = Effort;
  * contradict the params it described), emitted a "reason step by step" sentence that the
  * structured `reasoning.level` on line ~626 of BrainPanel had already made redundant, and
  * told the model to call `fetch_url` — a tool name it is never given. See
- * `brain-embedded/src/composerDirectives.ts`.
+ * `packages/brain-embedded/src/composerDirectives.ts`.
  */
 export { buildComposerDirectives, WEB_FETCH_TOOL_NAME } from '@seanhogg/builderforce-brain-embedded';

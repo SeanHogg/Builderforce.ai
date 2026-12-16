@@ -32,7 +32,6 @@ const ROOTS = [
   'api/src',
   'api/scripts',
   'frontend/src',
-  'brain-embedded/src',
   'packages',
   'clients/vscode/src',
   'clients/vscode/webview/src',

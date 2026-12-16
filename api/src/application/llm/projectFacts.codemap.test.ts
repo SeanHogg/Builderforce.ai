@@ -180,7 +180,7 @@ describe('recallProjectFacts — a changed file does not hide its map', () => {
 
 describe('area-targeted code-map recall', () => {
   const rows = [
-    { key: 'codemap:brain-embedded/src/runStore', content: 'Code map for runStore\n- brain-embedded/src/runStore/runLoop.ts', expiresAt: null, fileAnchors: null },
+    { key: 'codemap:packages/brain-embedded/src/runStore', content: 'Code map for runStore\n- packages/brain-embedded/src/runStore/runLoop.ts', expiresAt: null, fileAnchors: null },
     { key: 'codemap:api/src/application/llm', content: 'Code map for llm\n- api/src/application/llm/projectFactsWrite.ts', expiresAt: null, fileAnchors: null },
     { key: 'codemap:(root)', content: 'Code map for root\n- package.json', expiresAt: null, fileAnchors: null },
   ];
@@ -188,13 +188,13 @@ describe('area-targeted code-map recall', () => {
   it('reads areas off the paths a query names and the stored areas it names by word', () => {
     const stored = rows.map((r) => r.key.slice('codemap:'.length));
     expect(areasForQuery('fix api/src/application/llm/projectFactsRecall.ts', stored)).toEqual(['api/src/application/llm']);
-    expect(areasForQuery('the run store drops a steer', stored)).toEqual(['brain-embedded/src/runStore']);
+    expect(areasForQuery('the run store drops a steer', stored)).toEqual(['packages/brain-embedded/src/runStore']);
     expect(areasForQuery('bump package.json', stored)).toEqual(['(root)']);
   });
 
   it('returns the maps for the named areas only', async () => {
     const { db } = makeDb(rows);
-    expect((await recallAreaCodemaps(env, db, 7, 42, 'why does the runStore retry?')).map((f) => f.key)).toEqual(['codemap:brain-embedded/src/runStore']);
+    expect((await recallAreaCodemaps(env, db, 7, 42, 'why does the runStore retry?')).map((f) => f.key)).toEqual(['codemap:packages/brain-embedded/src/runStore']);
     expect((await recallAreaCodemaps(env, db, 7, 42, 'bump package.json')).map((f) => f.key)).toEqual(['codemap:(root)']);
     expect(await recallAreaCodemaps(env, db, 7, 42, 'nothing about any area')).toEqual([]);
     expect(await recallAreaCodemaps(env, db, 7, 42, '   ')).toEqual([]);

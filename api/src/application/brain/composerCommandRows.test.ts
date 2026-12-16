@@ -5,7 +5,7 @@ import { COMPOSER_COMMAND_META_KEY, isComposerCommandMetadata, withoutComposerCo
 
 describe('composerCommandRows', () => {
   it('regression: the pinned key equals brain-embedded COMPOSER_COMMAND_META_KEY', () => {
-    const source = readFileSync(resolve(__dirname, '../../../../brain-embedded/src/composerCommandRows.ts'), 'utf8');
+    const source = readFileSync(resolve(__dirname, '../../../../packages/brain-embedded/src/composerCommandRows.ts'), 'utf8');
     const match = /export const COMPOSER_COMMAND_META_KEY = '([^']+)'/.exec(source);
     expect(match?.[1]).toBe(COMPOSER_COMMAND_META_KEY);
   });

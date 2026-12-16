@@ -8,7 +8,7 @@
  * `ContextPack` itself is built by the adapter's `ContextSource` (§6.10); this hook
  * builds the QUERY, the memory capability runs the search.
  *
- * It ports `brain-embedded/src/runStore/runMemory.ts` `recallQuery` (PRD 35 E2) —
+ * It is built on the one `recallQuery` owner in `./recall` (PRD 35 E2; brain-embedded imports that same copy) —
  * today's recall searched with the raw user sentence alone, so a run grounding on
  * "the PRD" found the wrong memory — and reads the pack's focus files into the hint,
  * the third part of the editor's `runContextFor` (the pack's recall line is built once

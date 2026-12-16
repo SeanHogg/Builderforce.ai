@@ -20,7 +20,7 @@
  * account headers in the same shapes the real client surfaces.
  */
 
-import { XmlToolCallFilter, isCoderReask } from '@seanhogg/builderforce-brain-embedded';
+import { XmlToolCallFilter, contentText, isCoderReask } from '@seanhogg/builderforce-brain-embedded';
 import type {
   AssembledToolCall,
   BrainToolSpec,
@@ -96,16 +96,9 @@ export interface FakeGateway {
  *  tag straddles chunk boundaries and the XML filter's hold-back path is exercised. */
 const CHUNK = 7;
 
-function textOf(content: StreamChatOptions['messages'][number]['content']): string {
-  if (typeof content === 'string') return content;
-  return content
-    .map((p) => (p.type === 'text' ? p.text : ''))
-    .join(' ');
-}
-
 function lastUserText(messages: StreamChatOptions['messages']): string {
   for (let i = messages.length - 1; i >= 0; i--) {
-    if (messages[i].role === 'user') return textOf(messages[i].content);
+    if (messages[i].role === 'user') return contentText(messages[i].content);
   }
   return '';
 }

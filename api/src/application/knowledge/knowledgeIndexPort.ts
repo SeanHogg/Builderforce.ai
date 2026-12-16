@@ -1,5 +1,5 @@
 /**
- * KnowledgeIndexPort — the ONE cloud vector engine (design: DONE.md, deterministic knowledge index archive,
+ * KnowledgeIndexPort — the ONE cloud vector engine (design: docs/done/2026-11.md, deterministic knowledge index archive,
  * WS4). Every cloud search — the project graph's `GET …/knowledge/search` and the durable
  * run's `semantic_search` over the repository — runs on memory's deterministic knowledge
  * index; the brute-force cosine loop `repoSymbolVectors.ts` used to carry is gone.
@@ -18,6 +18,7 @@ import {
   createKnowledgeIndex, loadKnowledgeIndex, toCards, type EmbedderPort, type IndexDoc, type IndexHit,
   type IndexParams, type IndexTier, type KnowledgeIndex,
 } from '@seanhogg/builderforce-memory/knowledge';
+import { base64ToBytes, bytesToBase64 } from '../../domain/shared/bytes';
 import type { Env } from '../../env';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
@@ -42,19 +43,6 @@ export interface KnowledgeIndexPort {
 export function knowledgeIndexObjectKey(scope: KnowledgeIndexScope): string {
   const seg = (s: string) => encodeURIComponent(s);
   return `knowledge-index/${scope.namespace}/${seg(scope.rootId)}/${seg(scope.digest)}.bin`;
-}
-
-function toBase64(bytes: Uint8Array): string {
-  let s = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(s);
-}
-
-function fromBase64(text: string): Uint8Array {
-  const s = atob(text);
-  const out = new Uint8Array(s.length);
-  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
-  return out;
 }
 
 async function readBlob(bucket: R2Bucket | undefined, key: string): Promise<Uint8Array | null> {
@@ -87,7 +75,7 @@ export function r2KnowledgeIndexPort(
       const key = knowledgeIndexObjectKey({ ...scope, digest: `${scope.digest}.${tag}` });
       const blob = await getOrSetCached<string | null>(undefined, `kidx:${key}`, async () => {
         const stored = await readBlob(env.UPLOADS, key);
-        if (stored) return toBase64(stored);
+        if (stored) return bytesToBase64(stored);
         const cards = await docs();
         if (cards.length === 0) return null;
         const index = createKnowledgeIndex({ ...(embedder ? { embedder } : {}), ...(params ? { params } : {}) });
@@ -100,9 +88,9 @@ export function r2KnowledgeIndexPort(
             reportCaughtError(error, { source: SOURCE, operation: 'writeBlob', level: 'warning', context: { key } });
           });
         }
-        return toBase64(bytes);
+        return bytesToBase64(bytes);
       }, { l1TtlMs: INDEX_L1_TTL_MS });
-      return blob ? loadKnowledgeIndex(fromBase64(blob), embedder) : null;
+      return blob ? loadKnowledgeIndex(base64ToBytes(blob), embedder) : null;
     },
   };
 }

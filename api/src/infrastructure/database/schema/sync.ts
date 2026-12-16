@@ -1,6 +1,6 @@
 /**
  * Schema — Synchronization, the server half of the versioned batch sync protocol
- * (DONE.md, Web, Rovr, and VSIX local-first review archive, G15–G18, G25; migration
+ * (docs/done/2026-11.md, Web, Rovr, and VSIX local-first review archive, G15–G18, G25; migration
  * 1247).
  *
  * The sync context owns DELIVERY facts, not domain rules: which event was accepted,

@@ -40,7 +40,7 @@ const ENFORCE = process.argv.includes('--enforce');
 
 // Every project whose source could host a second loop or reach into the agent's policy.
 const ROOTS = [
-  'packages', 'brain-embedded/src', 'api/src', 'api/container', 'api/scripts',
+  'packages', 'api/src', 'api/container', 'api/scripts',
   'agent-runtime/src', 'agent-runtime/extensions', 'agent-runtime/packages', 'agent-runtime/ui',
   'clients/vscode/src', 'clients/vscode/webview/src', 'clients/vscode/harness', 'clients/chrome/src', 'frontend/src',
 ];

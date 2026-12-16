@@ -1,5 +1,5 @@
 /**
- * What `check:entity-id-parsing` looks for, and where (docs/specs/platform.md, Typed entity ids §2; DONE.md, Typed entity ids archive §8). Pure, so
+ * What `check:entity-id-parsing` looks for, and where (docs/specs/platform.md, Typed entity ids §2; docs/done/2026-11.md, Typed entity ids archive §8). Pure, so
  * `entityIdParsing.test.mjs` can pin it and `check-entity-id-parsing.mjs` (the guard) only enumerates files and reports.
  *
  * The rule: every UUID check and every "is this text a server integer id" parse goes through
@@ -19,7 +19,7 @@ export const SCOPED = [
   'api/src/application/sync/',
   'clients/vscode/src/',
   'clients/chrome/src/',
-  'brain-embedded/src/',
+  'packages/brain-embedded/src/',
 ];
 export const UUID_ONLY = ['api/src/'];
 

@@ -211,7 +211,7 @@ export const brainChats = pgTable('brain_chats', {
    *  or 'work' (an EXECUTION: create + staff + link the ticket, then dispatch an
    *  agent to run it). Gates the chat⇄work linking directive at runtime and is the
    *  dimension the mode usage rollup buckets on. Free-form varchar for the same
-   *  reason `capability` is: the vocabulary lives in brain-embedded/src/chatMode.ts
+   *  reason `capability` is: the vocabulary lives in packages/brain-embedded/src/chatMode.ts
    *  and an unknown value resolves to the default on read. */
   mode: varchar('mode', { length: 16 }).notNull().default('chat'),
   /** The per-chat Memory switch (1228): whether this conversation recalls from and
@@ -1474,7 +1474,7 @@ export const creationSessions = pgTable('creation_sessions', {
   /** What this canvas session is FOR (0409) — 'chat' (a conversation: read, reason,
    *  answer, author objects) or 'work' (an execution: turn the conclusion into a
    *  ticket and dispatch an agent to run it). Same vocabulary as `brain_chats.mode`
-   *  (brain-embedded/src/chatMode.ts); an unknown value resolves to the default. */
+   *  (packages/brain-embedded/src/chatMode.ts); an unknown value resolves to the default. */
   mode:           varchar('mode', { length: 16 }).notNull().default('chat'),
   createdBy:      varchar('created_by', { length: 36 }).references(() => users.id, { onDelete: 'set null' }),
   updatedBy:      varchar('updated_by', { length: 36 }).references(() => users.id, { onDelete: 'set null' }),

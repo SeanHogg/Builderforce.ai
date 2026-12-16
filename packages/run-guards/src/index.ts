@@ -44,6 +44,7 @@ export {
 export {
   ReadCoverage,
   canonicalReadArgs,
+  resultObject,
   type CachedRead,
   type CoveredRead,
   type ReadCoverageTraits,
@@ -188,3 +189,4 @@ export {
   type RunBudgetUse,
   type RunBudgetVerdict,
 } from "./runBudget.js";
+export { failedCheckNote } from "./failedCheckNote.js";

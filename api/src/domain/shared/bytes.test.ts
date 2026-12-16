@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  base64ToBytes, base64UrlDecode, base64UrlEncode, base64UrlToBytes, bytesToBase64, bytesToBase64Url,
+  base64ToBytes, utf8ToBase64, base64UrlDecode, base64UrlEncode, base64UrlToBytes, bytesToBase64, bytesToBase64Url,
   bytesToHex, hexToBytes, randomBase64Url, randomHex,
 } from './bytes';
 
@@ -41,5 +41,32 @@ describe('bytes', () => {
     expect(randomHex(16)).toMatch(/^[0-9a-f]{32}$/);
     expect(randomBase64Url(24)).toMatch(/^[A-Za-z0-9_-]{32}$/);
     expect(randomHex(16)).not.toBe(randomHex(16));
+  });
+});
+
+describe('bytes base64 — the one codec', () => {
+  it('regression: a multi-megabyte blob round-trips (knowledge index, TTS audio, model upload)', () => {
+    const big = new Uint8Array(3 * 1024 * 1024 + 7);
+    for (let i = 0; i < big.length; i++) big[i] = (i * 31) & 0xff;
+    expect(base64ToBytes(bytesToBase64(big))).toEqual(big);
+  });
+
+  it('regression: decoding tolerates missing padding and whitespace', () => {
+    expect(base64ToBytes('AQID')).toEqual(new Uint8Array([1, 2, 3]));
+    expect(base64ToBytes('AQI')).toEqual(new Uint8Array([1, 2]));
+    expect(base64ToBytes(' AQ\nI= ')).toEqual(new Uint8Array([1, 2]));
+  });
+});
+
+describe('bytes base64 — chunking and text', () => {
+  it('regression: a buffer larger than one 32 KiB chunk round-trips, as does a view with an offset', () => {
+    const big = new Uint8Array(0x8000 * 2 + 5).map((_, i) => (i * 7) & 0xff);
+    expect(base64ToBytes(bytesToBase64(big))).toEqual(big);
+    const view = big.subarray(3, 0x8000 + 10);
+    expect(base64ToBytes(bytesToBase64(view))).toEqual(new Uint8Array(view));
+  });
+
+  it('utf8ToBase64 encodes non-latin1 text that btoa alone rejects', () => {
+    expect(utf8ToBase64('héllo ✓')).toBe('aMOpbGxvIOKckw==');
   });
 });

@@ -6,7 +6,7 @@
  *     cooperative cancel watcher) — absorbed: the drain is `beforeTurn` over the
  *     `SteeringSource` port, cancel is the run's abort signal; `cancelNotice.ts`
  *     keeps only the cancelled-run notice;
- *   - `brain-embedded/src/runStore/steerInterrupt.ts` (the steer that interrupts the
+ *   - `packages/brain-embedded/src/runStore/steerInterrupt.ts` (the steer that interrupts the
  *     step in flight) — `steerInterrupt.ts`;
  *   - `packages/run-guards/src/stopIntent.ts` (a message typed during a run that IS a
  *     stop command) — `stopIntent.ts`;

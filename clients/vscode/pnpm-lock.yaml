@@ -85,8 +85,8 @@ importers:
         specifier: link:../../packages/bfi-web
         version: link:../../packages/bfi-web
       '@seanhogg/builderforce-brain-embedded':
-        specifier: link:../../brain-embedded
-        version: link:../../brain-embedded
+        specifier: link:../../packages/brain-embedded
+        version: link:../../packages/brain-embedded
       '@seanhogg/builderforce-brain-ui':
         specifier: link:../../packages/brain-ui
         version: link:../../packages/brain-ui
@@ -100,8 +100,8 @@ importers:
         specifier: ^2026.10.96
         version: 2026.10.96(@seanhogg/builderforce-memory-engine@2026.10.67)(@seanhogg/builderforce-memory@2026.10.100(patch_hash=8ed3da968cbce74031268ab4a37997d8227c3a29f023fe0ce6d7644b430e2743)(@seanhogg/builderforce-memory-engine@2026.10.67))(fake-indexeddb@6.2.5)
       '@seanhogg/builderforce-studio':
-        specifier: link:../../studio
-        version: link:../../studio
+        specifier: link:../../packages/studio
+        version: link:../../packages/studio
       '@seanhogg/builderforce-webcontainers':
         specifier: 2026.11.70
         version: 2026.11.70(@typescript/typescript6@6.0.2)

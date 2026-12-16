@@ -20,7 +20,7 @@ function symbolsOf(defs: Array<{ name: string; path: string }>, delayMs = 0) {
 
 const FACTS = [
   { key: "codemap:clients/vscode/src/contextPack", content: "context pack map" },
-  { key: "codemap:brain-embedded/src/runStore", content: "run store map" },
+  { key: "codemap:packages/brain-embedded/src/runStore", content: "run store map" },
   { key: "codemap:(root)", content: "root map" },
   { key: "learned:x", content: "not a map" },
 ];
@@ -51,7 +51,7 @@ describe("withinMs", () => {
 
 describe("requestSymbolLookup — one look-up per name per run", () => {
   it("asks the index once and gives each caller its own slice", async () => {
-    const defs = Array.from({ length: 8 }, (_, i) => ({ name: "runLoop", path: `brain-embedded/src/runStore/r${i}.ts` }));
+    const defs = Array.from({ length: 8 }, (_, i) => ({ name: "runLoop", path: `packages/brain-embedded/src/runStore/r${i}.ts` }));
     const index = symbolsOf(defs);
     const shared = requestSymbolLookup(index);
     const [pre, areas] = await Promise.all([shared.find("runLoop", { limit: 20 }), shared.find("runLoop", { limit: 5 })]);
@@ -88,16 +88,16 @@ describe("areasOfIdentifiers", () => {
     const symbols = symbolsOf([
       { name: "buildContextPack", path: "clients/vscode/src/contextPack/buildContextPack.ts" },
       { name: "buildContextPackLegacy", path: "old/legacy/x.ts" },
-      { name: "runLoop", path: "brain-embedded/src/runStore/runLoop.ts" },
+      { name: "runLoop", path: "packages/brain-embedded/src/runStore/runLoop.ts" },
     ]);
     expect(await areasOfIdentifiers(symbols, ["buildContextPack", "runLoop"])).toEqual([
       "clients/vscode/src/contextPack",
-      "brain-embedded/src/runStore",
+      "packages/brain-embedded/src/runStore",
     ]);
   });
 
   it("gives up on a slow index instead of holding the pack", async () => {
-    const symbols = symbolsOf([{ name: "runLoop", path: "brain-embedded/src/runStore/runLoop.ts" }], 200);
+    const symbols = symbolsOf([{ name: "runLoop", path: "packages/brain-embedded/src/runStore/runLoop.ts" }], 200);
     expect(await areasOfIdentifiers(symbols, ["runLoop"], 10)).toEqual([]);
   });
 });

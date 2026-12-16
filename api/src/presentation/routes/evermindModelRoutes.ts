@@ -36,6 +36,7 @@ import { evermindGenerateMedia } from '../../application/llm/evermindMedia';
 import { normalizeEvermindTools, resolveEvermindToolChoice } from '@seanhogg/builderforce-memory/evermind';
 import { evermindToolChoiceMinMargin } from '../../application/llm/evermindToolCall';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
+import { base64ToBytes } from '../../domain/shared/bytes';
 import { sha256Hex } from '../../domain/shared/hash';
 import { parseOptionalBody, z } from './requestBody';
 
@@ -68,13 +69,6 @@ const GenerateMediaBody = z.object({
 });
 const BenchmarkBody = z.object({ corpus: z.unknown().optional(), topK: z.unknown().optional() });
 
-function decodeBase64(b64: string): Uint8Array {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
 export function createEvermindModelRoutes(db: Db): Hono<HonoEnv> {
   const router = new Hono<HonoEnv>();
   router.use('*', authMiddleware);
@@ -102,7 +96,7 @@ export function createEvermindModelRoutes(db: Db): Hono<HonoEnv> {
     let bytes: Uint8Array;
     let modality: string;
     try {
-      bytes = decodeBase64(modelB64);
+      bytes = base64ToBytes(modelB64);
       const pkg = EvermindModelPackage.fromBlob(bytes.buffer as ArrayBuffer);
       const verdict = pkg.validate();
       if (!verdict.ok) return c.json({ error: `invalid .evermind artifact: ${verdict.errors.join('; ')}` }, 400);

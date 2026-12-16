@@ -26,7 +26,7 @@ import {
   stableStringify,
   toolSideEffect,
 } from "@builderforce/agent-tools";
-import { canonicalReadArgs } from "@builderforce/run-guards";
+import { canonicalReadArgs, resultObject } from "@builderforce/run-guards";
 import { redactText } from "@builderforce/secret-redaction";
 
 /** One trace row as this module reads it (`BrainTraceEvent`'s relevant subset). */
@@ -66,24 +66,11 @@ export function isDataCall(step: CoverageStep): boolean {
 }
 
 function resultFailed(result: unknown): boolean {
-  const data = asRecord(result);
+  const data = resultObject(result);
   return !!data && data.ok === false;
 }
 
-function asRecord(value: unknown): Record<string, unknown> | null {
-  if (value && typeof value === "object" && !Array.isArray(value)) return value as Record<string, unknown>;
-  if (typeof value === "string" && value.trimStart().startsWith("{")) {
-    try {
-      const parsed = JSON.parse(value) as unknown;
-      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : null;
-    } catch {
-      return null;
-    }
-  }
-  return null;
-}
-
-const argsRecord = (args: unknown): unknown => (typeof args === "string" ? asRecord(args) : args);
+const argsRecord = (args: unknown): unknown => (typeof args === "string" ? resultObject(args) : args);
 
 /** A call's arguments as one short line — canonical form, secrets redacted, long values clipped. */
 export function compactArgs(tool: string, args: unknown): string {
@@ -101,7 +88,7 @@ const positiveInt = (value: unknown): number | undefined =>
 
 /** The line window a `read_file` returned: its served offset and lines, else what it asked for. */
 function readWindow(args: Record<string, unknown>, result: unknown): string {
-  const data = asRecord(result);
+  const data = resultObject(result);
   const start = positiveInt(data?.offset) ?? positiveInt(args.offset) ?? 1;
   const content = typeof data?.content === "string" ? data.content : undefined;
   const returned = content !== undefined ? (content === "" ? 0 : content.split("\n").length) : undefined;

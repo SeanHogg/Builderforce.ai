@@ -19,7 +19,7 @@
  */
 import { replayRoute, type BuiltinCtx, type BuiltinTool } from './builtinToolContext';
 import { idArg } from './builtinToolIds';
-
+import { base64ToBytes } from '../../domain/shared/bytes';
 import { N, obj, S, type Json } from './builtinToolSchema';
 
 export const MAX_PUBLISH_ASSETS = 1000;
@@ -63,10 +63,7 @@ function assetPath(raw: unknown, index: number): string {
 
 function decodeBase64(raw: unknown, index: number): Uint8Array {
   try {
-    const bin = atob(str(raw));
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    return bytes;
+    return base64ToBytes(str(raw));
   } catch {
     // error-logging: surfaced to the caller as a validation error naming the bad asset.
     throw new Error(`assets[${index}].contentBase64 is not valid base64`);

@@ -1,7 +1,7 @@
 /**
  * runSteering — direction for a run that is ALREADY running, keyed by run.
  *
- * Ported from `brain-embedded/src/runSteering.ts` (WS2c, PRD 35 §4 row 2c): the composer
+ * Ported from `packages/brain-embedded/src/runSteering.ts` (WS2c, PRD 35 §4 row 2c): the composer
  * queue a surface posts mid-run messages to. Keyed by RUN KEY, not by chat — an owner and
  * its children share one chat and each needs its own inbox. A message marked `interrupt`
  * (the person's own words, PRD 35 E10) also aborts the run's interruptible step in flight
@@ -33,7 +33,7 @@ export interface RunSteerMessage {
    * A row for these words already exists in the chat (they were said while a run was starting and
    * saved with the send). Explicit, never inferred from the other flags: a host that queues
    * `{ fromPerson: true }` alone (the editor's `say`) means NOT saved by this surface. A continuation
-   * (`brain-embedded/src/runStore/continueChat.ts`) saves only the words that are not `saved`.
+   * (`packages/brain-embedded/src/runStore/continueChat.ts`) saves only the words that are not `saved`.
    */
   saved?: boolean;
   /**

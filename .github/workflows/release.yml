@@ -279,7 +279,7 @@ jobs:
           scope: publish-cdn
 
       - name: Verify and build insights-sdk
-        working-directory: insights-sdk
+        working-directory: packages/insights-sdk
         run: |
           pnpm install --frozen-lockfile
           npm run type-check
@@ -308,7 +308,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
-        run: bash .github/scripts/cdn-publish.sh insights-sdk/dist/assets
+        run: bash .github/scripts/cdn-publish.sh packages/insights-sdk/dist/assets
 
   # The .NET runtime bundle for the webcontainers version the frontend installed (its lockfile), mirrored
   # from npm (@seanhogg/builderforce-webcontainers-dotnet@<version>) into builderforce-cdn under
@@ -1582,18 +1582,18 @@ jobs:
           - name: unit (4 of 4)
             unit-shard: 4/4
           # PRD 35 WS4 D3: the Brain's run-store tests. The test files that drive `startRun`
-          # (brain-embedded/src/run/parity/oracle.files.txt, guarded by oracle.test.ts) run UNCHANGED
+          # (packages/brain-embedded/src/run/parity/oracle.files.txt, guarded by oracle.test.ts) run UNCHANGED
           # on the one agent, and the snapshot suite (src/run/parity) holds its record to what the old
           # loop left. The Rovr (clients/chrome) files install their own package.
           - name: oracle (brain-embedded)
             run: >-
               bash "$GITHUB_WORKSPACE/.github/scripts/run-parallel.sh"
-              "node ../brain-embedded/src/run/parity/runOracle.mjs brain-embedded"
-              "pnpm --dir ../brain-embedded exec vitest run src/run/parity --reporter=default --reporter=hanging-process"
+              "node ../packages/brain-embedded/src/run/parity/runOracle.mjs packages/brain-embedded"
+              "pnpm --dir ../packages/brain-embedded exec vitest run src/run/parity --reporter=default --reporter=hanging-process"
           - name: oracle (clients/chrome)
             run: >-
               pnpm --dir ../clients/chrome install --frozen-lockfile &&
-              node ../brain-embedded/src/run/parity/runOracle.mjs clients/chrome
+              node ../packages/brain-embedded/src/run/parity/runOracle.mjs clients/chrome
           # Two light gates, run concurrently by run-parallel.sh:
           #
           # brain-ui's own suite. The package is BUILT (exports → dist, its own
@@ -1705,7 +1705,7 @@ jobs:
           key: next-cache-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}-${{ github.sha }}
           restore-keys: next-cache-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}-
 
-      # The linked local packages (`link:../studio`, …) install themselves: each
+      # The linked local packages (`link:../packages/studio`, …) install themselves: each
       # consumer's `postinstall` runs scripts/ensure-linked-deps.mjs, which walks
       # its link targets and installs any whose dependencies are missing. This
       # step used to be a hand-maintained list here, which only this job had —

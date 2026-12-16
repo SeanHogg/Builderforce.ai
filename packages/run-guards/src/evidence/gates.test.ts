@@ -235,7 +235,7 @@ describe("outgoingGate", () => {
   });
 
   it("regression: a push like ea57946ea (directory-tested detectors, label catalogs, a barrel) is not refused", () => {
-    const src = "brain-embedded/src/runFindings/";
+    const src = "packages/brain-embedded/src/runFindings/";
     const kgv = "packages/knowledge-graph-view/src/";
     const paths = [
       src + "detectors/bracketBreak.ts",

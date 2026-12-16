@@ -1,7 +1,7 @@
 /**
  * Chat MODE, UI side — "am I asking a question, or asking for work to be done?"
  *
- * Two modes per conversation (see `brain-embedded/src/chatMode.ts` for what each one
+ * Two modes per conversation (see `packages/brain-embedded/src/chatMode.ts` for what each one
  * MEANS to the model, and migration 0409 for where the choice is stored):
  *
  *   • `chat` — read, reason, answer. Where an unreadable stored value rests.

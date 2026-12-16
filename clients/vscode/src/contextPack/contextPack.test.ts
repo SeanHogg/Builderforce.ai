@@ -35,21 +35,21 @@ describe("resolveUnderRoot", () => {
 
 describe("codemap facts for a pack", () => {
   it("takes the areas from the focus files and the code paths they name", () => {
-    expect(areasNamed(["docs/specs/35.md"], ["Touches `brain-embedded/src/runStore/dispatchTool.ts` and C:/abs/x.ts"])).toEqual([
+    expect(areasNamed(["docs/specs/35.md"], ["Touches `packages/brain-embedded/src/runStore/dispatchTool.ts` and C:/abs/x.ts"])).toEqual([
       "docs/specs",
-      "brain-embedded/src/runStore",
+      "packages/brain-embedded/src/runStore",
     ]);
   });
 
   it("keeps overlapping codemap facts only, most specific first, capped", () => {
     const facts = [
-      { key: "codemap:brain-embedded/src", content: "wide" },
+      { key: "codemap:packages/brain-embedded/src", content: "wide" },
       { key: "learned:x", content: "not a map" },
-      { key: "codemap:brain-embedded/src/runStore", content: "narrow" },
+      { key: "codemap:packages/brain-embedded/src/runStore", content: "narrow" },
       { key: "codemap:api/src", content: "elsewhere" },
     ];
-    expect(codemapFactsFor(facts, ["brain-embedded/src/runStore"]).map((f) => f.content)).toEqual(["narrow", "wide"]);
-    expect(codemapFactsFor(facts, ["brain-embedded/src/runStore"], 1).map((f) => f.content)).toEqual(["narrow"]);
+    expect(codemapFactsFor(facts, ["packages/brain-embedded/src/runStore"]).map((f) => f.content)).toEqual(["narrow", "wide"]);
+    expect(codemapFactsFor(facts, ["packages/brain-embedded/src/runStore"], 1).map((f) => f.content)).toEqual(["narrow"]);
     expect(codemapFactsFor(facts, [])).toEqual([]);
   });
 });

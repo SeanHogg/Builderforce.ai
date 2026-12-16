@@ -65,7 +65,7 @@ function inputDigest(dir, manifest) {
   const seen = new Set();
   const inputs = new Set([...packageInputs(dir, manifest, seen), ...REPO_INPUTS.map((file) => join(repo, file))]);
   // Brain's tsup aliases can bundle registry entries even when they have no local link.
-  if (seen.has(realpathSync(join(repo, 'brain-embedded')))) {
+  if (seen.has(realpathSync(join(repo, 'packages', 'brain-embedded')))) {
     const sourceDirs = new Set(readSourcePackages(repo).map(({ relative }) => relative.split('/src/')[0]));
     for (const sourceDir of sourceDirs) {
       const target = join(repo, sourceDir);

@@ -27,7 +27,7 @@ function linkedPackageVersion(name, fallbackFile) {
 
 const brainVersion = linkedPackageVersion(
   'builderforce-brain-embedded',
-  path.join(__dirname, '../brain-embedded/package.json'),
+  path.join(__dirname, '../packages/brain-embedded/package.json'),
 );
 const dotnetRepair = require('../scripts/lib/dotnetBundleRepair.json');
 const runtimeVersion = linkedPackageVersion(
@@ -103,7 +103,7 @@ const knowledgeWorkerFactoryServerAlias = {
  * each linked package carries its own install (`ensure-linked-deps`). With
  * `symlinks:false` webpack resolves a bare import from the importer's own
  * `node_modules`, so the same version shipped twice: once from
- * `frontend/node_modules`, once from `brain-embedded/node_modules` — two copies of
+ * `frontend/node_modules`, once from `packages/brain-embedded/node_modules` — two copies of
  * the engine, its WGSL kernels included, in the shared edge chunk every Worker
  * route carries (and in the browser bundle too). Two module instances of one
  * package also means two of every module-level registry it keeps.
@@ -148,14 +148,11 @@ function pinnedPackageAliases(name) {
   // Drift report: a linked package with its own install of a DIFFERENT version.
   const workspace = path.join(__dirname, '..');
   const packagesDir = path.join(workspace, 'packages');
-  const linkedRoots = [
-    path.join(workspace, 'brain-embedded'),
-    ...(fs.existsSync(packagesDir)
-      ? fs.readdirSync(packagesDir, { withFileTypes: true })
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => path.join(packagesDir, entry.name))
-      : []),
-  ];
+  const linkedRoots = fs.existsSync(packagesDir)
+    ? fs.readdirSync(packagesDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => path.join(packagesDir, entry.name))
+    : [];
   const unsatisfied = [];
   const drifted = [];
   for (const linkedRoot of linkedRoots) {
@@ -212,7 +209,7 @@ const SIDE_EFFECT_FREE_SERVER_PACKAGES =
  * of another linked package is therefore two modules: `@seanhogg/builderforce-brain-ui`'s
  * dist reaches `@seanhogg/builderforce-brain-embedded` through its own
  * `node_modules/@seanhogg/builderforce-brain-embedded` symlink, the frontend through
- * `frontend/node_modules/...` — the SAME directory (`brain-embedded/`), bundled twice,
+ * `frontend/node_modules/...` — the SAME directory (`packages/brain-embedded/`), bundled twice,
  * and with it every package it resolves below that path (`@seanhogg/builderforce-memory`,
  * `-memory-engine` and their WGSL kernels). Both sat in the root layout's server graph,
  * so every route function of the Cloudflare Worker carried two copies.
@@ -342,20 +339,20 @@ const nextConfig = {
       // frontend dependency graph (the same behavior webpack's symlinks:false
       // provides below).
       '@huggingface/transformers': './node_modules/@huggingface/transformers/dist/transformers.web.js',
-      '@seanhogg/builderforce-brain-embedded': '../brain-embedded/dist/index.mjs',
-      '@seanhogg/builderforce-brain-embedded/bfi': '../brain-embedded/dist/bfi.mjs',
-      '@seanhogg/builderforce-brain-embedded/pendingWords': '../brain-embedded/dist/pendingWords.mjs',
-      '@seanhogg/builderforce-brain-embedded/composerCommands': '../brain-embedded/dist/composerCommands.mjs',
+      '@seanhogg/builderforce-brain-embedded': '../packages/brain-embedded/dist/index.mjs',
+      '@seanhogg/builderforce-brain-embedded/bfi': '../packages/brain-embedded/dist/bfi.mjs',
+      '@seanhogg/builderforce-brain-embedded/pendingWords': '../packages/brain-embedded/dist/pendingWords.mjs',
+      '@seanhogg/builderforce-brain-embedded/composerCommands': '../packages/brain-embedded/dist/composerCommands.mjs',
       // The vendored WebGPU engine (PRD 34): its glue, and the module whose relative
       // `new URL('./bfi_web_bg.wasm', import.meta.url)` emits the binary as an asset.
       // Webpack needs neither — it follows the `link:` like any package.
       '@seanhogg/bfi-web': '../packages/bfi-web/bfi_web.js',
       '@seanhogg/bfi-web/wasm-url': '../packages/bfi-web/wasm-url.js',
-      '@seanhogg/builderforce-sdk': '../sdk/dist/index.mjs',
-      '@seanhogg/builderforce-studio': '../studio/dist/index.mjs',
-      '@seanhogg/builderforce-studio/react': '../studio/dist/react.mjs',
-      '@seanhogg/builderforce-studio/voice': '../studio/dist/voice.mjs',
-      '@seanhogg/builderforce-studio/styles.css': '../studio/dist/styles.css',
+      '@seanhogg/builderforce-sdk': '../packages/sdk/dist/index.mjs',
+      '@seanhogg/builderforce-studio': '../packages/studio/dist/index.mjs',
+      '@seanhogg/builderforce-studio/react': '../packages/studio/dist/react.mjs',
+      '@seanhogg/builderforce-studio/voice': '../packages/studio/dist/voice.mjs',
+      '@seanhogg/builderforce-studio/styles.css': '../packages/studio/dist/styles.css',
       'mp4-muxer': './node_modules/mp4-muxer/build/mp4-muxer.mjs',
       'webm-muxer': './node_modules/webm-muxer/build/webm-muxer.mjs',
       'onnxruntime-node': './src/lib/turbopackEmptyModule.ts',

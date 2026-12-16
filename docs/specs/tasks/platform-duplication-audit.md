@@ -421,13 +421,13 @@ Roots: `BI` = builderforce-inference, `BF` = Builderforce.ai, `WC` = builderforc
   - **`bfi-web` is stale:** 2026.10.10 against crate 2026.10.12.
 - Others:
   - `agent-runtime/llama-stream.ts` (node-llama-cpp);
-  - `brain-embedded/pageEngines/{webllmEngine,browserEngine}.ts` (WebLLM, Gemini Nano);
+  - `packages/brain-embedded/pageEngines/{webllmEngine,browserEngine}.ts` (WebLLM, Gemini Nano);
   - WC `inference/` (ONNX Runtime Web, wllama, WebLLM adapters): **no consumer found**;
   - MEM `memory-engine` (SSM/Evermind: a different model family, not a duplicate).
 
 **Hosts that drive an engine:**
 - VS Code `src/hostBfi/*` (a worker_thread loading native `bfi-node`, else wasm; it auto-provisions Bonsai ≤600 MB);
-- `brain-embedded/pageEngines/bfiEngine.ts` (browser);
+- `packages/brain-embedded/pageEngines/bfiEngine.ts` (browser);
 - `bf-local/runtime.rs` (supervises `bfi serve` for Synapse).
 
 **Catalogs: about 9, only 3 of them generated, from different sources:**
@@ -435,7 +435,7 @@ Roots: `BI` = builderforce-inference, `BF` = Builderforce.ai, `WC` = builderforc
 2. `model-catalog/generated/priceSnapshot.ts` (OpenRouter, generated);
 3. api `llm/vendors/*.ts` (the routing source of truth: tier, context, capabilities) + `liveModels.snapshot.json`;
 4. api `modelCatalog.ts` (a live OpenRouter fetch for marketing);
-5. frontend `lib/modelCatalog.ts` and `brain-embedded/gatewayModels.ts` (read the gateway);
+5. frontend `lib/modelCatalog.ts` and `packages/brain-embedded/gatewayModels.ts` (read the gateway);
 6. agent-runtime `models-config.providers.ts` + 5 `*-models.ts` (**hand-coded context and price**);
 7. `local-inference/catalog.ts` + `webllmCatalog.generated.ts` (generated) + `bfiLimits.generated.ts` (generated from Rust `kv_plan`);
 8. `BI/bf-local/hub.rs` (hard-coded Ollama-tag hub: llama3.x, qwen2.5, gemma2);
@@ -445,7 +445,7 @@ Roots: `BI` = builderforce-inference, `BF` = Builderforce.ai, `WC` = builderforc
 - The shared core is `packages/model-router` (+ `learned-routing`, `difficulty-router`, `cost-levers`). api and agent-runtime each bind their own `CatalogView` to it, which is fine.
 - Extra pickers:
   - api `proxySeed`/`poolRouting`/`modelPool*`/`proxyRoutePlan`, `pickCloudModel.ts`, `byoRoleOrder.ts`/`byoModelRouting.ts`;
-  - `local-inference/plan.ts` + `brain-embedded/hostModelStream.ts` + `localSuccessRouter.ts`;
+  - `local-inference/plan.ts` + `packages/brain-embedded/hostModelStream.ts` + `localSuccessRouter.ts`;
   - VS Code `models/modelRouting.ts`;
   - Chrome `inference/route.ts`;
   - agent-runtime `provider-cascade.ts`;
@@ -634,7 +634,7 @@ Evermind activity. Residency manages browser RAM and model placement.
 | MEM-G105 | Implemented in source. The native helper generates its wire types from the TypeScript Train Once contract. The release workflow checks the generator and round-trip fixture against the pinned engine | Keep the generated binding in sync at release | `I/crates/bf-teach/tests/generate-experience-model.mjs` |
 | MEM-G106 | Closed with the retirement of the Tauri client and its direct fact reads | Fact access goes through Memory MCP | `M/packages/memory-mcp` |
 | MEM-G107 | Implemented in source. VS Code labels Train Once results as procedures and the shared Memory MCP server advertises procedure tool names | Keep saved tool IDs, scoped aliases and persisted fields compatible | `clients/vscode/src/experience`, M `experience/tools.ts` |
-| MEM-G108 | Implemented in source. Hosted and guest Brain, VS Code, Canvas, cloud and on-prem carry one run reference into their model calls, steps, outcomes and deltas where produced | Keep existing Train Once replay IDs and the fallback for legacy embedded callers | `brain-embedded/src/runStore/startRun.ts`, `clients/vscode/src/brain/brainRunHostPorts.ts`, `cloudAdapterModel.ts` |
+| MEM-G108 | Implemented in source. Hosted and guest Brain, VS Code, Canvas, cloud and on-prem carry one run reference into their model calls, steps, outcomes and deltas where produced | Keep existing Train Once replay IDs and the fallback for legacy embedded callers | `packages/brain-embedded/src/runStore/startRun.ts`, `clients/vscode/src/brain/brainRunHostPorts.ts`, `cloudAdapterModel.ts` |
 | MEM-G109 | Implemented in source. VS Code and Memory MCP share lossless fact compaction and archive persistence. The agent kernel owns working memory and codemaps. Hosted summaries and runtime flush use shared transcript and token-budget policies | Keep the host storage, time, and session adapters on the shared policies | `clients/vscode/src/memory/memoryImport.ts`, `packages/agent-run/src/policy/compaction`, `brainMemory.ts`, `memory-flush.ts` |
 | MEM-G110 | Implemented in source for explicitly bound project, tenant and ticket facts. Workspace Memory MCP uses the same outbox as explicit import. The canonical cloud writers publish revisions, expiry and tombstones for bound facts | Keep the workspace and ticket checks on scope access and match bound identities on pull | `projectMemoryFact.ts`, `importSyncedProjectMemoryFact.ts`, `projectMemoryFactProjection.ts`, `projectMemoryMcp.ts` |
 | MEM-G111 | Implemented in source. The installer, servers and generated hook import legacy data into the canonical location when the canonical snapshot is absent. Existing canonical and legacy snapshots are preserved | Ship Memory MCP and refresh older host entries that pin the legacy path | `memory-mcp` `resolveMemoryFile()` |
@@ -682,24 +682,24 @@ The real duplication is in four places:
 
 | Capability | Survivor | Other copies |
 |---|---|---|
-| Composer | `brain-ui/src/composer/BrainComposer.tsx` | TUI input; `brain-embedded/src/ui/PromptInput.tsx` is used by the web Meeting Room |
+| Composer | `brain-ui/src/composer/BrainComposer.tsx` | TUI input; `packages/brain-embedded/src/ui/PromptInput.tsx` is used by the web Meeting Room |
 | Markdown | `brain-ui/src/Markdown.tsx` | `frontend/src/components/ChatMessageContent.tsx` (own react-markdown setup, mermaid, save-fence, apply, create-file); Control UI `grouped-render.ts` |
 | Message rows and actions | `brain-ui/src/timeline/MessageRows.tsx` and `MessageActions.tsx` | web `ChatMessageBubble`, `ChatMessageActions`, `BrainMessageActions` |
 | Tool cards and step text | `brain-ui` `ToolStep`, `StepRows`, `ToolGroupRow`, `toolStepView.ts` | Control UI `tool-cards.ts`; Synapse `stepText.js`; TUI renderer |
 | Approval | `brain-ui/src/ToolConfirmBar.tsx` | Synapse `approval.js` and `liveReply.js`; TUI approvals (the web and Chrome wrappers are fine) |
 | Model picker | `brain-ui` `promptOptions/ModelPane.tsx` and `composer/composerModel.ts` | Chrome `ModelPickerSection.tsx`; VS Code `useComposerModels.ts`; web `useComposerOptions.ts` and `dockModelMenu.ts`; TUI `/model` |
-| Slash-command registry | `brain-embedded/src/composerCommands/*` | VS Code `src/composerCommands/*` (host entries, fine); TUI `commands.ts` and `auto-reply/commands-registry.ts` (third and fourth registries, with hand-written help) |
+| Slash-command registry | `packages/brain-embedded/src/composerCommands/*` | VS Code `src/composerCommands/*` (host entries, fine); TUI `commands.ts` and `auto-reply/commands-registry.ts` (third and fourth registries, with hand-written help) |
 | Streaming and event parse | `brain-embedded` `streamChatCompletion.ts` and `hostModelStream.ts` | Synapse `brain.rs` `model_turn`; TUI `tui-stream-assembler.ts`; Control UI `controllers/chat.ts` |
 | Conversation store | `brain-embedded` `brainRestPersistence`, `localFirstPersistence`, `useBrainChats`, `useBrainConversation` | Synapse `chatStore.js` and `brain.rs`; agent-host store (`chatRoutes.ts`); TUI and Control UI gateway sessions |
 | Transcript and diagnostics | `brain-embedded` `gatherChatDiagnostics`, `chatDiagnosticsReport`, `brainTriage` | VS Code `diagnostics/transcript.ts` and `transcriptSections.ts`; web `managerChatDiagnostics.ts`, `diagnosticsCapture.ts`, `diagnosticsReport.ts`; `canvasDiagnosticsContext.tsx`; `brain-ui/src/evermind/diagnosticsReport.ts` |
-| Starters and work modes | `brain-ui/src/surface/StarterTiles.tsx`; `ModePane.tsx` and `brain-embedded/src/chatMode.ts` | VS Code `editorStarters.tsx`; Chrome `rovrStarters.tsx`; web `useComposerStarters.tsx`, `WorkOptionsPicker.tsx`, `BrainCapabilityPicker.tsx`, `lib/brain/chatModes.ts`; Chrome `runOptions.ts` |
+| Starters and work modes | `brain-ui/src/surface/StarterTiles.tsx`; `ModePane.tsx` and `packages/brain-embedded/src/chatMode.ts` | VS Code `editorStarters.tsx`; Chrome `rovrStarters.tsx`; web `useComposerStarters.tsx`, `WorkOptionsPicker.tsx`, `BrainCapabilityPicker.tsx`, `lib/brain/chatModes.ts`; Chrome `runOptions.ts` |
 | Voice | `brain-ui/src/useVoiceDictation.ts` | Synapse `chat/dictation.js` (its header says it is a verbatim copy); Spawn `desktop/spawn/ui/js/dictation.js` (UNVERIFIED) |
 | Limits | `packages/asset-limits` serves the API, Brain and VS Code. `brain-embedded` owns `toolResultBudget` and `HISTORY_TOKEN_BUDGET` | Remaining host budgets need review |
 | Labels | `brain-ui` `labelCatalog.ts` and `timelineCatalog.ts` | six label paths: web next-intl plus hand maps (`PERSONA_PATH`, `RECIPIENT_PATH`); VS Code `chatLabels.ts` and `composerLabels.ts`; Chrome `i18n/t` plus a `QUEUED_KEY` map (`$1` vs `{model}`); Synapse `i18n.js`; TUI English literals; Control UI `ui/src/i18n` |
 
 ### 5.4 Data-model overlaps
 
-- **Messages.** `BrainMessage` (`brain-embedded/src/types.ts`) is canonical; the API row adds `eventKey`. Steps are role `tool` with `metadata.kind = 'step'`, stored in `brain_chat_steps` and merged back by `chatStepStore.mergeSteps`. Other shapes:
+- **Messages.** `BrainMessage` (`packages/brain-embedded/src/types.ts`) is canonical; the API row adds `eventKey`. Steps are role `tool` with `metadata.kind = 'step'`, stored in `brain_chat_steps` and merged back by `chatStepStore.mergeSteps`. Other shapes:
   - Synapse uses untyped JSON plus `live` and `replyError`.
   - The TUI uses `ChatEntry`.
   - The Control UI normalizes `unknown` messages itself.
@@ -753,7 +753,7 @@ The real duplication is in four places:
 | CHAT-G007 | Model-picker rendering in three hosts | Data adapters only → `ModelPane` | Chrome `ModelPickerSection.tsx`, VS Code `useComposerModels.ts`, web `useComposerOptions.ts`, `dockModelMenu.ts` |
 | CHAT-G008 | Starter and work-mode tiles built per host | Starter data into `StarterTiles`; modes from `chatMode.ts` | `editorStarters.tsx`, `rovrStarters.tsx`, `useComposerStarters.tsx`, `WorkOptionsPicker.tsx`, `BrainCapabilityPicker.tsx`, `lib/brain/chatModes.ts`, Chrome `runOptions.ts` |
 | CHAT-G009 | Six label paths and hand key maps | One `labelCatalog` plus a `t()` adapter per host | `chatLabels.ts`, `composerLabels.ts`, Chrome `QUEUED_KEY`, web `PERSONA_PATH`/`RECIPIENT_PATH` |
-| CHAT-G010 | Attachment size limits consolidated | `packages/asset-limits` supplies the API and VS Code. Brain preserves its public constants for the web device blob store. Review the remaining chat budgets | `packages/asset-limits`, `brain-embedded/src` |
+| CHAT-G010 | Attachment size limits consolidated | `packages/asset-limits` supplies the API and VS Code. Brain preserves its public constants for the web device blob store. Review the remaining chat budgets | `packages/asset-limits`, `packages/brain-embedded/src` |
 | CHAT-G011 | Third and fourth slash-command registries with hand-written help | TUI reads `composerCommands`; help is generated | `agent-runtime/src/tui/commands.ts`, `auto-reply/commands-registry.ts` |
 | CHAT-G012 | No shared run-event vocabulary | `RunEvent` plus transport adapters | TUI assembler, Control UI controller, Synapse `brain.rs`, VS Code bridge |
 | CHAT-G013 | Control UI has its own message normalizer, tool cards and copy-as-markdown | Consume the shared normalizer and serializer | `agent-runtime/ui/src/ui/chat/*` |
@@ -834,7 +834,7 @@ Paths are relative to `Builderforce.ai` unless marked I (`builderforce-inference
 | Output caps and timeouts | `packages/tool-output-policy/src/caps.ts` (`SHELL_CAPTURE_CHARS`) | `localShell.ts:31-33`, `workspaceShell.ts:43,46`, `native-file-tools.ts`, `localCapabilities.ts`, `sandboxCore.mjs:34`, `bash-tools.exec.ts:226` |
 | File walk and list | `code/src/walk/glob.ts` plus one node walker | `node-capability-provider.ts:73`, `sandbox-capability-provider.ts:68`, `localCapabilities.ts:48`; `workspaceAgent.mjs:364` (hand-copied) |
 | String edit | `code/src/edit/edit.ts` `applyStringEdit` | `native-file-tools.ts` edit |
-| Tool-name tables | `agent-tools/src/toolAliases.ts` | agent-runtime `tool-policy.ts`, `coding-tools.policy.ts`, `tool-mutation.ts`, `sandbox/constants.ts`, `tool-retry.ts`, `tool-display.json`; `brain-embedded/src/localWorkspaceTools.ts`; api `writeAheadAllowlist.ts`; `agent-tools` `tool-mutation.ts` and `tool-side-effect.ts` |
+| Tool-name tables | `agent-tools/src/toolAliases.ts` | agent-runtime `tool-policy.ts`, `coding-tools.policy.ts`, `tool-mutation.ts`, `sandbox/constants.ts`, `tool-retry.ts`, `tool-display.json`; `packages/brain-embedded/src/localWorkspaceTools.ts`; api `writeAheadAllowlist.ts`; `agent-tools` `tool-mutation.ts` and `tool-side-effect.ts` |
 | Command policy and approvals | `agent-runtime/src/infra/exec-approvals*.ts`, ported to `agent-tools` | none (that is the gap) |
 
 ### 6.5 Inconsistencies

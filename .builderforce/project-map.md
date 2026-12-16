@@ -46,8 +46,6 @@ Sub-projects (each directory below contains a manifest — this is where distinc
 - api/session-container  [package.json]
 - api/stage-sandbox  [package.json]
 - api  [wrangler.toml]
-- brain-embedded  [package.json]
-- builderforce-embedded  [package.json]
 - clients/chrome  [package.json]
 - clients/vscode/analyzers  [package.json]
 - clients/vscode  [package.json]
@@ -57,7 +55,6 @@ Sub-projects (each directory below contains a manifest — this is where distinc
 - documents  [wrangler.toml]
 - frontend  [package.json]
 - frontend  [wrangler.toml]
-- insights-sdk  [package.json]
 - packages/agent-env  [package.json]
 - packages/agent-loop  [package.json]
 - packages/agent-run  [package.json]
@@ -72,7 +69,9 @@ Sub-projects (each directory below contains a manifest — this is where distinc
 - packages/asset-limits  [package.json]
 - packages/bfi-node  [package.json]
 - packages/bfi-web  [package.json]
+- packages/brain-embedded  [package.json]
 - packages/brain-ui  [package.json]
+- packages/builderforce-embedded  [package.json]
 - packages/builderforce-mcp  [package.json]
 - packages/canvas-widget-protocol  [package.json]
 - packages/code-editor  [package.json]
@@ -94,6 +93,7 @@ Sub-projects (each directory below contains a manifest — this is where distinc
 - packages/hs256-jwt  [package.json]
 - packages/ide-file-contract  [package.json]
 - packages/ide-templates  [package.json]
+- packages/insights-sdk  [package.json]
 - packages/interaction-contract  [package.json]
 - packages/json-schema  [package.json]
 - packages/kimi-oauth  [package.json]
@@ -118,10 +118,12 @@ Sub-projects (each directory below contains a manifest — this is where distinc
 - packages/sarif  [package.json]
 - packages/scoped-registry  [package.json]
 - packages/score-math  [package.json]
+- packages/sdk  [package.json]
 - packages/secret-redaction  [package.json]
 - packages/session-introspection  [package.json]
 - packages/spend-contract  [package.json]
 - packages/stage3d  [package.json]
+- packages/studio  [package.json]
 - packages/tool-output-policy  [package.json]
 - packages/tui  [package.json]
 - packages/voice-provenance  [package.json]
@@ -130,8 +132,6 @@ Sub-projects (each directory below contains a manifest — this is where distinc
 - packages/workspace-path  [package.json]
 - packages/write-outbox  [package.json]
 - qa-e2e  [package.json]
-- sdk  [package.json]
-- studio  [package.json]
 - webdit/converter  [package.json]
 - webdit/runtime  [package.json]
 - webdit/shared  [package.json]
@@ -155,19 +155,19 @@ Top-level files (name a file directly with read_file; use list_files with a `glo
 - ROADMAP.md
 - agent-runtime/CHANGELOG.md
 - agent-runtime/README.md
-- brain-embedded/README.md
-- builderforce-embedded/README.md
+- packages/brain-embedded/README.md
+- packages/builderforce-embedded/README.md
 - distribution/README.md
 - docker-compose.yml
 - docs-site/README.md
 - docs/README.md
 - docs/go-to-market-revenue-projections.md
 - frontend/REFACTORING_NOTES.md
-- insights-sdk/README.md
+- packages/insights-sdk/README.md
 - qa-e2e/README.md
-- sdk/README.md
+- packages/sdk/README.md
 - server.json
-- studio/README.md
+- packages/studio/README.md
 - webdit/README.md
 
 Directory tree:
@@ -969,35 +969,6 @@ apps/
         BuilderforceKitTests/
       Tools/
         CanvasA2UI/
-brain-embedded/
-  scripts/
-  src/
-    agentFlowRuntime/
-    builtInAi/
-    composerCommands/
-    execution/
-      adaptive/
-      kvcache/
-      learning/
-    localChat/
-    localSuccess/
-    onDevice/
-    pageEngines/
-      remote/
-    run/
-      areaR/
-      parity/
-        scenarios/
-        snapshots/
-    runFindings/
-      detectors/
-      fixtures/
-    runStore/
-    test/
-    ui/
-    windowFit/
-builderforce-embedded/
-  src/
 clients/
   chrome/
     _locales/
@@ -1783,13 +1754,6 @@ frontend/
 infra/
   cdn/
   uploads/
-insights-sdk/
-  scripts/
-  src/
-    errors/
-    feedback/
-    replay/
-    shared/
 packages/
   agent-env/
     src/
@@ -1888,6 +1852,33 @@ packages/
       snippets/
         wasm-bindgen-rayon-38edf6e439f6d70d/
           src/
+  brain-embedded/
+    scripts/
+    src/
+      agentFlowRuntime/
+      builtInAi/
+      composerCommands/
+      execution/
+        adaptive/
+        kvcache/
+        learning/
+      localChat/
+      localSuccess/
+      onDevice/
+      pageEngines/
+        remote/
+      run/
+        areaR/
+        parity/
+          scenarios/
+          snapshots/
+      runFindings/
+        detectors/
+        fixtures/
+      runStore/
+      test/
+      ui/
+      windowFit/
   brain-ui/
     src/
       attachments/
@@ -1916,6 +1907,8 @@ packages/
       timeline/
       translation/
       workStatus/
+  builderforce-embedded/
+    src/
   builderforce-mcp/
     src/
     test/
@@ -1989,6 +1982,13 @@ packages/
     src/
       kits/
         parts/
+  insights-sdk/
+    scripts/
+    src/
+      errors/
+      feedback/
+      replay/
+      shared/
   interaction-contract/
     src/
       api/
@@ -2103,6 +2103,12 @@ packages/
     src/
   score-math/
     src/
+  sdk/
+    docs/
+    src/
+      application/
+      domain/
+      infrastructure/
   secret-redaction/
     src/
   session-introspection/
@@ -2121,6 +2127,18 @@ packages/
       tokens/
       ui/
       walk/
+  studio/
+    scripts/
+    src/
+      engine/
+        kernels/
+        offline/
+        residency/
+        voice/
+      react/
+        components/
+        test/
+      voice/
   tool-output-policy/
     src/
   tui/
@@ -2150,24 +2168,6 @@ qa-e2e/
       pages/
 scripts/
   lib/
-sdk/
-  docs/
-  src/
-    application/
-    domain/
-    infrastructure/
-studio/
-  scripts/
-  src/
-    engine/
-      kernels/
-      offline/
-      residency/
-      voice/
-    react/
-      components/
-      test/
-    voice/
 webdit/
   converter/
     src/

@@ -9,19 +9,19 @@ import { OWNER, applyAllowlist, findViolations, kindsFor } from './entityIdParsi
 const kinds = (rel, line) => findViolations(rel, line).map((f) => f.kind);
 
 test('scoped trees are held to both patterns; the rest of api to the UUID one; tests, fixtures and the owner to none', () => {
-  assert.deepEqual(kindsFor('brain-embedded/src/a.ts'), ['uuid', 'integer']);
+  assert.deepEqual(kindsFor('packages/brain-embedded/src/a.ts'), ['uuid', 'integer']);
   assert.deepEqual(kindsFor('api/src/application/sync/a.ts'), ['uuid', 'integer']);
   assert.deepEqual(kindsFor('clients/chrome/src/a.tsx'), ['uuid', 'integer']);
   assert.deepEqual(kindsFor('api/src/presentation/routes/a.ts'), ['uuid']);
   assert.deepEqual(kindsFor('frontend/src/a.ts'), []);
-  assert.deepEqual(kindsFor('brain-embedded/src/a.test.ts'), []);
+  assert.deepEqual(kindsFor('packages/brain-embedded/src/a.test.ts'), []);
   assert.deepEqual(kindsFor('packages/local-first/src/__fixtures__/rows.ts'), []);
   assert.deepEqual(kindsFor(OWNER), []);
-  assert.deepEqual(kindsFor('brain-embedded/src/notes.md'), []);
+  assert.deepEqual(kindsFor('packages/brain-embedded/src/notes.md'), []);
 });
 
 test('UUID regexes are found in their usual spellings', () => {
-  const rel = 'brain-embedded/src/a.ts';
+  const rel = 'packages/brain-embedded/src/a.ts';
   for (const line of [
     'const R = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;',
     "new RegExp('[0-9a-fA-F]{8}-[0-9a-fA-F]{4}')",
@@ -48,7 +48,7 @@ test('whole-string integer parses are found; partial digit matches are not', () 
 });
 
 test('comment lines are not held: they describe the patterns', () => {
-  const rel = 'brain-embedded/src/a.ts';
+  const rel = 'packages/brain-embedded/src/a.ts';
   assert.deepEqual(kinds(rel, ' * parseSyncId (`/^[1-9]\\d*$/`)'), []);
   assert.deepEqual(kinds(rel, '// was /^\\d+$/'), []);
 });

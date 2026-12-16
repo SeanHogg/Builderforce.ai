@@ -12,6 +12,7 @@
  * endpoint at all — see `bitbucketServerDelete` for the concrete gap — so that one
  * refusal is real rather than an artefact of the base URL being unknown.
  */
+import { utf8ToBase64 } from '../../domain/shared/bytes';
 import { buildGitApiBaseUrl } from './gitProxy';
 import { resolveRepoApiTarget, type RepoApiTarget } from './repoApiTarget';
 import { readJsonResponse } from '../shared/readJsonResponse';
@@ -105,16 +106,6 @@ async function bitbucketServerBranchHead(
     (b) => b.displayId === ref || b.id === `refs/heads/${ref}`,
   );
   return exact?.latestCommit ?? null;
-}
-
-/** UTF-8-safe base64 (Workers `btoa` is latin1-only). */
-function toBase64Utf8(str: string): string {
-  const bytes = new TextEncoder().encode(str);
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  }
-  return btoa(binary);
 }
 
 /**
@@ -381,7 +372,7 @@ export async function commitFileToRepo(input: CommitFileInput): Promise<CommitFi
     headers,
     body: JSON.stringify({
       message: input.message,
-      content: toBase64Utf8(input.content),
+      content: utf8ToBase64(input.content),
       branch: input.branch,
       ...(existingSha ? { sha: existingSha } : {}),
     }),
