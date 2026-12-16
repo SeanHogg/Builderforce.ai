@@ -17,7 +17,9 @@
 
 .grid { list-style:none; margin:0; padding:0; display:grid; gap:12px; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); }
 .card { display:flex; flex-direction:column; min-height:72px; overflow:hidden; border:1px solid var(--border-subtle); border-radius:var(--radius-lg); background:var(--bg-elevated); color:var(--text-primary); text-decoration:none; }
-.card:hover, .card:focus-visible { border-color:var(--text-muted); }
+.card:hover, .card:focus-within { border-color:var(--text-muted); }
+.cardLink { display:flex; flex-direction:column; flex:1; color:inherit; text-decoration:none; min-width:0; }
+.cardActions { border-top:1px solid var(--border-subtle); padding:4px 8px; }
 .thumb { position:relative; height:96px; display:grid; place-items:center; overflow:hidden; border-bottom:1px solid var(--border-subtle); background:color-mix(in srgb,var(--stage,var(--text-muted)) 12%,var(--bg-elevated)); }
 .thumb::before { content:''; position:absolute; left:14%; right:14%; top:18%; height:10px; border-radius:var(--radius-sm); background:color-mix(in srgb,var(--stage,var(--text-muted)) 38%,transparent); }
 .thumb::after { content:''; position:absolute; left:14%; width:38%; bottom:18%; height:28px; border-radius:var(--radius-sm); background:color-mix(in srgb,var(--stage,var(--text-muted)) 24%,transparent); }
@@ -28,3 +30,16 @@
 .chip { display:inline-flex; align-items:center; gap:5px; color:var(--text-secondary); }
 .chip::before { content:''; width:7px; height:7px; border-radius:50%; background:var(--stage,var(--text-muted)); }
 .offline { color:var(--text-secondary); }
+.pending { color:var(--warning-text, var(--text-secondary)); }
+.folder { display:inline-flex; align-items:center; gap:4px; overflow-wrap:anywhere; }
+
+/* The List view: the same cards as table rows. */
+.tableScroll { min-width:0; overflow-x:auto; }
+.table { width:100%; border-collapse:collapse; font-size:var(--font-size-small); }
+.table th { text-align:left; color:var(--text-muted); font-weight:600; padding:8px 10px; border-bottom:1px solid var(--border-subtle); }
+.table td { padding:8px 10px; border-bottom:1px solid var(--border-subtle); vertical-align:middle; }
+.table .name { display:block; min-width:12ch; color:var(--text-primary); text-decoration:none; white-space:normal; overflow-wrap:anywhere; }
+.cellMuted { color:var(--text-muted); }
+.actionsCell { --actions-width:200px; width:var(--actions-width); }
+/* The action bar is an inline-size container: give it a definite width, or it collapses. */
+.actionsCell > * { width:var(--actions-width); }

@@ -3,10 +3,13 @@
 import { useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useBrowserOnline } from '@/hooks/useBrowserOnline';
+import { ViewToggle } from '@/components/ViewToggle';
+import { useCreationLibraryView } from '@/components/creation-sessions/libraryViewPreference';
+import { useLocalDraftActions } from '@/components/workspace/useLocalDraftActions';
 import { CanvasAppFilterBar } from './CanvasAppFilterBar';
 import { CanvasCardList } from './CanvasCardList';
 import { filterByStage, type CanvasAppFilter } from './canvasAppFilter';
-import { useDeviceBoardCards } from './useDeviceBoardCards';
+import { useDeviceBoards } from './useDeviceBoardCards';
 import styles from './CanvasLibraryHome.module.css';
 
 /**
@@ -15,26 +18,33 @@ import styles from './CanvasLibraryHome.module.css';
  * and an All / Making / Live filter over each board's arc stage. Nothing until there is one. The
  * canvas library (`app/create/CanvasLibraryClient`) shows it exactly where the workspace library
  * (`CreationLibraryPanel`, which has the same filter) cannot list boards: signed out, signed in
- * without a workspace, or offline.
+ * without a workspace, or offline. A board never saved to a workspace is marked so and carries its
+ * rename / move / merge / delete actions at its base; Cards | List is the remembered library layout.
  */
 export function CanvasDeviceBoards() {
   const t = useTranslations('canvasLibrary.home');
   const tLibrary = useTranslations('canvasLibrary');
-  const cards = useDeviceBoardCards();
+  const { cards, pending, refresh, failed } = useDeviceBoards();
+  const actionsFor = useLocalDraftActions(pending, refresh);
+  const [view, setView] = useCreationLibraryView();
   const online = useBrowserOnline();
   const [filter, setFilter] = useState<CanvasAppFilter>('all');
   const visible = useMemo(() => filterByStage(cards, filter), [cards, filter]);
+  if (failed) return <p role="alert" className={styles.error}>{tLibrary('boardsFailed')}</p>;
   if (cards.length === 0) return null;
   return (
     <>
       {!online && <p role="status" className={styles.notice}>{tLibrary('offlineNotice')}</p>}
       <CanvasCardList
+        paginate
         id="canvas-device-boards-title"
         title={t('deviceBoards')}
         cards={visible}
         showCount
         emptyText={t('filterEmpty')}
-        action={<CanvasAppFilterBar value={filter} onChange={setFilter} />}
+        view={view}
+        renderActions={(card) => actionsFor(card.key)}
+        action={<><CanvasAppFilterBar value={filter} onChange={setFilter} /><ViewToggle value={view} onChange={setView} /></>}
       />
     </>
   );

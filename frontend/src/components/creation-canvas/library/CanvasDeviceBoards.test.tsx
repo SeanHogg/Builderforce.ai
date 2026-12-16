@@ -9,8 +9,10 @@ const CARDS: CanvasCard[] = [
   { key: 'd', href: '/create/d', title: 'Delta reaching', updatedAt: '2026-11-04T10:00:00Z', stage: 'reach' },
 ];
 
-vi.mock('./useDeviceBoardCards', () => ({ useDeviceBoardCards: () => CARDS }));
+vi.mock('./useDeviceBoardCards', () => ({ useDeviceBoards: () => ({ cards: CARDS, pending: [], refresh: () => undefined }) }));
 vi.mock('@/hooks/useBrowserOnline', () => ({ useBrowserOnline: () => true }));
+vi.mock('@/lib/pendingWork', () => ({}));
+vi.mock('@/lib/canvasPhaseReadiness', () => ({ boardFrontier: vi.fn() }));
 
 import { CanvasDeviceBoards } from './CanvasDeviceBoards';
 

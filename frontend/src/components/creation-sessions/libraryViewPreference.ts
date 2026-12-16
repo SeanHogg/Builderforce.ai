@@ -17,6 +17,9 @@
  * canvas chrome.
  */
 
+import { useSyncExternalStore } from 'react';
+import { readLocal, writeLocal } from '@/lib/storage';
+
 /** `table` IS the list view — the canonical `components/ViewToggle` vocabulary. */
 export type CreationLibraryView = 'card' | 'table';
 
@@ -43,7 +46,7 @@ let persistable = true;
 export function subscribeCreationLibraryView(listener: () => void): () => void {
   listeners.add(listener);
   const onStorage = (event: StorageEvent) => {
-    if (event.key === CREATION_LIBRARY_VIEW_KEY) {
+    if (persistable && (event.key === null || event.key === CREATION_LIBRARY_VIEW_KEY)) {
       snapshot = null;
       listener();
     }
@@ -52,22 +55,16 @@ export function subscribeCreationLibraryView(listener: () => void): () => void {
   return () => {
     listeners.delete(listener);
     window.removeEventListener('storage', onStorage);
+    // A different tab can change the preference while no library is mounted.
+    if (!listeners.size && persistable) snapshot = null;
   };
 }
 
 export function readCreationLibraryView(): CreationLibraryView {
   if (snapshot !== null) return snapshot;
-  if (!persistable) return DEFAULT_VIEW;
-  try {
-    const stored = window.localStorage.getItem(CREATION_LIBRARY_VIEW_KEY);
-    // Older browsers hold `list` under this key, so the read normalises it rather
-    // than silently resetting somebody's choice to the default.
-    snapshot = stored === 'table' || stored === 'list' ? 'table' : DEFAULT_VIEW;
-  } catch {
-    // Storage can be unavailable in hardened contexts; the default is not a failure.
-    persistable = false;
-    snapshot = DEFAULT_VIEW;
-  }
+  const stored = readLocal(CREATION_LIBRARY_VIEW_KEY);
+  // Older browsers hold `list` under this key.
+  snapshot = stored === 'table' || stored === 'list' ? 'table' : DEFAULT_VIEW;
   return snapshot;
 }
 
@@ -81,10 +78,12 @@ export function writeCreationLibraryView(view: CreationLibraryView): void {
   // The snapshot is set FIRST, so the reader's choice takes effect even where it
   // cannot be persisted — the toggle is never dead, it just forgets on reload.
   snapshot = view;
-  try {
-    window.localStorage.setItem(CREATION_LIBRARY_VIEW_KEY, view);
-  } catch {
-    persistable = false;
-  }
+  if (persistable) persistable = writeLocal(CREATION_LIBRARY_VIEW_KEY, view);
   for (const listener of listeners) listener();
+}
+
+/** The remembered Card | List layout for every Create library list — one store, every list agrees. */
+export function useCreationLibraryView(): [CreationLibraryView, (view: CreationLibraryView) => void] {
+  const view = useSyncExternalStore(subscribeCreationLibraryView, readCreationLibraryView, serverCreationLibraryView);
+  return [view, writeCreationLibraryView];
 }

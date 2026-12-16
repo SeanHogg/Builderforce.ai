@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 let auth = { isAuthenticated: false, hasTenant: false };
@@ -10,7 +10,7 @@ vi.mock('@/hooks/useBrowserOnline', () => ({ useBrowserOnline: () => online }));
 vi.mock('@/components/navigation/useNewCanvas', () => ({ useNewCanvas: () => ({ newCanvas }) }));
 vi.mock('@/components/creation-sessions/CreationLibraryPanel', () => ({ CreationLibraryPanel: () => <div data-testid="workspace-library" /> }));
 vi.mock('@/components/creation-sessions/CreationStarterPanel', () => ({ CreationStarterPanel: () => <div data-testid="starter-panel" /> }));
-vi.mock('@/components/workspace/PendingDraftsNotice', () => ({ PendingDraftsNotice: () => null }));
+vi.mock('@/components/workspace/PendingDraftsNotice', () => ({ PendingDraftsNotice: () => <div data-testid="pending-drafts" /> }));
 vi.mock('@/components/creation-canvas/library/CanvasDeviceBoards', () => ({ CanvasDeviceBoards: () => <div data-testid="device-boards" /> }));
 vi.mock('@/components/creation-canvas/library/CanvasLibraryHero', () => ({ CanvasLibraryHero: () => null }));
 vi.mock('@/components/creation-canvas/library/CanvasRecentProjects', () => ({ CanvasRecentProjects: () => null }));
@@ -59,5 +59,14 @@ describe('CanvasLibraryPage — which board list shows', () => {
     expect(lists()).toEqual({ workspace: false, device: true, start: true });
     fireEvent.click(screen.getByRole('button', START));
     expect(newCanvas).toHaveBeenCalledTimes(1);
+  });
+
+  it('regression: unsaved boards are listed once — the pending list shows only beside the workspace library, never with the device list', () => {
+    render(<CanvasLibraryPage />);
+    expect(screen.queryByTestId('pending-drafts')).toBeNull();
+    cleanup();
+    auth = { isAuthenticated: true, hasTenant: true };
+    render(<CanvasLibraryPage />);
+    expect(screen.getByTestId('pending-drafts')).toBeInTheDocument();
   });
 });

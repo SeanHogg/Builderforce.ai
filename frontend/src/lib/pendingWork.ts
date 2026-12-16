@@ -76,6 +76,13 @@ export function studioDestination(): EntityDestination {
 /** One bind per board id, however many callers ask for it. */
 const binding = new Map<string, Promise<ClaimedDraft | null>>();
 
+/** A mounted library must retire local-only actions as soon as a board is bound. */
+const boundListeners = new Set<(boardId: string) => void>();
+export function subscribeDraftBound(listener: (boardId: string) => void): () => void {
+  boundListeners.add(listener);
+  return () => { boundListeners.delete(listener); };
+}
+
 /**
  * Bind one account-less board to the workspace the person is in (design §7).
  *
@@ -115,6 +122,7 @@ export function bindLocalBoard(boardId: string): Promise<ClaimedDraft | null> {
       throw error;
     }
     if (outcome.status !== 'bound') return null;
+    for (const listener of boundListeners) listener(boardId);
     invalidateRecentCanvases();
     runtime.driver.trigger();
     return { localSessionId: boardId, sessionId: boardId, title: replica.header.payload.title };

@@ -73,19 +73,20 @@ export default function CanvasLibraryPage() {
         </header>
       )}
 
-      {/* Account-less boards held in THIS browser that were never claimed — the
-          library is the one place they are guaranteed to be visible. */}
-      <PendingDraftsNotice />
-
+      {/* Account-less boards held in THIS browser: with a workspace, the ones a failed claim left
+          behind show above it; without one, "On this device" lists them (once, marked unsaved). */}
       {workspaceLibrary ? (
-        <div className={styles.layout}>
-          <div className={styles.creationsColumn}>
-            <CreationLibraryPanel />
+        <>
+          <PendingDraftsNotice />
+          <div className={styles.layout}>
+            <div className={styles.creationsColumn}>
+              <CreationLibraryPanel />
+            </div>
+            <aside className={styles.launcherColumn}>
+              <CreationStarterPanel />
+            </aside>
           </div>
-          <aside className={styles.launcherColumn}>
-            <CreationStarterPanel />
-          </aside>
-        </div>
+        </>
       ) : (
         <>
           <CanvasDeviceBoards />
