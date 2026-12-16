@@ -14,7 +14,7 @@ import '../stage/world/worldOverlays.css';
 export type AskVariant = 'full' | 'compact' | 'pill';
 
 /** The asking agent's name, whether it works in a chat, and its colour swatch (`--c`), for the card's header. */
-export function asker(card: AskCard, activity: WorldActivity) {
+function asker(card: AskCard, activity: WorldActivity) {
     const agent = activity.agents.find(a => a.id === card.agentId);
     return { name: agent?.name ?? agent?.role ?? card.agentId, inChat: !!agent?.chatId, swatch: agentSwatch(card.agentId) };
 }
