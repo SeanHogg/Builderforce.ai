@@ -98,3 +98,40 @@ export function stepFogLift(lift: number, dtSeconds: number, reducedMotion: bool
     const next = lift + (1 - lift) * Math.min(1, Math.max(0, dtSeconds) * 2);
     return next > 0.999 ? 1 : next;
 }
+
+/**
+ * The fog before its band is known: nothing is fogged. three's `Fog` defaults (1 … 1000 world units) are closer than every
+ * world camera (7 … 120 mockup units at `U` = 40 per unit), so a frame drawn with them hid the whole lit world behind the
+ * fog colour, which is the stage background, while the DOM signs still drew.
+ */
+export const OPEN_FOG = { near: 1e9, far: 2e9 } as const;
+
+/** A long gap between on-demand frames never jumps the lift forward by more than this, seconds. */
+export const MAX_FOG_STEP_S = 1 / 30;
+
+export interface FogBand { near: number; far: number }
+
+/** How far the rig's camera stands from its target this frame (world units); null while the rig has not posed it yet. */
+export function poseDistance(pose: { readonly position: readonly number[]; readonly target: readonly number[] } | null): number | null {
+    if (!pose) return null;
+    const d = Math.hypot(pose.position[0]! - pose.target[0]!, pose.position[1]! - pose.target[1]!, pose.position[2]! - pose.target[2]!);
+    return Number.isFinite(d) ? d : null;
+}
+
+/**
+ * One frame of the world fog: the band round this frame's camera distance at the lift so far. With no distance yet the fog
+ * stays open (never a guessed band). True while the fog needs another frame: it asks for its own frames until the lift
+ * lands, so it opens fully even when nothing else on the stage moves.
+ */
+export function stepWorldFog(fog: FogBand, lift: { current: number }, distance: number | null, dtSeconds: number, reducedMotion: boolean, unit: number): boolean {
+    if (distance === null) {
+        fog.near = OPEN_FOG.near;
+        fog.far = OPEN_FOG.far;
+        return true;
+    }
+    lift.current = stepFogLift(lift.current, Math.min(dtSeconds, MAX_FOG_STEP_S), reducedMotion);
+    const band = fogRange(lift.current, distance, unit);
+    fog.near = band.near;
+    fog.far = band.far;
+    return lift.current < 1;
+}

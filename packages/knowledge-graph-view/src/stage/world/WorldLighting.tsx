@@ -10,7 +10,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { DirectionalLight, Fog, HemisphereLight } from 'three';
 import { worldPalette, type WorldThemeName } from '@builderforce/agent-world/placement';
 import { useRigFrame } from '@builderforce/stage3d/stage';
-import { SUN_POSITION, SUN_SHADOW, fogRange, stepFogLift } from '../lighting';
+import { OPEN_FOG, SUN_POSITION, SUN_SHADOW, poseDistance, stepWorldFog } from '../lighting';
 import { U } from '../../compute/tasks/placement/levelGeometry';
 
 export interface WorldLights { hemisphere: HemisphereLight; sun: DirectionalLight }
@@ -68,14 +68,26 @@ export function WorldLighting({ colors, theme, shadowMapSize }: { colors: WorldL
 }
 
 /**
+ * When the fog band is written in a frame: after the rig poses the camera (priority 0) and before the stage draws
+ * (priority 1), so the band is always THIS frame's camera distance, never the last frame's or a guess.
+ */
+export const FOG_FRAME_PRIORITY = 0.5;
+
+/** A scene fog in `color`, open (nothing fogged) until its first band is written. */
+export function createWorldFog(color: string): Fog {
+    return new Fog(color, OPEN_FOG.near, OPEN_FOG.far);
+}
+
+/**
  * The scene fog in `--stage-fog`, held at the design's band past the camera's target whatever the camera height. It starts
- * closed in (the site still loading) and lifts once when the world first shows (`lift` outlives a drill and back).
+ * closed in (the site still loading) and lifts once when the world first shows (`lift` outlives a drill and back); it asks
+ * for its own frames until the lift lands.
  */
 export function WorldFog({ color, lift, reducedMotion }: { color: string; lift: RefObject<number>; reducedMotion: boolean }) {
     const scene = useThree((state) => state.scene);
     const invalidate = useThree((state) => state.invalidate);
     const rig = useRigFrame();
-    const fog = useMemo(() => new Fog(color), []); // eslint-disable-line react-hooks/exhaustive-deps
+    const fog = useMemo(() => createWorldFog(color), []); // eslint-disable-line react-hooks/exhaustive-deps
     useLayoutEffect(() => { fog.color.set(color); invalidate(); }, [fog, color, invalidate]);
     useLayoutEffect(() => {
         const previous = scene.fog;
@@ -83,17 +95,11 @@ export function WorldFog({ color, lift, reducedMotion }: { color: string; lift: 
         invalidate();
         return () => { scene.fog = previous; invalidate(); };
     }, [scene, fog, invalidate]);
-    // Before the frame draws (the stage draws at priority 1): an on-demand frame after a long idle steps at most 1/30 s.
+    // Between the rig's pose and the stage's draw. Under the rig, no pose yet keeps the fog open (never the canvas's
+    // default camera); without a rig, the camera's own distance from the origin.
     useFrame((state, delta) => {
-        const pose = rig?.current.pose;
-        const distance = pose
-            ? Math.hypot(pose.position[0] - pose.target[0], pose.position[1] - pose.target[1], pose.position[2] - pose.target[2])
-            : state.camera.position.length();
-        lift.current = stepFogLift(lift.current, Math.min(delta, 1 / 30), reducedMotion);
-        const band = fogRange(lift.current, distance, U);
-        fog.near = band.near;
-        fog.far = band.far;
-        if (lift.current < 1) state.invalidate();
-    });
+        const distance = rig ? poseDistance(rig.current.pose) : state.camera.position.length();
+        if (stepWorldFog(fog, lift, distance, delta, reducedMotion, U)) state.invalidate();
+    }, FOG_FRAME_PRIORITY);
     return null;
 }
