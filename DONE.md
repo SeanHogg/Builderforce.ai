@@ -1,3 +1,7 @@
+## ✅ RESOLVED 2026-12-15 — UP-G016 stray root files
+
+Removed the unreferenced files `_probe_sqlite.cjs`, `_verify_files.txt` and `clients/_au.json` (an npm audit dump). Removed `.ci-logs/`, whose script pointed at the old `/c/code/other` checkout. Removed twelve unreferenced screenshot PNGs and a one-off smoke script from the `qa-e2e` root. Deleted the untracked `_tsc_*.log`, `_verify_ws17.log` and `tsgo-*.log`, which `*.log` already ignores. The file named `-p` no longer exists. Every remaining package in `packages/` has at least three consumers.
+
 ## ✅ RESOLVED 2026-12-14 — AE-G104 packaged scan latency
 
 The published .290 VSIX builds the symbol seed graph in the graph worker. Two independent GitHub-hosted VS Code runs measured scan-step p99 of 61.5 ms and 54.2 ms against the 80 ms limit. The composer scans completed in 3.75 seconds and 2.77 seconds. Release retains CPU profiles if the packaged host fails verification. [Published build](https://github.com/SeanHogg/Builderforce.ai/actions/runs/49233341677/job/151464409548) and [independent repeat](https://github.com/SeanHogg/Builderforce.ai/actions/runs/49237377932/job/151475807175).

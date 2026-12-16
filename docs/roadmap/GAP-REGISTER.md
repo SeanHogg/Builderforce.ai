@@ -732,7 +732,7 @@ Source: [unified-platform-gap-review.md](../specs/tasks/unified-platform-gap-rev
   - Fix: one engine and one catalog.
 - `UP-G016` **Consistency debt across the repos.**
   - Package scope stays `@seanhogg/*` (user, 2026-11-26), so no rename is planned.
-  - The Builderforce.ai root holds stray logs and probe files (`_tsc_*.log`, `tsgo-*.log`, `_probe_sqlite.cjs`, a file named `-p`).
+  - There is no root workspace: 59 lockfiles. The libraries `brain-embedded`, `builderforce-embedded`, `sdk`, `insights-sdk`, `studio` and `webdit/*` sit at the top level instead of in `packages/`. Fix: one pnpm workspace at the repo root, with libraries moved into `packages/`. Blocker: CI, Dockerfiles and release workflows must move in the same pass while other sessions are editing this checkout.
 - `UP-G015` **Synapse Code-OSS rollout is open.** The Tauri Synapse app was removed on 2026-11-27. The build recipe is in `builderforce-inference/app`. The replacement targets these capabilities.
   - runs the unchanged Builderforce VSIX (agent runtime and code visualizer), with the proposed API `chatSessionsProvider` enabled for it;
   - ships the Spawn extension (`UP-G017`);

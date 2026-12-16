@@ -153,8 +153,6 @@ Top-level files (name a file directly with read_file; use list_files with a `glo
 - LICENSE
 - README.md
 - ROADMAP.md
-- _probe_sqlite.cjs
-- _verify_files.txt
 - agent-runtime/CHANGELOG.md
 - agent-runtime/README.md
 - brain-embedded/README.md
