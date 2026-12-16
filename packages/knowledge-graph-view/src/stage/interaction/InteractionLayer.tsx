@@ -135,7 +135,7 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
     }, [picked, ports, select]);
 
     // The pointer over the stage (the tooltip follows it) and the touch long press (pick what is under the finger).
-
+    useEffect(() => {
         const box = gl.domElement.closest<HTMLElement>('[data-stage]') ?? host;
         if (!box) return undefined;
         const move = (e: PointerEvent) => { const r = box.getBoundingClientRect(); pointer.current = { x: e.clientX - r.left, y: e.clientY - r.top }; };
