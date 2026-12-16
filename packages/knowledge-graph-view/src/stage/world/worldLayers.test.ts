@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WORLD_LAYERS, layersFor, type WorldLayer } from './worldLayers';
+import { WorldLandmarks } from './landmarks';
 
 describe('the world layer registry', () => {
     it('has unique ids, a known scope and a component per entry', () => {
@@ -22,8 +23,17 @@ describe('the world layer registry', () => {
     });
 
     it('regression: the workspace landmarks stay world-only and the crowd keeps its anchors in every view', () => {
-        expect(layersFor(true).map((layer) => layer.id)).toEqual(['workspace-site', 'agent-crowd', 'agent-figures', 'agent-effects']);
+        expect(layersFor(true).map((layer) => layer.id)).toEqual(['workspace-site', 'landmarks', 'agent-crowd', 'agent-figures', 'agent-effects']);
         expect(layersFor(false).map((layer) => layer.id)).toEqual(['agent-crowd', 'agent-figures', 'agent-effects']);
+    });
+
+    it('regression: the place landmarks are registered once, at world scope only (WP-C1)', () => {
+        const landmarks = WORLD_LAYERS.filter((layer) => layer.id === 'landmarks');
+        expect(landmarks).toHaveLength(1);
+        expect(landmarks[0]!.scope).toBe('world');
+        expect(landmarks[0]!.Component).toBe(WorldLandmarks);
+        expect(layersFor(true).some((layer) => layer.id === 'landmarks')).toBe(true);
+        expect(layersFor(false).some((layer) => layer.id === 'landmarks')).toBe(false);
     });
 
     it('regression: the jointed figures and their effects are registered once, on every placement (WP-E)', () => {

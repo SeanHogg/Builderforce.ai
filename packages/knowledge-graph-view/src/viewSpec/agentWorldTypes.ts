@@ -301,8 +301,17 @@ export interface AgentWorldCopy {
     stageReachDesc: string;
 }
 
+/**
+ * What a place stands as in the world (the design's PLACES, M:1096). `site` (a lot), `card` (a flat object), `hq`, `board`
+ * and the `app` / `insights` / `terminal` kiosks are drawn by `stage/world/hq|board|kiosk|lots`; every other kind is a
+ * landmark of `stage/world/landmarks` (`model`, `scene`, `world3d` and `game` are creations on their plinths).
+ */
+export type AgentWorldLandmark = 'site' | 'model' | 'card' | 'hq' | 'board' | 'app' | 'insights' | 'terminal'
+    | 'launch' | 'gate' | 'office' | 'sources' | 'depot' | 'testlab' | 'gateway' | 'workshop' | 'ops' | 'knowledge' | 'data'
+    | 'scene' | 'world3d' | 'game';
+
 export interface AgentWorldRow {
-    landmark?: 'site' | 'model' | 'card';
+    landmark?: AgentWorldLandmark;
     id: string;
     title: string;
     detail?: string;

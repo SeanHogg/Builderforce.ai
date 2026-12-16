@@ -14,6 +14,7 @@ import { createElement, type ComponentType } from 'react';
 import type { ThemeColors, WorldColors } from '../../scene/themeColors';
 import { AgentMeshes, type ActivityLayout } from '../agents/AgentLayer';
 import { WorkspaceSite } from '../agents/WorkspaceSite';
+import { WorldLandmarks } from './landmarks';
 import { AgentFigures } from '../agents/AgentFigures';
 import { AgentEffects } from '../agents/AgentEffects';
 
@@ -46,6 +47,7 @@ function Crowd({ crowd, colors }: WorldLayerProps) {
 /** Bottom first. Add a package's layer with one entry, in drawing order. */
 export const WORLD_LAYERS: readonly WorldLayer[] = [
     { id: 'workspace-site', scope: 'world', Component: WorkspaceSite },
+    { id: 'landmarks', scope: 'world', Component: WorldLandmarks },
     { id: 'agent-crowd', scope: 'stage', Component: Crowd },
     { id: 'agent-figures', scope: 'stage', Component: AgentFigures },
     { id: 'agent-effects', scope: 'stage', Component: AgentEffects },

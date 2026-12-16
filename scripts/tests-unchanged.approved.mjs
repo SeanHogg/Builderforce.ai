@@ -882,5 +882,11 @@ export const APPROVED_THIS_PUSH = [
     reason: 'WP-D (agent-world fidelity inventory §4 Interior): floors other than the selected one dim to .12 like the mockup (M:3600-3609) instead of dropping to wireframe. Approved by the planning model in the WP-D brief.',
     approvedBy: APPROVED_BY,
   },
+  {
+    file: 'packages/knowledge-graph-view/src/stage/world/worldLayers.test.ts',
+    changed: "'the workspace landmarks stay world-only and the crowd keeps its anchors in every view' expects the world level's ordered layer ids to include 'landmarks' after 'workspace-site'; the stage-wide list and every other assertion are unchanged.",
+    reason: 'WP-C1 (agent-world fidelity inventory §3): the place landmarks are a new world-scope layer registered with one entry in WORLD_LAYERS, so the exact registry order the regression pins gains it. Approved by the planning model in the WP-C1 brief.',
+    approvedBy: APPROVED_BY,
+  },
 ];
 export const APPROVED = [...APPROVED_PERMANENT, ...APPROVED_THIS_PUSH];
