@@ -12,7 +12,8 @@ import { replicatedKnowledgeStore } from './replicatedStore.js';
 import { createTimeBudget, type TimeBudget } from './timeBudgetedYield.js';
 
 const ROOT = 'docs';
-const extracted = (hash: string): Extracted => ({ sourceRef: srcRef(ROOT, 'a.md'), sourceHash: hash, nodes: [], edges: [], keys: [] });
+// Each body is its own file's: bodies of ONE source would supersede each other, and the store evicts a body no source holds.
+const extracted = (hash: string): Extracted => ({ sourceRef: srcRef(ROOT, `${hash}.md`), sourceHash: hash, nodes: [], edges: [], keys: [] });
 
 function memoryLocal(): KnowledgeStore {
     let text: string | undefined;

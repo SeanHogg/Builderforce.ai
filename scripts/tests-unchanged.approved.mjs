@@ -439,6 +439,43 @@ export const APPROVED_PERMANENT = [
     reason: "baseUrl expectation encoded the 404 bug: the transport base is <gateway>/llm",
     approvedBy: APPROVED_BY,
   },
+  // DEFER-G023 (2026-12-16): tests written for the stall fixes were pushed unrun (d5713795); Release run 49809390031 failed them on
+  // test-side mistakes. The planning model approved fixing the TEST where the code is right.
+  {
+    file: 'packages/agent-tools/src/knowledge/index/cooperativeUpsert.test.ts',
+    blob: '0808f951df4da5389c773ea4b2fc97f396cb1046',
+    changed: "In 'a read awaited inside an exclusive section ... completes', the probe digest is compared with the digest read just before flush() (`beforeIdle`) instead of with the digest after it; the case and its other assertions are unchanged.",
+    reason: 'The probe is issued while the idle pass fetches its embedder, BEFORE its gated write (rebind + compaction), so it rightly sees the pre-compaction state; the compaction then changes the digest, so comparing with the post-flush digest could never hold.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/agent-tools/src/knowledge/index/hostIndex.readGate.test.ts',
+    blob: '02471aaaf8410de133ad6a16379caab6a023a82e',
+    changed: "In 'a read suspended mid-search when the idle pass compacts ...', `readSettled` is set when the engine's search answers (a spy on the engine prototype's `search`, and `search` added to the local Engine type) instead of in the caller's `.then`; the assertions are unchanged.",
+    reason: "The gate holds the compaction until the read's work settles, which it does; the caller's `.then` runs some microtasks after the drain wakes the write, so it was a racy witness (CI saw [false]).",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/agent-tools/src/knowledge/replicatedStore.seedYield.test.ts',
+    blob: '781083c0adc9c13897db7bf35b5ab3bf1a6e1006',
+    changed: "The `extracted(hash)` fixture gives each hash its own source (`srcRef(ROOT, `${hash}.md`)`) instead of one shared 'a.md'; every case and assertion is unchanged.",
+    reason: "Forty bodies of ONE source supersede each other, and memory's store evicts a body that is neither current nor previous for any source, so `getExtracted('h0')` was rightly undefined; the seed's yield behaviour is what the file tests.",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/agent-tools/src/node-knowledge/factRows.statementCache.test.ts',
+    blob: '9d3751c18ba3481e2e54daf4d4990484af744c21',
+    changed: "In 'the candidate rows compile their put, delete and load once ...', `expect(prepares).toHaveLength(3)` counts only the fact_candidate texts; the no-recompile assertion and the rest are unchanged.",
+    reason: "The fourth compile is `writeOwn`'s `format` meta upsert (sqliteRows.ts), the store's own statement, compiled once; the candidate rows have exactly three.",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/agent-tools/src/node-text-search.gitStartGate.test.ts',
+    blob: '7c4951e4df98530e852ab37d32e1c0eb9998790e',
+    changed: "The gate mock targets the new `./node-git-start-gate.js` module and its factory returns `{ gitStartTurn }` directly instead of spreading the original node-git-history module; every case is unchanged.",
+    reason: 'The git start gate moved out of node-git-history into its own module/subpath (node-git-start-gate) so tests that mock node-git-history no longer strip the gate from the modules that start git (outcomeGit.args.test.ts failed on it).',
+    approvedBy: APPROVED_BY,
+  },
 ];
 /**
  * Approvals that matter only while a push's range still spans the change they cover. They carry no `blob`. EMPTY: the PRD 35 ship-gate

@@ -12,7 +12,7 @@
 
 import { execFile } from "child_process";
 import { promisify } from "util";
-import { gitStartTurn } from "@builderforce/agent-tools/node-git-history";
+import { gitStartTurn } from "@builderforce/agent-tools/node-git-start-gate";
 
 const execFileAsync = promisify(execFile);
 

@@ -4,7 +4,7 @@
  * framing, answered in request order); {@link spawnBlobReader} is the thin process glue.
  */
 import { spawn } from "node:child_process";
-import { gitStartTurn } from "@builderforce/agent-tools/node-git-history";
+import { gitStartTurn } from "@builderforce/agent-tools/node-git-start-gate";
 
 /** Answers, in request order, the blobs `git cat-file --batch` prints. */
 export class BatchBlobParser {

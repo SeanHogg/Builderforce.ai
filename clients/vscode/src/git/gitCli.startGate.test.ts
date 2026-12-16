@@ -17,7 +17,7 @@ const { execMock, gate } = vi.hoisted(() => {
 });
 
 vi.mock("node:child_process", async (importOriginal) => ({ ...(await importOriginal<typeof import("node:child_process")>()), exec: execMock }));
-vi.mock("@builderforce/agent-tools/node-git-history", () => ({ gitStartTurn: gate.gitStartTurn }));
+vi.mock("@builderforce/agent-tools/node-git-start-gate", () => ({ gitStartTurn: gate.gitStartTurn }));
 
 import { runGit, runGitRaw } from "./gitCli";
 

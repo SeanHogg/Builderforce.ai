@@ -13,7 +13,7 @@ const { execFileMock, gitStartTurn, invalidate } = vi.hoisted(() => ({
 }));
 
 vi.mock("child_process", async (importOriginal) => ({ ...(await importOriginal<typeof import("child_process")>()), execFile: execFileMock }));
-vi.mock("@builderforce/agent-tools/node-git-history", () => ({ gitStartTurn }));
+vi.mock("@builderforce/agent-tools/node-git-start-gate", () => ({ gitStartTurn }));
 vi.mock("../process/programSearch", () => ({
   whichOnPathCached: Object.assign(() => "C:\\gone\\git.exe", { invalidate }),
 }));

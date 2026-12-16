@@ -35,6 +35,7 @@
     "./node-workspace-fs": "./src/node-workspace-fs.ts",
     "./node-git-remote": "./src/node-git-remote.ts",
     "./node-git-history": "./src/node-git-history.ts",
+    "./node-git-start-gate": "./src/node-git-start-gate.ts",
     "./node-desktop": "./src/node-desktop.ts",
     "./node-file-facts": "./src/node-file-facts.ts",
     "./node-code-index": "./src/node-code-index/index.ts",

@@ -24,7 +24,7 @@ import { constants as fsConstants } from "node:fs";
 import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
-import { gitStartTurn } from "@builderforce/agent-tools/node-git-history";
+import { gitStartTurn } from "@builderforce/agent-tools/node-git-start-gate";
 import { isPathInside } from "@builderforce/agent-tools/node-path";
 import type { PreparedDelta } from "../preparedPorts";
 import { whichOnPath } from "../../process/programSearch";

@@ -28,7 +28,7 @@ import { createRequire } from "module";
 import * as path from "path";
 import { anyNodePath, consoleNodePath, needsRunAsNode } from "../process/consoleNode";
 import { killTree } from "@builderforce/agent-tools/node-process";
-import { gitStartTurn } from "@builderforce/agent-tools/node-git-history";
+import { gitStartTurn } from "@builderforce/agent-tools/node-git-start-gate";
 import { whichOnPathCached } from "../process/programSearch";
 
 /** One command: the program and its arguments, never joined into a shell string. */

@@ -6,7 +6,7 @@
 
 import { exec } from "node:child_process";
 import { promisify } from "node:util";
-import { gitStartTurn } from "@builderforce/agent-tools/node-git-history";
+import { gitStartTurn } from "@builderforce/agent-tools/node-git-start-gate";
 
 const execAsync = promisify(exec);
 

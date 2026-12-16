@@ -9,7 +9,8 @@
  */
 
 import { execFile } from "node:child_process";
-import { gitStartTurn, runGit } from "@builderforce/agent-tools/node-git-history";
+import { runGit } from "@builderforce/agent-tools/node-git-history";
+import { gitStartTurn } from "@builderforce/agent-tools/node-git-start-gate";
 import { baseCommitOf } from "../run/runChangeBaseline";
 
 /** One git call's ceiling: well inside the delta's budget (`RUN_DELTA_BUDGET_MS`). */

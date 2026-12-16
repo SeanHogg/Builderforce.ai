@@ -80,7 +80,8 @@ describe.skipIf(!localSqliteAvailable())('fact, candidate and pre-image rows: on
             await candidates.load();
         }
         expect(recompiled(prepares)).toEqual([]);
-        expect(prepares).toHaveLength(3);
+        // Its own three texts (put, delete, load); the write transaction's `format` meta upsert is the store's, compiled once too.
+        expect(prepares.filter((p) => p.includes('fact_candidate'))).toHaveLength(3);
         expect([...(await candidates.load()).keys()]).toEqual(['f3.ts']);
     });
 

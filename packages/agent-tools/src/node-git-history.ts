@@ -15,6 +15,7 @@
 import { execFile, spawn } from "node:child_process";
 import { toPosixPath } from "@builderforce/code/walk";
 import { churnCapWarning, type HistoryCommit, type HistoryPort } from "./knowledge/historyPort.js";
+import { gitStartTurn } from "./node-git-start-gate.js";
 
 const MAX_BUFFER = 256 * 1024 * 1024;
 const TIMEOUT_MS = 60_000;
@@ -72,30 +73,6 @@ export type GitExec = (
 ) => void;
 
 export type GitRunner = (cwd: string, args: string[], opts?: { timeoutMs?: number; maxBuffer?: number }) => Promise<GitRun>;
-
-/**
- * THE git start gate (DEFER-G023): each git process starts on its OWN turn of the event loop. Spawning a process costs the
- * host thread several milliseconds of synchronous work (more on Windows), so three `execFile("git")` started in one tick (a
- * `Promise.all`) were one 68 ms block of the extension host. Through the gate a waiter is released per turn (`setImmediate`, a
- * check-phase callback, schedules the next release, which therefore runs on the NEXT loop iteration), so timers, I/O and input
- * run between two starts. Only the START is serialised: the processes still run concurrently. `turn` is injectable for tests.
- */
-export function createGitStartGate(turn: (release: () => void) => void = (release) => { setImmediate(release); }): () => Promise<void> {
-  const waiting: Array<() => void> = [];
-  let pumping = false;
-  const pump = (): void => {
-    waiting.shift()?.();
-    if (waiting.length > 0) turn(pump);
-    else pumping = false;
-  };
-  return () => new Promise<void>((resolve) => {
-    waiting.push(resolve);
-    if (!pumping) { pumping = true; turn(pump); }
-  });
-}
-
-/** The process's ONE gate: every git start in the host (this runner, the streaming log, and the hosts' own git spawns) awaits it. */
-export const gitStartTurn = createGitStartGate();
 
 const execGit: GitExec = (args, options, callback) => { execFile("git", args, options, callback); };
 

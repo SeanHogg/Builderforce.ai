@@ -43,7 +43,7 @@ function holdableEmbedder() {
     return { port, hold };
 }
 
-type Engine = { upsert(...a: unknown[]): Promise<void>; compact(): Promise<void> };
+type Engine = { upsert(...a: unknown[]): Promise<void>; compact(): Promise<void>; search(...a: unknown[]): Promise<unknown> };
 const engineProto = Object.getPrototypeOf(createKnowledgeIndex()) as Engine;
 const twentyMs = () => new Promise((resolve) => setTimeout(resolve, 20));
 
@@ -105,7 +105,15 @@ describe('host knowledge index — read gate', () => {
         const q = 'mod3 file';
         const before = await index.search(q);
 
+        // The read is over when the engine's search has answered (the gate counts it in flight until then); the caller's own
+        // `.then` runs some microtasks later and is no witness of the ordering.
         let readSettled = false;
+        const originalSearch = engineProto.search;
+        vi.spyOn(engineProto, 'search').mockImplementation(async function (this: Engine, ...args: unknown[]) {
+            const hits = await originalSearch.apply(this, args);
+            readSettled = true;
+            return hits;
+        });
         const compactAfterRead: boolean[] = [];
         const original = engineProto.compact;
         const compact = vi.spyOn(engineProto, 'compact').mockImplementation(async function (this: Engine) {
@@ -113,7 +121,7 @@ describe('host knowledge index — read gate', () => {
             return original.call(this);
         });
         const { isEntered, release } = emb.hold();
-        const read = index.search(q).then((hits) => { readSettled = true; return hits; });
+        const read = index.search(q);
         await isEntered;
 
         const idle = index.flush();

@@ -15,7 +15,7 @@ const { spawnMock, gate } = vi.hoisted(() => {
 });
 
 vi.mock("node:child_process", async (importOriginal) => ({ ...(await importOriginal<typeof import("node:child_process")>()), spawn: spawnMock }));
-vi.mock("./node-git-history.js", async (importOriginal) => ({ ...(await importOriginal<typeof import("./node-git-history.js")>()), gitStartTurn: gate.gitStartTurn }));
+vi.mock("./node-git-start-gate.js", () => ({ gitStartTurn: gate.gitStartTurn }));
 
 import { nativeTextSearch } from "./node-text-search.js";
 

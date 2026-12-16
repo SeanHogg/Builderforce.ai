@@ -23,7 +23,7 @@
 import { spawn } from "node:child_process";
 import type { RepoSearchResult } from "./capabilities.js";
 import { toPosixRel } from "./node-path.js";
-import { gitStartTurn } from "./node-git-history.js";
+import { gitStartTurn } from "./node-git-start-gate.js";
 import { WORKSPACE_SKIP_DIRS, isIndexedDirName } from "@builderforce/code/walk";
 import { SEARCH_MAX_MATCHES } from "@builderforce/tool-output-policy";
 import { isValidRegex, MATCH_TEXT_MAX, orderMatches, SCAN_MAX_FILE_BYTES, smartCaseSensitive, type SearchMatch } from "@builderforce/code/scan";

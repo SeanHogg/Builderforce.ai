@@ -39,6 +39,7 @@
       "@builderforce/agent-tools/node-git-ignore": ["../packages/agent-tools/src/node-git-ignore.ts"],
       "@builderforce/agent-tools/knowledge": ["../packages/agent-tools/src/knowledge/index.ts"],
       "@builderforce/agent-tools/node-git-history": ["../packages/agent-tools/src/node-git-history.ts"],
+      "@builderforce/agent-tools/node-git-start-gate": ["../packages/agent-tools/src/node-git-start-gate.ts"],
       "@builderforce/agent-tools/node-path": ["../packages/agent-tools/src/node-path.ts"],
       // Exact entries: the ONE coding provider (`createRepoCapabilities`) and its Node adapter, imported extensionless (NodeNext does not probe `.ts` through the `/*` form).
       "@builderforce/agent-tools/workspace": ["../packages/agent-tools/src/workspace.ts"],

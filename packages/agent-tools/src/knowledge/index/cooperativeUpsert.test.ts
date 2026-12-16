@@ -201,10 +201,12 @@ describe('host knowledge index — cooperative upsert (DEFER-G023)', () => {
             },
         });
         await index.upsertFromGraph(graphOf(20));
+        // The probe runs before the idle pass's write (the embedder is fetched outside it), so it sees this state, not the compacted one.
+        const beforeIdle = await index.digest();
         armed = true;
         await index.flush();
         expect(probe).toBeDefined();
-        expect(await probe).toBe(await index.digest());
+        expect(await probe).toBe(beforeIdle);
     });
 
     it('regression: a read already running when an upsert starts (suspended in its query embedding) finishes before the first slice is written, and sees the state before it', async () => {

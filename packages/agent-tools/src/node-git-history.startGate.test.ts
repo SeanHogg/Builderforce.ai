@@ -5,7 +5,8 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { createGitRunner, createGitStartGate, gitStartTurn, type GitExec } from './node-git-history.js';
+import { createGitRunner, type GitExec } from './node-git-history.js';
+import { createGitStartGate, gitStartTurn } from './node-git-start-gate.js';
 
 /**
  * A macrotask probe: a self-rescheduling immediate bumps `id` once per event-loop iteration (an immediate queued inside the check
