@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WORLD_LAYERS, layersFor, type WorldLayer } from './worldLayers';
+import { HqAndLots } from './hq/HqAndLots';
 import { WorldLandmarks } from './landmarks';
 
 describe('the world layer registry', () => {
@@ -22,8 +23,18 @@ describe('the world layer registry', () => {
         expect(layersFor(false, layers).map((layer) => layer.id)).toEqual(['b']);
     });
 
+    it('regression: the HQ, board, kiosks and lots replace the old workspace-site layer, world-only and drawn first (WP-C2)', () => {
+        expect(WORLD_LAYERS.some((layer) => layer.id === 'workspace-site')).toBe(false);
+        const hq = WORLD_LAYERS.filter((layer) => layer.id === 'hq-and-lots');
+        expect(hq).toHaveLength(1);
+        expect(hq[0]!.scope).toBe('world');
+        expect(hq[0]!.Component).toBe(HqAndLots);
+        expect(WORLD_LAYERS[0]!.id).toBe('hq-and-lots');
+        expect(layersFor(false).some((layer) => layer.id === 'hq-and-lots')).toBe(false);
+    });
+
     it('regression: the workspace landmarks stay world-only and the crowd keeps its anchors in every view', () => {
-        expect(layersFor(true).map((layer) => layer.id)).toEqual(['workspace-site', 'landmarks', 'agent-figures', 'agent-effects', 'signs', 'interaction']);
+        expect(layersFor(true).map((layer) => layer.id)).toEqual(['hq-and-lots', 'landmarks', 'agent-figures', 'agent-effects', 'signs', 'interaction']);
         expect(layersFor(false).map((layer) => layer.id)).toEqual(['agent-figures', 'agent-effects', 'interaction']);
     });
 

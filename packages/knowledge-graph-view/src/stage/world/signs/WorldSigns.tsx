@@ -17,7 +17,7 @@ import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, u
 import { Html } from '@react-three/drei';
 import type { LayerAgent } from '@builderforce/agent-world/stage';
 import { StageBusContext, type StageBus } from '../../anchor/stageBus';
-import { WorkspaceSiteContext } from '../../agents/WorkspaceSite';
+import { WorkspaceSiteContext } from '../hq/siteContext';
 import { WorldGraphContext } from '../../../viewSpec/worldGraph';
 import { WorldActivityContext } from '../../../viewSpec/worldActivity';
 import { AGENT_WORLD_COPY_EN } from '../../../viewSpec/agentWorldCopy';

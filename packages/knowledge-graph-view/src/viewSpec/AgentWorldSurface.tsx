@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@builderforce/design-system/react';
-import { WorkspaceSiteContext } from '../stage/agents/WorkspaceSite';
+import { WorkspaceSiteContext, placeRunOf } from '../stage/world/hq/siteContext';
 import { fillTemplate } from '../template';
 import { WorldActivityContext } from './worldActivity';
 import { useWorldActivity } from './useWorldActivity';
@@ -222,7 +222,7 @@ export function AgentWorldSurface({
                 onChange={event => { pinpointFile(event.target.files?.[0]); event.target.value = ''; }} />
             <WorldModeContext.Provider value={shell.modeValue}>
             <div className="aw-stage" data-site-status={effectiveSite.status} data-mode={shell.mode}>
-                <WorkspaceSiteContext.Provider value={{ places, openPlace: pickSitePlace }}><WorldActivityContext.Provider value={stageActivity}>
+                <WorkspaceSiteContext.Provider value={{ places, openPlace: pickSitePlace, run: placeRunOf(pickedPlace, objectView) }}><WorldActivityContext.Provider value={stageActivity}>
                     <div className="aw-stage__content"><WorldGraphContext.Provider value={graphShell}>{stage}</WorldGraphContext.Provider></div>
                     {veilSite.status !== 'ready' ? <StageVeil site={veilSite} copy={copy} diagnostics={graph?.diagnostics} onAction={actOnSite}
                         actionShown={Boolean(actOnSite && visibleSignAction(veilSite, graph?.plan, graph?.diagnostics))} /> : null}

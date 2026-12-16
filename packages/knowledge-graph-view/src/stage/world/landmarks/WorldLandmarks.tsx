@@ -6,8 +6,8 @@
  */
 
 import { useContext, useMemo } from 'react';
-// The shell's places (moves to `../hq/siteContext` when WP-C2 retires `WorkspaceSite.tsx`).
-import { WorkspaceSiteContext } from '../../agents/WorkspaceSite';
+// The shell's places.
+import { WorkspaceSiteContext } from '../hq/siteContext';
 import { U } from '../../../compute/tasks/placement/levelGeometry';
 import type { WorldLayerProps } from '../worldLayers';
 import { busyAnchorIds, landmarkAnchors, type LandmarkAnchor } from './landmarkSites';
