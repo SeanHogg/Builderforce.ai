@@ -23822,19 +23822,7 @@
   },
   "creationCanvas": {
     "objectPanel": {
-      "controlsLabel": "Controles del sitio",
-      "openInNewTab": "Abrir en una pestaña nueva",
-      "openInNewTabUnavailable": "Todavía no hay nada en ejecución, así que no hay una dirección en vivo que abrir. Inicia primero el sitio.",
-      "fullScreen": "Pantalla completa",
-      "exitFullScreen": "Salir de pantalla completa",
-      "play": "Iniciar",
-      "stop": "Detener",
-      "starting": "Iniciando…",
-      "publish": "Publicar",
-      "publishTitle": "Publicar este sitio",
-      "running": "En ejecución",
-      "worldNote": "El mundo sigue activo detrás de este panel. Arrastra su borde para cambiar el tamaño.",
-      "readingsLabel": "Vista"
+      "running": "En ejecución"
     },
     "brainHistory": "Historial de la sesión",
     "promptPlacement": {
@@ -43816,6 +43804,9 @@
     "publish": "Publicar",
     "address": "Dirección",
     "openNewTab": "Abrir en una pestaña nueva",
+    "openNewTabUnavailable": "Todavía no hay nada en ejecución, así que no hay una dirección en vivo que abrir. Inicia primero el sitio.",
+    "readings": "Vista",
+    "furniture": "Mueble",
     "fullScreen": "Pantalla completa",
     "exitFullScreen": "Salir de pantalla completa",
     "device": "Dispositivo",

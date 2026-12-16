@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { ROOM_FURNITURE_SPECS, type RoomFurniture } from '@builderforce/creation-canvas-contract';
+import { ROOM_FURNITURE_SPECS, ROOM_ROTATE_STEP, type RoomFurniture } from '@builderforce/creation-canvas-contract';
 import { uploadCanvasFile } from '@/lib/canvasMediaStore';
 import type { RoomPalette } from '@builderforce/stage3d/pure';
-import { ROTATE_STEP, type FurnitureDesigner } from './useFurnitureDesigner';
+import type { FurnitureDesigner } from './useFurnitureDesigner';
 import styles from './room.module.css';
 
 /** The axes a piece can be stretched along, by what kind of piece it is. */
@@ -51,8 +51,8 @@ export function RoomPieceInspector({ designer, palette }: { designer: FurnitureD
       <strong>{t(`kind.${item.kind}`)}</strong>
       {!spec.wallMounted && (
         <div className={styles.row}>
-          <button type="button" className={styles.action} onClick={() => designer.rotateSelected(-ROTATE_STEP)}>{t('rotateLeft')}</button>
-          <button type="button" className={styles.action} onClick={() => designer.rotateSelected(ROTATE_STEP)}>{t('rotateRight')}</button>
+          <button type="button" className={styles.action} onClick={() => designer.rotateSelected(-ROOM_ROTATE_STEP)}>{t('rotateLeft')}</button>
+          <button type="button" className={styles.action} onClick={() => designer.rotateSelected(ROOM_ROTATE_STEP)}>{t('rotateRight')}</button>
         </div>
       )}
       {stretchAxes(item).map(({ axis, labelKey }) => (

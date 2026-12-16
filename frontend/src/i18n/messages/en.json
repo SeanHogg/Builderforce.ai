@@ -23797,19 +23797,7 @@
   },
   "creationCanvas": {
     "objectPanel": {
-      "controlsLabel": "Site controls",
-      "openInNewTab": "Open in new tab",
-      "openInNewTabUnavailable": "Nothing is running yet, so there is no live address to open. Start the site first.",
-      "fullScreen": "Full screen",
-      "exitFullScreen": "Exit full screen",
-      "play": "Play",
-      "stop": "Stop",
-      "starting": "Starting…",
-      "publish": "Publish",
-      "publishTitle": "Publish this site",
-      "running": "Running",
-      "worldNote": "The world stays live behind this panel. Drag its edge to resize.",
-      "readingsLabel": "View"
+      "running": "Running"
     },
     "brainHistory": "Session history",
     "promptPlacement": {
@@ -42871,6 +42859,9 @@
     "publish": "Publish",
     "address": "Address",
     "openNewTab": "Open in a new tab",
+    "openNewTabUnavailable": "Nothing is running yet, so there is no live address to open. Start the site first.",
+    "readings": "View",
+    "furniture": "Furniture",
     "fullScreen": "Full screen",
     "exitFullScreen": "Leave full screen",
     "device": "Device",

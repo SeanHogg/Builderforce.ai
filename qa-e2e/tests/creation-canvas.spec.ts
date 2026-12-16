@@ -237,11 +237,11 @@ test.describe('Web workspace preview smoke', () => {
     const heading = frame.contentFrame().getByRole('heading', { name: /hello world/i });
     await expect(heading).toBeVisible({ timeout: 120_000 });
     const firstUrl = await frame.getAttribute('src');
-    const panel = page.getByRole('dialog').filter({ has: page.getByTestId('canvas-object-panel') });
-    const code = panel.getByRole('tab', { name: 'Code', exact: true });
+    const panel = page.getByTestId('agent-world-object');
+    const code = panel.getByTestId('agent-world-object-readings').getByRole('button', { name: 'Code', exact: true });
     await code.click();
-    await expect(code).toHaveAttribute('aria-selected', 'true');
-    await panel.getByRole('button', { name: 'Close panel', exact: true }).click();
+    await expect(code).toHaveAttribute('aria-pressed', 'true');
+    await panel.getByTestId('agent-world-object-close').click();
     await expect(toolbar.getByRole('tab', { name: 'World', exact: true })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('canvas-room-surface')).toBeVisible();
     await toolbar.getByRole('tab', { name: 'Preview', exact: true }).click();

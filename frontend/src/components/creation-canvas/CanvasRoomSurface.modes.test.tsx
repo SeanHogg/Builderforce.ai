@@ -40,8 +40,11 @@ vi.mock('@builderforce/stage3d', async () => {
   const pure = await import('@builderforce/stage3d/pure');
   // The rig owns the orbit controls now: the stand-in stage mounts the (mocked) drei ones in orbit mode, as the real rig does.
   const { OrbitControls: Orbit } = await import('@react-three/drei');
+  // The room's ONE drag preview is plain React: the real hook, so the designer's drags behave as they do in the app.
+  const { useRoomDragPreview } = await import('../../../../packages/stage3d/src/room/useRoomDragPreview');
   return {
     ...pure,
+    useRoomDragPreview,
     StageViewport: ({ view, children }: { view: { mode: string }; children: ReactNode }) => {
       return (
         <div data-testid="stage" data-view-mode={view.mode}>

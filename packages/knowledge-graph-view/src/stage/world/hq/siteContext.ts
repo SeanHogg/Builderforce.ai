@@ -5,8 +5,7 @@
  */
 
 import { createContext } from 'react';
-import type { CanvasRoomDesign } from '@builderforce/creation-canvas-contract';
-import type { AgentWorldRow, ObjectViewModel } from '../../../viewSpec/agentWorldTypes';
+import type { AgentWorldRow, ObjectViewModel, WorldRoom } from '../../../viewSpec/agentWorldTypes';
 import type { HandleTag } from '../../interaction/affordances';
 
 /** A place's run state: a website lot's Running, the App kiosk's screen. Absent from the map ⇒ stopped. */
@@ -28,8 +27,11 @@ export interface WorkspaceSiteValue {
     run?: Readonly<Record<string, PlaceRun>>;
     /** A website's folder tree, by place id. Absent for a site ⇒ one building of `LOT_UNKNOWN_STOREYS`. */
     folders?: Readonly<Record<string, readonly LotFolder[]>>;
-    /** The HQ's room design. Absent ⇒ the stand-up room every session starts with. */
-    roomDesign?: CanvasRoomDesign;
+    /**
+     * The HQ's room design and the host's ONE writer for it (the web board's room node). Absent ⇒ the stand-up room every
+     * session starts with. No `onChange` ⇒ read-only: its furniture carries no move, turn or remove, so Design mode draws no grips.
+     */
+    room?: WorldRoom;
     /**
      * Runs a place's Play / Stop or Publish through the host's ONE action source (the object panel's): on the open object
      * at once, on another place once the host has opened it. Absent ⇒ the world offers no Run or Publish of its own.

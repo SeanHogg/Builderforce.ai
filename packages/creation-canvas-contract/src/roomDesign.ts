@@ -42,6 +42,8 @@
  * −Z: a chair with `yaw: 0` seats a person looking toward −Z.
  */
 
+import { nextKindId } from './nextKindId.js';
+
 export const CANVAS_ROOM_DESIGN_SCHEMA_VERSION = 1;
 
 /**
@@ -319,16 +321,6 @@ export function defaultCanvasRoomDesign(): CanvasRoomDesign {
 
 // ─── Mutations ───────────────────────────────────────────────────────────────
 
-function nextFurnitureId(design: CanvasRoomDesign, kind: RoomFurnitureKind): string {
-  let max = 0;
-  const re = new RegExp(`^${kind}-(\\d+)$`);
-  for (const item of design.furniture) {
-    const m = re.exec(item.id);
-    if (m) max = Math.max(max, Number.parseInt(m[1] ?? '0', 10));
-  }
-  return `${kind}-${max + 1}`;
-}
-
 /** Any edit to the furniture makes the design its own — the preset it began from
  *  is remembered as history, not claimed as identity. */
 function customised(design: CanvasRoomDesign, furniture: readonly RoomFurniture[]): CanvasRoomDesign {
@@ -357,7 +349,7 @@ export function addRoomFurniture(
   const imageUrl = spec.takesImage ? safeUrl(opts.imageUrl) : undefined;
   const model = spec.takesModel ? furnitureModel(opts.model) : undefined;
   const furniture: RoomFurniture = {
-    id: nextFurnitureId(design, opts.kind),
+    id: nextKindId(design.furniture, opts.kind),
     kind: opts.kind,
     position: spec.wallMounted && position[1] === 0 ? [position[0], 1.4, position[2]] : position,
     yaw: opts.yaw ?? 0,
@@ -441,6 +433,19 @@ export function moveRoomFurniture(design: CanvasRoomDesign, id: string, x: numbe
   return updateRoomFurniture(design, id, {
     position: [Math.min(limitX, Math.max(-limitX, x)), item.position[1], Math.min(limitZ, Math.max(-limitZ, z))],
   });
+}
+
+/** One press of a rotate key or button: the designer's and the world's Turn. */
+export const ROOM_ROTATE_STEP = Math.PI / 12;
+
+/**
+ * Turn a piece about Y by `delta` radians — the ONE turn rule the designer and the world use. A wall-mounted piece faces
+ * into the room from its wall (`moveRoomFurniture` sets that), so it never turns.
+ */
+export function turnRoomFurniture(design: CanvasRoomDesign, id: string, delta: number): CanvasRoomDesign {
+  const item = design.furniture.find((candidate) => candidate.id === id);
+  if (!item || !Number.isFinite(delta) || ROOM_FURNITURE_SPECS[item.kind].wallMounted) return design;
+  return updateRoomFurniture(design, id, { yaw: item.yaw + delta });
 }
 
 export function removeRoomFurniture(design: CanvasRoomDesign, id: string): CanvasRoomDesign {

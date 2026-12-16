@@ -32,6 +32,8 @@
  * exception.
  */
 
+import { nextKindId } from './nextKindId.js';
+
 /**
  * ── VERSION 2 ────────────────────────────────────────────────────────────
  * A prop could say what COLOUR it was and nothing else, which is why nothing
@@ -201,16 +203,6 @@ export const PROP_KIND_DEFAULTS: Record<CanvasWorldPropKind, PropKindDefaults> =
   light: { scale: [0.4, 0.4, 0.4], color: '#fef9c3', physics: 'none' },
 };
 
-function nextPropId(scene: CanvasWorldScene, kind: CanvasWorldPropKind): string {
-  let max = 0;
-  const re = new RegExp(`^${kind}-(\\d+)$`);
-  for (const prop of scene.props) {
-    const m = re.exec(prop.id);
-    if (m) max = Math.max(max, Number.parseInt(m[1] ?? '0', 10));
-  }
-  return `${kind}-${max + 1}`;
-}
-
 /** Add a new prop at the given position (defaults to sitting on the ground
  *  at the origin). Remaining fields come from `PROP_KIND_DEFAULTS`, so
  *  callers only need to pass `{ kind, position? }`. Returns the new scene
@@ -229,7 +221,7 @@ export function addProp(
 ): { scene: CanvasWorldScene; prop: CanvasWorldProp } {
   const defaults = PROP_KIND_DEFAULTS[opts.kind];
   const prop: CanvasWorldProp = {
-    id: nextPropId(scene, opts.kind),
+    id: nextKindId(scene.props, opts.kind),
     kind: opts.kind,
     position: opts.position ?? [0, defaults.scale[1] / 2, 0],
     rotation: opts.rotation ?? [0, 0, 0],

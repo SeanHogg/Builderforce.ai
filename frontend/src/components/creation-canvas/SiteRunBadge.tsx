@@ -1,7 +1,7 @@
 // No 'use client' directive: rendered only inside the `CreationCanvas` client boundary.
 import { useTranslations } from 'next-intl';
 import { useSiteRunPhase } from '@/lib/workspace/siteRunRegistry';
-import styles from './stage/CanvasObjectPanel.module.css';
+import styles from './stage/objectHost.module.css';
 
 /** The kinds that can be a running site: a Builder object (app, game) or an authored Website. */
 const SITE_KINDS: ReadonlySet<string> = new Set(['build', 'website']);

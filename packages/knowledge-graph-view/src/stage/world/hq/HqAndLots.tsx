@@ -33,10 +33,8 @@ export function HqAndLots({ colors, world, reducedMotion }: WorldLayerProps) {
     const firstCard = places.cards[0];
     const hq = hqRow(site.places);
     return <group scale={U}>
-        <group userData={hq ? placeHandle(hq) : {}}>
-            <HqRoom colors={colors} theme={theme} design={site.roomDesign} bands={bands} copy={copy}
-                openBoard={firstCard ? () => site.openPlace(firstCard.id) : undefined} />
-        </group>
+        <HqRoom colors={colors} theme={theme} room={site.room} tag={hq ? placeHandle(hq) : undefined} bands={bands} copy={copy}
+            openBoard={firstCard ? () => site.openPlace(firstCard.id) : undefined} />
         <BoardCards rows={places.cards} colors={colors} world={world} copy={copy} />
         <Kiosks rows={places.kiosks} colors={colors} agents={activity?.agents ?? []} run={site.run} copy={copy}
             reducedMotion={reducedMotion} placeAction={site.placeAction} />

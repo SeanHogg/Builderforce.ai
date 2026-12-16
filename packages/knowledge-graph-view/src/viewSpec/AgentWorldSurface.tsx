@@ -55,7 +55,7 @@ export function AgentWorldSurface({
     initialTab = 'needsYou', initiallyOpen = true, widePanel, stageLabels, onTab, focusTab, interactive = true,
     asks = [], chats = [], agents = [], selected = null, reviews = [], changes = [], places = [], tabPanels, placePanels, onPlace,
     siteName, onSearch, onMore, hud, prompt, notInView, stages, onStage, projects, onProject, onLibrary, onPinpoint, onOpenOnGithub,
-    budget, branch, events, editorTree, objectView, objectPanel, board, connectHosts = CONNECT_HOSTS, onConnect, consolidation = CONSOLIDATION_ROWS, onGo, rewind,
+    budget, branch, events, editorTree, objectView, objectPanel, room, board, connectHosts = CONNECT_HOSTS, onConnect, consolidation = CONSOLIDATION_ROWS, onGo, rewind,
     header = 'shell',
 }: AgentWorldSurfaceProps) {
     // A host with its own page header: no header row here, and the tools go into the host's mount.
@@ -157,7 +157,7 @@ export function AgentWorldSurface({
     const focusPanel = useCallback(() => { setOpen(true); choose('selected'); }, [setOpen, choose]);
     // The world's places, their run state and the host's ONE place-action source (the object panel's Play / Publish).
     const { site: worldSite, openPlace } = useWorldSite({ places, openPlace: openShellPlace, pickPlace: pickSitePlace, picked: pickedPlace,
-        objectView, hostObject: objectPanel != null, canOpen: !!onPlace, focusPanel });
+        objectView, hostObject: objectPanel != null, canOpen: !!onPlace, focusPanel, room });
     const search = (value: string) => { setQuery(value); graph?.search(value); onSearch?.(value); };
     const changeReplay = useCallback((next: ReplaySelection) => {
         setReplay(next);

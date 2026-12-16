@@ -77,8 +77,12 @@ export function DesignGrips({ bus, copy, ports, targets, live, designing, picked
     const drag = (e: ReactPointerEvent<HTMLButtonElement>, t: Target) => {
         const el = e.currentTarget;
         el.setPointerCapture?.(e.pointerId);
+        t.tag?.moveStart?.();
         const move = (m: PointerEvent) => { const p = groundAt(m.clientX, m.clientY); if (p) t.tag?.move?.(p[0], p[1]); };
-        const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); };
+        const up = () => {
+            el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up);
+            t.tag?.moveEnd?.();
+        };
         el.addEventListener('pointermove', move);
         el.addEventListener('pointerup', up);
         el.addEventListener('pointercancel', up);

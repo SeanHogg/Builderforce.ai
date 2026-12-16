@@ -137,7 +137,8 @@ describe('workspace World stage', () => {
     renderStage(surface);
     const props = probe.seen.knowledge;
     expect(props?.reading).toBe(surface === 'knowledge' ? 'knowledge' : 'room');
-    expect(props?.objectSlot).toBe(surface === 'app' ? noop : undefined);
+    // The App surface is the World's ONE object panel: an object view whose page frame is the stage's slot.
+    expect((props?.objectView as { bodySlot?: unknown } | undefined)?.bodySlot).toBe(surface === 'app' ? noop : undefined);
     expect(props?.roomDesigner).toBeDefined();
     expect(props?.stage).toBeUndefined();
   });

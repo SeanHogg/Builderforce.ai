@@ -23822,19 +23822,7 @@
   },
   "creationCanvas": {
     "objectPanel": {
-      "controlsLabel": "Steuerung der Website",
-      "openInNewTab": "In neuem Tab öffnen",
-      "openInNewTabUnavailable": "Es läuft noch nichts, daher gibt es keine Live-Adresse zum Öffnen. Starte zuerst die Seite.",
-      "fullScreen": "Vollbild",
-      "exitFullScreen": "Vollbild beenden",
-      "play": "Starten",
-      "stop": "Stoppen",
-      "starting": "Wird gestartet …",
-      "publish": "Veröffentlichen",
-      "publishTitle": "Diese Website veröffentlichen",
-      "running": "Läuft",
-      "worldNote": "Die Welt läuft hinter diesem Panel weiter. Zieh an seinem Rand, um die Größe zu ändern.",
-      "readingsLabel": "Ansicht"
+      "running": "Läuft"
     },
     "brainHistory": "Sitzungsverlauf",
     "promptPlacement": {
@@ -43816,6 +43804,9 @@
     "publish": "Veröffentlichen",
     "address": "Adresse",
     "openNewTab": "In neuem Tab öffnen",
+    "openNewTabUnavailable": "Es läuft noch nichts, daher gibt es keine Live-Adresse zum Öffnen. Starte zuerst die Seite.",
+    "readings": "Ansicht",
+    "furniture": "Möbelstück",
     "fullScreen": "Vollbild",
     "exitFullScreen": "Vollbild verlassen",
     "device": "Gerät",

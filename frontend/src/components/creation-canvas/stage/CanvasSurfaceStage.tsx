@@ -19,7 +19,7 @@ import { CanvasCalendarSurface } from '../CanvasCalendarSurface';
 import { CanvasModel3dSurface, CanvasSceneGeneratorPanel, CanvasTimelineSurface, CanvasWorldView } from '../canvasLazyPanels';
 import type { CreationNodeData } from '../types';
 import type { SceneMovieDraft } from '@/hooks/useCloudScene';
-import { useCanvasGraph, useCanvasI18nSlice, useCanvasMenusSlice, useCanvasPromptSlice, useCanvasSurfaceSlice } from '../canvasBoardSlices';
+import { useCanvasGraph, useCanvasI18nSlice, useCanvasMenusSlice, useCanvasPromptSlice, useCanvasSurfaceSlice, useCanvasViewSlice } from '../canvasBoardSlices';
 import { useCanvasHost } from '../canvasHostContext';
 import { useCanvasLensScope, useCanvasSync } from '../canvasRuntimeContext';
 import { useCanvasActionGroup, useCanvasSites } from '../canvasActionsContext';
@@ -29,6 +29,9 @@ import { useCanvasSessionFacts, useCanvasSessionControls } from '../chrome/canva
 import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import { useExitToBoard } from '../regions/useExitToBoard';
 import { lastUserSaid } from './worldPeople';
+import { useObjectView } from './useObjectView';
+
+const NO_SLOT = () => undefined;
 
 interface ObjectScopedProps { data: CreationNodeData; onExit: () => void; onEdit?: (patch: Partial<CreationNodeData>) => void }
 
@@ -36,10 +39,11 @@ interface ObjectScopedProps { data: CreationNodeData; onExit: () => void; onEdit
  * The runtime that takes the centre. The board itself is not in the map — it is the React Flow tree above, rendered
  * unconditionally so the viewport, the selection and every node's state survive a trip through another surface and back. Adding a
  * runtime is a key here plus an entry in `canvasSurfaces.ts`. It is handed nothing: where a surface's doors lead and what it is
- * handed are decided here, from the board, the actions and the chat. (The App surface is NOT in this map: it opens in the object
- * panel, `CanvasObjectPanelRegion`, over the still-visible world.)
+ * handed are decided here, from the board, the actions and the chat. (The App surface is NOT in this map: it opens in the World's
+ * object panel over the still-visible world — the shared `ObjectPanel`, drawn from `objectView`, with the app kept alive by
+ * `CanvasObjectPanelRegion` and laid over the panel's page frame, `objectSlot`.)
  */
-export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (node: HTMLDivElement | null) => void } = {}) {
+export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLElement | null) => void } = {}) {
   const onScreen = useBoardOnScreen();
   const { sessionId } = useCanvasSessionFacts();
   const { hostSurfaces } = useCanvasHost();
@@ -51,7 +55,8 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (node: HTMLDiv
   const { tSocial } = useCanvasI18nSlice();
   const { setDockPanel } = useSessionDockSlice();
   const { surfaceNode, cardsEditable: editable, updateNodeData } = useCanvasSync();
-  const { evermindProjectId: projectId, roomSessionApp } = useCanvasLensScope();
+  const { evermindProjectId: projectId, roomSessionApp, sessionApp } = useCanvasLensScope();
+  const { title } = useCanvasViewSlice();
   const intake = useCanvasActionGroup('intake');
   const files = useCanvasActionGroup('files');
   const publishing = useCanvasActionGroup('publishing');
@@ -69,6 +74,9 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (node: HTMLDiv
   // What the viewer last sent: the world shows it as a brief bubble over their own figure.
   const userSaid = useMemo(() => lastUserSaid(brain.brainMessages), [brain.brainMessages]);
   const exitToBoard = useExitToBoard();
+  // The App surface's object panel: the shared World panel, its page frame filled by the kept-alive app.
+  const objectView = useObjectView({ open: surface === 'app' && objectSlot !== undefined, title: sessionApp?.app?.title ?? title,
+    onClose: exitToBoard, setSurface, bodySlot: objectSlot ?? NO_SLOT });
   /** THE ONE composer while it is docked into the Chat lens (Brain IS the surface); null otherwise, when it floats over the board or sits in the edge dock. */
   const chatComposer = surfaceDef.brainIsSurface && promptInBrainPanel ? composer : null;
   /** The doors Operate and Launch open — panels and rows the canvas already has; publishing is THE ONE site publish flow. */
@@ -202,7 +210,7 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (node: HTMLDiv
   if (!onScreen || !worldReading || hostSurfaces?.[surface]) return routed;
   return <BoardAgentWorld
       reading={worldReading}
-      objectSlot={surface === 'app' ? objectSlot : undefined}
+      objectView={objectView}
       objectContent={surfaceDef.scope === 'object' ? routed : undefined}
       roomDesigner={<CanvasRoomStage />}
       prompt={surface === 'knowledge' && !promptInBrainPanel ? composer : undefined}

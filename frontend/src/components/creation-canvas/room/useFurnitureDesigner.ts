@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ROOM_FURNITURE_SPECS, addRoomFurniture, moveRoomFurniture, removeRoomFurniture, updateRoomFurniture,
+  ROOM_FURNITURE_SPECS, ROOM_ROTATE_STEP, addRoomFurniture, moveRoomFurniture, removeRoomFurniture, turnRoomFurniture, updateRoomFurniture,
   type CanvasRoomDesign, type RoomFurniture, type RoomFurnitureKind, type RoomFurnitureModel,
 } from '@builderforce/creation-canvas-contract';
+import { useRoomDragPreview } from '@builderforce/stage3d';
 import { isTypingTarget } from '@/lib/keyboardTarget';
 import type { RoomSpot } from '@/lib/canvas/roomSpots';
 import type { FurnitureDragPort } from './FurnitureGrip';
@@ -11,9 +12,6 @@ import type { FurnitureDragPort } from './FurnitureGrip';
 export interface FurnitureDesigning extends FurnitureDragPort {
   selectedId: string | null;
 }
-
-/** One press of the rotate key or button. */
-export const ROTATE_STEP = Math.PI / 12;
 
 export interface FurnitureDesigner {
   /** What to draw: the design, or the drag in flight over it. */
@@ -43,60 +41,49 @@ export interface FurnitureDesigner {
  */
 export function useFurnitureDesigner(design: CanvasRoomDesign, commit: (next: CanvasRoomDesign) => void, enabled: boolean): FurnitureDesigner {
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [preview, setPreview] = useState<CanvasRoomDesign | null>(null);
-  // Read by the put-down, which must commit what was DRAWN, not a stale closure.
-  const previewRef = useRef<CanvasRoomDesign | null>(null);
-  const designRef = useRef(design);
-  useEffect(() => { designRef.current = design; }, [design]);
+  // The ONE drag preview (shared with the Agent World's HQ room): the put-down commits what was DRAWN, once.
+  const { shown, current, latest, show, begin, end } = useRoomDragPreview(design, enabled);
 
   // Outside the designer nothing is selected and nothing is in flight. Derived from
   // `enabled` rather than cleared by an effect, so no render draws a stale pick.
   const activeId = enabled ? selectedId : null;
-  const shown = (enabled ? preview : null) ?? design;
   const selected = useMemo(() => shown.furniture.find((item) => item.id === activeId) ?? null, [shown, activeId]);
 
   const designing = useMemo<FurnitureDesigning>(() => ({
     selectedId: activeId,
-    onMove: (id: string, spot: RoomSpot) => {
-      const next = moveRoomFurniture(previewRef.current ?? designRef.current, id, spot.x, spot.z);
-      previewRef.current = next;
-      setPreview(next);
-    },
+    onMove: (id: string, spot: RoomSpot) => show(moveRoomFurniture(current(), id, spot.x, spot.z)),
     onGrip: (id: string, gripped: boolean) => {
-      // A new grip starts from the design, never from a drag the designer was left mid-way through.
-      if (gripped) { previewRef.current = null; setPreview(null); setSelectedId(id); return; }
-      const moved = previewRef.current;
-      previewRef.current = null;
-      setPreview(null);
-      if (moved) commit(moved);
+      if (gripped) { begin(); setSelectedId(id); return; }
+      end(commit);
     },
-  }), [activeId, commit]);
+  }), [activeId, commit, show, current, begin, end]);
 
   const add = useCallback((kind: RoomFurnitureKind, extra: { imageUrl?: string; model?: RoomFurnitureModel } = {}) => {
-    const current = designRef.current;
-    const { design: withPiece, furniture } = addRoomFurniture(current, { kind, ...extra });
+    const base = latest();
+    const { design: withPiece, furniture } = addRoomFurniture(base, { kind, ...extra });
     // Put it down through the placement rule: a wall piece goes onto the back wall,
     // a floor piece in front of the table where the reader can see it arrive.
     const spec = ROOM_FURNITURE_SPECS[kind];
-    const z = spec.wallMounted ? -current.floor.depth / 2 : Math.min(2, current.floor.depth / 2 - 1);
+    const z = spec.wallMounted ? -base.floor.depth / 2 : Math.min(2, base.floor.depth / 2 - 1);
     commit(moveRoomFurniture(withPiece, furniture.id, 0, z));
     setSelectedId(furniture.id);
-  }, [commit]);
+  }, [commit, latest]);
 
   const patchSelected = useCallback((patch: Partial<Omit<RoomFurniture, 'id' | 'kind'>>) => {
-    if (activeId) commit(updateRoomFurniture(designRef.current, activeId, patch));
-  }, [activeId, commit]);
+    if (activeId) commit(updateRoomFurniture(latest(), activeId, patch));
+  }, [activeId, commit, latest]);
 
   const rotateSelected = useCallback((delta: number) => {
-    const item = designRef.current.furniture.find((candidate) => candidate.id === activeId);
-    if (item && !ROOM_FURNITURE_SPECS[item.kind].wallMounted) commit(updateRoomFurniture(designRef.current, item.id, { yaw: item.yaw + delta }));
-  }, [activeId, commit]);
+    if (!activeId) return;
+    const next = turnRoomFurniture(latest(), activeId, delta);
+    if (next !== latest()) commit(next);
+  }, [activeId, commit, latest]);
 
   const removeSelected = useCallback(() => {
     if (!activeId) return;
-    commit(removeRoomFurniture(designRef.current, activeId));
+    commit(removeRoomFurniture(latest(), activeId));
     setSelectedId(null);
-  }, [activeId, commit]);
+  }, [activeId, commit, latest]);
 
   // Delete removes and R turns the selected piece — the board's own Delete, and the
   // rotate key every layout tool has. Never while somebody is typing into a field.
@@ -105,7 +92,7 @@ export function useFurnitureDesigner(design: CanvasRoomDesign, commit: (next: Ca
     const onKey = (event: KeyboardEvent) => {
       if (isTypingTarget(event.target)) return;
       if (event.code === 'Delete' || event.code === 'Backspace') { event.preventDefault(); removeSelected(); }
-      else if (event.code === 'KeyR') rotateSelected(event.shiftKey ? -ROTATE_STEP : ROTATE_STEP);
+      else if (event.code === 'KeyR') rotateSelected(event.shiftKey ? -ROOM_ROTATE_STEP : ROOM_ROTATE_STEP);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

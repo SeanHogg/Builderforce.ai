@@ -15,7 +15,7 @@ import { CanvasAppStart } from './CanvasAppStart';
 import type { CanvasProjectStarter } from '@builderforce/ide-templates/project-types';
 import type { CanvasSessionAppActions } from './hooks/useCanvasSessionApp';
 import styles from './styles/surfaces.module.css';
-import panelStyles from './stage/CanvasObjectPanel.module.css';
+import panelStyles from './stage/objectHost.module.css';
 import type { CreationNodeData } from './types';
 
 // The editor, the runtime client and the panels are the heaviest code on the canvas, and
@@ -58,7 +58,7 @@ export interface CanvasAppSurfaceProps {
   onStartProject?: (kind: CanvasProjectStarter['kind'], title: string) => void;
 }
 
-/** Always shown inside the object panel (`CanvasObjectPanel`), whose header carries the way back and the controls. */
+/** Always shown inside the World's object panel (`ObjectPanel`, kept alive by `ObjectKeepAlive`), whose header carries the way back and the controls. */
 export function CanvasAppSurface({ nodes, session, persistence, sessionTitle, entryAppPending = false, onStartProject }: CanvasAppSurfaceProps) {
   const t = useTranslations('creationCanvas.surface.app');
   const { app, apps, createApp, importCards, selectApp } = session;

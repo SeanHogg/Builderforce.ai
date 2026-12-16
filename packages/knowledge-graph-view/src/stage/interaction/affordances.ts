@@ -32,6 +32,10 @@ export interface HandleTag {
     actions?: Partial<Record<ActionId, () => void>>;
     /** Design mode: moves the object to ground point (x, z). Present ⇒ the object gets a drag grip. */
     move?: (x: number, z: number) => void;
+    /** Design mode: a drag starts (pointer down on the grip). A layer that previews a drag drops any drag left mid-way here. */
+    moveStart?: () => void;
+    /** Design mode: the drag that `move` followed is put down (pointer up). A layer that previews a drag commits it here. */
+    moveEnd?: () => void;
     /** A run-able object that is running (the Run chip reads Stop). */
     running?: boolean;
     /** The place is highlighted (a stage halo pulses round it). */

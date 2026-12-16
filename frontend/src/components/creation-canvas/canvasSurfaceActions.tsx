@@ -6,6 +6,7 @@
 import type { BrainAction } from '@seanhogg/builderforce-brain-embedded';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { WorkspaceReading } from '@/lib/workspaceViews';
+import type { SiteRunPhase } from '@/lib/workspace/siteRunRegistry';
 
 /**
  * The seam that lets a SURFACE put its own controls in the ONE session bar.
@@ -48,8 +49,11 @@ export interface CanvasSurfaceContribution {
   appActions?: readonly BrainAction[];
   /** Pressable things — hidden when the bar is folded away. */
   controls?: ReactNode;
-  /** The site's ONE Play/Stop — drawn in the object panel's header, never in the global one. */
-  runControl?: ReactNode;
+  /**
+   * The site's run state and its ONE Play/Stop (`toggle`, absent for a viewer who may not run it) — the object panel's
+   * header and the world's lot / kiosk Run both press it. Absent ⇒ the object does not run (it is Saved).
+   */
+  run?: { phase: SiteRunPhase; active: boolean; toggle?: () => void };
   /** What the open object is (Website, App, Game…): the tag beside the object panel's title. */
   kind?: string;
   /**

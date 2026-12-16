@@ -20,7 +20,6 @@ import { useApplyRequestedReading } from './useApplyRequestedReading';
 import { useLatestRef } from './hooks/useLatestRef';
 import { PreviewToolbar } from '@/components/builder/PreviewToolbar';
 import { ProblemsFootItem } from '@/components/builder/ProblemsFootItem';
-import { SiteRunControl } from './SiteRunControl';
 import { useObjectPanelOpen } from './stage/objectPanelOpen';
 import { useSiteRun } from './hooks/useSiteRun';
 import { sendWorkspaceCommand } from '@/lib/workspace/workspaceCommands';
@@ -177,7 +176,7 @@ export function CanvasAppWorkspace({ app, initialFiles, apps, onSelectApp, activ
         {t(`phase.${runner.phase}` as 'phase.idle')}
       </span>
     ),
-    runControl: livePreview && canRun && <SiteRunControl run={siteRun} />,
+    run: livePreview ? { phase: siteRun.phase, active: siteRun.active, ...(canRun && { toggle: siteRun.toggle }) } : undefined,
     liveUrl: livePreview ? ws.previewChrome.url ?? null : null,
     previewToolbar: livePreview && ws.centerView === 'preview' ? <PreviewToolbar chrome={ws.previewChrome} onOpenAgents={onOpenAgents} compact /> : undefined,
     foot: (

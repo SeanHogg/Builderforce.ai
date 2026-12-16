@@ -16,7 +16,7 @@ import styles from './CanvasTopBarActions.module.css';
  * published by the board on screen (`lib/canvas/boardTopBarActions`).
  *
  * There is no Publish and no Play/Stop here: those belong to the object, in the object panel's own
- * header (`CanvasObjectPanel`), so the global bar never says which site they would act on.
+ * header (the World's `ObjectPanel`), so the global bar never says which site they would act on.
  *
  * At 640px and below Share is hidden (the phone app bar has it) and Saved is a dot
  * (`CanvasTopBarActions.module.css`), so the row fits beside the account menu at 360px.

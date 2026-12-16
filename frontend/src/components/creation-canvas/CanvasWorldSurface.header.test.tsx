@@ -44,15 +44,22 @@ describe('CanvasWorldSurface header and object panel', () => {
     expect(seen.props?.header).toBe('shell');
   });
 
-  it('regression: the opened app is the object panel (no Agent / Object / Events strip), a flex slot the app panel portals into', () => {
-    const slot = vi.fn();
-    render(<CanvasWorldSurface projectId={7} objectSlot={slot} />);
-    const panel = seen.props?.objectPanel as ReactElement<{ className?: string }>;
-    expect(isValidElement(panel)).toBe(true);
-    expect(panel.props.className).toBe('aw-object-slot');
+  it('regression: the opened app is the World\'s ONE object panel (no Agent / Object / Events strip), drawn from its object view', () => {
+    const objectView = { title: 'App', running: false, onClose: vi.fn(), bodySlot: vi.fn() };
+    render(<CanvasWorldSurface projectId={7} objectView={objectView} />);
+    expect(seen.props?.objectView).toBe(objectView);
+    expect(seen.props?.objectPanel).toBeUndefined();
     expect((seen.props?.tabPanels as { selected?: unknown }).selected).toBeUndefined();
     expect(seen.props?.widePanel).toBe(true);
     expect(seen.props?.focusTab).toEqual({ tab: 'selected', nonce: 0 });
+  });
+
+  it('regression: an object-scoped runtime is the object panel\'s content, a flex slot', () => {
+    render(<CanvasWorldSurface projectId={7} objectContent={<p>page</p>} />);
+    const panel = seen.props?.objectPanel as ReactElement<{ className?: string }>;
+    expect(isValidElement(panel)).toBe(true);
+    expect(panel.props.className).toBe('aw-object-slot');
+    expect(seen.props?.objectView).toBeUndefined();
   });
 
   it('regression: with nothing opened there is no object panel', () => {

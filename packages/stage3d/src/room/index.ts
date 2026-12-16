@@ -19,3 +19,4 @@ export { RoomGeometryProvider, useRoomGeometry } from './roomGeometryContext';
 export { useRoomPalette } from './useRoomPalette';
 export { useFaceTexture } from './useFaceTexture';
 export { useImageTexture } from './useImageTexture';
+export { useRoomDragPreview, type RoomDragPreview } from './useRoomDragPreview';

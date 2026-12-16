@@ -21,7 +21,8 @@ import { CanvasObjectPanelRegion } from './CanvasObjectPanelRegion';
  * takes no props and reads none of it, so a streamed token re-renders the Brain Object and not the board.
  */
 export function CanvasStageRegion({ children }: { children?: ReactNode }) {
-  const [objectSlot, setObjectSlot] = useState<HTMLDivElement | null>(null);
+  // The World object panel's page frame: the shared panel hands it to the stage's object view, the region lays the app over it.
+  const [objectSlot, setObjectSlot] = useState<HTMLElement | null>(null);
   const { phoneViewport } = useCanvasViewSlice();
   const { surface } = useCanvasSurfaceSlice();
   const { brainSurface } = useCanvasActionGroup('brain');
@@ -36,7 +37,7 @@ export function CanvasStageRegion({ children }: { children?: ReactNode }) {
       <CanvasLoadingSkeleton />
       <CanvasLargeSessionNotice />
       <BrainSurfaceProvider value={brainSurface}><CanvasBoardFlow /></BrainSurfaceProvider>
-      <CanvasObjectPanelRegion target={objectSlot} />
+      <CanvasObjectPanelRegion slot={objectSlot} />
       <CanvasSurfaceStage objectSlot={setObjectSlot} />
       {children}
     </CanvasBoardStage>

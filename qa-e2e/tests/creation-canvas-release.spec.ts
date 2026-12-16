@@ -168,7 +168,7 @@ test.describe('Guest Agent World', () => {
     const destinations = world.locator('.aw-destinations');
     await destinations.locator('summary').click();
     await destinations.getByRole('button', { name: 'App', exact: true }).click();
-    await expect(world.getByTestId('agent-world-drawer').getByTestId('canvas-object-panel')).toBeVisible();
+    await expect(world.getByTestId('agent-world-drawer').getByTestId('agent-world-object')).toBeVisible();
     await expect(canvas).toHaveCount(1);
     expect(await canvas.evaluate((current, previous) => current === previous, original)).toBe(true);
   });

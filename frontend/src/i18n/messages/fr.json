@@ -23822,19 +23822,7 @@
   },
   "creationCanvas": {
     "objectPanel": {
-      "controlsLabel": "Commandes du site",
-      "openInNewTab": "Ouvrir dans un nouvel onglet",
-      "openInNewTabUnavailable": "Rien ne tourne encore, il n'y a donc pas d'adresse en direct à ouvrir. Démarrez d'abord le site.",
-      "fullScreen": "Plein écran",
-      "exitFullScreen": "Quitter le plein écran",
-      "play": "Lancer",
-      "stop": "Arrêter",
-      "starting": "Démarrage…",
-      "publish": "Publier",
-      "publishTitle": "Publier ce site",
-      "running": "En cours",
-      "worldNote": "Le monde reste actif derrière ce panneau. Faites glisser son bord pour le redimensionner.",
-      "readingsLabel": "Vue"
+      "running": "En cours"
     },
     "brainHistory": "Historique de la session",
     "promptPlacement": {
@@ -43816,6 +43804,9 @@
     "publish": "Publier",
     "address": "Adresse",
     "openNewTab": "Ouvrir dans un nouvel onglet",
+    "openNewTabUnavailable": "Rien ne tourne encore, il n'y a donc pas d'adresse en direct à ouvrir. Démarrez d'abord le site.",
+    "readings": "Vue",
+    "furniture": "Meuble",
     "fullScreen": "Plein écran",
     "exitFullScreen": "Quitter le plein écran",
     "device": "Appareil",

@@ -11,7 +11,8 @@ import { useCanvasSessionControls } from '../chrome/canvasSessionContext';
 import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import { useCanvasHandlers } from '../chrome/useCanvasSessionActionHandlers';
 import type { CanvasDockPanel } from '../CanvasBoardMenuBody';
-import { SURFACE_LANDMARKS, TOUR_LANDMARK, type AgentWorldLandmark } from '@builderforce/knowledge-graph-view';
+import { SURFACE_LANDMARKS, TOUR_LANDMARK, type AgentWorldLandmark, type WorldRoom } from '@builderforce/knowledge-graph-view';
+import { useRoomDesign } from '../room/useRoomDesign';
 
 interface Destination {
   id: string;
@@ -32,6 +33,14 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
   const { dockPanel, setDockPanel } = useSessionDockSlice();
   const { connectedAccountGate, canRun } = useCanvasSessionControls();
   const handlers = useCanvasHandlers();
+  // The HQ room in the world is the board's room: the Room designer's design, written through the same one writer.
+  const roomDesign = useRoomDesign();
+  const tRoom = useTranslations('creationCanvas.surface.room.design');
+  const room = useMemo<WorldRoom>(() => ({
+    design: roomDesign.design,
+    ...(roomDesign.editable && { onChange: roomDesign.change }),
+    pieceName: (piece) => tRoom(`kind.${piece.kind}` as 'kind.chair'),
+  }), [roomDesign.design, roomDesign.editable, roomDesign.change, tRoom]);
   const destinations = useMemo(() => {
     const destinations: Destination[] = boardCanvasSurfaces()
       .filter(({ id }) => id !== props.reading)
@@ -66,6 +75,7 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
       <CanvasWorldSurface
         {...props}
         canRun={canRun}
+        room={room}
         siteName={title}
         places={destinations}
         onPlace={id => destinations.find(place => place.id === id)?.open()}

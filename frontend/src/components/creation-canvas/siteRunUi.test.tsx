@@ -5,9 +5,15 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))
   .realCatalogIntlMock((await import('@/i18n/messages/en.json')).default as Record<string, unknown>));
 
-import { reportSiteRun, resetSiteRuns } from '@/lib/workspace/siteRunRegistry';
+import { reportSiteRun, resetSiteRuns, type SiteRunPhase } from '@/lib/workspace/siteRunRegistry';
 import { SiteRunBadge } from './SiteRunBadge';
-import { SiteRunControl } from './SiteRunControl';
+import { AGENT_WORLD_COPY_EN as copy, ObjectPanel } from '@builderforce/knowledge-graph-view';
+import { objectViewOf } from './stage/useObjectView';
+
+/** The site's ONE Play/Stop is the World object panel's run button, drawn from the site's contributed run state. */
+function RunButtonOf({ run }: { run: { phase: SiteRunPhase; active: boolean; toggle: () => void } }) {
+  return <ObjectPanel copy={copy} view={objectViewOf({ run }, { title: 'Site', onClose: () => {}, bodySlot: () => {} })} />;
+}
 
 afterEach(() => resetSiteRuns());
 
@@ -16,21 +22,21 @@ describe('SiteRunControl — the ONE Play/Stop', () => {
 
   it('says Play when the site is not running and runs it', () => {
     const state = run('idle', false);
-    render(<SiteRunControl run={state} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    render(<RunButtonOf run={state} />);
+    fireEvent.click(screen.getByRole('button', { name: copy.play }));
     expect(state.toggle).toHaveBeenCalledTimes(1);
   });
 
   it('says Stop while it is live, and is disabled while it starts', () => {
-    const { rerender } = render(<SiteRunControl run={run('live', true)} />);
-    expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled();
-    rerender(<SiteRunControl run={run('starting', true)} />);
-    expect(screen.getByRole('button', { name: 'Starting…' })).toBeDisabled();
+    const { rerender } = render(<RunButtonOf run={run('live', true)} />);
+    expect(screen.getByRole('button', { name: copy.stop })).toBeEnabled();
+    rerender(<RunButtonOf run={run('starting', true)} />);
+    expect(screen.getByRole('button', { name: copy.startingVeil })).toBeDisabled();
   });
 
   it('offers Play again after a failed run', () => {
-    render(<SiteRunControl run={run('failed', false)} />);
-    expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled();
+    render(<RunButtonOf run={run('failed', false)} />);
+    expect(screen.getByRole('button', { name: copy.play })).toBeEnabled();
   });
 });
 

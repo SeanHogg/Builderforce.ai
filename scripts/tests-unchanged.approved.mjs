@@ -23,7 +23,7 @@ export const APPROVED_PERMANENT = [
     ['api/src/presentation/middleware/cors.test.ts', 'c3dd0316729917846ffeb946be37599964082531', 'The removed studio origin is expected to be refused instead of allowed; the other origins are unchanged.'],
     ['clients/vscode/src/projects/projectTypeActions.test.ts', 'f7df408b80468e5b491755b65b1aa2a263510147', 'The project-type action opens the canvas route instead of /studio.'],
     ['frontend/src/components/TopBar.test.tsx', '5179eac1f5bf5b88bbc50c7b59437c9096a413ac', 'The expected canvas link is the canvas route constant.'],
-    ['frontend/src/components/creation-canvas/canvasAppSurface.test.tsx', '0b226a36f12ab7f89833c623851559f0efb91419', "The app link expected is the canvas app path instead of the studio one. Earlier approval kept: in \"the panel's own X closes the surface\" the surface lookup is screen.getByTestId (useKeepAliveSlot positions the kept-alive host over the slot instead of reparenting it into the dialog)."],
+    ['frontend/src/components/creation-canvas/canvasAppSurface.test.tsx', '681a2aa31daf5a9de3bc72193b14c7d06972c08e', "The app link expected is the canvas app path instead of the studio one. Earlier approval kept: in \"the panel's own X closes the surface\" the surface lookup is screen.getByTestId (useKeepAliveSlot positions the kept-alive host over the slot instead of reparenting it into the dialog). Re-approved for AE-G105 (2026-12-16): the panel cases render through the shared ObjectPanel (InPanel harness) and close via its X (AGENT_WORLD_COPY_EN.close); see the APPROVED_THIS_PUSH entry."],
     ['frontend/src/components/creation-canvas/canvasCommandBar.test.tsx', '48c5afa4db65022395d208620d45443464861a83', 'One expected href is the canvas route.'],
     ['frontend/src/components/creation-canvas/hooks/useCounterBrainDockSide.test.ts', '6df2a315e0dfa9748ebeffdc6641f1d6f7b59545', 'A /studio pathname case is dropped: that route no longer renders (it redirects to the canvas, which is still covered).'],
     ['frontend/src/components/creation-canvas/testing/canvasContextReads.test.tsx', '4a58e656e3a822b60e3ff7e43247b8c92d806040', 'Surface names and paths read studio -> canvas.'],
@@ -40,7 +40,7 @@ export const APPROVED_PERMANENT = [
     ['packages/ide-templates/src/projectTypes.test.ts', '8914fe2ef457d7ae2627a1d07bdfb7a876bb5395', 'The project-type launch path expected is the canvas route; a regression case pins that no type opens /studio.'],
     ['api/src/application/creation/boardSnapshotWriter.test.ts', '6356c5e062962137dd48a228601ad93b281aad2e', 'One assertion reads the written preview through writtenPreview() (rendered SQL) instead of objectContaining on the payload, plus that import line; the preview now keeps the row frontier atomically in SQL.'],
     ['api/src/application/creation/creationGraphWriter.perEdit.test.ts', 'bbd4f9196e96cd274561ea0a7cfcca38eadf3274', 'Line 78 splits: canvasRevision/viewport stay asserted on the payload, objectCount is asserted on writtenPreview() of the rendered preview SQL; plus that import line.'],
-    ['qa-e2e/tests/creation-canvas.spec.ts', '555f2258e585de01d300637b850085141b2fd2fa', 'Waits with toHaveURL for the client-side local-<id> re-key, which moved from the middleware to the canvas page so the legacy board import runs.'],
+    ['qa-e2e/tests/creation-canvas.spec.ts', 'a3d0fc8fbc85ff161adc9d8f648673a2b9011ff3', 'Waits with toHaveURL for the client-side local-<id> re-key, which moved from the middleware to the canvas page so the legacy board import runs. Re-approved for AE-G105 (2026-12-16): the panel is the shared agent-world-object, its Code reading a pressed readings button and its X agent-world-object-close; see the APPROVED_THIS_PUSH entry.'],
   ].map(([file, blob, changed]) => ({
     file,
     blob,
@@ -989,6 +989,60 @@ export const APPROVED_THIS_PUSH = [
     reason: "Agent World integration (coordinator follow-up): the construction layer now reads the shell's effectiveSite through ConstructionSiteContext, which AgentWorldSurface provides round the stage, so the MutationObserver / data-site-status fallback and its parser siteStatusOf are deleted (it could never carry filesDone / filesTotal). The new regression in viewSpec/worldSiteWiring.test.tsx covers the provided state. Approved by the coordinator's instruction to delete the fallback.",
     approvedBy: APPROVED_BY,
     cases: 1,
+  },
+  {
+    file: "frontend/src/components/creation-canvas/stage/canvasObjectPanel.test.tsx",
+    changed: "Every case is kept and now renders the web host (ObjectKeepAlive) under the shared ObjectPanel drawn from useObjectView, instead of the deleted CanvasObjectPanel. Test ids move to the shared panel's (canvas-object-panel/dialog -> agent-world-object, object-panel-fullscreen(-layer) -> agent-world-object-fullscreen/-full, object-panel-open-tab -> agent-world-object-newtab, object-panel-publish -> agent-world-object-publish, object-panel-readings -> agent-world-object-readings, object-panel-foot/-note -> agent-world-object-foot/-note); the X and Exit full screen are found by the shared copy (Close, Leave full screen); Open in new tab is called with the normalised URL and 'noopener,noreferrer'. The run control is the contributed run state ({ phase, active, toggle }) instead of a contributed button node, and the header case checks the address's Live state instead of a contributed status chip. The dialog's inline left/width style assertion is dropped (the World drawer sizes the shared panel), and the 'mounts in the World drawer' case no longer portals into a target element (the World renders the panel itself). Park, keep-alive, no-RAF, 360px and closed-panel assertions are unchanged.",
+    reason: "AE-G105 (2026-12-16): the web's own object panel (CanvasObjectPanel, ObjectPanelActions, SiteRunControl) was consolidated into the World's ONE shared ObjectPanel by extract + port + delete; the web keeps only its kept-alive host (ObjectKeepAlive) laid over the shared panel's page frame. Approved by the planning model in the AE-G105 brief (move web panel tests onto the shared component; an approval entry where an assertion must change).",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: "frontend/src/components/creation-canvas/regions/canvasRegions.test.tsx",
+    changed: "The object panel region case now checks what the region still owns: the app kept alive in the park and laid (position fixed) over the page frame it is given, surviving Esc. The panel's own dialog, open-in-new-tab and full-screen assertions moved to stage/canvasObjectPanel.test.tsx, where the shared panel draws them. The 'stays closed on every other surface' case is unchanged.",
+    reason: "AE-G105 (2026-12-16): the web's own object panel (CanvasObjectPanel, ObjectPanelActions, SiteRunControl) was consolidated into the World's ONE shared ObjectPanel by extract + port + delete; the web keeps only its kept-alive host (ObjectKeepAlive) laid over the shared panel's page frame. Approved by the planning model in the AE-G105 brief (move web panel tests onto the shared component; an approval entry where an assertion must change).",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: "frontend/src/components/creation-canvas/canvasAppSurface.test.tsx",
+    changed: "The inPanel harness renders the shared ObjectPanel (from useObjectView) over ObjectKeepAlive instead of the deleted CanvasObjectPanel; the panel is found by its test id and its X by the shared copy (Close). The Escape and X assertions are unchanged.",
+    reason: "AE-G105 (2026-12-16): the web's own object panel (CanvasObjectPanel, ObjectPanelActions, SiteRunControl) was consolidated into the World's ONE shared ObjectPanel by extract + port + delete; the web keeps only its kept-alive host (ObjectKeepAlive) laid over the shared panel's page frame. Approved by the planning model in the AE-G105 brief (move web panel tests onto the shared component; an approval entry where an assertion must change).",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: "frontend/src/components/creation-canvas/siteRunUi.test.tsx",
+    changed: "The three SiteRunControl cases now press the shared panel's run button, drawn by objectViewOf from the same { phase, active, toggle } run state; the labels come from the shared copy (Play, Stop, Starting…). The SiteRunBadge cases are unchanged.",
+    reason: "AE-G105 (2026-12-16): the web's own object panel (CanvasObjectPanel, ObjectPanelActions, SiteRunControl) was consolidated into the World's ONE shared ObjectPanel by extract + port + delete; the web keeps only its kept-alive host (ObjectKeepAlive) laid over the shared panel's page frame. Approved by the planning model in the AE-G105 brief (move web panel tests onto the shared component; an approval entry where an assertion must change).",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: "frontend/src/components/creation-canvas/CanvasWorldSurface.header.test.tsx",
+    changed: "The opened-app case passes an objectView (the World draws the shared ObjectPanel) instead of an objectSlot ref, and asserts objectView is handed through with no objectPanel; a case is added for an object-scoped runtime still being the aw-object-slot content. The header and nothing-opened cases are unchanged.",
+    reason: "AE-G105 (2026-12-16): the web's own object panel (CanvasObjectPanel, ObjectPanelActions, SiteRunControl) was consolidated into the World's ONE shared ObjectPanel by extract + port + delete; the web keeps only its kept-alive host (ObjectKeepAlive) laid over the shared panel's page frame. Approved by the planning model in the AE-G105 brief (move web panel tests onto the shared component; an approval entry where an assertion must change).",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: "frontend/src/components/creation-canvas/stage/CanvasSurfaceStage.test.tsx",
+    changed: "The World-stage case asserts the App surface hands the World an objectView whose page frame is the stage's slot (objectView.bodySlot) instead of the raw objectSlot prop; the reading, roomDesigner and stage assertions are unchanged.",
+    reason: "AE-G105 (2026-12-16): the web's own object panel (CanvasObjectPanel, ObjectPanelActions, SiteRunControl) was consolidated into the World's ONE shared ObjectPanel by extract + port + delete; the web keeps only its kept-alive host (ObjectKeepAlive) laid over the shared panel's page frame. Approved by the planning model in the AE-G105 brief (move web panel tests onto the shared component; an approval entry where an assertion must change).",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: "qa-e2e/tests/creation-canvas-release.spec.ts",
+    changed: "The opened App is found by the shared panel's test id (agent-world-object) instead of canvas-object-panel.",
+    reason: "AE-G105 (2026-12-16): the web's own object panel (CanvasObjectPanel, ObjectPanelActions, SiteRunControl) was consolidated into the World's ONE shared ObjectPanel by extract + port + delete; the web keeps only its kept-alive host (ObjectKeepAlive) laid over the shared panel's page frame. Approved by the planning model in the AE-G105 brief (move web panel tests onto the shared component; an approval entry where an assertion must change).",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: "qa-e2e/tests/creation-canvas.spec.ts",
+    changed: "The panel is the shared agent-world-object; its Code reading is a pressed button in agent-world-object-readings (aria-pressed) and its X is agent-world-object-close, instead of a canvas-object-panel dialog with a Code tab and a 'Close panel' button.",
+    reason: "AE-G105 (2026-12-16): the web's own object panel (CanvasObjectPanel, ObjectPanelActions, SiteRunControl) was consolidated into the World's ONE shared ObjectPanel by extract + port + delete; the web keeps only its kept-alive host (ObjectKeepAlive) laid over the shared panel's page frame. Approved by the planning model in the AE-G105 brief (move web panel tests onto the shared component; an approval entry where an assertion must change).",
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: "frontend/src/components/creation-canvas/CanvasRoomSurface.modes.test.tsx",
+    changed: "The stand-in for @builderforce/stage3d also hands through the real useRoomDragPreview hook (plain React, no renderer); every assertion is unchanged.",
+    reason: "AE-G104 (2026-12-16): the Room designer's furniture drag preview was extracted into ONE shared hook (useRoomDragPreview in @builderforce/stage3d) that the Agent World's HQ room uses too, so the module mock must carry the new export the designer now imports.",
+    approvedBy: APPROVED_BY,
   },
 ];
 export const APPROVED = [...APPROVED_PERMANENT, ...APPROVED_THIS_PUSH];

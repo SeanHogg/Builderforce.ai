@@ -168,14 +168,6 @@
 @media (min-width:768px) {
   :global([data-canvas-shell]:not([data-host=editor])) .appLocalBadge[data-shares-persistence] { display:none; }
 }
-.appRunButton {
-  display:inline-flex; align-items:center; gap:7px; flex:none; min-height:28px; padding:5px 12px;
-  border:1px solid transparent; border-radius:var(--radius-full);
-  background:var(--tone-success-mark); color:#fff; font:650 11px var(--font-sans); cursor:pointer;
-}
-.appRunButton[data-running='true'] { border-color:var(--canvas-line); background:var(--canvas-panel); color:var(--canvas-ink); }
-.appRunButton:disabled { opacity:.45; cursor:not-allowed; }
-.appRunButton:hover:not(:disabled),.appRunButton:focus-visible:not(:disabled) { filter:brightness(1.06); outline:none; }
 
 /* Two segmented groups — the readings, and THE width switcher (`CanvasViewportSwitcher`,
    shared with the site surface, which is why the second class is not named for the app).

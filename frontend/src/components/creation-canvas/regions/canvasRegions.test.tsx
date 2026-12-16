@@ -42,22 +42,30 @@ afterEach(() => { viewport.restore(); cleanup(); });
 const handlers = { share: { run: vi.fn() }, prove: { run: vi.fn(), available: true } };
 
 describe('regions render from their providers, with no props', () => {
-  it('regression: the object panel region opens the app panel over the world, with its full-screen and open-in-new-tab controls', async () => {
-    render(
-      <CanvasSurfaceActionsProvider>
-        <CanvasTestValues
-          boardState={{ surface: 'app', setSurface: vi.fn(), title: 'Marketing site' } as never}
-          runtime={{ sessionApp: { app: null }, entryApp: { pending: false }, cardsEditable: true } as never}
-          actions={{ intake: { appendAtCenter: vi.fn() } } as never}
-        ><CanvasObjectPanelRegion /></CanvasTestValues>
-      </CanvasSurfaceActionsProvider>,
-    );
-    expect(await screen.findByRole('dialog', { name: 'Marketing site' })).toBeInTheDocument();
-    expect(screen.getByTestId('app-surface')).toBeInTheDocument();
-    expect(screen.getByTestId('object-panel-open-tab')).toBeDisabled();
-    fireEvent.click(screen.getByTestId('object-panel-fullscreen'));
-    expect(screen.getByTestId('object-panel-fullscreen-layer')).toBeInTheDocument();
-    expect(screen.getByTestId('app-surface')).toBeInTheDocument();
+  it('regression: the object panel region opens the app over the world, kept alive and laid over the shared panel\'s page frame', async () => {
+    // The World's shared ObjectPanel draws the panel (its full-screen and open-in-new-tab controls are covered by
+    // stage/canvasObjectPanel.test.tsx); the region keeps the app alive and lays it over the frame the panel hands back.
+    const frame = document.createElement('div');
+    document.body.append(frame);
+    try {
+      render(
+        <CanvasSurfaceActionsProvider>
+          <CanvasTestValues
+            boardState={{ surface: 'app', setSurface: vi.fn(), title: 'Marketing site' } as never}
+            runtime={{ sessionApp: { app: null }, entryApp: { pending: false }, cardsEditable: true } as never}
+            actions={{ intake: { appendAtCenter: vi.fn() } } as never}
+          ><CanvasObjectPanelRegion slot={frame} /></CanvasTestValues>
+        </CanvasSurfaceActionsProvider>,
+      );
+      const app = await screen.findByTestId('app-surface');
+      const host = screen.getByTestId('object-panel-park').firstElementChild as HTMLElement;
+      expect(host).toContainElement(app);
+      expect(host.style.position).toBe('fixed');
+      expect(host.style.display).toBe('flex');
+      expect(frame).not.toContainElement(app);
+      fireEvent.keyDown(window, { key: 'Escape' });
+      expect(screen.getByTestId('app-surface')).toBe(app);
+    } finally { frame.remove(); }
   });
 
   it('regression: the object panel region stays closed on every other surface', () => {

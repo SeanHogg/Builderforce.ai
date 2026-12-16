@@ -1,0 +1,59 @@
+/**
+ * Object mode's ONE contract: what is open in the object panel (`ObjectPanel`) and the host's actions on it. The panel only
+ * calls these; the host authorizes and runs them. Both hosts fill the same model: the editor hands its body in as a node,
+ * the web Canvas as a host slot (`bodySlot`) its kept-alive page is laid over, so a running preview never reloads.
+ */
+import type { ReactNode } from 'react';
+
+export const DEVICES = ['desktop', 'tablet', 'phone'] as const;
+export type Device = (typeof DEVICES)[number];
+
+/** The object's readings (Preview · Code · Data): the header's one small switch. The host owns which one is lit. */
+export interface ObjectReadings {
+    tabs: readonly { id: string; label: string }[];
+    active?: string;
+    onChange: (id: string) => void;
+}
+
+export interface ObjectViewModel {
+    title: string;
+    /** What it is (Website, App, Game, Document): the tag beside the title. */
+    kind?: string;
+    url?: string;
+    updated?: string;
+    running: boolean;
+    /** Coming up: the run control waits and the address says Starting. */
+    starting?: boolean;
+    /** Whether it runs at all. Absent ⇒ it runs when the host can play or stop it; one that does not is Saved, with no veil. */
+    runnable?: boolean;
+    /** The element picked under Select to edit (`h1`), shown before the chip's hint. */
+    selection?: string;
+    /** Opens the picked element's file in the ONE Editor. Absent ⇒ the chip's button is disabled. */
+    onOpenInEditor?: () => void;
+    /** The page, as a node the panel renders. Ignored when the host fills `bodySlot` instead. */
+    body?: ReactNode;
+    /**
+     * The page's frame as a host slot: the panel renders an empty frame and hands it here (null when it goes), and the host lays
+     * its own kept-alive element over it. The element is never re-parented, so an <iframe> in it does not reload when the panel
+     * opens, closes, resizes or goes full screen. A host-filled page draws its own run state, so the panel draws no veil over it.
+     */
+    bodySlot?: (frame: HTMLElement | null) => void;
+    /** The readings switch in the header. Absent ⇒ none. */
+    readings?: ObjectReadings;
+    /** The host's own address row (its address, device size, Select to edit…). Absent ⇒ the panel's address bar. */
+    toolbar?: ReactNode;
+    /** The host's run status (its runner phase, a failure, a block), drawn at the end of the address row. Absent ⇒ none. */
+    status?: ReactNode;
+    /** The host's foot items (Problems (n), Terminal, Files…), before the note. Drawn beside the panel's own foot tabs. */
+    foot?: ReactNode;
+    problems?: ReactNode;
+    problemCount?: number;
+    terminal?: ReactNode;
+    onRun?: () => void;
+    onStop?: () => void;
+    onPublish?: () => void;
+    /** The host's publish flow is open now (Publish reads pressed). */
+    publishActive?: boolean;
+    onSelectToEdit?: (on: boolean) => void;
+    onClose: () => void;
+}

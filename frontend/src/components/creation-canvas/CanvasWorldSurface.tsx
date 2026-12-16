@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { foldProtocol, initialWorld, replayWorldHistory, worldBudgetMeter } from '@builderforce/agent-world';
 import { useTranslations } from 'next-intl';
-import { AgentWorldSurface, focusFromViewSpec, KnowledgeGraphView, WorldProjectSitesContext, type AgentWorldSurfaceProps, type KnowledgePanelRenderProps } from '@builderforce/knowledge-graph-view';
+import { AgentWorldSurface, focusFromViewSpec, KnowledgeGraphView, WorldProjectSitesContext, type AgentWorldSurfaceProps, type KnowledgePanelRenderProps, type ObjectViewModel, type WorldRoom } from '@builderforce/knowledge-graph-view';
 import { worldPeople, type RoomSeat } from './stage/worldPeople';
 import { SlideOutPanel } from '@/components/SlideOutPanel';
 import { useConfirm } from '@/components/ConfirmProvider';
@@ -36,8 +36,12 @@ export interface CanvasWorldSurfaceProps {
   interactive?: boolean;
   canRun?: boolean;
   roomDesigner?: ReactNode;
+  /** An object-scoped runtime (a page, a game…) shown as the World's object panel content. */
   objectContent?: ReactNode;
-  objectSlot?: ((node: HTMLDivElement | null) => void) | undefined;
+  /** The open app, drawn by the World's ONE object panel (its page frame filled by the kept-alive app). */
+  objectView?: ObjectViewModel | undefined;
+  /** The HQ room's design and its writer (the board's room node). Absent ⇒ the stand-up room, read-only. */
+  room?: WorldRoom | undefined;
   agentsRequest?: { agentId?: string; nonce: number };
   workforceKey?: string;
   occupants?: readonly RoomSeat[];
@@ -57,7 +61,7 @@ const LIVE_REPLAY = { mode: 'live' } as const;
 const NO_PROJECT_SITE = { status: 'ready' } as const;
 
 /** The board and preview supply project ports to the same World used by the editor. */
-export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, reading = 'knowledge', interactive, canRun, roomDesigner, objectContent, objectSlot, agentsRequest, workforceKey, occupants, selfId, userSaid, places, onPlace, prompt, placeContent }: CanvasWorldSurfaceProps) {
+export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, reading = 'knowledge', interactive, canRun, roomDesigner, objectContent, objectView, room, agentsRequest, workforceKey, occupants, selfId, userSaid, places, onPlace, prompt, placeContent }: CanvasWorldSurfaceProps) {
   const roomRequest = reading === 'room' ? agentsRequest : undefined;
   const { agentId } = roomRequest ?? {};
   const stationTab = useMemo(() => roomRequest ? { tab: 'agents' as const, nonce: roomRequest.nonce } : undefined, [roomRequest]);
@@ -83,7 +87,7 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
   const focus = focusFromViewSpec(agentId ? { ...knowledgeView, agents: { focus: agentId } } : knowledgeView);
   // ONE header: the page's top bar is it, so the shell's own row stands down and its tools go into the bar.
   const header = useWorldHeaderHost();
-  const hasObject = objectSlot !== undefined || objectContent != null;
+  const hasObject = objectView !== undefined || objectContent != null;
   // The shell draws no project menu under the top bar: its Sites go to the bar's ONE picker, which also answers `pop:proj`.
   const sitesSink = useWorldProjectSitesSink();
   const openProjectMenu = useOpenWorldProjectMenu();
@@ -108,7 +112,9 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
       listedAgentIds={workforce.world?.agents.map(agent => agent.id)}
       header={header}
       widePanel={hasObject}
-      objectPanel={hasObject ? <div className="aw-object-slot" data-testid="canvas-world-object-slot" ref={objectSlot}>{objectContent}</div> : undefined}
+      {...(objectView && { objectView })}
+      {...(room && { room })}
+      objectPanel={objectContent != null ? <div className="aw-object-slot" data-testid="canvas-world-object-slot">{objectContent}</div> : undefined}
       tabPanels={{ agents: workforce.controls, places: placeContent }}
       chats={focus.chats}
       agents={focus.agents}

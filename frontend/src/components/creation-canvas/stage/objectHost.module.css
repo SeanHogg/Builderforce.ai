@@ -1,0 +1,21 @@
+/* The web host of the World's object panel: a site (website, app, game…) kept alive behind the shared `ObjectPanel` and laid
+   over its page frame. Theme tokens only; the palette comes from `.canvasPortal` (CreationCanvas.module.css). */
+/* The ONE parent of the kept-alive host: it takes no box, and the host (position:fixed) is never moved out of it. */
+.park { display:contents; }
+.host { flex:1; min-height:0; min-width:0; display:flex; flex-direction:column; }
+
+/* One mounted site. A site that was opened stays mounted (so it keeps running) and is only hidden while another is shown. */
+.siteSlot { flex:1; min-height:0; min-width:0; display:flex; flex-direction:column; }
+.siteSlot[data-active='false'] { display:none; }
+.surface { flex:1; min-height:0; min-width:0; display:flex; flex-direction:column; background:var(--canvas-board-background); color:var(--canvas-ink); }
+/* In the panel the workspace is the page itself, edge to edge: no inset card (its margin, border, radius and shadow). */
+.surface :global([data-testid='canvas-app-workspace']) { margin:0; border:0; border-radius:0; box-shadow:none; }
+
+/* The small running badge on a site's place in the world. */
+.runBadge {
+  display:inline-flex; align-items:center; gap:5px; flex:none; padding:2px 8px; border-radius:var(--radius-full);
+  background:var(--tone-success-bg); color:var(--tone-success-ink); font:650 10px var(--font-sans); white-space:nowrap;
+}
+.runBadgeDot { width:6px; height:6px; border-radius:50%; background:var(--tone-success-mark); }
+@media (prefers-reduced-motion: no-preference) { .runBadgeDot { animation:runBadgePulse 2s ease-in-out infinite; } }
+@keyframes runBadgePulse { 0%,100% { opacity:1; } 50% { opacity:.35; } }

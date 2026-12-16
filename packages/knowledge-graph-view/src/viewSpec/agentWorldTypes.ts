@@ -1,5 +1,7 @@
 /** World shell inputs for the web and editor, including destinations, activity, review status and replay. */
 import type { ReactNode } from 'react';
+import type { CanvasRoomDesign, RoomFurniture } from '@builderforce/creation-canvas-contract';
+import type { ObjectViewModel } from './objectViewModel';
 
 export const AGENT_WORLD_TABS = ['needsYou', 'chats', 'agents', 'selected', 'editor', 'reviews', 'changes', 'places'] as const;
 export type AgentWorldTab = (typeof AGENT_WORLD_TABS)[number];
@@ -269,6 +271,9 @@ export interface AgentWorldCopy {
     publish: string;
     address: string;
     openNewTab: string;
+    openNewTabUnavailable: string;
+    readings: string;
+    furniture: string;
     fullScreen: string;
     exitFullScreen: string;
     device: string;
@@ -489,6 +494,8 @@ export interface AgentWorldSurfaceProps {
     editorTree?: ReactNode;
     /** An opened website, app, game or document (object mode). */
     objectView?: ObjectViewModel;
+    /** The HQ's room design and its ONE writer (the host's room designer). Absent ⇒ the stand-up room; no `onChange` ⇒ read-only. */
+    room?: WorldRoom;
     /**
      * The host's own opened object (its header, toolbar and body, e.g. the web Canvas's app panel). It fills the Selected tab
      * on its own, with no Agent / Object / Events strip, the way the mockup's object mode does. Absent ⇒ the Selected sub-tabs.
@@ -517,34 +524,14 @@ export interface WorldBudget { spent: number; cap: number; period: 'day' | 'mont
 /** A tool agents can come from; its words are copy keys, so every locale names it. */
 export interface ConnectHost { id: string; titleKey: keyof AgentWorldCopy; tagKey: keyof AgentWorldCopy; detailKey: keyof AgentWorldCopy; /** Absent ⇒ built in, nothing to connect. */ connectable?: boolean }
 
-export const DEVICES = ['desktop', 'tablet', 'phone'] as const;
-export type Device = (typeof DEVICES)[number];
+export { DEVICES, type Device, type ObjectReadings, type ObjectViewModel } from './objectViewModel';
 
-/** Object mode: what is open and the host's actions on it. The panel only calls these; the host authorizes. */
-export interface ObjectViewModel {
-    title: string;
-    /** What it is (Website, App, Game, Document): the tag beside the title. */
-    kind?: string;
-    url?: string;
-    updated?: string;
-    running: boolean;
-    /** Coming up: the run control waits and the address says Starting. */
-    starting?: boolean;
-    /** Whether it runs at all. Absent ⇒ it runs when the host can play or stop it; one that does not is Saved, with no veil. */
-    runnable?: boolean;
-    /** The element picked under Select to edit (`h1`), shown before the chip's hint. */
-    selection?: string;
-    /** Opens the picked element's file in the ONE Editor. Absent ⇒ the chip's button is disabled. */
-    onOpenInEditor?: () => void;
-    body: ReactNode;
-    problems?: ReactNode;
-    problemCount?: number;
-    terminal?: ReactNode;
-    onRun?: () => void;
-    onStop?: () => void;
-    onPublish?: () => void;
-    onSelectToEdit?: (on: boolean) => void;
-    onClose: () => void;
+/** See `AgentWorldSurfaceProps.room`. Design mode moves, turns and removes furniture through `onChange`. */
+export interface WorldRoom {
+    design: CanvasRoomDesign;
+    onChange?: (next: CanvasRoomDesign) => void;
+    /** A piece's name in the host's words (its grip and tooltip). Absent ⇒ the copy's "Furniture". */
+    pieceName?: (piece: RoomFurniture) => string;
 }
 
 export interface WorldStage {

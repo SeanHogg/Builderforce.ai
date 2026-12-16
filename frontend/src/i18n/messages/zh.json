@@ -23822,19 +23822,7 @@
   },
   "creationCanvas": {
     "objectPanel": {
-      "controlsLabel": "站点控制",
-      "openInNewTab": "在新标签页中打开",
-      "openInNewTabUnavailable": "尚未运行任何内容，因此没有可打开的实时地址。请先启动网站。",
-      "fullScreen": "全屏",
-      "exitFullScreen": "退出全屏",
-      "play": "运行",
-      "stop": "停止",
-      "starting": "正在启动…",
-      "publish": "发布",
-      "publishTitle": "发布此站点",
-      "running": "运行中",
-      "worldNote": "这个面板后面的世界仍在运行。拖动它的边缘可调整大小。",
-      "readingsLabel": "视图"
+      "running": "运行中"
     },
     "brainHistory": "会话历史",
     "promptPlacement": {
@@ -43817,6 +43805,9 @@
     "publish": "发布",
     "address": "地址",
     "openNewTab": "在新标签页打开",
+    "openNewTabUnavailable": "尚未运行任何内容，因此没有可打开的实时地址。请先启动网站。",
+    "readings": "视图",
+    "furniture": "家具",
     "fullScreen": "全屏",
     "exitFullScreen": "退出全屏",
     "device": "设备",

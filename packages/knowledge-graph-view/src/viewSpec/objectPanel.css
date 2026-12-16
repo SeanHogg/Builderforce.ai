@@ -42,3 +42,27 @@
 .aw-resizer:hover, .aw-drawer[data-resizing] .aw-resizer { background: color-mix(in srgb, var(--bf-accent) 45%, transparent); }
 .aw-drawer[data-resizing] { transition: none; user-select: none; }
 .aw-drawer[data-resizing] iframe { pointer-events: none; }
+
+/* The readings (Preview · Code): one small switch in the header, the selected one raised. */
+.aw-readings.ds-tabs { display: inline-flex; flex: none; gap: 2px; padding: 2px; border: 1px solid var(--bf-border); border-radius: 8px; background: var(--bf-surface-2); }
+.aw-readings .ds-tab { min-height: 24px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--bf-text-muted); font: inherit; font-size: 12px; cursor: pointer; }
+.aw-readings .ds-tab[aria-pressed='true'] { background: var(--bf-surface); color: var(--bf-text); }
+.aw-readings .ds-tab:focus-visible { outline: 2px solid var(--bf-accent); outline-offset: 1px; }
+@media (max-width: 420px) {
+  .aw-readings .ds-tab { padding: 0 6px; }
+  /* With a readings switch the header no longer fits one 360px line: the switch takes its own row under the title. */
+  .aw-object .aw-ohead:has(.aw-readings) { flex-wrap: wrap; }
+  .aw-object .aw-ohead:has(.aw-readings) .aw-readings { order: 1; flex: 1 0 100%; }
+  .aw-object .aw-ohead:has(.aw-readings) .aw-readings .ds-tab { flex: 1; }
+}
+
+/* A host's own address row and foot items sit in the panel's rows; a long row scrolls rather than wrapping the panel. */
+.aw-obar > :not(.aw-address, .ds-btn, .ds-tabs) { flex: 1 1 auto; min-width: 0; overflow-x: auto; }
+.aw-ofbar > :not(.ds-btn, .aw-spacer, .muted) { flex: none; min-width: 0; }
+
+/* A host slot is an empty frame the host's kept-alive page is laid over. The page covers it, so it stops short of the drawer's
+   resize edge and leaves it to grab; a phone's panel is full width with no edge. */
+:is(.aw-object, .aw-objfull) > .aw-obody[data-host-slot] { overflow: hidden; }
+@media (min-width: 761px) { .aw-object > .aw-obody[data-host-slot] { margin-inline-end: 7px; } }
+/* The host's run status: after the row's stretch rule above (same specificity), so it sizes to its text and ellipsizes. */
+.aw-obar > .aw-ostatus { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; color: var(--bf-text-muted); }

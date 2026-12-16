@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ReactElement, ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 // The copy IS part of the assertion, exactly as it is for the surface switcher.
@@ -19,7 +19,9 @@ import { sessionApps } from '@/lib/canvasSessionApp';
 import { seedLocalWorkspace } from '@/lib/workspace/localFileStore';
 import type { CreationNodeData } from './types';
 import { CanvasAppSurface } from './CanvasAppSurface';
-import { CanvasObjectPanel } from './stage/CanvasObjectPanel';
+import { AGENT_WORLD_COPY_EN, ObjectPanel } from '@builderforce/knowledge-graph-view';
+import { ObjectKeepAlive } from './stage/ObjectKeepAlive';
+import { useObjectView } from './stage/useObjectView';
 import { CanvasSurfaceActionsProvider } from './canvasSurfaceActions';
 import type { CanvasSessionAppActions } from './hooks/useCanvasSessionApp';
 import { CanvasSessionProvider, type CanvasSessionFacts } from './chrome/canvasSessionContext';
@@ -244,19 +246,29 @@ describe('the app surface', () => {
     expect(actions.createApp).not.toHaveBeenCalled();
   });
 
+  /** The World's shared object panel over the kept-alive surface — what the Canvas draws (`CanvasObjectPanelRegion` + `objectView`). */
+  function InPanel({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+    const [slot, setSlot] = useState<HTMLElement | null>(null);
+    const view = useObjectView({ open: true, title: 'App', onClose, setSurface: vi.fn(), bodySlot: setSlot });
+    return <>
+      <ObjectKeepAlive open slot={slot} onClose={onClose}>{children}</ObjectKeepAlive>
+      {view ? <ObjectPanel copy={AGENT_WORLD_COPY_EN} view={view} /> : null}
+    </>;
+  }
+
   /** The surface is only ever shown in the object panel: its way back is the panel's, not a header of its own. */
   const inPanel = (onClose: () => void) => (
     <CanvasSurfaceActionsProvider>
-      <CanvasObjectPanel open onClose={onClose} title="App" setSurface={vi.fn()}>
+      <InPanel onClose={onClose}>
         <CanvasAppSurface nodes={[]} session={session([])} persistence="server" sessionTitle="" />
-      </CanvasObjectPanel>
+      </InPanel>
     </CanvasSurfaceActionsProvider>
   );
 
   it('hands the board back on Escape, the way every other surface does', async () => {
     const onClose = vi.fn();
     renderSurface(inPanel(onClose));
-    await screen.findByRole('dialog');
+    await screen.findByTestId('agent-world-object');
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
@@ -264,18 +276,18 @@ describe('the app surface', () => {
   it('regression: the panel\'s own X closes the surface; the "Back to the board/world" control was replaced by the object panel (user decision 2026-12-12)', async () => {
     const onClose = vi.fn();
     renderSurface(inPanel(onClose));
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByTestId('agent-world-object');
     expect(screen.getByTestId('canvas-app-surface')).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Back to the world' })).toBeNull();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Close panel' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: AGENT_WORLD_COPY_EN.close }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('regression: under the Media lens too the object panel\'s X closes the surface (replaces "Back to the board", user decision 2026-12-12; the Studio lens is retired)', async () => {
     const onClose = vi.fn();
     renderSurface(inPanel(onClose), 'media');
-    const dialog = await screen.findByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Close panel' }));
+    const dialog = await screen.findByTestId('agent-world-object');
+    fireEvent.click(within(dialog).getByRole('button', { name: AGENT_WORLD_COPY_EN.close }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
