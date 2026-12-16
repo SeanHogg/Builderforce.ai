@@ -65,6 +65,11 @@ export interface RigChrome {
      * (mockup 3727). Until the stage publishes it, the knob reads `depth`.
      */
     zoom?: number;
+    /**
+     * A press on the track: fly to the distance the point `fromTop` (0 the flat map, 1 3D) stands for, the inverse of
+     * `zoom`. Absent ⇒ the rail steps the rig through its nav instead.
+     */
+    track?(fromTop: number): void;
 }
 export interface GraphChrome {
     site: SiteSignState;

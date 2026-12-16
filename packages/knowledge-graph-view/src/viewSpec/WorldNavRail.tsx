@@ -1,7 +1,8 @@
 /**
  * The control column at the world's top right (mockup 252-257, 617-625): compass, −, the zoom track, +, fit, Flat / 3D, ?.
- * It renders before the stage publishes, its controls disabled, so it never vanishes. The track drives the rig through its
- * nav steps only; the knob shows the zoom the stage publishes.
+ * It renders before the stage publishes, its controls disabled, so it never vanishes. The track flies the rig to the point's
+ * distance when the stage publishes `track` (the world camera model), else steps it through its nav; the knob shows the
+ * zoom the stage publishes.
  */
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { Icon } from '@builderforce/design-system/react';
@@ -43,6 +44,8 @@ export function WorldNavRail({ copy, rig, flat, onFlat, onHelp }: WorldNavRailPr
     const level = zoomLevelOf(rig);
     const zoomTo = (target: number) => {
         if (!rig || level === undefined) return;
+        // The world model's track flies straight to the distance the point stands for (`worldTrackDistance`).
+        if (rig.track) { rig.track(clamp01(target)); return; }
         const steps = zoomTrackSteps(target, level);
         for (let i = 0; i < Math.abs(steps); i += 1) rig.nav(steps > 0 ? 'in' : 'out');
     };

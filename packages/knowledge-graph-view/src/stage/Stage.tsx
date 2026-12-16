@@ -17,15 +17,14 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { WorldActivityContext } from '../viewSpec/worldActivity';
 import { WorldModeContext } from '../viewSpec/worldMode';
-import { WorldGraphContext, type NavAction } from '../viewSpec/worldGraph';
 import { AgentPlates, agentLayout } from './agents/AgentLayer';
 import { WorldScene } from './world/WorldScene';
-import { rigZoom } from './world/rigZoom';
+import { useWorldRig } from './world/useWorldRig';
 import { STAGE_GL, readWorldDevice, worldCanvasProps, worldQuality } from './world/worldQuality';
 import { useFrame, useThree, type RootState } from '@react-three/fiber';
-import { StageViewport, useFlatTilt, useRigFrame, useRigWalk, ZOOM_STEP } from '@builderforce/stage3d/stage';
+import { StageViewport, useFlatTilt, useRigFrame, useRigWalk } from '@builderforce/stage3d/stage';
 import type { ThemeColors } from '../scene/themeColors';
-import { CameraProjector, stageHeight, bindOrbitKeys, touchActionFor, now, TWEEN_MS, ORBIT_DEG_PER_PX, type PlacedChip, type RigController, bindRig } from '@builderforce/stage3d/kit';
+import { CameraProjector, stageHeight, bindOrbitKeys, touchActionFor, now, TWEEN_MS, type PlacedChip, type RigController, bindRig } from '@builderforce/stage3d/kit';
 import { StageBusContext, stageBus, type StageBus } from './anchor/stageBus';
 import { CaptionLayer } from './captions/CaptionLayer';
 import { ProjectedCaptions } from './captions/ProjectedCaptions';
@@ -268,24 +267,8 @@ export function Stage(p: StageProps) {
     // The semantic zoom (outside this component) flies and reads the same rig through the bus.
     useEffect(() => bindRig(bus, rig), [bus, rig]);
     const { setDepth, depth } = useDepth(renderer, rig, bus);
-    // The world shell's zoom rail drives this rig; its heading and depth are published when the view settles, never per frame.
-    const publishRig = useContext(WorldGraphContext)?.publishRig;
-    useEffect(() => {
-        if (!publishRig) return undefined;
-        const actions: Record<NavAction, () => void> = {
-            north: () => rig.orbitBy(rig.yaw / ORBIT_DEG_PER_PX, 0),
-            in: () => rig.zoomBy(ZOOM_STEP),
-            out: () => rig.zoomBy(1 / ZOOM_STEP),
-            reset: () => panZoom.reset(),
-        };
-        const send = () => {
-            const zoom = rigZoom(rig.distance, rig.cameraModel?.distance);
-            publishRig({ nav: (action) => { actions[action](); settle(); }, heading: rig.yaw, depth: rig.flat ? 0 : rig.depth, ...(zoom === undefined ? {} : { zoom }) });
-        };
-        send();
-        const off = bus.onSettle(send);
-        return () => { off?.(); publishRig(null); };
-    }, [publishRig, rig, panZoom, settle, bus]);
+    // The world camera model, and the world shell's zoom rail driving this rig (published when the view settles).
+    useWorldRig({ rig, placement, panZoom, settle, bus });
     const activity = useContext(WorldActivityContext);
     const { mode, setMode } = useContext(WorldModeContext);
     const isWorld = placement?.cacheKey.split('|')[1] === 'world' && placement.level?.level === 'world';

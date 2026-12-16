@@ -28,6 +28,7 @@ import { RUNG_OF_BAND, RUNG_SYSTEM, rungOf } from './levelRung';
 import { drillOfPlacement, nestEntryOf, type NestBasis } from './nest';
 import { CODE, folderCandidates, useLevelSteps, type Candidate, type ZoomState } from './useLevelSteps';
 import { useNestEntries } from './useNestEntries';
+import { leaveDepthOf, worldDoorScope, worldDoorStepOf } from './worldDoor';
 import type { StageMap } from './useStageMap';
 
 export interface SemanticZoom {
@@ -140,6 +141,21 @@ export function useSemanticZoom(bus: StageBus, drill: DrillModel, map: StageMap,
             return;
         }
         if (!hasSemanticMap(camera) || (drillOfPlacement(p) || null) !== s.map.drill) return;
+        const enter = (c: Candidate, slot: number, check: Parameters<typeof enterKeyOf>[0]): void => {
+            const e = nestEntryOf(p, slot, enterKeyOf(check, c.id), c.key);
+            if (e) add(e);
+            pending.current = true;
+            s.drill.enter(c.id);
+        };
+        // Under the world camera model a building is entered and left by the camera's distance (the door step), not a band.
+        const door = worldDoorScope(p, rig, s.drill.stack.at(-1)?.level);
+        if (door && rig) {
+            const step = worldDoorStepOf(p, rig, door.inside, s.candidates, (key) => bus.slotOf(key));
+            if (step && 'leave' in step) { pending.current = true; s.drill.climb(leaveDepthOf(s.drill.stack)); return; }
+            const c = step ? s.candidates.find((k) => k.id === step.enter) : undefined;
+            const check = c ? s.drill.canEnter(c.id) : undefined;
+            if (c && check?.can) { enter(c, bus.slotOf(c.key), check); return; }
+        }
         const px = proj.pxPerWorld;
         const entry = s.map.drill ? s.entries.get(s.map.drill) : undefined;
         // Elevator and district controls can enter a World level before a zoom gesture records its parent.
@@ -149,7 +165,7 @@ export function useSemanticZoom(bus: StageBus, drill: DrillModel, map: StageMap,
             : (entry?.diameter ?? worldSpan ?? Number.POSITIVE_INFINITY) * px;
         const cands = p.worldFloors && s.drill.stack.at(-1)?.level === 'package'
             ? s.map.stations.stations.filter((room) => !s.drill.view?.leaves.has(room.id)).map((room) => ({ id: room.id, key: s.map.keyOfStation(room) }))
-            : s.band < CODE - 1 ? [...s.candidates, ...folderCandidates(p, s.drill)] : s.candidates;
+            : s.band < CODE - 1 ? [...(door?.inside === null ? [] : s.candidates), ...folderCandidates(p, s.drill)] : s.candidates;
         const slots = cands.map((c) => bus.slotOf(c.key));
         const focus = focusOf(p, proj, slots, at, REACH_PX);
         const next = stepBand(s.band, focus?.px ?? 0, parentPx);
@@ -167,12 +183,11 @@ export function useSemanticZoom(bus: StageBus, drill: DrillModel, map: StageMap,
                 s.drill.openFile(file);
                 return;
             }
-            const e = nestEntryOf(p, focus.slot, enterKeyOf(check, c.id), c.key);
-            if (e) add(e);
-            pending.current = true;
-            s.drill.enter(c.id);
+            enter(c, focus.slot, check);
         } else if (next < s.band) {
             if (s.band === CODE) { s.codeKey = null; setTrail([]); return; }
+            // Standing on a building under the world model, only the door step leaves it.
+            if (door?.atBuilding) return;
             pending.current = true;
             s.drill.out();
         } else if (s.band === 0 && s.drill.stack.length > 0 && parentPx < ZOOM_BANDS[1]!.exitPx) {
