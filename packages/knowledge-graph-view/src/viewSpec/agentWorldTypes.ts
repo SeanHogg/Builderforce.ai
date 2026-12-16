@@ -266,6 +266,9 @@ export interface AgentWorldCopy {
     budgetOf: string;
     budgetToday: string;
     budgetMonth: string;
+    liveBehind: string;
+    liveJumpBack: string;
+    replaySpeed: string;
     groupCity: string;
     groupHq: string;
     groupApp: string;
