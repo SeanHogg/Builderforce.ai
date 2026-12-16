@@ -69,9 +69,9 @@ export interface RunLog {
 /**
  * Build a {@link RunLog} bound to a terminal writer and a translator.
  *
- * `write` is optional because the terminal is not mounted until the pane is
- * opened — every method is a no-op until it is, which is what lets the pipeline
- * narrate unconditionally instead of guarding each call.
+ * `write` is optional so a log with nowhere to go is a no-op and the pipeline
+ * narrates unconditionally. The workspace hands it a {@link createHeldWriter}
+ * writer, so lines written before its terminal mounts are held, not dropped.
  */
 export function createRunLog(write: ((data: string) => void) | undefined, t: RunLogTranslate): RunLog {
   const emit = (line: string) => write?.(line);
@@ -116,6 +116,43 @@ export function createRunLog(write: ((data: string) => void) | undefined, t: Run
     },
     blank() {
       emit('\r\n');
+    },
+  };
+}
+
+/** What a terminal holds back for a pane that has not mounted yet: the tail of the run, not every byte. */
+export const MAX_HELD_OUTPUT_CHARS = 200_000;
+
+/** A writer that is stable for the workspace's life: it holds output until a terminal attaches, then forwards to it. */
+export interface HeldWriter {
+  write(data: string): void;
+  /** A terminal mounted (or remounted): what was held goes to it first, then everything after. */
+  attach(write: (data: string) => void): void;
+}
+
+/**
+ * The terminal's xterm loads asynchronously, and the run starts by itself (`useAutoRun`) — so a writer bound
+ * to "the terminal, once it exists" dropped the run's opening lines, and a run already in flight kept the
+ * dropped binding to its end. "Show terminal" then opened an empty pane next to a preview saying the
+ * terminal shows why it stopped. This keeps one writer for the whole run and holds what arrives early.
+ */
+export function createHeldWriter(limit: number = MAX_HELD_OUTPUT_CHARS): HeldWriter {
+  let target: ((data: string) => void) | undefined;
+  let held: string[] = [];
+  let heldChars = 0;
+  return {
+    write(data) {
+      if (target) { target(data); return; }
+      held.push(data);
+      heldChars += data.length;
+      while (heldChars > limit && held.length > 1) heldChars -= held.shift()!.length;
+    },
+    attach(write) {
+      target = write;
+      const pending = held;
+      held = [];
+      heldChars = 0;
+      for (const data of pending) write(data);
     },
   };
 }

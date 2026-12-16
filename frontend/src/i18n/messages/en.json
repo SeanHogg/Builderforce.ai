@@ -1440,6 +1440,8 @@
       "mounted": "{count, plural, one {Mounted # file.} other {Mounted # files.}}",
       "stepInstalling": "[3/3] Installing dependencies…",
       "installFailed": "npm install failed (exit code {code}). Fix the errors above and try again.",
+      "serviceFailed": "The {service} service failed: {message}",
+      "serviceFailedNoReason": "The {service} service failed to start.",
       "depsReady": "Dependencies ready.",
       "startingDevServer": "Starting dev server…",
       "devServerReady": "Dev server ready at {url}",

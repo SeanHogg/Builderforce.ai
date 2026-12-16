@@ -1454,6 +1454,8 @@
       "mounted": "{count, plural, one {# Datei eingebunden.} other {# Dateien eingebunden.}}",
       "stepInstalling": "[3/3] Abhängigkeiten werden installiert…",
       "installFailed": "npm install fehlgeschlagen (Exit-Code {code}). Behebe die Fehler oben und versuche es erneut.",
+      "serviceFailed": "Der Dienst {service} ist fehlgeschlagen: {message}",
+      "serviceFailedNoReason": "Der Dienst {service} konnte nicht gestartet werden.",
       "depsReady": "Abhängigkeiten bereit.",
       "startingDevServer": "Dev-Server wird gestartet…",
       "devServerReady": "Dev-Server bereit unter {url}",

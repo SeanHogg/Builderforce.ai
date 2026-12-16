@@ -1454,6 +1454,8 @@
       "mounted": "{count, plural, one {# fichier monté.} other {# fichiers montés.}}",
       "stepInstalling": "[3/3] Installation des dépendances…",
       "installFailed": "Échec de npm install (code de sortie {code}). Corrigez les erreurs ci-dessus et réessayez.",
+      "serviceFailed": "Le service {service} a échoué : {message}",
+      "serviceFailedNoReason": "Le service {service} n’a pas pu démarrer.",
       "depsReady": "Dépendances prêtes.",
       "startingDevServer": "Démarrage du serveur de développement…",
       "devServerReady": "Serveur de développement prêt sur {url}",

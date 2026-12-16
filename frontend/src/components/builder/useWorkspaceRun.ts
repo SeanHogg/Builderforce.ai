@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
 import { createWorkspaceApplication } from './workspaceApplication';
+import { createServiceFailureTracker } from './serviceFailures';
 import { runDeclaresAgents, runStopped } from '@/lib/workforce/tabWorkforces';
 import { usePreviewGate } from './usePreviewGate';
 import { useWorkspaceMount } from './useWorkspaceMount';
@@ -71,19 +72,32 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
   const [previewUrl, setPreviewUrl] = useState<string | undefined>();
   const [manifestPreview, setManifestPreview] = useState<ApplicationPreviewPhase | null>(null);
   const [hasAgents, setHasAgents] = useState(false);
-  const application = useMemo(() => createWorkspaceApplication(store, session => {
-    const services = session?.services() ?? [];
-    const running = !!session && !runStopped(session);
-    const preview = running ? applicationPreviewOf(services) : null;
-    setPreviewUrl(preview?.url);
-    setManifestPreview(preview?.phase ?? null);
-    setStep(null);
-    setHasAgents(running && runDeclaresAgents(session));
-    setPhase(!running ? 'idle'
-      : services.length === 0 ? 'live'
-      : services.some(service => service.state === 'failed') ? 'failed'
-      : services.some(service => service.state === 'live') ? 'live' : 'starting');
-  }), [store]);
+  // The session callback is built once per store; the narration it writes into is the current one.
+  const logRef = useRef(log);
+  useEffect(() => { logRef.current = log; }, [log]);
+  const { application, serviceFailures } = useMemo(() => {
+    const tracker = createServiceFailureTracker();
+    return { serviceFailures: tracker, application: createWorkspaceApplication(store, session => {
+      const services = session?.services() ?? [];
+      // A failed service is why the preview stopped: it goes to Problems (and so the stopped card and
+      // Fix with Brain) and to the terminal, which the stopped card points at.
+      for (const failed of tracker.report(session, services)) {
+        recordBuildFailure(store.id, failed.failure);
+        if (failed.reason) logRef.current.error('serviceFailed', { service: failed.serviceId, message: failed.reason });
+        else logRef.current.error('serviceFailedNoReason', { service: failed.serviceId });
+      }
+      const running = !!session && !runStopped(session);
+      const preview = running ? applicationPreviewOf(services) : null;
+      setPreviewUrl(preview?.url);
+      setManifestPreview(preview?.phase ?? null);
+      setStep(null);
+      setHasAgents(running && runDeclaresAgents(session));
+      setPhase(!running ? 'idle'
+        : services.length === 0 ? 'live'
+        : services.some(service => service.state === 'failed') ? 'failed'
+        : services.some(service => service.state === 'live') ? 'live' : 'starting');
+    }) };
+  }, [store]);
   useEffect(() => () => {
     void application.detach().catch(recordedFailure('Releasing the Studio application', undefined));
   }, [application]);
@@ -138,6 +152,8 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
     let manifestStarted = false;
     try {
       setPreviewWorkspace(store.id);
+      // Problems was just cleared: a held run's service that is still failed must be reported again.
+      serviceFailures.reset();
       log.banner('runStarted');
       if (hasManifest) {
         const result = await application.start();
@@ -246,7 +262,7 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
       setStep(null);
       if (!manifestStarted) setPhase(live ? 'live' : 'failed');
     }
-  }, [application, files, startDevServer, startInstantPreview, mountFiles, assembleMountContents, ensureInstalled, log, evaluateGate, toast, t, tc, store.id]);
+  }, [application, serviceFailures, files, startDevServer, startInstantPreview, mountFiles, assembleMountContents, ensureInstalled, log, evaluateGate, toast, t, tc, store.id]);
 
   /**
    * Build the project for publishing, in the browser: its files in, a static

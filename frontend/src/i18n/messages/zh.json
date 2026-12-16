@@ -1440,6 +1440,8 @@
       "mounted": "{count, plural, other {已挂载 # 个文件。}}",
       "stepInstalling": "[3/3] 正在安装依赖…",
       "installFailed": "npm install 失败（退出码 {code}）。请修复上方的错误后重试。",
+      "serviceFailed": "服务 {service} 失败：{message}",
+      "serviceFailedNoReason": "服务 {service} 启动失败。",
       "depsReady": "依赖已就绪。",
       "startingDevServer": "正在启动开发服务器…",
       "devServerReady": "开发服务器已就绪：{url}",
