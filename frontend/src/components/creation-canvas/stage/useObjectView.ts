@@ -14,6 +14,8 @@ interface ObjectViewFrame {
   /** Where the shared panel hands its page frame; the host's kept-alive surface is laid over it (`ObjectKeepAlive`). */
   bodySlot: (frame: HTMLElement | null) => void;
   readings?: ObjectReadings | undefined;
+  /** Renames the open object (its card's title). Absent ⇒ the title is read-only. */
+  onRename?: ((title: string) => void) | undefined;
 }
 
 /**
@@ -37,6 +39,7 @@ export function objectViewOf(contribution: CanvasSurfaceContribution, frame: Obj
     ...(contribution.kind ? { kind: contribution.kind } : {}),
     ...(contribution.liveUrl ? { url: contribution.liveUrl } : {}),
     ...(frame.readings ? { readings: frame.readings } : {}),
+    ...(frame.onRename ? { onRename: frame.onRename } : {}),
     ...(contribution.previewToolbar ? { toolbar: contribution.previewToolbar } : {}),
     ...(contribution.status ? { status: contribution.status } : {}),
     foot: contribution.foot ?? contribution.controls,
@@ -44,9 +47,10 @@ export function objectViewOf(contribution: CanvasSurfaceContribution, frame: Obj
 }
 
 /** The open object's model while `open`, else undefined (the World shows no object panel). */
-export function useObjectView({ open, title, onClose, setSurface, bodySlot }: {
+export function useObjectView({ open, title, onRename, onClose, setSurface, bodySlot }: {
   open: boolean;
   title: string;
+  onRename?: ((title: string) => void) | undefined;
   onClose: () => void;
   setSurface: (surface: CanvasSurfaceId) => void;
   bodySlot: (frame: HTMLElement | null) => void;
@@ -57,7 +61,7 @@ export function useObjectView({ open, title, onClose, setSurface, bodySlot }: {
   const latestClose = useLatestRef(onClose);
   const close = useCallback(() => latestClose.current(), [latestClose]);
   return useMemo(
-    () => (open ? objectViewOf(contribution, { title, onClose: close, bodySlot, readings }) : undefined),
-    [open, contribution, title, close, bodySlot, readings],
+    () => (open ? objectViewOf(contribution, { title, onClose: close, bodySlot, readings, onRename }) : undefined),
+    [open, contribution, title, close, bodySlot, readings, onRename],
   );
 }

@@ -123,7 +123,7 @@ export function ObjectPanel({ copy, view }: { copy: AgentWorldCopy; view: Object
     return (
         <section className="aw-object" aria-label={copy.object} data-testid="agent-world-object">
             <div className="aw-ohead">
-                <span className="aw-otitle"><b title={view.title}>{view.title}</b>{view.kind ? <span className="ds-chip tag" data-testid="agent-world-object-kind">{view.kind}</span> : null}</span>
+                <span className="aw-otitle"><ObjectTitle copy={copy} title={view.title} onRename={view.onRename} />{view.kind ? <span className="ds-chip tag" data-testid="agent-world-object-kind">{view.kind}</span> : null}</span>
                 {view.readings ? <Readings copy={copy} readings={view.readings} /> : null}
                 {run}{publish}
                 <button type="button" className="ds-btn sm icon" data-testid="agent-world-object-fullscreen" ref={trigger} aria-label={copy.fullScreen} title={copy.fullScreen} onClick={openFull}><Icon name="fullscreen" size={14} /></button>
@@ -138,6 +138,28 @@ export function ObjectPanel({ copy, view }: { copy: AgentWorldCopy; view: Object
             <ObjectFoot copy={copy} view={view} foot={foot} setFoot={setFoot} />
         </section>
     );
+}
+
+/** The longest title the rename field takes. */
+const TITLE_MAX = 120;
+
+/** The object's title: plain, or, where the host can rename it, a button that becomes a field (Enter / blur keeps, Esc reverts). */
+function ObjectTitle({ copy, title, onRename }: { copy: AgentWorldCopy; title: string; onRename: ObjectViewModel['onRename'] }) {
+    const [draft, setDraft] = useState<string | null>(null);
+    if (!onRename) return <b title={title}>{title}</b>;
+    if (draft === null) return <button type="button" className="aw-otitle__name" title={copy.renameTitle} aria-label={`${copy.renameTitle}: ${title}`}
+        data-testid="agent-world-object-rename" onClick={() => setDraft(title)}><b>{title}</b></button>;
+    const commit = () => {
+        const next = draft.trim();
+        setDraft(null);
+        if (next && next !== title) onRename(next);
+    };
+    return <input className="aw-otitle__input" aria-label={copy.renameTitle} value={draft} maxLength={TITLE_MAX} autoFocus
+        data-testid="agent-world-object-rename-input" onChange={(e) => setDraft(e.target.value)} onBlur={commit}
+        onKeyDown={(e) => {
+            if (e.key === 'Enter') { e.preventDefault(); commit(); }
+            else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setDraft(null); }
+        }} />;
 }
 
 function ObjectFoot({ copy, view, foot, setFoot }: { copy: AgentWorldCopy; view: ObjectViewModel; foot: Foot; setFoot: (next: Foot) => void }) {

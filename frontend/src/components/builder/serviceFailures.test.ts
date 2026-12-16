@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RunService } from '@/lib/runTarget/runTarget';
-import { createServiceFailureTracker } from './serviceFailures';
+import { createServiceFailureTracker, failureWithOutput, serviceOutputTail } from './serviceFailures';
 
 const service = (id: string, state: RunService['state'], error?: string): RunService => ({
   id, state, previewable: true, ...(error ? { error } : {}),
@@ -61,5 +61,34 @@ describe('createServiceFailureTracker', () => {
     expect(tracker.report(session, services)).toHaveLength(1);
     tracker.reset();
     expect(tracker.report(session, services)).toHaveLength(1);
+  });
+
+  it('a failure reported before a reset (a new run) is no longer current, so its late output read records nothing', () => {
+    const tracker = createServiceFailureTracker();
+    const [failed] = tracker.report({}, [service('api', 'failed', 'boom')]);
+    expect(tracker.isCurrent(failed!)).toBe(true);
+    tracker.reset();
+    expect(tracker.isCurrent(failed!)).toBe(false);
+  });
+});
+
+describe('a failed service carries its last output', () => {
+  const lines = (texts: Array<[string, 'runtime' | undefined]>) => new ReadableStream({
+    start(controller) {
+      for (const [text, source] of texts) controller.enqueue({ serviceId: 'install-web', text, at: 0, ...(source ? { source } : {}) });
+      controller.close();
+    },
+  });
+
+  it('reads the service\'s own output lines, not the runtime\'s notes, and appends them to the Problems detail', async () => {
+    const output = await serviceOutputTail(lines([['npm ERR! code ERESOLVE', undefined], ['Failed (exit): Exited with code 1.', 'runtime'], ['   ', undefined]]));
+    expect(output).toEqual(['npm ERR! code ERESOLVE']);
+    const failure = failureWithOutput({ source: 'build', command: 'application start (install-web)', message: 'Exited with code 1.', detail: 'Exited with code 1.' }, output);
+    expect(failure.detail).toBe('Exited with code 1.\n\nLast output:\nnpm ERR! code ERESOLVE');
+  });
+
+  it('leaves the failure as it was with no output', () => {
+    const failure = { source: 'build' as const, command: 'x', message: 'm' };
+    expect(failureWithOutput(failure, [])).toBe(failure);
   });
 });

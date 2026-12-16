@@ -7,6 +7,7 @@
 import type { AgentWorldRow } from '../../../viewSpec/agentWorldTypes';
 import { isLandmarkKind } from '../landmarks/landmarkSites';
 import { handleTag, kindOfPlace, type HandleTag } from '../../interaction/affordances';
+import { placeActions, type WorkspaceSiteValue } from './siteContext';
 
 /** What a place is drawn as in the HQ quarter. */
 export type HqPlaceKind = 'lot' | 'card' | 'kiosk';
@@ -27,7 +28,7 @@ export function hqPlaceKind(row: AgentWorldRow): HqPlaceKind | null {
 }
 
 /** What a place's tag may add: a name other than the row's, a stage halo, and its own Run / Publish (`placeActions`). */
-export type PlaceHandleExtra = Partial<Pick<HandleTag, 'name' | 'highlight' | 'actions'>>;
+export type PlaceHandleExtra = Partial<Pick<HandleTag, 'name' | 'highlight' | 'actions' | 'alsoOpens'>>;
 
 /**
  * The interaction layer's tag for a place drawn in the world (its badge, hover and action bar find it on the group's
@@ -39,12 +40,44 @@ export function placeHandle(row: AgentWorldRow, running?: boolean, extra: PlaceH
         ...(running === undefined ? {} : { running }),
         ...(extra.highlight ? { highlight: true } : {}),
         ...(extra.actions ? { actions: extra.actions } : {}),
+        ...(extra.alsoOpens?.length ? { alsoOpens: extra.alsoOpens } : {}),
+    });
+}
+
+/**
+ * The tag of ONE world object that stands for several places (the HQ for Chat and Room design, the board pad for Board and
+ * Ideas, the launch pad for Launch and the tour): named for all of them, keyed by the first, which its Run / Publish act on,
+ * with one further Open chip for each of the others. Running while any of them runs.
+ */
+export function sharedPlaceHandle(
+    rows: readonly AgentWorldRow[],
+    site: Pick<WorkspaceSiteValue, 'run' | 'placeAction'> | null | undefined,
+    extra: PlaceHandleExtra = {},
+): ReturnType<typeof handleTag> {
+    const first = rows[0]!;
+    const running = rows.some((row) => site?.run?.[row.id] === 'running');
+    const actions = placeActions(site, first.id);
+    return placeHandle(first, running || undefined, {
+        name: rows.map((row) => row.title).join(' · '),
+        alsoOpens: rows.slice(1).map((row) => ({ id: row.id, name: row.title })),
+        ...(actions ? { actions } : {}),
+        ...extra,
     });
 }
 
 /** The shell's HQ row (landmark `hq`), whose id the HQ room's tag carries; none ⇒ the room is scenery. */
 export function hqRow(places: readonly AgentWorldRow[]): AgentWorldRow | undefined {
     return places.find((row) => row.landmark === 'hq');
+}
+
+/** Every row the HQ room stands for (landmark `hq`: Chat, Room design), in the host's order. */
+export function hqRows(places: readonly AgentWorldRow[]): AgentWorldRow[] {
+    return places.filter((row) => row.landmark === 'hq');
+}
+
+/** Every row the board's pad stands for (landmark `board`: Board, Ideas), in the host's order. */
+export function boardRows(places: readonly AgentWorldRow[]): AgentWorldRow[] {
+    return places.filter((row) => row.landmark === 'board');
 }
 
 export interface HqPlaces {

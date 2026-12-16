@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { MANIFEST_READ_PATHS } from '@builderforce/app-detect/manifest';
 import { createWorkspaceApplication } from './workspaceApplication';
-import { createServiceFailureTracker } from './serviceFailures';
+import { createServiceFailureTracker, failureWithOutput, serviceOutputTail } from './serviceFailures';
 import { runDeclaresAgents, runStopped } from '@/lib/workforce/tabWorkforces';
 import { usePreviewGate } from './usePreviewGate';
 import { useWorkspaceMount } from './useWorkspaceMount';
@@ -81,10 +81,18 @@ export function useWorkspaceRun({ store, modality, files, setFiles, fileContents
       const services = session?.services() ?? [];
       // A failed service is why the preview stopped: it goes to Problems (and so the stopped card and
       // Fix with Brain) and to the terminal, which the stopped card points at.
-      for (const failed of tracker.report(session, services)) {
-        recordBuildFailure(store.id, failed.failure);
-        if (failed.reason) logRef.current.error('serviceFailed', { service: failed.serviceId, message: failed.reason });
-        else logRef.current.error('serviceFailedNoReason', { service: failed.serviceId });
+      // Each failure carries the service's last output lines (npm's own error), read from its log first.
+      for (const reported of tracker.report(session, services)) {
+        const output = session ? serviceOutputTail(session.logs(reported.serviceId)) : Promise.resolve([]);
+        void output.then((lines) => {
+          // A run started (Problems cleared) while the log was read: this failure is not the new run's.
+          if (!tracker.isCurrent(reported)) return;
+          recordBuildFailure(store.id, failureWithOutput(reported.failure, lines));
+          if (reported.reason) logRef.current.error('serviceFailed', { service: reported.serviceId, message: reported.reason });
+          else logRef.current.error('serviceFailedNoReason', { service: reported.serviceId });
+          // The tool's own words, verbatim (not translated), under the failure line.
+          if (lines.length) logRef.current.raw(lines.map((line) => `  ${line}\r\n`).join(''));
+        });
       }
       const running = !!session && !runStopped(session);
       const preview = running ? applicationPreviewOf(services) : null;

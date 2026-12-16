@@ -133,7 +133,7 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
     useEffect(() => { if (mode === 'walk') setPicked(null); }, [mode]);
 
     const ports = useMemo<ActionPorts>(() => ({
-        ...(site ? { openPlace: (id: string) => site.openPlace(id) } : {}),
+        ...(site ? { openPlace: (id: string) => site.openPlace(id), pickPlace: (id: string) => site.pickPlace(id) } : {}),
         selectMark: (key) => { selectMark(bus, key); },
         enterMark: (key) => { enterMark(bus, key); },
         enterFloor: (layerId) => { enterFloor(bus, layerId); },
@@ -146,7 +146,7 @@ function Interaction({ bus, colors, world, crowd, reducedMotion }: WorldLayerPro
 
     const select = useCallback((t: Target) => {
         if (t.source === 'mark') ports.selectMark?.(t.ref);
-        else if (t.source === 'place') ports.openPlace?.(t.ref);
+        else if (t.source === 'place') ports.pickPlace?.(t.ref);
         else if (t.source === 'agent') ports.selectAgent?.(t.ref);
     }, [ports]);
 

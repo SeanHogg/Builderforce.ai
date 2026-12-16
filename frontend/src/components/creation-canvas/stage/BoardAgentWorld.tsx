@@ -6,6 +6,7 @@ import type { CanvasWorldSurfaceProps } from '../CanvasWorldSurface';
 import { useTranslations } from 'next-intl';
 import { boardCanvasSurfaces } from '@/lib/canvasSurfaces';
 import { useCanvasGraph, useCanvasSurfaceSlice, useCanvasViewSlice } from '../canvasBoardSlices';
+import { useCanvasLensScope } from '../canvasRuntimeContext';
 import { creationObjectSurface } from '../creationObjectSurfaces';
 import { useCanvasSessionControls } from '../chrome/canvasSessionContext';
 import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
@@ -33,6 +34,7 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
   const { dockPanel, setDockPanel } = useSessionDockSlice();
   const { connectedAccountGate, canRun } = useCanvasSessionControls();
   const handlers = useCanvasHandlers();
+  const { apps, selectApp, startNewApp } = useCanvasLensScope().sessionApp;
   // The HQ room in the world is the board's room: the Room designer's design, written through the same one writer. Read
   // ONCE here and provided below, so the Room designer the World hosts (`roomDesigner`) shares this reading.
   const roomDesign = useRoomDesign();
@@ -45,7 +47,13 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
   const destinations = useMemo(() => {
     const destinations: Destination[] = boardCanvasSurfaces()
       .filter(({ id }) => id !== props.reading)
-      .map(({ id }) => ({
+      .map(({ id }) => (id === 'app' && apps.length > 0 ? {
+        // Apps made: each stands as its own kiosk (below); this one makes another, straight from the choice of what to make.
+        id: 'canvas:' + id,
+        title: t('surface.app.newApp'),
+        landmark: SURFACE_LANDMARKS[id],
+        open: () => { startNewApp(); setSurface(id, null, props.reading); },
+      } : {
         id: 'canvas:' + id,
         title: t(`surface.${id}.label` as 'surface.graph.label'),
         landmark: SURFACE_LANDMARKS[id],
@@ -60,6 +68,13 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
         open: () => setSurface(surface, node.id, props.reading),
       });
     }
+    // Every app made on this board: its own kiosk, opening that app (no app yet ⇒ App above opens the choice of what to make).
+    for (const app of apps) destinations.push({
+      id: 'object:' + app.nodeId,
+      title: app.title,
+      landmark: SURFACE_LANDMARKS.app,
+      open: () => { selectApp(app.nodeId); setSurface('app', null, props.reading); },
+    });
     const docks: Array<[CanvasDockPanel, string, boolean]> = [
       ['files', t('files.title'), false], ['outline', t('canvasOutline'), false],
       ['environments', environments('title'), false], ['miro', t('miro.title'), true],
@@ -70,7 +85,7 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
     });
     if (handlers.present) destinations.push({ id: 'tour', title: t('presentSequence'), landmark: TOUR_LANDMARK, open: handlers.present.run });
     return destinations;
-  }, [ads, connectedAccountGate, environments, handlers.present, nodes, props.reading, setDockPanel, setSurface, t]);
+  }, [ads, connectedAccountGate, environments, handlers.present, nodes, apps, props.reading, selectApp, setDockPanel, setSurface, startNewApp, t]);
   return (
     <RoomDesignProvider value={roomDesign}>
       <div className={styles.worldHost}>

@@ -41,7 +41,7 @@ describe('the board room read by the World and the Room designer it hosts', () =
   it('regression: the board\'s room objects are parsed once for both, and the designer reads the World\'s state', () => {
     const patch = vi.fn();
     render(
-      <CanvasTestValues boardState={{ setSurface: vi.fn() }} sessionState={{ setDockPanel: vi.fn() }} controls={{ connectedAccountGate: vi.fn() }} actions={{ handlers: {} as never }}>
+      <CanvasTestValues runtime={{ sessionApp: { apps: [], selectApp: vi.fn(), startNewApp: vi.fn() } } as never} boardState={{ setSurface: vi.fn() }} sessionState={{ setDockPanel: vi.fn() }} controls={{ connectedAccountGate: vi.fn() }} actions={{ handlers: {} as never }}>
         <CanvasBoardBridgeProvider value={{ objects: [roomObject], edits: { patch, remove: vi.fn(), add: vi.fn() } } as never}>
           <BoardAgentWorld reading="room" projectId={35} roomDesigner={<RoomDesigner />} />
         </CanvasBoardBridgeProvider>

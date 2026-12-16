@@ -61,7 +61,7 @@ export interface CanvasAppSurfaceProps {
 /** Always shown inside the World's object panel (`ObjectPanel`, kept alive by `ObjectKeepAlive`), whose header carries the way back and the controls. */
 export function CanvasAppSurface({ nodes, session, persistence, sessionTitle, entryAppPending = false, onStartProject }: CanvasAppSurfaceProps) {
   const t = useTranslations('creationCanvas.surface.app');
-  const { app, apps, createApp, importCards, selectApp } = session;
+  const { app, apps, createApp, importCards, selectApp, startingNew } = session;
   // Recomputed only when a card's content changes, never on a drag (see `appCardSignature`).
   const cards = appCardSignature(nodes);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `cards` is the dependency: it changes exactly when these cards do.
@@ -96,23 +96,30 @@ export function CanvasAppSurface({ nodes, session, persistence, sessionTitle, en
   }, [appId, openedIds]);
   const mounted = apps.filter((candidate) => candidate.nodeId === appId || openedIds.includes(candidate.nodeId));
 
+  const start = (
+    <CanvasAppStart
+      durable={persistence === 'server'}
+      onCreate={create}
+      onStartProject={onStartProject}
+      onStartKit={async (kitId, kitTitle) => { await createApp({ title: kitTitle, modality: 'designer', kitId }); }}
+    />
+  );
+  // "New app" asked from the world: the choice shows over the apps already made, which stay mounted (and running) behind it.
+  const showStart = !app || startingNew;
   return (
     <section className={panelStyles.surface} data-testid="canvas-app-surface" aria-label={t('regionLabel')}>
       <div className={styles.appSurfaceBody}>
-        {app ? mounted.map((candidate) => (
-          <div key={candidate.nodeId} className={panelStyles.siteSlot} data-active={candidate.nodeId === app.nodeId} data-testid={`site-slot-${candidate.nodeId}`}>
-            <SessionAppWorkspace app={candidate} apps={apps} onSelectApp={selectApp} active={candidate.nodeId === app.nodeId} />
-          </div>
-        )) : hasCodeCards || entryAppPending ? (
-          <div className={styles.appEmpty} role="status"><strong>{t('preparing')}</strong></div>
-        ) : (
-          <CanvasAppStart
-            durable={persistence === 'server'}
-            onCreate={create}
-            onStartProject={onStartProject}
-            onStartKit={async (kitId, kitTitle) => { await createApp({ title: kitTitle, modality: 'designer', kitId }); }}
-          />
-        )}
+        {app && mounted.map((candidate) => {
+          const active = !startingNew && candidate.nodeId === app.nodeId;
+          return (
+            <div key={candidate.nodeId} className={panelStyles.siteSlot} data-active={active} data-testid={`site-slot-${candidate.nodeId}`}>
+              <SessionAppWorkspace app={candidate} apps={apps} onSelectApp={selectApp} active={active} />
+            </div>
+          );
+        })}
+        {showStart && (!app && (hasCodeCards || entryAppPending)
+          ? <div className={styles.appEmpty} role="status"><strong>{t('preparing')}</strong></div>
+          : start)}
       </div>
     </section>
   );

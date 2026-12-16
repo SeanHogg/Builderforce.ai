@@ -1,5 +1,9 @@
 import type { BuildFailureInput } from '@/lib/buildDiagnostics';
-import type { RunService } from '@/lib/runTarget/runTarget';
+import type { RunLogLine, RunService } from '@/lib/runTarget/runTarget';
+import { readLogTail } from '@/lib/runTarget/runtimeTools/logTail';
+
+/** How many of a failed service's last output lines its failure carries: enough to show npm's own error. */
+export const FAILURE_OUTPUT_LINES = 20;
 
 /** A service of the held run that failed, reported once. */
 export interface ServiceFailure {
@@ -15,6 +19,8 @@ export interface ServiceFailureTracker {
   report(session: object | undefined, services: readonly RunService[]): ServiceFailure[];
   /** A run is starting and Problems was cleared: whatever is still failed is reported again. */
   reset(): void;
+  /** The failure is still this run's (no reset or new session since it was reported): a late read of its output may record it. */
+  isCurrent(failure: ServiceFailure): boolean;
 }
 
 /**
@@ -61,5 +67,28 @@ export function createServiceFailureTracker(): ServiceFailureTracker {
     }
     return fresh;
   };
-  return { report, reset };
+  const isCurrent = (failure: ServiceFailure) => reported.get(failure.serviceId) === failure.failure.detail;
+  return { report, reset, isCurrent };
+}
+
+/**
+ * The Problems entry with the service's last output lines appended to its detail, so the stopped card and the Brain read
+ * WHY it failed — npm's own error — rather than only "Exited with code 1.". No output ⇒ unchanged.
+ */
+export function failureWithOutput(failure: BuildFailureInput, output: readonly string[]): BuildFailureInput {
+  if (!output.length) return failure;
+  return { ...failure, detail: `${failure.detail ?? failure.message}\n\nLast output:\n${output.join('\n')}` };
+}
+
+/** A failed service's last output lines, read from its log (history, then let go). An unreadable log ⇒ none. */
+export async function serviceOutputTail(logs: ReadableStream<RunLogLine>, lines = FAILURE_OUTPUT_LINES): Promise<string[]> {
+  try {
+    return (await readLogTail(logs, lines))
+      .filter((line) => line.source !== 'runtime')
+      .map((line) => line.text.trimEnd())
+      .filter(Boolean);
+  } catch {
+    // error-logging: the failure itself is still reported, without its output; the log stream is only extra evidence.
+    return [];
+  }
 }

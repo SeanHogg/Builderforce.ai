@@ -45,6 +45,8 @@ export interface HandleTag {
     running?: boolean;
     /** The place is highlighted (a stage halo pulses round it). */
     highlight?: boolean;
+    /** Further places this one object stands for (the HQ's Room design, the board's Ideas): one Open chip each. */
+    alsoOpens?: readonly { id: string; name: string }[];
 }
 
 /** An agent's interaction key (the picked key `AgentFigures` rings). */
@@ -89,7 +91,10 @@ export interface Target {
 
 /** The shell's existing paths an action routes through; an absent port hides its chips. */
 export interface ActionPorts {
+    /** Opens a shell place in the object panel (a world object's Open / Enter). */
     openPlace?(id: string): void;
+    /** Selects a shell place in the world without opening it (a click on its object). */
+    pickPlace?(id: string): void;
     selectMark?(key: string): void;
     enterMark?(key: string): void;
     /** Takes the elevator to a floor of the building you are in (the stage's drill, the same path the elevator panel uses). */
@@ -161,7 +166,7 @@ export const AFFORD: Readonly<Record<InteractKind, Affordance>> = {
     creation: { icon: 'sparkles', verb: 'open', bar: ['open', 'publish'] },
     card: { icon: 'sticky-note', verb: 'open', bar: ['open'] },
     kiosk: { icon: 'monitor', verb: 'open', bar: ['open'] },
-    door: { icon: 'enter', verb: 'enter', bar: ['enter'] },
+    door: { icon: 'enter', verb: 'open', bar: ['open'] },
     elevator: { icon: 'arrow-up', verb: 'enter', bar: ['enter'] },
     agent: { icon: 'bot', verb: 'chat', bar: ['chat', 'follow', 'pause'] },
     ask: { icon: 'alert', verb: 'answer', bar: ['answer', 'chat', 'follow', 'pause'] },

@@ -178,3 +178,27 @@ describe('regression: the project menu\'s Sites reach a host header\'s own picke
         expect(screen.getByTestId('agent-world-toast').textContent).toBe('');
     });
 });
+
+describe('renaming the open object from its title', () => {
+    it('is plain text when the host offers no rename', () => {
+        render(<ObjectPanel copy={copy} view={view()} />);
+        expect(screen.queryByTestId('agent-world-object-rename')).toBeNull();
+    });
+
+    it('keeps a changed, trimmed title on Enter and reverts on Escape or a blank one', () => {
+        const onRename = vi.fn();
+        render(<ObjectPanel copy={copy} view={view({ onRename })} />);
+        fireEvent.click(screen.getByTestId('agent-world-object-rename'));
+        const input = () => screen.getByTestId('agent-world-object-rename-input') as HTMLInputElement;
+        fireEvent.change(input(), { target: { value: '  Phone line  ' } });
+        fireEvent.keyDown(input(), { key: 'Enter' });
+        expect(onRename).toHaveBeenCalledWith('Phone line');
+        fireEvent.click(screen.getByTestId('agent-world-object-rename'));
+        fireEvent.change(input(), { target: { value: 'Other' } });
+        fireEvent.keyDown(input(), { key: 'Escape' });
+        fireEvent.click(screen.getByTestId('agent-world-object-rename'));
+        fireEvent.change(input(), { target: { value: '   ' } });
+        fireEvent.blur(input());
+        expect(onRename).toHaveBeenCalledTimes(1);
+    });
+});

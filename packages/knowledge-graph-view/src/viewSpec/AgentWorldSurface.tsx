@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from '@builderforce/design-system/react';
+import { ACTIONS, AFFORD, kindOfPlace } from '../stage/interaction/affordances';
+import '../stage/interaction/interaction.css';
 import { WorkspaceSiteContext } from '../stage/world/hq/siteContext';
 import { ConstructionSiteContext } from '../stage/world/construction/constructionSite';
 import { useWorldSite } from './useWorldSite';
@@ -215,7 +217,10 @@ export function AgentWorldSurface({
     const selectedPane = objectPanel ? <div className="aw-selected aw-selected--host" data-testid="agent-world-object-host">{objectPanel}</div> : (
         <SelectedPane key={drawerSelection?.id ?? 'none'} copy={copy} events={events} initial={tabPanels?.selected || (drawerSelection && !siteSelection) ? 'agent' : 'object'}
             agent={tabPanels?.selected ?? (drawerSelection && !siteSelection ? <p className="aw-rows"><span>{drawerSelection.title}</span>{drawerSelection.detail ? <small> {drawerSelection.detail}</small> : null}</p> : undefined)}
-            object={siteSelection ? <button className="aw-btn" type="button" onClick={() => openPlace(siteSelection.id)}>{siteSelection.title} <Icon name="external-link" size={14} /></button>
+            object={siteSelection ? <span className="aw-actbar__name">
+                <Icon name={AFFORD[kindOfPlace(siteSelection) ?? 'door'].icon} size={13} /><span>{siteSelection.title}</span>
+                <button className="aw-btn aw-actbar__chip" type="button" data-act="open" onClick={() => openPlace(siteSelection.id)}>
+                    <Icon name={ACTIONS.open.icon} size={13} /><span>{copy[ACTIONS.open.label]}</span></button></span>
                 : stageCard ? <div ref={setPanel} data-world-graph-panel="" /> : undefined} />
     );
     // The stage's code pane is portalled into the Editor's pane while the tab is open.

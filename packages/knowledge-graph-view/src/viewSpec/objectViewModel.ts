@@ -17,6 +17,8 @@ export interface ObjectReadings {
 
 export interface ObjectViewModel {
     title: string;
+    /** Renames the object (the host writes and authorizes it). Absent ⇒ the title is read-only. */
+    onRename?: (title: string) => void;
     /** What it is (Website, App, Game, Document): the tag beside the title. */
     kind?: string;
     url?: string;

@@ -65,5 +65,9 @@ export function ActionBar({ bus, copy, ports, target, live, focusFirst, onClose 
                 <Icon name={actionIcon(id, target, ports)} size={13} /><span>{actionLabel(id, target, ports, copy)}</span>
             </button>;
         })}
+        {ports.openPlace && target.tag?.alsoOpens?.map((also) => <button key={`also:${also.id}`} type="button" className="aw-btn aw-actbar__chip"
+            data-act="open" data-also={also.id} onClick={() => ports.openPlace!(also.id)}>
+            <Icon name={ACTIONS.open.icon} size={13} /><span>{also.name}</span>
+        </button>)}
     </div>;
 }

@@ -6,7 +6,7 @@
  * has shown it. The open object's place is the one the shell last opened (else the picked one).
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { placeRunOf, type PlaceAction, type WorkspaceSiteValue } from '../stage/world/hq/siteContext';
 import type { AgentWorldRow, ObjectViewModel, WorldRoom } from './agentWorldTypes';
 
@@ -52,9 +52,9 @@ export function useWorldSite({ places, openPlace, pickPlace, picked, objectView,
         act();
     }, [objectView, openId]);
     // Only a world place becomes the open object's place (a place TAB opened meanwhile is not one).
-    const open = (id: string) => { if (places.some((row) => row.id === id)) setOpened(id); openPlace(id); };
+    const open = useCallback((id: string) => { if (places.some((row) => row.id === id)) setOpened(id); openPlace(id); }, [places, openPlace]);
     const value = useMemo<WorkspaceSiteValue>(() => ({
-        places, openPlace: pickPlace,
+        places, openPlace: open, pickPlace,
         run: placeRunOf(openId, objectView),
         ...(openId ? { openId } : {}),
         ...(hasObject ? { focusPanel } : {}),
@@ -75,6 +75,6 @@ export function useWorldSite({ places, openPlace, pickPlace, picked, objectView,
                 openPlace(id);
             },
         } : {}),
-    }), [places, pickPlace, openId, objectView, hasObject, focusPanel, canOpen, openPlace, room]);
+    }), [places, open, pickPlace, openId, objectView, hasObject, focusPanel, canOpen, openPlace, room]);
     return { site: value, openPlace: open };
 }

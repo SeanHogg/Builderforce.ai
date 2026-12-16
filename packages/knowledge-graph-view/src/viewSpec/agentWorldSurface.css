@@ -282,7 +282,9 @@
 .aw-overview { margin-block:16px; }
 .aw-overview > button { padding:0; border:0; background:transparent; color:var(--bf-text-muted); font:inherit; font-size:11px; text-transform:uppercase; cursor:pointer; }
 .aw-overview .aw-rows li { justify-content:space-between; }
-.aw-resizer { position:absolute; inset:0 -1px 0 auto; width:6px; cursor:ew-resize; touch-action:none; }
+.aw-resizer { position:absolute; top:0; bottom:0; right:calc(var(--bf-resizer-hit) / -2); width:var(--bf-resizer-hit); cursor:ew-resize; touch-action:none; }
+.aw-resizer::after { content:''; position:absolute; top:50%; left:50%; width:var(--bf-resizer-tick-w); height:var(--bf-resizer-tick-h); transform:translate(-50%,-50%); border-radius:2px; background:var(--bf-accent); opacity:0; transition:opacity .15s ease; pointer-events:none; }
+.aw-resizer:hover::after, .aw-resizer:focus-visible::after, .aw-drawer[data-resizing] .aw-resizer::after { opacity:.85; }
 .aw-resizer:focus-visible { outline:2px solid var(--stage-focus,var(--bf-accent)); outline-offset:-2px; }
 
 .aw-timeline { position:relative; overflow:visible; display:grid; grid-template-columns:auto auto auto minmax(0,1fr) auto; gap:10px; padding:6px 12px; }

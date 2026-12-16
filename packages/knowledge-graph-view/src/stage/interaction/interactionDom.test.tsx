@@ -81,6 +81,17 @@ describe('the tooltip', () => {
 });
 
 describe('the action bar', () => {
+    it('offers one further Open for each place a shared object also stands for, through the shell\'s open', () => {
+        const openPlace = vi.fn();
+        const t = target('door', { key: 'canvas:chat', source: 'place', ref: 'canvas:chat', tag: { key: 'canvas:chat', kind: 'door', name: 'Chat · Room design', alsoOpens: [{ id: 'canvas:room', name: 'Room design' }] } });
+        const { container } = render(<ActionBar bus={fakeBus()} copy={copy} ports={{ openPlace }} target={t} live={() => t} focusFirst={false} onClose={vi.fn()} />);
+        const chips = [...container.querySelectorAll<HTMLButtonElement>('[data-act="open"]')];
+        expect(chips.map((chip) => chip.textContent)).toEqual([copy.actOpen, 'Room design']);
+        fireEvent.click(chips[0]!);
+        fireEvent.click(chips[1]!);
+        expect(openPlace.mock.calls).toEqual([['canvas:chat'], ['canvas:room']]);
+    });
+
     it('regression: the picked building\'s bar holds its routed chips, runs them, and Esc closes it', () => {
         const choose = vi.fn(), onClose = vi.fn();
         const t = target('building', { source: 'mark', ref: 'node:api', name: 'api' });

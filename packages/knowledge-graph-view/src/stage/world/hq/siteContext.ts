@@ -22,7 +22,10 @@ export interface LotFolder {
 
 export interface WorkspaceSiteValue {
     places: readonly AgentWorldRow[];
+    /** Opens a place in the object panel (the shell's drawer, host `onPlace`): a world object's Open. */
     openPlace: (id: string) => void;
+    /** Selects a place in the world (the Selected tab) without opening it: a click on a world object. */
+    pickPlace: (id: string) => void;
     /** Places that run now, by id (`placeRunOf`). Absent ⇒ nothing runs. */
     run?: Readonly<Record<string, PlaceRun>>;
     /** A website's folder tree, by place id. Absent for a site ⇒ one building of `LOT_UNKNOWN_STOREYS`. */

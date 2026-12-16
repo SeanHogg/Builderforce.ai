@@ -10,7 +10,7 @@ import { PlaneGeometry } from 'three';
 import type { ThemeColors, WorldColors } from '../../../scene/themeTokens';
 import type { AgentWorldCopy, AgentWorldRow } from '../../../viewSpec/agentWorldTypes';
 import { useWorldMaterial, worldMaterial } from '../worldMaterial';
-import { BOARD, BOARD_CAPTION_Z, boardPad, cardSlots, placeHandle, type Slot } from '../hq/hqLayout';
+import { BOARD, BOARD_CAPTION_Z, boardPad, cardSlots, placeHandle, sharedPlaceHandle, type Slot } from '../hq/hqLayout';
 import { useCanvasTexture } from './canvasTexture';
 import { CARD_TEXTURE, cardBand, cardLines, cardTones, drawCard, type CardTones } from './cardTexture';
 
@@ -22,6 +22,8 @@ export interface BoardCardsProps {
     colors: ThemeColors;
     world: WorldColors | null;
     copy: AgentWorldCopy;
+    /** The pad's own tag (the board's Board / Ideas places, `sharedPlaceHandle`). Present ⇒ the pad is drawn even with no card. */
+    tag?: ReturnType<typeof sharedPlaceHandle>;
 }
 
 function Card({ row, slot, plane, tones }: { row: AgentWorldRow; slot: Slot; plane: PlaneGeometry; tones: CardTones }) {
@@ -35,18 +37,20 @@ function Card({ row, slot, plane, tones }: { row: AgentWorldRow; slot: Slot; pla
     </group>;
 }
 
-export function BoardCards({ rows, colors, world, copy }: BoardCardsProps) {
+export function BoardCards({ rows, colors, world, copy, tag }: BoardCardsProps) {
     const plane = useMemo(() => new PlaneGeometry(BOARD.cardWidth, BOARD.cardDepth), []);
     useEffect(() => () => plane.dispose(), [plane]);
     const padMaterial = useWorldMaterial(colors.plaza);
     const slots = useMemo(() => cardSlots(rows.length), [rows.length]);
-    const pad = boardPad(rows.length);
+    const pad = boardPad(tag ? Math.max(rows.length, 1) : rows.length);
     if (!pad) return null;
     return <group>
-        {/* The pad takes the sun's shadow; a 6 cm slab casts none worth drawing. */}
-        <mesh material={padMaterial} position={[pad.x, PAD_HEIGHT / 2, pad.z]} receiveShadow>
-            <boxGeometry args={[pad.width, PAD_HEIGHT, pad.depth]} />
-        </mesh>
+        {/* The pad takes the sun's shadow; a 6 cm slab casts none worth drawing. Its group carries the board's own tag. */}
+        <group userData={tag}>
+            <mesh material={padMaterial} position={[pad.x, PAD_HEIGHT / 2, pad.z]} receiveShadow>
+                <boxGeometry args={[pad.width, PAD_HEIGHT, pad.depth]} />
+            </mesh>
+        </group>
         {rows.map((row, i) => <Card key={row.id} row={row} slot={slots[i]!} plane={plane}
             tones={cardTones(colors, world ? cardBand(i, world) : colors.accent)} />)}
         <Html center position={[0, 0.2, BOARD_CAPTION_Z]} zIndexRange={[4, 1]}><span className="aw-site-label">{copy.board}</span></Html>

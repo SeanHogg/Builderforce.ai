@@ -19,7 +19,7 @@ import { cardBand } from '../board/cardTexture';
 import { Kiosks } from '../kiosk/Kiosk';
 import { WebsiteLots } from '../lots/WebsiteLot';
 import { HqRoom } from './HqRoom';
-import { classifyPlaces, hqRow, placeHandle } from './hqLayout';
+import { boardRows, classifyPlaces, hqRows, sharedPlaceHandle } from './hqLayout';
 import { WorkspaceSiteContext } from './siteContext';
 
 export function HqAndLots({ colors, world, reducedMotion }: WorldLayerProps) {
@@ -31,11 +31,13 @@ export function HqAndLots({ colors, world, reducedMotion }: WorldLayerProps) {
     const theme = world ? worldThemeOf(world.worldBg) : 'dark';
     const bands = places.cards.map((_, i) => (world ? cardBand(i, world) : colors.accent));
     const firstCard = places.cards[0];
-    const hq = hqRow(site.places);
+    const hq = hqRows(site.places);
+    const board = boardRows(site.places);
     return <group scale={U}>
-        <HqRoom colors={colors} theme={theme} room={site.room} tag={hq ? placeHandle(hq) : undefined} bands={bands} copy={copy}
+        <HqRoom colors={colors} theme={theme} room={site.room} tag={hq.length ? sharedPlaceHandle(hq, site) : undefined} bands={bands} copy={copy}
             openBoard={firstCard ? () => site.openPlace(firstCard.id) : undefined} />
-        <BoardCards rows={places.cards} colors={colors} world={world} copy={copy} />
+        <BoardCards rows={places.cards} colors={colors} world={world} copy={copy}
+            tag={board.length ? sharedPlaceHandle(board, site) : undefined} />
         <Kiosks rows={places.kiosks} colors={colors} agents={activity?.agents ?? []} run={site.run} copy={copy}
             reducedMotion={reducedMotion} placeAction={site.placeAction} />
         <WebsiteLots rows={places.lots} colors={colors} world={world} folders={site.folders} run={site.run}

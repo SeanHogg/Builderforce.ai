@@ -48,6 +48,8 @@ function sessionOn(nodes: ReadonlyArray<{ id: string; data: CreationNodeData }>,
     selectApp: vi.fn(),
     appWritten: vi.fn(),
     importCards: vi.fn().mockResolvedValue(undefined),
+    startingNew: false,
+    startNewApp: vi.fn(),
   };
 }
 

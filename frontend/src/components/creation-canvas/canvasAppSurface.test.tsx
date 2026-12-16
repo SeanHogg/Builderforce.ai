@@ -164,6 +164,8 @@ function session(nodes: ReadonlyArray<{ id: string; data: CreationNodeData }>, o
     selectApp: vi.fn(),
     appWritten: vi.fn(),
     importCards: vi.fn().mockResolvedValue(undefined),
+    startingNew: false,
+    startNewApp: vi.fn(),
     ...overrides,
   };
 }

@@ -266,6 +266,7 @@ export const AGENT_WORLD_COPY_EN: AgentWorldCopy = {
     stageReachDesc: 'Reach: the Launch pad. One Publish flow: prove, publish, sell, tell',
     actEnter: 'Enter',
     actOpen: 'Open',
+    renameTitle: 'Rename',
     actCode: 'Code',
     actWho: 'Who changed',
     actReview: 'Review',

@@ -273,6 +273,8 @@ export interface AgentWorldCopy {
     /** The interaction grammar's action chips and badge verbs (`stage/interaction/affordances.ts`). */
     actEnter: string;
     actOpen: string;
+    /** The object panel's title button: rename the open object. */
+    renameTitle: string;
     actCode: string;
     actWho: string;
     actReview: string;

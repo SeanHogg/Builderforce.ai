@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { scaffoldForModality } from '@builderforce/ide-templates';
 import { composeKit } from '@builderforce/ide-templates/kits';
 import { canvasBuildPatch, createCanvasBuild } from '@/lib/canvasBuild';
@@ -79,6 +79,10 @@ export interface CanvasSessionAppActions {
   provisionApp: (nodeId: string, input: { title: string; modality: ProjectModality; containerProjectId?: number | null }) => Promise<void>;
   /** Make `nodeId` the app the surface runs. */
   selectApp: (nodeId: string) => void;
+  /** The App surface shows the choice of what to make, even with apps already made (the world's "New app"). */
+  startingNew: boolean;
+  /** Ask for that choice. Creating an app, or choosing one, answers it. */
+  startNewApp: () => void;
   /** The Brain wrote into `nodeId`: it takes the surface over from a starter. */
   appWritten: (nodeId: string) => void;
   /** Bring new or changed code cards into the app. Silent; resolves once written. */
@@ -159,7 +163,17 @@ export function useCanvasSessionApp({ nodes, nodesRef, setNodes, stage, placeApp
     setNodes((current) => withPrimaryApp(current.map((node) => (node.id === nodeId ? { ...node, data: { ...node.data, ...patch } } : node)), nodeId));
   }, [setNodes, workspaceFor]);
 
+  const [startingNew, setStartingNew] = useState(false);
+  const startNewApp = useCallback(() => setStartingNew(true), []);
+  // A new app answers the ask for a new one; the surface then shows it (it takes primary, `newAppTakesPrimary`).
+  const createAndShow = useCallback(async (input: CreateAppInput): Promise<BoundCanvasBuild> => {
+    const build = await createApp(input);
+    setStartingNew(false);
+    return build;
+  }, [createApp]);
+
   const selectApp = useCallback((nodeId: string) => {
+    setStartingNew(false);
     setNodes((current) => withPrimaryApp(current, nodeId));
   }, [setNodes]);
 
@@ -224,5 +238,5 @@ export function useCanvasSessionApp({ nodes, nodesRef, setNodes, stage, placeApp
     }
   }, [apps, nodesRef, persistence, setNodes]);
 
-  return { apps, app, buildsRef, createApp, provisionApp, selectApp, appWritten, importCards };
+  return { apps, app, buildsRef, createApp: createAndShow, provisionApp, selectApp, startingNew, startNewApp, appWritten, importCards };
 }

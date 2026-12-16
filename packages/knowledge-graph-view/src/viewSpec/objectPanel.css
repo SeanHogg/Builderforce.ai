@@ -5,6 +5,10 @@
 .aw-otitle { flex: 1; min-width: min(90px, 100%); display: flex; align-items: center; gap: 8px; overflow: hidden; white-space: nowrap; }
 .aw-otitle b { overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
 .aw-otitle .ds-chip.tag { flex: none; }
+.aw-otitle__name { all: unset; min-width: 0; overflow: hidden; text-overflow: ellipsis; cursor: text; border-radius: 4px; padding: 0 2px; }
+.aw-otitle__name:hover, .aw-otitle__name:focus-visible { outline: 1px dashed var(--bf-border); }
+.aw-otitle__input { min-width: 0; flex: 1; font: inherit; font-size: 14px; font-weight: 700; padding: 1px 4px; border-radius: 4px;
+    border: 1px solid var(--bf-accent); background: transparent; color: inherit; }
 
 /* The ONE Play/Stop: Stop reads in the danger tone while the object is live. */
 .aw-runb[data-live] { color: var(--bf-danger); border-color: color-mix(in srgb, var(--bf-danger) 50%, var(--bf-border)); }
@@ -38,8 +42,7 @@
 .aw-ofbar .muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--bf-text-muted); }
 @media (max-width: 760px) { .aw-ofbar .muted { display: none; } }
 
-/* The drawer's edge: tinted while hovered or dragged, as the mockup's grip. */
-.aw-resizer:hover, .aw-drawer[data-resizing] .aw-resizer { background: color-mix(in srgb, var(--bf-accent) 45%, transparent); }
+/* The drawer's edge: its grip tick shows while hovered, focused or dragged (agentWorldSurface.css), as Brain's dock edge does. */
 .aw-drawer[data-resizing] { transition: none; user-select: none; }
 .aw-drawer[data-resizing] iframe { pointer-events: none; }
 

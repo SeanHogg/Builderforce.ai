@@ -30,6 +30,10 @@
      fallbacks were dark-theme literals that read wrong on paper. */
   --bf-accent-bg: var(--surface-coral-soft);
   --bf-accent-border: var(--border-accent);
+  /* A panel's drag-to-resize edge (the World drawer, the Brain dock): its hit width, and the grip tick shown on hover. */
+  --bf-resizer-hit: 9px;
+  --bf-resizer-tick-w: 3px;
+  --bf-resizer-tick-h: 40px;
   --bf-accent-contrast: var(--text-inverse);
   --bf-on-accent: var(--text-inverse);
   --bf-link: var(--cyan-bright);

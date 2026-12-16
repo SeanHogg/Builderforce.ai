@@ -1,5 +1,5 @@
 import { canvasWorldReading } from '@/lib/canvasSurfaces';
-import { useMemo, type ComponentType } from 'react';
+import { useCallback, useMemo, type ComponentType } from 'react';
 import { useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
 import { CanvasSurfaceRouter } from '../CanvasSurfaceRouter';
 import { CanvasChatSurface } from '../CanvasChatSurface';
@@ -75,8 +75,11 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLEl
   const userSaid = useMemo(() => lastUserSaid(brain.brainMessages), [brain.brainMessages]);
   const exitToBoard = useExitToBoard();
   // The App surface's object panel: the shared World panel, its page frame filled by the kept-alive app.
+  // The open app's title is renamed through the board's one card writer, only where cards can be edited.
+  const appNodeId = sessionApp?.app?.nodeId;
+  const renameApp = useCallback((next: string) => { if (appNodeId) updateNodeData(appNodeId, { title: next }); }, [appNodeId, updateNodeData]);
   const objectView = useObjectView({ open: surface === 'app' && objectSlot !== undefined, title: sessionApp?.app?.title ?? title,
-    onClose: exitToBoard, setSurface, bodySlot: objectSlot ?? NO_SLOT });
+    onRename: editable && appNodeId ? renameApp : undefined, onClose: exitToBoard, setSurface, bodySlot: objectSlot ?? NO_SLOT });
   /** THE ONE composer while it is docked into the Chat lens (Brain IS the surface); null otherwise, when it floats over the board or sits in the edge dock. */
   const chatComposer = surfaceDef.brainIsSurface && promptInBrainPanel ? composer : null;
   /** The doors Operate and Launch open — panels and rows the canvas already has; publishing is THE ONE site publish flow. */

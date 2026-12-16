@@ -92,10 +92,10 @@
    column, top to bottom, on the board and on every surface: the same edge, the same
    width, the same reserved clearance, so nothing about it moves when a surface opens. */
 /* The drag edge always faces the board, so pulling inward always narrows Brain. */
-.brainDockResizer { position:absolute; top:0; bottom:0; z-index:2; width:9px; padding:0; border:0; background:transparent; cursor:ew-resize; touch-action:none; }
-.brainDockResizer[data-side='left'] { right:-4px; }
-.brainDockResizer[data-side='right'] { left:-4px; }
-.brainDockResizer::after { content:''; position:absolute; top:50%; left:50%; width:3px; height:40px; transform:translate(-50%,-50%); border-radius:var(--radius-sm); background:var(--bf-accent); opacity:0; transition:opacity .15s ease; }
+.brainDockResizer { position:absolute; top:0; bottom:0; z-index:2; width:var(--bf-resizer-hit); padding:0; border:0; background:transparent; cursor:ew-resize; touch-action:none; }
+.brainDockResizer[data-side='left'] { right:calc(var(--bf-resizer-hit) / -2); }
+.brainDockResizer[data-side='right'] { left:calc(var(--bf-resizer-hit) / -2); }
+.brainDockResizer::after { content:''; position:absolute; top:50%; left:50%; width:var(--bf-resizer-tick-w); height:var(--bf-resizer-tick-h); transform:translate(-50%,-50%); border-radius:var(--radius-sm); background:var(--bf-accent); opacity:0; transition:opacity .15s ease; }
 .brainDockResizer:hover::after,.brainDockResizer:focus-visible::after { opacity:.85; }
 .brainDockResizer:focus-visible { outline:2px solid var(--bf-accent); outline-offset:-2px; }
 /* ── THE PHONE SHEET'S TWO EXTRA PARTS ────────────────────────────────────────────
