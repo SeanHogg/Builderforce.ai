@@ -1,0 +1,186 @@
+# THE pnpm workspace: every JS project in the repo, installed together by `pnpm install` here, from ONE lockfile
+# (pnpm-lock.yaml). pnpm reads overrides, patches and build permissions from THIS file only — a member package.json
+# may not carry a "pnpm" field (scripts/check-single-workspace.mjs enforces this and the rest of the shape).
+# A project depends on another with "workspace:*".
+
+packages:
+  - api
+  - frontend
+  - worker
+  - documents
+  - docs-site
+  - qa-e2e
+  - agent-runtime
+  - agent-runtime/ui
+  - 'agent-runtime/extensions/*'
+  - clients/chrome
+  - clients/vscode
+  # Directories here without a package.json (packages/bf-teach-helper: a plain node script) are skipped by pnpm.
+  - 'packages/*'
+  - 'webdit/*'
+  - '!**/node_modules/**'
+  # Third-party sources vendored for the A2UI bundle; installed (if ever) on their own.
+  - '!agent-runtime/vendor/**'
+  # The VSIX build output carries a copy of analyzers/package.json.
+  - '!clients/vscode/out/**'
+  # A standalone npm project: its installed node_modules ships inside the VSIX (esbuild.mjs installBundledAnalyzers).
+  - '!clients/vscode/analyzers'
+
+# The merge of the 21 per-project "pnpm.overrides" blocks (and docs-site's npm "overrides") the separate installs
+# carried. Conventions:
+#   - A security/compat FLOOR is written `x@<N: ^N`. It lifts every older release to N and never drags a release ABOVE
+#     the floor's major back down — a bare `x: ^N` would, once every project shares this table.
+#   - Where projects floor DIFFERENT majors of one package, each major gets its own `x@>=M <N: ^N` floor, so no package
+#     is forced across a major it was not already forced across.
+#   - Same major, different floors: the higher floor.
+#   - Exact pins stay bare (`x: 1.2.3`): they hold one version on purpose (sharp: scripts/pinnedDependencies.mjs).
+overrides:
+  # ── One version, held on purpose ────────────────────────────────────────────
+  sharp: 0.35.5
+  # agent-runtime's OpenTelemetry SDK family, aligned to one release train (diagnostics-otel).
+  '@opentelemetry/sdk-node': 0.217.0
+  '@opentelemetry/exporter-logs-otlp-http': 0.217.0
+  '@opentelemetry/exporter-metrics-otlp-http': 0.217.0
+  '@opentelemetry/exporter-trace-otlp-http': 0.217.0
+  '@opentelemetry/exporter-prometheus': 0.217.0
+  '@opentelemetry/sdk-logs': 0.217.0
+  '@opentelemetry/resources': 2.8.0
+  '@opentelemetry/sdk-metrics': 2.8.0
+  '@opentelemetry/sdk-trace-base': 2.8.0
+  '@opentelemetry/core': 2.8.0
+  '@opentelemetry/context-async-hooks': 2.8.0
+  '@opentelemetry/propagator-b3': 2.8.0
+  '@opentelemetry/sdk-trace-node': 2.8.0
+  '@opentelemetry/exporter-zipkin': 2.8.0
+  '@opentelemetry/propagator-jaeger': 2.9.0
+  # agent-runtime's channel SDK type pins (only its tree resolves them).
+  '@sinclair/typebox': 0.34.48
+  '@grammyjs/types': 5.0.0
+  discord-api-types: 0.38.59
+  morgan: 1.12.1
+  # agent-runtime pinned rolldown for tsdown (its d.ts build); a bare pin would force every vite 8 (rolldown 1.2+) back to
+  # an rc, so it is scoped to tsdown's own dependency.
+  'tsdown>rolldown': 1.0.0-rc.5
+  # The deprecated `request` stack, replaced by the maintained Cypress forks (agent-runtime's tree only).
+  request: npm:@cypress/request@3.0.10
+  request-promise: npm:@cypress/request-promise@5.0.0
+  # agent-runtime declares the published brain-embedded; the workspace copy is the one it runs against.
+  '@seanhogg/builderforce-brain-embedded': workspace:*
+  # frontend lifted d3-sankey's d3 v1/v2 (its only older-d3 consumer, also via brain-ui in chrome and vscode) to v3.
+  # Scoped to d3-sankey instead of the bare d3-array/d3-shape/d3-path overrides the frontend carried.
+  'd3-sankey>d3-array': ^3.2.4
+  'd3-sankey>d3-shape': ^3.2.0
+
+  # ── Floors that differ by major ─────────────────────────────────────────────
+  # vite: clients/vscode and webdit/runtime build on 6, agent-runtime/ui on 7, everything else on 8. The 8 floor is the
+  # highest any project set (brain-embedded, webdit/*); packages/sdk and builderforce-embedded's exact 8.1.6 rises to it.
+  'vite@>=6 <6.4.4': ^6.4.4
+  'vite@>=7 <7.3.7': ^7.3.7
+  'vite@>=8 <8.3.3': ^8.3.3
+  # protobufjs: clients/vscode, studio, frontend and webdit/runtime resolve 7; agent-runtime pinned 8.8.0.
+  'protobufjs@<7.6.6': ^7.6.6
+  'protobufjs@>=8 <8.8.0': ^8.8.0
+  # form-data: agent-runtime floored 2, clients/vscode 4; 3 gets its own advisory floor (fixed in 2.5.4 / 3.0.4 / 4.0.4).
+  'form-data@<2.5.6': ^2.5.6
+  'form-data@>=3 <3.0.4': ^3.0.4
+  'form-data@>=4 <4.0.6': ^4.0.6
+  # nanoid: agent-runtime floored 5 (ESM); every other project resolves 3 (postcss) — 3 keeps its own advisory floor.
+  'nanoid@<3.3.8': ^3.3.8
+  'nanoid@>=5 <5.1.16': ^5.1.16
+  # path-to-regexp: frontend floored 6 (miniflare), agent-runtime 8 (express 5).
+  'path-to-regexp@<6.3.0': ^6.3.0
+  'path-to-regexp@>=8 <8.4.0': ^8.4.0
+  # picomatch: agent-runtime floored 4; clients/vscode and frontend also resolve 2.
+  'picomatch@>=4 <4.0.4': ^4.0.4
+  'ajv@<6.14.0': ^6.14.0
+  'ajv@>=7 <8.18.0': ^8.18.0
+
+  # ── Floors ──────────────────────────────────────────────────────────────────
+  # Were bare `x: ^N` in one project; as floors they no longer drag other projects' newer majors down:
+  # uuid (agent-runtime ^11; chrome, frontend, brain-ui and vscode resolve 14), undici (knowledge-graph-view resolves 8),
+  # cookie (frontend ^0.7; api, documents and worker resolve 1), tough-cookie (agent-runtime 4.1.3; others resolve 6).
+  'uuid@<11.1.1': ^11.1.1
+  'undici@<7.30.1': ^7.30.1
+  'cookie@<0.7.0': ^0.7.0
+  'tough-cookie@<4.1.3': ^4.1.3
+  'ws@<8.23.0': ^8.23.0
+  'esbuild@<0.28.2': ^0.28.2
+  'vitest@<4.1.12': ^4.1.12
+  '@vitest/mocker@<4.1.12': ^4.1.12
+  '@vitest/browser@<4.1.12': ^4.1.12
+  '@vitest/coverage-v8@<4.1.12': ^4.1.12
+  'tinypool@<2.1.2': ^2.1.2
+  'zod@<4.6.6': ^4.6.6
+  'glob@<14.0.2': ^14.0.2
+  'minimatch@<11.0.10': ^11.0.10
+  'brace-expansion@<5.0.12': ^5.0.12
+  'source-map-js@<1.2.2': ^1.2.2
+  'postcss@<8.5.33': ^8.5.33
+  'postcss-selector-parser@<6.1.5': ^6.1.5
+  'dompurify@<3.5.0': ^3.5.0
+  'katex@<0.18.2': ^0.18.2
+  'hono@<4.13.16': ^4.13.16
+  '@hono/node-server@<2.1.6': ^2.1.6
+  '@modelcontextprotocol/sdk@<1.32.0': ^1.32.0
+  'body-parser@<2.4.0': ^2.4.0
+  'qs@<6.16.1': ^6.16.1
+  'ip-address@<10.7.4': ^10.7.4
+  'fast-uri@<3.1.9': ^3.1.9
+  'fast-xml-parser@<5.12.0': ^5.12.0
+  'follow-redirects@<1.16.2': ^1.16.2
+  'axios@<1.20.0': ^1.20.0
+  'deepmerge@<4.3.1': ^4.3.1
+  'lodash@<4.18.1': ^4.18.1
+  'yaml@<2.8.3': ^2.8.3
+  'markdown-it@<14.3.3': ^14.3.3
+  'linkify-it@<5.0.2': ^5.0.2
+  'sanitize-html@<2.18.0': ^2.18.0
+  'file-type@<21.3.2': ^21.3.2
+  'music-metadata@<11.16.0': ^11.16.0
+  'simple-git@<4.0.1': ^4.0.1
+  'proxy-addr@<2.0.8': ^2.0.8
+  '@grpc/grpc-js@<1.14.5': ^1.14.5
+  '@azure/msal-node@<7.1.0': ^7.1.0
+  'serialize-javascript@<7.1.3': ^7.1.3
+  'js-yaml@<4.3.2': ^4.3.2
+  'diff@<8.0.3': ^8.0.3
+  'browserslist@<4.28.7': ^4.28.7
+  'baseline-browser-mapping@<2.11.0': ^2.11.0
+  '@jridgewell/sourcemap-codec@<1.6.0': ^1.6.0
+  '@tootallnate/once@<2.0.1': ^2.0.1
+  'image-size@<2.0.3': ^2.0.3
+  'css-select@<7.0.0': ^7.0.0
+  'css-what@<8.1.0': ^8.1.0
+  'cross-spawn@<7.1.0': ^7.1.0
+  'tar@<8.0.2': ^8.0.2
+  'node-forge@<1.4.4': ^1.4.4
+  'smol-toml@<1.9.0': ^1.9.0
+  'terser@<5.51.3': ^5.51.3
+
+# Root-relative: each patch lives beside the project that first needed it.
+patchedDependencies:
+  '@seanhogg/builderforce-memory@2026.10.100': packages/agent-tools/patches/builderforce-memory-2026.10.100.patch
+  node-llama-cpp@3.15.1: agent-runtime/patches/node-llama-cpp@3.15.1.patch
+  '@opennextjs/cloudflare@1.20.20': frontend/patches/@opennextjs__cloudflare@1.20.20.patch
+
+# The dependencies whose install scripts run (pnpm 10 runs none it is not told to): native addons and platform binaries.
+onlyBuiltDependencies:
+  - '@lydell/node-pty'
+  - '@matrix-org/matrix-sdk-crypto-nodejs'
+  - '@napi-rs/canvas'
+  - '@whiskeysockets/baileys'
+  - authenticate-pam
+  - esbuild
+  - fs-ext
+  - koffi
+  - node-llama-cpp
+  - node-pty
+  - protobufjs
+  - sharp
+  - workerd
+
+# Supply-chain rule, repo-wide: a release must be two days old before an install picks it (it was agent-runtime's
+# alone). Our own packages ship and are consumed the same day.
+minimumReleaseAge: 2880
+minimumReleaseAgeExclude:
+  - '@seanhogg/*'

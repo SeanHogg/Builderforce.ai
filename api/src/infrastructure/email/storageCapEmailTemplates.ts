@@ -4,18 +4,13 @@
  * `emailTemplateRegistry`. The usage figures are server-controlled numbers, so they are
  * interpolated with `fill` (no escaping pass needed).
  */
+import { formatBytes } from '@builderforce/format-bytes';
 import { cta, fill, greeting, MUTED, p } from './emailChrome';
 import type { EmailComposer, EmailTemplateRegistry } from './emailTemplateTypes';
 
-/** Decimal MB / GB, the unit the plan allowance is stated in. */
-export function formatStorageBytes(bytes: number): string {
-  if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toFixed(1)} GB`;
-  return `${Math.max(0, Math.round(bytes / 1_000_000))} MB`;
-}
-
 const storageCapNotice: EmailComposer<'storageCapNotice'> = (copy, { threshold, usedBytes, capBytes, appBaseUrl }) => {
   const atCap = threshold === 100;
-  const vars = { Used: formatStorageBytes(usedBytes), Cap: formatStorageBytes(capBytes), Percent: String(threshold) };
+  const vars = { Used: formatBytes(usedBytes), Cap: formatBytes(capBytes), Percent: String(threshold) };
   return {
     subject: fill(atCap ? copy.storageCap.subject100 : copy.storageCap.subject80, vars),
     body: greeting(copy, false)

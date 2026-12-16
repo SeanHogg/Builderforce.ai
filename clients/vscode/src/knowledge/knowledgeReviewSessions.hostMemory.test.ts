@@ -80,7 +80,8 @@ describe("the review start's heap gate", () => {
     const failed = posted.find((e) => e.type === "failed") as Extract<KnowledgeEvent, { type: "failed" }>;
     expect(failed.stream).toBe(reviewId);
     expect(failed.code).toBe("host_memory_low");
-    expect(failed.error).toContain("900 MB in use of 200 MB allowed");
+    // regression: one byte format everywhere (2026-12-16)
+    expect(failed.error).toContain("900.0 MB in use of 200.0 MB allowed");
     expect(run).not.toHaveBeenCalled();
     // The same log the other review failures write.
     expect(vi.mocked(logLine).mock.calls.map((c) => String(c[0])).join("\n")).toContain("code: host_memory_low");

@@ -13,6 +13,7 @@
  * See [[evermind-learning-architecture]].
  */
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { sizeWords } from './labelBundle';
 import {
   DEFAULT_EVERMIND_LABELS,
   type EvermindConsoleAdapter,
@@ -467,7 +468,7 @@ export function EvermindConsole({ adapter, canManage, labels, refreshMs = 20_000
                 if (!report) return; // user cancelled the picker — no notice
                 setNotice(
                   report.absorbed > 0
-                    ? t.importDone(report.absorbed, report.version, report.compacted, (report.bytesSaved / 1024).toFixed(1))
+                    ? t.importDone(report.absorbed, report.version, report.compacted, sizeWords(t, report.bytesSaved))
                     : t.importNothing,
                 );
               })}

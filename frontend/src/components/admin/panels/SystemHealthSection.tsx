@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { adminApi, type AdminSystemHealth } from '@/lib/adminApi';
 import { errText } from '../adminShared';
-import { formatBytes } from '@/lib/formatBytes';
+import { formatBytes } from '@builderforce/format-bytes';
 import { useAdminFormat } from '../adminShared';
 import { InlineConfirmButton } from '@/components/InlineConfirmButton';
 import { StorageHeadroom } from './StorageHeadroom';

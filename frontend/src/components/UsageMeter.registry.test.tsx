@@ -30,8 +30,9 @@ describe('UsageMeter renders from the meter registry', () => {
   });
 
   it('regression: a bytes-kind meter formats as bytes and a count-kind meter as a plain count', () => {
-    const bytes = render(<ConsumptionMeterCard usageOnly meter={meter('ingestion', 'bytes', { used: 2_000_000_000 })} isFree />);
-    expect(bytes.container.textContent).toContain('2 GB');
+    // regression: one byte format everywhere (2026-12-16) — 2 GiB reads "2.0 GB" through the shared formatter.
+    const bytes = render(<ConsumptionMeterCard usageOnly meter={meter('ingestion', 'bytes', { used: 2 * 1024 ** 3 })} isFree />);
+    expect(bytes.container.textContent).toContain('2.0 GB');
     bytes.unmount();
 
     // The same magnitude on a count meter must NOT read as bytes, whatever its wire unit: it is

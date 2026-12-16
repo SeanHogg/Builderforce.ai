@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Button, Icon, Surface } from '@/components/ui';
 import { useToast } from '@/components/ToastProvider';
-import { formatBytes } from '@/lib/formatBytes';
+import { formatBytes } from '@builderforce/format-bytes';
 import { downloadText } from '@/lib/download';
 import { MAX_FILE_SIZE_BYTES, fieldLabelKey, kindLabelKey, type RecordKindInfo } from '@/lib/import-input-schema';
 import type { ImportResult } from '@/lib/importApi';

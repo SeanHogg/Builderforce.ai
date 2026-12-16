@@ -2,7 +2,7 @@ import { useTranslations } from 'next-intl';
 import type { CreationNodeData } from '../types';
 import styles from '../styles/bodies.module.css';
 import { creativePreviewImageUrl } from '@/lib/creationDeliverables';
-import { formatBytes } from '@/lib/formatBytes';
+import { formatBytes } from '@builderforce/format-bytes';
 import type { CreationBodyProps } from './types';
 import { textValue } from './shared';
 

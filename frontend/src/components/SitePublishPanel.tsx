@@ -9,7 +9,7 @@ import { Icon } from '@/components/ui/Icon';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { deployDeclineKey, fetchSite, getDeployTargets, publishSite, type DeployTargetAvailability, type SiteInfo } from '@/lib/siteApi';
-import { formatBytes } from '@/lib/formatBytes';
+import { formatBytes } from '@builderforce/format-bytes';
 import { GitHubDeployPanel } from './builder/GitHubDeployPanel';
 import { SiteDomainPanel, SiteTrafficPanel } from './site/SiteGrowthPanels';
 import { ProjectAppPanel } from './apps/ProjectAppPanel';

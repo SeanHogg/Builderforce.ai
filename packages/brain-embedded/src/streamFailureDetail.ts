@@ -7,6 +7,8 @@
  * `describeStreamFailure`, so the two can never word the same failure differently.
  */
 
+import { formatBytes } from '@builderforce/format-bytes';
+
 export interface StreamFailureDetail {
   /** `headers`: no response headers arrived. `body`: headers arrived, then silence or a drop. */
   phase: 'headers' | 'body';
@@ -39,11 +41,11 @@ export function describeStreamFailure(d: StreamFailureDetail): string {
     `destination ${d.destination.label} (${d.destination.host})`,
     d.phase === 'headers' ? 'no response headers' : 'stream failed after headers',
     `after ${seconds(d.elapsedMs)}`,
-    `request ${(d.requestBytes / 1024).toFixed(1)} KB`,
+    `request ${formatBytes(d.requestBytes)}`,
     `${d.messageCount} message${d.messageCount === 1 ? '' : 's'}`,
     `${d.toolCount} tool${d.toolCount === 1 ? '' : 's'}`,
   ];
-  if (d.bytesReceived !== undefined) parts.push(`${d.bytesReceived} B received`);
+  if (d.bytesReceived !== undefined) parts.push(`${formatBytes(d.bytesReceived)} received`);
   if (d.credential) parts.push(`credential ${d.credential}`);
   return parts.join(' · ');
 }

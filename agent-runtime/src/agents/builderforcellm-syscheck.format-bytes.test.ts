@@ -1,16 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { formatBytes } from "./builderforcellm-syscheck.js";
+import { formatBytes } from "@builderforce/format-bytes";
 
 describe("formatBytes (local-brain requirement messages)", () => {
-  it("regression: whole KB and MB below a gigabyte, as before", () => {
-    expect(formatBytes(5 * 1024 ** 2)).toBe("5 MB");
-    expect(formatBytes(1023 * 1024)).toBe("1023 KB");
+  it("regression: one decimal from KB up, below a gigabyte too", () => {
+    // regression: one byte format everywhere (2026-12-16)
+    expect(formatBytes(5 * 1024 ** 2)).toBe("5.0 MB");
+    // regression: one byte format everywhere (2026-12-16)
+    expect(formatBytes(1023 * 1024)).toBe("1023.0 KB");
   });
 
-  it("regression: a size under a kilobyte, or a bad size, reads as 0 KB", () => {
-    expect(formatBytes(300)).toBe("0 KB");
-    expect(formatBytes(-5)).toBe("0 KB");
-    expect(formatBytes(Number.NaN)).toBe("0 KB");
+  it("regression: a size under a kilobyte reads in bytes, a bad size as 0 B", () => {
+    // regression: one byte format everywhere (2026-12-16)
+    expect(formatBytes(300)).toBe("300 B");
+    // regression: one byte format everywhere (2026-12-16)
+    expect(formatBytes(-5)).toBe("0 B");
+    // regression: one byte format everywhere (2026-12-16)
+    expect(formatBytes(Number.NaN)).toBe("0 B");
   });
 
   it("regression: a disk past a terabyte reads in TB instead of thousands of GB", () => {

@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { isPathInside } from "@builderforce/agent-tools/node-path.js";
+import { formatBytes } from "@builderforce/format-bytes";
 import { fileURLToPath } from "node:url";
 import { logVerbose, shouldLogVerbose } from "../globals.js";
 import type { SsrFPolicy } from "../infra/net/ssrf.js";
@@ -91,18 +92,12 @@ async function assertLocalMediaAllowed(
 
 const HEIC_MIME_RE = /^image\/hei[cf]$/i;
 const HEIC_EXT_RE = /\.(heic|heif)$/i;
-const MB = 1024 * 1024;
-
-function formatMb(bytes: number, digits = 2): string {
-  return (bytes / MB).toFixed(digits);
-}
-
 function formatCapLimit(label: string, cap: number, size: number): string {
-  return `${label} exceeds ${formatMb(cap, 0)}MB limit (got ${formatMb(size)}MB)`;
+  return `${label} exceeds ${formatBytes(cap)} limit (got ${formatBytes(size)})`;
 }
 
 function formatCapReduce(label: string, cap: number, size: number): string {
-  return `${label} could not be reduced below ${formatMb(cap, 0)}MB (got ${formatMb(size)}MB)`;
+  return `${label} could not be reduced below ${formatBytes(cap)} (got ${formatBytes(size)})`;
 }
 
 function isHeicSource(opts: { contentType?: string; fileName?: string }): boolean {
@@ -148,12 +143,12 @@ function logOptimizedImage(params: { originalSize: number; optimized: OptimizedI
   }
   if (params.optimized.format === "png") {
     logVerbose(
-      `Optimized PNG (preserving alpha) from ${formatMb(params.originalSize)}MB to ${formatMb(params.optimized.optimizedSize)}MB (side≤${params.optimized.resizeSide}px)`,
+      `Optimized PNG (preserving alpha) from ${formatBytes(params.originalSize)} to ${formatBytes(params.optimized.optimizedSize)} (side≤${params.optimized.resizeSide}px)`,
     );
     return;
   }
   logVerbose(
-    `Optimized media from ${formatMb(params.originalSize)}MB to ${formatMb(params.optimized.optimizedSize)}MB (side≤${params.optimized.resizeSide}px, q=${params.optimized.quality})`,
+    `Optimized media from ${formatBytes(params.originalSize)} to ${formatBytes(params.optimized.optimizedSize)} (side≤${params.optimized.resizeSide}px, q=${params.optimized.quality})`,
   );
 }
 
@@ -173,7 +168,7 @@ async function optimizeImageWithFallback(params: {
     }
     if (shouldLogVerbose()) {
       logVerbose(
-        `PNG with alpha still exceeds ${formatMb(cap, 0)}MB after optimization; falling back to JPEG`,
+        `PNG with alpha still exceeds ${formatBytes(cap)} after optimization; falling back to JPEG`,
       );
     }
   }

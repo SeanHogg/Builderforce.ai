@@ -95,7 +95,8 @@ describe('<PromptOptionsMenu> Model tab — on-device models', () => {
 
     const rows = [...el.querySelectorAll('.bf-lmodel')];
     expect(rows.map((row) => row.getAttribute('data-state'))).toEqual(['ready', 'absent', 'downloading']);
-    expect(byText(el, '.bf-lmodel__action', 'Download (1.2')).toBeTruthy();
+    // regression: one byte format everywhere (2026-12-16) — 1,158,654,496 bytes read in 1024 steps.
+    expect(byText(el, '.bf-lmodel__action', 'Download (1.1 GB')).toBeTruthy();
     expect(el.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('50');
     expect(byText(el, '.bf-lmodel__action', 'Cancel')).toBeTruthy();
     // A model this device cannot run is not offered at all (`localPickerView`).

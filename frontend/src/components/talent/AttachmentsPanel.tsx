@@ -17,7 +17,7 @@
 import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Icon } from '@/components/ui/Icon';
-import { formatBytes } from '@/lib/formatBytes';
+import { formatBytes } from '@builderforce/format-bytes';
 import type { PostingAttachment } from '@/lib/freelance/postings';
 import { faultMessage } from '@/lib/apiClient';
 export function AttachmentsPanel({

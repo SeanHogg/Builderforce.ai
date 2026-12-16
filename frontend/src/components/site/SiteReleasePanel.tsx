@@ -31,7 +31,7 @@ import {
   type SiteRelease,
 } from '@/lib/siteApi';
 import { useFormat } from "@/i18n/useFormat";
-import { formatBytes } from '@/lib/formatBytes';
+import { formatBytes } from '@builderforce/format-bytes';
 import { faultMessage } from '@/lib/apiClient';
 interface SiteReleasePanelProps {
   projectId: number;

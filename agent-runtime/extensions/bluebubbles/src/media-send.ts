@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { isPathInside } from "@builderforce/agent-tools/node-path";
+import { formatBytes } from "@builderforce/format-bytes";
 import { resolveChannelMediaMaxBytes, type BuilderForceAgentsConfig } from "@seanhogg/builderforce-agents/plugin-sdk";
 import { resolveBlueBubblesAccount } from "./accounts.js";
 import { sendBlueBubblesAttachment } from "./attachments.js";
@@ -12,7 +13,6 @@ import { getBlueBubblesRuntime } from "./runtime.js";
 import { sendMessageBlueBubbles } from "./send.js";
 
 const HTTP_URL_RE = /^https?:\/\//i;
-const MB = 1024 * 1024;
 
 function assertMediaWithinLimit(sizeBytes: number, maxBytes?: number): void {
   if (typeof maxBytes !== "number" || maxBytes <= 0) {
@@ -21,9 +21,7 @@ function assertMediaWithinLimit(sizeBytes: number, maxBytes?: number): void {
   if (sizeBytes <= maxBytes) {
     return;
   }
-  const maxLabel = (maxBytes / MB).toFixed(0);
-  const sizeLabel = (sizeBytes / MB).toFixed(2);
-  throw new Error(`Media exceeds ${maxLabel}MB limit (got ${sizeLabel}MB)`);
+  throw new Error(`Media exceeds ${formatBytes(maxBytes)} limit (got ${formatBytes(sizeBytes)})`);
 }
 
 function resolveLocalMediaPath(source: string): string {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatBytes } from './formatBytes';
+import { formatBytes } from '@builderforce/format-bytes';
 
 describe('formatBytes (the view formatter is the shared one)', () => {
     it('regression: a negative or non-finite size reads as 0 B, never "-5 B" or "NaN KB"', () => {

@@ -16,7 +16,7 @@ const CONFIG_RE = /(?:^|\/)(?:vitest|vite)\.config\.[cm]?[jt]s$/;
 /** Repo-relative POSIX dirs of the source-linked packages. */
 const sharedDirs = (root) => sourcePackageRoots(root).map((r) => toPosix(relative(root, dirname(r))));
 
-/** Packages `dir` links (package.json `link:`) or aliases (tsconfig `@builderforce/<name>`), transitively. */
+/** Packages `dir` depends on (package.json `workspace:`) or aliases (tsconfig `@builderforce/<name>`), transitively. */
 function upstreamDirs(root, dir) {
   const all = sharedDirs(root).map((d) => ({ dir: d, name: readManifest(join(root, d))?.name })).filter((p) => p.name);
   const found = new Set();

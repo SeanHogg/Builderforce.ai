@@ -20,7 +20,7 @@
  * Responses adapter on the production API until that deploy lands.
  */
 import type { BrainTraceEvent } from './brainTriage';
-import { formatBytes } from './runActivity';
+import { formatBytes } from '@builderforce/format-bytes';
 import { STOPPED_TURN_STEP } from './stoppedTurn';
 
 /** What one model did across the turns it served. */

@@ -149,15 +149,15 @@ const PRIMITIVES = [
   },
   {
     id: 'format-bytes',
-    owner: 'lib/formatBytes.ts',
-    primitive: 'lib/formatBytes.ts',
+    owner: '../../packages/format-bytes/',
+    primitive: '@builderforce/format-bytes formatBytes (packages/format-bytes/src/index.ts)',
     why:
-      'A byte count rendered as "1.2 MB" is one function. Six copies existed — canvasDocuments,\n' +
+      'A byte count rendered as "1.2 MB" is one function with one rule. Six copies existed — canvasDocuments,\n' +
       '   CreationNode, SitePublishPanel, SiteReleasePanel, jobVocabulary and an inline one in\n' +
       '   AgentHostWorkspaceContent — and they disagreed on decimals, on where KB became MB, and\n' +
       '   on what an empty file says.',
     fix:
-      'import { formatBytes } from \'@/lib/formatBytes\' and call it. Guard the empty case at the\n' +
+      'import { formatBytes } from \'@builderforce/format-bytes\' and call it. Guard the empty case at the\n' +
       '   call site (`size > 0 ? formatBytes(size) : \'\'`) if your label wants to say nothing.',
     threshold: 2,
     signals: [

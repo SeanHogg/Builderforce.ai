@@ -1,3 +1,4 @@
+import { formatBytes } from "@builderforce/format-bytes";
 import type { AgentToolResult } from "../builderforce/model/agent-types.js";
 import type { ImageContent } from "../builderforce/model/types.js";
 import { createSubsystemLogger } from "../logging/subsystem.js";
@@ -58,16 +59,6 @@ function inferMimeTypeFromBase64(base64: string): string | undefined {
     return "image/gif";
   }
   return undefined;
-}
-
-function formatBytesShort(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 1024) {
-    return `${Math.max(0, Math.round(bytes))}B`;
-  }
-  if (bytes < 1024 * 1024) {
-    return `${(bytes / 1024).toFixed(1)}KB`;
-  }
-  return `${(bytes / (1024 * 1024)).toFixed(2)}MB`;
 }
 
 async function resizeImageBase64IfNeeded(params: {
@@ -132,7 +123,7 @@ async function resizeImageBase64IfNeeded(params: {
             ? Number((((buf.byteLength - out.byteLength) / buf.byteLength) * 100).toFixed(1))
             : 0;
         log.info(
-          `Image resized to fit limits: ${sourcePixels} ${formatBytesShort(buf.byteLength)} -> ${formatBytesShort(out.byteLength)} (-${byteReductionPct}%)`,
+          `Image resized to fit limits: ${sourcePixels} ${formatBytes(buf.byteLength)} -> ${formatBytes(out.byteLength)} (-${byteReductionPct}%)`,
           {
             label: params.label,
             sourceMimeType: params.mimeType,
@@ -162,12 +153,10 @@ async function resizeImageBase64IfNeeded(params: {
   }
 
   const best = smallest?.buffer ?? buf;
-  const maxMb = (params.maxBytes / (1024 * 1024)).toFixed(0);
-  const gotMb = (best.byteLength / (1024 * 1024)).toFixed(2);
   const sourcePixels =
     typeof width === "number" && typeof height === "number" ? `${width}x${height}px` : "unknown";
   log.warn(
-    `Image resize failed to fit limits: ${sourcePixels} best=${formatBytesShort(best.byteLength)} limit=${formatBytesShort(params.maxBytes)}`,
+    `Image resize failed to fit limits: ${sourcePixels} best=${formatBytes(best.byteLength)} limit=${formatBytes(params.maxBytes)}`,
     {
       label: params.label,
       sourceMimeType: params.mimeType,
@@ -181,7 +170,9 @@ async function resizeImageBase64IfNeeded(params: {
       triggerOverDimensions: overDimensions,
     },
   );
-  throw new Error(`Image could not be reduced below ${maxMb}MB (got ${gotMb}MB)`);
+  throw new Error(
+    `Image could not be reduced below ${formatBytes(params.maxBytes)} (got ${formatBytes(best.byteLength)})`,
+  );
 }
 
 export async function sanitizeContentBlocksImages(

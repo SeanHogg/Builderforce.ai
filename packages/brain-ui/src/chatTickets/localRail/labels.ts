@@ -29,10 +29,12 @@ export interface LocalRailLabels {
   summaryLastPush: string;
   summaryLastPull: string;
   summaryNever: string;
-  /** Byte units; `{n}` is the formatted number. */
+  /** Byte units; `{n}` is the number from byteSize in @builderforce/format-bytes. */
   sizeBytes: string;
   sizeKilobytes: string;
   sizeMegabytes: string;
+  sizeGigabytes: string;
+  sizeTerabytes: string;
   /** A linked work item the device has not read a title for yet; `{kind}` is its tier's name. */
   untitledTicket: string;
 }
@@ -63,6 +65,8 @@ export const DEFAULT_LOCAL_RAIL_LABELS: LocalRailLabels = {
   sizeBytes: '{n} B',
   sizeKilobytes: '{n} KB',
   sizeMegabytes: '{n} MB',
+  sizeGigabytes: '{n} GB',
+  sizeTerabytes: '{n} TB',
   untitledTicket: '{kind} {ref}',
 };
 

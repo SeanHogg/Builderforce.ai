@@ -23,25 +23,14 @@
   },
   "dependencies": {
     "@huggingface/transformers": "^3.8.1",
-    "@webdit/shared": "file:../shared",
-    "@webdit/torch": "file:../torch",
+    "@webdit/shared": "workspace:*",
+    "@webdit/torch": "workspace:*",
     "onnxruntime-web": "^1.21.0"
   },
   "devDependencies": {
     "@mlc-ai/web-llm": "^0.2.0",
-    "@webdit/convert": "file:../converter",
+    "@webdit/convert": "workspace:*",
     "typescript": "^7.0.2",
     "vitest": "^4.1.11"
-  },
-  "packageManager": "pnpm@10.23.0",
-  "pnpm": {
-    "overrides": {
-      "sharp": "0.35.5",
-      "esbuild": "^0.28.2",
-      "tinypool": "^2.1.2",
-      "source-map-js": "^1.2.2",
-      "vite": "^6.4.4",
-      "tar@<8.0.2": "^8.0.2"
-    }
   }
 }

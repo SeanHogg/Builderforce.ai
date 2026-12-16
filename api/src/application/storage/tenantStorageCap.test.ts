@@ -18,6 +18,10 @@ const measured = (bytes: number) => ({ tenantId: 1, bytes, measuredAt: '2026-12-
 /** A drizzle stand-in for the one seat-count read a Teams tenant makes. */
 const seatDb = (seatCount: number) => ({ select: () => ({ from: () => ({ where: () => ({ limit: async () => [{ seatCount }] }) }) }) }) as never;
 const db = {} as never;
+// regression: one byte format everywhere (2026-12-16) — plan allowances are binary sizes.
+const MiB = 1024 * 1024;
+const FREE_CAP = 50 * MiB;
+const GiB = 1024 * MiB;
 
 beforeEach(() => {
   usage.mockReset();
@@ -29,12 +33,14 @@ beforeEach(() => {
 
 describe('regression: storage cap blocks capped writers at 100%', () => {
   it('throws a 402 PlanLimitError carrying code, usedBytes, capBytes and plan when usage reaches the cap', async () => {
-    usage.mockResolvedValue(measured(50_000_000));
+    // regression: one byte format everywhere (2026-12-16)
+    usage.mockResolvedValue(measured(FREE_CAP));
     const refusal = await assertTenantStorageAvailable(db, 1).then(() => null, (error: unknown) => error);
     expect(refusal).toBeInstanceOf(PlanLimitError);
     const { status, body } = errorResponseBody(refusal);
     expect(status).toBe(402);
-    expect(body).toMatchObject({ code: 'storage_cap_reached', usedBytes: 50_000_000, capBytes: 50_000_000, plan: 'free', upgradeRequired: true });
+    // regression: one byte format everywhere (2026-12-16)
+    expect(body).toMatchObject({ code: 'storage_cap_reached', usedBytes: FREE_CAP, capBytes: FREE_CAP, plan: 'free', upgradeRequired: true });
   });
 
   it('is also refused when usage is over the cap', async () => {
@@ -43,7 +49,8 @@ describe('regression: storage cap blocks capped writers at 100%', () => {
   });
 
   it('allows a write below the cap', async () => {
-    usage.mockResolvedValue(measured(49_999_999));
+    // regression: one byte format everywhere (2026-12-16)
+    usage.mockResolvedValue(measured(FREE_CAP - 1));
     await expect(assertTenantStorageAvailable(db, 1)).resolves.toBeUndefined();
   });
 });
@@ -53,7 +60,8 @@ describe('regression: reads and deletes are allowed at the cap', () => {
     usage.mockResolvedValue(measured(60_000_000));
     // Reads, deletes, billing and auth never call assertTenantStorageAvailable; the status read
     // they might consult for display answers instead of refusing.
-    await expect(tenantStorageStatus(db, 1)).resolves.toMatchObject({ capped: true, usedBytes: 60_000_000, capBytes: 50_000_000 });
+    // regression: one byte format everywhere (2026-12-16)
+    await expect(tenantStorageStatus(db, 1)).resolves.toMatchObject({ capped: true, usedBytes: 60_000_000, capBytes: FREE_CAP });
   });
 
   it('a cleanup-exempt write (a delete\'s bookkeeping event) passes at the cap', async () => {
@@ -84,10 +92,11 @@ describe('cap resolution', () => {
 
   it('multiplies the per-seat allowance by the purchased seats on Teams', async () => {
     planRow.mockResolvedValue({ plan: TenantPlan.TEAMS, tenantUsageOverride: null });
-    await expect(tenantStorageCapBytes(seatDb(5), 1, undefined, { effectivePlan: TenantPlan.TEAMS, tenantUsageOverride: null })).resolves.toBe(5_000_000_000);
+    // regression: one byte format everywhere (2026-12-16)
+    await expect(tenantStorageCapBytes(seatDb(5), 1, undefined, { effectivePlan: TenantPlan.TEAMS, tenantUsageOverride: null })).resolves.toBe(5 * GiB);
     usage.mockResolvedValue(measured(4_000_000_000));
     await expect(assertTenantStorageAvailable(seatDb(5), 1)).resolves.toBeUndefined();
-    usage.mockResolvedValue(measured(5_000_000_000));
+    usage.mockResolvedValue(measured(5 * GiB));
     await expect(assertTenantStorageAvailable(seatDb(5), 1)).rejects.toBeInstanceOf(PlanLimitError);
   });
 

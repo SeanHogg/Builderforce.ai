@@ -1,9 +1,9 @@
 name: Build the repaired preview .NET host
 description: Build the assembly repair when it matches the installed runtime; otherwise unpack the published bundle.
 inputs:
-  lockfile:
-    description: The pnpm lockfile for the host being built.
-    default: frontend/pnpm-lock.yaml
+  importer:
+    description: The workspace project (its importer in the root pnpm-lock.yaml) of the host being built.
+    default: frontend
 outputs:
   matched:
     description: Whether this runtime uses the repaired bundle.
@@ -17,14 +17,14 @@ runs:
     - id: source
       shell: bash
       env:
-        HOST_LOCKFILE: ${{ inputs.lockfile }}
+        HOST_IMPORTER: ${{ inputs.importer }}
       run: |
         node --input-type=module >> "$GITHUB_OUTPUT" <<'JS'
         import { readFileSync } from 'node:fs';
-        import { lockedVersion } from './scripts/lib/dotnetRuntimeBundle.mjs';
+        import { WEBCONTAINERS_PACKAGE, lockedVersion } from './scripts/lib/dotnetRuntimeBundle.mjs';
         const repair = JSON.parse(readFileSync('scripts/lib/dotnetBundleRepair.json', 'utf8'));
-        const version = lockedVersion(readFileSync(process.env.HOST_LOCKFILE, 'utf8'));
-        if (!version) throw new Error('The host lockfile has no exact WebContainers version.');
+        const version = lockedVersion(readFileSync('pnpm-lock.yaml', 'utf8'), WEBCONTAINERS_PACKAGE, process.env.HOST_IMPORTER);
+        if (!version) throw new Error(`pnpm-lock.yaml's ${process.env.HOST_IMPORTER} importer has no exact WebContainers version.`);
         console.log('matched=' + (version === repair.runtimeVersion));
         console.log('commit=' + repair.commit);
         console.log('version=' + version);

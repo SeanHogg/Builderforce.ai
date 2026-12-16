@@ -13,6 +13,7 @@
  */
 
 import { and, eq } from 'drizzle-orm';
+import { formatBytes } from '@builderforce/format-bytes';
 import { validateVisualPatch, type PageRect, type ReplayVisualDto } from '@builderforce/interaction-contract';
 import type { Env } from '../../env';
 import type { Db } from '../../infrastructure/database/connection';
@@ -94,7 +95,7 @@ export async function buildPageDraftTranscript(
     add(`above the fold: "${content.aboveFoldText.slice(0, 300)}" · value proposition ${content.valuePropAboveFold ? 'present' : 'missing'}`);
     add(`calls to action: ${content.ctaLabels.slice(0, 8).map((l) => `"${l}"`).join(', ') || 'none'} · trust signals ${content.trustSignals.join(', ') || 'none'} · reading grade ${content.readabilityGrade ?? '?'}`);
   }
-  if (dto.labPerf) add(`lab load: LCP ${dto.labPerf.lcpMs ?? '?'} ms · CLS ${dto.labPerf.cls ?? '?'} · weight ${Math.round(dto.labPerf.pageWeightBytes / 1024)} KB`);
+  if (dto.labPerf) add(`lab load: LCP ${dto.labPerf.lcpMs ?? '?'} ms · CLS ${dto.labPerf.cls ?? '?'} · weight ${formatBytes(dto.labPerf.pageWeightBytes)}`);
   if (dto.a11y) add(`accessibility: ${dto.a11y.contrastFailures.length} contrast failures · ${dto.a11y.smallTapTargets.length} small tap targets · ${dto.a11y.missingLabels.length} unlabelled inputs`);
   const palette = content?.palette ?? [];
   add(`palette: ${palette.join(', ') || 'unknown'}`);

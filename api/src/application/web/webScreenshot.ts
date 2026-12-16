@@ -44,6 +44,7 @@ import {
   CANVAS_VIEWPORT_WIDTHS,
   type CanvasViewport,
 } from '@builderforce/creation-canvas-contract';
+import { formatBytes } from '@builderforce/format-bytes';
 import { assertSafeUrl, BlockedUrlError } from '../../infrastructure/net/ssrfGuard';
 import { withPublicHostGuard } from '../../infrastructure/net/fetchPublic';
 import { getOrSetCached } from '../../infrastructure/cache/readThroughCache';
@@ -318,7 +319,7 @@ export async function captureWebScreenshot(
   if (bytes.byteLength > MAX_IMAGE_BYTES) {
     throw new ScreenshotUnavailableError(
       'too-large',
-      `The capture of ${target.hostname} is ${Math.round(bytes.byteLength / 1024)}KB, over the ${MAX_IMAGE_BYTES / 1024 / 1024}MB a canvas object may hold. Capture the first screen instead of the full page.`,
+      `The capture of ${target.hostname} is ${formatBytes(bytes.byteLength)}, over the ${formatBytes(MAX_IMAGE_BYTES)} a canvas object may hold. Capture the first screen instead of the full page.`,
     );
   }
 

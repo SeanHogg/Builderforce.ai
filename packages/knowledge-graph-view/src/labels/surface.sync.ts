@@ -10,7 +10,7 @@ export interface SyncLabels {
         | 'deltaTitle' | 'deltaEmpty' | 'deltaSummary' | 'deltaPending' | 'deltaApplied' | 'deltaLoading'
         | 'actionSetUpV8' | 'actionTurnOn' | 'actionRecordAgain' | 'actionTryAgain' | 'actionStop' | 'actionGenerate' | 'setUpV8Request' | 'tracesRunsOne' | 'tracesRunsOther' | 'tracesUnparsed'
         | 'tracesRecording' | 'tracesNoTests' | 'tracesUnsupportedRunner' | 'tracesFailedToStart' | 'tracesDependenciesMissing' | 'tracesStopFailed' | 'tracesNoTraces' | 'tracesNoNewTraces' | 'tracesDesktopOnly' | 'resend' | 'resendNote'
-        | 'replicaTitle' | 'replicaIdle' | 'replicaSending' | 'replicaWaiting' | 'replicaWhy429' | 'replicaWhyNetwork' | 'replicaWhyServer' | 'replicaFailedRow' | 'replicaLastSync' | 'replicaPack' | 'replicaParts' | 'replicaUnitB' | 'replicaUnitKB' | 'replicaUnitMB'
+        | 'replicaTitle' | 'replicaIdle' | 'replicaSending' | 'replicaWaiting' | 'replicaWhy429' | 'replicaWhyNetwork' | 'replicaWhyServer' | 'replicaFailedRow' | 'replicaLastSync' | 'replicaPack' | 'replicaParts' | 'replicaUnitB' | 'replicaUnitKB' | 'replicaUnitMB' | 'replicaUnitGB' | 'replicaUnitTB'
         | 'replicaPausedAuth' | 'replicaPausedUnreachable' | 'replicaPausedProject'
         | 'replicaReasonAuth' | 'replicaReasonBadRequest' | 'replicaReasonTooLarge' | 'replicaReasonRate' | 'replicaReasonServer' | 'replicaReasonNetwork' | 'replicaReasonOther',
         string
@@ -82,10 +82,12 @@ export const SYNC_DEFAULTS: SyncLabels = {
         replicaPack: 'Last pack: {size}, {percent}% of its JSON size ({files} files).',
         /** {sent} of {total} parts the server has, {left} still to send. */
         replicaParts: 'Sending part {sent} of {total} ({left} left).',
-        /** A byte size, `{value}` already formatted for the reader's locale. */
+        /** A byte size; `{value}` comes from byteSize in @builderforce/format-bytes. */
         replicaUnitB: '{value} B',
         replicaUnitKB: '{value} KB',
         replicaUnitMB: '{value} MB',
+        replicaUnitGB: '{value} GB',
+        replicaUnitTB: '{value} TB',
         replicaPausedAuth: 'Paused: sign in again to continue sending.',
         replicaPausedUnreachable: 'Paused: the server cannot be reached.',
         replicaPausedProject: 'Paused: this workspace is linked to another project.',

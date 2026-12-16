@@ -11,6 +11,7 @@
  */
 
 import { toPosixPath } from "@builderforce/code/walk";
+import { formatBytes } from "@builderforce/format-bytes";
 import { parseFrontmatter, splitSkillMarkdown, type YamlParse } from "./frontmatter.js";
 import { serializeSkillMarkdown } from "./serialize.js";
 import { SKILL_BINARY_FILE_MAX_BYTES, SKILL_FILE, SKILL_PACKAGE_MAX_BYTES, isBinarySkillPath } from "./spec.js";
@@ -179,12 +180,12 @@ export function readSkillPackage(input: readonly SkillFile[], options: ReadSkill
     const size = skillFileByteLength(f);
     const max = f.encoding === "base64" ? limits.maxBinaryFileBytes : limits.maxFileBytes;
     if (size > max) {
-      return fail(f.path, "file_too_large", `"${f.path}" is ${Math.ceil(size / 1024)} KB; the limit per file of this kind is ${Math.floor(max / 1024)} KB.`);
+      return fail(f.path, "file_too_large", `"${f.path}" is ${formatBytes(size)}; the limit per file of this kind is ${formatBytes(max)}.`);
     }
     total += size;
   }
   if (total > limits.maxTotalBytes) {
-    return fail(SKILL_FILE, "package_too_large", `The folder is ${Math.ceil(total / 1024)} KB; the limit is ${Math.floor(limits.maxTotalBytes / 1024)} KB.`);
+    return fail(SKILL_FILE, "package_too_large", `The folder is ${formatBytes(total)}; the limit is ${formatBytes(limits.maxTotalBytes)}.`);
   }
 
   const split = splitSkillMarkdown(skillMd.content);

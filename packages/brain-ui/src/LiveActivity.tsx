@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { formatBytes, type BrainRunActivity, type BrainRunPhase } from '@seanhogg/builderforce-brain-embedded';
+import { formatBytes } from '@builderforce/format-bytes';
+import type { BrainRunActivity, BrainRunPhase } from '@seanhogg/builderforce-brain-embedded';
 
 /**
  * The in-flight step, animated.

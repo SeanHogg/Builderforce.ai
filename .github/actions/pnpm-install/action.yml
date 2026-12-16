@@ -1,0 +1,48 @@
+name: Install the pnpm workspace
+description: >
+  THE install step of every job: restore the pnpm store, then `pnpm install --frozen-lockfile` at the REPO ROOT (one
+  workspace, one lockfile), filtered to the projects the job needs. Each entry selects every workspace project under
+  that directory (so `agent-runtime` brings its `ui` and `extensions/*`) together with every workspace package they
+  depend on (`--filter "{./<dir>}..."`), so a consumer's local packages are installed with it.
+  Run it AFTER pnpm/action-setup and actions/setup-node.
+inputs:
+  filters:
+    description: >
+      Repo-relative project directories (or directory globs), separated by newlines or spaces. Empty: the whole
+      workspace.
+    required: false
+    default: ''
+  ignore-scripts:
+    description: >
+      'true' to install with --ignore-scripts (no lifecycle or dependency build scripts). Only the jobs whose Brain
+      packages are built and cached by .github/actions/prepare-brain set it: their `prepare` would rebuild them first.
+    required: false
+    default: 'false'
+  cache-scope:
+    description: The pnpm-store cache scope (see .github/actions/pnpm-store-cache). Empty skips the cache step.
+    required: false
+    default: ${{ github.job }}
+runs:
+  using: composite
+  steps:
+    - if: inputs.cache-scope != ''
+      uses: ./.github/actions/pnpm-store-cache
+      with:
+        scope: ${{ inputs.cache-scope }}
+
+    - name: pnpm install (root workspace)
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      env:
+        FILTERS: ${{ inputs.filters }}
+        IGNORE_SCRIPTS: ${{ inputs.ignore-scripts }}
+      run: |
+        set -euo pipefail
+        set -f # a glob in FILTERS is pnpm's to expand, never the shell's
+        args=(install --frozen-lockfile)
+        for dir in $FILTERS; do
+          args+=(--filter "{./${dir#./}}...")
+        done
+        if [ "$IGNORE_SCRIPTS" = "true" ]; then args+=(--ignore-scripts); fi
+        echo "pnpm ${args[*]}"
+        pnpm "${args[@]}"

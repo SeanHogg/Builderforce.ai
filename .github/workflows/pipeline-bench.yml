@@ -4,7 +4,9 @@ name: Pipeline bench
 # cassettes (no network, no cost) inside its own package's vitest; the run fails on a consistency finding baseline.json does not
 # already list in knownFindings (a surface that skips a step, runs its own copy or falls back), a per-stage budget breach against
 # packages/pipeline-bench/baseline.json, or a surface whose suite ran nothing.
-# Record mode (workflow_dispatch) runs live against ONE pinned model with BF_EDITOR_KEY and uploads the new cassettes for review.
+# Record mode (workflow_dispatch) runs live against ONE pinned model and uploads the new cassettes for review. Record/live
+# sign in with the QA account (BF_QA_EMAIL / BF_QA_PASSWORD secrets) and pass its 1 h workspace token to the bench as
+# BF_EDITOR_KEY.
 #
 # Manual-only for now: the committed cassettes cover read-only alone and baseline.json lists no triaged findings yet, so a
 # replay on push would fail every time. Re-enable the push trigger in the same commit that lands recorded cassettes + a
@@ -106,10 +108,25 @@ jobs:
         working-directory: clients/vscode
         run: node ../../scripts/ensure-linked-builds.mjs
 
+      # Record/live call the gateway: sign in as the QA account (qa-e2e's one sign-in path) and export its 1 h workspace
+      # token as BF_EDITOR_KEY. The install runs with no secrets in its environment; the sign-in runs immediately before the
+      # bench so the token is fresh. An empty secret fails in bf.ts `login()` ("Missing required env var ..."), which
+      # bench:token reports.
+      - name: Install qa-e2e (record/live only)
+        if: ${{ inputs.mode == 'record' || inputs.mode == 'live' }}
+        run: pnpm --dir qa-e2e install --frozen-lockfile
+
+      - name: Sign in as the QA account (record/live only)
+        if: ${{ inputs.mode == 'record' || inputs.mode == 'live' }}
+        env:
+          BF_QA_EMAIL: ${{ secrets.BF_QA_EMAIL }}
+          BF_QA_PASSWORD: ${{ secrets.BF_QA_PASSWORD }}
+          BF_API_URL: https://api.builderforce.ai
+        run: pnpm --dir qa-e2e run bench:token
+
       - name: Run the bench
         working-directory: packages/pipeline-bench
         env:
-          BF_EDITOR_KEY: ${{ (inputs.mode == 'record' || inputs.mode == 'live') && secrets.BF_EDITOR_KEY || '' }}
           BENCH_MODE: ${{ inputs.mode || 'replay' }}
           BENCH_MODEL: ${{ inputs.model }}
           BENCH_SURFACE: ${{ inputs.surface }}

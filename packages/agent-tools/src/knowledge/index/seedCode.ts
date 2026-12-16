@@ -53,10 +53,15 @@ export function extractFromSymbols(rootId: string, files: readonly SymbolFile[],
     return sorted.flatMap((f) => one(f) ?? []);
 }
 
-/** {@link extractFromSymbols} releasing the event loop every `YIELD_EVERY` files (the host's thread is also the editor's). Null when aborted. */
-export async function extractFromSymbolsYielding(rootId: string, files: readonly SymbolFile[], partitions?: PartitionRegistry, signal?: AbortSignal): Promise<Extracted[] | null> {
+/**
+ * {@link extractFromSymbols} releasing the event loop between slices (the host's thread is also the editor's). Null when aborted.
+ * `pause` is `mapYielding`'s yield (default its time-budgeted one); a test injects one to count the yields.
+ */
+export async function extractFromSymbolsYielding(
+    rootId: string, files: readonly SymbolFile[], partitions?: PartitionRegistry, signal?: AbortSignal, pause?: () => Promise<void>,
+): Promise<Extracted[] | null> {
     const { sorted, one } = symbolExtractor(rootId, files, partitions);
-    const out = await mapYielding(sorted, one, signal);
+    const out = await mapYielding(sorted, one, signal, pause);
     return out === null ? null : out.flatMap((e) => e ?? []);
 }
 

@@ -2,26 +2,13 @@
  * Pure formatting for an on-device model row — what the row SAYS, separated from how it
  * renders so the copy rules are testable and shared by every host's list.
  *
- * Numbers go through `Intl` with the host's locale (undefined = the runtime's), so a
- * download size reads "1.2 GB" in English and "1,2 GB" in German without a catalog
- * entry per unit.
+ * Numbers go through `Intl` with the host's locale (undefined = the runtime's). A download
+ * size is a byte count, so it reads through the one shared byte formatter ("1.2 GB").
  */
+import { formatBytes } from '@builderforce/format-bytes';
 import { BUILT_IN_REQUIREMENT_KEY, type LocalModelRow } from '@seanhogg/builderforce-brain-embedded';
 import { fill } from '../spend/format';
 import { LOCAL_BACKEND_LABEL, LOCAL_UNSUPPORTED_LABEL, type LocalModelLabels } from './labels';
-
-const GB = 1_000_000_000;
-const MB = 1_000_000;
-
-/** A download size: gigabytes to one decimal from 1 GB up, whole megabytes below. */
-export function formatDownloadSize(bytes: number, locale?: string): string {
-  const big = bytes >= GB;
-  return new Intl.NumberFormat(locale, {
-    style: 'unit',
-    unit: big ? 'gigabyte' : 'megabyte',
-    maximumFractionDigits: big ? 1 : 0,
-  }).format(big ? bytes / GB : Math.max(1, Math.round(bytes / MB)));
-}
 
 /** A parameter count in compact notation ("8.2B"). */
 export function formatParams(params: number, locale?: string): string {
@@ -37,10 +24,10 @@ export function formatContextTokens(tokens: number): string {
 export const isBuiltInRow = (row: Pick<LocalModelRow, 'source'>): boolean => row.source.kind === 'browser';
 
 /** The download action's text: a sized download, or the built-in model's plain "Download". */
-export function downloadActionLabel(row: LocalModelRow, labels: LocalModelLabels, locale?: string): string {
+export function downloadActionLabel(row: LocalModelRow, labels: LocalModelLabels): string {
   return isBuiltInRow(row)
     ? labels.localDownloadBuiltIn
-    : fill(labels.localDownload, { size: formatDownloadSize(row.bytes, locale) });
+    : fill(labels.localDownload, { size: formatBytes(row.bytes) });
 }
 
 /** The secondary line of a row: params · context window — or, for the built-in model

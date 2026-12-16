@@ -17,7 +17,7 @@ import type { ReplayOpsSummaryDto } from '@builderforce/interaction-contract';
 import { Select } from '@/components/Select';
 import { adminApi, type AdminTenant } from '@/lib/adminApi';
 import { replayOpsApi } from '@/lib/replayOpsApi';
-import { formatBytes } from '@/lib/formatBytes';
+import { formatBytes } from '@builderforce/format-bytes';
 import { useFormat } from '@/i18n/useFormat';
 import { REPLAY_BLOCK } from '@/lib/replaySensitive';
 import { AdminError, AdminPanelHeader, useAdminData } from '@/components/admin/adminShared';

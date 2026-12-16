@@ -33,6 +33,7 @@
  * complete for its first third and absent for the rest.
  */
 
+import { formatBytes } from '@builderforce/format-bytes';
 import { payloadPriority, type PayloadPriority } from './payloadPriority';
 
 export { payloadPriority, type PayloadPriority };
@@ -213,7 +214,7 @@ export function createPayloadBudget(opts: PayloadBudgetOptions): PayloadBudget {
       if (trimmed) parts.push(`${trimmed} oversized payload(s) shortened (changes, diffs, errors and the conversation kept ahead of reads)`);
       if (deduped) {
         parts.push(
-          `${deduped} payload(s) were byte-identical repeats and are shown as back references (${(dedupedChars / 1024).toFixed(1)} KB of repetition — itself a signal, see the Progress lines)`,
+          `${deduped} payload(s) were byte-identical repeats and are shown as back references (${formatBytes(dedupedChars)} of repetition — itself a signal, see the Progress lines)`,
         );
       }
       return `Note: this report is size-budgeted so its END survives pasting — ${parts.join('; ')}. Every turn, tool call and error is still present.`;

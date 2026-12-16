@@ -10,7 +10,8 @@
     "skipLibCheck": true,
     "noEmit": true,
     "paths": {
-      "@builderforce/code/walk": ["../code/src/walk/index.ts"]
+      "@builderforce/code/walk": ["../code/src/walk/index.ts"],
+      "@builderforce/format-bytes": ["../format-bytes/src/index.ts"]
     }
   },
   "include": ["src/**/*.ts"],

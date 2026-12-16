@@ -1,3 +1,4 @@
+import { formatBytes } from "@builderforce/format-bytes";
 import { chunkMarkdownTextWithMode, type ChunkMode } from "../../auto-reply/chunk.js";
 import type { ReplyPayload } from "../../auto-reply/types.js";
 import type { MarkdownTableMode } from "../../config/types.base.js";
@@ -106,7 +107,7 @@ export async function deliverWebReply(params: {
       });
       if (shouldLogVerbose()) {
         logVerbose(
-          `Web auto-reply media size: ${(media.buffer.length / (1024 * 1024)).toFixed(2)}MB`,
+          `Web auto-reply media size: ${formatBytes(media.buffer.length)}`,
         );
         logVerbose(`Web auto-reply media source: ${mediaUrl} (kind ${media.kind})`);
       }
@@ -156,7 +157,7 @@ export async function deliverWebReply(params: {
         );
       }
       whatsappOutboundLog.info(
-        `Sent media reply to ${msg.from} (${(media.buffer.length / (1024 * 1024)).toFixed(2)}MB)`,
+        `Sent media reply to ${msg.from} (${formatBytes(media.buffer.length)})`,
       );
       replyLogger.info(
         {

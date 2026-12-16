@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties } from 'react';
 import { useTranslations } from 'next-intl';
+import { formatBytes } from '@builderforce/format-bytes';
 import type { CreationNodeData } from './types';
 import { DocumentEditor } from './DocumentEditor';
 import { ResumeStructuredEditor } from './ResumeStructuredEditor';
@@ -78,14 +79,13 @@ function ResumeDocumentStyles() {
 }
 
 function ImportReview({ file, stage, onImport, onCancel }: { file: File; stage: ImportStage; onImport: () => void; onCancel: () => void }) {
-  const fmt = useFormat();
   const t = useTranslations('creationCanvas.resumeEditor');
   const busy = stage !== 'review' && stage !== 'ready';
   const progress = stage === 'uploading' ? 25 : stage === 'extracting' ? 50 : stage === 'ocr' || stage === 'structuring' ? 80 : stage === 'ready' ? 100 : 0;
   const extension = file.name.split('.').pop()?.toUpperCase() || t('fileTypeUnknown');
   return <section className={styles.resumeImportReview} aria-live="polite">
     <span className={styles.resumeFileIcon} aria-hidden>{extension.slice(0, 4)}</span>
-    <div><strong>{file.name}</strong><small>{extension} · {fmt.number(Math.max(1, Math.ceil(file.size / 1024)))} KB</small>
+    <div><strong>{file.name}</strong><small>{extension} · {formatBytes(file.size)}</small>
       {busy && <><progress max="100" value={progress} /><small>{t(`importStage_${stage}`)}</small></>}
     </div>
     <div><button type="button" disabled={busy} onClick={onImport}>{t('confirmImport')}</button><button type="button" disabled={busy} onClick={onCancel}>{t('cancelImport')}</button></div>

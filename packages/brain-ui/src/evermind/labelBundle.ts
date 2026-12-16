@@ -5,8 +5,15 @@
  * same catalogs at build time — hands its bundle here, so the two cannot map the same
  * bundle onto different labels.
  */
+import { byteSize } from '@builderforce/format-bytes';
 import { fill } from '../spend/format';
 import type { EvermindConsoleLabels } from './types';
+
+/** A byte count by the shared byte rule, in the console's unit words ("1.2 KB", "1,2 Ko"). */
+export function sizeWords(labels: Pick<EvermindConsoleLabels, 'sizeB' | 'sizeKB' | 'sizeMB' | 'sizeGB' | 'sizeTB'>, bytes: number): string {
+  const { value, unit } = byteSize(bytes);
+  return fill(labels[`size${unit}`], { n: value });
+}
 
 /** The static strings a bundle may carry. Parametric ones are mapped below. */
 const STATIC_KEYS = [
@@ -20,6 +27,7 @@ const STATIC_KEYS = [
   'flushCta', 'flushing', 'flushedNone', 'inspectTitle', 'inspectEmpty', 'kindText',
   'kindDelta', 'deltaEntry', 'refresh', 'errorGeneric',
   'importTitle', 'importHint', 'importCta', 'importing', 'importNothing',
+  'sizeB', 'sizeKB', 'sizeMB', 'sizeGB', 'sizeTB',
   'quarantinedBadge', 'targetsTitle', 'targetsHint', 'targetsEmpty', 'targetSelfBadge',
   'targetBuildBadge', 'targetUnseeded', 'targetInferenceOn', 'targetConnected', 'targetFrozen',
   'testTitle', 'testHint', 'testPlaceholder', 'testRunCta', 'testReadinessCta', 'testRunning',
@@ -48,7 +56,7 @@ export function evermindLabelsFromBundle(bundle: Readonly<Record<string, string>
   const flushedN = s('flushedN');
   if (flushedN) out.flushedN = (merged, version) => fill(flushedN, { merged, version });
   const importDone = s('importDone');
-  if (importDone) out.importDone = (absorbed, version, compacted, savedKb) => fill(importDone, { absorbed, version, compacted, savedKb });
+  if (importDone) out.importDone = (absorbed, version, compacted, saved) => fill(importDone, { absorbed, version, compacted, saved });
   const quarantinedHint = s('quarantinedHint');
   if (quarantinedHint) out.quarantinedHint = (reason) => fill(quarantinedHint, { reason });
   const targetSeeded = s('targetSeeded');

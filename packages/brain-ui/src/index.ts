@@ -187,7 +187,7 @@ export type { InferenceModeFirstRunProps } from './inferenceMode/InferenceModeFi
 export { DEFAULT_INFERENCE_MODE_LABELS, INFERENCE_MODE_LABEL_FIELDS, inferenceModeCopy } from './inferenceMode/labels';
 export type { InferenceModeLabels } from './inferenceMode/labels';
 export type { LocalModelLabels, LocalModelLabelLookup } from './localModels/labels';
-export { formatDownloadSize, formatParams, formatContextTokens } from './localModels/localModelView';
+export { formatParams, formatContextTokens } from './localModels/localModelView';
 export type { PromptOptionsLabels } from './promptOptions/types';
 // The model-choice domain itself lives in brain-embedded (the extension host shares
 // it and cannot import React); re-exported here so a UI consumer has one import site.
@@ -400,7 +400,7 @@ export { userPromptHistory, stepHistory, PROMPT_HISTORY_CAP } from './composer/p
 export { useUploadGate } from './composer/useUploadGate';
 export type { UploadGate, UploadGateNotice } from './composer/useUploadGate';
 // THE attachment preview — a turn's pictures/files and the composer's chips open it.
-export { AttachmentPreview, formatFileSize } from './attachments/AttachmentPreview';
+export { AttachmentPreview } from './attachments/AttachmentPreview';
 export type { AttachmentPreviewProps } from './attachments/AttachmentPreview';
 export { useAttachmentPreview } from './attachments/useAttachmentPreview';
 export type { AttachmentPreviewState } from './attachments/useAttachmentPreview';

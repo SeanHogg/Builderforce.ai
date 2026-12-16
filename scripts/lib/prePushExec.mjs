@@ -188,12 +188,12 @@ async function execute(root, task, budgetEnd) {
       break;
     }
     if (step.timedOut) { status = 'timeout'; reason = `timed out (${notVerified})`; break; }
-    if (step.notFound || (step.code !== 0 && isNotFoundExit(step.code))) { status = 'warn'; reason = `tool not found (${step.out.trim().split('\n').pop()}); install it or run pnpm install in ${task.dir}`; break; }
+    if (step.notFound || (step.code !== 0 && isNotFoundExit(step.code))) { status = 'warn'; reason = `tool not found (${step.out.trim().split('\n').pop()}); install it or run pnpm install at the repo root (${task.dir} is a workspace project)`; break; }
     if (step.tooling) { status = 'warn'; reason = `tooling error (${step.out.trim().split('\n').pop()}); ${notVerified}`; break; }
     if (step.code === 0) continue;
     if (task.advisory) { status = 'warn'; reason = 'advisory: CI does not run this check'; advisoryOnly = true; break; }
-    if (task.soft) { status = 'warn'; reason = `install problem in ${task.dir}; run pnpm install`; break; }
-    if (isCrash(step)) { status = 'warn'; reason = `tool crashed or a dependency is missing; run pnpm install in ${task.dir}`; break; }
+    if (task.soft) { status = 'warn'; reason = `install problem in ${task.dir}; run pnpm install at the repo root`; break; }
+    if (isCrash(step)) { status = 'warn'; reason = `tool crashed or a dependency is missing; run pnpm install at the repo root`; break; }
     status = 'fail';
     break;
   }

@@ -49,12 +49,15 @@ export function runtimeDeclaredNames(manifest) {
   return new Set([...Object.keys(manifest.dependencies ?? {}), ...Object.keys(manifest.peerDependencies ?? {})]);
 }
 
+/** The specifiers that wire a LOCAL package: the workspace protocol, or a path. */
+const LOCAL_SPEC = /^(?:workspace|link|file):/;
+
 /**
- * The local packages a manifest wires by `link:`/`file:`.
+ * The local packages a manifest wires by `workspace:` (or a `link:`/`file:` path).
  *
  * This is the SECOND way a project resolves a source-only package, and missing it
  * makes a guard cry wolf: `brain-embedded` reaches `@builderforce/agent-stall`
- * through `link:../packages/agent-stall` and a `node_modules` symlink, with no
+ * through `workspace:*` and a `node_modules` symlink, with no
  * tsconfig `paths` entry at all — under `moduleResolution: Bundler`, tsc follows
  * the package's own `exports` straight into its `src`.
  *
@@ -65,7 +68,7 @@ export function linkedPackageNames(manifest) {
   const specs = { ...manifest.dependencies, ...manifest.devDependencies };
   return new Set(
     Object.entries(specs)
-      .filter(([, spec]) => typeof spec === 'string' && (spec.startsWith('link:') || spec.startsWith('file:')))
+      .filter(([, spec]) => typeof spec === 'string' && LOCAL_SPEC.test(spec))
       .map(([name]) => name),
   );
 }

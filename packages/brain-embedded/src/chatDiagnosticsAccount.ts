@@ -2,6 +2,7 @@
  * The account half of the "Copy diagnostics" report (split out of `chatDiagnostics.ts`, which re-exports the public names here):
  * model funding classification, the token-allowance thresholds, and the meter / spend line formatters.
  */
+import { formatBytes } from '@builderforce/format-bytes';
 import type { SpendSavingsSummary } from './spendSavings';
 import type { ChatDiagnosticsAccount, ChatDiagnosticsMeter } from './chatDiagnosticsTypes';
 import { PROJECT_EVERMIND_MODEL_PREFIX } from './modelChoice';
@@ -42,16 +43,11 @@ const METER_LABEL: Record<string, string> = {
   cloud_runs: 'Cloud runs',
 };
 
-/** Render a meter amount in its own unit (bytes get scaled; everything else counts). */
+/** Render a meter amount in its own unit (bytes through the shared formatter; everything else counts). */
 function fmtMeterValue(value: number, unit: string): string {
   if (value < 0) return '∞';
   if (unit !== 'bytes') return value.toLocaleString('en-US');
-  if (value < 1024) return `${value} B`;
-  const units = ['KB', 'MB', 'GB', 'TB'];
-  let v = value / 1024;
-  let i = 0;
-  while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
-  return `${v >= 10 ? Math.round(v) : Math.round(v * 10) / 10} ${units[i]}`;
+  return formatBytes(value);
 }
 
 /** "12,345 / 250,000 credits (5%) · 237,655 left" — or "… (unlimited)". */

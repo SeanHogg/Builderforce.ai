@@ -8,7 +8,7 @@
  * sentence reads the same whatever the number: bytes as MB/GB, days as "N days", credits and
  * counts grouped, `-1` as "unlimited", a flag as "included" / "not included".
  */
-import { formatStorageBytes } from '../../infrastructure/email/storageCapEmailTemplates';
+import { formatBytes } from '@builderforce/format-bytes';
 import type { PricingContract, PricingContractLimit } from '../pricing/pricingContract';
 
 const TOKEN = /\{\{\s*plan\.([a-z]+)\.([A-Za-z0-9]+)\s*\}\}/g;
@@ -17,7 +17,7 @@ const TOKEN = /\{\{\s*plan\.([a-z]+)\.([A-Za-z0-9]+)\s*\}\}/g;
 export function formatLimitValue(limit: Pick<PricingContractLimit, 'value' | 'unit'>): string {
   if (typeof limit.value === 'boolean') return limit.value ? 'included' : 'not included';
   if (limit.value < 0) return 'unlimited';
-  if (limit.unit === 'bytes') return formatStorageBytes(limit.value);
+  if (limit.unit === 'bytes') return formatBytes(limit.value);
   if (limit.unit === 'days') return `${limit.value} ${limit.value === 1 ? 'day' : 'days'}`;
   return limit.value.toLocaleString('en-US');
 }

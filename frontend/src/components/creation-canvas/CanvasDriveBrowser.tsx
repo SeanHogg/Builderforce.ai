@@ -32,7 +32,7 @@ import { useTranslations } from 'next-intl';
 import styles from './styles/panels.module.css';
 import adsStyles from './styles/ads.module.css';
 import { driveApi, type DriveConnection, type DriveItem, type DriveProviderStatus } from '@/lib/driveApi';
-import { formatBytes } from '@/lib/formatBytes';
+import { formatBytes } from '@builderforce/format-bytes';
 import { faultMessage } from '@/lib/apiClient';
 /** One step of the walk. The root has no id — each provider names it itself. */
 interface Crumb {

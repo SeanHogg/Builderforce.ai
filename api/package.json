@@ -103,21 +103,5 @@
     "vite": "^8.1.6",
     "vitest": "^4.1.12",
     "wrangler": "^4.157.0"
-  },
-  "pnpm": {
-    "patchedDependencies": {
-      "@seanhogg/builderforce-memory@2026.10.100": "../packages/agent-tools/patches/builderforce-memory-2026.10.100.patch"
-    },
-    "overrides": {
-      "sharp": "0.35.5",
-      "esbuild": "^0.28.2",
-      "@jridgewell/sourcemap-codec": "^1.6.0",
-      "image-size": "^2.0.3",
-      "smol-toml@<1.9.0": "^1.9.0",
-      "vite@<8.1.6": "^8.1.6",
-      "cross-spawn@<7.1.0": "^7.1.0",
-      "ws@<8.23.0": "^8.23.0",
-      "node-forge@<1.4.4": "^1.4.4"
-    }
   }
 }

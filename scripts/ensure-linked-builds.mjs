@@ -41,9 +41,11 @@ import { readSourcePackages } from './sourcePackages.mjs';
 
 const repo = fileURLToPath(new URL('..', import.meta.url));
 const SKIP_DIRS = new Set(['node_modules', 'dist', '.git', '.turbo', 'coverage', '.vitest-cache', '.vite']);
-const PACKAGE_INPUTS = ['tsup.config.ts', 'tsup.config.mjs', 'tsup.config.js', 'tsconfig.json', 'package.json', 'pnpm-lock.yaml', '.npmrc'];
-const REPO_INPUTS = ['scripts/ensure-linked-builds.mjs', 'scripts/linkedPackages.mjs', 'scripts/tsup.base.mjs',
-  'scripts/install-brain-workspace.mjs', 'scripts/sourcePackages.mjs', 'scripts/lib/tsconfigPaths.mjs', 'scripts/check-browser-dist.mjs'];
+const PACKAGE_INPUTS = ['tsup.config.ts', 'tsup.config.mjs', 'tsup.config.js', 'tsconfig.json', 'package.json'];
+// The root workspace's lockfile and config resolve every package's dependencies (there is no per-package lockfile).
+const REPO_INPUTS = ['scripts/ensure-linked-builds.mjs', 'scripts/linkedPackages.mjs', 'scripts/lib/workspacePackages.mjs',
+  'scripts/tsup.base.mjs', 'scripts/sourcePackages.mjs', 'scripts/lib/tsconfigPaths.mjs', 'scripts/check-browser-dist.mjs',
+  'pnpm-lock.yaml', 'pnpm-workspace.yaml'];
 const STAMP = '.build-inputs';
 
 function* packageInputs(dir, manifest, seen = new Set()) {
@@ -63,7 +65,7 @@ function inputDigest(dir, manifest) {
   const hash = createHash('sha256');
   hash.update(JSON.stringify([process.platform, process.arch, process.versions.node]));
   const seen = new Set();
-  const inputs = new Set([...packageInputs(dir, manifest, seen), ...REPO_INPUTS.map((file) => join(repo, file))]);
+  const inputs = new Set([...packageInputs(dir, manifest, seen), ...REPO_INPUTS.map((file) => join(repo, file)).filter(existsSync)]);
   // Brain's tsup aliases can bundle registry entries even when they have no local link.
   if (seen.has(realpathSync(join(repo, 'packages', 'brain-embedded')))) {
     const sourceDirs = new Set(readSourcePackages(repo).map(({ relative }) => relative.split('/src/')[0]));

@@ -67,8 +67,9 @@ export function pathTouches(files, prefixes) {
 /**
  * True when a change to `file` can reach consumers that compile SHARED SOURCE (api, documents, kernel, agent): it lies under
  * `packages/` and not inside a BUILT package. A built package (a `package.json` whose `exports` do not point at `src/`, per
- * `readSourcePackages`) ships a `dist/` and reaches its consumers through `link:` specifiers, which `dependencyDirs` already
- * follows, so it selects exactly its dependents. Anything under `packages/` that is not a known built package stays shared source.
+ * `readSourcePackages`) ships a `dist/` and reaches its consumers through `workspace:` dependencies, which `dependencyDirs`
+ * already follows, so it selects exactly its dependents. Anything under `packages/` that is not a known built package stays
+ * shared source.
  */
 export function isSharedSourcePath(file, builtDirs) {
   if (!file.startsWith('packages/')) return false;
@@ -88,9 +89,15 @@ function builtPackageDirs() {
   return builtDirs;
 }
 
+/**
+ * The root workspace's install inputs: ONE lockfile and ONE workspace config resolve every project's dependencies (and
+ * the root manifest pins the package manager), so a change to any of them can change what every build installs.
+ */
+export const WORKSPACE_INSTALL_FILES = ['pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json'];
+
 export function affectedBuilds(files, full = false) {
   const touches = (...paths) => full || pathTouches(files, paths);
-  const sharedBuild = touches('.github', 'scripts', '.nvmrc', '.dockerignore');
+  const sharedBuild = touches('.github', 'scripts', '.nvmrc', '.dockerignore', ...WORKSPACE_INSTALL_FILES);
   // These consumers compile source aliases and enforce the shared package registry.
   const builtDirs = builtPackageDirs();
   const sharedSource = full || files.some((file) => isSharedSourcePath(file, builtDirs));
@@ -113,7 +120,8 @@ export function affectedBuilds(files, full = false) {
     distribution,
     mcp: api || distribution,
     cdn,
-    dotnet: sharedBuild || touches('frontend/package.json', 'frontend/pnpm-lock.yaml', 'infra/cdn'),
+    // The webcontainers version the frontend installed lives in its manifest and the root lockfile (a sharedBuild input).
+    dotnet: sharedBuild || touches('frontend/package.json', 'infra/cdn'),
     action: sharedBuild || distribution || touches('actions'),
     help: sharedBuild || touches('docs-site'),
     npm: {

@@ -44,14 +44,13 @@ export function chipPreviewItem(a: ComposerAttachment): AttachmentPreviewItem {
   };
 }
 
-function AttachmentChipsInner({ items, onRemove, labels, previewLabels, download, locale }: {
+function AttachmentChipsInner({ items, onRemove, labels, previewLabels, download }: {
   items: readonly ComposerAttachment[];
   onRemove: (key: string) => void;
   labels: ComposerLabels;
   previewLabels: AttachmentPreviewLabels;
   /** Saves a chip's original from its preview; the browser's download when omitted. */
   download?: AttachmentDownload;
-  locale?: string;
 }) {
   const preview = useAttachmentPreview();
   // The chip behind an open preview changed: its upload landed (a new key, the same file on
@@ -99,7 +98,7 @@ function AttachmentChipsInner({ items, onRemove, labels, previewLabels, download
           </span>
         );
       })}
-      <AttachmentPreview item={preview.item} onClose={preview.close} labels={previewLabels} download={download} locale={locale} />
+      <AttachmentPreview item={preview.item} onClose={preview.close} labels={previewLabels} download={download} />
     </div>
   );
 }

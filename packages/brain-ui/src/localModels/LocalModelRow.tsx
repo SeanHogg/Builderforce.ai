@@ -63,7 +63,7 @@ export function LocalModelRow({ row, labels, active, failed, locale, onSelect, o
 
       {row.state === 'absent' && (
         <button type="button" className="bf-lmodel__action" onClick={() => onDownload(row.ref)}>
-          {downloadActionLabel(row, labels, locale)}
+          {downloadActionLabel(row, labels)}
         </button>
       )}
 

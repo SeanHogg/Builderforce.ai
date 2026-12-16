@@ -1,3 +1,0 @@
-minimumReleaseAgeExclude:
-  - '@seanhogg/builderforce-webcontainers-core@2026.11.29'
-  - '@seanhogg/builderforce-webcontainers@2026.11.29'

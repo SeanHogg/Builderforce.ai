@@ -99,6 +99,26 @@ test('regression: insights stages its publish when OIDC grants only stage publis
   assert.equal(job['stage-on-oidc-denial'], true);
 });
 
+test('regression: single root workspace (2026-12-16) — the root lockfile, workspace config and manifest select every build', () => {
+  for (const file of ['pnpm-lock.yaml', 'pnpm-workspace.yaml', 'package.json']) {
+    const { npm, ...plan } = affectedBuilds([file]);
+    assert.ok(Object.values(plan).every(Boolean), `${file} selects every scope`);
+    assert.equal(npm.include.length, 5, `${file} selects every npm package`);
+  }
+  // A package's own manifest is not a workspace install input: it selects only its dependents.
+  assert.equal(affectedBuilds(['packages/studio/package.json']).api, false);
+});
+
+test('regression: single root workspace (2026-12-16) — workspace: dependencies are followed like links were', () => {
+  // frontend depends on packages/sdk by `workspace:*`; a change there reaches the frontend and the extension's webview.
+  const plan = affectedBuilds(['packages/sdk/src/index.ts']);
+  assert.equal(plan.frontend, true);
+  assert.deepEqual(plan.npm.include.map(({ dir }) => dir), ['packages/sdk']);
+  // The .NET bundle mirror follows the frontend manifest (and, through sharedBuild, the root lockfile).
+  assert.equal(affectedBuilds(['frontend/package.json']).dotnet, true);
+  assert.equal(affectedBuilds(['frontend/src/app/page.tsx']).dotnet, false);
+});
+
 test('regression: libraries live under packages/', () => {
   // The Brain library selects exactly what it selected from the top level: its linked dependents,
   // not the shared-source consumers (api, agent, kernel, documents) a `packages/*` change normally selects.

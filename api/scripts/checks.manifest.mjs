@@ -23,6 +23,15 @@ export default [
   // projects that carry the package transitively — with no entry at all — are
   // invisible. See scripts/pinnedDependencies.mjs.
   ['check:pinned-deps', '../../scripts/check-pinned-deps.mjs'],
+  ['check:pinned-deps-rules', '../../scripts/pinnedDependencies.test.mjs'],
+  // Also repo-level: ONE pnpm workspace at the repo root — one lockfile, settings only at the root, every project a
+  // member, local packages by `workspace:*`. The rules' own test and the shared workspace reader's run next to it.
+  ['check:single-workspace', '../../scripts/check-single-workspace.mjs'],
+  ['check:single-workspace-rules', '../../scripts/check-single-workspace.test.mjs'],
+  ['check:workspace-packages', '../../scripts/lib/workspacePackages.test.mjs'],
+  ['check:linked-packages', '../../scripts/linkedPackages.test.mjs'],
+  ['check:pnpm-lockfile', '../../scripts/lib/pnpmLockfile.test.mjs'],
+  ['check:pre-push-install', '../../scripts/lib/prePushInstall.test.mjs'],
   // Also repo-level (docs/done/2026-11.md, typed entity ids archive §8): every UUID check and whole-string integer id parse goes through
   // packages/local-first/src/entityId.ts; the non-id sites and the api's §7 UUID sweep are in
   // scripts/entity-id-parsing.allowlist.mjs. Its matcher's own test runs next to it (plain node:test).

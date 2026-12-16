@@ -14,7 +14,7 @@
  * render the same activity from the same value.
  */
 
-import { formatBytes as sharedFormatBytes } from '@builderforce/format-bytes';
+import { formatBytes } from '@builderforce/format-bytes';
 
 /**
  * The phase a run is in. Ordered roughly as a turn moves through them, though a
@@ -165,18 +165,6 @@ export function betweenTurnsActivity(step: number, startedAt: number): BrainRunA
 /** The live activity while the context fold summarises the transcript's middle (a model call of its own). */
 export function contextFoldActivity(step: number, startedAt: number): BrainRunActivity {
   return { phase: 'thinking', label: CONTEXT_FOLD_LABEL, startedAt, step };
-}
-
-/**
- * Human-readable byte size — `812 B`, `12.4 KB`, `3072.0 KB`: THE shared formatter
- * (`@builderforce/format-bytes`) capped at KB, so a large size reads as it always has.
- * THE size formatter for this package: the triage report's tool-result sizes, the turn
- * log's argument bytes and the live composing indicator all render a size the same way,
- * so a reader who learns to read "21.1 KB" in one place reads the same number in the
- * other two.
- */
-export function formatBytes(bytes: number): string {
-  return sharedFormatBytes(bytes, { maxUnit: 'KB' });
 }
 
 /** Compact elapsed for a REPORT line (not the live UI, which has its own ticker). */

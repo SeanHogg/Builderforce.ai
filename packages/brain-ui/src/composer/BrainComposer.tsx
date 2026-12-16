@@ -269,7 +269,6 @@ function BrainComposerInner(props: BrainComposerProps) {
         labels={labels}
         previewLabels={previewLabels}
         download={attachments.onDownload}
-        locale={account?.locale}
       />
     )
     : null;

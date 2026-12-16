@@ -2,8 +2,8 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { formatBytes } from "@builderforce/format-bytes";
 import {
-  formatBytes,
   isModelCached,
   checkLocalBrainRequirements,
   MIN_DISK_BYTES,
@@ -14,19 +14,22 @@ import {
 
 describe("formatBytes", () => {
   it("formats bytes below 1 MB as KB", () => {
-    expect(formatBytes(512 * 1024)).toBe("512 KB");
+    // regression: one byte format everywhere (2026-12-16)
+    expect(formatBytes(512 * 1024)).toBe("512.0 KB");
   });
 
   it("formats bytes in the MB range", () => {
-    expect(formatBytes(900 * 1024 ** 2)).toBe("900 MB");
+    // regression: one byte format everywhere (2026-12-16)
+    expect(formatBytes(900 * 1024 ** 2)).toBe("900.0 MB");
   });
 
   it("formats bytes in the GB range", () => {
     expect(formatBytes(1.5 * 1024 ** 3)).toBe("1.5 GB");
   });
 
-  it("formats 0 bytes as KB", () => {
-    expect(formatBytes(0)).toBe("0 KB");
+  it("formats 0 bytes as B", () => {
+    // regression: one byte format everywhere (2026-12-16)
+    expect(formatBytes(0)).toBe("0 B");
   });
 
   it("formats exactly 1 GB", () => {

@@ -62,14 +62,21 @@ export function pinFor(name) {
 }
 
 /**
- * Where a manifest states an override, across the two shapes in this repo.
+ * Where a project states an override, across the shapes pnpm and npm read.
  *
- * pnpm reads `pnpm.overrides`; npm reads top-level `overrides`. `webdit` and
- * `docs-site` are npm workspaces and use the second, everything else uses the
- * first, and a project may legitimately carry both if it is installed either way.
+ * The repo is ONE pnpm workspace, and pnpm reads overrides from the workspace
+ * root's `pnpm-workspace.yaml` only — so the root project passes that parsed file
+ * as `workspace`. npm reads a manifest's top-level `overrides` (the standalone
+ * npm project `clients/vscode/analyzers`). A `pnpm.overrides` field is still
+ * read so a stray one is reported by value; the single-workspace guard rejects
+ * the field itself.
+ *
+ * @param {Record<string, any>} manifest
+ * @param {Record<string, any>} [workspace] The root `pnpm-workspace.yaml`, parsed (root project only).
  */
-export function overrideEntries(manifest) {
+export function overrideEntries(manifest, workspace) {
   return [
+    ['pnpm-workspace.yaml overrides', workspace?.overrides],
     ['pnpm.overrides', manifest?.pnpm?.overrides],
     ['overrides', manifest?.overrides],
   ].filter(([, table]) => table && typeof table === 'object');
@@ -86,13 +93,13 @@ export function overrideEntries(manifest) {
  *
  * @returns {{ where: string, value: string }[]}
  */
-export function declaredPins(manifest, name) {
+export function declaredPins(manifest, name, workspace) {
   const found = [];
   for (const field of ['dependencies', 'devDependencies', 'optionalDependencies']) {
     const value = manifest?.[field]?.[name];
     if (typeof value === 'string') found.push({ where: field, value });
   }
-  for (const [where, table] of overrideEntries(manifest)) {
+  for (const [where, table] of overrideEntries(manifest, workspace)) {
     const value = table[name];
     if (typeof value !== 'string') continue;
     // `$name` defers to this manifest's own requirement for the same package.
@@ -107,8 +114,8 @@ export function declaredPins(manifest, name) {
 }
 
 /** True when a manifest states the pin somewhere an installer will act on. */
-export function statesOverride(manifest, name) {
-  return overrideEntries(manifest).some(([, table]) => typeof table[name] === 'string');
+export function statesOverride(manifest, name, workspace) {
+  return overrideEntries(manifest, workspace).some(([, table]) => typeof table[name] === 'string');
 }
 
 /**

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { activityTarget, visitTarget, shortenTarget, toolActivity, describeLiveStep, midRunNotice, formatBytes } from './runActivity';
+import { formatBytes } from '@builderforce/format-bytes';
+import { activityTarget, visitTarget, shortenTarget, toolActivity, describeLiveStep, midRunNotice } from './runActivity';
 
 describe('activityTarget', () => {
   it('names the file a read is aimed at', () => {

@@ -1,5 +1,8 @@
 name: Prepare Brain packages
-description: Install the Brain workspace and restore or build the linked Brain packages.
+description: >
+  Restore or build the Brain packages' dist (cached), then build any other stale local dist the job's consumers use.
+  The caller installs first with .github/actions/pnpm-install and `ignore-scripts: 'true'`, so the packages' own
+  `prepare` scripts do not rebuild what this restores from the cache.
 inputs:
   mode:
     description: >
@@ -9,13 +12,15 @@ inputs:
       cannot see each other's save and would otherwise all rebuild and all try to reserve the same key.
     required: false
     default: save
+  consumers:
+    description: >
+      Project directories (space- or newline-separated) whose local built packages (studio, sdk, …) the job needs;
+      each stale one is built and stamped (scripts/ensure-linked-builds.mjs). Empty: only the Brain packages.
+    required: false
+    default: ''
 runs:
   using: composite
   steps:
-    - name: Install Brain workspace with frozen locks
-      shell: bash
-      run: node scripts/install-brain-workspace.mjs
-
     - name: Hash Brain build inputs
       id: inputs
       shell: bash
@@ -48,3 +53,16 @@ runs:
       env:
         NODE_OPTIONS: --max-old-space-size=6144
       run: node scripts/ensure-linked-builds.mjs --include-roots packages/brain-ui
+
+    # The consumers' other local built packages: an install with --ignore-scripts ran no `prepare`, and vitest's
+    # globalSetup (`ensure-linked-builds --check`) refuses an unstamped dist.
+    - name: Build the consumers' local packages
+      if: inputs.consumers != ''
+      shell: bash
+      env:
+        NODE_OPTIONS: --max-old-space-size=6144
+        CONSUMERS: ${{ inputs.consumers }}
+      run: |
+        set -f
+        # shellcheck disable=SC2086 # one directory per word
+        node scripts/ensure-linked-builds.mjs $CONSUMERS

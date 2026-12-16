@@ -5,7 +5,7 @@ import styles from './styles/panels.module.css';
 import { CanvasPanelFilters } from './CanvasPanelFilters';
 import { CanvasDriveBrowser } from './CanvasDriveBrowser';
 import type { CanvasFile, CanvasFileCategory } from '@/lib/canvasDocuments';
-import { formatBytes } from '@/lib/formatBytes';
+import { formatBytes } from '@builderforce/format-bytes';
 
 const CATEGORY_ICON: Readonly<Record<CanvasFileCategory, string>> = {
   document: '▤', presentation: '▣', diagram: '◈', spreadsheet: '▦',

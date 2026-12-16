@@ -23,6 +23,7 @@
  * connecting a mailbox to run a campaign has not agreed to let us delete mail.
  */
 
+import { formatBytes } from '@builderforce/format-bytes';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { GOOGLE_OAUTH_ENDPOINTS, MICROSOFT_OAUTH_ENDPOINTS, isProviderOAuthConfigured } from '../shared/providerOAuthConnect';
 import { base64UrlDecode, bytesToBase64, base64UrlEncode, base64UrlToBytes } from '../../domain/shared/bytes';
@@ -252,8 +253,7 @@ export const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
 
 /** The refusal for an attachment past {@link MAX_ATTACHMENT_BYTES}. */
 export function attachmentTooLargeMessage(filename: string, byteSize: number): string {
-  const mb = (n: number) => `${(n / (1024 * 1024)).toFixed(1)} MB`;
-  return `"${filename}" is ${mb(byteSize)}, over the ${mb(MAX_ATTACHMENT_BYTES)} limit. Open it in your mail client instead.`;
+  return `"${filename}" is ${formatBytes(byteSize)}, over the ${formatBytes(MAX_ATTACHMENT_BYTES)} limit. Open it in your mail client instead.`;
 }
 
 /**

@@ -45,6 +45,7 @@
  * teaches sellers to ignore the panel, which costs more than the warnings save.
  */
 
+import { formatBytes } from '@builderforce/format-bytes';
 import { asJsonRecord } from '../../domain/shared/json';
 import {
   resolveListingHarness,
@@ -392,7 +393,7 @@ function runtimeChecks(input: StageInput): StageCheck[] {
   }
 
   if (document) {
-    found.push(check('runtime.document', 'runs', 'pass', `Document present · ${Math.round(document.length / 1024)} KB`));
+    found.push(check('runtime.document', 'runs', 'pass', `Document present · ${formatBytes(document.length)}`));
 
     // The one that matters most and is easiest to miss: a CDN reference works on the
     // author's machine and is a blank screen behind a corporate proxy or an offline

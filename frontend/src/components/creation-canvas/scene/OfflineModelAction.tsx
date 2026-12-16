@@ -1,6 +1,6 @@
 import { useTranslations } from 'next-intl';
 import type { UseOfflineModelResult } from '@/hooks/useOfflineModel';
-import { formatBytes } from '@/lib/formatBytes';
+import { formatBytes } from '@builderforce/format-bytes';
 import sceneStyles from './Scene.module.css';
 
 /**

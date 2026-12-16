@@ -5,7 +5,7 @@
  */
 
 import type { KNode } from '@seanhogg/builderforce-memory/knowledge';
-import { formatBytes } from '../formatBytes';
+import { formatBytes } from '@builderforce/format-bytes';
 import type { KnowledgeGraphLabels } from '../labels';
 import { fillTemplate } from '../template';
 import { edgeKindLabel } from '../names';

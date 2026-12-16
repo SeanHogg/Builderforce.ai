@@ -1,3 +1,4 @@
+import { formatBytes } from "@builderforce/format-bytes";
 import {
   buildImageResizeSideGrid,
   getImageMetadata,
@@ -53,6 +54,6 @@ export async function normalizeBrowserScreenshot(
 
   const best = smallest?.buffer ?? buffer;
   throw new Error(
-    `Browser screenshot could not be reduced below ${(maxBytes / (1024 * 1024)).toFixed(0)}MB (got ${(best.byteLength / (1024 * 1024)).toFixed(2)}MB)`,
+    `Browser screenshot could not be reduced below ${formatBytes(maxBytes)} (got ${formatBytes(best.byteLength)})`,
   );
 }

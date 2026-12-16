@@ -16,7 +16,8 @@ describe("HostMemoryLow", () => {
     const error = new HostMemoryLow(1700 * MB, 1600 * MB);
     expect(error.code).toBe("host_memory_low");
     expect(error.usedBytes).toBe(1700 * MB);
-    expect(error.message).toContain("1700 MB in use of 1600 MB allowed");
+    // regression: one byte format everywhere (2026-12-16)
+    expect(error.message).toContain("1.7 GB in use of 1.6 GB allowed");
   });
 });
 

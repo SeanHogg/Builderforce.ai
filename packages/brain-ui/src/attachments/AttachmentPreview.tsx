@@ -13,6 +13,7 @@
  */
 import { memo, useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { formatBytes } from '@builderforce/format-bytes';
 import { browserDownload } from './browserDownload';
 import { safeAttachmentUrl } from './safeUrl';
 import { attachmentPreviewLabels, type AttachmentPreviewLabels } from './labels';
@@ -25,32 +26,17 @@ export interface AttachmentPreviewProps {
   labels?: Partial<AttachmentPreviewLabels>;
   /** Saves the original; defaults to {@link browserDownload}. */
   download?: AttachmentDownload;
-  /** For the file size's units. */
-  locale?: string;
-}
-
-/** The file's size for the person, in their locale's units. */
-export function formatFileSize(bytes: number, locale?: string): string {
-  const [value, unit] = bytes >= 1024 * 1024
-    ? [bytes / (1024 * 1024), 'megabyte']
-    : bytes >= 1024 ? [bytes / 1024, 'kilobyte'] : [bytes, 'byte'];
-  try {
-    return new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'short', maximumFractionDigits: 1 }).format(value);
-  } catch {
-    return `${Math.round(value * 10) / 10} ${unit === 'megabyte' ? 'MB' : unit === 'kilobyte' ? 'KB' : 'B'}`;
-  }
 }
 
 const FOCUSABLE = 'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 
 type DownloadStatus = { kind: 'idle' } | { kind: 'busy' } | { kind: 'done' } | { kind: 'error'; message: string };
 
-function PreviewPanel({ item, onClose, labels, download, locale }: {
+function PreviewPanel({ item, onClose, labels, download }: {
   item: AttachmentPreviewItem;
   onClose: () => void;
   labels: AttachmentPreviewLabels;
   download: AttachmentDownload;
-  locale?: string;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -97,7 +83,7 @@ function PreviewPanel({ item, onClose, labels, download, locale }: {
 
   const imageSrc = safeAttachmentUrl(item.previewUrl ?? (item.type?.startsWith('image/') ? item.downloadUrl : undefined));
   const showImage = isImageItem(item) && !!imageSrc && !broken;
-  const meta = [item.type, item.size != null ? formatFileSize(item.size, locale) : null].filter(Boolean).join(' · ');
+  const meta = [item.type, item.size != null ? formatBytes(item.size) : null].filter(Boolean).join(' · ');
   const canDownload = !!item.downloadUrl;
   const note = status.kind === 'done' ? labels.downloaded
     : status.kind === 'error' ? status.message
@@ -153,7 +139,7 @@ function PreviewPanel({ item, onClose, labels, download, locale }: {
   );
 }
 
-function AttachmentPreviewInner({ item, onClose, labels, download = browserDownload, locale }: AttachmentPreviewProps) {
+function AttachmentPreviewInner({ item, onClose, labels, download = browserDownload }: AttachmentPreviewProps) {
   if (!item) return null;
   const panel = (
     <PreviewPanel
@@ -163,7 +149,6 @@ function AttachmentPreviewInner({ item, onClose, labels, download = browserDownl
       onClose={onClose}
       labels={attachmentPreviewLabels(labels)}
       download={download}
-      locale={locale}
     />
   );
   return typeof document !== 'undefined' ? createPortal(panel, document.body) : panel;

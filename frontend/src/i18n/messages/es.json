@@ -41617,6 +41617,8 @@
         "replicaUnitB": "{value} B",
         "replicaUnitKB": "{value} KB",
         "replicaUnitMB": "{value} MB",
+        "replicaUnitGB": "{value} GB",
+        "replicaUnitTB": "{value} TB",
         "replicaPausedAuth": "En pausa: vuelve a iniciar sesión para seguir enviando.",
         "replicaPausedUnreachable": "En pausa: no se puede acceder al servidor.",
         "replicaPausedProject": "En pausa: este espacio de trabajo está vinculado a otro proyecto.",

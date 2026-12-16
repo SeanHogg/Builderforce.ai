@@ -431,7 +431,7 @@ export type { RunProgress, RepeatedTarget, RepeatStreak } from './runProgress';
 
 // Live, in-flight activity — what the run is doing RIGHT NOW, so a surface can animate
 // the CURRENT step instead of only rendering settled ones.
-export { activityTarget, toolActivity, betweenTurnsActivity, shortenTarget, describeLiveStep, midRunNotice, formatBytes } from './runActivity';
+export { activityTarget, toolActivity, betweenTurnsActivity, shortenTarget, describeLiveStep, midRunNotice } from './runActivity';
 export type { BrainRunActivity, BrainRunPhase } from './runActivity';
 export { resumeStateOf, parseResumeState, RESUME_STEPS, RESUME_FILES } from './run/runResumeState';
 export type { RunResumeState, ResumeTraceEvent } from './run/runResumeState';

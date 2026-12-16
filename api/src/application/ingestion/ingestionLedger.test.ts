@@ -69,7 +69,8 @@ describe('enforceIngestionCap', () => {
     expect(r.allowed).toBe(false);
     if (!r.allowed) {
       expect(r.effectivePlan).toBe('free');
-      expect(r.limit).toBe(50_000_000);
+      // regression: one byte format everywhere (2026-12-16) — allowances are binary sizes.
+      expect(r.limit).toBe(50 * 1024 * 1024);
       expect(r.used).toBe(60_000_000);
     }
   });

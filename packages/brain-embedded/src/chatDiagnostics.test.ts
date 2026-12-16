@@ -113,7 +113,8 @@ describe('formatChatDiagnostics — account block', () => {
     const out = render(baseline({
       account: { ...baseline().account!, meters: [{ key: 'ingestion', unit: 'bytes', used: 5_242_880, limit: 104_857_600, unlimited: false, remaining: 99_614_720, percentUsed: 5 }] },
     }));
-    expect(out).toContain('Data ingested: 5 MB / 100 MB (5%) · 95 MB left');
+    // regression: one byte format everywhere (2026-12-16)
+    expect(out).toContain('Data ingested: 5.0 MB / 100.0 MB (5%) · 95.0 MB left');
   });
 
   it('records the client build and gateway when the host supplies them', () => {

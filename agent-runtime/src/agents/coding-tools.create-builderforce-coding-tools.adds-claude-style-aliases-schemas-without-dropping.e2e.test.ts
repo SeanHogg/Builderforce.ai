@@ -569,8 +569,32 @@ describe("createBuilderForceAgentsCodingTools", () => {
       const result = await readTool.execute("read-cap-1", { path: "huge.txt" });
       const text = extractToolText(result);
       expect(text).toContain("line-0001");
-      expect(text).toContain("[Read output capped at 50KB for this call. Use offset=");
+      // regression: one byte format everywhere (2026-12-16)
+      expect(text).toContain("[Read output capped at 50.0 KB for this call. Use offset=");
       expect(text).not.toContain("line-8000");
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it("regression: one byte format everywhere (2026-12-16) — the read cap note reads like 64.5 KB", async () => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), "builderforce-read-cap-format-"));
+    const filePath = path.join(tmpDir, "huge.txt");
+    const lines = Array.from(
+      { length: 8000 },
+      (_unused, i) => `line-${String(i + 1).padStart(4, "0")}-abcdefghijklmnopqrstuvwxyz`,
+    );
+    await fs.writeFile(filePath, lines.join("\n"), "utf8");
+    try {
+      // 82_560 tokens x 4 chars x 0.2 share = 66_048 bytes = 64.5 KB.
+      const readTool = createSandboxedReadTool({
+        root: tmpDir,
+        bridge: createHostSandboxFsBridge(tmpDir),
+        modelContextWindowTokens: 82_560,
+      });
+      const result = await readTool.execute("read-cap-format-1", { path: "huge.txt" });
+      const text = extractToolText(result);
+      expect(text).toContain("[Read output capped at 64.5 KB for this call. Use offset=");
     } finally {
       await fs.rm(tmpDir, { recursive: true, force: true });
     }

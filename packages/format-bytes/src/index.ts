@@ -1,35 +1,30 @@
 /**
- * THE byte-count formatter shared by the agent runtime, its control UI, the Brain and the knowledge view. Four copies
- * existed (the local-brain system check, the control UI's agent files panel, the Brain's run activity and the knowledge
- * view), each with its own units, rounding and handling of a bad size; this is the knowledge view's copy, extracted.
+ * THE byte-count formatter. Every byte size in the product renders through this package, with one rule and no
+ * per-caller options.
  *
- * The rule: 1024 steps through B, KB, MB, GB and TB. Whole numbers below `decimalsFrom` (default `KB`, so whole bytes),
- * one decimal from it on. Nothing smaller than `minUnit` (default `B`) is shown, so the local-brain check reads 0 bytes as
- * `0 KB`; nothing larger than `maxUnit` (default `TB`), so the Brain's run activity keeps reading `3072.0 KB`. A size that is not a positive finite number (0, negative, NaN, Infinity) reads as zero in `minUnit`: a caller
- * that wants an EMPTY or placeholder label for an unknown size guards before calling.
+ * The rule: 1024 steps through B, KB, MB, GB and TB. Whole bytes below a kilobyte, one decimal from KB up, a space
+ * between number and unit (`0 B`, `512 B`, `12.4 KB`, `3.0 MB`, `1.5 GB`). A size that is not a positive finite number
+ * (0, negative, NaN, Infinity) reads `0 B`: a caller that wants an empty or placeholder label guards before calling.
+ *
+ * `byteSize` is the same rule split into its number and its unit, for a surface that words the unit through its own
+ * locale catalog ("2.0 Ko"). `formatBytes` is that pair joined with a space.
  */
 
-export type ByteUnit = 'B' | 'KB' | 'MB' | 'GB' | 'TB';
+export type ByteSizeUnit = 'B' | 'KB' | 'MB' | 'GB' | 'TB';
 
-const UNITS: readonly ByteUnit[] = ['B', 'KB', 'MB', 'GB', 'TB'];
+const UNITS: readonly ByteSizeUnit[] = ['B', 'KB', 'MB', 'GB', 'TB'];
 
-export interface FormatBytesOptions {
-  /** The smallest unit shown. Default `B`. */
-  minUnit?: ByteUnit;
-  /** The first unit shown with one decimal; every unit below it is a whole number. Default `KB`. */
-  decimalsFrom?: ByteUnit;
-  /** The largest unit shown: a bigger size stays in it (`3072.0 KB` with `KB`). Default `TB`. */
-  maxUnit?: ByteUnit;
-}
-
-export function formatBytes(bytes: number, options: FormatBytesOptions = {}): string {
-  let unit = UNITS.indexOf(options.minUnit ?? 'B');
-  const decimalsFrom = UNITS.indexOf(options.decimalsFrom ?? 'KB');
-  const maxUnit = UNITS.indexOf(options.maxUnit ?? 'TB');
-  let value = Number.isFinite(bytes) && bytes > 0 ? bytes / 1024 ** unit : 0;
-  while (value >= 1024 && unit < maxUnit) {
+export function byteSize(bytes: number): { value: string; unit: ByteSizeUnit } {
+  let unit = 0;
+  let value = Number.isFinite(bytes) && bytes > 0 ? bytes : 0;
+  while (value >= 1024 && unit < UNITS.length - 1) {
     value /= 1024;
     unit += 1;
   }
-  return `${unit >= decimalsFrom ? value.toFixed(1) : String(Math.round(value))} ${UNITS[unit]}`;
+  return { value: unit > 0 ? value.toFixed(1) : String(Math.round(value)), unit: UNITS[unit]! };
+}
+
+export function formatBytes(bytes: number): string {
+  const { value, unit } = byteSize(bytes);
+  return `${value} ${unit}`;
 }

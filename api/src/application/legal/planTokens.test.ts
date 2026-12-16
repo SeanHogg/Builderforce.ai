@@ -11,7 +11,8 @@ const contract = buildPricingContract(
 describe('renderPlanTokens', () => {
   it('substitutes a token from the plan contract, with its unit', () => {
     expect(renderPlanTokens('Free keeps history for {{plan.free.historyRetentionDays}}.', contract)).toBe('Free keeps history for 90 days.');
-    expect(renderPlanTokens('Allowance: {{plan.free.dataStorageBytesPerSeat}}', contract)).toBe('Allowance: 50 MB');
+    // regression: one byte format everywhere (2026-12-16)
+    expect(renderPlanTokens('Allowance: {{plan.free.dataStorageBytesPerSeat}}', contract)).toBe('Allowance: 50.0 MB');
     expect(renderPlanTokens('{{plan.pro.dataStorageBytesPerSeat}} / {{plan.teams.historyRetentionDays}}', contract)).toBe('1.0 GB / 730 days');
   });
 

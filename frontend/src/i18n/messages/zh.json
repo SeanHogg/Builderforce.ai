@@ -41617,6 +41617,8 @@
         "replicaUnitB": "{value} 字节",
         "replicaUnitKB": "{value} KB",
         "replicaUnitMB": "{value} MB",
+        "replicaUnitGB": "{value} GB",
+        "replicaUnitTB": "{value} TB",
         "replicaPausedAuth": "已暂停：请重新登录以继续发送。",
         "replicaPausedUnreachable": "已暂停：无法连接到服务器。",
         "replicaPausedProject": "已暂停：此工作区已关联到另一个项目。",

@@ -6,17 +6,16 @@
  */
 
 import * as vscode from "vscode";
+import { byteSizeText } from "../shared/byteSizeText";
 import { admitHeavy, admitHeavyResampled, type Admission } from "./hostHeapBudget";
 import type { IndexLevelStatus } from "./indexLevels";
-
-const MB = 1048576;
 
 export class HostMemoryLow extends Error {
   readonly code = "host_memory_low";
   constructor(readonly usedBytes: number, readonly budgetBytes: number) {
     super(vscode.l10n.t(
-      "The editor is low on memory ({0} MB in use of {1} MB allowed), so this was not started. Reload the window to free memory, then try again.",
-      Math.round(usedBytes / MB), Math.round(budgetBytes / MB),
+      "The editor is low on memory ({0} in use of {1} allowed), so this was not started. Reload the window to free memory, then try again.",
+      byteSizeText(usedBytes), byteSizeText(budgetBytes),
     ));
     this.name = "HostMemoryLow";
   }

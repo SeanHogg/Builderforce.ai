@@ -1,5 +1,6 @@
 /** Files and host captures arriving on the board — dropped, pasted, attached or captured. */
 import { useCallback, useEffect } from 'react';
+import { formatBytes } from '@builderforce/format-bytes';
 import { TEAMMATE_JOIN_EVENT, type TeammatePayload } from '@/lib/team/teammate';
 import { type CanvasHostCapture, canvasSurface } from '@/lib/canvasHost';
 import type { CreationNodeData, CreationObjectKind } from '../types';
@@ -107,7 +108,7 @@ export function useCanvasFileIntake({ addAtCenter, attachmentBytesStrategy, medi
       // being able to explain what happened — so the journal records each one,
       // with the kind it BECAME. "guide.htm → attachment" is the single line that
       // explains why the agent could not read it.
-      const importDone = journalRef.current.begin('user', 'file.import', `${file.name} · ${Math.max(1, Math.round(file.size / 1024))}KB`);
+      const importDone = journalRef.current.begin('user', 'file.import', `${file.name} · ${formatBytes(file.size)}`);
       const mediaWarnings = new Set<string>();
       const noteMediaFailure = (error: unknown): never => {
         const refusal = mediaRefusalKey(error);

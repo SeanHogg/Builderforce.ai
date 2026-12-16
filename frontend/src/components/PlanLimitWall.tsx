@@ -6,7 +6,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { API_TOP_UP_PATH, isPlanLimitCode, type PlanLimitAction, type PlanLimitUnit } from '@builderforce/spend-contract';
 import { Button } from '@/components/ui/Button';
 import { SlideOutPanel } from '@/components/SlideOutPanel';
-import { formatBytes } from '@/lib/formatBytes';
+import { formatBytes } from '@builderforce/format-bytes';
 import { fetchCreditPacks, startCreditPackCheckout } from '@/lib/creditPacks';
 import { closePlanLimitWall, planAfter, planLimitWallSnapshot, subscribePlanLimitWall, type PlanLimitError } from '@/lib/planLimitError';
 import { upgradeHref } from '@/lib/upgradeHref';

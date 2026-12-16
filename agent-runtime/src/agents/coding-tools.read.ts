@@ -8,6 +8,7 @@ import type { SandboxFsBridge } from "./sandbox/fs-bridge.js";
 import { sandboxWorkspaceFs } from "./sandbox/sandboxWorkspaceFs.js";
 import { sanitizeToolResultImages } from "./tool-images.js";
 import { CHARS_PER_TOKEN } from "@builderforce/tool-output-policy";
+import { formatBytes } from "@builderforce/format-bytes";
 
 // NOTE(steipete): Upstream read now does file-magic MIME detection; we keep the wrapper
 // to normalize payloads and sanitize oversized images before they hit providers.
@@ -52,16 +53,6 @@ function resolveAdaptiveReadMaxBytes(options?: BuilderForceAgentsReadToolOptions
     contextWindowTokens * CHARS_PER_TOKEN * ADAPTIVE_READ_CONTEXT_SHARE,
   );
   return clamp(fromContext, DEFAULT_READ_PAGE_MAX_BYTES, MAX_ADAPTIVE_READ_MAX_BYTES);
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes >= 1024 * 1024) {
-    return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
-  }
-  if (bytes >= 1024) {
-    return `${Math.round(bytes / 1024)}KB`;
-  }
-  return `${bytes}B`;
 }
 
 function getToolResultText(result: AgentToolResult<unknown>): string | undefined {

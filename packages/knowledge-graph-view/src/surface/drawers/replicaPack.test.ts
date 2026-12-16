@@ -24,8 +24,15 @@ describe('the replica row reads the pack (PRD 41 A11 rule 6)', () => {
 
     it('sizes read in B, KB and MB', () => {
         expect(packBytes(L, 312)).toMatch(/312 B/);
-        expect(packBytes(L, 2048)).toMatch(/2 KB/);
-        expect(packBytes({ ...L, surface: { ...L.surface, sync: { ...L.surface.sync, replicaUnitKB: '{value} Ko' } } }, 2048)).toMatch(/2 Ko/);
+        // regression: one byte format everywhere (2026-12-16)
+        expect(packBytes(L, 2048)).toMatch(/2\.0 KB/);
+        // regression: one byte format everywhere (2026-12-16)
+        expect(packBytes({ ...L, surface: { ...L.surface, sync: { ...L.surface.sync, replicaUnitKB: '{value} Ko' } } }, 2048)).toMatch(/2\.0 Ko/);
+    });
+
+    it('regression: one byte format everywhere (2026-12-16) — GB and TB read through their own labels', () => {
+        expect(packBytes(L, 3 * 1024 ** 3)).toBe('3.0 GB');
+        expect(packBytes({ ...L, surface: { ...L.surface, sync: { ...L.surface.sync, replicaUnitTB: '{value} To' } } }, 2 * 1024 ** 4)).toBe('2.0 To');
     });
 
     it('the phase counts dirty keys, and the pill shows the parts while a pack goes', () => {

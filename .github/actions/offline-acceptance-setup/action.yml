@@ -1,12 +1,17 @@
 name: Offline acceptance setup
 description: >
   Shared setup for the packaged offline-work acceptance jobs (Rovr, VSIX, Web): pnpm,
-  Node, and optionally the Playwright browser runtime from qa-e2e.
+  Node, ONE workspace install (qa-e2e when Playwright is wanted, plus the job's own
+  projects), and optionally the Playwright browser runtime from qa-e2e.
 inputs:
   playwright:
-    description: Install the qa-e2e Playwright chromium runtime ('true' or 'false').
+    description: Install qa-e2e and its Playwright chromium runtime ('true' or 'false').
     required: false
     default: 'true'
+  filters:
+    description: More workspace projects the job runs from (see .github/actions/pnpm-install).
+    required: false
+    default: ''
 runs:
   using: composite
   steps:
@@ -17,10 +22,11 @@ runs:
     - uses: actions/setup-node@v6
       with:
         node-version: 24
+    - uses: ./.github/actions/pnpm-install
+      with:
+        filters: ${{ inputs.playwright == 'true' && 'qa-e2e' || '' }} ${{ inputs.filters }}
     - name: Install browser test runtime
       if: ${{ inputs.playwright == 'true' }}
       shell: bash
       working-directory: qa-e2e
-      run: |
-        pnpm install --frozen-lockfile
-        pnpm exec playwright install --with-deps chromium
+      run: pnpm exec playwright install --with-deps chromium

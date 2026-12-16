@@ -4,16 +4,14 @@
  * Run panel's, so they can never disagree. Pure.
  */
 
+import { byteSize } from '@builderforce/format-bytes';
 import { fillTemplate, type KnowledgeGraphLabels } from '../../labels';
 import type { ReplicaState } from '../../types';
 
-/** "12.4 MB", "830 KB", "312 B": the number in the reader's locale, the unit from the labels (so each language writes its own). */
+/** "12.4 MB", "830.0 KB", "312 B": the shared byte rule, with the unit from the labels (so each language writes its own). */
 export function packBytes(labels: KnowledgeGraphLabels, bytes: number): string {
-    const t = labels.surface.sync;
-    const num = (n: number): string => n.toLocaleString(undefined, { maximumFractionDigits: n < 10 ? 1 : 0 });
-    if (bytes >= 1024 * 1024) return fillTemplate(t.replicaUnitMB, { value: num(bytes / (1024 * 1024)) });
-    if (bytes >= 1024) return fillTemplate(t.replicaUnitKB, { value: num(bytes / 1024) });
-    return fillTemplate(t.replicaUnitB, { value: num(bytes) });
+    const { value, unit } = byteSize(bytes);
+    return fillTemplate(labels.surface.sync[`replicaUnit${unit}`], { value });
 }
 
 /** The last pack's line; null when nothing has been sent yet. */

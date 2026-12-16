@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { meterDefinition, type MeterKey, type MeterSnapshot, type MeterUnitKind } from '@builderforce/consumption-contract';
+import { formatBytes } from '@builderforce/format-bytes';
 import { useConsumption } from '@/lib/useConsumption';
 import { Sparkline } from '@/components/charts/Sparkline';
 import { formatCredits } from '@/lib/canvasMoney';
@@ -31,20 +32,12 @@ import { usePlanSummary } from '@/lib/usePlanSummary';
 
 const COLLAPSE_STORAGE_KEY = 'bf.usageMeter.collapsed';
 
-/** Decimal byte steps, largest first. */
-const BYTE_STEPS: ReadonlyArray<readonly [number, string]> = [[1_000_000_000, ' GB'], [1_000_000, ' MB'], [1_000, ' KB']];
-
-/** Per-unit-kind short format (the kind comes from the registry). Unit symbols (K/M/MB/GB) are universal, left literal. */
+/** Per-unit-kind short format (the kind comes from the registry). Bytes go through the one shared byte formatter. */
 function formatAmount(unitKind: MeterUnitKind, n: number, locale: string): string {
   if (n < 0) return '∞';
   // Credits are whole units the person spends and compares to a price, so they are never abbreviated.
   if (unitKind === 'credits') return formatCredits(n, { locale });
-  if (unitKind === 'bytes') {
-    const step = BYTE_STEPS.find(([min]) => n >= min);
-    if (!step) return `${n} B`;
-    const value = n / step[0];
-    return `${Number.isInteger(value) ? value : value.toFixed(1)}${step[1]}`;
-  }
+  if (unitKind === 'bytes') return formatBytes(n);
   return formatCompact(n, locale);
 }
 

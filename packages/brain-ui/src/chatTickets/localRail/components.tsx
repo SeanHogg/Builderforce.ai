@@ -5,6 +5,7 @@
  * optional props; the web app passes none.
  */
 import type React from 'react';
+import { byteSize, type ByteSizeUnit } from '@builderforce/format-bytes';
 import { fill } from '../../spend/format';
 import { V } from '../tokens';
 import type { LocalRailLabels } from './labels';
@@ -77,12 +78,14 @@ export function railTicketLabel(label: string, kindName: string, ref: string, la
   return label || fill(labels.untitledTicket, { kind: kindName, ref });
 }
 
-/** A byte count in the host's units and number format. */
-export function sizeText(bytes: number, labels: LocalRailLabels, locale?: string): string {
-  const number = (n: number) => n.toLocaleString(locale, { maximumFractionDigits: 1 });
-  if (bytes < 1024) return fill(labels.sizeBytes, { n: number(bytes) });
-  if (bytes < 1024 * 1024) return fill(labels.sizeKilobytes, { n: number(bytes / 1024) });
-  return fill(labels.sizeMegabytes, { n: number(bytes / (1024 * 1024)) });
+const SIZE_LABEL: Record<ByteSizeUnit, keyof LocalRailLabels> = {
+  B: 'sizeBytes', KB: 'sizeKilobytes', MB: 'sizeMegabytes', GB: 'sizeGigabytes', TB: 'sizeTerabytes',
+};
+
+/** A byte count by the shared byte rule, in the host's unit words. */
+export function sizeText(bytes: number, labels: LocalRailLabels): string {
+  const { value, unit } = byteSize(bytes);
+  return fill(labels[SIZE_LABEL[unit]], { n: value });
 }
 
 function modeWord(mode: RailSyncSummaryVM['mode'], labels: LocalRailLabels): string {
@@ -98,7 +101,7 @@ export function RailSyncSummary({ summary, labels, locale }: { summary: RailSync
     <div style={summaryRow} role="group" aria-label={labels.summaryAria}>
       <span>{fill(labels.summaryMode, { mode: modeWord(summary.mode, labels) })}</span>
       <span>{summary.destination.kind === 'bound' ? fill(labels.summaryDestination, { destination: summary.destination.label }) : labels.summaryNoAccount}</span>
-      <span>{fill(labels.summaryQueued, { n: summary.queued.items, size: sizeText(summary.queued.bytes, labels, locale) })}</span>
+      <span>{fill(labels.summaryQueued, { n: summary.queued.items, size: sizeText(summary.queued.bytes, labels) })}</span>
       <span style={summary.conflicts > 0 ? { color: STATUS_COLOR.conflict } : undefined}>
         {fill(labels.summaryConflicts, { n: summary.conflicts })}
       </span>

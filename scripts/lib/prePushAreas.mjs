@@ -10,7 +10,8 @@
  *               file within two hops, found by scanning imports — `related` transforms EVERY test file's import graph
  *               before choosing (see lib/prePushRelated.mjs), which took 16 to 19 minutes on api's ~520 files.
  *   vitest      argv prefix of the runner (default `vitest` from <dir>/node_modules); vitestArgs: extra args
- *   needsInstall dirs whose pnpm install should be current (default [dir]); a stale or missing install is a WARNING and the
+ *   needsInstall workspace projects whose part of the root `pnpm install` should be current (default [dir]; compared
+ *               against their importer in the root pnpm-lock.yaml); a stale or missing install is a WARNING and the
  *               area's tasks become `soft` (their failures warn instead of blocking)
  *   testTimeout seconds for this area's vitest tasks (default 150); hitting it is a warning
  *   timeout     seconds per task (default 240); a timed-out task is a warning, not a failure

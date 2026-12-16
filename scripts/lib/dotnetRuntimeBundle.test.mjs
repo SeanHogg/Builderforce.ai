@@ -41,8 +41,29 @@ test('reads the exact version the frontend lockfile resolved, peer suffix droppe
 });
 
 test('reads the real frontend lockfile', () => {
-  const version = lockedVersion(readFileSync(join(root, 'frontend', 'pnpm-lock.yaml'), 'utf8'));
+  // regression: single root pnpm workspace (2026-12-16) — the frontend is the `frontend` importer of the root lockfile.
+  const version = lockedVersion(readFileSync(join(root, 'pnpm-lock.yaml'), 'utf8'), undefined, 'frontend');
   assert.match(version ?? '', /^\d+\.\d+\.\d+/);
+});
+
+test('regression: single root pnpm workspace (2026-12-16) — reads the named importer, never another project\'s entry', () => {
+  const lock = [
+    'lockfileVersion: \'9.0\'', '', 'importers:', '', '  .: {}', '',
+    '  api:', '    dependencies:',
+    "      '@seanhogg/builderforce-webcontainers':", '        specifier: ^2026.11.1', '        version: 2026.11.1',
+    '', '  clients/vscode:', '    devDependencies:',
+    "      '@seanhogg/builderforce-webcontainers':", '        specifier: ^2026.11.4', '        version: 2026.11.7(@types/node@25.5.0)',
+    '      wrangler:', '        specifier: ^4.70.0', '        version: 4.73.0(@cloudflare/workers-types@4.20260101.0)',
+    '', '  frontend:', '    dependencies:',
+    "      '@seanhogg/builderforce-webcontainers':", '        specifier: ^2026.11.4', '        version: 2026.11.5',
+    '', 'packages:', '', "  '@seanhogg/builderforce-webcontainers@2026.11.9':", '    resolution: {integrity: sha512-x}',
+  ].join('\n');
+  assert.equal(lockedVersion(lock, undefined, 'frontend'), '2026.11.5');
+  assert.equal(lockedVersion(lock, undefined, 'clients/vscode'), '2026.11.7');
+  assert.equal(lockedVersion(lock, 'wrangler', 'clients/vscode'), '4.73.0');
+  assert.equal(lockedVersion(lock, 'wrangler', 'frontend'), null);
+  assert.equal(lockedVersion(lock, undefined, 'worker'), null);
+  assert.equal(lockedVersion(lock), null, 'the root importer declares nothing');
 });
 
 test('keys every file under webcontainers/dotnet/<version>/ and uploads the manifest last', () => {

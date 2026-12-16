@@ -109,4 +109,27 @@ describe("tool image sanitizing", () => {
     }
     expect(image.mimeType).toBe("image/jpeg");
   });
+
+  it("regression: one byte format everywhere (2026-12-16) — the omitted-image note reads sizes like 1.5 KB", async () => {
+    const width = 200;
+    const height = 200;
+    const raw = Buffer.alloc(width * height * 3);
+    let seed = 12345;
+    for (let i = 0; i < raw.length; i += 1) {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      raw[i] = seed & 0xff;
+    }
+    const noisyPng = await sharp(raw, { raw: { width, height, channels: 3 } }).png().toBuffer();
+
+    const out = await sanitizeContentBlocksImages(
+      [{ type: "image" as const, data: noisyPng.toString("base64"), mimeType: "image/png" }],
+      "test",
+      { maxBytes: 1_536, maxDimensionPx: 200 },
+    );
+    const note = out.find((b) => b.type === "text");
+    if (!note || note.type !== "text") {
+      throw new Error("expected text block");
+    }
+    expect(note.text).toMatch(/could not be reduced below 1\.5 KB \(got \d+\.\d KB\)/);
+  }, 20_000);
 });

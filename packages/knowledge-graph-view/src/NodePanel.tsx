@@ -11,7 +11,7 @@ import type { Finding, KNode, KnowledgeGraph } from '@seanhogg/builderforce-memo
 import { AntiPatternBlock } from './AntiPatternBlock';
 import type { TowerHighlight } from './surface/towerHighlight';
 import type { KnowledgeGraphLabels } from './labels';
-import { formatBytes } from './formatBytes';
+import { formatBytes } from '@builderforce/format-bytes';
 import { knowledgeAbout, nodeIndex } from './graphModel';
 import { kindLabel, packLabel } from './names';
 import { PartitionPicker } from './PartitionPicker';

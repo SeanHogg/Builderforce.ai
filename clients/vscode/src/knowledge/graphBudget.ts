@@ -18,6 +18,7 @@
  * human reasons, for the diagnostics and the load trace). Pure: no I/O, no `vscode`. Worker-safe.
  */
 
+import { formatBytes } from "@builderforce/format-bytes";
 import type { Finding, KEdge, KnowledgeGraph } from "@seanhogg/builderforce-memory/knowledge";
 
 /** Most edges one graph carries to the host and the webview (6 per node of the 2000-node cap; a canvas draws this smoothly). */
@@ -198,7 +199,7 @@ export function boundGraph(graph: KnowledgeGraph, limits: GraphLimits = DEFAULT_
     reasons.push(`partition violations folded (${folded.violations} into ${folded.keptGroups} area pairs, ${folded.carried} example findings carried${folded.droppedViolations > 0 ? `; ${folded.groups - folded.keptGroups} smallest area pairs (${folded.droppedViolations} violations) not carried` : ""})`);
   }
   if (findings.length < folded.findings.length) reasons.push(`findings capped (${findings.length} of ${folded.findings.length} kept, errors first)`);
-  if (trimmed) reasons.push(`payload trimmed to fit ${Math.round(limits.payloadBytes / (1024 * 1024))} MB (estimated ${Math.round(bytes / 1024)} KB)`);
+  if (trimmed) reasons.push(`payload trimmed to fit ${formatBytes(limits.payloadBytes)} (estimated ${formatBytes(bytes)})`);
 
   const bounds: GraphBounds = {
     edges: { total: totalEdges, kept: edges.length, dangling, merged, capped },

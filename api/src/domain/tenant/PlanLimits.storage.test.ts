@@ -10,6 +10,9 @@ import { LEGACY_PLAN_LIMITS } from './legacyPlanLimits';
 import { resolvePerSeatLimit } from './limitResolver';
 import { TenantPlan } from '../shared/types';
 
+const MiB = 1024 * 1024;
+const GiB = 1024 * MiB;
+
 const input = (effectivePlan: TenantPlan, seats: number, extra: Partial<{ tenantUsageOverride: number | null; isSuperadmin: boolean }> = {}) => ({
   effectivePlan,
   tenantUsageOverride: null,
@@ -29,9 +32,10 @@ describe('PlanLimits: Auto request windows', () => {
 
 describe('PlanLimits: storage, retention, container and credit fields', () => {
   it('declares the four zero-cost-platform fields on every plan', () => {
-    expect(PLAN_LIMITS[TenantPlan.FREE].dataStorageBytesPerSeat).toBe(50_000_000);
-    expect(PLAN_LIMITS[TenantPlan.PRO].dataStorageBytesPerSeat).toBe(1_000_000_000);
-    expect(PLAN_LIMITS[TenantPlan.TEAMS].dataStorageBytesPerSeat).toBe(1_000_000_000);
+    // regression: one byte format everywhere (2026-12-16) — allowances are binary sizes.
+    expect(PLAN_LIMITS[TenantPlan.FREE].dataStorageBytesPerSeat).toBe(50 * MiB);
+    expect(PLAN_LIMITS[TenantPlan.PRO].dataStorageBytesPerSeat).toBe(GiB);
+    expect(PLAN_LIMITS[TenantPlan.TEAMS].dataStorageBytesPerSeat).toBe(GiB);
     expect(PLAN_LIMITS[TenantPlan.FREE].historyRetentionDays).toBe(90);
     expect(PLAN_LIMITS[TenantPlan.PRO].historyRetentionDays).toBe(365);
     expect(PLAN_LIMITS[TenantPlan.TEAMS].historyRetentionDays).toBe(730);
@@ -44,21 +48,25 @@ describe('PlanLimits: storage, retention, container and credit fields', () => {
   });
 
   it('multiplies the per-seat storage allowance by the seats', () => {
-    expect(resolveDataStorageBytes(input(TenantPlan.TEAMS, 5))).toBe(5_000_000_000);
-    expect(resolveDataStorageBytes(input(TenantPlan.FREE, 1))).toBe(50_000_000);
+    // regression: one byte format everywhere (2026-12-16)
+    expect(resolveDataStorageBytes(input(TenantPlan.TEAMS, 5))).toBe(5 * GiB);
+    // regression: one byte format everywhere (2026-12-16)
+    expect(resolveDataStorageBytes(input(TenantPlan.FREE, 1))).toBe(50 * MiB);
     expect(resolveContainerMinutesMonthly(input(TenantPlan.TEAMS, 4))).toBe(1_200);
     expect(resolveAiCreditsMonthly(input(TenantPlan.TEAMS, 3))).toBe(1_350);
   });
 
   it('treats zero or fractional seats as at least one seat', () => {
-    expect(resolveDataStorageBytes(input(TenantPlan.PRO, 0))).toBe(1_000_000_000);
-    expect(resolveDataStorageBytes(input(TenantPlan.PRO, 2.9))).toBe(2_000_000_000);
+    // regression: one byte format everywhere (2026-12-16)
+    expect(resolveDataStorageBytes(input(TenantPlan.PRO, 0))).toBe(GiB);
+    // regression: one byte format everywhere (2026-12-16)
+    expect(resolveDataStorageBytes(input(TenantPlan.PRO, 2.9))).toBe(2 * GiB);
   });
 
   it('is unlimited under a -1 usage override or a superadmin', () => {
     expect(resolveDataStorageBytes(input(TenantPlan.FREE, 3, { tenantUsageOverride: -1 }))).toBe(-1);
     expect(resolveDataStorageBytes(input(TenantPlan.FREE, 3, { isSuperadmin: true }))).toBe(-1);
-    expect(resolvePerSeatLimit('dataStorageBytesPerSeat', input(TenantPlan.FREE, 3, { isSuperadmin: true }), { superadminUnlimited: false })).toBe(150_000_000);
+    expect(resolvePerSeatLimit('dataStorageBytesPerSeat', input(TenantPlan.FREE, 3, { isSuperadmin: true }), { superadminUnlimited: false })).toBe(150 * MiB); // regression: one byte format everywhere (2026-12-16)
   });
 
   it('reads the retention window from the plan', () => {

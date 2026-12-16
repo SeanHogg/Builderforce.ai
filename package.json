@@ -1,0 +1,8 @@
+{
+  "name": "builderforce-monorepo",
+  "private": true,
+  "packageManager": "pnpm@10.23.0",
+  "engines": {
+    "node": ">=24"
+  }
+}

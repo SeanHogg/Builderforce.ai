@@ -4,7 +4,7 @@ import { buildStations } from '../stations';
 import { curlOf, endpointsOf, groupByFile, openApiSkeleton, parseRoutes, postmanCollection, toOpenApiPath } from './apiModel';
 import { coverageModel, MAX_GAPS } from './coverageModel';
 import { patternMatrix } from './patternsModel';
-import { formatBytes } from '../../formatBytes';
+import { formatBytes } from '@builderforce/format-bytes';
 
 const graph = surfaceFixture();
 const model = buildStations(graph);

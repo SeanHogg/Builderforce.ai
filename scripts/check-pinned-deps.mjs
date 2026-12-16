@@ -15,7 +15,8 @@
  *     be installed rather than what a manifest asked for.
  *
  *  2. DECLARED. A project whose lockfile resolves a pinned package states the pin
- *     in its own manifest, in `overrides` or `pnpm.overrides`. Rule 1 can pass on
+ *     where its installer reads overrides: the root `pnpm-workspace.yaml` for the
+ *     pnpm workspace, a manifest's `overrides` for an npm project. Rule 1 can pass on
  *     a lockfile that happens to be right today; without an override the next
  *     resolution is free to drift, which is how `worker` ended up two patches
  *     behind under `miniflare` with nothing in its manifest mentioning the
@@ -37,6 +38,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listRepoFiles } from './lib/repoFiles.mjs';
 import { PINNED_DEPENDENCIES, declaredPins, lockedVersions, statesOverride } from './pinnedDependencies.mjs';
+import { readWorkspaceConfig } from './lib/workspacePackages.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -70,6 +72,7 @@ function discoverProjects() {
 
 const failures = [];
 const projects = discoverProjects();
+const workspaceConfig = readWorkspaceConfig(repoRoot);
 let lockfilesRead = 0;
 let projectsHolding = 0;
 
@@ -83,6 +86,9 @@ for (const { dir, manifestPath, lockPaths } of projects) {
     continue;
   }
 
+  // The workspace root's overrides live in pnpm-workspace.yaml, the only place pnpm reads them in a workspace.
+  const workspace = dir === repoRoot ? workspaceConfig : undefined;
+
   for (const pin of PINNED_DEPENDENCIES) {
     const resolved = new Map();
     for (const lockPath of lockPaths) {
@@ -91,7 +97,7 @@ for (const { dir, manifestPath, lockPaths } of projects) {
       if (versions.size > 0) resolved.set(relative(repoRoot, lockPath).split('\\').join('/'), versions);
     }
 
-    const declared = declaredPins(manifest, pin.name);
+    const declared = declaredPins(manifest, pin.name, workspace);
     const holds = resolved.size > 0 || declared.length > 0;
     if (holds) projectsHolding += 1;
 
@@ -109,12 +115,12 @@ for (const { dir, manifestPath, lockPaths } of projects) {
     }
 
     // Rule 2 — an override is what keeps the next resolution from drifting.
-    if (resolved.size > 0 && !statesOverride(manifest, pin.name)) {
+    if (resolved.size > 0 && !statesOverride(manifest, pin.name, workspace)) {
       failures.push({
         where,
         rule: 'declared',
         pin,
-        detail: `resolves ${pin.name} transitively but its package.json states no override for it`,
+        detail: `resolves ${pin.name} transitively but ${workspace ? 'pnpm-workspace.yaml' : 'its package.json'} states no override for it`,
       });
     }
 
@@ -144,8 +150,8 @@ if (failures.length > 0) {
     console.error(`\n  Why ${name} is pinned at ${pin.version}:\n    ${pin.reason}`);
   }
   console.error(
-    '\n  To fix: put the pin in the project\'s "pnpm.overrides" (or "overrides" for an npm'
-    + '\n  project), then regenerate its lockfile — `pnpm install --lockfile-only` or'
+    '\n  To fix: put the pin in the root pnpm-workspace.yaml "overrides" (or "overrides" for an npm'
+    + '\n  project), then regenerate the lockfile — `pnpm install --lockfile-only` at the repo root or'
     + '\n  `npm install --package-lock-only`. To move a pin, edit scripts/pinnedDependencies.mjs'
     + '\n  and regenerate every lockfile that carries it; the version lives in exactly one place.',
   );

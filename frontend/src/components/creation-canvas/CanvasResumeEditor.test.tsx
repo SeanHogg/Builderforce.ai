@@ -40,7 +40,8 @@ describe('CanvasResumeEditor', () => {
     fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } });
 
     expect(screen.getByText('ada-resume.json')).toBeTruthy();
-    expect(screen.getByText(/JSON · 1 KB/)).toBeTruthy();
+    // regression: one byte format everywhere (2026-12-16) — a 2-byte file reads "2 B", not a rounded-up "1 KB".
+    expect(screen.getByText(/JSON · 2 B/)).toBeTruthy();
     expect(onEdit).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Import and structure' }));
 

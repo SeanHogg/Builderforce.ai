@@ -76,6 +76,7 @@
       "@builderforce/difficulty-router": ["../packages/difficulty-router/src/index.ts"],
       "@builderforce/tool-output-policy": ["../packages/tool-output-policy/src/index.ts"],
       "@builderforce/diagnostics-report": ["../packages/diagnostics-report/src/index.ts"],
+      "@builderforce/format-bytes": ["../packages/format-bytes/src/index.ts"],
       "@builderforce/secret-redaction": ["../packages/secret-redaction/src/index.ts"],
       "@builderforce/code/graph": ["../packages/code/src/graph/index.ts"],
       "@builderforce/creation-canvas-contract": ["../packages/creation-canvas-contract/src/index.ts"],

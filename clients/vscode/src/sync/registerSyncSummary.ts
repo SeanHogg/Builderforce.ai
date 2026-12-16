@@ -6,6 +6,7 @@
  */
 
 import * as vscode from "vscode";
+import { byteSizeText } from "../shared/byteSizeText";
 import type { DurableLocalFirstStore } from "../localFirst/durableLocalFirstStore";
 import { reportExtensionError } from "../diagnostics/errorReporter";
 import { platformPolicy } from "../platform/platformPolicy";
@@ -16,12 +17,6 @@ export const SHOW_SYNC_SUMMARY_COMMAND = "builderforce.showSyncSummary";
 
 /** How long commits are coalesced before the item repaints. */
 const REPAINT_DELAY_MS = 250;
-
-function bytesText(bytes: number): string {
-  if (bytes < 1024) return vscode.l10n.t("{0} B", bytes);
-  if (bytes < 1024 * 1024) return vscode.l10n.t("{0} KB", (bytes / 1024).toFixed(1));
-  return vscode.l10n.t("{0} MB", (bytes / (1024 * 1024)).toFixed(1));
-}
 
 function whenText(iso: string | undefined): string {
   return iso ? new Date(iso).toLocaleString(vscode.env.language) : vscode.l10n.t("never");
@@ -40,7 +35,7 @@ export function syncSummaryLines(summary: SyncSummary): string[] {
     summary.destination.kind === "bound"
       ? vscode.l10n.t("Destination: {0}", summary.destination.label)
       : vscode.l10n.t("Destination: no account (this device only)"),
-    vscode.l10n.t("Queued: {0} items ({1})", summary.queued.items, bytesText(summary.queued.bytes)),
+    vscode.l10n.t("Queued: {0} items ({1})", summary.queued.items, byteSizeText(summary.queued.bytes)),
     vscode.l10n.t("Conflicts: {0}", summary.conflicts),
     vscode.l10n.t("Failed (dead letters): {0}", summary.deadLetters),
     vscode.l10n.t("Last push: {0}", whenText(summary.lastPushAt)),

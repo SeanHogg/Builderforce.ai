@@ -6,7 +6,7 @@
 
 import { fillTemplate, camelKind, type KnowledgeGraphLabels } from './labels';
 import { counted } from './surface/plural';
-import { formatBytes } from './formatBytes';
+import { formatBytes } from '@builderforce/format-bytes';
 import { muted } from './styles';
 import type { SkippedFile } from './types';
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatBytes } from './formatBytes';
+import { formatBytes } from '@builderforce/format-bytes';
 
 describe('formatBytes (the web formatter is the shared one)', () => {
   it('regression: a size of 10 or more in its unit keeps one decimal, as every other surface shows it', () => {

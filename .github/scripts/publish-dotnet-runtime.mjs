@@ -5,7 +5,7 @@
 //
 //   node .github/scripts/publish-dotnet-runtime.mjs [--dry-run] [--version <exact version>]
 //
-// 1. The version: --version, else frontend/pnpm-lock.yaml's @seanhogg/builderforce-webcontainers.
+// 1. The version: --version, else the root pnpm-lock.yaml's `frontend` importer's @seanhogg/builderforce-webcontainers.
 // 2. Already mirrored (its manifest is in the bucket)? Done — a version path is never written twice.
 // 3. Not on npm as @seanhogg/builderforce-webcontainers-dotnet@<version> (a release before bundles were
 //    published, or still publishing)? A warning, exit 0: `dotnet` commands decline cleanly until it is.
@@ -19,7 +19,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  DOTNET_BUNDLE_CACHE_CONTROL, DOTNET_BUNDLE_PACKAGE, bundleObjectKey, bundleProblems, lockedVersion, uploadOrder,
+  DOTNET_BUNDLE_CACHE_CONTROL, DOTNET_BUNDLE_PACKAGE, WEBCONTAINERS_PACKAGE, bundleObjectKey, bundleProblems, lockedVersion, uploadOrder,
 } from '../../scripts/lib/dotnetRuntimeBundle.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -31,8 +31,8 @@ const WRANGLER = process.platform === 'win32' ? 'wrangler.cmd' : 'wrangler';
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 
 const at = process.argv.indexOf('--version');
-const runtimeVersion = at >= 0 ? process.argv[at + 1] : lockedVersion(readFileSync(join(ROOT, 'frontend', 'pnpm-lock.yaml'), 'utf8'));
-if (!runtimeVersion) throw new Error('publish-dotnet-runtime: frontend/pnpm-lock.yaml resolves no exact @seanhogg/builderforce-webcontainers version.');
+const runtimeVersion = at >= 0 ? process.argv[at + 1] : lockedVersion(readFileSync(join(ROOT, 'pnpm-lock.yaml'), 'utf8'), WEBCONTAINERS_PACKAGE, 'frontend');
+if (!runtimeVersion) throw new Error('publish-dotnet-runtime: pnpm-lock.yaml\'s frontend importer resolves no exact @seanhogg/builderforce-webcontainers version.');
 const repair = JSON.parse(readFileSync(join(ROOT, 'scripts/lib/dotnetBundleRepair.json'), 'utf8'));
 const repaired = runtimeVersion === repair.runtimeVersion;
 const version = repaired ? repair.bundleVersion : runtimeVersion;

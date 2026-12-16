@@ -20,8 +20,8 @@
   "dependencies": {
     "@seanhogg/builderforce-memory": "^2026.10.100",
     "@seanhogg/builderforce-memory-engine": "^2026.10.67",
-    "@builderforce/run-delta": "link:../run-delta",
-    "@builderforce/run-guards": "link:../run-guards"
+    "@builderforce/run-delta": "workspace:*",
+    "@builderforce/run-guards": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.7.2",

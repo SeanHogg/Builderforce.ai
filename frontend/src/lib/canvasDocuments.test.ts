@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { canvasDiagram, canvasDocument, canvasFiles, canvasObjectMarkdown, canvasSlides, paginateDocument, plainText } from './canvasDocuments';
-import { formatBytes } from './formatBytes';
+import { formatBytes } from '@builderforce/format-bytes';
 import { PAGE_BREAK_MARKER } from './officeFormats';
 import type { CanvasObjectData as CreationNodeData } from '@/domains/canvas/domain/canvasObject';
 

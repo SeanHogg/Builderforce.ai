@@ -118,6 +118,8 @@ export const chatTicketsLabels = webviewLabels({
   "ct.sizeBytes": "{n} B",
   "ct.sizeKilobytes": "{n} KB",
   "ct.sizeMegabytes": "{n} MB",
+  "ct.sizeGigabytes": "{n} GB",
+  "ct.sizeTerabytes": "{n} TB",
   "ct.untitledTicket": "{kind} {ref}",
 });
 

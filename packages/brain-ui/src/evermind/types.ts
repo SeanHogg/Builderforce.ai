@@ -514,8 +514,14 @@ export interface EvermindConsoleLabels {
   importHint: string;
   importCta: string;
   importing: string;
-  /** Success: N facts absorbed into vX, M entries compacted to stubs, K bytes recovered. */
-  importDone: (absorbed: number, version: number, compacted: number, savedKb: string) => string;
+  /** Success: N facts absorbed into vX, M entries compacted to stubs, and the size recovered (already worded, e.g. "1.2 KB"). */
+  importDone: (absorbed: number, version: number, compacted: number, saved: string) => string;
+  /** Byte units; `{n}` is the number from byteSize in @builderforce/format-bytes. */
+  sizeB: string;
+  sizeKB: string;
+  sizeMB: string;
+  sizeGB: string;
+  sizeTB: string;
   /** The picked file had nothing learnable (all too short / already stubbed). */
   importNothing: string;
   // Validate (recall preview)
@@ -717,7 +723,12 @@ export const DEFAULT_EVERMIND_LABELS: EvermindConsoleLabels = {
   importHint: 'Fold a local memory snapshot into this model, then compact the absorbed facts to stubs so they stop filling your context.',
   importCta: 'Import & compact…',
   importing: 'Importing…',
-  importDone: (absorbed, version, compacted, savedKb) => `Absorbed ${absorbed} memor${absorbed === 1 ? 'y' : 'ies'} into v${version}; compacted ${compacted} to stubs (~${savedKb} KB recovered).`,
+  importDone: (absorbed, version, compacted, saved) => `Absorbed ${absorbed} memor${absorbed === 1 ? 'y' : 'ies'} into v${version}; compacted ${compacted} to stubs (~${saved} recovered).`,
+  sizeB: '{n} B',
+  sizeKB: '{n} KB',
+  sizeMB: '{n} MB',
+  sizeGB: '{n} GB',
+  sizeTB: '{n} TB',
   importNothing: 'Nothing to import — no learnable facts in that file.',
   validateCta: 'Validate',
   validating: 'Checking…',

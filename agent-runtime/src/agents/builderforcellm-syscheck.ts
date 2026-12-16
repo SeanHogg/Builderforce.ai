@@ -17,7 +17,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { formatBytes as formatByteCount } from "@builderforce/format-bytes";
+import { formatBytes } from "@builderforce/format-bytes";
 
 // ---------------------------------------------------------------------------
 // Thresholds
@@ -63,15 +63,6 @@ export type LocalBrainCheckResult = {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/**
- * A RAM or disk size for the requirement messages: THE shared formatter, at this message's
- * precision. Whole KB and MB, one decimal from GB ("512 KB", "900 MB", "1.5 GB"), and never
- * bytes, so an empty reading is "0 KB".
- */
-export function formatBytes(bytes: number): string {
-  return formatByteCount(bytes, { minUnit: "KB", decimalsFrom: "GB" });
-}
 
 /**
  * Determine whether the HuggingFace cache directory already contains the

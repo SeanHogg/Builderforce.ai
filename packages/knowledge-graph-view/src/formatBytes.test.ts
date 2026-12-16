@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatBytes } from './formatBytes';
+import { formatBytes } from '@builderforce/format-bytes';
 
 describe('formatBytes', () => {
     it('keeps whole bytes below a kilobyte and one decimal above', () => {

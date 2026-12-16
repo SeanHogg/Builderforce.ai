@@ -1,7 +1,7 @@
 /** Hop route labels: facts from route and payload badges, never a guess. */
 import { describe, expect, it } from 'vitest';
 import type { KNode } from '@seanhogg/builderforce-memory/knowledge';
-import { formatBytes } from '../formatBytes';
+import { formatBytes } from '@builderforce/format-bytes';
 import { hopRouteLabel, hopRouteLabels } from './sequenceText';
 import type { PathModel } from './path';
 

@@ -16,11 +16,8 @@ import { formatStaffingSummary, workFiledNotStaffedVerdict } from './staffingSum
 import { MAX_TOOL_RESULT_CHARS } from './toolResultBudget';
 import { formatWorkflowDiagnostics } from './workflowDiagnostics';
 import { formatExecutionPath } from './executionPath';
-import { formatBytes } from './runActivity';
+import { formatBytes } from '@builderforce/format-bytes';
 import { providerFailureVerdict } from './providerFailureCause';
-
-/** Human-readable KB. ONE formatter for the package — see `runActivity.ts`. */
-const kb = formatBytes;
 
 /**
  * WHAT tripped the context verdict, stated as the evidence it is. The old line claimed
@@ -36,7 +33,7 @@ function contextEvidence(d: BrainDiagnostics): string {
   // headline evidence for a failure that had not happened.
   if (d.truncatedToolResults > 0) parts.push(`${d.truncatedToolResults} tool result(s) were trimmed to the ${toolResultBudgetText()} tool-result budget (by design)`);
   if (d.downgradeEvents > 0) parts.push(`${d.downgradeEvents} turn(s) were served by a smaller model than asked`);
-  if (parts.length === 0 && d.largestToolResult) parts.push(`one ${d.largestToolResult.label} result was ${kb(d.largestToolResult.bytes)}`);
+  if (parts.length === 0 && d.largestToolResult) parts.push(`one ${d.largestToolResult.label} result was ${formatBytes(d.largestToolResult.bytes)}`);
   return parts.length ? parts.join('; ') : 'context pressure without a single dominant signal';
 }
 
@@ -55,7 +52,7 @@ function contextPressureLine(d: BrainDiagnostics): string | null {
   const parts: string[] = [];
   if (d.tokensMeasured && d.promptTokenPeak > 0) parts.push(`prompt peaked at ${d.promptTokenPeak.toLocaleString('en-US')} tokens`);
   if (d.truncatedToolResults > 0) parts.push(`${d.truncatedToolResults} tool result(s) trimmed to the ${toolResultBudgetText()} budget by design`);
-  if (!parts.length && d.largestToolResult) parts.push(`one ${d.largestToolResult.label} result was ${kb(d.largestToolResult.bytes)}`);
+  if (!parts.length && d.largestToolResult) parts.push(`one ${d.largestToolResult.label} result was ${formatBytes(d.largestToolResult.bytes)}`);
   return `Context: pressure noted (${parts.join(', ')}) — no turn was cut short by it. The working transcript has a ${HISTORY_TOKEN_BUDGET.toLocaleString('en-US')}-token budget.`;
 }
 
@@ -153,7 +150,7 @@ export function formatBrainDiagnostics(d: BrainDiagnostics): string[] {
     );
   }
   lines.push(
-    `Tool results: ${kb(d.toolResultBytes)} total${d.largestToolResult ? ` · largest ${d.largestToolResult.label} (${kb(d.largestToolResult.bytes)})` : ''}${d.truncatedToolResults ? ` · ${d.truncatedToolResults} trimmed to the ${toolResultBudgetText()} per-result budget (by design)` : ''}${d.pagedReadWindows ? ` · ${d.pagedReadWindows} read_file window(s) paged (continued by offset, not lost)` : ''}`,
+    `Tool results: ${formatBytes(d.toolResultBytes)} total${d.largestToolResult ? ` · largest ${d.largestToolResult.label} (${formatBytes(d.largestToolResult.bytes)})` : ''}${d.truncatedToolResults ? ` · ${d.truncatedToolResults} trimmed to the ${toolResultBudgetText()} per-result budget (by design)` : ''}${d.pagedReadWindows ? ` · ${d.pagedReadWindows} read_file window(s) paged (continued by offset, not lost)` : ''}`,
   );
   // Pressure without a consequence. Stated here, next to the numbers that produced it,
   // so a reader meets the explanation in the same breath as the figure.

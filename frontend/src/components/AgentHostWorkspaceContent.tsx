@@ -3,7 +3,7 @@ import { useTranslations } from 'next-intl';
 import { workspaceApi, type AgentHostDirectory, type AgentHostDirectoryFile } from '@/lib/builderforceApi';
 import { useFormat } from "@/i18n/useFormat";
 import { useErrorMessage } from '@/i18n/useErrorMessage';
-import { formatBytes } from '@/lib/formatBytes';
+import { formatBytes } from '@builderforce/format-bytes';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { statusColor, type StatusToneMap } from '@/lib/statusTone';
 

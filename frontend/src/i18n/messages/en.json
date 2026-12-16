@@ -40722,6 +40722,8 @@
         "replicaUnitB": "{value} B",
         "replicaUnitKB": "{value} KB",
         "replicaUnitMB": "{value} MB",
+        "replicaUnitGB": "{value} GB",
+        "replicaUnitTB": "{value} TB",
         "replicaPausedAuth": "Paused: sign in again to continue sending.",
         "replicaPausedUnreachable": "Paused: the server cannot be reached.",
         "replicaPausedProject": "Paused: this workspace is linked to another project.",
