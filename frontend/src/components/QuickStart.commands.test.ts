@@ -4,7 +4,7 @@ import {
   HACKABLE_CLONE_COMMAND,
   HACKABLE_INSTALL_COMMAND,
   HACKABLE_ONBOARD_COMMAND,
-} from './quickStartCommands';
+} from './QuickStart';
 
 /**
  * The repo is ONE root pnpm workspace with ONE lockfile. The from-source QuickStart
