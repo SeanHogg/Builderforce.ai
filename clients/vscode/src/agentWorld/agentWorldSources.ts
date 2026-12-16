@@ -45,6 +45,8 @@ export interface RunTrack {
   phase: "thinking" | "executing";
   running: boolean;
   asked: boolean;
+  /** Held by a Pause (`snapshot.paused`); absent while not. */
+  paused?: true;
 }
 
 export interface RunHostMapping {
@@ -91,7 +93,10 @@ export function mapRunHostMessage(message: RunHostMessage, previous: RunTrack | 
       }
       const said = lastAssistantText(message.snapshot.appended);
       if (said !== undefined) bodies.push({ type: "agent.said", agentId, text: said });
-      return { bodies, track: { phase, running, asked } };
+      // A Pause holds the run at a step boundary, a Resume lets it go on: the figure stands still and its plate reads "Paused".
+      const paused = message.snapshot.paused === true;
+      if (paused !== (previous?.paused === true)) bodies.push({ type: "agent.status", agentId, paused });
+      return { bodies, track: { phase, running, asked, ...(paused ? { paused: true as const } : {}) } };
     }
     case "run.tool": {
       const key = message.chatId;

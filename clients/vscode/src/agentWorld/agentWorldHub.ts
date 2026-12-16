@@ -13,8 +13,8 @@ export { AGENT_WORLD_LOG_LIMIT };
 /** The stream every hub event is numbered in. */
 export const AGENT_WORLD_STREAM = "host";
 
-/** How the host names an agent on the protocol. A chat's run key is positive (the saved chat's id); a sub-agent's is its own (not a chat). */
-export const runAgentId = (runKey: number): string => (runKey > 0 ? `chat:${runKey}` : `child:${runKey}`);
+/** How the host names an agent on the protocol (`agentRunKey.ts`, which the webview reads too). */
+export { runAgentId } from "./agentRunKey";
 /** The native `@builderforce` chat participant's own turn. */
 export const NATIVE_AGENT_ID = "native";
 /** A sub-agent known only by name (the native view's approval modal names it). */

@@ -1,5 +1,5 @@
 import * as vscode from "vscode";
-import { routeRunAutoApprove, routeRunConfirm, routeRunSteer, routeRunStart, routeRunStop } from "../agents/runVerbRouter";
+import { routeRunAutoApprove, routeRunConfirm, routeRunPause, routeRunSteer, routeRunStart, routeRunStop } from "../agents/runVerbRouter";
 import { logLine } from "../diagnostics/errorReporter";
 import { getEditorContext, watchEditorContext } from "../context/editorContext";
 import { detectPendingChanges, watchPendingChanges } from "../git/gitChanges";
@@ -209,6 +209,9 @@ export class WorkspaceSurface implements vscode.Disposable {
         break;
       case "run.stop":
         routeRunStop(msg.chatId, hooks);
+        break;
+      case "run.pause":
+        routeRunPause(msg.chatId, msg.paused === true, hooks);
         break;
       case "run.confirm":
         routeRunConfirm(msg.chatId, msg.ok === true, hooks);

@@ -282,6 +282,9 @@ export const brainChatLabels = webviewLabels({
   "app.stopDictation": "Stop dictation",
   "app.send": "Send",
   "app.stop": "Stop",
+  // Pause / Resume beside Stop: the run held at its next step boundary, and let go on from there.
+  "app.pause": "Pause",
+  "app.resume": "Resume",
   // Steer-while-running (PRD 35 E10): a message sent during a run goes INTO it now;
   // "Queue for after" (its button, or Alt/⌥+Enter — `{keys}`, per platform) holds it,
   // drained one per completed run.

@@ -38,6 +38,16 @@ export function routeRunStop(chatId: unknown, targets: RunVerbTargets): void {
   targets.localAgentRuns?.stop(chatId);
 }
 
+/**
+ * Pause / Resume reaches the Brain run host: only a kernel run can be held at a step boundary. A local ACP agent's turn is not
+ * one (its cell offers no Pause), and the host's pause holds the chat's Brain sub-agents with their owner.
+ */
+export function routeRunPause(chatId: unknown, paused: boolean, targets: RunVerbTargets): void {
+  if (typeof chatId !== "number") return;
+  if (paused) targets.runHost?.pause(chatId);
+  else targets.runHost?.resume(chatId);
+}
+
 export function routeRunConfirm(chatId: unknown, ok: boolean, targets: RunVerbTargets): void {
   if (typeof chatId === "number" && !targets.localAgentRuns?.confirm(chatId, ok)) targets.runHost?.confirm(chatId, ok);
 }

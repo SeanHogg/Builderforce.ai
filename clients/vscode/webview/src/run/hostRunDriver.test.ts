@@ -174,3 +174,26 @@ describe("the run.sync frames", () => {
     stop();
   });
 });
+
+describe("the Pause / Resume verbs (AE-G103)", () => {
+  afterEach(() => {
+    vi.doUnmock("@seanhogg/builderforce-brain-embedded");
+    vi.resetModules();
+  });
+
+  it("regression: pause and resume post run.pause for the chat, so the host that owns the loop holds it", async () => {
+    let captured: { pause?: (chatId: number) => void; resume?: (chatId: number) => void } | null = null;
+    vi.doMock("@seanhogg/builderforce-brain-embedded", async (orig) => ({
+      ...(await orig<Record<string, unknown>>()),
+      installRunDriver: (d: typeof captured) => { if (d) captured = d; },
+    }));
+    const driver = await import("./hostRunDriver");
+    driver.installHostRunDriver();
+    captured!.pause!(9);
+    captured!.resume!(9);
+    expect(posted.filter((m) => m.type === "run.pause")).toEqual([
+      { type: "run.pause", chatId: 9, paused: true },
+      { type: "run.pause", chatId: 9, paused: false },
+    ]);
+  });
+});

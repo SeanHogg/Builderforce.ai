@@ -126,6 +126,8 @@ export const BRAIN_HOST_MESSAGES = [
   'ready',
   'run.start',
   'run.stop',
+  /** Pause (`paused: true`) or resume (`false`) a run at its next step boundary: `{ chatId, paused }`, routed like Stop. */
+  'run.pause',
   'run.confirm',
   /** Steer a RUNNING run (the chat's own, or a sub-agent by its run key) with the person's words now. */
   'run.steer',

@@ -29,6 +29,18 @@ export function inPanelScope(agentId: string, chatId: number | null): boolean {
   return chatId == null ? /^(chat|child):/.test(agentId) : agentId === chatAgentId(chatId);
 }
 
+/** The world a chat-scoped panel shows: the chat's own asks, agents, files and paused spans (its lane keeps them); the whole world unscoped. */
+export function scopedActivity(world: WorldState, chatId: number | null) {
+  if (chatId === null) return world;
+  const inScope = ({ agentId }: { agentId: string }) => inPanelScope(agentId, chatId);
+  return {
+    asks: world.asks.filter(inScope),
+    agents: world.agents.filter(agent => inPanelScope(agent.id, chatId)),
+    files: world.files.filter(inScope),
+    ...(world.pauses ? { pauses: world.pauses.filter(inScope) } : {}),
+  };
+}
+
 /** Every file the scoped runs wrote, as `buildChangeGraph` wants them. A finished run's stay until that agent's next run starts (the reducer clears them). */
 export function writtenCalls(world: WorldState, chatId: number | null): RunToolCall[] {
   return world.files

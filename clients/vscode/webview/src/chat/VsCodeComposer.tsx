@@ -15,6 +15,7 @@ import { memo, useCallback, useMemo } from 'react';
 import { webviewInferenceMode } from './inferenceModeOption';
 import {
   DEFAULT_PERSONA,
+  useRunPause,
   type BrainPersonaAgent,
   type BrainPersonaChoice,
   type ChatMode,
@@ -142,6 +143,8 @@ function VsCodeComposerInner(props: VsCodeComposerProps) {
     mode, memory, shaping, models, servedModel, autoMode, session, suggest = true, commands, menuActions,
   } = props;
   const t = useMemo(() => makeT(init.labels), [init.labels]);
+  // Pause / Resume beside Stop: the SAME control the web passes; the run driver takes it to the host's loop (`run.pause`).
+  const pause = useRunPause(chatId);
   const labels = useMemo(
     () => brainComposerLabels(init.labels, init.modelLabels, init.locale),
     [init.labels, init.modelLabels, init.locale],
@@ -289,6 +292,7 @@ function VsCodeComposerInner(props: VsCodeComposerProps) {
       running={running}
       // Stop drops the held turns too — the person stopped the conversation, not one sentence.
       onStop={onStop}
+      {...(pause ? { pause } : {})}
       // Send steers the running turn; Alt+Enter holds the message for after it.
       {...(onQueue ? { onQueue } : {})}
       {...(sendSteers !== undefined ? { sendSteers } : {})}

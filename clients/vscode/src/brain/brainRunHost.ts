@@ -29,7 +29,10 @@ import {
   getGlobalRunState,
   getRunSnapshot,
   isRunning,
+  pauseRun,
+  registerRunDescendants,
   resolveRunConfirm,
+  resumeRun,
   savedChatOf,
   startRun,
   stopBeforeStart,
@@ -313,6 +316,8 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     // Where a child's collected data is saved for its owner to read_file.
     workspaceRoot: () => ports.workspaceRoot() || undefined,
   });
+  // A run's Pause holds its sub-agents too: this host's children live in its registry, not on the store's child lists.
+  const offDescendants = registerRunDescendants((key) => (typeof key === "number" ? registry.liveDescendants(key) : []));
   const steering = createRunSteer({
     registry,
     childHost,
@@ -349,6 +354,10 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
       hostAuto.chatClosed(chatId);
     },
     chatDisposed: (chatId) => childHost.chatDisposed?.(chatId),
+    // Stop's sibling: held at the next step boundary with its live sub-agents, and let go on from there. The relay's
+    // `run.sync` carries `paused` to every panel.
+    pause: (runKey) => { pauseRun(runKey); },
+    resume: (runKey) => { resumeRun(runKey); },
     confirm: (runKey, ok) => resolveRunConfirm(runKey, ok),
     // A settled run is no longer subscribed, so its cleared error is relayed here.
     clearError: (runKey) => {
@@ -380,6 +389,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     dispose() {
       disposed = true;
       childHost.dispose?.();
+      offDescendants();
       stopLatency.dispose();
       turnQueue.dispose();
       offStore();

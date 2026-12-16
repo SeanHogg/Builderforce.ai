@@ -42,7 +42,7 @@ vi.mock("../host/hostIngress", () => ({ hostAttachmentIngress: () => ({ withInli
 import { WorkspaceSurface, configureWorkspaceSurfaces } from "./workspaceSurface";
 
 function wire(localOwns: boolean) {
-  const runHost = { start: vi.fn(async () => undefined), stop: vi.fn(), confirm: vi.fn(), setAutoApprove: vi.fn(), steer: vi.fn(), steerTurns: vi.fn() };
+  const runHost = { start: vi.fn(async () => undefined), stop: vi.fn(), pause: vi.fn(), resume: vi.fn(), confirm: vi.fn(), setAutoApprove: vi.fn(), steer: vi.fn(), steerTurns: vi.fn() };
   const localAgentRuns = {
     owns: vi.fn(() => localOwns),
     steer: vi.fn(),
@@ -117,6 +117,18 @@ describe("WorkspaceSurface run dispatch", () => {
     await surface.handle({ type: "run.steer", chatId: 5, text: "go left" } as never);
     expect(runHost.steer).toHaveBeenCalledWith(5, "go left", undefined);
     expect(localAgentRuns.steer).not.toHaveBeenCalled();
+    surface.dispose();
+  });
+
+  it("regression: run.pause from the webview routes to the Brain run host: pause holds the run, paused false resumes it (AE-G103)", async () => {
+    const { surface, runHost, localAgentRuns } = wire(false);
+    await surface.handle({ type: "run.pause", chatId: 4, paused: true } as never);
+    expect(runHost.pause).toHaveBeenCalledWith(4);
+    await surface.handle({ type: "run.pause", chatId: 4, paused: false } as never);
+    expect(runHost.resume).toHaveBeenCalledWith(4);
+    await surface.handle({ type: "run.pause", chatId: "x", paused: true } as never);
+    expect(runHost.pause).toHaveBeenCalledTimes(1);
+    expect(localAgentRuns.stop).not.toHaveBeenCalled();
     surface.dispose();
   });
 

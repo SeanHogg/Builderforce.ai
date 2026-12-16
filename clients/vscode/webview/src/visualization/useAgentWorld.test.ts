@@ -9,7 +9,7 @@ import { buildChangeGraph } from './changeGraph';
 import { parseUnifiedDiff } from './diffModel';
 import { changeSet } from './diffFixtures.test-util';
 import { shouldFocusChanges } from './worldChangeFocus';
-import { agentWorldViewReducer, INITIAL_AGENT_WORLD_VIEW, inPanelScope, liveFiles, runningKeys, writtenCalls, type AgentWorldView } from './useAgentWorld';
+import { agentWorldViewReducer, INITIAL_AGENT_WORLD_VIEW, inPanelScope, liveFiles, runningKeys, scopedActivity, writtenCalls, type AgentWorldView } from './useAgentWorld';
 
 let seq = 0;
 const ev = (body: ProtocolBody): ProtocolEvent => ({ ...body, v: PROTOCOL_VERSION, seq: ++seq, ts: Date.UTC(2026, 0, 1) + seq, stream: 'host' }) as ProtocolEvent;
@@ -99,5 +99,14 @@ describe('runningKeys / inPanelScope', () => {
     expect(runningKeys(world, 1)).toEqual([1]);
     expect(runningKeys(world, null)).toEqual([-5, 1]);
     expect(inPanelScope('agent:tester', null)).toBe(false);
+  });
+});
+
+describe('scopedActivity', () => {
+  it('regression: a chat-scoped panel keeps its own paused spans for the timeline lane, and only its own (AE-G103)', () => {
+    const world = fold(join(1), join(2), start(1), start(2), { type: 'agent.status', agentId: 'chat:1', paused: true }, { type: 'agent.status', agentId: 'chat:2', paused: true });
+    expect(scopedActivity(world, 1).pauses?.map(span => span.agentId)).toEqual(['chat:1']);
+    expect(scopedActivity(world, null)).toBe(world);
+    expect('pauses' in scopedActivity(fold(join(1)), 1)).toBe(false);
   });
 });

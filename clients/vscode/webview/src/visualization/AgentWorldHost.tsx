@@ -8,7 +8,7 @@ import type { InitData } from '../bridge/vscodeBridge';
 import type { PendingChange, PendingChangeSet } from '../../../src/git/gitChangeModel';
 import { parseUnifiedDiff, type FileDiff } from './diffModel';
 import { buildChangeGraph, type ChangeGraph } from './changeGraph';
-import { inPanelScope, liveFiles, runningKeys, useAgentWorld, useHubLog, writtenCalls } from './useAgentWorld';
+import { liveFiles, runningKeys, scopedActivity, useAgentWorld, useHubLog, writtenCalls } from './useAgentWorld';
 import { post, request } from '../bridge/bridgeTransport';
 import {
   AGENT_WORLD_CONNECT, AGENT_WORLD_GO, worldGoPlace, AGENT_WORLD_LIBRARY, AGENT_WORLD_OPEN_COMMIT, AGENT_WORLD_PROJECTS,
@@ -19,12 +19,14 @@ import { getToken, refreshToken } from '../bridge/vscodeBridge';
 import { useChatChangedFiles } from '../changes/useChatChangedFiles';
 import type { ChatRef, RailSnapshot } from '../../../src/chatRail/railProtocol';
 
-import { replayWorldHistory, worldAt, worldBudgetMeter, type AskDecision, type WorldState } from '@builderforce/agent-world';
+import { replayWorldHistory, worldAt, worldBudgetMeter, type AskDecision } from '@builderforce/agent-world';
 import { AgentWorldSurface, focusFromViewSpec, type AgentWorldTab, type AgentWorldCopy, type ReplaySelection, type WorldBudget } from '@builderforce/knowledge-graph-view';
 import { hostWorldCopy } from './hostWorldCopy';
 import './visualization.css';
 import { shouldFocusChanges } from './worldChangeFocus';
 import { ChangeTree } from './ChangeTree';
+import { runKeyOfAgent } from '../../../src/agentWorld/agentRunKey';
+import { canHoldRun } from '@seanhogg/builderforce-brain-embedded';
 
 const chatFileReader = {
   async chatChangedFiles(chatId: ChatRef) {
@@ -48,19 +50,20 @@ function useWorldProjects(projectId: number | undefined): readonly AgentWorldPro
   return projects;
 }
 
-function scopedActivity(world: WorldState, chatId: number | null) {
-  if (chatId === null) return world;
-  const inScope = ({ agentId }: { agentId: string }) => inPanelScope(agentId, chatId);
-  return {
-    asks: world.asks.filter(inScope),
-    agents: world.agents.filter(agent => inPanelScope(agent.id, chatId)),
-    files: world.files.filter(inScope),
-  };
-}
 
 const onProject = (id: string) => post(AGENT_WORLD_SELECT_PROJECT, { id });
 const onLibrary = (action: AgentWorldLibraryAction) => post(AGENT_WORLD_LIBRARY, { action });
 const onConnect = (id: string) => post(AGENT_WORLD_CONNECT, { id });
+/** The world's Pause / Resume chip: the same `run.pause` the composer posts, keyed by the run its agent names. */
+const onPause = (agentId: string, paused: boolean) => {
+  const chatId = runKeyOfAgent(agentId);
+  if (chatId !== undefined) post('run.pause', { chatId, paused });
+};
+/**
+ * Only an agent whose run the host can hold: one that names a run of this editor (a chat or one of its sub-agents) AND whose mirrored
+ * snapshot says the kernel runs it (`canHoldRun`): a local ACP agent's turn, a named or a workforce agent cannot be held.
+ */
+const canPause = (agentId: string) => canHoldRun(runKeyOfAgent(agentId) ?? null);
 const onGo = (target: string): boolean => {
   if (!worldGoPlace(target)) return false;
   post(AGENT_WORLD_GO, { target });
@@ -197,7 +200,7 @@ export function AgentWorldHost({init, ports, copy: sharedCopy, stageLabels, stag
       selected={destinations.work?.kind === 'local' ? { id: destinations.work.node.key, title: destinations.work.node.label } :
         destinations.work?.kind === 'task' ? { id: String(destinations.work.task.id), title: destinations.work.task.title } : undefined}
       places={destinations.places} onPlace={destinations.onPlace}
-      {...(projects && { projects })} onProject={onProject} onLibrary={onLibrary} onConnect={onConnect} onGo={onGo} rewind={rewind}
+      {...(projects && { projects })} onProject={onProject} onLibrary={onLibrary} onConnect={onConnect} onPause={onPause} canPause={canPause} onGo={onGo} rewind={rewind}
       {...(destinations.board && { board: destinations.board })} {...(objectView && { objectView })}
       events={events} onOpenOnGithub={openOnGithub} {...(budget && { budget })} {...(changes?.repos[0]?.branch && { branch: changes.repos[0].branch })}
       tabPanels={{ ...(chatRecord ? { chats: destinations.details } : {}),

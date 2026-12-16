@@ -1305,6 +1305,7 @@
   "Interrupted": "Interrompu",
   "Interrupted {when}": "Interrompue {when}",
   "Open chat": "Ouvrir le chat",
+  "Pause": "Mettre en pause",
   "Resume": "Reprendre",
   "Continue the task that was interrupted when the editor closed.": "Poursuis la tâche qui a été interrompue à la fermeture de l’éditeur.",
   "The original request, verbatim:": "La demande d’origine, mot pour mot :",

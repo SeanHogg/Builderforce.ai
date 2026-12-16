@@ -296,6 +296,10 @@ export interface BrainRunHost {
   /** One message to every panel, without watching any run. */
   broadcast(message: RunHostMessage): void;
   stop(chatId: number): void;
+  /** Hold the run, with its live sub-agents, at its next step boundary (`pauseRun`): never mid tool call or mid stream. */
+  pause(chatId: number): void;
+  /** Let a held run go on from exactly where it stopped (`resumeRun`), releasing its sub-agents. */
+  resume(chatId: number): void;
   /**
    * The chat was closed, deleted or archived: release what the host kept for every owner in its tree (the writers its reviewers avoid,
    * the notices told) now. An owner that never ends on this host (the native participant) or whose run was stopped with no child alive

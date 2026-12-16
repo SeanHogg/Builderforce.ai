@@ -20,13 +20,11 @@ import { resolveRunConfirm } from "@seanhogg/builderforce-brain-embedded";
 import { answerOpenPrompt, observeToolCallPrompts, type ToolCallPromptEvent } from "../chat/toolCallPromptEvents";
 import type { AgentWorldHub, AgentWorldSink } from "./agentWorldHub";
 import { mapToolCallPrompt } from "./agentWorldSources";
+import { runKeyOfAgent } from "./agentRunKey";
 
-/** `chat:7:confirm` and `child:-2:confirm` name a run cell. A bare `confirm:N` does not. */
+/** `chat:7:confirm` and `child:-2:confirm` name a run cell (its agent's, `runKeyOfAgent`). A bare `confirm:N` does not. */
 export function runKeyOfAsk(askId: string): number | undefined {
-  const match = /^(?:chat|child):(-?\d+):confirm$/.exec(askId);
-  if (match?.[1] === undefined) return undefined;
-  const key = Number(match[1]);
-  return Number.isSafeInteger(key) ? key : undefined;
+  return askId.endsWith(":confirm") ? runKeyOfAgent(askId.slice(0, -":confirm".length)) : undefined;
 }
 
 /**

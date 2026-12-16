@@ -172,6 +172,9 @@ export function installHostRunDriver(): () => void {
       });
     },
     stop: (chatId) => post('run.stop', { chatId }),
+    // Pause / Resume, like Stop: the host that owns the loop holds it at its next step boundary; `run.sync` brings back `paused`.
+    pause: (chatId) => post('run.pause', { chatId, paused: true }),
+    resume: (chatId) => post('run.pause', { chatId, paused: false }),
     confirm: (chatId, ok) => post('run.confirm', { chatId, ok }),
     clearError: (chatId) => post('run.clearError', { chatId }),
     // Words for the chat's run, keyed by the chat - not by what this panel shows: the host hears them (live run, a run being

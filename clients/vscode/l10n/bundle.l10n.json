@@ -1305,6 +1305,7 @@
   "Interrupted": "Interrupted",
   "Interrupted {when}": "Interrupted {when}",
   "Open chat": "Open chat",
+  "Pause": "Pause",
   "Resume": "Resume",
   "Continue the task that was interrupted when the editor closed.": "Continue the task that was interrupted when the editor closed.",
   "The original request, verbatim:": "The original request, verbatim:",

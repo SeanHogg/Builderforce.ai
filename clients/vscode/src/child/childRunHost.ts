@@ -22,6 +22,8 @@ import {
   isWriterChild,
   requeueRunSteering,
   getRunTrace,
+  holdIfOwnerPaused,
+  releaseChildPause,
   savedChatOf,
   stopRun,
   withDirectedMetadata,
@@ -180,6 +182,9 @@ export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
 
     async startChild(key, lineage, owner, req) {
       const onLocalAgent = !!(req.runtime && deps.startLocalAgent);
+      // Spawned while its owner is paused: a clone starts held, and its owner's Resume releases it (`runPause.ts`). A local agent's
+      // turn is no kernel run: nothing of ours can hold it.
+      if (!onLocalAgent) holdIfOwnerPaused(key, owner.key);
       const flow = lifecycle.flowStateOf(owner.key);
       lifecycle.registerOwner(owner);
       // A code-writing clone is a writer from the moment its spawn is REQUESTED (`claimWriter`, before the approval prompt; else now,
@@ -195,7 +200,8 @@ export function createChildRunHost(deps: ChildRunHostDeps): ChildRunHost {
       // Stop aborts this child's wait for the writers (and its owner's Stop aborts every child's).
       const abort = lifecycle.trackStartAbort(key, owner.key);
       // Settled when the child's run is, or when it fails or is refused before starting: a reviewer never waits for a writer that is gone.
-      const settled = (): void => { writer?.done(); lifecycle.clearStartAbort(key); };
+      // A hold taken before the child started (its owner was paused) never outlives it, even when it was refused before it ran.
+      const settled = (): void => { writer?.done(); lifecycle.clearStartAbort(key); releaseChildPause(key); };
       try {
         const spec = deps.specOf(owner.key);
         if (!spec) throw new Error("the run that spawned this sub-agent is not known to this host");

@@ -24,6 +24,8 @@ export interface BrainInbound extends WebviewInbound {
   runId?: string;
   /** For `run.confirm`: the human's answer to the paused tool call. */
   ok?: boolean;
+  /** For `run.pause`: hold the run at its next step boundary (true) or let it go on (false). */
+  paused?: boolean;
   location?: { path?: string; startLine?: number };
   commit?: string;
   worldAsk?: string;
