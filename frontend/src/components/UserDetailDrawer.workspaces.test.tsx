@@ -65,6 +65,40 @@ describe('UserDetailDrawer workspaces', () => {
     expect(screen.getByRole('combobox').textContent).toContain('Analytical (analytical)');
   });
 
+  it('regression: a tab clicked as soon as the workspaces render loads the first workspace exactly once', async () => {
+    // The list resolves outside act(), so its render can commit before the drawer's
+    // passive effects run. The click must not depend on that effect having copied the
+    // first workspace into state.
+    let resolveWorkspaces: (w: UserWorkspace[]) => void = () => {};
+    vi.spyOn(adminApi, 'userWorkspaces').mockReturnValue(
+      new Promise<UserWorkspace[]>((resolve) => {
+        resolveWorkspaces = resolve;
+      }),
+    );
+    const permsSpy = vi.spyOn(adminApi, 'effectivePermissions').mockResolvedValue(perms);
+    renderDrawer();
+    await screen.findByRole('dialog');
+    resolveWorkspaces([ownWorkspace]);
+    await new Promise((r) => setTimeout(r, 0));
+    fireEvent.click(screen.getByRole('tab', { name: 'admin.users.drawer.tabPermissions' }));
+    await waitFor(() => expect(permsSpy).toHaveBeenCalledWith('user-1', 42));
+    expect(await screen.findByText('tasks.read')).toBeTruthy();
+    expect(permsSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('regression: choosing the placeholder clears the workspace instead of falling back to the first one', async () => {
+    vi.spyOn(adminApi, 'userWorkspaces').mockResolvedValue([ownWorkspace]);
+    const permsSpy = vi.spyOn(adminApi, 'effectivePermissions').mockResolvedValue(perms);
+    renderDrawer();
+    await screen.findByRole('dialog');
+    fireEvent.click(screen.getByRole('tab', { name: 'admin.users.drawer.tabPermissions' }));
+    await waitFor(() => expect(permsSpy).toHaveBeenCalledWith('user-1', 42));
+    fireEvent.click(await screen.findByRole('combobox'));
+    fireEvent.click(await screen.findByRole('option', { name: 'admin.users.drawer.selectWorkspacePlaceholder' }));
+    expect(await screen.findByText('admin.users.drawer.selectWorkspaceAbove')).toBeTruthy();
+    expect(permsSpy).toHaveBeenCalledTimes(1);
+  });
+
   it('regression: a user with no workspaces makes no workspace-scoped call and shows the empty state', async () => {
     vi.spyOn(adminApi, 'userWorkspaces').mockResolvedValue([]);
     const permsSpy = vi.spyOn(adminApi, 'effectivePermissions');

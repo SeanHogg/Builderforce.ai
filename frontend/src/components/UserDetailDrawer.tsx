@@ -52,7 +52,12 @@ export default function UserDetailDrawer({ user, onClose, onStartImpersonate }: 
   // Workspace tabs are scoped to the user's OWN workspaces: any other workspace
   // answers 404 "not a member of this tenant".
   const workspaces = useUserWorkspaces(user.id);
-  const [selectedTenantId, setSelectedTenantId] = useState<number | null>(null);
+  // `undefined` until the admin picks a workspace (then their pick; null is the
+  // placeholder). Until then the selection is the user's first workspace, derived
+  // during render so every handler sees it as soon as the list renders.
+  const [pickedTenantId, setPickedTenantId] = useState<number | null | undefined>(undefined);
+  const firstTenantId = workspaces.workspaces[0]?.tenantId ?? null;
+  const selectedTenantId = pickedTenantId === undefined ? firstTenantId : pickedTenantId;
   const [secDetails, setSecDetails] = useState<AdminSecurityDetails | null>(null);
   const [effectivePerms, setEffectivePerms] = useState<EffectivePermissions | null>(null);
   const [adminAccess, setAdminAccess] = useState<ImpersonationSession[]>([]);
@@ -93,13 +98,14 @@ export default function UserDetailDrawer({ user, onClose, onStartImpersonate }: 
     [user.id, selectedTenantId, errorText],
   );
 
-  // Default to the user's first workspace once their workspaces arrive, and load the
-  // workspace tab already open (it could not fetch without a workspace). Keyed on the
-  // list alone so a later manual pick is never overridden.
+  // When their workspaces arrive, forget any earlier pick and load the workspace tab
+  // already open (it could not fetch without a workspace). Keyed on the list alone so
+  // a later manual pick is never overridden. The default itself is derived above, not
+  // set here: a tab clicked after the list renders but before this effect runs must
+  // already see the user's first workspace.
   useEffect(() => {
-    const first = workspaces.workspaces[0]?.tenantId ?? null;
-    setSelectedTenantId(first);
-    if (first && isTenantScopedTab(tab)) void loadTab(tab, first);
+    setPickedTenantId(undefined);
+    if (firstTenantId && isTenantScopedTab(tab)) void loadTab(tab, firstTenantId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspaces.workspaces]);
 
@@ -291,7 +297,7 @@ export default function UserDetailDrawer({ user, onClose, onStartImpersonate }: 
             aria-label={t('users.drawer.selectWorkspacePlaceholder')}
             onChange={(e) => {
               const tid = Number(e.target.value) || null;
-              setSelectedTenantId(tid);
+              setPickedTenantId(tid);
               if (tid) void loadTab(tab, tid);
             }}
             style={{ width: '100%' }}
