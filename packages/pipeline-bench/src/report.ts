@@ -79,8 +79,8 @@ export function stageTotals(metrics: readonly WorkflowMetric[]): Map<string, { s
 
 /**
  * p50/p95 per stage and per operation across runs, in pipeline order (stages first, then each stage's operations). The per-turn
- * and per-call p95s are taken over each run's OWN ratio (its stage total over its own model turns / tool calls), never a p95
- * divided by a p95.
+ * and per-call p50s (what `per` budgets gate on) are taken over each run's OWN ratio (its stage total over its own model turns /
+ * tool calls), never a p50 divided by a p50.
  */
 export function stageSamples(runs: readonly BenchRun[]): StageSample[] {
   const byKey = new Map<string, StageSample & { turnRatios: number[]; callRatios: number[] }>();
@@ -88,7 +88,7 @@ export function stageSamples(runs: readonly BenchRun[]): StageSample[] {
     const turns = Math.max(1, totalTurns(run.modelTurns));
     const calls = Math.max(1, run.toolCalls.length);
     for (const [key, total] of stageTotals(run.workflow)) {
-      const sample = byKey.get(key) ?? { stage: total.stage, ...(total.operation ? { operation: total.operation } : {}), samples: [], p50: 0, p95: 0, perTurnP95: 0, perCallP95: 0, turnRatios: [], callRatios: [] };
+      const sample = byKey.get(key) ?? { stage: total.stage, ...(total.operation ? { operation: total.operation } : {}), samples: [], p50: 0, p95: 0, perTurnP50: 0, perCallP50: 0, turnRatios: [], callRatios: [] };
       sample.samples.push(total.ms);
       sample.turnRatios.push(total.ms / turns);
       sample.callRatios.push(total.ms / calls);
@@ -97,7 +97,7 @@ export function stageSamples(runs: readonly BenchRun[]): StageSample[] {
   }
   const order = (s: StageSample) => WORKFLOW_STAGES.indexOf(s.stage) * 2 + (s.operation ? 1 : 0);
   return [...byKey.values()]
-    .map(({ turnRatios, callRatios, ...s }): StageSample => ({ ...s, ...dist(s.samples), perTurnP95: percentile(turnRatios, 95), perCallP95: percentile(callRatios, 95) }))
+    .map(({ turnRatios, callRatios, ...s }): StageSample => ({ ...s, ...dist(s.samples), perTurnP50: percentile(turnRatios, 50), perCallP50: percentile(callRatios, 50) }))
     .sort((a, b) => order(a) - order(b) || (a.operation ?? "").localeCompare(b.operation ?? ""));
 }
 

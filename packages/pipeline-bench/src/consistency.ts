@@ -53,6 +53,14 @@ export interface ConsistencyFinding {
   detail?: string;
 }
 
+/**
+ * The finding fields whose `expected` / `actual` are run-varying by definition, so a finding's id leaves them out
+ * (`knownFindings.ts` `findingId`). `repeatPath` names the first step where two repeats of one cell diverge, and that step is
+ * itself the nondeterminism being reported (D5: an injectable `random`, Stop timing), so it moves run to run while the finding
+ * stays the same one.
+ */
+export const VOLATILE_VALUE_FIELDS: ReadonlySet<string> = new Set(["repeatPath"]);
+
 /** The path with the surface's own (allowed) operations removed, consecutive repeats collapsed again. */
 export function comparablePath(fp: Fingerprint, profile: ConsistencyRules): string[] {
   const own = new Set(profile.surfaces[fp.surface]?.ownOperations ?? []);

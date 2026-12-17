@@ -1,10 +1,14 @@
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { CONFORMANCE_SCRIPT } from "@builderforce/agent-run";
 import { CASSETTE_DIR } from "./benchSuiteRunner.js";
+import { renamedTools, type SurfaceProfile } from "./consistency.js";
+import { CANONICAL_VOCABULARY } from "./contract.js";
+import profileJson from "./surfaceProfile.json";
 import { fileCassetteStore, memoryCassetteStore, type CassetteEntry } from "./cassetteStore.js";
+
+const surfaceProfile = profileJson as SurfaceProfile;
 
 const entry = (promptId: string, turn: string, lane = "main"): CassetteEntry => ({
   promptId, lane, turn, requestHashes: { cloud: "h" }, response: { text: "t", toolCalls: [], finishReason: "stop" },
@@ -36,12 +40,33 @@ describe("fileCassetteStore", () => {
 });
 
 describe("the committed read-only cassette", () => {
-  it("is the conformance task's script, turn for turn", () => {
+  it("is a live recording: contiguous turns from 0, one pinned model, a final answer, canonical tool names and call ids", () => {
     const store = fileCassetteStore(CASSETTE_DIR);
-    CONFORMANCE_SCRIPT.forEach((expected, turn) => {
-      const replayed = store.read("read-only", "canonical", "main", String(turn))!.response;
-      expect({ content: replayed.text, toolCalls: replayed.toolCalls.length ? replayed.toolCalls : undefined, model: replayed.model }).toEqual({ content: expected.content, toolCalls: expected.toolCalls, model: expected.model });
-    });
+    const turns: CassetteEntry[] = [];
+    for (let turn = 0; ; turn += 1) {
+      const recorded = store.read("read-only", CANONICAL_VOCABULARY, "main", String(turn));
+      if (!recorded) break;
+      turns.push(recorded);
+    }
+    expect(turns.length).toBeGreaterThan(0);
+    // No gap: the recorded files are exactly turns 0..n-1.
+    const files = readdirSync(join(CASSETTE_DIR, "read-only", CANONICAL_VOCABULARY, "main")).filter((f) => f.endsWith(".json"));
+    expect(files.map((f) => Number(f.slice(0, -".json".length))).sort((a, b) => a - b)).toEqual(turns.map((_, i) => i));
+    // One pinned model answered every turn (record mode refuses any other, cassette.ts), and it is named.
+    const models = new Set(turns.map((t) => t.response.model));
+    expect(models.size).toBe(1);
+    expect([...models][0]).toEqual(expect.any(String));
+    expect(turns.at(-1)!.response.toolCalls).toEqual([]);
+    // Canonical names are the ones surfaceProfile.json maps from; a surface's own renamed name is never canonical.
+    const renamed = Object.keys(surfaceProfile.surfaces).flatMap((surface) => renamedTools(surface, surfaceProfile));
+    const canonical = new Set(renamed.map(([name]) => name));
+    const own = new Set(renamed.map(([, name]) => name));
+    for (const [i, t] of turns.entries()) {
+      for (const call of t.response.toolCalls) {
+        expect(canonical.has(call.name) && !own.has(call.name), `turn ${i} calls ${call.name}`).toBe(true);
+        expect(call.id, `turn ${i} ${call.name} id`).toMatch(/\S/);
+      }
+    }
   });
 });
 

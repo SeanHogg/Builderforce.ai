@@ -8,7 +8,7 @@ import { buildReport } from "./report.js";
 const baseline: Baseline = {
   schemaVersion: 1,
   headroom: 0.25,
-  defaults: { route: { p95Ms: 5 }, "kernel:model_request": { p95Ms: 30, per: "turn" } },
+  defaults: { route: { p50Ms: 5 }, "kernel:model_request": { p50Ms: 30, per: "turn" } },
   prompts: { "read-only": { maxModelTurns: 2, maxToolCalls: 1 } },
 };
 
@@ -23,7 +23,7 @@ describe("checkBudgets", () => {
 
   it("names each breach: a stage p95, a per-turn stage, model turns and tool calls", () => {
     const breaches = checkBudgets(report(9, 80, { modelTurns: { code: 2 }, toolCalls: [{ ordinal: 0, name: "a" }, { ordinal: 1, name: "b" }] }), baseline);
-    expect(breaches.map((b) => b.metric)).toEqual(["route p95 ms", "kernel:model_request p95 ms/turn", "tool calls"]);
+    expect(breaches.map((b) => b.metric)).toEqual(["route p50 ms", "kernel:model_request p50 ms/turn", "tool calls"]);
     expect(breaches[1]).toMatchObject({ budget: 30, measured: 40 });
   });
 
@@ -32,11 +32,12 @@ describe("checkBudgets", () => {
     expect(checkBudgets(live, baseline)).toEqual([]);
   });
 
-  it("regression: a per-turn budget holds the p95 of each run's OWN ratio, not a p95 divided by a p95", () => {
-    // Run A: 100 ms over 1 turn (100/turn). Run B: 100 ms over 10 turns (10/turn). p95(ms)/p95(turns) would say 10; the truth is 100.
+  it("regression: a per-turn budget holds the p50 of each run's OWN ratio, not a p50 divided by a p50", () => {
+    // Run A: 100 ms over 1 turn (100/turn). Run B: 100 ms over 10 turns (10/turn). p50(ms)/p50(turns) = 100/1 would say 100; the
+    // median of the runs' own ratios (nearest rank of [10, 100]) is 10.
     const runs = [{ code: 1 }, { code: 10 }].map((modelTurns) => ({ run: benchRun({ modelTurns, workflow: spans([["kernel", "model_request", 100]]) }), drift: [] }));
     const cell = buildReport("replay", runs).cells[0]!;
-    expect(measuredFor(cell, "kernel:model_request", { per: "turn" })).toBe(100);
+    expect(measuredFor(cell, "kernel:model_request", { per: "turn" })).toBe(10);
     expect(measuredFor(cell, "kernel:model_request", {})).toBe(100);
   });
 
@@ -49,8 +50,8 @@ describe("updatedBaseline", () => {
   it("writes the measured p95 + 25% per stage, keeping each stage's per-unit, and the measured maximums", () => {
     const next = updatedBaseline(report(8, 80), baseline);
     const prompt = next.prompts["read-only"]!;
-    expect(prompt.stages?.route).toEqual({ p95Ms: 23 });
-    expect(prompt.stages?.["kernel:model_request"]).toEqual({ p95Ms: 55, per: "turn" });
+    expect(prompt.stages?.route).toEqual({ p50Ms: 23 });
+    expect(prompt.stages?.["kernel:model_request"]).toEqual({ p50Ms: 55, per: "turn" });
     expect(prompt.maxModelTurns).toBe(2);
     expect(prompt.maxToolCalls).toBe(1);
     expect(prompt.maxPromptTokensPerTurn).toBe(63);
@@ -67,8 +68,8 @@ describe("baseline.json", () => {
   it("seeds the §2 per-step targets and a budget for every prompt of the suite", () => {
     const shipped = JSON.parse(readFileSync(fileURLToPath(new URL("../baseline.json", import.meta.url)), "utf8")) as Baseline;
     expect(shipped.headroom).toBe(0.25);
-    expect(shipped.defaults["opening:context_pack"]).toEqual({ p95Ms: 400 });
-    expect(shipped.defaults["kernel:model_request"]).toEqual({ p95Ms: 30, per: "turn" });
+    expect(shipped.defaults["opening:context_pack"]).toEqual({ p50Ms: 400 });
+    expect(shipped.defaults["kernel:model_request"]).toEqual({ p50Ms: 30, per: "turn" });
     expect(Object.keys(shipped.prompts).sort()).toEqual(["greeting", "memory-recall", "multi-edit-test", "plan-only", "read-only", "single-edit", "spawn-child", "stop-midrun"]);
   });
 });

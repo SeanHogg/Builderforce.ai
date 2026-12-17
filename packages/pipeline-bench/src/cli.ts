@@ -255,7 +255,7 @@ async function measure(
     }
     const knownFindings = updatedKnownFindings(verdict.findings, baseline.knownFindings, options.triage);
     ports.writeText(baselineFile, `${JSON.stringify({ ...updatedBaseline(verdict.report, baseline), knownFindings }, null, 2)}\n`);
-    ports.log(`pipeline-bench: baseline.json rewritten from this run (p95 + ${Math.round(baseline.headroom * 100)}%, ${knownFindings.length} known finding(s), ${closed.length} closed dropped); review it in the diff`);
+    ports.log(`pipeline-bench: baseline.json rewritten from this run (stage p50 + ${Math.round(baseline.headroom * 100)}%, ${knownFindings.length} known finding(s), ${closed.length} closed dropped); review it in the diff`);
     return 0;
   }
   return verdict.failed || suiteFailures.length ? 1 : 0;

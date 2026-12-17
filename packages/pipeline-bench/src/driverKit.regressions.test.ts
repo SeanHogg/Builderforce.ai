@@ -28,7 +28,7 @@ describe("the bench clock", () => {
   it("regression: prepare is handed the prompt and the fixture copy, and its seeding is off the clock", async () => {
     let clock = 0;
     let seen: { id?: string; root?: string } = {};
-    const run = await runBenchDriver("test", PROMPT, new AbortController().signal, ({ prepared }) => {
+    const run = await runBenchDriver<string>("test", PROMPT, new AbortController().signal, ({ prepared }) => {
       expect(prepared).toBe("seeded");
       return { run: async () => { clock += 3; return { outcomeText: "" }; }, stop: () => undefined };
     }, {

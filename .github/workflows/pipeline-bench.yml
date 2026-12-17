@@ -198,7 +198,7 @@ jobs:
             !packages/pipeline-bench/cassettes/**/*.old/**
           if-no-files-found: error
 
-      # update_baseline: the rewritten baseline.json (budgets = p95 + headroom, new findings with an empty divergence for
+      # update_baseline: the rewritten baseline.json (stage budgets = median + headroom, new findings with an empty divergence for
       # the coordinator to triage) is reviewed in a diff before it is committed, never pushed by CI.
       - uses: actions/upload-artifact@v4
         if: ${{ always() && inputs.update_baseline && inputs.mode == 'replay' }}

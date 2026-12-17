@@ -5,7 +5,7 @@
  * `--update-baseline`. Pure.
  */
 
-import type { ConsistencyFinding } from "./consistency.js";
+import { VOLATILE_VALUE_FIELDS, type ConsistencyFinding } from "./consistency.js";
 
 const DIVERGENCE_IDS = ["D1", "D2", "D3", "D4", "D5", "D6", "D7", "P1", "P2", "P3"] as const;
 export type DivergenceId = (typeof DIVERGENCE_IDS)[number];
@@ -20,10 +20,12 @@ export interface KnownFinding {
 
 /**
  * A finding's stable id: every field that names it, so a changed value is a new finding, not a known one. `detail` (which
- * repeat left the path) is report text only: it varies run to run, and a known finding must stay known.
+ * repeat left the path) is report text only: it varies run to run, and a known finding must stay known. A field whose values
+ * are run-varying by definition (`VOLATILE_VALUE_FIELDS`, e.g. `repeatPath`) is named without them.
  */
 export function findingId(f: ConsistencyFinding): string {
-  return [f.prompt, f.surface, f.field, f.expected, f.actual].join(" | ");
+  const values = VOLATILE_VALUE_FIELDS.has(f.field) ? [] : [f.expected, f.actual];
+  return [f.prompt, f.surface, f.field, ...values].join(" | ");
 }
 
 export interface FindingRatchet {

@@ -206,10 +206,10 @@ export interface StageSample {
   samples: number[];
   p50: number;
   p95: number;
-  /** p95 over each run's own (stage total ÷ its model turns) — what a `per: "turn"` budget is held to. */
-  perTurnP95: number;
-  /** p95 over each run's own (stage total ÷ its tool calls) — what a `per: "call"` budget is held to. */
-  perCallP95: number;
+  /** p50 over each run's own (stage total ÷ its model turns) — what a `per: "turn"` budget is held to. */
+  perTurnP50: number;
+  /** p50 over each run's own (stage total ÷ its tool calls) — what a `per: "call"` budget is held to. */
+  perCallP50: number;
 }
 
 /** A run reduced to what must be the same on every surface (§6). Timings are stripped. */

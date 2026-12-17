@@ -485,9 +485,9 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'packages/pipeline-bench/src/cli.test.ts',
-    blob: 'd697038dc3247f63b9a248d7a08cb203dea29b4b',
-    changed: "In 'record mode needs a pinned model and records into a staging root…', the record run selects `--surface vscode` instead of `vscode,cloud,on-prem`; every assertion (one staging root, every suite on it, nothing promoted, discarded) is unchanged. Re-approved 2026-12-17: The --update-baseline case expects `start` -> 16 (was 2) under the stage minimum slack; no other assertion changes.",
-    reason: 'Reference-surface recording (pipeline-bench §4): canonical cassettes are recorded from vscode alone, so a canonical selection with other surfaces is refused by design. Re-approved 2026-12-17: Replay stage times are a few ms, so p95 x 1.25 alone gave 0-5 ms budgets that CI jitter breaches on the push-triggered replay gate; stage budgets now get at least +15 ms (MIN_STAGE_SLACK_MS, 2026-12-17, Phase 0 baseline).',
+    blob: '8f955df395cbc12a0ee208044fa12fa7eca44b93',
+    changed: "In 'record mode needs a pinned model and records into a staging root…', the record run selects `--surface vscode` instead of `vscode,cloud,on-prem`; every assertion (one staging root, every suite on it, nothing promoted, discarded) is unchanged. Re-approved 2026-12-17: The --update-baseline case expects `start` -> 16 (was 2) under the stage minimum slack; no other assertion changes. Re-approved 2026-12-17 (median gate): the --update-baseline case expects the stage budget key renamed `p95Ms` -> `p50Ms` (`{ p50Ms: 16 }`, same value); no other change.",
+    reason: 'Reference-surface recording (pipeline-bench §4): canonical cassettes are recorded from vscode alone, so a canonical selection with other surfaces is refused by design. Re-approved 2026-12-17: Replay stage times are a few ms, so p95 x 1.25 alone gave 0-5 ms budgets that CI jitter breaches on the push-triggered replay gate; stage budgets now get at least +15 ms (MIN_STAGE_SLACK_MS, 2026-12-17, Phase 0 baseline). Re-approved 2026-12-17 (median gate): Replay ms budgets gate on the stage median: with 5 repeats p95 is the max, so one GC/PGlite spike or a cold first repeat breached by 2-6x (run 50084042037); the budget key is renamed to say what it holds.',
     approvedBy: APPROVED_BY,
   },
   {
@@ -499,9 +499,37 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'packages/pipeline-bench/src/baseline.test.ts',
-    blob: '9faecc234a120633a5dc8340ec2c45d9ecbcf225',
-    changed: 'The p95-plus-headroom case expects the stage minimum slack: route 8 ms -> 23 (was 10), kernel:model_request 40 ms/turn -> 55 (was 50); no other assertion changes.',
-    reason: 'Replay stage times are a few ms, so p95 x 1.25 alone gave 0-5 ms budgets that CI jitter breaches on the push-triggered replay gate; stage budgets now get at least +15 ms (MIN_STAGE_SLACK_MS, 2026-12-17, Phase 0 baseline).',
+    blob: 'a41a9e28d7a467b35dec428694d8ca203b3f280a',
+    changed: "The p95-plus-headroom case expects the stage minimum slack: route 8 ms -> 23 (was 10), kernel:model_request 40 ms/turn -> 55 (was 50); no other assertion changes. Re-approved 2026-12-17 (median gate): the budget key is renamed `p95Ms` -> `p50Ms` in the fixture (line 11) and the expectations at lines 52-53 and 70-71 (same values); the breach labels expected at line 26 read `route p50 ms` / `kernel:model_request p50 ms/turn` (were p95); the per-turn regression case (lines 35-40) is retitled to the p50, its comment explains it, and it asserts the per-turn median of the runs' own ratios, 10 (the p50(ms)/p50(turns) shortcut would give 100), instead of the p95, 100. Same fixture; no other change.",
+    reason: 'Replay stage times are a few ms, so p95 x 1.25 alone gave 0-5 ms budgets that CI jitter breaches on the push-triggered replay gate; stage budgets now get at least +15 ms (MIN_STAGE_SLACK_MS, 2026-12-17, Phase 0 baseline). Re-approved 2026-12-17 (median gate): Replay ms budgets gate on the stage median: with 5 repeats p95 is the max, so one GC/PGlite spike or a cold first repeat breached by 2-6x (run 50084042037); the budget key is renamed to say what it holds.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/pipeline-bench/src/cassetteStore.test.ts',
+    blob: '7e0f3bb28a70d5f74d0fb9290e3a9d6b95966760',
+    changed: "'the committed read-only cassette' case asserts the live recording's shape (contiguous turns, one pinned model, final answer, canonical tool names, call ids) instead of equality with the hand-written seed script.",
+    reason: 'Phase 0 (2026-12-17) replaced the seed cassette with a live VSIX recording on the pinned model (ddabccbbf); the seed equality no longer holds by design.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/pipeline-bench/src/driverKit.regressions.test.ts',
+    blob: 'ca4a68b968ee2c9dcac62a11f8031028898918fb',
+    changed: "In 'prepare is handed the prompt and the fixture copy…', the runBenchDriver call names its prepared type explicitly (`runBenchDriver<string>(…)`; type-only: P otherwise defaulted to undefined and the hook's \"seeded\" return did not typecheck). The hook still returns \"seeded\", which the open callback asserts; no assertion changes.",
+    reason: '`tsc --noEmit` in packages/pipeline-bench failed on the hook\'s return type (found 2026-12-17 in the median-gate pass).',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/pipeline-bench/src/analyze.test.ts',
+    blob: '42f9773245e6ab4150146ac4eb23b70b0c8c8a37',
+    changed: 'Re-approved 2026-12-17 (median gate): fixture budget key renamed p95Ms → p50Ms; no assertion changes',
+    reason: 'Replay ms budgets gate on the stage median: with 5 repeats p95 is the max, so one GC/PGlite spike or a cold first repeat breached by 2-6x (run 50084042037); the budget key is renamed to say what it holds.',
+    approvedBy: APPROVED_BY,
+  },
+  {
+    file: 'packages/pipeline-bench/src/baseline.slack.test.ts',
+    blob: 'e6f3d00cab8d048e4d5980bab9c69d42d0464ea4',
+    changed: 'The three rewritten-budget expectations (lines 18, 22, 26) rename the stage budget key `p95Ms` -> `p50Ms`; the values (15, 19, 250) and every other line are unchanged.',
+    reason: 'Replay ms budgets gate on the stage median: with 5 repeats p95 is the max, so one GC/PGlite spike or a cold first repeat breached by 2-6x (run 50084042037); the budget key is renamed to say what it holds.',
     approvedBy: APPROVED_BY,
   },
 ];

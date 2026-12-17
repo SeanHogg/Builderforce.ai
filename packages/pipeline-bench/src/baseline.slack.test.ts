@@ -15,15 +15,15 @@ const rewritten = (routeMs: number, inputTokens?: number) => updatedBaseline(rep
 describe("updatedBaseline stage minimum slack", () => {
   it("regression: a 0 ms stage gets a 15 ms budget, not a 0 ms one", () => {
     expect(MIN_STAGE_SLACK_MS).toBe(15);
-    expect(rewritten(0).stages?.route).toEqual({ p95Ms: 15 });
+    expect(rewritten(0).stages?.route).toEqual({ p50Ms: 15 });
   });
 
   it("regression: a 4 ms stage gets 19 ms (the slack beats 25%)", () => {
-    expect(rewritten(4).stages?.route).toEqual({ p95Ms: 19 });
+    expect(rewritten(4).stages?.route).toEqual({ p50Ms: 19 });
   });
 
   it("regression: a 200 ms stage gets 250 ms (the percentage beats the slack)", () => {
-    expect(rewritten(200).stages?.route).toEqual({ p95Ms: 250 });
+    expect(rewritten(200).stages?.route).toEqual({ p50Ms: 250 });
   });
 
   it("regression: prompt tokens per turn keep the percentage-only headroom", () => {

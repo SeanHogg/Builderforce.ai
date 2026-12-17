@@ -13,7 +13,7 @@ const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
 
 const rules: ConsistencyRules = { surfaces: {}, surfaceOwners: {}, comparedHelpers: [], owners: { opening: "runAgent.ts" } };
-const baseline: Baseline = { schemaVersion: 1, headroom: 0.25, defaults: { route: { p95Ms: 5 } }, prompts: {} };
+const baseline: Baseline = { schemaVersion: 1, headroom: 0.25, defaults: { route: { p50Ms: 5 } }, prompts: {} };
 const path = (opening: boolean) => spans(opening
   ? [["start", undefined, 1], ["opening", undefined, 1], ["kernel", "model_request", 1]]
   : [["start", undefined, 1], ["kernel", "model_request", 1]]);
