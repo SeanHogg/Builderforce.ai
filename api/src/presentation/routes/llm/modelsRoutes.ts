@@ -9,11 +9,7 @@ import { isPaidPlan } from '@builderforce/spend-contract';
 import type { Hono } from 'hono';
 import { reportCaughtError } from '../../../application/observability/caughtErrorReporter';
 import type { Env, HonoEnv } from '../../../env';
-import {
-  llmProxyForPlan,
-  modelPoolForPlan,
-  codingModelsForPlan,
-} from '../../../application/llm/LlmProxyService';
+import { llmProxyForPlan, modelPoolForPlan, codingModelsForPlan } from '../../../application/llm/LlmProxyService';
 import { allVendorFlagships } from '../../../application/llm/vendors';
 import { proxyCanServe } from '../../../application/llm/gatewayCompletionProxy';
 import { getCatalogCached } from '../../../application/llm/modelCatalog';
@@ -22,11 +18,7 @@ import { parsePlan } from '../../../domain/tenant/effectivePlan';
 import { isUnmeteredAccess } from '../../../domain/tenant/limitResolver';
 import { completionPoolAccess, entitledPremiumOverride, poolProduct } from './completionPoolAccess';
 import { isApiBilled } from './apiWalletGate';
-import {
-  listTenantProviderKeys,
-  byoVendorIdFor,
-  type ProviderKeySummary,
-} from '../../../application/llm/tenantProviderKeyService';
+import { listTenantProviderKeys, byoVendorIdFor, type ProviderKeySummary } from '../../../application/llm/tenantProviderKeyService';
 import { connectionModelRefs, connectionModelWindows, listOpenRouterConnections } from '../../../application/llm/openRouterConnectionService';
 import { byoModelsFor } from '../../../application/llm/byoModelRouting';
 import { ROUTER_CATALOG_ENTRY, ROUTER_MODEL_ID, ROUTER_STATUS_ENTRY } from '../../../application/llm/routerProduct';
@@ -67,10 +59,8 @@ export function mountModelsRoutes(router: Hono<HonoEnv>): void {
     // The pool this caller's completions are served from — the SAME `completionPoolAccess`
     // `/v1/chat/completions` routes on, so an unmetered caller (the plan usage-limit
     // exemption) and an API-wallet key are listed the funded pool they actually get.
-    const poolAccess = completionPoolAccess({ effectivePlan, premiumOverride }, {
-      apiBilled: access ? isApiBilled(access) : false,
-      unmetered: access ? isUnmeteredAccess(access) : false,
-    });
+    const funding = { apiBilled: access !== null && isApiBilled(access), unmetered: access !== null && isUnmeteredAccess(access) };
+    const poolAccess = completionPoolAccess({ effectivePlan, premiumOverride }, funding);
     // What the caller may PICK (frontier, premium selection, platform-funded teachers): the
     // same override the gateway's premium gate reads (`entitledPremiumOverride`).
     const entitlementOverride = access ? entitledPremiumOverride(access) : false;

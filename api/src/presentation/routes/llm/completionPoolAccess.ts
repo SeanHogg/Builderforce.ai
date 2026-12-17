@@ -16,16 +16,10 @@ import type { EffectivePlan } from '../../../domain/tenant/effectivePlan';
 import { isUnmeteredAccess } from '../../../domain/tenant/limitResolver';
 
 /** The access fields the pool is chosen from. */
-export interface PoolAccessFields {
-  effectivePlan: EffectivePlan;
-  premiumOverride: boolean;
-}
+type PoolAccessFields = { effectivePlan: EffectivePlan; premiumOverride: boolean };
 
 /** The access to route this call's pool from: `premiumOverride` forced on for an API-wallet or unmetered call. */
-export function completionPoolAccess<A extends PoolAccessFields>(
-  access: A,
-  funding: { apiBilled: boolean; unmetered: boolean },
-): A {
+export function completionPoolAccess<A extends PoolAccessFields>(access: A, funding: { apiBilled: boolean; unmetered: boolean }): A {
   return funding.apiBilled || funding.unmetered ? { ...access, premiumOverride: true } : access;
 }
 
@@ -36,9 +30,7 @@ export function completionPoolAccess<A extends PoolAccessFields>(
  * API-wallet call is deliberately NOT here: it changes which pool funds the call, not
  * what the caller is entitled to pick.
  */
-export function entitledPremiumOverride(
-  access: { premiumOverride: boolean } & Parameters<typeof isUnmeteredAccess>[0],
-): boolean {
+export function entitledPremiumOverride(access: { premiumOverride: boolean } & Parameters<typeof isUnmeteredAccess>[0]): boolean {
   return access.premiumOverride || isUnmeteredAccess(access);
 }
 

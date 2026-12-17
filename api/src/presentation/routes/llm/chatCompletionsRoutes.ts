@@ -11,11 +11,7 @@ import type { HonoEnv } from '../../../env';
 import { getClientIp, getUserAgent } from '../../middleware/requestClaims';
 import { RequestValidationError } from '../../../domain/shared/errors';
 import { ChatCompletionBody, gatewayRefusalBody, parseGatewayBody } from '../llmRoutes.schemas';
-import {
-  newTraceId,
-  estimateRequestTokens,
-  type ChatCompletionRequest,
-} from '../../../application/llm/LlmProxyService';
+import { newTraceId, estimateRequestTokens, type ChatCompletionRequest } from '../../../application/llm/LlmProxyService';
 import { parseClientReasoningIntent } from '../../../application/llm/reasoningCapability';
 import { byoProviderStamp } from '../../../application/llm/usageLedger';
 import { EMPTY_USAGE } from '../../../application/llm/proxyTypes';
