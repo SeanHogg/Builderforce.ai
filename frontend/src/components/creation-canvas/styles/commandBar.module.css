@@ -48,8 +48,8 @@
 .chromeHeading { color:var(--canvas-muted); font-size:8px; font-weight:750; letter-spacing:.1em; text-transform:uppercase; }
 
 /* ── A NAMED GROUP IN THE BAR ─────────────────────────────────────────────────────
-   The same argument the surface switcher makes, carried one step further. A trough says
-   "these belong together" — same shell, same radius and same lit state as `.surfaceTabs`,
+   One step past a plain segmented trough. A trough says
+   "these belong together" — one shell, one radius and one lit state,
    so the bar reads as ONE language of controls left to right — and it stops there: it
    cannot say WHAT they are for. So a bar of five troughs read as five anonymous huddles
    whose only explanation was a tooltip you had to collect one icon at a time.
@@ -203,15 +203,6 @@
 .templateMenu header { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }.templateMenu header button { border:0;background:transparent;font-size:18px;cursor:pointer; }
 .templateMenu > button { display:grid; width:100%; gap:3px; margin:6px 0; padding:10px; border:1px solid var(--canvas-line); border-radius:var(--radius-md); background:#fbfdff; color:var(--canvas-ink); text-align:left; cursor:pointer; }.templateMenu > button small { color:var(--canvas-muted); }
 .templateMenu > button i { color:var(--canvas-accent); font-size:8px; font-style:normal; }
-
-/* ── The surface switcher, in the session header ──────────────────────────────────
-   A segmented control rather than three separate buttons, because these three are one
-   decision with one answer: the shared trough is what says "pick one of these", and the
-   lit segment is what says which. It reads its colours from the canvas tokens, so it is
-   correct in both themes without a single theme-specific rule.
-   `flex:none` matters — the title input beside it is `flex:1` on narrow desktops and
-   would otherwise squeeze the labels out one character at a time. */
-.surfaceTabs { display:flex; flex:none; align-items:center; gap:2px; padding:3px; border:1px solid var(--canvas-line); border-radius:var(--radius-md); background:var(--canvas-panel-muted); }
 
 /* ── THE PHONE'S ACTIONS SHEET ────────────────────────────────────────────────────
    The command bar, as one scrolling sheet. It borrows `.moreMenu`'s box (that is what

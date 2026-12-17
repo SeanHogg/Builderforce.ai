@@ -12,6 +12,11 @@ import {
 } from '@/lib/ideaLog';
 import { makeSpecDeriveBoard } from '@/lib/specObjects';
 import type { CreationNodeData } from './types';
+import { Icon } from '@/components/ui/Icon';
+import type { CanvasSessionActionHandler } from './CanvasSessionActions';
+import { useCanvasSurfaceActions } from './canvasSurfaceActions';
+import { useLatestRef } from './hooks/useLatestRef';
+import headerStyles from './styles/studioHeader.module.css';
 import { IdeaLogRow } from './IdeaLogRow';
 import { IdeaStageBar, type IdeaStageFilter } from './IdeaStageBar';
 import canvasStyles from './styles/surfaces.module.css';
@@ -37,9 +42,11 @@ export interface CanvasIdeasSurfaceProps {
   onUpdate?: (id: string, patch: Partial<CreationNodeData>) => void;
   /** Returns to the board with this object selected. */
   onOpenObject: (id: string) => void;
-  /** Escape hands the board back. No exit BUTTON, same as `CanvasInsightsSurface`: this
-   *  surface is in the switcher, so pressing Board is the way out. */
+  /** Escape hands the World back. No exit BUTTON, same as `CanvasInsightsSurface`: this
+   *  surface opens in the World's object panel, whose X is the way out. */
   onExit: () => void;
+  /** The session's Prove it (validate the idea), contributed to the panel's bar. Absent or unavailable ⇒ not drawn. */
+  prove?: CanvasSessionActionHandler;
 }
 
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
@@ -72,8 +79,24 @@ const text = (value: unknown): string => (typeof value === 'string' ? value.trim
  * `formFromIdea` so Brain's `idea.test` act cannot disagree. The idea's `evidence`
  * then counts both — interviews, experiments, and forms via `IDEA_EVIDENCE_KINDS`.
  */
-export function CanvasIdeasSurface({ nodes, onCreate, onUpdate, onOpenObject, onExit }: CanvasIdeasSurfaceProps) {
+export function CanvasIdeasSurface({ nodes, onCreate, onUpdate, onOpenObject, onExit, prove }: CanvasIdeasSurfaceProps) {
   const t = useTranslations('creationCanvas.surface.ideas');
+  const tCanvas = useTranslations('creationCanvas');
+  // Prove it: published INTO the bar (the World panel's slim bar), like Insights' window select — not a toolbar of its own.
+  //
+  // Re-published only when what it SHOWS changes (offered, disabled), never on the handler's identity: the session's handlers
+  // are rebuilt whenever a contribution changes (the Brain vocabulary reads the contributed actions), so depending on `prove`
+  // itself re-published on every publish — an endless render loop. The press reads the latest handler instead.
+  const offerProve = prove != null && prove.available !== false;
+  const proveDisabled = prove?.disabled === true;
+  const latestProve = useLatestRef(prove);
+  useCanvasSurfaceActions(() => ({
+    controls: offerProve ? (
+      <button type="button" className={headerStyles.pill} data-testid="canvas-ideas-prove" disabled={proveDisabled} onClick={() => latestProve.current?.run()}>
+        <Icon name="prove-idea" size={null} />{tCanvas('proveIt')}
+      </button>
+    ) : undefined,
+  }), [offerProve, proveDisabled, latestProve, tCanvas]);
   const entries = useMemo(() => ideaLogEntries(nodes), [nodes]);
   const counts = useMemo(() => ideaStageCounts(entries), [entries]);
   const untested = useMemo(() => untestedIdeaCount(entries), [entries]);

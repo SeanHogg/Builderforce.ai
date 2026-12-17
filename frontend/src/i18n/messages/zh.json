@@ -29670,15 +29670,11 @@
       },
       "chat": {
         "label": "对话",
-        "enter": "只进行对话",
-        "active": "当前为对话视图",
         "openBoard": "{count, plural, =0 {打开画板} other {打开画板 · # 个对象}}",
         "participants": "此对话的参与者"
       },
       "graph": {
-        "label": "画板",
-        "enter": "打开画板",
-        "active": "当前为画板视图"
+        "label": "画板"
       },
       "scene3d": {
         "label": "AI 场景",
@@ -29686,8 +29682,6 @@
       },
       "app": {
         "label": "应用",
-        "enter": "运行此画布所构建的内容",
-        "active": "你正在应用中",
         "regionLabel": "此画布，作为一个应用运行",
         "phase": {
           "idle": "未运行",
@@ -29723,8 +29717,6 @@
       },
       "insights": {
         "label": "洞察",
-        "enter": "查看这个画布的价值",
-        "active": "你正在查看洞察",
         "regionLabel": "此会话的洞察",
         "openFull": "打开完整看板",
         "thisCanvas": "此画布",
@@ -29732,8 +29724,6 @@
       },
       "sessions": {
         "label": "访客",
-        "enter": "查看谁来访问过",
-        "active": "你正在“访客”中",
         "regionLabel": "访客",
         "loadingTitle": "正在加载访客",
         "loadingBody": "正在检查此应用的录制。",
@@ -29749,8 +29739,6 @@
       },
       "room": {
         "label": "会议室",
-        "enter": "在会议室里会面，会话就放在桌上",
-        "active": "你正在会议室中",
         "regionLabel": "本会话的会议室",
         "media": {
           "region": "会议室语音和视频",
@@ -30023,24 +30011,17 @@
       },
       "backToBoard": "返回画板",
       "objectLabel": "{title}（全屏）",
-      "switcher": "画布视图",
       "enterFullscreen": "全屏",
       "exitFullscreen": "退出全屏",
       "calendar": {
         "label": "日历",
-        "enter": "打开日历",
-        "active": "您正在日历中",
         "open": "打开日历"
       },
       "form": {
-        "label": "表单",
-        "enter": "打开表单",
-        "active": "您正在表单中"
+        "label": "表单"
       },
       "ideas": {
         "label": "想法",
-        "enter": "记录并追踪你的想法",
-        "active": "你正在“想法”中",
         "regionLabel": "此画布的想法草稿本",
         "heading": "想法草稿本",
         "lede": "想到就记下来——在下方的输入框里写一句，回车就会把它保存为看板上的一张卡片。追踪每个想法从最初的念头到经过验证的全过程，Brain 可以调研它，客户访谈可以检验它。",
@@ -30079,19 +30060,13 @@
         }
       },
       "operate": {
-        "label": "运营",
-        "enter": "查看正在运行的内容",
-        "active": "你正在“运营”中"
+        "label": "运营"
       },
       "launch": {
-        "label": "发布上线",
-        "enter": "推向用户",
-        "active": "你正在“发布上线”中"
+        "label": "发布上线"
       },
       "knowledge": {
         "label": "知识",
-        "enter": "查看文件夹中的知识",
-        "active": "你正在知识视图中",
         "regionLabel": "知识图谱",
         "workspaceTitle": "工作区文件",
         "noProjectTitle": "请先关联项目",
@@ -30275,7 +30250,6 @@
     "backToLibrary": "返回你的画布",
     "sessionStage": "会话阶段",
     "rosterChip": "{count, plural, other {此画布上有 # 人}}",
-    "surfaceStrip": "画布视图",
     "promptName": "询问 Brain",
     "objectDescription": {
       "workflow": "自动化执行的一系列步骤，完整贯穿你的业务流程。",
@@ -31530,7 +31504,7 @@
     },
     "workspaceViews": {
       "terminalShortcut": "Ctrl `",
-      "barLabel": "工作区视图",
+      "backToWorld": "返回世界",
       "toolsLabel": "视图工具",
       "tabs": {
         "room": "世界",

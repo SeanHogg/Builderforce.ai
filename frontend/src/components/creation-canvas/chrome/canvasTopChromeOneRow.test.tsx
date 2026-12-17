@@ -21,7 +21,6 @@ function chrome(worldTools: boolean) {
           phoneViewport={false}
           topChromeRef={() => {}}
           title="Session"
-          surface="knowledge"
           setSurface={vi.fn()}
           collapsed={false}
           roster={[]}

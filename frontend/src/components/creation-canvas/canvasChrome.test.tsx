@@ -112,15 +112,16 @@ describe('the collapsed session bar', () => {
   });
 
   it('keeps navigation, sharing and presence visible with editing tools collapsed', () => {
+    // Navigation is the way back to the World: there is no surface switcher (only the World).
     render(<CreationCanvas sessionId="chrome-collapse-test" persistence="local" />);
 
-    // Expanded: the switcher and Share are both reachable.
-    expect(screen.getByRole('group', { name: 'Canvas view' })).toBeInTheDocument();
+    // Expanded: the way back to the World and Share are both reachable.
+    expect(screen.getByRole('button', { name: 'Back to the world' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Share' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('canvas-bar-collapse'));
 
-    expect(screen.getByRole('group', { name: 'Canvas view' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Back to the world' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Share' })).toBeVisible();
 
     // Navigation, sharing and status stay visible. The roster is the reason the rule exists — the pill

@@ -77,8 +77,9 @@ export const CANVAS_PHASES: readonly CanvasPhase[] = ARC_STAGES;
  * It IS the Idea phase's surface, so the first phase must offer it; and by the
  * additive rule above it never disappears later — a founder in Run still has new
  * ideas to jot, and the list of what was tested is part of what Measure reads. It
- * shipped missing from this map, which is why it registered as a surface and never
- * appeared in the header: the switcher offers only what this map allows.
+ * shipped missing from this map once, which is why it registered as a surface and never
+ * appeared. Every surface is a place in the World now (no switcher); this map is what the
+ * phase stepper names as each phase's additions (`surfacesAddedByPhase`).
  */
 const PHASE_SURFACES: Readonly<Record<CanvasPhase, readonly CanvasSurfaceId[]>> = {
   idea: ['chat', 'graph', 'ideas', 'knowledge', 'room'],
@@ -87,10 +88,6 @@ const PHASE_SURFACES: Readonly<Record<CanvasPhase, readonly CanvasSurfaceId[]>> 
   measure: ['chat', 'graph', 'ideas', 'knowledge', 'room', 'app', 'operate', 'insights', 'sessions'],
   reach: ['chat', 'graph', 'ideas', 'knowledge', 'room', 'app', 'operate', 'insights', 'sessions', 'launch'],
 };
-
-export function surfacesForPhase(phase: CanvasPhase): readonly CanvasSurfaceId[] {
-  return PHASE_SURFACES[phase];
-}
 
 /** What a phase OFFERS that the phase before it did not — the "adds App" line on the
  *  phone's phase sheet. The first phase adds everything it offers. */

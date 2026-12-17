@@ -51,14 +51,16 @@ export function CanvasObjectSurface({ surface, data, onExit, actions, children }
       // from a dialog opened on top of this one.
       onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); onExit(); } }}
     >
-      <header className={styles.objectSurfaceHeader}>
-        <span className={styles.objectSurfaceMark} aria-hidden><Icon source={definition.icon} size="1em" /></span>
-        <span className={styles.objectSurfaceTitle}>
+      {/* `data-surface-head` / `data-surface-chrome`: in the World's object panel, whose own header has the title and the X,
+          these stand down (`worldPanel.module.css`); the actions stay. */}
+      <header className={styles.objectSurfaceHeader} data-surface-head="">
+        <span className={styles.objectSurfaceMark} aria-hidden data-surface-chrome=""><Icon source={definition.icon} size="1em" /></span>
+        <span className={styles.objectSurfaceTitle} data-surface-chrome="">
           <strong>{creationObjectName(data)}</strong>
           <small>{t(`surface.${surface}.label` as 'surface.page.label')}</small>
         </span>
         {actions}
-        <button type="button" className={styles.objectSurfaceExit} onClick={onExit}>
+        <button type="button" className={styles.objectSurfaceExit} onClick={onExit} data-surface-chrome="">
           {t('surface.backToBoard')}
         </button>
       </header>

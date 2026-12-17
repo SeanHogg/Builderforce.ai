@@ -358,7 +358,7 @@
        `height: min(58%, 420px)` was the bug: 58% of a 640px viewport is 371px of
        conversation starting wherever the arithmetic put it — over the surface's heading on
        a short screen, three lines tall on a tall one, and in neither case related to what
-       was above it. The sheet now starts UNDER the app bar and the surface strip
+       was above it. The sheet now starts UNDER the app bar and what is under it
        (`--canvas-top-chrome-space`, measured) and ends ON the composer
        (`--composer-space`, measured), so the two things a reader must keep — which canvas
        this is, and the box they type in — are never underneath it. `[data-size]` goes with

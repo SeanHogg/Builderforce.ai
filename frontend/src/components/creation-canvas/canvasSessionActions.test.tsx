@@ -399,10 +399,9 @@ describe('the board rail', () => {
     fireEvent.click(within(tools).getByRole('button', { name: 'Zoom in' }));
     expect(screen.getByTestId('canvas-more-menu')).toBeInTheDocument();
 
-    // WHAT IS LEFT WHERE THE RAIL WAS: nothing. The phone's surface switcher was the
-    // last thing on it — an icon column over the board's own heading — and it is a
-    // worded strip under the canvas app bar now, in its own band.
+    // WHAT IS LEFT WHERE THE RAIL WAS: nothing. There is no surface switcher at all —
+    // every surface is a place in the World.
     expect(screen.queryByRole('group', { name: 'Canvas panels' })).toBeNull();
-    expect(screen.getByTestId('canvas-surface-strip')).toBeInTheDocument();
+    expect(screen.queryByTestId('canvas-surface-strip')).toBeNull();
   });
 });

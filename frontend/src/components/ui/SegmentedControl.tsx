@@ -13,7 +13,7 @@ export interface SegmentedOption<T extends string> {
  * THE segmented control — one labelled group of toggle buttons, exactly one pressed. Used for
  * the Studio All / Making / Live filter and the account menu's Dark / Light / System switch.
  * Every button is its own tab stop (`aria-pressed`, not a radio group, so no roving tabindex is
- * owed). Not for view switching that owns a panel: that is a `tablist` (`WorkspaceViewBar`).
+ * owed). Not for view switching that owns a panel: that is a `tablist`.
  */
 export function SegmentedControl<T extends string>({ options, value, onChange, ariaLabel, block = false }: {
   options: readonly SegmentedOption<T>[];

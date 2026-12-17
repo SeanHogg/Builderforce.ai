@@ -314,13 +314,31 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     .filter((button) => (button.getAttribute('aria-label') ?? button.textContent ?? '').trim() === name);
 
   /**
+   * THERE IS ONLY THE WORLD: every surface (Board, Chat, Ideas, App…) is a place in it, opened from its Places list — there
+   * is no surface switcher. From the flat board its row hands the World back first; an open object panel is closed first
+   * (the list sits where the panel is); a folded drawer is opened. The row is the LAST button of that name (a place group
+   * may share it).
+   */
+  const openPlace = async (name: string) => {
+    const toWorld = screen.queryByTestId('surface-tools-world');
+    if (toWorld) fireEvent.click(toWorld);
+    await screen.findByTestId('agent-world-drawer');
+    const close = screen.queryByTestId('agent-world-object-close');
+    if (close) fireEvent.click(close);
+    const chevron = screen.queryByTestId('agent-world-chevron');
+    if (chevron) fireEvent.click(chevron);
+    fireEvent.click(await screen.findByTestId('agent-world-tab-places'));
+    fireEvent.click(within(screen.getByTestId('agent-world-drawer')).getAllByRole('button', { name }).at(-1)!);
+  };
+
+  /**
    * The depth projection is the SESSION, placed in the room: the rail opens the room,
    * and pressing the session in it opens the projection at full size. jsdom has no
    * WebGL, so the room renders its legible fallback — which still offers the session,
    * because the projection is DOM and not WebGL.
    */
   const enterThreeD = async () => {
-    fireEvent.click(namedButtons('Room')[0]!);
+    fireEvent.click(screen.getByTestId('surface-tools-world'));
     fireEvent.click(await screen.findByTestId('agent-world-tab-places'));
     fireEvent.click(screen.getByTestId('agent-world-place-room'));
     const room = await screen.findByTestId('canvas-room-surface');
@@ -331,14 +349,10 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
   it('opens the 3D view from the room, minimises it back, then hands the board back', async () => {
     render(<CreationCanvas sessionId="three-d-controls-test" persistence="local" />);
 
-    // The rail and the phone-sized action stack both offer the room. It is named for
-    // the surface, not for the act of toggling, because it is one entry in the surface
-    // switcher rather than a mode of its own — see `canvasSurfaces.ts`.
-    const [toggle] = namedButtons('Room');
+    // The flat board's row hands the World back; the room is a place in it (there is no surface switcher).
     expect(screen.queryByTestId('canvas-3d-view')).not.toBeInTheDocument();
 
     const scene = await enterThreeD();
-    expect(toggle).toHaveAttribute('aria-pressed', 'true');
     expect(scene).toBeInTheDocument();
     // The session wears ONE way back — an (X) that puts it back in the room, drawn ON
     // the space at the corner of its planes rather than on the frame's corner. The
@@ -361,7 +375,6 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     expect(within(scene).queryByRole('button', { name: /3D/ })).not.toBeInTheDocument();
     expect(within(scene).queryByRole('combobox')).not.toBeInTheDocument();
     expect(within(scene).queryAllByRole('button', { name: 'Zoom in' })).toHaveLength(0);
-    expect(toggle).toHaveAttribute('title', 'You are in the room');
 
     // The scene's own commands ride the ONE board sheet — the corner rail that used to
     // carry a second copy of every one of them is gone, so each is offered exactly once.
@@ -381,12 +394,10 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     fireEvent.click(screen.getByTestId('canvas-3d-exit'));
     expect(screen.queryByTestId('canvas-3d-view')).not.toBeInTheDocument();
     expect(screen.getByTestId('canvas-room-surface')).toHaveAttribute('data-session', 'placed');
-    expect(toggle).toHaveAttribute('aria-pressed', 'true');
 
-    fireEvent.click(toggle!);
+    // The Board is a place in the World: opening it hands the flat board back.
+    await openPlace('Board');
     expect(screen.queryByTestId('canvas-room-surface')).not.toBeInTheDocument();
-    expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    expect(toggle).toHaveAttribute('title', 'Meet in the room, with the session on the table');
     // Leaving swaps the bar's contents back: the 3D commands go, the flat ones return.
     // The mini map was never toggled in this test, so it is still open — the
     // command bar's own control reports that as "Hide mini map".
@@ -1089,8 +1100,8 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     expect(localStorage.getItem('brain.autoApprove')).toBe('0');
 
     // Context is a lighter icon toggle on the panel now, not a second tab beside
-    // Chat — the reader already knows they are in chat because the surface
-    // switcher says so, and Context is a configuration of the same panel.
+    // Chat — the reader already knows they are in chat because the panel
+    // says so, and Context is a configuration of the same panel.
     fireEvent.click(screen.getByRole('button', { name: 'Context' }));
     expect(screen.getByRole('heading', { name: 'Agents' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Associated tickets' })).toBeInTheDocument();
@@ -1155,12 +1166,12 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
    * the end-to-end half of that: press Enter on the scratchpad and an `idea` card is on
    * the board, with the whole note kept and its first line as the title.
    */
-  it('captures a jotted line as an idea card from the one composer, and draws no second field', () => {
+  it('captures a jotted line as an idea card from the one composer, and draws no second field', async () => {
     render(<CreationCanvas sessionId="composer-intent-capture-test" persistence="local" />);
 
-    const ideasTab = () => namedButtons('Ideas').find((button) => button.hasAttribute('aria-pressed'))!;
-    fireEvent.click(ideasTab());
-    expect(screen.getByTestId('canvas-ideas-surface')).toBeInTheDocument();
+    // There is ONLY the World: Ideas is a place in it, opened in the object panel.
+    await openPlace('Ideas');
+    expect(await screen.findByTestId('canvas-ideas-surface')).toBeInTheDocument();
 
     // ONE box, and it is the canvas's. The scratchpad contributes a VERB, not an input:
     // it draws no field of its own at all.
@@ -1187,14 +1198,8 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     expect(box).toHaveAttribute('placeholder', 'Ask Brain about this canvas');
   });
 
-  it('keeps the prompt open and centred when chat becomes the surface, regardless of the float/dock/closed preference', () => {
+  it('keeps the prompt open and centred when chat becomes the surface, regardless of the float/dock/closed preference', async () => {
     render(<CreationCanvas sessionId="brain-chat-surface-prompt-test" persistence="local" />);
-
-    // The Brain dock's own "Chat" transcript tab shares its accessible name with the
-    // surface switcher's "Chat" tab, so pin to the switcher by the `aria-pressed` state
-    // only it carries (the transcript tab uses `aria-selected` instead).
-    const chatSurfaceTab = () => namedButtons('Chat')
-      .find((button) => button.hasAttribute('aria-pressed'))!;
 
     // Dock the prompt into the Brain panel's column, then close it outright — both are
     // legitimate choices while the board is on screen. Docked, the prompt has no header
@@ -1206,12 +1211,13 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     fireEvent.click(screen.getByTestId('canvas-prompt-placement-closed'));
     expect(screen.queryByTestId('canvas-composer')).not.toBeInTheDocument();
 
-    // Chat becomes the surface: there is no Brain dock left to join and no board behind
-    // it to hand the composer back to, so it must reappear and stay open even though the
-    // stored preference is still `closed` — docked in the Chat lens's own footer, the
-    // place every AI surface keeps its composer (nothing floats over a chat).
-    fireEvent.click(chatSurfaceTab());
-    const composer = screen.getByTestId('canvas-composer');
+    // Chat becomes the surface (a place in the World, opened in its panel): there is no
+    // Brain dock left to join and no board behind it to hand the composer back to, so it
+    // must reappear and stay open even though the stored preference is still `closed` —
+    // docked in the Chat lens's own footer, the place every AI surface keeps its composer
+    // (nothing floats over a chat).
+    await openPlace('Chat');
+    const composer = await screen.findByTestId('canvas-composer');
     expect(composer).toBeInTheDocument();
     expect(composer).toHaveAttribute('data-placement', 'docked');
     expect(screen.getByLabelText('Ask Brain about this canvas')).toBeInTheDocument();
@@ -1220,19 +1226,18 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     expect(screen.queryByTestId('canvas-prompt-dock')).not.toBeInTheDocument();
     expect(screen.queryByTestId('canvas-prompt-close')).not.toBeInTheDocument();
 
-    // Leaving chat restores the preference the person set before — `closed` is honoured
-    // again on the board, because that choice was never about the chat surface at all.
-    fireEvent.click(chatSurfaceTab());
+    // Leaving chat for the board restores the preference the person set before —
+    // `closed` is honoured again on the board, because that choice was never about the
+    // chat surface at all.
+    await openPlace('Board');
     expect(screen.queryByTestId('canvas-composer')).not.toBeInTheDocument();
   });
 
-  it('keeps Brain one full-height column when a full-screen surface takes the board', () => {
+  it('keeps Brain one full-height column when a full-screen surface takes the board', async () => {
     // App is offered from Make on (PRD 32); an empty board's frontier is Idea.
     window.localStorage.setItem(canvasPhaseStorageKey('brain-surface-column-test'), 'make');
     render(<CreationCanvas sessionId="brain-surface-column-test" persistence="local" />);
 
-    const surfaceTab = (name: string) => namedButtons(name)
-      .find((button) => button.hasAttribute('aria-pressed'))!;
     const brainPanel = () => screen.getByRole('complementary', { name: 'Brain chat' });
 
     // On the board the docked prompt IS the panel's last row — a real column: header,
@@ -1245,14 +1250,14 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     // conversation clipped to a line between them. The panel is the same column on every
     // surface now: same edge, same tabs, same scrolling history, and still the prompt's
     // home when the reader put it there.
-    fireEvent.click(surfaceTab('App'));
+    await openPlace('App');
     expect(brainPanel()).toContainElement(screen.getByTestId('canvas-composer'));
     expect(screen.getByTestId('canvas-composer')).toHaveAttribute('data-placement', 'docked');
     // Same header row on every surface: still finds the Context toggle beside the
     // transcript, not shrunk down to a card with no room for it.
     expect(within(brainPanel()).getByRole('button', { name: 'Context' })).toBeInTheDocument();
 
-    fireEvent.click(surfaceTab('Board'));
+    await openPlace('Board');
     expect(brainPanel()).toContainElement(screen.getByTestId('canvas-composer'));
   });
 
@@ -1945,7 +1950,7 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
       expect(screen.getByTestId('canvas-app-bar-back')).toBeInTheDocument();
       expect(screen.getByTestId('canvas-app-bar-stage')).toBeInTheDocument();
       expect(screen.getByTestId('canvas-app-bar-roster')).toBeInTheDocument();
-      expect(screen.getByTestId('canvas-surface-strip')).toBeInTheDocument();
+      expect(screen.queryByTestId('canvas-surface-strip')).toBeNull();
       expect(screen.queryByTestId('canvas-command-bar')).toBeNull();
       expect(screen.getAllByTestId('canvas-board-menu')).toHaveLength(1);
 
@@ -2018,7 +2023,8 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
       render(<CreationCanvas sessionId="phone-brain-ask-test" persistence="local" />);
       await waitFor(() => expect(screen.getByTestId('canvas-app-bar')).toBeInTheDocument());
 
-      fireEvent.click(within(screen.getByTestId('canvas-surface-strip')).getByRole('button', { name: 'Ideas' }));
+      // Ideas is a place in the World (no surface strip under the app bar).
+      await openPlace('Ideas');
       expect(screen.getByTestId('canvas-composer')).toHaveAttribute('data-intent', 'captureIdea');
 
       fireEvent.click(await screen.findByTestId('canvas-brain-launcher'));

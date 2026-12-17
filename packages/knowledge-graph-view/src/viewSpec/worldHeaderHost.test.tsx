@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** One header per host: the shell's own row where the host has none (the VS Code webview), only its tools where the host has one (the web Canvas). And a host's opened object fills the Selected tab. */
+/** One header per host: the shell's own row where the host has none (the VS Code webview), only its tools where the host has one (the web Canvas). And Selected keeps its sub-tabs (a host's opened object is the ONE ObjectPanel). */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -81,30 +81,6 @@ describe('regression: one header on the web Canvas', () => {
 });
 
 describe("regression: a host's opened app fills the Selected panel", () => {
-    it('regression: the object panel is the tab body on its own, with no Agent / Object / Events strip above it', () => {
-        render(<AgentWorldSurface initialTab="selected" widePanel
-            objectPanel={<div className="aw-object-slot" data-testid="slot"><iframe title="app" data-testid="app-frame" /></div>} />);
-        expect(screen.queryByTestId('agent-world-sub-agent')).toBeNull();
-        expect(screen.queryByTestId('agent-world-sub-events')).toBeNull();
-        const host = screen.getByTestId('agent-world-object-host');
-        // One unbroken chain: drawer panel > host wrapper > slot > the page (no block wrapper to collapse its height).
-        expect(host.parentElement?.classList.contains('aw-drawer__panel')).toBe(true);
-        expect(host.classList.contains('aw-selected--host')).toBe(true);
-        expect(screen.getByTestId('slot').parentElement).toBe(host);
-        expect(screen.getByTestId('app-frame').parentElement).toBe(screen.getByTestId('slot'));
-        expect(screen.getByTestId('agent-world-drawer').getAttribute('data-wide')).toBe('true');
-    });
-
-    it('regression: every box from the drawer panel to the page is a flex column that grows, so the slot has the panel height', () => {
-        expect(rule('.aw-drawer__panel:has(> .aw-selected--host)')).toMatch(/display:\s*flex/);
-        expect(rule('.aw-drawer__panel:has(> .aw-selected--host)')).toMatch(/flex-direction:\s*column/);
-        expect(rule('.aw-selected--host')).toMatch(/display:\s*flex/);
-        expect(rule('.aw-selected--host')).toMatch(/flex:\s*1 1 auto/);
-        expect(rule('.aw-selected--host')).toMatch(/min-height:\s*0/);
-        expect(rule('.aw-object-slot')).toMatch(/flex:\s*1/);
-        expect(rule('.aw-selected--host > *, .aw-object-slot > *')).toMatch(/flex:\s*1 1 auto/);
-    });
-
     it('regression: without an object panel, Selected keeps its sub-tabs, styled as a tab strip', () => {
         render(<AgentWorldSurface initialTab="selected" />);
         expect(screen.getByTestId('agent-world-sub-agent')).toBeTruthy();

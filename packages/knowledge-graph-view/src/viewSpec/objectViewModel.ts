@@ -44,6 +44,13 @@ export interface ObjectViewModel {
     readings?: ObjectReadings;
     /** The host's own address row (its address, device size, Select to edit…). Absent ⇒ the panel's address bar. */
     toolbar?: ReactNode;
+    /**
+     * Not a page: a host surface that carries its own controls (Insights, Ideas, a document…). The panel draws its header (title,
+     * Full screen, the X) and the body filling the rest, and no address row, device switch or foot — the design's object kinds
+     * without `addr`, `devices` or `foot` (M:3390-3420). Its `toolbar` and `status`, when given, are a slim bar under the header.
+     * Absent ⇒ a page.
+     */
+    chromeless?: boolean;
     /** The host's run status (its runner phase, a failure, a block), drawn at the end of the address row. Absent ⇒ none. */
     status?: ReactNode;
     /** The host's foot items (Problems (n), Terminal, Files…), before the note. Drawn beside the panel's own foot tabs. */

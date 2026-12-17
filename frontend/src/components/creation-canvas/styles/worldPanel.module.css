@@ -1,0 +1,15 @@
+/* A SURFACE IN THE WORLD'S ONE OBJECT PANEL (`useSurfacePanelView`). The panel's body (`.aw-obody`, position:relative) holds
+   this wrapper, and the wrapper holds the surface.
+
+   Drawn on its own, each surface root (`.objectSurface`, `.insightsSurface`, `.ideasSurface`, `.placeSurface`, `.chatSurface`)
+   covers the STAGE: position:absolute, its left/right insets at the Brain dock's width (--brain-dock-left/right) and its block
+   padding at the top chrome and the composer. Those offsets are the stage's, not the panel's — a right-docked Brain pulled the
+   right edge in by the dock's width and squeezed the Site surface into a ~250px column at the panel's left — so in the panel the
+   surface fills the body edge to edge. Doubled class: it must outrank each surface's own single-class rule, whatever the order
+   the stylesheets load in. */
+.panelBody { position:absolute; inset:0; min-width:0; min-height:0; --chat-surface-width:100%; }
+.panelBody.panelBody > * { position:absolute; inset:0; z-index:auto; padding-block:0; }
+/* The object header loses its 62px clearance for the stage's corner rail; the panel's header carries the title and the X, so
+   the surface's own mark, title and "Back to the board" (`data-surface-chrome`) stand down. Its controls stay. */
+.panelBody.panelBody [data-surface-head] { padding:8px 12px; }
+.panelBody [data-surface-chrome] { display:none; }

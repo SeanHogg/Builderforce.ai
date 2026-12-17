@@ -16,7 +16,6 @@ import {
   readCanvasSurface,
   sanitizeCanvasSurface,
   writeCanvasSurface,
-  type CanvasSurfaceId,
 } from '@/lib/canvasSurfaces';
 import {
   canvasComposerIntent,
@@ -24,7 +23,7 @@ import {
   DEFAULT_CANVAS_COMPOSER_INTENT,
   offeredCanvasComposerIntents,
 } from '@/lib/canvasComposerIntents';
-import { CANVAS_PHASES, canvasPhaseStorageKey, surfacesForPhase } from '@/lib/canvasPhases';
+import { canvasPhaseStorageKey } from '@/lib/canvasPhases';
 import type { ReadinessNode } from '@/lib/canvasPhaseReadiness';
 import { creationObjectSurface } from './creationObjectSurfaces';
 import { useCanvasSurfaceState } from './hooks/useCanvasSurfaceState';
@@ -113,17 +112,6 @@ describe('canvas surface registry', () => {
     }
     const orders = boardCanvasSurfaces().map((def) => def.order);
     expect(new Set(orders).size).toBe(orders.length);
-  });
-
-  /** Offered where they have something to show, and kept once offered (additive rule). */
-  it('offers Operate from Run onward and Launch only at Reach', () => {
-    const offering = (id: CanvasSurfaceId) => CANVAS_PHASES.filter((phase) => surfacesForPhase(phase).includes(id));
-    expect(offering('operate')).toEqual(['run', 'measure', 'reach']);
-    expect(offering('insights')).toEqual(['measure', 'reach']);
-    expect(offering('sessions')).toEqual(['measure', 'reach']);
-    expect(offering('launch')).toEqual(['reach']);
-    // And App, since PRD 32, from Make: in Idea it could only invite building untested.
-    expect(offering('app')).toEqual(['make', 'run', 'measure', 'reach']);
   });
 
   /**
@@ -277,134 +265,6 @@ describe('the chat surface on the canvas', () => {
   beforeEach(() => { window.localStorage.clear(); });
 
   /**
-   * The surface switcher, and the ONE way these tests reach a surface button.
-   *
-   * `screen.getAllByRole('button', { name })` computes an accessible name for every
-   * button in the document, and a mounted canvas has the whole palette in it — measured
-   * at 7–10s per test that used it, and 16s for the one below that called it twelve
-   * times, against a 60s ceiling. Scoping to the group the switcher already declares
-   * turns each of those into a handful of nodes: same control, same assertion, ~10x less
-   * work. (`puts the surface decision in the session header` is what proves the buttons
-   * are in this group and nowhere else, so scoping here asserts nothing away.)
-   */
-  const switcher = () => screen.getByRole('group', { name: 'Canvas view' });
-  const surfaceButton = (name: string) => within(switcher()).getByRole('button', { name });
-
-  /**
-   * The whole point of the placement: chat is the canvas with the board stood down, not
-   * a second product. So exactly ONE transcript is on screen — the edge dock stands down
-   * rather than narrating the same conversation twice — and the board is one press away
-   * with a live count of what the conversation has already put on it.
-   */
-  it('replaces the board with the conversation and keeps exactly one transcript', () => {
-    render(<CreationCanvas sessionId="surface-chat-test" persistence="local" />);
-    const board = () => document.querySelector<HTMLElement>('[data-view]')!;
-
-    expect(board()).toHaveAttribute('data-view', 'graph');
-    expect(screen.getByRole('log', { name: 'Brain chat history' })).toBeInTheDocument();
-
-    fireEvent.click(surfaceButton('Chat'));
-
-    expect(board()).toHaveAttribute('data-view', 'chat');
-    const surface = screen.getByTestId('canvas-chat-surface');
-    // One transcript, and it is the one inside the surface.
-    const transcripts = screen.getAllByRole('log', { name: 'Brain chat history' });
-    expect(transcripts).toHaveLength(1);
-    expect(surface).toContainElement(transcripts[0]!);
-    // ONE prompt, docked as the surface's footer — the same canvas composer, not a second one.
-    expect(screen.getAllByTestId('canvas-composer')).toHaveLength(1);
-    expect(within(surface).getByTestId('canvas-composer')).toBeInTheDocument();
-  });
-
-  /**
-   * The control that offers to move the conversation into the Brain Object reads the
-   * active surface, so it stands down when there is no board on screen to move it into.
-   * It used to infer that from whether a 3D scene was publishing commands — an answer
-   * that was only accidentally right, and wrong the moment a second boardless surface
-   * existed.
-   */
-  it('stops offering to move the conversation into an Object that is not on screen', () => {
-    render(<CreationCanvas sessionId="surface-chat-placement-test" persistence="local" />);
-    // The control is a row in the Brain surface's "more" menu, so the menu is opened
-    // before each look. Trigger by its LABEL and the row by its text — not by role+name:
-    // a role query builds an accessible name for every button on a mounted canvas and
-    // once cost 9.8s of the file's runtime on its own.
-    const moveIntoObject = () => {
-      const trigger = screen.getByLabelText('More Brain options');
-      if (trigger.getAttribute('aria-expanded') !== 'true') fireEvent.click(trigger);
-      return screen.queryByText('Show the chat in the Brain object');
-    };
-    expect(moveIntoObject()).toBeInTheDocument();
-
-    fireEvent.click(surfaceButton('Chat'));
-    expect(moveIntoObject()).not.toBeInTheDocument();
-  });
-
-  it('hands the board back from inside the conversation, and remembers the choice', () => {
-    render(<CreationCanvas sessionId="surface-chat-return-test" persistence="local" />);
-
-    fireEvent.click(surfaceButton('Chat'));
-    expect(window.localStorage.getItem(CANVAS_SURFACE_STORAGE_KEY)).toBe('chat');
-
-    const surface = screen.getByTestId('canvas-chat-surface');
-    fireEvent.click(within(surface).getByRole('button', { name: /Open the board/ }));
-
-    expect(document.querySelector('[data-view]')).toHaveAttribute('data-view', 'graph');
-    expect(screen.queryByTestId('canvas-chat-surface')).not.toBeInTheDocument();
-    expect(window.localStorage.getItem(CANVAS_SURFACE_STORAGE_KEY)).toBe('graph');
-  });
-
-  /**
-   * The switcher lists BOARD surfaces. If an object surface leaked into it, pressing it
-   * with nothing selected would open a runtime with no object — a screen showing nothing.
-   */
-  it('never offers an object surface on the switcher', () => {
-    render(<CreationCanvas sessionId="surface-rail-scope-test" persistence="local" />);
-    // The switcher's WHOLE contents, in one read, rather than four name-filtered scans
-    // of the entire canvas. Stronger as well as cheaper: an object surface leaking in
-    // fails here whatever it is called. Not pinned to `boardCanvasSurfaces().length`
-    // any more — a session's own phase (`lib/canvasPhases.ts`) narrows the offer, and a
-    // fresh canvas opens at its frontier, Idea (nothing is on the board yet), which offers
-    // neither Insights nor — since PRD 32 — App: there is nothing to build before an idea.
-    // Room IS offered from Idea — unlike Insights it is legible with one person in it,
-    // and gating a meeting by which stage a board says it is in would be the wrong rule.
-    // Knowledge (PRD 38) is offered from Idea too: reviewing a folder is how an idea is read.
-    const offered = within(switcher()).getAllByRole('button').map((button) => button.textContent);
-    expect(offered).toEqual(['Chat', 'Ideas', 'Knowledge']);
-    expect(within(screen.getByTestId('stage-toolbar')).getByRole('tab', { name: 'Board' })).toBeVisible();
-  });
-
-  /**
-   * WHERE the decision is made, not just that it can be. The three surfaces used to render
-   * as unlabelled `ControlButton`s inside React Flow's zoom rail, at the same size and
-   * weight as zoom-in and fit-view, which is why nobody found them. They now sit in the
-   * session header as one named group with drawn labels.
-   *
-   * The assertions are on placement rather than on class names: a rule that reads "not
-   * inside the rail" is what a future refactor has to keep true, and a hashed CSS-module
-   * class is not.
-   */
-  it('puts the surface decision in the session header, not on the zoom rail', () => {
-    render(<CreationCanvas sessionId="surface-placement-test" persistence="local" />);
-
-    const group = screen.getByRole('group', { name: 'Canvas view' });
-    for (const name of ['Chat']) {
-      const button = within(group).getByRole('button', { name });
-      // The label is DRAWN, not only announced — the whole defect was three glyphs that
-      // said nothing about which one was a conversation.
-      expect(button).toHaveTextContent(name);
-      // …and never inside React Flow's own control rail.
-      expect(button.closest('.react-flow__controls')).toBeNull();
-    }
-    // The rail keeps what it is actually for. If this ever finds a surface button again,
-    // the switcher has been duplicated rather than moved.
-    const rail = document.querySelector('.react-flow__controls');
-    for (const name of ['Chat', 'Room']) {
-      expect(rail && within(rail as HTMLElement).queryByRole('button', { name })).toBeFalsy();
-    }
-  });
-
-  /**
    * The whole vertical slice for an object-scoped runtime: add the object, open it at full
    * size from its details panel, and get the board back. The button is not wired per kind
    * — it reads `creationObjectSurface`, which is why one control opens all three runtimes.
@@ -446,9 +306,6 @@ describe('the chat surface on the canvas', () => {
   it('adds a calendar as a card and opens the month from it', () => {
     render(<CreationCanvas sessionId="surface-calendar-open-test" persistence="local" />);
     const board = () => document.querySelector<HTMLElement>('[data-view]')!;
-
-    // Not in the rail — that is the modality this replaced.
-    expect(within(switcher()).queryByRole('button', { name: 'Calendar' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Add to the board' }));
     fireEvent.click(screen.getByTestId('canvas-picker-calendar'));
@@ -542,29 +399,6 @@ describe('the chat surface on the canvas', () => {
     fireEvent.click(within(screen.getByRole('dialog', { name: /Everything/ })).getByTestId('open-site-surface'));
     expect(screen.getByTestId('canvas-site-surface').querySelector('[data-viewport]'))
       .toHaveAttribute('data-viewport', 'desktop');
-  });
-
-  /**
-   * One decision, one control. Pressing the lit surface returns to the board, which is
-   * what preserves the toggle behaviour the 3D command has always had without the
-   * registry needing to know that 3D is special.
-   */
-  it('lets exactly one surface be lit, and returns to the board when it is pressed again', () => {
-    render(<CreationCanvas sessionId="surface-switcher-test" persistence="local" />);
-    const toolbar = screen.getByTestId('stage-toolbar');
-    const selected = () => within(toolbar).queryAllByRole('tab', { selected: true });
-    const pressed = () => within(switcher()).queryAllByRole('button', { pressed: true });
-    const board = within(toolbar).getByRole('tab', { name: 'Board' });
-    const chat = surfaceButton('Chat');
-
-    expect(selected()).toEqual([board]);
-    expect(pressed()).toEqual([]);
-    fireEvent.click(chat);
-    expect(selected()).toEqual([]);
-    expect(pressed()).toEqual([chat]);
-    fireEvent.click(chat);
-    expect(selected()).toEqual([board]);
-    expect(pressed()).toEqual([]);
   });
 });
 

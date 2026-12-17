@@ -57,7 +57,7 @@ export function CanvasActionsSheet({ surface, handlers, slots, onClose }: Canvas
 
   return (
     <>
-      {/* The veil, stopping at the canvas app bar: the bar and the surface strip stay
+      {/* The veil, stopping at the canvas app bar: the bar and what is under it stay
           LIVE underneath it, so a reader who opened the actions can still leave the
           canvas or change surface without dismissing them first. Tapping it closes,
           which is the gesture a bottom sheet already teaches. Shared with the Brain

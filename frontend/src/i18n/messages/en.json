@@ -28934,15 +28934,11 @@
       },
       "chat": {
         "label": "Chat",
-        "enter": "Just have a conversation",
-        "active": "You are in chat",
         "openBoard": "{count, plural, =0 {Open the board} one {Open the board · # object} other {Open the board · # objects}}",
         "participants": "Who is in this conversation"
       },
       "graph": {
-        "label": "Board",
-        "enter": "Open the board",
-        "active": "You are on the board"
+        "label": "Board"
       },
       "scene3d": {
         "label": "AI scene",
@@ -28950,8 +28946,6 @@
       },
       "app": {
         "label": "App",
-        "enter": "Run what this canvas builds",
-        "active": "You are in the app",
         "regionLabel": "This canvas, running as one app",
         "phase": {
           "idle": "Not running",
@@ -28987,8 +28981,6 @@
       },
       "insights": {
         "label": "Insights",
-        "enter": "See what this is worth",
-        "active": "You are in Insights",
         "regionLabel": "This session's insights",
         "openFull": "Open full dashboard",
         "thisCanvas": "This canvas",
@@ -28996,8 +28988,6 @@
       },
       "sessions": {
         "label": "Visitors",
-        "enter": "See who visited",
-        "active": "You are in Visitors",
         "regionLabel": "Visitors",
         "loadingTitle": "Loading visitors",
         "loadingBody": "Checking this app’s recordings.",
@@ -29013,8 +29003,6 @@
       },
       "room": {
         "label": "Room",
-        "enter": "Meet in the room, with the session on the table",
-        "active": "You are in the room",
         "regionLabel": "This session's room",
         "media": {
           "region": "Room voice and video",
@@ -29287,24 +29275,17 @@
       },
       "backToBoard": "Back to the board",
       "objectLabel": "{title}, at full size",
-      "switcher": "Canvas view",
       "enterFullscreen": "Full screen",
       "exitFullscreen": "Exit full screen",
       "calendar": {
         "label": "Calendar",
-        "enter": "Open the calendar",
-        "active": "You are in the calendar",
         "open": "Open the calendar"
       },
       "form": {
-        "label": "Form",
-        "enter": "Open the form",
-        "active": "You are in the form"
+        "label": "Form"
       },
       "ideas": {
         "label": "Ideas",
-        "enter": "Jot down and track your ideas",
-        "active": "You are in Ideas",
         "regionLabel": "This canvas’s idea scratchpad",
         "heading": "Idea scratchpad",
         "lede": "Write ideas down the moment you have them — jot one in the prompt below and Enter keeps it as a card on the board. Track each one from a first thought to something tested, so Brain can research it and customer interviews can test it.",
@@ -29343,19 +29324,13 @@
         }
       },
       "operate": {
-        "label": "Operate",
-        "enter": "See what is running",
-        "active": "You are in Operate"
+        "label": "Operate"
       },
       "launch": {
-        "label": "Launch",
-        "enter": "Put it in front of people",
-        "active": "You are in Launch"
+        "label": "Launch"
       },
       "knowledge": {
         "label": "Knowledge",
-        "enter": "See what a folder knows",
-        "active": "You are in Knowledge",
         "regionLabel": "Knowledge graph",
         "workspaceTitle": "Workspace files",
         "noProjectTitle": "Link a project first",
@@ -29539,7 +29514,6 @@
     "backToLibrary": "Back to your canvases",
     "sessionStage": "Session stage",
     "rosterChip": "{count, plural, one {# person on this canvas} other {# people on this canvas}}",
-    "surfaceStrip": "Canvas surfaces",
     "promptName": "Ask Brain",
     "objectDescription": {
       "workflow": "An automated sequence of steps that runs your process end to end.",
@@ -30794,7 +30768,7 @@
     },
     "workspaceViews": {
       "terminalShortcut": "Ctrl `",
-      "barLabel": "Workspace view",
+      "backToWorld": "Back to the world",
       "toolsLabel": "View tools",
       "tabs": {
         "room": "World",

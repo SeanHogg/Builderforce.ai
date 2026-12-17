@@ -42,7 +42,7 @@ export interface CanvasSurfaceRouterProps {
    * extension host to talk to.
    *
    * So the host hands in the node for `chat` and the canvas renders it where its own
-   * would have gone. Everything else — the board behind it, the surface switcher, the
+   * would have gone. Everything else — the board behind it, the World it opens in, the
    * `showsBoard`/`brainIsSurface` rules, the composer — is unchanged and shared, which
    * is the point: the editor gets ONE surface implemented differently, not a second
    * canvas.

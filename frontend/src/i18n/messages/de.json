@@ -29676,15 +29676,11 @@
       },
       "chat": {
         "label": "Chat",
-        "enter": "Einfach unterhalten",
-        "active": "Du bist im Chat",
         "openBoard": "{count, plural, =0 {Board öffnen} one {Board öffnen · # Objekt} other {Board öffnen · # Objekte}}",
         "participants": "Wer an diesem Gespräch beteiligt ist"
       },
       "graph": {
-        "label": "Board",
-        "enter": "Board öffnen",
-        "active": "Du bist auf dem Board"
+        "label": "Board"
       },
       "scene3d": {
         "label": "KI-Szene",
@@ -29692,8 +29688,6 @@
       },
       "app": {
         "label": "App",
-        "enter": "Ausführen, was diese Leinwand baut",
-        "active": "Du bist in der App",
         "regionLabel": "Diese Leinwand, als eine App ausgeführt",
         "phase": {
           "idle": "Läuft nicht",
@@ -29729,8 +29723,6 @@
       },
       "insights": {
         "label": "Einblicke",
-        "enter": "Sehen, was das wert ist",
-        "active": "Du bist in Einblicke",
         "regionLabel": "Einblicke dieser Sitzung",
         "openFull": "Vollständiges Dashboard öffnen",
         "thisCanvas": "Dieser Canvas",
@@ -29738,8 +29730,6 @@
       },
       "sessions": {
         "label": "Besucher",
-        "enter": "Sehen, wer zu Besuch war",
-        "active": "Sie sind in Besucher",
         "regionLabel": "Besucher",
         "loadingTitle": "Besucher werden geladen",
         "loadingBody": "Die Aufzeichnungen dieser App werden geprüft.",
@@ -29755,8 +29745,6 @@
       },
       "room": {
         "label": "Raum",
-        "enter": "Im Raum treffen, mit der Sitzung auf dem Tisch",
-        "active": "Du bist im Raum",
         "regionLabel": "Der Raum dieser Sitzung",
         "media": {
           "region": "Sprache und Video im Raum",
@@ -30029,24 +30017,17 @@
       },
       "backToBoard": "Zurück zum Board",
       "objectLabel": "{title}, in voller Größe",
-      "switcher": "Canvas-Ansicht",
       "enterFullscreen": "Vollbild",
       "exitFullscreen": "Vollbild beenden",
       "calendar": {
         "label": "Kalender",
-        "enter": "Kalender öffnen",
-        "active": "Sie sind im Kalender",
         "open": "Kalender öffnen"
       },
       "form": {
-        "label": "Formular",
-        "enter": "Formular öffnen",
-        "active": "Sie sind im Formular"
+        "label": "Formular"
       },
       "ideas": {
         "label": "Ideen",
-        "enter": "Ideen notieren und verfolgen",
-        "active": "Sie sind in Ideen",
         "regionLabel": "Der Ideen-Notizblock dieses Canvas",
         "heading": "Ideen-Notizblock",
         "lede": "Notieren Sie Ideen, sobald sie Ihnen kommen – schreiben Sie eine in das Feld unten, und die Eingabetaste behält sie als Karte auf dem Board. Verfolgen Sie jede vom ersten Gedanken bis zu etwas Getestetem, damit Brain sie recherchieren und Kundeninterviews sie prüfen können.",
@@ -30085,19 +30066,13 @@
         }
       },
       "operate": {
-        "label": "Betrieb",
-        "enter": "Sehen, was läuft",
-        "active": "Du bist im Betrieb"
+        "label": "Betrieb"
       },
       "launch": {
-        "label": "Launch",
-        "enter": "Vor Menschen bringen",
-        "active": "Du bist im Launch"
+        "label": "Launch"
       },
       "knowledge": {
         "label": "Wissen",
-        "enter": "Sehen, was ein Ordner weiß",
-        "active": "Du bist in Wissen",
         "regionLabel": "Wissensgraph",
         "workspaceTitle": "Workspace-Dateien",
         "noProjectTitle": "Verknüpfe zuerst ein Projekt",
@@ -30281,7 +30256,6 @@
     "backToLibrary": "Zurück zu deinen Canvas",
     "sessionStage": "Phase der Sitzung",
     "rosterChip": "{count, plural, one {# Person auf diesem Canvas} other {# Personen auf diesem Canvas}}",
-    "surfaceStrip": "Canvas-Ansichten",
     "promptName": "Brain fragen",
     "objectDescription": {
       "workflow": "Eine automatisierte Schrittfolge, die Ihren Prozess von Anfang bis Ende ausführt.",
@@ -31532,7 +31506,7 @@
     },
     "workspaceViews": {
       "terminalShortcut": "Strg `",
-      "barLabel": "Arbeitsbereich-Ansicht",
+      "backToWorld": "Zurück zur Welt",
       "toolsLabel": "Werkzeuge der Ansicht",
       "tabs": {
         "room": "Welt",

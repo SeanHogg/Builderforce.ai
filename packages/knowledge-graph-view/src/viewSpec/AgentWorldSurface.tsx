@@ -59,7 +59,7 @@ export function AgentWorldSurface({
     initialTab = 'needsYou', initiallyOpen = true, widePanel, stageLabels, onTab, focusTab, interactive = true,
     asks = [], chats = [], agents = [], selected = null, reviews = [], changes = [], places = [], tabPanels, placePanels, onPlace,
     siteName, onSearch, onMore, hud, prompt, notInView, stages, onStage, projects, onProject, onLibrary, onPinpoint, onOpenOnGithub,
-    budget, branch, events, editorTree, objectView, objectPanel, room, board, connectHosts = CONNECT_HOSTS, onConnect, consolidation = CONSOLIDATION_ROWS, onGo, rewind,
+    budget, branch, events, editorTree, objectView, room, board, connectHosts = CONNECT_HOSTS, onConnect, consolidation = CONSOLIDATION_ROWS, onGo, rewind,
     header = 'shell',
 }: AgentWorldSurfaceProps) {
     // A host with its own page header: no header row here, and the tools go into the host's mount.
@@ -168,7 +168,7 @@ export function AgentWorldSurface({
     const focusPanel = useCallback(() => { setOpen(true); choose('selected'); }, [setOpen, choose]);
     // The world's places, their run state and the host's ONE place-action source (the object panel's Play / Publish).
     const { site: worldSite, openPlace } = useWorldSite({ places, openPlace: openShellPlace, pickPlace: pickSitePlace, picked: pickedPlace,
-        objectView, hostObject: objectPanel != null, canOpen: !!onPlace, focusPanel, room });
+        objectView, canOpen: !!onPlace, focusPanel, room });
     const search = (value: string) => { setQuery(value); graph?.search(value); onSearch?.(value); };
     const changeReplay = useCallback((next: ReplaySelection) => {
         setReplay(next);
@@ -212,9 +212,9 @@ export function AgentWorldSurface({
     const fullCtx: FullViewContext = { copy, board, connectHosts, onConnect, consolidation, onGo: target => { if (goTo(target, go)) closeFull(); else notWired(target); } };
     const override = objectView ? <ObjectPanel copy={copy} view={objectView} /> : fullView ? <FullViews view={fullView} ctx={fullCtx} onBack={closeFull} /> : undefined;
     const placeGroup = placeGroupOf(placeTab);
-    const stageCard = graph && !drawerSelection && !tabPanels?.selected && !objectPanel;
-    // A host's opened object is object mode: it fills the tab on its own, one flex column down to its page (no sub-tab strip).
-    const selectedPane = objectPanel ? <div className="aw-selected aw-selected--host" data-testid="agent-world-object-host">{objectPanel}</div> : (
+    const stageCard = graph && !drawerSelection && !tabPanels?.selected;
+    // A host's opened object is object mode, drawn by the ONE ObjectPanel (`objectView`, the drawer's override above).
+    const selectedPane = (
         <SelectedPane key={drawerSelection?.id ?? 'none'} copy={copy} events={events} initial={tabPanels?.selected || (drawerSelection && !siteSelection) ? 'agent' : 'object'}
             agent={tabPanels?.selected ?? (drawerSelection && !siteSelection ? <p className="aw-rows"><span>{drawerSelection.title}</span>{drawerSelection.detail ? <small> {drawerSelection.detail}</small> : null}</p> : undefined)}
             object={siteSelection ? <span className="aw-actbar__name">

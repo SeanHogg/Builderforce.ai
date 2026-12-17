@@ -29676,15 +29676,11 @@
       },
       "chat": {
         "label": "Discussion",
-        "enter": "Simplement discuter",
-        "active": "Vous êtes dans la discussion",
         "openBoard": "{count, plural, =0 {Ouvrir le tableau} one {Ouvrir le tableau · # objet} other {Ouvrir le tableau · # objets}}",
         "participants": "Qui participe à cette conversation"
       },
       "graph": {
-        "label": "Tableau",
-        "enter": "Ouvrir le tableau",
-        "active": "Vous êtes sur le tableau"
+        "label": "Tableau"
       },
       "scene3d": {
         "label": "Scène IA",
@@ -29692,8 +29688,6 @@
       },
       "app": {
         "label": "App",
-        "enter": "Exécuter ce que ce canevas construit",
-        "active": "Vous êtes dans l'app",
         "regionLabel": "Ce canevas, exécuté comme une seule app",
         "phase": {
           "idle": "Arrêtée",
@@ -29729,8 +29723,6 @@
       },
       "insights": {
         "label": "Analyses",
-        "enter": "Voir ce que ça vaut",
-        "active": "Vous êtes dans Analyses",
         "regionLabel": "Les analyses de cette session",
         "openFull": "Ouvrir le tableau de bord complet",
         "thisCanvas": "Ce canevas",
@@ -29738,8 +29730,6 @@
       },
       "sessions": {
         "label": "Visiteurs",
-        "enter": "Voir qui est venu",
-        "active": "Vous êtes dans Visiteurs",
         "regionLabel": "Visiteurs",
         "loadingTitle": "Chargement des visiteurs",
         "loadingBody": "Vérification des enregistrements de cette app.",
@@ -29755,8 +29745,6 @@
       },
       "room": {
         "label": "Salle",
-        "enter": "Se retrouver dans la salle, la session posée sur la table",
-        "active": "Vous êtes dans la salle",
         "regionLabel": "La salle de cette session",
         "media": {
           "region": "Voix et vidéo de la salle",
@@ -30029,24 +30017,17 @@
       },
       "backToBoard": "Retour au tableau",
       "objectLabel": "{title}, en grand",
-      "switcher": "Vue du canevas",
       "enterFullscreen": "Plein écran",
       "exitFullscreen": "Quitter le plein écran",
       "calendar": {
         "label": "Calendrier",
-        "enter": "Ouvrir le calendrier",
-        "active": "Vous êtes dans le calendrier",
         "open": "Ouvrir le calendrier"
       },
       "form": {
-        "label": "Formulaire",
-        "enter": "Ouvrir le formulaire",
-        "active": "Vous êtes dans le formulaire"
+        "label": "Formulaire"
       },
       "ideas": {
         "label": "Idées",
-        "enter": "Notez et suivez vos idées",
-        "active": "Vous êtes dans Idées",
         "regionLabel": "Le bloc-notes d’idées de ce canevas",
         "heading": "Bloc-notes d’idées",
         "lede": "Notez vos idées dès qu’elles vous viennent : écrivez-en une dans le champ ci-dessous et Entrée la conserve comme carte du tableau. Suivez chacune de la première intuition jusqu’à quelque chose de testé, pour que Brain puisse l’étudier et que des entretiens clients puissent la mettre à l’épreuve.",
@@ -30085,19 +30066,13 @@
         }
       },
       "operate": {
-        "label": "Exploiter",
-        "enter": "Voir ce qui tourne",
-        "active": "Vous êtes dans Exploiter"
+        "label": "Exploiter"
       },
       "launch": {
-        "label": "Lancer",
-        "enter": "Le présenter au public",
-        "active": "Vous êtes dans Lancer"
+        "label": "Lancer"
       },
       "knowledge": {
         "label": "Connaissances",
-        "enter": "Voir ce que sait un dossier",
-        "active": "Vous êtes dans Connaissances",
         "regionLabel": "Graphe de connaissances",
         "workspaceTitle": "Fichiers de l’espace de travail",
         "noProjectTitle": "Associez d’abord un projet",
@@ -30281,7 +30256,6 @@
     "backToLibrary": "Revenir à vos canevas",
     "sessionStage": "Étape de la session",
     "rosterChip": "{count, plural, one {# personne sur ce canevas} other {# personnes sur ce canevas}}",
-    "surfaceStrip": "Vues du canevas",
     "promptName": "Demander a Brain",
     "objectDescription": {
       "workflow": "Une séquence d'étapes automatisée qui exécute votre processus de bout en bout.",
@@ -31532,7 +31506,7 @@
     },
     "workspaceViews": {
       "terminalShortcut": "Ctrl `",
-      "barLabel": "Vue de l’espace de travail",
+      "backToWorld": "Retour au monde",
       "toolsLabel": "Outils de la vue",
       "tabs": {
         "room": "Monde",

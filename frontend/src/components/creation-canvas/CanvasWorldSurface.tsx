@@ -36,9 +36,10 @@ export interface CanvasWorldSurfaceProps {
   interactive?: boolean;
   canRun?: boolean;
   roomDesigner?: ReactNode;
-  /** An object-scoped runtime (a page, a game…) shown as the World's object panel content. */
-  objectContent?: ReactNode;
-  /** The open app, drawn by the World's ONE object panel (its page frame filled by the kept-alive app). */
+  /**
+   * What is open, drawn by the World's ONE object panel over the still-visible world: the app (its page frame filled by the
+   * kept-alive app), or any other surface as the panel's body (`useSurfacePanelView`).
+   */
   objectView?: ObjectViewModel | undefined;
   /** The HQ room's design and its writer (the board's room node). Absent ⇒ the stand-up room, read-only. */
   room?: WorldRoom | undefined;
@@ -61,7 +62,7 @@ const LIVE_REPLAY = { mode: 'live' } as const;
 const NO_PROJECT_SITE = { status: 'ready' } as const;
 
 /** The board and preview supply project ports to the same World used by the editor. */
-export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, reading = 'knowledge', interactive, canRun, roomDesigner, objectContent, objectView, room, agentsRequest, workforceKey, occupants, selfId, userSaid, places, onPlace, prompt, placeContent }: CanvasWorldSurfaceProps) {
+export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId, siteName, reading = 'knowledge', interactive, canRun, roomDesigner, objectView, room, agentsRequest, workforceKey, occupants, selfId, userSaid, places, onPlace, prompt, placeContent }: CanvasWorldSurfaceProps) {
   const roomRequest = reading === 'room' ? agentsRequest : undefined;
   const { agentId } = roomRequest ?? {};
   const stationTab = useMemo(() => roomRequest ? { tab: 'agents' as const, nonce: roomRequest.nonce } : undefined, [roomRequest]);
@@ -87,7 +88,7 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
   const focus = focusFromViewSpec(agentId ? { ...knowledgeView, agents: { focus: agentId } } : knowledgeView);
   // ONE header: the page's top bar is it, so the shell's own row stands down and its tools go into the bar.
   const header = useWorldHeaderHost();
-  const hasObject = objectView !== undefined || objectContent != null;
+  const hasObject = objectView !== undefined;
   // The shell draws no project menu under the top bar: its Sites go to the bar's ONE picker, which also answers `pop:proj`.
   const sitesSink = useWorldProjectSitesSink();
   const openProjectMenu = useOpenWorldProjectMenu();
@@ -116,7 +117,6 @@ export function CanvasWorldSurface({ projectId, onExit, composeDraft, sessionId,
       widePanel={hasObject}
       {...(objectView && { objectView })}
       {...(room && { room })}
-      objectPanel={objectContent != null ? <div className="aw-object-slot" data-testid="canvas-world-object-slot">{objectContent}</div> : undefined}
       tabPanels={{ agents: workforce.controls, places: placeContent }}
       chats={focus.chats}
       agents={focus.agents}

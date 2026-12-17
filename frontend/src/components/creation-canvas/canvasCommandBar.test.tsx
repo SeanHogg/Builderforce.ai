@@ -17,7 +17,7 @@ describe('the floating command bar', () => {
     expect(header.queryByRole('button', { name: 'Publish' })).toBeNull();
     expect(header.queryByRole('button', { name: /^(Stop|Restart)/ })).toBeNull();
     expect(header.queryByRole('button', { name: 'Make it real' })).toBeNull();
-    expect(header.getByRole('tab', { name: 'Board' })).toBeVisible();
+    expect(header.queryByRole('tab', { name: 'Board' })).toBeNull();
     expect(header.queryByRole('button', { name: 'Board' })).toBeNull();
   });
 
@@ -26,7 +26,7 @@ describe('the floating command bar', () => {
 
     expect(screen.getAllByTestId('canvas-command-bar')).toHaveLength(1);
     expect(within(screen.getByTestId('canvas-roster-invite')).getByRole('button', { name: 'Share' })).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Canvas view' })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Canvas view' })).toBeNull();
   });
 
   /**
@@ -104,19 +104,5 @@ describe('the floating command bar', () => {
     // It closes behind itself — a picker that stays open over the thing it just made is
     // a picker in the way.
     expect(screen.queryByTestId('canvas-object-picker')).toBeNull();
-  });
-
-  /** The button adds OBJECTS, so it belongs to a surface that HAS objects. Over a
-   *  conversation it is one control whose only possible answer is nothing. */
-  it('takes its add-object button away on a surface with no board', () => {
-    render(<CreationCanvas sessionId="command-bar-surface" persistence="local" />);
-    expect(screen.getByTestId('canvas-quick-add')).toBeInTheDocument();
-
-    // Through the chip group specifically: "Chat" also names a board object's own
-    // control, and a bare role+name query would pick whichever came first.
-    fireEvent.click(within(screen.getByRole('group', { name: 'Canvas view' })).getByRole('button', { name: 'Chat' }));
-    expect(screen.queryByTestId('canvas-quick-add')).toBeNull();
-    // The bar itself stays — a surface never loses its bar, only its bar's contents.
-    expect(screen.getByTestId('canvas-command-bar')).toBeInTheDocument();
   });
 });

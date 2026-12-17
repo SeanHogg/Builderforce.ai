@@ -29676,15 +29676,11 @@
       },
       "chat": {
         "label": "Chat",
-        "enter": "Solo conversar",
-        "active": "Estás en el chat",
         "openBoard": "{count, plural, =0 {Abrir el tablero} one {Abrir el tablero · # objeto} other {Abrir el tablero · # objetos}}",
         "participants": "Quién participa en esta conversación"
       },
       "graph": {
-        "label": "Tablero",
-        "enter": "Abrir el tablero",
-        "active": "Estás en el tablero"
+        "label": "Tablero"
       },
       "scene3d": {
         "label": "Escena IA",
@@ -29692,8 +29688,6 @@
       },
       "app": {
         "label": "App",
-        "enter": "Ejecuta lo que construye este lienzo",
-        "active": "Estás en la app",
         "regionLabel": "Este lienzo, ejecutándose como una sola app",
         "phase": {
           "idle": "Detenida",
@@ -29729,8 +29723,6 @@
       },
       "insights": {
         "label": "Estadísticas",
-        "enter": "Ver lo que esto vale",
-        "active": "Estás en Estadísticas",
         "regionLabel": "Las estadísticas de esta sesión",
         "openFull": "Abrir panel completo",
         "thisCanvas": "Este lienzo",
@@ -29738,8 +29730,6 @@
       },
       "sessions": {
         "label": "Visitantes",
-        "enter": "Ver quién visitó",
-        "active": "Estás en Visitantes",
         "regionLabel": "Visitantes",
         "loadingTitle": "Cargando visitantes",
         "loadingBody": "Comprobando las grabaciones de esta app.",
@@ -29755,8 +29745,6 @@
       },
       "room": {
         "label": "Sala",
-        "enter": "Reunirse en la sala, con la sesión sobre la mesa",
-        "active": "Estás en la sala",
         "regionLabel": "La sala de esta sesión",
         "media": {
           "region": "Voz y vídeo de la sala",
@@ -30029,24 +30017,17 @@
       },
       "backToBoard": "Volver al tablero",
       "objectLabel": "{title}, a tamaño completo",
-      "switcher": "Vista del lienzo",
       "enterFullscreen": "Pantalla completa",
       "exitFullscreen": "Salir de pantalla completa",
       "calendar": {
         "label": "Calendario",
-        "enter": "Abrir el calendario",
-        "active": "Estás en el calendario",
         "open": "Abrir el calendario"
       },
       "form": {
-        "label": "Formulario",
-        "enter": "Abrir el formulario",
-        "active": "Estás en el formulario"
+        "label": "Formulario"
       },
       "ideas": {
         "label": "Ideas",
-        "enter": "Anota y sigue tus ideas",
-        "active": "Estás en Ideas",
         "regionLabel": "El bloc de ideas de este lienzo",
         "heading": "Bloc de ideas",
         "lede": "Anota las ideas en cuanto se te ocurran: escribe una en el campo de abajo e Intro la guarda como tarjeta del tablero. Sigue cada una desde el primer pensamiento hasta algo probado, así Brain puede investigarla y las entrevistas con clientes pueden ponerla a prueba.",
@@ -30085,19 +30066,13 @@
         }
       },
       "operate": {
-        "label": "Operar",
-        "enter": "Ver lo que está en marcha",
-        "active": "Estás en Operar"
+        "label": "Operar"
       },
       "launch": {
-        "label": "Lanzar",
-        "enter": "Llevarlo ante la gente",
-        "active": "Estás en Lanzar"
+        "label": "Lanzar"
       },
       "knowledge": {
         "label": "Conocimiento",
-        "enter": "Ver lo que sabe una carpeta",
-        "active": "Estás en Conocimiento",
         "regionLabel": "Grafo de conocimiento",
         "workspaceTitle": "Archivos del espacio de trabajo",
         "noProjectTitle": "Vincula primero un proyecto",
@@ -30281,7 +30256,6 @@
     "backToLibrary": "Volver a tus lienzos",
     "sessionStage": "Etapa de la sesión",
     "rosterChip": "{count, plural, one {# persona en este lienzo} other {# personas en este lienzo}}",
-    "surfaceStrip": "Vistas del lienzo",
     "promptName": "Pregunta a Brain",
     "objectDescription": {
       "workflow": "Una secuencia automatizada de pasos que ejecuta tu proceso de principio a fin.",
@@ -31532,7 +31506,7 @@
     },
     "workspaceViews": {
       "terminalShortcut": "Ctrl `",
-      "barLabel": "Vista del espacio de trabajo",
+      "backToWorld": "Volver al mundo",
       "toolsLabel": "Herramientas de la vista",
       "tabs": {
         "room": "Mundo",
