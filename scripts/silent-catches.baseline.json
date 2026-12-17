@@ -14,10 +14,10 @@
     "durable-object-direct-report": 0
   },
   "agent-runtime/src": {
-    "empty-catch": 408,
-    "empty-promise-catch": 99,
-    "literal-promise-catch": 217,
-    "console-only": 44,
+    "empty-catch": 294,
+    "empty-promise-catch": 45,
+    "literal-promise-catch": 177,
+    "console-only": 41,
     "durable-object-direct-report": 0
   },
   "worker/src": {

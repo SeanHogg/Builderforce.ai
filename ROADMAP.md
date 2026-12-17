@@ -19,7 +19,7 @@ Enabling work never outranks a broken execution or Idea→Real journey.
 
 ## Programs
 
-**Engineering acceptance on 2026-12-17 is 20.1% (31 of 154 program entries).** Each entry counts once when its acceptance criteria are met. Of the 123 open entries, 52 are in progress, 21 are blocked and 50 are planned. Twenty-seven open entries still cite a generic program-level acceptance criterion. The table measures accepted entries. Product-stage coverage and production success rates have their own evidence.
+**Engineering acceptance on 2026-12-17 is 20.1% (31 of 154 program entries).** Each entry counts once when its acceptance criteria are met. Of the 123 open entries, 53 are in progress, 21 are blocked and 49 are planned. Twenty-seven open entries still cite a generic program-level acceptance criterion. The table measures accepted entries. Product-stage coverage and production success rates have their own evidence.
 
 Capacity groups are the proposed 90-day allocation from the strategy, not existing staffing commitments. "Open P0" counts P0 entries not yet `done`. The final column identifies work teams can take on concurrently and the specific prerequisites for integration or acceptance. See the [entry-level dependencies](./docs/roadmap/DEPENDENCIES.md) and [operator actions](./docs/roadmap/OPERATOR-DECISIONS.md).
 
