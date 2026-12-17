@@ -7,13 +7,15 @@ import { localSqliteAvailable, openLocalSqlite } from "@builderforce/agent-tools
 const here = (file: string): string => readFileSync(new URL(file, import.meta.url), "utf8");
 const dirs: string[] = [];
 afterEach(() => {
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  for (const d of dirs.splice(0)) {
+    rmSync(d, { recursive: true, force: true });
+  }
 });
 
 describe("the memory index opens through the ONE local SQLite opener", () => {
   it("qmd-manager opens read-only with a 1 ms busy timeout; manager-sync-ops opens with the extension flag; nobody loads node:sqlite itself", () => {
     const qmd = here("./qmd-manager.ts");
-    expect(qmd).toMatch(/openLocalSqlite<SqliteDatabase>\(this\.indexPath, \{ readOnly: true, busyTimeoutMs: 1 \}\)/);
+    expect(qmd).toMatch(/openLocalSqlite<SqliteDatabase>\(this\.indexPath, \{\s*readOnly: true,\s*busyTimeoutMs: 1,?\s*\}\)/);
     const sync = here("./manager-sync-ops.ts");
     expect(sync).toMatch(/openLocalSqlite<DatabaseSync>\(dbPath, \{\s*allowExtension: this\.settings\.store\.vector\.enabled,\s*busyTimeoutMs: 0,/);
     for (const text of [qmd, sync]) {

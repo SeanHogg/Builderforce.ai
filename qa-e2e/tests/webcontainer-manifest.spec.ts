@@ -35,13 +35,8 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 // their dependencies from these node_modules rather than a per-package install.
 const sourceNodePaths = [join(root, 'frontend/node_modules'), join(root, 'clients/vscode/node_modules')];
 // ONE set of esbuild options for every in-memory bundle of frontend sources.
-// ignoreAnnotations: these single-file bundles inline every dynamic import(), so esbuild wraps the lazily loaded
-// modules (and their deps, e.g. zod) in __esm init functions. With package.json `sideEffects` honoured it also drops
-// zod's re-export barrels (zod/v4/index.js), leaving @modelcontextprotocol/sdk's top-level `z.custom()` to run
-// before zod's init: "TypeError: Class2 is not a constructor". Production (Next) code-splits those imports instead.
 const frontendBundle = {
   absWorkingDir: root, tsconfig: 'frontend/tsconfig.json', bundle: true, write: false, nodePaths: sourceNodePaths,
-  ignoreAnnotations: true,
 } as const;
 // The launcher serves the process worker the page talks to, so it must come from the SAME WebContainers install as the
 // page under test (bundled from `frontend/`). The VS Code client may pin an older runtime while its publish waits on the API.
@@ -216,6 +211,9 @@ async function bootProjectRun(page: Page, launcherUrl: string, trainingMaxFiles?
   }));
   const app = await build({
     ...frontendBundle, format: 'iife',
+    // In this single-file app, esbuild 0.28.2 drops Zod re-exports shared with lazy imports.
+    // Keep their initialization before the MCP SDK calls z.custom() on the canvas path.
+    ignoreAnnotations: true,
     stdin: { resolveDir: root, contents: `
           ${surface === 'studio' ? `
           import { createWorkspaceApplication } from './frontend/src/components/builder/workspaceApplication';

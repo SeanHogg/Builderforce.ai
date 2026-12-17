@@ -14,6 +14,16 @@ import {
   type MessageSentHookContext,
 } from "./internal-hooks.js";
 
+const { logCaughtErrorMock } = vi.hoisted(() => {
+  // Reload hooks cached by test/setup.ts before importing the registry used by every test.
+  vi.resetModules();
+  return { logCaughtErrorMock: vi.fn() };
+});
+vi.mock("../logger.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../logger.js")>()),
+  logCaughtError: logCaughtErrorMock,
+}));
+
 describe("hooks", () => {
   beforeEach(() => {
     clearInternalHooks();
@@ -21,6 +31,7 @@ describe("hooks", () => {
 
   afterEach(() => {
     clearInternalHooks();
+    logCaughtErrorMock.mockClear();
   });
 
   describe("registerInternalHook", () => {
@@ -121,7 +132,6 @@ describe("hooks", () => {
     });
 
     it("should catch and log errors from handlers", async () => {
-      const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
       const errorHandler = vi.fn(() => {
         throw new Error("Handler failed");
       });
@@ -135,12 +145,12 @@ describe("hooks", () => {
 
       expect(errorHandler).toHaveBeenCalled();
       expect(successHandler).toHaveBeenCalled();
-      expect(consoleError).toHaveBeenCalledWith(
-        expect.stringContaining("Hook error"),
-        expect.stringContaining("Handler failed"),
+      expect(logCaughtErrorMock).toHaveBeenCalledWith(
+        "hooks",
+        expect.objectContaining({ message: "Handler failed" }),
+        "error",
+        "hook command:new",
       );
-
-      consoleError.mockRestore();
     });
 
     it("should not throw if no handlers are registered", async () => {
@@ -340,7 +350,6 @@ describe("hooks", () => {
     });
 
     it("should handle hook errors without breaking message processing", async () => {
-      const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
       const errorHandler = vi.fn(() => {
         throw new Error("Hook failed");
       });
@@ -361,12 +370,12 @@ describe("hooks", () => {
       expect(errorHandler).toHaveBeenCalled();
       expect(successHandler).toHaveBeenCalled();
       // Error was logged but didn't prevent second handler
-      expect(consoleError).toHaveBeenCalledWith(
-        expect.stringContaining("Hook error"),
-        expect.stringContaining("Hook failed"),
+      expect(logCaughtErrorMock).toHaveBeenCalledWith(
+        "hooks",
+        expect.objectContaining({ message: "Hook failed" }),
+        "error",
+        "hook message:received",
       );
-
-      consoleError.mockRestore();
     });
   });
 

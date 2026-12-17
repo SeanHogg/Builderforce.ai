@@ -2,10 +2,16 @@ import process from "node:process";
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from "vitest";
 import { installUnhandledRejectionHandler } from "./unhandled-rejections.js";
 
+// Non-fatal rejections are reported through the runtime logger, not console.warn.
+const { logWarnMock } = vi.hoisted(() => ({ logWarnMock: vi.fn() }));
+vi.mock("../logger.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../logger.js")>()),
+  logWarn: logWarnMock,
+}));
+
 describe("installUnhandledRejectionHandler - fatal detection", () => {
   let exitCalls: Array<string | number | null> = [];
   let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
-  let consoleWarnSpy: ReturnType<typeof vi.spyOn>;
   let originalExit: typeof process.exit;
 
   beforeAll(() => {
@@ -24,13 +30,11 @@ describe("installUnhandledRejectionHandler - fatal detection", () => {
     });
 
     consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    consoleWarnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
   });
 
   afterEach(() => {
     vi.clearAllMocks();
     consoleErrorSpy.mockRestore();
-    consoleWarnSpy.mockRestore();
   });
 
   afterAll(() => {
@@ -108,9 +112,8 @@ describe("installUnhandledRejectionHandler - fatal detection", () => {
       process.emit("unhandledRejection", fetchErr, Promise.resolve());
 
       expect(exitCalls).toEqual([]);
-      expect(consoleWarnSpy).toHaveBeenCalledWith(
-        "[builderforce] Non-fatal unhandled rejection (continuing):",
-        expect.stringContaining("fetch failed"),
+      expect(logWarnMock).toHaveBeenCalledWith(
+        expect.stringMatching(/non-fatal unhandled rejection \(continuing\): .*fetch failed/),
       );
     });
 
@@ -122,7 +125,7 @@ describe("installUnhandledRejectionHandler - fatal detection", () => {
       process.emit("unhandledRejection", dnsErr, Promise.resolve());
 
       expect(exitCalls).toEqual([]);
-      expect(consoleWarnSpy).toHaveBeenCalled();
+      expect(logWarnMock).toHaveBeenCalled();
     });
 
     it("exits on generic errors without code", () => {
@@ -145,7 +148,7 @@ describe("installUnhandledRejectionHandler - fatal detection", () => {
       process.emit("unhandledRejection", connResetErr, Promise.resolve());
 
       expect(exitCalls).toEqual([]);
-      expect(consoleWarnSpy).toHaveBeenCalled();
+      expect(logWarnMock).toHaveBeenCalled();
     });
 
     it("does NOT exit on timeout errors", () => {
@@ -156,7 +159,7 @@ describe("installUnhandledRejectionHandler - fatal detection", () => {
       process.emit("unhandledRejection", timeoutErr, Promise.resolve());
 
       expect(exitCalls).toEqual([]);
-      expect(consoleWarnSpy).toHaveBeenCalled();
+      expect(logWarnMock).toHaveBeenCalled();
     });
   });
 });
