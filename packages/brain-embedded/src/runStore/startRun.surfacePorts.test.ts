@@ -9,6 +9,7 @@ import { resetRunSteering } from '@builderforce/agent-run';
 import type { BrainMessage } from '../types';
 import type { StreamChatResult } from '../streamChatCompletion';
 import { getCell } from './runCells';
+import { workflowMetricsIn } from '../workflowDiagnostics';
 import { isRunning, resetBrainRunStore } from './runControl';
 import { startRun } from './startRun';
 import type { BrainRunRequest, BrainRunSettled, BrainStreamFn } from './runTypes';
@@ -57,6 +58,15 @@ function host(turns: StreamChatResult[], over: Partial<BrainRunRequest> = {}) {
 }
 
 describe('startRun on a string run key (a canvas session)', () => {
+  it('keeps the clone linked to its owner across host and kernel spans', async () => {
+    const childLineage = { parentRunId: 'canvas:m1:brain', owner: 'Brain', depth: 1 };
+    const h = host([result({ text: 'Done.' })], { runId: 'canvas:m1:child:1', childLineage });
+    await startRun(KEY, h.request);
+    const spans = workflowMetricsIn(getCell(KEY).workflow);
+    expect(spans.map((s) => s.stage)).toEqual(expect.arrayContaining(['surface', 'route', 'kernel', 'settle']));
+    for (const span of spans) expect(span).toMatchObject(childLineage);
+  });
+
   it('runs, persists through the surface port and settles the cell under the string key', async () => {
     const h = host([result({ text: 'Done.' })]);
     expect(await startRun(KEY, h.request)).toBe('ran');

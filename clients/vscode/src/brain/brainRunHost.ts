@@ -25,6 +25,7 @@
  */
 
 import {
+  brainDispatchLineage,
   clearRunError,
   getGlobalRunState,
   getRunSnapshot,
@@ -213,8 +214,7 @@ export function createBrainRunHost(ports: BrainRunHostPorts): BrainRunHost {
     // a tool call waits for it (the port bounds itself), a failure means "none".
     const repo = startRunRepo(ports, { ...(projectId != null ? { projectId } : {}), ...(contextAsk ? { request: contextAsk } : {}) });
     // Each setup step is timed into the run's own cell, so the execution path shows where a slow start went (`hostWorkflow.ts`).
-    const ownerRunId = p.child?.lineage.ownerRunId;
-    const measure = hostWorkflow(key, { ...(runId ? { runId } : {}), executor: KERNEL_EXECUTOR, ...(ownerRunId ? { parentRunId: String(ownerRunId) } : {}) });
+    const measure = hostWorkflow(key, { ...(runId ? { runId } : {}), executor: KERNEL_EXECUTOR, ...brainDispatchLineage(p.child?.lineage) });
     // A Stop pressed DURING the setup ends it after the step in flight: no further setup step (a catalog build, a model probe)
     // runs, and the loop never starts. Checked after EACH step, not once at the end (`settled` drops what waits).
     const halted = async (): Promise<boolean> => {

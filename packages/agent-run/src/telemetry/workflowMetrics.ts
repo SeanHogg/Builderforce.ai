@@ -1,3 +1,4 @@
+import { MAX_SUBAGENT_DEPTH } from '@builderforce/agent-loop';
 import type { RunAgentInput } from '../runContext.js';
 
 /** Section 5 of the pipeline map. IDs are diagnostic protocol fields, not UI copy. */
@@ -40,24 +41,36 @@ export interface WorkflowMetric {
   executor?: string;
   /** The run that spawned this one (a sub-agent's owner), so a report lists the child under its parent. */
   parentRunId?: string;
+  /** A sub-agent's depth (1 = child of a top-level run), from the run's own lineage. */
+  depth?: number;
+  /** The owner's display label (an agent name), from the run's own lineage: a short label, never free text. */
+  owner?: string;
 }
 export interface WorkflowSink { workflow?(metric: WorkflowMetric): Promise<void> | void }
-export interface WorkflowScope { runId?: string; entryPoint: string; step: number; operation?: WorkflowOperation; executor?: string; parentRunId?: string }
+export interface WorkflowScope { runId?: string; entryPoint: string; step: number; operation?: WorkflowOperation; executor?: string; parentRunId?: string; depth?: number; owner?: string }
 /**
  * An executor label or a parent run id is an IDENTIFIER (an agent id, a run ref), so it is safe to keep verbatim in a report.
  * Anything else (free text, a path, an over-long value) is dropped where the metric is made AND where an untrusted one is read.
  */
 const IDENTIFIER = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,63}$/;
 const identifierOf = (value: unknown): string | undefined => typeof value === 'string' && IDENTIFIER.test(value) ? value : undefined;
-/** The identifier fields of a scope or metric, each kept only when it is one. */
-function identifiersOf(source: { executor?: unknown; parentRunId?: unknown }): Pick<WorkflowMetric, 'executor' | 'parentRunId'> {
+/** An owner is a short display label (an agent name): letters, digits, space and . _ : ' - only, so it can't carry a path, markup or a pipe. */
+const OWNER_LABEL = /^[\p{L}\p{N}][\p{L}\p{N} ._:'-]{0,63}$/u;
+export const workflowOwnerOf = (value: unknown): string | undefined => typeof value === 'string' && OWNER_LABEL.test(value) ? value : undefined;
+export const workflowDepthOf = (value: unknown): number | undefined =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= MAX_SUBAGENT_DEPTH ? value : undefined;
+/** The identifier and lineage fields of a scope or metric, each kept only when it is valid. */
+function identifiersOf(source: { executor?: unknown; parentRunId?: unknown; owner?: unknown; depth?: unknown }): Pick<WorkflowMetric, 'executor' | 'parentRunId' | 'owner' | 'depth'> {
   const executor = identifierOf(source.executor);
   const parentRunId = identifierOf(source.parentRunId);
-  return { ...(executor ? { executor } : {}), ...(parentRunId ? { parentRunId } : {}) };
+  const owner = workflowOwnerOf(source.owner);
+  const depth = workflowDepthOf(source.depth);
+  return { ...(executor ? { executor } : {}), ...(parentRunId ? { parentRunId } : {}), ...(owner ? { owner } : {}), ...(depth !== undefined ? { depth } : {}) };
 }
 export function workflowScope(input: Pick<RunAgentInput, 'task' | 'policy'>, step = 0): WorkflowScope {
-  const parentRunId = input.task.dispatch?.parentRunId;
-  return { runId: input.task.runId, entryPoint: input.policy?.entryPoint ?? 'unknown', step, ...(parentRunId ? { parentRunId } : {}) };
+  const { parentRunId, depth, owner } = input.task.dispatch ?? {};
+  return { runId: input.task.runId, entryPoint: input.policy?.entryPoint ?? 'unknown', step,
+    ...(parentRunId ? { parentRunId } : {}), ...(depth !== undefined ? { depth } : {}), ...(owner ? { owner } : {}) };
 }
 /** The trace label a span is recorded under on every surface (`workflow.stage.<id>.<status>`): readers key on the prefix. */
 export const WORKFLOW_EVENT_PREFIX = 'workflow.stage';
@@ -84,7 +97,7 @@ function report(sink: WorkflowSink | undefined, metric: WorkflowMetric): void {
 export function beginWorkflowStage(sink: WorkflowSink | undefined, scope: WorkflowScope, stage: WorkflowStage, now = Date.now) {
   if (!sink?.workflow) return (_status?: Exclude<WorkflowStatus, 'running'>, _counters?: Record<string, number>): void => {};
   const startedAt = now();
-  const { executor: _executor, parentRunId: _parent, ...rest } = scope;
+  const { executor: _executor, parentRunId: _parent, owner: _owner, depth: _depth, ...rest } = scope;
   const metric: WorkflowMetric = { schemaVersion: 1, id: `${startedAt}:${++sequence}`, ...rest, ...identifiersOf(scope), stage, status: 'running', startedAt };
   report(sink, metric);
   let ended = false;

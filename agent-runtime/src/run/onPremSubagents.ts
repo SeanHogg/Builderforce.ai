@@ -17,7 +17,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { sameChildModel, childPolicy, childProvider, childResult, childWorkPort, spawnChild, workFinishPorts, type RunWorkPort } from "@builderforce/agent-run";
+import { sameChildModel, childPolicy, childProvider, childResult, childWorkPort, dispatchLineageOf, spawnChild, workFinishPorts, type RunWorkPort } from "@builderforce/agent-run";
 import type { ChildModelSeam, ContextSource, EventSink, HumanChannel, ModelTransport, RunPolicy } from "@builderforce/agent-run";
 import type { CapabilityProvider, SubagentRequest, SubagentResult } from "@builderforce/agent-tools";
 import { observedModel, relayEventSink, type OnPremRunSinks } from "./onPremEvents.js";
@@ -73,7 +73,7 @@ export function childRunner(owner: ChildRunContext): (request: SubagentRequest) 
           // Its own id: the row it writes is reported under it, and names the owner's as its parent.
           task: {
             runId: randomUUID(), prompt: child.prompt, persona: child.systemPrompt,
-            dispatch: { source: "subagent", parentRunId: child.lineage.parentRunId },
+            dispatch: { source: "subagent", ...dispatchLineageOf(child.lineage) },
             ...(owner.workspace ? { workspace: { defaultRepo: owner.workspace } } : {}),
             ...(work ? { assignedWork: work.assigned } : {}),
           },

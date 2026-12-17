@@ -16,7 +16,7 @@
  */
 
 import { MID_TURN_META_KEY } from '@builderforce/agent-loop';
-import type { RunRef } from '@builderforce/agent-run';
+import { dispatchLineageOf, type ChildLineage, type RunRef } from '@builderforce/agent-run';
 import { AUTHORED_BY_META_KEY } from './directedMessage';
 import type { BrainMessage } from './types';
 
@@ -40,6 +40,14 @@ export interface RunLineage {
   depth: number;
   /** Ticket hint from the owner. The child may observe it only through its scoped chat listing. */
   ticket?: string;
+}
+
+/** Chat children have a persistence pointer. Canvas children only need the execution lineage. */
+export function brainDispatchLineage(lineage?: RunLineage | ChildLineage) {
+  if (!lineage) return undefined;
+  return dispatchLineageOf('ownerKey' in lineage
+    ? { parentRunId: lineage.ownerRunId ?? String(lineage.ownerKey), owner: lineage.ownerName, depth: lineage.depth }
+    : lineage);
 }
 
 /** The server chat a run's rows are saved to: its owner's for a sub-agent, its own otherwise. THE one place that says so. */

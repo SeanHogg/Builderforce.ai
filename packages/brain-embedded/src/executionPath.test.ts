@@ -71,6 +71,17 @@ describe('executionPathOf', () => {
     expect(report.latest.children[0]).toMatchObject({ runId: 'child', executor: 'local-agent:codex' });
   });
 
+  it('reads a child run\'s owner and depth off its own spans', () => {
+    const events = [
+      ...span({ runId: 'owner', stage: 'kernel', operation: 'model_request', startedAt: 0 }),
+      ...span({ runId: 'child', parentRunId: 'owner', owner: 'Ada', depth: 1, stage: 'route', startedAt: 5 }),
+    ];
+    expect(executionPathOf(events)!.latest.children[0]).toMatchObject({ runId: 'child', parentRunId: 'owner', owner: 'Ada', depth: 1 });
+    const bare = executionPathOf(span({ runId: 'solo', stage: 'kernel', operation: 'model_request', startedAt: 0 }))!;
+    expect(bare.latest).not.toHaveProperty('owner');
+    expect(bare.latest).not.toHaveProperty('depth');
+  });
+
   it('keeps the latest top-level run in full and counts the earlier ones past the limit', () => {
     const events = Array.from({ length: 13 }, (_, i) => span({ runId: `r${i}`, stage: 'kernel', operation: 'model_request', startedAt: i * 100 })).flat();
     const report = executionPathOf(events)!;

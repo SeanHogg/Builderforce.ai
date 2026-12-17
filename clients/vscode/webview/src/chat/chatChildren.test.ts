@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
+import { applyRemoteRun, type BrainRunSnapshot, type BrainTraceEvent } from '@seanhogg/builderforce-brain-embedded';
 
 // The bridge reaches for `acquireVsCodeApi` at load; these tests never post.
 vi.mock('../bridge/vscodeBridge', () => ({ post: vi.fn() }));
 
-import { childParticipants, childTarget, type ChildView } from './chatChildren';
+import { childParticipants, childTarget, setChatChildren, subagentDiagnosticsOf, type ChildView } from './chatChildren';
 
 /** A message for a live sub-agent goes to ITS run: by `@name`, or by the `#ticket` it works. */
 
@@ -41,5 +42,28 @@ describe('childTarget', () => {
     expect(childTarget('what is left?', null, children)).toBeNull();
     expect(childTarget('#999 status?', null, children)).toBeNull();
     expect(childTarget('hi', { kind: 'agent', ref: 'agent_12', name: 'Ada' }, children)).toBeNull();
+  });
+});
+
+describe('subagentDiagnosticsOf', () => {
+  /** A closed child-run span, shaped as the host relays it (`workflow.stage.<id>.<status>`, the metric as args). */
+  const childSpan = (stage: string, startedAt: number): BrainTraceEvent => ({
+    ts: new Date(startedAt + 10).toISOString(),
+    category: 'message',
+    label: `workflow.stage.${stage}:${startedAt}.completed`,
+    args: { schemaVersion: 1, id: `${stage}:${startedAt}`, entryPoint: 'vscode', step: 0, runId: 'c1', parentRunId: 'root', stage, status: 'completed', startedAt, endedAt: startedAt + 10, durationMs: 10 },
+  });
+  const settled: BrainTraceEvent = { ts: new Date(60).toISOString(), category: 'message', label: 'run.child_settled', result: 'done' };
+  const snapshot: BrainRunSnapshot = {
+    running: false, streamingText: '', error: '', errorAction: null, pendingConfirm: null, messagesEpoch: 0,
+    appended: [], hasTrace: true, trace: [settled], activity: null, byoUnresolved: [], providerCap: [], turn: null,
+    workflow: [childSpan('route', 30), childSpan('settle', 50)],
+  };
+
+  it('joins a child key to the run ids its relayed spans measure, with owner and depth', () => {
+    applyRemoteRun(7, snapshot);
+    setChatChildren(1, [view({ key: 7 })]);
+    const [record] = subagentDiagnosticsOf(1);
+    expect(record).toMatchObject({ runIds: ['c1'], owner: 'BuilderForce', depth: 1, events: [settled] });
   });
 });

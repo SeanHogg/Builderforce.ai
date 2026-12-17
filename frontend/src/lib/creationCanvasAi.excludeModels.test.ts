@@ -31,7 +31,9 @@ beforeEach(() => { captured.request = undefined; });
 describe('runCreationCanvasAi: an Agent Flow child\'s exclusion', () => {
   it('regression: excludeModels, the binding and the served-model callback are handed to the shared run', async () => {
     const onExcludedModelServed = vi.fn();
-    await runCreationCanvasAi({ ...base, excludeModels: ['w/writer'], excludeModelsBinding: true, onExcludedModelServed });
+    const childLineage = { parentRunId: 'canvas:m1:brain', owner: 'Brain', depth: 1 };
+    await runCreationCanvasAi({ ...base, childLineage, excludeModels: ['w/writer'], excludeModelsBinding: true, onExcludedModelServed });
+    expect(captured.request?.childLineage).toEqual(childLineage);
     expect(captured.request).toMatchObject({ excludeModels: ['w/writer'], excludeModelsBinding: true, onExcludedModelServed });
   });
 

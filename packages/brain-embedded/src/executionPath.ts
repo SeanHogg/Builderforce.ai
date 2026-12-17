@@ -35,6 +35,9 @@ export interface ExecutionPathHop {
 export interface ExecutionPathRun {
   runId: string;
   parentRunId?: string;
+  /** A sub-agent's owner label and depth, from the run's own lineage spans (the same on every surface). */
+  owner?: string;
+  depth?: number;
   /** `kernel` | `local-agent:<id>` | `answered:<prefetch|memory|context_pack>`. */
   executor: string;
   entryPoint: string;
@@ -89,9 +92,13 @@ function runOf(runId: string, spans: WorkflowMetric[]): ExecutionPathRun {
     ?? ordered.find((s) => s.executor)?.executor
     ?? DEFAULT_EXECUTOR;
   const parentRunId = ordered.find((s) => s.parentRunId)?.parentRunId;
+  const owner = ordered.find((s) => s.owner)?.owner;
+  const depth = ordered.find((s) => s.depth !== undefined)?.depth;
   return {
     runId,
     ...(parentRunId ? { parentRunId } : {}),
+    ...(owner ? { owner } : {}),
+    ...(depth !== undefined ? { depth } : {}),
     executor,
     entryPoint: first.entryPoint,
     startedAt: first.startedAt,

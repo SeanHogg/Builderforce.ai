@@ -8,6 +8,7 @@ import type { RunPolicyState } from '@builderforce/run-policy';
 import { deviceLeverOn } from './deviceLevers';
 import { measureWorkflowSync } from '@builderforce/agent-run';
 import { brainEventSink } from '../run/eventSink';
+import { brainWorkflowScope } from './runWorkflow';
 import { memoryReplayable } from '@builderforce/agent-stall';
 import type { CompletionMetadata } from '../streamChatCompletion';
 import { normalizeChatMode } from '../chatMode';
@@ -93,7 +94,8 @@ export async function prepareBrainRun(chatId: number, c: RunCell, req: BrainRunR
   // Full pipeline or a quick pass — decided ONCE, on the user's own request, before any
   // turn (see `runRoute.ts`). Every call carries the route, so the gateway's usage
   // row and the device's ledger row both say which pipeline spent the tokens.
-  const route = measureWorkflowSync(brainEventSink(c), { runId: c.runId, entryPoint: req.entryPoint, step: 0 }, 'route', () => decideRoute(req, latestUserText(convo), isFollowUpTurn(convo)), (r) => ({ reusedDecision: 0, quick: Number(r.pipeline?.route === 'quick'), full: Number(r.pipeline?.route === 'full') }));
+  const scope = brainWorkflowScope(c.runId, req);
+  const route = measureWorkflowSync(brainEventSink(c), scope, 'route', () => decideRoute(req, latestUserText(convo), isFollowUpTurn(convo)), (r) => ({ reusedDecision: 0, quick: Number(r.pipeline?.route === 'quick'), full: Number(r.pipeline?.route === 'full') }));
   const pipeline = route.pipeline;
   if (pipeline) {
     pushTrace(c, {
@@ -162,14 +164,14 @@ export async function prepareBrainRun(chatId: number, c: RunCell, req: BrainRunR
   const gate = await gatePending;
   // Answered without the kernel: the execution path names who answered (`answeredSpan.ts`).
   if (gate.answered) {
-    recordAnsweredSpan(c, req.entryPoint, 'prefetch', preflightStarted);
+    recordAnsweredSpan(c, scope, 'prefetch', preflightStarted);
     return null;
   }
   // How the gate left the turn rides every model call it makes, so the device ledger's
   // rows (and the gateway's own) say whether the model started from prefetched facts.
   if (req.prefetch) metadata.gateRoute = gate.tail.length > 0 ? 'prefetch' : 'llm';
   if (await adoptMemoryAnswer(chatId, c, req, memoryCandidate)) {
-    recordAnsweredSpan(c, req.entryPoint, 'memory', preflightStarted);
+    recordAnsweredSpan(c, scope, 'memory', preflightStarted);
     return null;
   }
 

@@ -103,6 +103,7 @@ describe('runCanvasGroupTurn Agent Flow wiring', () => {
     expect(report).toBe('answer');
     expect(mocks.runCreationCanvasAi.mock.calls[0]![0]).toMatchObject({
       runKey: childRunKey(canvasRunKey(SESSION), 1),
+      childLineage: { parentRunId: 'canvas:m1:brain', owner: 'Brain', depth: 1 },
       prompt: 'ctx\n\nreview it',
       model: 'm/reviewer',
       modelStrict: true,

@@ -2,6 +2,14 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.307]
+
+- **Sub-agent owner and depth come from the run itself.** Each sub-agent run records its owner and depth, so Copy diagnostics shows them for runs from any surface, including cloud and on-prem runs, without needing the chat's sub-agent list.
+
+## [2026.11.306]
+
+- **Sub-agent rows show their owner and depth.** In Copy diagnostics, each sub-agent run is now matched to the sub-agent that ran it, so the `pipeline.acceptance` child table shows its owner and depth, and its settlement comes from that sub-agent's own settle step. A sub-agent run that can't be matched now leaves the sub-agent check unverified instead of passing.
+
 ## [2026.11.305]
 
 - **Copy diagnostics checks the run for you.** The copied report now includes a `pipeline.acceptance` section. It marks each check (build, route, stages, sub-agent, nested spawn) pass, fail, unverified or not observed, using only data already in the report, and says whether the run is accepted.

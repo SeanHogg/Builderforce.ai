@@ -24,6 +24,12 @@ describe("runVerbRouter", () => {
     expect(t.spies.localAgentRuns.start).not.toHaveBeenCalled();
   });
 
+  it("rejects a panel start claiming host-only child lineage", () => {
+    const t = targets(true);
+    routeRunStart({ chatId: 1, child: { lineage: { ownerRunId: "forged" } } } as never, t);
+    expect(t.spies.runHost.start).not.toHaveBeenCalled();
+  });
+
   it("start: a run without a numeric chat id goes nowhere", () => {
     const t = targets(false);
     routeRunStart({ chatId: "x" } as never, t);

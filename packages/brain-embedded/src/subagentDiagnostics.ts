@@ -16,12 +16,14 @@ import { announcesDeliverable } from '@builderforce/run-guards';
 import { isFailedToolResult, modelsUsedInTrace, type BrainTraceEvent } from './brainTriage';
 import { codeChangesOf } from './codeChanges';
 import { describeLiveStep, type BrainRunActivity } from './runActivity';
+import { workflowMetricsIn } from './workflowDiagnostics';
+import type { RunChildState } from './runStore/runSnapshotTypes';
 
 export interface SubagentDiagnosticsInput {
   /** How it is addressed, e.g. `a3`. */
   handle: string;
-  /** Its run id as its workflow spans carry it, when the surface knows it — matches it to its execution-path run. */
-  runId?: string;
+  /** Every run id its workflow spans carry as a child run (a report-now or steered turn is a run of its own on the same key). */
+  runIds?: readonly string[];
   name: string;
   /** Its slice of the work. */
   label: string;
@@ -32,6 +34,8 @@ export interface SubagentDiagnosticsInput {
   ticket?: string;
   /** Still running at capture. */
   running: boolean;
+  /** The owner's recorded child state when it tracks settlement on its snapshot. */
+  state?: RunChildState;
   stopped?: boolean;
   /** Its own run's trace. */
   events: BrainTraceEvent[];
@@ -43,8 +47,28 @@ export interface SubagentDiagnosticsInput {
   lastMessage?: string;
 }
 
+/** A child cell's key is local to the host. Only its measured run ids can join it to the execution path — every one, in first-seen order. */
+export function subagentRunIdsOf(workflow: readonly BrainTraceEvent[] = []): string[] {
+  const ids = new Set<string>();
+  for (const span of workflowMetricsIn(workflow)) if (span.parentRunId && span.runId) ids.add(span.runId);
+  return [...ids];
+}
+
 /** The step a child's run records when it settles (`childRunSpawner.ts`); its result is `done` | `failed` | `stopped`. */
 export const CHILD_SETTLED_LABEL = 'run.child_settled';
+
+export function childSettlementOf({ events, running, stopped, state }: SubagentDiagnosticsInput) {
+  if (running) return 'running';
+  if (stopped) return 'stopped';
+  if (state) return state;
+  for (let i = events.length - 1; i >= 0; i--) {
+    const event = events[i]!;
+    if (event.category !== 'message' || event.label !== CHILD_SETTLED_LABEL) continue;
+    const result = event.result;
+    return result === 'failed' || result === 'stopped' || result === 'done' ? result : undefined;
+  }
+  return undefined;
+}
 
 /** Longest excerpt of a failure or a report kept in the report. */
 const EXCERPT_CHARS = 280;
@@ -65,10 +89,8 @@ const excerpt = (v: unknown): string => {
  * agent-loop, `announcesDeliverable` from run-guards), never a second text detector.
  */
 function stateOf(c: SubagentDiagnosticsInput): string {
-  if (c.running) return 'running';
-  if (c.stopped) return 'stopped';
-  const settlement = [...c.events].reverse().find(e => e.category === 'message' && e.label === CHILD_SETTLED_LABEL)?.result;
-  if (settlement === 'failed' || settlement === 'stopped' || settlement === 'done') return settlement;
+  const settlement = childSettlementOf(c);
+  if (settlement) return settlement;
   if (c.error) return 'failed';
   const last = c.lastMessage?.trim() ?? '';
   if (!last) return 'ended without a report';

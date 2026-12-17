@@ -13,6 +13,7 @@
 
 /** Build-time UI version, or '—' when the build didn't stamp one. */
 export const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || '—';
+export const APP_BUILD_ID = process.env.NEXT_PUBLIC_APP_BUILD_ID || null;
 
 /**
  * Embedded Brain (`@seanhogg/builderforce-brain-embedded`) that composed a canvas

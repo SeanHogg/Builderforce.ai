@@ -351,7 +351,7 @@ export { useRunPause, type RunPauseControl } from './useRunPause';
 // A sub-agent is an ordinary run with an OWNER pointer (`runLineage.ts`), redirected
 // mid-run through the same inbox any run has (`runSteering.ts`).
 export { workflowHistoryRow, workflowMetricRow, workflowWithHistory } from './workflowHistory';
-export { parseSubagentOrigin, savedChatOf, SUBAGENT_OF_META_KEY } from './runLineage';
+export { brainDispatchLineage, parseSubagentOrigin, savedChatOf, SUBAGENT_OF_META_KEY } from './runLineage';
 export type { RunLineage, SubagentOrigin } from './runLineage';
 export { queueRunSteering, requeueRunSteering, drainRunSteering, hasQueuedRunSteering, steerModelContent } from './runSteering';
 export type { RunSteerMessage } from './runSteering';
@@ -820,7 +820,7 @@ export { isModelReply } from './modelReply';
 
 // "Copy diagnostics" — pure serializer for the chat's identity + Evermind wiring state
 export { formatChatDiagnostics, chatDiagnosticsSection, classifyModelFunding, allowanceState } from './chatDiagnostics';
-export { formatSubagentDiagnostics, type SubagentDiagnosticsInput } from './subagentDiagnostics';
+export { formatSubagentDiagnostics, subagentRunIdsOf, type SubagentDiagnosticsInput } from './subagentDiagnostics';
 export { gatherChatDiagnostics } from './gatherChatDiagnostics';
 // The same capture as DATA — versioned, persisted with the chat, and appended to the
 // copied report so a paste carries both the prose and the machine-readable copy.

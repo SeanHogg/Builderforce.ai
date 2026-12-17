@@ -1,6 +1,6 @@
 import * as vscode from "vscode";
 import type { BrainRunEngine, BrainRunPersistence, RunEngineControl, RunLineage } from "@seanhogg/builderforce-brain-embedded";
-import { AUTHORED_BY_META_KEY, SUBAGENT_OF_META_KEY, savedChatOf, steerMetadata, stoppedTurnMetadata } from "@seanhogg/builderforce-brain-embedded";
+import { AUTHORED_BY_META_KEY, SUBAGENT_OF_META_KEY, brainDispatchLineage, savedChatOf, steerMetadata, stoppedTurnMetadata } from "@seanhogg/builderforce-brain-embedded";
 import type { SessionUpdate } from "@agentclientprotocol/sdk";
 import type { RunHostMessage } from "../brain/brainRunHostProtocol";
 import type { AcpAgentPool, AgentLauncher } from "../acp/acpAgentPool";
@@ -147,10 +147,9 @@ export function createLocalAgentRuns(ports: LocalAgentRunPorts): LocalAgentRuns 
     const { chatId } = run;
     // The turn's hops on the execution path, under the gated start's run id (`hostWorkflow.ts` measures the gate's own).
     const sink = ports.workflow?.(chatId);
-    const ownerRunId = run.child?.lineage.ownerRunId;
     const scope: WorkflowScope = {
       ...(run.runId ? { runId: run.runId } : {}), entryPoint: HOST_ENTRY_POINT, step: 0, executor: localAgentExecutorLabel(agentId),
-      ...(ownerRunId ? { parentRunId: String(ownerRunId) } : {}),
+      ...brainDispatchLineage(run.child?.lineage),
     };
     const turnStarted = Date.now();
     const failure = await turnOn(run, agentId, control, relay, sink, scope);

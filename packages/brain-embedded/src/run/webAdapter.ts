@@ -27,6 +27,7 @@ import {
 } from '@builderforce/agent-run';
 import type { ShipPolicy } from '@builderforce/run-guards';
 import { CODE_CHANGE_TOOLS } from '../localWorkspaceTools';
+import { brainDispatchLineage } from '../runLineage';
 import { deviceLeverOn } from '../runStore/deviceLevers';
 import type { BrainRunRequest, RunEntryPoint } from '../runStore/runTypes';
 import { brainContextSource } from './contextSource';
@@ -102,12 +103,13 @@ export function buildBrainRunPorts(b: BrainRunBinding): RunPorts {
 /** The task of one Brain run. */
 export function brainRunTask(b: Pick<BrainRunBinding, 'req' | 'request'>): RunTask {
   const { req } = b;
+  const lineage = brainDispatchLineage(req.lineage ?? req.childLineage);
   return {
     prompt: b.request,
     ...(req.work ? { assignedWork: req.work.assigned } : {}),
     ...(req.serverChatId != null ? { chatId: req.serverChatId } : {}),
     ...(req.projectId != null ? { projectId: req.projectId } : {}),
-    dispatch: req.lineage ? { source: 'subagent', parentRunId: req.lineage.ownerRunId ?? String(req.lineage.ownerKey) } : { source: 'chat' },
+    dispatch: lineage ? { source: 'subagent', ...lineage } : { source: 'chat' },
   };
 }
 

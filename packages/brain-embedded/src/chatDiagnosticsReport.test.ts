@@ -82,6 +82,7 @@ describe('buildChatDiagnosticsReport', () => {
       now: NOW,
     });
     expect(report.run).toBeNull();
+    expect(report.acceptance).toBeNull();
     expect(report.staffing).toBeNull();
     expect(report.likelyCause).toBeNull();
     expect(report.provenance.configuredModel).toBeNull();
@@ -164,7 +165,12 @@ describe('formatChatDiagnosticsReportJson', () => {
     expect(parsed.schemaVersion).toBe(CHAT_DIAGNOSTICS_SCHEMA_VERSION);
     expect(parsed.capturedAt).toBe('2026-09-15T12:00:00.000Z');
     expect('chat' in parsed).toBe(false);
-    expect(JSON.parse(compactReportJson(report, 600))._elided).toEqual(['*']);
+    const withoutWorkflow = JSON.parse(compactReportJson(report, 1500));
+    expect(withoutWorkflow.run).toBeUndefined();
+    expect(withoutWorkflow.acceptance).toEqual(report.acceptance);
+    const minimal = compactReportJson(report, 600);
+    expect(minimal.length).toBeLessThanOrEqual(600);
+    expect(JSON.parse(minimal)).toMatchObject({ _elided: ['*'], acceptance: { accepted: false } });
   });
 
   it('leaves a report under the cap unmarked', () => {

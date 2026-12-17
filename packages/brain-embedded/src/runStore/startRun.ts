@@ -27,6 +27,7 @@ import { prepareBrainRun } from './runPreamble';
 import { runPrepared } from '../run/runPrepared';
 import { measureWorkflow } from '@builderforce/agent-run';
 import { brainEventSink } from '../run/eventSink';
+import { brainWorkflowScope } from './runWorkflow';
 import { noteRunId, reportRunEnd, unrecorded } from './runEndOutcome';
 import { beginRun } from './beginRun';
 import { noteContinuationProgress } from './autoContinueGuard';
@@ -124,7 +125,7 @@ export async function startRun(runKey: RunKey, request: BrainRunRequest, claim?:
   // The checks the host verifier ran for this run - what the continuation-progress verdict reads (none before a run is prepared).
   let evidence: Parameters<typeof verificationOf>[0];
   try {
-    const prepared = await measureWorkflow(brainEventSink(c), { runId: c.runId, entryPoint: req.entryPoint, step: 0 }, 'surface', () => prepareBrainRun(chatId, c, req, runKey, holdRunRow), undefined, c.abort?.signal);
+    const prepared = await measureWorkflow(brainEventSink(c), brainWorkflowScope(c.runId, req), 'surface', () => prepareBrainRun(chatId, c, req, runKey, holdRunRow), undefined, c.abort?.signal);
     // Memory answered: the run is over before a model was asked.
     if (prepared) {
       evidence = prepared.evidence;

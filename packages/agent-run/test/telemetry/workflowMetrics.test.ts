@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { MAX_SUBAGENT_DEPTH } from '@builderforce/agent-loop';
 import { readFileSync } from 'node:fs';
 import { WORKFLOW_STAGES } from '../../src/telemetry/workflowMetrics.js';
 import { beginWorkflowStage, measureWorkflow, recordWorkflowSpan, summarizeWorkflow, WORKFLOW_EVENT_PREFIX, WORKFLOW_OPERATIONS, workflowAuditRow, workflowEventLabel, workflowMetricOf, workflowScope, type WorkflowMetric } from '../../src/telemetry/workflowMetrics.js';
@@ -146,4 +147,25 @@ describe('execution-path operations and identifiers', () => {
     expect(workflowAuditRow({ ...closed, status: 'running' })).toBeNull();
     expect(workflowAuditRow(closed)).toEqual({ toolName: 'workflow.stage.5:1.completed', category: 'workflow', detail: closed, durationMs: 4 });
   });
+
+  it('copies a sub-agent\'s owner and depth from its dispatch onto every span, and drops invalid lineage when read back', () => {
+    const lineageScope = workflowScope({ task: { ...TEST_TASK, runId: 'child-2', dispatch: { source: 'subagent', parentRunId: 'owner-1', depth: 2, owner: 'Ada Lovelace' } }, policy: TEST_POLICY });
+    const metrics: WorkflowMetric[] = [];
+    beginWorkflowStage({ workflow: (m) => { metrics.push(m); } }, lineageScope, 'kernel', () => 1)();
+    expect(metrics).toHaveLength(2);
+    for (const m of metrics) expect(m).toMatchObject({ parentRunId: 'owner-1', depth: 2, owner: 'Ada Lovelace' });
+    expect(workflowMetricOf(metrics[1])).toMatchObject({ depth: 2, owner: 'Ada Lovelace' });
+    const rejected = (field: 'owner' | 'depth', value: unknown) => {
+      const invalid = { [field]: value };
+      const written: WorkflowMetric[] = [];
+      beginWorkflowStage({ workflow: (m) => { written.push(m); } }, { ...lineageScope, ...invalid }, 'kernel')();
+      for (const metric of [...written, workflowMetricOf({ ...metrics[1], ...invalid })]) {
+        expect(metric).not.toHaveProperty(field);
+        expect(metric).toMatchObject(field === 'owner' ? { depth: 2 } : { owner: 'Ada Lovelace' });
+      }
+    };
+    for (const owner of ['a/b', 'x|y', 'line\nbreak', 'a'.repeat(65), '<b>', ' lead']) rejected('owner', owner);
+    for (const depth of [0, 1.5, MAX_SUBAGENT_DEPTH + 1, '2']) rejected('depth', depth);
+  });
 });
+

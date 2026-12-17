@@ -26,12 +26,8 @@ import { isSpawnTool } from "./delegationRequest.js";
 import { MAX_SUBAGENT_DEPTH, subagentSystemPrompt, type SubagentPersona } from "@builderforce/agent-loop";
 import { ALL_ENTRY_POINTS, type EntryPoint } from "@builderforce/learned-routing";
 
-export interface SpawnChildRequest {
-  parentRunId: string;
+export interface SpawnChildRequest extends ChildLineage {
   entryPoint: EntryPoint;
-  /** The child's depth, not the parent's. */
-  depth: number;
-  owner: string;
   task: string;
   role?: string;
   persona?: SubagentPersona;
@@ -39,11 +35,19 @@ export interface SpawnChildRequest {
   workItemIds?: readonly string[];
 }
 
+/** Who spawned a sub-agent and how deep it sits: the same three fields on every surface. */
+export interface ChildLineage { parentRunId: string; depth: number; owner: string }
+
+/** The lineage fields a sub-agent's `RunTask.dispatch` carries, the same on every surface (the kernel copies them onto its spans). */
+export function dispatchLineageOf(lineage: ChildLineage): ChildLineage {
+  return { parentRunId: lineage.parentRunId, depth: lineage.depth, owner: lineage.owner };
+}
+
 export interface ChildStartRequest {
   prompt: string;
   systemPrompt: string;
   entryPoint: EntryPoint;
-  lineage: { parentRunId: string; depth: number };
+  lineage: ChildLineage;
   workItemIds: readonly string[];
 }
 
@@ -67,7 +71,7 @@ export function prepareChildStart(request: SpawnChildRequest): ChildStartRequest
     prompt: request.task,
     systemPrompt: request.basePrompt ? `${standing}\n\n${request.basePrompt}` : standing,
     entryPoint: request.entryPoint,
-    lineage: { parentRunId: request.parentRunId, depth: request.depth },
+    lineage: dispatchLineageOf(request),
     workItemIds: [...(request.workItemIds ?? [])],
   };
 }

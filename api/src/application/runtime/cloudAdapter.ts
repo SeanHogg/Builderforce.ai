@@ -21,7 +21,7 @@
  * The finish gates, guards, verify and compaction are bound with the couplings this surface has
  * (`cloudAdapterHooks`); what they DO is the agent's.
  */
-import { DEFAULT_READS_BEFORE_NUDGE, asksForSubagents, openRun, type ContextPack, type RunPolicy, type RunPorts, type RunState, type RunTask } from '@builderforce/agent-run';
+import { DEFAULT_READS_BEFORE_NUDGE, asksForSubagents, dispatchLineageOf, openRun, type ContextPack, type RunPolicy, type RunPorts, type RunState, type RunTask } from '@builderforce/agent-run';
 import { isCostLeverOn, type CostLeverId } from '@builderforce/cost-levers';
 import type { CloudEngineContext } from './cloudAgentEngine';
 import { parseRunDispatch } from './runDispatch';
@@ -67,7 +67,7 @@ export function taskOf(host: CloudRunHost, rc: CloudEngineContext): RunTask {
     dispatch: {
       source,
       ...(stamped.approvalId ? { approvalId: stamped.approvalId } : {}),
-      ...(opts.delegation?.spec ? { parentRunId: cloudRunId(opts.delegation.spec.parentExecutionId) } : {}),
+      ...(opts.delegation?.spec ? dispatchLineageOf({ parentRunId: cloudRunId(opts.delegation.spec.parentExecutionId), depth: opts.delegation.spec.depth, owner: opts.delegation.spec.owner }) : {}),
     },
   };
 }

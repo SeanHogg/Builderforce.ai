@@ -80,7 +80,9 @@ export interface RunTask {
   request?: string;                // the user's own request, when `prompt` carries more than it (the stall gate reads this)
   agentName?: string;              // who the run answers as (the forced synthesis names it)
   attachments?: RunAttachment[];
-  dispatch: { source: 'board-sweep' | 'lane-entry' | 'chat' | 'manual' | 'ceremony' | 'subagent'; approvalId?: string; parentRunId?: RunRef };
+  dispatch: { source: 'board-sweep' | 'lane-entry' | 'chat' | 'manual' | 'ceremony' | 'subagent'; approvalId?: string; parentRunId?: RunRef;
+    /** A sub-agent's depth (1 = child of a top-level run). */ depth?: number;
+    /** The owner's display label, for attribution. */ owner?: string };
   workspace?: { defaultRepo?: string; focusPaths?: string[] };  // resolved by the adapter (§6.10); git + shell default to defaultRepo
   /** Prepared history and task rows. Shared opening policy prepends governance and persona. */
   transcript?: RunMessage[];

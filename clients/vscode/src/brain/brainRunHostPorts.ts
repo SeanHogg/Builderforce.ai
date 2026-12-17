@@ -7,7 +7,7 @@
  */
 
 import * as vscode from "vscode";
-import { getRunWorkflow, workflowHistoryRow, getGlobalRunState, getRunSnapshot, isRunning, type BrainStreamFn, type ModelFallbackEvent, utilityUsageObserver } from "@seanhogg/builderforce-brain-embedded";
+import { brainDispatchLineage, getRunWorkflow, workflowHistoryRow, getGlobalRunState, getRunSnapshot, isRunning, type BrainStreamFn, type ModelFallbackEvent, utilityUsageObserver } from "@seanhogg/builderforce-brain-embedded";
 import { postRunOutcome } from "../gateway/gateway";
 import { hostAutoApprove } from "../agents/autoApproveState";
 import { activeEntityScope } from "../auth/chatAccount";
@@ -298,8 +298,7 @@ export function createVsCodeRunHost(ctx: vscode.ExtensionContext, hooks: VsCodeR
     if (!isRunning(payload.chatId)) host.noteExecution?.(payload.chatId, runId);
     // The gate's own steps are timed on the run's execution path, beside the executor's (`hostWorkflow.ts`).
     const lineage = (payload as RunSpec).child?.lineage;
-    const ownerRunId = lineage?.ownerRunId;
-    const measure = hostWorkflow(payload.chatId, { runId, executor, ...(ownerRunId ? { parentRunId: String(ownerRunId) } : {}) });
+    const measure = hostWorkflow(payload.chatId, { runId, executor, ...brainDispatchLineage(lineage) });
     // §12.5: an audit, or a turn started with Auto on (no human approves its writes), is autonomous; only a human-driven
     // turn with approvals is interactive. A sub-agent is autonomous when its owner ran with Auto on, as its start carries that.
     const mode = payload.audit || payload.autoApprove ? "autonomous" : "interactive";

@@ -7,7 +7,7 @@
  */
 
 import { useMemo, useSyncExternalStore } from 'react';
-import { getRunSnapshot, getRunTrace, isModelReply, isStoppedTurn, type ChatInputAttachment, type DirectedRecipient, type SteerTurn, type SubagentDiagnosticsInput } from '@seanhogg/builderforce-brain-embedded';
+import { getRunSnapshot, getRunTrace, getRunWorkflow, isModelReply, isStoppedTurn, subagentRunIdsOf, type ChatInputAttachment, type DirectedRecipient, type SteerTurn, type SubagentDiagnosticsInput } from '@seanhogg/builderforce-brain-embedded';
 import type { ChatSubagentVM } from '@seanhogg/builderforce-brain-ui';
 import type { ChildView } from '../../../src/child/childRuns';
 import { post } from '../bridge/vscodeBridge';
@@ -103,6 +103,7 @@ export function subagentDiagnosticsOf(chatId: number | null): SubagentDiagnostic
     const last = reply?.content ?? snap.streamingText;
     return {
       handle: c.handle,
+      runIds: subagentRunIdsOf(getRunWorkflow(c.key)),
       name: c.name,
       label: c.label,
       owner: c.owner,

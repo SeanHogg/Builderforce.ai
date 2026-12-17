@@ -5,13 +5,13 @@
  * run stopped at `route` and read as a run that died before its first turn.
  */
 
-import { recordWorkflowSpan } from '@builderforce/agent-run';
+import { recordWorkflowSpan, type WorkflowScope } from '@builderforce/agent-run';
 import { brainEventSink } from '../run/eventSink';
 import type { RunCell } from './runCell';
 
 export type PreambleAnswer = 'prefetch' | 'memory';
 
-export function recordAnsweredSpan(c: RunCell, entryPoint: string, by: PreambleAnswer, startedAt: number): void {
+export function recordAnsweredSpan(c: RunCell, scope: WorkflowScope, by: PreambleAnswer, startedAt: number): void {
   const operation = by === 'prefetch' ? 'answered_prefetch' : 'answered_memory';
-  recordWorkflowSpan(brainEventSink(c), { runId: c.runId, entryPoint, step: 0, operation, executor: `answered:${by}` }, 'outcome', startedAt);
+  recordWorkflowSpan(brainEventSink(c), { ...scope, operation, executor: `answered:${by}` }, 'outcome', startedAt);
 }

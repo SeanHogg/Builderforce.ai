@@ -4,12 +4,18 @@ import {
   formatChatDiagnostics,
   gatherChatDiagnostics,
   getMcpToolStatus,
+  getRunSnapshot,
+  getRunTrace,
+  getRunWorkflow,
+  subagentRunIdsOf,
   traceWithPersistedSteps,
+  workflowWithHistory,
   type BrainTraceEvent,
   type FailoverPolicy,
 } from '@seanhogg/builderforce-brain-embedded';
 import { getProjectEvermindContributions } from '@/lib/projectEvermindApi';
 import { APP_VERSION, fetchApiVersion } from '@/lib/appVersions';
+import { APP_BUILD_ID } from '@/lib/buildVersion';
 import { getStoredTenant, getStoredUser } from '@/lib/auth';
 import type { ChatMode, useBrainActions, useBrainChats, useBrainConversation } from '@/lib/brain';
 import { brain } from '@/lib/builderforceApi';
@@ -108,6 +114,7 @@ export function useBrainCaptureExecution({
       // Which build produced this capture — without it, a dump taken just before a
       // deploy is indistinguishable from one taken after.
       uiVersion: APP_VERSION,
+      uiBuildId: APP_BUILD_ID,
       // The chat-scoped reads (agents, tickets, runs) come from ONE shared wiring over
       // the chat-tickets adapter — the VS Code webview spreads the identical call. This
       // panel used to satisfy the same endpoints through a SECOND client
@@ -125,6 +132,15 @@ export function useBrainCaptureExecution({
       readApiVersion: () => fetchApiVersion(),
     });
     const diagBlock = formatChatDiagnostics(diagnostics).join('\n');
+    const workflow = [...getRunWorkflow(chatId)];
+    const subagents = getRunSnapshot(chatId).children?.map(({ key, role, label, state }) => {
+      const spans = getRunWorkflow(key);
+      workflow.push(...spans);
+      return {
+        handle: String(key), name: role, label, owner: personaLabel, depth: 1,
+        runIds: subagentRunIdsOf(spans), state, running: state === 'running', events: getRunTrace(key),
+      };
+    });
     // The SAME capture as one versioned JSON object, appended last and persisted with
     // the chat (best-effort — the copy must never fail because the store did). The
     // prose above is what a human reads; this is the half a query or an agent can.
@@ -132,7 +148,8 @@ export function useBrainCaptureExecution({
       diagnostics,
       // The live trace alone covers only this session's run; the chat's durable step
       // rows carry the rest, so the machine-readable half matches the prose above.
-      events: traceWithPersistedSteps(conv.messages, timelineTrace),
+      events: [...traceWithPersistedSteps(conv.messages, timelineTrace), ...workflowWithHistory(conv.messages, workflow)],
+      subagents,
       messages: conv.messages,
       model: model ?? null,
       running: conv.sending,

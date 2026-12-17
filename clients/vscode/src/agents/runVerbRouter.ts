@@ -24,7 +24,8 @@ type Inline = (text: string, files: ChatInputAttachment[] | undefined) => string
  * names) is chosen behind it (`run/runExecutor.ts`), so a local-agent turn gets the run id, journal and change set too.
  */
 export function routeRunStart(run: WebviewRunStart | undefined, targets: RunVerbTargets): void {
-  if (!run || typeof run.chatId !== "number") return;
+  // Only the host's child spawner may supply a RunSpec.child to the gate.
+  if (!run || typeof run.chatId !== "number" || "child" in run) return;
   void targets.runHost?.start(run);
 }
 

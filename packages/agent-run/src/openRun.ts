@@ -70,7 +70,7 @@ export type CloseOutPort = (ctx: PolicyContext, mode: CloseOutMode) => Promise<v
 /** Run the port, tracing (never rethrowing) a failure: a close-out never refuses a finish or a settle. */
 async function runCloseOut(closeOut: CloseOutPort, ctx: PolicyContext, mode: CloseOutMode): Promise<void> {
   try {
-    await measureWorkflow(ctx.ports.events, { runId: ctx.task.runId, entryPoint: ctx.policy.entryPoint, step: ctx.step, operation: 'close_out' }, 'finish', () => closeOut(ctx, mode));
+    await measureWorkflow(ctx.ports.events, { ...workflowScope(ctx, ctx.step), operation: 'close_out' }, 'finish', () => closeOut(ctx, mode));
   } catch (err) {
     await emit(ctx.ports.events, { kind: "finish.close_out_error", step: ctx.step, reason: err instanceof Error ? err.message : String(err) });
   }

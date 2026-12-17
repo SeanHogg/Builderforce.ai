@@ -4,17 +4,20 @@
  * the evidence. Both surfaces run the one `openRun → runAgent → runAgentLoop` path, so a
  * capture from either proves the shared pipeline.
  *
- * Every verdict is read off data the capture already holds — the build ids, the
- * `workflow.metrics` summary, the execution path (route, lineage, hops) and the sub-agent
- * traces — so the prose and the JSON can never disagree about the run they judge.
+ * Every verdict is read off data the capture already holds — the client version (build ids
+ * are optional extra evidence), the
+ * `workflow.metrics` summary, the execution path (route, hops, and each child's lineage —
+ * parent, owner, depth — read off the child's own spans, the same on Web, VSIX, Cloud and
+ * on-prem) and the sub-agent traces (settle and refusal detail only) — so the prose and the
+ * JSON can never disagree about the run they judge.
  *
  * Pure: no clock, no I/O. Check ids, stages and statuses are protocol ids, kept verbatim.
  */
 
-import { CHILD_SPAWN_REFUSAL, type WorkflowStatus, type WorkflowSummary } from '@builderforce/agent-run';
+import { CHILD_SPAWN_REFUSAL, workflowDepthOf, workflowOwnerOf, type WorkflowStage, type WorkflowStatus, type WorkflowSummary } from '@builderforce/agent-run';
 import type { ChatDiagnosticsData } from './chatDiagnosticsTypes';
 import type { ExecutionPathReport, ExecutionPathRun } from './executionPath';
-import { CHILD_SETTLED_LABEL, type SubagentDiagnosticsInput } from './subagentDiagnostics';
+import { childSettlementOf, type SubagentDiagnosticsInput } from './subagentDiagnostics';
 
 export type AcceptanceVerdict = 'pass' | 'fail' | 'unverified' | 'not_observed';
 export const PIPELINE_ACCEPTANCE_CHECKS = ['build', 'route', 'stages', 'child', 'nestedSpawn'] as const;
@@ -53,7 +56,7 @@ export interface PipelineAcceptanceInput {
   versions: ChatDiagnosticsData['versions'];
   workflow?: WorkflowSummary;
   executionPath?: ExecutionPathReport;
-  /** Each sub-agent's own trace (VSIX); absent where the surface holds none (web). */
+  /** Each sub-agent's own trace when the surface still holds it. */
   subagents?: readonly SubagentDiagnosticsInput[];
 }
 
@@ -61,10 +64,13 @@ export interface PipelineAcceptanceInput {
 const DEV_BUILD_ID = 'dev';
 const SETTLEMENT_OF_STATUS: Record<WorkflowStatus, string> = { completed: 'done', failed: 'failed', cancelled: 'stopped', blocked: 'blocked', running: 'running' };
 
-interface AcceptanceContext extends PipelineAcceptanceInput { children: AcceptanceChild[] }
+interface AcceptanceContext extends PipelineAcceptanceInput {
+  children: AcceptanceChild[];
+  agents: ReadonlyMap<string, SubagentDiagnosticsInput>;
+}
 
-const statusOf = (run: ExecutionPathRun, stage: string): WorkflowStatus | null => {
-  const hop = run.hops.find((h) => h.stage === stage);
+const statusOf = (run: ExecutionPathRun, stage: WorkflowStage): WorkflowStatus | null => {
+  const hop = run.hops.find((h) => h.stage === stage && !h.operation);
   return hop ? (hop.status ?? 'completed') : null;
 };
 
@@ -75,37 +81,46 @@ function verificationOf(run: ExecutionPathRun): AcceptanceVerdict {
   return status === 'running' ? 'unverified' : 'fail';
 }
 
-/** Matched by run id when the surface supplies one; otherwise the child is judged from its spans alone. */
-function childOf(run: ExecutionPathRun, subagents: readonly SubagentDiagnosticsInput[]): AcceptanceChild {
-  const agent = subagents.find((s) => s.runId !== undefined && s.runId === run.runId);
-  const settled = agent && [...agent.events].reverse().find((e) => e.category === 'message' && e.label === CHILD_SETTLED_LABEL)?.result;
+/**
+ * Lineage (owner, depth) comes from the child's own spans on every surface; the sub-agent record, matched by
+ * any of its measured run ids, only adds settle and refusal detail (and lineage for captures older than those spans).
+ */
+function childOf(run: ExecutionPathRun, agent?: SubagentDiagnosticsInput): AcceptanceChild {
+  const settled = agent && childSettlementOf(agent);
   const settleStatus = statusOf(run, 'settle');
   return {
     runId: run.runId,
     parentRunId: run.parentRunId ?? null,
-    owner: agent?.owner ?? null,
-    depth: agent?.depth ?? null,
+    owner: run.owner ?? workflowOwnerOf(agent?.owner) ?? null,
+    depth: run.depth ?? workflowDepthOf(agent?.depth) ?? null,
     route: run.executor,
     entryPoint: run.entryPoint,
     verification: verificationOf(run),
-    settlement: typeof settled === 'string' ? settled : settleStatus ? SETTLEMENT_OF_STATUS[settleStatus] : null,
-    spawned: run.children.length > 0 || statusOf(run, 'spawn') !== null,
+    settlement: settleStatus === 'failed' ? 'failed' : settled ?? (settleStatus ? SETTLEMENT_OF_STATUS[settleStatus] : null),
+    // A refused spawn is measured too, with status 'failed'.
+    spawned: run.children.length > 0 || statusOf(run, 'spawn') === 'completed',
   };
 }
 
-const refusalObserved = (subagents: readonly SubagentDiagnosticsInput[]): boolean =>
-  subagents.some((s) => s.events.some((e) => e.category === 'tool' && e.isError && JSON.stringify(e.result ?? '').includes(CHILD_SPAWN_REFUSAL)));
+function containsRefusal(result: unknown): boolean {
+  if (typeof result === 'string') return result.includes(CHILD_SPAWN_REFUSAL);
+  if (!result || typeof result !== 'object') return false;
+  const { error, message } = result as { error?: unknown; message?: unknown };
+  return [error, message].some((text) => typeof text === 'string' && text.includes(CHILD_SPAWN_REFUSAL));
+}
 
 const check = (id: PipelineAcceptanceCheckId, verdict: AcceptanceVerdict, evidence: string): AcceptanceCheck => ({ id, verdict, evidence });
 
 /** One reader per check — a new acceptance criterion is a new entry, never a branch in a caller. */
 const CHECKS: Record<PipelineAcceptanceCheckId, (c: AcceptanceContext) => AcceptanceCheck> = {
   build: ({ versions }) => {
-    const id = versions?.uiBuildId;
-    const evidence = `client ${versions?.ui ?? 'unknown'}+${id ?? '?'} · API ${versions?.api ?? 'unknown'}`;
-    if (!versions?.ui || !id) return check('build', 'unverified', `${evidence} · no client build id`);
+    const version = versions?.ui?.trim();
+    const id = versions?.uiBuildId?.trim();
+    const webview = versions?.webviewBuildId?.trim();
+    const evidence = `client ${version || 'unknown'}${id ? `+${id}` : ''} · API ${versions?.api ?? 'unknown'}${webview ? ` · webview ${webview}` : ''}`;
     if (id === DEV_BUILD_ID) return check('build', 'fail', `${evidence} · unpackaged (dev) build`);
-    if (versions.webviewBuildId && versions.webviewBuildId !== id) return check('build', 'fail', `${evidence} · webview ${versions.webviewBuildId} differs`);
+    if (id && webview && webview !== id) return check('build', 'fail', `${evidence} differs`);
+    if (!version) return check('build', 'unverified', `${evidence} · no client version`);
     return check('build', 'pass', evidence);
   },
   route: ({ executionPath }) => {
@@ -114,7 +129,8 @@ const CHECKS: Record<PipelineAcceptanceCheckId, (c: AcceptanceContext) => Accept
     const evidence = `${latest.executor} · entry ${latest.entryPoint} · run ${latest.runId || '?'}`;
     const status = statusOf(latest, 'route');
     if (status === null) return check('route', 'unverified', `${evidence} · no route hop`);
-    return check('route', status === 'failed' ? 'fail' : 'pass', evidence);
+    if (status === 'failed') return check('route', 'fail', evidence);
+    return check('route', latest.executor?.trim() ? 'pass' : 'unverified', evidence);
   },
   stages: ({ workflow, running }) => {
     if (!workflow) return check('stages', 'not_observed', 'no workflow.metrics');
@@ -126,32 +142,42 @@ const CHECKS: Record<PipelineAcceptanceCheckId, (c: AcceptanceContext) => Accept
     if (incomplete.length && !running) return check('stages', 'unverified', `${evidence} · incomplete: ${incomplete.join(', ')}`);
     return check('stages', 'pass', `${evidence}${incomplete.length ? ` · still running: ${incomplete.join(', ')}` : ''}`);
   },
-  child: ({ children, executionPath }) => {
+  child: ({ children, agents, executionPath }) => {
     if (!children.length) return check('child', 'not_observed', 'no sub-agent run');
     const rootId = executionPath?.latest.runId;
     const bad = children.find((c) => c.verification === 'fail' || c.settlement === 'failed');
     if (bad) return check('child', 'fail', `run ${bad.runId} · verification ${bad.verification} · settled ${bad.settlement ?? '?'}`);
-    const good = children.find((c) => c.parentRunId === rootId && c.route && c.verification === 'pass' && c.settlement === 'done');
+    // `childOf` prefers the span's depth, so a row that differs from its matched record means the two disagree.
+    const conflict = children.find((c) => { const record = workflowDepthOf(agents.get(c.runId)?.depth); return record !== undefined && c.depth !== null && c.depth !== record; });
+    if (conflict) return check('child', 'fail', `run ${conflict.runId} · lineage depth span ${conflict.depth} ≠ record ${agents.get(conflict.runId)?.depth}`);
+    const noLineage = children.filter((c) => c.owner === null || c.depth === null).map((c) => c.runId);
+    if (noLineage.length) return check('child', 'unverified', `${children.length} child run(s); no lineage (owner/depth) on: ${noLineage.join(', ')}`);
+    const good = rootId && children.find((c) => c.parentRunId === rootId && c.route?.trim() && c.verification === 'pass' && c.settlement === 'done');
     if (good) return check('child', 'pass', `run ${good.runId} · parent ${good.parentRunId} · route ${good.route} · owner ${good.owner ?? 'n/a'} · verified · settled done`);
     return check('child', 'unverified', `${children.length} child run(s); none both verified and settled done`);
   },
-  nestedSpawn: ({ children, subagents = [] }) => {
+  nestedSpawn: ({ children, agents, executionPath }) => {
     const spawned = children.find((c) => c.spawned);
     if (spawned) return check('nestedSpawn', 'fail', `child run ${spawned.runId} spawned a run of its own`);
-    if (refusalObserved(subagents)) return check('nestedSpawn', 'pass', `refusal observed: "${CHILD_SPAWN_REFUSAL}"`);
     if (!children.length) return check('nestedSpawn', 'not_observed', 'no sub-agent run');
+    const refused = children.find((c) => c.parentRunId === executionPath?.latest.runId &&
+      agents.get(c.runId)?.events.some((e) => e.category === 'tool' && e.isError && containsRefusal(e.result)));
+    if (refused) return check('nestedSpawn', 'pass', `refusal observed: "${CHILD_SPAWN_REFUSAL}" · run ${refused.runId}`);
     return check('nestedSpawn', 'pass', `structural: ${children.length} child run(s), none spawned`);
   },
 };
 
 /** Judge the capture against the pipeline acceptance criteria. Never throws. */
 export function pipelineAcceptanceOf(input: PipelineAcceptanceInput): PipelineAcceptance {
-  const children = (input.executionPath?.latest.children ?? []).map((run) => childOf(run, input.subagents ?? []));
-  const checks = PIPELINE_ACCEPTANCE_CHECKS.map((id) => CHECKS[id]({ ...input, children }));
+  const agents = new Map<string, SubagentDiagnosticsInput>();
+  for (const agent of input.subagents ?? []) for (const id of agent.runIds ?? []) agents.set(id, agent);
+  const children = (input.executionPath?.latest.children ?? []).map((run) => childOf(run, agents.get(run.runId)));
+  const context = { ...input, children, agents };
+  const checks = PIPELINE_ACCEPTANCE_CHECKS.map((id) => CHECKS[id](context));
   return {
     schemaVersion: 1,
     surface: input.surface,
-    accepted: !input.running && checks.every((c) => c.verdict === 'pass'),
+    accepted: !input.running && !children.some((c) => c.settlement === 'running') && checks.every((c) => c.verdict === 'pass'),
     checks,
     children,
   };

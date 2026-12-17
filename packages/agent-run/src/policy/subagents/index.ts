@@ -52,8 +52,8 @@ export type { LiveChildWork } from "@builderforce/agent-tools";
 export { delegationGate } from "./commandDedup.js";
 export type { DelegationGate, DelegationGateChildren } from "./commandDedup.js";
 // What a child is, derived from its owner's run (policy, capabilities, result).
-export { assertCanSpawnChild, canSpawnChild, CHILD_SPAWN_REFUSAL, childPolicy, childProvider, childResult, prepareChildStart, spawnChild, validateChildStart } from "./child.js";
-export type { SpawnChildRequest, ChildStartRequest, SpawnChildPorts } from "./child.js";
+export { assertCanSpawnChild, canSpawnChild, CHILD_SPAWN_REFUSAL, childPolicy, childProvider, childResult, dispatchLineageOf, prepareChildStart, spawnChild, validateChildStart } from "./child.js";
+export type { SpawnChildRequest, ChildLineage, ChildStartRequest, SpawnChildPorts } from "./child.js";
 // Which model each child runs on, per spawn (production: the owner's).
 export { sameChildModel } from "./childModels.js";
 export type { ChildModelSeam } from "./childModels.js";

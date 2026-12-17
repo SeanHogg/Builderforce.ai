@@ -73,6 +73,7 @@ export async function runCreationCanvasAi(options: CanvasAiOptions): Promise<str
       await options.afterSettle?.(settled, state);
     },
   });
+  if (options.childLineage) request.childLineage = options.childLineage;
   const outcome = await startRun(options.runKey, request);
   // A second start on a running session joins the live run (its words become that run's next steer): there is no answer of its own.
   if (outcome === 'joined') return '';

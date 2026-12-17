@@ -12,7 +12,13 @@
 import { workflowEventLabel, type WorkflowMetric, type WorkflowSink } from '@builderforce/agent-run';
 import type { BrainTraceEvent } from '../brainTriage';
 import { getCell, pushWorkflowSpan } from './runCells';
-import type { RunKey } from './runTypes';
+import { brainDispatchLineage } from '../runLineage';
+import type { BrainRunRequest, RunKey } from './runTypes';
+
+/** Host spans surround the kernel, including turns answered before the kernel opens. */
+export function brainWorkflowScope(runId: string | undefined, req: BrainRunRequest) {
+  return { runId, entryPoint: req.entryPoint, step: 0, ...brainDispatchLineage(req.lineage ?? req.childLineage) };
+}
 
 /** The span as a trace-shaped event. Merging keys on category/label/timestamp, so the label carries the span id and its phase. */
 export function workflowSpanEvent(metric: WorkflowMetric): BrainTraceEvent {

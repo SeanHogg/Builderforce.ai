@@ -150,8 +150,8 @@ export const JSON_ELISION_ORDER = [
 /**
  * Compact one-line JSON of the report; when it exceeds `maxChars`, drops fields in
  * {@link JSON_ELISION_ORDER} and names them in a top-level `_elided` array. If the
- * report is STILL over after every listed field is gone, only a minimal skeleton
- * (identity, capture time, verdict) is emitted with `_elided: ["*"]`.
+ * report is STILL over after every listed field is gone, keep acceptance ahead of
+ * the workflow. Only the verdict survives if the evidence itself exceeds the limit.
  *
  * The elision itself is the shared `fitJson` (`@builderforce/diagnostics-report`) — the one
  * implementation every report's JSON appendix goes through; this supplies only the order and
@@ -176,7 +176,8 @@ export function compactReportJson(report: ChatDiagnosticsReport, maxChars = REPO
       ...(workflow
         ? [() => ({ schemaVersion, capturedAt, surface, likelyCause, running, run: { workflow }, acceptance, _elided: ['except run.workflow'] })]
         : []),
-      () => ({ schemaVersion, capturedAt, surface, likelyCause, running, _elided: ['*'] }),
+      () => ({ schemaVersion, capturedAt, surface, likelyCause, running, acceptance, _elided: ['except acceptance'] }),
+      () => ({ schemaVersion, capturedAt, surface, likelyCause, running, acceptance: acceptance && { accepted: acceptance.accepted }, _elided: ['*'] }),
     ],
   });
 }

@@ -8,7 +8,7 @@ import type {
   RunKey,
   RunWindowSources,
 } from '@seanhogg/builderforce-brain-embedded';
-import type { EventSink, RunRef } from '@builderforce/agent-run';
+import type { ChildLineage, EventSink, RunRef } from '@builderforce/agent-run';
 import type { PrefetchPort } from '@builderforce/prefetch';
 import type { BrainEffort } from '@/lib/brain';
 import type { CanvasNotices } from '@/lib/canvasNotices';
@@ -26,6 +26,7 @@ export type CanvasAiOptions = {
   /** The run cell this turn lives in: the canvas session's key, so Stop, approvals and the live snapshot are the session's. */
   runKey: RunKey;
   runId?: RunRef;
+  childLineage?: ChildLineage;
   canvasSnapshot: string;
   persistence: 'local' | 'server';
   canvasActions: BrainAction[];

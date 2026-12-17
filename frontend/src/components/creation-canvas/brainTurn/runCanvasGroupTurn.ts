@@ -83,6 +83,8 @@ async function sequenceGroupTurn(ctx: CanvasGroupTurnContext, stopSignal: AbortS
   // The phase someone CHOSE for this canvas is the arc stage the gateway nudges its role/cost ordering by; undefined sends nothing.
   const arcStage = readChosenCanvasPhase(sessionId);
   const runKey = canvasRunKey(sessionId);
+  const runIdOf = (part: string) => `canvas:${requestMessageId}:${part}`;
+  const brain = { kind: 'brain', ref: 'brain', name: 'Brain' } as const;
   const memory = canvasMemoryPorts({ projectId: evermindProjectId, nodes, persistence, memoryEnabled });
   const scope = { scope: resolvedScopeMode, objectIds: [...scopedNodeIds] };
   const history = canvasTranscriptForModel(timeline);
@@ -97,7 +99,8 @@ async function sequenceGroupTurn(ctx: CanvasGroupTurnContext, stopSignal: AbortS
     return runCreationCanvasAi({
     prompt,
     runKey: extra.child?.runKey ?? runKey,
-    runId: `canvas:${requestMessageId}:${part}`,
+    runId: runIdOf(part),
+    ...(extra.child ? { childLineage: { parentRunId: runIdOf(brain.ref), owner: brain.name, depth: 1 } } : {}),
     canvasSnapshot: turnSnapshot(stage.nodes()),
     persistence,
     canvasActions: extra.actions,
@@ -223,8 +226,8 @@ async function sequenceGroupTurn(ctx: CanvasGroupTurnContext, stopSignal: AbortS
     },
   });
   try {
-    return await turn('brain', replies.length > 0 ? synthesisPrompt(brainRequest, replies) : brainRequest, {
-      author: { kind: 'brain', ref: 'brain', name: 'Brain' },
+    return await turn(brain.ref, replies.length > 0 ? synthesisPrompt(brainRequest, replies) : brainRequest, {
+      author: brain,
       actions: flow ? [...canvasActions, flow.spawn as (typeof canvasActions)[number]] : canvasActions,
       ...(flow ? { agentFlow: flow.directive } : {}),
       afterSettle: settleBrainRun,

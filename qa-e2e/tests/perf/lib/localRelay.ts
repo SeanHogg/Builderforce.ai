@@ -60,7 +60,8 @@ export async function startLocalRelay(dist: string, hostOrigin: string): Promise
     if (name === 'relay.html') return send(200, headers.relayHeaders(frameAncestors), relayHtml);
     if (name === 'sw.js') {
       const script = readScript('sw.js');
-      if (!script || !headers.serviceWorkerAllowed(url)) return send(403, { 'Content-Type': 'text/plain' }, 'This preview configuration is not granted.');
+      // The gate vouches only for the framers this relay itself allows (the harness origin); no extra egress.
+      if (!script || !headers.serviceWorkerAllowed(url, [], frameAncestors)) return send(403, { 'Content-Type': 'text/plain' }, 'This preview configuration is not granted.');
       return send(200, headers.serviceWorkerHeaders(), script);
     }
     if ((WORKER_SCRIPTS as readonly string[]).includes(name)) {

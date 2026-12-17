@@ -4,7 +4,8 @@ import type { RequestPermissionRequest, SessionUpdate } from "@agentclientprotoc
 vi.mock("vscode", () => ({
   l10n: { t: (message: string, ...args: unknown[]) => message.replace(/\{(\d+)\}/g, (_m, i: string) => String(args[Number(i)])) },
 }));
-vi.mock("@seanhogg/builderforce-brain-embedded", () => ({
+vi.mock("@seanhogg/builderforce-brain-embedded", async (importOriginal) => ({
+  brainDispatchLineage: (await importOriginal<typeof import("@seanhogg/builderforce-brain-embedded")>()).brainDispatchLineage,
   stoppedTurnMetadata: () => '{"stoppedByUser":true}',
   steerMetadata: () => '{"midTurn":true}',
   AUTHORED_BY_META_KEY: "authoredBy",
@@ -89,9 +90,12 @@ describe("createLocalAgentRuns", () => {
   });
 
   it("regression: a sub-agent's reply is saved to its owner's chat, attributed to the child, not to its run key", async () => {
-    const { runs, persistence, control } = setup();
-    const lineage = { rootChatId: 3, ownerKey: 3, ownerName: "Lead", handle: "codex-1", label: "fix", agent: { ref: "acp:codex", name: "Codex" }, depth: 1 };
-    expect(await runs.start({ ...START, chatId: -2_000_000_000, child: { lineage } })).toBeUndefined();
+    const workflow = vi.fn();
+    const { runs, persistence, control } = setup({ workflow: () => ({ workflow }) });
+    const lineage = { rootChatId: 3, ownerKey: 3, ownerRunId: "owner-1", ownerName: "Lead", handle: "codex-1", label: "fix", agent: { ref: "acp:codex", name: "Codex" }, depth: 1 };
+    expect(await runs.start({ ...START, runId: "child-1", chatId: -2_000_000_000, child: { lineage } })).toBeUndefined();
+    expect(workflow).toHaveBeenCalled();
+    for (const [span] of workflow.mock.calls) expect(span).toMatchObject({ runId: "child-1", parentRunId: "owner-1", owner: "Lead", depth: 1 });
     const metadata = JSON.stringify({ authoredBy: { kind: "agent", ref: "acp:codex", name: "Codex" }, subagentOf: { handle: "codex-1", owner: "Lead", label: "fix" } });
     expect(persistence.sendMessages).toHaveBeenCalledWith(3, [{ role: "assistant", content: "Hello", metadata }]);
     // The appended row is what the owner's report (`finalAnswerOf`) reads.

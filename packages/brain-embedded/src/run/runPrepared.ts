@@ -27,6 +27,7 @@ import { discardAnswered, brainTurnObserver } from './brainTurn';
 import { toRunMessage } from './runMessages';
 import { withoutUncallableTurns } from './brainModelRules';
 import { brainRunPolicy, brainRunTask, buildBrainRunPorts, type BrainRunBinding } from './webAdapter';
+import { brainWorkflowScope } from '../runStore/runWorkflow';
 import { decidedRoute } from '../runStore/runRoute';
 
 /** Drive the prepared run to its outcome and settle it on the chat. */
@@ -118,5 +119,5 @@ export async function runPrepared(run: BrainRunContext): Promise<void> {
     // The cell's Pause (`runStore/runPause.ts`): the kernel holds at its next step boundary while it is paused.
     pause: c.pause,
   });
-  await measureWorkflow(binding.events, { runId: c.runId, entryPoint: req.entryPoint, step: outcome.state.step, operation: 'host_settle' }, 'settle', () => settleThenPort(run, outcome, () => settleBrainRun(run, outcome, last)));
+  await measureWorkflow(binding.events, { ...brainWorkflowScope(c.runId, req), step: outcome.state.step, operation: 'host_settle' }, 'settle', () => settleThenPort(run, outcome, () => settleBrainRun(run, outcome, last)));
 }

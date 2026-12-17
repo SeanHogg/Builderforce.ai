@@ -313,6 +313,7 @@ const developmentConnectOrigins = process.env.NODE_ENV === 'development'
 const nextConfig = {
   env: {
     NEXT_PUBLIC_APP_VERSION: version,
+    NEXT_PUBLIC_APP_BUILD_ID: process.env.NODE_ENV === 'development' ? 'dev' : process.env.GITHUB_SHA?.match(/^[a-f0-9]{12}/i)?.[0] || '',
     NEXT_PUBLIC_BRAIN_VERSION: brainVersion,
     NEXT_PUBLIC_RUNTIME_VERSION: runtimeVersion,
     NEXT_PUBLIC_DOTNET_BUNDLE_VERSION: runtimeVersion === dotnetRepair.runtimeVersion ? dotnetRepair.bundleVersion : runtimeVersion,

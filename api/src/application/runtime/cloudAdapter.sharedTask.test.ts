@@ -161,7 +161,7 @@ describe('cloud adapter conformance - the shared scripted task through runCloudA
       spec: { parentExecutionId: 2, rootExecutionId: 2, depth: 1, handle: 'a4', label: 'Read', task: 'Read the file', owner: 'Reviewer', role: 'explore' },
     };
     const task = taskOf(host, RC);
-    expect(task.dispatch).toMatchObject({ source: 'subagent', parentRunId: taskOf({ ...host, refs: { ...REFS, executionId: 2 } }, RC).runId });
+    expect(task.dispatch).toMatchObject({ source: 'subagent', parentRunId: taskOf({ ...host, refs: { ...REFS, executionId: 2 } }, RC).runId, depth: 1, owner: 'Reviewer' });
     expect(task.dispatch.parentRunId).not.toBe(task.runId);
     expect(policyOf(host).modelStart?.delegatedRole).toBeUndefined();
   });

@@ -19,7 +19,7 @@ import type { ServedRead } from './hostRunContext';
 import type { BrainRunOpening } from './openingSections';
 import type { PackageDirProbe } from '../handOffParallelism';
 import type { PrefetchPort } from '@builderforce/prefetch';
-import type { DeliveryTurn, EventSink, FinishPorts, LadderRung, ModelPreflightResult, RunRef, RunWorkPort } from '@builderforce/agent-run';
+import type { ChildLineage, DeliveryTurn, EventSink, FinishPorts, LadderRung, ModelPreflightResult, RunRef, RunWorkPort } from '@builderforce/agent-run';
 import type { CheckRecord, EvidencePolicy, OutgoingFile, ReviewVerdict, ShipPolicy } from '@builderforce/run-guards';
 
 /** The verifier port every deterministic run gate reads (PRD 45 §4.4). */
@@ -445,6 +445,8 @@ export interface BrainRunRequest {
    * the root chat, attributed to the child. Absent for a top-level run.
    */
   lineage?: RunLineage;
+  /** Host attribution for a child without a shared chat (a canvas clone). */
+  childLineage?: ChildLineage;
   /** Internal owner wake hints. Status is resolved from the host's scoped ticket listing. */
   childWorkRefs?: readonly string[];
   /**

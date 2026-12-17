@@ -34,7 +34,7 @@ describe("on-prem entry through openRun", () => {
     } as unknown as Parameters<typeof childRunner>[0];
     await childRunner(owner)({ task: "look at X", label: "x" } as never);
     expect(seen.calls).toHaveLength(1);
-    expect(seen.calls[0]?.task).toMatchObject({ prompt: "look at X", dispatch: { source: "subagent", parentRunId: "owner-1" } });
+    expect(seen.calls[0]?.task).toMatchObject({ prompt: "look at X", dispatch: { source: "subagent", parentRunId: "owner-1", depth: 1, owner: "the main agent" } });
     expect(seen.calls[0]?.route).toBeUndefined();
     expect((seen.calls[0]?.policy as RunPolicy).entryPoint).toBe("on-prem");
   });
