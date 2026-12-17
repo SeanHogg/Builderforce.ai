@@ -34,7 +34,7 @@ const graphChrome = (extra: Partial<GraphChrome> = {}): GraphChrome => ({
     site: { status: 'ready' }, act: vi.fn(), search: vi.fn(), commits: [], sites: [{ rootId: 'r1', title: 'shop' }], root: 'r1', sitesLabel: 'Sites in this project',
     viewsLabel: 'Views', diagnostics: null, historyMessage: undefined, plan: undefined, selectRoot: vi.fn(), hasChanges: false,
     flat: false, setFlat: vi.fn(), showView: vi.fn(() => true), noWebgl: false,
-    colourBy: vi.fn(() => true), heightBy: vi.fn(() => true), ask: vi.fn(() => true), reviewMarks: [], pinpoint: undefined, ...extra,
+    colourBy: vi.fn(() => true), heightBy: vi.fn(() => true), ask: vi.fn(() => true), reviewMarks: [], reviewCrew: null, pinpoint: undefined, ...extra,
 });
 
 /** A stage that publishes like the knowledge view does. */
@@ -390,5 +390,19 @@ describe('timeline marks and scrub', () => {
         expect(rewind).toHaveBeenCalledWith(0);
         fireEvent.click(within(screen.getByTestId('agent-world-replaybar')).getByText(copy.backToLive));
         expect(screen.queryByTestId('agent-world-replaybar')).toBeNull();
+    });
+});
+
+describe('review crew (P7.1)', () => {
+    const reviewCrew = { runId: 'r', lanes: [{ phase: 'extract', id: 0, path: 'src/a.ts' }] };
+
+    it('stands a live review run\'s workers in the World, listed on the Agents tab', () => {
+        render(<AgentWorldSurface worldState={world} initialTab="agents" stage={<FakeStage graph={graphChrome({ reviewCrew })} />} />);
+        expect(screen.getAllByText('Reviewer 1').length).toBeGreaterThan(0);
+    });
+
+    it('draws no crew in a replay: the past comes from history alone', () => {
+        render(<AgentWorldSurface worldState={world} initialTab="agents" replay={{ mode: 'commit', commit: 'c1' }} stage={<FakeStage graph={graphChrome({ reviewCrew })} />} />);
+        expect(screen.queryByText('Reviewer 1')).toBeNull();
     });
 });

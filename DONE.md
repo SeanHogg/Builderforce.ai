@@ -1,3 +1,10 @@
+## ✅ RESOLVED 2026-12-17 — qa-e2e perf harness: the local relay serves `sw.js` again (webcontainers ROADMAP item 30)
+
+The installed runtime's service-worker gate (`serviceWorkerAllowed(url, extraEgress, frameAncestors)`) refuses any `ancestors` origin it is not told to vouch for. The perf harness relay passed only `url`, so every `sw.js` request got 403 and every WebContainer metric was skipped.
+
+- **Fix.** `qa-e2e/tests/perf/lib/localRelay.ts` passes the relay's own `frameAncestors` (the harness origin), with no extra egress (`db38edb8b`).
+- **Result.** With the fix, the 2026-12-17 run measured Next.js first page at 6.2 s with the warm spare on and 5.9 s with it off. It is no longer bimodal (27 s or 62 s on 2026-11-30). The full figures are recorded in builderforce-webcontainers `DONE.md` (items 30 and 15). The seven local result files from the failed pre-fix runs were deleted.
+
 ## ✅ RESOLVED 2026-12-17 — AE-G082 Agent World P6: the room designer, board cards and kiosks fold into the World
 
 The Canvas's own 3D room is gone: every board object is reached in the World and opens in the one left object panel (`docs/specs/agent-world.md` §5.1, P6.1–P6.4). Agent World is now 7 of 9 phases; P7 (reviews in the World) and P8 (retire and measure) stay open under `AE-G082`.

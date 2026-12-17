@@ -137,7 +137,7 @@ const graph = (extra: Partial<GraphChrome> = {}): GraphChrome => ({
     site: { status: 'ready' }, act: vi.fn(), search: vi.fn(), commits: [], sites: [{ rootId: 'r1', title: 'shop' }, { rootId: 'r2', title: 'docs' }], root: 'r1',
     sitesLabel: 'Sites in this project', viewsLabel: 'Views', diagnostics: null, historyMessage: undefined, plan: undefined, selectRoot: vi.fn(), hasChanges: false,
     flat: false, setFlat: vi.fn(), showView: vi.fn(() => true), noWebgl: false,
-    colourBy: vi.fn(() => true), heightBy: vi.fn(() => true), ask: vi.fn(() => true), reviewMarks: [], pinpoint: undefined, ...extra,
+    colourBy: vi.fn(() => true), heightBy: vi.fn(() => true), ask: vi.fn(() => true), reviewMarks: [], reviewCrew: null, pinpoint: undefined, ...extra,
 });
 
 function FakeStage({ chrome }: { chrome: GraphChrome }) {

@@ -8,6 +8,7 @@ import { WorkspaceSiteContext } from '../stage/world/hq/siteContext';
 import { ConstructionSiteContext } from '../stage/world/construction/constructionSite';
 import { useWorldSite } from './useWorldSite';
 import { fillTemplate } from '../template';
+import { reviewCrewAgents, withReviewCrew } from '@builderforce/agent-world/stage';
 import { personAgent, WorldActivityContext } from './worldActivity';
 import { useWorldActivity } from './useWorldActivity';
 import { EmptyAgentLot } from '../stage/agents/EmptyAgentLot';
@@ -131,9 +132,13 @@ export function AgentWorldSurface({
         const commits = replayCommits(graph.commits, replay);
         return replayHistory(scrubAt === undefined ? commits : commits.filter(c => Date.parse(c.at) <= scrubAt));
     }, [rewound, rewind, scrubAt, replaying, worldState, graph?.commits, replayHistory, replay]);
+    // A live review run's workers stand in the World as crew (P7.1); a replay or scrub draws the past from history alone.
+    const reviewCrew = graph?.reviewCrew ?? null;
+    const crew = useMemo(() => live ? reviewCrewAgents(reviewCrew, lane => fillTemplate(copy.reviewerName, { n: lane.id + 1 })) : [], [live, reviewCrew, copy.reviewerName]);
+    const crewState = useMemo(() => withReviewCrew(activityState, crew), [activityState, crew]);
     // The stages drawing here, counted whether or not an agent is active (the lot covers only a shell with none).
     const stageRegistry = useStageRegistry();
-    const workforce = useWorldActivity({ world: activityState, copy, tab, open: tabVisible, live, choose, onAnswer, onPause, canPause, chats, listed: live && tabPanels?.agents ? listedAgentIds : undefined });
+    const workforce = useWorldActivity({ world: crewState, copy, tab, open: tabVisible, live, choose, onAnswer, onPause, canPause, chats, listed: live && tabPanels?.agents ? listedAgentIds : undefined });
     const stageActivity = useMemo(() => {
         const activity = workforce.activity;
         if (!live || !people?.length || !activity) return activity;
@@ -278,7 +283,7 @@ export function AgentWorldSurface({
                     onPlace={openPlace}
                     placePanel={tab === 'places' && !hostPlace ? placePanels?.[placeTab] : undefined}
                     graphMount={graph && (tab === 'reviews' || tab === 'changes' && graph.hasChanges || tab === 'places' && placeGroup !== 'app' && !placePanels?.[placeTab] && !(hostPlace && tabPanels?.places)) ? setPanel : undefined}
-                    rows={{ needsYou: worldState ? [] : asks, chats, agents: activityState?.agents.map(agent => ({ id: agent.id, title: agent.name ?? agent.role, ...(agent.task && { detail: agent.task }) })) ?? agents, selected: [], reviews, changes, places, editor: [] }}
+                    rows={{ needsYou: worldState ? [] : asks, chats, agents: crewState?.agents.map(agent => ({ id: agent.id, title: agent.name ?? agent.role, ...(agent.task && { detail: agent.task }) })) ?? agents, selected: [], reviews, changes, places, editor: [] }}
                 />
             </div>
             </WorldModeContext.Provider>

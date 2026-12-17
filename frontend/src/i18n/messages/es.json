@@ -43853,6 +43853,7 @@
     "appTrain": "Entrenar",
     "appState": "Estado",
     "hiddenInWorld": "Oculto en el mundo",
+    "reviewerName": "Revisor {n}",
     "stageIdea": "Idear",
     "stageIdeaDesc": "Idear: el tablero, con tarjetas e ideas en el suelo",
     "stageMake": "Crear",

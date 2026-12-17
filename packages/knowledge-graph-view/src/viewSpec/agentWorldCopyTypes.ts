@@ -260,6 +260,7 @@ export interface AgentWorldCopy {
     appTrain: string;
     appState: string;
     hiddenInWorld: string;
+    reviewerName: string;
     stageIdea: string;
     stageIdeaDesc: string;
     stageMake: string;

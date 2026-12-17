@@ -4,7 +4,7 @@ import type { KnowledgeGraphLabels } from '../labels';
 import type { Commit, StoredReviewRun } from '../types';
 import type { CompareApi } from '../surface/useCompare';
 import { CopyDiagnostics } from '../surface/run/CopyDiagnostics';
-import { activePhase, rateText, spanText } from '../surface/run/runModel';
+import { activePhase, lanesOf, rateText, spanText } from '../surface/run/runModel';
 import { extractProgress } from '../surface/run/runPace';
 import { placePanelIds, rangeCommit, replayCommits, WorldGraphContext } from './worldGraph';
 import type { PlaceTab, SiteSignState } from './agentWorldTypes';
@@ -47,6 +47,8 @@ export function useWorldGraph(input: Input) {
     const { state } = kg.review;
     const running = ['planning', 'running', 'stopping'].includes(state.status);
     const liveRun = run && run.endedAt === undefined ? run : null;
+    // The live run's workers (P7.1): the shell stands each one in the World as crew, at the file it reads.
+    const reviewCrew = useMemo(() => liveRun ? { runId: liveRun.id, lanes: lanesOf(liveRun, activePhase(liveRun)) } : null, [liveRun]);
     const loading = kg.status === 'loading' || running || !!liveRun;
     const [slow, setSlow] = useState(false);
     useEffect(() => {
@@ -92,12 +94,12 @@ export function useWorldGraph(input: Input) {
             diagnostics: site.slow ? createElement(CopyDiagnostics, { labels, text: () => current.current.diagnostics() }) : undefined,
             sites: kg.scopes, root: kg.rootId, sitesLabel: labels.surface.header.rootsLabel, viewsLabel: labels.viewModesLabel,
             selectRoot: id => current.current.kg.selectRoot(id), plan, flat, noWebgl,
-            setFlat: next => current.current.setFlat(next), showView: id => current.current.showView(id), reviewMarks: reviewStarts, pinpoint,
+            setFlat: next => current.current.setFlat(next), showView: id => current.current.showView(id), reviewMarks: reviewStarts, reviewCrew, pinpoint,
             colourBy: id => { const preset = presetOf(id); if (preset) current.current.setPreset(preset); return !!preset; },
             heightBy: id => { const height = heightOf(id); if (height) setBuildingHeight(height); return !!height; },
             ask: id => { const question = questionOf(id); if (question) current.current.question(question); return !!question; },
             historyMessage: history.length ? undefined : historyLoading ? labels.surface.sync.deltaLoading : labels.surface.sync.deltaEmpty });
-    }, [publish, site, flat, noWebgl, history, hasChanges, choose, kg.notHere?.canSeed, kg.review.available, running, kg.scopes, kg.rootId, labels, state, historyLoading, reviewStarts, pinpoint]);
+    }, [publish, site, flat, noWebgl, history, hasChanges, choose, kg.notHere?.canSeed, kg.review.available, running, kg.scopes, kg.rootId, labels, state, historyLoading, reviewStarts, reviewCrew, pinpoint]);
     useEffect(() => () => publish?.(null), [publish]);
     const selection = shell?.replay;
     const replaying = useRef(false);

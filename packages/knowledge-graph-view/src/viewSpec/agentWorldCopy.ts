@@ -254,6 +254,7 @@ export const AGENT_WORLD_COPY_EN: AgentWorldCopy = {
     appTrain: 'Train',
     appState: 'State',
     hiddenInWorld: 'hidden in the world',
+    reviewerName: 'Reviewer {n}',
     stageIdea: 'Idea',
     stageIdeaDesc: 'Idea: the Board. Cards and ideas lie on the ground',
     stageMake: 'Make',

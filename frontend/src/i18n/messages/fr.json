@@ -43853,6 +43853,7 @@
     "appTrain": "Entraîner",
     "appState": "État",
     "hiddenInWorld": "Masqué dans le monde",
+    "reviewerName": "Relecteur {n}",
     "stageIdea": "Idée",
     "stageIdeaDesc": "Idée : le tableau, avec les cartes et les idées au sol",
     "stageMake": "Créer",

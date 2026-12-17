@@ -1,5 +1,6 @@
 import { createContext } from 'react';
 import type { Commit } from '../sourceTypes';
+import type { ReviewCrewRun } from '@builderforce/agent-world/stage';
 import type { AgentWorldCopy, AgentWorldTab, PlaceTab, ReplaySelection, SiteSignState } from './agentWorldTypes';
 
 export const placePanelIds: Partial<Record<PlaceTab, string>> = {
@@ -103,6 +104,8 @@ export interface GraphChrome {
     ask(id: string): boolean;
     /** When each review run started (ms since epoch): the timeline's flags. */
     reviewMarks: readonly number[];
+    /** The live review run's workers (P7.1): the shell stands them in the World as crew. Null when no run is live. */
+    reviewCrew: ReviewCrewRun | null;
     /** Pinpoint a screenshot; absent when the source cannot. */
     pinpoint: ((file: Blob) => void) | undefined;
 }
