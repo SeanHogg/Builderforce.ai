@@ -23,7 +23,7 @@ import { updatedBaseline, type Baseline } from "./baseline.js";
 import { BENCH_ENV, CASSETTE_DIR, DEFAULT_RUNS, SUITE_DIR } from "./benchSuiteRunner.js";
 import type { CassetteStaging } from "./cassetteStore.js";
 import { consistencyRules, type StepOwners, type SurfaceProfile } from "./consistency.js";
-import type { BenchMode, BenchPrompt, BenchTurn } from "./contract.js";
+import type { BenchMode, BenchPrompt } from "./contract.js";
 import { updatedKnownFindings } from "./knownFindings.js";
 import type { BenchRecord } from "./report.js";
 import { loadSuite, runsOn } from "./suite.js";
@@ -117,20 +117,25 @@ export function suiteEnv(options: CliOptions): Record<string, string> {
 
 const pkg = (ports: CliPorts, ...parts: string[]) => join(ports.repoRoot, "packages", "pipeline-bench", ...parts);
 
-/** An abort's message: our own Stop (`DOMException("Aborted")`) or a platform abort of an in-flight request. */
-const ABORT_MESSAGE = /^(aborted|(this|the) operation was aborted\.?)$/i;
-/** A turn error that is an abort: recorded with the name `AbortError` (any message), or with one of the abort messages. */
-const isAbortTurn = (turn: BenchTurn): boolean => turn.errorName === "AbortError" || ABORT_MESSAGE.test(turn.error ?? "");
+/**
+ * An abort's message: our own Stop (`DOMException("Aborted")`), a platform abort of an in-flight request, or the kernel's
+ * cancelled-run reason (`RUN_CANCELLED_REASON` in agent-run, which a surface such as the workforce reports as its run's error).
+ */
+const ABORT_MESSAGE = /^(aborted|(this|the) operation was aborted\.?|cancelled)$/i;
+/** An error that is an abort: recorded with the name `AbortError` (any message), or with one of the abort messages. */
+const isAbortError = (name: string | undefined, message: string | undefined): boolean => name === "AbortError" || ABORT_MESSAGE.test(message ?? "");
 
 /**
  * Why one recorded run cannot be promoted, or `undefined`: the run failed, or ANY turn of it threw, even one the surface swallowed
  * (a pin mismatch consumes its ordinal and records nothing, so a run can end ok with a hole in its cassette). The one exemption
- * is a `stop` prompt's own abort: an abort error (by its name or its message) in a run whose Stop fired (`BenchRecord.stop.aborted`).
+ * is a `stop` prompt's own abort: an abort error (by its name or its message), on the run or on a turn, in a run whose Stop fired
+ * (`BenchRecord.stop.aborted`). A surface that reports its Stop as a run error is a consistency finding, not a recording fault:
+ * the cassette holds only model turns.
  */
 export function recordingFault(record: BenchRecord, prompt: Pick<BenchPrompt, "stop"> | undefined): string | undefined {
-  if (record.run.error !== undefined) return record.run.error;
   const stopped = prompt?.stop !== undefined && record.stop?.aborted === true;
-  return record.run.turns?.find((t) => t.error !== undefined && !(stopped && isAbortTurn(t)))?.error;
+  if (record.run.error !== undefined && !(stopped && isAbortError(undefined, record.run.error))) return record.run.error;
+  return record.run.turns?.find((t) => t.error !== undefined && !(stopped && isAbortError(t.errorName, t.error)))?.error;
 }
 
 /**
