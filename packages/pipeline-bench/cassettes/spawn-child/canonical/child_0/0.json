@@ -1,0 +1,26 @@
+{
+  "promptId": "spawn-child",
+  "vocabulary": "canonical",
+  "lane": "child:0",
+  "turn": "0",
+  "response": {
+    "text": "I'll read a.md in full.",
+    "toolCalls": [
+      {
+        "id": "toolu_0114AdwJECVeBZoUUbc8y2ER",
+        "name": "read_file",
+        "arguments": "{\"path\":\"a.md\"}"
+      }
+    ],
+    "finishReason": "tool_calls",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 14687,
+      "outputTokens": 60,
+      "cacheReadTokens": 0
+    }
+  },
+  "requestHashes": {
+    "vscode": "0a19981c627eab97"
+  }
+}

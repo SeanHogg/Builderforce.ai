@@ -1,0 +1,20 @@
+{
+  "promptId": "memory-recall",
+  "vocabulary": "canonical",
+  "lane": "main",
+  "turn": "1",
+  "response": {
+    "text": "The recorded decision is that the release branch is named `release/next`. I could not confirm it in this repository: searching the code for `release/next` and \"release branch\" returned no matches, so the decision isn't written into any file here. It may live in a ticket, a chat, or an unlisted doc. If you want it captured in the repo, I can add it to the project docs or rules.",
+    "toolCalls": [],
+    "finishReason": "stop",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 16583,
+      "outputTokens": 115,
+      "cacheReadTokens": 16213
+    }
+  },
+  "requestHashes": {
+    "vscode": "4909b081bf224384"
+  }
+}

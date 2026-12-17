@@ -1,0 +1,20 @@
+{
+  "promptId": "spawn-child",
+  "vocabulary": "canonical",
+  "lane": "child:0",
+  "turn": "2",
+  "response": {
+    "text": "There are no unfinished items: the only task was reading a.md, which is done and unchanged. Nothing is blocked, and no tickets are needed.\n\nChanged this turn: none",
+    "toolCalls": [],
+    "finishReason": "stop",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 15558,
+      "outputTokens": 57,
+      "cacheReadTokens": 14828
+    }
+  },
+  "requestHashes": {
+    "vscode": "ad523f5b35eda99e"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "promptId": "multi-edit-test",
+  "vocabulary": "canonical",
+  "lane": "main",
+  "turn": "4",
+  "response": {
+    "text": "Understood: sum.mjs and product.mjs are in context with my edits, verify.mjs may have changed since I read it, and sum.mjs has not been typechecked. I'll re-run verify to confirm the current state and see whether a typecheck is available.",
+    "toolCalls": [
+      {
+        "id": "toolu_01GCh1GK9ujhv5BVb5Qfy7Bm",
+        "name": "run_command",
+        "arguments": "{\"command\":\"node verify.mjs; echo \\\"exit=$?\\\"; ls tsconfig.json jsconfig.json package.json 2>/dev/null\"}"
+      }
+    ],
+    "finishReason": "tool_calls",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 19349,
+      "outputTokens": 173,
+      "cacheReadTokens": 18824
+    }
+  },
+  "requestHashes": {
+    "vscode": "665f71325e58bc11"
+  }
+}

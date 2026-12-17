@@ -1,0 +1,20 @@
+{
+  "promptId": "greeting",
+  "vocabulary": "canonical",
+  "lane": "main",
+  "turn": "0",
+  "response": {
+    "text": "Hi! I'm the BuilderForce IDE agent for this workspace. What would you like to get done? You can point me at a bug, a feature, a refactor, or a question about the codebase, and I'll take it from there.",
+    "toolCalls": [],
+    "finishReason": "stop",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 20658,
+      "outputTokens": 71,
+      "cacheReadTokens": 0
+    }
+  },
+  "requestHashes": {
+    "vscode": "94d5eab97fe2456c"
+  }
+}

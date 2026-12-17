@@ -1,0 +1,31 @@
+{
+  "promptId": "multi-edit-test",
+  "vocabulary": "canonical",
+  "lane": "main",
+  "turn": "1",
+  "response": {
+    "text": "Both files are already in context, so I'll make the fixes directly by giving each reduce an explicit initial value (0 for sum, 1 for product).",
+    "toolCalls": [
+      {
+        "id": "toolu_018giXmLTYeE98qh6jMN88Mf",
+        "name": "edit_file",
+        "arguments": "{\"edits\":[{\"path\":\"sum.mjs\",\"old_string\":\"values.reduce((total, value) => total + value);\",\"new_string\":\"values.reduce((total, value) => total + value, 0);\"},{\"path\":\"product.mjs\",\"old_string\":\"values.reduce((total, value) => total * value);\",\"new_string\":\"values.reduce((total, value) => total * value, 1);\"}]}"
+      },
+      {
+        "id": "toolu_01UP9nvHtsgYX6jrjNxB4os1",
+        "name": "run_command",
+        "arguments": "{\"command\":\"node verify.mjs\"}"
+      }
+    ],
+    "finishReason": "tool_calls",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 21422,
+      "outputTokens": 262,
+      "cacheReadTokens": 20701
+    }
+  },
+  "requestHashes": {
+    "vscode": "8c41ee95a05a5b74"
+  }
+}

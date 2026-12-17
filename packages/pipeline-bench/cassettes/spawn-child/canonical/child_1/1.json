@@ -1,0 +1,20 @@
+{
+  "promptId": "spawn-child",
+  "vocabulary": "canonical",
+  "lane": "child:1",
+  "turn": "1",
+  "response": {
+    "text": "The report service queries the warehouse each morning and emails a summary to the team.\n\nOutcome: done\nChanged: none\nVerified: read b.md in full (4 lines, not truncated); no files edited\nOpen issues: none\n\nShip policy: leave_uncommitted (the sub-agent rule (the owner run ships once, after verifying the fan-out))",
+    "toolCalls": [],
+    "finishReason": "stop",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 14880,
+      "outputTokens": 114,
+      "cacheReadTokens": 14683
+    }
+  },
+  "requestHashes": {
+    "vscode": "55debeb55a8e462c"
+  }
+}

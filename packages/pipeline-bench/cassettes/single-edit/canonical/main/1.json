@@ -1,0 +1,26 @@
+{
+  "promptId": "single-edit",
+  "vocabulary": "canonical",
+  "lane": "main",
+  "turn": "1",
+  "response": {
+    "text": "",
+    "toolCalls": [
+      {
+        "id": "toolu_01LDU33Hm1Vk7EZy9ih75V4n",
+        "name": "read_file",
+        "arguments": "{\"path\":\"greet.mjs\"}"
+      }
+    ],
+    "finishReason": "tool_calls",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 20788,
+      "outputTokens": 52,
+      "cacheReadTokens": 20685
+    }
+  },
+  "requestHashes": {
+    "vscode": "5b8487c1438ae2ea"
+  }
+}

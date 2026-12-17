@@ -1,0 +1,36 @@
+{
+  "promptId": "multi-edit-test",
+  "vocabulary": "canonical",
+  "lane": "main",
+  "turn": "13",
+  "response": {
+    "text": "I'll run the three checks myself in the background, as the spawn refusal directed.",
+    "toolCalls": [
+      {
+        "id": "toolu_01EBcxiHhb2K9DXpTumuz94X",
+        "name": "run_command",
+        "arguments": "{\"command\":\"node verify.mjs\",\"background\":true}"
+      },
+      {
+        "id": "toolu_01Fkj91wEo4S3Y5Ux7ThDeCB",
+        "name": "run_command",
+        "arguments": "{\"command\":\"node --check sum.mjs\",\"background\":true}"
+      },
+      {
+        "id": "toolu_013MMedtAiur9Pmsif36JKWL",
+        "name": "run_command",
+        "arguments": "{\"command\":\"node --check product.mjs\",\"background\":true}"
+      }
+    ],
+    "finishReason": "tool_calls",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 23189,
+      "outputTokens": 245,
+      "cacheReadTokens": 22662
+    }
+  },
+  "requestHashes": {
+    "vscode": "d402c09f8870a79e"
+  }
+}

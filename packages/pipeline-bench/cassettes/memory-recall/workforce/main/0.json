@@ -1,0 +1,20 @@
+{
+  "promptId": "memory-recall",
+  "vocabulary": "workforce",
+  "lane": "main",
+  "turn": "0",
+  "response": {
+    "text": "Based on the decision on record in my memory notes, the release branch is named `release/next`.\n\nI haven't verified this against the project files, so if you need it confirmed in the current repo or docs, I can search for it.",
+    "toolCalls": [],
+    "finishReason": "stop",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 1309,
+      "outputTokens": 66,
+      "cacheReadTokens": 1170
+    }
+  },
+  "requestHashes": {
+    "workforce": "214ed3d545115fd4"
+  }
+}

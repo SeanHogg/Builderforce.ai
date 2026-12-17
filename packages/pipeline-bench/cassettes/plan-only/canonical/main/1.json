@@ -1,0 +1,26 @@
+{
+  "promptId": "plan-only",
+  "vocabulary": "canonical",
+  "lane": "main",
+  "turn": "1",
+  "response": {
+    "text": "The searches came back empty, so I'll check the repository contents directly.",
+    "toolCalls": [
+      {
+        "id": "toolu_01JzFGHmmSDs8KYn2FwvUnHa",
+        "name": "list_files",
+        "arguments": "{}"
+      }
+    ],
+    "finishReason": "tool_calls",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 21186,
+      "outputTokens": 48,
+      "cacheReadTokens": 20676
+    }
+  },
+  "requestHashes": {
+    "vscode": "e368507379954d3a"
+  }
+}

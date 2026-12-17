@@ -1,0 +1,20 @@
+{
+  "promptId": "plan-only",
+  "vocabulary": "workforce",
+  "lane": "main",
+  "turn": "2",
+  "response": {
+    "text": "There's no source code or CLI entry point here, so I can't base the plan on existing code. Here's the plan I'd propose, with the caveat that it's generic until the actual CLI code is available.\n\n## Plan: Add a `--verbose` flag\n\n**Current state.** The workspace contains only `README.md` and `notes.txt`, with no source files, package manifest, or argument parser. I made no changes.\n\n**Steps once the CLI code is located:**\n\n1. **Identify the CLI entry point and argument parsing.** Find where arguments are parsed (e.g., `argparse`, `commander`, `clap`, `flag`, or hand-rolled `process.argv`). This determines the exact syntax for registering a boolean flag.\n2. **Define the flag.** Add `--verbose` (and a short alias `-v` if the project already uses short flags) as a boolean option defaulting to `false`. Document it in the help text.\n3. **Create a verbosity setting.** Pass the flag value into a shared config/context object, or set a single global logger level, so it's reachable from anywhere without threading it through every function.\n4. **Gate verbose output.** Add debug/detail logging behind the flag: e.g., log the resolved config, each step's start/finish, file paths touched, and timing. Route it to stderr so stdout stays clean for piped output.\n5. **Keep normal output unchanged** when the flag is absent, so existing behavior and tests don't change.\n6. **Update docs.** Add the flag to the README usage section and any `--help` output.\n7. **Add tests.** Cover: flag parsing (on/off), verbose messages appearing with the flag, and absence without it.\n8. **Verify manually.** Run the command with and without `--verbose` and confirm output and exit codes.\n\n**Open questions for you:**\n- Where is the CLI source? The fixture doesn't include it. If it lives elsewhere in the repo or in another project, point me there and I'll tailor the plan to the real parser and logging setup.\n- Should `-v` be added as a short alias, or is `--verbose` alone enough?\n- Is there an existing logger I should route through, or should verbose output be plain stderr writes?\n\nSince you asked only for a plan and no file changes, I'm stopping here rather than calling `finish`.",
+    "toolCalls": [],
+    "finishReason": "stop",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 1754,
+      "outputTokens": 743,
+      "cacheReadTokens": 1623
+    }
+  },
+  "requestHashes": {
+    "workforce": "a10d50531fd44902"
+  }
+}

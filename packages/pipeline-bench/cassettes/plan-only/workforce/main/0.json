@@ -1,0 +1,31 @@
+{
+  "promptId": "plan-only",
+  "vocabulary": "workforce",
+  "lane": "main",
+  "turn": "0",
+  "response": {
+    "text": "I'll start by looking at the project layout to see how the CLI is structured.",
+    "toolCalls": [
+      {
+        "id": "toolu_01MCppkdtvA7c4s2nU8zvRYN",
+        "name": "env_fs_list",
+        "arguments": "{\"path\":\".\"}"
+      },
+      {
+        "id": "toolu_01GCk4Mkw6HugcBzAELeBU6n",
+        "name": "env_fs_read",
+        "arguments": "{\"path\":\"README.md\"}"
+      }
+    ],
+    "finishReason": "tool_calls",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 1270,
+      "outputTokens": 123,
+      "cacheReadTokens": 1170
+    }
+  },
+  "requestHashes": {
+    "workforce": "2e14ee0f1bcea058"
+  }
+}

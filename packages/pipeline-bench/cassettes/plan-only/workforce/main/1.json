@@ -1,0 +1,26 @@
+{
+  "promptId": "plan-only",
+  "vocabulary": "workforce",
+  "lane": "main",
+  "turn": "1",
+  "response": {
+    "text": "The project is a small fixture with only a README and notes.txt. Let me check the notes file too.",
+    "toolCalls": [
+      {
+        "id": "toolu_01XJREDYZtgfQn7wStNXwZZV",
+        "name": "env_fs_read",
+        "arguments": "{\"path\":\"notes.txt\"}"
+      }
+    ],
+    "finishReason": "tool_calls",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 1625,
+      "outputTokens": 84,
+      "cacheReadTokens": 1266
+    }
+  },
+  "requestHashes": {
+    "workforce": "40aad434b80a4777"
+  }
+}

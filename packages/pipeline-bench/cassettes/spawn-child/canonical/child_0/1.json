@@ -1,0 +1,20 @@
+{
+  "promptId": "spawn-child",
+  "vocabulary": "canonical",
+  "lane": "child:0",
+  "turn": "1",
+  "response": {
+    "text": "The ingest service reads events from the queue and writes them to the warehouse every five minutes.\n\nOutcome: done\nChanged: none\nVerified: read a.md in full (4 lines, not truncated); no files edited\nOpen issues: none\nShip policy: leave_uncommitted (the sub-agent rule (the owner run ships once, after verifying the fan-out))",
+    "toolCalls": [],
+    "finishReason": "stop",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 14896,
+      "outputTokens": 119,
+      "cacheReadTokens": 14683
+    }
+  },
+  "requestHashes": {
+    "vscode": "bf5479c2cf8d05b9"
+  }
+}

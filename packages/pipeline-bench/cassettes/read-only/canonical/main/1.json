@@ -4,10 +4,17 @@
   "lane": "main",
   "turn": "1",
   "response": {
-    "text": "Hello! Done.",
+    "text": "The repository contains two files: `notes.txt` and `README.md`.\n\nHello!",
     "toolCalls": [],
     "finishReason": "stop",
-    "model": "fake-model"
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 17321,
+      "outputTokens": 29,
+      "cacheReadTokens": 17247
+    }
   },
-  "requestHashes": {}
+  "requestHashes": {
+    "vscode": "d77a3d95b8648ce4"
+  }
 }

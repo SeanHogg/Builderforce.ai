@@ -1,0 +1,26 @@
+{
+  "promptId": "greeting",
+  "vocabulary": "canonical",
+  "lane": "main",
+  "turn": "5",
+  "response": {
+    "text": "I'm making the call now: a check of whether the workspace has any repositories or source files I haven't seen yet.",
+    "toolCalls": [
+      {
+        "id": "toolu_014aRNQo2Jk72inYhDzHTkDM",
+        "name": "list_files",
+        "arguments": "{\"glob\":\"*\"}"
+      }
+    ],
+    "finishReason": "tool_calls",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 22022,
+      "outputTokens": 83,
+      "cacheReadTokens": 21455
+    }
+  },
+  "requestHashes": {
+    "vscode": "71a391d8f13e6d6d"
+  }
+}

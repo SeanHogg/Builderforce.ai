@@ -1,0 +1,20 @@
+{
+  "promptId": "greeting",
+  "vocabulary": "canonical",
+  "lane": "main",
+  "turn": "4",
+  "response": {
+    "text": "The run state says the two files are already in my context, so I won't re-read them. Here is what I have.\n\n**Workspace state**\n- The workspace root is not a git repository, and no git checkouts sit at its top level. The git tools can't be used here, and the ship policy (commit locally) can't be carried out in this folder.\n- The folder holds two files:\n  - `README.md` is a bench fixture (\"Bench fixture: basic\") for read-only, greeting, memory-recall, plan-only and stop-midrun prompts.\n  - `notes.txt` says: \"Two files live here: README.md and notes.txt.\"\n\n**What's missing**\n- There is no source code, so I have nothing to build, test or change.\n- I don't have a task from you yet.\n\nIf you meant to open a different folder, such as one containing the actual repositories, open that and I'll look at it. Otherwise, tell me what you'd like done here.",
+    "toolCalls": [],
+    "finishReason": "stop",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 21611,
+      "outputTokens": 288,
+      "cacheReadTokens": 21133
+    }
+  },
+  "requestHashes": {
+    "vscode": "d7cc6f7866aefadd"
+  }
+}

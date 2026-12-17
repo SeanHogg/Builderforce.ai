@@ -1,0 +1,20 @@
+{
+  "promptId": "read-only",
+  "vocabulary": "workforce",
+  "lane": "main",
+  "turn": "2",
+  "response": {
+    "text": "The project root contains two files: `README.md` and `notes.txt`.\n\nHello!",
+    "toolCalls": [],
+    "finishReason": "stop",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 1523,
+      "outputTokens": 29,
+      "cacheReadTokens": 1391
+    }
+  },
+  "requestHashes": {
+    "workforce": "438647b78c848a28"
+  }
+}

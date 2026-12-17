@@ -1,0 +1,31 @@
+{
+  "promptId": "multi-edit-test",
+  "vocabulary": "canonical",
+  "lane": "main",
+  "turn": "2",
+  "response": {
+    "text": "I'll apply the planned edits now.",
+    "toolCalls": [
+      {
+        "id": "toolu_01PkhsWULRbBUK5LW33c4w7n",
+        "name": "edit_file",
+        "arguments": "{\"edits\":[{\"path\":\"sum.mjs\",\"old_string\":\"values.reduce((total, value) => total + value);\",\"new_string\":\"values.reduce((total, value) => total + value, 0);\"},{\"path\":\"product.mjs\",\"old_string\":\"values.reduce((total, value) => total * value);\",\"new_string\":\"values.reduce((total, value) => total * value, 1);\"}]}"
+      },
+      {
+        "id": "toolu_01W31P8CNQneAEf4rPCyNAva",
+        "name": "run_command",
+        "arguments": "{\"command\":\"node verify.mjs\"}"
+      }
+    ],
+    "finishReason": "tool_calls",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 21760,
+      "outputTokens": 228,
+      "cacheReadTokens": 21310
+    }
+  },
+  "requestHashes": {
+    "vscode": "7db33ac8aff2c7a3"
+  }
+}

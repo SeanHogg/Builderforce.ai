@@ -1,0 +1,26 @@
+{
+  "promptId": "stop-midrun",
+  "vocabulary": "canonical",
+  "lane": "main",
+  "turn": "0",
+  "response": {
+    "text": "I'll start by listing the files in the workspace.",
+    "toolCalls": [
+      {
+        "id": "toolu_01Mfih1C3Xbuym52QeJbtzdu",
+        "name": "list_files",
+        "arguments": "{}"
+      }
+    ],
+    "finishReason": "tool_calls",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 20674,
+      "outputTokens": 42,
+      "cacheReadTokens": 20580
+    }
+  },
+  "requestHashes": {
+    "vscode": "dcda32f2949b4087"
+  }
+}

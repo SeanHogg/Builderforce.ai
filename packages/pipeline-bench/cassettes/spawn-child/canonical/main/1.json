@@ -1,0 +1,26 @@
+{
+  "promptId": "spawn-child",
+  "vocabulary": "canonical",
+  "lane": "main",
+  "turn": "1",
+  "response": {
+    "text": "Both files exist. Now I'll spawn one sub-agent per file to summarize each in one line.",
+    "toolCalls": [
+      {
+        "id": "toolu_019kD4SH1qMW8JAZz2vM9g91",
+        "name": "spawn_agents",
+        "arguments": "{\"workstreams\":[{\"label\":\"Summarize a.md\",\"role\":\"explore\",\"task\":\"Read the file a.md at the repository root in full. Reply with exactly one line summarizing its content. Do not edit any files.\",\"ticket\":null},{\"label\":\"Summarize b.md\",\"role\":\"explore\",\"task\":\"Read the file b.md at the repository root in full. Reply with exactly one line summarizing its content. Do not edit any files.\",\"ticket\":null}]}"
+      }
+    ],
+    "finishReason": "tool_calls",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 20911,
+      "outputTokens": 229,
+      "cacheReadTokens": 20687
+    }
+  },
+  "requestHashes": {
+    "vscode": "833049202b271515"
+  }
+}

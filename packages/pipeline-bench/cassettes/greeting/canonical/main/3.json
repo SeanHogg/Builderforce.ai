@@ -1,0 +1,26 @@
+{
+  "promptId": "greeting",
+  "vocabulary": "canonical",
+  "lane": "main",
+  "turn": "3",
+  "response": {
+    "text": "The workspace contains only two files, `notes.txt` and `README.md`, and no repository. I'll read them to see what the project is about.",
+    "toolCalls": [
+      {
+        "id": "toolu_01VtXW4FjSTFw1AriKbCiNLP",
+        "name": "read_file",
+        "arguments": "{\"paths\":[\"README.md\",\"notes.txt\"]}"
+      }
+    ],
+    "finishReason": "tool_calls",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 21135,
+      "outputTokens": 103,
+      "cacheReadTokens": 21024
+    }
+  },
+  "requestHashes": {
+    "vscode": "13ff21effcadefc0"
+  }
+}

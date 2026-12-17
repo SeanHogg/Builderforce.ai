@@ -1,0 +1,26 @@
+{
+  "promptId": "spawn-child",
+  "vocabulary": "canonical",
+  "lane": "main",
+  "turn": "2",
+  "response": {
+    "text": "Both sub-agents are running. I'll wait for their reports.",
+    "toolCalls": [
+      {
+        "id": "toolu_01Mt91rxeNYhG29YhYfjcARX",
+        "name": "wait_agents",
+        "arguments": "{\"agents\":[\"a1\",\"a2\"]}"
+      }
+    ],
+    "finishReason": "tool_calls",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 21521,
+      "outputTokens": 79,
+      "cacheReadTokens": 20909
+    }
+  },
+  "requestHashes": {
+    "vscode": "6151191dc27ced22"
+  }
+}

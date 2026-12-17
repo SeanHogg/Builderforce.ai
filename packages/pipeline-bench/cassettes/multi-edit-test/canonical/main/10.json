@@ -1,0 +1,31 @@
+{
+  "promptId": "multi-edit-test",
+  "vocabulary": "canonical",
+  "lane": "main",
+  "turn": "10",
+  "response": {
+    "text": "I'll check the current contents of the three files (the run-state says they may have changed), then try the verify command and the commit once more with different arguments.",
+    "toolCalls": [
+      {
+        "id": "toolu_01VpKk7YKWURj1LE6d1jCaPu",
+        "name": "read_file",
+        "arguments": "{\"paths\":[\"sum.mjs\",\"product.mjs\",\"verify.mjs\"]}"
+      },
+      {
+        "id": "toolu_01G14p2C4aav2HiqDscGKEWr",
+        "name": "run_command",
+        "arguments": "{\"command\":\"node verify.mjs\",\"cwd\":\".\",\"yieldMs\":60000}"
+      }
+    ],
+    "finishReason": "tool_calls",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 21265,
+      "outputTokens": 213,
+      "cacheReadTokens": 20578
+    }
+  },
+  "requestHashes": {
+    "vscode": "1c7731b31e4736d4"
+  }
+}

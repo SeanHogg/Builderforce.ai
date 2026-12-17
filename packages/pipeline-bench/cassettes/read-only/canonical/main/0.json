@@ -4,16 +4,23 @@
   "lane": "main",
   "turn": "0",
   "response": {
-    "text": "",
+    "text": "I'll list the files first.",
     "toolCalls": [
       {
-        "id": "call-1",
+        "id": "toolu_0162KfXoKRnwBpeaYktcnFTT",
         "name": "list_files",
         "arguments": "{}"
       }
     ],
     "finishReason": "tool_calls",
-    "model": "fake-model"
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 17251,
+      "outputTokens": 35,
+      "cacheReadTokens": 0
+    }
   },
-  "requestHashes": {}
+  "requestHashes": {
+    "vscode": "5af814058161b39a"
+  }
 }

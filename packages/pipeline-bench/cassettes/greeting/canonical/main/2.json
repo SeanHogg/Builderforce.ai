@@ -1,0 +1,26 @@
+{
+  "promptId": "greeting",
+  "vocabulary": "canonical",
+  "lane": "main",
+  "turn": "2",
+  "response": {
+    "text": "The git status call failed: the workspace root isn't a git repository, and no checkouts were found at its top level. Let me look at what's actually in the folder.",
+    "toolCalls": [
+      {
+        "id": "toolu_01MFD96rXuF8zNsyupQsc3rZ",
+        "name": "list_files",
+        "arguments": "{}"
+      }
+    ],
+    "finishReason": "tool_calls",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 21026,
+      "outputTokens": 74,
+      "cacheReadTokens": 20852
+    }
+  },
+  "requestHashes": {
+    "vscode": "8a62d5edaf28832c"
+  }
+}

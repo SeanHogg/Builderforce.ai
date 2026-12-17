@@ -1,0 +1,26 @@
+{
+  "promptId": "greeting",
+  "vocabulary": "canonical",
+  "lane": "main",
+  "turn": "1",
+  "response": {
+    "text": "Understood. My previous reply was only a greeting and didn't call any tools. To show you the workspace state, I'll check the repository now.",
+    "toolCalls": [
+      {
+        "id": "toolu_01NZGa5kpQQ6CatgJ4a9S4CF",
+        "name": "git_status",
+        "arguments": "{}"
+      }
+    ],
+    "finishReason": "tool_calls",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 20856,
+      "outputTokens": 69,
+      "cacheReadTokens": 20654
+    }
+  },
+  "requestHashes": {
+    "vscode": "f1ff44e8345ccf5d"
+  }
+}

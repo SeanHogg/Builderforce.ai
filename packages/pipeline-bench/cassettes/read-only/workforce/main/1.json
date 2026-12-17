@@ -1,0 +1,26 @@
+{
+  "promptId": "read-only",
+  "vocabulary": "workforce",
+  "lane": "main",
+  "turn": "1",
+  "response": {
+    "text": "The root listing was refused because the path was empty. I'll retry with the current directory marker.",
+    "toolCalls": [
+      {
+        "id": "toolu_01WXJwiNPvnfLTJEw7tqC2YP",
+        "name": "env_fs_list",
+        "arguments": "{\"path\":\".\"}"
+      }
+    ],
+    "finishReason": "tool_calls",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 1393,
+      "outputTokens": 78,
+      "cacheReadTokens": 1251
+    }
+  },
+  "requestHashes": {
+    "workforce": "57c691bdf0b726d8"
+  }
+}

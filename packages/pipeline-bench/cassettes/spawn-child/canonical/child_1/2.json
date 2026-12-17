@@ -1,0 +1,20 @@
+{
+  "promptId": "spawn-child",
+  "vocabulary": "canonical",
+  "lane": "child:1",
+  "turn": "2",
+  "response": {
+    "text": "Every item from the brief is already complete: the b.md summary was delivered last turn, and nothing else remains open. No tool action is needed, and no new tickets are required.\n\nChanged: none",
+    "toolCalls": [],
+    "finishReason": "stop",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 15521,
+      "outputTokens": 60,
+      "cacheReadTokens": 14812
+    }
+  },
+  "requestHashes": {
+    "vscode": "327e94c5c8242540"
+  }
+}

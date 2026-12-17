@@ -1,0 +1,26 @@
+{
+  "promptId": "spawn-child",
+  "vocabulary": "canonical",
+  "lane": "child:1",
+  "turn": "0",
+  "response": {
+    "text": "",
+    "toolCalls": [
+      {
+        "id": "toolu_013DbNLJ5SACBkjQMrcawYch",
+        "name": "read_file",
+        "arguments": "{\"path\":\"b.md\"}"
+      }
+    ],
+    "finishReason": "tool_calls",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 14687,
+      "outputTokens": 49,
+      "cacheReadTokens": 0
+    }
+  },
+  "requestHashes": {
+    "vscode": "15bf27c688639d51"
+  }
+}

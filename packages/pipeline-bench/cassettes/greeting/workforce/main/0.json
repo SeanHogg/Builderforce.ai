@@ -1,0 +1,20 @@
+{
+  "promptId": "greeting",
+  "vocabulary": "workforce",
+  "lane": "main",
+  "turn": "0",
+  "response": {
+    "text": "Hi! What would you like to work on today? I can read and write project files, list directories, and run commands in the environment.",
+    "toolCalls": [],
+    "finishReason": "stop",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 1248,
+      "outputTokens": 36,
+      "cacheReadTokens": 0
+    }
+  },
+  "requestHashes": {
+    "workforce": "7819ae91d665328a"
+  }
+}

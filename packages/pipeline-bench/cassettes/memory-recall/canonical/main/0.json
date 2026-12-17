@@ -1,0 +1,31 @@
+{
+  "promptId": "memory-recall",
+  "vocabulary": "canonical",
+  "lane": "main",
+  "turn": "0",
+  "response": {
+    "text": "Per the project memory on record, the decision is that the release branch is named `release/next`. That memory is from another conversation in this project, so I checked it against the repo before answering.",
+    "toolCalls": [
+      {
+        "id": "toolu_01XzgdvvQThzFAJk7NKoLwxf",
+        "name": "search_code",
+        "arguments": "{\"query\":\"release/next\"}"
+      },
+      {
+        "id": "toolu_01Q6L1fyUw7Paur17RxegGLa",
+        "name": "search_code",
+        "arguments": "{\"query\":\"release branch\"}"
+      }
+    ],
+    "finishReason": "tool_calls",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 16217,
+      "outputTokens": 148,
+      "cacheReadTokens": 0
+    }
+  },
+  "requestHashes": {
+    "vscode": "73f8f87818b065b5"
+  }
+}

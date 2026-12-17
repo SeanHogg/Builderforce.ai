@@ -1,0 +1,31 @@
+{
+  "promptId": "multi-edit-test",
+  "vocabulary": "canonical",
+  "lane": "main",
+  "turn": "6",
+  "response": {
+    "text": "I'm starting with verification. The checks are a single known command, so I'll run it myself, then retry the git steps.",
+    "toolCalls": [
+      {
+        "id": "toolu_015aL8wiWppWEGUYviwY84Gi",
+        "name": "run_command",
+        "arguments": "{\"command\":\"node verify.mjs\",\"background\":true}"
+      },
+      {
+        "id": "toolu_01VwEKiP765C96KgpADYN3jr",
+        "name": "git_diff",
+        "arguments": "{\"paths\":[\"sum.mjs\",\"product.mjs\"]}"
+      }
+    ],
+    "finishReason": "tool_calls",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 18658,
+      "outputTokens": 171,
+      "cacheReadTokens": 0
+    }
+  },
+  "requestHashes": {
+    "vscode": "4e77db01d43307bc"
+  }
+}

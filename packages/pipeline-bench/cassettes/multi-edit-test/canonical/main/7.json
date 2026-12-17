@@ -1,0 +1,31 @@
+{
+  "promptId": "multi-edit-test",
+  "vocabulary": "canonical",
+  "lane": "main",
+  "turn": "7",
+  "response": {
+    "text": "The run-state shows verify.mjs may have changed and sum.mjs has not been typechecked. I'll re-read verify.mjs, then try verification through a different route.",
+    "toolCalls": [
+      {
+        "id": "toolu_01JNZ9maYwYz97qG5mybn3DP",
+        "name": "read_file",
+        "arguments": "{\"paths\":[\"verify.mjs\",\"sum.mjs\",\"product.mjs\"]}"
+      },
+      {
+        "id": "toolu_01UwQCVymkMPHkwV5KLA4hhs",
+        "name": "run_command",
+        "arguments": "{\"command\":\"node verify.mjs\",\"yieldMs\":60000}"
+      }
+    ],
+    "finishReason": "tool_calls",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 19234,
+      "outputTokens": 201,
+      "cacheReadTokens": 18503
+    }
+  },
+  "requestHashes": {
+    "vscode": "cb2c8d4018a921c1"
+  }
+}

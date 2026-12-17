@@ -1,0 +1,36 @@
+{
+  "promptId": "plan-only",
+  "vocabulary": "canonical",
+  "lane": "main",
+  "turn": "0",
+  "response": {
+    "text": "I'll look at how the CLI is structured first, so the plan is grounded in the actual code.",
+    "toolCalls": [
+      {
+        "id": "toolu_01XvPixVPcsZri2CBM3SgqXn",
+        "name": "semantic_search",
+        "arguments": "{\"query\":\"command line argument parsing CLI flags\",\"limit\":10}"
+      },
+      {
+        "id": "toolu_01JdroewZEm5yVKrxcdfhEre",
+        "name": "repo_map",
+        "arguments": "{\"query\":\"cli entry point arguments options\",\"maxTokens\":1200}"
+      },
+      {
+        "id": "toolu_01UJY5MfuVkk6vs4KFKTQ1nN",
+        "name": "search_code",
+        "arguments": "{\"query\":\"--verbose\"}"
+      }
+    ],
+    "finishReason": "tool_calls",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 20680,
+      "outputTokens": 238,
+      "cacheReadTokens": 20580
+    }
+  },
+  "requestHashes": {
+    "vscode": "c77b466e4edff76d"
+  }
+}

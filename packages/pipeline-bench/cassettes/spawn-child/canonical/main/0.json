@@ -1,0 +1,31 @@
+{
+  "promptId": "spawn-child",
+  "vocabulary": "canonical",
+  "lane": "main",
+  "turn": "0",
+  "response": {
+    "text": "I'll start by confirming both files exist at the repo root.",
+    "toolCalls": [
+      {
+        "id": "toolu_017uew8Ay4SHJkvZnzdNn4Zn",
+        "name": "list_files",
+        "arguments": "{\"glob\":\"a.md\"}"
+      },
+      {
+        "id": "toolu_019H1jZbJ6ryYuKFD5vJ3pwU",
+        "name": "list_files",
+        "arguments": "{\"glob\":\"b.md\"}"
+      }
+    ],
+    "finishReason": "tool_calls",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 20691,
+      "outputTokens": 116,
+      "cacheReadTokens": 20580
+    }
+  },
+  "requestHashes": {
+    "vscode": "fdf95e8974e4a20c"
+  }
+}

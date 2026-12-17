@@ -1,0 +1,31 @@
+{
+  "promptId": "single-edit",
+  "vocabulary": "canonical",
+  "lane": "main",
+  "turn": "2",
+  "response": {
+    "text": "",
+    "toolCalls": [
+      {
+        "id": "toolu_01TC7nv9FqfFg8guUGr2sUwz",
+        "name": "edit_file",
+        "arguments": "{\"path\":\"greet.mjs\",\"old_string\":\"`Hello, ${name}!`\",\"new_string\":\"`Welcome, ${name}!`\"}"
+      },
+      {
+        "id": "toolu_01JW7XBHdgbMUUMcT83KyLWh",
+        "name": "git_diff",
+        "arguments": "{\"path\":\"greet.mjs\"}"
+      }
+    ],
+    "finishReason": "tool_calls",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 20979,
+      "outputTokens": 170,
+      "cacheReadTokens": 20786
+    }
+  },
+  "requestHashes": {
+    "vscode": "2310a6a626dbc3a1"
+  }
+}

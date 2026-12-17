@@ -1,0 +1,26 @@
+{
+  "promptId": "plan-only",
+  "vocabulary": "canonical",
+  "lane": "main",
+  "turn": "2",
+  "response": {
+    "text": "The repository is nearly empty. I'll read both files to see whether they describe a CLI.",
+    "toolCalls": [
+      {
+        "id": "toolu_01BxkfUjcZFPka8M5FpMGMXD",
+        "name": "read_file",
+        "arguments": "{\"paths\":[\"README.md\",\"notes.txt\"]}"
+      }
+    ],
+    "finishReason": "tool_calls",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 21269,
+      "outputTokens": 89,
+      "cacheReadTokens": 21184
+    }
+  },
+  "requestHashes": {
+    "vscode": "095ba22128f41b54"
+  }
+}

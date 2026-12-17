@@ -1,0 +1,26 @@
+{
+  "promptId": "read-only",
+  "vocabulary": "workforce",
+  "lane": "main",
+  "turn": "0",
+  "response": {
+    "text": "I'll list the project files first.",
+    "toolCalls": [
+      {
+        "id": "toolu_01FcwhvkXzwPZjCZeKuyZfXy",
+        "name": "env_fs_list",
+        "arguments": "{\"path\":\"\"}"
+      }
+    ],
+    "finishReason": "tool_calls",
+    "model": "claude-haiku-5-5",
+    "usage": {
+      "inputTokens": 1255,
+      "outputTokens": 59,
+      "cacheReadTokens": 1170
+    }
+  },
+  "requestHashes": {
+    "workforce": "2c4dc0b53c0a1470"
+  }
+}
