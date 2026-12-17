@@ -97,7 +97,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - run: node --test .github/scripts/affected-builds.test.mjs .github/scripts/release-workflow.test.mjs .github/scripts/github-env.test.mjs
+      - run: node --test .github/scripts/affected-builds.test.mjs .github/scripts/release-workflow.test.mjs .github/scripts/github-env.test.mjs .github/scripts/pipeline-bench-workflow.test.mjs
       # Before any job installs: ONE root workspace, one lockfile, every project a member, settings at the root.
       - run: node scripts/check-single-workspace.mjs
       - name: Select comparison base and affected jobs

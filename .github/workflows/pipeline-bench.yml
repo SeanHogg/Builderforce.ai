@@ -4,7 +4,9 @@ name: Pipeline bench
 # cassettes (no network, no cost) inside its own package's vitest; the run fails on a consistency finding baseline.json does not
 # already list in knownFindings (a surface that skips a step, runs its own copy or falls back), a per-stage budget breach against
 # packages/pipeline-bench/baseline.json, or a surface whose suite ran nothing.
-# Record mode (workflow_dispatch) runs live against ONE pinned model and uploads the new cassettes for review. Record/live
+# Record mode (workflow_dispatch) runs live against ONE pinned model and uploads the new cassettes for review, even when the
+# run failed its gate. The `update_baseline` input (replay only) rewrites baseline.json from the run, new findings untriaged,
+# and uploads it for review. Record/live
 # sign in with the QA account (BF_QA_EMAIL / BF_QA_PASSWORD secrets) and pass its 1 h workspace token to the bench as
 # BF_EDITOR_KEY.
 #
@@ -59,6 +61,11 @@ on:
         description: "Numeric workspace id the QA account signs in to for record/live (BF_QA_TENANT_ID); empty = the account's default"
         required: false
         type: string
+      update_baseline:
+        description: 'Rewrites baseline.json from this run, writing new findings untriaged for review (replay only: the CLI refuses --update-baseline in any other mode)'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -149,11 +156,19 @@ jobs:
           BENCH_SURFACE: ${{ inputs.surface }}
           BENCH_PROMPT: ${{ inputs.prompt }}
           BENCH_RUNS: ${{ inputs.runs || '5' }}
+          BENCH_UPDATE_BASELINE: ${{ inputs.update_baseline && 'true' || 'false' }}
+        # update_baseline mirrors cli.ts parseCliArgs: --update-baseline writes replay budgets, so any mode but replay is
+        # refused here, before the bench spends a run on it.
         run: |
+          if [ "$BENCH_UPDATE_BASELINE" = true ] && [ "$BENCH_MODE" != replay ]; then
+            echo "::error::update_baseline writes replay budgets: run it with mode=replay (got mode=$BENCH_MODE)"
+            exit 1
+          fi
           args=(--mode "$BENCH_MODE" --runs "$BENCH_RUNS")
           [ -n "$BENCH_MODEL" ] && args+=(--model "$BENCH_MODEL")
           [ -n "$BENCH_SURFACE" ] && args+=(--surface "$BENCH_SURFACE")
           [ -n "$BENCH_PROMPT" ] && args+=(--prompt "$BENCH_PROMPT")
+          [ "$BENCH_UPDATE_BASELINE" = true ] && args+=(--update-baseline --triage)
           pnpm run bench "${args[@]}"
 
       - name: Publish the report to the job summary
@@ -169,9 +184,11 @@ jobs:
             packages/pipeline-bench/.bench-out/bench-report.md
           if-no-files-found: warn
 
-      # A recording is reviewed in a diff before it is committed: the cassettes are uploaded, never pushed by CI.
+      # A recording is reviewed in a diff before it is committed: the cassettes are uploaded, never pushed by CI. Uploaded
+      # even when the run failed: a recording whose groups swapped in cleanly but whose run failed only the consistency or
+      # budget gate (findings baseline.json does not list yet) is still delivered for review, never lost with the runner.
       - uses: actions/upload-artifact@v4
-        if: ${{ inputs.mode == 'record' }}
+        if: ${{ always() && inputs.mode == 'record' }}
         with:
           name: pipeline-bench-cassettes
           # A swap's leftover `<vocabulary>.new` / `.old` directory is never a cassette: it is not uploaded.
@@ -181,4 +198,13 @@ jobs:
             !packages/pipeline-bench/cassettes/**/*.new/**
             !packages/pipeline-bench/cassettes/**/*.old
             !packages/pipeline-bench/cassettes/**/*.old/**
+          if-no-files-found: error
+
+      # update_baseline: the rewritten baseline.json (budgets = p95 + headroom, new findings with an empty divergence for
+      # the coordinator to triage) is reviewed in a diff before it is committed, never pushed by CI.
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && inputs.update_baseline && inputs.mode == 'replay' }}
+        with:
+          name: pipeline-bench-baseline
+          path: packages/pipeline-bench/baseline.json
           if-no-files-found: error
