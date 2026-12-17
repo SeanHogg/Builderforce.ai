@@ -89,13 +89,13 @@
     "greeting": {
       "stages": {
         "compose": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "dispatch": {
-          "p50Ms": 34
+          "p50Ms": 28
         },
         "dispatch:governance_check": {
-          "p50Ms": 15,
+          "p50Ms": 16,
           "per": "call"
         },
         "dispatch:platform_preflight": {
@@ -103,117 +103,26 @@
           "per": "call"
         },
         "finish": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "finish:close_out": {
           "p50Ms": 15
         },
         "grade": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "kernel": {
-          "p50Ms": 255
+          "p50Ms": 227
         },
         "kernel:model_request": {
           "p50Ms": 31,
           "per": "turn"
         },
         "ledger": {
-          "p50Ms": 17
+          "p50Ms": 16
         },
         "opening": {
           "p50Ms": 15
-        },
-        "opening:context_pack": {
-          "p50Ms": 22
-        },
-        "outcome": {
-          "p50Ms": 15
-        },
-        "route": {
-          "p50Ms": 31
-        },
-        "settle": {
-          "p50Ms": 18
-        },
-        "settle:host_settle": {
-          "p50Ms": 16
-        },
-        "settle:memory_consolidate": {
-          "p50Ms": 16
-        },
-        "settle:store_save": {
-          "p50Ms": 16
-        },
-        "start": {
-          "p50Ms": 16
-        },
-        "surface": {
-          "p50Ms": 38
-        },
-        "surface:host_directives": {
-          "p50Ms": 16
-        },
-        "surface:host_grounding": {
-          "p50Ms": 17
-        },
-        "surface:host_identity_bind": {
-          "p50Ms": 16
-        },
-        "surface:host_model_setup": {
-          "p50Ms": 15
-        },
-        "surface:host_policy_gates": {
-          "p50Ms": 16
-        },
-        "surface:host_tool_catalog": {
-          "p50Ms": 17
-        },
-        "work": {
-          "p50Ms": 16
-        }
-      },
-      "maxModelTurns": 7,
-      "maxToolCalls": 4,
-      "maxPromptTokensPerTurn": 26690
-    },
-    "memory-recall": {
-      "stages": {
-        "compose": {
-          "p50Ms": 15
-        },
-        "dispatch": {
-          "p50Ms": 120
-        },
-        "dispatch:governance_check": {
-          "p50Ms": 15,
-          "per": "call"
-        },
-        "dispatch:platform_preflight": {
-          "p50Ms": 15,
-          "per": "call"
-        },
-        "finish": {
-          "p50Ms": 16
-        },
-        "finish:close_out": {
-          "p50Ms": 15
-        },
-        "grade": {
-          "p50Ms": 16
-        },
-        "kernel": {
-          "p50Ms": 135
-        },
-        "kernel:model_request": {
-          "p50Ms": 38,
-          "per": "turn"
-        },
-        "ledger": {
-          "p50Ms": 15
-        },
-        "opening": {
-          "p50Ms": 16
         },
         "opening:context_pack": {
           "p50Ms": 20
@@ -231,13 +140,13 @@
           "p50Ms": 15
         },
         "settle:memory_consolidate": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "settle:store_save": {
           "p50Ms": 16
         },
         "start": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "surface": {
           "p50Ms": 17
@@ -255,26 +164,26 @@
           "p50Ms": 15
         },
         "surface:host_policy_gates": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "surface:host_tool_catalog": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "work": {
-          "p50Ms": 16
+          "p50Ms": 15
         }
       },
-      "maxModelTurns": 2,
-      "maxToolCalls": 2,
-      "maxPromptTokensPerTurn": 20500
+      "maxModelTurns": 7,
+      "maxToolCalls": 4,
+      "maxPromptTokensPerTurn": 26690
     },
-    "read-only": {
+    "memory-recall": {
       "stages": {
         "compose": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "dispatch": {
-          "p50Ms": 17
+          "p50Ms": 144
         },
         "dispatch:governance_check": {
           "p50Ms": 15,
@@ -294,26 +203,26 @@
           "p50Ms": 15
         },
         "kernel": {
-          "p50Ms": 80
+          "p50Ms": 180
         },
         "kernel:model_request": {
-          "p50Ms": 41,
+          "p50Ms": 43,
           "per": "turn"
         },
         "ledger": {
           "p50Ms": 15
         },
         "opening": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "opening:context_pack": {
-          "p50Ms": 19
+          "p50Ms": 21
         },
         "outcome": {
           "p50Ms": 15
         },
         "route": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "settle": {
           "p50Ms": 16
@@ -322,19 +231,110 @@
           "p50Ms": 15
         },
         "settle:memory_consolidate": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "settle:store_save": {
           "p50Ms": 16
         },
         "start": {
+          "p50Ms": 15
+        },
+        "surface": {
+          "p50Ms": 17
+        },
+        "surface:host_directives": {
           "p50Ms": 16
+        },
+        "surface:host_grounding": {
+          "p50Ms": 16
+        },
+        "surface:host_identity_bind": {
+          "p50Ms": 15
+        },
+        "surface:host_model_setup": {
+          "p50Ms": 15
+        },
+        "surface:host_policy_gates": {
+          "p50Ms": 15
+        },
+        "surface:host_tool_catalog": {
+          "p50Ms": 15
+        },
+        "work": {
+          "p50Ms": 15
+        }
+      },
+      "maxModelTurns": 2,
+      "maxToolCalls": 2,
+      "maxPromptTokensPerTurn": 20500
+    },
+    "read-only": {
+      "stages": {
+        "compose": {
+          "p50Ms": 15
+        },
+        "dispatch": {
+          "p50Ms": 16
+        },
+        "dispatch:governance_check": {
+          "p50Ms": 15,
+          "per": "call"
+        },
+        "dispatch:platform_preflight": {
+          "p50Ms": 15,
+          "per": "call"
+        },
+        "finish": {
+          "p50Ms": 15
+        },
+        "finish:close_out": {
+          "p50Ms": 15
+        },
+        "grade": {
+          "p50Ms": 15
+        },
+        "kernel": {
+          "p50Ms": 99
+        },
+        "kernel:model_request": {
+          "p50Ms": 46,
+          "per": "turn"
+        },
+        "ledger": {
+          "p50Ms": 15
+        },
+        "opening": {
+          "p50Ms": 15
+        },
+        "opening:context_pack": {
+          "p50Ms": 20
+        },
+        "outcome": {
+          "p50Ms": 15
+        },
+        "route": {
+          "p50Ms": 15
+        },
+        "settle": {
+          "p50Ms": 16
+        },
+        "settle:host_settle": {
+          "p50Ms": 15
+        },
+        "settle:memory_consolidate": {
+          "p50Ms": 15
+        },
+        "settle:store_save": {
+          "p50Ms": 15
+        },
+        "start": {
+          "p50Ms": 15
         },
         "surface": {
           "p50Ms": 16
         },
         "surface:host_directives": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "surface:host_grounding": {
           "p50Ms": 16
@@ -362,21 +362,21 @@
     "single-edit": {
       "stages": {
         "compose": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "dispatch": {
-          "p50Ms": 51
+          "p50Ms": 59
         },
         "dispatch:governance_check": {
           "p50Ms": 15,
           "per": "call"
         },
         "dispatch:platform_preflight": {
-          "p50Ms": 15,
+          "p50Ms": 16,
           "per": "call"
         },
         "finish": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "finish:close_out": {
           "p50Ms": 15
@@ -385,14 +385,14 @@
           "p50Ms": 15
         },
         "kernel": {
-          "p50Ms": 139
+          "p50Ms": 189
         },
         "kernel:model_request": {
-          "p50Ms": 25,
+          "p50Ms": 30,
           "per": "turn"
         },
         "kernel:model_synthesis": {
-          "p50Ms": 15
+          "p50Ms": 16
         },
         "ledger": {
           "p50Ms": 15
@@ -407,34 +407,34 @@
           "p50Ms": 15
         },
         "route": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "settle": {
-          "p50Ms": 17
+          "p50Ms": 18
         },
         "settle:host_settle": {
           "p50Ms": 15
         },
         "settle:memory_consolidate": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "settle:store_save": {
           "p50Ms": 15
         },
         "start": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "surface": {
           "p50Ms": 16
         },
         "surface:host_directives": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "surface:host_grounding": {
           "p50Ms": 15
         },
         "surface:host_identity_bind": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "surface:host_model_setup": {
           "p50Ms": 15
@@ -443,7 +443,7 @@
           "p50Ms": 15
         },
         "surface:host_tool_catalog": {
-          "p50Ms": 15
+          "p50Ms": 16
         },
         "work": {
           "p50Ms": 15
@@ -459,27 +459,27 @@
           "p50Ms": 15
         },
         "dispatch": {
-          "p50Ms": 104
+          "p50Ms": 118
         },
         "dispatch:governance_check": {
           "p50Ms": 15,
           "per": "call"
         },
         "dispatch:platform_preflight": {
-          "p50Ms": 15,
+          "p50Ms": 16,
           "per": "call"
         },
         "finish": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "grade": {
           "p50Ms": 15
         },
         "kernel": {
-          "p50Ms": 197
+          "p50Ms": 213
         },
         "kernel:model_request": {
-          "p50Ms": 17,
+          "p50Ms": 18,
           "per": "turn"
         },
         "kernel:model_synthesis": {
@@ -498,22 +498,22 @@
           "p50Ms": 15
         },
         "route": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "settle": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "settle:host_settle": {
           "p50Ms": 15
         },
         "settle:memory_consolidate": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "settle:store_save": {
           "p50Ms": 15
         },
         "spawn": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "start": {
           "p50Ms": 15
@@ -522,13 +522,13 @@
           "p50Ms": 16
         },
         "surface:host_directives": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "surface:host_grounding": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "surface:host_identity_bind": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "surface:host_model_setup": {
           "p50Ms": 15
@@ -540,7 +540,7 @@
           "p50Ms": 16
         },
         "work": {
-          "p50Ms": 16
+          "p50Ms": 15
         }
       },
       "maxModelTurns": 15,
@@ -553,18 +553,18 @@
           "p50Ms": 15
         },
         "dispatch": {
-          "p50Ms": 56
+          "p50Ms": 50
         },
         "dispatch:governance_check": {
           "p50Ms": 15,
           "per": "call"
         },
         "dispatch:platform_preflight": {
-          "p50Ms": 15,
+          "p50Ms": 16,
           "per": "call"
         },
         "finish": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "finish:close_out": {
           "p50Ms": 15
@@ -573,38 +573,38 @@
           "p50Ms": 15
         },
         "kernel": {
-          "p50Ms": 164
+          "p50Ms": 187
         },
         "kernel:model_request": {
-          "p50Ms": 33,
+          "p50Ms": 34,
           "per": "turn"
         },
         "kernel:model_synthesis": {
           "p50Ms": 18
         },
         "ledger": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "opening": {
           "p50Ms": 15
         },
         "opening:context_pack": {
-          "p50Ms": 19
+          "p50Ms": 20
         },
         "outcome": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "route": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "settle": {
           "p50Ms": 17
         },
         "settle:host_settle": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "settle:memory_consolidate": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "settle:store_save": {
           "p50Ms": 16
@@ -619,10 +619,10 @@
           "p50Ms": 16
         },
         "surface:host_grounding": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "surface:host_identity_bind": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "surface:host_model_setup": {
           "p50Ms": 15
@@ -647,7 +647,7 @@
           "p50Ms": 15
         },
         "dispatch": {
-          "p50Ms": 48
+          "p50Ms": 49
         },
         "dispatch:governance_check": {
           "p50Ms": 15,
@@ -667,10 +667,10 @@
           "p50Ms": 15
         },
         "kernel": {
-          "p50Ms": 58
+          "p50Ms": 62
         },
         "kernel:model_request": {
-          "p50Ms": 16,
+          "p50Ms": 17,
           "per": "turn"
         },
         "ledger": {
@@ -686,7 +686,7 @@
           "p50Ms": 15
         },
         "route": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "settle": {
           "p50Ms": 15
@@ -701,7 +701,7 @@
           "p50Ms": 15
         },
         "spawn": {
-          "p50Ms": 19
+          "p50Ms": 16
         },
         "start": {
           "p50Ms": 15
@@ -713,7 +713,7 @@
           "p50Ms": 16
         },
         "surface:host_grounding": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "surface:host_identity_bind": {
           "p50Ms": 15
@@ -738,10 +738,10 @@
     "stop-midrun": {
       "stages": {
         "compose": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "dispatch": {
-          "p50Ms": 18
+          "p50Ms": 16
         },
         "dispatch:governance_check": {
           "p50Ms": 15,
@@ -758,23 +758,23 @@
           "p50Ms": 16
         },
         "kernel": {
-          "p50Ms": 83
+          "p50Ms": 92
         },
         "kernel:model_request": {
-          "p50Ms": 41,
+          "p50Ms": 44,
           "per": "turn"
         },
         "opening": {
           "p50Ms": 15
         },
         "opening:context_pack": {
-          "p50Ms": 19
+          "p50Ms": 20
         },
         "outcome": {
           "p50Ms": 15
         },
         "route": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "settle": {
           "p50Ms": 16
@@ -783,7 +783,7 @@
           "p50Ms": 15
         },
         "settle:memory_consolidate": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "settle:store_save": {
           "p50Ms": 15
@@ -795,7 +795,7 @@
           "p50Ms": 16
         },
         "surface:host_directives": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "surface:host_grounding": {
           "p50Ms": 16
@@ -810,7 +810,7 @@
           "p50Ms": 15
         },
         "surface:host_tool_catalog": {
-          "p50Ms": 16
+          "p50Ms": 15
         },
         "work": {
           "p50Ms": 15
