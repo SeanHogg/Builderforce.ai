@@ -224,8 +224,8 @@
        glyphs parked over the board's top-left corner — over the surface's own heading —
        with a `[data-brain-open='true']` rule that laid it DOWN in a row across that
        heading whenever the Brain sheet opened. Both the column and the flip are gone:
-       `.surfaceStrip` is a worded band under the canvas app bar, where a phone's tabs
-       belong, and it is never over the work. */
+       there is no surface switcher at all (there is ONLY the World),
+       so nothing floats over the work. */
   :global([data-canvas-shell]:not([data-host='editor'])) .historyPanel, :global([data-canvas-shell]:not([data-host='editor'])) .diagnosticsPanel { top:8px; right:8px; bottom:calc(var(--composer-space) + 8px); left:8px; width:auto; }
   :global([data-canvas-shell]:not([data-host='editor'])) .changeSetPanel { top:8px; right:8px; bottom:calc(var(--composer-space) + 8px); left:8px; width:auto; max-height:none; display:flex; flex-direction:column; }
   :global([data-canvas-shell]:not([data-host='editor'])) .changeSetPanel > div { flex:1; min-height:0; max-height:none; }

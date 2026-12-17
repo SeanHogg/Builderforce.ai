@@ -1,4 +1,4 @@
-/* Canvas chrome around the board: the phone app bar, surface strip and tabs, lens bar, roster, invite sheet and panel filters.
+/* Canvas chrome around the board: the phone app bar, lens bar, roster, invite sheet and panel filters.
    Split out of CreationCanvas.module.css, which keeps the board shell and the
    canvas palette (`--canvas-*`, light and dark) that every rule here reads. */
 
@@ -149,60 +149,11 @@
 .appStudioLink { flex:none; display:inline-flex; align-items:center; gap:6px; min-height:28px; padding:2px 10px; border:1px solid var(--canvas-line); border-radius:var(--radius-md); background:var(--canvas-panel); color:var(--canvas-ink); font-size:11px; font-weight:650; white-space:nowrap; text-decoration:none; }
 .appStudioLink:hover,.appStudioLink:focus-visible { background:var(--canvas-hover); outline:none; }
 
-/* ── THE PHONE'S SURFACE STRIP ────────────────────────────────────────────────────
-   The band under the canvas app bar that says which reading of the session is on
-   screen. It replaced a floating icon COLUMN over the board's top-left corner: five
-   unlabelled glyphs stacked on the surface's own heading, which answered "what am I
-   looking at" with a picture.
-
-   Words AND icons, 44px tall, scrolling sideways in its OWN band — the one place a
-   sideways scroll is expected and the one place it cannot cover the work. `display:none`
-   on a desktop, where the fused phase/surface card is the chrome instead. */
-.surfaceStrip {
-  display:none;
-  align-items:center;
-  gap:4px;
-  height:56px;
-  padding:6px 10px;
-  border-bottom:1px solid var(--canvas-line);
-  background:var(--canvas-panel);
-  overflow-x:auto;
-  overflow-y:hidden;
-  scrollbar-width:none;
-  overscroll-behavior-x:contain;
-}
-.surfaceStrip::-webkit-scrollbar { display:none; }
-.surfaceStripTab {
-  display:inline-flex; flex:none; align-items:center; gap:6px;
-  height:44px; padding:0 12px;
-  border:0; border-radius:var(--radius-full);
-  background:transparent; color:var(--canvas-muted);
-  font:650 13px var(--font-sans); white-space:nowrap; cursor:pointer;
-}
-.surfaceStripTab > svg { display:block; width:15px; height:15px; }
-.surfaceStripTab:hover,.surfaceStripTab:focus-visible { background:var(--canvas-hover); color:var(--canvas-ink); outline:none; }
-.surfaceStripTab[aria-pressed='true'] { background:var(--canvas-accent); color:var(--text-on-accent); font-weight:700; }
-.surfaceStripTab[aria-pressed='true'] > svg { color:currentColor; }
-.surfaceTab {
-  display:inline-flex; align-items:center; gap:6px; min-height:28px; padding:5px 10px;
-  border:0; border-radius:var(--radius-sm); background:transparent;
-  color:var(--canvas-muted); font-family:inherit; font-size:12px; font-weight:650; cursor:pointer;
-}
-.surfaceTab > svg { display:block; width:15px; height:15px; }
-.surfaceTab:hover,.surfaceTab:focus-visible { background:var(--canvas-hover); color:var(--canvas-ink); outline:none; }
-.surfaceTab[aria-pressed='true'] { background:var(--canvas-panel); color:var(--canvas-ink); box-shadow:0 1px 2px var(--canvas-shadow); }
-.surfaceTab[aria-pressed='true'] > svg { color:var(--canvas-accent); }
-/* Between the phone breakpoint and a roomy desktop the words go and the glyphs stay —
-   the group is still one lit segment in a trough, which is the part that carries the
-   meaning. `aria-label` keeps the name, so nothing is lost to a screen reader. */
-@media (max-width:1180px) { .surfaceTab > span { display:none; } .surfaceTab { padding:5px 8px; } }
-
-/* ── THE CANVAS APP BAR AND ITS STRIP — the phone's own chrome ────────────────────
+/* ── THE CANVAS APP BAR (no surface strip) — the phone's own chrome ────────────────────
    `/create/<id>` on a phone is an APP SCREEN. The shell stands its header down on a
    stage route (`globals.css`, `.shell[data-phone-chrome='stage']`) and the canvas draws
-   this instead: a 52px bar that is entirely about THIS session, over a 56px strip of
-   surface tabs. `display:none` above the breakpoint, where the floating cards are the
-   chrome.
+   this instead: a 52px bar that is entirely about THIS session. `display:none` above the
+   breakpoint, where the floating cards are the chrome.
 
    ABSOLUTE, like every other piece of canvas chrome, so the board still runs the whole
    height of the shell behind it and everything that must clear it reads the MEASURED
@@ -300,10 +251,8 @@
    here now, so a rule written there matched nothing (CSS-Module hashing). The shell is found by
    `data-canvas-shell` instead of a class. The editor host (`data-host="editor"`) keeps desktop chrome. */
 @media (max-width:767px) {
-  /* THE CANVAS APP BAR AND THE SURFACE STRIP, the phone's own chrome. Absolute at the
+  /* THE CANVAS APP BAR (and the board's tools under it), the phone's own chrome. Absolute at the
        top of the shell, opaque, and MEASURED — `--canvas-top-chrome-space` is taken off
-       this wrapper (see `CreationCanvas.tsx`), so the band it publishes is the bar plus
-       the strip rather than one of them. */
+       this wrapper (see `CreationCanvas.tsx`), so the band it publishes is everything in it. */
   :global([data-canvas-shell]:not([data-host='editor'])) .canvasPhoneChrome { position:absolute; z-index:20; top:0; left:0; right:0; display:flex; flex-direction:column; }
-  :global([data-canvas-shell]:not([data-host='editor'])) .surfaceStrip { display:flex; }
 }

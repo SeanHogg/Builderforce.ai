@@ -33,7 +33,6 @@ function phoneChrome(worldTools: boolean, handlers: { onShare: () => void; onExi
           phoneViewport
           topChromeRef={() => {}}
           title="Shop"
-          surface="knowledge"
           setSurface={vi.fn()}
           collapsed={false}
           roster={[]}

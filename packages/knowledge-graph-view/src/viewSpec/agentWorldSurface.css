@@ -261,13 +261,6 @@
 .aw-drawer__head .aw-tab:not([aria-selected=true]) span:not(.count) { display:none; }
 .aw-drawer__head .aw-close { flex:0 0 24px; min-width:22px; padding:0; background:transparent; border:0; }
 .aw-drawer__panel { box-sizing:border-box; }
-.aw-drawer__panel:has(.aw-object-slot) { display:flex; flex-direction:column; padding:0; }
-.aw-object-slot { position:relative; overflow:auto; display:flex; flex:1; min-width:0; min-height:0; flex-direction:column; }
-/* A host's opened object (the web's app panel): ONE flex column from the drawer panel down to the page, so its body (and the
-   iframe the host lays over it) gets the panel's height. A block wrapper anywhere in this chain collapses the body to 0px. */
-.aw-drawer__panel:has(> .aw-selected--host) { display:flex; flex-direction:column; padding:0; }
-.aw-selected--host { display:flex; flex:1 1 auto; flex-direction:column; min-width:0; min-height:0; }
-.aw-selected--host > *, .aw-object-slot > * { flex:1 1 auto; min-width:0; min-height:0; }
 /* The header tools under a host's own page header (Views, Search with Pinpoint, More), at its end as in the mockup. */
 .aw-drawer[data-wide=true] { width:min(41rem,70%); }
 .aw-drawer[data-open=true] { overflow:hidden; min-width:min(18rem,90%); }

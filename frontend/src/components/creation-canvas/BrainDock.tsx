@@ -113,7 +113,7 @@ export function BrainDock({
           away has to dismiss, which is the gesture a bottom sheet already teaches.
 
           It stops at `--canvas-top-chrome-space` and at `--composer-space`, both measured:
-          the canvas app bar, the surface strip and the composer stay LIVE underneath it,
+          the canvas app bar and the composer stay LIVE underneath it,
           so a reader who opened the conversation can still leave the canvas, change
           surface or type without dismissing it first. `display:none` on a desktop, where
           this is a docked rail BESIDE the board and veils nothing. */}

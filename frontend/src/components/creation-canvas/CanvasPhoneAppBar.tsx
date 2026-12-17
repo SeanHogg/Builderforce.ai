@@ -1,12 +1,11 @@
 // No 'use client' directive: rendered only by `CreationCanvas`, which already declares
-// the boundary — the same reason `CanvasSessionActions` and `PhaseModalitySelector`
-// each state at the top of themselves.
+// the boundary — the same reason `CanvasSessionActions` states at the top of itself.
 import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import type { CanvasPhase } from '@/lib/canvasPhases';
-import type { CanvasSurfaceId } from '@/lib/canvasSurfaces';
 import { CanvasMenuSheet } from './CanvasMenuSheet';
-import { PhaseModalitySelector } from './PhaseModalitySelector';
+import { PhaseStepper } from './phase/PhaseStepper';
+import phaseStyles from './styles/phase.module.css';
 import { memberAvatarClass, memberInitials } from './rosterAvatar';
 import styles from './styles/chrome.module.css';
 import commandBarStyles from './styles/commandBar.module.css';
@@ -59,9 +58,6 @@ export interface CanvasPhoneAppBarProps {
   /** Which phase of the session's own methodology this is. */
   phase: CanvasPhase;
   onPhaseChange: (phase: CanvasPhase) => void;
-  /** The surface being read, so the phase sheet's own tabs agree with the strip. */
-  surface: CanvasSurfaceId;
-  onSurfaceChange: (surface: CanvasSurfaceId) => void;
   /** Who is in this session right now. Two faces are drawn; the rest become "+N". */
   roster: readonly CanvasPhoneAppBarFace[];
   /** Open the invite sheet. Absent while the session cannot be shared. */
@@ -87,8 +83,6 @@ export function CanvasPhoneAppBar({
   title,
   phase,
   onPhaseChange,
-  surface,
-  onSurfaceChange,
   roster,
   onOpenRoster,
   inviteMenu,
@@ -159,9 +153,8 @@ export function CanvasPhoneAppBar({
       {boardMenu}
 
       {/* The phase stepper, in a sheet, because a phone has nowhere to float the card
-          the desktop uses. `PhaseModalitySelector` is rendered whole rather than
-          re-cut: the surface row inside it is the same decision the strip below makes,
-          and two components for one widget is how the two rows drift apart. */}
+          the desktop uses. It carries no surface row: there is ONLY the World, and every
+          surface is an object in it, opened by clicking it. */}
       {phaseOpen && <CanvasMenuSheet
         title={t('sessionStage')}
         testId="canvas-stage-sheet"
@@ -170,13 +163,9 @@ export function CanvasPhoneAppBar({
         placement="sheet"
         onClose={() => setPhaseOpen(false)}
       >
-        <PhaseModalitySelector
-          variant="sheet"
-          phase={phase}
-          onPhaseChange={(next) => { onPhaseChange(next); setPhaseOpen(false); }}
-          surface={surface}
-          onSurfaceChange={(next) => { onSurfaceChange(next); setPhaseOpen(false); }}
-        />
+        <div className={phaseStyles.phaseSheet} data-variant="sheet">
+          <PhaseStepper variant="sheet" phase={phase} onPhaseChange={(next) => { onPhaseChange(next); setPhaseOpen(false); }} />
+        </div>
       </CanvasMenuSheet>}
     </div>
   );

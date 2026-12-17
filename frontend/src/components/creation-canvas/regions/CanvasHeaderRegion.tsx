@@ -34,11 +34,11 @@ export function CanvasHeaderRegion() {
   const { promptControlProps } = useCanvasChatPlacement();
   if (!lensDef.chrome.topChrome) return null;
   return <CanvasTopChrome worldTools={Boolean(canvasWorldReading(surface, surfaceOrigin) && !hostSurfaces?.[surface])}
-    phoneViewport={phoneViewport} topChromeRef={topChromeSpaceRef} title={title} surface={surface} setSurface={setSurface}
+    phoneViewport={phoneViewport} topChromeRef={topChromeSpaceRef} title={title} setSurface={setSurface}
     collapsed={barCollapsed} roster={rosterMembers} share={handlers.share} inviteMenu={<CanvasInviteSheet />} boardMenu={<CanvasBoardMenu />} onExitToLibrary={onExitToLibrary} notice={notice} sessionId={hostSurfaces ? null : sessionId}
     workspaceSwitcher={workspaceSwitcher}
     actions={<StudioPrimaryActions />}
-    showProjectActions={persistence === 'server'} prove={handlers.prove}
+    showProjectActions={persistence === 'server'}
     commands={lensDef.chrome.commandBar && <CanvasDesktopCommandBar />}
     secondaryActions={<StudioHeaderActions />}
     promptControl={promptControlProps && <PromptPlacementControl {...promptControlProps} />}

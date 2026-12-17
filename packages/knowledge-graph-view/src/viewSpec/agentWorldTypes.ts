@@ -215,11 +215,6 @@ export interface AgentWorldSurfaceProps {
     /** The HQ's room design and its ONE writer (the host's room designer). Absent ⇒ the stand-up room; no `onChange` ⇒ read-only. */
     room?: WorldRoom;
     /**
-     * The host's own opened object (its header, toolbar and body, e.g. the web Canvas's app panel). It fills the Selected tab
-     * on its own, with no Agent / Object / Events strip, the way the mockup's object mode does. Absent ⇒ the Selected sub-tabs.
-     */
-    objectPanel?: ReactNode;
-    /**
      * Who draws the header row. 'shell' (the default): the shell's own WorldHeader (brand, project, stages, tools). A host whose
      * page already has a header passes `{ tools }`: the shell draws no header row and portals its tools (Views, Search with
      * Pinpoint, More) into that element. `tools: null` while the host's mount is not attached ⇒ no tools yet.

@@ -1,7 +1,7 @@
 import { canvasWorldReading } from '@/lib/canvasSurfaces';
 import { useCallback, useMemo, type ComponentType } from 'react';
 import { useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
-import { CanvasSurfaceRouter } from '../CanvasSurfaceRouter';
+import { CanvasSurfaceRouter, type CanvasSurfaceNodes } from '../CanvasSurfaceRouter';
 import { CanvasChatSurface } from '../CanvasChatSurface';
 import { CanvasInsightsSurface } from '../CanvasInsightsSurface';
 import { CanvasVisitorsSurface } from '../CanvasVisitorsSurface';
@@ -30,6 +30,7 @@ import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import { useExitToBoard } from '../regions/useExitToBoard';
 import { lastUserSaid } from './worldPeople';
 import { useObjectView } from './useObjectView';
+import { useSurfacePanelView } from './useSurfacePanelView';
 
 const NO_SLOT = () => undefined;
 
@@ -41,7 +42,9 @@ interface ObjectScopedProps { data: CreationNodeData; onExit: () => void; onEdit
  * runtime is a key here plus an entry in `canvasSurfaces.ts`. It is handed nothing: where a surface's doors lead and what it is
  * handed are decided here, from the board, the actions and the chat. (The App surface is NOT in this map: it opens in the World's
  * object panel over the still-visible world — the shared `ObjectPanel`, drawn from `objectView`, with the app kept alive by
- * `CanvasObjectPanelRegion` and laid over the panel's page frame, `objectSlot`.)
+ * `CanvasObjectPanelRegion` and laid over the panel's page frame, `objectSlot`.) Every other surface the World reads
+ * (`canvasWorldReading`) is drawn by that same panel too, as its body (`useSurfacePanelView`): there is ONLY the World, and a
+ * surface never replaces it. Only the flat board, and what is opened from it, is drawn on its own.
  */
 export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLElement | null) => void } = {}) {
   const onScreen = useBoardOnScreen();
@@ -108,113 +111,111 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLEl
   };
   /** The runtimes that also name the object they publish from. */
   const withObjectId = (id: string) => ({ objectId: id });
-  const routed = (
-    <CanvasSurfaceRouter
-          surface={surface}
-          hostSurfaces={hostSurfaces}
-          surfaces={{
-            // The AI scene: a `scene` object's generation panel, entered from its card.
-            // Object-scoped like the runtimes below, so `surfaceNode` going null is what
-            // the effect above turns back into the board.
-            scene3d: surfaceNode && surfaceNode.data.kind === 'scene' ? <CanvasSceneGeneratorPanel
-              objectId={surfaceNode.id}
-              data={surfaceNode.data}
-              onExit={exitSurface}
-              {...editSurfaceNode}
-              // The scene's movie lands on the board as an ordinary `video` object —
-              // the real timeline editor, where music and narration are added.
-              {...(editable ? { onCreateMovie: (draft: SceneMovieDraft) => { appendAtCenter('video', { title: draft.title, status: 'Draft', videoTimeline: draft.videoTimeline, videoSources: draft.videoSources }); } } : {})}
-            /> : null,
-            // The zero-object case of this canvas: the same transcript, the same
-            // composer (docked as the surface's footer), no board. Objects Brain creates during the conversation land on
-            // the board behind it, which is what the footer's live count offers.
-            chat: <CanvasChatSurface
-              {...conversation}
-              composer={chatComposer}
-              onOpenBoard={() => setSurface('graph')}
-              objectCount={nodes.length}
-              participants={roster}
-            />,
-            // The App surface is NOT in this map: it opens in the object panel (below), over the
-            // still-visible world, and stays mounted behind it so a site keeps running when closed.
-            // What the session is worth, read back. Board-scoped for the same reason
-            // `app` is — the metrics are about the whole session, not one card.
-            // What is RUNNING (from Run): deployments, releases, the app — see the component.
-            operate: <CanvasOperateSurface nodes={nodes} onExit={exitToBoard} onOpenApp={() => setSurface('app')} onOpenReleases={() => doors.openReleases()} />,
-            insights: <CanvasInsightsSurface projectId={projectId} onExit={exitToBoard} />,
-            // Measure ▸ Visitors — THE Insights home for this board's app (PRD 33 S7),
-            // board-scoped like Insights: the app it reads is the board's primary app.
-            sessions: <CanvasVisitorsSurface nodes={nodes} onExit={exitToBoard} composeDraft={composeDraft} />,
-            // Reach as a PLACE: the Make-it-real doors laid out as sections.
-            launch: <CanvasLaunchSurface nodes={nodes} doors={doors} onExit={exitToBoard} />,
-            // The idea scratchpad — board-scoped like `insights`. It reads the `idea` cards
-            // straight off `nodes` and writes back through the SAME two board mutations every
-            // other surface uses, so a captured line is a card on this board and nowhere else.
-            // A viewer who cannot edit gets the list with capture disabled, not a missing input.
-            ideas: <CanvasIdeasSurface
-              nodes={nodes}
-              onOpenObject={revealObject}
-              onExit={exitToBoard}
-              {...(editable ? {
-                onCreate: (kind: 'idea' | 'customerInterview' | 'form', data: Partial<CreationNodeData>) => { appendAtCenter(kind, data); },
-                onUpdate: updateNodeData,
-              } : {})}
-            />,
-            // The medium runtimes. Each takes the object the surface is ABOUT (see `objectScoped`).
-            page: objectScoped(CanvasPageSurface, (id) => ({
-              onTailor: (prompt: string) => resume.tailorResumeFromNode(id, prompt),
-              onDetach: (patch: Partial<CreationNodeData>) => resume.detachResumeFromNode(id, patch),
-              shareActions: {
-                create: (kind: 'view' | 'embed') => resume.createResumeShare(id, kind),
-                list: () => resume.listResumeShares(id),
-                revoke: (shareId: string) => resume.revokeResumeShare(id, shareId),
-              },
-            })),
-            // Shipping opens OVER the surface rather than replacing it: distribution is a panel about a build you are still
-            // looking at. Who is on this canvas, and the canvas's OWN invite door — not a second sharing model for games.
-            play: objectScoped(CanvasPlaySurface, (id) => ({
-              onShip: () => openGamePanel(id),
-              players: roster,
-              onInvite: () => setShareOpen(true),
-              objectId: id,
-            })),
-            site: objectScoped(CanvasSiteSurface),
-            timeline: objectScoped(CanvasTimelineSurface),
-            world: objectScoped(CanvasWorldView),
-            // A hand-built 3D model: the part of a `model3d` a card cannot draw is the turn.
-            model3d: objectScoped(CanvasModel3dSurface),
-            // THE ROOM. Same object-scoped shape as the four above, and the same reason
-            // for it: a poll's own axis is the people answering it, which is not a thing
-            // a ~340px card can be. `objectId` goes down so the published question set
-            // points back at the card it came from.
-            facilitate: objectScoped(CanvasFacilitateSurface, withObjectId),
-            // THE FORM. Twin of facilitate: the card is the draft, this is the room
-            // the form is RUN from. Publish/collect/close go through CardActs so Brain
-            // and a person cannot disagree about what the card's `questions` mean.
-            form: objectScoped(CanvasFormSurface, withObjectId),
-            // THE MONTH. It used to be a BOARD surface in the rail — one grid welded to
-            // one reading of one board. A calendar is a thing a person can have several
-            // of (releases, sends, leave, on-call) and a rail entry is a mode you can
-            // only be in one of, so the reading became a value on a `calendar` object and
-            // this became the surface that object opens at full size.
-            //
-            // Note how little the host assembles: the calendar resolves its own source,
-            // reads its own window and routes its own writes. That is deliberate — this
-            // file is the standing god class, and "know how the calendar fetches" is the
-            // kind of knowledge that made it one.
-            calendar: objectScoped(CanvasCalendarSurface, () => ({
-              nodes,
-              onOpenObject: revealObject,
-              ...(editable ? { onEditObject: updateNodeData } : {}),
-            })),
-          }}
-        />);
+  const surfaces: CanvasSurfaceNodes = {
+    // The AI scene: a `scene` object's generation panel, entered from its card.
+    // Object-scoped like the runtimes below, so `surfaceNode` going null is what
+    // the effect above turns back into the board.
+    scene3d: surfaceNode && surfaceNode.data.kind === 'scene' ? <CanvasSceneGeneratorPanel
+      objectId={surfaceNode.id}
+      data={surfaceNode.data}
+      onExit={exitSurface}
+      {...editSurfaceNode}
+      // The scene's movie lands on the board as an ordinary `video` object —
+      // the real timeline editor, where music and narration are added.
+      {...(editable ? { onCreateMovie: (draft: SceneMovieDraft) => { appendAtCenter('video', { title: draft.title, status: 'Draft', videoTimeline: draft.videoTimeline, videoSources: draft.videoSources }); } } : {})}
+    /> : null,
+    // The zero-object case of this canvas: the same transcript, the same
+    // composer (docked as the surface's footer), no board. Objects Brain creates during the conversation land on
+    // the board behind it, which is what the footer's live count offers.
+    chat: <CanvasChatSurface
+      {...conversation}
+      composer={chatComposer}
+      onOpenBoard={() => setSurface('graph')}
+      objectCount={nodes.length}
+      participants={roster}
+    />,
+    // The App surface is NOT in this map: it opens in the object panel (below), over the
+    // still-visible world, and stays mounted behind it so a site keeps running when closed.
+    // What the session is worth, read back. Board-scoped for the same reason
+    // `app` is — the metrics are about the whole session, not one card.
+    // What is RUNNING (from Run): deployments, releases, the app — see the component.
+    operate: <CanvasOperateSurface nodes={nodes} onExit={exitToBoard} onOpenApp={() => setSurface('app')} onOpenReleases={() => doors.openReleases()} />,
+    insights: <CanvasInsightsSurface projectId={projectId} onExit={exitToBoard} />,
+    // Measure ▸ Visitors — THE Insights home for this board's app (PRD 33 S7),
+    // board-scoped like Insights: the app it reads is the board's primary app.
+    sessions: <CanvasVisitorsSurface nodes={nodes} onExit={exitToBoard} composeDraft={composeDraft} />,
+    // Reach as a PLACE: the Make-it-real doors laid out as sections.
+    launch: <CanvasLaunchSurface nodes={nodes} doors={doors} onExit={exitToBoard} />,
+    // The idea scratchpad — board-scoped like `insights`. It reads the `idea` cards
+    // straight off `nodes` and writes back through the SAME two board mutations every
+    // other surface uses, so a captured line is a card on this board and nowhere else.
+    // A viewer who cannot edit gets the list with capture disabled, not a missing input.
+    ideas: <CanvasIdeasSurface
+      nodes={nodes}
+      onOpenObject={revealObject}
+      onExit={exitToBoard}
+      prove={handlers.prove}
+      {...(editable ? {
+        onCreate: (kind: 'idea' | 'customerInterview' | 'form', data: Partial<CreationNodeData>) => { appendAtCenter(kind, data); },
+        onUpdate: updateNodeData,
+      } : {})}
+    />,
+    // The medium runtimes. Each takes the object the surface is ABOUT (see `objectScoped`).
+    page: objectScoped(CanvasPageSurface, (id) => ({
+      onTailor: (prompt: string) => resume.tailorResumeFromNode(id, prompt),
+      onDetach: (patch: Partial<CreationNodeData>) => resume.detachResumeFromNode(id, patch),
+      shareActions: {
+        create: (kind: 'view' | 'embed') => resume.createResumeShare(id, kind),
+        list: () => resume.listResumeShares(id),
+        revoke: (shareId: string) => resume.revokeResumeShare(id, shareId),
+      },
+    })),
+    // Shipping opens OVER the surface rather than replacing it: distribution is a panel about a build you are still
+    // looking at. Who is on this canvas, and the canvas's OWN invite door — not a second sharing model for games.
+    play: objectScoped(CanvasPlaySurface, (id) => ({
+      onShip: () => openGamePanel(id),
+      players: roster,
+      onInvite: () => setShareOpen(true),
+      objectId: id,
+    })),
+    site: objectScoped(CanvasSiteSurface),
+    timeline: objectScoped(CanvasTimelineSurface),
+    world: objectScoped(CanvasWorldView),
+    // A hand-built 3D model: the part of a `model3d` a card cannot draw is the turn.
+    model3d: objectScoped(CanvasModel3dSurface),
+    // THE ROOM. Same object-scoped shape as the four above, and the same reason
+    // for it: a poll's own axis is the people answering it, which is not a thing
+    // a ~340px card can be. `objectId` goes down so the published question set
+    // points back at the card it came from.
+    facilitate: objectScoped(CanvasFacilitateSurface, withObjectId),
+    // THE FORM. Twin of facilitate: the card is the draft, this is the room
+    // the form is RUN from. Publish/collect/close go through CardActs so Brain
+    // and a person cannot disagree about what the card's `questions` mean.
+    form: objectScoped(CanvasFormSurface, withObjectId),
+    // THE MONTH. It used to be a BOARD surface in the rail — one grid welded to
+    // one reading of one board. A calendar is a thing a person can have several
+    // of (releases, sends, leave, on-call) and a rail entry is a mode you can
+    // only be in one of, so the reading became a value on a `calendar` object and
+    // this became the surface that object opens at full size.
+    //
+    // Note how little the host assembles: the calendar resolves its own source,
+    // reads its own window and routes its own writes. That is deliberate — this
+    // file is the standing god class, and "know how the calendar fetches" is the
+    // kind of knowledge that made it one.
+    calendar: objectScoped(CanvasCalendarSurface, () => ({
+      nodes,
+      onOpenObject: revealObject,
+      ...(editable ? { onEditObject: updateNodeData } : {}),
+    })),
+  };
+  const routed = <CanvasSurfaceRouter surface={surface} hostSurfaces={hostSurfaces} surfaces={surfaces} />;
   const worldReading = canvasWorldReading(surface, surfaceOrigin);
+  // In the World every other surface is an object too: the World's ONE object panel draws it over the still-visible world.
+  const panelView = useSurfacePanelView({ surface, body: worldReading ? surfaces[surface] ?? null : null, object: surfaceNode?.data, onClose: exitToBoard });
   if (!onScreen || !worldReading || hostSurfaces?.[surface]) return routed;
   return <BoardAgentWorld
       reading={worldReading}
-      objectView={objectView}
-      objectContent={surfaceDef.scope === 'object' ? routed : undefined}
+      objectView={objectView ?? panelView}
       roomDesigner={<CanvasRoomStage />}
       prompt={surface === 'knowledge' && !promptInBrainPanel ? composer : undefined}
       sessionId={sessionId}

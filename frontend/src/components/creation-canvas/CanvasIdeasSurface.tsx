@@ -12,6 +12,10 @@ import {
 } from '@/lib/ideaLog';
 import { makeSpecDeriveBoard } from '@/lib/specObjects';
 import type { CreationNodeData } from './types';
+import { Icon } from '@/components/ui/Icon';
+import type { CanvasSessionActionHandler } from './CanvasSessionActions';
+import { useCanvasSurfaceActions } from './canvasSurfaceActions';
+import headerStyles from './styles/studioHeader.module.css';
 import { IdeaLogRow } from './IdeaLogRow';
 import { IdeaStageBar, type IdeaStageFilter } from './IdeaStageBar';
 import canvasStyles from './styles/surfaces.module.css';
@@ -37,9 +41,11 @@ export interface CanvasIdeasSurfaceProps {
   onUpdate?: (id: string, patch: Partial<CreationNodeData>) => void;
   /** Returns to the board with this object selected. */
   onOpenObject: (id: string) => void;
-  /** Escape hands the board back. No exit BUTTON, same as `CanvasInsightsSurface`: this
-   *  surface is in the switcher, so pressing Board is the way out. */
+  /** Escape hands the World back. No exit BUTTON, same as `CanvasInsightsSurface`: this
+   *  surface opens in the World's object panel, whose X is the way out. */
   onExit: () => void;
+  /** The session's Prove it (validate the idea), contributed to the panel's bar. Absent or unavailable ⇒ not drawn. */
+  prove?: CanvasSessionActionHandler;
 }
 
 const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
@@ -72,8 +78,18 @@ const text = (value: unknown): string => (typeof value === 'string' ? value.trim
  * `formFromIdea` so Brain's `idea.test` act cannot disagree. The idea's `evidence`
  * then counts both — interviews, experiments, and forms via `IDEA_EVIDENCE_KINDS`.
  */
-export function CanvasIdeasSurface({ nodes, onCreate, onUpdate, onOpenObject, onExit }: CanvasIdeasSurfaceProps) {
+export function CanvasIdeasSurface({ nodes, onCreate, onUpdate, onOpenObject, onExit, prove }: CanvasIdeasSurfaceProps) {
   const t = useTranslations('creationCanvas.surface.ideas');
+  const tCanvas = useTranslations('creationCanvas');
+  // Prove it: published INTO the bar (the World panel's slim bar), like Insights' window select — not a toolbar of its own.
+  const offerProve = prove != null && prove.available !== false;
+  useCanvasSurfaceActions(() => ({
+    controls: prove && offerProve ? (
+      <button type="button" className={headerStyles.pill} data-testid="canvas-ideas-prove" disabled={prove.disabled} onClick={prove.run}>
+        <Icon name="prove-idea" size={null} />{tCanvas('proveIt')}
+      </button>
+    ) : undefined,
+  }), [prove, offerProve, tCanvas]);
   const entries = useMemo(() => ideaLogEntries(nodes), [nodes]);
   const counts = useMemo(() => ideaStageCounts(entries), [entries]);
   const untested = useMemo(() => untestedIdeaCount(entries), [entries]);

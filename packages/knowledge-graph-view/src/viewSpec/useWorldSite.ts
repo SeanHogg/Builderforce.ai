@@ -17,9 +17,8 @@ export interface WorldSiteInputs {
     /** Picks a place in the world (the Selected tab). */
     pickPlace: (id: string) => void;
     picked: string | undefined;
-    /** The host's open object (object mode), and whether a host-rendered object panel is open instead. */
+    /** The host's open object (object mode). */
     objectView: ObjectViewModel | undefined;
-    hostObject: boolean;
     /** Whether the host opens places at all (`onPlace`). */
     canOpen: boolean;
     focusPanel: () => void;
@@ -32,10 +31,10 @@ export function objectAction(view: Pick<ObjectViewModel, 'onRun' | 'onStop' | 'o
     return action === 'run' ? view.onRun : action === 'stop' ? view.onStop : view.onPublish;
 }
 
-export function useWorldSite({ places, openPlace, pickPlace, picked, objectView, hostObject, canOpen, focusPanel, room }: WorldSiteInputs) {
+export function useWorldSite({ places, openPlace, pickPlace, picked, objectView, canOpen, focusPanel, room }: WorldSiteInputs) {
     const [opened, setOpened] = useState<string>();
     const pending = useRef<{ id: string; action: PlaceAction } | null>(null);
-    const hasObject = objectView != null || hostObject;
+    const hasObject = objectView != null;
     // Closing the object puts its place down, and drops an ask still waiting on it.
     useEffect(() => { if (!hasObject) { setOpened(undefined); pending.current = null; } }, [hasObject]);
     const openId = hasObject ? opened ?? picked : undefined;

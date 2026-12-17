@@ -1,0 +1,30 @@
+/* ── THE SURFACE TOOLS (`SurfaceTools`) ─────────────
+   Theme tokens only (the canvas palette remaps per theme); no literal colours. The row sits in the stage toolbar (desktop) and
+   under the phone's app bar (phone) while the flat board is on screen: the way back to the World, then what the board
+   contributes. There is no view tab strip: there is ONLY the World, and every other surface is an object in it. */
+
+.bar {
+  display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; min-width:0; max-width:100%;
+  box-sizing:border-box; padding:2px; color:var(--canvas-ink);
+}
+
+.world {
+  flex:none; display:inline-flex; align-items:center; gap:6px; min-height:28px; padding:2px 10px;
+  border:1px solid var(--canvas-line); border-radius:var(--radius-md); background:var(--canvas-panel-muted); color:var(--canvas-ink);
+  font:600 12px var(--font-sans); white-space:nowrap; cursor:pointer;
+}
+.world:hover, .world:focus-visible { background:var(--canvas-hover); outline:none; }
+.world:focus-visible { outline:2px solid var(--canvas-accent); outline-offset:1px; }
+
+/* What the open view contributes — the surface's own controls and what it reports. */
+.tools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
+/* A contributed group brings its own caption for the command bar; on this slim row the
+   view's tools read as one line, so the caption stays off (the group keeps its aria-label). */
+.tools [class*='barGroupCaption'] { display:none; }
+
+/* A phone: the way back collapses to its glyph; the tools wrap below, never past the 360px column. */
+@media (max-width:640px) {
+  .bar { padding:4px 8px; gap:6px; }
+  .world { min-width:36px; justify-content:center; padding:2px 9px; }
+  .worldLabel { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+}

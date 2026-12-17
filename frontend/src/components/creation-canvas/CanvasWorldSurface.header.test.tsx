@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 /** The web Canvas has ONE header (its top bar), and an opened app is the Selected tab's object panel, not an "Agent" sub-tab. */
 import { render } from '@testing-library/react';
-import { isValidElement, type ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 const seen = vi.hoisted(() => ({ props: undefined as Record<string, unknown> | undefined }));
@@ -52,14 +51,6 @@ describe('CanvasWorldSurface header and object panel', () => {
     expect((seen.props?.tabPanels as { selected?: unknown }).selected).toBeUndefined();
     expect(seen.props?.widePanel).toBe(true);
     expect(seen.props?.focusTab).toEqual({ tab: 'selected', nonce: 0 });
-  });
-
-  it('regression: an object-scoped runtime is the object panel\'s content, a flex slot', () => {
-    render(<CanvasWorldSurface projectId={7} objectContent={<p>page</p>} />);
-    const panel = seen.props?.objectPanel as ReactElement<{ className?: string }>;
-    expect(isValidElement(panel)).toBe(true);
-    expect(panel.props.className).toBe('aw-object-slot');
-    expect(seen.props?.objectView).toBeUndefined();
   });
 
   it('regression: with nothing opened there is no object panel', () => {

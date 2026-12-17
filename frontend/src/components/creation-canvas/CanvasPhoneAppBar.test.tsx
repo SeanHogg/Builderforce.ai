@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { CanvasPhoneAppBar } from './CanvasPhoneAppBar';
-import { CanvasSurfaceStrip } from './CanvasSurfaceStrip';
 import { renderWithPhase } from './phase/testPhaseProvider';
 
 vi.mock('next-intl', async () => (await import('@/test/realCatalogTranslations'))
@@ -19,8 +18,6 @@ function renderBar(overrides: Partial<React.ComponentProps<typeof CanvasPhoneApp
       title="Dog walking for towers"
       phase="idea"
       onPhaseChange={vi.fn()}
-      surface="graph"
-      onSurfaceChange={vi.fn()}
       roster={faces}
       boardMenu={<button type="button">More session actions</button>}
       {...overrides}
@@ -83,8 +80,6 @@ describe('CanvasPhoneAppBar', () => {
         title="Dog walking for towers"
         phase="idea"
         onPhaseChange={onPhaseChange}
-        surface="graph"
-        onSurfaceChange={vi.fn()}
         roster={faces}
         boardMenu={<button type="button">More session actions</button>}
       />,
@@ -113,32 +108,11 @@ describe('CanvasPhoneAppBar', () => {
 
   it('marks a phase whose own output exists as done', () => {
     renderWithPhase(
-      <CanvasPhoneAppBar title="T" phase="make" onPhaseChange={vi.fn()} surface="graph" onSurfaceChange={vi.fn()} roster={[]} boardMenu={null} />,
+      <CanvasPhoneAppBar title="T" phase="make" onPhaseChange={vi.fn()} roster={[]} boardMenu={null} />,
       { phase: 'make', signals: { hasIdea: true } },
     );
     fireEvent.click(screen.getByTestId('canvas-app-bar-stage'));
     const idea = within(screen.getByTestId('canvas-stage-sheet')).getByRole('tab', { name: 'Idea, Done' });
     expect(idea).toHaveAttribute('data-state', 'done');
-  });
-});
-
-/** The phone's tab strip offers what the desktop card offers: the phase's surfaces (W13). */
-describe('CanvasSurfaceStrip under a phase', () => {
-  const offered = () => within(screen.getByTestId('canvas-surface-strip')).getAllByRole('button').map((button) => button.textContent?.trim());
-
-  it('narrows to the phase: Idea has Knowledge but no App, Run adds Operate, Reach adds Launch', () => {
-    const { rerenderWithPhase } = renderWithPhase(<CanvasSurfaceStrip surface="graph" onChange={vi.fn()} />, { phase: 'idea' });
-    expect(offered()).toEqual(['Chat', 'Board', 'Ideas', 'Knowledge', 'Room']);
-    rerenderWithPhase(<CanvasSurfaceStrip surface="graph" onChange={vi.fn()} />, { phase: 'run' });
-    expect(offered()).toEqual(['Chat', 'Board', 'Ideas', 'Knowledge', 'Room', 'App', 'Operate']);
-    rerenderWithPhase(<CanvasSurfaceStrip surface="graph" onChange={vi.fn()} />, { phase: 'reach' });
-    expect(offered()).toEqual(['Chat', 'Board', 'Ideas', 'Knowledge', 'Room', 'App', 'Operate', 'Insights', 'Visitors', 'Launch']);
-  });
-
-  it('draws an icon for every surface it offers, Operate and Launch included', () => {
-    renderWithPhase(<CanvasSurfaceStrip surface="graph" onChange={vi.fn()} />, { phase: 'reach' });
-    for (const button of within(screen.getByTestId('canvas-surface-strip')).getAllByRole('button')) {
-      expect(button.querySelector('svg'), button.textContent ?? '').not.toBeNull();
-    }
   });
 });

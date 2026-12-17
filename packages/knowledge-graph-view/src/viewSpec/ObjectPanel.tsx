@@ -111,7 +111,10 @@ export function ObjectPanel({ copy, view }: { copy: AgentWorldCopy; view: Object
     // The address row: the host's own when it has one (it carries its address, size and Open), else the panel's. A host-slot
     // page is sized by its host, so the panel's device switch is not drawn over it (a Code reading must not shrink to a phone).
     const status = view.status != null ? <span className="aw-ostatus" data-testid="agent-world-object-status">{view.status}</span> : null;
-    const bar = <>{view.toolbar ?? <><Address copy={copy} view={view} state={state} />{newTab}{view.bodySlot ? null : devices}</>}{status}</>;
+    // A host surface that is not a page (`chromeless`) has no address, device switch or foot: its bar is only the host's own
+    // controls and status (a slim bar, drawn only when there are some).
+    const bar = view.chromeless ? <>{view.toolbar}{status}</> : <>{view.toolbar ?? <><Address copy={copy} view={view} state={state} />{newTab}{view.bodySlot ? null : devices}</>}{status}</>;
+    const showBar = !view.chromeless || view.toolbar != null || status != null;
     const body = <Body copy={copy} view={view} state={state} device={device} editing={editing} />;
     if (full) return (
         <div className="aw-objfull" role="dialog" aria-modal="true" aria-label={view.title} tabIndex={-1} ref={dialog} data-testid="agent-world-object-full">
@@ -129,13 +132,13 @@ export function ObjectPanel({ copy, view }: { copy: AgentWorldCopy; view: Object
                 <button type="button" className="ds-btn sm icon" data-testid="agent-world-object-fullscreen" ref={trigger} aria-label={copy.fullScreen} title={copy.fullScreen} onClick={openFull}><Icon name="fullscreen" size={14} /></button>
                 <button type="button" className="ds-btn sm icon" data-testid="agent-world-object-close" aria-label={copy.close} title={copy.close} onClick={view.onClose}><Icon name="close" size={14} /></button>
             </div>
-            <div className="aw-obar" data-testid="agent-world-object-bar">
+            {showBar && <div className="aw-obar" data-testid="agent-world-object-bar" data-slim={view.chromeless || undefined}>
                 {bar}
                 {view.onSelectToEdit && <button type="button" className="ds-btn sm" aria-pressed={editing} onClick={() => { setEditing(!editing); view.onSelectToEdit?.(!editing); }}>
                     <Icon name="cursor" size={14} /><span>{copy.selectToEdit}</span></button>}
-            </div>
+            </div>}
             {body}
-            <ObjectFoot copy={copy} view={view} foot={foot} setFoot={setFoot} />
+            {view.chromeless ? null : <ObjectFoot copy={copy} view={view} foot={foot} setFoot={setFoot} />}
         </section>
     );
 }

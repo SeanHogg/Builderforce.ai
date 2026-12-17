@@ -94,7 +94,8 @@ test.describe('Canvas offline and outage acceptance', () => {
 
     await page.goto(`/create/${boardId}?surface=graph`);
     await expect(page).toHaveURL(new RegExp(`/create/local\\?surface=graph&board=${boardId}`));
-    await expect(page.getByRole('tab', { name: 'Board', exact: true })).toHaveAttribute('aria-selected', 'true');
+    // The flat board (there is no surface tab strip — only the World): its row hands the World back.
+    await expect(page.getByTestId('surface-tools-world')).toBeVisible();
 
     await context.setOffline(false);
     await page.reload();

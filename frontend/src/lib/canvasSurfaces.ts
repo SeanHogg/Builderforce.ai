@@ -30,9 +30,10 @@
  *
  * ── ADDING A SURFACE ─────────────────────────────────────────────────────────────
  *   1. an entry in `CANVAS_SURFACES` below, including its `composerIntents`,
- *   2. `creationCanvas.surface.<id>.{label,enter,active}` in ALL FIVE catalogs,
- *   3. the ReactNode in the host's `surfaces` map (see `CanvasSurfaceRouter`).
- * Nothing else branches: the rail, the stylesheet, the Brain placement, the composer's
+ *   2. `creationCanvas.surface.<id>.label` in ALL FIVE catalogs (its World place and panel title),
+ *   3. the ReactNode in the host's `surfaces` map (see `CanvasSurfaceRouter`),
+ *   4. for a board surface, its landmark in the World (`SURFACE_LANDMARKS`), the place it opens from.
+ * Nothing else branches: the World's places, the stylesheet, the Brain placement, the composer's
  * verb and the stored preference all read the flags.
  */
 
@@ -44,12 +45,12 @@ export type CanvasSurfaceId = 'chat' | 'graph' | 'ideas' | 'knowledge' | 'scene3
  * What a surface is ABOUT.
  *
  * `board` surfaces read the whole session — the graph, the space, the conversation — and
- * you switch to one from the rail with nothing selected.
+ * you open one from its place in the World with nothing selected.
  *
  * `object` surfaces read ONE object at full size, because a resume, a playable build and a
  * multi-track edit are all things a ~340px card can only preview. They are entered FROM an
- * object and are meaningless without one, which is why they never appear in the rail's
- * switcher and why losing their target returns you to the board.
+ * object and are meaningless without one, which is why they are never a place of their
+ * own in the World and why losing their target returns you to the board.
  */
 export type CanvasSurfaceScope = 'board' | 'object';
 
@@ -284,10 +285,10 @@ export const CANVAS_SURFACES: readonly CanvasSurfaceDef[] = [
 ];
 
 /**
- * The surfaces the rail offers. Object-scoped ones are excluded because pressing "page"
- * with nothing selected has no answer — they are entered from the object that IS the page.
- * The switcher reads this rather than filtering on `scope` itself, so "what belongs in the
- * rail" is decided once, here, beside the entries.
+ * The surfaces the World offers as places of their own (`BoardAgentWorld`'s destinations).
+ * Object-scoped ones are excluded because opening "page" with nothing selected has no answer —
+ * they are entered from the object that IS the page. The World reads this rather than filtering
+ * on `scope` itself, so "what is a place" is decided once, here, beside the entries.
  */
 export function boardCanvasSurfaces(): readonly CanvasSurfaceDef[] {
   return CANVAS_SURFACES.filter((def) => def.scope === 'board').sort((a, b) => a.order - b.order);
@@ -297,15 +298,24 @@ export const DEFAULT_CANVAS_SURFACE: CanvasSurfaceId = 'graph';
 
 const BY_ID = new Map<CanvasSurfaceId, CanvasSurfaceDef>(CANVAS_SURFACES.map((def) => [def.id, def]));
 
-/** The surface's rules. Falls back to the default rather than throwing, so a stale
- *  stored id or a stray query param degrades to the board instead of a blank page. */
-/** The World stays mounted while a creation opened from its drawer is inspected. */
+/**
+ * Which World reading a surface is drawn in, or null when it is drawn on its own (the flat board).
+ *
+ * THERE IS ONLY THE WORLD. Every board surface (Chat, Ideas, App, Operate, Insights, Visitors, Launch) is an object in it: it
+ * opens in the World's ONE object panel over the still-visible world, never as a page that replaces it. `knowledge` is the
+ * World's own knowledge reading, and a surface opened from it stays in that reading. The flat board (`graph`) is the React Flow
+ * tree itself, entered from the World's Board pad, so it has no World reading; an object opened from it (its origin) returns
+ * to it, so it is drawn over the board as before. An object-scoped surface reads in the World when the World opened it.
+ */
 export function canvasWorldReading(surface: CanvasSurfaceId, origin?: CanvasSurfaceId | null): 'room' | 'knowledge' | null {
   if (surface === 'knowledge') return 'knowledge';
-  if (surface === 'room' || surface === 'app') return 'room';
-  return canvasSurfaceDefinition(surface).scope === 'object' && (origin === 'room' || origin === 'knowledge') ? origin : null;
+  if (surface === DEFAULT_CANVAS_SURFACE) return null;
+  if (canvasSurfaceDefinition(surface).scope === 'object') return origin === 'room' || origin === 'knowledge' ? origin : null;
+  return origin === 'knowledge' ? 'knowledge' : 'room';
 }
 
+/** The surface's rules. Falls back to the default rather than throwing, so a stale
+ *  stored id or a stray query param degrades to the board instead of a blank page. */
 export function canvasSurfaceDefinition(id: CanvasSurfaceId): CanvasSurfaceDef {
   return BY_ID.get(id) ?? BY_ID.get(DEFAULT_CANVAS_SURFACE)!;
 }

@@ -204,7 +204,7 @@ export function CanvasSessionActions({
   return <>
     {/* The surface's own status and controls (a running app's Run, Files, Terminal; the
         insights window) are NOT drawn here any more: they are the open view's tools on the ONE
-        view bar over the stage (`WorkspaceViewBar`), which reads the same contribution — so
+        row over the flat board (`SurfaceTools`), which reads the same contribution — so
         what Run does can still never disagree, and there is no second row of them. */}
     {CANVAS_BAR_GROUP_ORDER.map((group) => {
       const slots = groupSlots?.[group];

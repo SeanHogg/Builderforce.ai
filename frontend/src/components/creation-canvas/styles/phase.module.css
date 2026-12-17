@@ -2,12 +2,10 @@
    Split out of CreationCanvas.module.css, which keeps the board shell and the
    canvas palette (`--canvas-*`, light and dark) that every rule here reads. */
 
-/* THE FUSED WIDGET — phase stepper over modality tabs, one card. See
-   `PhaseModalitySelector`. `.phaseModalityGroup` is the flex column the two rows
-   stack in; the host (the phone's sheet) supplies the border and background,
-   so neither row draws one of its own — same "trough IS the card" rule `.surfaceTab`
-   follows. */
-.phaseModalityGroup { display:flex; flex-direction:column; }
+/* THE PHONE'S STAGE SHEET — the phase stepper as rows (`CanvasPhoneAppBar`). `.phaseSheet`
+   is its flex column; the sheet supplies the border and background. There is no modality row
+   under it any more: there is ONLY the World, and every surface is an object in it. */
+.phaseSheet { display:flex; flex-direction:column; }
 .phaseStepper { display:flex; align-items:center; gap:2px; padding:2px 4px 6px; }
 .phaseStep {
   display:inline-flex; align-items:center; gap:5px; padding:4px 8px;
@@ -29,11 +27,8 @@
 .phaseStep[data-stage='measure'][aria-selected='true'] .phaseStepDot { background:var(--stage-measure); }
 .phaseStep[data-stage='reach'][aria-selected='true'] { color:var(--stage-reach); border-color:var(--stage-reach); background:color-mix(in srgb, var(--stage-reach) 14%, transparent); }
 .phaseStep[data-stage='reach'][aria-selected='true'] .phaseStepDot { background:var(--stage-reach); }
-.phaseModalityDivider { height:1px; margin:0 -6px 6px; background:var(--canvas-line); }
-/* Narrow desktop: the stepper is the row most willing to give up its words first — the
-   dot alone still carries the colour, and `aria-selected`/`title` keep the name for
-   anyone not reading it by eye. Same breakpoint `.surfaceTab` gives up its own words at,
-   so the two rows go compact together rather than one outlasting the other. */
+/* Narrow desktop: the stepper gives up its words first — the dot alone still carries the
+   colour, and `aria-selected`/`title` keep the name for anyone not reading it by eye. */
 @media (max-width:1180px) { .phaseStep span:not(.phaseStepDot) { display:none; } .phaseStep { padding:4px 6px; } }
 .edgeOut path { opacity:.35; }
 
@@ -68,8 +63,8 @@
 .phaseStep[data-state='done'] .phaseStepGlyph { color:var(--canvas-ink); }
 .phaseStepStatus { display:block; color:var(--canvas-muted); font-size:11px; font-weight:500; white-space:normal; }
 /* The phone sheet: each phase is a ROW with its status line and the surfaces it adds. */
-.phaseModalityGroup[data-variant='sheet'] .phaseStepper { flex-direction:column; align-items:stretch; gap:4px; }
-.phaseModalityGroup[data-variant='sheet'] .phaseStep { display:grid; grid-template-columns:auto 1fr auto; align-items:center; min-height:44px; padding:6px 12px; border-radius:var(--radius-md); white-space:normal; text-align:left; }
-.phaseModalityGroup[data-variant='sheet'] .phaseStepStatus { grid-column:2 / -1; }
+.phaseSheet[data-variant='sheet'] .phaseStepper { flex-direction:column; align-items:stretch; gap:4px; }
+.phaseSheet[data-variant='sheet'] .phaseStep { display:grid; grid-template-columns:auto 1fr auto; align-items:center; min-height:44px; padding:6px 12px; border-radius:var(--radius-md); white-space:normal; text-align:left; }
+.phaseSheet[data-variant='sheet'] .phaseStepStatus { grid-column:2 / -1; }
 /* The sheet has the width for words the compact desktop card gives up at 1180px. */
-.phaseModalityGroup[data-variant='sheet'] .phaseStep span.phaseStepName { display:inline; }
+.phaseSheet[data-variant='sheet'] .phaseStep span.phaseStepName { display:inline; }
