@@ -824,7 +824,10 @@ export { formatSubagentDiagnostics, type SubagentDiagnosticsInput } from './suba
 export { gatherChatDiagnostics } from './gatherChatDiagnostics';
 // The same capture as DATA — versioned, persisted with the chat, and appended to the
 // copied report so a paste carries both the prose and the machine-readable copy.
-export { buildChatDiagnosticsReport, formatChatDiagnosticsReportJson, chatReportJsonSection, CHAT_DIAGNOSTICS_SCHEMA_VERSION } from './chatDiagnosticsReport';
+export { buildChatDiagnosticsReport, formatChatDiagnosticsReportJson, chatReportJsonSection, chatReportAcceptanceSection, CHAT_DIAGNOSTICS_SCHEMA_VERSION } from './chatDiagnosticsReport';
+// The AE-G001 acceptance check, computed inside the capture (one Web or VSIX paste is the evidence).
+export { pipelineAcceptanceOf, formatPipelineAcceptance, PIPELINE_ACCEPTANCE_CHECKS } from './pipelineAcceptance';
+export type { AcceptanceVerdict, AcceptanceCheck, AcceptanceChild, PipelineAcceptance, PipelineAcceptanceCheckId, PipelineAcceptanceInput } from './pipelineAcceptance';
 export type {
   ChatDiagnosticsReport,
   ChatDiagnosticsProvenance,

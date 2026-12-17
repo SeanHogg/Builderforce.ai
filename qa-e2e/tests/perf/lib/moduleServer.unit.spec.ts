@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { isBare, rewriteSpecifiers } from './rewrite';
-import { fromFsUrl, pickExport, splitSpecifier, toFsUrl } from './resolve';
+import { extensionlessTarget, fromFsUrl, pickExport, splitSpecifier, toFsUrl } from './resolve';
 import { join } from 'node:path';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { isInside, pageShell } from './moduleServer';
 
 const resolve = (specifier: string): string | undefined => (specifier.startsWith('@x/') || specifier === 'react' ? `/@fs/pkg/${specifier}.js` : undefined);
@@ -77,4 +79,25 @@ test('pageShell loads the named page module and surfaces failures on window.perf
   const html = pageShell('knowledge');
   expect(html).toContain("import('/pages/knowledge.mjs')");
   expect(html).toContain('window.perfError');
+});
+
+test('extensionlessTarget maps an extensionless module path to its .js file or directory index', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'bf-perf-ext-'));
+  try {
+    writeFileSync(join(dir, 'Options.js'), '');
+    mkdirSync(join(dir, 'parser'));
+    writeFileSync(join(dir, 'parser', 'index.js'), '');
+    expect(extensionlessTarget(join(dir, 'Options'))).toBe(join(dir, 'Options.js'));
+    expect(extensionlessTarget(join(dir, 'parser'))).toBe(join(dir, 'parser', 'index.js'));
+    expect(extensionlessTarget(join(dir, 'Options.js'))).toBeUndefined();
+    expect(extensionlessTarget(join(dir, 'missing'))).toBeUndefined();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('pickExport takes the first resolving entry of an exports fallback array', () => {
+  const field = { '.': [{ import: { types: './t.d.mts', default: './dist/x.mjs' }, default: './dist/x.umd.js' }, './dist/x.umd.js'], './package.json': './package.json' };
+  expect(pickExport(field, '.')).toBe('./dist/x.mjs');
+  expect(pickExport([{ require: './x.cjs' }, './x.js'], '.')).toBe('./x.js');
 });

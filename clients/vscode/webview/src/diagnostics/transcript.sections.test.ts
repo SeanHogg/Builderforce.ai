@@ -56,7 +56,7 @@ describe('transcript section providers', () => {
     expect(errorSections(input({ error: null }))).toEqual([]);
     expect(jsonSections(input({ report: undefined }))).toEqual([]);
     expect(errorSections(input()).map((s) => s.id)).toEqual(['conversation-error']);
-    expect(jsonSections(input()).map((s) => s.id)).toEqual(['json']);
+    expect(jsonSections(input()).map((s) => s.id)).toEqual(['acceptance', 'json']);
   });
 });
 

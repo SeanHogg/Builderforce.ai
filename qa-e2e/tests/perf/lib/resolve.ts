@@ -4,11 +4,11 @@
  * at (`/@fs/<absolute path>`).
  *
  * `exports` handling is the subset the repo's packages use: string, subpath map, and
- * nested conditions, taking the first of `import` / `browser` / `module` / `default` in
+ * nested conditions and fallback arrays, taking the first of `import` / `browser` / `module` / `default` in
  * the order the package lists them (Node's own rule).
  */
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
-import { dirname, join, resolve as resolvePath } from 'node:path';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { dirname, join, resolve as resolvePath, sep } from 'node:path';
 
 export const FS_PREFIX = '/@fs/';
 const CONDITIONS = new Set(['import', 'browser', 'module', 'default']);
@@ -21,21 +21,29 @@ const ESM_ENTRY_OVERRIDES: Readonly<Record<string, string>> = {
   'esbuild-wasm': 'esm/browser.js',
 };
 
-type ExportsField = string | { [key: string]: ExportsField } | null | undefined;
+type ExportsField = string | readonly ExportsField[] | { [key: string]: ExportsField } | null | undefined;
 
 /** Pick the file an `exports` field maps `subpath` ('.' or './x') to, or undefined. */
 export function pickExport(field: ExportsField, subpath: string): string | undefined {
   if (field === undefined || field === null) return undefined;
-  if (typeof field === 'string') return subpath === '.' ? field : undefined;
-  const keys = Object.keys(field);
-  if (keys.some((key) => key.startsWith('.'))) return pickCondition(field[subpath]);
+  if (typeof field === 'string' || Array.isArray(field)) return subpath === '.' ? pickCondition(field) : undefined;
+  const map = field as { [key: string]: ExportsField };
+  if (Object.keys(map).some((key) => key.startsWith('.'))) return pickCondition(map[subpath]);
   return subpath === '.' ? pickCondition(field) : undefined;
 }
 
 function pickCondition(value: ExportsField): string | undefined {
   if (value === undefined || value === null) return undefined;
   if (typeof value === 'string') return value;
-  for (const [condition, next] of Object.entries(value)) {
+  // A fallback array (`[{ import: … }, './x.js']`): the first entry that resolves, as Node picks it.
+  if (Array.isArray(value)) {
+    for (const entry of value) {
+      const picked = pickCondition(entry);
+      if (picked !== undefined) return picked;
+    }
+    return undefined;
+  }
+  for (const [condition, next] of Object.entries(value as { [key: string]: ExportsField })) {
     if (!CONDITIONS.has(condition)) continue;
     const picked = pickCondition(next);
     if (picked !== undefined) return picked;
@@ -87,7 +95,18 @@ function entryOf(packageDir: string, subpath: string, name: string): string | un
   const mapped = manifest.exports !== undefined
     ? pickExport(manifest.exports, subpath)
     : subpath === '.' ? (manifest.module ?? manifest.main ?? 'index.js') : subpath;
-  return mapped === undefined ? undefined : resolvePath(packageDir, mapped);
+  if (mapped === undefined) return undefined;
+  const entry = resolvePath(packageDir, mapped);
+  return extensionlessTarget(entry) ?? entry;
+}
+
+/** Node's file resolution for an extensionless relative import (`./x` -> `./x.js`, `./x.mjs`, `./x/index.js`), as bundlers apply it. */
+const EXTENSIONLESS_CANDIDATES = ['.js', '.mjs', `${sep}index.js`, `${sep}index.mjs`];
+
+/** The file an extensionless module path stands for, or undefined when `file` is itself a file or nothing matches. */
+export function extensionlessTarget(file: string): string | undefined {
+  if (existsSync(file) && statSync(file).isFile()) return undefined;
+  return EXTENSIONLESS_CANDIDATES.map((suffix) => file + suffix).find((candidate) => existsSync(candidate) && statSync(candidate).isFile());
 }
 
 export type Resolver = (specifier: string, importerDir: string) => string | undefined;

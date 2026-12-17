@@ -2,6 +2,10 @@
 
 All notable changes to the BuilderForce VS Code extension are documented here.
 
+## [2026.11.305]
+
+- **Copy diagnostics checks the run for you.** The copied report now includes a `pipeline.acceptance` section. It marks each check (build, route, stages, sub-agent, nested spawn) pass, fail, unverified or not observed, using only data already in the report, and says whether the run is accepted.
+
 ## [2026.11.304]
 
 - **Launch sizes read naturally.** The app launcher shows file sizes in the right unit (KB, MB or GB) instead of always in megabytes, in every language.

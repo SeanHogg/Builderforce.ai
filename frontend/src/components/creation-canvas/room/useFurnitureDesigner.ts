@@ -40,7 +40,7 @@ export interface FurnitureDesigner {
  * `addRoomFurniture`), so the designer, Brain and the tests cannot disagree about
  * whether a screen belongs on the floor.
  */
-export function useFurnitureDesigner(design: CanvasRoomDesign, commit: (next: CanvasRoomDesign) => void, enabled: boolean): FurnitureDesigner {
+export function useFurnitureDesigner(design: CanvasRoomDesign, commit: (next: CanvasRoomDesign) => void, enabled: boolean, { listenForKeys = true } = {}): FurnitureDesigner {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   // The ONE drag preview (shared with the Agent World's HQ room): the put-down commits what was DRAWN, once.
   const { shown, current, latest, show, begin, end } = useRoomDragPreview(design, enabled);
@@ -89,7 +89,7 @@ export function useFurnitureDesigner(design: CanvasRoomDesign, commit: (next: Ca
   // Delete removes and R turns the selected piece — the ONE designer key rule the Agent
   // World's Design mode uses too (`designKeyAction`). Never while somebody is typing into a field.
   useEffect(() => {
-    if (!activeId) return undefined;
+    if (!listenForKeys || !activeId) return undefined;
     const onKey = (event: KeyboardEvent) => {
       if (isTypingTarget(event.target)) return;
       const action = designKeyAction(event.key, event.shiftKey, event.code);
@@ -98,7 +98,7 @@ export function useFurnitureDesigner(design: CanvasRoomDesign, commit: (next: Ca
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [activeId, removeSelected, rotateSelected]);
+  }, [listenForKeys, activeId, removeSelected, rotateSelected]);
 
   return { shown, selected, select: setSelectedId, designing, add, patchSelected, rotateSelected, removeSelected };
 }

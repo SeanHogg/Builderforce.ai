@@ -1,6 +1,6 @@
 # Agent World: one 3D world for code, agents and the Canvas
 
-Status: P0–P5 and the fidelity pass shipped (DONE.md, 2026-12-17). P6–P8 open under `AE-G082`. Updated 2026-12-17.
+Status: P0–P5 and the fidelity pass shipped (DONE.md, 2026-12-17). P6 shipped (DONE.md, 2026-12-17). P7–P8 open under `AE-G082`. Updated 2026-12-17.
 Mockup: [`.builderforce/design/agent-world.html`](../../.builderforce/design/agent-world.html), built from `agent-world.src.html` by `node build-code-visualizer.mjs agent-world`.
 Gaps: `AE-G082` (this program) and `AE-G083` (broken ViewSpec seams). Supersedes the scattered parts of `AE-G059`, `AE-G057` §10 and `UX-07` that describe separate 3D scenes.
 
@@ -325,11 +325,11 @@ The VSIX maps the tokens onto `--vscode-*`. The 3D stage reads colours through t
 | **P3** World placement | Add the layer level to semantic zoom. The `world` placement: districts, skyscrapers with storeys, rooms, exploded interior, elevator. The Map camera becomes the World. | `StationMark`, `TowerMark`, `PathStrip` | Mockup geometry matches in headless screenshots at 1600, 1220, 760 and 360 px, dark and light | Shipped (DONE.md) |
 | **P4** Agents and asks | `AgentLayer` (instanced crowd, plates with declutter, tethers), `AskCard` (overlay, panel, agent), `AskPort` on the approval inbox, chat visibility (eye) and focus dimming | `agent-world` `view.ts`, `geometry.ts`, `labels.ts`, `styles.ts` | An approval answered in the world releases the run; answered in the chat, the world updates | Shipped (DONE.md) |
 | **P5** Shell and hosts | `AgentWorldSurface` (§4.7): the ONE left slide-out panel (Needs you, Chats, Agents, Selected, Reviews, Changes, Places and per-place tabs; no right inspector), timeline with Live/commit/range replay, the construction site sign and site states (§4.6) driven by the existing review/load state machines. Every row of §4.5 D–E gets its place; `auditResults`, Project 360, the board panel and the Visualizer's Knowledge/Canvas/Changes switch are deleted. The VSIX panel and the web `CanvasWorldSurface` use it. The launcher plugin opens it. ViewSpec gains `chat`, `agents` and `replay`. | `AgentWorldView.tsx`, `CanvasKnowledgeSurface` (merged), the launcher DOM mount | One component and one experience on both hosts | Shipped (DONE.md) |
-| **P6** The Canvas folds in | Room designer, board cards on the ground, kiosks (App, Insights, Terminal), sources, creations, the game portal | the remaining `world3d` scene code | Canvas tabs reach the same objects; `.room.json` round-trips unchanged | In progress: P6.1 this pass |
+| **P6** The Canvas folds in | Room designer, board cards on the ground, kiosks (App, Insights, Terminal), sources, creations, the game portal | the remaining `world3d` scene code | Canvas tabs reach the same objects; `.room.json` round-trips unchanged | Shipped (P6.1–P6.4, DONE.md 2026-12-17) |
 | **P7** Questions in the world | Review as a reviewer workforce, findings as paint, clean-ups as scaffolding plus a proposed-commit replay, fundamentals as asks | the separate review drawer flow | The three questions answered without leaving the world | Open |
 | **P8** Retire and measure | `Graph2D`, `MindMap` and the other B8 deletions, one `CodeSurface` (`AE-G060`), the three diff copies merged into one, chunk splits for `AE-G061` | the legacy renderers | Bundle budget, 60 fps with 50 agents and 5k marks, no heap regression (`AE-G077`) | Open |
 
-Each phase is one Sonnet implementation brief, followed by one fresh review of the whole diff (Opus for P1's hub security and P2's cross-package moves).
+The plan assigns one implementation brief per phase through P5 and four per phase for P6–P8 (§5.1). Each Sonnet brief gets a fresh review of the whole diff (Opus for P1's hub security and P2's cross-package moves).
 
 ### 5.1 Remaining work, brief by brief
 
@@ -337,15 +337,15 @@ Each brief is one pass with its own gate. A brief that deletes files deletes the
 
 | Brief | Scope | Gate |
 |---|---|---|
-| **P6.1** Room design tab | The World's Room design tab renders only `RoomDesignerRail` (`room/WorldRoomDesignTab.tsx`) against the shared `useRoomDesign` reading; no second 3D scene. `stage/CanvasRoomStage.tsx` is deleted. Known follow-up: a piece selected in the World and a piece selected in the rail are separate selections. | `.room.json` download, upload and save round-trip unchanged; a furniture move in the World shows in the rail |
-| **P6.2** Board cards on the ground | Board cards drawn as flat World objects | Opening a card uses `ObjectPanel` |
-| **P6.3** Kiosks | App, Insights and Terminal kiosks open their existing panels | Each kiosk opens its panel in the object panel |
-| **P6.4** Sources, creations, game portal | `CanvasPlaySurface` and `CanvasWorldView` (`world` / `play` surfaces) open through the object panel. Deletes `world3d/{Scene3D,WorldViewport,LazyWorldViewport}.tsx` and `CanvasRoomSurface.tsx` | Canvas tabs reach the same objects; nothing imports the deleted files |
+| **P6.1** Room design tab | Shipped 2026-12-17. The World's Room design tab renders only `RoomDesignerRail` (`room/WorldRoomDesignTab.tsx`) against the shared `useRoomDesign` reading; no second 3D scene. `stage/CanvasRoomStage.tsx` is deleted. Known follow-up: a piece selected in the World and a piece selected in the rail are separate selections. | `.room.json` download, upload and save round-trip unchanged; a furniture move in the World shows in the rail |
+| **P6.2** Board cards on the ground | Shipped 2026-12-17. Every board card lies on the ground as a World object (`stage/BoardAgentWorld.tsx`). A card with an authoring surface opens that surface; a card that IS its object (note, task, metric…) opens its own board face (`CanvasNodeFace` through `renderThreeDCard`) in the object panel (`stage/useBoardCardPanelView.ts`). Opening any other place closes the card. | Opening a card uses `ObjectPanel` (`stage/BoardAgentWorld.cards.test.tsx`) |
+| **P6.3** Kiosks | Shipped 2026-12-17. App, Insights, Operations and Launch already open in the object panel (`useObjectView` / `useSurfacePanelView`). The Terminal kiosk is added: it stands when the board has an app and opens that app on its terminal (`openAppPanel`, the Ctrl+` door). | Each kiosk opens its panel in the object panel |
+| **P6.4** Sources, creations, game portal | Shipped 2026-12-17. `CanvasPlaySurface` and `CanvasWorldView` (`world` / `play` objects) open through the object panel (object-scoped surfaces in `useSurfacePanelView`). `CanvasRoomSurface.tsx` and everything only it used are deleted (room level stage, roster, fallback, media, diorama, seat mark, `RoomStations`, mode bar, room creation items, mesh model, `LoadFailureBoundary`) with their tests. `world3d/{Scene3D,WorldViewport,LazyWorldViewport}.tsx` stay: they are the runtime of a `world` / `play` creation drawn inside the panel and already sit on stage3d's `StageViewport` (P2); their removal moves to P8.1. | Canvas tabs reach the same objects; nothing imports the deleted files |
 | **P7.1** Reviewer workforce | Review runs as a reviewer workforce | A review run shows as agents in the World |
 | **P7.2** Findings as paint | Findings shown as paint on buildings | Each finding is reachable from its building |
 | **P7.3** Clean-ups | Clean-ups shown as scaffolding, with a proposed-commit replay | A clean-up replays before it is accepted |
 | **P7.4** Fundamentals as asks | Fundamentals shown as ask cards. Deletes the separate review drawer flow | The three questions answered without leaving the World |
-| **P8.1** Retire renderers | Delete the legacy renderers (B8 list) | Nothing imports them |
+| **P8.1** Retire renderers | Delete the legacy renderers (B8 list) and `world3d/{Scene3D,WorldViewport,LazyWorldViewport}.tsx` once `world` / `play` creations draw on the World's own stage | Nothing imports them |
 | **P8.2** One `CodeSurface` | One `CodeSurface` (`AE-G060`), one diff copy instead of three | One code editor and one diff on both hosts |
 | **P8.3** Chunk splits | Chunk splits for `AE-G061` | The 3D chunk stays lazy on both hosts |
 | **P8.4** Measure | Bundle budget, 60 fps with 50 agents and 5k marks, no heap regression (`AE-G077`) | The three budgets measured and met |

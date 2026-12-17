@@ -1,3 +1,4 @@
+import { findLocalAgent, LOCAL_AGENT_CATALOG, type LocalAgentCatalogEntry } from "@builderforce/local-agent-catalog";
 import { anthropicFamilyAliases } from "@builderforce/model-catalog";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import type { CliBackendConfig } from "../config/types.js";
@@ -5,7 +6,7 @@ import {
   CLI_FRESH_WATCHDOG_DEFAULTS,
   CLI_RESUME_WATCHDOG_DEFAULTS,
 } from "./cli-watchdog-defaults.js";
-import { normalizeProviderId } from "./model-selection.js";
+import { findNormalizedProviderValue, normalizeProviderId } from "./model-selection.js";
 
 export type ResolvedCliBackend = {
   id: string;
@@ -23,7 +24,17 @@ const CLAUDE_MODEL_ALIASES: Record<string, string> = Object.fromEntries(
   Object.entries(anthropicFamilyAliases()).filter(([, family]) => CLI_MODEL_FAMILIES.has(family)),
 );
 
-const DEFAULT_CLAUDE_BACKEND: CliBackendConfig = {
+function defaultReliability() {
+  return {
+    watchdog: {
+      fresh: { ...CLI_FRESH_WATCHDOG_DEFAULTS },
+      resume: { ...CLI_RESUME_WATCHDOG_DEFAULTS },
+    },
+  };
+}
+
+/** The one-shot Claude Code CLI mode for existing CLI configurations. */
+const LEGACY_CLAUDE_CLI_BACKEND: CliBackendConfig = {
   command: "claude",
   args: ["-p", "--output-format", "json", "--dangerously-skip-permissions"],
   resumeArgs: [
@@ -45,16 +56,12 @@ const DEFAULT_CLAUDE_BACKEND: CliBackendConfig = {
   systemPromptMode: "append",
   systemPromptWhen: "first",
   clearEnv: ["ANTHROPIC_API_KEY", "ANTHROPIC_API_KEY_OLD"],
-  reliability: {
-    watchdog: {
-      fresh: { ...CLI_FRESH_WATCHDOG_DEFAULTS },
-      resume: { ...CLI_RESUME_WATCHDOG_DEFAULTS },
-    },
-  },
+  reliability: defaultReliability(),
   serialize: true,
 };
 
-const DEFAULT_CODEX_BACKEND: CliBackendConfig = {
+/** The one-shot `codex exec` mode for existing CLI configurations. */
+const LEGACY_CODEX_CLI_BACKEND: CliBackendConfig = {
   command: "codex",
   args: ["exec", "--json", "--color", "never", "--sandbox", "read-only", "--skip-git-repo-check"],
   resumeArgs: [
@@ -75,29 +82,42 @@ const DEFAULT_CODEX_BACKEND: CliBackendConfig = {
   sessionMode: "existing",
   imageArg: "--image",
   imageMode: "repeat",
-  reliability: {
-    watchdog: {
-      fresh: { ...CLI_FRESH_WATCHDOG_DEFAULTS },
-      resume: { ...CLI_RESUME_WATCHDOG_DEFAULTS },
-    },
-  },
+  reliability: defaultReliability(),
   serialize: true,
 };
 
-function normalizeBackendKey(key: string): string {
-  return normalizeProviderId(key);
+/** The runtime's historic backend ids, mapped to the catalog agent they now launch by default. */
+const LEGACY_BACKENDS = new Map([
+  ["claude-cli", { catalogId: "claude-code", cli: LEGACY_CLAUDE_CLI_BACKEND }],
+  ["codex-cli", { catalogId: "codex", cli: LEGACY_CODEX_CLI_BACKEND }],
+]);
+
+function acpBackendFor(entry: LocalAgentCatalogEntry): CliBackendConfig {
+  return {
+    protocol: "acp",
+    command: entry.launch.command,
+    args: [...entry.launch.args],
+    reliability: defaultReliability(),
+    serialize: true,
+  };
 }
 
-function pickBackendConfig(
-  config: Record<string, CliBackendConfig>,
-  normalizedId: string,
-): CliBackendConfig | undefined {
-  for (const [key, entry] of Object.entries(config)) {
-    if (normalizeBackendKey(key) === normalizedId) {
-      return entry;
-    }
+/**
+ * Use the catalog for unconfigured agents and explicit ACP overrides. An override with
+ * `protocol: "cli"` or no protocol keeps the pre-catalog CLI behavior. Only `claude-cli`
+ * and `codex-cli` have CLI defaults. Other commands keep their own arguments.
+ */
+function builtInBackend(normalized: string, override?: CliBackendConfig): CliBackendConfig | undefined {
+  const legacy = LEGACY_BACKENDS.get(normalized);
+  if (override && override.protocol !== "acp") {
+    return legacy?.cli;
   }
-  return undefined;
+  const entry = findLocalAgent(legacy?.catalogId ?? normalized);
+  return entry ? acpBackendFor(entry) : undefined;
+}
+
+function normalizeBackendKey(key: string): string {
+  return normalizeProviderId(key);
 }
 
 function mergeBackendConfig(base: CliBackendConfig, override?: CliBackendConfig): CliBackendConfig {
@@ -138,10 +158,9 @@ function mergeBackendConfig(base: CliBackendConfig, override?: CliBackendConfig)
 }
 
 export function resolveCliBackendIds(cfg?: BuilderForceAgentsConfig): Set<string> {
-  const ids = new Set<string>([
-    normalizeBackendKey("claude-cli"),
-    normalizeBackendKey("codex-cli"),
-  ]);
+  const ids = new Set<string>(
+    [...LEGACY_BACKENDS.keys(), ...LOCAL_AGENT_CATALOG.map((a) => a.id)].map(normalizeBackendKey),
+  );
   const configured = cfg?.agents?.defaults?.cliBackends ?? {};
   for (const key of Object.keys(configured)) {
     ids.add(normalizeBackendKey(key));
@@ -155,23 +174,13 @@ export function resolveCliBackendConfig(
 ): ResolvedCliBackend | null {
   const normalized = normalizeBackendKey(provider);
   const configured = cfg?.agents?.defaults?.cliBackends ?? {};
-  const override = pickBackendConfig(configured, normalized);
+  const override = findNormalizedProviderValue(configured, normalized);
 
-  if (normalized === "claude-cli") {
-    const merged = mergeBackendConfig(DEFAULT_CLAUDE_BACKEND, override);
+  const base = builtInBackend(normalized, override);
+  if (base) {
+    const merged = mergeBackendConfig(base, override);
     const command = merged.command?.trim();
-    if (!command) {
-      return null;
-    }
-    return { id: normalized, config: { ...merged, command } };
-  }
-  if (normalized === "codex-cli") {
-    const merged = mergeBackendConfig(DEFAULT_CODEX_BACKEND, override);
-    const command = merged.command?.trim();
-    if (!command) {
-      return null;
-    }
-    return { id: normalized, config: { ...merged, command } };
+    return command ? { id: normalized, config: { ...merged, command } } : null;
   }
 
   if (!override) {

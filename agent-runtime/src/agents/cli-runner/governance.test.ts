@@ -117,7 +117,10 @@ describe("a CLI primary under model fallback", () => {
 
 describe("directive gates on a resumed CLI session", () => {
   const governance = renderPolicyDirectives([directive]);
-  const backend = resolveCliBackendConfig("claude-cli", undefined)!.config;
+  // The one-shot CLI mode (the system-prompt arg is a CLI concept; the ACP default brings its own prompt).
+  const backend = resolveCliBackendConfig("claude-cli", {
+    agents: { defaults: { cliBackends: { "claude-cli": { protocol: "cli", command: "claude" } } } },
+  })!.config;
 
   it("a new session carries them in the system prompt it is sent, and the prompt is untouched", () => {
     const systemPrompt = buildSystemPrompt({ workspaceDir: agentDirFor(), tools: [], modelDisplay: "claude-cli/opus", extraSystemPrompt: governance });

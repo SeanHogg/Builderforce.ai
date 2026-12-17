@@ -21,6 +21,7 @@ vi.mock('../CanvasFacilitateSurface', () => ({ CanvasFacilitateSurface: probe.ma
 vi.mock('../CanvasFormSurface', () => ({ CanvasFormSurface: probe.make('form') }));
 vi.mock('../CanvasCalendarSurface', () => ({ CanvasCalendarSurface: probe.make('calendar') }));
 vi.mock('../canvasLazyPanels', () => ({
+  WorldRoomDesignTab: () => null,
   CanvasKnowledgeSurface: probe.make('knowledgeSurface'),
   CanvasWorldSurface: probe.make('world'),
   CanvasModel3dSurface: probe.make('model3d'),
@@ -34,7 +35,6 @@ vi.mock('../CanvasVisitorsSurface', () => ({ CanvasVisitorsSurface: probe.make('
 vi.mock('../CanvasOperateSurface', () => ({ CanvasOperateSurface: probe.make('operate') }));
 vi.mock('../CanvasLaunchSurface', () => ({ CanvasLaunchSurface: probe.make('launch') }));
 vi.mock('./CanvasDockContent', () => ({ CanvasDockContent: () => null }));
-vi.mock('../room/WorldRoomDesignTab', () => ({ WorldRoomDesignTab: () => null }));
 vi.mock('../CanvasIdeasSurface', () => ({ CanvasIdeasSurface: probe.make('ideas') }));
 
 const { CanvasTestValues } = await import('../testing/CanvasTestValues');

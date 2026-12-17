@@ -1,0 +1,17 @@
+{
+  "name": "@builderforce/local-agent-catalog",
+  "version": "2026.12.17",
+  "private": true,
+  "type": "module",
+  "description": "The local ACP agent catalog the VSIX and agent-runtime both launch from: id, label, the binary to detect on PATH and the ACP launch command. Pure data, dependency-free and I/O-free by contract.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "4.1.12"
+  }
+}

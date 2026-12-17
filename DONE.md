@@ -1,3 +1,14 @@
+## ✅ RESOLVED 2026-12-17 — AE-G082 Agent World P6: the room designer, board cards and kiosks fold into the World
+
+The Canvas's own 3D room is gone: every board object is reached in the World and opens in the one left object panel (`docs/specs/agent-world.md` §5.1, P6.1–P6.4). Agent World is now 7 of 9 phases; P7 (reviews in the World) and P8 (retire and measure) stay open under `AE-G082`.
+
+- **P6.1 Room design tab.** `room/WorldRoomDesignTab.tsx` renders only `RoomDesignerRail` against the shared `useRoomDesign` reading; no second 3D scene. Follow-up: a piece selected in the World and one selected in the rail are still separate selections.
+- **P6.2 Board cards on the ground.** Every board card is a World object (`stage/BoardAgentWorld.tsx`). A card with an authoring surface opens it; a card that is its own object (note, task, metric…) opens its board face (`CanvasNodeFace` via `renderThreeDCard`) in the object panel (`stage/useBoardCardPanelView.ts`). Opening any other place closes the card.
+- **P6.3 Kiosks.** The Terminal kiosk stands when the board has an app and opens that app on its terminal (`openAppPanel`, the Ctrl+` door); App, Insights, Operations and Launch already opened in the panel.
+- **P6.4 Sources, creations, game portal.** `world` / `play` objects open through the object panel (`useSurfacePanelView`). `CanvasRoomSurface.tsx` and everything only it used (room level stage, roster, fallback, media, diorama, seat mark, `RoomStations`, mode bar, room creation items, mesh model, `LoadFailureBoundary`) are deleted with their tests. `world3d/{Scene3D,WorldViewport,LazyWorldViewport}.tsx` move to P8.1.
+- **Also in this change.** Object titles are renamed in the panel through the board's one card writer (`stage/useObjectRename.ts`), and the panel's Expand opens over the site header (`packages/knowledge-graph-view` `ObjectPanel`).
+- **Tests.** `BoardAgentWorld.cards.test.tsx`, `WorldRoomDesignTab.test.tsx`, `CanvasSurfaceStage.worldPanel.test.tsx`, `useSurfacePanelView.test.tsx`, `oneStage.regression.test.tsx`, `objectPanel.test.tsx`, `objectPanelFullScreen.test.tsx`, `i18n/messages.test.ts`.
+
 ## ✅ RESOLVED 2026-12-17 — DEFER-G026 pipeline-bench Phase 0: recorded, baselined and gating every push
 
 Phase 0 of the pipeline-bench program is complete: every surface is measured against one recording, the findings are triaged, and the replay gate runs on every push that touches a surface, the pipeline or the bench.

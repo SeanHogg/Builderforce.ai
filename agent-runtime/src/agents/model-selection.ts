@@ -1,3 +1,4 @@
+import { findLocalAgent } from "@builderforce/local-agent-catalog";
 import { currentKimiCodeModel, resolveAnthropicShortAlias } from "@builderforce/model-catalog";
 import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { logDebug, logWarn } from "../logger.js";
@@ -74,14 +75,14 @@ export function findNormalizedProviderKey(
 
 export function isCliProvider(provider: string, cfg?: BuilderForceAgentsConfig): boolean {
   const normalized = normalizeProviderId(provider);
-  if (normalized === "claude-cli") {
+  if (normalized === "claude-cli" || normalized === "codex-cli") {
     return true;
   }
-  if (normalized === "codex-cli") {
+  if (findNormalizedProviderValue(cfg?.agents?.defaults?.cliBackends, normalized)) {
     return true;
   }
-  const backends = cfg?.agents?.defaults?.cliBackends ?? {};
-  return Object.keys(backends).some((key) => normalizeProviderId(key) === normalized);
+  // A new catalog default must not redirect an explicitly configured API provider to a local process.
+  return !!findLocalAgent(normalized) && !findNormalizedProviderValue(cfg?.models?.providers, normalized);
 }
 
 function normalizeAnthropicModelId(model: string): string {

@@ -13,6 +13,7 @@
 import type { DiagnosticsSection } from '@builderforce/diagnostics-report';
 import {
   chatDiagnosticsSection,
+  chatReportAcceptanceSection,
   chatReportJsonSection,
   computeBrainDiagnostics,
   detectUnbackedTicketClaim,
@@ -121,9 +122,9 @@ export function errorSections(input: TranscriptInput): DiagnosticsSection[] {
     : [];
 }
 
-/** The machine-readable JSON appendix, LAST. None when no report was supplied. */
+/** The `pipeline.acceptance` verdicts, then the machine-readable JSON appendix, LAST. None when no report was supplied. */
 export function jsonSections(input: TranscriptInput): DiagnosticsSection[] {
   if (!input.report) return [];
   const json = chatReportJsonSection(input.report);
-  return [{ ...json, lines: ['', ...json.lines] }];
+  return [chatReportAcceptanceSection(input.report), { ...json, lines: ['', ...json.lines] }];
 }

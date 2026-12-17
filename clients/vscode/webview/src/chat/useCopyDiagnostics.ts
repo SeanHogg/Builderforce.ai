@@ -129,6 +129,8 @@ export function useCopyDiagnostics({
       // Every run's workflow spans (the chat's own and each sub-agent's), relayed by the host beside the trace: the
       // report's `workflow.metrics` and execution path read them, and the merged trace never holds them.
       const workflow = chatWorkflowEvents(chatId, conv.messages);
+      // Read once: the report's acceptance check and the transcript's Sub-agents block judge the same children.
+      const subagents = subagentDiagnosticsOf(chatId);
       // The SAME capture as one versioned JSON object, built from the MERGED trace (live
       // steps plus those recovered from durable history) and the spans.
       const report = buildChatDiagnosticsReport({
@@ -139,6 +141,7 @@ export function useCopyDiagnostics({
         running: conv.sending,
         conversationError: conv.error,
         surface: 'VS Code (VSIX)',
+        subagents,
       });
       // Best-effort store — the copy must NEVER fail because persistence did.
       if (serverChatId != null) {
@@ -165,7 +168,7 @@ export function useCopyDiagnostics({
           running: conv.sending,
           // The live in-flight step: WHAT the agent was doing at that instant.
           activity: conv.activity,
-          subagents: subagentDiagnosticsOf(chatId),
+          subagents,
         }),
       });
     } catch (e) {

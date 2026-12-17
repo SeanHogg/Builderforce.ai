@@ -7,15 +7,17 @@
  *
  *   GET /page/<name>      -> an HTML shell loading /pages/<name>.mjs
  *   GET /pages/<file>     -> a harness page module
- *   GET /@fs/<abs path>   -> a file under an allowed root
+ *   GET /@fs/<abs path>   -> a file under an allowed root (a CommonJS file is bundled to ESM, see cjsInterop.ts;
+ *                            an extensionless path redirects to its `.js` file or directory index)
  */
 import { buildSync, transformSync } from 'esbuild';
 import { createServer, type Server } from 'node:http';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, extname, join, resolve as resolvePath, sep } from 'node:path';
 import type { AddressInfo } from 'node:net';
+import { commonJsAsEsm, isCommonJs } from './cjsInterop';
 import { rewriteSpecifiers } from './rewrite';
-import { createResolver, fromFsUrl, type Resolver } from './resolve';
+import { createResolver, extensionlessTarget, fromFsUrl, toFsUrl, type Resolver } from './resolve';
 
 export interface ModuleServerOptions {
   pagesDir: string;
@@ -68,6 +70,7 @@ export async function startModuleServer(options: ModuleServerOptions): Promise<M
   const resolver: Resolver = createResolver(options.alsoLookIn, options.sourcePackages);
 
   const inferenceBundles = new Map<string, string>();
+  const commonJsBundles = new Map<string, string>();
 
   function inferencePage(name: string): string {
     const cached = inferenceBundles.get(name);
@@ -86,20 +89,35 @@ export async function startModuleServer(options: ModuleServerOptions): Promise<M
     return source;
   }
 
-  function serveFile(file: string): { status: number; type: string; body: Buffer | string } {
+  type Served = { status: number; type: string; body: Buffer | string; location?: string };
+
+  function serveFile(file: string): Served {
+    // A redirect, not the file itself: the browser resolves the module's own relative imports against the final URL.
+    const target = extensionlessTarget(file);
+    if (target !== undefined) {
+      const realTarget = realpathSync(target);
+      if (!isInside(realTarget, [...roots, pagesDir])) return { status: 403, type: 'text/plain', body: 'outside the allowed roots' };
+      return { status: 302, type: 'text/plain', body: '', location: toFsUrl(realTarget) };
+    }
     if (!existsSync(file) || !statSync(file).isFile()) return { status: 404, type: 'text/plain', body: 'not found' };
     const real = realpathSync(file);
     if (!isInside(real, [...roots, pagesDir])) return { status: 403, type: 'text/plain', body: 'outside the allowed roots' };
     const extension = extname(real);
     const type = MIME[extension] ?? 'application/octet-stream';
     if (!SCRIPT.has(extension)) return { status: 200, type, body: readFileSync(real) };
+    const source = readFileSync(real, 'utf8');
+    if (extension === '.js' && isCommonJs(source)) {
+      const bundled = commonJsBundles.get(real) ?? commonJsAsEsm(real);
+      commonJsBundles.set(real, bundled);
+      return { status: 200, type, body: bundled };
+    }
     const importerDir = dirname(real);
-    return { status: 200, type, body: rewriteSpecifiers(scriptSource(extension, readFileSync(real, 'utf8')), (specifier) => resolver(specifier, importerDir)) };
+    return { status: 200, type, body: rewriteSpecifiers(scriptSource(extension, source), (specifier) => resolver(specifier, importerDir)) };
   }
 
   const server: Server = createServer((request, response) => {
     const pathname = new URL(request.url ?? '/', 'http://loopback').pathname;
-    let result: { status: number; type: string; body: Buffer | string };
+    let result: Served;
     try {
       const page = /^\/page\/([a-z0-9-]+)$/.exec(pathname);
       const harnessFile = /^\/pages\/([A-Za-z0-9._-]+)$/.exec(pathname);
@@ -113,7 +131,7 @@ export async function startModuleServer(options: ModuleServerOptions): Promise<M
     } catch (error) {
       result = { status: 500, type: 'text/plain', body: error instanceof Error ? error.message : String(error) };
     }
-    response.writeHead(result.status, { 'content-type': result.type, 'cache-control': 'no-store' });
+    response.writeHead(result.status, { 'content-type': result.type, 'cache-control': 'no-store', ...(result.location ? { location: result.location } : {}) });
     response.end(result.body);
   });
 

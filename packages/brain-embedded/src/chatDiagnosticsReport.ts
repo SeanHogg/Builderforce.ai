@@ -24,6 +24,8 @@ import { accountUsedInTrace, computeBrainDiagnostics, modelsUsedInTrace, type Br
 import type { ChatDiagnosticsData } from './chatDiagnostics';
 import { isWorkspaceParkedRun } from './workspaceParkDiagnostics';
 import { staffingSummaryInTrace, type StaffingSummary } from './staffingSummary';
+import { formatPipelineAcceptance, pipelineAcceptanceOf, type PipelineAcceptance } from './pipelineAcceptance';
+import type { SubagentDiagnosticsInput } from './subagentDiagnostics';
 import type { BrainMessage } from './types';
 
 /**
@@ -65,6 +67,8 @@ export interface ChatDiagnosticsReport {
   provenance: ChatDiagnosticsProvenance;
   /** Filed vs staffed. Null alongside a null `run`, for the same reason. */
   staffing: StaffingSummary | null;
+  /** The AE-G001 acceptance verdicts (`pipelineAcceptance.ts`). Null alongside a null `run`. */
+  acceptance: PipelineAcceptance | null;
 }
 
 export interface BuildChatDiagnosticsReportInput {
@@ -82,6 +86,8 @@ export interface BuildChatDiagnosticsReportInput {
    *  {@link diagnostics}, an error here is attributed to the park (verdict `workspace-parked`). */
   conversationError?: string | null;
   surface: string;
+  /** Each sub-agent's own trace, where the surface holds them — the acceptance check reads their settlement and refusals. */
+  subagents?: readonly SubagentDiagnosticsInput[];
   /** Injected clock, so a capture time can be pinned in a test. */
   now?: () => Date;
 }
@@ -114,6 +120,9 @@ export function buildChatDiagnosticsReport(input: BuildChatDiagnosticsReportInpu
     // Read off the trace directly rather than through `run`, so the field is populated
     // identically whether or not a run block was built.
     staffing: events.length ? staffingSummaryInTrace(events) : null,
+    acceptance: run
+      ? pipelineAcceptanceOf({ surface, running, versions: diagnostics.versions, workflow: run.workflow, executionPath: run.executionPath, subagents: input.subagents })
+      : null,
   };
 }
 
@@ -153,7 +162,7 @@ export const JSON_ELISION_ORDER = [
  * must not assume `run`, `chat.tickets` etc. are present when it is.
  */
 export function compactReportJson(report: ChatDiagnosticsReport, maxChars = REPORT_JSON_MAX_CHARS): string {
-  const { schemaVersion, capturedAt, surface, likelyCause, running } = report;
+  const { schemaVersion, capturedAt, surface, likelyCause, running, acceptance } = report;
   const workflow = report.run?.workflow;
   const executionPath = report.run?.executionPath;
   return fitJson(report, {
@@ -162,10 +171,10 @@ export function compactReportJson(report: ChatDiagnosticsReport, maxChars = REPO
     fallbacks: [
       // The measured path is what a before/after comparison reads: kept with the stage metrics when the rest must go.
       ...(workflow && executionPath
-        ? [() => ({ schemaVersion, capturedAt, surface, likelyCause, running, run: { workflow, executionPath }, _elided: ['except run.workflow, run.executionPath'] })]
+        ? [() => ({ schemaVersion, capturedAt, surface, likelyCause, running, run: { workflow, executionPath }, acceptance, _elided: ['except run.workflow, run.executionPath'] })]
         : []),
       ...(workflow
-        ? [() => ({ schemaVersion, capturedAt, surface, likelyCause, running, run: { workflow }, _elided: ['except run.workflow'] })]
+        ? [() => ({ schemaVersion, capturedAt, surface, likelyCause, running, run: { workflow }, acceptance, _elided: ['except run.workflow'] })]
         : []),
       () => ({ schemaVersion, capturedAt, surface, likelyCause, running, _elided: ['*'] }),
     ],
@@ -191,4 +200,9 @@ export function formatChatDiagnosticsReportJson(report: ChatDiagnosticsReport): 
  */
 export function chatReportJsonSection(report: ChatDiagnosticsReport): DiagnosticsSection {
   return { id: 'json', lines: formatChatDiagnosticsReportJson(report) };
+}
+
+/** The `pipeline.acceptance` verdicts as a report section. Empty when the capture holds no run. */
+export function chatReportAcceptanceSection(report: ChatDiagnosticsReport): DiagnosticsSection {
+  return { id: 'acceptance', lines: report.acceptance ? formatPipelineAcceptance(report.acceptance) : [] };
 }

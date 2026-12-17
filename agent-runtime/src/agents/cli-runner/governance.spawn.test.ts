@@ -44,6 +44,8 @@ const run = (cliSessionId?: string) =>
     sessionFile: "/tmp/session.jsonl",
     workspaceDir: "/tmp",
     prompt: "fix the bug",
+    // The one-shot CLI process; `claude-cli` defaults to the catalog's ACP adapter otherwise (AVR-19).
+    config: { agents: { defaults: { cliBackends: { "claude-cli": { protocol: "cli", command: "claude" } } } } },
     provider: "claude-cli",
     model: "opus",
     timeoutMs: 1_000,

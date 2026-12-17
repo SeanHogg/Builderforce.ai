@@ -16,7 +16,8 @@ export function WorldRoomDesignTab() {
   const { theme } = useTheme();
   const palette = useRoomPalette(theme === 'light' ? 'light' : 'dark');
   const room = useRoomDesign();
-  const designer = useFurnitureDesigner(room.design, room.change, room.editable);
+  // The World's DesignGrips already handles R and Delete for the piece picked on stage.
+  const designer = useFurnitureDesigner(room.design, room.change, room.editable, { listenForKeys: false });
   const { canEdit } = useCanvasSessionFacts();
   const { openPublishPanel } = useCanvasActionGroup('publishing');
   if (!room.editable) return null;

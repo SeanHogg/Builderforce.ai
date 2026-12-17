@@ -116,35 +116,6 @@ vi.mock('@xyflow/react', async () => {
 });
 
 /**
- * jsdom has no WebGL, so the real room falls through to a Three.js diorama that
- * never settles. The 3D hand-off tests still need the session to mount, so this
- * stub keeps `renderSession` — the real `Canvas3DView` — and skips the room.
- */
-vi.mock('./CanvasRoomSurface', async () => {
-  const React = await import('react');
-  return {
-    CanvasRoomSurface: ({
-      renderSession,
-    }: {
-      renderSession: (props: { onMinimize: () => void; exitLabel: string }) => React.ReactNode;
-    }) => {
-      const [open, setOpen] = React.useState(false);
-      return React.createElement(
-        'div',
-        { 'data-testid': 'canvas-room-surface', 'data-session': open ? 'open' : 'placed' },
-        open
-          ? React.createElement(
-              'div',
-              { 'data-testid': 'room-session-frame' },
-              renderSession({ onMinimize: () => setOpen(false), exitLabel: 'Back to the room' }),
-            )
-          : React.createElement('button', { type: 'button', onClick: () => setOpen(true) }, 'Open the session'),
-      );
-    },
-  };
-});
-
-/**
  * THIS FILE IS PRICED ABOVE THE PROJECT CEILING, AND SAYS SO.
  *
  * A 15s cap used to live here as a mitigation for the render loop in the next-intl
@@ -286,34 +257,6 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
   });
 
   /**
-   * The scene arrives ASYNCHRONOUSLY. `Canvas3DView` is a `next/dynamic` import
-   * with `ssr: false`, so the click flips the mode synchronously and the module
-   * lands a microtask later — a `getByTestId` on the next line asks before the
-   * chunk exists. `findBy*` is the query that waits, and it is also the honest
-   * one: this is what a real user's first entry into 3D does.
-   */
-  /**
-   * The buttons carrying a given accessible name — for the assertions that COUNT
-   * controls rather than ask whether a user could find one.
-   *
-   * The 3D test below pins eighteen such facts ("the rail and the phone stack each
-   * offer Zoom in", "the depth toggle is gone once you leave"). Written as
-   * `screen.getAllByRole('button', { name })` it spent **46s of the 60s ceiling** on
-   * an idle machine and failed the moment anything else ran beside it. Measured, the
-   * cost is not the name matching — dropping the name filter only took it to 41s —
-   * it is that every role scan re-runs Testing Library's accessibility-visibility
-   * check over a document holding the whole canvas palette. One `querySelectorAll`
-   * plus a plain name filter is **9s**, and every count these tests pin is unchanged.
-   *
-   * The trade, stated rather than hidden: this matches literal `<button>` elements,
-   * so it would not notice one of them being hidden from the accessibility tree.
-   * That is the right tool for "how many of these exist" and the WRONG one for "can
-   * a user reach this" — the other 82 tests in this file keep `getByRole` for that.
-   */
-  const namedButtons = (name: string) => [...document.querySelectorAll('button')]
-    .filter((button) => (button.getAttribute('aria-label') ?? button.textContent ?? '').trim() === name);
-
-  /**
    * THERE IS ONLY THE WORLD: every surface (Board, Chat, Ideas, App…) is a place in it, opened from its Places list — there
    * is no surface switcher. From the flat board its row hands the World back first; an open object panel is closed first
    * (the list sits where the panel is); a folded drawer is opened. The row is the LAST button of that name (a place group
@@ -331,153 +274,19 @@ describe('CreationCanvas', { timeout: 120_000 }, () => {
     fireEvent.click(within(screen.getByTestId('agent-world-drawer')).getAllByRole('button', { name }).at(-1)!);
   };
 
-  /**
-   * The depth projection is the SESSION, placed in the room: the rail opens the room,
-   * and pressing the session in it opens the projection at full size. jsdom has no
-   * WebGL, so the room renders its legible fallback — which still offers the session,
-   * because the projection is DOM and not WebGL.
-   */
-  const enterThreeD = async () => {
+  it('opens only the designer rail over the same World and returns to the board', async () => {
+    render(<CreationCanvas sessionId="world-room-design-test" persistence="local" />);
     fireEvent.click(screen.getByTestId('surface-tools-world'));
-    fireEvent.click(await screen.findByTestId('agent-world-tab-places'));
-    fireEvent.click(screen.getByTestId('agent-world-place-room'));
-    const room = await screen.findByTestId('canvas-room-surface');
-    fireEvent.click(within(room).getByRole('button', { name: 'Open the session' }));
-    return screen.findByTestId('canvas-3d-view');
-  };
-
-  it('opens the 3D view from the room, minimises it back, then hands the board back', async () => {
-    render(<CreationCanvas sessionId="three-d-controls-test" persistence="local" />);
-
-    // The flat board's row hands the World back; the room is a place in it (there is no surface switcher).
-    expect(screen.queryByTestId('canvas-3d-view')).not.toBeInTheDocument();
-
-    const scene = await enterThreeD();
-    expect(scene).toBeInTheDocument();
-    // The session wears ONE way back — an (X) that puts it back in the room, drawn ON
-    // the space at the corner of its planes rather than on the frame's corner. The
-    // board is the surface switcher's job, so the frame carries no second "close".
-    const frame = screen.getByTestId('room-session-frame');
-    expect(within(frame).getAllByRole('button', { name: 'Back to the room' })).toHaveLength(1);
-    expect(within(scene).getByRole('button', { name: 'Back to the room' })).toHaveAttribute('data-anchored', 'true');
-    expect(within(frame).queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
-    // The mini map is a map of the flat board, so it — and its button — stand
-    // down in 3D. The toggle lives in the board sheet now and reports its
-    // state IN its own name ("Hide"/"Show"), not a static "Toggle" label.
-    openBoardMenu();
-    expect(namedButtons('Close mini map')).toHaveLength(0);
-    expect(namedButtons('Hide mini map')).toHaveLength(0);
-    expect(namedButtons('Show mini map')).toHaveLength(0);
-    openBoardMenu();
-    // The command bar owns every 3D command, so the scene carries no toolbar at all —
-    // no depth control, no zoom; its only chrome is the (X) back to the room. A
-    // second header stacked over the board is what this replaced.
-    expect(within(scene).queryByRole('button', { name: /3D/ })).not.toBeInTheDocument();
-    expect(within(scene).queryByRole('combobox')).not.toBeInTheDocument();
-    expect(within(scene).queryAllByRole('button', { name: 'Zoom in' })).toHaveLength(0);
-
-    // The scene's own commands ride the ONE board sheet — the corner rail that used to
-    // carry a second copy of every one of them is gone, so each is offered exactly once.
-    openBoardMenu();
-    const controls = within(screen.getByRole('group', { name: 'Canvas view controls' }));
-    for (const name of ['Zoom in', 'Zoom out', 'Reset view']) {
-      expect(controls.getAllByRole('button', { name })).toHaveLength(1);
-    }
-    const depth = namedButtons('Stack layers by object group');
-    expect(depth).toHaveLength(1);
-    expect(depth[0]).toHaveAttribute('aria-pressed', 'false');
-    fireEvent.click(depth[0]!);
-    expect(namedButtons('Stack layers by object group')[0]).toHaveAttribute('aria-pressed', 'true');
-
-    // Minimising puts the session back in the room — the room is still up, the
-    // projection and its commands are not.
-    fireEvent.click(screen.getByTestId('canvas-3d-exit'));
-    expect(screen.queryByTestId('canvas-3d-view')).not.toBeInTheDocument();
-    expect(screen.getByTestId('canvas-room-surface')).toHaveAttribute('data-session', 'placed');
-
-    // The Board is a place in the World: opening it hands the flat board back.
-    await openPlace('Board');
+    const world = await screen.findByTestId('agent-world-surface');
+    fireEvent.click(within(world).getByTestId('agent-world-tab-places'));
+    fireEvent.click(within(world).getByTestId('agent-world-place-room'));
+    const drawer = within(world).getByTestId('agent-world-drawer');
+    expect(await within(drawer).findByTestId('room-designer')).toBeInTheDocument();
+    expect(screen.getByTestId('agent-world-surface')).toBe(world);
     expect(screen.queryByTestId('canvas-room-surface')).not.toBeInTheDocument();
-    // Leaving swaps the bar's contents back: the 3D commands go, the flat ones return.
-    // The mini map was never toggled in this test, so it is still open — the
-    // command bar's own control reports that as "Hide mini map".
-    openBoardMenu();
-    expect(namedButtons('Stack layers by object group')).toHaveLength(0);
-    expect(namedButtons('Hide mini map')).toHaveLength(1);
-  });
-
-  it('selects the same object in 3D that the flat board would', async () => {
-    render(<CreationCanvas sessionId="three-d-selection-test" persistence="local" />);
-
-    const cards = (await enterThreeD()).querySelectorAll('[aria-pressed]');
-    expect(cards.length).toBeGreaterThan(0);
-
-    fireEvent.click(cards[0]!);
-    expect(cards[0]).toHaveAttribute('aria-pressed', 'true');
-  });
-
-  /**
-   * The x of `translate3d(x, y, z)`, which is where the space has put a card. A card
-   * drawn with the board's own component is placed by its face wrapper, with the
-   * handle button laid over it, so the position is read off whichever element holds it.
-   */
-  const cardX = (card: HTMLElement) => {
-    const placed = card.closest<HTMLElement>('[data-testid="canvas-3d-face"]') ?? card;
-    return Number(/translate3d\((-?[\d.]+)px/.exec(placed.style.transform)?.[1]);
-  };
-
-  it('moves an object across the space and leaves it where it was dropped', async () => {
-    render(<CreationCanvas sessionId="three-d-move-test" persistence="local" />);
-    const card = (await enterThreeD()).querySelector<HTMLElement>('[data-movable="true"]')!;
-    const before = cardX(card);
-
-    fireEvent.pointerDown(card, { clientX: 40, clientY: 40, button: 0 });
-    fireEvent.pointerMove(window, { clientX: 190, clientY: 40 });
-    fireEvent.pointerUp(window);
-
-    // Dragging right carries the object right, and it stays there once dropped.
-    expect(cardX(card)).toBeGreaterThan(before);
-    const dropped = cardX(card);
-    fireEvent.pointerMove(window, { clientX: 600, clientY: 600 });
-    expect(cardX(card)).toBe(dropped);
-  });
-
-  it('lifts an object off its layer with shift, and settles it back on request', async () => {
-    render(<CreationCanvas sessionId="three-d-depth-test" persistence="local" />);
-    const card = (await enterThreeD()).querySelector<HTMLElement>('[data-movable="true"]')!;
-    // Nothing is floating yet, so the sheet does not offer to tidy anything up.
-    openBoardMenu();
-    expect(screen.queryAllByRole('button', { name: 'Settle objects back onto their layers' })).toHaveLength(0);
-
-    fireEvent.pointerDown(card, { clientX: 40, clientY: 200, button: 0, shiftKey: true });
-    fireEvent.pointerMove(window, { clientX: 40, clientY: 80 });
-    fireEvent.pointerUp(window);
-
-    const settle = screen.getAllByRole('button', { name: 'Settle objects back onto their layers' });
-    expect(settle.length).toBeGreaterThan(0);
-    fireEvent.click(settle[0]!);
-    expect(screen.queryAllByRole('button', { name: 'Settle objects back onto their layers' })).toHaveLength(0);
-  });
-
-  it('puts the layer guides away without moving a single object', async () => {
-    render(<CreationCanvas sessionId="three-d-guides-test" persistence="local" />);
-    const scene = await enterThreeD();
-    const card = scene.querySelector<HTMLElement>('[data-movable="true"]')!;
-    const placed = cardX(card);
-    expect(scene.textContent).toContain('Layer 1');
-
-    // The guides are a reading aid over the space, so putting them away is a
-    // question about the view and never about where anything sits — which is why they
-    // are in the board sheet with zoom rather than under a stage on the bar.
-    openBoardMenu();
-    const guides = screen.getAllByRole('button', { name: 'Layer guides' });
-    expect(guides.map((button) => button.getAttribute('aria-pressed'))).toEqual(['true']);
-    fireEvent.click(guides[0]!);
-
-    expect(screen.getByTestId('canvas-3d-view').textContent).not.toContain('Layer 1');
-    expect(screen.getAllByRole('button', { name: 'Layer guides' })
-      .map((button) => button.getAttribute('aria-pressed'))).toEqual(['false']);
-    expect(cardX(card)).toBe(placed);
+    expect(screen.queryByTestId('canvas-3d-view')).not.toBeInTheDocument();
+    await openPlace('Board');
+    expect(screen.queryByTestId('room-designer')).not.toBeInTheDocument();
   });
 
   beforeEach(() => {

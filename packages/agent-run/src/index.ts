@@ -183,7 +183,7 @@ export { childWorkRefs } from "./policy/steering/runSteering.js";
 
 // What an adapter needs to run a child (never to decide behaviour): what a child run is
 // derived from its owner's — its policy, its capabilities, its result.
-export { assertCanSpawnChild, canSpawnChild, childPolicy, childProvider, childResult, prepareChildStart, spawnChild, validateChildStart } from "./policy/subagents/index.js";
+export { assertCanSpawnChild, canSpawnChild, CHILD_SPAWN_REFUSAL, childPolicy, childProvider, childResult, prepareChildStart, spawnChild, validateChildStart } from "./policy/subagents/index.js";
 export type { SpawnChildRequest, ChildStartRequest, SpawnChildPorts } from "./policy/subagents/index.js";
 export { sameChildModel } from "./policy/subagents/index.js";
 export type { ChildModelSeam } from "./policy/subagents/index.js";

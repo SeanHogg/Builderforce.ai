@@ -36,7 +36,6 @@ describe('regression: ONE stage for every surface', () => {
   it('the knowledge graph and a frontend surface both mount stage3d\'s StageViewport, and none owns a Canvas or orbit controls', () => {
     const surfaces = [
       'packages/knowledge-graph-view/src/stage/Stage.tsx',
-      'frontend/src/components/creation-canvas/CanvasRoomSurface.tsx',
       'frontend/src/components/creation-canvas/world3d/WorldViewport.tsx',
       'frontend/src/components/creation-canvas/model3d/Model3dViewport.tsx',
     ];

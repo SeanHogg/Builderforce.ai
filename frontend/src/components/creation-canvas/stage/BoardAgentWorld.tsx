@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { CanvasDockContent } from './CanvasDockContent';
 import styles from '../styles/surfaces.module.css';
 import { CanvasWorldSurface } from '../canvasLazyPanels';
@@ -14,10 +14,19 @@ import { useCanvasHandlers } from '../chrome/useCanvasSessionActionHandlers';
 import type { CanvasDockPanel } from '../CanvasBoardMenuBody';
 import { SURFACE_LANDMARKS, TOUR_LANDMARK, type AgentWorldLandmark, type WorldRoom } from '@builderforce/knowledge-graph-view';
 import { RoomDesignProvider, useRoomDesign } from '../room/useRoomDesign';
+import { creationObjectName } from '../creationObjectRegistry';
+import { openAppPanel } from '../chrome/openAppPanel';
+import { useBoardCardPanelView } from './useBoardCardPanelView';
+import { useObjectRename } from './useObjectRename';
+
+const CARD_LANDMARK: AgentWorldLandmark = 'card';
+const TERMINAL_LANDMARK: AgentWorldLandmark = 'terminal';
 
 interface Destination {
   id: string;
   title: string;
+  /** Opens in this World's own card panel (`cardView`); every other place closes that card first. */
+  inPanel?: true;
   /** Absent for a connector dock: a panel, never a world object. */
   landmark?: AgentWorldLandmark;
   open(): void;
@@ -34,7 +43,18 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
   const { dockPanel, setDockPanel } = useSessionDockSlice();
   const { connectedAccountGate, canRun } = useCanvasSessionControls();
   const handlers = useCanvasHandlers();
-  const { apps, selectApp, startNewApp } = useCanvasLensScope().sessionApp;
+  const { sessionApp, showApp } = useCanvasLensScope();
+  const { apps, selectApp, startNewApp } = sessionApp;
+  const appWorkspaceId = sessionApp.app?.store.id ?? null;
+  const tApp = useTranslations('creationCanvas.surface.app');
+  // A board card the card IS the object of (no authoring surface) lies flat on the ground; opening it draws its own face in
+  // the World's ONE object panel, over the still-visible world. Opening any other place closes it.
+  const [openCardId, setOpenCardId] = useState<string | null>(null);
+  const openCard = nodes.find(node => node.id === openCardId) ?? null;
+  const closeCard = useCallback(() => setOpenCardId(null), []);
+  const renameFor = useObjectRename();
+  const renameCard = useMemo(() => renameFor(openCardId), [renameFor, openCardId]);
+  const cardView = useBoardCardPanelView(openCard, closeCard, renameCard);
   // The HQ room in the world is the board's room: the Room designer's design, written through the same one writer. Read
   // ONCE here and provided below, so the Room designer the World hosts (`roomDesigner`) shares this reading.
   const roomDesign = useRoomDesign();
@@ -61,11 +81,18 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
       }));
     for (const node of nodes) {
       const surface = creationObjectSurface(node.data.kind);
-      if (surface) destinations.push({
+      destinations.push(surface ? {
         id: 'object:' + node.id,
         title: node.data.title || t(`surface.${surface}.label` as 'surface.page.label'),
         landmark: SURFACE_LANDMARKS[surface],
         open: () => setSurface(surface, node.id, props.reading),
+      } : {
+        // The card IS the object: it lies on the ground and opens in the object panel (`cardView`).
+        id: 'object:' + node.id,
+        inPanel: true,
+        title: creationObjectName(node.data),
+        landmark: CARD_LANDMARK,
+        open: () => setOpenCardId(node.id),
       });
     }
     // Every app made on this board: its own kiosk, opening that app (no app yet ⇒ App above opens the choice of what to make).
@@ -74,6 +101,11 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
       title: app.title,
       landmark: SURFACE_LANDMARKS.app,
       open: () => { selectApp(app.nodeId); setSurface('app', null, props.reading); },
+    });
+    // The Terminal kiosk: the session app's terminal, opened in the App's object panel (the Ctrl+` door, `openAppPanel`).
+    if (appWorkspaceId) destinations.push({
+      id: 'canvas:terminal', title: tApp('terminal'), landmark: TERMINAL_LANDMARK,
+      open: () => openAppPanel(appWorkspaceId, showApp, 'terminal'),
     });
     const docks: Array<[CanvasDockPanel, string, boolean]> = [
       ['files', t('files.title'), false], ['outline', t('canvasOutline'), false],
@@ -85,7 +117,7 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
     });
     if (handlers.present) destinations.push({ id: 'tour', title: t('presentSequence'), landmark: TOUR_LANDMARK, open: handlers.present.run });
     return destinations;
-  }, [ads, connectedAccountGate, environments, handlers.present, nodes, apps, props.reading, selectApp, setDockPanel, setSurface, startNewApp, t]);
+  }, [ads, appWorkspaceId, connectedAccountGate, environments, handlers.present, nodes, apps, props.reading, selectApp, setDockPanel, setSurface, showApp, startNewApp, t, tApp]);
   return (
     <RoomDesignProvider value={roomDesign}>
       <div className={styles.worldHost}>
@@ -95,7 +127,12 @@ export function BoardAgentWorld(props: CanvasWorldSurfaceProps & { reading: 'roo
           room={room}
           siteName={title}
           places={destinations}
-          onPlace={id => destinations.find(place => place.id === id)?.open()}
+          objectView={cardView ?? props.objectView}
+          onPlace={id => {
+            const place = destinations.find(candidate => candidate.id === id);
+            if (!place?.inPanel) closeCard();
+            place?.open();
+          }}
           placeContent={dockPanel ? <div className={styles.worldDock}><CanvasDockContent /></div> : undefined}
         />
       </div>

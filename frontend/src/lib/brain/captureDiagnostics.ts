@@ -10,11 +10,13 @@
 
 import {
   buildChatDiagnosticsReport,
+  chatReportAcceptanceSection,
   formatChatDiagnosticsReportJson,
   type BrainMessage,
   type BrainTraceEvent,
   type ChatDiagnosticsData,
   type ChatDiagnosticsReport,
+  type SubagentDiagnosticsInput,
 } from '@seanhogg/builderforce-brain-embedded';
 import { diagnosticsReport } from '@builderforce/diagnostics-report';
 import { reportBackgroundFailure } from '@/lib/reportError';
@@ -26,6 +28,8 @@ export interface CaptureDiagnosticsInput {
   model?: string | null;
   running?: boolean;
   chatId?: number | null;
+  /** Each sub-agent's own trace, when the panel holds them; absent ⇒ the acceptance check reads children from their workflow spans. */
+  subagents?: readonly SubagentDiagnosticsInput[];
   /** Persists the report. Rejections are REPORTED, never swallowed — see below. */
   store?: (chatId: number, report: ChatDiagnosticsReport) => Promise<unknown>;
 }
@@ -54,6 +58,7 @@ export function captureDiagnosticsBlock(input: CaptureDiagnosticsInput): string 
     model: input.model ?? null,
     running: input.running ?? false,
     surface: 'Web',
+    subagents: input.subagents,
   });
   if (input.chatId != null && input.store) {
     const chatId = input.chatId;
@@ -66,5 +71,5 @@ export function captureDiagnosticsBlock(input: CaptureDiagnosticsInput): string 
       });
     });
   }
-  return diagnosticsReport(null, [{ id: 'chat-diagnostics-report', lines: formatChatDiagnosticsReportJson(report) }]);
+  return diagnosticsReport(null, [chatReportAcceptanceSection(report), { id: 'chat-diagnostics-report', lines: formatChatDiagnosticsReportJson(report) }]);
 }

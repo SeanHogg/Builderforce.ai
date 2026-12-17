@@ -107,6 +107,7 @@
       "@builderforce/local-first": ["../../packages/local-first/src/index.ts"],
       "@builderforce/local-first/indexed-db": ["../../packages/local-first/src/indexedDb.ts"],
       "@builderforce/model-catalog": ["../../packages/model-catalog/src/index.ts"],
+      "@builderforce/local-agent-catalog": ["../../packages/local-agent-catalog/src/index.ts"],
       "@builderforce/pipeline-route": ["../../packages/pipeline-route/src/index.ts"],
       "@builderforce/prefetch": ["../../packages/prefetch/src/index.ts"],
       "@builderforce/code/graph": ["../../packages/code/src/graph/index.ts"],

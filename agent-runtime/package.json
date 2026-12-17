@@ -191,6 +191,7 @@
   "devDependencies": {
     "@builderforce/agent-tools": "workspace:*",
     "@builderforce/code": "workspace:*",
+    "@builderforce/local-agent-catalog": "workspace:*",
     "@builderforce/tui": "workspace:*",
     "@seanhogg/builderforce-mcp": "workspace:*",
     "@grammyjs/types": "^3.24.0",

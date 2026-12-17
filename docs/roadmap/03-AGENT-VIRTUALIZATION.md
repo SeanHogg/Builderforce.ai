@@ -469,7 +469,7 @@ The VSIX side shipped in 2026.11.248: catalog `clients/vscode/src/agents/localAg
 id: AVR-19
 program: agent-virtualization
 priority: P1
-status: planned
+status: in-progress
 arc: make
 source: VSIX 2026.11.248 local ACP agents
 dependencies: []
@@ -482,4 +482,4 @@ evidence:
 blocker: null
 ```
 
-`agent-runtime/src/agents/cli-backends.ts` builds in only `claude-cli` and `codex-cli`, as one-shot processes with "Tools are disabled". `acp/provider-runner.ts` already drives any `protocol: "acp"` backend, so the work is moving the catalog to a shared package and switching the defaults.
+Shipped in code 2026-12-17; CI acceptance evidence pending. The catalog lives once in `packages/local-agent-catalog` (`LOCAL_AGENT_CATALOG`). The VSIX (`clients/vscode/src/agents/localAgentCatalog.ts`) and the runtime (`agent-runtime/src/agents/cli-backends.ts`) both import it. Every catalog id resolves as a `protocol: "acp"` backend with no user config. `claude-cli` and `codex-cli` default to their ACP adapters; an override with `protocol: "cli"` (or a pre-catalog override with no `protocol`) keeps the old one-shot `claude -p` / `codex exec` mode. Follow-up: the runtime ACP launcher (`acp/client.ts`) spawns `npx` without win32 `.cmd` handling.

@@ -158,6 +158,9 @@ describe('formatChatDiagnosticsReportJson', () => {
     const parsed = JSON.parse(json) as Record<string, unknown>;
     expect(parsed._elided).toEqual(['except run.workflow']);
     expect(parsed.run).toEqual({ workflow: report.run?.workflow });
+    // The acceptance verdicts survive the shrink: a paste that had to be cut still carries them.
+    expect(report.acceptance).not.toBeNull();
+    expect(parsed.acceptance).toEqual(report.acceptance);
     expect(parsed.schemaVersion).toBe(CHAT_DIAGNOSTICS_SCHEMA_VERSION);
     expect(parsed.capturedAt).toBe('2026-09-15T12:00:00.000Z');
     expect('chat' in parsed).toBe(false);

@@ -6,6 +6,11 @@ import type { BuilderForceAgentsConfig } from "../config/config.js";
 import { runCliAgent } from "./cli-runner.js";
 import { resolveCliNoOutputTimeoutMs } from "./cli-runner/helpers.js";
 
+/** These cases drive the one-shot `codex exec` process; `codex-cli` defaults to the catalog's ACP adapter otherwise (AVR-19). */
+const LEGACY_CODEX_CLI = {
+  agents: { defaults: { cliBackends: { "codex-cli": { protocol: "cli", command: "codex" } } } },
+} satisfies BuilderForceAgentsConfig;
+
 const supervisorSpawnMock = vi.fn();
 
 vi.mock("../process/supervisor/index.js", () => ({
@@ -69,6 +74,7 @@ describe("runCliAgent with process supervisor", () => {
       sessionId: "s1",
       sessionFile: "/tmp/session.jsonl",
       workspaceDir: "/tmp",
+      config: LEGACY_CODEX_CLI,
       prompt: "hi",
       provider: "codex-cli",
       model: "gpt-5.2-codex",
@@ -114,6 +120,7 @@ describe("runCliAgent with process supervisor", () => {
         sessionId: "s1",
         sessionFile: "/tmp/session.jsonl",
         workspaceDir: "/tmp",
+        config: LEGACY_CODEX_CLI,
         prompt: "hi",
         provider: "codex-cli",
         model: "gpt-5.2-codex",
@@ -143,6 +150,7 @@ describe("runCliAgent with process supervisor", () => {
         sessionId: "s1",
         sessionFile: "/tmp/session.jsonl",
         workspaceDir: "/tmp",
+        config: LEGACY_CODEX_CLI,
         prompt: "hi",
         provider: "codex-cli",
         model: "gpt-5.2-codex",
@@ -161,6 +169,7 @@ describe("runCliAgent with process supervisor", () => {
       agents: {
         defaults: {
           workspace: fallbackWorkspace,
+          cliBackends: LEGACY_CODEX_CLI.agents.defaults.cliBackends,
         },
       },
     } satisfies BuilderForceAgentsConfig;

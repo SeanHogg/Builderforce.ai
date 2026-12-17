@@ -20,6 +20,8 @@ import { describeLiveStep, type BrainRunActivity } from './runActivity';
 export interface SubagentDiagnosticsInput {
   /** How it is addressed, e.g. `a3`. */
   handle: string;
+  /** Its run id as its workflow spans carry it, when the surface knows it — matches it to its execution-path run. */
+  runId?: string;
   name: string;
   /** Its slice of the work. */
   label: string;
@@ -40,6 +42,9 @@ export interface SubagentDiagnosticsInput {
   /** Its last assistant message — the report it gave (or is writing). */
   lastMessage?: string;
 }
+
+/** The step a child's run records when it settles (`childRunSpawner.ts`); its result is `done` | `failed` | `stopped`. */
+export const CHILD_SETTLED_LABEL = 'run.child_settled';
 
 /** Longest excerpt of a failure or a report kept in the report. */
 const EXCERPT_CHARS = 280;
@@ -62,7 +67,7 @@ const excerpt = (v: unknown): string => {
 function stateOf(c: SubagentDiagnosticsInput): string {
   if (c.running) return 'running';
   if (c.stopped) return 'stopped';
-  const settlement = [...c.events].reverse().find(e => e.category === 'message' && e.label === 'run.child_settled')?.result;
+  const settlement = [...c.events].reverse().find(e => e.category === 'message' && e.label === CHILD_SETTLED_LABEL)?.result;
   if (settlement === 'failed' || settlement === 'stopped' || settlement === 'done') return settlement;
   if (c.error) return 'failed';
   const last = c.lastMessage?.trim() ?? '';

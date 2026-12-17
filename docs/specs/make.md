@@ -66,7 +66,9 @@ The implementation has a shared `openRun → runAgent → runAgentLoop` path. `r
 
 Shared full-routing defaults, persisted resume decisions and `openingRows` governance-before-history assembly exist. Treat their old slice exclusions as historical. Host authorization, storage, native tools, verification evidence and durable admission/completion remain host responsibilities. Finding an import or a deleted function name alone proves neither these behaviors nor policy-body ownership. A current source review also cannot prove that an earlier implementation left the kernel unchanged without its baseline diff.
 
-**Remaining live acceptance (MK-50-PIPELINE).** Capture a fresh validation in the installed VSIX and reconstruct authenticated on-prem and cloud runs on the updated builds. Record their build IDs and check outcomes. The supplied chat #300 diagnostic remains evidence for its installed build. The implementation and regression coverage for MK-50-PERSIST, MK-50-TRACE, MK-50-DIAG and MK-50-SELFVAL are recorded in [DONE.md](../../DONE.md).
+**Remaining live acceptance (MK-50-PIPELINE).** Rule revised 2026-12-17: one **Copy diagnostics** capture from a current Web or VSIX build closes this, because both surfaces run the one `openRun → runAgent → runAgentLoop` path; on-prem and cloud are covered by that shared path and their conformance suites. The capture carries a `pipeline.acceptance` section (`packages/brain-embedded/src/pipelineAcceptance.ts`), worked out from the capture's own data: `build` (packaged, matching host/webview build IDs), `route` (the run's route hop and executor), `stages` (`workflow.metrics` coverage), `child` (a sub-agent with parent run, route, owner, verification and settlement `done`) and `nestedSpawn` (a refused nested spawn, or children that spawned nothing). Each check reports `pass | fail | unverified | not_observed`; the capture is accepted when every check passes and the run had finished.
+
+*How to produce the evidence:* on a current build, ask the agent for a task that needs one sub-agent, wait until the sub-agent has settled and the run has finished, then click **Copy diagnostics** and paste the whole output. The supplied chat #300 diagnostic remains evidence for its installed build. The implementation and regression coverage for MK-50-PERSIST, MK-50-TRACE, MK-50-DIAG and MK-50-SELFVAL are recorded in [DONE.md](../../DONE.md).
 
 ### Supplied VSIX run: what it establishes
 
@@ -174,29 +176,42 @@ Every PRD 50 §2 contract and §7 acceptance criterion now has an executed check
 
 ## Status — Agent runtime and pipeline unification
 
-Reviewed 2026-12-17. PRD 50’s 90% is an estimate pending live evidence. Overall % is the plain average of the six displayed percentages.
+Reviewed 2026-12-17. PRD 50’s 90% is an estimate pending live evidence. Overall % is the plain average of the six displayed percentages. Regression gate: `pipeline-bench --mode replay --runs 5`, run 2026-12-17. Result below.
 
 | # | Workstream | Source | Status | % |
 |---|---|---|---|---|
 | 1 | PRD 35 — One agent, one kernel | [specs index](./README.md), [design](../design/one-agent-one-kernel.html), [DONE.md](../../DONE.md) | Shipped | 100 |
-| 2 | PRD 50 — One pipeline above the kernel | [PRD 50](#prd-50--one-pipeline-validation-and-diagnostic-gaps), [pipeline map](#design--agent-pipeline-map) | Shipped 2026-11-23; live evidence capture open (`AE-G001`, [GAP-REGISTER.md](../roadmap/GAP-REGISTER.md)) | 90 |
-| 3 | `AE-G076` — policy copies beside `openRun` | [GAP-REGISTER.md](../roadmap/GAP-REGISTER.md) | In flight. Of the 8 named items checked in the code, 3 are gone¹ | 38 |
+| 2 | PRD 50 — One pipeline above the kernel | [PRD 50](#prd-50--one-pipeline-validation-and-diagnostic-gaps), [pipeline map](#design--agent-pipeline-map) | Shipped 2026-11-23; acceptance now built into Copy diagnostics (`pipeline.acceptance`). Awaiting one pasted Web or VSIX capture with `accepted: true` (`AE-G001`, [GAP-REGISTER.md](../roadmap/GAP-REGISTER.md)) | 90 |
+| 3 | `AE-G076` — policy copies beside `openRun` | [GAP-REGISTER.md](../roadmap/GAP-REGISTER.md) | In flight. Of the 10 named items checked in the code, 5 are gone¹ | 50 |
 | 4 | AVR convergence phases A–F | [AVR status table](../roadmap/03-AGENT-VIRTUALIZATION.md#agent-world-operating-model-and-decisions-operator-2026-12-09) | A, B, C, E, F shipped; D partial² | 92 |
 | 5 | Agent World P0–P8 (`AE-G082`) | [AVR-17](../roadmap/03-AGENT-VIRTUALIZATION.md#avr-17--3d-workforce-visualization), [GAP-REGISTER.md](../roadmap/GAP-REGISTER.md) | P0–P5 shipped; P6–P8 open | 67 |
-| 6 | AVR-19 — One local-agent catalog for the VSIX and the agent runtime | [AVR-19](../roadmap/03-AGENT-VIRTUALIZATION.md#avr-19--one-local-agent-catalog-for-the-vsix-and-the-agent-runtime) | Planned | 0 |
-| | **Overall** | | | **≈65** |
+| 6 | AVR-19 — One local-agent catalog for the VSIX and the agent runtime | [AVR-19](../roadmap/03-AGENT-VIRTUALIZATION.md#avr-19--one-local-agent-catalog-for-the-vsix-and-the-agent-runtime) | Implemented 2026-12-17. Runtime tests passed (`cli-backends.test.ts` 10/10). Regression gate **not run**: the bench crashed on startup (exit 1, see below), so no replay results exist. Full VSIX validation and CI acceptance pending. | 75 |
+| | **Overall** | | | **≈79** |
 
-¹ Checked 2026-12-17. Gone: `agents/claude-cli-runner.ts`, the cloud `MAX_PLACEHOLDER_FINISH_BLOCKS` copy (only the shared `packages/agent-run` constant remains), and stale cloud comments referring to the old name `runCloudToolLoop`. Still present: `tool-result-context-guard.ts`, `continuation-policy.ts`, `infra/local-agent-transport.ts`, `transport/local-adapter.ts` and the Brain `windowFit/*` packer. The other `AE-G076` items were not checked one by one.
+¹ Checked 2026-12-17. Gone: `agents/claude-cli-runner.ts`, the cloud `MAX_PLACEHOLDER_FINISH_BLOCKS` copy (only the shared `packages/agent-run` constant remains), stale cloud comments referring to the old name `runCloudToolLoop`, the latency-guard copy (`packages/model-router/src/latencyGuard.ts` re-exports `@builderforce/run-policy`), and the silent catch in `api/src/application/runtime/cloudLiveOrchestration.ts` (every catch returns or reports the error). Still present: `tool-result-context-guard.ts`, `continuation-policy.ts`, `infra/local-agent-transport.ts`, `transport/local-adapter.ts` and the Brain `windowFit/*` packer. The other `AE-G076` items were not checked one by one.
 
 ² Phase D counts as 50%: chat delivery shipped, but One Play and `@agent` steering are unverified.
 
+**Regression check (2026-12-17)**
+
+Gate: `pnpm --dir packages/pipeline-bench bench --mode replay --runs 5`, full matrix, no `--update-baseline` ([rule](../../.agents/rules/pipeline-regression-check.md)). Baseline: [pipeline-bench-baseline.md](../../packages/pipeline-bench/pipeline-bench-baseline.md).
+
+| surface | prompt | e2e p95 baseline → now | turns | tool calls | tokens/turn | verdict |
+|---|---|---|---|---|---|---|
+| all 7 (vscode, rovr, canvas, browser-worker, cloud, on-prem, workforce) | all | — | — | — | — | not verified: the gate did not run |
+
+Totals: exit 1. New findings, breaches and failed suites are unknown because `bench-report.json` was never written. All 7 surfaces were not run. Cause: the bench crashed at startup in `packages/workload/src/tokens.ts:12`: `The requested module '@seanhogg/builderforce-memory/tokens' does not provide an export named 'estimateTokens'` (pnpm also warned `node_modules missing`). The REL-16 startup-size test (`clients/vscode`, `activationStartupBudget.test.ts`) also did not run (exit 1): vitest global setup reported `stale linked dist: @seanhogg/builderforce-brain-embedded, @seanhogg/builderforce-studio, @seanhogg/builderforce-brain-ui`. The AVR-19 runtime test (`agent-runtime`, `cli-backends.test.ts`) passed 10/10 (exit 0). After the `pipeline.acceptance` change (same day) the gate was run again: exit 1, the same startup crash, so it is still not verified. That change's focused tests passed (brain-embedded 52/52, frontend 2/2, VSIX webview 13/13), and `tsc --noEmit` reported 0 errors for brain-embedded and agent-run.
+
 **Remaining to 100%**
 
-- `AE-G001`: capture live PRD 50 evidence from the updated VSIX, on-prem and cloud builds.
-- `AE-G076`: remove the remaining on-prem, subagent, shared-package, cloud and Brain policy copies.
-- Phase D: verify One Play and `@agent` steering.
-- `AE-G082`: World P6–P8.
-- AVR-19: one local-agent catalog.
+- `AE-G001`: paste one Copy diagnostics capture from a current Web or VSIX build whose `pipeline.acceptance` shows `accepted: true`. **Awaiting one pasted capture.**
+- Phase D: verify One Play and `@agent` steering. **Blocked on operator live runs.**
+- AVR-19: complete VSIX validation and capture CI acceptance results.
+- Run the regression gate after every pipeline batch (`.agents/rules/pipeline-regression-check.md`).
+- Regression gate environment: refresh the workspace install and `@seanhogg/builderforce-memory` so `estimateTokens` resolves, then run the full replay gate. AVR-19 returns to 90 only on exit 0 with no new findings, breaches or suites that failed.
+- REL-16 test environment: run `node scripts/ensure-linked-builds.mjs clients/vscode`, then `activationStartupBudget.test.ts`.
+- `AE-G076`: remove the remaining on-prem, subagent, cloud and Brain policy copies. Next batch: port `tool-result-context-guard.ts` and `continuation-policy.ts` into `packages/agent-run`.
+- `AE-G082`: World P6–P8. Next batch: P6.1.
 
 ---
 
@@ -428,7 +443,7 @@ See the current [acceptance record](#prd-50--one-pipeline-validation-and-diagnos
 | MK-37-HANDOFF | P2 | MCP `kanban.handoff` (PRD 37 §8). | The tool records a handoff between configured board lanes through the Coordinator's shared audit event writer. | done locally |
 | MK-37-CONV | P2 | Manifest is the single source of truth for task-status flow (PRD 37 §13). | `SwimlaneCoordinator` / `ticket_runs` is no longer a second engine beside the lifecycle-managed path. | code |
 | MK-45-SHIP | P1 | Ship-directive wording matches PRD 48 (PRD 45 §4.5). | The active `shipDirective` uses the selected policy and requires tool evidence before claiming publication. The local ship policy suite passed 56 tests on 2026-11-28. | done locally |
-| MK-50-PIPELINE | P1 | Capture live acceptance evidence from the current host builds. | Obtain a versioned VSIX diagnostic from a fresh PRD 50 validation and reconstruct authenticated on-prem and cloud runs from their traces. The captures should show completed, failed, or unverified checks and observed outcomes. The implementation fixes and local verification are recorded below and in DONE.md. | operator |
+| MK-50-PIPELINE | P1 | Capture live acceptance evidence from the current host builds. | One Copy diagnostics capture from a current Web or VSIX build whose `pipeline.acceptance` reports `accepted: true` (build, route, stages, child, nestedSpawn all `pass`), from a run that spawned at least one sub-agent. Rule revised 2026-12-17: on-prem and cloud are covered by the shared `openRun` path and their conformance suites. The implementation fixes and local verification are recorded below and in DONE.md. | operator |
 | MK-45-W9 | P2 | Score the §8 targets on a fresh post-gate run (PRD 45 §7–§8). | Either a chat-scoped telemetry reader, or the existing `api/scripts/chat-replay-baseline.cjs` run against a fresh post-gate journal, with the four targets recorded. | code |
 | MK-49-PERSONA | P1 | Methodology persona entries, gates and next-role offer (PRD 49 §2, done-checks 1–3). | Engineer with no `prd.md` posts the gate and makes no model call. Analyst writes `.builderforce/methodology/prd.md` and offers Designer. A write outside the role's `writeScope` is refused by the tool layer. Done 2026-11-24: the shared gate (`agent-tools` `methodology.ts`), chat persona state and the host `personaRun` with role write scope. Open: the composer role picker and `run.start` role wiring (sequence 3.1). | code |
 | MK-49-ONNX | P2 | 4-bit ONNX Bonsai builds beside GGUF (PRD 49 §4, done-check 6). | Both formats answer a local research question through the same routing. bfi keeps provisioning GGUF. Open: no registered runtime loads ONNX, so the catalog rows stay held back. *Blocker: an ONNX-capable runtime.* | blocked |
