@@ -46,6 +46,20 @@ On builderforce.ai/create a strip under the header (World · Board · Preview ·
 - **Tests.** `regression:` `canvasTopChromeWorldOnly.test.tsx`, `CanvasSurfaceStage.worldPanel.test.tsx`, `canvasWorldReading.test.ts`, `canvasExitTarget.test.ts`, `useSurfacePanelView.test.tsx`, `objectPanelChromeless.test.tsx`, `worldPanelSurface.regression.test.ts`; the three `CreationCanvas.test.tsx` cases now open Chat, App and Ideas through the World's Places with unchanged assertions. Changed test files are approved in `scripts/tests-unchanged.approved.mjs`.
 - **Duplicate check** `--base e0207b2e5`: 77 → 77 (touched files 0 → 0); clones, unused exports and unused files 0 → 0.
 
+## ✅ RESOLVED 2026-12-17 — Agent World convergence plan (2026-12-09, phases A–F) retired
+
+The 2026-12-09 convergence assessment and its six implementation briefs (`docs/roadmap/AGENT-WORLD-CONVERGENCE-2026-12-09.md`, `docs/roadmap/agent-world-briefs/`) are retired and remain in git history. The following work shipped across phases A–F.
+
+- **A, one agent spec:** `packages/agent-workforce/src/persona.ts` builds a manifest agent's prompt through `lowerAgentSpec` / `manifestAgentSpec`.
+- **B, workforce inside the container:** WC-G019 runs the manifest's workforce in the cloud session container (below). The old browser and VS Code adapters are retired (same entry).
+- **C, one model on the canvas:** manifest agents are projected as `manifest:<id>` agent nodes (`frontend/src/lib/canvas/manifestAgents.ts`, `manifestAgentNodes`).
+- **D, agents in Chat (partial):** `packages/agent-workforce/src/chatEvents.ts` maps assignments, reports, approval requests and failures to entries. `useWorkforceChat` appends them to the web timeline. In the cloud, `api/session-container/plugin/agentsPlugin.mjs` queues them for `chatPublisher.mjs`. Both paths credit `manifest:<id>`. Two items remain unverified — `@agent` steering and a single Play control for the app, workforce and schedules.
+- **E, agents build the canvas:** WC-G022 (canvas tools for agents, also served by the platform `/mcp`).
+- **F, paid schedules:** WC-G023 (per-object schedules folded into `SessionScheduleDO`).
+- **Memory:** WC-G021 (workforce `memory` backed by `agent_memory`).
+
+[`docs/specs/agent-world.md`](docs/specs/agent-world.md) is the World plan (P0–P8). Chat stays in BuilderForce (decision 3). The shared left slide-out panel shipped (AE-G105). [AE-G082](docs/roadmap/GAP-REGISTER.md) still tracks Canvas integration, reviews, renderer retirement and performance checks (P6–P8).
+
 ## ✅ RESOLVED 2026-12-16 — WC-G025 the `web` service runs from linked sources in the browser runtime
 
 `frontend/next.config.js` resolved `@seanhogg/builderforce-{studio,sdk,brain-embedded,brain-ui}` to `packages/*/dist`. `dist` is git-ignored and built only by `prepare`, and the WebContainer setup installs with `--ignore-scripts`, so the Builderforce app's own `web` service could not start in the in-browser runtime.

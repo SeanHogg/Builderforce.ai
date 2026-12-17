@@ -72,7 +72,7 @@ Gaps: `AE-G082` (this program) and `AE-G083` (broken ViewSpec seams). Supersedes
 5. **Agents are invisible in the Visualizer.**
    - The old Agent World (`packages/agent-world`, a DOM isometric office) folds only `WorkforceEvent`.
    - Chat runs (`brain/brainRunHostProtocol.ts` `RunHostMessage`), ACP agents (`agents/acpRunMapping.ts`), subagents (`child/childRunHost.ts`) and approvals (`chat/confirmToolCall.ts`, `acp/modalPermissions.ts`) reach no world.
-   - Manifest agents render in five separate UIs (`AGENT-WORLD-CONVERGENCE-2026-12-09.md`).
+   - Manifest agents rendered in five separate UIs at the time of this inventory. [P4 and P5](../../DONE.md) added a shared agent layer and World shell.
 6. **Size and heap.**
    - The webview `index.js` is 16.5 MB (`AE-G061`), and the launcher agents plugin has a 600 KB esbuild budget.
    - A Visualizer review exhausts the extension host's heap (`AE-G077`).

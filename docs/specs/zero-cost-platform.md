@@ -11,21 +11,20 @@
 > - **Cloudflare stays on Workers Paid ($5/mo)**, for Containers. Every other Cloudflare service must sit inside the
 >   included allowances.
 > - **Neon goes to Free.**
-> - **No cron triggers.** All scheduled work becomes manual, run from a SuperAdmin Operations page. Nothing fires on a clock,
->   including the jobs customers rely on.
+> - **No platform cron triggers.** Operators run platform jobs from the SuperAdmin Operations page.
 > - **Free plan:** 90-day history.
 > - **Every plan gets a data cap.** At the cap, new writes are blocked behind an upgrade wall, the way New Relic stops ingest.
 >   The terms and pricing pages state the caps and retention periods.
 > - **Paid plans must clear a 70% gross margin** after infrastructure, AI vendor cost and payment fees.
 >
-> **Operator decision (2026-12-09): paid scheduled sessions.** Amends "No cron triggers" above; not built yet.
+> **Operator decision (2026-12-09): paid scheduled sessions.**
 > - **Platform cron stays forbidden.** `[triggers]`, `scheduled()` and the cron gate stay deleted, and the platform's own Operations stay manual (§3.1).
 > - **Paid plans may schedule sessions and canvases.** The schedule is set in Session and Canvas settings.
 > - **Each scheduled run is metered against the plan's compute,** today `containerMinutesMonthlyPerSeat` (recorded per container start and stop by `ManagedContainerDO`).
-> - **Execution:** a per-session Durable Object alarm wakes, starts a headless web container in a Container DO (launcher + headless Chromium), runs the session's Play and stops. No Worker-wide clock.
+> - **Execution:** a per-session Durable Object alarm starts a headless web container to run the session or its due objects.
 > - **Free plans** keep manual runs: while the session is open, or "Run now".
-> - When the alarm lands, update `api/src/noScheduler.regression.test.ts`: its assertions against `scheduled()` and `[triggers]` stay, and its "nothing runs on a clock" header must name the per-session DO alarm as the allowed exception.
-> - Context and plan (phase F): [AGENT-WORLD-CONVERGENCE-2026-12-09.md](../roadmap/AGENT-WORLD-CONVERGENCE-2026-12-09.md).
+> - `api/src/noScheduler.regression.test.ts` checks for the per-session alarm and forbids `scheduled()` and `[triggers]`.
+> - Phase F delivery is recorded in [DONE.md](../../DONE.md). WC-G023 added approved per-object schedules to `SessionScheduleDO`.
 >
 > **Supersedes:** [tasks/task-4785.md](./tasks/task-4785.md) on Neon and KV, though its Containers decision stands.
 >
@@ -643,7 +642,7 @@ BYO means a tenant's **own** provider access: an API key, or a subscription conn
 - The KV **gate** in `application/runtime/cronWorkSignal.ts`: `evaluateCronGate`, `openCronTick`, the floor interval and `CRON_FLOOR_INTERVAL_MS`.
 - `CADENCE_BY_CRON` / `cadenceForCron`.
 
-With nothing on a clock, **Neon wakes only for real user traffic or an operator action.**
+Platform cron no longer wakes Neon. Paid session alarms can still trigger database reads.
 
 **Kept, as indicators read from KV (never from Neon):**
 - `signalPendingWork` ("work waiting since …"). It writes only when the key is absent.
@@ -681,9 +680,9 @@ interface OperationDef {
 | **manual**: comms | `release-digest`, `signature-reminders`, `form-reminders`, `collections`, `job-alerts`, `spawn-trial-reminders` |
 | **manual**: agents (`dispatches`, confirm first) | `agent-benchmark`, `validator`, `security`, `specialist-evals`, `webscan` |
 
-> **2026-12-09:** the platform's own schedules above stay manual. Paid plans gain scheduled sessions and canvases, metered as container minutes and run by a per-session Durable Object alarm, not by platform cron (see the operator decision at the top). Not built yet.
+> **2026-12-09:** the platform operations above stay manual. The paid session exception is described in the operator decision at the top.
 
-Because nothing runs on a clock, the product UI must stop promising it does:
+The product UI must describe how operators run these jobs:
 - The monitor, report, campaign and workflow-schedule editors say "runs when an operator processes due work".
 - That copy is localized in all five languages.
 - Monitor paging latency equals the operator's cadence. This also closes HOST-G026 (decided: manual).

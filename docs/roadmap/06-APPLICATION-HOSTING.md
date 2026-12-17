@@ -228,7 +228,7 @@ acceptance:
   - Replay a duplicated scheduled event and verify one durable result. Exercise retries and terminal dead-letter handling while another application continues running.
 evidence:
   - CI acceptance results
-  - 2026-12-09 operator decision: scheduled sessions and canvases are a paid capability metered as container minutes, configured in Session + Canvas settings and run by a per-session Durable Object alarm that starts a headless web container; platform cron stays forbidden ([zero-cost-platform.md](../specs/zero-cost-platform.md)). This is phase F of [AGENT-WORLD-CONVERGENCE-2026-12-09.md](./AGENT-WORLD-CONVERGENCE-2026-12-09.md). Not built.
+  - 2026-12-09 operator decision: scheduled sessions and canvases are a paid capability metered as container minutes, configured in Session + Canvas settings and run by a per-session Durable Object alarm that starts a headless web container; platform cron stays forbidden ([zero-cost-platform.md](../specs/zero-cost-platform.md)). 2026-12-17: WC-G023 added approved per-object schedules to `SessionScheduleDO` (phase F, [DONE.md](../../DONE.md)). Replay, retry and dead-letter acceptance remains open.
 blocker: null
 ```
 
