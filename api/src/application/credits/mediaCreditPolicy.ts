@@ -15,7 +15,7 @@
 import type { PlanTier } from '@builderforce/spend-contract';
 import type { Db } from '../../infrastructure/database/connection';
 import type { Env } from '../../env';
-import { UNLIMITED } from '../../domain/tenant/limitResolver';
+import { isUnmeteredAccess } from '../../domain/tenant/limitResolver';
 import { reportCaughtError } from '../observability/caughtErrorReporter';
 import { aiCreditsWallet } from './creditLedger';
 import { creditPolicy, type CreditPolicy } from './creditPolicy';
@@ -31,7 +31,7 @@ export interface MediaCreditAccess {
 
 /** The policy for this caller. A failed balance read serves the free tier: never spend platform money on a guess. */
 export async function mediaCreditPolicy(db: Db, env: Env, access: MediaCreditAccess): Promise<CreditPolicy> {
-  const unmetered = access.limitsExempt || access.tenantUsageOverride === UNLIMITED;
+  const unmetered = isUnmeteredAccess(access);
   let balance = 0;
   if (!unmetered) {
     try {

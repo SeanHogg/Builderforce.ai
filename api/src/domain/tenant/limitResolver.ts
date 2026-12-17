@@ -55,6 +55,16 @@ export function hasUnlimitedUsageOverride(input: Pick<TenantLimitInput, 'tenantU
 }
 
 /**
+ * True when a caller is outside the metered wallet entirely: the plan usage-limit
+ * exemption (`TenantAccess.limitsExempt`) or an unlimited-usage override. The ONE
+ * "unmetered" rule every gate (credits, media, max_tokens, API wallet, cloud routing,
+ * strict pin, pool choice) reads.
+ */
+export function isUnmeteredAccess(input: { limitsExempt: boolean } & Pick<TenantLimitInput, 'tenantUsageOverride'>): boolean {
+  return input.limitsExempt || hasUnlimitedUsageOverride(input);
+}
+
+/**
  * Resolve one numeric plan limit for a tenant: unlimited when the tenant's usage
  * override is `-1` (or the caller is a superadmin), otherwise the plan's value.
  */

@@ -19,7 +19,7 @@ import { computeCostMillicents, type PlanTier } from '@builderforce/spend-contra
 import { resolveAppBaseUrl, type HonoEnv } from '../../../env';
 import { reportCaughtError } from '../../../application/observability/caughtErrorReporter';
 import { requestDb } from '../../../application/shared/dbHandle';
-import { hasUnlimitedUsageOverride } from '../../../domain/tenant/limitResolver';
+import { isUnmeteredAccess } from '../../../domain/tenant/limitResolver';
 import type { CreditPolicy } from '../../../application/credits/creditPolicy';
 import { apiBalanceExhausted, apiKeyBudgetExceeded } from '../../../application/credits/creditRefusals';
 import { placeApiHold, releaseApiHold } from '../../../application/apiWallet/apiLedger';
@@ -35,6 +35,7 @@ import { resolveStrictPin } from '../../../application/llm/modelPoolRequestFlags
 import { applyRouterRequest, platformDefaultBaseline, resolveBaselineModel } from '../../../application/llm/routerProduct';
 import { vendorForModel } from '../../../application/llm/vendors';
 import { isFreeModelId } from '@builderforce/model-catalog';
+import { holdReleaser } from './backgroundHoldRelease';
 import { checkSlidingWindow, type RateLimitVerdict } from '../../../application/ratelimit/slidingWindow';
 import { freeModelBucketKey } from '../../../application/ratelimit/tenantBuckets';
 import { freeModelKeyRpm } from '../../../application/pricing/apiPriceCard';
@@ -73,7 +74,7 @@ export function apiGateDeps(c: Context<HonoEnv>): ApiGateDeps {
 /** Is this call funded by the API wallet? A hand-made `bfk_*` key whose caller is metered. */
 export function isApiBilled(access: TenantAccess): boolean {
   if (!access.apiKey) return false;
-  return !(access.limitsExempt || hasUnlimitedUsageOverride(access));
+  return !isUnmeteredAccess(access);
 }
 
 /** What the API gate settled for a request. */
@@ -179,17 +180,6 @@ export async function gateApiWallet(
  * Give an API hold back after a call that wrote no usage row (a thrown dispatch, an undispatched
  * answer). Off the response path; a failure is reported — the hold then lapses on its TTL.
  */
-export function releaseApiHoldInBackground(
-  c: Context<HonoEnv>,
-  tenantId: number,
-  holdId: string | null | undefined,
-  deps: ApiGateDeps = apiGateDeps(c),
-): void {
-  if (!holdId) return;
-  const released = deps.releaseHold(tenantId, holdId).then(() => undefined).catch((error) => {
-    reportCaughtError(error, { source: 'presentation/routes/llm/apiWalletGate.ts', operation: 'releaseApiHoldInBackground', context: { tenantId } });
-  });
-  try { c.executionCtx.waitUntil(released); } catch (error) { /* no execution context: the promise still runs and already reports its own failure */
-    reportCaughtError(error, { source: 'presentation/routes/llm/apiWalletGate.ts', operation: 'releaseApiHoldInBackground.waitUntil', context: { tenantId } });
-  }
-}
+export const releaseApiHoldInBackground = holdReleaser<ApiGateDeps>({
+  source: 'presentation/routes/llm/apiWalletGate.ts', operation: 'releaseApiHoldInBackground', defaultDeps: apiGateDeps,
+});

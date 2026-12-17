@@ -1,3 +1,14 @@
+## ✅ RESOLVED 2026-12-17 — DEFER-G030 a plan usage-limit exemption now lifts the model pool, not only credits
+
+A user marked Exempt (Admin ▸ Users ▸ Plan limits) on a Free workspace passed the credit gate but was still served the free model pool: a pinned `claude-haiku-5-5` was answered by `nvidia/nemotron-3-ultra-550b-a55b:free` (pipeline-bench run 50052936905). The pool, `isPro` and the product name were chosen from the plan alone (`proxyPlanRouting.ts` `resolveRouting`, `proxyConfig.ts`, `proxySeed.ts` `fundedFloorHintDemoted`), and the strict-pin, premium-selection and `/v1/models` entitlement checks ignored the exemption.
+
+- **One rule.** `domain/tenant/limitResolver.ts` `isUnmeteredAccess` (exempt, or a tenant `-1` override) replaces five inline copies (`creditGate`, `preDispatchGates`, `apiWalletGate`, `cloudAgent/routing`, `mediaCreditPolicy`).
+- **Pool.** New `presentation/routes/llm/completionPoolAccess.ts`: `completionPoolAccess` (unmetered or API-wallet ⇒ the funded pool), `poolProduct`, `entitledPremiumOverride` and `servedProduct`, used by `/v1/chat/completions`, `/v1/messages` and `/v1/models`, so pool, `isPro`, product, listing and entitlement agree. `gateStrictPin` and `gatePremiumSelection` admit unmetered callers. BYO-funded rows keep the plan product; gateway-served API-wallet rows are now labelled `builderforceLLMPro` (the pool they already ran on). Non-exempt, non-API-billed callers are unchanged.
+- **DRY.** The credit and API-wallet hold releases share one `holdReleaser` factory (`backgroundHoldRelease.ts`).
+- **Tests.** `regression:` `limitResolver.unmetered.test.ts`, `completionPoolAccess.test.ts`, `chatCompletionGates.strictPin.test.ts`, `chatCompletionGates.premiumSelection.test.ts`, `backgroundHoldRelease.test.ts`. No committed test changed.
+- **Duplicate check** `--base 5ecb9eabd`: 194 → 193 (touched files 1 → 0); clones, unused exports and unused files 0 → 0.
+- **Follow-up:** DEFER-G031 (a creator-less API key keeps a cached superadmin exemption) needs an operator decision.
+
 ## ✅ RESOLVED 2026-12-17 — DEFER-G029 Admin ▸ Users ▸ user detail reads the user's own workspaces
 
 Opening a user in Admin ▸ Users showed three 404 toasts ("User is not an active member of this tenant"). `UserDetailDrawer.tsx` defaulted its workspace to `tenants[0]` of every workspace on the platform (`UsersPanel.tsx` `adminApi.tenants()`), so the Permissions and Security tabs asked about a workspace the user is not in.

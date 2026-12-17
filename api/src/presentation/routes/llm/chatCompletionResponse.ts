@@ -144,6 +144,8 @@ export function buildCompletionEnvelope(
   input: {
     upstream: Record<string, unknown>;
     access: TenantAccess;
+    /** The access the call's pool was chosen from (`completionPoolAccess`): `pool` counts THAT pool. */
+    poolAccess: Pick<TenantAccess, 'effectivePlan' | 'premiumOverride'>;
     result: CompletionResult;
     traceId: string;
     llmProduct: string;
@@ -154,7 +156,7 @@ export function buildCompletionEnvelope(
     creditsCharged: number;
   },
 ) {
-  const { upstream, access, result, traceId, llmProduct, callerUseCase, callerMetadata, creditsCharged } = input;
+  const { upstream, access, poolAccess, result, traceId, llmProduct, callerUseCase, callerMetadata, creditsCharged } = input;
   const { usageToday, planDailyLimit } = input.caps;
   return {
     ...upstream,
@@ -169,7 +171,7 @@ export function buildCompletionEnvelope(
       // single-vendor concentration patterns over time.
       ...(result.failovers.length > 0 ? { failovers: result.failovers } : {}),
       ...(result.cooled && result.cooled.length > 0 ? { cooled: result.cooled } : {}),
-      pool:          modelPoolForPlan(access.effectivePlan, access.premiumOverride).length,
+      pool:          modelPoolForPlan(poolAccess.effectivePlan, poolAccess.premiumOverride).length,
       product:       llmProduct,
       effectivePlan: access.effectivePlan,
       ...(access.premiumOverride ? { premium: true } : {}),

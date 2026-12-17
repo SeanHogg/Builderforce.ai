@@ -11,11 +11,10 @@
  * and write the SAME usage rows (`logUsage`); `/v1/messages` differs only in its
  * Anthropic-shaped errors (`anthropicErrors`) and wire format.
  */
-import { isPaidPlan } from '@builderforce/spend-contract';
 import type { Hono } from 'hono';
 import type { HonoEnv } from '../../../env';
 import { reportCaughtError } from '../../../application/observability/caughtErrorReporter';
-import { estimateRequestTokens, newTraceId, productNameForPlan, type ChatCompletionRequest } from '../../../application/llm/LlmProxyService';
+import { estimateRequestTokens, newTraceId, type ChatCompletionRequest } from '../../../application/llm/LlmProxyService';
 import { byoProviderStamp } from '../../../application/llm/usageLedger';
 import { EMPTY_USAGE } from '../../../application/llm/proxyTypes';
 import { vendorForModel } from '../../../application/llm/vendors';
@@ -51,6 +50,7 @@ import { isUndispatchedOutcome } from '../../../application/llm/deterministic/de
 import { resolveUsageSurface, resolveWorkHints } from './gatewayGuards';
 import { mountResponsesRoutes } from './responsesRoutes';
 import { readIdempotencyKey, runPreDispatchGates, storeIdempotentResponse } from './preDispatchGates';
+import { completionPoolAccess, poolProduct, servedProduct } from './completionPoolAccess';
 import { proxyCompletionOptions } from './proxyCompletionOptions';
 import { releaseHoldInBackground } from './creditGate';
 import { releaseApiHoldInBackground } from './apiWalletGate';
@@ -95,7 +95,6 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
     }
     const streamed = parsed.stream === true;
     const model = typeof parsed.model === 'string' ? parsed.model : 'unknown';
-    const product = productNameForPlan(access.effectivePlan, access.premiumOverride);
     const keyRead = readIdempotencyKey(c);
     if ('blocked' in keyRead) return toAnthropicErrorResponse(keyRead.blocked);
     const { idempotencyKey } = keyRead;
@@ -142,8 +141,12 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
     const gates = await runPreDispatchGates(c, access, body, { byoVendors, idempotencyKey });
     if ('blocked' in gates) return toAnthropicErrorResponse(gates.blocked);
     const { premiumSelected, pinnedModel, creditHoldId, creditPolicy, apiCall } = gates;
-    // A call the `api_usd` wallet funds is served from the funded (Pro) pool whatever the account's plan.
-    const poolAccess = apiCall ? { ...access, premiumOverride: true } : access;
+    // An API-wallet call or an unmetered caller is served from the funded pool whatever the
+    // account's plan; product, isPro and the pool all read this ONE access (`completionPoolAccess`).
+    const poolAccess = completionPoolAccess(access, { apiBilled: apiCall != null, unmetered: creditPolicy.unmetered });
+    const { isPro } = poolProduct(poolAccess);
+    // The pool's product for a turn our pool served; the plan's for one the tenant's own account served.
+    const productFor = (byoFunded: boolean) => servedProduct(access, poolAccess, byoFunded);
     // How the gateway routed + metered a pool call; a BYO passthrough is never an Auto route.
     const creditRoute = { freeRoute: creditPolicy.autoOnly, unmetered: creditPolicy.unmetered };
     // A hold the call placed is given back whenever no usage row will settle it.
@@ -160,7 +163,7 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
     // The fields every usage row of the BYO passthrough shares (the connected Anthropic
     // credential serves the call, so name it — an unstamped byo row can't attribute).
     const byoRow = {
-      tenantId: access.tenantId, userId: access.userId, llmProduct: product, model,
+      tenantId: access.tenantId, userId: access.userId, llmProduct: productFor(true), model,
       retries: 0, metadata: { engine: 'agent' }, idempotencyKey, useCase: 'agent' as const, ...runTelemetry,
       tenantApiKeyId: access.tenantApiKeyId, attribution: { agentHostId: access.agentHostId, ...workHints },
       byo: true, byoProvider: 'anthropic', surface: resolveUsageSurface(c, access),
@@ -180,7 +183,7 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
       // No cascade ran, so the trace adapts the single passthrough dispatch (`byoPassthroughTraceResult`).
       const byoTrace = {
         traceId: newTraceId(), surface: 'agent', tenantId: access.tenantId, userId: access.userId, agentHostId: access.agentHostId,
-        tenantApiKeyId: access.tenantApiKeyId, llmProduct: product, effectivePlan: access.effectivePlan,
+        tenantApiKeyId: access.tenantApiKeyId, llmProduct: productFor(true), effectivePlan: access.effectivePlan,
         premiumOverride: access.premiumOverride, useCase: 'agent', idempotencyKey,
         requestBody: body as unknown as Record<string, unknown>,
         result: byoPassthroughTraceResult({ model, vendor: 'anthropic', status: upstream.status, startedAt }),
@@ -225,7 +228,6 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
     // The tenant may still bring a non-Anthropic account (Kimi, OpenAI, Meta, …), so the
     // pool-key check comes after their credentials are known: refusing them for a missing
     // OPENROUTER key would blame our pool for a turn that never needed it.
-    const isPro = poolAccess.premiumOverride || isPaidPlan(access.effectivePlan);
     if (!proxyCanServe(c.env, isPro, { vendorKeys: tenantVendorKeys })) {
       releaseHold();
       return c.json(anthropicErrorBody(503, 'LLM proxy not configured', 'proxy_unconfigured'), 503);
@@ -258,6 +260,7 @@ export function mountMessagesRoutes(router: Hono<HonoEnv>): void {
     const undispatched = isUndispatchedOutcome(result.outcome);
     if (undispatched || !result.response.ok) releaseHold();
     const premiumServed = premiumSelected && result.resolvedModel === pinnedModel;
+    const product = productFor(result.byoFunded === true);
     const usageRow = {
       tenantId: access.tenantId, userId: access.userId, llmProduct: product, model: result.resolvedModel,
       retries: result.retries,

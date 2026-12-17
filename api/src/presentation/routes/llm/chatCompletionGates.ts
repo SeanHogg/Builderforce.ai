@@ -11,6 +11,8 @@ import { reportCaughtError } from '../../../application/observability/caughtErro
 import { resolveStrictPin, isPremiumModelSelection, type ChatCompletionRequest } from '../../../application/llm/LlmProxyService';
 import { vendorForModel } from '../../../application/llm/vendors';
 import { parsePlan } from '../../../domain/tenant/effectivePlan';
+import { isUnmeteredAccess } from '../../../domain/tenant/limitResolver';
+import { entitledPremiumOverride } from './completionPoolAccess';
 import { findRecentIdempotentUsage } from '../../../application/llm/gatewayUsageLog';
 import { decideReplay, IDEMPOTENT_REPLAY_HEADER, type IdempotencyStore } from '../../../application/shared/idempotentReplay';
 import { evaluatePremiumModelAccess, premiumModelGateBody } from '../../../domain/tenant/planFeatures';
@@ -29,7 +31,8 @@ import type { TenantAccess } from './access';
  *
  * Free tenants can't strict-pin — a single misbehaving model would otherwise
  * drain their daily budget with retries. Paid plans, superadmin-issued
- * daily-limit overrides, superadmin callers, and a pin on the tenant's OWN
+ * daily-limit overrides, superadmin callers, unmetered callers (the plan
+ * usage-limit exemption, `isUnmeteredAccess`), and a pin on the tenant's OWN
  * connected provider bypass. Returns the 402 to send, or null.
  */
 export function gateStrictPin(
@@ -50,6 +53,7 @@ export function gateStrictPin(
   const strictAllowed = access.isSuperadmin
                      || isPaidPlan(access.effectivePlan)
                      || access.tenantUsageOverride !== null
+                     || isUnmeteredAccess(access)
                      || pinnedIsByo;
   if (!strictAllowed) {
     // 402 Payment Required — the ONE plan-limit refusal; the client's wall owns the copy.
@@ -65,7 +69,7 @@ export function gateStrictPin(
  * ── Premium (any-paid-OpenRouter) model selection ────────────────────────
  * Picking an OpenRouter model OUTSIDE the plan's curated pool is the premium
  * tier: it routes on OUR metered OpenRouter key, so it needs billing details and
- * a validated card (superadmin / premium override bypass). A model the tenant's
+ * a validated card (superadmin / premium override / unmetered caller bypass). A model the tenant's
  * OWN connected provider serves is NOT premium — that's BYO, funded by them, so
  * it stays on the frontier-access rule and never reaches this gate.
  */
@@ -83,7 +87,9 @@ export async function gatePremiumSelection(
   if (premiumSelected) {
     const premium = evaluatePremiumModelAccess({
       effectivePlan: parsePlan(access.effectivePlan),
-      premiumOverride: access.premiumOverride,
+      // An unmetered caller (the plan usage-limit exemption) has no plan walls: it passes as
+      // the premium override does — the SAME override `/v1/models` lists with.
+      premiumOverride: entitledPremiumOverride(access),
       isSuperadmin: access.isSuperadmin,
       cardValidated: access.cardValidated,
     });

@@ -12,7 +12,7 @@ import type { Context } from 'hono';
 import type { HonoEnv } from '../../../env';
 import { reportCaughtError } from '../../../application/observability/caughtErrorReporter';
 import { resolveTenantLimits } from '../../../domain/tenant/tenantLimits';
-import { hasUnlimitedUsageOverride } from '../../../domain/tenant/limitResolver';
+import { isUnmeteredAccess } from '../../../domain/tenant/limitResolver';
 import type { ChatCompletionRequest } from '../../../application/llm/LlmProxyService';
 import type { CreditPolicy } from '../../../application/credits/creditPolicy';
 import {
@@ -42,7 +42,7 @@ export function readIdempotencyKey(c: Context<HonoEnv>): { blocked: Response } |
 /** Clamp `max_tokens` down to the plan ceiling (never reject). Usage-limits-exempt callers and unlimited daily-limit overrides bypass. */
 export function clampMaxTokens(access: TenantAccess, body: { max_tokens?: unknown }): void {
   const ceiling = resolveTenantLimits(access).maxTokensPerRequest;
-  const exempt = access.limitsExempt || hasUnlimitedUsageOverride(access);
+  const exempt = isUnmeteredAccess(access);
   if (!exempt && ceiling > 0 && typeof body.max_tokens === 'number' && body.max_tokens > ceiling) body.max_tokens = ceiling;
 }
 

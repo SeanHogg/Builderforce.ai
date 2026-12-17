@@ -36,7 +36,7 @@ import type { TenantVendorKeys } from '../../llm/tenantProviderKeyService';
 import { recordUsageRow } from '../../llm/usageLedger';
 import { creditBalance } from '../../credits/creditLedger';
 import { creditPolicy } from '../../credits/creditPolicy';
-import { hasUnlimitedUsageOverride } from '../../../domain/tenant/limitResolver';
+import { isUnmeteredAccess } from '../../../domain/tenant/limitResolver';
 import { buildDatabase } from '../../../infrastructure/database/connection';
 import { reportCaughtError } from '../../observability/caughtErrorReporter';
 import { resolveTenantPlan } from '../../tenant/tenantPlanSnapshot';
@@ -359,7 +359,7 @@ export async function resolveCloudRouting(
     // matching how an un-entitled pin already degrades: a background run should lose
     // its preferred model, not die. The budget bypass is the submitter's plan usage-limit
     // EXEMPTION (`domain/tenant/usageLimitsExempt`), not their superadmin authority.
-    const unmetered = limitsExempt || hasUnlimitedUsageOverride(r);
+    const unmetered = isUnmeteredAccess({ limitsExempt, tenantUsageOverride: r.tenantUsageOverride });
     const funded = unmetered || creditPolicy({
       plan: r.effectivePlan,
       balance: await creditBalance(buildDatabase(env), env, tenantId),

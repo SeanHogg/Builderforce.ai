@@ -6,7 +6,6 @@
  * and the response derivations (`application/llm/gatewayChatSupport`), and the
  * header/envelope shaping (`chatCompletionResponse`).
  */
-import { isPaidPlan } from '@builderforce/spend-contract';
 import type { Hono } from 'hono';
 import type { HonoEnv } from '../../../env';
 import { getClientIp, getUserAgent } from '../../middleware/requestClaims';
@@ -14,7 +13,6 @@ import { RequestValidationError } from '../../../domain/shared/errors';
 import { ChatCompletionBody, gatewayRefusalBody, parseGatewayBody } from '../llmRoutes.schemas';
 import {
   newTraceId,
-  productNameForPlan,
   estimateRequestTokens,
   type ChatCompletionRequest,
 } from '../../../application/llm/LlmProxyService';
@@ -39,6 +37,7 @@ import { isArcStage } from '@builderforce/workload';
 import { resolveCallerAttribution, resolveUsageSurface } from './gatewayGuards';
 import { readIdempotencyKey, runPreDispatchGates, storeIdempotentResponse } from './preDispatchGates';
 import { proxyCompletionOptions } from './proxyCompletionOptions';
+import { completionPoolAccess, poolProduct, servedProduct } from './completionPoolAccess';
 import { buildCompletionEnvelope, buildCompletionHeaders, creditsChargedOfResult, CREDITS_CHARGED_HEADER, stampTraceIdOnError } from './chatCompletionResponse';
 import { releaseHoldInBackground } from './creditGate';
 import { releaseApiHoldInBackground } from './apiWalletGate';
@@ -120,8 +119,9 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
     const gates = await runPreDispatchGates(c, access, body, { byoVendors, idempotencyKey });
     if ('blocked' in gates) return gates.blocked;
     const { premiumSelected, pinnedModel, caps: capResult, creditHoldId, creditPolicy, apiCall } = gates;
-    // A call the `api_usd` wallet funds is served from the funded (Pro) pool whatever the account's plan.
-    const poolAccess = apiCall ? { ...access, premiumOverride: true } : access;
+    // An API-wallet call or an unmetered caller is served from the funded pool whatever the
+    // account's plan; product, isPro and the pool all read this ONE access (`completionPoolAccess`).
+    const poolAccess = completionPoolAccess(access, { apiBilled: apiCall != null, unmetered: creditPolicy.unmetered });
     // How the gateway routed + metered this call — what the usage row alone cannot say.
     const creditRoute = { freeRoute: creditPolicy.autoOnly, unmetered: creditPolicy.unmetered };
     // A hold the call placed is given back whenever no usage row will settle it.
@@ -130,9 +130,8 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
       releaseApiHoldInBackground(c, access.tenantId, apiCall?.holdId);
     };
 
-    const llmProduct = productNameForPlan(access.effectivePlan, access.premiumOverride);
-    // Premium override forces the Pro OpenRouter key path; otherwise plan-driven.
-    const isPro = poolAccess.premiumOverride || isPaidPlan(access.effectivePlan);
+    // Premium override (incl. an API-wallet / unmetered call) forces the Pro OpenRouter key path; otherwise plan-driven.
+    const { isPro } = poolProduct(poolAccess);
 
     // Validate required key for the active plan up-front so callers get a clear 503.
     if (!proxyCanServe(c.env, isPro, tenantCreds)) {
@@ -233,6 +232,8 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
 
     // Did the PREMIUM model the tenant selected actually serve this turn? (usage-row stamp)
     const premiumServed = premiumSelected && result.resolvedModel === pinnedModel;
+    // The pool's product for a turn our pool served; the plan's for one the tenant's own account served.
+    const llmProduct = servedProduct(access, poolAccess, result.byoFunded === true);
 
     const upstreamHeaders = await buildCompletionHeaders(c, {
       access, result, traceId, llmProduct, byoVendors, tenantCreds,
@@ -356,7 +357,7 @@ export function mountChatCompletionsRoutes(router: Hono<HonoEnv>): void {
       for (const [name, value] of Object.entries(headers)) c.header(name, value);
     }
     const responseEnvelope = buildCompletionEnvelope(c, {
-      upstream, access, result, traceId, llmProduct,
+      upstream, access, poolAccess, result, traceId, llmProduct,
       callerUseCase, callerMetadata, caps: capResult, creditsCharged,
     });
     const responseStatus = result.response.status as 200;

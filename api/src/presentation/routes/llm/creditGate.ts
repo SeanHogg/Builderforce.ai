@@ -20,7 +20,7 @@ import type { PlanTier } from '@builderforce/spend-contract';
 import type { HonoEnv } from '../../../env';
 import { reportCaughtError } from '../../../application/observability/caughtErrorReporter';
 import { requestDb } from '../../../application/shared/dbHandle';
-import { hasUnlimitedUsageOverride } from '../../../domain/tenant/limitResolver';
+import { isUnmeteredAccess } from '../../../domain/tenant/limitResolver';
 import { resolveTenantLimits } from '../../../domain/tenant/tenantLimits';
 import { creditBalance, placeCreditHold, releaseCreditHold, type CreditHoldResult } from '../../../application/credits/creditLedger';
 import { creditPolicy, gateAiCredits, holdCreditsFor, type CreditPolicy } from '../../../application/credits/creditPolicy';
@@ -32,6 +32,7 @@ import { estimateRequestTokens, type ChatCompletionRequest } from '../../../appl
 import { isRoutableModel, tierForModel, vendorForModel } from '../../../application/llm/vendors';
 import { planLimitRefusalResponse } from '../../middleware/planLimitRefusal';
 import type { TenantAccess } from './access';
+import { holdReleaser } from './backgroundHoldRelease';
 
 /** Output tokens a hold assumes for a call that states no `max_tokens` and a plan with no ceiling. */
 const DEFAULT_HOLD_MAX_TOKENS = 4_096;
@@ -85,7 +86,7 @@ export async function gateCredits(
   deps: CreditGateDeps,
 ): Promise<{ blocked: Response } | CreditGatePassed> {
   const plan = access.effectivePlan as PlanTier;
-  const unmetered = access.limitsExempt || hasUnlimitedUsageOverride(access);
+  const unmetered = isUnmeteredAccess(access);
   const pinnedByoModel = request.pinnedModel !== '' && request.byoVendors.has(vendorForModel(request.pinnedModel));
   const pinnedPaidModel = pinsPaidModel(request.pinnedModel, { premiumSelected: request.premiumSelected, pinnedByoModel });
 
@@ -163,17 +164,6 @@ export async function holdCreditsForCall(
  * undispatched answer). Off the response path; a failure is reported — the hold then lapses
  * on its own TTL. A null hold is a no-op.
  */
-export function releaseHoldInBackground(
-  c: Context<HonoEnv>,
-  tenantId: number,
-  holdId: string | null | undefined,
-  deps: CreditGateDeps = creditGateDeps(c),
-): void {
-  if (!holdId) return;
-  const released = deps.releaseHold(tenantId, holdId).then(() => undefined).catch((error) => {
-    reportCaughtError(error, { source: 'presentation/routes/llm/creditGate.ts', operation: 'releaseHoldInBackground', context: { tenantId } });
-  });
-  try { c.executionCtx.waitUntil(released); } catch (error) { /* no execution context: the promise still runs and already reports its own failure */
-    reportCaughtError(error, { source: 'presentation/routes/llm/creditGate.ts', operation: 'releaseHoldInBackground.waitUntil', context: { tenantId } });
-  }
-}
+export const releaseHoldInBackground = holdReleaser<CreditGateDeps>({
+  source: 'presentation/routes/llm/creditGate.ts', operation: 'releaseHoldInBackground', defaultDeps: creditGateDeps,
+});

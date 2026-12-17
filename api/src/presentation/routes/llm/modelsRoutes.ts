@@ -11,7 +11,6 @@ import { reportCaughtError } from '../../../application/observability/caughtErro
 import type { Env, HonoEnv } from '../../../env';
 import {
   llmProxyForPlan,
-  productNameForPlan,
   modelPoolForPlan,
   codingModelsForPlan,
 } from '../../../application/llm/LlmProxyService';
@@ -20,6 +19,9 @@ import { proxyCanServe } from '../../../application/llm/gatewayCompletionProxy';
 import { getCatalogCached } from '../../../application/llm/modelCatalog';
 import { llmHealthReport } from '../../../application/health/platformHealth';
 import { parsePlan } from '../../../domain/tenant/effectivePlan';
+import { isUnmeteredAccess } from '../../../domain/tenant/limitResolver';
+import { completionPoolAccess, entitledPremiumOverride, poolProduct } from './completionPoolAccess';
+import { isApiBilled } from './apiWalletGate';
 import {
   listTenantProviderKeys,
   byoVendorIdFor,
@@ -62,14 +64,23 @@ export function mountModelsRoutes(router: Hono<HonoEnv>): void {
 
     const effectivePlan = access?.effectivePlan ?? 'free';
     const premiumOverride = access?.premiumOverride === true;
-    const productName = productNameForPlan(effectivePlan, premiumOverride);
+    // The pool this caller's completions are served from — the SAME `completionPoolAccess`
+    // `/v1/chat/completions` routes on, so an unmetered caller (the plan usage-limit
+    // exemption) and an API-wallet key are listed the funded pool they actually get.
+    const poolAccess = completionPoolAccess({ effectivePlan, premiumOverride }, {
+      apiBilled: access ? isApiBilled(access) : false,
+      unmetered: access ? isUnmeteredAccess(access) : false,
+    });
+    // What the caller may PICK (frontier, premium selection, platform-funded teachers): the
+    // same override the gateway's premium gate reads (`entitledPremiumOverride`).
+    const entitlementOverride = access ? entitledPremiumOverride(access) : false;
     // Premium override implies the Pro key path (same as in /v1/chat/completions).
-    const isPro = premiumOverride || isPaidPlan(effectivePlan);
+    const { llmProduct: productName, isPro } = poolProduct(poolAccess);
 
     // Curated coding/tool-calling models the tenant's plan can actually reach —
     // the list a cloud-agent run should pick from (free tenants see only the free
     // coding models, Pro tenants also see the premium ones).
-    const codingModels = codingModelsForPlan(effectivePlan, premiumOverride);
+    const codingModels = codingModelsForPlan(poolAccess.effectivePlan, poolAccess.premiumOverride);
     // Stable funding category for searchable pickers. A paid tenant's `models`
     // contains both free and plan-funded entries, so clients cannot infer FREE
     // from the effective plan alone.
@@ -131,14 +142,14 @@ export function mountModelsRoutes(router: Hono<HonoEnv>): void {
       ...byoProviderRows.map((d) => d.provider),
       ...(openRouterConnections.length ? ['openrouter'] : []),
     ];
-    // THE single frontier-access rule (superadmin || premium override || connected BYO
-    // account || paid plan) — shared with every backend gate via evaluateFrontierAccess,
+    // THE single frontier-access rule (superadmin || premium override or unmetered caller ||
+    // connected BYO account || paid plan) — shared with every backend gate via evaluateFrontierAccess,
     // so the client's model-choice / frontier-teacher unlock matches the server exactly.
     // `access.isSuperadmin` is the DB-resolved flag (requireTenantAccess), so a superadmin
     // unlocks frontier even without a premium override or a connected account.
     const canUseFrontierModels = evaluateFrontierAccess({
       effectivePlan: parsePlan(effectivePlan),
-      premiumOverride,
+      premiumOverride: entitlementOverride,
       isSuperadmin: access?.isSuperadmin === true,
       hasConnectedByoFrontier: byoProviders.length > 0,
     }).entitled;
@@ -153,7 +164,7 @@ export function mountModelsRoutes(router: Hono<HonoEnv>): void {
     // stays bounded and there is one catalog source.
     const premiumAccess = evaluatePremiumModelAccess({
       effectivePlan: parsePlan(effectivePlan),
-      premiumOverride,
+      premiumOverride: entitlementOverride,
       isSuperadmin: access?.isSuperadmin === true,
       cardValidated: access?.cardValidated === true,
     });
@@ -174,9 +185,9 @@ export function mountModelsRoutes(router: Hono<HonoEnv>): void {
     // connected BYO account means teaching with THEIR OWN frontier models (a BYO-Anthropic
     // tenant teaches with Opus/Sonnet on their account, NOT a free `@cf/*`/qwen coder), so
     // their BYO models lead. The platform's premium coders are added ONLY when the PLATFORM
-    // funds frontier (paid / override / superadmin) — a free BYO tenant must not teach on
-    // our premium pool for free. Empty when the tenant has no frontier access at all.
-    const platformFundsFrontier = premiumOverride || isPaidPlan(effectivePlan) || access?.isSuperadmin === true;
+    // funds frontier (paid / override / unmetered / superadmin) — a free BYO tenant must not
+    // teach on our premium pool for free. Empty when the tenant has no frontier access at all.
+    const platformFundsFrontier = entitlementOverride || isPaidPlan(effectivePlan) || access?.isSuperadmin === true;
     const teacherModels = canUseFrontierModels
       ? Array.from(new Set([
           ...byoModels.map((m) => m.id),
@@ -197,7 +208,7 @@ export function mountModelsRoutes(router: Hono<HonoEnv>): void {
         product: productName,
         effectivePlan,
         ...(premiumOverride ? { premium: true } : {}),
-        models: [ROUTER_MODEL_ID, ...modelPoolForPlan(effectivePlan, premiumOverride)],
+        models: [ROUTER_MODEL_ID, ...modelPoolForPlan(poolAccess.effectivePlan, poolAccess.premiumOverride)],
         freeModels,
         codingModels,
         teacherModels,
@@ -209,7 +220,7 @@ export function mountModelsRoutes(router: Hono<HonoEnv>): void {
       });
     }
 
-    const service = llmProxyForPlan(c.env, effectivePlan, premiumOverride);
+    const service = llmProxyForPlan(c.env, poolAccess.effectivePlan, poolAccess.premiumOverride);
     return c.json({
       configured: true,
       object: 'list',
