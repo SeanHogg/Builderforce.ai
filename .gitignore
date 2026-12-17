@@ -154,3 +154,5 @@ apps/android/local.properties
 **/.builderforce/code-analysis/
 
 .universalcode/
+# Local gate/bench scratch output (logs, lockfile backups); never source
+.bench-out/gates/
