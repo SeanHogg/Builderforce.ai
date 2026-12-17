@@ -17613,7 +17613,7 @@
         "resetPassword": "重置密码",
         "suspendBusy": "正在暂停…",
         "suspendAccount": "暂停账户",
-        "selectWorkspaceAbove": "请在热启动基础中选择一个工作区。",
+        "selectWorkspaceAbove": "请在上方选择一个工作区。",
         "noPermissionData": "无权限数据。",
         "roleLabel": "角色：",
         "effectivePermissionsCount": "{count, plural, other {# 项生效权限}}",

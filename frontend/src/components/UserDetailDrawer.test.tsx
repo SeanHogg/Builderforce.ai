@@ -25,24 +25,21 @@ const user = (over: Partial<AdminUser> = {}): AdminUser => ({
   ...over,
 });
 
-const tenants = [
-  { id: 7, name: 'Acme', slug: 'acme' },
-  { id: 9, name: 'Globex', slug: 'globex' },
-];
-
 function renderDrawer(over: Partial<AdminUser> = {}) {
   const onClose = vi.fn();
   const onStartImpersonate = vi.fn();
   const subject = user(over);
-  render(
-    <UserDetailDrawer user={subject} tenants={tenants} onClose={onClose} onStartImpersonate={onStartImpersonate} />,
-  );
+  render(<UserDetailDrawer user={subject} onClose={onClose} onStartImpersonate={onStartImpersonate} />);
   return { onClose, onStartImpersonate, subject };
 }
 
 describe('UserDetailDrawer', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    // The drawer scopes its workspace tabs to the user's own workspaces.
+    vi.spyOn(adminApi, 'userWorkspaces').mockResolvedValue([
+      { tenantId: 7, name: 'Acme', slug: 'acme', role: 'developer', joinedAt: null },
+    ]);
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -86,7 +83,7 @@ describe('UserDetailDrawer', () => {
     expect(screen.queryByRole('button', { name: 'admin.users.emulate' })).toBeNull();
   });
 
-  it('loads permissions for the first workspace when the tab opens', async () => {
+  it("loads permissions for the user's first workspace when the tab opens", async () => {
     const perms: EffectivePermissions = {
       userId: 'user-1',
       tenantId: 7,

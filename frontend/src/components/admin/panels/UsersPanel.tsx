@@ -4,7 +4,7 @@ import { adminApi, type AdminUser } from '@/lib/adminApi';
 import { ViewToggle, type ViewMode } from '@/components/ViewToggle';
 import UserDetailDrawer from '@/components/UserDetailDrawer';
 import { useEmulationLauncher } from '@/components/admin/EmulationLauncher';
-import { AdminError, AdminLoading, useAdminData } from '@/components/admin/adminShared';
+import { AdminError, AdminLoading } from '@/components/admin/adminShared';
 import { useAdminFormat } from '@/components/admin/adminShared';
 import { AdminDirectoryControls, useAdminDirectory } from '@/components/admin/AdminDirectoryControls';
 import { PlanStateBadges } from '@/components/admin/AdminTenantBadges';
@@ -51,8 +51,6 @@ export default function UsersPanel() {
 
   const directory = useAdminDirectory(adminApi.usersPage);
   const { rows: users, loading, error, reload } = directory;
-  // The user drawer's workspace picker.
-  const tenants = useAdminData(() => adminApi.tenants()).data ?? [];
 
   const [usersViewMode, setUsersViewMode] = useState<ViewMode>('table');
   const [drawerUser, setDrawerUser] = useState<AdminUser | null>(null);
@@ -170,7 +168,6 @@ export default function UsersPanel() {
       {drawerUser && (
         <UserDetailDrawer
           user={drawerUser}
-          tenants={tenants}
           onClose={() => setDrawerUser(null)}
           onStartImpersonate={(u) => { setDrawerUser(null); startEmulation(u); }}
         />

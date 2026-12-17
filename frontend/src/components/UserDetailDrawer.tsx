@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Select } from '@/components/Select';
 import { SlideOutPanel } from '@/components/SlideOutPanel';
@@ -26,10 +26,10 @@ import {
   type UserDetailTab,
 } from '@/components/UserDetailSections';
 import { UsageLimitsControl } from '@/components/admin/userDetail/UsageLimitsControl';
+import { useUserWorkspaces } from '@/components/admin/userDetail/useUserWorkspaces';
 
 interface Props {
   user: AdminUser;
-  tenants: Array<{ id: number; name: string; slug: string }>;
   onClose: () => void;
   onStartImpersonate: (user: AdminUser) => void;
 }
@@ -39,7 +39,7 @@ interface Props {
  * not a hand-rolled overlay. This file owns the panel, the fetching and the
  * actions that change the user; `UserDetailSections` renders each tab.
  */
-export default function UserDetailDrawer({ user, tenants, onClose, onStartImpersonate }: Props) {
+export default function UserDetailDrawer({ user, onClose, onStartImpersonate }: Props) {
   const errorText = useErrorText();
   const fmt = useFormat();
   const t = useTranslations('admin');
@@ -49,7 +49,10 @@ export default function UserDetailDrawer({ user, tenants, onClose, onStartImpers
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  const [selectedTenantId, setSelectedTenantId] = useState<number | null>(tenants[0]?.id ?? null);
+  // Workspace tabs are scoped to the user's OWN workspaces: any other workspace
+  // answers 404 "not a member of this tenant".
+  const workspaces = useUserWorkspaces(user.id);
+  const [selectedTenantId, setSelectedTenantId] = useState<number | null>(null);
   const [secDetails, setSecDetails] = useState<AdminSecurityDetails | null>(null);
   const [effectivePerms, setEffectivePerms] = useState<EffectivePermissions | null>(null);
   const [adminAccess, setAdminAccess] = useState<ImpersonationSession[]>([]);
@@ -89,6 +92,16 @@ export default function UserDetailDrawer({ user, tenants, onClose, onStartImpers
     },
     [user.id, selectedTenantId, errorText],
   );
+
+  // Default to the user's first workspace once their workspaces arrive, and load the
+  // workspace tab already open (it could not fetch without a workspace). Keyed on the
+  // list alone so a later manual pick is never overridden.
+  useEffect(() => {
+    const first = workspaces.workspaces[0]?.tenantId ?? null;
+    setSelectedTenantId(first);
+    if (first && isTenantScopedTab(tab)) void loadTab(tab, first);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspaces.workspaces]);
 
   async function doForceLogout() {
     if (!(await confirm(t('users.drawer.confirmForceLogout', { email: user.email })))) return;
@@ -188,8 +201,15 @@ export default function UserDetailDrawer({ user, tenants, onClose, onStartImpers
     </div>
   );
 
-  /** A workspace-scoped tab: ask for a workspace first, then say so when it returned nothing. */
+  /**
+   * A workspace-scoped tab: wait for the user's workspaces, say so when they have none,
+   * ask for a workspace, then say so when it returned nothing.
+   */
   function tenantScoped(emptyText: string, section: ReactNode): ReactNode {
+    if (workspaces.loading) return note(t('common.loading'));
+    // On a failed load the error alert above already explains the missing workspaces.
+    if (workspaces.error) return null;
+    if (workspaces.workspaces.length === 0) return note(t('emulate.noWorkspaces'));
     if (!selectedTenantId) return note(t('users.drawer.selectWorkspaceAbove'));
     return section ?? note(emptyText);
   }
@@ -263,7 +283,7 @@ export default function UserDetailDrawer({ user, tenants, onClose, onStartImpers
         )
       }
     >
-      {isTenantScopedTab(tab) && (
+      {isTenantScopedTab(tab) && workspaces.workspaces.length > 0 && (
         <div style={{ padding: '8px 16px', borderBottom: '1px solid var(--border)' }}>
           <Select
             className="admin-select"
@@ -277,18 +297,18 @@ export default function UserDetailDrawer({ user, tenants, onClose, onStartImpers
             style={{ width: '100%' }}
           >
             <option value="">{t('users.drawer.selectWorkspacePlaceholder')}</option>
-            {tenants.map((tenant) => (
-              <option key={tenant.id} value={tenant.id}>
-                {tenant.name} ({tenant.slug})
+            {workspaces.workspaces.map((ws) => (
+              <option key={ws.tenantId} value={ws.tenantId}>
+                {ws.name} ({ws.slug})
               </option>
             ))}
           </Select>
         </div>
       )}
 
-      {errorMsg && (
+      {(errorMsg || workspaces.error) && (
         <div className="alert alert-error" role="alert" style={{ margin: '8px 16px 0' }}>
-          {errorMsg}
+          {errorMsg || workspaces.error}
         </div>
       )}
 

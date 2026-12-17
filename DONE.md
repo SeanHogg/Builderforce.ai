@@ -1,3 +1,11 @@
+## ✅ RESOLVED 2026-12-17 — DEFER-G029 Admin ▸ Users ▸ user detail reads the user's own workspaces
+
+Opening a user in Admin ▸ Users showed three 404 toasts ("User is not an active member of this tenant"). `UserDetailDrawer.tsx` defaulted its workspace to `tenants[0]` of every workspace on the platform (`UsersPanel.tsx` `adminApi.tenants()`), so the Permissions and Security tabs asked about a workspace the user is not in.
+
+- **Fix.** New `components/admin/userDetail/useUserWorkspaces.ts` loads the user's own active workspaces (`adminApi.userWorkspaces`, `GET /api/admin/users/:id/workspaces`); the drawer picks from those, defaults to the first, loads a tab opened before the list arrived, shows `admin.emulate.noWorkspaces` when there are none, and makes no workspace-scoped call then. A failed load is reported in the drawer's error alert. The `tenants` prop and `UsersPanel`'s platform-wide workspace fetch are removed. Also corrected the zh text of `admin.users.drawer.selectWorkspaceAbove`.
+- **Tests.** `regression:` `UserDetailDrawer.workspaces.test.tsx` (own first workspace; no workspaces ⇒ no call + empty state; load failure ⇒ alert, no empty state). `UserDetailDrawer.test.tsx` drops the removed prop and stubs the user's workspace (approved in `scripts/tests-unchanged.approved.mjs`).
+- **Duplicate check** `--base f24a212b2`: frontend touched files 0 → 0; clones, unused exports and unused files 0 → 0.
+
 ## ✅ RESOLVED 2026-12-16 — the web Canvas is only the World; every surface opens in the object panel
 
 On builderforce.ai/create a strip under the header (World · Board · Preview · Code · Data · Runs · Insights · Chat · Ideas · Knowledge) switched the Canvas to full-page surfaces that replaced the 3D World, and a selected Site drew its panel squeezed into a ~250px column with a thumbnail preview. Rule (user, 2026-12-16): there is only the World; each item is an object in it, and clicking one opens its slide-out panel.

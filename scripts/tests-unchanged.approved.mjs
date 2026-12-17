@@ -490,6 +490,13 @@ export const APPROVED_PERMANENT = [
     reason: 'Reference-surface recording (pipeline-bench §4): canonical cassettes are recorded from vscode alone, so a canonical selection with other surfaces is refused by design.',
     approvedBy: APPROVED_BY,
   },
+  {
+    file: 'frontend/src/components/UserDetailDrawer.test.tsx',
+    blob: 'f4ff29a377ae6f021c739b1ccccb91aa0f449b12',
+    changed: "The `tenants` fixture and the `tenants={tenants}` prop are removed; beforeEach spies `adminApi.userWorkspaces` to resolve one workspace (tenantId 7). 'loads permissions for the first workspace when the tab opens' is retitled 'loads permissions for the user's first workspace when the tab opens'; its `toHaveBeenCalledWith('user-1', 7)` and every other assertion are unchanged.",
+    reason: "Admin user drawer reads the user's own workspaces (DEFER-G029): the tenants prop is gone and the first workspace is the user's, not the platform's.",
+    approvedBy: APPROVED_BY,
+  },
 ];
 /**
  * Approvals that matter only while a push's range still spans the change they cover. They carry no `blob`. EMPTY: the PRD 35 ship-gate
