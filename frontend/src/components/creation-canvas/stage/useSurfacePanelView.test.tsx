@@ -80,6 +80,29 @@ describe('regression: a surface\'s own controls in the World panel', () => {
     expect(prove.run).toHaveBeenCalledTimes(1);
   });
 
+  it('regression: opening Ideas in the World panel settles — a Prove handler rebuilt on every contribution does not loop', () => {
+    // The session's handlers are rebuilt whenever a contribution changes (the Brain vocabulary reads them). Ideas re-published
+    // on the handler's identity, so each publish rebuilt the handler and published again: "Maximum update depth exceeded".
+    const run = vi.fn();
+    let renders = 0;
+    function SessionLike() {
+      const view = useSurfacePanelView({
+        surface: 'ideas',
+        // A fresh handler every render, as the session's are after a contribution changes.
+        body: <CanvasIdeasSurface nodes={[]} onOpenObject={vi.fn()} onExit={vi.fn()} prove={{ run }} />,
+        object: null,
+        onClose: () => undefined,
+      });
+      renders += 1;
+      return view ? <ObjectPanel copy={AGENT_WORLD_COPY_EN} view={view} /> : null;
+    }
+    renderWithPhase(<CanvasSurfaceActionsProvider><SessionLike /></CanvasSurfaceActionsProvider>, { phase: 'idea', signals: {} });
+    expect(renders).toBeLessThan(10);
+    fireEvent.click(within(screen.getByTestId('agent-world-object-bar')).getByRole('button', { name: 'Prove it' }));
+    // The press reaches the latest handler.
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
   it('regression: Ideas draws no Prove it where proving is unavailable (a local-only board)', () => {
     const panel = renderPanel('ideas', <CanvasIdeasSurface nodes={[]} onOpenObject={vi.fn()} onExit={vi.fn()} prove={{ run: vi.fn(), available: false }} />);
     expect(within(panel).queryByRole('button', { name: 'Prove it' })).toBeNull();

@@ -2,7 +2,7 @@
 // the boundary — the same reason `CanvasCommandBar` and `CanvasSessionActions` each
 // state at the top of themselves.
 import { useCanvasDiagnosticsBuilder } from './canvasDiagnosticsContext';
-import { useEffect, type CSSProperties } from 'react';
+import { useEffect, useMemo, type CSSProperties } from 'react';
 import { useTranslations } from 'next-intl';
 import { useRunPause } from '@seanhogg/builderforce-brain-embedded';
 import { ChatInput, type ChatInputProps } from '@/components/ChatInput';
@@ -114,6 +114,9 @@ export function CanvasComposer({ docked, preferAsk, onAsk, onCaptureIdea, appAge
   // One of the floating cards a reader can pull clear of the board with its own handle.
   // Only meaningful while it floats: docked, it is a row in the Brain panel's column.
   const drag = usePanelDragOffset('composer');
+  // ONE callback ref for the life of its parts: a merged ref rebuilt every render is detached (null) and re-attached on every
+  // commit, and `hostRef` keeps state (`useChromeSpace`), so each commit scheduled another update.
+  const dockRef = useMemo(() => mergeRefs(hostRef, drag.elementRef), [hostRef, drag.elementRef]);
   // The two affordances every prompt has — starting points from `+`, next-step chips
   // above an empty box — fed with what the canvas knows: its phase and its surface.
   const starters = useCanvasStarters({ onPrompt: input.onChange, onTwilioJourney, onPack: applyTemplate });
@@ -155,7 +158,7 @@ export function CanvasComposer({ docked, preferAsk, onAsk, onCaptureIdea, appAge
   // sits — floating on the board as well as docked in a masked surface footer.
   return (
     <div {...REPLAY_MASK}
-      ref={docked ? undefined : mergeRefs(hostRef, drag.elementRef)}
+      ref={docked ? undefined : dockRef}
       data-testid="canvas-composer"
       className={styles.composerDock}
       data-placement={docked ? 'docked' : 'float'}

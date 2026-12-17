@@ -96,7 +96,9 @@ describe('regions render from their providers, with no props', () => {
     const props = topChrome.mock.calls[0]![0] as Record<string, unknown>;
     expect(props.title).toBe('Plan');
     expect(props.share).toBe(handlers.share);
-    expect(props.prove).toBe(handlers.prove);
+    // Prove it is the Ideas panel's (it rides the World panel's bar), not the header's: there is no surface switcher here.
+    expect(props).not.toHaveProperty('prove');
+    expect(props).not.toHaveProperty('surface');
     // The run/publish controls are the phase bar's and the composer's, the status chips the object panel's — never the header's.
     for (const key of ['onPublish', 'publish', 'onStop', 'stop', 'status', 'runControl']) expect(props).not.toHaveProperty(key);
     expect(screen.queryByText(/publish|stop|live ·/i)).toBeNull();

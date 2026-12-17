@@ -15,6 +15,7 @@ import type { CreationNodeData } from './types';
 import { Icon } from '@/components/ui/Icon';
 import type { CanvasSessionActionHandler } from './CanvasSessionActions';
 import { useCanvasSurfaceActions } from './canvasSurfaceActions';
+import { useLatestRef } from './hooks/useLatestRef';
 import headerStyles from './styles/studioHeader.module.css';
 import { IdeaLogRow } from './IdeaLogRow';
 import { IdeaStageBar, type IdeaStageFilter } from './IdeaStageBar';
@@ -82,14 +83,20 @@ export function CanvasIdeasSurface({ nodes, onCreate, onUpdate, onOpenObject, on
   const t = useTranslations('creationCanvas.surface.ideas');
   const tCanvas = useTranslations('creationCanvas');
   // Prove it: published INTO the bar (the World panel's slim bar), like Insights' window select — not a toolbar of its own.
+  //
+  // Re-published only when what it SHOWS changes (offered, disabled), never on the handler's identity: the session's handlers
+  // are rebuilt whenever a contribution changes (the Brain vocabulary reads the contributed actions), so depending on `prove`
+  // itself re-published on every publish — an endless render loop. The press reads the latest handler instead.
   const offerProve = prove != null && prove.available !== false;
+  const proveDisabled = prove?.disabled === true;
+  const latestProve = useLatestRef(prove);
   useCanvasSurfaceActions(() => ({
-    controls: prove && offerProve ? (
-      <button type="button" className={headerStyles.pill} data-testid="canvas-ideas-prove" disabled={prove.disabled} onClick={prove.run}>
+    controls: offerProve ? (
+      <button type="button" className={headerStyles.pill} data-testid="canvas-ideas-prove" disabled={proveDisabled} onClick={() => latestProve.current?.run()}>
         <Icon name="prove-idea" size={null} />{tCanvas('proveIt')}
       </button>
     ) : undefined,
-  }), [prove, offerProve, tCanvas]);
+  }), [offerProve, proveDisabled, latestProve, tCanvas]);
   const entries = useMemo(() => ideaLogEntries(nodes), [nodes]);
   const counts = useMemo(() => ideaStageCounts(entries), [entries]);
   const untested = useMemo(() => untestedIdeaCount(entries), [entries]);
