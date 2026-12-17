@@ -55,6 +55,10 @@ on:
         required: false
         default: '5'
         type: string
+      workspace:
+        description: "Numeric workspace id the QA account signs in to for record/live (BF_QA_TENANT_ID); empty = the account's default"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -119,7 +123,8 @@ jobs:
       # Record/live call the gateway: sign in as the QA account (qa-e2e's one sign-in path) and export its 1 h workspace
       # token as BF_EDITOR_KEY. The install runs with no secrets in its environment; the sign-in runs immediately before the
       # bench so the token is fresh. An empty secret fails in bf.ts `login()` ("Missing required env var ..."), which
-      # bench:token reports.
+      # bench:token reports. The `workspace` input picks the workspace the token is for (BF_QA_TENANT_ID); empty = the
+      # account's default workspace.
       - name: Install qa-e2e (record/live only)
         if: ${{ inputs.mode == 'record' || inputs.mode == 'live' }}
         uses: ./.github/actions/pnpm-install
@@ -132,6 +137,7 @@ jobs:
         env:
           BF_QA_EMAIL: ${{ secrets.BF_QA_EMAIL }}
           BF_QA_PASSWORD: ${{ secrets.BF_QA_PASSWORD }}
+          BF_QA_TENANT_ID: ${{ inputs.workspace }}
           BF_API_URL: https://api.builderforce.ai
         run: pnpm --dir qa-e2e run bench:token
 

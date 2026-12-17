@@ -19,7 +19,7 @@ describe("main — record mode per vocabulary", () => {
     expect(await main(["--mode", "record", "--model", "m", "--surface", "cloud", "--prompt", "read-only", "--out", out], p)).toBe(1);
     expect(staged).toEqual([]);
     expect(runs).toEqual([]);
-    expect(logged.join("\n")).toMatch(/refusing to record[\s\S]*read-only \(canonical vocabulary\): selected cloud, not vscode, on-prem/);
+    expect(logged.join("\n")).toMatch(/refusing to record[\s\S]*read-only \(canonical vocabulary\): recorded from the reference surface vscode alone; deselect cloud, which replays it/);
   });
 
   it("regression: recording the workforce alone replaces only the workforce vocabulary's cassette", async () => {
