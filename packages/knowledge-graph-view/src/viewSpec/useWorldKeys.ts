@@ -9,6 +9,8 @@ import { defaultIsTypingTarget as isTyping } from '@builderforce/stage3d/kit';
 /** The dialogs and popups that take their own Esc first. */
 const OWN_ESC = '.aw-objfull, .aw-pop[open], .aw-srcpop:not([hidden])';
 const DRAWER = '[data-testid="agent-world-drawer"]';
+/** The object panel's full screen, portalled to <body> (outside the shell's DOM), which takes its own Esc too. */
+const PORTALLED_OWN_ESC = 'body > .aw-objfull';
 
 export interface WorldKeySteps {
     /** Finds an element in the shell's DOM (its section and the host header's mount). */
@@ -28,7 +30,7 @@ export interface WorldKeySteps {
 
 /** One Esc step: true when the shell handled the key. Pure over its inputs, so the chain is testable on its own. */
 export function escapeStep(steps: WorldKeySteps, active: Element | null = document.activeElement): boolean {
-    if (steps.find(OWN_ESC)) return false;
+    if (steps.find(OWN_ESC) || document.querySelector(PORTALLED_OWN_ESC)) return false;
     if (steps.coachOpen) { steps.closeCoach(); return true; }
     if (steps.fullView) { steps.closeFull(); return true; }
     if (steps.drawerOpen && active && steps.find(DRAWER)?.contains(active)) { steps.closeDrawer(); return true; }

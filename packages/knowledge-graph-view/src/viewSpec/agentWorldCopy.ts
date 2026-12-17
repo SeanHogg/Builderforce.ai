@@ -267,6 +267,7 @@ export const AGENT_WORLD_COPY_EN: AgentWorldCopy = {
     actEnter: 'Enter',
     actOpen: 'Open',
     renameTitle: 'Rename',
+    saveTitle: 'Save title',
     actCode: 'Code',
     actWho: 'Who changed',
     actReview: 'Review',

@@ -9,6 +9,11 @@
 .aw-otitle__name:hover, .aw-otitle__name:focus-visible { outline: 1px dashed var(--bf-border); }
 .aw-otitle__input { min-width: 0; flex: 1; font: inherit; font-size: 14px; font-weight: 700; padding: 1px 4px; border-radius: 4px;
     border: 1px solid var(--bf-accent); background: transparent; color: inherit; }
+/* After the `all: unset` above so its display wins: the name, then a pencil shown on hover / focus; the field with its Save. */
+.aw-otitle__name { display: inline-flex; align-items: center; gap: 4px; }
+.aw-otitle__pencil { flex: none; display: inline-flex; opacity: 0; color: var(--bf-text-muted); transition: opacity .12s; }
+.aw-otitle__name:hover .aw-otitle__pencil, .aw-otitle__name:focus-visible .aw-otitle__pencil { opacity: 1; }
+.aw-otitle__edit { display: flex; flex: 1; min-width: 0; align-items: center; gap: 4px; }
 
 /* The ONE Play/Stop: Stop reads in the danger tone while the object is live. */
 .aw-runb[data-live] { color: var(--bf-danger); border-color: color-mix(in srgb, var(--bf-danger) 50%, var(--bf-border)); }

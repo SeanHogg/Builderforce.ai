@@ -41,4 +41,13 @@ describe('the object panel\'s full screen on the Escape stack', () => {
         escape();
         expect(document.activeElement).toBe(screen.getByTestId('agent-world-object-fullscreen'));
     });
+
+    it('regression: full screen is drawn on <body>, over the site header, and its X leaves it', () => {
+        render(<ObjectPanel copy={copy} view={{ title: 'shop-site', running: false, onClose: vi.fn() }} />);
+        fireEvent.click(screen.getByTestId('agent-world-object-fullscreen'));
+        expect(screen.getByTestId('agent-world-object-full').parentElement).toBe(document.body);
+        fireEvent.click(screen.getByRole('button', { name: copy.exitFullScreen }));
+        expect(screen.queryByTestId('agent-world-object-full')).toBeNull();
+        expect(document.activeElement).toBe(screen.getByTestId('agent-world-object-fullscreen'));
+    });
 });

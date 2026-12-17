@@ -1,5 +1,5 @@
 import { canvasWorldReading } from '@/lib/canvasSurfaces';
-import { useCallback, useMemo, type ComponentType } from 'react';
+import { useMemo, type ComponentType } from 'react';
 import { useBoardOnScreen } from '@/lib/canvas/BoardOnScreenContext';
 import { CanvasSurfaceRouter, type CanvasSurfaceNodes } from '../CanvasSurfaceRouter';
 import { CanvasChatSurface } from '../CanvasChatSurface';
@@ -29,6 +29,7 @@ import { useCanvasSessionFacts, useCanvasSessionControls } from '../chrome/canva
 import { useSessionDockSlice } from '../chrome/canvasSessionSlices';
 import { useExitToBoard } from '../regions/useExitToBoard';
 import { lastUserSaid } from './worldPeople';
+import { useObjectRename } from './useObjectRename';
 import { useObjectView } from './useObjectView';
 import { useSurfacePanelView } from './useSurfacePanelView';
 
@@ -78,11 +79,13 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLEl
   const userSaid = useMemo(() => lastUserSaid(brain.brainMessages), [brain.brainMessages]);
   const exitToBoard = useExitToBoard();
   // The App surface's object panel: the shared World panel, its page frame filled by the kept-alive app.
-  // The open app's title is renamed through the board's one card writer, only where cards can be edited.
+  // Every object's title is renamed through the board's one card writer, only where cards can be edited (`useObjectRename`).
+  const renameFor = useObjectRename();
   const appNodeId = sessionApp?.app?.nodeId;
-  const renameApp = useCallback((next: string) => { if (appNodeId) updateNodeData(appNodeId, { title: next }); }, [appNodeId, updateNodeData]);
+  const renameApp = useMemo(() => renameFor(appNodeId), [renameFor, appNodeId]);
+  const renameSurfaceObject = useMemo(() => renameFor(surfaceNode?.id), [renameFor, surfaceNode?.id]);
   const objectView = useObjectView({ open: surface === 'app' && objectSlot !== undefined, title: sessionApp?.app?.title ?? title,
-    onRename: editable && appNodeId ? renameApp : undefined, onClose: exitToBoard, setSurface, bodySlot: objectSlot ?? NO_SLOT });
+    onRename: renameApp, onClose: exitToBoard, setSurface, bodySlot: objectSlot ?? NO_SLOT });
   /** THE ONE composer while it is docked into the Chat lens (Brain IS the surface); null otherwise, when it floats over the board or sits in the edge dock. */
   const chatComposer = surfaceDef.brainIsSurface && promptInBrainPanel ? composer : null;
   /** The doors Operate and Launch open — panels and rows the canvas already has; publishing is THE ONE site publish flow. */
@@ -211,7 +214,7 @@ export function CanvasSurfaceStage({ objectSlot }: { objectSlot?: (frame: HTMLEl
   const routed = <CanvasSurfaceRouter surface={surface} hostSurfaces={hostSurfaces} surfaces={surfaces} />;
   const worldReading = canvasWorldReading(surface, surfaceOrigin);
   // In the World every other surface is an object too: the World's ONE object panel draws it over the still-visible world.
-  const panelView = useSurfacePanelView({ surface, body: worldReading ? surfaces[surface] ?? null : null, object: surfaceNode?.data, onClose: exitToBoard });
+  const panelView = useSurfacePanelView({ surface, body: worldReading ? surfaces[surface] ?? null : null, object: surfaceNode?.data, onRename: renameSurfaceObject, onClose: exitToBoard });
   if (!onScreen || !worldReading || hostSurfaces?.[surface]) return routed;
   return <BoardAgentWorld
       reading={worldReading}

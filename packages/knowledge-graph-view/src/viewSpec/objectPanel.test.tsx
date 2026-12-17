@@ -201,4 +201,22 @@ describe('renaming the open object from its title', () => {
         fireEvent.blur(input());
         expect(onRename).toHaveBeenCalledTimes(1);
     });
+
+    it('regression: shows a pencil on the title, and keeps the edit once by Save or by clicking outside', () => {
+        const onRename = vi.fn();
+        render(<ObjectPanel copy={copy} view={view({ onRename })} />);
+        expect(screen.getByTestId('agent-world-object-rename').querySelector('.aw-otitle__pencil')).toBeTruthy();
+        fireEvent.click(screen.getByTestId('agent-world-object-rename'));
+        const input = () => screen.getByTestId('agent-world-object-rename-input') as HTMLInputElement;
+        fireEvent.change(input(), { target: { value: ' Saved name ' } });
+        fireEvent.mouseDown(screen.getByTestId('agent-world-object-rename-save'));
+        fireEvent.click(screen.getByTestId('agent-world-object-rename-save'));
+        expect(onRename).toHaveBeenCalledTimes(1);
+        expect(onRename).toHaveBeenLastCalledWith('Saved name');
+        fireEvent.click(screen.getByTestId('agent-world-object-rename'));
+        fireEvent.change(input(), { target: { value: 'Blurred name' } });
+        fireEvent.blur(input());
+        expect(onRename).toHaveBeenCalledTimes(2);
+        expect(onRename).toHaveBeenLastCalledWith('Blurred name');
+    });
 });

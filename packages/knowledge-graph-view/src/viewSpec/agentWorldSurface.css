@@ -334,7 +334,9 @@
 .aw-obody[data-device=tablet] { max-width:768px; }
 .aw-obody[data-device=phone] { max-width:390px; }
 .aw-ofdrawer { max-height:30vh; overflow:auto; padding:6px; border:1px solid var(--bf-border); border-radius:6px; }
-.aw-objfull { position:fixed; inset:0; z-index:50; display:flex; flex-direction:column; gap:6px; padding:8px; background:var(--bf-surface); }
+/* Portalled to <body>. 9999: over the site header and the slide-out panel (9998 / 9999), under the kept-alive host (10000)
+   that is laid over the page slot. Its own stacking context so menus inside layer within it. */
+.aw-objfull { position:fixed; inset:0; z-index:9999; isolation:isolate; color:var(--bf-text); display:flex; flex-direction:column; gap:6px; padding:8px; background:var(--bf-surface); }
 .aw-doc .lead { color:var(--bf-text-muted); }
 .aw-hosts { display:grid; gap:8px; }
 .aw-host { padding:8px 10px; border:1px solid var(--bf-border); border-radius:8px; }

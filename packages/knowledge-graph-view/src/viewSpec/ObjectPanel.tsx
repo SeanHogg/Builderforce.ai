@@ -5,7 +5,8 @@
  * Problems (n), Terminal and the note that the world stays live. The page is a node, or a host slot the host lays its kept-alive
  * element over (`ObjectViewModel.bodySlot`). The panel only calls the host's handlers — the host authorizes and runs them.
  */
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon, type IconName } from '@builderforce/design-system/react';
 import { fillTemplate } from '../template';
 import type { AgentWorldCopy } from './agentWorldTypes';
@@ -116,12 +117,15 @@ export function ObjectPanel({ copy, view }: { copy: AgentWorldCopy; view: Object
     const bar = view.chromeless ? <>{view.toolbar}{status}</> : <>{view.toolbar ?? <><Address copy={copy} view={view} state={state} />{newTab}{view.bodySlot ? null : devices}</>}{status}</>;
     const showBar = !view.chromeless || view.toolbar != null || status != null;
     const body = <Body copy={copy} view={view} state={state} device={device} editing={editing} />;
-    if (full) return (
+    // Full screen is portalled to <body>: drawn inside the World panel, an ancestor's stacking context kept it under the site
+    // header (and its exit X out of reach). React events still bubble through the portal to this component.
+    if (full && typeof document !== 'undefined') return createPortal(
         <div className="aw-objfull" role="dialog" aria-modal="true" aria-label={view.title} tabIndex={-1} ref={dialog} data-testid="agent-world-object-full">
-            <div className="aw-obar">{bar}{run}{publish}
+            <div className="aw-obar"><span className="aw-otitle"><ObjectTitle copy={copy} title={view.title} onRename={view.onRename} /></span>{bar}{run}{publish}
                 <button type="button" className="ds-btn sm icon" aria-label={copy.exitFullScreen} title={copy.exitFullScreen} onClick={closeFull}><Icon name="close" size={14} /></button></div>
             {body}
-        </div>
+        </div>,
+        document.body,
     );
     return (
         <section className="aw-object" aria-label={copy.object} data-testid="agent-world-object">
@@ -146,23 +150,35 @@ export function ObjectPanel({ copy, view }: { copy: AgentWorldCopy; view: Object
 /** The longest title the rename field takes. */
 const TITLE_MAX = 120;
 
-/** The object's title: plain, or, where the host can rename it, a button that becomes a field (Enter / blur keeps, Esc reverts). */
+/** The object's title: plain, or, where the host can rename it, a button (a pencil on hover) that becomes a field with a Save
+ *  check. Enter, Save or a click outside keeps; Esc reverts. */
 function ObjectTitle({ copy, title, onRename }: { copy: AgentWorldCopy; title: string; onRename: ObjectViewModel['onRename'] }) {
     const [draft, setDraft] = useState<string | null>(null);
+    const settled = useRef(false); // Enter / Save unmount the field: its blur must not commit a second time.
     if (!onRename) return <b title={title}>{title}</b>;
     if (draft === null) return <button type="button" className="aw-otitle__name" title={copy.renameTitle} aria-label={`${copy.renameTitle}: ${title}`}
-        data-testid="agent-world-object-rename" onClick={() => setDraft(title)}><b>{title}</b></button>;
+        data-testid="agent-world-object-rename" onClick={() => { settled.current = false; setDraft(title); }}>
+        <b>{title}</b><span className="aw-otitle__pencil" aria-hidden="true"><Icon name="edit" size={12} /></span></button>;
     const commit = () => {
+        if (settled.current) return;
+        settled.current = true;
         const next = draft.trim();
         setDraft(null);
         if (next && next !== title) onRename(next);
     };
-    return <input className="aw-otitle__input" aria-label={copy.renameTitle} value={draft} maxLength={TITLE_MAX} autoFocus
-        data-testid="agent-world-object-rename-input" onChange={(e) => setDraft(e.target.value)} onBlur={commit}
-        onKeyDown={(e) => {
-            if (e.key === 'Enter') { e.preventDefault(); commit(); }
-            else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setDraft(null); }
-        }} />;
+    const cancel = () => { settled.current = true; setDraft(null); };
+    return <span className="aw-otitle__edit">
+        <input className="aw-otitle__input" aria-label={copy.renameTitle} value={draft} maxLength={TITLE_MAX} autoFocus
+            onFocus={(e) => e.currentTarget.select()}
+            data-testid="agent-world-object-rename-input" onChange={(e) => setDraft(e.target.value)} onBlur={commit}
+            onKeyDown={(e) => {
+                if (e.key === 'Enter') { e.preventDefault(); commit(); }
+                else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel(); }
+            }} />
+        {/* mousedown is prevented so focus stays in the field: the click, not the blur, commits. */}
+        <button type="button" className="ds-btn sm icon" data-testid="agent-world-object-rename-save" aria-label={copy.saveTitle} title={copy.saveTitle}
+            onMouseDown={(e) => e.preventDefault()} onClick={commit}><Icon name="check" size={14} /></button>
+    </span>;
 }
 
 function ObjectFoot({ copy, view, foot, setFoot }: { copy: AgentWorldCopy; view: ObjectViewModel; foot: Foot; setFoot: (next: Foot) => void }) {

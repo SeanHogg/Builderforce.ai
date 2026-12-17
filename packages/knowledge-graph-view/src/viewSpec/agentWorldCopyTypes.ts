@@ -275,6 +275,7 @@ export interface AgentWorldCopy {
     actOpen: string;
     /** The object panel's title button: rename the open object. */
     renameTitle: string;
+    saveTitle: string;
     actCode: string;
     actWho: string;
     actReview: string;

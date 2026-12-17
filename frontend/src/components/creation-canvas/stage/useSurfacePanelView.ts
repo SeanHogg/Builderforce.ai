@@ -19,6 +19,8 @@ export interface SurfacePanelViewInput {
   controls?: ReactNode;
   /** The surface's contributed status. */
   status?: ReactNode;
+  /** Renames the object the panel shows; absent where it cannot be renamed (the title is then plain). */
+  onRename?: ((title: string) => void) | undefined;
 }
 
 /**
@@ -27,11 +29,12 @@ export interface SurfacePanelViewInput {
  * surface's contributed controls and status ride the panel's slim bar (`toolbar`, `status`), the bar the flat board's row
  * would otherwise carry. Pure, so the mapping is pinned without a canvas.
  */
-export function surfacePanelView({ title, body, onClose, controls, status }: SurfacePanelViewInput): ObjectViewModel {
+export function surfacePanelView({ title, body, onClose, controls, status, onRename }: SurfacePanelViewInput): ObjectViewModel {
   return {
     title, body, onClose, running: false, runnable: false, chromeless: true,
     ...(controls != null && { toolbar: controls }),
     ...(status != null && { status }),
+    ...(onRename && { onRename }),
   };
 }
 
@@ -39,23 +42,27 @@ export function surfacePanelView({ title, body, onClose, controls, status }: Sur
  * The open surface's panel model while the World draws it (`body` is the surface, null while none is open), else undefined. An
  * object-scoped surface is titled by its object; a board surface by its own name (`creationCanvas.surface.<id>.label`).
  */
-export function useSurfacePanelView({ surface, body, object, onClose }: {
+export function useSurfacePanelView({ surface, body, object, onClose, onRename }: {
   surface: CanvasSurfaceId;
   body: ReactNode;
   object: Pick<CreationNodeData, 'kind' | 'title'> | null | undefined;
   onClose: () => void;
+  /** Renames the open object; only an object-scoped surface forwards it (a board surface's name is a fixed label). */
+  onRename?: ((title: string) => void) | undefined;
 }): ObjectViewModel | undefined {
   const t = useTranslations('creationCanvas');
   const { controls, status } = useContributedSurfaceActions();
   // The canvas's exit is rebuilt every render; the panel gets one stable close that always runs the latest.
   const latestClose = useLatestRef(onClose);
   const close = useCallback(() => latestClose.current(), [latestClose]);
-  const title = canvasSurfaceDefinition(surface).scope === 'object' && object
+  const objectScoped = canvasSurfaceDefinition(surface).scope === 'object' && object != null;
+  const rename = objectScoped ? onRename : undefined;
+  const title = objectScoped && object
     ? creationObjectName(object)
     : t(`surface.${surface}.label` as 'surface.graph.label');
   // The surface sits in the panel-body wrapper, which drops its stage-sized offsets so it fills the panel (`worldPanel.module.css`).
   return useMemo(() => (body == null ? undefined : surfacePanelView({
-    title, onClose: close, controls, status,
+    title, onClose: close, controls, status, onRename: rename,
     body: createElement('div', { className: panelStyles.panelBody, 'data-testid': 'world-panel-body' }, body),
-  })), [body, title, close, controls, status]);
+  })), [body, title, close, controls, status, rename]);
 }

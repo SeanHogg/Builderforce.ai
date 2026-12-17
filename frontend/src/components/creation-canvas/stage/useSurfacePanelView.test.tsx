@@ -46,8 +46,10 @@ describe('surfacePanelView — the pure mapping', () => {
 });
 
 /** The stage's half: the hook turns the open surface (and what it contributed) into the panel the World draws. */
-function PanelHarness({ surface, body }: { surface: CanvasSurfaceId; body: ReactNode }) {
-  const view = useSurfacePanelView({ surface, body, object: null, onClose: () => undefined });
+function PanelHarness({ surface, body, object = null, onRename }: {
+  surface: CanvasSurfaceId; body: ReactNode; object?: { kind: 'document'; title: string } | null; onRename?: (title: string) => void;
+}) {
+  const view = useSurfacePanelView({ surface, body, object, onClose: () => undefined, onRename });
   return view ? <ObjectPanel copy={AGENT_WORLD_COPY_EN} view={view} /> : null;
 }
 
@@ -107,5 +109,26 @@ describe('regression: a surface\'s own controls in the World panel', () => {
     const panel = renderPanel('ideas', <CanvasIdeasSurface nodes={[]} onOpenObject={vi.fn()} onExit={vi.fn()} prove={{ run: vi.fn(), available: false }} />);
     expect(within(panel).queryByRole('button', { name: 'Prove it' })).toBeNull();
     expect(within(panel).queryByTestId('agent-world-object-bar')).toBeNull();
+  });
+});
+
+describe('regression: renaming the object a surface panel shows', () => {
+  const renderWith = (surface: CanvasSurfaceId, onRename: (title: string) => void) =>
+    renderWithPhase(<CanvasSurfaceActionsProvider>
+      <PanelHarness surface={surface} body={<p>body</p>} object={{ kind: 'document', title: 'Demo script' }} onRename={onRename} />
+    </CanvasSurfaceActionsProvider>, { phase: 'measure', signals: {} });
+
+  it('an object-scoped surface passes the host\'s rename to the panel title', () => {
+    const onRename = vi.fn();
+    renderWith('page', onRename);
+    fireEvent.click(screen.getByTestId('agent-world-object-rename'));
+    fireEvent.change(screen.getByTestId('agent-world-object-rename-input'), { target: { value: 'Launch script' } });
+    fireEvent.click(screen.getByTestId('agent-world-object-rename-save'));
+    expect(onRename).toHaveBeenCalledWith('Launch script');
+  });
+
+  it('a board surface keeps its fixed name: no rename', () => {
+    renderWith('graph', vi.fn());
+    expect(screen.queryByTestId('agent-world-object-rename')).toBeNull();
   });
 });
