@@ -59,19 +59,27 @@ describe('the webview project', () => {
     const project = findTsconfigProjects(repoRoot).find((p) => p.relative === 'clients/vscode/webview/tsconfig.json');
     expect(project).toBeDefined();
 
+    // The families the guard governs: the `@builderforce/` scope AND the registry
+    // packages outside it. `scan`'s filter skips a file containing none of them, so
+    // `'@builderforce/'` alone never reads the protocol's own import — the canary only
+    // passed while the webview also reached the editor's error reporter (DEFER-G032).
+    const families = ['@builderforce/', '@seanhogg/builderforce-'];
     const scanner = createImportScanner({ ts, repoRoot });
-    const reached = await scanner.reachOutside(project!.sources, '@builderforce/');
+    const reached = await scanner.reachOutside(project!.sources, families);
     const protocol = join(repoRoot, 'clients', 'vscode', 'src', 'panels/pageEngineBridgeProtocol.ts');
     expect(reached).toContain(protocol);
 
     // Every source-only package those reached files import resolves through the
     // project's own `paths` — the gap the guard used to miss.
     const entries = new Map(readSourcePackages(repoRoot).map((pkg) => [pkg.specifier, pkg.entry]));
-    const sites = await scanner.scan(reached, '@builderforce/');
+    const sites = await scanner.scan(reached, families);
     const unresolved = [...new Set(sites.map((site) => site.specifier))]
       .filter((specifier) => entries.has(specifier))
       .filter((specifier) => !resolvesTo(resolveThroughPaths(project!.paths, project!.dir, specifier), entries.get(specifier)));
-    expect(sites.some((site) => site.specifier === '@seanhogg/builderforce-local-inference')).toBe(true);
+    // The protocol's OWN import is read, not one that arrives through some other reached file.
+    expect(
+      sites.some((site) => site.file === protocol && site.specifier === '@seanhogg/builderforce-local-inference'),
+    ).toBe(true);
     expect(unresolved).toEqual([]);
   });
 });

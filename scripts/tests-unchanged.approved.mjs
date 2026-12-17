@@ -375,9 +375,9 @@ export const APPROVED_PERMANENT = [
   },
   {
     file: 'clients/vscode/src/contracts/sourcePackageReach.test.ts',
-    blob: '95ae84b334416ccd5574d5a41726719f644d90e3',
-    changed: "The scan needle adds `@seanhogg/builderforce-` beside `@builderforce/`; no assertion changes.",
-    reason: "The local-inference package was renamed to `@seanhogg/builderforce-local-inference` for its npm publish (2026-11-28); the fixture's import moved with it, so the needle must match both prefixes. Approved by the user 2026-11-29.",
+    blob: '532c9253b4a0c3aba8f50873dae273fcb20ec7fd',
+    changed: "The scan needle adds `@seanhogg/builderforce-` beside `@builderforce/`; no assertion changes. Re-approved 2026-12-17: 'the webview project' case gets the same two families (reachOutside and scan take ['@builderforce/', '@seanhogg/builderforce-'] instead of '@builderforce/' alone), and its canary requires the @seanhogg/builderforce-local-inference site to be in pageEngineBridgeProtocol.ts itself (site.file === protocol). The 'reachOutside' fixture case is unchanged.",
+    reason: "The local-inference package was renamed to `@seanhogg/builderforce-local-inference` for its npm publish (2026-11-28); the fixture's import moved with it, so the needle must match both prefixes. Approved by the user 2026-11-29. Re-approved 2026-12-17 (planning model, DEFER-G032): the rename left the webview case's needle at '@builderforce/', so scan's text pre-filter skipped pageEngineBridgeProtocol.ts (its only governed import is local-inference) and the canary passed only through hostLog's lazy import of diagnostics/errorReporter (-> bfApi/index -> bfApi/session -> gateway/gateway.ts, which holds both prefixes). G032 removed that edge, correctly. The case now reads the bridge protocol's own import with check-source-package-graph's GOVERNED families, guarding the gap it was written for (strengthened, not weakened).",
     approvedBy: APPROVED_BY,
   },
   {
