@@ -87,6 +87,7 @@ import { posixShellReport } from "@builderforce/agent-tools/node-posix-shell";
 import { editWorkspaceHooks } from "./hooks/editorDirectives";
 import { buildIdentityReport } from "./diagnostics/buildIdentityReport";
 import { initErrorReporter, logLine, reportExtensionError, surfaceError } from "./diagnostics/errorReporter";
+import { bindHostLogSink } from "./host/hostLog";
 import { onLocalCredentialsChange } from "./auth/localProviderCredentials";
 import { editorAccounts } from "./auth/providerConnect";
 import { bindOutboxStorage, durableStepHost } from "./sync/outboxStorage";
@@ -487,6 +488,8 @@ async function activateServices(context: vscode.ExtensionContext, pause: () => P
   // The ONE log surface, owned by errorReporter so any module can write to it and
   // so "log it" and "file it in Quality" can never drift apart.
   const output = initErrorReporter(context);
+  // The vscode-free modules (`hostLog`) reach that channel only through this binding.
+  context.subscriptions.push(new vscode.Disposable(bindHostLogSink(logLine)));
   // Before any surface resolves a route: the pick made before the reload is the pick now.
   bindModelPickStore(context.globalState);
   registerLocalConnections(context, refreshWorkspaceSurfaces);

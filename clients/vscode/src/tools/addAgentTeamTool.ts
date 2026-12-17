@@ -15,6 +15,7 @@
  */
 import { agentTeamFiles, applyAgentTeam, listAgentTeamParts, type KitIssue } from "@builderforce/ide-templates/kits";
 import { messageOf } from "../shared/messageOf";
+import { hostLog } from "../host/hostLog";
 import { checkKitWrites, readKitFile, writeKitFiles, findFolderManifest, MANIFEST_PATH, type ComposerWorkspacePort } from "@builderforce/composer-commands";
 import type { ToolDef } from "./fileTools";
 import { toolMutating } from "./toolMutating";
@@ -38,12 +39,11 @@ export interface AddAgentTeamDeps {
 
 /** `/launch`'s own detection (`detectManifest.ts`) over the folder's bounded file read (`workspaceFiles.ts`), loaded when first needed. */
 async function editorDetect(folderPath: string): Promise<Record<string, unknown> | undefined> {
-  const [{ readWorkspaceFiles }, { detectManifest }, { logLine }] = await Promise.all([
+  const [{ readWorkspaceFiles }, { detectManifest }] = await Promise.all([
     import("../composerCommands/workspaceFiles"),
     import("@builderforce/app-detect"),
-    import("../diagnostics/errorReporter"),
   ]);
-  const files = await readWorkspaceFiles(folderPath, (error, relative) => logLine(`[add-agent-team] app detection skipped ${relative} in ${folderPath}: ${messageOf(error)}`));
+  const files = await readWorkspaceFiles(folderPath, (error, relative) => hostLog(`[add-agent-team] app detection skipped ${relative} in ${folderPath}: ${messageOf(error)}`));
   const detected = detectManifest(files);
   return detected.recognised ? (detected.manifest as unknown as Record<string, unknown>) : undefined;
 }

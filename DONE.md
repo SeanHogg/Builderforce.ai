@@ -1,3 +1,12 @@
+## ✅ RESOLVED 2026-12-17 — DEFER-G032 reporting a model failure no longer throws outside the extension host
+
+The pipeline-bench record run (50072751652) printed every failed model call (a 429) followed by `Cannot find package 'vscode'`: `clients/vscode/src/host/hostLog.ts` lazily imported `diagnostics/errorReporter.ts`, which imports `vscode`, so in any headless host (the bench) each logged failure dragged a second error and a stack trace with it.
+
+- **Seam.** `hostLog` no longer imports the reporter. The extension binds the output-channel writer at activation (`bindHostLogSink(logLine)` in `extension.ts`, disposed with the extension); unbound, a line goes to `console.warn`, and a throwing writer never throws to the caller.
+- **DRY.** The two other inline lazy imports of the reporter (`tools/localSemantic.ts`, `tools/addAgentTeamTool.ts`) now go through `hostLog`.
+- **Tests.** `regression:` `host/hostLog.headless.test.ts` (a 429 failure logged with no editor writer bound: one clean line, no throw; bound/unbound and throwing-writer cases). No committed test changed.
+- **Duplicate check** `--base HEAD`: 201 → 200 (touched files 1 → 0); clones, unused exports and unused files 0 → 0.
+
 ## ✅ RESOLVED 2026-12-17 — DEFER-G030 a plan usage-limit exemption now lifts the model pool, not only credits
 
 A user marked Exempt (Admin ▸ Users ▸ Plan limits) on a Free workspace passed the credit gate but was still served the free model pool: a pinned `claude-haiku-5-5` was answered by `nvidia/nemotron-3-ultra-550b-a55b:free` (pipeline-bench run 50052936905). The pool, `isPro` and the product name were chosen from the plan alone (`proxyPlanRouting.ts` `resolveRouting`, `proxyConfig.ts`, `proxySeed.ts` `fundedFloorHintDemoted`), and the strict-pin, premium-selection and `/v1/models` entitlement checks ignored the exemption.
